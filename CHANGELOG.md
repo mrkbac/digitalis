@@ -2,6 +2,20 @@
 
 Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reached the `licht` branch, in Europe/Berlin time.
 
+## 2026-11-28
+
+- Open a recording partway through and Plot, Map, Log, and State Transitions load the history around the playhead first. A long seek redirects the read toward the new position. [#612](https://github.com/mrkbac/lichtblick/pull/612) [#625](https://github.com/mrkbac/lichtblick/pull/625)
+- The 3D panel shares its transform preload with other panels. In a recording benchmark with 3D and Plot, total read time fell from **7.29 s to 5.02 s** and bytes read fell from **4.97 GB to 2.92 GB**. [#629](https://github.com/mrkbac/lichtblick/pull/629)
+- Open Map during a live session to see the GPS trail already buffered before the panel opened. [#612](https://github.com/mrkbac/lichtblick/pull/612)
+- Open Log during a live session to see buffered messages and follow new ones without a gap. Log keeps up to **200,000 lines per topic**. [#622](https://github.com/mrkbac/lichtblick/pull/622) [#638](https://github.com/mrkbac/lichtblick/pull/638)
+- Foxglove WebSocket reconnects preserve history and the paused position when the server reports the same session ID. A server restart with a new ID starts a fresh session and restores the panels. [#623](https://github.com/mrkbac/lichtblick/pull/623) [#637](https://github.com/mrkbac/lichtblick/pull/637)
+- Rosbridge keeps a connection alive while subscribed messages are arriving, even if the topic-list request stalls. [#632](https://github.com/mrkbac/lichtblick/pull/632)
+- Plot inserts earlier history one window at a time. Applying all windows for a million-point time series took **45–48 ms**, down from **3.47–3.51 s** in two benchmark runs. [#619](https://github.com/mrkbac/lichtblick/pull/619)
+- State Transitions merges earlier history faster. Combining two 400,000-sample histories without thinning fell from **39 ms to 2.3 ms** in the benchmark. [#624](https://github.com/mrkbac/lichtblick/pull/624)
+- Coloring a live GPS trail by a signal takes less CPU. Median track processing time per update fell from **4.5 ms to 1.4 ms** on a synthetic million-fix track with one color signal. [#630](https://github.com/mrkbac/lichtblick/pull/630)
+- Switch back to a hidden Camera Grid tile to see its latest decoded frame, even on video streams that send a keyframe only at startup. [#620](https://github.com/mrkbac/lichtblick/pull/620)
+- Scrub backward while 3D transforms are loading and frames that changed parent appear under the parent they had at the selected time. [#636](https://github.com/mrkbac/lichtblick/pull/636)
+
 ## 2026-11-27
 
 - In a benchmark with one million latitude/longitude points, scatter plot downsampling fell from **325 ms to 30 ms**. [#596](https://github.com/mrkbac/lichtblick/pull/596)
@@ -14,6 +28,11 @@ Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reach
 - Message-path filters now match top-level fields and accept boolean variables. Editing an unrelated variable preserves live plot history. [#593](https://github.com/mrkbac/lichtblick/pull/593)
 - Live GPS tracks and positions keep updating when the data source reinitializes the Map panel. [#590](https://github.com/mrkbac/lichtblick/pull/590)
 - Hidden Camera Grid tiles drop queued video after 600 frames and resume at the next keyframe, bounding memory use on long-running streams. [#602](https://github.com/mrkbac/lichtblick/pull/602)
+- Changing visible GPS topics or editing a color signal preserves the other live trails. New fixes also extend the displayed trail without reprocessing its full history. [#599](https://github.com/mrkbac/lichtblick/pull/599) [#615](https://github.com/mrkbac/lichtblick/pull/615)
+- Navigate Camera Grid tiles by keyboard. Use Enter to maximize or reset a tile, +/− to zoom, and the arrow keys to pan a zoomed image. [#614](https://github.com/mrkbac/lichtblick/pull/614)
+- Topic Health uses a rolling median to estimate the expected rate, so ordinary timing jitter on a steady topic no longer triggers false slow-rate warnings. [#598](https://github.com/mrkbac/lichtblick/pull/598)
+- Publishing immediately after editing the destination waits for the new topic and schema to take effect. [#598](https://github.com/mrkbac/lichtblick/pull/598)
+- Historical stixels stay in the coordinate frame of their original scan when a sensor topic changes frames. [#606](https://github.com/mrkbac/lichtblick/pull/606)
 
 ## 2026-11-26
 
