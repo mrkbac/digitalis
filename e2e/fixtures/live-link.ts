@@ -18,16 +18,29 @@ export const TEST_TOPIC = "/test/counter";
 
 const HZ = 20;
 
+/** MessageData (op 1): subscription id, log time, payload */
+function messageFrame(subId: number, stamp: bigint, payload: Buffer): Buffer {
+  const frame = Buffer.alloc(13 + payload.length);
+  frame.writeUInt8(1, 0);
+  frame.writeUInt32LE(subId, 1);
+  frame.writeBigUInt64LE(stamp, 5);
+  payload.copy(frame, 13);
+  return frame;
+}
+
 /**
  * Publishes {@link TEST_TOPIC} at {@link HZ} with `payloadBytes` of padding, stamped with wall time.
- * Publishes its clock, and advertises `assets` so the player can probe a silent link.
+ * Publishes its clock, and advertises `assets` so the player can probe a silent link. With
+ * `latchedBytes`, each subscribe first gets one message that large, like a latched map.
  */
 export async function startTestServer({
   port = 0,
   payloadBytes = 0,
+  latchedBytes = 0,
 }: {
   port?: number;
   payloadBytes?: number;
+  latchedBytes?: number;
 } = {}): Promise<TestServer> {
   const sessionId = randomUUID();
   const wss = new WebSocketServer({
@@ -85,7 +98,13 @@ export async function startTestServer({
       };
       if (msg.op === "subscribe") {
         subscribesPerConnection[index]++;
-        msg.subscriptions?.forEach(({ id }) => subs.add(id));
+        msg.subscriptions?.forEach(({ id }) => {
+          subs.add(id);
+          if (latchedBytes > 0) {
+            const payload = Buffer.from(JSON.stringify({ n: -1, pad: "x".repeat(latchedBytes) }));
+            ws.send(messageFrame(id, BigInt(Date.now()) * 1_000_000n, payload));
+          }
+        });
       } else if (msg.op === "unsubscribe") {
         msg.subscriptionIds?.forEach((id) => subs.delete(id));
       } else if (msg.op === "fetchAsset") {
@@ -112,13 +131,7 @@ export async function startTestServer({
     for (const client of wss.clients) {
       client.send(time);
       for (const subId of subscriptions.get(client) ?? []) {
-        // op 1, subscription id, log time, payload
-        const frame = Buffer.alloc(13 + payload.length);
-        frame.writeUInt8(1, 0);
-        frame.writeUInt32LE(subId, 1);
-        frame.writeBigUInt64LE(stamp, 5);
-        payload.copy(frame, 13);
-        client.send(frame);
+        client.send(messageFrame(subId, stamp, payload));
       }
     }
   }, 1000 / HZ);

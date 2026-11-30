@@ -348,6 +348,38 @@ describe("FoxgloveWebSocketPlayer reconnect", () => {
     expect(ws.close).not.toHaveBeenCalled();
   });
 
+  it("gives the probe more time after a drop, until an answer comes promptly again", async () => {
+    /** Silence, a probe, then `answerAfterMs` until data arrives (or never): whether it dropped */
+    const silence = async (answerAfterMs?: number) => {
+      const current = ws;
+      await vi.advanceTimersByTimeAsync(LINK_SILENCE_MS);
+      if (answerAfterMs == undefined) {
+        for (let i = 0; i < 300 && current.close.mock.calls.length === 0; i++) {
+          await vi.advanceTimersByTimeAsync(1_000);
+        }
+      } else {
+        await vi.advanceTimersByTimeAsync(answerAfterMs);
+        current.receive(fetchAssetError(0, "not found"));
+        await vi.advanceTimersByTimeAsync(1_000);
+      }
+      (console.warn as ReturnType<typeof vi.fn>).mockClear(); // "no data, reconnecting"
+      if (current.close.mock.calls.length === 0) {
+        return false;
+      }
+      await drop();
+      connect();
+      return true;
+    };
+    // A large message on a slow link: the answer behind it takes 15 s
+    expect(await silence(15_000)).toBe(true);
+    // The next connection waits twice as long for it
+    expect(await silence(15_000)).toBe(false);
+    expect(await silence(15_000)).toBe(false);
+    // A prompt answer sets it back: a dead link is found as soon as before
+    expect(await silence(1_000)).toBe(false);
+    expect(await silence(15_000)).toBe(true);
+  });
+
   it("doesn't judge the silence of a server it can't ask", async () => {
     await drop();
     connect("session", []);
