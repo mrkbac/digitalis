@@ -380,6 +380,24 @@ describe("FoxgloveWebSocketPlayer reconnect", () => {
     expect(await silence(15_000)).toBe(true);
   });
 
+  it("finds dead links as fast as before once data streamed steadily between dropouts", async () => {
+    for (let i = 0; i < 4; i++) {
+      // Half-open: silence, an unanswered probe, a drop after 10 s, as on the first dropout
+      const dead = ws;
+      await vi.advanceTimersByTimeAsync(LINK_SILENCE_MS + LINK_PROBE_TIMEOUT_MS + 1_000);
+      (console.warn as ReturnType<typeof vi.fn>).mockClear(); // "no data, reconnecting"
+      expect(dead.close).toHaveBeenCalled();
+      await drop();
+      connect();
+      // The robot streams without a gap, so no probe is ever answered promptly
+      for (let t = 0; t < STABLE_CONNECTION_MS; t += 1_000) {
+        ws.receive(fetchAssetError(99, "not found"));
+        await vi.advanceTimersByTimeAsync(1_000);
+      }
+      (console.warn as ReturnType<typeof vi.fn>).mockClear(); // unknown request 99
+    }
+  });
+
   it("judges the probe by its answer even when later data comes before the check runs", async () => {
     await vi.advanceTimersByTimeAsync(LINK_SILENCE_MS + LINK_PROBE_TIMEOUT_MS);
     (console.warn as ReturnType<typeof vi.fn>).mockClear(); // "no data, reconnecting"
