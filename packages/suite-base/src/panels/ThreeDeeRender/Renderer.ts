@@ -851,10 +851,20 @@ export class Renderer extends EventEmitter<RendererEvents> {
 
   /** Puts `earlier` (see addTransformMessages) in front of the transform tree's history */
   public prependTransformHistory(earlier: TransformTree): void {
-    for (const { frameId, parentFrameId } of this.transformTree.prepend(earlier)) {
+    const cyclic = this.transformTree.prepend(earlier);
+    for (const { frameId, parentFrameId } of cyclic) {
       this.#reportCycle(parentFrameId, frameId);
     }
     for (const pending of this.#earlierStatics.get(earlier) ?? []) {
+      // Dropped from the tree: cached, a history reset would restore it over the newer link
+      if (
+        cyclic.some(
+          ({ frameId, parentFrameId }) =>
+            frameId === pending.childFrameId && parentFrameId === pending.parentFrameId,
+        )
+      ) {
+        continue;
+      }
       const cached = this.#staticTransformCache.get(pending.childFrameId);
       if (!cached || cached.stamp < pending.stamp) {
         this.#staticTransformCache.set(pending.childFrameId, pending);

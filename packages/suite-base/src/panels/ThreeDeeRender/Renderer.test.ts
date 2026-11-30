@@ -378,6 +378,27 @@ describe("3D Renderer", () => {
     renderer.dispose();
   });
 
+  it("doesn't cache a static transform that merging an earlier window drops as cyclic", () => {
+    const renderer = new Renderer({ ...defaultRendererProps, canvas });
+    renderer.transformTree.setComplete(true);
+    // Around the playhead: "b" is the parent of "a"
+    renderer.addTransformMessages([createTFMessageEvent("b", "a", 10n, [10n])]);
+    // Earlier, a static "a" → "b", which closes a cycle with it
+    const earlier = renderer.transformTree.createEarlier();
+    renderer.addTransformMessages(
+      [createTFMessageEvent("a", "b", 1n, [1n], "/tf_static")],
+      undefined,
+      earlier,
+    );
+    renderer.transformTree.setComplete(true);
+    renderer.prependTransformHistory(earlier);
+    expect(renderer.isStaticTransformFrame("b")).toBe(false);
+    // A history reset doesn't restore it either
+    renderer.resetTransformHistory(new Set(["/tf", "/tf_static"]));
+    expect(renderer.transformTree.frame("b")?.parent()).toBeUndefined();
+    renderer.dispose();
+  });
+
   it("constructs a renderer without error", () => {
     expect(() => new Renderer({ ...defaultRendererProps, canvas })).not.toThrow();
   });
