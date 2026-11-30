@@ -139,8 +139,17 @@ const readHeapUsage = (): HeapUsage | undefined =>
  * socket open (half-open) for minutes before the browser notices.
  */
 export const LINK_SILENCE_MS = 10_000;
-/** No answer this long after asking: the link is dead, reconnect. */
+/**
+ * No answer this long after asking: the link is dead, reconnect. The answer queues behind whatever
+ * the server sent before it, and the browser can't see a frame until all of it arrived: a large
+ * message (e.g. a latched map) on a slow link looks dead. So each drop for a missing answer doubles
+ * the time the next answer gets, up to {@link MAX_LINK_PROBE_TIMEOUT_MS}. An answer that comes
+ * within this time sets it back, and so does data streaming without a silence for
+ * STABLE_CONNECTION_MS: otherwise a few real dropouts would leave dead links found slowly for the
+ * rest of the session.
+ */
 export const LINK_PROBE_TIMEOUT_MS = 10_000;
+export const MAX_LINK_PROBE_TIMEOUT_MS = 160_000;
 /** Asset request id of the link probe; real requests count up from 1. */
 const LINK_PROBE_REQUEST_ID = 0;
 
@@ -193,6 +202,10 @@ export default class FoxgloveWebSocketPlayer implements Player {
   #linkCheckInterval?: ReturnType<typeof setInterval>;
   /** When the current silence was answered with a probe. */
   #linkProbedAtMs?: number;
+  /** How long a probe answer may take; see {@link LINK_PROBE_TIMEOUT_MS}. */
+  #linkProbeTimeoutMs = LINK_PROBE_TIMEOUT_MS;
+  /** Since when data has come without a silence long enough to probe, on this connection */
+  #streamingSinceMs?: number;
   /** Topics panels subscribed to, connected or not */
   #requestedTopics = new Set<string>();
   /** Id of the newest playback control request; replies to older ones are ignored */
@@ -338,6 +351,7 @@ export default class FoxgloveWebSocketPlayer implements Player {
           this.#alerts.clear();
           this.#dropConnectionState();
           this.#linkProbedAtMs = undefined;
+          this.#streamingSinceMs = undefined;
           clearInterval(this.#linkCheckInterval);
           this.#linkCheckInterval = setInterval(this.#checkLink, 1000);
 
@@ -1114,12 +1128,25 @@ export default class FoxgloveWebSocketPlayer implements Player {
     }
     const nowMs = Date.now();
     if (nowMs - client.receivedAtMs < LINK_SILENCE_MS) {
+      if (
+        this.#linkProbedAtMs != undefined &&
+        client.firstReceivedAtMs != undefined &&
+        client.firstReceivedAtMs - this.#linkProbedAtMs < LINK_PROBE_TIMEOUT_MS
+      ) {
+        this.#linkProbeTimeoutMs = LINK_PROBE_TIMEOUT_MS; // a prompt answer: the link is fast again
+      }
       this.#linkProbedAtMs = undefined;
+      this.#streamingSinceMs ??= nowMs;
+      if (nowMs - this.#streamingSinceMs >= STABLE_CONNECTION_MS) {
+        this.#linkProbeTimeoutMs = LINK_PROBE_TIMEOUT_MS; // streaming steadily: fast again
+      }
       return;
     }
+    this.#streamingSinceMs = undefined;
     const capabilities = this.#serverCapabilities;
     if (this.#linkProbedAtMs == undefined) {
       this.#linkProbedAtMs = nowMs;
+      client.firstReceivedAtMs = undefined; // the answer, or whatever ends the silence first
       if (capabilities?.includes(ServerCapability.parameters) === true) {
         client.getParameters([], GET_ALL_PARAMS_REQUEST_ID);
       } else if (capabilities?.includes(ServerCapability.assets) === true) {
@@ -1130,7 +1157,8 @@ export default class FoxgloveWebSocketPlayer implements Player {
       // Without serverInfo yet, nothing to ask either, but a server that stays silent is dead
       return;
     }
-    if (nowMs - this.#linkProbedAtMs >= LINK_PROBE_TIMEOUT_MS) {
+    if (nowMs - this.#linkProbedAtMs >= this.#linkProbeTimeoutMs) {
+      this.#linkProbeTimeoutMs = Math.min(this.#linkProbeTimeoutMs * 2, MAX_LINK_PROBE_TIMEOUT_MS);
       const silentSec = Math.round((nowMs - client.receivedAtMs) / 1000);
       log.warn(`No data from ${this.#url} for ${silentSec} s, reconnecting`);
       client.dispose({ code: 1006, reason: `No data for ${silentSec} s`, wasClean: false });

@@ -77,6 +77,8 @@ export class FoxgloveClient {
   #flushQueued = false;
   /** Wall time (Date.now()) of the last frame received, or of creating the client */
   public receivedAtMs = Date.now();
+  /** Wall time of the first frame received since it was last set to undefined */
+  public firstReceivedAtMs?: number;
 
   public constructor({ ws, handlers }: { ws: IWebSocket; handlers: FoxgloveClientHandlers }) {
     this.#ws = ws;
@@ -95,6 +97,7 @@ export class FoxgloveClient {
     };
     ws.onmessage = ({ data }) => {
       this.receivedAtMs = Date.now();
+      this.firstReceivedAtMs ??= this.receivedAtMs;
       if (typeof data === "string") {
         let message;
         try {

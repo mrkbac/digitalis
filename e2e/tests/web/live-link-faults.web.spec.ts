@@ -143,6 +143,34 @@ test("detects a half-open link and reconnects after it heals", {
   await expect(page.getByText(/^test\.Counter @/)).toBeVisible();
 });
 
+test("keeps a slow link that takes longer than the probe allows to carry one large message", {
+  tag: "@regression",
+}, async ({ page }) => {
+  test.setTimeout(150_000);
+  await server.close();
+  // ~25 s at 512 kbit/s, longer than the 10 s silence plus the 10 s a probe answer gets
+  server = await startTestServer({ port: server.port, latchedBytes: 1_600_000 });
+  await connect(page);
+  // The first connection got the large message fast; the ones after a drop wouldn't
+  proxy.shape({ kbps: 512 });
+  proxy.drop(100);
+  await expect(statusPill(page)).toHaveAttribute("aria-label", /^Reconnecting/);
+  const latest = page.getByText(/^test\.Counter @/);
+  const before = await latest.textContent();
+  const connectionsBefore = server.subscribesPerConnection.length;
+  // Each subscribe is answered with the large message again, so dropping the link while it is
+  // still on its way would start over forever. New data arrives only behind it.
+  const reconnects = () => server.subscribesPerConnection.length - connectionsBefore;
+  const deadline = Date.now() + 120_000;
+  while ((await latest.textContent()) === before) {
+    // A reconnect loop fails right away instead of at the deadline
+    expect(reconnects()).toBeLessThanOrEqual(2);
+    expect(Date.now()).toBeLessThan(deadline);
+    await page.waitForTimeout(1000);
+  }
+  expect(reconnects()).toBeLessThanOrEqual(2);
+});
+
 test("starts over when the server restarts with a new session", {
   tag: "@regression",
 }, async ({ page }) => {
