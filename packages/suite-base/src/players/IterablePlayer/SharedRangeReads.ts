@@ -541,15 +541,19 @@ class SharedRead {
         }
         void read.run();
       }, GATHER_MS);
-      // The joiners see the window at the cursor sooner when the catch-up has the CPU for it
-      const yieldTo = { done: read.#firstWindow.promise, read };
-      this.#yieldTo = yieldTo;
-      read.#onStall = () => this.#pulled?.();
-      void yieldTo.done.then(() => {
-        if (this.#yieldTo === yieldTo) {
-          this.#yieldTo = undefined;
-        }
-      });
+      // The joiners see the window at the cursor sooner when the catch-up has the CPU for it. Only
+      // in a playhead-first pass: an ascending catch-up starts at the recording's start, which
+      // pausing doesn't bring sooner (measured: the pass's readers only finished 9% later).
+      if (this.#playhead) {
+        const yieldTo = { done: read.#firstWindow.promise, read };
+        this.#yieldTo = yieldTo;
+        read.#onStall = () => this.#pulled?.();
+        void yieldTo.done.then(() => {
+          if (this.#yieldTo === yieldTo) {
+            this.#yieldTo = undefined;
+          }
+        });
+      }
     }
     reader.catchUp(this.#catchUp.read.join(topic));
     return reader;

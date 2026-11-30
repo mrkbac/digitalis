@@ -444,6 +444,28 @@ describe("SharedRangeReads", () => {
       expect(sorted(await b, "b")).toEqual(all("b"));
     });
 
+    it("doesn't pause an ascending pass for a joiner's catch-up, which starts at the beginning", async () => {
+      // Ascending windows of 20 s: the pass waits at 50 s, the catch-up in its first window
+      const gates = {
+        "a@50": Promise.withResolvers<void>(),
+        "b@10": Promise.withResolvers<void>(),
+      };
+      const { shared, log } = windowed({ gates });
+      const a = shared.read("a", {});
+      const aSeen = await take(a, 50);
+      const b = collect(shared.read("b", {}));
+      await tick();
+      gates["a@50"].resolve();
+      const aRest = collect(a);
+      await tick();
+
+      // The pass went on to its end meanwhile
+      expect(log).toContain("a,b@99");
+      gates["b@10"].resolve();
+      expect([...aSeen, ...(await aRest)]).toEqual(all("a"));
+      expect(await b).toEqual(all("b"));
+    });
+
     it("reads the windows missed by readers joining together in one catch-up", async () => {
       const { shared, reads, gate } = windowed({ gateAt: 50 });
       const a = shared.read("a", {});
