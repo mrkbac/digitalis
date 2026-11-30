@@ -160,14 +160,15 @@ test("keeps a slow link that takes longer than the probe allows to carry one lar
   const connectionsBefore = server.subscribesPerConnection.length;
   // Each subscribe is answered with the large message again, so dropping the link while it is
   // still on its way would start over forever. New data arrives only behind it.
-  await expect
-    .poll(async () => await latest.textContent(), { timeout: 120_000, intervals: [1000] })
-    .not.toBe(before);
-  const reconnects = server.subscribesPerConnection.length - connectionsBefore;
-  test
-    .info()
-    .annotations.push({ type: "connections after the drop", description: `${reconnects}` });
-  expect(reconnects).toBeLessThanOrEqual(2);
+  const reconnects = () => server.subscribesPerConnection.length - connectionsBefore;
+  const deadline = Date.now() + 120_000;
+  while ((await latest.textContent()) === before) {
+    // A reconnect loop fails right away instead of at the deadline
+    expect(reconnects()).toBeLessThanOrEqual(2);
+    expect(Date.now()).toBeLessThan(deadline);
+    await page.waitForTimeout(1000);
+  }
+  expect(reconnects()).toBeLessThanOrEqual(2);
 });
 
 test("starts over when the server restarts with a new session", {
