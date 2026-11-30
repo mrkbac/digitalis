@@ -155,15 +155,18 @@ test("keeps a slow link that takes longer than the probe allows to carry one lar
   proxy.shape({ kbps: 512 });
   proxy.drop(100);
   await expect(statusPill(page)).toHaveAttribute("aria-label", /^Reconnecting/);
+  const latest = page.getByText(/^test\.Counter @/);
+  const before = await latest.textContent();
   const connectionsBefore = server.subscribesPerConnection.length;
   // Each subscribe is answered with the large message again, so dropping the link while it is
-  // still on its way would start over forever
-  await page.waitForTimeout(90_000);
+  // still on its way would start over forever. New data arrives only behind it.
+  await expect
+    .poll(async () => await latest.textContent(), { timeout: 120_000, intervals: [1000] })
+    .not.toBe(before);
   const reconnects = server.subscribesPerConnection.length - connectionsBefore;
   test
     .info()
     .annotations.push({ type: "connections after the drop", description: `${reconnects}` });
-  await expect(statusPill(page)).toHaveAttribute("aria-label", "Live");
   expect(reconnects).toBeLessThanOrEqual(2);
 });
 

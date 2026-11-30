@@ -380,6 +380,25 @@ describe("FoxgloveWebSocketPlayer reconnect", () => {
     expect(await silence(15_000)).toBe(true);
   });
 
+  it("judges the probe by its answer even when later data comes before the check runs", async () => {
+    await vi.advanceTimersByTimeAsync(LINK_SILENCE_MS + LINK_PROBE_TIMEOUT_MS);
+    (console.warn as ReturnType<typeof vi.fn>).mockClear(); // "no data, reconnecting"
+    await drop();
+    connect(); // the probe now gets 20 s
+    await vi.advanceTimersByTimeAsync(LINK_SILENCE_MS + 2_000);
+    ws.receive(fetchAssetError(0, "not found")); // a prompt answer
+    // The link check runs late (e.g. a throttled background tab): more data came meanwhile
+    vi.setSystemTime(Date.now() + 10_000);
+    ws.receive(fetchAssetError(0, "not found"));
+    await vi.advanceTimersByTimeAsync(1_000);
+    // Back to 10 s: a dead link is dropped after silence plus 10 s
+    const current = ws;
+    await vi.advanceTimersByTimeAsync(LINK_SILENCE_MS + LINK_PROBE_TIMEOUT_MS + 1_000);
+    (console.warn as ReturnType<typeof vi.fn>).mockClear();
+    (console.error as ReturnType<typeof vi.fn>).mockClear(); // the expected "Connection failed" alert
+    expect(current.close).toHaveBeenCalled();
+  });
+
   it("doesn't judge the silence of a server it can't ask", async () => {
     await drop();
     connect("session", []);

@@ -1125,7 +1125,8 @@ export default class FoxgloveWebSocketPlayer implements Player {
     if (nowMs - client.receivedAtMs < LINK_SILENCE_MS) {
       if (
         this.#linkProbedAtMs != undefined &&
-        client.receivedAtMs - this.#linkProbedAtMs < LINK_PROBE_TIMEOUT_MS
+        client.firstReceivedAtMs != undefined &&
+        client.firstReceivedAtMs - this.#linkProbedAtMs < LINK_PROBE_TIMEOUT_MS
       ) {
         this.#linkProbeTimeoutMs = LINK_PROBE_TIMEOUT_MS; // a prompt answer: the link is fast again
       }
@@ -1135,6 +1136,7 @@ export default class FoxgloveWebSocketPlayer implements Player {
     const capabilities = this.#serverCapabilities;
     if (this.#linkProbedAtMs == undefined) {
       this.#linkProbedAtMs = nowMs;
+      client.firstReceivedAtMs = undefined; // the answer, or whatever ends the silence first
       if (capabilities?.includes(ServerCapability.parameters) === true) {
         client.getParameters([], GET_ALL_PARAMS_REQUEST_ID);
       } else if (capabilities?.includes(ServerCapability.assets) === true) {
