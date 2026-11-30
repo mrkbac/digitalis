@@ -50,7 +50,10 @@ export function transformEntries(
  * Rolling history of live messages: everything received during the last `windowNs`, bounded by
  * `maxBytes`. For every topic the last message that fell out of the window is kept as a seed, so
  * latched and rarely published topics (static transforms, maps) are still there after a seek.
- * Seeds count toward `maxBytes`; over it, seeds of topics nobody requests go first.
+ * Seeds count toward `maxBytes`; over it, seeds of topics nobody requests go first. Seeds of
+ * requested topics stay, and the retained messages keep at least half of `maxBytes` even when
+ * those seeds alone exceed it (e.g. large latched maps), so the history doesn't shrink to one
+ * message.
  *
  * Messages must be added in receive-time order; a clock that runs backwards needs `clear()`.
  */
@@ -62,6 +65,8 @@ export class LiveHistoryBuffer {
   #head = 0;
   /** Retained messages and seeds */
   #bytes = 0;
+  /** Seeds alone */
+  #seedBytes = 0;
   /** Per topic and seed key, the last evicted message and its sequence number. */
   #seeds = new Map<string, Map<string, Seed>>();
   /** How many seed keys hold each seed message; a transform message seeds one key per frame. */
@@ -170,7 +175,11 @@ export class LiveHistoryBuffer {
       const oldest = this.#messages[this.#head]!;
       if (cutoffNs != undefined && toNanoSec(oldest.receiveTime) < cutoffNs) {
         evictedForTime = true;
-      } else if (this.#bytes > this.#maxBytes && this.size() > 1) {
+      } else if (
+        this.#bytes > this.#maxBytes &&
+        this.#bytes - this.#seedBytes > this.#maxBytes / 2 &&
+        this.size() > 1
+      ) {
         evictedForCap = true;
         const evictedNs = toNanoSec(oldest.receiveTime) + 1n;
         if (this.#completeFromNs == undefined || evictedNs > this.#completeFromNs) {
@@ -348,6 +357,7 @@ export class LiveHistoryBuffer {
     this.#messages = [];
     this.#head = 0;
     this.#bytes = 0;
+    this.#seedBytes = 0;
     this.#seeds.clear();
     this.#seedRefs.clear();
     this.#topicSeqs.clear();
@@ -379,7 +389,9 @@ export class LiveHistoryBuffer {
       seeds.set(key, seed);
       this.#seedRefs.set(msg, (this.#seedRefs.get(msg) ?? 0) + 1);
     }
-    if (!this.#seedRefs.has(msg)) {
+    if (this.#seedRefs.has(msg)) {
+      this.#seedBytes += msg.sizeInBytes;
+    } else {
       this.#bytes -= msg.sizeInBytes; // a transform message without transforms seeds nothing
     }
   }
@@ -391,6 +403,7 @@ export class LiveHistoryBuffer {
     } else {
       this.#seedRefs.delete(event);
       this.#bytes -= event.sizeInBytes;
+      this.#seedBytes -= event.sizeInBytes;
     }
   }
 
