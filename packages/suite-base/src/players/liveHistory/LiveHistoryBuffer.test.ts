@@ -483,6 +483,19 @@ describe("LiveHistoryBuffer seeds", () => {
       "/a",
     ]);
   });
+
+  it("leave the retained messages at least half the cap when they exceed it themselves", () => {
+    const buffer = new LiveHistoryBuffer({ windowNs: 2n * SEC, maxBytes: 100 });
+    buffer.setRequestedTopics(new Set(["/map", "/a"]));
+    buffer.add(msg("/map", 1, {}, 150)); // a latched map bigger than the cap
+    for (let i = 0; i < 20; i++) {
+      buffer.add(msg("/a", 10 + i / 10));
+    }
+    // The map stays a seed, and the history still spans several messages, not just the last one
+    expect(buffer.backfill(fromSec(12), new Set(["/map"])).map((m) => m.topic)).toEqual(["/map"]);
+    expect(buffer.size()).toBe(5);
+    expect(buffer.sizeBytes()).toBe(150 + 10 + 50); // seeds of /map and /a, then the history
+  });
 });
 
 describe("LiveHistoryBuffer.messages", () => {
