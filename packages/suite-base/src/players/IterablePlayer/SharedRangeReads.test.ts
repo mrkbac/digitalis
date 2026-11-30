@@ -558,6 +558,7 @@ describe("SharedRangeReads", () => {
       recording: readonly Readonly<IteratorResult>[],
       gate?: { topics: string; sec: number; open: Promise<void> },
       onEnd?: (topics: string) => void,
+      playhead?: () => Parameters<typeof playheadWindows>[0],
     ) {
       return new SharedRangeReads(async function* (topics, range) {
         const key = [...topics.keys()].join();
@@ -581,7 +582,7 @@ describe("SharedRangeReads", () => {
         } finally {
           onEnd?.(key);
         }
-      });
+      }, playhead);
     }
     const events = (topic: string, secs: number[]): IteratorResult[] =>
       secs.map((sec) => ({ type: "message-event", msgEvent: message(topic, sec) }));
@@ -822,40 +823,55 @@ describe("SharedRangeReads", () => {
       expect(rest).toEqual(["b1"]);
     });
 
-    it("doesn't deadlock a consumer that alternates between the pass and a joiner's catch-up", async () => {
-      // The catch-up holds more than a reader queues; the consumer takes one of each in turn, so it
-      // waits on "a" while the pass pauses for the catch-up, until the catch-up runs out of room
-      const recording = range(5000).flatMap((sec) => [
-        ...events("a", [sec]),
-        ...events("b", [sec]),
-      ]);
-      const shared = recordingSource(recording);
-      const a = shared.read("a", {});
-      const seen = { a: [] as string[], b: [] as string[] };
-      while (seen.a.length < 10) {
-        const next = await a.next();
-        if (next.done !== true && next.value.type === "message-event") {
-          seen.a.push(`a${next.value.msgEvent.receiveTime.sec}`);
-        }
-      }
-      const b = shared.read("b", {});
-      const done = { a: false, b: false };
-      while (!done.a || !done.b) {
-        for (const [topic, iterator] of [
-          ["a", a],
-          ["b", b],
-        ] as const) {
-          const next = await iterator.next();
-          if (next.done === true) {
-            done[topic] = true;
-          } else if (next.value.type === "message-event") {
-            seen[topic].push(`${topic}${next.value.msgEvent.receiveTime.sec}`);
+    it.each([false, true])(
+      "doesn't deadlock a consumer that alternates between the pass and a joiner's catch-up (playhead first: %s)",
+      async (playheadFirst) => {
+        // The catch-up holds more than a reader queues; the consumer takes one of each in turn, so it
+        // waits on "a" while a playhead-first pass pauses for the catch-up, until the catch-up runs
+        // out of room. Its first window is the 20 s around the playhead: 6000 messages of "b".
+        const time = (i: number) => ({ sec: Math.floor(i / 300), nsec: (i % 300) * 1_000_000 });
+        const recording: IteratorResult[] = range(30_000).flatMap((i) =>
+          ["a", "b"].map((topic) => ({
+            type: "message-event" as const,
+            msgEvent: { ...message(topic, 0), receiveTime: time(i) },
+          })),
+        );
+        const shared = recordingSource(recording, undefined, undefined, () => ({
+          start: { sec: 0, nsec: 0 },
+          end: time(29_999),
+          playhead: { sec: 50, nsec: 0 },
+        }));
+        const key = ({ sec, nsec }: { sec: number; nsec: number }) => sec * 300 + nsec / 1_000_000;
+        const a = shared.read("a", {}, { playheadFirst });
+        const seen = { a: [] as string[], b: [] as string[] };
+        while (seen.a.length < 10) {
+          const next = await a.next();
+          if (next.done !== true && next.value.type === "message-event") {
+            seen.a.push(`a${key(next.value.msgEvent.receiveTime)}`);
           }
         }
-      }
-      expect(seen.a).toEqual(range(5000).map((sec) => `a${sec}`));
-      expect(seen.b).toEqual(range(5000).map((sec) => `b${sec}`));
-    });
+        const b = shared.read("b", {}, { playheadFirst });
+        const done = { a: false, b: false };
+        while (!done.a || !done.b) {
+          for (const [topic, iterator] of [
+            ["a", a],
+            ["b", b],
+          ] as const) {
+            const next = await iterator.next();
+            if (next.done === true) {
+              done[topic] = true;
+            } else if (next.value.type === "message-event") {
+              seen[topic].push(`${topic}${key(next.value.msgEvent.receiveTime)}`);
+            }
+          }
+        }
+        const all = (topic: string) => range(30_000).map((i) => `${topic}${i}`);
+        const inOrder = (list: string[]) =>
+          playheadFirst ? list.toSorted((x, y) => Number(x.slice(1)) - Number(y.slice(1))) : list;
+        expect(inOrder(seen.a)).toEqual(all("a"));
+        expect(inOrder(seen.b)).toEqual(all("b"));
+      },
+    );
 
     it.each(range(8))(
       "gets a window's tail when it joins %i microtasks after the window's source read ended",
