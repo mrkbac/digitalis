@@ -42,7 +42,8 @@ export class PinholeCameraModel implements ICameraModel {
   /**
    * Distortion parameters `[k1, k2, p1, p2, k3, k4, k5, k6]`. For `rational_polynomial`, all eight
    * parameters are set. For `plumb_bob`, the last three parameters are set to zero. For no
-   * distortion model, all eight parameters are set to zero.
+   * distortion model, all eight parameters are set to zero. For `equidistant` (Kannala-Brandt
+   * fisheye), the first four are the fisheye coefficients `[k1, k2, k3, k4]` and the rest are zero.
    */
   public D: Readonly<Vec8>;
   /**
@@ -98,6 +99,9 @@ export class PinholeCameraModel implements ICameraModel {
   public cx: number;
   public cy: number;
 
+  /** `equidistant` (Kannala-Brandt fisheye, as in OpenCV's `cv::fisheye`) instead of plumb_bob */
+  readonly #fisheye: boolean;
+
   // Mostly copied from `fromCameraInfo`
   // <http://docs.ros.org/diamondback/api/image_geometry/html/c++/pinhole__camera__model_8cpp_source.html#l00064>
   public constructor(info: CameraInfo) {
@@ -113,7 +117,12 @@ export class PinholeCameraModel implements ICameraModel {
     if (width <= 0 || height <= 0) {
       throw new Error(`Invalid image size ${width}x${height}`);
     }
-    if (model.length > 0 && model !== "plumb_bob" && model !== "rational_polynomial") {
+    if (
+      model.length > 0 &&
+      model !== "plumb_bob" &&
+      model !== "rational_polynomial" &&
+      model !== "equidistant"
+    ) {
       throw new Error(`Unrecognized distortion_model "${model}"`);
     }
     if (K.length !== 0 && K.length !== 9) {
@@ -134,6 +143,7 @@ export class PinholeCameraModel implements ICameraModel {
       D8.push(0);
     }
     this.D = D8 as Vec8;
+    this.#fisheye = model === "equidistant";
     this.K = K.length === 9 ? (K as Matrix3) : [1, 0, 0, 0, 1, 0, 0, 0, 1];
     this.P = P as Matrix3x4;
     this.R = R.length === 9 ? (R as Matrix3) : [1, 0, 0, 0, 1, 0, 0, 0, 1];
@@ -167,6 +177,14 @@ export class PinholeCameraModel implements ICameraModel {
    * @returns The undistorted pixel, a reference to `out`.
    */
   public undistortNormalized(out: Vector2, point: Readonly<Vector2>, iterations = 5): Vector2 {
+    if (this.#fisheye) {
+      // Point on the z = 1 plane at angle theta from the optical axis: r = tan(theta)
+      const rd = Math.hypot(point.x, point.y);
+      const scale = rd > 0 ? Math.tan(this.#fisheyeTheta(rd)) / rd : 1;
+      out.x = point.x * scale;
+      out.y = point.y * scale;
+      return out;
+    }
     const { D } = this;
     const [k1, k2, p1, p2, k3, k4, k5, k6] = D;
 
@@ -239,6 +257,16 @@ export class PinholeCameraModel implements ICameraModel {
     const xp = X / W;
     const yp = Y / W;
 
+    if (this.#fisheye) {
+      // theta_d = theta * (1 + k1*theta^2 + k2*theta^4 + k3*theta^6 + k4*theta^8), theta = atan(r)
+      const r = Math.hypot(xp, yp);
+      const theta = Math.atan(r);
+      const scale = r > 0 ? this.#fisheyeDistortedAngle(theta) / r : 1;
+      out.x = xp * scale;
+      out.y = yp * scale;
+      return out;
+    }
+
     // x'' <- x'(1+k1*r^2+k2*r^4+k3*r^6) / (1 + k4_ * r2 + k5_ * r4 + k6_ * r6) + 2p1*x'*y' + p2(r^2+2x'^2)
     // y'' <- y'(1+k1*r^2+k2*r^4+k3*r^6) / (1 + k4_ * r2 + k5_ * r4 + k6_ * r6) + p1(r^2+2y'^2) + 2p2*x'*y'
     // where r^2 = x'^2 + y'^2
@@ -296,6 +324,20 @@ export class PinholeCameraModel implements ICameraModel {
    *   projection matrix `P` is not set.
    */
   public projectPixelTo3dRay(out: Vector3, pixel: Readonly<Vector2>): Vector3 {
+    if (this.#fisheye) {
+      // Built from the angle directly so pixels more than 90 degrees off axis (no point on the
+      // z = 1 plane) still get the right ray
+      const { K } = this;
+      const x = (pixel.x - K[2]) / K[0];
+      const y = (pixel.y - K[5]) / K[4];
+      const rd = Math.hypot(x, y);
+      const theta = rd > 0 ? this.#fisheyeTheta(rd) : 0;
+      const scale = rd > 0 ? Math.sin(theta) / rd : 0;
+      out.x = x * scale;
+      out.y = y * scale;
+      out.z = Math.cos(theta);
+      return out;
+    }
     this.projectPixelTo3dPlane(out, pixel);
 
     // Normalize the ray direction
@@ -305,5 +347,28 @@ export class PinholeCameraModel implements ICameraModel {
     out.z *= invNorm;
 
     return out;
+  }
+
+  #fisheyeDistortedAngle(theta: number): number {
+    const [k1, k2, k3, k4] = this.D;
+    const t2 = theta * theta;
+    return theta * (1 + t2 * (k1 + t2 * (k2 + t2 * (k3 + t2 * k4))));
+  }
+
+  /** Inverts `#fisheyeDistortedAngle` with Newton's method, as OpenCV's fisheye undistortPoints */
+  #fisheyeTheta(thetaD: number): number {
+    const [k1, k2, k3, k4] = this.D;
+    let theta = thetaD;
+    for (let i = 0; i < 20; i++) {
+      const t2 = theta * theta;
+      const f = this.#fisheyeDistortedAngle(theta) - thetaD;
+      const df = 1 + t2 * (3 * k1 + t2 * (5 * k2 + t2 * (7 * k3 + t2 * 9 * k4)));
+      const step = f / df;
+      theta -= step;
+      if (Math.abs(step) < 1e-12) {
+        break;
+      }
+    }
+    return theta;
   }
 }

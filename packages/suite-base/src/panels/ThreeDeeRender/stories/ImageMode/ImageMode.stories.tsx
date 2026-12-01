@@ -199,8 +199,10 @@ const ImageModeFoxgloveImage = ({
   flipVertical = false,
   minValue,
   maxValue,
+  colorMode,
 }: {
-  imageType?: "raw" | "png" | "raw_mono16";
+  imageType?: "raw" | "png" | "raw_mono16" | "depth_fisheye";
+  colorMode?: "gradient" | "colormap";
   rotation?: 0 | 90 | 180 | 270;
   flipHorizontal?: boolean;
   flipVertical?: boolean;
@@ -214,6 +216,8 @@ const ImageModeFoxgloveImage = ({
     { name: "/cam1/png", schemaName: "foxglove.CompressedImage" },
     { name: "/cam2/raw", schemaName: "foxglove.RawImage" },
     { name: "/mono16/raw", schemaName: "foxglove.RawImage" },
+    { name: "/fisheye/info", schemaName: "foxglove.CameraCalibration" },
+    { name: "/fisheye/depth", schemaName: "foxglove.RawImage" },
   ];
 
   const cam1: MessageEvent<Partial<CameraInfo>> = {
@@ -336,6 +340,52 @@ const ImageModeFoxgloveImage = ({
     };
   }
 
+  // Synthetic float depth in meters (1..9 m ramp with a NaN hole) from an equidistant fisheye
+  let fisheyeInfo: MessageEvent<Partial<CameraInfo>>;
+  let fisheyeDepth: MessageEvent<Partial<RawImage>>;
+  {
+    const width = 160;
+    const height = 120;
+    const depth = new Float32Array(width * height);
+    for (let r = 0; r < height; r++) {
+      for (let c = 0; c < width; c++) {
+        const hole = Math.hypot(c - width / 2, r - height / 2) < 15;
+        depth[r * width + c] = hole ? NaN : 1 + (8 * c) / (width - 1);
+      }
+    }
+    fisheyeInfo = {
+      topic: "/fisheye/info",
+      receiveTime: { sec: 10, nsec: 0 },
+      message: {
+        header: { seq: 0, stamp: { sec: 0, nsec: 0 }, frame_id: SENSOR_FRAME_ID },
+        height,
+        width,
+        distortion_model: "equidistant",
+        D: [0.05, -0.01, 0.002, 0],
+        K: [80, 0, 80, 0, 80, 60, 0, 0, 1],
+        R: [1, 0, 0, 0, 1, 0, 0, 0, 1],
+        P: [80, 0, 80, 0, 0, 80, 60, 0, 0, 0, 1, 0],
+      },
+      schemaName: "foxglove.CameraCalibration",
+      sizeInBytes: 0,
+    };
+    fisheyeDepth = {
+      topic: "/fisheye/depth",
+      receiveTime: { sec: 10, nsec: 0 },
+      message: {
+        timestamp: { sec: 0, nsec: 0 },
+        frame_id: SENSOR_FRAME_ID,
+        height,
+        width,
+        encoding: "32FC1",
+        step: width * 4,
+        data: new Uint8Array(depth.buffer),
+      },
+      schemaName: "foxglove.RawImage",
+      sizeInBytes: 0,
+    };
+  }
+
   const fixture: Fixture = {
     topics,
     frame: {
@@ -344,6 +394,8 @@ const ImageModeFoxgloveImage = ({
       "/cam1/png": [cam1Png],
       "/cam2/raw": [cam2Raw],
       "/mono16/raw": [mono16Raw],
+      "/fisheye/info": [fisheyeInfo],
+      "/fisheye/depth": [fisheyeDepth],
     },
     capabilities: [],
     activeData: {
@@ -364,6 +416,10 @@ const ImageModeFoxgloveImage = ({
       break;
     case "raw_mono16":
       imageTopic = "/mono16/raw";
+      break;
+    case "depth_fisheye":
+      imageTopic = "/fisheye/depth";
+      calibrationTopic = "/fisheye/info";
       break;
   }
 
@@ -388,6 +444,7 @@ const ImageModeFoxgloveImage = ({
             flipVertical,
             minValue,
             maxValue,
+            colorMode,
           },
           cameraState: {
             distance: 1.5,
@@ -507,6 +564,21 @@ export const DownloadMono16Image: StoryObj<typeof ImageModeFoxgloveImage> = {
 export const DownloadMono16ImageCustomMinMax: StoryObj<typeof ImageModeFoxgloveImage> = {
   ...DownloadRawImage,
   args: { imageType: "raw_mono16", minValue: 10000, maxValue: 20000 },
+};
+
+export const Float32DepthFisheyeDefault: StoryObj<typeof ImageModeFoxgloveImage> = {
+  ...DownloadRawImage,
+  args: { imageType: "depth_fisheye" },
+};
+
+export const Float32DepthFisheyeColormap: StoryObj<typeof ImageModeFoxgloveImage> = {
+  ...DownloadRawImage,
+  args: { imageType: "depth_fisheye", colorMode: "colormap", minValue: 1, maxValue: 9 },
+};
+
+export const Float32DepthFisheyeGradient: StoryObj<typeof ImageModeFoxgloveImage> = {
+  ...DownloadRawImage,
+  args: { imageType: "depth_fisheye", colorMode: "gradient", minValue: 1, maxValue: 9 },
 };
 
 export const ImageModeResizeHandled: StoryObj<typeof ImageModeFoxgloveImage> = {

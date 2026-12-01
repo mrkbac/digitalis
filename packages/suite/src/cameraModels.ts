@@ -3,7 +3,7 @@
 
 export type FloatArray = number[] | Float32Array | Float64Array;
 
-export type DistortionModel = "plumb_bob" | "rational_polynomial" | (string & {});
+export type DistortionModel = "plumb_bob" | "rational_polynomial" | "equidistant" | (string & {});
 
 export type CameraInfo = Readonly<{
   width: number;
