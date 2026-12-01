@@ -25,7 +25,13 @@ import {
   transformSettingsNode,
   viewSettingsNode,
 } from "./global";
-import { DEFAULT_IMAGE_CONFIG, imageAnnotationsRootNode, imageModeSettingsNode } from "./imageMode";
+import {
+  DEFAULT_IMAGE_CONFIG,
+  imageAnnotationsRootNode,
+  imageModeSettingsNode,
+  imageOverlayNode,
+  imageOverlaysRootNode,
+} from "./imageMode";
 import {
   customUrdfSettingsNode,
   gridSettingsNode,
@@ -255,5 +261,12 @@ export function imageGuideSettings(): DocumentedNodes {
       ),
     ),
     imageAnnotations: imageAnnotationsRootNode(),
+    imageOverlays: merged(
+      "Image overlays",
+      imageOverlaysRootNode(),
+      ...(["gradient", "colormap"] as const).map((colorMode) =>
+        imageOverlayNode("", { colorMode }, { showColorMode: true }),
+      ),
+    ),
   };
 }

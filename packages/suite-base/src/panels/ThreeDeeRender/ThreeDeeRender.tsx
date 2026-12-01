@@ -1040,6 +1040,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
     schemaSubscriptions,
     topicSubscriptions,
     config.imageMode.annotations,
+    config.imageMode.overlays,
     // Image sampling depends on synchronization
     config.imageMode.synchronize,
     config.scene.syncTimestamps,

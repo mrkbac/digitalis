@@ -24,7 +24,13 @@ const docs: PanelDocs = {
   sections: [
     {
       title: "Tips",
-      items: [["Raw images", "Color mode settings appear for raw and depth images."]],
+      items: [
+        ["Raw images", "Color mode settings appear for raw and depth images."],
+        [
+          "Overlays",
+          "Turn on another image topic under Image overlays to draw it over the image, such as a segmentation mask or depth image.",
+        ],
+      ],
     },
   ],
 };

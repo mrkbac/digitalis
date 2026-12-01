@@ -81,21 +81,28 @@ import { toError } from "@lichtblick/suite-base/util/toError";
 import { ImageModeCamera } from "./ImageModeCamera";
 import { MessageHandler, MessageRenderState } from "./MessageHandler";
 import { ImageAnnotations } from "./annotations/ImageAnnotations";
-import type { AnyRendererSubscription, RendererConfig } from "../../IRenderer";
+import type { AnyRendererSubscription, ImageModeConfig, RendererConfig } from "../../IRenderer";
 import type { Renderer } from "../../Renderer";
-import { PartialMessageEvent, SceneExtension } from "../../SceneExtension";
+import { PartialMessageEvent, SceneExtension, onlyLastByTopicMessage } from "../../SceneExtension";
 import { SettingsTreeEntry } from "../../SettingsManager";
 import {
   IMAGE_DATATYPES as ROS_IMAGE_DATATYPES,
   COMPRESSED_IMAGE_DATATYPES as ROS_COMPRESSED_IMAGE_DATATYPES,
   CameraInfo,
 } from "../../ros";
-import { imageModeSettingsNode } from "../../settingsNodes/imageMode";
+import {
+  DEFAULT_IMAGE_OVERLAY_STYLE,
+  imageModeSettingsNode,
+  imageOverlayNode,
+  imageOverlaysRootNode,
+} from "../../settingsNodes/imageMode";
 import { topicIsConvertibleToSchema } from "../../topicIsConvertibleToSchema";
 import { ICameraHandler } from "../ICameraHandler";
 import { getTopicMatchPrefix, sortPrefixMatchesToFront } from "../Images/topicPrefixMatching";
 
 const log = Logger.getLogger(__filename);
+
+const MISSING_SYNCHRONIZED_OVERLAY = "MISSING_SYNCHRONIZED_OVERLAY";
 
 const tempPanOffset = new THREE.Vector2();
 const tempWheelDelta = new THREE.Vector2();
@@ -116,6 +123,8 @@ export class ImageMode
   readonly #annotations: ImageAnnotations;
 
   protected imageRenderable: ImageRenderable | undefined;
+  /** Image overlays drawn over `imageRenderable`, by topic */
+  readonly #overlays = new Map<string, ImageRenderable>();
   #imageIsCompressedDepth = false;
   #removeImageTimeout: ReturnType<typeof setTimeout> | undefined;
 
@@ -300,7 +309,8 @@ export class ImageMode
   #filterMessageQueue<T>(msgs: MessageEvent<T>[]): MessageEvent<T>[] {
     // only take multiple images in if synchronization is enabled
     if (!this.getImageModeSettings().synchronize) {
-      return msgs.slice(msgs.length - 1);
+      // One queue per schema: the image and its overlays may share it
+      return onlyLastByTopicMessage(msgs);
     }
     return msgs;
   }
@@ -327,7 +337,7 @@ export class ImageMode
     this.renderer.settings.errors.off("remove", this.#handleErrorChange);
     this.renderer.off("topicsChanged", this.#handleTopicsChanged);
     this.#annotations.dispose();
-    this.imageRenderable?.dispose();
+    this.#removeImageRenderable();
     super.dispose();
   }
 
@@ -341,11 +351,18 @@ export class ImageMode
     // means the full GOP batch is already in the queue, so skipRender correctly suppresses every
     // intermediate frame and only the last one triggers a GPU upload.
     this.imageRenderable?.flushPendingDecodes();
+    for (const overlay of this.#overlays.values()) {
+      overlay.flushPendingDecodes();
+    }
     super.startFrame(currentTime, renderFrameId, fixedFrameId);
   }
 
   public override async settleVideoDecodes(): Promise<void> {
-    await this.imageRenderable?.settleVideoDecodes();
+    await Promise.all(
+      [this.imageRenderable, ...this.#overlays.values()].map(
+        async (renderable) => await renderable?.settleVideoDecodes(),
+      ),
+    );
   }
 
   public override removeAllRenderables(): void {
@@ -353,6 +370,9 @@ export class ImageMode
     // ImageRenderable for a short timeout. When a new image message arrives, we cancel the timeout,
     // so the old image will continue displaying until the new one has been decoded.
     this.imageRenderable?.resetVideoForSeek();
+    for (const overlay of this.#overlays.values()) {
+      overlay.resetVideoForSeek();
+    }
     this.#removeImageTimeout ??= setTimeout(() => {
       this.#removeImageTimeout = undefined;
       this.#removeImageRenderable();
@@ -371,6 +391,16 @@ export class ImageMode
     this.imageRenderable?.dispose();
     this.imageRenderable?.removeFromParent();
     this.imageRenderable = undefined;
+    for (const topic of [...this.#overlays.keys()]) {
+      this.#removeOverlay(topic);
+    }
+  }
+
+  #removeOverlay(topic: string): void {
+    const overlay = this.#overlays.get(topic);
+    overlay?.dispose();
+    overlay?.removeFromParent();
+    this.#overlays.delete(topic);
   }
 
   /**
@@ -379,6 +409,11 @@ export class ImageMode
    */
   #handleTopicsChanged = () => {
     this.#annotations.handleTopicsChanged(this.renderer.topics);
+    this.messageHandler.setAvailableOverlayTopics(
+      filterMap(this.renderer.topics ?? [], (topic) =>
+        topicIsConvertibleToSchema(topic, this.supportedImageSchemas) ? topic.name : undefined,
+      ),
+    );
     if (this.getImageModeSettings().imageTopic != undefined) {
       return;
     }
@@ -528,7 +563,89 @@ export class ImageMode
         },
       },
       ...this.#annotations.settingsNodes(),
+      ...this.#overlaySettingsNodes(imageTopics, imageTopicName),
     ];
+  }
+
+  #overlaySettingsNodes(
+    imageTopics: { value: string }[],
+    imageTopicName: string | undefined,
+  ): SettingsTreeEntry[] {
+    const overlays = this.renderer.config.imageMode.overlays as ImageModeConfig["overlays"];
+    const entries: SettingsTreeEntry[] = [
+      { path: ["imageOverlays"], node: imageOverlaysRootNode() },
+    ];
+    for (const { value: topic } of imageTopics) {
+      if (topic === imageTopicName) {
+        continue;
+      }
+      const path = ["imageOverlays", topic];
+      const topicInfo = this.renderer.topicsByName?.get(topic);
+      entries.push({
+        path,
+        node: {
+          ...imageOverlayNode(topic, overlays?.[topic], {
+            showColorMode:
+              topicInfo != undefined &&
+              topicIsConvertibleToSchema(topicInfo, SUPPORTED_RAW_IMAGE_SCHEMAS),
+            error: this.renderer.settings.errors.errors.errorAtPath(path),
+          }),
+          handler: this.handleSettingsAction,
+        },
+      });
+    }
+    return entries;
+  }
+
+  #overlaySettings(topic: string, order: number): ImageRenderableSettings {
+    const settings = (this.renderer.config.imageMode.overlays as ImageModeConfig["overlays"])?.[
+      topic
+    ];
+    const style = { ...DEFAULT_IMAGE_OVERLAY_STYLE, ...settings };
+    return {
+      ...IMAGE_RENDERABLE_DEFAULT_SETTINGS,
+      // Decode options; the style goes under `overlay`
+      colorMode: settings?.colorMode ?? "gradient",
+      gradient: settings?.gradient ?? DEFAULT_IMAGE_CONFIG.gradient,
+      colorMap: settings?.colorMap ?? DEFAULT_IMAGE_CONFIG.colorMap,
+      minValue: settings?.minValue,
+      maxValue: settings?.maxValue,
+      planarProjectionFactor: 1,
+      overlay: {
+        opacity: style.opacity,
+        blendMode: style.blendMode,
+        alphaMode: style.alphaMode,
+        rotation: style.rotation,
+        flipHorizontal: style.flipHorizontal,
+        flipVertical: style.flipVertical,
+        order,
+      },
+    };
+  }
+
+  #handleOverlaySettingsAction(path: readonly string[], value: unknown): void {
+    const [, topic, field] = path;
+    if (topic == undefined || field == undefined) {
+      return;
+    }
+    this.renderer.updateConfig((draft) => {
+      draft.imageMode.overlays ??= {};
+      const settings = (draft.imageMode.overlays[topic] ??= {});
+      (settings as Record<string, unknown>)[field] = value;
+    });
+    const config = this.getImageModeSettings();
+    this.messageHandler.setConfig(config);
+    if (config.overlays?.[topic]?.visible !== true) {
+      this.#removeOverlay(topic);
+      this.renderer.settings.errors.remove(["imageOverlays", topic], MISSING_SYNCHRONIZED_OVERLAY);
+    }
+    const overlay = this.#overlays.get(topic);
+    if (overlay) {
+      overlay.setSettings(this.#overlaySettings(topic, overlay.userData.settings.overlay!.order));
+      overlay.update();
+    }
+    this.renderer.queueAnimationFrame();
+    this.updateSettingsTree();
   }
 
   public override handleSettingsAction = (action: SettingsTreeAction): void => {
@@ -540,6 +657,10 @@ export class ImageMode
     const category = path[0]!;
     const value = action.payload.value;
 
+    if (category === "imageOverlays") {
+      this.#handleOverlaySettingsAction(path, value);
+      return;
+    }
     if (category !== "imageMode") {
       return;
     }
@@ -643,7 +764,8 @@ export class ImageMode
   };
 
   protected imageShouldSubscribe = (topic: string): boolean => {
-    return this.getImageModeSettings().imageTopic === topic;
+    const { imageTopic, overlays } = this.renderer.config.imageMode;
+    return imageTopic === topic || overlays?.[topic]?.visible === true;
   };
 
   #updateFromMessageState = (
@@ -655,6 +777,17 @@ export class ImageMode
     }
     if (newState.image != undefined && newState.image.message !== oldState?.image?.message) {
       this.#handleImageChange(newState.image, newState.image.message);
+    }
+    for (const [topic, messageEvent] of newState.overlaysByTopic ?? []) {
+      this.#handleOverlayChange(topic, messageEvent.message);
+      this.renderer.settings.errors.remove(["imageOverlays", topic], MISSING_SYNCHRONIZED_OVERLAY);
+    }
+    for (const topic of newState.missingOverlayTopics ?? []) {
+      this.renderer.settings.errors.add(
+        ["imageOverlays", topic],
+        MISSING_SYNCHRONIZED_OVERLAY,
+        "Waiting for an overlay message with a timestamp matching the image. Turn off “Sync annotations” to draw the latest overlay.",
+      );
     }
     if (newState.cameraInfo != undefined && newState.cameraInfo !== oldState?.cameraInfo) {
       this.#handleCameraInfoChange(newState.cameraInfo);
@@ -700,6 +833,43 @@ export class ImageMode
       }
     });
   };
+
+  #handleOverlayChange(topic: string, image: AnyImage): void {
+    let overlay = this.#overlays.get(topic);
+    if (overlay?.userData.image === image) {
+      return;
+    }
+    if (!overlay) {
+      // Stacked in the order the overlays were added to the layout
+      const order = Object.keys(this.renderer.config.imageMode.overlays ?? {}).indexOf(topic);
+      overlay = this.initRenderable(topic, {
+        receiveTime: 0n,
+        messageTime: 0n,
+        firstMessageTime: undefined,
+        frameId: "",
+        pose: makePose(),
+        settingsPath: ["imageOverlays", topic],
+        topic,
+        settings: this.#overlaySettings(topic, order),
+        cameraInfo: undefined,
+        cameraModel: undefined,
+        image: undefined,
+        texture: undefined,
+        material: undefined,
+        geometry: undefined,
+        mesh: undefined,
+      });
+      overlay.setRenderBehindScene();
+      overlay.visible = true;
+      this.add(overlay);
+      this.#overlays.set(topic, overlay);
+    }
+    if (this.#cameraModel) {
+      overlay.userData.cameraInfo = this.#cameraModel.info;
+      overlay.setCameraModel(this.#cameraModel.model);
+    }
+    overlay.setImage(image);
+  }
 
   /** Creates a fallback camera model based off of the renderable with a decoded image and updates the camera.
    * Will no-op if there is not a decodedImage on the renderable.
@@ -853,11 +1023,12 @@ export class ImageMode
     if (this.#cameraModel?.model) {
       this.#camera.updateCamera(this.#cameraModel.model);
       this.#updateAnnotationsScale();
-      const imageRenderable = this.imageRenderable;
-      if (imageRenderable) {
-        imageRenderable.userData.cameraInfo = this.#cameraModel.info;
-        imageRenderable.setCameraModel(this.#cameraModel.model);
-        imageRenderable.update();
+      for (const renderable of [this.imageRenderable, ...this.#overlays.values()]) {
+        if (renderable) {
+          renderable.userData.cameraInfo = this.#cameraModel.info;
+          renderable.setCameraModel(this.#cameraModel.model);
+          renderable.update();
+        }
       }
     }
   }

@@ -70,17 +70,22 @@ type NormalizedAnnotations = {
 type SynchronizationItem = {
   image?: Readonly<MessageEvent<AnyImage>>;
   annotationsByTopic: Map<string, NormalizedAnnotations>;
+  overlaysByTopic?: Map<string, MessageEvent<AnyImage>>;
 };
 
 type Config = Pick<
   ImageModeConfig,
-  "synchronize" | "annotations" | "calibrationTopic" | "imageTopic"
+  "synchronize" | "annotations" | "overlays" | "calibrationTopic" | "imageTopic"
 >;
 
 type MessageHandlerState = {
   image?: MessageEvent<AnyImage>;
   cameraInfo?: CameraInfo;
   annotationsByTopic: Map<string, NormalizedAnnotations>;
+  /** Image overlays, by topic */
+  overlaysByTopic?: Map<string, MessageEvent<AnyImage>>;
+  /** Overlay topics without a message at the newest image's stamp */
+  missingOverlayTopics?: string[];
 
   /** Topics that were present in a potential synchronized set */
   presentAnnotationTopics?: string[];
@@ -182,6 +187,7 @@ export class MessageHandler {
    * with no indication to the user that the annotation is not available.
    */
   #availableAnnotationTopics: Set<string>;
+  #availableOverlayTopics = new Set<string>();
 
   /**
    *
@@ -232,7 +238,14 @@ export class MessageHandler {
       message: image,
     };
 
-    this.#lastReceivedMessages.image = normalizedImageMessage;
+    if (this.#isOverlay(message.topic)) {
+      (this.#lastReceivedMessages.overlaysByTopic ??= new Map()).set(
+        message.topic,
+        normalizedImageMessage,
+      );
+    } else {
+      this.#lastReceivedMessages.image = normalizedImageMessage;
+    }
     if (this.#config.synchronize !== true) {
       this.#emitState();
       return;
@@ -242,15 +255,25 @@ export class MessageHandler {
     this.#emitState();
   }
 
+  #isOverlay(topic: string): boolean {
+    return topic !== this.#config.imageTopic && this.#config.overlays?.[topic]?.visible === true;
+  }
+
   #addImageToTree(normalizedImageMessage: MessageEvent<AnyImage>) {
     const image = normalizedImageMessage.message;
     const stamp = getTimestampFromImage(image);
-    const item = this.#tree.get(stamp);
-    if (item) {
+    let item = this.#tree.get(stamp);
+    if (!item) {
+      item = { annotationsByTopic: new Map() };
+      this.#tree.set(stamp, item);
+    }
+    if (this.#isOverlay(normalizedImageMessage.topic)) {
+      item.overlaysByTopic ??= new Map();
+      this.#treeBytes -= imageBytes(item.overlaysByTopic.get(normalizedImageMessage.topic));
+      item.overlaysByTopic.set(normalizedImageMessage.topic, normalizedImageMessage);
+    } else {
       this.#treeBytes -= imageBytes(item.image);
       item.image = normalizedImageMessage;
-    } else {
-      this.#tree.set(stamp, { image: normalizedImageMessage, annotationsByTopic: new Map() });
     }
     this.#treeBytes += imageBytes(normalizedImageMessage);
     this.#touched.push(stamp);
@@ -282,6 +305,9 @@ export class MessageHandler {
   #shiftSyncItem(): void {
     const item = this.#tree.shift()?.[1];
     this.#treeBytes -= imageBytes(item?.image);
+    for (const overlay of item?.overlaysByTopic?.values() ?? []) {
+      this.#treeBytes -= imageBytes(overlay);
+    }
     for (const annotations of item?.annotationsByTopic.values() ?? []) {
       this.#releaseAnnotations(annotations);
     }
@@ -370,6 +396,11 @@ export class MessageHandler {
       if (newConfig.synchronize && this.#lastReceivedMessages.image != undefined) {
         this.#addImageToTree(this.#lastReceivedMessages.image);
       }
+      if (newConfig.synchronize) {
+        for (const overlay of this.#lastReceivedMessages.overlaysByTopic?.values() ?? []) {
+          this.#addImageToTree(overlay);
+        }
+      }
 
       changed = true;
     }
@@ -418,6 +449,26 @@ export class MessageHandler {
       }
     }
 
+    if (newConfig.overlays !== this.#config.overlays) {
+      const hidden = (topic: string) =>
+        newConfig.overlays?.[topic]?.visible !== true || topic === newConfig.imageTopic;
+      for (const topic of this.#lastReceivedMessages.overlaysByTopic?.keys() ?? []) {
+        if (hidden(topic)) {
+          this.#lastReceivedMessages.overlaysByTopic!.delete(topic);
+          changed = true;
+        }
+      }
+      for (const { overlaysByTopic } of this.#tree.values()) {
+        for (const [topic, overlay] of overlaysByTopic ?? []) {
+          if (hidden(topic)) {
+            this.#treeBytes -= imageBytes(overlay);
+            overlaysByTopic!.delete(topic);
+            changed = true;
+          }
+        }
+      }
+    }
+
     this.#config = newConfig;
 
     if (changed) {
@@ -427,6 +478,16 @@ export class MessageHandler {
 
   public setAvailableAnnotationTopics(topicNames: string[]): void {
     this.#availableAnnotationTopics = new Set(topicNames);
+    this.#rescan = true;
+    this.#emitState();
+  }
+
+  public setAvailableOverlayTopics(topicNames: string[]): void {
+    const previous = this.#availableOverlayTopics;
+    if (topicNames.length === previous.size && topicNames.every((name) => previous.has(name))) {
+      return;
+    }
+    this.#availableOverlayTopics = new Set(topicNames);
     this.#rescan = true;
     this.#emitState();
   }
@@ -484,7 +545,8 @@ export class MessageHandler {
     );
 
     const waitingForSync =
-      !!state.missingAnnotationTopics && state.missingAnnotationTopics.length > 0;
+      (state.missingAnnotationTopics?.length ?? 0) > 0 ||
+      (state.missingOverlayTopics?.length ?? 0) > 0;
     this.#hud.displayIfTrue(
       waitingForSync && calibrationRequired,
       WAITING_FOR_SYNC_NOTICE_HUD_ITEM,
@@ -499,18 +561,23 @@ export class MessageHandler {
 
   #getRenderState(): Readonly<Partial<MessageHandlerState>> {
     if (this.#config.synchronize === true) {
-      const result = this.#findSynchronizedSetAndRemoveOlderItems(this.#visibleAnnotations());
+      const result = this.#findSynchronizedSetAndRemoveOlderItems(
+        this.#visibleAnnotations(),
+        this.#visibleOverlays(),
+      );
       if (result.found) {
         return {
           cameraInfo: this.#lastReceivedMessages.cameraInfo,
           image: result.messages.image,
           annotationsByTopic: result.messages.annotationsByTopic,
+          overlaysByTopic: result.messages.overlaysByTopic,
         };
       }
       return {
         cameraInfo: this.#lastReceivedMessages.cameraInfo,
         presentAnnotationTopics: result.presentAnnotationTopics,
         missingAnnotationTopics: result.missingAnnotationTopics,
+        missingOverlayTopics: result.missingOverlayTopics,
         // No image buffered (the camera stopped) while annotations are: the last match expired
         waitingForImage: result.missingAnnotationTopics == undefined && this.#tree.size > 0,
       };
@@ -522,10 +589,15 @@ export class MessageHandler {
    * Finds the newest entry with an image and every visible annotation topic, and removes all older
    * entries. Without one, reports which topics the newest image is missing.
    */
-  #findSynchronizedSetAndRemoveOlderItems(visibleAnnotations: Set<string>): SynchronizationResult {
+  #findSynchronizedSetAndRemoveOlderItems(
+    visibleAnnotations: Set<string>,
+    overlays: string[],
+  ): SynchronizationResult {
     const visible = [...visibleAnnotations];
     const complete = (item: SynchronizationItem | undefined): item is SynchronizationItem =>
-      item?.image != undefined && visible.every((topic) => item.annotationsByTopic.has(topic));
+      item?.image != undefined &&
+      visible.every((topic) => item.annotationsByTopic.has(topic)) &&
+      overlays.every((topic) => item.overlaysByTopic?.has(topic) === true);
 
     // Completed in this render: kept through this render's eviction
     let newMatch: Time | undefined;
@@ -575,8 +647,11 @@ export class MessageHandler {
     this.#match = undefined;
 
     for (let entry = this.#tree.maxEntry(); entry; entry = this.#tree.findLessThan(entry[0])) {
-      const { image, annotationsByTopic } = entry[1];
+      const { image, annotationsByTopic, overlaysByTopic } = entry[1];
       if (image) {
+        const missingOverlayTopics = overlays.filter(
+          (topic) => overlaysByTopic?.has(topic) !== true,
+        );
         const presentAnnotationTopics: string[] = [];
         const missingAnnotationTopics: string[] = [];
         for (const topic of visible) {
@@ -584,10 +659,25 @@ export class MessageHandler {
             topic,
           );
         }
-        return { found: false, presentAnnotationTopics, missingAnnotationTopics };
+        return {
+          found: false,
+          presentAnnotationTopics,
+          missingAnnotationTopics,
+          missingOverlayTopics,
+        };
       }
     }
     return { found: false, presentAnnotationTopics: undefined, missingAnnotationTopics: undefined };
+  }
+
+  #visibleOverlays(): string[] {
+    return Object.entries(this.#config.overlays ?? {}).flatMap(([topic, settings]) =>
+      settings?.visible === true &&
+      topic !== this.#config.imageTopic &&
+      this.#availableOverlayTopics.has(topic)
+        ? [topic]
+        : [],
+    );
   }
 
   #visibleAnnotations(): Set<string> {
@@ -618,6 +708,7 @@ type SynchronizationResult =
        * images were received at all.
        */
       missingAnnotationTopics: string[] | undefined;
+      missingOverlayTopics?: string[];
     };
 
 function imageBytes(image: Readonly<MessageEvent<AnyImage>> | undefined): number {
