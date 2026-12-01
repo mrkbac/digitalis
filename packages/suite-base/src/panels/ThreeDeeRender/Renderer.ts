@@ -2527,7 +2527,7 @@ function baseSettingsTree(interfaceMode: InterfaceMode): DocumentedNodes {
   const keys: string[] = [];
   keys.push(interfaceMode === "image" ? "imageMode" : "general", "scene");
   if (interfaceMode === "image") {
-    keys.push("imageAnnotations");
+    keys.push("imageAnnotations", "imageOverlays");
   }
   if (interfaceMode === "3d") {
     keys.push("cameraState");

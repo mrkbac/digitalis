@@ -464,6 +464,23 @@ describe("decodeRawImage", () => {
     expect(Array.from(output)).toEqual([45, 29, 58, 255]);
   });
 
+  it("maps 32FC1 values through the color map and value range", () => {
+    const mockImage = createMockROSImage({
+      encoding: "32FC1",
+      width: 2,
+      height: 1,
+      step: 8,
+      data: new Uint8Array(new Float32Array([0, 5]).buffer),
+    });
+    const output = new Uint8ClampedArray(2 * 4);
+    decodeRawImage(mockImage, { colorMode: "colormap", colorMap: "turbo", maxValue: 10 }, output);
+    expect(Array.from(output.subarray(0, 4))).toEqual([45, 29, 58, 255]);
+
+    // The default gradient keeps 0..1 as black..white
+    decodeRawImage(mockImage, {}, output);
+    expect(Array.from(output)).toEqual([0, 0, 0, 255, 255, 255, 255, 255]);
+  });
+
   it("keeps plain grayscale for mono8 with default settings", () => {
     const mockImage = createMockROSImage({
       encoding: "mono8",

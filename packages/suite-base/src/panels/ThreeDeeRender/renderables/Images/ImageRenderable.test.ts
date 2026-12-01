@@ -16,6 +16,7 @@ import {
   ImageRenderable,
   IMAGE_RENDERABLE_DEFAULT_SETTINGS,
   ImageUserData,
+  overlayUvTransform,
 } from "./ImageRenderable";
 import { CompressedVideo } from "./ImageTypes";
 
@@ -1244,5 +1245,25 @@ describe("ImageRenderable error handling", () => {
     expect(decode).toHaveBeenNthCalledWith(3, expect.any(Uint8Array), 83333, "key");
     expect(resetForSeek).toHaveBeenCalledTimes(2); // Error handler + codec reinit
     expect(init).toHaveBeenCalledTimes(2); // Prime init + reinit after error recovery
+  });
+});
+
+describe("overlayUvTransform", () => {
+  const apply = (style: Parameters<typeof overlayUvTransform>[1], x: number, y: number) => {
+    const v = new THREE.Vector3(x, y, 1).applyMatrix3(
+      overlayUvTransform(new THREE.Matrix3(), style),
+    );
+    return [Math.round(v.x * 100) / 100, Math.round(v.y * 100) / 100];
+  };
+  const none = { rotation: 0, flipHorizontal: false, flipVertical: false } as const;
+
+  it("maps displayed uv to texture uv", () => {
+    expect(apply(none, 0.25, 0.75)).toEqual([0.25, 0.75]);
+    expect(apply({ ...none, flipHorizontal: true }, 0.25, 0.75)).toEqual([0.75, 0.75]);
+    expect(apply({ ...none, flipVertical: true }, 0.25, 0.75)).toEqual([0.25, 0.25]);
+    expect(apply({ ...none, rotation: 180 }, 0.25, 0.75)).toEqual([0.75, 0.25]);
+    // Rotated 90° clockwise: the texture's top-left corner shows at the top right
+    expect(apply({ ...none, rotation: 90 }, 1, 0)).toEqual([0, 0]);
+    expect(apply({ ...none, rotation: 270 }, 0, 1)).toEqual([0, 0]);
   });
 });

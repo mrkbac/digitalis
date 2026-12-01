@@ -65,6 +65,25 @@ export type ImageAnnotationSettings = {
   visible: boolean;
 };
 
+export type ImageOverlayBlendMode = "normal" | "multiply" | "screen" | "additive";
+
+/** How an image overlay looks over the image it is drawn on */
+export type ImageOverlayStyle = {
+  /** 0 to 1 */
+  opacity: number;
+  blendMode: ImageOverlayBlendMode;
+  /** "white": white pixels are transparent (masks on a white background); "alpha": the image's alpha */
+  alphaMode: "alpha" | "white";
+  rotation: 0 | 90 | 180 | 270;
+  flipHorizontal: boolean;
+  flipVertical: boolean;
+};
+
+export type ImageOverlaySettings = Partial<ColorModeSettings> &
+  ImageOverlayStyle & {
+    visible: boolean;
+  };
+
 /** Arguments that can be passed to the renderer for local testing */
 export type TestOptions = {
   /** Override default downloading behavior, used for Storybook */
@@ -80,6 +99,8 @@ export type ImageModeConfig = Partial<ColorModeSettings> & {
   calibrationTopic?: string;
   /** Annotation topicName -> settings, analogous to {@link RendererConfig.topics} */
   annotations?: Record<string, Partial<ImageAnnotationSettings> | undefined>;
+  /** Image topics drawn over the image, topicName -> settings */
+  overlays?: Record<string, Partial<ImageOverlaySettings> | undefined>;
   synchronize?: boolean;
   /** Rotation */
   rotation?: 0 | 90 | 180 | 270;

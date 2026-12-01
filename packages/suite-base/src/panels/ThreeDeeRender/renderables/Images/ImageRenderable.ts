@@ -13,12 +13,14 @@ import {
   clamp,
   length,
   min,
+  mix,
   positionGeometry,
   select,
   sRGBTransferEOTF,
   texture as textureNode,
   uniform,
   uv,
+  vec3,
   vec4,
 } from "three/tsl";
 import * as THREE from "three/webgpu";
@@ -33,6 +35,7 @@ import {
 } from "@lichtblick/den/video";
 import Logger from "@lichtblick/log";
 import { ICameraModel } from "@lichtblick/suite";
+import type { ImageOverlayStyle } from "@lichtblick/suite-base/panels/ThreeDeeRender/IRenderer";
 import { BaseUserData, Renderable } from "@lichtblick/suite-base/panels/ThreeDeeRender/Renderable";
 import type { Renderer } from "@lichtblick/suite-base/panels/ThreeDeeRender/Renderer";
 import { stringToRgba } from "@lichtblick/suite-base/panels/ThreeDeeRender/color";
@@ -100,6 +103,11 @@ export interface ImageRenderableSettings extends Partial<ColorModeSettings> {
   depthScale?: number;
   /** Depth mode: image topic that colors the points */
   rgbTopic?: string;
+  /**
+   * Drawn over another image with this style, on that image's geometry (its camera model); `order`
+   * stacks overlays. Fixed for the renderable's lifetime: set it before the first update.
+   */
+  overlay?: ImageOverlayStyle & { order: number };
 }
 
 export const IMAGE_RENDERABLE_DEFAULT_SETTINGS: ImageRenderableSettings = {
@@ -207,6 +215,13 @@ export class ImageRenderable extends Renderable<ImageUserData> {
     /** Plane mode: camera frame -> projection frame */
     camToPlane: uniform(new THREE.Matrix4()),
     maxDistance: uniform(1),
+    /** Overlay: displayed uv -> texture uv (rotation and flips) */
+    uvTransform: uniform(new THREE.Matrix3()),
+    opacity: uniform(1),
+    /** Overlay: 1 makes white pixels transparent */
+    whiteTransparent: uniform(0),
+    /** Overlay: 0 normal, 1 multiply, 2 screen or additive (premultiplied) */
+    blendMode: uniform(0),
   };
 
   #isUpdating = false;
@@ -366,7 +381,8 @@ export class ImageRenderable extends Renderable<ImageUserData> {
     if (
       newSettings.color !== prevSettings.color ||
       prevSettings.brightness !== newSettings.brightness ||
-      prevSettings.contrast !== newSettings.contrast
+      prevSettings.contrast !== newSettings.contrast ||
+      !_.isEqual(prevSettings.overlay, newSettings.overlay)
     ) {
       this.#materialNeedsUpdate = true;
     }
@@ -1154,6 +1170,12 @@ export class ImageRenderable extends Renderable<ImageUserData> {
     uniforms.contrast.value = clampContrast(contrast);
     material.opacity = tempColor.a;
 
+    const overlay = this.userData.settings.overlay;
+    if (overlay) {
+      this.#updateOverlayMaterial(material, overlay);
+      return;
+    }
+
     const transparent = tempColor.a < 1;
     const depthWrite = !transparent && !this.#renderBehindScene;
     const depthTest = !this.#renderBehindScene;
@@ -1169,6 +1191,30 @@ export class ImageRenderable extends Renderable<ImageUserData> {
     }
   }
 
+  #updateOverlayMaterial(material: THREE.Material, overlay: ImageOverlayStyle): void {
+    const u = this.#uniforms;
+    overlayUvTransform(u.uvTransform.value, overlay);
+    u.opacity.value = THREE.MathUtils.clamp(overlay.opacity, 0, 1);
+    u.whiteTransparent.value = overlay.alphaMode === "white" ? 1 : 0;
+    u.blendMode.value =
+      overlay.blendMode === "normal" ? 0 : overlay.blendMode === "multiply" ? 1 : 2;
+    const [src, dst] = OVERLAY_BLEND_FACTORS[overlay.blendMode];
+    if (material.blendSrc !== src || material.blendDst !== dst || !material.transparent) {
+      // Keep the canvas alpha: the image under the overlay is opaque
+      Object.assign(material, {
+        transparent: true,
+        depthWrite: false,
+        depthTest: false,
+        blending: THREE.CustomBlending,
+        blendSrc: src,
+        blendDst: dst,
+        blendSrcAlpha: THREE.ZeroFactor,
+        blendDstAlpha: THREE.OneFactor,
+        needsUpdate: true,
+      });
+    }
+  }
+
   /**
    * Brightness, contrast and tint apply to the image's sRGB values (as the user sees them), then the
    * result is decoded to linear for the renderer's output conversion.
@@ -1179,9 +1225,27 @@ export class ImageRenderable extends Renderable<ImageUserData> {
       name: `${this.userData.topic}:Material`,
       side: THREE.DoubleSide,
     });
-    const texel = u.map.sample(uv());
-    const rgb = texel.rgb.add(u.brightness).sub(0.5).mul(u.contrast).add(0.5).mul(u.color);
-    material.colorNode = vec4(sRGBTransferEOTF(clamp(rgb, 0, 1)) as THREE.Node<"vec3">, texel.a);
+    const overlay = this.userData.settings.overlay != undefined;
+    const texel = u.map.sample(overlay ? u.uvTransform.mul(vec3(uv(), 1)).xy : uv());
+    const rgb = clamp(
+      texel.rgb.add(u.brightness).sub(0.5).mul(u.contrast).add(0.5).mul(u.color),
+      0,
+      1,
+    );
+    const linear = sRGBTransferEOTF(rgb) as THREE.Node<"vec3">;
+    if (overlay) {
+      // Blending is set up by #updateOverlayMaterial for each mode
+      const white = min(rgb.r, min(rgb.g, rgb.b));
+      const alpha = texel.a.mul(u.opacity).mul(mix(1, white.oneMinus(), u.whiteTransparent));
+      const color = select(
+        u.blendMode.equal(0),
+        linear,
+        select(u.blendMode.equal(1), mix(vec3(1), linear, alpha), linear.mul(alpha)),
+      );
+      material.colorNode = vec4(color, alpha);
+    } else {
+      material.colorNode = vec4(linear, texel.a);
+    }
     if (this.userData.settings.renderMode === "plane") {
       // positionGeometry is the pixel's ray in the camera frame, scaled to z = 1; extend it to the
       // projection plane, or to maxDistance
@@ -1217,7 +1281,9 @@ export class ImageRenderable extends Renderable<ImageUserData> {
       return;
     }
 
-    this.userData.mesh.renderOrder = -1 * Number.MAX_SAFE_INTEGER;
+    // Overlays are drawn after the image, in order, and before annotations
+    this.userData.mesh.renderOrder =
+      -1 * Number.MAX_SAFE_INTEGER + 1 + (this.userData.settings.overlay?.order ?? -1);
   }
 
   protected addError(key: string, message: string): void {
@@ -1238,6 +1304,40 @@ export class ImageRenderable extends Renderable<ImageUserData> {
 let tempColor = { r: 0, g: 0, b: 0, a: 0 };
 
 const COLOR_IMAGE_ERR_KEY = "DepthColorImage";
+
+/** [src, dst] color factors; the shader outputs the overlay color premultiplied for all but normal */
+const OVERLAY_BLEND_FACTORS: Record<ImageOverlayStyle["blendMode"], [number, number]> = {
+  normal: [THREE.SrcAlphaFactor, THREE.OneMinusSrcAlphaFactor],
+  // shader: mix(1, color, alpha), so transparent parts leave the image unchanged
+  multiply: [THREE.ZeroFactor, THREE.SrcColorFactor],
+  screen: [THREE.OneFactor, THREE.OneMinusSrcColorFactor],
+  additive: [THREE.OneFactor, THREE.OneFactor],
+};
+
+/**
+ * Maps a displayed uv to the overlay texture's uv, so the overlay shows rotated clockwise by
+ * `rotation` and then mirrored. uv rows run top-down, as on screen.
+ */
+export function overlayUvTransform(
+  out: THREE.Matrix3,
+  {
+    rotation,
+    flipHorizontal,
+    flipVertical,
+  }: Pick<ImageOverlayStyle, "rotation" | "flipHorizontal" | "flipVertical">,
+): THREE.Matrix3 {
+  const angle = (rotation / 180) * Math.PI;
+  const cos = Math.round(Math.cos(angle));
+  const sin = Math.round(Math.sin(angle));
+  const fx = flipHorizontal ? -1 : 1;
+  const fy = flipVertical ? -1 : 1;
+  // texture = R(-angle) * flip * (displayed - 0.5) + 0.5
+  const a = cos * fx;
+  const b = sin * fy;
+  const c = -sin * fx;
+  const d = cos * fy;
+  return out.set(a, b, 0.5 - 0.5 * (a + b), c, d, 0.5 - 0.5 * (c + d), 0, 0, 1);
+}
 // Rays scaled to z = 1; the plane vertex shader extends them to the plane
 const PLANE_RAYS = { distance: 1, planarProjectionFactor: 1 };
 

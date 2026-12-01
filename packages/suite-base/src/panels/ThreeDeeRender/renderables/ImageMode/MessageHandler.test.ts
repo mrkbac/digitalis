@@ -1252,3 +1252,77 @@ function createCircleAnnotations(atTimes: bigint[]): ImageAnnotations {
     texts: [] as TextAnnotation[],
   };
 }
+
+describe("MessageHandler: image overlays", () => {
+  const overlays = { mask: { visible: true }, depth: { visible: true } };
+
+  it("keeps the latest overlay per topic without synchronization", () => {
+    const hud = new HUDItemManager(() => {});
+    const messageHandler = new MessageHandler(
+      { synchronize: false, imageTopic: "image", overlays },
+      hud,
+    );
+    messageHandler.handleRawImage(wrapInMessageEvent<RawImage>("image", "foxglove.RawImage", 0n));
+    messageHandler.handleRawImage(wrapInMessageEvent<RawImage>("mask", "foxglove.RawImage", 1n));
+
+    const state = messageHandler.getRenderStateAndUpdateHUD();
+    expect(state.image?.topic).toBe("image");
+    expect([...(state.overlaysByTopic?.keys() ?? [])]).toEqual(["mask"]);
+
+    // Hiding the overlay drops it
+    messageHandler.setConfig({
+      synchronize: false,
+      imageTopic: "image",
+      overlays: { mask: { visible: false } },
+    });
+    expect(messageHandler.getRenderStateAndUpdateHUD().overlaysByTopic?.size).toBe(0);
+  });
+
+  it("only shows an image when every visible overlay has its timestamp", () => {
+    const hud = new HUDItemManager(() => {});
+    const messageHandler = new MessageHandler(
+      { synchronize: true, imageTopic: "image", overlays },
+      hud,
+    );
+    messageHandler.setAvailableOverlayTopics(["image", "mask", "depth"]);
+    const image = (topic: string, stamp: bigint) =>
+      wrapInMessageEvent<RawImage>(topic, "foxglove.RawImage", stamp, {
+        timestamp: fromNanoSec(stamp),
+        data: new Uint8Array(4),
+      });
+
+    messageHandler.handleRawImage(image("image", 10n));
+    messageHandler.handleRawImage(image("mask", 10n));
+    let state = messageHandler.getRenderStateAndUpdateHUD();
+    expect(state.image).toBeUndefined();
+    expect(state.missingOverlayTopics).toEqual(["depth"]);
+    expect(hud.getHUDItems()).toContainEqual(WAITING_FOR_SYNC_EMPTY_HUD_ITEM);
+
+    // A depth image for another stamp doesn't complete the set
+    messageHandler.handleRawImage(image("depth", 20n));
+    expect(messageHandler.getRenderStateAndUpdateHUD().image).toBeUndefined();
+
+    messageHandler.handleRawImage(image("depth", 10n));
+    state = messageHandler.getRenderStateAndUpdateHUD();
+    expect(state.image?.topic).toBe("image");
+    expect([...(state.overlaysByTopic?.keys() ?? [])].sort()).toEqual(["depth", "mask"]);
+  });
+
+  it("does not wait for overlay topics the source doesn't have", () => {
+    const hud = new HUDItemManager(() => {});
+    const messageHandler = new MessageHandler(
+      { synchronize: true, imageTopic: "image", overlays },
+      hud,
+    );
+    messageHandler.setAvailableOverlayTopics(["image", "mask"]);
+    for (const topic of ["image", "mask"]) {
+      messageHandler.handleRawImage(
+        wrapInMessageEvent<RawImage>(topic, "foxglove.RawImage", 5n, {
+          timestamp: fromNanoSec(5n),
+          data: new Uint8Array(4),
+        }),
+      );
+    }
+    expect(messageHandler.getRenderStateAndUpdateHUD().image?.topic).toBe("image");
+  });
+});

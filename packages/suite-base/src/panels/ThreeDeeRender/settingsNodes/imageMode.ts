@@ -12,7 +12,7 @@ import type {
 } from "@lichtblick/suite-base/panels/shared/documentedSettings";
 
 import { colorModeSettingsFields, type ColorModeSettings } from "./colorMode";
-import type { ImageModeConfig } from "../IRenderer";
+import type { ImageModeConfig, ImageOverlaySettings, ImageOverlayStyle } from "../IRenderer";
 
 export const MIN_BRIGHTNESS = 0;
 export const MAX_BRIGHTNESS = 100;
@@ -41,6 +41,22 @@ export const DEFAULT_IMAGE_CONFIG = {
   contrast: INITIAL_CONTRAST,
   ...IMAGE_DEFAULT_COLOR_MODE_SETTINGS,
 };
+
+export const DEFAULT_IMAGE_OVERLAY_STYLE: ImageOverlayStyle = {
+  opacity: 0.5,
+  blendMode: "normal",
+  alphaMode: "alpha",
+  rotation: 0,
+  flipHorizontal: false,
+  flipVertical: false,
+};
+
+const ROTATION_OPTIONS = [
+  { label: "0°", value: 0 },
+  { label: "90°", value: 90 },
+  { label: "180°", value: 180 },
+  { label: "270°", value: 270 },
+];
 
 type TopicOption = { label: string; value: string | undefined };
 
@@ -102,12 +118,7 @@ export function imageModeSettingsNode(
       label: "Rotation",
       help: "Rotates the image in 90° steps.",
       value: settings.rotation,
-      options: [
-        { label: "0°", value: 0 },
-        { label: "90°", value: 90 },
-        { label: "180°", value: 180 },
-        { label: "270°", value: 270 },
-      ],
+      options: ROTATION_OPTIONS,
     },
     brightness: {
       input: "slider",
@@ -156,5 +167,97 @@ export function imageAnnotationsRootNode(): DocumentedNode {
     enableVisibilityFilter: true,
     enableTopicNameTree: true,
     defaultExpansionState: "expanded",
+  };
+}
+
+export function imageOverlaysRootNode(): DocumentedNode {
+  return {
+    label: "Image overlays",
+    help: "Other image topics drawn over the image, such as segmentation masks or depth. With “Sync annotations” on, an overlay is only drawn when its timestamp matches the image.",
+    enableVisibilityFilter: true,
+    defaultExpansionState: "expanded",
+  };
+}
+
+/** One overlay topic; `showColorMode`: the topic is raw, so color mode settings apply */
+export function imageOverlayNode(
+  topic: string,
+  settings: Partial<ImageOverlaySettings> | undefined,
+  { showColorMode, error }: { showColorMode: boolean; error?: string },
+): DocumentedNode {
+  const style = { ...DEFAULT_IMAGE_OVERLAY_STYLE, ...settings };
+  const fields: DocumentedFields = {
+    opacity: {
+      input: "slider",
+      label: "Opacity",
+      help: "How strongly the overlay covers the image.",
+      min: 0,
+      max: 1,
+      step: 0.05,
+      value: style.opacity,
+    },
+    blendMode: {
+      input: "select",
+      label: "Blend mode",
+      help: "Normal paints over the image; multiply darkens it; screen and additive lighten it.",
+      value: style.blendMode,
+      options: [
+        { label: "Normal", value: "normal" },
+        { label: "Multiply", value: "multiply" },
+        { label: "Screen", value: "screen" },
+        { label: "Additive", value: "additive" },
+      ],
+    },
+    alphaMode: {
+      input: "select",
+      label: "Transparency",
+      help: "Use the overlay's alpha channel, or make its white pixels transparent.",
+      value: style.alphaMode,
+      options: [
+        { label: "Alpha channel", value: "alpha" },
+        { label: "White is transparent", value: "white" },
+      ],
+    },
+    rotation: {
+      input: "toggle",
+      label: "Rotation",
+      help: "Rotates the overlay on the image in 90° steps.",
+      value: style.rotation,
+      options: ROTATION_OPTIONS,
+    },
+    flipHorizontal: {
+      input: "boolean",
+      label: "Flip horizontal",
+      help: "Mirrors the overlay left to right.",
+      value: style.flipHorizontal,
+    },
+    flipVertical: {
+      input: "boolean",
+      label: "Flip vertical",
+      help: "Mirrors the overlay top to bottom.",
+      value: style.flipVertical,
+    },
+  };
+  if (showColorMode) {
+    Object.assign(
+      fields,
+      colorModeSettingsFields({
+        config: { colorMode: "gradient", ...settings },
+        defaults: { gradient: DEFAULT_IMAGE_CONFIG.gradient },
+        modifiers: {
+          supportsPackedRgbModes: false,
+          supportsRgbaFieldsMode: false,
+          hideFlatColor: true,
+          hideExplicitAlpha: true,
+        },
+      }),
+    );
+  }
+  return {
+    label: topic,
+    visible: settings?.visible ?? false,
+    defaultExpansionState: "collapsed",
+    error,
+    fields,
   };
 }
