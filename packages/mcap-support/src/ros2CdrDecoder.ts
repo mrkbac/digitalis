@@ -10,7 +10,8 @@ import { Code, CodeBuilder, int, ident, js, Locals, Unsupported } from "./codege
  * ROS 2 CDR decoder that compiles one JavaScript function per schema instead of walking the
  * message definition for every message like `MessageReader` does. Output matches `MessageReader`
  * exactly (same objects, key order, typed-array types and buffer aliasing, `{ sec, nanosec }`
- * times, and it throws where `MessageReader` throws).
+ * times, and it throws where `MessageReader` throws). It also throws where a field runs past the
+ * end of the message, where `MessageReader` reads on into the rest of the buffer.
  *
  * The generated code inlines nested types into one function, keeps the read offset in a local,
  * and skips alignment math wherever the alignment is already known at compile time.
@@ -104,12 +105,11 @@ const stringCache: (string | undefined)[] = new Array(STRING_CACHE_SIZE).fill(un
 
 /**
  * Same result as `CdrReader.string()` for a string of `count` bytes (without the terminator) at
- * offset `start` of the message `bytes`.
+ * offset `start` of the message `bytes`. Callers check that the string lies inside `bytes`.
  */
 export function readString(bytes: Uint8Array, start: number, count: number): string {
-  if (count > MAX_CACHED_STRING_LENGTH || start + count > bytes.length) {
-    // Bounded by the underlying buffer, not the message, like CdrReader (throws past its end).
-    return textDecoder.decode(new Uint8Array(bytes.buffer, bytes.byteOffset + start, count));
+  if (count > MAX_CACHED_STRING_LENGTH) {
+    return textDecoder.decode(bytes.subarray(start, start + count));
   }
   // Hash the length and five sampled bytes; the full compare below makes any collision harmless.
   const last = start + count - 1;
@@ -144,7 +144,19 @@ export function readString(bytes: Uint8Array, start: number, count: number): str
   return ascii;
 }
 
-const RUNTIME = { readString };
+/**
+ * Messages are often views into a larger chunk buffer, and typed-array views and strings are only
+ * bounded by that buffer. The generated code calls this before reading `end` bytes, so a truncated
+ * or corrupt message throws instead of decoding the next message's bytes (MessageReader does not
+ * check this). RangeError, like a DataView read past the end.
+ */
+function truncated(end: number, byteLength: number): never {
+  throw new RangeError(
+    `CDR message truncated or corrupt: a field ends at byte ${end} of a ${byteLength}-byte message`,
+  );
+}
+
+const RUNTIME = { readString, truncated };
 
 // [DataView getter, byte size, typed array]
 // A Map, so type names like "toString" don't match inherited object members.
@@ -188,6 +200,10 @@ function compile(
   const advanced = (step: number) => {
     known = Math.min(known, step);
   };
+  // Throws unless the next `length` bytes are inside the message (see `truncated`).
+  const checkBounds = (length: Code) => {
+    emit(js`if (o + ${length} > view.byteLength) rt.truncated(o + ${length}, view.byteLength);`);
+  };
   const alignmentOf = (byteSize: number) => (byteSize === 8 ? eightByteAlignment : byteSize);
   const readUint32 = (target: Code) => {
     align(4);
@@ -222,6 +238,7 @@ function compile(
       case "string": {
         const n = local();
         readUint32(n);
+        checkBounds(n);
         emit(js`const ${v} = ${n} <= 1 ? "" : rt.readString(bytes, o, ${n} - 1); o += ${n};`);
         advanced(1);
         return v;
@@ -265,6 +282,7 @@ function compile(
     const n = lengthOf(field);
     if (type === "int8" || type === "uint8") {
       const ctor = type === "int8" ? js`Int8Array` : js`Uint8Array`;
+      checkBounds(n);
       emit(js`const ${v} = new ${ctor}(view.buffer, view.byteOffset + o, ${n}); o += ${n};`);
       advanced(1);
       return v;
@@ -282,6 +300,7 @@ function compile(
       emit(js`let ${v};`);
       emit(js`if (${n} === 0) { ${v} = new ${ctor}(); } else {`);
       align(alignTo);
+      checkBounds(js`${n} * ${size}`);
       emit(js`const ${off} = view.byteOffset + o;`);
       if (littleEndian === HOST_LITTLE_ENDIAN) {
         emit(js`if (${off} % ${size} === 0) { ${v} = new ${ctor}(view.buffer, ${off}, ${n}); }`);
