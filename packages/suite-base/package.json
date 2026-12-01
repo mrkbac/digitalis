@@ -71,7 +71,7 @@
     "@foxglove/ulog": "2.3.2",
     "@foxglove/velodyne-cloud": "1.0.1",
     "@foxglove/wasm-bz2": "0.3.0",
-    "@foxglove/wasm-lz4": "1.0.2",
+    "@foxglove/wasm-lz4": "1.1.1",
     "@foxglove/xmlrpc": "1.4.0",
     "@lichtblick/den": "workspace:*",
     "@lichtblick/hooks": "workspace:*",

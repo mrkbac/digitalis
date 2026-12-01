@@ -30,7 +30,7 @@
     "@foxglove/rosmsg2-serialization": "3.1.2",
     "@foxglove/schemas": "2.4.0",
     "@foxglove/wasm-bz2": "0.3.0",
-    "@foxglove/wasm-lz4": "1.0.2",
+    "@foxglove/wasm-lz4": "1.1.1",
     "@foxglove/wasm-zstd": "1.0.1",
     "@lichtblick/mcap-core": "workspace:*",
     "cbor-x": "1.6.9",
