@@ -483,6 +483,10 @@ export class MessageHandler {
   }
 
   public setAvailableOverlayTopics(topicNames: string[]): void {
+    const previous = this.#availableOverlayTopics;
+    if (topicNames.length === previous.size && topicNames.every((name) => previous.has(name))) {
+      return;
+    }
     this.#availableOverlayTopics = new Set(topicNames);
     this.#rescan = true;
     this.#emitState();

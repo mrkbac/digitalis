@@ -282,6 +282,11 @@ export function onlyLastByTopicMessage<T>(msgs: MessageEvent<T>[]): MessageEvent
   if (msgs.length === 0) {
     return [];
   }
+  // Usual case: one topic per queue, no grouping needed
+  const last = msgs[msgs.length - 1]!;
+  if (msgs.every((msg) => msg.topic === last.topic)) {
+    return [last];
+  }
   /**
    * NOTE: We group by topic because renderables are keyed by topic. If a renderable does not represent the current state of a topic,
    * what we group by will need to change.

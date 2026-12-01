@@ -601,15 +601,25 @@ export class ImageMode
     const settings = (this.renderer.config.imageMode.overlays as ImageModeConfig["overlays"])?.[
       topic
     ];
-    const { visible: _visible, ...style } = { ...DEFAULT_IMAGE_OVERLAY_STYLE, ...settings };
+    const style = { ...DEFAULT_IMAGE_OVERLAY_STYLE, ...settings };
     return {
       ...IMAGE_RENDERABLE_DEFAULT_SETTINGS,
-      colorMode: "gradient",
-      gradient: DEFAULT_IMAGE_CONFIG.gradient,
-      colorMap: DEFAULT_IMAGE_CONFIG.colorMap,
-      ...style,
+      // Decode options; the style goes under `overlay`
+      colorMode: settings?.colorMode ?? "gradient",
+      gradient: settings?.gradient ?? DEFAULT_IMAGE_CONFIG.gradient,
+      colorMap: settings?.colorMap ?? DEFAULT_IMAGE_CONFIG.colorMap,
+      minValue: settings?.minValue,
+      maxValue: settings?.maxValue,
       planarProjectionFactor: 1,
-      overlay: { ...style, order },
+      overlay: {
+        opacity: style.opacity,
+        blendMode: style.blendMode,
+        alphaMode: style.alphaMode,
+        rotation: style.rotation,
+        flipHorizontal: style.flipHorizontal,
+        flipVertical: style.flipVertical,
+        order,
+      },
     };
   }
 
