@@ -330,7 +330,12 @@ describe("createRos2CdrDeserializer", () => {
         bytes[i] = rng.next() < 0.7 ? rng.int(4) : rng.int(256);
       }
       bytes[1] = rng.pick(KINDS);
-      const { expected, actual } = decodeBoth(definitions, placeAt(bytes, rng.int(8), 8));
+      // MessageReader reads past the message into the rest of the buffer, the generated code
+      // throws there. So the reference decodes a copy that ends where the message ends.
+      const offset = rng.int(8);
+      const reader = new MessageReader(definitions);
+      const expected = outcome((data) => reader.readMessage(data), placeAt(bytes, offset));
+      const actual = outcome(createRos2CdrDeserializer(definitions), placeAt(bytes, offset, 8));
       expect(actual, `seed ${seed}`).toEqual(expected);
     }
   });
@@ -421,12 +426,27 @@ describe("createRos2CdrDeserializer", () => {
     expect(actual).toEqual(expected);
   });
 
-  it("matches MessageReader for strings that run past the message but stay in the buffer", () => {
-    const definitions: MessageDefinition[] = [{ definitions: [{ name: "s", type: "string" }] }];
-    const buffer = new Uint8Array([0, 1, 0, 0, 4, 0, 0, 0, 0x61, 0x62, 0x63, 0, 0, 0]);
-    const data = buffer.subarray(0, 10); // the view ends inside the string
-    const { expected, actual } = decodeBoth(definitions, data);
-    expect(actual).toEqual(expected);
+  it.each([
+    ["string", "string", [4, 0, 0, 0, 0x61]],
+    ["long string", "string", [100, 0, 0, 0, 0x61]],
+    ["uint8[]", "uint8[]", [4, 0, 0, 0, 7]],
+    ["int8[]", "int8[]", [4, 0, 0, 0, 7]],
+    ["aligned float32[]", "float32[]", [2, 0, 0, 0, 0, 0, 0x80, 0x3f]],
+    ["long float32[]", "float32[]", [12, 0, 0, 0, 0, 0, 0x80, 0x3f]],
+  ])("throws on a truncated %s instead of reading the next message", (_, type, body) => {
+    const isArray = type.endsWith("[]");
+    const definitions: MessageDefinition[] = [
+      { definitions: [{ name: "f", type: type.replace("[]", ""), isArray }] },
+    ];
+    const decode = createRos2CdrDeserializer(definitions);
+    const message = [0, 1, 0, 0, ...body];
+    // A message inside a chunk, followed by another message's bytes.
+    for (const offset of [0, 4]) {
+      const chunk = new Uint8Array(offset + message.length + 64).fill(0x41);
+      chunk.set(message, offset);
+      const data = chunk.subarray(offset, offset + message.length);
+      expect(() => decode(data)).toThrow(/CDR message truncated or corrupt/);
+    }
   });
 
   it("falls back instead of failing on huge or very deep schemas", () => {
