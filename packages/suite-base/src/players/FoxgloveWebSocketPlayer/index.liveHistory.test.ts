@@ -260,6 +260,36 @@ describe("FoxgloveWebSocketPlayer live history", () => {
     expect(await read({ liveHistory: true })).toEqual([10, 11, 12]);
   });
 
+  it("gives a late subscriber every publisher's frames on a transform topic", async () => {
+    ws.receive(
+      JSON.stringify({
+        op: "advertise",
+        channels: [
+          { id: 2, topic: "/tf", encoding: "json", schemaName: "T", schema: '{"type":"object"}' },
+        ],
+      }),
+    );
+    ws.send.mockClear();
+    player.setSubscriptions([{ topic: "/a" }, { topic: "/tf" }]);
+    await flush();
+    const [subscribe] = ws.send.mock.calls.map(
+      ([data]) => JSON.parse(data as string) as { subscriptions: { id: number }[] },
+    );
+    const tfSubscription = subscribe!.subscriptions[0]!.id;
+    const frames = (...children: string[]) => ({
+      transforms: children.map((child_frame_id) => ({ child_frame_id })),
+    });
+    // Two nodes publish their frames once each; the topic's last message holds only the second's
+    ws.receive(dataMessage(tfSubscription, frames("base", "arm")));
+    ws.receive(dataMessage(tfSubscription, frames("camera")));
+    await tick(13, 13);
+
+    expect(player.getLiveState(new Set(["/tf"])).map(({ message }) => message)).toEqual([
+      frames("base", "arm"),
+      frames("camera"),
+    ]);
+  });
+
   it("freezes on pause while reception continues", async () => {
     player.pausePlayback();
     await flush();

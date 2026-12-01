@@ -101,6 +101,10 @@ export class TopicAliasingPlayer implements Player {
     return (await this.#player.getBackfillMessages?.(args)) ?? [];
   }
 
+  public getLiveState(topics: ReadonlySet<string>): MessageEvent[] {
+    return this.#player.getLiveState?.(topics) ?? [];
+  }
+
   public setListener(listener: (playerState: PlayerState) => Promise<void>): void {
     this.#listener = new MutexLocked(listener);
 
