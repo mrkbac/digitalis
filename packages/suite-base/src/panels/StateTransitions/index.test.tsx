@@ -188,6 +188,7 @@ describe("StateTransitions", () => {
       [topicA, topicB],
       MAX_SAMPLES_PER_PATH,
       [],
+      [],
     );
   });
 
@@ -227,7 +228,7 @@ describe("StateTransitions", () => {
       paths: [{ value: topic, timestampMethod: "receiveTime" }],
     });
 
-    expect(mockUsePathSampleHistory).toHaveBeenCalledWith([], MAX_SAMPLES_PER_PATH, []);
+    expect(mockUsePathSampleHistory).toHaveBeenCalledWith([], MAX_SAMPLES_PER_PATH, [], []);
   });
 
   it("should pass pathStrings when decodedMessages has matching paths but empty arrays", () => {
@@ -239,7 +240,7 @@ describe("StateTransitions", () => {
       paths: [{ value: topic, timestampMethod: "receiveTime" }],
     });
 
-    expect(mockUsePathSampleHistory).toHaveBeenCalledWith([topic], MAX_SAMPLES_PER_PATH, []);
+    expect(mockUsePathSampleHistory).toHaveBeenCalledWith([topic], MAX_SAMPLES_PER_PATH, [], []);
   });
 
   it("should skip usePathSampleHistory when any path has range data", () => {
@@ -260,7 +261,7 @@ describe("StateTransitions", () => {
       ],
     });
 
-    expect(mockUsePathSampleHistory).toHaveBeenCalledWith([], MAX_SAMPLES_PER_PATH, []);
+    expect(mockUsePathSampleHistory).toHaveBeenCalledWith([], MAX_SAMPLES_PER_PATH, [], []);
   });
 
   it.each([undefined, "=> 2"])("hides match navigation for condition %s", (condition) => {

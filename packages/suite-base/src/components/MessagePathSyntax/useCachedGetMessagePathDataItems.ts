@@ -273,7 +273,11 @@ export function getMessagePathDataItems(
       // If we're at the end of the `messagePath`, we're done! Just store the point, even if the
       // value itself is null/undefined (e.g. a message field explicitly set to null).
       let constantName: string | undefined;
-      const prevPathItem = filledInPath.messagePath[pathIndex - 1];
+      // The field the value came from: the last name, or for an array element the one before.
+      let prevPathItem = filledInPath.messagePath[pathIndex - 1];
+      if (prevPathItem?.type === "slice") {
+        prevPathItem = filledInPath.messagePath[pathIndex - 2];
+      }
       if (prevPathItem?.type === "name") {
         const fieldName = prevPathItem.name;
         const enumMap = structureItem != undefined ? enumValues[structureItem.datatype] : undefined;

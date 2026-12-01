@@ -18,10 +18,12 @@ export type PathSample = {
   count: number;
   value: unknown;
   constantName: string | undefined;
+  /** Every match, when the path matched several values and the columns keep them (keepItems). */
+  items?: readonly SampleValue[];
 };
 
 /** What a sample decoded to; shared by every sample with the same value. */
-export type SampleValue = Readonly<Pick<PathSample, "count" | "value" | "constantName">>;
+export type SampleValue = Readonly<Pick<PathSample, "count" | "value" | "constantName" | "items">>;
 
 export function toPathSample(
   message: MessageEvent,
@@ -54,6 +56,24 @@ const INITIAL_CAPACITY = 1024;
 /** Recently seen values checked before the value maps. */
 const RECENT = 4;
 const INVALID: SampleValue = { count: 1, value: undefined, constantName: undefined };
+
+type PathItem = { value: unknown; constantName?: string };
+
+/** Identifies a list of matches by their values; objects are not kept, so they all look alike. */
+function itemsKey(items: readonly PathItem[]): string {
+  let key = "";
+  for (const { value, constantName } of items) {
+    const text = String(value);
+    key += `${typeof value}${text.length}:${text}${constantName ?? ""}\0`;
+  }
+  return key;
+}
+
+function toItem({ value, constantName }: PathItem): SampleValue {
+  // Objects can't be drawn as a state, and keeping them would keep their messages alive.
+  // eslint-disable-next-line @lichtblick/strict-equality
+  return typeof value === "object" && value !== null ? INVALID : { count: 1, value, constantName };
+}
 
 /**
  * Writes a time if it is a valid one with a 32-bit form; a bigint (int64 schemas) is converted.
@@ -106,6 +126,9 @@ export class PathSampleColumns {
   /** constantName -> value -> index into #values */
   #indexByNamedValue = new Map<string, Map<unknown, number>>();
   #indexByCount = new Map<number, number>();
+  /** itemsKey -> index into #values, for samples with several matches kept (keepItems). */
+  #indexByItems = new Map<string, number>();
+  #keepItems = false;
   #invalidIndex: number | undefined;
   #recentValue: unknown[] = new Array(RECENT).fill(undefined);
   #recentConstantName: (string | undefined)[] = new Array(RECENT).fill(undefined);
@@ -156,6 +179,7 @@ export class PathSampleColumns {
   public static concat(earlier: PathSampleColumns, later: PathSampleColumns): PathSampleColumns {
     const merged = new PathSampleColumns(later.maxSamples);
     merged.#copyFrom([earlier, later]);
+    merged.#keepItems = earlier.#keepItems || later.#keepItems;
     if (later.#trackChanges || earlier.#trackChanges) {
       merged.#trackChanges = true;
       if (earlier.#changes || later.#changes) {
@@ -217,8 +241,8 @@ export class PathSampleColumns {
         }
         let mapped = remap.get(index);
         if (mapped == undefined) {
-          const { value, constantName, count } = source.#values[index]!;
-          mapped = this.#lookUpValueIndex(value, constantName, count);
+          const { value, constantName, count, items } = source.#values[index]!;
+          mapped = this.#lookUpValueIndex(value, constantName, count, items);
           remap.set(index, mapped);
         }
         this.#data[(at + i) * STRIDE + 4] = word >= MIXED ? mapped + MIXED : mapped;
@@ -239,6 +263,11 @@ export class PathSampleColumns {
   /** Size of the value table (for tests). */
   public distinctValues(): number {
     return this.#values.length;
+  }
+
+  /** Keep every match of a path that matches several values, not just how many (`items`). */
+  public keepItems(): void {
+    this.#keepItems = true;
   }
 
   /** Keep the exact value changes apart once thinning starts merging (for condition matches). */
@@ -284,6 +313,7 @@ export class PathSampleColumns {
       queriedData.length,
       only?.value,
       only?.constantName,
+      this.#keepItems && queriedData.length > 1 ? queriedData : undefined,
     );
   }
 
@@ -294,6 +324,7 @@ export class PathSampleColumns {
       sample.count,
       sample.value,
       sample.constantName,
+      sample.items,
     );
   }
 
@@ -303,6 +334,7 @@ export class PathSampleColumns {
     count: number,
     value: unknown,
     constantName: string | undefined,
+    items?: readonly PathItem[],
   ): void {
     if ((this.#length + 1) * STRIDE > this.#data.length) {
       // One spare slot: the new sample is written before thinning makes room.
@@ -329,11 +361,11 @@ export class PathSampleColumns {
       this.#numbers[n] = value;
       data[n * STRIDE + 4] = NUMBER;
     } else {
-      data[n * STRIDE + 4] = this.#valueIndex(value, constantName, count);
+      data[n * STRIDE + 4] = this.#valueIndex(value, constantName, count, items);
     }
     this.#length++;
     if (this.#changes) {
-      this.#changes.#append(receiveTime, headerStamp, count, value, constantName);
+      this.#changes.#append(receiveTime, headerStamp, count, value, constantName, items);
     }
 
     if (this.#provisional) {
@@ -432,7 +464,18 @@ export class PathSampleColumns {
     return index !== NUMBER && this.#values[index]!.value === null;
   }
 
-  #valueIndex(value: unknown, constantName: string | undefined, count: number): number {
+  #valueIndex(
+    value: unknown,
+    constantName: string | undefined,
+    count: number,
+    items: readonly PathItem[] | undefined,
+  ): number {
+    if (items) {
+      if (this.#values.length >= Math.max(INITIAL_CAPACITY, 2 * this.#length)) {
+        this.#compactValues();
+      }
+      return this.#lookUpValueIndex(value, constantName, count, items);
+    }
     // States mostly repeat or alternate between a few values: check the recent ones before the maps.
     const last = this.#lastRecent;
     if (
@@ -471,7 +514,22 @@ export class PathSampleColumns {
     return index;
   }
 
-  #lookUpValueIndex(value: unknown, constantName: string | undefined, count: number): number {
+  #lookUpValueIndex(
+    value: unknown,
+    constantName: string | undefined,
+    count: number,
+    items?: readonly PathItem[],
+  ): number {
+    if (count !== 1 && items) {
+      // Lists of matches mostly repeat (e.g. the active flags of a status), so each is kept once.
+      const key = itemsKey(items);
+      let index = this.#indexByItems.get(key);
+      if (index == undefined) {
+        index = this.#values.push({ count, value, constantName, items: items.map(toItem) }) - 1;
+        this.#indexByItems.set(key, index);
+      }
+      return index;
+    }
     if (count !== 1) {
       let index = this.#indexByCount.get(count);
       if (index == undefined) {
@@ -608,6 +666,7 @@ export class PathSampleColumns {
     this.#indexByValue.clear();
     this.#indexByNamedValue.clear();
     this.#indexByCount.clear();
+    this.#indexByItems.clear();
     this.#invalidIndex = undefined;
     this.#recentIndex.fill(-1);
     for (let i = 0; i < this.#length; i++) {
@@ -618,8 +677,8 @@ export class PathSampleColumns {
         continue;
       }
       if (remap[old] === -1) {
-        const { value, constantName, count } = oldValues[old]!;
-        remap[old] = this.#lookUpValueIndex(value, constantName, count);
+        const { value, constantName, count, items } = oldValues[old]!;
+        remap[old] = this.#lookUpValueIndex(value, constantName, count, items);
       }
       this.#data[at] = remap[old]! + (word >= MIXED ? MIXED : 0);
     }

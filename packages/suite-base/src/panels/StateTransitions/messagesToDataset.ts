@@ -34,6 +34,8 @@ type ConversionState = {
   /** The x of the last pushed point, and whether any point went back from it. */
   lastX: number;
   unsorted: boolean;
+  /** A gap was drawn and no value came since: further gaps add nothing. */
+  inGap: boolean;
 };
 
 export type LiveDatasetCache = {
@@ -56,7 +58,7 @@ export function messagesToDataset(
   args: MessageDatasetArgs,
   liveCache?: LiveDatasetCache,
 ): ChartDataset {
-  const { path, startTime, y, blocks, showPoints, darkenLabels = false } = args;
+  const { path, startTime, y, blocks, showPoints, darkenLabels = false, selectRow } = args;
 
   const dataset: ChartDataset = {
     borderWidth: 10,
@@ -81,6 +83,7 @@ export function messagesToDataset(
     cached.args.path === path &&
     cached.args.y === y &&
     cached.args.showPoints === showPoints &&
+    cached.args.selectRow === selectRow &&
     (cached.args.darkenLabels ?? false) === darkenLabels
       ? cached
       : undefined;
@@ -111,7 +114,7 @@ export function messagesToDataset(
   // A repeat with hidden points updates the segment end only, so hold it until the segment ends.
   const state: ConversionState = checkpoint
     ? { ...checkpoint.state }
-    : { lastIndex: -1, repeatIndex: 0, lastX: -Infinity, unsorted: false };
+    : { lastIndex: -1, repeatIndex: 0, lastX: -Infinity, unsorted: false, inGap: false };
   const data = checkpoint?.data ?? dataset.data;
   const pushPoint = (point: NonNullable<Datum>) => {
     data.push(point);
@@ -146,8 +149,8 @@ export function messagesToDataset(
         continue;
       }
 
-      const sample = messages.sampleValue(i);
-      // A path matching several values is invalid input (see datasetContainsArray)
+      const sample = selectRow ? selectRow(messages.sampleValue(i)) : messages.sampleValue(i);
+      // A path matching several values is invalid input unless expanded (see datasetContainsArray)
       if (sample.count !== 1) {
         continue;
       }
@@ -161,6 +164,7 @@ export function messagesToDataset(
       if (messages.isMixed(i)) {
         flush();
         pushPoint({ x, y, label: "[...]", labelColor: grey, value: undefined });
+        state.inGap = false;
         state.lastValue = undefined;
         state.lastIndex = i;
         state.segment = undefined;
@@ -172,8 +176,12 @@ export function messagesToDataset(
       // A null value marks a gap: break the line here and start a fresh segment once data resumes.
       // eslint-disable-next-line @lichtblick/strict-equality
       if (rawValue === null) {
+        if (state.inGap) {
+          continue;
+        }
         flush();
         pushPoint({ x, y: Number.NaN });
+        state.inGap = true;
         state.lastValue = undefined;
         state.lastIndex = -1;
         continue;
@@ -200,6 +208,7 @@ export function messagesToDataset(
       const isNewSegment = state.lastValue !== value;
 
       takeRepeat();
+      state.inGap = false;
       state.lastValue = value;
       state.lastIndex = i;
       state.lastDatum = {

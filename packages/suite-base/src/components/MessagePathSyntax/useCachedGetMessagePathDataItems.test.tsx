@@ -614,6 +614,40 @@ describe("useCachedGetMessagePathDataItems", () => {
       ]);
     });
 
+    it("names the elements of an enum array", () => {
+      const messages: MessageEvent[] = [
+        {
+          topic: "/some/topic",
+          receiveTime: { sec: 0, nsec: 0 },
+          message: { flags: [1, 0] },
+          schemaName: "some_datatype",
+          sizeInBytes: 0,
+        },
+      ];
+      const topics: Topic[] = [{ name: "/some/topic", schemaName: "some_datatype" }];
+      const datatypes: RosDatatypes = new Map([
+        [
+          "some_datatype",
+          {
+            definitions: [
+              { name: "OFF", type: "uint8", isConstant: true, value: 0 },
+              { name: "ON", type: "uint8", isConstant: true, value: 1 },
+              { name: "flags", type: "uint8", isArray: true },
+            ],
+          },
+        ],
+      ]);
+
+      expect(
+        addValuesWithPathsToItems(messages, "/some/topic.flags[:]", topics, datatypes),
+      ).toEqual([
+        [
+          { value: 1, path: "/some/topic.flags[0]", constantName: "ON" },
+          { value: 0, path: "/some/topic.flags[1]", constantName: "OFF" },
+        ],
+      ]);
+    });
+
     it("filters correctly with bigints", () => {
       const messages: MessageEvent[] = [
         {

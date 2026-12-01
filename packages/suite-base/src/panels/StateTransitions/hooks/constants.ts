@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 export const ROW_SPACING = 9;
+/** Y units between the rows of an expanded array path (28 px). */
+export const ARRAY_ROW_SPACING = 4;
 export const ROW_MARGIN = ROW_SPACING / 4;
 /** Pixels per y unit: a bar row (ROW_SPACING units) is 64 px tall. */
 export const PX_PER_Y_UNIT = 64 / ROW_SPACING;

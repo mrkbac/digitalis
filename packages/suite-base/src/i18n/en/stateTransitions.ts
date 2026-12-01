@@ -12,6 +12,12 @@ export const stateTransitions = {
   delta: "Delta",
   labels: {
     addSeries: "Add series",
+    arrayExpansion: "Array rows",
+    arrayExpansionByIndex: "By index",
+    arrayExpansionByValue: "By value",
+    arrayExpansionHelp:
+      "For a path matching several values, such as an array. By index gives each element its own row. By value gives each value seen its own row, filled while the array holds it.",
+    arrayExpansionNone: "Off",
     axisLabel: "Axis label",
     axisLabelHelp: "Text shown under the time axis. Leave empty to hide it.",
     condition: "Condition",
@@ -46,7 +52,7 @@ export const stateTransitions = {
   maxXError: "X max must be greater than X min.",
   min: "Min",
   minHelp: "Fixed start of the time axis, in seconds from the start. Clears the range.",
-  pathErrorMessage: "This path resolves to more than one value",
+  pathErrorMessage: "This path resolves to more than one value. Set Array rows to show each one.",
   secondsRange: "Range (seconds)",
   secondsRangeHelp: "Shows only the last N seconds up to the playhead. Clears min and max.",
   value: "Value",

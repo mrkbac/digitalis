@@ -135,10 +135,23 @@ function StateTransitions(props: StateTransitionPanelProps) {
     [paths],
   );
 
+  // Series split into rows need every value of an array, not just how many there are.
+  const itemsPaths = useMemo(
+    () => [
+      ...new Set(
+        paths
+          .filter(({ arrayExpansion }) => arrayExpansion != undefined && arrayExpansion !== "none")
+          .map((path) => path.value),
+      ),
+    ],
+    [paths],
+  );
+
   const decodedMessages = useDecodedMessageRange(
     isPlayerPresent ? topics : EMPTY_TOPICS,
     isPlayerPresent ? pathStrings : EMPTY_PATHS,
     changesPaths,
+    itemsPaths,
   );
 
   // When range data is active, skip the live subscription entirely
@@ -155,6 +168,7 @@ function StateTransitions(props: StateTransitionPanelProps) {
     hasRangeData ? EMPTY_PATHS : pathStrings,
     MAX_SAMPLES_PER_PATH,
     changesPaths,
+    itemsPaths,
   );
 
   // Publish live chart updates at most every LIVE_REDRAW_MS instead of once per message.
@@ -190,8 +204,16 @@ function StateTransitions(props: StateTransitionPanelProps) {
   const pathSignatures = useMemo(
     () =>
       paths.map(
-        ({ color, value, condition, label, enabled, timestampMethod }) =>
-          JSON.stringify([color, value, condition, label, enabled, timestampMethod]) ?? "",
+        ({ color, value, condition, label, enabled, timestampMethod, arrayExpansion }) =>
+          JSON.stringify([
+            color,
+            value,
+            condition,
+            label,
+            enabled,
+            timestampMethod,
+            arrayExpansion,
+          ]) ?? "",
       ),
     [paths],
   );

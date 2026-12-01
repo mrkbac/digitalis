@@ -9,6 +9,7 @@ import { Time } from "@foxglove/rostime";
 
 import { SettingsTreeNodeActionItem } from "@lichtblick/suite";
 import { PathSampleColumns } from "@lichtblick/suite-base/components/MessagePathSyntax/PathSampleColumns";
+import type { SelectRow } from "@lichtblick/suite-base/panels/StateTransitions/arrayRows";
 import type { StateTransitionRow } from "@lichtblick/suite-base/panels/StateTransitions/hooks/types";
 import { SaveConfig } from "@lichtblick/suite-base/types/panels";
 import { TimestampMethod } from "@lichtblick/suite-base/util/time";
@@ -23,7 +24,12 @@ export type StateTransitionPath = {
   timestampMethod: TimestampMethod;
   /** "step" draws each state on its own lane, joined at each change. Default "bar". */
   display?: "bar" | "step";
+  /** Splits a path matching several values into rows. Default "none". */
+  arrayExpansion?: "none" | ArrayExpansion;
 };
+
+/** One row per array element, or one per value observed while the array holds it. */
+export type ArrayExpansion = "byIndex" | "byValue";
 
 export type StateTransitionConfig = {
   isSynced: boolean;
@@ -77,6 +83,8 @@ export type MessageDatasetArgs = {
   showPoints: boolean;
   /** Darken label text so light segment colors stay readable on a light background. */
   darkenLabels?: boolean;
+  /** Draws one row of an expanded array path (see arrayRows). */
+  selectRow?: SelectRow;
 };
 
 export type ValidQueriedDataValue = number | string | boolean | bigint;

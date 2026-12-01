@@ -9,8 +9,15 @@ import {
   ChartDataset,
   ChartDatasets,
 } from "@lichtblick/suite-base/components/TimeBasedChart/types";
+import {
+  ArrayRowKey,
+  SelectRow,
+  collectArrayRows,
+  makeSelectRow,
+} from "@lichtblick/suite-base/panels/StateTransitions/arrayRows";
 import { parseCondition } from "@lichtblick/suite-base/panels/StateTransitions/condition";
 import {
+  ARRAY_ROW_SPACING,
   ROW_MARGIN,
   ROW_SPACING,
 } from "@lichtblick/suite-base/panels/StateTransitions/hooks/constants";
@@ -80,6 +87,12 @@ function addMatches(
   return true;
 }
 
+type SeriesCaches = { drawn: LiveDatasetCache; exact: LiveDatasetCache };
+/** Live caches of a path, and of each row of its expanded array (with the row's selector). */
+type PathCaches = SeriesCaches & {
+  rows: Map<ArrayRowKey, SeriesCaches & { selectRow: SelectRow }>;
+};
+
 function useStateTransitionsData(
   paths: StateTransitionPath[],
   startTime: Readonly<Time> | undefined,
@@ -91,8 +104,8 @@ function useStateTransitionsData(
 ): UseStateTransitionsData {
   // Light segment colors need darker label text on a light background.
   const darkenLabels = colorScheme === "light";
-  const liveCaches = useMemo<{ drawn: LiveDatasetCache; exact: LiveDatasetCache }[]>(
-    () => paths.map(() => ({ drawn: {}, exact: {} })),
+  const liveCaches = useMemo<PathCaches[]>(
+    () => paths.map(() => ({ drawn: {}, exact: {}, rows: new Map() })),
     [paths],
   );
   return useMemo(() => {
@@ -126,47 +139,79 @@ function useStateTransitionsData(
 
       const hasCondition = parseCondition(path.condition) != undefined;
       const blocksForPath = decodedBlocks.map((decodedBlock) => decodedBlock[path.value]);
-
-      const datasetArgs = { path, pathIndex, startTime, y, showPoints, darkenLabels };
-      const newBlockDataSet = messagesToDataset({ ...datasetArgs, blocks: blocksForPath });
-
       const items = itemsByPath[path.value];
-      const isArray = datasetContainsArray([...blocksForPath, items]);
+      const expansion = path.arrayExpansion === "none" ? undefined : path.arrayExpansion;
 
       outPathState.push({
         path,
-        isArray,
+        isArray: expansion == undefined && datasetContainsArray([...blocksForPath, items]),
       });
-      pathDatasets.push(newBlockDataSet);
-      if (hasCondition) {
-        matchesApproximate =
-          addMatches(blocksForPath, newBlockDataSet, datasetArgs, matchStarts) ||
-          matchesApproximate;
-      }
 
-      const cache = liveCaches[pathIndex]!;
-      if (items == undefined) {
-        cache.drawn.checkpoint = undefined;
-        cache.exact.checkpoint = undefined;
-      } else {
-        const newPathDataSet = messagesToDataset({ ...datasetArgs, blocks: [items] }, cache.drawn);
+      /** Draws one series (the path, or one row of its array) from the range and live samples. */
+      const addSeries = (seriesY: number, caches: SeriesCaches, selectRow?: SelectRow) => {
+        const datasetArgs = {
+          path,
+          pathIndex,
+          startTime,
+          y: seriesY,
+          showPoints,
+          darkenLabels,
+          selectRow,
+        };
+        const newBlockDataSet = messagesToDataset({ ...datasetArgs, blocks: blocksForPath });
+        pathDatasets.push(newBlockDataSet);
+        if (hasCondition) {
+          matchesApproximate =
+            addMatches(blocksForPath, newBlockDataSet, datasetArgs, matchStarts) ||
+            matchesApproximate;
+        }
+        if (items == undefined) {
+          caches.drawn.checkpoint = undefined;
+          caches.exact.checkpoint = undefined;
+          return;
+        }
+        const newPathDataSet = messagesToDataset({ ...datasetArgs, blocks: [items] }, caches.drawn);
         pathDatasets.push(newPathDataSet);
         if (hasCondition) {
           matchesApproximate =
-            addMatches([items], newPathDataSet, datasetArgs, matchStarts, cache.exact) ||
+            addMatches([items], newPathDataSet, datasetArgs, matchStarts, caches.exact) ||
             matchesApproximate;
         }
-      }
+      };
 
+      const cache = liveCaches[pathIndex]!;
       let lanes: StepLane[] | undefined;
-      if (path.display === "step") {
-        lanes = applyStepLanes(pathDatasets, y);
-        for (const dataset of pathDatasets) {
-          dataset.stepped = true;
-          dataset.borderWidth = STEP_LINE_WIDTH;
+      let span = ROW_SPACING;
+      if (expansion) {
+        // One bar per element or value, labelled at the right like step lanes. Thinned samples
+        // can hide a value, so the exact changes are read too.
+        const changeBlocks = blocksForPath.map((samples) => samples?.changes());
+        const arrayRows = collectArrayRows(
+          [...blocksForPath, ...changeBlocks.filter((c, i) => c !== blocksForPath[i]), items],
+          expansion,
+        );
+        lanes = arrayRows.map(({ key, label, color }, index) => {
+          let rowCache = cache.rows.get(key);
+          if (!rowCache) {
+            rowCache = { drawn: {}, exact: {}, selectRow: makeSelectRow(expansion, key) };
+            cache.rows.set(key, rowCache);
+          }
+          const rowY = y - index * ARRAY_ROW_SPACING;
+          addSeries(rowY, rowCache, rowCache.selectRow);
+          return { y: rowY, label, color };
+        });
+        span += Math.max(0, lanes.length - 1) * ARRAY_ROW_SPACING;
+      } else {
+        addSeries(y, cache);
+        if (path.display === "step") {
+          lanes = applyStepLanes(pathDatasets, y);
+          for (const dataset of pathDatasets) {
+            dataset.stepped = true;
+            dataset.borderWidth = STEP_LINE_WIDTH;
+          }
+          span += stepLanesHeight(lanes.length);
         }
       }
-      const span = ROW_SPACING + stepLanesHeight(lanes?.length ?? 0);
       rows.push({ top: rowTop, span, lanes });
       rowTop -= span;
       outMinY = rowTop - ROW_MARGIN;
