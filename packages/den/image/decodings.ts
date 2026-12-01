@@ -269,7 +269,6 @@ export function decodeFloat1c(
   is_bigendian: boolean,
   output: Uint8ClampedArray,
   options?: {
-    /** Without it, 0 to 1 maps to black to white */
     colorConverter?: (value: number) => { r: number; g: number; b: number; a: number };
   },
 ): void {
@@ -283,17 +282,18 @@ export function decodeFloat1c(
   for (let row = 0; row < height; row++) {
     const rowStart = row * step;
     for (let col = 0; col < width; col++) {
-      const value = view.getFloat32(rowStart + col * 4, !is_bigendian);
-      if (converter) {
-        const { r, g, b } = converter(value);
+      const val = view.getFloat32(rowStart + col * 4, !is_bigendian);
+      if (converter && !Number.isNaN(val)) {
+        const { r, g, b } = converter(val);
         output[outIdx++] = r * 255;
         output[outIdx++] = g * 255;
         output[outIdx++] = b * 255;
       } else {
-        const val = value * 255;
-        output[outIdx++] = val;
-        output[outIdx++] = val;
-        output[outIdx++] = val;
+        // 0..1 maps to gray; NaN (no reading) is black
+        const level = val * 255;
+        output[outIdx++] = level;
+        output[outIdx++] = level;
+        output[outIdx++] = level;
       }
       output[outIdx++] = 255;
     }

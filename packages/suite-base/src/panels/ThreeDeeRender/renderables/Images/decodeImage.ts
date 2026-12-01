@@ -187,16 +187,6 @@ const MIN_MAX_8_BIT = { minValue: 0, maxValue: 255 };
 const MIN_MAX_16_BIT = { minValue: 0, maxValue: 65535 };
 const MIN_MAX_FLOAT = { minValue: 0, maxValue: 1 };
 
-function isDefaultFloatGradient(options: Partial<RawImageOptions>): boolean {
-  return (
-    (options.colorMode ?? "gradient") === "gradient" &&
-    (options.gradient == undefined ||
-      _.isEqual(options.gradient, IMAGE_DEFAULT_COLOR_MODE_SETTINGS.gradient)) &&
-    options.minValue == undefined &&
-    options.maxValue == undefined
-  );
-}
-
 export type RawImageOptions = ColorModeSettings;
 
 // Linear -> sRGB transfer function, sampled; index with round(linear * (SIZE - 1))
@@ -316,10 +306,11 @@ export function decodeRawImage(
       break;
     case "32FC1":
       decodeFloat1c(rawData, width, height, step, is_bigendian, output, {
-        // The default black-to-white gradient over 0 to 1 keeps the converter-free loop
-        colorConverter: isDefaultFloatGradient(options)
-          ? undefined
-          : monoColorConverter(options, MIN_MAX_FLOAT),
+        // Default range 0..1 keeps the classic grayscale; packed rgb modes make no sense for floats
+        colorConverter:
+          (options.colorMode ?? "gradient") === "gradient" || options.colorMode === "colormap"
+            ? monoColorConverter(options, MIN_MAX_FLOAT)
+            : undefined,
       });
       break;
     case "bayer_rggb8":

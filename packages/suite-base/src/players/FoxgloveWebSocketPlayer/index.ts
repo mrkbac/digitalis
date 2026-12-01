@@ -1975,6 +1975,17 @@ export default class FoxgloveWebSocketPlayer implements Player {
     })();
   }
 
+  public getLiveState(topics: ReadonlySet<string>): MessageEvent[] {
+    const delivered = this.#lastDelivered;
+    if (this.#serverControlsPlayback || !delivered) {
+      return [];
+    }
+    const at = this.#historyCursor ?? delivered.receiveTime;
+    // Not delivered yet, though as old as the last delivered message: they come as a live frame
+    const pending = new Set(this.#history.rangeAfter(delivered, at));
+    return this.#history.backfill(at, topics).filter((msg) => !pending.has(msg));
+  }
+
   // Return the current time
   //
   // For servers which publish a clock, we return that time. If the server disconnects we continue
