@@ -2,6 +2,23 @@
 
 Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reached the `licht` branch, in Europe/Berlin time.
 
+## 2026-12-01
+
+- Overlay segmentation masks, depth images, or other image topics on a camera feed. Adjust opacity and blending per layer, make white backgrounds transparent, and optionally synchronize layers by timestamp. [#652](https://github.com/mrkbac/lichtblick/pull/652)
+- Expand an array in State Transitions into up to 32 rows per path. Group by index to follow each element, or by value to see when each flag was present. Enum values display their names. [#651](https://github.com/mrkbac/lichtblick/pull/651)
+- Project annotations and 3D points with built-in support for equidistant fisheye calibration. The Image panel can display fields of view up to 180°. [#649](https://github.com/mrkbac/lichtblick/pull/649)
+- Set a color map, gradient, and value range for 32-bit floating-point depth images (32FC1) to distinguish distances beyond the default 0–1 range. [#649](https://github.com/mrkbac/lichtblick/pull/649)
+- Panels opened during a live session now receive the latest static transform for each child frame, including frames from multiple publishers on the same topic. [#648](https://github.com/mrkbac/lichtblick/pull/648)
+- Foxglove WebSocket gives slow transfers more time after a disconnect. In a 512 kbit/s test with a 1.6 MB latched message, the old client reconnected four times in 90 seconds. The new client stayed connected after at most two retries. [#642](https://github.com/mrkbac/lichtblick/pull/642)
+- A damaged LZ4 chunk in an MCAP or ROS 1 bag no longer prevents later valid chunks from decompressing. [#647](https://github.com/mrkbac/lichtblick/pull/647)
+- The generated ROS 2 decoder reports truncated strings and arrays in MCAP messages instead of silently reading bytes from the next message. [#650](https://github.com/mrkbac/lichtblick/pull/650)
+- When a new panel joins a recording scan that reads from start to finish, existing readers keep going. In a synthetic 320-chunk benchmark with three readers, the first two finished in **582 ms, down from 641 ms**. [#645](https://github.com/mrkbac/lichtblick/pull/645)
+
+## 2026-11-30
+
+- Live history remains seekable when large latched messages, such as maps, use up the history budget. The viewer keeps the requested maps and recent messages, which can take it over the configured budget. [#643](https://github.com/mrkbac/lichtblick/pull/643)
+- Seeking backward in 3D keeps a conflicting static transform out of the frame tree if it was previously rejected for creating a cycle. [#644](https://github.com/mrkbac/lichtblick/pull/644)
+
 ## 2026-11-28
 
 - Open a recording partway through and Plot, Map, Log, and State Transitions load the history around the playhead first. A long seek redirects the read toward the new position. [#612](https://github.com/mrkbac/lichtblick/pull/612) [#625](https://github.com/mrkbac/lichtblick/pull/625)
