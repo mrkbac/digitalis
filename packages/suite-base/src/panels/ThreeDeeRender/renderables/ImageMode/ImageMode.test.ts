@@ -17,7 +17,7 @@ import type {
 /** Records what ImageMode does with an overlay without decoding or touching the GPU */
 class FakeRenderable extends THREE.Object3D {
   public override userData: ImageUserData;
-  public dispose = vi.fn();
+  public override dispose = vi.fn();
   public update = vi.fn();
   public setCameraModel = vi.fn();
   public setRenderBehindScene = vi.fn();
