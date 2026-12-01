@@ -185,6 +185,7 @@ export async function latestVideoBitmap(
 
 const MIN_MAX_8_BIT = { minValue: 0, maxValue: 255 };
 const MIN_MAX_16_BIT = { minValue: 0, maxValue: 65535 };
+const MIN_MAX_FLOAT = { minValue: 0, maxValue: 1 };
 
 export type RawImageOptions = ColorModeSettings;
 
@@ -304,7 +305,13 @@ export function decodeRawImage(
       decodeBGR8(rawData, width, height, step, output);
       break;
     case "32FC1":
-      decodeFloat1c(rawData, width, height, step, is_bigendian, output);
+      decodeFloat1c(rawData, width, height, step, is_bigendian, output, {
+        // Default range 0..1 keeps the classic grayscale; packed rgb modes make no sense for floats
+        colorConverter:
+          (options.colorMode ?? "gradient") === "gradient" || options.colorMode === "colormap"
+            ? monoColorConverter(options, MIN_MAX_FLOAT)
+            : undefined,
+      });
       break;
     case "bayer_rggb8":
       decodeBayerRGGB8(rawData, width, height, step, output);

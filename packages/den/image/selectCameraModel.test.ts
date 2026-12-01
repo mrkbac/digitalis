@@ -68,4 +68,20 @@ describe("selectCameraModel", () => {
 
     expect(result).toBeInstanceOf(PinholeCameraModel);
   });
+
+  it("prefers an extension model registered for equidistant over the built-in one", () => {
+    const result = selectCameraModel(
+      createCameraInfo({ distortion_model: "equidistant" }),
+      new Map([["equidistant", { extensionId: "", modelBuilder: () => new MockCameraModel() }]]),
+    );
+    expect(result).toBeInstanceOf(MockCameraModel);
+  });
+
+  it("uses the built-in model for equidistant without an extension", () => {
+    const result = selectCameraModel(
+      createCameraInfo({ distortion_model: "equidistant" }),
+      new Map(),
+    );
+    expect(result).toBeInstanceOf(PinholeCameraModel);
+  });
 });

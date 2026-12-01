@@ -268,20 +268,33 @@ export function decodeFloat1c(
   // eslint-disable-next-line @lichtblick/no-boolean-parameters
   is_bigendian: boolean,
   output: Uint8ClampedArray,
+  options?: {
+    colorConverter?: (value: number) => { r: number; g: number; b: number; a: number };
+  },
 ): void {
   if (step < width * 4) {
     throw new Error(`Float image row step (${step}) must be at least 4*width (${width * 4})`);
   }
   const view = new DataView(gray.buffer, gray.byteOffset);
+  const converter = options?.colorConverter;
 
   let outIdx = 0;
   for (let row = 0; row < height; row++) {
     const rowStart = row * step;
     for (let col = 0; col < width; col++) {
-      const val = view.getFloat32(rowStart + col * 4, !is_bigendian) * 255;
-      output[outIdx++] = val;
-      output[outIdx++] = val;
-      output[outIdx++] = val;
+      const val = view.getFloat32(rowStart + col * 4, !is_bigendian);
+      if (converter && !Number.isNaN(val)) {
+        const { r, g, b } = converter(val);
+        output[outIdx++] = r * 255;
+        output[outIdx++] = g * 255;
+        output[outIdx++] = b * 255;
+      } else {
+        // 0..1 maps to gray; NaN (no reading) is black
+        const level = val * 255;
+        output[outIdx++] = level;
+        output[outIdx++] = level;
+        output[outIdx++] = level;
+      }
       output[outIdx++] = 255;
     }
   }

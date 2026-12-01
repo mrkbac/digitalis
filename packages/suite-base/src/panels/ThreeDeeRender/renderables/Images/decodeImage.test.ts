@@ -464,6 +464,54 @@ describe("decodeRawImage", () => {
     expect(Array.from(output)).toEqual([45, 29, 58, 255]);
   });
 
+  describe("32FC1", () => {
+    function floatImage(values: number[]): RosImage {
+      return createMockROSImage({
+        encoding: "32FC1",
+        width: values.length,
+        height: 1,
+        step: values.length * 4,
+        data: new Uint8Array(new Float32Array(values).buffer),
+      });
+    }
+
+    it("keeps the 0..1 grayscale default and renders NaN black", () => {
+      const output = new Uint8ClampedArray(4 * 4);
+      decodeRawImage(floatImage([0, 0.5, 1, NaN]), {}, output);
+      expect(Array.from(output)).toEqual([
+        0, 0, 0, 255, 128, 128, 128, 255, 255, 255, 255, 255, 0, 0, 0, 255,
+      ]);
+    });
+
+    it("applies the value range and gradient", () => {
+      // GIVEN depth in meters, well above 1
+      const output = new Uint8ClampedArray(4 * 4);
+
+      // WHEN decoded with a 2..10 m range and a red -> blue gradient
+      decodeRawImage(
+        floatImage([2, 6, 10, NaN]),
+        { colorMode: "gradient", gradient: ["#ff0000", "#0000ff"], minValue: 2, maxValue: 10 },
+        output,
+      );
+
+      // THEN the range maps onto the gradient instead of saturating to white
+      expect(Array.from(output)).toEqual([
+        255, 0, 0, 255, 128, 0, 128, 255, 0, 0, 255, 255, 0, 0, 0, 255,
+      ]);
+    });
+
+    it("applies the colormap", () => {
+      const output = new Uint8ClampedArray(4);
+      decodeRawImage(
+        floatImage([5]),
+        { colorMode: "colormap", colorMap: "turbo", minValue: 5, maxValue: 10 },
+        output,
+      );
+      // Same as turbo at 0 for mono8
+      expect(Array.from(output)).toEqual([45, 29, 58, 255]);
+    });
+  });
+
   it("keeps plain grayscale for mono8 with default settings", () => {
     const mockImage = createMockROSImage({
       encoding: "mono8",
