@@ -576,11 +576,6 @@ export const Float32DepthFisheyeColormap: StoryObj<typeof ImageModeFoxgloveImage
   args: { imageType: "depth_fisheye", colorMode: "colormap", minValue: 1, maxValue: 9 },
 };
 
-export const Float32DepthFisheyeGradient: StoryObj<typeof ImageModeFoxgloveImage> = {
-  ...DownloadRawImage,
-  args: { imageType: "depth_fisheye", colorMode: "gradient", minValue: 1, maxValue: 9 },
-};
-
 export const ImageModeResizeHandled: StoryObj<typeof ImageModeFoxgloveImage> = {
   render: ImageModeFoxgloveImage,
   args: { imageType: "raw" },

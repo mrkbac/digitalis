@@ -298,16 +298,7 @@ export class PinholeCameraModel implements ICameraModel {
    *   projection matrix `P` is not set.
    */
   public projectPixelTo3dPlane(out: Vector3, pixel: Readonly<Vector2>): Vector3 {
-    const { K } = this;
-    const fx = K[0];
-    const fy = K[4];
-    const cx = K[2];
-    const cy = K[5];
-
-    // Undo K to get normalized coordinates
-    out.x = (pixel.x - cx) / fx;
-    out.y = (pixel.y - cy) / fy;
-    this.undistortNormalized(out, out);
+    this.undistortNormalized(out, this.#normalizePixel(out, pixel));
 
     out.z = 1.0;
     return out;
@@ -327,9 +318,7 @@ export class PinholeCameraModel implements ICameraModel {
     if (this.#fisheye) {
       // Built from the angle directly so pixels more than 90 degrees off axis (no point on the
       // z = 1 plane) still get the right ray
-      const { K } = this;
-      const x = (pixel.x - K[2]) / K[0];
-      const y = (pixel.y - K[5]) / K[4];
+      const { x, y } = this.#normalizePixel(out, pixel);
       const rd = Math.hypot(x, y);
       const theta = rd > 0 ? this.#fisheyeTheta(rd) : 0;
       const scale = rd > 0 ? Math.sin(theta) / rd : 0;
@@ -346,6 +335,14 @@ export class PinholeCameraModel implements ICameraModel {
     out.y *= invNorm;
     out.z *= invNorm;
 
+    return out;
+  }
+
+  /** Undoes K to get normalized (distorted) coordinates */
+  #normalizePixel(out: Vector2, pixel: Readonly<Vector2>): Vector2 {
+    const { K } = this;
+    out.x = (pixel.x - K[2]) / K[0];
+    out.y = (pixel.y - K[5]) / K[4];
     return out;
   }
 

@@ -290,9 +290,10 @@ export function decodeFloat1c(
         output[outIdx++] = b * 255;
       } else {
         // 0..1 maps to gray; NaN (no reading) is black
-        output[outIdx++] = val * 255;
-        output[outIdx++] = val * 255;
-        output[outIdx++] = val * 255;
+        const level = val * 255;
+        output[outIdx++] = level;
+        output[outIdx++] = level;
+        output[outIdx++] = level;
       }
       output[outIdx++] = 255;
     }
