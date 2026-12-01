@@ -1848,6 +1848,11 @@ export default class UserScriptPlayer implements Player {
     this.#player.setCompareOffsets?.(offsetsSec, request);
   }
 
+  // Script outputs get the topic's last message instead
+  public getLiveState(topics: ReadonlySet<string>): MessageEvent[] {
+    return this.#player.getLiveState?.(topics) ?? [];
+  }
+
   public async exportLiveHistory(writable: IWritable): Promise<void> {
     await this.#player.exportLiveHistory?.(writable);
   }

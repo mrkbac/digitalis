@@ -606,6 +606,44 @@ describe("MessagePipelineProvider/useMessagePipeline", () => {
       // Then nothing stale is injected
       expect(result.current.messageEventsBySubscriberId.get("tab-b-panel")).toBeUndefined();
     });
+
+    // Two nodes each publish their own frames once on the same static transform topic. The topic's
+    // last message holds only the second node's frames.
+    it("gives a late subscriber every publisher's frames from the live player's state", async () => {
+      const frame = (child: string) => ({
+        ...latched,
+        message: { transforms: [{ child_frame_id: child }] },
+      });
+      const first = frame("first");
+      const second = frame("second");
+      const player = Object.assign(new FakePlayer(), {
+        getLiveState: vi.fn((topics: ReadonlySet<string>) =>
+          [first, second].filter((msg) => topics.has(msg.topic)),
+        ),
+      });
+      const { Hook, Wrapper } = makeTestHook({ player });
+      const { result } = renderHook(Hook, { wrapper: Wrapper });
+      act(() => {
+        result.current.setSubscriptions("first-panel", [{ topic: "/tf_static" }]);
+      });
+      for (const msg of [first, second]) {
+        await doubleAct(async () => {
+          const activeData = await emitLatched(player);
+          await player.emit({ activeData: { ...activeData, messages: [msg] } });
+        });
+      }
+
+      // When a second panel subscribes while the first stays subscribed
+      act(() => {
+        result.current.setSubscriptions("second-panel", [{ topic: "/tf_static" }]);
+      });
+
+      // Then it gets both nodes' frames, not just the last message
+      expect(result.current.messageEventsBySubscriberId.get("second-panel")).toEqual([
+        first,
+        second,
+      ]);
+    });
   });
 
   it("does not duplicate messages if a panel subscribes to a topic twice", async () => {

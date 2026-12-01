@@ -353,8 +353,18 @@ function updateSubscriberAction(
   // history can be seeked back behind its cached messages; never hand out one from after the
   // current time.
   const currentTime = prevState.public.playerState.activeData?.currentTime;
-  const messagesForSubscriber = [];
+  const messagesForSubscriber: MessageEvent[] = [];
+  // A live player knows more than the last message, e.g. each publisher's latched transforms
+  const liveState =
+    newTopicsForId.size > 0 ? prevState.player?.getLiveState?.(newTopicsForId) : undefined;
   for (const payload of action.payloads) {
+    const live = liveState?.filter((msg) => msg.topic === payload.topic) ?? [];
+    if (live.length > 0 && newTopicsForId.delete(payload.topic)) {
+      for (const msg of live) {
+        messagesForSubscriber.push(msg);
+      }
+      continue;
+    }
     const cached = newTopicsForId.has(payload.topic)
       ? lastMessageEventByTopic.get(payload.topic)
       : undefined;

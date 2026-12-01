@@ -130,6 +130,13 @@ export interface Player {
   setCompareOffsets?(offsetsSec: readonly number[], request: number): void;
   /** Write the rolling live history to an MCAP file. Available with PlayerCapabilities.liveHistory. */
   exportLiveHistory?(writable: IWritable): Promise<void>;
+  /**
+   * Live sources: the state panels were shown on `topics`, for a panel that subscribes to a topic
+   * others already get: each topic's last message, and for transform topics the last one per child
+   * frame, so it gets every publisher's latched transforms. Without it (or for a topic it returns
+   * nothing for) the panel gets the topic's last message.
+   */
+  getLiveState?(topics: ReadonlySet<string>): MessageEvent[];
 }
 
 export enum PlayerPresence {
