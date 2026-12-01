@@ -285,8 +285,8 @@ importers:
         specifier: 0.3.0
         version: 0.3.0
       '@foxglove/wasm-lz4':
-        specifier: 1.0.2
-        version: 1.0.2
+        specifier: 1.1.1
+        version: 1.1.1
       '@foxglove/wasm-zstd':
         specifier: 1.0.1
         version: 1.0.1
@@ -426,8 +426,8 @@ importers:
         specifier: 0.3.0
         version: 0.3.0
       '@foxglove/wasm-lz4':
-        specifier: 1.0.2
-        version: 1.0.2
+        specifier: 1.1.1
+        version: 1.1.1
       '@foxglove/xmlrpc':
         specifier: 1.4.0
         version: 1.4.0
@@ -1968,8 +1968,8 @@ packages:
   '@foxglove/wasm-bz2@0.3.0':
     resolution: {integrity: sha512-MP18X3TbeoGT3Kfke7KrYin+5zESfcPnsdD2gaVviN1xzteoDDfVTZbVmbdfGrIV/qAAhBhBVbRcrN25rWSNOQ==}
 
-  '@foxglove/wasm-lz4@1.0.2':
-    resolution: {integrity: sha512-qwGOVLITlMBwuI+Vf09xWkTtbQldaCKchGEiFNZzsY0Q6ZXnHFhFgl4UAew7Xaq0wCv5YB7hqYsHmSrFIVSjCg==}
+  '@foxglove/wasm-lz4@1.1.1':
+    resolution: {integrity: sha512-KqdQ3Qi23ML2QOHk+XLuDGganCoeh70RoGsxjpnKsRv5+n9uBaPTYR82vHoB2zC0R3GzPqT7Eb8x+XDaA/j0qA==}
 
   '@foxglove/wasm-zstd@1.0.1':
     resolution: {integrity: sha512-hqKTO45Sl+kSq9SDqM9xi5L+GncjFEZIJgYEkGTlpJXTfhy1Gf+a+3epWMcE0tLUKmzM77dtu8snape/J+7ueQ==}
@@ -9066,7 +9066,7 @@ snapshots:
     dependencies:
       tslib: 2.9.1
 
-  '@foxglove/wasm-lz4@1.0.2': {}
+  '@foxglove/wasm-lz4@1.1.1': {}
 
   '@foxglove/wasm-zstd@1.0.1': {}
 
