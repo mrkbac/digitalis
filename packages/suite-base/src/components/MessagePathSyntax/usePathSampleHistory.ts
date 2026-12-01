@@ -44,8 +44,11 @@ export function usePathSampleHistory(
   maxSamples: number,
   /** Paths whose exact value changes are kept apart once thinned (see trackChanges). */
   changesPaths: readonly string[] = [],
+  /** Paths whose every match is kept when they match several values (see keepItems). */
+  itemsPaths: readonly string[] = [],
 ): PathSampleHistoryByPath {
   const changesPathsRef = useLatest(changesPaths);
+  const itemsPathsRef = useLatest(itemsPaths);
   const memoizedPaths = useShallowMemo(paths);
   const subscribeTopics = useMemo(
     () =>
@@ -102,6 +105,9 @@ export function usePathSampleHistory(
         if (changesPathsRef.current.includes(path)) {
           buffer.trackChanges();
         }
+        if (itemsPathsRef.current.includes(path)) {
+          buffer.keepItems();
+        }
         for (const message of messages) {
           if (message.topic !== topic) {
             continue;
@@ -115,7 +121,7 @@ export function usePathSampleHistory(
       }
       return changed ? { ...prev } : prev;
     },
-    [changesPathsRef, decodeRef, topicByPath],
+    [changesPathsRef, decodeRef, itemsPathsRef, topicByPath],
   );
 
   return useMessageReducer({ topics: subscribeTopics, restore, addMessages });

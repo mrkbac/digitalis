@@ -81,16 +81,31 @@ export const makeSeriesNode = (
           ? { error: t("conditionErrorMessage") }
           : {}),
       },
-      display: {
-        input: "toggle",
-        label: t("labels.display"),
-        help: t("labels.displayHelp"),
+      arrayExpansion: {
+        input: "select",
+        label: t("labels.arrayExpansion"),
+        help: t("labels.arrayExpansionHelp"),
         options: [
-          { label: t("labels.displayBar"), value: "bar" },
-          { label: t("labels.displayStep"), value: "step" },
+          { label: t("labels.arrayExpansionNone"), value: "none" },
+          { label: t("labels.arrayExpansionByIndex"), value: "byIndex" },
+          { label: t("labels.arrayExpansionByValue"), value: "byValue" },
         ],
-        value: path.display ?? "bar",
+        value: path.arrayExpansion ?? "none",
       },
+      // Rows of an expanded array are always bars.
+      display:
+        (path.arrayExpansion ?? "none") === "none"
+          ? {
+              input: "toggle",
+              label: t("labels.display"),
+              help: t("labels.displayHelp"),
+              options: [
+                { label: t("labels.displayBar"), value: "bar" },
+                { label: t("labels.displayStep"), value: "step" },
+              ],
+              value: path.display ?? "bar",
+            }
+          : undefined,
       label: {
         input: "string",
         label: t("labels.label"),

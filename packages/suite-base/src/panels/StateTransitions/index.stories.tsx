@@ -544,3 +544,75 @@ export const Blocks: StoryObj = {
   },
   parameters: { useReadySignal: true, colorScheme: "light" },
 };
+
+const FLAGS = [[], [1], [1, 2], [2], [2, 3], [3], [0, 3], [0], [], [1, 3]];
+const arrayFixture: Fixture = {
+  datatypes: new Map([
+    [
+      "msgs/Status",
+      {
+        definitions: [
+          { type: "uint8", name: "OK", isConstant: true, value: 0 },
+          { type: "uint8", name: "WARN", isConstant: true, value: 1 },
+          { type: "uint8", name: "ERROR", isConstant: true, value: 2 },
+          { type: "uint8", name: "STALE", isConstant: true, value: 3 },
+          { type: "uint8", name: "flags", isArray: true },
+          { type: "int32", name: "levels", isArray: true },
+        ],
+      },
+    ],
+  ]),
+  topics: [{ name: "/status", schemaName: "msgs/Status" }],
+  activeData: {
+    startTime: { sec: 0, nsec: 0 },
+    endTime: { sec: 10, nsec: 0 },
+    isPlaying: false,
+    speed: 1,
+  },
+  frame: {
+    "/status": Array.from({ length: 40 }, (_, i) => ({
+      topic: "/status",
+      receiveTime: { sec: Math.floor(i / 4), nsec: (i % 4) * 250_000_000 },
+      message: {
+        flags: FLAGS[Math.floor(i / 4)],
+        levels: [Math.floor(i / 8) % 3, Math.floor(i / 5) % 2, ...(i > 20 ? [i % 4] : [])],
+      },
+      schemaName: "msgs/Status",
+      sizeInBytes: 0,
+    })),
+  },
+};
+
+export const ArrayRows: StoryObj = {
+  render: function Story() {
+    const readySignal = useReadySignal({ count: 1 });
+    const pauseFrame = useCallback(() => readySignal, [readySignal]);
+
+    return (
+      <PanelSetup fixture={arrayFixture} pauseFrame={pauseFrame}>
+        <StateTransitions
+          overrideConfig={{
+            paths: [
+              { value: "/status.levels", timestampMethod: "receiveTime" },
+              {
+                value: "/status.levels[:]",
+                timestampMethod: "receiveTime",
+                arrayExpansion: "byIndex",
+              },
+              {
+                value: "/status.flags[:]",
+                timestampMethod: "receiveTime",
+                arrayExpansion: "byValue",
+              },
+            ],
+            isSynced: true,
+          }}
+        />
+      </PanelSetup>
+    );
+  },
+  play: async ({ parameters }) => {
+    await parameters.storyReady;
+  },
+  parameters: { useReadySignal: true, colorScheme: "both-column" },
+};

@@ -35,9 +35,12 @@ export function useDecodedMessageRange(
   pathStrings: readonly string[],
   /** Paths whose exact value changes are kept for condition matches (see trackChanges). */
   changesPaths: readonly string[] = NO_PATHS,
+  /** Paths whose every match is kept when they match several values (see keepItems). */
+  itemsPaths: readonly string[] = NO_PATHS,
 ): PathSamplesByPath[] {
   const subscribeMessageRange = useSubscribeMessageRange();
   const changesPathsRef = useLatest(changesPaths);
+  const itemsPathsRef = useLatest(itemsPaths);
   const decodeRef = useLatest(useCachedGetMessagePathDataItems(pathStrings));
   const pathsRef = useLatest(pathStrings);
   const { globalVariables } = useGlobalVariables();
@@ -58,10 +61,12 @@ export function useDecodedMessageRange(
         : "";
       // A path that gains a condition reloads, so its exact changes are kept from the start.
       const tracked = paths.filter((path) => changesPaths.includes(path));
-      result.set(topic, { paths, key: JSON.stringify([paths, variables, tracked]) ?? "" });
+      // Likewise a path that starts keeping its matches.
+      const kept = paths.filter((path) => itemsPaths.includes(path));
+      result.set(topic, { paths, key: JSON.stringify([paths, variables, tracked, kept]) ?? "" });
     }
     return result;
-  }, [changesPaths, globalVariables, pathStrings, topics]);
+  }, [changesPaths, globalVariables, itemsPaths, pathStrings, topics]);
 
   const [samplesByPath, setSamplesByPath] = useState<PathSamplesByPath>({});
   // Mutated in place while loading; published as a new outer object on each flush.
@@ -128,6 +133,9 @@ export function useDecodedMessageRange(
                 if (changesPathsRef.current.includes(path)) {
                   out.trackChanges();
                 }
+                if (itemsPathsRef.current.includes(path)) {
+                  out.keepItems();
+                }
                 for (const message of batch) {
                   const queriedData = decodeRef.current(path, message);
                   if (queriedData) {
@@ -159,7 +167,7 @@ export function useDecodedMessageRange(
     if (removed) {
       publish();
     }
-  }, [changesPathsRef, decodeRef, pathsRef, requestByTopic, subscribeMessageRange]);
+  }, [changesPathsRef, decodeRef, itemsPathsRef, pathsRef, requestByTopic, subscribeMessageRange]);
 
   // Clean up all subscriptions on unmount.
   useEffect(() => {
