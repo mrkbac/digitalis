@@ -12,7 +12,7 @@ const FRAME = new Uint8Array([
 
 describe("loadDecompressHandlers lz4", () => {
   it("decompresses a valid frame after a truncated one failed", async () => {
-    const { lz4 } = await loadDecompressHandlers();
+    const lz4 = (await loadDecompressHandlers()).lz4!;
     expect(() => lz4(FRAME.subarray(0, 24), BigInt(TEXT.length))).toThrow();
     expect(new TextDecoder().decode(lz4(FRAME, BigInt(TEXT.length)))).toBe(TEXT);
   });
