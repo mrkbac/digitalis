@@ -307,7 +307,7 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
   const addPanel: AgentTool = {
     name: "add_panel",
     description:
-      "Add a panel of a type, optionally with config, and return its id. Its full config, defaults filled in, shows in get_layout once it has loaded. To show data prefer open_in_panel.",
+      "Add a panel of a type, optionally with config, and return its id. Only for panels that show no topic, and Tab panels: to show topics or fields use open_in_panel, which creates its own panel. Its full config, defaults filled in, shows in get_layout once it has loaded.",
     inputSchema: {
       type: "object",
       properties: {
