@@ -29,7 +29,15 @@ import { getPanelIds } from "@lichtblick/suite-base/util/layoutTree";
 import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
 import { getAllPanelIds } from "@lichtblick/suite-base/util/tabLayout";
 
-import { AgentTool, capText, compact, stringArg } from "./tools";
+import {
+  AgentTool,
+  capText,
+  compact,
+  objectArg,
+  optionalString,
+  stringArg,
+  stringList,
+} from "./tools";
 
 export type LayoutToolDeps = {
   actions: CurrentLayoutActions;
@@ -49,30 +57,6 @@ const positionSchema = {
   description:
     'Where the new panel goes, relative to next_to (or the whole layout). "center" adds it as a tab.',
 };
-
-function stringList(input: Record<string, unknown>, key: string): string[] {
-  const value = input[key];
-  if (
-    !Array.isArray(value) ||
-    value.length === 0 ||
-    !value.every((item) => typeof item === "string")
-  ) {
-    throw new Error(`${key} must be a non-empty list of strings`);
-  }
-  return value;
-}
-
-function optionalString(input: Record<string, unknown>, key: string): string | undefined {
-  return input[key] == undefined ? undefined : stringArg(input, key);
-}
-
-function objectArg(input: Record<string, unknown>, key: string): Record<string, unknown> {
-  const value = input[key];
-  if (value == undefined || typeof value !== "object" || Array.isArray(value)) {
-    throw new Error(`${key} must be an object`);
-  }
-  return value as Record<string, unknown>;
-}
 
 function isLayoutNode(value: unknown): value is LayoutNode {
   if (value == undefined || typeof value !== "object") {

@@ -99,6 +99,30 @@ export function stringArg(input: Record<string, unknown>, key: string): string {
   return value;
 }
 
+export function stringList(input: Record<string, unknown>, key: string): string[] {
+  const value = input[key];
+  if (
+    !Array.isArray(value) ||
+    value.length === 0 ||
+    !value.every((item) => typeof item === "string")
+  ) {
+    throw new Error(`${key} must be a non-empty list of strings`);
+  }
+  return value;
+}
+
+export function optionalString(input: Record<string, unknown>, key: string): string | undefined {
+  return input[key] == undefined ? undefined : stringArg(input, key);
+}
+
+export function objectArg(input: Record<string, unknown>, key: string): Record<string, unknown> {
+  const value = input[key];
+  if (value == undefined || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error(`${key} must be an object`);
+  }
+  return value as Record<string, unknown>;
+}
+
 /** Numbers across every message read, so a whole-recording question needs one call. */
 type Stats = { count: number; min: number; max: number; sum: number; minAt: number; maxAt: number };
 

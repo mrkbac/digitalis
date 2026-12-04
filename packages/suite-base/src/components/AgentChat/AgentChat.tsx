@@ -21,7 +21,15 @@ import {
   Typography,
 } from "@mui/material";
 import { TFunction } from "i18next";
-import { ReactElement, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ReactElement,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useTranslation } from "react-i18next";
 import Markdown, { Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -425,10 +433,15 @@ export default function AgentChat(): ReactElement {
       setUndoTo(undoToRef.current);
     }
   }, [layoutActions]);
-  const undoStep =
-    undoTo == undefined
-      ? -1
-      : layoutActions.getLayoutHistory().entries.findIndex((entry) => entry.data === undoTo);
+  // Re-render as the history changes, so the button goes once the step falls out of it. That also
+  // covers a miss: a change within COALESCE_MS of an edit to the same thing replaces its step
+  // instead of adding one, and then there is no step to go back to and no button.
+  const layoutHistory = useSyncExternalStore(
+    layoutActions.subscribeLayoutHistory,
+    layoutActions.getLayoutHistory,
+  );
+  const canUndo =
+    undoTo != undefined && layoutHistory.entries.some((entry) => entry.data === undoTo);
   const { tools, pending, forgetChat } = useApprovedTools(allTools, onApproved);
   const components = useMarkdownComponents();
 
@@ -477,7 +490,9 @@ export default function AgentChat(): ReactElement {
   useEffect(() => {
     setHistory([]);
     setError(undefined);
-  }, [playerId]);
+    setUndoTo(undefined);
+    forgetChat();
+  }, [forgetChat, playerId]);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -620,14 +635,19 @@ export default function AgentChat(): ReactElement {
             <span>{t("thinking")}</span>
           </div>
         )}
-        {!running && undoStep >= 0 && (
+        {!running && canUndo && (
           <Button
             size="small"
             color="inherit"
             startIcon={<UndoIcon fontSize="small" />}
             className={classes.undo}
             onClick={() => {
-              layoutActions.goToLayoutHistory(undoStep);
+              const step = layoutActions
+                .getLayoutHistory()
+                .entries.findIndex((entry) => entry.data === undoTo);
+              if (step >= 0) {
+                layoutActions.goToLayoutHistory(step);
+              }
               setUndoTo(undefined);
             }}
           >
