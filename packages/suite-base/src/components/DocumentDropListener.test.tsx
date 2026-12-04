@@ -165,6 +165,7 @@ describe("<DocumentDropListener> onDrop useCallback", () => {
     // When - drop event with dataTransfer but no allowed extensions
     const dropEvent = new MouseEvent("drop", { bubbles: true, cancelable: true });
     (dropEvent as any).dataTransfer = {
+      types: ["Files"],
       items: [
         {
           getAsFile: () => new File(["content"], "test.json", { type: "application/json" }),
