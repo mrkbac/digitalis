@@ -20,7 +20,15 @@ export async function capturePanel(panelId: string): Promise<string> {
     // Chrome: offer this tab first, so sharing it is one click.
     preferCurrentTab: true,
   } as DisplayMediaStreamOptions;
-  const stream = await navigator.mediaDevices.getDisplayMedia(options);
+  let stream: MediaStream;
+  try {
+    stream = await navigator.mediaDevices.getDisplayMedia(options);
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "NotAllowedError") {
+      throw new Error("The user didn't share the tab, or this browser can't capture it");
+    }
+    throw error;
+  }
   try {
     const video = document.createElement("video");
     video.srcObject = stream;

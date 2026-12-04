@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import {
   IconButton,
   List,

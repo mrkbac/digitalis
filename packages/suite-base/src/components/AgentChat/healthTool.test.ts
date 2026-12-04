@@ -61,4 +61,15 @@ describe("describeHealth", () => {
     expect(text).toContain("/drop: 2 Hz from [20 s](#t=20) to [25 s](#t=25)");
     expect(text).not.toContain("/late: 0 Hz");
   });
+
+  it("doesn't flag a topic sent once, like static data", () => {
+    const once = topic((i) => (i === 0 ? 1 : 0), {
+      count: 1,
+      last: fromSec(100),
+      timing: undefined,
+    });
+    expect(describeHealth(new Map([["/static", once]]), start, end)).toContain(
+      "No timing problems found.",
+    );
+  });
 });

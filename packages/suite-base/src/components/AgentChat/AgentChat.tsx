@@ -288,8 +288,12 @@ function describeCall(call: ToolCall, t: TFunction<"agentChat">): string {
       return t("stepSchema", { name: text("schema_name") });
     case "get_messages":
       return t("stepMessages", { path: text("path") });
+    case "run_analysis":
+      return t("stepAnalysis", {
+        paths: Array.isArray(args.paths) ? args.paths.join(", ") : "?",
+      });
     case "look_at_panel":
-      return t("stepLookAt", { panel: text("panel_id") });
+      return t("stepLookAt");
     case "check_recording":
       return t("stepHealth");
     case "get_topic_timing":

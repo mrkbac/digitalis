@@ -7,6 +7,8 @@ import { simpleGetMessagePathDataItems } from "@lichtblick/suite-base/components
 import { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline";
 import { isTypedArray } from "@lichtblick/suite-base/types/isTypedArray";
 
+import { AnalysisItem, runInSandbox } from "./sandbox";
+
 /** Text for the model, or text with an image (a data URL) for models that can see. */
 export type ToolOutput = string | { text: string; image: string };
 
@@ -454,5 +456,75 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
     },
   };
 
-  return [overview, schema, messages, timing, messageAt, seek, playback];
+  const analysis: AgentTool = {
+    name: "run_analysis",
+    description: [
+      "Run your own JavaScript over every value of some message paths in a time range, for questions the other tools can't answer:",
+      "counting events, durations above a threshold, distances, correlations between topics.",
+      "`code` defines `function process(value, path, t)`, called for each value (t: seconds since start),",
+      "and `function finish()`, whose JSON-serializable return value is the result. Keep state in top-level variables.",
+      "Values come path by path, each in time order. The code runs sandboxed: no network, no DOM, 60 s at most.",
+    ].join(" "),
+    inputSchema: {
+      type: "object",
+      properties: {
+        paths: { type: "array", items: { type: "string" }, description: "Message paths to read" },
+        code: { type: "string" },
+        start_s: { type: "number", description: "Seconds since start; default 0" },
+        end_s: { type: "number", description: "Seconds since start; default the end" },
+      },
+      required: ["paths", "code"],
+      additionalProperties: false,
+    },
+    run: async (input, signal) => {
+      const paths = Array.isArray(input.paths)
+        ? input.paths.filter((path): path is string => typeof path === "string")
+        : [];
+      if (paths.length === 0) {
+        throw new Error("paths must list at least one message path");
+      }
+      const parsed = paths.map(parsePath);
+      const data = activeData();
+      const startS = Math.max(0, numberArg(input, "start_s") ?? 0);
+      const endS = numberArg(input, "end_s") ?? toSec(subtract(data.endTime, data.startTime));
+      let read = 0;
+      async function* items(): AsyncGenerator<AnalysisItem[]> {
+        for (const [i, path] of parsed.entries()) {
+          const iterator = getPipeline().getBatchIterator(path.topicName, {
+            start: abs(startS),
+            end: abs(endS),
+          });
+          if (!iterator) {
+            throw new Error("This data source can't read a time range (live sources can't)");
+          }
+          let batch: AnalysisItem[] = [];
+          try {
+            for await (const result of iterator) {
+              if (result.type !== "message-event") {
+                continue;
+              }
+              read++;
+              const t = rel(result.msgEvent.receiveTime);
+              for (const value of simpleGetMessagePathDataItems(result.msgEvent, path)) {
+                batch.push({ path: paths[i]!, t, value });
+              }
+              if (batch.length >= 1000) {
+                yield batch;
+                batch = [];
+              }
+            }
+          } finally {
+            await iterator.return?.();
+          }
+          if (batch.length > 0) {
+            yield batch;
+          }
+        }
+      }
+      const result = await runInSandbox(stringArg(input, "code"), items(), signal, 60_000);
+      return capText(`${read} messages read. Result: ${result}`);
+    },
+  };
+
+  return [overview, schema, messages, timing, messageAt, seek, playback, analysis];
 }

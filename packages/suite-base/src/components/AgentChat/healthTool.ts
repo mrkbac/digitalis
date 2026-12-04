@@ -44,10 +44,12 @@ export function describeHealth(
       findings.push(`${name}: no messages`);
       continue;
     }
-    if (rel(topic.first) > EDGE_S) {
+    // A single message is usually static data (calibration, a map), sent once by design.
+    const once = topic.count === 1;
+    if (!once && rel(topic.first) > EDGE_S) {
       findings.push(`${name}: first message at [${rel(topic.first)} s](#t=${rel(topic.first)})`);
     }
-    if (durationS - rel(topic.last) > EDGE_S) {
+    if (!once && durationS - rel(topic.last) > EDGE_S) {
       findings.push(`${name}: last message at [${rel(topic.last)} s](#t=${rel(topic.last)})`);
     }
     const medianNs = timing?.medianIntervalNs;
