@@ -134,6 +134,11 @@ const CompareDialog = lazy(async () => ({
 const LazyAgentChat = lazy(
   async () => await import("@lichtblick/suite-base/components/AgentChat/AgentChat"),
 );
+// Offers the agent's tools to AI agents built into the browser; loads only where it has WebMCP.
+const LazyWebMcp = lazy(
+  async () => await import("@lichtblick/suite-base/components/AgentChat/WebMcp"),
+);
+
 function AgentChat(): React.JSX.Element {
   return (
     <Suspense fallback={undefined}>
@@ -774,6 +779,11 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
         )}
       </div>
       <WorkspaceDialogs />
+      {"modelContext" in document && (
+        <Suspense fallback={undefined}>
+          <LazyWebMcp />
+        </Suspense>
+      )}
     </PanelStateContextProvider>
   );
 }

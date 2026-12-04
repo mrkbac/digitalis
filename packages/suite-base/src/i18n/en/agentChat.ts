@@ -64,6 +64,7 @@ export const agentChat = {
   stepVariables: "Set global variables",
   stepScript: "Wrote the script {{name}}",
   allow: "Allow",
+  browserAgentAsks: "An AI agent in your browser wants to change Lichtblick",
   allowInChat: "Allow in this chat",
   deny: "Deny",
   undoChanges: "Undo these changes",
