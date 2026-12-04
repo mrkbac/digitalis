@@ -45,6 +45,16 @@ export default function DocumentDropListener(props: DocumentDropListenerProps): 
         return;
       }
 
+      // Allow event to bubble for non-file based drag and drop
+      if (!ev.dataTransfer.types.includes("Files")) {
+        return;
+      }
+
+      // Must run before the first await: once the handler yields, the browser has already
+      // applied its default drop action (opening or downloading the file).
+      ev.preventDefault();
+      ev.stopPropagation();
+
       let handles: FileSystemFileHandle[] | undefined = [];
       const handlePromises: Promise<FileSystemHandle | null>[] = [];
       const allFiles: File[] = [];
@@ -96,7 +106,6 @@ export default function DocumentDropListener(props: DocumentDropListenerProps): 
         }
       }
 
-      // Allow event to bubble for non-file based drag and drop
       if (allFiles.length === 0 && directories.length === 0 && handles.length === 0) {
         return;
       }
@@ -146,9 +155,6 @@ export default function DocumentDropListener(props: DocumentDropListenerProps): 
         enqueueSnackbar("The file format is not supported.", { variant: "error" });
         return;
       }
-
-      ev.preventDefault();
-      ev.stopPropagation();
 
       onDropProp?.({ files: filteredFiles, handles: filteredHandles });
     },
