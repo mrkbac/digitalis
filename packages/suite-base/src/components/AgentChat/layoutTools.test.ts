@@ -14,9 +14,9 @@ const data: LayoutData = {
   playbackConfig: { speed: 1 },
 };
 
-function setup() {
+function setup(layout: LayoutData = data) {
   const actions = {
-    getCurrentLayoutState: () => ({ selectedLayout: { id: "l", data } }),
+    getCurrentLayoutState: () => ({ selectedLayout: { id: "l", data: layout } }),
     savePanelConfigs: vi.fn(),
     changePanelLayout: vi.fn(),
     closePanel: vi.fn(),
@@ -73,6 +73,15 @@ describe("layout tools", () => {
     expect(actions.addPanel).not.toHaveBeenCalled();
     await run("add_panel", { panel_type: "Tab", config: tabs([]) });
     expect(actions.addPanel).toHaveBeenCalledTimes(1);
+  });
+
+  it("still changes a layout that already holds a panel twice", async () => {
+    const { actions, run } = setup({
+      ...data,
+      layout: { direction: "row", children: [{ panels: ["Plot!a"] }, { panels: ["Plot!a"] }] },
+    });
+    await run("update_panel_config", { panel_id: "Plot!a", config: { title: "Speed" } });
+    expect(actions.savePanelConfigs).toHaveBeenCalledTimes(1);
   });
 
   it("changes and closes only existing panels", async () => {

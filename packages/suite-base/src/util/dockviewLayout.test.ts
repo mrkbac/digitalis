@@ -14,4 +14,13 @@ describe("layoutToDockview", () => {
     expect(second!.data.id).not.toBe(first!.data.id);
     expect(Object.keys(json.panels)).toEqual(["Plot!a", "3D!b"]);
   });
+
+  it("gives every emptied group its own id", () => {
+    const json = layoutToDockview({
+      direction: "row",
+      children: [{ panels: ["Plot!a"] }, { panels: ["Plot!a"] }, { panels: ["Plot!a"] }],
+    });
+    const ids = (json.grid.root.data as { data: { id: string } }[]).map((leaf) => leaf.data.id);
+    expect(new Set(ids).size).toBe(3);
+  });
 });

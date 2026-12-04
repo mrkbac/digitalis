@@ -48,6 +48,7 @@ import { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext/
 import { usePanelCatalog } from "@lichtblick/suite-base/context/PanelCatalogContext";
 import { useUserScriptState } from "@lichtblick/suite-base/context/UserScriptStateContext";
 import { useAppConfigurationValue } from "@lichtblick/suite-base/hooks/useAppConfigurationValue";
+import { HISTORY_LIMIT } from "@lichtblick/suite-base/providers/CurrentLayoutProvider/layoutHistory";
 import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
 import { fontMonospace } from "@lichtblick/theme";
 
@@ -469,7 +470,15 @@ export default function AgentChat(): ReactElement {
   // not a step number: the history drops its oldest steps, which shifts the numbers.
   const [undoTo, setUndoTo] = useState<LayoutData | undefined>();
   const undoToRef = useRef<LayoutData | undefined>(undefined);
+  const changesRef = useRef(0);
   const onApproved = useCallback(() => {
+    // Undo goes back through the layout history, which keeps HISTORY_LIMIT steps. A change can
+    // take two (open_in_panel adds a panel, then fills it), so stop before the first falls out.
+    if (++changesRef.current > HISTORY_LIMIT / 2) {
+      throw new Error(
+        "That's as many changes as one answer can make and still undo. Stop here, say what is left, and the user can ask to continue.",
+      );
+    }
     if (undoToRef.current == undefined) {
       undoToRef.current = layoutActions.getCurrentLayoutState().selectedLayout?.data;
       setUndoTo(undoToRef.current);
@@ -587,6 +596,7 @@ export default function AgentChat(): ReactElement {
       setAbort(controller);
       setError(undefined);
       undoToRef.current = undefined;
+      changesRef.current = 0;
       setUndoTo(undefined);
       setDraft("");
       setShowChats(false);

@@ -36,6 +36,7 @@ export function layoutToDockview(
   const panels: Record<string, GroupviewPanelState> = {};
   // dockview throws on an id it sees twice, so a damaged layout keeps only the first one.
   const seen = new Set<string>();
+  let emptied = 0;
 
   // `size` is the node's extent along its parent's axis; `crossSize` along the other one.
   function convert(node: LayoutNode, size: number, crossSize: number): GridNode {
@@ -50,7 +51,7 @@ export function layoutToDockview(
         size,
         data: {
           // Group ids come from their first panel; an emptied group needs one of its own.
-          id: views.length > 0 ? groupId(views) : `group:empty-${seen.size}-${size}`,
+          id: views.length > 0 ? groupId(views) : `group:empty-${++emptied}`,
           views,
           activeView:
             node.active != undefined && views.includes(node.active) ? node.active : views[0],

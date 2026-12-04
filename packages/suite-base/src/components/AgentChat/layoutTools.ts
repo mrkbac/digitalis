@@ -77,11 +77,11 @@ function isLayoutNode(value: unknown): value is LayoutNode {
   );
 }
 
-/** Edit the open layout and its user scripts. Every edit is a step in the layout's undo history. */
 /** How to build tabs, for the tools an agent reaches for when it wants them. */
 const TABS_HELP =
   'Tabs: a Tab panel\'s config is {"activeTabIdx": n, "tabs": [{"title", "layout"}]}, each layout a tree like arrange_layout\'s. To make or change tabs, move existing panel ids between tab layouts with update_panel_config on the Tab panel (add_panel a Tab panel first if there is none), so each id is in exactly one place; don\'t copy panels into a new Tab panel and close the originals.';
 
+/** Edit the open layout and its user scripts. Every edit is a step in the layout's undo history. */
 export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
   const { actions, panelCatalog } = deps;
 
@@ -94,18 +94,19 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
   };
   /**
    * A panel can be in one place only: the same id twice breaks the layout. Throws when the layout
-   * with `config` as panel `id`'s config would hold an id twice, with how to move panels instead.
+   * with `config` as panel `id`'s config would hold an id twice that it holds once now, with how to
+   * move panels instead. Ids already twice (an older damaged layout) don't block other changes.
    */
   const checkPanelsOnce = (id: string, config: PanelConfig): void => {
     const data = layoutData();
-    const placed = getAllPanelIds(data).includes(id);
-    const ids = placed
+    const before = getAllPanelIds(data);
+    const ids = before.includes(id)
       ? getAllPanelIds({ ...data, configById: { ...data.configById, [id]: config } })
-      : [
-          ...getAllPanelIds(data),
-          ...getTabs(config).flatMap((tab) => getPanelIds(tab.layout ?? undefined)),
-        ];
-    const twice = [...new Set(ids.filter((panel, i) => ids.indexOf(panel) !== i))];
+      : [...before, ...getTabs(config).flatMap((tab) => getPanelIds(tab.layout ?? undefined))];
+    const twiceAlready = new Set(before.filter((panel, i) => before.indexOf(panel) !== i));
+    const twice = [
+      ...new Set(ids.filter((panel, i) => ids.indexOf(panel) !== i && !twiceAlready.has(panel))),
+    ];
     if (twice.length > 0) {
       throw new Error(
         `Each panel can be in one place only, and ${twice.join(", ")} would be in two. ${TABS_HELP}`,
