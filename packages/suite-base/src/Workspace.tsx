@@ -365,6 +365,13 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
   }, [PanelSettingsSidebar, alertCount, highestSeverity, hasAttachments]);
 
   const agentStatus = useAgentStatus((state) => state.status);
+  // A panel's "Ask the agent" left a question to finish: show the agent.
+  const agentAsked = useAgentStatus((state) => state.draft != undefined);
+  useEffect(() => {
+    if (agentAsked) {
+      sidebarActions.right.selectItem("agent");
+    }
+  }, [agentAsked, sidebarActions.right]);
   const rightSidebarItems = useMemo(() => {
     const items = new Map<RightSidebarItemKey, SidebarItem>([
       [

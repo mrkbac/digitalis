@@ -3,14 +3,19 @@
 import { add, fromSec } from "@foxglove/rostime";
 import AddCommentOutlinedIcon from "@mui/icons-material/AddCommentOutlined";
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
+import BookmarkAddOutlinedIcon from "@mui/icons-material/BookmarkAddOutlined";
 import CheckIcon from "@mui/icons-material/Check";
 import ErrorOutlineOutlinedIcon from "@mui/icons-material/ErrorOutlineOutlined";
 import HistoryIcon from "@mui/icons-material/History";
+import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
+import SpaceDashboardOutlinedIcon from "@mui/icons-material/SpaceDashboardOutlined";
 import StopIcon from "@mui/icons-material/Stop";
 import UndoIcon from "@mui/icons-material/Undo";
 import {
+  alpha,
   Alert,
   Button,
+  ButtonBase,
   Chip,
   CircularProgress,
   IconButton,
@@ -21,6 +26,7 @@ import {
   Typography,
 } from "@mui/material";
 import { TFunction } from "i18next";
+import { useSnackbar } from "notistack";
 import {
   ReactElement,
   useCallback,
@@ -41,11 +47,15 @@ import {
   useMessagePipeline,
 } from "@lichtblick/suite-base/components/MessagePipeline";
 import Stack from "@lichtblick/suite-base/components/Stack";
-import { useCurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
+import {
+  useCurrentLayoutActions,
+  useSelectedPanels,
+} from "@lichtblick/suite-base/context/CurrentLayoutContext";
 import { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
 import { useAppConfigurationValue } from "@lichtblick/suite-base/hooks/useAppConfigurationValue";
 import { HISTORY_LIMIT } from "@lichtblick/suite-base/providers/CurrentLayoutProvider/layoutHistory";
 import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
+import { getAllPanelIds, showPanel } from "@lichtblick/suite-base/util/tabLayout";
 import { fontMonospace } from "@lichtblick/theme";
 
 import { ApprovalCard, useApprovedTools } from "./Approval";
@@ -75,6 +85,20 @@ const KEY_SETTING = "agent.openRouterKey";
 const ENDPOINTS_SETTING = "agent.endpoints";
 /** The id of the server in use; unset means OpenRouter */
 const ENDPOINT_SETTING = "agent.endpoint";
+/** Questions the user saved, as a JSON list of strings, offered in every new chat */
+const PROMPTS_SETTING = "agent.prompts";
+
+/** The saved questions; anything else in the setting is dropped. */
+function parsePrompts(json: string | undefined): string[] {
+  try {
+    const parsed = JSON.parse(json ?? "[]") as unknown;
+    return Array.isArray(parsed)
+      ? parsed.filter((prompt): prompt is string => typeof prompt === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
 
 const useStyles = makeStyles()((theme) => ({
   root: { height: "100%", minHeight: 0 },
@@ -144,7 +168,34 @@ const useStyles = makeStyles()((theme) => ({
   undo: { alignSelf: "flex-start" },
   stepIcon: { fontSize: 14, flex: "none" },
   footer: { padding: theme.spacing(1), borderTop: `1px solid ${theme.palette.divider}` },
-  seekLink: { verticalAlign: "baseline" },
+  // Times and panels in answers: small pills that read as "click to go there".
+  pill: {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 2,
+    padding: "0 6px 0 3px",
+    borderRadius: 10,
+    font: "inherit",
+    fontSize: "0.92em",
+    lineHeight: 1.5,
+    fontVariantNumeric: "tabular-nums",
+    verticalAlign: "baseline",
+    transition: theme.transitions.create("background-color", {
+      duration: theme.transitions.duration.shortest,
+    }),
+  },
+  timePill: {
+    color: theme.palette.primary.main,
+    backgroundColor: alpha(theme.palette.primary.main, 0.12),
+    "&:hover": { backgroundColor: alpha(theme.palette.primary.main, 0.22) },
+  },
+  panelPill: {
+    color: theme.palette.text.primary,
+    backgroundColor: theme.palette.action.selected,
+    "&:hover": { backgroundColor: theme.palette.action.focus },
+  },
+  pillIcon: { fontSize: "1.1em" },
+  ask: { margin: theme.spacing(0.25, 0.5, 0.25, 0) },
   screenshot: {
     maxWidth: "100%",
     maxHeight: 240,
@@ -156,9 +207,16 @@ const useStyles = makeStyles()((theme) => ({
   toolInput: { margin: 0, whiteSpace: "pre-wrap", maxHeight: 300, overflow: "auto" },
 }));
 
-/** "#t=12.3" links from the agent seek the player there. */
-function useMarkdownComponents(): Components {
-  const { classes } = useStyles();
+/**
+ * Links in the agent's answers act in the app: "#t=12.3" seeks the player there, "#panel=<id>" shows
+ * and selects that panel, and "#ask" sends the link's text as the user's next question.
+ */
+function useMarkdownComponents(onAsk: ((text: string) => void) | undefined): Components {
+  const { classes, cx } = useStyles();
+  const { t } = useTranslation("agentChat");
+  const { enqueueSnackbar } = useSnackbar();
+  const { getCurrentLayoutState, changePanelLayout, savePanelConfigs } = useCurrentLayoutActions();
+  const { setSelectedPanelIds } = useSelectedPanels();
   const seekPlayback = useMessagePipeline((ctx: MessagePipelineContext) => ctx.seekPlayback);
   const startTime = useMessagePipeline(
     (ctx: MessagePipelineContext) => ctx.playerState.activeData?.startTime,
@@ -166,19 +224,74 @@ function useMarkdownComponents(): Components {
   return useMemo(
     () => ({
       a: ({ href, children }) => {
-        const seconds = href?.startsWith("#t=") === true ? Number(href.slice(3)) : NaN;
-        if (Number.isFinite(seconds) && seekPlayback && startTime) {
+        if (href === "#ask") {
           return (
-            <Link
-              component="button"
-              variant="inherit"
-              className={classes.seekLink}
+            <Chip
+              size="small"
+              variant="outlined"
+              color="primary"
+              clickable
+              disabled={onAsk == undefined}
+              className={classes.ask}
+              label={children}
+              onClick={(event) => {
+                onAsk?.(event.currentTarget.textContent);
+              }}
+            />
+          );
+        }
+        if (href?.startsWith("#panel=") === true) {
+          let id = href.slice(7);
+          try {
+            id = decodeURIComponent(id);
+          } catch {
+            // A malformed escape from the model: keep the id as written, the click then reports it gone.
+          }
+          return (
+            <ButtonBase
+              className={cx(classes.pill, classes.panelPill)}
+              onClick={() => {
+                const data = getCurrentLayoutState().selectedLayout?.data;
+                if (!data || !getAllPanelIds(data).includes(id)) {
+                  enqueueSnackbar(t("panelGone"), { variant: "info" });
+                  return;
+                }
+                // Brings its tab, and every tab it is nested in, to the front.
+                const shown = showPanel(data, id);
+                if (shown.layout !== data.layout && shown.layout != undefined) {
+                  changePanelLayout({ layout: shown.layout });
+                }
+                const configs = Object.entries(shown.configById)
+                  .filter(([panel, config]) => config !== data.configById[panel])
+                  .map(([panel, config]) => ({ id: panel, config }));
+                if (configs.length > 0) {
+                  savePanelConfigs({ configs });
+                }
+                setSelectedPanelIds([id]);
+              }}
+            >
+              <SpaceDashboardOutlinedIcon className={classes.pillIcon} />
+              {children}
+            </ButtonBase>
+          );
+        }
+        if (href?.startsWith("#t=") === true) {
+          const seconds = Number(href.slice(3));
+          // Without a recording to seek in, the time is just text.
+          if (!Number.isFinite(seconds) || !seekPlayback || !startTime) {
+            return <>{children}</>;
+          }
+          return (
+            <ButtonBase
+              className={cx(classes.pill, classes.timePill)}
+              title={t("jumpTo")}
               onClick={() => {
                 seekPlayback(add(startTime, fromSec(seconds)));
               }}
             >
+              <PlayArrowRoundedIcon className={classes.pillIcon} />
               {children}
-            </Link>
+            </ButtonBase>
           );
         }
         return (
@@ -188,7 +301,23 @@ function useMarkdownComponents(): Components {
         );
       },
     }),
-    [classes.seekLink, seekPlayback, startTime],
+    [
+      changePanelLayout,
+      classes.ask,
+      classes.panelPill,
+      classes.pill,
+      classes.pillIcon,
+      classes.timePill,
+      cx,
+      enqueueSnackbar,
+      getCurrentLayoutState,
+      onAsk,
+      savePanelConfigs,
+      seekPlayback,
+      setSelectedPanelIds,
+      startTime,
+      t,
+    ],
   );
 }
 
@@ -469,6 +598,11 @@ export default function AgentChat(): ReactElement {
   const [apiKey, setApiKey] = useAppConfigurationValue<string>(KEY_SETTING);
   const [endpointsJson, setEndpointsJson] = useAppConfigurationValue<string>(ENDPOINTS_SETTING);
   const endpoints = useMemo(() => parseEndpoints(endpointsJson), [endpointsJson]);
+  const [promptsJson, setPromptsJson] = useAppConfigurationValue<string>(PROMPTS_SETTING);
+  const prompts = useMemo(() => parsePrompts(promptsJson), [promptsJson]);
+  const savePrompts = (next: string[]) => {
+    void setPromptsJson(JSON.stringify(next));
+  };
   const [endpointId, setEndpointId] = useAppConfigurationValue<string>(ENDPOINT_SETTING);
   // For accounts that allow only providers keeping no data: other models would fail every request.
   const [zdrOnly = false, setZdrOnly] = useAppConfigurationValue<boolean>(ZDR_SETTING);
@@ -529,7 +663,6 @@ export default function AgentChat(): ReactElement {
     layoutHistory.entries[layoutHistory.index]?.data !== undoTo &&
     layoutHistory.entries.some((entry) => entry.data === undoTo);
   const { tools, pending } = useApprovedTools(allTools, onApproved);
-  const components = useMarkdownComponents();
 
   const [history, setHistory] = useState<ChatMessage[]>([]);
   /** Where this chat is saved; set with its first question */
@@ -560,6 +693,16 @@ export default function AgentChat(): ReactElement {
     },
     [],
   );
+  // Text a panel's "Ask the agent" put here: into the input, for the user to finish the question.
+  const askedDraft = useAgentStatus((state) => state.draft);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (askedDraft != undefined) {
+      setDraft(askedDraft);
+      useAgentStatus.setState({ draft: undefined });
+      inputRef.current?.focus();
+    }
+  }, [askedDraft]);
 
   const [modelLoads, setModelLoads] = useState(0);
   /** Why OpenRouter's model list didn't load; no matter while the user's own server is in use */
@@ -713,6 +856,13 @@ export default function AgentChat(): ReactElement {
       vision,
       zdrOnly,
     ],
+  );
+  const components = useMarkdownComponents(
+    running
+      ? undefined
+      : (text) => {
+          void send(text);
+        },
   );
 
   const pickEndpoint = (picked: Endpoint) => {
@@ -880,6 +1030,21 @@ export default function AgentChat(): ReactElement {
               <Typography variant="body2" color="text.secondary">
                 {t("empty")}
               </Typography>
+              {prompts.map((prompt, i) => (
+                <Chip
+                  key={`saved-${i}`}
+                  label={prompt}
+                  title={prompt}
+                  color="primary"
+                  variant="outlined"
+                  size="small"
+                  className={classes.chip}
+                  onClick={() => void send(prompt)}
+                  onDelete={() => {
+                    savePrompts(prompts.filter((_, j) => j !== i));
+                  }}
+                />
+              ))}
               {suggestions.map((suggestion) => (
                 <Chip
                   key={suggestion}
@@ -961,6 +1126,7 @@ export default function AgentChat(): ReactElement {
           maxRows={8}
           size="small"
           placeholder={t("placeholder")}
+          inputRef={inputRef}
           value={draft}
           onChange={(event) => {
             setDraft(event.target.value);
@@ -988,17 +1154,32 @@ export default function AgentChat(): ReactElement {
                       </IconButton>
                     </Tooltip>
                   ) : (
-                    <IconButton
-                      size="small"
-                      color="primary"
-                      aria-label={t("send")}
-                      disabled={
-                        draft.trim() === "" || (endpoint == undefined && model == undefined)
-                      }
-                      onClick={() => void send(draft)}
-                    >
-                      <ArrowUpwardIcon fontSize="small" />
-                    </IconButton>
+                    <>
+                      {draft.trim() !== "" && !prompts.includes(draft.trim()) && (
+                        <Tooltip title={t("savePrompt")}>
+                          <IconButton
+                            size="small"
+                            aria-label={t("savePrompt")}
+                            onClick={() => {
+                              savePrompts([...prompts, draft.trim()]);
+                            }}
+                          >
+                            <BookmarkAddOutlinedIcon fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                      )}
+                      <IconButton
+                        size="small"
+                        color="primary"
+                        aria-label={t("send")}
+                        disabled={
+                          draft.trim() === "" || (endpoint == undefined && model == undefined)
+                        }
+                        onClick={() => void send(draft)}
+                      >
+                        <ArrowUpwardIcon fontSize="small" />
+                      </IconButton>
+                    </>
                   )}
                 </InputAdornment>
               ),

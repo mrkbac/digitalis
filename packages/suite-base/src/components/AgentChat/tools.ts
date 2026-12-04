@@ -29,7 +29,10 @@ export type AgentTool = {
     additionalProperties: false;
   };
   run: (input: Record<string, unknown>, signal: AbortSignal) => Promise<ToolOutput>;
-  /** Moves playback: changes no data, so it doesn't ask, but it isn't read-only either. */
+  /**
+   * Moves playback or what the app shows: changes no data, so it doesn't ask, but it isn't
+   * read-only either.
+   */
   playback?: true;
   /**
    * Set on tools that change something: what the change is. Layout changes run at once, since
