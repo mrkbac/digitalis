@@ -2,6 +2,19 @@
 
 Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reached the `licht` branch, in Europe/Berlin time.
 
+## 2026-12-04
+
+- Ask the Agent sidebar about an open recording or live connection using your OpenRouter account. Click a timestamp in an answer to jump to the corresponding message. [#662](https://github.com/mrkbac/lichtblick/pull/662)
+- Ask the agent to check a recording for empty topics, gaps, or rate drops, then jump to a finding. For custom calculations it can run analysis code over whole topics in a sandbox. [#666](https://github.com/mrkbac/lichtblick/pull/666)
+- Build a multi-tab layout from chat. The agent can title panels, move them between tabs with their settings intact, and undo its layout edits. [#669](https://github.com/mrkbac/lichtblick/pull/669) [#670](https://github.com/mrkbac/lichtblick/pull/670) [#673](https://github.com/mrkbac/lichtblick/pull/673)
+- Let a vision model inspect a panel screenshot with your approval. Filter the model picker by image support, price (free), or zero data retention. The retention filter also restricts where OpenRouter sends requests. [#666](https://github.com/mrkbac/lichtblick/pull/666) [#668](https://github.com/mrkbac/lichtblick/pull/668)
+- Switch sidebar tabs while an answer runs or reopen one of the last 100 chats saved in this browser. The Agent tab indicates when a run needs approval. [#666](https://github.com/mrkbac/lichtblick/pull/666) [#671](https://github.com/mrkbac/lichtblick/pull/671)
+- Browser assistants can inspect recordings and request layout changes through WebMCP when the browser exposes that API. Digitalis asks for approval before applying their edits. [#667](https://github.com/mrkbac/lichtblick/pull/667)
+- Attach a sensor frame with a missing static transform to a parent in 3D or Transform Tree. Adjust translation and rotation against the live 3D view, then copy the calibration as URDF, YAML, or a static transform publisher command. [#660](https://github.com/mrkbac/lichtblick/pull/660)
+- Copy a full-resolution PNG from the Image panel, or copy or download one from a Camera Grid tile. The export preserves rotation and flips and omits annotations. [#659](https://github.com/mrkbac/lichtblick/pull/659)
+- Create a Tab panel directly from Add panel. It opens with two empty tabs ready to fill. [#657](https://github.com/mrkbac/lichtblick/pull/657)
+- Dropping a recording onto the web app opens it without also triggering a browser download. [#661](https://github.com/mrkbac/lichtblick/pull/661)
+
 ## 2026-12-01
 
 - Overlay segmentation masks, depth images, or other image topics on a camera feed. Adjust opacity and blending per layer, make white backgrounds transparent, and optionally synchronize layers by timestamp. [#652](https://github.com/mrkbac/lichtblick/pull/652)
