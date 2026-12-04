@@ -55,6 +55,7 @@ export function NewSidebar<K extends string>({
           <Badge
             invisible={!item.badge}
             badgeContent={item.badge?.count}
+            variant={item.badge && item.badge.count == undefined ? "dot" : "standard"}
             color={item.badge?.color}
             classes={{
               root: classes.badgeRoot,
@@ -66,8 +67,10 @@ export function NewSidebar<K extends string>({
           </Badge>
         }
         value={key}
-        // The badge count is not part of the name
-        aria-label={item.title}
+        // The badge count is not part of the name; a status label is
+        aria-label={
+          item.badge?.label != undefined ? `${item.title}, ${item.badge.label}` : item.title
+        }
         data-testid={`${key}-${anchor}`}
       />
     ));

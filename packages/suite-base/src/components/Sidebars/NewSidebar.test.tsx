@@ -150,7 +150,7 @@ describe("NewSidebar", () => {
     renderComponent({ items, activeTab: undefined });
 
     expect(screen.getByText(expectedItem.title)).toBeDefined();
-    expect(screen.getByText(expectedItem.badge!.count)).toBeDefined();
+    expect(screen.getByText(expectedItem.badge!.count!)).toBeDefined();
   });
 
   it("should call setActiveTab when a tab is clicked", () => {
@@ -244,5 +244,22 @@ describe("NewSidebar", () => {
     rerender(<NewSidebar {...props} activeTab="agent" />);
     expect(screen.getByText("agent").parentElement!.hidden).toBe(false);
     expect(screen.queryByText("other")).toBeNull();
+  });
+
+  it("shows a status dot and says the status with the tab's name", () => {
+    const items = new Map<string, SidebarItem>([
+      ["agent", { title: "Agent", badge: { color: "primary", label: "working" } }],
+    ]);
+    render(
+      <NewSidebar
+        anchor="right"
+        items={items}
+        onClose={vi.fn()}
+        setActiveTab={vi.fn()}
+        activeTab={undefined}
+      />,
+    );
+    expect(screen.getByRole("tab", { name: "Agent, working" })).toBeTruthy();
+    expect(document.querySelector(".MuiBadge-dot")).not.toBeNull();
   });
 });

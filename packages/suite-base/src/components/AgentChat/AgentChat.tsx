@@ -52,6 +52,7 @@ import { fontMonospace } from "@lichtblick/theme";
 import { ApprovalCard, useApprovedTools } from "./Approval";
 import { ModelPicker } from "./ModelPicker";
 import { SavedChats } from "./SavedChats";
+import { useAgentStatus } from "./agentStatus";
 import { chatTitle, saveChat, SavedChat } from "./chatStore";
 import { defaultModel, listToolModels, ModelInfo } from "./models";
 import { AuthError, ChatMessage, getSpendable, login, runOpenRouter, ToolCall } from "./openrouter";
@@ -492,6 +493,15 @@ export default function AgentChat(): ReactElement {
   const [error, setError] = useState<string | undefined>();
   const [abort, setAbort] = useState<AbortController | undefined>();
   const running = abort != undefined;
+  useEffect(() => {
+    useAgentStatus.setState({ status: pending ? "waiting" : running ? "working" : "idle" });
+  }, [pending, running]);
+  useEffect(
+    () => () => {
+      useAgentStatus.setState({ status: "idle" });
+    },
+    [],
+  );
 
   const [modelLoads, setModelLoads] = useState(0);
   useEffect(() => {

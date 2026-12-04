@@ -6,7 +6,10 @@ import { PropsWithChildren } from "react";
 
 export type SidebarItemBadge = {
   color?: BadgeProps["color"];
-  count: number;
+  /** A count, or a plain dot when unset */
+  count?: number;
+  /** Said with the tab's name to screen readers, e.g. "working" */
+  label?: string;
 };
 
 export type SidebarItem = {
