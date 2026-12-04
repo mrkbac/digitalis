@@ -513,16 +513,18 @@ export default function AgentChat(): ReactElement {
       const next: ChatMessage[] = [...history, { role: "user", content: text.trim() }];
       setHistory(next);
       try {
-        setError(
-          await runOpenRouter({
-            apiKey,
-            model: model.id,
-            tools,
-            history: next,
-            signal: controller.signal,
-            onHistory: setHistory,
-          }),
-        );
+        const stopped = await runOpenRouter({
+          apiKey,
+          model: model.id,
+          tools,
+          history: next,
+          signal: controller.signal,
+          onHistory: setHistory,
+        });
+        // A Stop or a new data source ended it: the user knows, and a new chat shows no leftovers.
+        if (!controller.signal.aborted) {
+          setError(stopped);
+        }
       } catch (err) {
         if (err instanceof AuthError) {
           // Back to the login, with the question kept for after it.
