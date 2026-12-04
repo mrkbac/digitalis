@@ -58,7 +58,16 @@ import { chatTitle, saveChat, SavedChat } from "./chatStore";
 import { debugInfo } from "./debugInfo";
 import { Endpoint, isLocalEndpoint, parseEndpoints } from "./endpoints";
 import { defaultModel, listToolModels, ModelInfo } from "./models";
-import { AuthError, ChatMessage, getSpendable, login, runOpenRouter, ToolCall } from "./openrouter";
+import {
+  addUsage,
+  AuthError,
+  ChatMessage,
+  getSpendable,
+  login,
+  runOpenRouter,
+  ToolCall,
+  Usage,
+} from "./openrouter";
 import { useAgentTools } from "./useAgentTools";
 
 const log = Logger.getLogger(__filename);
@@ -141,6 +150,7 @@ const useStyles = makeStyles()((theme) => ({
     "& > span": { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
   },
   undo: { alignSelf: "flex-start" },
+  usage: { alignSelf: "flex-start" },
   stepIcon: { fontSize: 14, flex: "none" },
   footer: { padding: theme.spacing(1), borderTop: `1px solid ${theme.palette.divider}` },
   seekLink: { verticalAlign: "baseline" },
@@ -390,21 +400,81 @@ function ToolStep({ call, result }: { call: ToolCall; result: string | undefined
   );
 }
 
+const compact = new Intl.NumberFormat(undefined, { notation: "compact" });
+
+/** "12K tokens, 8K from cache · $0.0042" */
+export function formatUsage(usage: Usage, t: TFunction<"agentChat">): string {
+  const parts = [t("answerTokens", { tokens: compact.format(usage.tokens) })];
+  if (usage.cachedTokens > 0) {
+    parts.push(t("answerCached", { cached: compact.format(usage.cachedTokens) }));
+  }
+  const text = parts.join(", ");
+  if (usage.cost == undefined) {
+    return text;
+  }
+  const cost =
+    usage.cost === 0
+      ? t("answerFree")
+      : `$${usage.cost < 0.01 ? usage.cost.toPrecision(2) : usage.cost.toFixed(2)}`;
+  return `${text} · ${cost}`;
+}
+
+/** The index of each question's last message, with the question's index. */
+function questionEnds(history: ChatMessage[]): Map<number, number> {
+  const ends = new Map<number, number>();
+  let question: number | undefined;
+  history.forEach((message, i) => {
+    if (message.role === "user" && typeof message.content === "string") {
+      if (question != undefined) {
+        ends.set(i - 1, question);
+      }
+      question = i;
+    }
+  });
+  if (question != undefined) {
+    ends.set(history.length - 1, question);
+  }
+  return ends;
+}
+
 function ChatHistory({
   history,
   components,
+  usage,
 }: {
   history: ChatMessage[];
   components: Components;
+  usage: Record<number, Usage>;
 }): ReactElement[] {
   const { classes } = useStyles();
+  const { t } = useTranslation("agentChat");
   const results = new Map<string, string>();
   for (const message of history) {
     if (message.role === "tool") {
       results.set(message.tool_call_id, message.content);
     }
   }
+  const ends = questionEnds(history);
   return history.flatMap((message, i) => {
+    const question = ends.get(i);
+    const used = question == undefined ? undefined : usage[question];
+    const elements = renderMessage(message, i);
+    return used == undefined
+      ? elements
+      : [
+          ...elements,
+          <Typography
+            key={`${i}-usage`}
+            variant="caption"
+            color="text.secondary"
+            className={classes.usage}
+          >
+            {formatUsage(used, t)}
+          </Typography>,
+        ];
+  });
+
+  function renderMessage(message: ChatMessage, i: number): ReactElement[] {
     switch (message.role) {
       case "user":
         if (typeof message.content !== "string") {
@@ -457,7 +527,7 @@ function ChatHistory({
       default:
         return [];
     }
-  });
+  }
 }
 
 export default function AgentChat(): ReactElement {
@@ -602,7 +672,12 @@ export default function AgentChat(): ReactElement {
   const savedHistory = useRef<ChatMessage[]>([]);
   // The data source a chat is about: kept from when it started, also when it's opened later.
   const chatSource = useRef<string | undefined>(undefined);
+  // What each answer used, by its question's index. A ref too, so saving reads the latest.
+  const [usage, setUsage] = useState<Record<number, Usage>>({});
+  const usageRef = useRef(usage);
   const startChat = useCallback((chat?: SavedChat) => {
+    usageRef.current = chat?.usage ?? {};
+    setUsage(usageRef.current);
     savedHistory.current = chat?.messages ?? [];
     chatSource.current = chat?.source;
     setHistory(savedHistory.current);
@@ -628,6 +703,7 @@ export default function AgentChat(): ReactElement {
       source: chatSource.current,
       updatedAt: Date.now(),
       messages: history,
+      usage: usageRef.current,
     }).catch((err: unknown) => {
       log.warn("Could not save the chat", err);
     });
@@ -674,6 +750,14 @@ export default function AgentChat(): ReactElement {
           history: next,
           signal: controller.signal,
           onHistory: setHistory,
+          onUsage: (used) => {
+            const question = next.length - 1;
+            usageRef.current = {
+              ...usageRef.current,
+              [question]: addUsage(usageRef.current[question], used),
+            };
+            setUsage(usageRef.current);
+          },
         });
         // A Stop or a new data source ended it: the user knows, and a new chat shows no leftovers.
         if (!controller.signal.aborted) {
@@ -889,7 +973,7 @@ export default function AgentChat(): ReactElement {
               ))}
             </Stack>
           )}
-          <ChatHistory history={history} components={components} />
+          <ChatHistory history={history} components={components} usage={usage} />
           {pending && <ApprovalCard pending={pending} />}
           {running && !pending && (
             <div className={classes.step} role="status">
