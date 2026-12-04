@@ -10,8 +10,12 @@ const LOGIN_CHANNEL = "openrouter-login";
 /** OpenRouter's login code expires after 10 minutes. */
 const LOGIN_TIMEOUT_MS = 10 * 60_000;
 
-/** Tool rounds per question. Free models allow 50 requests a day, so a looping model must stop. */
-const MAX_ROUNDS = 12;
+/**
+ * Model calls per question, so a looping model stops. Building a layout takes many; free models
+ * allow 20 requests a minute and 50 a day, so they get fewer.
+ */
+const MAX_ROUNDS = 40;
+const MAX_FREE_ROUNDS = 20;
 
 /** OpenAI-compatible chat messages, as OpenRouter takes them */
 export type ToolCall = {
@@ -36,7 +40,9 @@ const SYSTEM_PROMPT = `You are the assistant inside a robotics data visualizatio
 - When a question needs computing over many messages (counts, durations, thresholds, combining topics), write a run_analysis instead of reading samples.
 - For gaps, dropouts, stalls or rates use get_topic_timing: it measures the time between messages. Never claim intervals or periodicity you did not measure.
 - Times are seconds since the recording's start. Whenever you mention a moment in the recording, including in lists and tables, write it as a markdown link "[12.3 s](#t=12.3)": the user can click it to jump there.
-- You can also change the layout and write user scripts when the user asks for it, never on your own. Read get_layout first. To show data use open_in_panel, which sets the panel up; write a user script only for values no message path gives, then show its output topic. The user approves each change and can undo it, so don't ask for permission in text.
+- Each round of tool calls counts against a limit. Call tools that don't depend on each other together in one round: several get_schema, open_in_panel or add_panel calls at once.
+- You can also change the layout and write user scripts when the user asks for it, never on your own. Read get_layout first. To show data use open_in_panel, which sets the panel up; write a user script only for values no message path gives, then show its output topic. Layout changes apply at once and the user can undo them all; scripts and screenshots ask the user first. Don't ask for permission in text.
+- For a whole layout (a dashboard, several tabs): read get_layout and the schemas you need in one or two rounds, open every panel in one round, then place them all with a single arrange_layout or Tab panel update. Read get_layout again only to check the result.
 - Base every claim on data you read. Say so when the data can't answer the question.
 - Be brief: lead with the answer in a sentence or two, then at most a short list or small table. No closing offers of further help, and never name your tools.`;
 
@@ -218,6 +224,8 @@ type RunArgs = {
   model: string;
   /** Whether the model takes images */
   vision: boolean;
+  /** The chat, so OpenRouter keeps it on one provider and that provider's prompt cache */
+  sessionId?: string;
   /** Only providers that keep no prompts */
   zdrOnly: boolean;
   tools: AgentTool[];
@@ -236,13 +244,17 @@ export async function runOpenRouter(args: RunArgs): Promise<string | undefined> 
   }));
   let history = args.history;
 
-  for (let round = 0; round < MAX_ROUNDS; round++) {
+  const maxRounds = args.model.endsWith(":free") ? MAX_FREE_ROUNDS : MAX_ROUNDS;
+  for (let round = 0; round < maxRounds; round++) {
     const response = await fetch(`${API}/chat/completions`, {
       method: "POST",
       signal,
       headers: { Authorization: `Bearer ${args.apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         model: args.model,
+        session_id: args.sessionId,
+        // Claude caches only when asked; the other providers cache a repeated prefix on their own.
+        ...(args.model.startsWith("anthropic/") && { cache_control: { type: "ephemeral" } }),
         ...(args.zdrOnly && { provider: { zdr: true } }),
         messages: [
           { role: "system", content: SYSTEM_PROMPT },
@@ -323,5 +335,5 @@ export async function runOpenRouter(args: RunArgs): Promise<string | undefined> 
       args.onHistory(history);
     }
   }
-  return `Stopped after ${MAX_ROUNDS} tool rounds without an answer.`;
+  return `Stopped after ${maxRounds} tool rounds without an answer. Say "continue" to let it go on.`;
 }

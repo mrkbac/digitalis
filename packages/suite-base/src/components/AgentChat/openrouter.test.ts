@@ -204,6 +204,33 @@ describe("getSpendable", () => {
   });
 });
 
+describe("caching", () => {
+  it("keeps a chat on one provider, and asks Claude to cache", async () => {
+    const bodies: Record<string, unknown>[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+      bodies.push(JSON.parse(init?.body as string) as Record<string, unknown>);
+      return reply({ role: "assistant", content: "hi" });
+    });
+    const ask = async (model: string) =>
+      await runOpenRouter({
+        apiKey: "test",
+        model,
+        vision: false,
+        zdrOnly: false,
+        sessionId: "chat-1",
+        tools: [echo],
+        history: [{ role: "user", content: "hi" }],
+        signal: new AbortController().signal,
+        onHistory: () => {},
+      });
+    await ask("anthropic/claude-haiku-5.5");
+    await ask("openai/gpt-6");
+    expect(bodies[0]).toMatchObject({ session_id: "chat-1", cache_control: { type: "ephemeral" } });
+    expect(bodies[1]).toMatchObject({ session_id: "chat-1" });
+    expect(bodies[1]!.cache_control).toBeUndefined();
+  });
+});
+
 describe("zero data retention", () => {
   it("asks OpenRouter for providers that keep no data, and explains its refusal", async () => {
     const bodies: Record<string, unknown>[] = [];

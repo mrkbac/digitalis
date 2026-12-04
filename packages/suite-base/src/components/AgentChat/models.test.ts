@@ -46,6 +46,19 @@ describe("models", () => {
     expect(free.provider).toBe("Maker");
   });
 
+  it("recommends the cheap tier of a family too, once", () => {
+    const listed = recommendedModels([
+      model("openai/gpt-7-luna", 2, "0.00000005", "0.00000025"),
+      model("openai/gpt-7-pro", 1),
+    ]);
+    expect(listed.map((m) => m.id)).toEqual(["openai/gpt-7-luna"]);
+    const both = recommendedModels([
+      model("openai/gpt-7-luna", 1, "0.00000005", "0.00000025"),
+      model("openai/gpt-7-pro", 2),
+    ]);
+    expect(both.map((m) => m.id)).toEqual(["openai/gpt-7-pro", "openai/gpt-7-luna"]);
+  });
+
   it("still lists models when the no-retention list fails", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async (url) =>
       (url as string).includes("/endpoints/zdr")
