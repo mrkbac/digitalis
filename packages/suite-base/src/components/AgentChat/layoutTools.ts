@@ -5,7 +5,7 @@ import i18next from "i18next";
 import { parseMessagePath } from "@lichtblick/message-path";
 import { Immutable, SettingsTree, SettingsTreeNodes } from "@lichtblick/suite";
 import { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline";
-import { settingsRows } from "@lichtblick/suite-base/components/PanelDocs/PanelDocs";
+import { docSections } from "@lichtblick/suite-base/components/PanelDocs/PanelDocs";
 import { DraggedMessagePath } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
 import {
   getDefaultPanelType,
@@ -24,7 +24,6 @@ import {
 import { LayoutDropPosition, LayoutNode } from "@lichtblick/suite-base/types/layouts";
 import { PanelConfig } from "@lichtblick/suite-base/types/panels";
 import { DEFAULT_STUDIO_SCRIPT_PREFIX } from "@lichtblick/suite-base/util/constants";
-import { shortcutRows } from "@lichtblick/suite-base/util/keyboardShortcuts";
 import {
   getPanelIdForType,
   getPanelTypeFromId,
@@ -600,36 +599,22 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
         return `${info.title}: ${info.description ?? ""}\nThis panel has no guide.`;
       }
       const docs = (await info.docs()).default;
+      const { schemas, sections } = docSections(info, docs, {
+        t: i18next.getFixedT(null, "panelToolbar"),
+        tButtons: i18next.getFixedT(null, "panelButtons"),
+        tShortcuts: i18next.getFixedT(null, "keyboardShortcuts"),
+      });
       const lines = [`# ${info.title}`, docs.intro];
-      for (const section of docs.sections ?? []) {
+      for (const section of sections) {
         lines.push(`## ${section.title}`);
-        for (const [term, text] of section.items) {
-          lines.push(`- ${term}: ${text}`);
-        }
-      }
-      if (docs.buttons != undefined && docs.buttons.length > 0) {
-        lines.push("## Toolbar buttons");
-        for (const { id } of docs.buttons) {
+        for (const row of section.rows) {
           lines.push(
-            `- ${i18next.t(`panelButtons:${id}.title`)}: ${i18next.t(`panelButtons:${id}.help`)}`,
+            `- ${row.group != undefined ? `${row.group} › ` : ""}${row.term}: ${row.text}`,
           );
         }
       }
-      const settings = settingsRows(docs.settings?.() ?? {});
-      if (settings.length > 0) {
-        lines.push("## Settings (in the panel settings sidebar)");
-        for (const row of settings) {
-          lines.push(`- ${row.path ? `${row.path} › ` : ""}${row.label}: ${row.help}`);
-        }
-      }
-      const shortcuts = shortcutRows(info.shortcuts ?? [], (key) =>
-        i18next.t(`keyboardShortcuts:${key}`),
-      );
-      if (shortcuts.length > 0) {
-        lines.push("## Keyboard and mouse");
-        for (const row of shortcuts) {
-          lines.push(`- ${row.keys.join(" or ")}: ${row.title}`);
-        }
+      if (schemas.length > 0) {
+        lines.push(`## Schemas it reads\n${schemas.join(", ")}`);
       }
       return capText(lines.join("\n"));
     },

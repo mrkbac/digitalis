@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { alpha } from "@mui/material";
+import { createContext, useContext } from "react";
 import { keyframes } from "tss-react";
 import { makeStyles } from "tss-react/mui";
 import { create } from "zustand";
@@ -42,12 +43,18 @@ export const useHighlightStyles = makeStyles()((theme) => ({
   },
 }));
 
+/**
+ * The highlighted path of the tree being edited: PanelSettings provides it only for the panel the
+ * highlight is for, so rows with the same path in other trees never match.
+ */
+export const SettingsHighlightContext = createContext<readonly string[] | undefined>(undefined);
+
 /** Whether the row at `path` is the highlighted one. */
 export function useIsHighlighted(path: readonly string[]): boolean {
-  return useSettingsHighlight(
-    (state) =>
-      state.path != undefined &&
-      state.path.length === path.length &&
-      state.path.every((key, index) => key === path[index]),
+  const highlighted = useContext(SettingsHighlightContext);
+  return (
+    highlighted != undefined &&
+    highlighted.length === path.length &&
+    highlighted.every((key, index) => key === path[index])
   );
 }

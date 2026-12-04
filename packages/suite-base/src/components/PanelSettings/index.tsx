@@ -23,7 +23,10 @@ import { buildSettingsTree } from "@lichtblick/suite-base/components/PanelSettin
 import ToolbarIconButton from "@lichtblick/suite-base/components/PanelToolbar/ToolbarIconButton";
 import { PanelWindowContext } from "@lichtblick/suite-base/components/PanelWindow";
 import SettingsTreeEditor from "@lichtblick/suite-base/components/SettingsTreeEditor";
-import { useSettingsHighlight } from "@lichtblick/suite-base/components/SettingsTreeEditor/settingsHighlight";
+import {
+  SettingsHighlightContext,
+  useSettingsHighlight,
+} from "@lichtblick/suite-base/components/SettingsTreeEditor/settingsHighlight";
 import { ShareJsonModal } from "@lichtblick/suite-base/components/ShareJsonModal";
 import { SidebarContent } from "@lichtblick/suite-base/components/SidebarContent";
 import Stack from "@lichtblick/suite-base/components/Stack";
@@ -283,15 +286,17 @@ export default function PanelSettings({
           )}
           {settingsTree || showTitleField ? (
             <PanelSideScope panelType={panelType} config={config}>
-              <SettingsTreeEditor
-                key={selectedPanelId}
-                settings={
-                  highlightPath != undefined && settingsTree != undefined
-                    ? { ...settingsTree, focusedPath: highlightPath }
-                    : (settingsTree ?? EMPTY_SETTINGS_TREE)
-                }
-                variant="panel"
-              />
+              <SettingsHighlightContext.Provider value={highlightPath}>
+                <SettingsTreeEditor
+                  key={selectedPanelId}
+                  settings={
+                    highlightPath != undefined && settingsTree != undefined
+                      ? { ...settingsTree, focusedPath: highlightPath }
+                      : (settingsTree ?? EMPTY_SETTINGS_TREE)
+                  }
+                  variant="panel"
+                />
+              </SettingsHighlightContext.Provider>
             </PanelSideScope>
           ) : (
             <Stack flex="auto" alignItems="center" justifyContent="center" paddingX={1}>
