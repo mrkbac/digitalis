@@ -19,9 +19,11 @@ function event(seconds: number, speed: number): MessageEvent {
   };
 }
 
-/** Ten seconds of /odom at 1 Hz; speed peaks at t=7. */
-function pipeline(): () => MessagePipelineContext {
-  const events = Array.from({ length: 10 }, (_, i) => event(i, i === 7 ? 9 : i % 3));
+/** Ten seconds of /odom at 1 Hz; speed peaks at t=7. `drop` leaves out messages at those seconds. */
+function pipeline(drop: number[] = []): () => MessagePipelineContext {
+  const events = Array.from({ length: 10 }, (_, i) => event(i, i === 7 ? 9 : i % 3)).filter(
+    (_, i) => !drop.includes(i),
+  );
   const ctx = {
     playerState: {
       name: "example.mcap",
@@ -45,8 +47,8 @@ function pipeline(): () => MessagePipelineContext {
   return () => ctx as unknown as MessagePipelineContext;
 }
 
-function tool(name: string) {
-  const found = createAgentTools(pipeline()).find((candidate) => candidate.name === name);
+function tool(name: string, drop?: number[]) {
+  const found = createAgentTools(pipeline(drop)).find((candidate) => candidate.name === name);
   if (!found) {
     throw new Error(name);
   }
@@ -88,5 +90,18 @@ describe("get_overview", () => {
     const result = await tool("get_overview").run({}, new AbortController().signal);
     expect(result).toContain("Duration: 10 s");
     expect(result).toContain("/odom | Odom | 10 | 1");
+  });
+});
+
+describe("get_topic_timing", () => {
+  it("finds a dropped message as a gap", async () => {
+    const result = await tool("get_topic_timing", [4]).run(
+      { topics: ["/odom"] },
+      new AbortController().signal,
+    );
+    expect(result).toContain("9 messages");
+    expect(result).toContain("typical interval 1000 ms");
+    expect(result).toContain("1 gaps over 1.5x");
+    expect(result).toContain("largest: 2000 ms after 3 s");
   });
 });

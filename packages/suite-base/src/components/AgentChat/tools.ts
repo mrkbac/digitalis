@@ -309,6 +309,70 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
     },
   };
 
+  const timing: AgentTool = {
+    name: "get_topic_timing",
+    description:
+      "Timing health of topics: message count, typical interval, the largest gaps between consecutive messages (with times), and how many gaps exceed 1.5x the typical interval. Reads timestamps only, so it is cheap even for images and point clouds. Use it for dropouts, gaps, stalls and rate questions.",
+    inputSchema: {
+      type: "object",
+      properties: { topics: { type: "array", items: { type: "string" } } },
+      required: ["topics"],
+      additionalProperties: false,
+    },
+    run: async (input, signal) => {
+      const topics = input.topics;
+      if (
+        !Array.isArray(topics) ||
+        topics.length === 0 ||
+        !topics.every((t) => typeof t === "string")
+      ) {
+        throw new Error("topics must be a non-empty list of topic names");
+      }
+      const lines: string[] = [];
+      for (const topic of topics) {
+        const pipeline = getPipeline();
+        // Without decoding when the source can; user-script outputs need the decoding reader.
+        const iterator =
+          pipeline.getInspectionIterator?.([topic]) ?? pipeline.getBatchIterator(topic);
+        if (!iterator) {
+          lines.push(`${topic}: this data source can't read a time range`);
+          continue;
+        }
+        const times: number[] = [];
+        try {
+          for await (const result of iterator) {
+            if (signal.aborted) {
+              break;
+            }
+            if (result.type === "message-event") {
+              times.push(toSec(subtract(result.msgEvent.receiveTime, activeData().startTime)));
+            }
+          }
+        } finally {
+          await iterator.return?.();
+        }
+        times.sort((a, b) => a - b);
+        const gaps = times.slice(1).map((t, i) => ({ gap: t - times[i]!, at: times[i]! }));
+        if (gaps.length === 0) {
+          lines.push(`${topic}: ${times.length} messages, too few to judge timing`);
+          continue;
+        }
+        const median = [...gaps].sort((a, b) => a.gap - b.gap)[Math.floor(gaps.length / 2)]!.gap;
+        const late = gaps.filter((g) => g.gap > median * 1.5);
+        const largest = [...gaps].sort((a, b) => b.gap - a.gap).slice(0, 5);
+        lines.push(
+          [
+            `${topic}: ${times.length} messages from ${round(times[0]!)} s to ${round(times.at(-1)!)} s`,
+            `typical interval ${round(median * 1000)} ms (${median > 0 ? round(1 / median) : "?"} Hz)`,
+            `${late.length} gaps over 1.5x that`,
+            `largest: ${largest.map((g) => `${round(g.gap * 1000)} ms after ${round(g.at)} s`).join(", ")}`,
+          ].join("; "),
+        );
+      }
+      return capText(lines.join("\n"));
+    },
+  };
+
   const seek: AgentTool = {
     name: "seek",
     description: "Move the playhead so every panel shows that moment.",
@@ -349,5 +413,5 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
     },
   };
 
-  return [overview, schema, messages, messageAt, seek, playback];
+  return [overview, schema, messages, timing, messageAt, seek, playback];
 }

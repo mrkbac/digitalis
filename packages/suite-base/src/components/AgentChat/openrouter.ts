@@ -24,18 +24,14 @@ export type ChatMessage =
   | { role: "assistant"; content: string | null; tool_calls?: ToolCall[] }
   | { role: "tool"; tool_call_id: string; content: string };
 
-export type ChatModel = { id: string; name: string };
-
 const SYSTEM_PROMPT = `You are the assistant inside a robotics data visualization app. The user has a recording or live robot connection open, and you answer questions about its data with your tools.
 
 - Start with get_overview unless you already know the topics. Use get_schema to learn fields before writing a message path.
 - Read only what you need: a field path such as "/odom.twist.twist.linear.x" instead of whole messages, and a narrow time range once you know where to look. get_messages reports min/max/mean over every message in the range, so a whole-recording question usually takes one call.
-- Times are seconds since the recording's start. Whenever you mention a moment in the recording, write it as a markdown link "[12.3 s](#t=12.3)": the user can click it to jump there.
+- For gaps, dropouts, stalls or rates use get_topic_timing: it measures the time between messages. Never claim intervals or periodicity you did not measure.
+- Times are seconds since the recording's start. Whenever you mention a moment in the recording, including in lists and tables, write it as a markdown link "[12.3 s](#t=12.3)": the user can click it to jump there.
 - Base every claim on data you read. Say so when the data can't answer the question.
-- Be brief. Use short lists or a small table when they help.`;
-
-/** Preferred free models, best tool use first; the rest of the free list follows. */
-const PREFERRED = ["nvidia/nemotron-3-ultra-550b-a55b:free", "google/gemma-4-31b-it:free"];
+- Be brief: lead with the answer in a sentence or two, then at most a short list or small table. No closing offers of further help, and never name your tools.`;
 
 /** The key was rejected: expired, revoked or deleted. The user has to log in again. */
 export class AuthError extends Error {}
@@ -50,6 +46,10 @@ async function throwFor(response: Response): Promise<never> {
 
 async function errorText(response: Response): Promise<string> {
   if (response.status === 429) {
+    // Free models share each provider's quota; when that runs out OpenRouter says "upstream".
+    if ((await response.text()).includes("upstream")) {
+      return "This free model is busy at its provider right now. Try again in a minute or pick another model.";
+    }
     return "OpenRouter's free limit is reached (20 requests a minute; 50 a day, or 1000 after buying $10 of credits). Try again later or pick another model.";
   }
   if (response.status === 402) {
@@ -61,27 +61,6 @@ async function errorText(response: Response): Promise<string> {
   } catch {
     return `OpenRouter answered ${response.status}`;
   }
-}
-
-/** Free models that can call tools, preferred ones first. Needs no key. */
-export async function listFreeToolModels(): Promise<ChatModel[]> {
-  const response = await fetch(`${API}/models?supported_parameters=tools`);
-  if (!response.ok) {
-    await throwFor(response);
-  }
-  const { data } = (await response.json()) as {
-    data: { id: string; name: string; supported_parameters?: string[] }[];
-  };
-  const rank = (id: string) => {
-    const i = PREFERRED.indexOf(id);
-    return i === -1 ? PREFERRED.length : i;
-  };
-  return data
-    .filter((m) => m.id.endsWith(":free") && m.supported_parameters?.includes("tools") === true)
-    .map(({ id, name }) => ({ id, name }))
-    .sort((a, b) =>
-      rank(a.id) - rank(b.id) !== 0 ? rank(a.id) - rank(b.id) : a.name.localeCompare(b.name),
-    );
 }
 
 function base64Url(bytes: ArrayBuffer | Uint8Array): string {

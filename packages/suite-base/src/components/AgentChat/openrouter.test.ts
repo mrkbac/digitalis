@@ -66,4 +66,11 @@ describe("runOpenRouter", () => {
   it("explains the free-model rate limit", async () => {
     await expect(run([new Response("{}", { status: 429 })])).rejects.toThrow("free limit");
   });
+
+  it("tells a busy free model apart from the user's own limit", async () => {
+    const body = '{"error":{"metadata":{"raw":"x:free is temporarily rate-limited upstream."}}}';
+    await expect(run([new Response(body, { status: 429 })])).rejects.toThrow(
+      "busy at its provider",
+    );
+  });
 });

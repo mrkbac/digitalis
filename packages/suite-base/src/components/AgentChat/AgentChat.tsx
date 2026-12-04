@@ -1,20 +1,25 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { add, fromSec } from "@foxglove/rostime";
+import AddCommentOutlinedIcon from "@mui/icons-material/AddCommentOutlined";
+import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
+import CheckIcon from "@mui/icons-material/Check";
+import ErrorOutlineOutlinedIcon from "@mui/icons-material/ErrorOutlineOutlined";
 import LogoutIcon from "@mui/icons-material/Logout";
+import StopIcon from "@mui/icons-material/Stop";
 import {
   Alert,
   Button,
   Chip,
+  CircularProgress,
   IconButton,
-  LinearProgress,
+  InputAdornment,
   Link,
-  MenuItem,
-  Select,
   TextField,
   Tooltip,
   Typography,
 } from "@mui/material";
+import { TFunction } from "i18next";
 import { ReactElement, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Markdown, { Components } from "react-markdown";
@@ -28,24 +33,25 @@ import {
 } from "@lichtblick/suite-base/components/MessagePipeline";
 import Stack from "@lichtblick/suite-base/components/Stack";
 import { useAppConfigurationValue } from "@lichtblick/suite-base/hooks/useAppConfigurationValue";
+import { fontMonospace } from "@lichtblick/theme";
 
-import {
-  AuthError,
-  ChatMessage,
-  ChatModel,
-  listFreeToolModels,
-  login,
-  runOpenRouter,
-  ToolCall,
-} from "./openrouter";
+import { ModelPicker } from "./ModelPicker";
+import { defaultModel, listToolModels, ModelInfo } from "./models";
+import { AuthError, ChatMessage, login, runOpenRouter, ToolCall } from "./openrouter";
 import { createAgentTools } from "./tools";
 
 const MODEL_SETTING = "agent.model";
+/** Recently picked model ids, newest first, comma-separated */
+const RECENT_SETTING = "agent.recentModels";
 /** The user's OpenRouter key, kept so a reload stays logged in; logging out deletes it. */
 const KEY_SETTING = "agent.openRouterKey";
 
 const useStyles = makeStyles()((theme) => ({
   root: { height: "100%", minHeight: 0 },
+  header: {
+    padding: theme.spacing(0.5, 0.5, 0.5, 1.5),
+    borderBottom: `1px solid ${theme.palette.divider}`,
+  },
   messages: { flex: 1, overflowY: "auto", padding: theme.spacing(1.5), minHeight: 0 },
   user: {
     alignSelf: "flex-end",
@@ -53,25 +59,62 @@ const useStyles = makeStyles()((theme) => ({
     padding: theme.spacing(0.75, 1.25),
     borderRadius: theme.spacing(1.5),
     backgroundColor: theme.palette.action.selected,
+    fontSize: theme.typography.body2.fontSize,
     whiteSpace: "pre-wrap",
     overflowWrap: "anywhere",
   },
   answer: {
+    fontSize: theme.typography.body2.fontSize,
+    lineHeight: theme.typography.body2.lineHeight,
     overflowWrap: "anywhere",
-    "& p": { margin: theme.spacing(0.5, 0) },
-    "& ul, & ol": { margin: theme.spacing(0.5, 0), paddingLeft: theme.spacing(2.5) },
+    "& > :first-of-type": { marginTop: 0 },
+    "& > :last-child": { marginBottom: 0 },
+    "& p": { margin: theme.spacing(0.75, 0) },
+    "& ul, & ol": { margin: theme.spacing(0.75, 0), paddingLeft: theme.spacing(2.5) },
+    "& li": { margin: theme.spacing(0.25, 0) },
+    "& h1, & h2, & h3, & h4": {
+      fontSize: theme.typography.subtitle2.fontSize,
+      fontWeight: theme.typography.fontWeightBold,
+      margin: theme.spacing(1.25, 0, 0.5),
+    },
+    "& code": {
+      fontFamily: fontMonospace,
+      fontSize: "0.9em",
+      padding: "0 3px",
+      borderRadius: 3,
+      backgroundColor: theme.palette.action.hover,
+    },
     "& pre": { overflowX: "auto", fontSize: theme.typography.caption.fontSize },
-    "& table": { borderCollapse: "collapse", fontSize: theme.typography.caption.fontSize },
+    "& pre code": { padding: 0, backgroundColor: "transparent" },
+    // Tables scroll on their own in a narrow sidebar instead of widening it.
+    "& table": {
+      display: "block",
+      overflowX: "auto",
+      borderCollapse: "collapse",
+      fontSize: theme.typography.caption.fontSize,
+      margin: theme.spacing(0.75, 0),
+    },
     "& td, & th": {
       border: `1px solid ${theme.palette.divider}`,
       padding: theme.spacing(0.25, 0.75),
+      textAlign: "left",
+      whiteSpace: "nowrap",
     },
   },
+  steps: { gap: theme.spacing(0.25) },
+  step: {
+    display: "flex",
+    alignItems: "center",
+    gap: theme.spacing(0.75),
+    minWidth: 0,
+    color: theme.palette.text.secondary,
+    fontSize: theme.typography.caption.fontSize,
+    "& > span": { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+  },
+  stepIcon: { fontSize: 14, flex: "none" },
   footer: { padding: theme.spacing(1), borderTop: `1px solid ${theme.palette.divider}` },
   seekLink: { verticalAlign: "baseline" },
   chip: { alignSelf: "flex-start", maxWidth: "100%" },
-  pending: { opacity: 0.6 },
-  modelSelect: { fontSize: theme.typography.body2.fontSize, minWidth: 0 },
   toolInput: { margin: 0, whiteSpace: "pre-wrap", maxHeight: 300, overflow: "auto" },
 }));
 
@@ -180,34 +223,63 @@ function LoginForm({
   );
 }
 
-/** One tool call as a chip: what it read, with the arguments on hover. */
-function ToolChip({ call, result }: { call: ToolCall; result: string | undefined }): ReactElement {
-  const { t } = useTranslation("agentChat");
-  const { classes, cx } = useStyles();
-  let input: Record<string, unknown> = {};
+/** What a tool call did, in words: "Read /odom.twist.twist.linear.x" */
+function describeCall(call: ToolCall, t: TFunction<"agentChat">): string {
+  let args: Record<string, unknown> = {};
   try {
-    input = JSON.parse(call.function.arguments || "{}") as Record<string, unknown>;
+    args = JSON.parse(call.function.arguments || "{}") as Record<string, unknown>;
   } catch {
-    // shown raw below
+    // described by name only
   }
-  const subject = typeof input.path === "string" ? ` ${input.path}` : "";
+  const text = (key: string) => (typeof args[key] === "string" ? args[key] : "?");
+  const time = typeof args.time_s === "number" ? args.time_s : "?";
+  switch (call.function.name) {
+    case "get_overview":
+      return t("stepOverview");
+    case "get_schema":
+      return t("stepSchema", { name: text("schema_name") });
+    case "get_messages":
+      return t("stepMessages", { path: text("path") });
+    case "get_topic_timing":
+      return t("stepTiming", {
+        topics: Array.isArray(args.topics) ? args.topics.join(", ") : "?",
+      });
+    case "get_message_at":
+      return t("stepMessageAt", { path: text("path"), time });
+    case "seek":
+      return t("stepSeek", { time });
+    case "set_playing":
+      return args.playing === true ? t("stepPlay") : t("stepPause");
+    default:
+      return call.function.name;
+  }
+}
+
+/** One tool call as a quiet line: what it did and whether it worked, the arguments on hover. */
+function ToolStep({ call, result }: { call: ToolCall; result: string | undefined }): ReactElement {
+  const { t } = useTranslation("agentChat");
+  const { classes } = useStyles();
   const failed = result?.startsWith("Error: ") === true;
   return (
     <Tooltip
+      placement="left"
       title={
         <pre className={classes.toolInput}>
-          {call.function.arguments}
-          {failed ? `\n${t("toolFailed")}: ${result}` : ""}
+          {call.function.name} {call.function.arguments}
+          {failed ? `\n${result}` : ""}
         </pre>
       }
     >
-      <Chip
-        size="small"
-        variant="outlined"
-        color={failed ? "error" : "default"}
-        label={`${call.function.name}${subject}`}
-        className={cx(classes.chip, { [classes.pending]: result == undefined })}
-      />
+      <div className={classes.step}>
+        {result == undefined ? (
+          <CircularProgress size={12} color="inherit" className={classes.stepIcon} />
+        ) : failed ? (
+          <ErrorOutlineOutlinedIcon color="error" className={classes.stepIcon} />
+        ) : (
+          <CheckIcon className={classes.stepIcon} />
+        )}
+        <span>{describeCall(call, t)}</span>
+      </div>
     </Tooltip>
   );
 }
@@ -245,9 +317,15 @@ function ChatHistory({
                 </div>,
               ]
             : []),
-          ...(message.tool_calls ?? []).map((call) => (
-            <ToolChip key={call.id} call={call} result={results.get(call.id)} />
-          )),
+          ...(message.tool_calls != undefined && message.tool_calls.length > 0
+            ? [
+                <Stack key={`${i}-steps`} className={classes.steps}>
+                  {message.tool_calls.map((call) => (
+                    <ToolStep key={call.id} call={call} result={results.get(call.id)} />
+                  ))}
+                </Stack>,
+              ]
+            : []),
         ];
       default:
         return [];
@@ -261,8 +339,10 @@ export default function AgentChat(): ReactElement {
   const [apiKey, setApiKey] = useAppConfigurationValue<string>(KEY_SETTING);
   const [logoutReason, setLogoutReason] = useState<string | undefined>();
   const [savedModel, setSavedModel] = useAppConfigurationValue<string>(MODEL_SETTING);
-  const [models, setModels] = useState<ChatModel[]>([]);
-  const model = models.find((candidate) => candidate.id === savedModel) ?? models[0];
+  const [recentSetting = "", setRecent] = useAppConfigurationValue<string>(RECENT_SETTING);
+  const recent = useMemo(() => recentSetting.split(",").filter(Boolean), [recentSetting]);
+  const [models, setModels] = useState<ModelInfo[]>([]);
+  const model = models.find((candidate) => candidate.id === savedModel) ?? defaultModel(models);
   const getPipeline = useMessagePipelineGetter();
   const tools = useMemo(() => createAgentTools(getPipeline), [getPipeline]);
   const components = useMarkdownComponents();
@@ -274,7 +354,7 @@ export default function AgentChat(): ReactElement {
   const running = abort != undefined;
 
   useEffect(() => {
-    listFreeToolModels()
+    listToolModels()
       .then(setModels)
       .catch((err: unknown) => {
         setError(err instanceof Error ? err.message : String(err));
@@ -344,46 +424,51 @@ export default function AgentChat(): ReactElement {
 
   return (
     <Stack className={classes.root}>
-      <Stack direction="row" alignItems="center" gap={1} paddingX={1.5} paddingY={1}>
-        <Select
-          size="small"
-          variant="standard"
-          disableUnderline
-          value={model?.id ?? ""}
-          aria-label={t("model")}
-          onChange={(event) => void setSavedModel(event.target.value)}
-          className={classes.modelSelect}
-        >
-          {models.map((candidate) => (
-            <MenuItem key={candidate.id} value={candidate.id}>
-              {candidate.name}
-            </MenuItem>
-          ))}
-        </Select>
-        <Stack flex="auto" />
-        <Button
-          size="small"
-          disabled={running || history.length === 0}
-          onClick={() => {
-            setHistory([]);
-            setError(undefined);
-          }}
-        >
-          {t("newChat")}
-        </Button>
-        <Tooltip title={t("logout")}>
-          <IconButton
-            size="small"
-            disabled={running}
-            onClick={() => {
-              void setApiKey(undefined);
+      <Stack direction="row" alignItems="center" gap={0.5} className={classes.header}>
+        {model && (
+          <ModelPicker
+            models={models}
+            value={model}
+            recent={recent}
+            onChange={(picked) => {
+              void setSavedModel(picked.id);
+              void setRecent(
+                [picked.id, ...recent.filter((id) => id !== picked.id)].slice(0, 5).join(","),
+              );
             }}
-          >
-            <LogoutIcon fontSize="small" />
-          </IconButton>
+          />
+        )}
+        <Tooltip title={t("newChat")}>
+          <span>
+            <IconButton
+              size="small"
+              aria-label={t("newChat")}
+              disabled={running || history.length === 0}
+              onClick={() => {
+                setHistory([]);
+                setError(undefined);
+              }}
+            >
+              <AddCommentOutlinedIcon fontSize="small" />
+            </IconButton>
+          </span>
+        </Tooltip>
+        <Tooltip title={t("logout")}>
+          <span>
+            <IconButton
+              size="small"
+              aria-label={t("logout")}
+              disabled={running}
+              onClick={() => {
+                void setApiKey(undefined);
+              }}
+            >
+              <LogoutIcon fontSize="small" />
+            </IconButton>
+          </span>
         </Tooltip>
       </Stack>
-      <Stack ref={scrollRef} className={classes.messages} gap={1}>
+      <Stack ref={scrollRef} className={classes.messages} gap={1.5}>
         {history.length === 0 && (
           <Stack gap={1}>
             <Typography variant="body2" color="text.secondary">
@@ -394,6 +479,7 @@ export default function AgentChat(): ReactElement {
                 key={suggestion}
                 label={suggestion}
                 variant="outlined"
+                size="small"
                 className={classes.chip}
                 onClick={() => void send(suggestion)}
               />
@@ -401,10 +487,19 @@ export default function AgentChat(): ReactElement {
           </Stack>
         )}
         <ChatHistory history={history} components={components} />
-        {running && <LinearProgress />}
-        {error != undefined && <Alert severity="warning">{error}</Alert>}
+        {running && (
+          <div className={classes.step} role="status">
+            <CircularProgress size={12} color="inherit" className={classes.stepIcon} />
+            <span>{t("thinking")}</span>
+          </div>
+        )}
+        {error != undefined && (
+          <Alert severity="warning" variant="outlined">
+            {error}
+          </Alert>
+        )}
       </Stack>
-      <Stack direction="row" gap={1} alignItems="flex-end" className={classes.footer}>
+      <div className={classes.footer}>
         <TextField
           fullWidth
           multiline
@@ -421,27 +516,39 @@ export default function AgentChat(): ReactElement {
               void send(draft);
             }
           }}
+          slotProps={{
+            input: {
+              endAdornment: (
+                <InputAdornment position="end">
+                  {running ? (
+                    <Tooltip title={t("stop")}>
+                      <IconButton
+                        size="small"
+                        aria-label={t("stop")}
+                        onClick={() => {
+                          abort.abort();
+                        }}
+                      >
+                        <StopIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
+                  ) : (
+                    <IconButton
+                      size="small"
+                      color="primary"
+                      aria-label={t("send")}
+                      disabled={draft.trim() === "" || model == undefined}
+                      onClick={() => void send(draft)}
+                    >
+                      <ArrowUpwardIcon fontSize="small" />
+                    </IconButton>
+                  )}
+                </InputAdornment>
+              ),
+            },
+          }}
         />
-        {running ? (
-          <Button
-            variant="outlined"
-            color="inherit"
-            onClick={() => {
-              abort.abort();
-            }}
-          >
-            {t("stop")}
-          </Button>
-        ) : (
-          <Button
-            variant="contained"
-            disabled={draft.trim() === "" || model == undefined}
-            onClick={() => void send(draft)}
-          >
-            {t("send")}
-          </Button>
-        )}
-      </Stack>
+      </div>
     </Stack>
   );
 }
