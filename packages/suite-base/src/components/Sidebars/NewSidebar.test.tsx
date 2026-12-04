@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { render, screen } from "@testing-library/react";
+import { useEffect } from "react";
 
 import { NewSidebar } from "@lichtblick/suite-base/components/Sidebars/NewSidebar";
 import { NewSidebarProps, SidebarItem } from "@lichtblick/suite-base/components/Sidebars/types";
@@ -222,5 +223,26 @@ describe("NewSidebar", () => {
     // Only the second component is rendered
     expect(() => screen.getByText(`Component of ${sidebarItems[0]?.title}`)).toThrow();
     expect(screen.getByText(`Component of ${sidebarItems[1]?.title}`)).toBeDefined();
+  });
+
+  it("keeps a keepMounted tab running while another tab shows", () => {
+    const unmounted = vi.fn();
+    const Agent = () => {
+      useEffect(() => unmounted, []);
+      return <div>agent</div>;
+    };
+    const items = new Map<string, SidebarItem>([
+      ["agent", { title: "Agent", component: Agent, keepMounted: true }],
+      ["other", { title: "Other", component: () => <div>other</div> }],
+    ]);
+    const props = { anchor: "left" as const, items, onClose: vi.fn(), setActiveTab: vi.fn() };
+    const { rerender } = render(<NewSidebar {...props} activeTab="agent" />);
+    rerender(<NewSidebar {...props} activeTab="other" />);
+    expect(unmounted).not.toHaveBeenCalled();
+    expect(screen.getByText("agent").parentElement!.hidden).toBe(true);
+    expect(screen.getByText("other")).toBeTruthy();
+    rerender(<NewSidebar {...props} activeTab="agent" />);
+    expect(screen.getByText("agent").parentElement!.hidden).toBe(false);
+    expect(screen.queryByText("other")).toBeNull();
   });
 });

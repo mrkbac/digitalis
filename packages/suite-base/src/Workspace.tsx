@@ -373,7 +373,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
         },
       ],
       ["layout-history", { title: t("workspace:layoutHistory"), component: LayoutHistoryList }],
-      ["agent", { title: t("workspace:agent"), component: AgentChat }],
+      ["agent", { title: t("workspace:agent"), component: AgentChat, keepMounted: true }],
     ]);
     if (enableDebugMode) {
       items.set("logs-settings", {

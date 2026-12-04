@@ -13,6 +13,8 @@ export type SidebarItem = {
   badge?: SidebarItemBadge;
   component?: React.ComponentType;
   title: string;
+  /** Stays mounted once opened, hidden behind other tabs, so work it runs (an agent's answer) goes on. */
+  keepMounted?: true;
 };
 
 export type NewSidebarProps<K> = {
