@@ -41,8 +41,8 @@ const useStyles = makeStyles()((theme) => ({
     display: "flex",
     alignItems: "center",
     gap: theme.spacing(0.5),
-    padding: theme.spacing(1.5),
-    paddingInlineEnd: theme.spacing(0.75),
+    // No vertical padding: the app bar centers this, and padding would make it taller than the bar
+    padding: theme.spacing(0, 0.75, 0, 1.5),
     whiteSpace: "nowrap",
     minWidth: 0,
   },
