@@ -31,6 +31,10 @@ export const agentChat = {
   noSavedChats: "No earlier chats yet. Every chat is kept in this browser.",
   untitledChat: "Untitled chat",
   deleteChat: "Delete chat",
+  deleteAllChats: "Delete all chats",
+  deleteAllChatsTitle: "Delete all earlier chats?",
+  deleteAllChatsPrompt:
+    "Every chat kept in this browser is removed, with its findings and screenshots. This can't be undone.",
   placeholder: "Ask about the data…",
   send: "Send",
   stop: "Stop",

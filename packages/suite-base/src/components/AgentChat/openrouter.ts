@@ -178,9 +178,29 @@ export function answeredOnly(history: ChatMessage[]): ChatMessage[] {
   );
 }
 
+/**
+ * Screenshots are large and only the newest one shows the panel as it is now: send that one, and
+ * none to a model that can't take images (the user can switch models mid-chat).
+ */
+export function latestImageOnly(
+  history: ChatMessage[],
+  { vision }: { vision: boolean },
+): ChatMessage[] {
+  const hasImage = (m: ChatMessage) =>
+    m.role === "user" && Array.isArray(m.content) && m.content.some((p) => p.type === "image_url");
+  const keep = vision ? history.findLastIndex(hasImage) : -1;
+  return history.map((m, i) =>
+    i !== keep && m.role === "user" && Array.isArray(m.content)
+      ? { ...m, content: m.content.filter((p) => p.type !== "image_url") }
+      : m,
+  );
+}
+
 type RunArgs = {
   apiKey: string;
   model: string;
+  /** Whether the model takes images */
+  vision: boolean;
   tools: AgentTool[];
   /** The conversation so far, ending with the user's new message */
   history: ChatMessage[];
@@ -204,7 +224,10 @@ export async function runOpenRouter(args: RunArgs): Promise<string | undefined> 
       headers: { Authorization: `Bearer ${args.apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         model: args.model,
-        messages: [{ role: "system", content: SYSTEM_PROMPT }, ...answeredOnly(history)],
+        messages: [
+          { role: "system", content: SYSTEM_PROMPT },
+          ...latestImageOnly(answeredOnly(history), { vision: args.vision }),
+        ],
         tools: toolParams,
       }),
     });

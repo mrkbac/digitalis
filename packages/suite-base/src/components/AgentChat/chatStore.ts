@@ -29,8 +29,10 @@ export async function listChats(): Promise<SavedChat[]> {
 export async function saveChat(chat: SavedChat): Promise<void> {
   const chats = await store.readwrite();
   await chats.put(chat, chat.id);
-  const all = (await chats.getAll()) as SavedChat[];
-  if (all.length > MAX_CHATS) {
+  // Every message saves the chat: count first, and read the chats only when one has to go, which
+  // happens once per new chat past the limit.
+  if ((await chats.count()) > MAX_CHATS) {
+    const all = (await chats.getAll()) as SavedChat[];
     const oldest = all.sort((a, b) => b.updatedAt - a.updatedAt).slice(MAX_CHATS);
     await Promise.all(
       oldest.map(async ({ id }) => {
@@ -42,6 +44,11 @@ export async function saveChat(chat: SavedChat): Promise<void> {
 
 export async function deleteChat(id: string): Promise<void> {
   await store.delete(id);
+}
+
+/** Chats hold recording data and screenshots: the user can remove them all at once. */
+export async function deleteAllChats(): Promise<void> {
+  await (await store.readwrite()).clear();
 }
 
 /** The first question, as a title for the list */

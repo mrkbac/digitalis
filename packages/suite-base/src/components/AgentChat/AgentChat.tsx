@@ -536,9 +536,13 @@ export default function AgentChat(): ReactElement {
   const playerId = useMessagePipeline(selectPlayerId);
   // Stop a running chat when the sidebar closes or the source changes.
   useEffect(() => () => abort?.abort(), [abort, playerId]);
+  // The history as last saved or opened: opening a chat must not save it again, which would move
+  // it to the top and bring it back if it was just deleted.
+  const savedHistory = useRef<ChatMessage[]>([]);
   const startChat = useCallback(
     (chat?: SavedChat) => {
-      setHistory(chat?.messages ?? []);
+      savedHistory.current = chat?.messages ?? [];
+      setHistory(savedHistory.current);
       setChatId(chat?.id);
       setError(undefined);
       setUndoTo(undefined);
@@ -556,9 +560,10 @@ export default function AgentChat(): ReactElement {
     sourceRef.current = sourceName;
   }, [sourceName]);
   useEffect(() => {
-    if (chatId == undefined || history.length === 0) {
+    if (chatId == undefined || history === savedHistory.current) {
       return;
     }
+    savedHistory.current = history;
     saveChat({
       id: chatId,
       title: chatTitle(history),
@@ -596,6 +601,7 @@ export default function AgentChat(): ReactElement {
         const stopped = await runOpenRouter({
           apiKey,
           model: model.id,
+          vision,
           tools,
           history: next,
           signal: controller.signal,
@@ -622,7 +628,7 @@ export default function AgentChat(): ReactElement {
         }
       }
     },
-    [apiKey, chatId, history, model, running, setApiKey, tools],
+    [apiKey, chatId, history, model, running, setApiKey, tools, vision],
   );
 
   if (apiKey == undefined) {

@@ -44,6 +44,8 @@ const MAX_STRING_CHARS = 300;
 const MAX_DEPTH = 8;
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 200;
+/** run_analysis stops after this, reading included */
+const ANALYSIS_TIMEOUT_MS = 60_000;
 
 /** Shrink a decoded message to something worth reading: long arrays, strings and blobs are cut. */
 export function compact(value: unknown, depth = 0): unknown {
@@ -488,6 +490,7 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
       const startS = Math.max(0, numberArg(input, "start_s") ?? 0);
       const endS = numberArg(input, "end_s") ?? toSec(subtract(data.endTime, data.startTime));
       let read = 0;
+      const deadline = AbortSignal.any([signal, AbortSignal.timeout(ANALYSIS_TIMEOUT_MS)]);
       async function* items(): AsyncGenerator<AnalysisItem[]> {
         for (const [i, path] of parsed.entries()) {
           const iterator = getPipeline().getBatchIterator(path.topicName, {
@@ -502,6 +505,14 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
             for await (const result of iterator) {
               if (result.type !== "message-event") {
                 continue;
+              }
+              // A slow source or a topic with few values must not outlast Stop or the time limit.
+              if (deadline.aborted) {
+                throw new Error(
+                  signal.aborted
+                    ? "Stopped"
+                    : `The analysis took longer than ${ANALYSIS_TIMEOUT_MS / 1000} s`,
+                );
               }
               read++;
               const t = rel(result.msgEvent.receiveTime);
@@ -521,7 +532,12 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
           }
         }
       }
-      const result = await runInSandbox(stringArg(input, "code"), items(), signal, 60_000);
+      const result = await runInSandbox(
+        stringArg(input, "code"),
+        items(),
+        signal,
+        ANALYSIS_TIMEOUT_MS,
+      );
       return capText(`${read} messages read. Result: ${result}`);
     },
   };

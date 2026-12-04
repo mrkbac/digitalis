@@ -2,6 +2,7 @@
 
 import {
   answeredOnly,
+  latestImageOnly,
   AuthError,
   ChatMessage,
   getSpendable,
@@ -31,6 +32,7 @@ async function run(responses: Response[]) {
   const stopped = await runOpenRouter({
     apiKey: "test",
     model: "test:free",
+    vision: true,
     tools: [echo],
     history: [{ role: "user", content: "hi" }],
     signal: new AbortController().signal,
@@ -103,6 +105,7 @@ describe("runOpenRouter after Stop", () => {
     const stopped = await runOpenRouter({
       apiKey: "test",
       model: "test:free",
+      vision: true,
       tools: [stopper],
       history: [{ role: "user", content: "hi" }],
       signal: controller.signal,
@@ -135,6 +138,7 @@ describe("runOpenRouter with images", () => {
     await runOpenRouter({
       apiKey: "test",
       model: "test:free",
+      vision: true,
       tools: [looker],
       history: [{ role: "user", content: "look" }],
       signal: new AbortController().signal,
@@ -194,5 +198,30 @@ describe("getSpendable", () => {
   it("is zero or less for an account without credits", async () => {
     answer({ total_credits: 0, total_usage: 0.2 }, {});
     await expect(getSpendable("test")).resolves.toBeLessThanOrEqual(0);
+  });
+});
+
+describe("latestImageOnly", () => {
+  const shot = (url: string): ChatMessage => ({
+    role: "user",
+    content: [
+      { type: "text", text: "Screenshot" },
+      { type: "image_url", image_url: { url } },
+    ],
+  });
+  const textOnly: ChatMessage = { role: "user", content: [{ type: "text", text: "Screenshot" }] };
+
+  it("keeps only the newest screenshot", () => {
+    expect(latestImageOnly([shot("old"), shot("new")], { vision: true })).toEqual([
+      textOnly,
+      shot("new"),
+    ]);
+  });
+
+  it("sends no screenshots to a model without vision", () => {
+    expect(latestImageOnly([shot("old"), shot("new")], { vision: false })).toEqual([
+      textOnly,
+      textOnly,
+    ]);
   });
 });
