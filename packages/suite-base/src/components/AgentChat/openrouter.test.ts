@@ -2,6 +2,7 @@
 
 import {
   answeredOnly,
+  answerOpenCalls,
   latestImageOnly,
   AuthError,
   ChatMessage,
@@ -307,6 +308,30 @@ describe("zero data retention", () => {
     });
     await expect(request).rejects.toThrow('"No data retention" filter');
     expect(bodies[0]!.provider).toEqual({ zdr: true });
+  });
+});
+
+describe("answerOpenCalls", () => {
+  it("answers calls a stopped run left open, and nothing else", () => {
+    const call = (id: string) => ({
+      id,
+      type: "function" as const,
+      function: { name: "get_layout", arguments: "{}" },
+    });
+    const history: ChatMessage[] = [
+      { role: "user", content: "hi" },
+      { role: "assistant", content: null, tool_calls: [call("a"), call("b")] },
+      { role: "tool", tool_call_id: "a", content: "done" },
+      { role: "user", content: "and now?" },
+    ];
+    expect(answerOpenCalls(history)).toEqual([
+      history[0],
+      history[1],
+      { role: "tool", tool_call_id: "b", content: "Not run: the user stopped the answer." },
+      history[2],
+      history[3],
+    ]);
+    expect(answerOpenCalls(answerOpenCalls(history))).toEqual(answerOpenCalls(history));
   });
 });
 

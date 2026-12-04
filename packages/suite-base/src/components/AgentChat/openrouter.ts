@@ -257,6 +257,30 @@ type RunArgs = {
   onHistory: (history: ChatMessage[]) => void;
 };
 
+/**
+ * A run stopped while a tool ran leaves its calls without results, and providers reject a history
+ * like that. Each such call gets a result saying it didn't run, right after the call.
+ */
+export function answerOpenCalls(history: readonly ChatMessage[]): ChatMessage[] {
+  const answered = new Set(history.flatMap((m) => (m.role === "tool" ? [m.tool_call_id] : [])));
+  return history.flatMap((message): ChatMessage[] =>
+    message.role === "assistant" && message.tool_calls
+      ? [
+          message,
+          ...message.tool_calls
+            .filter((call) => !answered.has(call.id))
+            .map(
+              (call): ChatMessage => ({
+                role: "tool",
+                tool_call_id: call.id,
+                content: "Not run: the user stopped the answer.",
+              }),
+            ),
+        ]
+      : [message],
+  );
+}
+
 /** Run the model and its tool calls until it answers. Returns why it stopped when that isn't an answer. */
 export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined> {
   const { tools, signal } = args;
@@ -264,7 +288,7 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
     type: "function",
     function: { name: tool.name, description: tool.description, parameters: tool.inputSchema },
   }));
-  let history = args.history;
+  let history = answerOpenCalls(args.history);
   // Reads already answered in this run, by tool and arguments: some models call the same one
   // again and again. Cleared by every change, since a change can alter what a read returns.
   const seen = new Set<string>();
