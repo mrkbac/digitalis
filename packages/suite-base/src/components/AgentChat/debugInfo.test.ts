@@ -5,6 +5,7 @@ import { debugInfo } from "./debugInfo";
 describe("debugInfo", () => {
   it("keeps tool calls and errors, and drops screenshots", () => {
     const text = debugInfo({
+      server: "openrouter",
       model: "some/model",
       zdrOnly: false,
       error: "Stopped",
@@ -29,5 +30,16 @@ describe("debugInfo", () => {
     expect(text).toContain("No layout is open");
     expect(text).toContain("[screenshot]");
     expect(text).not.toContain("base64");
+  });
+
+  it("hides errors from custom servers, which name their host", () => {
+    const text = debugInfo({
+      server: "custom",
+      model: "local-model",
+      zdrOnly: false,
+      error: "Couldn't reach Box at http://localhost:11434.",
+      history: [],
+    });
+    expect(text).not.toContain("localhost");
   });
 });

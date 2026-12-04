@@ -27,17 +27,23 @@ export function chatMarkdown(history: readonly ChatMessage[]): string {
     .join("\n\n");
 }
 
-/** Things needed now and then, kept out of the header: copying the chat, usage, logging out. */
+/**
+ * Things needed now and then, kept out of the header: copying the chat, adding a server, and for
+ * OpenRouter its usage and logging out.
+ */
 export function ChatMenu({
   history,
   getDebugInfo,
   running,
+  onAddServer,
   onLogout,
 }: {
   history: readonly ChatMessage[];
   getDebugInfo: () => string;
   running: boolean;
-  onLogout: () => void;
+  onAddServer: () => void;
+  /** Undefined while the user's own server is in use: then there's no OpenRouter usage or login */
+  onLogout?: () => void;
 }): ReactElement {
   const { t } = useTranslation("agentChat");
   const { enqueueSnackbar } = useSnackbar();
@@ -86,19 +92,38 @@ export function ChatMenu({
         >
           <ListItemText primary={t("copyDebugInfo")} secondary={t("copyDebugInfoHint")} />
         </MenuItem>
-        <MenuItem component="a" href={ACTIVITY_URL} target="_blank" rel="noopener" onClick={close}>
-          <ListItemText primary={t("usage")} secondary={t("usageHint")} />
-        </MenuItem>
-        <Divider />
+        {onLogout && (
+          <MenuItem
+            component="a"
+            href={ACTIVITY_URL}
+            target="_blank"
+            rel="noopener"
+            onClick={close}
+          >
+            <ListItemText primary={t("usage")} secondary={t("usageHint")} />
+          </MenuItem>
+        )}
         <MenuItem
           disabled={running}
           onClick={() => {
             close();
-            onLogout();
+            onAddServer();
           }}
         >
-          <ListItemText primary={t("logout")} />
+          <ListItemText primary={t("addServerTitle")} secondary={t("addServerHint")} />
         </MenuItem>
+        {onLogout && <Divider />}
+        {onLogout && (
+          <MenuItem
+            disabled={running}
+            onClick={() => {
+              close();
+              onLogout();
+            }}
+          >
+            <ListItemText primary={t("logout")} />
+          </MenuItem>
+        )}
       </Menu>
     </>
   );

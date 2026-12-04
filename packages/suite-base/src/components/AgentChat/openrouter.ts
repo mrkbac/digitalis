@@ -1,5 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import {
+  Endpoint,
+  endpointErrorText,
+  endpointHeaders,
+  endpointUrl,
+  fetchEndpoint,
+} from "./endpoints";
 import { AgentTool } from "./tools";
 
 const API = "https://openrouter.ai/api/v1";
@@ -33,7 +40,7 @@ function canonicalJson(value: unknown): string {
   );
 }
 
-/** OpenAI-compatible chat messages, as OpenRouter takes them */
+/** OpenAI-compatible chat messages, as OpenRouter and the user's own servers take them */
 export type ToolCall = {
   id: string;
   type: "function";
@@ -241,21 +248,46 @@ export function latestImageOnly(
   );
 }
 
-type RunArgs = {
-  apiKey: string;
+/** Where requests go: a user-added server with its own key, or OpenRouter with the user's key. */
+type Target =
+  | {
+      /** Gets none of OpenRouter's own request fields */
+      endpoint: Endpoint;
+    }
+  | {
+      endpoint?: undefined;
+      apiKey: string;
+      /** The chat, so OpenRouter keeps it on one provider and that provider's prompt cache */
+      sessionId?: string;
+      /** Only providers that keep no prompts */
+      zdrOnly: boolean;
+    };
+
+type RunArgs = Target & {
   model: string;
   /** Whether the model takes images */
   vision: boolean;
-  /** The chat, so OpenRouter keeps it on one provider and that provider's prompt cache */
-  sessionId?: string;
-  /** Only providers that keep no prompts */
-  zdrOnly: boolean;
   tools: AgentTool[];
   /** The conversation so far, ending with the user's new message */
   history: ChatMessage[];
   signal: AbortSignal;
   onHistory: (history: ChatMessage[]) => void;
 };
+
+/** One chat completions request, to OpenRouter or the user's own server. */
+async function post(args: RunArgs, init: RequestInit): Promise<Response> {
+  const headers = { "Content-Type": "application/json" };
+  if (args.endpoint != undefined) {
+    return await fetchEndpoint(args.endpoint, endpointUrl(args.endpoint, "/chat/completions"), {
+      ...init,
+      headers: { ...headers, ...endpointHeaders(args.endpoint) },
+    });
+  }
+  return await fetch(`${API}/chat/completions`, {
+    ...init,
+    headers: { ...headers, Authorization: `Bearer ${args.apiKey}` },
+  });
+}
 
 /** Run the model and its tool calls until it answers. Returns why it stopped when that isn't an answer. */
 export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined> {
@@ -273,16 +305,17 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
 
   const maxRounds = args.model.endsWith(":free") ? MAX_FREE_ROUNDS : MAX_ROUNDS;
   for (let round = 0; round < maxRounds; round++) {
-    const response = await fetch(`${API}/chat/completions`, {
+    const response = await post(args, {
       method: "POST",
       signal,
-      headers: { Authorization: `Bearer ${args.apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         model: args.model,
-        session_id: args.sessionId,
-        // Claude caches only when asked; the other providers cache a repeated prefix on their own.
-        ...(args.model.startsWith("anthropic/") && { cache_control: { type: "ephemeral" } }),
-        ...(args.zdrOnly && { provider: { zdr: true } }),
+        ...(args.endpoint == undefined && {
+          session_id: args.sessionId,
+          // Claude caches only when asked; the other providers cache a repeated prefix on their own.
+          ...(args.model.startsWith("anthropic/") && { cache_control: { type: "ephemeral" } }),
+          ...(args.zdrOnly && { provider: { zdr: true } }),
+        }),
         messages: [
           { role: "system", content: SYSTEM_PROMPT },
           ...latestImageOnly(answeredOnly(history), { vision: args.vision }),
@@ -293,6 +326,9 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
       }),
     });
     if (!response.ok) {
+      if (args.endpoint) {
+        throw new Error(await endpointErrorText(args.endpoint, response));
+      }
       await throwFor(response);
     }
     const body = (await response.json()) as {

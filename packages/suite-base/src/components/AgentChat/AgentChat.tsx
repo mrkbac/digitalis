@@ -50,11 +50,13 @@ import { fontMonospace } from "@lichtblick/theme";
 
 import { ApprovalCard, useApprovedTools } from "./Approval";
 import { ChatMenu } from "./ChatMenu";
+import { EndpointForm } from "./EndpointForm";
 import { ModelPicker } from "./ModelPicker";
 import { SavedChats } from "./SavedChats";
 import { useAgentStatus } from "./agentStatus";
 import { chatTitle, saveChat, SavedChat } from "./chatStore";
 import { debugInfo } from "./debugInfo";
+import { Endpoint, isLocalEndpoint, parseEndpoints } from "./endpoints";
 import { defaultModel, listToolModels, ModelInfo } from "./models";
 import { AuthError, ChatMessage, getSpendable, login, runOpenRouter, ToolCall } from "./openrouter";
 import { useAgentTools } from "./useAgentTools";
@@ -68,6 +70,10 @@ const MODEL_SETTING = "agent.model";
 const ZDR_SETTING = "agent.zeroDataRetentionOnly";
 /** The user's OpenRouter key, kept so a reload stays logged in; logging out deletes it. */
 const KEY_SETTING = "agent.openRouterKey";
+/** The user's own servers as JSON, their keys included, kept like the OpenRouter key */
+const ENDPOINTS_SETTING = "agent.endpoints";
+/** The id of the server in use; unset means OpenRouter */
+const ENDPOINT_SETTING = "agent.endpoint";
 
 const useStyles = makeStyles()((theme) => ({
   root: { height: "100%", minHeight: 0 },
@@ -188,10 +194,17 @@ function useMarkdownComponents(): Components {
 function LoginForm({
   onKey,
   reason,
+  endpoints,
+  onPickEndpoint,
+  onAddEndpoint,
 }: {
   onKey: (key: string) => void;
   /** Why the user is logged out, e.g. an expired key */
   reason: string | undefined;
+  /** The user's own servers, which need no OpenRouter login */
+  endpoints: Endpoint[];
+  onPickEndpoint: (endpoint: Endpoint) => void;
+  onAddEndpoint: () => void;
 }): ReactElement {
   const { t } = useTranslation("agentChat");
   const [pasted, setPasted] = useState("");
@@ -263,6 +276,26 @@ function LoginForm({
           }
         }}
       />
+      <Typography variant="body2" color="text.secondary">
+        {t("ownServerIntro")}
+      </Typography>
+      <Stack direction="row" gap={1} flexWrap="wrap">
+        {endpoints.map((endpoint) => (
+          <Button
+            key={endpoint.id}
+            variant="outlined"
+            size="small"
+            onClick={() => {
+              onPickEndpoint(endpoint);
+            }}
+          >
+            {t("useServer", { name: endpoint.name, model: endpoint.model })}
+          </Button>
+        ))}
+        <Button variant="outlined" size="small" color="inherit" onClick={onAddEndpoint}>
+          {t("addServer")}
+        </Button>
+      </Stack>
     </Stack>
   );
 }
@@ -431,11 +464,23 @@ export default function AgentChat(): ReactElement {
   const { t } = useTranslation("agentChat");
   const { classes } = useStyles();
   const [apiKey, setApiKey] = useAppConfigurationValue<string>(KEY_SETTING);
+  const [endpointsJson, setEndpointsJson] = useAppConfigurationValue<string>(ENDPOINTS_SETTING);
+  const endpoints = useMemo(() => parseEndpoints(endpointsJson), [endpointsJson]);
+  const [endpointId, setEndpointId] = useAppConfigurationValue<string>(ENDPOINT_SETTING);
+  // For accounts that allow only providers keeping no data: other models would fail every request.
+  const [zdrOnly = false, setZdrOnly] = useAppConfigurationValue<boolean>(ZDR_SETTING);
+  /** The servers usable now: only ones on this machine while no data may be retained */
+  const usableEndpoints = useMemo(
+    () => (zdrOnly ? endpoints.filter(isLocalEndpoint) : endpoints),
+    [endpoints, zdrOnly],
+  );
+  /** The user's own server in use instead of OpenRouter */
+  const endpoint = usableEndpoints.find((candidate) => candidate.id === endpointId);
+  /** The server form, open on a server or on a new one ("new") */
+  const [editing, setEditing] = useState<Endpoint | "new" | undefined>();
   const [logoutReason, setLogoutReason] = useState<string | undefined>();
   const [savedModel, setSavedModel] = useAppConfigurationValue<string>(MODEL_SETTING);
   const [allModels, setModels] = useState<ModelInfo[]>([]);
-  // For accounts that allow only providers keeping no data: other models would fail every request.
-  const [zdrOnly = false, setZdrOnly] = useAppConfigurationValue<boolean>(ZDR_SETTING);
   const models = useMemo(
     () => (zdrOnly ? allModels.filter((m) => m.zdr) : allModels),
     [allModels, zdrOnly],
@@ -447,7 +492,7 @@ export default function AgentChat(): ReactElement {
   const model =
     models.find((candidate) => candidate.id === savedModel && (candidate.free || canPay)) ??
     defaultModel(models);
-  const vision = model?.vision ?? false;
+  const vision = endpoint ? endpoint.vision : (model?.vision ?? false);
   const layoutActions = useCurrentLayoutActions();
   const allTools = useAgentTools({ vision });
   // The layout before the agent's first change in the latest answer, to undo it all. Kept as data,
@@ -494,6 +539,13 @@ export default function AgentChat(): ReactElement {
   const [error, setError] = useState<string | undefined>();
   /** The last run stopped at its round limit and can go on. */
   const [canContinue, setCanContinue] = useState(false);
+  // An error belongs to the server that gave it: debug info hides only a custom server's errors,
+  // so one must not stay up, unhidden, after switching to OpenRouter.
+  const serverId = endpoint?.id;
+  useEffect(() => {
+    setError(undefined);
+    setCanContinue(false);
+  }, [serverId]);
   const [abort, setAbort] = useState<AbortController | undefined>();
   const running = abort != undefined;
   useEffect(() => {
@@ -507,16 +559,19 @@ export default function AgentChat(): ReactElement {
   );
 
   const [modelLoads, setModelLoads] = useState(0);
+  /** Why OpenRouter's model list didn't load; no matter while the user's own server is in use */
+  const [modelsError, setModelsError] = useState<string | undefined>();
   useEffect(() => {
     listToolModels()
       .then((loaded) => {
         setModels(loaded);
-        setError(undefined);
+        setModelsError(undefined);
       })
       .catch((err: unknown) => {
-        setError(err instanceof Error ? err.message : String(err));
+        setModelsError(err instanceof Error ? err.message : String(err));
       });
   }, [modelLoads]);
+  const shownError = error ?? (endpoint == undefined ? modelsError : undefined);
 
   const [creditChecks, setCreditChecks] = useState(0);
   useEffect(() => {
@@ -585,7 +640,14 @@ export default function AgentChat(): ReactElement {
 
   const send = useCallback(
     async (text: string) => {
-      if (apiKey == undefined || model == undefined || text.trim() === "" || running) {
+      // The user's own server, or OpenRouter once logged in with a model to use.
+      const target =
+        endpoint != undefined
+          ? { endpoint, model: endpoint.model }
+          : apiKey != undefined && model != undefined
+            ? { apiKey, model: model.id, zdrOnly }
+            : undefined;
+      if (target == undefined || text.trim() === "" || running) {
         return;
       }
       const controller = new AbortController();
@@ -606,11 +668,8 @@ export default function AgentChat(): ReactElement {
       setHistory(next);
       try {
         const stopped = await runOpenRouter({
-          apiKey,
-          model: model.id,
+          ...(target.endpoint == undefined ? { ...target, sessionId: chatIdRef.current } : target),
           vision,
-          sessionId: chatIdRef.current,
-          zdrOnly,
           tools,
           history: next,
           signal: controller.signal,
@@ -633,21 +692,75 @@ export default function AgentChat(): ReactElement {
         }
       } finally {
         setAbort(undefined);
-        if (!model.free) {
+        if (endpoint == undefined && model?.free === false) {
           setCreditChecks((count) => count + 1);
         }
       }
     },
-    [apiKey, chatId, history, model, running, setApiKey, sourceName, tools, vision, zdrOnly],
+    [
+      apiKey,
+      chatId,
+      endpoint,
+      history,
+      model,
+      running,
+      setApiKey,
+      sourceName,
+      tools,
+      vision,
+      zdrOnly,
+    ],
   );
 
-  if (apiKey == undefined) {
+  const pickEndpoint = (picked: Endpoint) => {
+    void setEndpointId(picked.id);
+  };
+  if (editing != undefined) {
+    const current = editing === "new" ? undefined : editing;
+    return (
+      <EndpointForm
+        initial={current}
+        zdrOnly={zdrOnly}
+        onCancel={() => {
+          setEditing(undefined);
+        }}
+        onSave={(saved) => {
+          void setEndpointsJson(
+            JSON.stringify(
+              current
+                ? endpoints.map((e) => (e.id === saved.id ? saved : e))
+                : [...endpoints, saved],
+            ),
+          );
+          pickEndpoint(saved);
+          setEditing(undefined);
+        }}
+        onDelete={
+          current &&
+          (() => {
+            void setEndpointsJson(JSON.stringify(endpoints.filter((e) => e.id !== current.id)));
+            if (endpointId === current.id) {
+              void setEndpointId(undefined);
+            }
+            setEditing(undefined);
+          })
+        }
+      />
+    );
+  }
+
+  if (endpoint == undefined && apiKey == undefined) {
     return (
       <LoginForm
         reason={logoutReason}
         onKey={(key) => {
           setLogoutReason(undefined);
           void setApiKey(key);
+        }}
+        endpoints={usableEndpoints}
+        onPickEndpoint={pickEndpoint}
+        onAddEndpoint={() => {
+          setEditing("new");
         }}
       />
     );
@@ -658,21 +771,26 @@ export default function AgentChat(): ReactElement {
   return (
     <Stack className={classes.root}>
       <Stack direction="row" alignItems="center" gap={0.5} className={classes.header}>
-        {allModels.length > 0 && (
+        {(allModels.length > 0 || endpoints.length > 0) && (
           <ModelPicker
             models={allModels}
             value={model}
             credit={credit}
             onChange={(picked) => {
               void setSavedModel(picked.id);
+              void setEndpointId(undefined);
             }}
+            endpoints={usableEndpoints}
+            endpoint={endpoint}
+            onPickEndpoint={pickEndpoint}
+            onEditEndpoint={setEditing}
             zdrOnly={zdrOnly}
             onToggleZdr={() => {
               void setZdrOnly(!zdrOnly);
             }}
           />
         )}
-        {model?.free === false && credit != undefined && credit > 0 && (
+        {endpoint == undefined && model?.free === false && credit != undefined && credit > 0 && (
           <Tooltip title={t("creditTooltip")}>
             <Typography variant="caption" color="text.secondary" noWrap>
               {t("creditLeft", { amount: credit.toFixed(2) })}
@@ -712,11 +830,27 @@ export default function AgentChat(): ReactElement {
         </Tooltip>
         <ChatMenu
           history={history}
-          getDebugInfo={() => debugInfo({ model: model?.id, zdrOnly, error, history })}
+          getDebugInfo={() =>
+            debugInfo({
+              server: endpoint ? "custom" : "openrouter",
+              model: endpoint?.model ?? model?.id,
+              zdrOnly,
+              error,
+              history,
+            })
+          }
           running={running}
-          onLogout={() => {
-            void setApiKey(undefined);
+          onAddServer={() => {
+            setEditing("new");
           }}
+          // OpenRouter's usage page and logout mean nothing for the user's own server.
+          onLogout={
+            endpoint == undefined
+              ? () => {
+                  void setApiKey(undefined);
+                }
+              : undefined
+          }
         />
       </Stack>
       {showChats ? (
@@ -782,12 +916,12 @@ export default function AgentChat(): ReactElement {
               {t("undoChanges")}
             </Button>
           )}
-          {error != undefined && (
+          {shownError != undefined && (
             <Alert
               severity="warning"
               variant="outlined"
               action={
-                models.length === 0 ? (
+                error == undefined ? (
                   <Button
                     color="inherit"
                     size="small"
@@ -812,7 +946,7 @@ export default function AgentChat(): ReactElement {
                 )
               }
             >
-              {error}
+              {shownError}
             </Alert>
           )}
         </Stack>
@@ -855,7 +989,9 @@ export default function AgentChat(): ReactElement {
                       size="small"
                       color="primary"
                       aria-label={t("send")}
-                      disabled={draft.trim() === "" || model == undefined}
+                      disabled={
+                        draft.trim() === "" || (endpoint == undefined && model == undefined)
+                      }
                       onClick={() => void send(draft)}
                     >
                       <ArrowUpwardIcon fontSize="small" />
