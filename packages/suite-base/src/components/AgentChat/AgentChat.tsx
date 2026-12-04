@@ -57,7 +57,7 @@ import { SavedChats } from "./SavedChats";
 import { useAgentStatus } from "./agentStatus";
 import { chatTitle, saveChat, SavedChat } from "./chatStore";
 import { debugInfo } from "./debugInfo";
-import { Endpoint, parseEndpoints } from "./endpoints";
+import { Endpoint, isLocalEndpoint, parseEndpoints } from "./endpoints";
 import { defaultModel, listToolModels, ModelInfo } from "./models";
 import { AuthError, ChatMessage, getSpendable, login, runOpenRouter, ToolCall } from "./openrouter";
 import { useAgentTools } from "./useAgentTools";
@@ -468,15 +468,20 @@ export default function AgentChat(): ReactElement {
   const [endpointsJson, setEndpointsJson] = useAppConfigurationValue<string>(ENDPOINTS_SETTING);
   const endpoints = useMemo(() => parseEndpoints(endpointsJson), [endpointsJson]);
   const [endpointId, setEndpointId] = useAppConfigurationValue<string>(ENDPOINT_SETTING);
+  // For accounts that allow only providers keeping no data: other models would fail every request.
+  const [zdrOnly = false, setZdrOnly] = useAppConfigurationValue<boolean>(ZDR_SETTING);
+  /** The servers usable now: only ones on this machine while no data may be retained */
+  const usableEndpoints = useMemo(
+    () => (zdrOnly ? endpoints.filter(isLocalEndpoint) : endpoints),
+    [endpoints, zdrOnly],
+  );
   /** The user's own server in use instead of OpenRouter */
-  const endpoint = endpoints.find((candidate) => candidate.id === endpointId);
+  const endpoint = usableEndpoints.find((candidate) => candidate.id === endpointId);
   /** The server form, open on a server or on a new one ("new") */
   const [editing, setEditing] = useState<Endpoint | "new" | undefined>();
   const [logoutReason, setLogoutReason] = useState<string | undefined>();
   const [savedModel, setSavedModel] = useAppConfigurationValue<string>(MODEL_SETTING);
   const [allModels, setModels] = useState<ModelInfo[]>([]);
-  // For accounts that allow only providers keeping no data: other models would fail every request.
-  const [zdrOnly = false, setZdrOnly] = useAppConfigurationValue<boolean>(ZDR_SETTING);
   const models = useMemo(
     () => (zdrOnly ? allModels.filter((m) => m.zdr) : allModels),
     [allModels, zdrOnly],
@@ -629,8 +634,14 @@ export default function AgentChat(): ReactElement {
 
   const send = useCallback(
     async (text: string) => {
-      const modelId = endpoint?.model ?? (apiKey == undefined ? undefined : model?.id);
-      if (modelId == undefined || text.trim() === "" || running) {
+      // The user's own server, or OpenRouter once logged in with a model to use.
+      const target =
+        endpoint != undefined
+          ? { endpoint, model: endpoint.model }
+          : apiKey != undefined && model != undefined
+            ? { apiKey, model: model.id, zdrOnly }
+            : undefined;
+      if (target == undefined || text.trim() === "" || running) {
         return;
       }
       const controller = new AbortController();
@@ -651,12 +662,8 @@ export default function AgentChat(): ReactElement {
       setHistory(next);
       try {
         const stopped = await runOpenRouter({
-          endpoint,
-          apiKey,
-          model: modelId,
+          ...(target.endpoint == undefined ? { ...target, sessionId: chatIdRef.current } : target),
           vision,
-          sessionId: chatIdRef.current,
-          zdrOnly,
           tools,
           history: next,
           signal: controller.signal,
@@ -743,7 +750,7 @@ export default function AgentChat(): ReactElement {
           setLogoutReason(undefined);
           void setApiKey(key);
         }}
-        endpoints={endpoints}
+        endpoints={usableEndpoints}
         onPickEndpoint={pickEndpoint}
         onAddEndpoint={() => {
           setEditing("new");
@@ -766,7 +773,7 @@ export default function AgentChat(): ReactElement {
               void setSavedModel(picked.id);
               void setEndpointId(undefined);
             }}
-            endpoints={endpoints}
+            endpoints={usableEndpoints}
             endpoint={endpoint}
             onPickEndpoint={pickEndpoint}
             onEditEndpoint={(picked) => {

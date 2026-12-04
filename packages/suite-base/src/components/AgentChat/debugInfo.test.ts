@@ -31,4 +31,15 @@ describe("debugInfo", () => {
     expect(text).toContain("[screenshot]");
     expect(text).not.toContain("base64");
   });
+
+  it("hides errors from custom servers, which name their host", () => {
+    const text = debugInfo({
+      server: "custom",
+      model: "local-model",
+      zdrOnly: false,
+      error: "Couldn't reach Box at http://localhost:11434.",
+      history: [],
+    });
+    expect(text).not.toContain("localhost");
+  });
 });

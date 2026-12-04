@@ -24,8 +24,13 @@ export function debugInfo(args: {
         }
       : message,
   );
+  // Errors from the user's own servers name their host and the name the user gave them.
+  const error =
+    args.server === "custom" && args.error != undefined
+      ? "[hidden: error from a custom server]"
+      : args.error;
   const rounds = args.history.filter(
     (message) => message.role === "assistant" && message.tool_calls != undefined,
   ).length;
-  return JSON.stringify({ ...args, rounds, history }, undefined, 2) ?? "";
+  return JSON.stringify({ ...args, error, rounds, history }, undefined, 2) ?? "";
 }

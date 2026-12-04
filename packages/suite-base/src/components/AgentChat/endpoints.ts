@@ -58,6 +58,20 @@ export function endpointHeaders(endpoint: Pick<Endpoint, "apiKey">): Record<stri
   return key ? { Authorization: `Bearer ${key}` } : {};
 }
 
+const LOCAL_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
+
+/**
+ * Runs on this machine, so prompts stay here: the only servers the no-data-retention filter allows,
+ * since nothing tells us what a remote one keeps.
+ */
+export function isLocalEndpoint(endpoint: Pick<Endpoint, "baseUrl">): boolean {
+  try {
+    return LOCAL_HOSTS.includes(new URL(trimSlash(endpoint.baseUrl)).hostname);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * fetch() only says "Failed to fetch" for a server that's down, a CORS refusal and a blocked
  * plain-HTTP request alike, so name every likely cause, with the fix for the common servers.
@@ -70,7 +84,7 @@ export function unreachableMessage(endpoint: Pick<Endpoint, "name" | "baseUrl">)
   } catch {
     return `"${endpoint.baseUrl}" isn't a valid URL. It looks like http://localhost:11434/v1.`;
   }
-  const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  const local = LOCAL_HOSTS.includes(url.hostname);
   const parts = [
     `Couldn't reach ${endpoint.name} at ${url.origin}. Check that the server is running and allows requests from ${origin} (CORS).`,
   ];

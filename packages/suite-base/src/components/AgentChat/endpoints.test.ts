@@ -4,6 +4,7 @@
 import {
   Endpoint,
   endpointErrorText,
+  isLocalEndpoint,
   listEndpointModels,
   parseEndpoints,
   unreachableMessage,
@@ -36,12 +37,10 @@ async function request(endpoint: Endpoint | undefined) {
     );
   });
   await runOpenRouter({
-    endpoint,
-    apiKey: "or-key",
-    model: endpoint?.model ?? "anthropic/claude-test",
+    ...(endpoint
+      ? { endpoint, model: endpoint.model }
+      : { apiKey: "or-key", model: "anthropic/claude-test", sessionId: "chat-1", zdrOnly: true }),
     vision: false,
-    sessionId: "chat-1",
-    zdrOnly: true,
     tools: [],
     history: [{ role: "user", content: "hi" }],
     signal: new AbortController().signal,
@@ -157,6 +156,15 @@ describe("listEndpointModels", () => {
     );
     expect(await listEndpointModels(ollama)).toEqual(["llama3.1", "qwen3"]);
     expect(vi.mocked(fetch).mock.calls[0]![0]).toBe("http://localhost:11434/v1/models");
+  });
+});
+
+describe("isLocalEndpoint", () => {
+  it("is true only for servers on this machine", () => {
+    expect(isLocalEndpoint(ollama)).toBe(true);
+    expect(isLocalEndpoint({ baseUrl: "http://127.0.0.1:1234/v1" })).toBe(true);
+    expect(isLocalEndpoint({ baseUrl: "https://api.openai.com/v1" })).toBe(false);
+    expect(isLocalEndpoint({ baseUrl: "not a url" })).toBe(false);
   });
 });
 

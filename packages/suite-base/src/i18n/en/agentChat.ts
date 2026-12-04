@@ -69,7 +69,7 @@ export const agentChat = {
   filterFree: "Free",
   filterZdr: "No data retention",
   filterZdrTooltip:
-    "Only models with a provider that keeps none of your prompts, and requests go only to those providers",
+    "Only models with a provider that keeps none of your prompts, and your servers on this machine; requests go only to those",
   filterVision: "Sees images",
   filterVisionTooltip: "Models that can look at panel screenshots",
   noModelsMatch: "No model matches these filters",

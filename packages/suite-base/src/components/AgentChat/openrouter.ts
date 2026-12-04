@@ -248,18 +248,25 @@ export function latestImageOnly(
   );
 }
 
-type RunArgs = {
-  /** A user-added server instead of OpenRouter. It gets none of OpenRouter's own request fields. */
-  endpoint?: Endpoint;
-  /** The OpenRouter key; unused with an endpoint, which has its own */
-  apiKey?: string;
+/** Where requests go: a user-added server with its own key, or OpenRouter with the user's key. */
+type Target =
+  | {
+      /** Gets none of OpenRouter's own request fields */
+      endpoint: Endpoint;
+    }
+  | {
+      endpoint?: undefined;
+      apiKey: string;
+      /** The chat, so OpenRouter keeps it on one provider and that provider's prompt cache */
+      sessionId?: string;
+      /** Only providers that keep no prompts */
+      zdrOnly: boolean;
+    };
+
+type RunArgs = Target & {
   model: string;
   /** Whether the model takes images */
   vision: boolean;
-  /** The chat, so OpenRouter keeps it on one provider and that provider's prompt cache */
-  sessionId?: string;
-  /** Only providers that keep no prompts */
-  zdrOnly?: boolean;
   tools: AgentTool[];
   /** The conversation so far, ending with the user's new message */
   history: ChatMessage[];
@@ -270,7 +277,7 @@ type RunArgs = {
 /** One chat completions request, to OpenRouter or the user's own server. */
 async function post(args: RunArgs, init: RequestInit): Promise<Response> {
   const headers = { "Content-Type": "application/json" };
-  if (args.endpoint) {
+  if (args.endpoint != undefined) {
     return await fetchEndpoint(args.endpoint, endpointUrl(args.endpoint, "/chat/completions"), {
       ...init,
       headers: { ...headers, ...endpointHeaders(args.endpoint) },
@@ -278,7 +285,7 @@ async function post(args: RunArgs, init: RequestInit): Promise<Response> {
   }
   return await fetch(`${API}/chat/completions`, {
     ...init,
-    headers: { ...headers, Authorization: `Bearer ${args.apiKey ?? ""}` },
+    headers: { ...headers, Authorization: `Bearer ${args.apiKey}` },
   });
 }
 
@@ -307,7 +314,7 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
           session_id: args.sessionId,
           // Claude caches only when asked; the other providers cache a repeated prefix on their own.
           ...(args.model.startsWith("anthropic/") && { cache_control: { type: "ephemeral" } }),
-          ...(args.zdrOnly === true && { provider: { zdr: true } }),
+          ...(args.zdrOnly && { provider: { zdr: true } }),
         }),
         messages: [
           { role: "system", content: SYSTEM_PROMPT },

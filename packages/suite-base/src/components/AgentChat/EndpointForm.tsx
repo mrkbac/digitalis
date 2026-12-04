@@ -17,8 +17,8 @@ import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
 
 import { Endpoint, ENDPOINT_PRESETS, listEndpointModels } from "./endpoints";
 
-/** Wait for typing to pause before asking the server for its models. */
-const LIST_DELAY_MS = 400;
+/** What the model list was last asked of: only finished input, so the key goes to no half-typed host. */
+type Probe = { name: string; baseUrl: string; apiKey: string };
 
 type Models =
   | { state: "idle" | "loading" }
@@ -26,9 +26,9 @@ type Models =
   | { state: "failed"; message: string };
 
 /**
- * Add or change a server that speaks the OpenAI chat completions API. Asking it for its models as
- * soon as the URL is in tests the connection too, so a CORS or key problem shows here, not on the
- * first question.
+ * Add or change a server that speaks the OpenAI chat completions API. Asking it for its models once
+ * the URL or key is entered (on leaving the field) tests the connection too, so a CORS or key
+ * problem shows here, not on the first question.
  */
 export function EndpointForm({
   initial,
@@ -48,37 +48,51 @@ export function EndpointForm({
   const [model, setModel] = useState(initial?.model ?? "");
   const [vision, setVision] = useState(initial?.vision ?? false);
   const [models, setModels] = useState<Models>({ state: "idle" });
+  const [probe, setProbe] = useState<Probe | undefined>(
+    initial && { name: initial.name, baseUrl: initial.baseUrl, apiKey: initial.apiKey ?? "" },
+  );
+  /** Ask again only when the URL or key changed since the last time */
+  const probeWith = (next: Probe) => {
+    setProbe((last) =>
+      last?.baseUrl === next.baseUrl && last.apiKey === next.apiKey ? last : next,
+    );
+  };
+  const probeNow = () => {
+    probeWith({ name, baseUrl, apiKey });
+  };
 
   useEffect(() => {
-    if (baseUrl.trim() === "") {
+    if (probe == undefined || probe.baseUrl.trim() === "") {
       setModels({ state: "idle" });
       return;
     }
     const controller = new AbortController();
-    const timeout = setTimeout(() => {
-      setModels({ state: "loading" });
-      listEndpointModels(
-        { name: name.trim() || t("server"), baseUrl, apiKey, model: "" },
-        controller.signal,
-      ).then(
-        (ids) => {
-          setModels({ state: "loaded", ids });
-        },
-        (err: unknown) => {
-          if (!controller.signal.aborted) {
-            setModels({
-              state: "failed",
-              message: err instanceof Error ? err.message : String(err),
-            });
-          }
-        },
-      );
-    }, LIST_DELAY_MS);
+    setModels({ state: "loading" });
+    listEndpointModels(
+      {
+        name: probe.name.trim() || t("server"),
+        baseUrl: probe.baseUrl,
+        apiKey: probe.apiKey,
+        model: "",
+      },
+      controller.signal,
+    ).then(
+      (ids) => {
+        setModels({ state: "loaded", ids });
+      },
+      (err: unknown) => {
+        if (!controller.signal.aborted) {
+          setModels({
+            state: "failed",
+            message: err instanceof Error ? err.message : String(err),
+          });
+        }
+      },
+    );
     return () => {
-      clearTimeout(timeout);
       controller.abort();
     };
-  }, [apiKey, baseUrl, name, t]);
+  }, [probe, t]);
 
   const canSave = baseUrl.trim() !== "" && model.trim() !== "";
   const save = () => {
@@ -122,6 +136,7 @@ export function EndpointForm({
               onClick={() => {
                 setName(preset.name);
                 setBaseUrl(preset.baseUrl);
+                probeWith({ name: preset.name, baseUrl: preset.baseUrl, apiKey });
               }}
             />
           ))}
@@ -145,6 +160,7 @@ export function EndpointForm({
         onChange={(event) => {
           setBaseUrl(event.target.value);
         }}
+        onBlur={probeNow}
       />
       <TextField
         label={t("serverKey")}
@@ -156,6 +172,7 @@ export function EndpointForm({
         onChange={(event) => {
           setApiKey(event.target.value);
         }}
+        onBlur={probeNow}
       />
       <Autocomplete
         freeSolo
