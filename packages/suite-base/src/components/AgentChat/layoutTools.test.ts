@@ -4,6 +4,7 @@ import { MessagePipelineContext } from "@lichtblick/suite-base/components/Messag
 import { CurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
 import { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
 import { PanelCatalog } from "@lichtblick/suite-base/context/PanelCatalogContext";
+import { PANEL_TITLE_CONFIG_KEY } from "@lichtblick/suite-base/util/layout";
 
 import { createLayoutTools } from "./layoutTools";
 
@@ -29,7 +30,8 @@ function setup(layout: LayoutData = data) {
   const tools = createLayoutTools({
     actions,
     panelCatalog,
-    getPipeline: () => ({ sortedTopics: [] }) as unknown as MessagePipelineContext,
+    getPipeline: () =>
+      ({ sortedTopics: [{ name: "/a", schemaName: "S" }] }) as unknown as MessagePipelineContext,
     getScriptDiagnostics: () => undefined,
     vision: false,
   });
@@ -109,6 +111,19 @@ describe("layout tools", () => {
     });
     await run("update_panel_config", { panel_id: "Plot!a", config: { title: "Speed" } });
     expect(actions.savePanelConfigs).toHaveBeenCalledTimes(1);
+  });
+
+  it("names the panels it opens", async () => {
+    const { actions, run } = setup();
+    await run("open_in_panel", { paths: ["/a.x"], panel_type: "Plot", title: " Speed " });
+    await run("add_panel", { panel_type: "SourceInfo", title: "Source" });
+    await run("add_panel", { panel_type: "SourceInfo" });
+    const configs = vi.mocked(actions.addPanel).mock.calls.map(([payload]) => payload.config);
+    expect(configs).toEqual([
+      { [PANEL_TITLE_CONFIG_KEY]: "Speed" },
+      { [PANEL_TITLE_CONFIG_KEY]: "Source" },
+      undefined,
+    ]);
   });
 
   it("changes and closes only existing panels", async () => {
