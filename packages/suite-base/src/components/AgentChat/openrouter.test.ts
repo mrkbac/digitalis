@@ -1,0 +1,249 @@
+// SPDX-License-Identifier: MPL-2.0
+
+import {
+  answeredOnly,
+  latestImageOnly,
+  AuthError,
+  ChatMessage,
+  getSpendable,
+  runOpenRouter,
+  ToolCall,
+} from "./openrouter";
+import { AgentTool } from "./tools";
+
+const echo: AgentTool = {
+  name: "echo",
+  description: "",
+  inputSchema: { type: "object", properties: {}, additionalProperties: false },
+  run: async (input) => `echo ${JSON.stringify(input)}`,
+};
+
+function reply(message: unknown, status = 200): Response {
+  return new Response(JSON.stringify({ choices: [{ message }] }), { status });
+}
+
+async function run(responses: Response[]) {
+  const requests: { messages: ChatMessage[] }[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+    requests.push(JSON.parse(init?.body as string) as { messages: ChatMessage[] });
+    return responses.shift()!;
+  });
+  const history: ChatMessage[][] = [];
+  const stopped = await runOpenRouter({
+    apiKey: "test",
+    model: "test:free",
+    vision: true,
+    tools: [echo],
+    history: [{ role: "user", content: "hi" }],
+    signal: new AbortController().signal,
+    onHistory: (h) => history.push(h),
+  });
+  return { stopped, requests, final: history.at(-1)! };
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("runOpenRouter", () => {
+  it("runs tool calls and sends their results back until the model answers", async () => {
+    const { stopped, requests, final } = await run([
+      reply({
+        role: "assistant",
+        content: null,
+        tool_calls: [
+          { id: "a", type: "function", function: { name: "echo", arguments: '{"x":1}' } },
+          { id: "b", type: "function", function: { name: "echo", arguments: "{not json" } },
+        ],
+      }),
+      reply({ role: "assistant", content: "done" }),
+    ]);
+    expect(stopped).toBeUndefined();
+    expect(requests).toHaveLength(2);
+    const tools = requests[1]!.messages.filter((m) => m.role === "tool");
+    expect(tools).toEqual([
+      { role: "tool", tool_call_id: "a", content: 'echo {"x":1}' },
+      expect.objectContaining({ tool_call_id: "b", content: expect.stringContaining("Error: ") }),
+    ]);
+    expect(final.at(-1)).toEqual({ role: "assistant", content: "done" });
+  });
+
+  it("reports a rejected key as an AuthError, so the user logs in again", async () => {
+    await expect(run([new Response("{}", { status: 401 })])).rejects.toBeInstanceOf(AuthError);
+  });
+
+  it("explains the free-model rate limit", async () => {
+    await expect(run([new Response("{}", { status: 429 })])).rejects.toThrow("free limit");
+  });
+
+  it("tells a busy free model apart from the user's own limit", async () => {
+    const body = '{"error":{"metadata":{"raw":"x:free is temporarily rate-limited upstream."}}}';
+    await expect(run([new Response(body, { status: 429 })])).rejects.toThrow(
+      "busy at its provider",
+    );
+  });
+});
+
+describe("runOpenRouter after Stop", () => {
+  it("writes nothing back once stopped during a tool call", async () => {
+    const controller = new AbortController();
+    const stopper: AgentTool = {
+      ...echo,
+      run: async () => {
+        controller.abort();
+        return "late";
+      },
+    };
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      reply({
+        role: "assistant",
+        content: null,
+        tool_calls: [{ id: "a", type: "function", function: { name: "echo", arguments: "{}" } }],
+      }),
+    );
+    const history: ChatMessage[][] = [];
+    const stopped = await runOpenRouter({
+      apiKey: "test",
+      model: "test:free",
+      vision: true,
+      tools: [stopper],
+      history: [{ role: "user", content: "hi" }],
+      signal: controller.signal,
+      onHistory: (h) => history.push(h),
+    });
+    expect(stopped).toBe("Stopped.");
+    expect(history.flat().some((m) => m.role === "tool")).toBe(false);
+  });
+});
+
+describe("runOpenRouter with images", () => {
+  it("sends a tool's image as a user message after the round's tool results", async () => {
+    const looker: AgentTool = {
+      ...echo,
+      run: async () => ({ text: "Screenshot", image: "data:x" }),
+    };
+    const requests: { messages: ChatMessage[] }[] = [];
+    const responses = [
+      reply({
+        role: "assistant",
+        content: null,
+        tool_calls: [{ id: "a", type: "function", function: { name: "echo", arguments: "{}" } }],
+      }),
+      reply({ role: "assistant", content: "I see it" }),
+    ];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+      requests.push(JSON.parse(init?.body as string) as { messages: ChatMessage[] });
+      return responses.shift()!;
+    });
+    await runOpenRouter({
+      apiKey: "test",
+      model: "test:free",
+      vision: true,
+      tools: [looker],
+      history: [{ role: "user", content: "look" }],
+      signal: new AbortController().signal,
+      onHistory: () => {},
+    });
+    expect(requests[1]!.messages.slice(-2)).toEqual([
+      { role: "tool", tool_call_id: "a", content: "Screenshot" },
+      {
+        role: "user",
+        content: [
+          { type: "text", text: "Screenshot" },
+          { type: "image_url", image_url: { url: "data:x" } },
+        ],
+      },
+    ]);
+  });
+});
+
+describe("answeredOnly", () => {
+  it("leaves out tool calls a stopped run never finished", () => {
+    const call = (id: string): ToolCall => ({
+      id,
+      type: "function",
+      function: { name: "echo", arguments: "{}" },
+    });
+    const done: ChatMessage[] = [
+      { role: "user", content: "a" },
+      { role: "assistant", content: null, tool_calls: [call("1")] },
+      { role: "tool", tool_call_id: "1", content: "ok" },
+    ];
+    const stopped: ChatMessage[] = [
+      { role: "assistant", content: null, tool_calls: [call("2"), call("3")] },
+      { role: "tool", tool_call_id: "2", content: "ok" },
+    ];
+    const next: ChatMessage = { role: "user", content: "b" };
+    expect(answeredOnly([...done, ...stopped, next])).toEqual([...done, next]);
+  });
+});
+
+describe("getSpendable", () => {
+  function answer(credits: unknown, key: unknown) {
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      async (url) =>
+        new Response(
+          JSON.stringify({ data: (url as string).endsWith("/credits") ? credits : key }),
+        ),
+    );
+  }
+
+  it("is the credits left, capped by the key's own limit", async () => {
+    answer({ total_credits: 10, total_usage: 4 }, { limit_remaining: null });
+    await expect(getSpendable("test")).resolves.toBe(6);
+    answer({ total_credits: 10, total_usage: 4 }, { limit_remaining: 1.5 });
+    await expect(getSpendable("test")).resolves.toBe(1.5);
+  });
+
+  it("is zero or less for an account without credits", async () => {
+    answer({ total_credits: 0, total_usage: 0.2 }, {});
+    await expect(getSpendable("test")).resolves.toBeLessThanOrEqual(0);
+  });
+});
+
+describe("latestImageOnly", () => {
+  const shot = (url: string): ChatMessage => ({
+    role: "user",
+    content: [
+      { type: "text", text: "Screenshot" },
+      { type: "image_url", image_url: { url } },
+    ],
+  });
+  const textOnly: ChatMessage = { role: "user", content: [{ type: "text", text: "Screenshot" }] };
+
+  it("keeps only the newest screenshot", () => {
+    expect(latestImageOnly([shot("old"), shot("new")], { vision: true })).toEqual([
+      textOnly,
+      shot("new"),
+    ]);
+  });
+
+  it("keeps only the newest of two screenshots from one round", () => {
+    const two: ChatMessage = {
+      role: "user",
+      content: [
+        { type: "text", text: "A" },
+        { type: "image_url", image_url: { url: "a" } },
+        { type: "text", text: "B" },
+        { type: "image_url", image_url: { url: "b" } },
+      ],
+    };
+    expect(latestImageOnly([two], { vision: true })).toEqual([
+      {
+        role: "user",
+        content: [
+          { type: "text", text: "A" },
+          { type: "text", text: "B" },
+          { type: "image_url", image_url: { url: "b" } },
+        ],
+      },
+    ]);
+  });
+
+  it("sends no screenshots to a model without vision", () => {
+    expect(latestImageOnly([shot("old"), shot("new")], { vision: false })).toEqual([
+      textOnly,
+      textOnly,
+    ]);
+  });
+});

@@ -130,6 +130,18 @@ const CompareDialog = lazy(async () => ({
   default: (await import("@lichtblick/suite-base/components/Compare/CompareDialog")).CompareDialog,
 }));
 
+// The agent chat (with its markdown renderer) loads when its tab opens, not at startup
+const LazyAgentChat = lazy(
+  async () => await import("@lichtblick/suite-base/components/AgentChat/AgentChat"),
+);
+function AgentChat(): React.JSX.Element {
+  return (
+    <Suspense fallback={undefined}>
+      <LazyAgentChat />
+    </Suspense>
+  );
+}
+
 const selectPlayerIsPresent = ({ playerState }: MessagePipelineContext) =>
   playerState.presence !== PlayerPresence.NOT_PRESENT;
 const selectPlayUntil = (ctx: MessagePipelineContext) => ctx.playUntil;
@@ -356,6 +368,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
         },
       ],
       ["layout-history", { title: t("workspace:layoutHistory"), component: LayoutHistoryList }],
+      ["agent", { title: t("workspace:agent"), component: AgentChat }],
     ]);
     if (enableDebugMode) {
       items.set("logs-settings", {

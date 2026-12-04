@@ -1,0 +1,856 @@
+// SPDX-License-Identifier: MPL-2.0
+
+import { add, fromSec } from "@foxglove/rostime";
+import AddCommentOutlinedIcon from "@mui/icons-material/AddCommentOutlined";
+import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
+import CheckIcon from "@mui/icons-material/Check";
+import ErrorOutlineOutlinedIcon from "@mui/icons-material/ErrorOutlineOutlined";
+import HistoryIcon from "@mui/icons-material/History";
+import LogoutIcon from "@mui/icons-material/Logout";
+import StopIcon from "@mui/icons-material/Stop";
+import UndoIcon from "@mui/icons-material/Undo";
+import {
+  Alert,
+  Button,
+  Chip,
+  CircularProgress,
+  IconButton,
+  InputAdornment,
+  Link,
+  TextField,
+  Tooltip,
+  Typography,
+} from "@mui/material";
+import { TFunction } from "i18next";
+import {
+  ReactElement,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { useTranslation } from "react-i18next";
+import Markdown, { Components } from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { makeStyles } from "tss-react/mui";
+
+import Logger from "@lichtblick/log";
+import {
+  MessagePipelineContext,
+  useMessagePipeline,
+  useMessagePipelineGetter,
+} from "@lichtblick/suite-base/components/MessagePipeline";
+import Stack from "@lichtblick/suite-base/components/Stack";
+import { useCurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
+import { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
+import { usePanelCatalog } from "@lichtblick/suite-base/context/PanelCatalogContext";
+import { useUserScriptState } from "@lichtblick/suite-base/context/UserScriptStateContext";
+import { useAppConfigurationValue } from "@lichtblick/suite-base/hooks/useAppConfigurationValue";
+import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
+import { fontMonospace } from "@lichtblick/theme";
+
+import { ApprovalCard, useApprovedTools } from "./Approval";
+import { ModelPicker } from "./ModelPicker";
+import { SavedChats } from "./SavedChats";
+import { chatTitle, saveChat, SavedChat } from "./chatStore";
+import { createHealthTool } from "./healthTool";
+import { createLayoutTools } from "./layoutTools";
+import { defaultModel, listToolModels, ModelInfo } from "./models";
+import { AuthError, ChatMessage, getSpendable, login, runOpenRouter, ToolCall } from "./openrouter";
+import { createAgentTools } from "./tools";
+
+const log = Logger.getLogger(__filename);
+
+const selectPlayerId = (ctx: MessagePipelineContext) => ctx.playerState.playerId;
+const selectSourceName = (ctx: MessagePipelineContext) => ctx.playerState.name;
+
+const MODEL_SETTING = "agent.model";
+/** The user's OpenRouter key, kept so a reload stays logged in; logging out deletes it. */
+const KEY_SETTING = "agent.openRouterKey";
+
+const useStyles = makeStyles()((theme) => ({
+  root: { height: "100%", minHeight: 0 },
+  header: {
+    padding: theme.spacing(0.5, 0.5, 0.5, 1.5),
+    borderBottom: `1px solid ${theme.palette.divider}`,
+  },
+  messages: { flex: 1, overflowY: "auto", padding: theme.spacing(1.5), minHeight: 0 },
+  user: {
+    alignSelf: "flex-end",
+    maxWidth: "85%",
+    padding: theme.spacing(0.75, 1.25),
+    borderRadius: theme.spacing(1.5),
+    backgroundColor: theme.palette.action.selected,
+    fontSize: theme.typography.body2.fontSize,
+    whiteSpace: "pre-wrap",
+    overflowWrap: "anywhere",
+  },
+  answer: {
+    fontSize: theme.typography.body2.fontSize,
+    lineHeight: theme.typography.body2.lineHeight,
+    overflowWrap: "anywhere",
+    "& > :first-of-type": { marginTop: 0 },
+    "& > :last-child": { marginBottom: 0 },
+    "& p": { margin: theme.spacing(0.75, 0) },
+    "& ul, & ol": { margin: theme.spacing(0.75, 0), paddingLeft: theme.spacing(2.5) },
+    "& li": { margin: theme.spacing(0.25, 0) },
+    "& h1, & h2, & h3, & h4": {
+      fontSize: theme.typography.subtitle2.fontSize,
+      fontWeight: theme.typography.fontWeightBold,
+      margin: theme.spacing(1.25, 0, 0.5),
+    },
+    "& code": {
+      fontFamily: fontMonospace,
+      fontSize: "0.9em",
+      padding: "0 3px",
+      borderRadius: 3,
+      backgroundColor: theme.palette.action.hover,
+    },
+    "& pre": { overflowX: "auto", fontSize: theme.typography.caption.fontSize },
+    "& pre code": { padding: 0, backgroundColor: "transparent" },
+    // Tables scroll on their own in a narrow sidebar instead of widening it.
+    "& table": {
+      display: "block",
+      overflowX: "auto",
+      borderCollapse: "collapse",
+      fontSize: theme.typography.caption.fontSize,
+      margin: theme.spacing(0.75, 0),
+    },
+    "& td, & th": {
+      border: `1px solid ${theme.palette.divider}`,
+      padding: theme.spacing(0.25, 0.75),
+      textAlign: "left",
+      whiteSpace: "nowrap",
+    },
+  },
+  steps: { gap: theme.spacing(0.25) },
+  step: {
+    display: "flex",
+    alignItems: "center",
+    gap: theme.spacing(0.75),
+    minWidth: 0,
+    color: theme.palette.text.secondary,
+    fontSize: theme.typography.caption.fontSize,
+    "& > span": { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+  },
+  undo: { alignSelf: "flex-start" },
+  stepIcon: { fontSize: 14, flex: "none" },
+  footer: { padding: theme.spacing(1), borderTop: `1px solid ${theme.palette.divider}` },
+  seekLink: { verticalAlign: "baseline" },
+  screenshot: {
+    maxWidth: "100%",
+    maxHeight: 240,
+    alignSelf: "flex-start",
+    borderRadius: theme.shape.borderRadius,
+    border: `1px solid ${theme.palette.divider}`,
+  },
+  chip: { alignSelf: "flex-start", maxWidth: "100%" },
+  toolInput: { margin: 0, whiteSpace: "pre-wrap", maxHeight: 300, overflow: "auto" },
+}));
+
+/** "#t=12.3" links from the agent seek the player there. */
+function useMarkdownComponents(): Components {
+  const { classes } = useStyles();
+  const seekPlayback = useMessagePipeline((ctx: MessagePipelineContext) => ctx.seekPlayback);
+  const startTime = useMessagePipeline(
+    (ctx: MessagePipelineContext) => ctx.playerState.activeData?.startTime,
+  );
+  return useMemo(
+    () => ({
+      a: ({ href, children }) => {
+        const seconds = href?.startsWith("#t=") === true ? Number(href.slice(3)) : NaN;
+        if (Number.isFinite(seconds) && seekPlayback && startTime) {
+          return (
+            <Link
+              component="button"
+              variant="inherit"
+              className={classes.seekLink}
+              onClick={() => {
+                seekPlayback(add(startTime, fromSec(seconds)));
+              }}
+            >
+              {children}
+            </Link>
+          );
+        }
+        return (
+          <Link href={href} target="_blank" rel="noopener noreferrer">
+            {children}
+          </Link>
+        );
+      },
+    }),
+    [classes.seekLink, seekPlayback, startTime],
+  );
+}
+
+function LoginForm({
+  onKey,
+  reason,
+}: {
+  onKey: (key: string) => void;
+  /** Why the user is logged out, e.g. an expired key */
+  reason: string | undefined;
+}): ReactElement {
+  const { t } = useTranslation("agentChat");
+  const [pasted, setPasted] = useState("");
+  const [error, setError] = useState(reason);
+  const [waiting, setWaiting] = useState(false);
+  // The app can't see the login window close, so the button stays clickable: a new click starts
+  // over and the older attempt's outcome is ignored.
+  const attempt = useRef(0);
+  // A login finishing after the form is gone (a pasted key, then a logout) must not log in again.
+  useEffect(
+    () => () => {
+      attempt.current++;
+    },
+    [],
+  );
+  return (
+    <Stack gap={1.5} padding={2}>
+      <Typography variant="body2">{t("intro")}</Typography>
+      <Button
+        variant="contained"
+        onClick={() => {
+          const current = ++attempt.current;
+          setWaiting(true);
+          setError(undefined);
+          login().then(
+            (key) => {
+              if (current === attempt.current) {
+                onKey(key);
+              }
+            },
+            (err: unknown) => {
+              if (current === attempt.current) {
+                setWaiting(false);
+                setError(err instanceof Error ? err.message : String(err));
+              }
+            },
+          );
+        }}
+      >
+        {t("login")}
+      </Button>
+      {waiting && (
+        <Typography variant="body2" color="text.secondary">
+          {t("waitingForLogin")}
+        </Typography>
+      )}
+      {error != undefined && <Alert severity="warning">{error}</Alert>}
+      <Typography variant="body2" color="text.secondary">
+        {t("switchAccount")}{" "}
+        <Link href="https://openrouter.ai" target="_blank" rel="noopener">
+          {t("openOpenRouter")}
+        </Link>
+      </Typography>
+      <Typography variant="body2" color="text.secondary">
+        {t("privacy")}
+      </Typography>
+      <TextField
+        label={t("pasteKey")}
+        type="password"
+        size="small"
+        autoComplete="off"
+        value={pasted}
+        onChange={(event) => {
+          setPasted(event.target.value);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && pasted.trim() !== "") {
+            onKey(pasted.trim());
+          }
+        }}
+      />
+    </Stack>
+  );
+}
+
+/** What a tool call did, in words: "Read /odom.twist.twist.linear.x" */
+function describeCall(call: ToolCall, t: TFunction<"agentChat">): string {
+  let args: Record<string, unknown> = {};
+  try {
+    const parsed = JSON.parse(call.function.arguments || "{}") as unknown;
+    if (parsed != undefined && typeof parsed === "object" && !Array.isArray(parsed)) {
+      args = parsed as Record<string, unknown>;
+    }
+  } catch {
+    // described by name only
+  }
+  const text = (key: string) => (typeof args[key] === "string" ? args[key] : "?");
+  const time = typeof args.time_s === "number" ? args.time_s : "?";
+  switch (call.function.name) {
+    case "get_overview":
+      return t("stepOverview");
+    case "get_schema":
+      return t("stepSchema", { name: text("schema_name") });
+    case "get_messages":
+      return t("stepMessages", { path: text("path") });
+    case "run_analysis":
+      return t("stepAnalysis", {
+        paths: Array.isArray(args.paths) ? args.paths.join(", ") : "?",
+      });
+    case "look_at_panel":
+      return t("stepLookAt");
+    case "check_recording":
+      return t("stepHealth");
+    case "get_topic_timing":
+      return t("stepTiming", {
+        topics: Array.isArray(args.topics) ? args.topics.join(", ") : "?",
+      });
+    case "get_message_at":
+      return t("stepMessageAt", { path: text("path"), time });
+    case "seek":
+      return t("stepSeek", { time });
+    case "set_playing":
+      return args.playing === true ? t("stepPlay") : t("stepPause");
+    case "get_layout":
+      return t("stepLayout");
+    case "get_panel_types":
+      return t("stepPanelTypes");
+    case "open_in_panel":
+      return t("stepOpenIn", { paths: Array.isArray(args.paths) ? args.paths.join(", ") : "?" });
+    case "add_panel":
+      return t("stepAddPanel", { type: text("panel_type") });
+    case "update_panel_config":
+      return t("stepUpdatePanel", { panel: text("panel_id") });
+    case "close_panel":
+      return t("stepClosePanel", { panel: text("panel_id") });
+    case "arrange_layout":
+      return t("stepArrange");
+    case "set_variables":
+      return t("stepVariables");
+    case "write_user_script":
+      return t("stepScript", { name: text("name") });
+    default:
+      return call.function.name;
+  }
+}
+
+/** One tool call as a quiet line: what it did and whether it worked, the arguments on hover. */
+function ToolStep({ call, result }: { call: ToolCall; result: string | undefined }): ReactElement {
+  const { t } = useTranslation("agentChat");
+  const { classes } = useStyles();
+  const failed = result?.startsWith("Error: ") === true;
+  return (
+    <Tooltip
+      placement="left"
+      title={
+        <pre className={classes.toolInput}>
+          {call.function.name} {call.function.arguments}
+          {failed ? `\n${result}` : ""}
+        </pre>
+      }
+    >
+      <div className={classes.step}>
+        {result == undefined ? (
+          <CircularProgress size={12} color="inherit" className={classes.stepIcon} />
+        ) : failed ? (
+          <ErrorOutlineOutlinedIcon color="error" className={classes.stepIcon} />
+        ) : (
+          <CheckIcon className={classes.stepIcon} />
+        )}
+        <span>{describeCall(call, t)}</span>
+      </div>
+    </Tooltip>
+  );
+}
+
+function ChatHistory({
+  history,
+  components,
+}: {
+  history: ChatMessage[];
+  components: Components;
+}): ReactElement[] {
+  const { classes } = useStyles();
+  const results = new Map<string, string>();
+  for (const message of history) {
+    if (message.role === "tool") {
+      results.set(message.tool_call_id, message.content);
+    }
+  }
+  return history.flatMap((message, i) => {
+    switch (message.role) {
+      case "user":
+        if (typeof message.content !== "string") {
+          // Screenshots the agent took, shown so the user sees what the model saw.
+          return message.content.flatMap((part, j) =>
+            part.type === "image_url"
+              ? [
+                  <img
+                    key={`${i}-${j}`}
+                    src={part.image_url.url}
+                    alt=""
+                    className={classes.screenshot}
+                  />,
+                ]
+              : [],
+          );
+        }
+        return [
+          <div key={i} className={classes.user}>
+            {message.content}
+          </div>,
+        ];
+      case "assistant":
+        return [
+          ...(message.content != undefined && message.content.trim() !== ""
+            ? [
+                <div key={i} className={classes.answer}>
+                  <Markdown
+                    remarkPlugins={[remarkGfm]}
+                    components={components}
+                    // An image URL is a request the model chooses: injected text could leak data.
+                    disallowedElements={["img"]}
+                    unwrapDisallowed
+                  >
+                    {message.content}
+                  </Markdown>
+                </div>,
+              ]
+            : []),
+          ...(message.tool_calls != undefined && message.tool_calls.length > 0
+            ? [
+                <Stack key={`${i}-steps`} className={classes.steps}>
+                  {message.tool_calls.map((call) => (
+                    <ToolStep key={call.id} call={call} result={results.get(call.id)} />
+                  ))}
+                </Stack>,
+              ]
+            : []),
+        ];
+      default:
+        return [];
+    }
+  });
+}
+
+export default function AgentChat(): ReactElement {
+  const { t } = useTranslation("agentChat");
+  const { classes } = useStyles();
+  const [apiKey, setApiKey] = useAppConfigurationValue<string>(KEY_SETTING);
+  const [logoutReason, setLogoutReason] = useState<string | undefined>();
+  const [savedModel, setSavedModel] = useAppConfigurationValue<string>(MODEL_SETTING);
+  const [models, setModels] = useState<ModelInfo[]>([]);
+  /** US$ left for paid models; undefined until known (or when OpenRouter doesn't say) */
+  const [credit, setCredit] = useState<number | undefined>();
+  const canPay = credit == undefined || credit > 0;
+  // A saved paid model without credits would fail on the first question: start on a free one.
+  const model =
+    models.find((candidate) => candidate.id === savedModel && (candidate.free || canPay)) ??
+    defaultModel(models);
+  const vision = model?.vision ?? false;
+  const getPipeline = useMessagePipelineGetter();
+  const layoutActions = useCurrentLayoutActions();
+  const panelCatalog = usePanelCatalog();
+  const scriptStates = useUserScriptState((store) => store.state.scriptStates);
+  const scriptStatesRef = useRef(scriptStates);
+  useEffect(() => {
+    scriptStatesRef.current = scriptStates;
+  }, [scriptStates]);
+  const allTools = useMemo(
+    () => [
+      ...createAgentTools(getPipeline),
+      createHealthTool(getPipeline),
+      ...createLayoutTools({
+        actions: layoutActions,
+        panelCatalog,
+        getPipeline,
+        getScriptDiagnostics: (id) => scriptStatesRef.current[id]?.diagnostics,
+        vision,
+      }),
+    ],
+    [getPipeline, layoutActions, panelCatalog, vision],
+  );
+  // The layout before the agent's first change in the latest answer, to undo it all. Kept as data,
+  // not a step number: the history drops its oldest steps, which shifts the numbers.
+  const [undoTo, setUndoTo] = useState<LayoutData | undefined>();
+  const undoToRef = useRef<LayoutData | undefined>(undefined);
+  const onApproved = useCallback(() => {
+    if (undoToRef.current == undefined) {
+      undoToRef.current = layoutActions.getCurrentLayoutState().selectedLayout?.data;
+      setUndoTo(undoToRef.current);
+    }
+  }, [layoutActions]);
+  // Re-render as the history changes, so the button goes once the step falls out of it. That also
+  // covers a miss: a change within COALESCE_MS of an edit to the same thing replaces its step
+  // instead of adding one, and then there is no step to go back to and no button.
+  const layoutHistory = useSyncExternalStore(
+    layoutActions.subscribeLayoutHistory,
+    layoutActions.getLayoutHistory,
+  );
+  // Only once something changed: a change that failed leaves the layout as it was.
+  const canUndo =
+    undoTo != undefined &&
+    layoutHistory.entries[layoutHistory.index]?.data !== undoTo &&
+    layoutHistory.entries.some((entry) => entry.data === undoTo);
+  const { tools, pending, forgetChat } = useApprovedTools(allTools, onApproved);
+  const components = useMarkdownComponents();
+
+  const [history, setHistory] = useState<ChatMessage[]>([]);
+  /** Where this chat is saved; set with its first question */
+  const [chatId, setChatId] = useState<string | undefined>();
+  // Set together with chatId, so a delete finishing before the next render sees the chat open now.
+  const chatIdRef = useRef(chatId);
+  const [showChats, setShowChats] = useState(false);
+  const sourceName = useMessagePipeline(selectSourceName);
+  const [draft, setDraft] = useState("");
+  const [error, setError] = useState<string | undefined>();
+  const [abort, setAbort] = useState<AbortController | undefined>();
+  const running = abort != undefined;
+
+  const [modelLoads, setModelLoads] = useState(0);
+  useEffect(() => {
+    listToolModels()
+      .then((loaded) => {
+        setModels(loaded);
+        setError(undefined);
+      })
+      .catch((err: unknown) => {
+        setError(err instanceof Error ? err.message : String(err));
+      });
+  }, [modelLoads]);
+
+  const [creditChecks, setCreditChecks] = useState(0);
+  useEffect(() => {
+    if (apiKey == undefined) {
+      setCredit(undefined);
+      return;
+    }
+    let current = true;
+    getSpendable(apiKey)
+      .then((amount) => {
+        if (current) {
+          setCredit(amount);
+        }
+      })
+      // Not knowing the balance blocks nothing: a paid question then fails with its own message.
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [apiKey, creditChecks]);
+
+  // A chat is about one data source: its times and findings mean nothing for the next one.
+  const playerId = useMessagePipeline(selectPlayerId);
+  // Stop a running chat when the sidebar closes or the source changes.
+  useEffect(() => () => abort?.abort(), [abort, playerId]);
+  // The history as last saved or opened: opening a chat must not save it again, which would move
+  // it to the top and bring it back if it was just deleted.
+  const savedHistory = useRef<ChatMessage[]>([]);
+  // The data source a chat is about: kept from when it started, also when it's opened later.
+  const chatSource = useRef<string | undefined>(undefined);
+  const startChat = useCallback(
+    (chat?: SavedChat) => {
+      savedHistory.current = chat?.messages ?? [];
+      chatSource.current = chat?.source;
+      setHistory(savedHistory.current);
+      chatIdRef.current = chat?.id;
+      setChatId(chat?.id);
+      setError(undefined);
+      setUndoTo(undefined);
+      forgetChat();
+    },
+    [forgetChat],
+  );
+  useEffect(() => {
+    startChat();
+  }, [startChat, playerId]);
+
+  // Every chat is kept, so a new data source or a new chat loses nothing.
+  useEffect(() => {
+    if (chatId == undefined || history === savedHistory.current) {
+      return;
+    }
+    savedHistory.current = history;
+    saveChat({
+      id: chatId,
+      title: chatTitle(history),
+      source: chatSource.current,
+      updatedAt: Date.now(),
+      messages: history,
+    }).catch((err: unknown) => {
+      log.warn("Could not save the chat", err);
+    });
+  }, [chatId, history]);
+
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
+  }, [history, running]);
+
+  const send = useCallback(
+    async (text: string) => {
+      if (apiKey == undefined || model == undefined || text.trim() === "" || running) {
+        return;
+      }
+      const controller = new AbortController();
+      setAbort(controller);
+      setError(undefined);
+      undoToRef.current = undefined;
+      setUndoTo(undefined);
+      setDraft("");
+      setShowChats(false);
+      if (chatId == undefined) {
+        chatIdRef.current = randomUUID();
+        setChatId(chatIdRef.current);
+        chatSource.current = sourceName;
+      }
+      const next: ChatMessage[] = [...history, { role: "user", content: text.trim() }];
+      setHistory(next);
+      try {
+        const stopped = await runOpenRouter({
+          apiKey,
+          model: model.id,
+          vision,
+          tools,
+          history: next,
+          signal: controller.signal,
+          onHistory: setHistory,
+        });
+        // A Stop or a new data source ended it: the user knows, and a new chat shows no leftovers.
+        if (!controller.signal.aborted) {
+          setError(stopped);
+        }
+      } catch (err) {
+        if (err instanceof AuthError) {
+          // Back to the login, with the question kept for after it.
+          setHistory(history);
+          setDraft(text);
+          setLogoutReason(err.message);
+          void setApiKey(undefined);
+        } else if (!controller.signal.aborted) {
+          setError(err instanceof Error ? err.message : String(err));
+        }
+      } finally {
+        setAbort(undefined);
+        if (!model.free) {
+          setCreditChecks((count) => count + 1);
+        }
+      }
+    },
+    [apiKey, chatId, history, model, running, setApiKey, sourceName, tools, vision],
+  );
+
+  if (apiKey == undefined) {
+    return (
+      <LoginForm
+        reason={logoutReason}
+        onKey={(key) => {
+          setLogoutReason(undefined);
+          void setApiKey(key);
+        }}
+      />
+    );
+  }
+
+  const suggestions = [t("suggestionOverview"), t("suggestionFastest"), t("suggestionErrors")];
+
+  return (
+    <Stack className={classes.root}>
+      <Stack direction="row" alignItems="center" gap={0.5} className={classes.header}>
+        {model && (
+          <ModelPicker
+            models={models}
+            value={model}
+            credit={credit}
+            onChange={(picked) => {
+              void setSavedModel(picked.id);
+            }}
+          />
+        )}
+        {model?.free === false && credit != undefined && credit > 0 && (
+          <Tooltip title={t("creditTooltip")}>
+            <Typography variant="caption" color="text.secondary" noWrap>
+              {t("creditLeft", { amount: credit.toFixed(2) })}
+            </Typography>
+          </Tooltip>
+        )}
+        <Tooltip title={t("newChat")}>
+          <span>
+            <IconButton
+              size="small"
+              aria-label={t("newChat")}
+              disabled={running || (history.length === 0 && !showChats)}
+              onClick={() => {
+                startChat();
+                setShowChats(false);
+              }}
+            >
+              <AddCommentOutlinedIcon fontSize="small" />
+            </IconButton>
+          </span>
+        </Tooltip>
+        <Tooltip title={t("savedChats")}>
+          <span>
+            <IconButton
+              size="small"
+              aria-label={t("savedChats")}
+              aria-pressed={showChats}
+              color={showChats ? "primary" : "default"}
+              disabled={running}
+              onClick={() => {
+                setShowChats(!showChats);
+              }}
+            >
+              <HistoryIcon fontSize="small" />
+            </IconButton>
+          </span>
+        </Tooltip>
+        <Tooltip title={t("logout")}>
+          <span>
+            <IconButton
+              size="small"
+              aria-label={t("logout")}
+              disabled={running}
+              onClick={() => {
+                void setApiKey(undefined);
+              }}
+            >
+              <LogoutIcon fontSize="small" />
+            </IconButton>
+          </span>
+        </Tooltip>
+      </Stack>
+      {showChats ? (
+        <Stack className={classes.messages}>
+          <SavedChats
+            currentId={chatId}
+            onOpen={(chat) => {
+              startChat(chat);
+              setShowChats(false);
+            }}
+            onDeleted={(id) => {
+              // Sending again would save the deleted chat back. The chat open now, not at the
+              // click: another may have been opened while the delete ran.
+              if (id == undefined || id === chatIdRef.current) {
+                startChat();
+              }
+            }}
+          />
+        </Stack>
+      ) : (
+        <Stack ref={scrollRef} className={classes.messages} gap={1.5}>
+          {history.length === 0 && (
+            <Stack gap={1}>
+              <Typography variant="body2" color="text.secondary">
+                {t("empty")}
+              </Typography>
+              {suggestions.map((suggestion) => (
+                <Chip
+                  key={suggestion}
+                  label={suggestion}
+                  variant="outlined"
+                  size="small"
+                  className={classes.chip}
+                  onClick={() => void send(suggestion)}
+                />
+              ))}
+            </Stack>
+          )}
+          <ChatHistory history={history} components={components} />
+          {pending && <ApprovalCard pending={pending} />}
+          {running && !pending && (
+            <div className={classes.step} role="status">
+              <CircularProgress size={12} color="inherit" className={classes.stepIcon} />
+              <span>{t("thinking")}</span>
+            </div>
+          )}
+          {!running && canUndo && (
+            <Button
+              size="small"
+              color="inherit"
+              startIcon={<UndoIcon fontSize="small" />}
+              className={classes.undo}
+              onClick={() => {
+                const step = layoutActions
+                  .getLayoutHistory()
+                  .entries.findIndex((entry) => entry.data === undoTo);
+                if (step >= 0) {
+                  layoutActions.goToLayoutHistory(step);
+                }
+                setUndoTo(undefined);
+              }}
+            >
+              {t("undoChanges")}
+            </Button>
+          )}
+          {error != undefined && (
+            <Alert
+              severity="warning"
+              variant="outlined"
+              action={
+                models.length === 0 && (
+                  <Button
+                    color="inherit"
+                    size="small"
+                    onClick={() => {
+                      setModelLoads((count) => count + 1);
+                    }}
+                  >
+                    {t("retry")}
+                  </Button>
+                )
+              }
+            >
+              {error}
+            </Alert>
+          )}
+        </Stack>
+      )}
+      <div className={classes.footer}>
+        <TextField
+          fullWidth
+          multiline
+          maxRows={8}
+          size="small"
+          placeholder={t("placeholder")}
+          value={draft}
+          onChange={(event) => {
+            setDraft(event.target.value);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.shiftKey) {
+              event.preventDefault();
+              void send(draft);
+            }
+          }}
+          slotProps={{
+            input: {
+              endAdornment: (
+                <InputAdornment position="end">
+                  {running ? (
+                    <Tooltip title={t("stop")}>
+                      <IconButton
+                        size="small"
+                        aria-label={t("stop")}
+                        onClick={() => {
+                          abort.abort();
+                        }}
+                      >
+                        <StopIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
+                  ) : (
+                    <IconButton
+                      size="small"
+                      color="primary"
+                      aria-label={t("send")}
+                      disabled={draft.trim() === "" || model == undefined}
+                      onClick={() => void send(draft)}
+                    >
+                      <ArrowUpwardIcon fontSize="small" />
+                    </IconButton>
+                  )}
+                </InputAdornment>
+              ),
+            },
+          }}
+        />
+      </div>
+    </Stack>
+  );
+}

@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: MPL-2.0
+
+import { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline";
+import { CurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
+import { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
+import { PanelCatalog } from "@lichtblick/suite-base/context/PanelCatalogContext";
+
+import { createLayoutTools } from "./layoutTools";
+
+const data: LayoutData = {
+  configById: { "Plot!a": { title: "Speed" }, "3D!b": {} },
+  layout: { direction: "row", children: [{ panels: ["Plot!a"] }, { panels: ["3D!b"] }] },
+  globalVariables: {},
+  playbackConfig: { speed: 1 },
+};
+
+function setup() {
+  const actions = {
+    getCurrentLayoutState: () => ({ selectedLayout: { id: "l", data } }),
+    savePanelConfigs: vi.fn(),
+    changePanelLayout: vi.fn(),
+    closePanel: vi.fn(),
+  } as unknown as CurrentLayoutActions;
+  const panelCatalog: PanelCatalog = {
+    getPanels: () => [],
+    getPanelByType: (type) => ({ type, title: type, module: vi.fn() }),
+  };
+  const tools = createLayoutTools({
+    actions,
+    panelCatalog,
+    getPipeline: () => ({ sortedTopics: [] }) as unknown as MessagePipelineContext,
+    getScriptDiagnostics: () => undefined,
+    vision: false,
+  });
+  const run = async (name: string, input: Record<string, unknown>) =>
+    await tools.find((tool) => tool.name === name)!.run(input, new AbortController().signal);
+  return { actions, run, tools };
+}
+
+describe("layout tools", () => {
+  it("asks before every change, never before reading", () => {
+    const { tools } = setup();
+    const writes = tools.filter((tool) => tool.confirm).map((tool) => tool.name);
+    expect(writes).not.toContain("get_layout");
+    expect(writes).toContain("close_panel");
+    expect(tools.find((t) => t.name === "close_panel")!.confirm!({ panel_id: "Plot!a" })).toEqual({
+      summary: "Close Plot",
+    });
+  });
+
+  it("rearranges only the panels that are there", async () => {
+    const { actions, run } = setup();
+    await expect(
+      run("arrange_layout", { layout: { panels: ["Plot!a", "Plot!zzz"] } }),
+    ).rejects.toThrow("exactly these panels");
+    await run("arrange_layout", {
+      layout: { direction: "column", children: [{ panels: ["3D!b"] }, { panels: ["Plot!a"] }] },
+    });
+    expect(actions.changePanelLayout).toHaveBeenCalledTimes(1);
+  });
+
+  it("changes and closes only existing panels", async () => {
+    const { actions, run } = setup();
+    await expect(run("close_panel", { panel_id: "Map!x" })).rejects.toThrow("No panel Map!x");
+    await run("update_panel_config", { panel_id: "Plot!a", config: { title: "Velocity" } });
+    expect(actions.savePanelConfigs).toHaveBeenCalledWith({
+      configs: [{ id: "Plot!a", config: { title: "Velocity" } }],
+    });
+  });
+});

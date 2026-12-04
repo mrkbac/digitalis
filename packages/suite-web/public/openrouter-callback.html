@@ -1,0 +1,17 @@
+<!doctype html>
+<!-- OpenRouter login (agent sidebar) lands here in a popup. The app is cross-origin isolated, so
+this window has no opener: the code goes back over a same-origin BroadcastChannel. -->
+<meta charset="utf-8" />
+<title>Signed in</title>
+<script>
+  const params = new URLSearchParams(location.search);
+  const code = params.get("code");
+  if (code) {
+    new BroadcastChannel("openrouter-login").postMessage({ code, state: params.get("state") });
+  }
+  window.close();
+  // Still open when the browser refuses to close it.
+  document.documentElement.textContent = code
+    ? "Signed in. You can close this window."
+    : "Sign-in didn't finish. Close this window and try again.";
+</script>
