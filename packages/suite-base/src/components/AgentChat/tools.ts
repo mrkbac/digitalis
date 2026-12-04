@@ -26,6 +26,8 @@ export type AgentTool = {
     additionalProperties: false;
   };
   run: (input: Record<string, unknown>, signal: AbortSignal) => Promise<ToolOutput>;
+  /** Moves playback: changes no data, so it doesn't ask, but it isn't read-only either. */
+  playback?: true;
   /**
    * Set on tools that change something: what the user sees and approves before it runs.
    * `everyTime` asks again even after "Allow in this chat".
@@ -448,6 +450,7 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
 
   const seek: AgentTool = {
     name: "seek",
+    playback: true,
     description: "Move the playhead so every panel shows that moment.",
     inputSchema: {
       type: "object",
@@ -468,6 +471,7 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
 
   const playback: AgentTool = {
     name: "set_playing",
+    playback: true,
     description: "Start or pause playback.",
     inputSchema: {
       type: "object",

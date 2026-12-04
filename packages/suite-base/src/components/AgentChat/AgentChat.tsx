@@ -40,13 +40,10 @@ import Logger from "@lichtblick/log";
 import {
   MessagePipelineContext,
   useMessagePipeline,
-  useMessagePipelineGetter,
 } from "@lichtblick/suite-base/components/MessagePipeline";
 import Stack from "@lichtblick/suite-base/components/Stack";
 import { useCurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
 import { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
-import { usePanelCatalog } from "@lichtblick/suite-base/context/PanelCatalogContext";
-import { useUserScriptState } from "@lichtblick/suite-base/context/UserScriptStateContext";
 import { useAppConfigurationValue } from "@lichtblick/suite-base/hooks/useAppConfigurationValue";
 import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
 import { fontMonospace } from "@lichtblick/theme";
@@ -55,11 +52,9 @@ import { ApprovalCard, useApprovedTools } from "./Approval";
 import { ModelPicker } from "./ModelPicker";
 import { SavedChats } from "./SavedChats";
 import { chatTitle, saveChat, SavedChat } from "./chatStore";
-import { createHealthTool } from "./healthTool";
-import { createLayoutTools } from "./layoutTools";
 import { defaultModel, listToolModels, ModelInfo } from "./models";
 import { AuthError, ChatMessage, getSpendable, login, runOpenRouter, ToolCall } from "./openrouter";
-import { createAgentTools } from "./tools";
+import { useAgentTools } from "./useAgentTools";
 
 const log = Logger.getLogger(__filename);
 
@@ -443,28 +438,8 @@ export default function AgentChat(): ReactElement {
     models.find((candidate) => candidate.id === savedModel && (candidate.free || canPay)) ??
     defaultModel(models);
   const vision = model?.vision ?? false;
-  const getPipeline = useMessagePipelineGetter();
   const layoutActions = useCurrentLayoutActions();
-  const panelCatalog = usePanelCatalog();
-  const scriptStates = useUserScriptState((store) => store.state.scriptStates);
-  const scriptStatesRef = useRef(scriptStates);
-  useEffect(() => {
-    scriptStatesRef.current = scriptStates;
-  }, [scriptStates]);
-  const allTools = useMemo(
-    () => [
-      ...createAgentTools(getPipeline),
-      createHealthTool(getPipeline),
-      ...createLayoutTools({
-        actions: layoutActions,
-        panelCatalog,
-        getPipeline,
-        getScriptDiagnostics: (id) => scriptStatesRef.current[id]?.diagnostics,
-        vision,
-      }),
-    ],
-    [getPipeline, layoutActions, panelCatalog, vision],
-  );
+  const allTools = useAgentTools({ vision });
   // The layout before the agent's first change in the latest answer, to undo it all. Kept as data,
   // not a step number: the history drops its oldest steps, which shifts the numbers.
   const [undoTo, setUndoTo] = useState<LayoutData | undefined>();
