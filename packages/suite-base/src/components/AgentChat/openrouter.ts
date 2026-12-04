@@ -91,7 +91,9 @@ export async function login(): Promise<string> {
   // it reaches openrouter.ai: `popup.closed` turns true at once and postMessage to the opener can't
   // work. The callback page answers on a BroadcastChannel instead, which any same-origin page reaches.
   if (!window.open(authUrl, "openrouter-login", "popup,width=520,height=720")) {
-    throw new Error("The browser blocked the login window. Allow popups for this site.");
+    throw new Error(
+      "Couldn't open the login window. Allow popups for this site, or paste an OpenRouter key below.",
+    );
   }
   const channel = new BroadcastChannel(LOGIN_CHANNEL);
   const code = new Promise<string>((resolve, reject) => {

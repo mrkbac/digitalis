@@ -52,10 +52,17 @@ export function compact(value: unknown, depth = 0): unknown {
     return `<${value.constructor.name} length ${value.length}>`;
   }
   if (Array.isArray(value) || isTypedArray(value)) {
-    const items = Array.from(value as ArrayLike<unknown>);
-    const head = items.slice(0, MAX_ARRAY_ITEMS).map((item) => compact(item, depth + 1));
-    return items.length > MAX_ARRAY_ITEMS
-      ? [...head, `…(${items.length - MAX_ARRAY_ITEMS} more, ${items.length} total)`]
+    // Copy only the items kept: a point cloud's float array can hold millions.
+    const { length } = value as ArrayLike<unknown>;
+    const head = Array.from(
+      (value as { slice: (start: number, end: number) => ArrayLike<unknown> }).slice(
+        0,
+        MAX_ARRAY_ITEMS,
+      ),
+      (item) => compact(item, depth + 1),
+    );
+    return length > MAX_ARRAY_ITEMS
+      ? [...head, `…(${length - MAX_ARRAY_ITEMS} more, ${length} total)`]
       : head;
   }
   return Object.fromEntries(
@@ -156,7 +163,7 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
           `${topic.name} | ${topic.schemaName ?? "?"} | ${stats?.numMessages ?? "?"} | ${hz ?? "?"}`,
         );
       }
-      return lines.join("\n");
+      return capText(lines.join("\n"));
     },
   };
 
@@ -232,7 +239,7 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
 
       // One sample per bucket keeps the samples spread over the range without knowing the count.
       const bucketS = Math.max(endS - startS, 1e-9) / limit;
-      const samples = new Map<number, { t: number; values: unknown[] }>();
+      const samples = new Map<number, { t: number; value: unknown }>();
       let read = 0;
       let matched = 0;
       let stats: Stats | undefined;
@@ -258,7 +265,8 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
           }
           const bucket = Math.min(limit - 1, Math.floor((t - startS) / bucketS));
           if (!samples.has(bucket)) {
-            samples.set(bucket, { t, values });
+            // Compact now: a kept sample of a whole image message would hold its megabytes.
+            samples.set(bucket, { t, value: compact(values.length === 1 ? values[0] : values) });
           }
         }
       } finally {
@@ -277,8 +285,7 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
         );
       }
       for (const [, sample] of [...samples].sort(([a], [b]) => a - b)) {
-        const value = sample.values.length === 1 ? sample.values[0] : sample.values;
-        lines.push(`t=${sample.t} s: ${JSON.stringify(compact(value))}`);
+        lines.push(`t=${sample.t} s: ${JSON.stringify(sample.value)}`);
       }
       return capText(lines.join("\n"));
     },

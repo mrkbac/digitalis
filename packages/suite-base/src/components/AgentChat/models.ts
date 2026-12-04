@@ -88,17 +88,17 @@ export function recommendedModels(models: ModelInfo[]): ModelInfo[] {
   return [...free, ...newest];
 }
 
-/** The model to use when none is chosen yet: the best free one. */
+/** The model to use when none is chosen yet: a free one, so nothing costs money unasked. */
 export function defaultModel(models: ModelInfo[]): ModelInfo | undefined {
-  return recommendedModels(models)[0] ?? models.find((m) => m.free) ?? models[0];
+  return recommendedModels(models).find((m) => m.free) ?? models.find((m) => m.free) ?? models[0];
 }
 
 /** 3, 0.15, 1.25 */
 const dollars = (n: number) => String(Number(n.toFixed(2)));
 
-/** "Free" or "$3 / $15" (per million tokens in / out) */
+/** "$3 / $15": US$ per million tokens in / out */
 export function formatPrice(model: ModelInfo): string {
-  return model.free ? "Free" : `$${dollars(model.inputPerM)} / $${dollars(model.outputPerM)}`;
+  return `$${dollars(model.inputPerM)} / $${dollars(model.outputPerM)}`;
 }
 
 /** "128K" or "1M" tokens of context */

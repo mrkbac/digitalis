@@ -28,8 +28,12 @@ describe("models", () => {
     expect(defaultModel(models)).toBe(free);
   });
 
+  it("defaults to any free model before a paid recommendation", () => {
+    const otherFree = model("some/model:free", 1, "0", "0");
+    expect(defaultModel([models[1]!, otherFree])).toBe(otherFree);
+  });
+
   it("formats price and context", () => {
-    expect(formatPrice(free)).toBe("Free");
     expect(formatPrice(models[0]!)).toBe("$3 / $15");
     expect(formatContext(200_000)).toBe("200K");
     expect(free.provider).toBe("Maker");

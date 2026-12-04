@@ -40,6 +40,8 @@ import { defaultModel, listToolModels, ModelInfo } from "./models";
 import { AuthError, ChatMessage, login, runOpenRouter, ToolCall } from "./openrouter";
 import { createAgentTools } from "./tools";
 
+const selectPlayerId = (ctx: MessagePipelineContext) => ctx.playerState.playerId;
+
 const MODEL_SETTING = "agent.model";
 /** Recently picked model ids, newest first, comma-separated */
 const RECENT_SETTING = "agent.recentModels";
@@ -169,6 +171,13 @@ function LoginForm({
   // The app can't see the login window close, so the button stays clickable: a new click starts
   // over and the older attempt's outcome is ignored.
   const attempt = useRef(0);
+  // A login finishing after the form is gone (a pasted key, then a logout) must not log in again.
+  useEffect(
+    () => () => {
+      attempt.current++;
+    },
+    [],
+  );
   return (
     <Stack gap={1.5} padding={2}>
       <Typography variant="body2">{t("intro")}</Typography>
@@ -227,7 +236,10 @@ function LoginForm({
 function describeCall(call: ToolCall, t: TFunction<"agentChat">): string {
   let args: Record<string, unknown> = {};
   try {
-    args = JSON.parse(call.function.arguments || "{}") as Record<string, unknown>;
+    const parsed = JSON.parse(call.function.arguments || "{}") as unknown;
+    if (parsed != undefined && typeof parsed === "object" && !Array.isArray(parsed)) {
+      args = parsed as Record<string, unknown>;
+    }
   } catch {
     // described by name only
   }
@@ -353,16 +365,35 @@ export default function AgentChat(): ReactElement {
   const [abort, setAbort] = useState<AbortController | undefined>();
   const running = abort != undefined;
 
+  const [modelLoads, setModelLoads] = useState(0);
   useEffect(() => {
     listToolModels()
-      .then(setModels)
+      .then((loaded) => {
+        setModels(loaded);
+        setError(undefined);
+      })
       .catch((err: unknown) => {
         setError(err instanceof Error ? err.message : String(err));
       });
-  }, []);
+  }, [modelLoads]);
 
   // Stop a running chat when the sidebar closes.
   useEffect(() => () => abort?.abort(), [abort]);
+
+  // A chat is about one data source: its times and findings mean nothing for the next one.
+  const playerId = useMessagePipeline(selectPlayerId);
+  const abortRef = useRef(abort);
+  useEffect(() => {
+    abortRef.current = abort;
+  }, [abort]);
+  useEffect(
+    () => () => {
+      abortRef.current?.abort();
+      setHistory([]);
+      setError(undefined);
+    },
+    [playerId],
+  );
 
   const scrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -494,7 +525,23 @@ export default function AgentChat(): ReactElement {
           </div>
         )}
         {error != undefined && (
-          <Alert severity="warning" variant="outlined">
+          <Alert
+            severity="warning"
+            variant="outlined"
+            action={
+              models.length === 0 && (
+                <Button
+                  color="inherit"
+                  size="small"
+                  onClick={() => {
+                    setModelLoads((count) => count + 1);
+                  }}
+                >
+                  {t("retry")}
+                </Button>
+              )
+            }
+          >
             {error}
           </Alert>
         )}

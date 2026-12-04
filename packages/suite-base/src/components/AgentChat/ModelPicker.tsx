@@ -116,7 +116,7 @@ export function ModelPicker({
             </Stack>
             <Tooltip title={model.free ? t("freeTooltip") : t("priceTooltip")}>
               <Typography variant="caption" className={model.free ? classes.free : classes.meta}>
-                {formatPrice(model)}
+                {model.free ? t("free") : formatPrice(model)}
               </Typography>
             </Tooltip>
           </Stack>

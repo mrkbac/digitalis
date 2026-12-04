@@ -10,6 +10,8 @@ export const agentChat = {
   pasteKey: "Or paste an OpenRouter key",
   logout: "Log out of OpenRouter",
   model: "Model",
+  free: "Free",
+  retry: "Retry",
   searchModels: "Search models…",
   groupRecent: "Recent",
   groupRecommended: "Recommended",
