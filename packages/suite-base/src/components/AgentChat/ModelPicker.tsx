@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import AddIcon from "@mui/icons-material/Add";
+import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import {
   Autocomplete,
   Chip,
+  IconButton,
   Link,
   ListSubheader,
   Paper,
@@ -19,11 +22,23 @@ import { makeStyles } from "tss-react/mui";
 
 import Stack from "@lichtblick/suite-base/components/Stack";
 
+import { Endpoint } from "./endpoints";
 import { formatContext, formatPrice, ModelInfo, recommendedModels } from "./models";
 
 const CREDITS_URL = "https://openrouter.ai/settings/credits";
 
-type Option = { group: string; model: ModelInfo };
+/** An OpenRouter model, one of the user's own servers, or the row that adds a server */
+type Option =
+  | { group: string; model: ModelInfo }
+  | { group: string; endpoint: Endpoint }
+  | { group: string; add: true };
+
+const optionId = (option: Option) =>
+  "model" in option
+    ? option.model.id
+    : "endpoint" in option
+      ? `endpoint:${option.endpoint.id}`
+      : "add";
 
 /** Narrow the list: each filter keeps only the models that have it. */
 type Filters = { free: boolean; zdr: boolean; vision: boolean };
@@ -34,6 +49,12 @@ const useStyles = makeStyles()((theme) => ({
   row: { width: "100%", minWidth: 0 },
   name: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
   meta: { color: theme.palette.text.secondary, whiteSpace: "nowrap" },
+  subtle: {
+    color: theme.palette.text.secondary,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+  },
   free: { color: theme.palette.success.main, whiteSpace: "nowrap" },
   header: { lineHeight: 2.5 },
   group: { padding: 0 },
@@ -46,14 +67,18 @@ const useStyles = makeStyles()((theme) => ({
 }));
 
 /**
- * Pick from hundreds of OpenRouter models without wading through them: recommended models come
- * first, everything else is one search away, each with its price.
+ * Pick from hundreds of OpenRouter models without wading through them: the user's own servers and
+ * recommended models come first, everything else is one search away, each with its price.
  */
 export function ModelPicker({
   models,
   value,
   credit,
   onChange,
+  endpoints,
+  endpoint,
+  onPickEndpoint,
+  onEditEndpoint,
   zdrOnly,
   onToggleZdr,
 }: {
@@ -63,6 +88,13 @@ export function ModelPicker({
   /** US$ left for paid models, undefined when unknown. Paid models are disabled at 0. */
   credit?: number;
   onChange: (model: ModelInfo) => void;
+  /** The user's own servers, listed above OpenRouter's models */
+  endpoints: Endpoint[];
+  /** The server in use instead of OpenRouter */
+  endpoint: Endpoint | undefined;
+  onPickEndpoint: (endpoint: Endpoint) => void;
+  /** Change a server, or add one when undefined */
+  onEditEndpoint: (endpoint: Endpoint | undefined) => void;
   /** Kept by the caller: it also limits the requests to providers that keep no data. */
   zdrOnly: boolean;
   onToggleZdr: () => void;
@@ -97,7 +129,10 @@ export function ModelPicker({
       (m) => (!free || m.free) && (!zdrOnly || m.zdr) && (!vision || m.vision),
     );
     const recommended = recommendedModels(shown);
+    const servers = t("groupServers");
     return [
+      ...endpoints.filter((e) => !vision || e.vision).map((e) => ({ group: servers, endpoint: e })),
+      { group: servers, add: true as const },
       ...recommended.map((model) => ({ group: t("groupRecommended"), model })),
       ...shown
         .filter((m) => m.free)
@@ -108,39 +143,64 @@ export function ModelPicker({
         .sort((a, b) => a.inputPerM + a.outputPerM - (b.inputPerM + b.outputPerM))
         .map((model) => ({ group: t("groupPaid"), model })),
     ];
-  }, [free, models, t, vision, zdrOnly]);
+  }, [endpoints, free, models, t, vision, zdrOnly]);
 
   const canPay = credit == undefined || credit > 0;
 
   // A stable object: a new one each render would reset the search text on every keystroke.
   const selected = useMemo(
-    () => (value == undefined ? null : { group: "", model: value }),
-    [value],
+    (): Option | null =>
+      endpoint != undefined
+        ? { group: "", endpoint }
+        : value == undefined
+          ? null
+          : { group: "", model: value },
+    [endpoint, value],
   );
 
   return (
     <Autocomplete<Option, false, boolean>
       className={classes.input}
       size="small"
-      disableClearable={value != undefined}
+      disableClearable={selected != undefined}
       autoHighlight
       options={options}
       value={selected}
       groupBy={(option) => option.group}
-      getOptionLabel={(option) => option.model.name}
-      getOptionKey={(option) => `${option.group}/${option.model.id}`}
-      getOptionDisabled={(option) => !option.model.free && !canPay}
-      isOptionEqualToValue={(option, current) => option.model.id === current.model.id}
+      getOptionLabel={(option) =>
+        "model" in option
+          ? option.model.name
+          : "endpoint" in option
+            ? option.endpoint.model
+            : t("addServer")
+      }
+      getOptionKey={(option) => `${option.group}/${optionId(option)}`}
+      getOptionDisabled={(option) => "model" in option && !option.model.free && !canPay}
+      isOptionEqualToValue={(option, current) => optionId(option) === optionId(current)}
       filterOptions={(all, { inputValue }) => {
         const words = inputValue.toLowerCase().split(/\s+/).filter(Boolean);
-        return all.filter(({ model }) => {
-          const text = `${model.name} ${model.provider} ${model.id}`.toLowerCase();
-          return words.every((word) => text.includes(word));
+        return all.filter((option) => {
+          const text = (
+            "model" in option
+              ? `${option.model.name} ${option.model.provider} ${option.model.id}`
+              : "endpoint" in option
+                ? `${option.endpoint.name} ${option.endpoint.model}`
+                : ""
+          ).toLowerCase();
+          // Adding a server stays offered whatever the search.
+          return !text || words.every((word) => text.includes(word));
         });
       }}
       onChange={(_event, option) => {
-        if (option != undefined) {
+        if (option == undefined) {
+          return;
+        }
+        if ("model" in option) {
           onChange(option.model);
+        } else if ("endpoint" in option) {
+          onPickEndpoint(option.endpoint);
+        } else {
+          onEditEndpoint(undefined);
         }
       }}
       noOptionsText={t("noModelsMatch")}
@@ -191,25 +251,70 @@ export function ModelPicker({
           <ul className={classes.group}>{params.children}</ul>
         </li>
       )}
-      renderOption={({ key, ...props }, { model }) => (
-        <li key={key} {...props}>
-          <Stack direction="row" alignItems="center" gap={1} className={classes.row}>
-            <Stack flex="auto" className={classes.row}>
-              <Typography variant="body2" className={classes.name}>
-                {model.name}
-              </Typography>
-              <Typography variant="caption" className={classes.meta}>
-                {model.provider} · {formatContext(model.contextLength)}
-              </Typography>
+      renderOption={({ key, ...props }, option) => {
+        if ("add" in option) {
+          return (
+            <li key={key} {...props}>
+              <Stack direction="row" alignItems="center" gap={1} className={classes.row}>
+                <AddIcon fontSize="small" color="action" />
+                <Typography variant="body2" className={classes.subtle}>
+                  {t("addServer")}
+                </Typography>
+              </Stack>
+            </li>
+          );
+        }
+        if ("endpoint" in option) {
+          const { endpoint: server } = option;
+          return (
+            <li key={key} {...props}>
+              <Stack direction="row" alignItems="center" gap={1} className={classes.row}>
+                <Stack flex="auto" className={classes.row}>
+                  <Typography variant="body2" className={classes.name}>
+                    {server.model}
+                  </Typography>
+                  <Typography variant="caption" className={classes.subtle}>
+                    {server.name}
+                  </Typography>
+                </Stack>
+                <Tooltip title={t("editServer")}>
+                  <IconButton
+                    size="small"
+                    aria-label={t("editServer")}
+                    onClick={(event) => {
+                      // Edit, don't pick.
+                      event.stopPropagation();
+                      onEditEndpoint(server);
+                    }}
+                  >
+                    <EditOutlinedIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+              </Stack>
+            </li>
+          );
+        }
+        const { model } = option;
+        return (
+          <li key={key} {...props}>
+            <Stack direction="row" alignItems="center" gap={1} className={classes.row}>
+              <Stack flex="auto" className={classes.row}>
+                <Typography variant="body2" className={classes.name}>
+                  {model.name}
+                </Typography>
+                <Typography variant="caption" className={classes.meta}>
+                  {model.provider} · {formatContext(model.contextLength)}
+                </Typography>
+              </Stack>
+              <Tooltip title={model.free ? t("freeTooltip") : t("priceTooltip")}>
+                <Typography variant="caption" className={model.free ? classes.free : classes.meta}>
+                  {model.free ? t("free") : formatPrice(model)}
+                </Typography>
+              </Tooltip>
             </Stack>
-            <Tooltip title={model.free ? t("freeTooltip") : t("priceTooltip")}>
-              <Typography variant="caption" className={model.free ? classes.free : classes.meta}>
-                {model.free ? t("free") : formatPrice(model)}
-              </Typography>
-            </Tooltip>
-          </Stack>
-        </li>
-      )}
+          </li>
+        );
+      }}
       renderInput={(params) => (
         <TextField
           {...params}

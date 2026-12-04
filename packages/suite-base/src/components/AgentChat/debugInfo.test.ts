@@ -5,6 +5,7 @@ import { debugInfo } from "./debugInfo";
 describe("debugInfo", () => {
   it("keeps tool calls and errors, and drops screenshots", () => {
     const text = debugInfo({
+      server: "openrouter",
       model: "some/model",
       zdrOnly: false,
       error: "Stopped",

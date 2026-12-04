@@ -1,0 +1,209 @@
+// SPDX-License-Identifier: MPL-2.0
+
+import {
+  Autocomplete,
+  Button,
+  Checkbox,
+  Chip,
+  FormControlLabel,
+  TextField,
+  Typography,
+} from "@mui/material";
+import { ReactElement, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import Stack from "@lichtblick/suite-base/components/Stack";
+import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
+
+import { Endpoint, ENDPOINT_PRESETS, listEndpointModels } from "./endpoints";
+
+/** Wait for typing to pause before asking the server for its models. */
+const LIST_DELAY_MS = 400;
+
+type Models =
+  | { state: "idle" | "loading" }
+  | { state: "loaded"; ids: string[] }
+  | { state: "failed"; message: string };
+
+/**
+ * Add or change a server that speaks the OpenAI chat completions API. Asking it for its models as
+ * soon as the URL is in tests the connection too, so a CORS or key problem shows here, not on the
+ * first question.
+ */
+export function EndpointForm({
+  initial,
+  onSave,
+  onCancel,
+  onDelete,
+}: {
+  initial: Endpoint | undefined;
+  onSave: (endpoint: Endpoint) => void;
+  onCancel: () => void;
+  onDelete?: () => void;
+}): ReactElement {
+  const { t } = useTranslation("agentChat");
+  const [name, setName] = useState(initial?.name ?? "");
+  const [baseUrl, setBaseUrl] = useState(initial?.baseUrl ?? "");
+  const [apiKey, setApiKey] = useState(initial?.apiKey ?? "");
+  const [model, setModel] = useState(initial?.model ?? "");
+  const [vision, setVision] = useState(initial?.vision ?? false);
+  const [models, setModels] = useState<Models>({ state: "idle" });
+
+  useEffect(() => {
+    if (baseUrl.trim() === "") {
+      setModels({ state: "idle" });
+      return;
+    }
+    const controller = new AbortController();
+    const timeout = setTimeout(() => {
+      setModels({ state: "loading" });
+      listEndpointModels(
+        { name: name.trim() || t("server"), baseUrl, apiKey, model: "" },
+        controller.signal,
+      ).then(
+        (ids) => {
+          setModels({ state: "loaded", ids });
+        },
+        (err: unknown) => {
+          if (!controller.signal.aborted) {
+            setModels({
+              state: "failed",
+              message: err instanceof Error ? err.message : String(err),
+            });
+          }
+        },
+      );
+    }, LIST_DELAY_MS);
+    return () => {
+      clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [apiKey, baseUrl, name, t]);
+
+  const canSave = baseUrl.trim() !== "" && model.trim() !== "";
+  const save = () => {
+    if (!canSave) {
+      return;
+    }
+    onSave({
+      id: initial?.id ?? randomUUID(),
+      name: name.trim() || new URL(baseUrl.trim(), window.location.href).host,
+      baseUrl: baseUrl.trim(),
+      ...(apiKey.trim() !== "" && { apiKey: apiKey.trim() }),
+      model: model.trim(),
+      vision,
+    });
+  };
+
+  const modelHelp =
+    models.state === "loading"
+      ? t("serverModelsLoading")
+      : models.state === "loaded"
+        ? t("serverModelsLoaded", { count: models.ids.length })
+        : models.state === "failed"
+          ? models.message
+          : t("serverModelHelp");
+
+  return (
+    <Stack gap={1.5} padding={2}>
+      <Typography variant="subtitle2">{initial ? t("editServer") : t("addServerTitle")}</Typography>
+      <Typography variant="body2" color="text.secondary">
+        {t("serverIntro")}
+      </Typography>
+      {initial == undefined && (
+        <Stack direction="row" gap={0.5} flexWrap="wrap">
+          {ENDPOINT_PRESETS.map((preset) => (
+            <Chip
+              key={preset.name}
+              size="small"
+              label={preset.name}
+              variant={baseUrl === preset.baseUrl ? "filled" : "outlined"}
+              color={baseUrl === preset.baseUrl ? "primary" : "default"}
+              onClick={() => {
+                setName(preset.name);
+                setBaseUrl(preset.baseUrl);
+              }}
+            />
+          ))}
+        </Stack>
+      )}
+      <TextField
+        label={t("serverName")}
+        size="small"
+        value={name}
+        onChange={(event) => {
+          setName(event.target.value);
+        }}
+      />
+      <TextField
+        label={t("serverUrl")}
+        size="small"
+        required
+        placeholder="http://localhost:11434/v1"
+        helperText={t("serverUrlHelp")}
+        value={baseUrl}
+        onChange={(event) => {
+          setBaseUrl(event.target.value);
+        }}
+      />
+      <TextField
+        label={t("serverKey")}
+        type="password"
+        size="small"
+        autoComplete="off"
+        helperText={t("serverKeyHelp")}
+        value={apiKey}
+        onChange={(event) => {
+          setApiKey(event.target.value);
+        }}
+      />
+      <Autocomplete
+        freeSolo
+        size="small"
+        options={models.state === "loaded" ? models.ids : []}
+        inputValue={model}
+        onInputChange={(_event, value) => {
+          setModel(value);
+        }}
+        renderInput={(params) => (
+          <TextField
+            {...params}
+            label={t("model")}
+            required
+            error={models.state === "failed"}
+            helperText={modelHelp}
+          />
+        )}
+      />
+      <FormControlLabel
+        control={
+          <Checkbox
+            size="small"
+            checked={vision}
+            onChange={(event) => {
+              setVision(event.target.checked);
+            }}
+          />
+        }
+        label={<Typography variant="body2">{t("serverVision")}</Typography>}
+      />
+      <Typography variant="body2" color="text.secondary">
+        {t("serverPrivacy")}
+      </Typography>
+      <Stack direction="row" gap={1}>
+        <Button variant="contained" disabled={!canSave} onClick={save}>
+          {t("save")}
+        </Button>
+        <Button color="inherit" onClick={onCancel}>
+          {t("cancel")}
+        </Button>
+        <Stack flex="auto" />
+        {onDelete && (
+          <Button color="error" onClick={onDelete}>
+            {t("removeServer")}
+          </Button>
+        )}
+      </Stack>
+    </Stack>
+  );
+}

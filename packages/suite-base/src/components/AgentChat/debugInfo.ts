@@ -7,6 +7,8 @@ import { ChatMessage } from "./openrouter";
  * the last error. Screenshots become a placeholder, so it pastes anywhere.
  */
 export function debugInfo(args: {
+  /** Never the server's URL or key: this gets pasted into bug reports. */
+  server: "openrouter" | "custom";
   model: string | undefined;
   zdrOnly: boolean;
   error: string | undefined;
