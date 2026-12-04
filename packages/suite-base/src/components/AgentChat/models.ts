@@ -36,12 +36,17 @@ const PREFERRED_FREE = [
   "nvidia/nemotron-3.5-lightning:free",
 ];
 
-/** Families whose newest model is recommended, so the list never names a retired model. */
+/**
+ * Families whose newest model is recommended, so the list never names a retired model. The cheap
+ * tiers (Haiku, Luna, Flash) build a whole layout for a few cents.
+ */
 const RECOMMENDED_FAMILIES = [
   /^anthropic\/claude-sonnet/,
   /^anthropic\/claude-haiku/,
   /^openai\/gpt-/,
+  /^openai\/gpt-[\d.]+-luna$/,
   /^google\/gemini-/,
+  /^google\/gemini-.*flash/,
   /^deepseek\//,
   /^x-ai\/grok-/,
 ];
@@ -89,7 +94,7 @@ export function recommendedModels(models: ModelInfo[]): ModelInfo[] {
     const best = matches.sort((a, b) => b.created - a.created)[0];
     return best ? [best] : [];
   });
-  return [...free, ...newest];
+  return [...new Set([...free, ...newest])];
 }
 
 /** The model to use when none is chosen yet: a free one, so nothing costs money unasked. */
