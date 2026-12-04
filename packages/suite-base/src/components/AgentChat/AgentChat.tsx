@@ -6,11 +6,15 @@ import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import CheckIcon from "@mui/icons-material/Check";
 import ErrorOutlineOutlinedIcon from "@mui/icons-material/ErrorOutlineOutlined";
 import HistoryIcon from "@mui/icons-material/History";
+import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
+import SpaceDashboardOutlinedIcon from "@mui/icons-material/SpaceDashboardOutlined";
 import StopIcon from "@mui/icons-material/Stop";
 import UndoIcon from "@mui/icons-material/Undo";
 import {
+  alpha,
   Alert,
   Button,
+  ButtonBase,
   Chip,
   CircularProgress,
   IconButton,
@@ -148,7 +152,33 @@ const useStyles = makeStyles()((theme) => ({
   undo: { alignSelf: "flex-start" },
   stepIcon: { fontSize: 14, flex: "none" },
   footer: { padding: theme.spacing(1), borderTop: `1px solid ${theme.palette.divider}` },
-  seekLink: { verticalAlign: "baseline" },
+  // Times and panels in answers: small pills that read as "click to go there".
+  pill: {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 2,
+    padding: "0 6px 0 3px",
+    borderRadius: 10,
+    font: "inherit",
+    fontSize: "0.92em",
+    lineHeight: 1.5,
+    fontVariantNumeric: "tabular-nums",
+    verticalAlign: "baseline",
+    transition: theme.transitions.create("background-color", {
+      duration: theme.transitions.duration.shortest,
+    }),
+  },
+  timePill: {
+    color: theme.palette.primary.main,
+    backgroundColor: alpha(theme.palette.primary.main, 0.12),
+    "&:hover": { backgroundColor: alpha(theme.palette.primary.main, 0.22) },
+  },
+  panelPill: {
+    color: theme.palette.text.primary,
+    backgroundColor: theme.palette.action.selected,
+    "&:hover": { backgroundColor: theme.palette.action.focus },
+  },
+  pillIcon: { fontSize: "1.1em" },
   ask: { margin: theme.spacing(0.25, 0.5, 0.25, 0) },
   screenshot: {
     maxWidth: "100%",
@@ -166,7 +196,7 @@ const useStyles = makeStyles()((theme) => ({
  * and selects that panel, and "#ask" sends the link's text as the user's next question.
  */
 function useMarkdownComponents(onAsk: ((text: string) => void) | undefined): Components {
-  const { classes } = useStyles();
+  const { classes, cx } = useStyles();
   const { t } = useTranslation("agentChat");
   const { enqueueSnackbar } = useSnackbar();
   const { getCurrentLayoutState, changePanelLayout, savePanelConfigs } = useCurrentLayoutActions();
@@ -197,10 +227,8 @@ function useMarkdownComponents(onAsk: ((text: string) => void) | undefined): Com
         if (href?.startsWith("#panel=") === true) {
           const id = decodeURIComponent(href.slice(7));
           return (
-            <Link
-              component="button"
-              variant="inherit"
-              className={classes.seekLink}
+            <ButtonBase
+              className={cx(classes.pill, classes.panelPill)}
               onClick={() => {
                 const data = getCurrentLayoutState().selectedLayout?.data;
                 if (!data || !getAllPanelIds(data).includes(id)) {
@@ -221,23 +249,28 @@ function useMarkdownComponents(onAsk: ((text: string) => void) | undefined): Com
                 setSelectedPanelIds([id]);
               }}
             >
+              <SpaceDashboardOutlinedIcon className={classes.pillIcon} />
               {children}
-            </Link>
+            </ButtonBase>
           );
         }
-        const seconds = href?.startsWith("#t=") === true ? Number(href.slice(3)) : NaN;
-        if (Number.isFinite(seconds) && seekPlayback && startTime) {
+        if (href?.startsWith("#t=") === true) {
+          const seconds = Number(href.slice(3));
+          // Without a recording to seek in, the time is just text.
+          if (!Number.isFinite(seconds) || !seekPlayback || !startTime) {
+            return <>{children}</>;
+          }
           return (
-            <Link
-              component="button"
-              variant="inherit"
-              className={classes.seekLink}
+            <ButtonBase
+              className={cx(classes.pill, classes.timePill)}
+              title={t("jumpTo")}
               onClick={() => {
                 seekPlayback(add(startTime, fromSec(seconds)));
               }}
             >
+              <PlayArrowRoundedIcon className={classes.pillIcon} />
               {children}
-            </Link>
+            </ButtonBase>
           );
         }
         return (
@@ -250,7 +283,11 @@ function useMarkdownComponents(onAsk: ((text: string) => void) | undefined): Com
     [
       changePanelLayout,
       classes.ask,
-      classes.seekLink,
+      classes.panelPill,
+      classes.pill,
+      classes.pillIcon,
+      classes.timePill,
+      cx,
       enqueueSnackbar,
       getCurrentLayoutState,
       onAsk,
