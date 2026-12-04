@@ -487,7 +487,7 @@ export default function AgentChat(): ReactElement {
     undoTo != undefined &&
     layoutHistory.entries[layoutHistory.index]?.data !== undoTo &&
     layoutHistory.entries.some((entry) => entry.data === undoTo);
-  const { tools, pending, forgetChat } = useApprovedTools(allTools, onApproved);
+  const { tools, pending } = useApprovedTools(allTools, onApproved);
   const components = useMarkdownComponents();
 
   const [history, setHistory] = useState<ChatMessage[]>([]);
@@ -543,19 +543,15 @@ export default function AgentChat(): ReactElement {
   const savedHistory = useRef<ChatMessage[]>([]);
   // The data source a chat is about: kept from when it started, also when it's opened later.
   const chatSource = useRef<string | undefined>(undefined);
-  const startChat = useCallback(
-    (chat?: SavedChat) => {
-      savedHistory.current = chat?.messages ?? [];
-      chatSource.current = chat?.source;
-      setHistory(savedHistory.current);
-      chatIdRef.current = chat?.id;
-      setChatId(chat?.id);
-      setError(undefined);
-      setUndoTo(undefined);
-      forgetChat();
-    },
-    [forgetChat],
-  );
+  const startChat = useCallback((chat?: SavedChat) => {
+    savedHistory.current = chat?.messages ?? [];
+    chatSource.current = chat?.source;
+    setHistory(savedHistory.current);
+    chatIdRef.current = chat?.id;
+    setChatId(chat?.id);
+    setError(undefined);
+    setUndoTo(undefined);
+  }, []);
   useEffect(() => {
     startChat();
   }, [startChat, playerId]);
@@ -606,6 +602,7 @@ export default function AgentChat(): ReactElement {
           apiKey,
           model: model.id,
           vision,
+          sessionId: chatIdRef.current,
           tools,
           history: next,
           signal: controller.signal,

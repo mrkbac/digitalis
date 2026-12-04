@@ -7,13 +7,13 @@ import { act, renderHook } from "@testing-library/react";
 import { useApprovedTools } from "./Approval";
 import { AgentTool, ToolOutput } from "./tools";
 
-function setup({ everyTime = false } = {}) {
+function setup({ ask = true }: { ask?: boolean } = {}) {
   const run = vi.fn(async () => "changed");
   const tool: AgentTool = {
     name: "change",
     description: "",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
-    confirm: () => ({ summary: "Change it", everyTime }),
+    confirm: () => (ask ? { summary: "Change it", ask: true } : { summary: "Change it" }),
     run,
   };
   const hook = renderHook(() => useApprovedTools([tool], () => {}));
@@ -47,7 +47,7 @@ describe("useApprovedTools", () => {
     expect(pending).toBeDefined();
     await act(async () => {
       controller.abort();
-      pending!.decide("once");
+      pending!.decide("allow");
     });
     await expect(result).resolves.toContain("declined");
     expect(run).not.toHaveBeenCalled();
@@ -57,20 +57,38 @@ describe("useApprovedTools", () => {
     const { hook, run, start } = setup();
     const { result } = start(new AbortController().signal);
     await act(async () => {
-      hook.result.current.pending!.decide("once");
+      hook.result.current.pending!.decide("allow");
     });
     await expect(result).resolves.toBe("changed");
     expect(run).toHaveBeenCalledTimes(1);
   });
 
-  it("asks again for every-time changes, even after Allow in this chat", async () => {
-    const { hook, start } = setup({ everyTime: true });
+  it("asks again every time", async () => {
+    const { hook, start } = setup();
     const first = start(new AbortController().signal);
     await act(async () => {
-      hook.result.current.pending!.decide("chat");
+      hook.result.current.pending!.decide("allow");
     });
     await first.result;
     start(new AbortController().signal);
     expect(hook.result.current.pending).toBeDefined();
+  });
+
+  it("runs layout changes at once, which Undo can take back", async () => {
+    const onApproved = vi.fn();
+    const run = vi.fn(async () => "moved");
+    const tool: AgentTool = {
+      name: "move",
+      description: "",
+      inputSchema: { type: "object", properties: {}, additionalProperties: false },
+      confirm: () => ({ summary: "Move it" }),
+      run,
+    };
+    const hook = renderHook(() => useApprovedTools([tool], onApproved));
+    await expect(hook.result.current.tools[0]!.run({}, new AbortController().signal)).resolves.toBe(
+      "moved",
+    );
+    expect(hook.result.current.pending).toBeUndefined();
+    expect(onApproved).toHaveBeenCalledTimes(1);
   });
 });

@@ -20,6 +20,7 @@ function setup() {
     savePanelConfigs: vi.fn(),
     changePanelLayout: vi.fn(),
     closePanel: vi.fn(),
+    addPanel: vi.fn(),
   } as unknown as CurrentLayoutActions;
   const panelCatalog: PanelCatalog = {
     getPanels: () => [],
@@ -57,6 +58,21 @@ describe("layout tools", () => {
       layout: { direction: "column", children: [{ panels: ["3D!b"] }, { panels: ["Plot!a"] }] },
     });
     expect(actions.changePanelLayout).toHaveBeenCalledTimes(1);
+  });
+
+  it("never puts a panel in two places, and says how to make tabs instead", async () => {
+    const { actions, run } = setup();
+    const tabs = (ids: string[]) => ({
+      activeTabIdx: 0,
+      tabs: [{ title: "Overview", layout: { panels: ids } }],
+    });
+    // Copying open panels into a new Tab panel: the step that broke the layout.
+    await expect(run("add_panel", { panel_type: "Tab", config: tabs(["Plot!a"]) })).rejects.toThrow(
+      /Plot!a would be in two[\s\S]*update_panel_config on the Tab panel/,
+    );
+    expect(actions.addPanel).not.toHaveBeenCalled();
+    await run("add_panel", { panel_type: "Tab", config: tabs([]) });
+    expect(actions.addPanel).toHaveBeenCalledTimes(1);
   });
 
   it("changes and closes only existing panels", async () => {

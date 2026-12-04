@@ -34,20 +34,26 @@ export function layoutToDockview(
   titleOf: (panelId: string) => string = (panelId) => panelId,
 ): SerializedDockview {
   const panels: Record<string, GroupviewPanelState> = {};
+  // dockview throws on an id it sees twice, so a damaged layout keeps only the first one.
+  const seen = new Set<string>();
 
   // `size` is the node's extent along its parent's axis; `crossSize` along the other one.
   function convert(node: LayoutNode, size: number, crossSize: number): GridNode {
     if (isLayoutGroup(node)) {
-      for (const id of node.panels) {
+      const views = node.panels.filter((id) => !seen.has(id));
+      for (const id of views) {
+        seen.add(id);
         panels[id] = { id, contentComponent: PANEL_COMPONENT, title: titleOf(id) };
       }
       return {
         type: "leaf",
         size,
         data: {
-          id: groupId(node.panels),
-          views: node.panels,
-          activeView: node.active ?? node.panels[0],
+          // Group ids come from their first panel; an emptied group needs one of its own.
+          id: views.length > 0 ? groupId(views) : `group:empty-${seen.size}-${size}`,
+          views,
+          activeView:
+            node.active != undefined && views.includes(node.active) ? node.active : views[0],
         },
       };
     }

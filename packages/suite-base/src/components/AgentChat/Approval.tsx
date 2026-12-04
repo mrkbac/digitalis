@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { Button, Typography } from "@mui/material";
-import { ReactElement, useCallback, useMemo, useRef, useState } from "react";
+import { ReactElement, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
@@ -10,29 +10,27 @@ import { fontMonospace } from "@lichtblick/theme";
 
 import { AgentTool } from "./tools";
 
-type Decision = "once" | "chat" | "deny";
+type Decision = "allow" | "deny";
 
 export type PendingApproval = {
   summary: string;
   detail?: string;
-  /** No "Allow in this chat": this change asks every time */
-  everyTime?: boolean;
   decide: (decision: Decision) => void;
 };
 
 const DECLINED = "The user declined this change. Don't try it again; ask what they want instead.";
 
 /**
- * Wrap tools that change something so they ask first: once, or for the rest of this chat. Nothing
- * is allowed for good: an agent-written script runs code, so each chat asks again.
- * `onApproved` runs right before an approved change.
+ * Wrap tools that change something. Layout changes run at once: the chat's Undo takes back all
+ * of an answer's changes, so asking for each one only gets in the way. Changes Undo can't take
+ * back (`ask`: a script runs code, a screenshot shares the tab) wait for the user every time.
+ * `onApproved` runs right before a change.
  */
 export function useApprovedTools(
   tools: readonly AgentTool[],
   onApproved: () => void,
-): { tools: AgentTool[]; pending: PendingApproval | undefined; forgetChat: () => void } {
+): { tools: AgentTool[]; pending: PendingApproval | undefined } {
   const [pending, setPending] = useState<PendingApproval | undefined>();
-  const allowedInChat = useRef(new Set<string>());
 
   const wrapped = useMemo(
     () =>
@@ -45,7 +43,7 @@ export function useApprovedTools(
           ...tool,
           run: async (input, signal) => {
             const request = confirm(input);
-            if (request.everyTime === true || !allowedInChat.current.has(tool.name)) {
+            if (request.ask === true) {
               const decision = signal.aborted
                 ? "deny"
                 : await new Promise<Decision>((resolve) => {
@@ -54,7 +52,8 @@ export function useApprovedTools(
                     };
                     signal.addEventListener("abort", onAbort, { once: true });
                     setPending({
-                      ...request,
+                      summary: request.summary,
+                      detail: request.detail,
                       decide: (choice) => {
                         signal.removeEventListener("abort", onAbort);
                         resolve(choice);
@@ -66,9 +65,8 @@ export function useApprovedTools(
               if (decision === "deny" || signal.aborted) {
                 return DECLINED;
               }
-              if (decision === "chat") {
-                allowedInChat.current.add(tool.name);
-              }
+            } else if (signal.aborted) {
+              return DECLINED;
             }
             onApproved();
             return await tool.run(input, signal);
@@ -78,11 +76,7 @@ export function useApprovedTools(
     [onApproved, tools],
   );
 
-  const forgetChat = useCallback(() => {
-    allowedInChat.current.clear();
-  }, []);
-
-  return { tools: wrapped, pending, forgetChat };
+  return { tools: wrapped, pending };
 }
 
 const useStyles = makeStyles()((theme) => ({
@@ -125,21 +119,11 @@ export function ApprovalCard({ pending }: { pending: PendingApproval }): ReactEl
           variant="contained"
           autoFocus
           onClick={() => {
-            pending.decide("once");
+            pending.decide("allow");
           }}
         >
           {t("allow")}
         </Button>
-        {pending.everyTime !== true && (
-          <Button
-            size="small"
-            onClick={() => {
-              pending.decide("chat");
-            }}
-          >
-            {t("allowInChat")}
-          </Button>
-        )}
         <Button
           size="small"
           color="inherit"

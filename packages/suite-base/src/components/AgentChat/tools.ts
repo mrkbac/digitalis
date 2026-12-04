@@ -27,13 +27,14 @@ export type AgentTool = {
   };
   run: (input: Record<string, unknown>, signal: AbortSignal) => Promise<ToolOutput>;
   /**
-   * Set on tools that change something: what the user sees and approves before it runs.
-   * `everyTime` asks again even after "Allow in this chat".
+   * Set on tools that change something: what the change is. Layout changes run at once, since
+   * the chat's Undo takes back all of an answer's changes; `ask` ones (code, screen capture) the
+   * user approves first, each time.
    */
   confirm?: (input: Record<string, unknown>) => {
     summary: string;
     detail?: string;
-    everyTime?: boolean;
+    ask?: true;
   };
 };
 

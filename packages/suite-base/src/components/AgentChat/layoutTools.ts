@@ -27,7 +27,7 @@ import {
 } from "@lichtblick/suite-base/util/layout";
 import { getPanelIds } from "@lichtblick/suite-base/util/layoutTree";
 import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
-import { getAllPanelIds } from "@lichtblick/suite-base/util/tabLayout";
+import { getAllPanelIds, getTabs } from "@lichtblick/suite-base/util/tabLayout";
 
 import { capturePanel } from "./capturePanel";
 import {
@@ -78,6 +78,10 @@ function isLayoutNode(value: unknown): value is LayoutNode {
 }
 
 /** Edit the open layout and its user scripts. Every edit is a step in the layout's undo history. */
+/** How to build tabs, for the tools an agent reaches for when it wants them. */
+const TABS_HELP =
+  'Tabs: a Tab panel\'s config is {"activeTabIdx": n, "tabs": [{"title", "layout"}]}, each layout a tree like arrange_layout\'s. To make or change tabs, move existing panel ids between tab layouts with update_panel_config on the Tab panel (add_panel a Tab panel first if there is none), so each id is in exactly one place; don\'t copy panels into a new Tab panel and close the originals.';
+
 export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
   const { actions, panelCatalog } = deps;
 
@@ -88,6 +92,27 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
     }
     return data;
   };
+  /**
+   * A panel can be in one place only: the same id twice breaks the layout. Throws when the layout
+   * with `config` as panel `id`'s config would hold an id twice, with how to move panels instead.
+   */
+  const checkPanelsOnce = (id: string, config: PanelConfig): void => {
+    const data = layoutData();
+    const placed = getAllPanelIds(data).includes(id);
+    const ids = placed
+      ? getAllPanelIds({ ...data, configById: { ...data.configById, [id]: config } })
+      : [
+          ...getAllPanelIds(data),
+          ...getTabs(config).flatMap((tab) => getPanelIds(tab.layout ?? undefined)),
+        ];
+    const twice = [...new Set(ids.filter((panel, i) => ids.indexOf(panel) !== i))];
+    if (twice.length > 0) {
+      throw new Error(
+        `Each panel can be in one place only, and ${twice.join(", ")} would be in two. ${TABS_HELP}`,
+      );
+    }
+  };
+
   const panelTitle = (id: string, data = layoutData()): string => {
     const custom = data.configById[id]?.[PANEL_TITLE_CONFIG_KEY];
     const type = getPanelTypeFromId(id);
@@ -272,6 +297,9 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
       const id = getPanelIdForType(type);
       const config =
         input.config == undefined ? undefined : (objectArg(input, "config") as PanelConfig);
+      if (config) {
+        checkPanelsOnce(id, config);
+      }
       actions.addPanel({ id, config, ...placement(input) });
       return `Added ${id}.`;
     },
@@ -279,7 +307,7 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
 
   const updatePanelConfig: AgentTool = {
     name: "update_panel_config",
-    description: `Change a panel's config: the given keys replace the panel's top-level keys (read the config with get_layout first and send whole values). Set "${PANEL_TITLE_CONFIG_KEY}" to rename the panel.`,
+    description: `Change a panel's config: the given keys replace the panel's top-level keys (read the config with get_layout first and send whole values). Set "${PANEL_TITLE_CONFIG_KEY}" to rename the panel. ${TABS_HELP}`,
     inputSchema: {
       type: "object",
       properties: {
@@ -296,6 +324,7 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
     run: async (input) => {
       const id = panelArg(input, "panel_id");
       const config = objectArg(input, "config") as PanelConfig;
+      checkPanelsOnce(id, { ...layoutData().configById[id], ...config });
       actions.savePanelConfigs({ configs: [{ id, config }] });
       return `Updated ${id}.`;
     },
@@ -320,8 +349,7 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
 
   const arrangeLayout: AgentTool = {
     name: "arrange_layout",
-    description:
-      'Rearrange the panels: a new tree with exactly the panel ids of the current top-level tree (from get_layout). A node is {"panels": [ids], "active"?: id} (tabs) or {"direction": "row"|"column", "children": [nodes], "sizes"?: [percent]}.',
+    description: `Rearrange the panels of the top-level tree: a new tree with exactly its panel ids (from get_layout). A node is {"panels": [ids], "active"?: id} (panels stacked as tabs in one group) or {"direction": "row"|"column", "children": [nodes], "sizes"?: [percent]}. Panels inside a Tab panel aren't in this tree. ${TABS_HELP}`,
     inputSchema: {
       type: "object",
       properties: { layout: { type: "object" } },
@@ -394,7 +422,7 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
       summary: `${input.script_id == undefined ? "Create" : "Replace"} the user script "${stringArg(input, "name")}"`,
       detail: stringArg(input, "source_code"),
       // A script runs code: the user reads each one before it does.
-      everyTime: true,
+      ask: true,
     }),
     run: async (input, signal) => {
       const name = stringArg(input, "name");
@@ -444,7 +472,7 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
     confirm: (input) => ({
       summary: `Take a screenshot of ${panelTitle(stringArg(input, "panel_id"))} for the model`,
       // The browser only asks to share the tab right after a click, so each one needs the card.
-      everyTime: true,
+      ask: true,
     }),
     run: async (input) => {
       const id = panelArg(input, "panel_id");
