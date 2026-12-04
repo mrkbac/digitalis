@@ -60,11 +60,21 @@ export function offerTools(
   ask: (request: { summary: string; detail?: string }) => Promise<boolean>,
   signal: AbortSignal,
 ): void {
+  // One dialog at a time: the app has one, and a second call would replace the first's.
+  let asking = Promise.resolve(true);
+  const askInTurn = async (request: { summary: string; detail?: string }) => {
+    const answer = asking.then(
+      async () => await ask(request),
+      async () => await ask(request),
+    );
+    asking = answer;
+    return await answer;
+  };
   const run = async (tool: AgentTool, input: Record<string, unknown>, callSignal: AbortSignal) => {
     try {
       // Inside the try: a bad input throws here, and the agent should read why.
       const request = tool.confirm?.(input);
-      if (request && (!(await ask(request)) || callSignal.aborted)) {
+      if (request && (!(await askInTurn(request)) || callSignal.aborted)) {
         return toContent(
           "The user declined this change. Don't try it again; ask what they want instead.",
         );

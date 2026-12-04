@@ -53,6 +53,20 @@ describe("offerTools", () => {
     expect(change.run).not.toHaveBeenCalled();
     await expect(call("change")).resolves.toEqual(toContent("changed"));
   });
+
+  it("asks for changes made at the same time one after another", async () => {
+    let open = 0;
+    let most = 0;
+    const { change, call } = setup(async () => {
+      most = Math.max(most, ++open);
+      await Promise.resolve();
+      open--;
+      return true;
+    });
+    await Promise.all([call("change"), call("change")]);
+    expect(most).toBe(1);
+    expect(change.run).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("bad input", () => {
