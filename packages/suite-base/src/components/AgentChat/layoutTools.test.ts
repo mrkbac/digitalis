@@ -92,7 +92,13 @@ describe("layout tools", () => {
       run("move_panel", { panel_id: "Plot!a", tab_id: "Tab!t", tab_index: 2 }),
     ).rejects.toThrow("must be 0 to 1");
     await expect(run("move_panel", { panel_id: "Plot!a", tab_id: "3D!b" })).rejects.toThrow(
-      "not a Tab panel",
+      "not a Tab or Stack panel",
+    );
+    await expect(run("move_panel", { panel_id: "Tab!t", tab_id: "Tab!t" })).rejects.toThrow(
+      "into itself",
+    );
+    await expect(run("move_panel", { panel_id: "Plot!a", tab_index: 0 })).rejects.toThrow(
+      "tab_index needs tab_id",
     );
   });
 

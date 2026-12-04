@@ -141,7 +141,8 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
     }
     return id;
   };
-  const placement = (input: Record<string, unknown>) => {
+  /** `moving`: the panel being moved, which can't go next to or into itself. */
+  const placement = (input: Record<string, unknown>, moving?: string) => {
     const position = optionalString(input, "position") as LayoutDropPosition | undefined;
     if (position != undefined && !POSITIONS.includes(position)) {
       throw new Error(`position must be one of ${POSITIONS.join(", ")}`);
@@ -149,13 +150,19 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
     const nextTo = input.next_to == undefined ? undefined : panelArg(input, "next_to");
     const tabId = input.tab_id == undefined ? undefined : panelArg(input, "tab_id");
     if (tabId != undefined && !isContainerPanel(tabId)) {
-      throw new Error(`${tabId} is not a Tab panel`);
+      throw new Error(`${tabId} is not a Tab or Stack panel`);
+    }
+    if (moving != undefined && (nextTo === moving || tabId === moving)) {
+      throw new Error(`${moving} can't go next to or into itself`);
     }
     const tabIndex = input.tab_index as number | undefined;
     if (tabIndex != undefined) {
-      const count = getTabs(layoutData().configById[tabId ?? ""]).length;
-      if (tabId == undefined || !Number.isInteger(tabIndex) || tabIndex < 0 || tabIndex > count) {
-        throw new Error(`tab_index needs tab_id and must be 0 to ${count}`);
+      if (tabId == undefined) {
+        throw new Error("tab_index needs tab_id");
+      }
+      const count = getTabs(layoutData().configById[tabId]).length;
+      if (!Number.isInteger(tabIndex) || tabIndex < 0 || tabIndex > count) {
+        throw new Error(`tab_index must be 0 to ${count}`);
       }
     }
     return { position: position ?? "right", targetPanelId: nextTo, tabId, tabIndex };
@@ -383,7 +390,7 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
     confirm: (input) => ({ summary: `Move ${panelTitle(stringArg(input, "panel_id"))}` }),
     run: async (input) => {
       const id = panelArg(input, "panel_id");
-      actions.addPanel({ id, ...placement(input) });
+      actions.addPanel({ id, ...placement(input, id) });
       return `Moved ${id}.`;
     },
   };
