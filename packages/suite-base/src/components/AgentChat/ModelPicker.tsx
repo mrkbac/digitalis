@@ -2,6 +2,7 @@
 
 import {
   Autocomplete,
+  Link,
   ListSubheader,
   Popper,
   PopperProps,
@@ -16,6 +17,8 @@ import { makeStyles } from "tss-react/mui";
 import Stack from "@lichtblick/suite-base/components/Stack";
 
 import { formatContext, formatPrice, ModelInfo, recommendedModels } from "./models";
+
+const CREDITS_URL = "https://openrouter.ai/settings/credits";
 
 type Option = { group: string; model: ModelInfo };
 
@@ -38,12 +41,15 @@ export function ModelPicker({
   models,
   value,
   recent,
+  credit,
   onChange,
 }: {
   models: ModelInfo[];
   value: ModelInfo;
   /** Recently used model ids, newest first */
   recent: string[];
+  /** US$ left for paid models, undefined when unknown. Paid models are disabled at 0. */
+  credit?: number;
   onChange: (model: ModelInfo) => void;
 }): ReactElement {
   const { t } = useTranslation("agentChat");
@@ -67,6 +73,8 @@ export function ModelPicker({
     ];
   }, [models, recent, t]);
 
+  const canPay = credit == undefined || credit > 0;
+
   // A stable object: a new one each render would reset the search text on every keystroke.
   const selected = useMemo(() => ({ group: "", model: value }), [value]);
 
@@ -81,6 +89,7 @@ export function ModelPicker({
       groupBy={(option) => option.group}
       getOptionLabel={(option) => option.model.name}
       getOptionKey={(option) => `${option.group}/${option.model.id}`}
+      getOptionDisabled={(option) => !option.model.free && !canPay}
       isOptionEqualToValue={(option, current) => option.model.id === current.model.id}
       filterOptions={(all, { inputValue }) => {
         const words = inputValue.toLowerCase().split(/\s+/).filter(Boolean);
@@ -99,7 +108,18 @@ export function ModelPicker({
       }}
       renderGroup={(params) => (
         <li key={params.key}>
-          <ListSubheader className={classes.header}>{params.group}</ListSubheader>
+          <ListSubheader className={classes.header}>
+            {params.group}
+            {params.group === t("groupPaid") && !canPay && (
+              <>
+                {" · "}
+                {t("needsCredits")}{" "}
+                <Link href={CREDITS_URL} target="_blank" rel="noopener">
+                  {t("addCredits")}
+                </Link>
+              </>
+            )}
+          </ListSubheader>
           <ul className={classes.group}>{params.children}</ul>
         </li>
       )}

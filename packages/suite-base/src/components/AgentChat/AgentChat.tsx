@@ -37,7 +37,7 @@ import { fontMonospace } from "@lichtblick/theme";
 
 import { ModelPicker } from "./ModelPicker";
 import { defaultModel, listToolModels, ModelInfo } from "./models";
-import { AuthError, ChatMessage, login, runOpenRouter, ToolCall } from "./openrouter";
+import { AuthError, ChatMessage, getSpendable, login, runOpenRouter, ToolCall } from "./openrouter";
 import { createAgentTools } from "./tools";
 
 const selectPlayerId = (ctx: MessagePipelineContext) => ctx.playerState.playerId;
@@ -354,7 +354,13 @@ export default function AgentChat(): ReactElement {
   const [recentSetting = "", setRecent] = useAppConfigurationValue<string>(RECENT_SETTING);
   const recent = useMemo(() => recentSetting.split(",").filter(Boolean), [recentSetting]);
   const [models, setModels] = useState<ModelInfo[]>([]);
-  const model = models.find((candidate) => candidate.id === savedModel) ?? defaultModel(models);
+  /** US$ left for paid models; undefined until known (or when OpenRouter doesn't say) */
+  const [credit, setCredit] = useState<number | undefined>();
+  const canPay = credit == undefined || credit > 0;
+  // A saved paid model without credits would fail on the first question: start on a free one.
+  const model =
+    models.find((candidate) => candidate.id === savedModel && (candidate.free || canPay)) ??
+    defaultModel(models);
   const getPipeline = useMessagePipelineGetter();
   const tools = useMemo(() => createAgentTools(getPipeline), [getPipeline]);
   const components = useMarkdownComponents();
@@ -376,6 +382,26 @@ export default function AgentChat(): ReactElement {
         setError(err instanceof Error ? err.message : String(err));
       });
   }, [modelLoads]);
+
+  const [creditChecks, setCreditChecks] = useState(0);
+  useEffect(() => {
+    if (apiKey == undefined) {
+      setCredit(undefined);
+      return;
+    }
+    let current = true;
+    getSpendable(apiKey)
+      .then((amount) => {
+        if (current) {
+          setCredit(amount);
+        }
+      })
+      // Not knowing the balance blocks nothing: a paid question then fails with its own message.
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [apiKey, creditChecks]);
 
   // Stop a running chat when the sidebar closes.
   useEffect(() => () => abort?.abort(), [abort]);
@@ -434,6 +460,9 @@ export default function AgentChat(): ReactElement {
         }
       } finally {
         setAbort(undefined);
+        if (!model.free) {
+          setCreditChecks((count) => count + 1);
+        }
       }
     },
     [apiKey, history, model, running, setApiKey, tools],
@@ -461,6 +490,7 @@ export default function AgentChat(): ReactElement {
             models={models}
             value={model}
             recent={recent}
+            credit={credit}
             onChange={(picked) => {
               void setSavedModel(picked.id);
               void setRecent(
@@ -468,6 +498,13 @@ export default function AgentChat(): ReactElement {
               );
             }}
           />
+        )}
+        {model?.free === false && credit != undefined && credit > 0 && (
+          <Tooltip title={t("creditTooltip")}>
+            <Typography variant="caption" color="text.secondary" noWrap>
+              {t("creditLeft", { amount: credit.toFixed(2) })}
+            </Typography>
+          </Tooltip>
         )}
         <Tooltip title={t("newChat")}>
           <span>

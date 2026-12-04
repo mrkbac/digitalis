@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { AuthError, ChatMessage, runOpenRouter } from "./openrouter";
+import { AuthError, ChatMessage, getSpendable, runOpenRouter } from "./openrouter";
 import { AgentTool } from "./tools";
 
 const echo: AgentTool = {
@@ -72,5 +72,28 @@ describe("runOpenRouter", () => {
     await expect(run([new Response(body, { status: 429 })])).rejects.toThrow(
       "busy at its provider",
     );
+  });
+});
+
+describe("getSpendable", () => {
+  function answer(credits: unknown, key: unknown) {
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      async (url) =>
+        new Response(
+          JSON.stringify({ data: (url as string).endsWith("/credits") ? credits : key }),
+        ),
+    );
+  }
+
+  it("is the credits left, capped by the key's own limit", async () => {
+    answer({ total_credits: 10, total_usage: 4 }, { limit_remaining: null });
+    await expect(getSpendable("test")).resolves.toBe(6);
+    answer({ total_credits: 10, total_usage: 4 }, { limit_remaining: 1.5 });
+    await expect(getSpendable("test")).resolves.toBe(1.5);
+  });
+
+  it("is zero or less for an account without credits", async () => {
+    answer({ total_credits: 0, total_usage: 0.2 }, {});
+    await expect(getSpendable("test")).resolves.toBeLessThanOrEqual(0);
   });
 });

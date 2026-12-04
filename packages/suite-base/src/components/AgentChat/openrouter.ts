@@ -63,6 +63,29 @@ async function errorText(response: Response): Promise<string> {
   }
 }
 
+/**
+ * US$ this key can still spend on paid models: the account's credits left, capped by the key's own
+ * spending limit if it has one. Undefined when OpenRouter doesn't say.
+ */
+export async function getSpendable(apiKey: string): Promise<number | undefined> {
+  const get = async (path: string) => {
+    const response = await fetch(`${API}${path}`, {
+      headers: { Authorization: `Bearer ${apiKey}` },
+    });
+    if (!response.ok) {
+      await throwFor(response);
+    }
+    return ((await response.json()) as { data?: Record<string, unknown> }).data ?? {};
+  };
+  const [credits, key] = await Promise.all([get("/credits"), get("/key")]);
+  const { total_credits: total, total_usage: used } = credits;
+  if (typeof total !== "number" || typeof used !== "number") {
+    return undefined;
+  }
+  const remaining = key.limit_remaining;
+  return Math.min(total - used, typeof remaining === "number" ? remaining : Infinity);
+}
+
 function base64Url(bytes: ArrayBuffer | Uint8Array): string {
   return btoa(String.fromCharCode(...new Uint8Array(bytes)))
     .replace(/\+/g, "-")
