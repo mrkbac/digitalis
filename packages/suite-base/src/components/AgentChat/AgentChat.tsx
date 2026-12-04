@@ -150,7 +150,7 @@ const useStyles = makeStyles()((theme) => ({
     "& > span": { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
   },
   undo: { alignSelf: "flex-start" },
-  usage: { alignSelf: "flex-start" },
+  usage: { alignSelf: "flex-start", fontSize: 11, cursor: "default" },
   stepIcon: { fontSize: 14, flex: "none" },
   footer: { padding: theme.spacing(1), borderTop: `1px solid ${theme.palette.divider}` },
   seekLink: { verticalAlign: "baseline" },
@@ -402,21 +402,28 @@ function ToolStep({ call, result }: { call: ToolCall; result: string | undefined
 
 const compact = new Intl.NumberFormat(undefined, { notation: "compact" });
 
-/** "12K tokens, 8K from cache · $0.0042" */
-export function formatUsage(usage: Usage, t: TFunction<"agentChat">): string {
-  const parts = [t("answerTokens", { tokens: compact.format(usage.tokens) })];
-  if (usage.cachedTokens > 0) {
-    parts.push(t("answerCached", { cached: compact.format(usage.cachedTokens) }));
-  }
-  const text = parts.join(", ");
-  if (usage.cost == undefined) {
-    return text;
-  }
+/**
+ * What an answer used: `short` is the cost ("$0.0042", "free"), or the tokens when the server
+ * reports no cost; `full` adds the exact tokens and cached tokens, for the hover.
+ */
+export function formatUsage(
+  usage: Usage,
+  t: TFunction<"agentChat">,
+): { short: string; full: string } {
   const cost =
-    usage.cost === 0
-      ? t("answerFree")
-      : `$${usage.cost < 0.01 ? usage.cost.toPrecision(2) : usage.cost.toFixed(2)}`;
-  return `${text} · ${cost}`;
+    usage.cost == undefined
+      ? undefined
+      : usage.cost === 0
+        ? t("answerFree")
+        : `$${usage.cost < 0.01 ? usage.cost.toPrecision(2) : usage.cost.toFixed(2)}`;
+  const tokens = [t("answerTokens", { tokens: usage.tokens.toLocaleString() })];
+  if (usage.cachedTokens > 0) {
+    tokens.push(t("answerCached", { cached: usage.cachedTokens.toLocaleString() }));
+  }
+  return {
+    short: cost ?? t("answerTokens", { tokens: compact.format(usage.tokens) }),
+    full: [tokens.join(", "), ...(cost != undefined ? [cost] : [])].join(" · "),
+  };
 }
 
 /** The index of each question's last message, with the question's index. */
@@ -459,18 +466,16 @@ function ChatHistory({
     const question = ends.get(i);
     const used = question == undefined ? undefined : usage[question];
     const elements = renderMessage(message, i);
-    return used == undefined
+    const usageText = used == undefined ? undefined : formatUsage(used, t);
+    return usageText == undefined
       ? elements
       : [
           ...elements,
-          <Typography
-            key={`${i}-usage`}
-            variant="caption"
-            color="text.secondary"
-            className={classes.usage}
-          >
-            {formatUsage(used, t)}
-          </Typography>,
+          <Tooltip key={`${i}-usage`} title={usageText.full} placement="right">
+            <Typography variant="caption" color="text.disabled" className={classes.usage}>
+              {usageText.short}
+            </Typography>
+          </Tooltip>,
         ];
   });
 
