@@ -38,6 +38,7 @@ export const agentChat = {
   copied: "Copied",
   jumpTo: "Jump to this moment",
   panelGone: "That panel is no longer in the layout",
+  savePrompt: "Save this question: every new chat offers it",
   copyFailed: "Couldn't copy to the clipboard",
   savedChats: "Earlier chats",
   noSavedChats: "No earlier chats yet. Every chat is kept in this browser.",

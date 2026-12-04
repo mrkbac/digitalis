@@ -3,6 +3,7 @@
 import { add, fromSec } from "@foxglove/rostime";
 import AddCommentOutlinedIcon from "@mui/icons-material/AddCommentOutlined";
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
+import BookmarkAddOutlinedIcon from "@mui/icons-material/BookmarkAddOutlined";
 import CheckIcon from "@mui/icons-material/Check";
 import ErrorOutlineOutlinedIcon from "@mui/icons-material/ErrorOutlineOutlined";
 import HistoryIcon from "@mui/icons-material/History";
@@ -83,6 +84,20 @@ const KEY_SETTING = "agent.openRouterKey";
 const ENDPOINTS_SETTING = "agent.endpoints";
 /** The id of the server in use; unset means OpenRouter */
 const ENDPOINT_SETTING = "agent.endpoint";
+/** Questions the user saved, as a JSON list of strings, offered in every new chat */
+const PROMPTS_SETTING = "agent.prompts";
+
+/** The saved questions; anything else in the setting is dropped. */
+function parsePrompts(json: string | undefined): string[] {
+  try {
+    const parsed = JSON.parse(json ?? "[]") as unknown;
+    return Array.isArray(parsed)
+      ? parsed.filter((prompt): prompt is string => typeof prompt === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
 
 const useStyles = makeStyles()((theme) => ({
   root: { height: "100%", minHeight: 0 },
@@ -225,7 +240,12 @@ function useMarkdownComponents(onAsk: ((text: string) => void) | undefined): Com
           );
         }
         if (href?.startsWith("#panel=") === true) {
-          const id = decodeURIComponent(href.slice(7));
+          let id = href.slice(7);
+          try {
+            id = decodeURIComponent(id);
+          } catch {
+            // A malformed escape from the model: keep the id as written, the click then reports it gone.
+          }
           return (
             <ButtonBase
               className={cx(classes.pill, classes.panelPill)}
@@ -575,6 +595,11 @@ export default function AgentChat(): ReactElement {
   const [apiKey, setApiKey] = useAppConfigurationValue<string>(KEY_SETTING);
   const [endpointsJson, setEndpointsJson] = useAppConfigurationValue<string>(ENDPOINTS_SETTING);
   const endpoints = useMemo(() => parseEndpoints(endpointsJson), [endpointsJson]);
+  const [promptsJson, setPromptsJson] = useAppConfigurationValue<string>(PROMPTS_SETTING);
+  const prompts = useMemo(() => parsePrompts(promptsJson), [promptsJson]);
+  const savePrompts = (next: string[]) => {
+    void setPromptsJson(JSON.stringify(next));
+  };
   const [endpointId, setEndpointId] = useAppConfigurationValue<string>(ENDPOINT_SETTING);
   // For accounts that allow only providers keeping no data: other models would fail every request.
   const [zdrOnly = false, setZdrOnly] = useAppConfigurationValue<boolean>(ZDR_SETTING);
@@ -1002,6 +1027,21 @@ export default function AgentChat(): ReactElement {
               <Typography variant="body2" color="text.secondary">
                 {t("empty")}
               </Typography>
+              {prompts.map((prompt, i) => (
+                <Chip
+                  key={`saved-${i}`}
+                  label={prompt}
+                  title={prompt}
+                  color="primary"
+                  variant="outlined"
+                  size="small"
+                  className={classes.chip}
+                  onClick={() => void send(prompt)}
+                  onDelete={() => {
+                    savePrompts(prompts.filter((_, j) => j !== i));
+                  }}
+                />
+              ))}
               {suggestions.map((suggestion) => (
                 <Chip
                   key={suggestion}
@@ -1111,17 +1151,32 @@ export default function AgentChat(): ReactElement {
                       </IconButton>
                     </Tooltip>
                   ) : (
-                    <IconButton
-                      size="small"
-                      color="primary"
-                      aria-label={t("send")}
-                      disabled={
-                        draft.trim() === "" || (endpoint == undefined && model == undefined)
-                      }
-                      onClick={() => void send(draft)}
-                    >
-                      <ArrowUpwardIcon fontSize="small" />
-                    </IconButton>
+                    <>
+                      {draft.trim() !== "" && !prompts.includes(draft.trim()) && (
+                        <Tooltip title={t("savePrompt")}>
+                          <IconButton
+                            size="small"
+                            aria-label={t("savePrompt")}
+                            onClick={() => {
+                              savePrompts([...prompts, draft.trim()]);
+                            }}
+                          >
+                            <BookmarkAddOutlinedIcon fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                      )}
+                      <IconButton
+                        size="small"
+                        color="primary"
+                        aria-label={t("send")}
+                        disabled={
+                          draft.trim() === "" || (endpoint == undefined && model == undefined)
+                        }
+                        onClick={() => void send(draft)}
+                      >
+                        <ArrowUpwardIcon fontSize="small" />
+                      </IconButton>
+                    </>
                   )}
                 </InputAdornment>
               ),
