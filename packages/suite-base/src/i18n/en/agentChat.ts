@@ -27,6 +27,7 @@ export const agentChat = {
   creditTooltip: "OpenRouter credits left for paid models",
   priceTooltip: "US$ per million tokens, input / output. Billed to your OpenRouter credits.",
   newChat: "New chat",
+  copyDebugInfo: "Copy debug info: the whole chat with tool inputs and results, for a bug report",
   savedChats: "Earlier chats",
   noSavedChats: "No earlier chats yet. Every chat is kept in this browser.",
   untitledChat: "Untitled chat",
