@@ -4,6 +4,7 @@ import { add, fromSec } from "@foxglove/rostime";
 import AddCommentOutlinedIcon from "@mui/icons-material/AddCommentOutlined";
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import CheckIcon from "@mui/icons-material/Check";
+import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import ErrorOutlineOutlinedIcon from "@mui/icons-material/ErrorOutlineOutlined";
 import HistoryIcon from "@mui/icons-material/History";
 import StopIcon from "@mui/icons-material/Stop";
@@ -21,6 +22,7 @@ import {
   Typography,
 } from "@mui/material";
 import { TFunction } from "i18next";
+import { useSnackbar } from "notistack";
 import {
   ReactElement,
   useCallback,
@@ -45,6 +47,7 @@ import { useCurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentL
 import { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
 import { useAppConfigurationValue } from "@lichtblick/suite-base/hooks/useAppConfigurationValue";
 import { HISTORY_LIMIT } from "@lichtblick/suite-base/providers/CurrentLayoutProvider/layoutHistory";
+import clipboard from "@lichtblick/suite-base/util/clipboard";
 import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
 import { fontMonospace } from "@lichtblick/theme";
 
@@ -150,7 +153,24 @@ const useStyles = makeStyles()((theme) => ({
     "& > span": { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
   },
   undo: { alignSelf: "flex-start" },
-  usage: { alignSelf: "flex-start", fontSize: 11, cursor: "default" },
+  turn: {
+    "&:hover [data-answer-actions], &:focus-within [data-answer-actions]": { opacity: 1 },
+  },
+  actions: {
+    display: "flex",
+    alignItems: "center",
+    gap: theme.spacing(0.5),
+    marginTop: theme.spacing(-1),
+    marginLeft: theme.spacing(-0.75),
+    color: theme.palette.text.secondary,
+    opacity: 0,
+    transition: theme.transitions.create("opacity", {
+      duration: theme.transitions.duration.shortest,
+    }),
+  },
+  actionsShown: { opacity: 1 },
+  actionIcon: { fontSize: 14 },
+  usage: { fontSize: 11, cursor: "default", fontVariantNumeric: "tabular-nums" },
   stepIcon: { fontSize: 14, flex: "none" },
   footer: { padding: theme.spacing(1), borderTop: `1px solid ${theme.palette.divider}` },
   seekLink: { verticalAlign: "baseline" },
@@ -426,22 +446,18 @@ export function formatUsage(
   };
 }
 
-/** The index of each question's last message, with the question's index. */
-function questionEnds(history: ChatMessage[]): Map<number, number> {
-  const ends = new Map<number, number>();
-  let question: number | undefined;
-  history.forEach((message, i) => {
-    if (message.role === "user" && typeof message.content === "string") {
-      if (question != undefined) {
-        ends.set(i - 1, question);
-      }
-      question = i;
-    }
-  });
-  if (question != undefined) {
-    ends.set(history.length - 1, question);
+/** Each question with the messages answering it, as index ranges; anything before the first too. */
+function turns(history: ChatMessage[]): { start: number; end: number }[] {
+  if (history.length === 0) {
+    return [];
   }
-  return ends;
+  const starts = history.flatMap((message, i) =>
+    i > 0 && message.role === "user" && typeof message.content === "string" ? [i] : [],
+  );
+  return [0, ...starts].map((start, k, all) => ({
+    start,
+    end: (all[k + 1] ?? history.length) - 1,
+  }));
 }
 
 function ChatHistory({
@@ -453,30 +469,68 @@ function ChatHistory({
   components: Components;
   usage: Record<number, Usage>;
 }): ReactElement[] {
-  const { classes } = useStyles();
+  const { classes, cx } = useStyles();
   const { t } = useTranslation("agentChat");
+  const { enqueueSnackbar } = useSnackbar();
   const results = new Map<string, string>();
   for (const message of history) {
     if (message.role === "tool") {
       results.set(message.tool_call_id, message.content);
     }
   }
-  const ends = questionEnds(history);
-  return history.flatMap((message, i) => {
-    const question = ends.get(i);
-    const used = question == undefined ? undefined : usage[question];
-    const elements = renderMessage(message, i);
+  const copy = (text: string) => {
+    clipboard
+      .copy(text)
+      .then(() => enqueueSnackbar(t("copied"), { variant: "success" }))
+      .catch(() => enqueueSnackbar(t("copyFailed"), { variant: "error" }));
+  };
+  return turns(history).map(({ start, end }) => {
+    const messages = history.slice(start, end + 1);
+    // The answer's text, without tool steps: what a copy is for.
+    const answer = messages
+      .flatMap((message) =>
+        message.role === "assistant" &&
+        message.content != undefined &&
+        message.content.trim() !== ""
+          ? [message.content.trim()]
+          : [],
+      )
+      .join("\n\n");
+    const used = usage[start];
     const usageText = used == undefined ? undefined : formatUsage(used, t);
-    return usageText == undefined
-      ? elements
-      : [
-          ...elements,
-          <Tooltip key={`${i}-usage`} title={usageText.full} placement="right">
-            <Typography variant="caption" color="text.disabled" className={classes.usage}>
-              {usageText.short}
-            </Typography>
-          </Tooltip>,
-        ];
+    return (
+      <Stack key={start} gap={1.5} className={classes.turn}>
+        {messages.flatMap((message, j) => renderMessage(message, start + j))}
+        {(answer !== "" || usageText != undefined) && (
+          // The latest answer's actions always show; older ones on hover, so they stay out of the way.
+          <div
+            data-answer-actions
+            className={cx(classes.actions, end === history.length - 1 && classes.actionsShown)}
+          >
+            {answer !== "" && (
+              <Tooltip title={t("copyAnswer")}>
+                <IconButton
+                  size="small"
+                  aria-label={t("copyAnswer")}
+                  onClick={() => {
+                    copy(answer);
+                  }}
+                >
+                  <ContentCopyIcon className={classes.actionIcon} />
+                </IconButton>
+              </Tooltip>
+            )}
+            {usageText != undefined && (
+              <Tooltip title={usageText.full}>
+                <Typography variant="caption" className={classes.usage}>
+                  {usageText.short}
+                </Typography>
+              </Tooltip>
+            )}
+          </div>
+        )}
+      </Stack>
+    );
   });
 
   function renderMessage(message: ChatMessage, i: number): ReactElement[] {

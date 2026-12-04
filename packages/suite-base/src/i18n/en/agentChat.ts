@@ -39,6 +39,7 @@ export const agentChat = {
   answerTokens: "{{tokens}} tokens",
   answerCached: "{{cached}} from cache",
   answerFree: "free",
+  copyAnswer: "Copy answer",
   copyFailed: "Couldn't copy to the clipboard",
   savedChats: "Earlier chats",
   noSavedChats: "No earlier chats yet. Every chat is kept in this browser.",
