@@ -9,33 +9,33 @@
 
 /** In the worker: the model's code defines process(value, path, t) and, optionally, finish(). */
 const WORKER = `
-let fns;
-onmessage = ({ data }) => {
-  try {
-    if (data.type === "start") {
-      fns = new Function(data.code + "\\n;return { process: typeof process === 'function' ? process : undefined, finish: typeof finish === 'function' ? finish : undefined };")();
-      if (!fns.process) throw new Error("The code must define function process(value, path, t)");
-      postMessage({ type: "ack" });
-    } else if (data.type === "batch") {
-      for (const item of data.items) fns.process(item.value, item.path, item.t);
-      postMessage({ type: "ack" });
-    } else if (data.type === "end") {
-      const result = fns.finish ? fns.finish() : undefined;
-      postMessage({ type: "result", json: JSON.stringify(result, (_k, v) => typeof v === "bigint" ? String(v) : v) ?? "undefined" });
+  let fns;
+  onmessage = ({ data }) => {
+    try {
+      if (data.type === "start") {
+        fns = new Function(data.code + "\\n;return { process: typeof process === 'function' ? process : undefined, finish: typeof finish === 'function' ? finish : undefined };")();
+        if (!fns.process) throw new Error("The code must define function process(value, path, t)");
+        postMessage({ type: "ack" });
+      } else if (data.type === "batch") {
+        for (const item of data.items) fns.process(item.value, item.path, item.t);
+        postMessage({ type: "ack" });
+      } else if (data.type === "end") {
+        const result = fns.finish ? fns.finish() : undefined;
+        postMessage({ type: "result", json: JSON.stringify(result, (_k, v) => typeof v === "bigint" ? String(v) : v) ?? "undefined" });
+      }
+    } catch (error) {
+      postMessage({ type: "error", message: String(error && error.stack || error) });
     }
-  } catch (error) {
-    postMessage({ type: "error", message: String(error && error.stack || error) });
-  }
-};`;
+  };`;
 
 const PAGE = `<!doctype html>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:">
 <script>
-const worker = new Worker(URL.createObjectURL(new Blob([${JSON.stringify(WORKER)}], { type: "text/javascript" })));
-worker.onmessage = ({ data }) => parent.postMessage(data, "*");
-worker.onerror = (event) => parent.postMessage({ type: "error", message: event.message }, "*");
-onmessage = ({ data }) => worker.postMessage(data);
-parent.postMessage({ type: "ready" }, "*");
+  const worker = new Worker(URL.createObjectURL(new Blob([${JSON.stringify(WORKER)}], { type: "text/javascript" })));
+  worker.onmessage = ({ data }) => parent.postMessage(data, "*");
+  worker.onerror = (event) => parent.postMessage({ type: "error", message: event.message }, "*");
+  onmessage = ({ data }) => worker.postMessage(data);
+  parent.postMessage({ type: "ready" }, "*");
 </script>`;
 
 export type AnalysisItem = { path: string; t: number; value: unknown };
