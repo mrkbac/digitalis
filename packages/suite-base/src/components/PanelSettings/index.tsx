@@ -23,6 +23,7 @@ import { buildSettingsTree } from "@lichtblick/suite-base/components/PanelSettin
 import ToolbarIconButton from "@lichtblick/suite-base/components/PanelToolbar/ToolbarIconButton";
 import { PanelWindowContext } from "@lichtblick/suite-base/components/PanelWindow";
 import SettingsTreeEditor from "@lichtblick/suite-base/components/SettingsTreeEditor";
+import { useSettingsHighlight } from "@lichtblick/suite-base/components/SettingsTreeEditor/settingsHighlight";
 import { ShareJsonModal } from "@lichtblick/suite-base/components/ShareJsonModal";
 import { SidebarContent } from "@lichtblick/suite-base/components/SidebarContent";
 import Stack from "@lichtblick/suite-base/components/Stack";
@@ -172,6 +173,10 @@ export default function PanelSettings({
   ]);
 
   const [config, , extensionSettings] = useConfigById(selectedPanelId);
+  // A row the agent points at: open its parents so it can scroll there.
+  const highlightPath = useSettingsHighlight((state) =>
+    state.panelId != undefined && state.panelId === selectedPanelId ? state.path : undefined,
+  );
   const messagePipelineState = useMessagePipelineGetter();
 
   const storedSettingsTreeSelector = useCallback(
@@ -280,7 +285,11 @@ export default function PanelSettings({
             <PanelSideScope panelType={panelType} config={config}>
               <SettingsTreeEditor
                 key={selectedPanelId}
-                settings={settingsTree ?? EMPTY_SETTINGS_TREE}
+                settings={
+                  highlightPath != undefined && settingsTree != undefined
+                    ? { ...settingsTree, focusedPath: highlightPath }
+                    : (settingsTree ?? EMPTY_SETTINGS_TREE)
+                }
                 variant="panel"
               />
             </PanelSideScope>
