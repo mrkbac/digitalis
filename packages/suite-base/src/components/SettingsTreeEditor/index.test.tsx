@@ -15,7 +15,9 @@ import { useSelectedPanels } from "@lichtblick/suite-base/context/CurrentLayoutC
 import { BasicBuilder } from "@lichtblick/test-builders";
 
 vi.mock("@lichtblick/suite-base/hooks/useGlobalVariables");
-vi.mock("@lichtblick/suite-base/context/PanelCatalogContext");
+vi.mock("@lichtblick/suite-base/context/PanelCatalogContext", () => ({
+  usePanelCatalog: () => ({ getPanelByType: () => undefined }),
+}));
 vi.mock("@lichtblick/suite-base/context/PanelStateContext");
 
 vi.mock("@lichtblick/suite-base/PanelAPI", () => ({
@@ -70,7 +72,10 @@ describe("SettingsTreeEditor", () => {
       settings: {
         actionHandler: vi.fn(),
         enableFilter: true,
-        nodes: { firstNode: { label: nodeLabel }, secondNode: { label: nodeLabel2 } },
+        nodes: {
+          firstNode: { label: nodeLabel },
+          secondNode: { label: nodeLabel2 },
+        },
       },
     });
     const inputField = screen.getByTestId(`${props.variant}-settings-filter-input`);
@@ -99,5 +104,30 @@ describe("SettingsTreeEditor", () => {
     await userEvent.click(clearButton);
 
     expect(inputField).toHaveValue("");
+  });
+
+  it("keeps each panel's filter when switching panels and back", async () => {
+    const settings = { actionHandler: vi.fn(), enableFilter: true, nodes: {} };
+    const selectPanel = (id: string) => {
+      (useSelectedPanels as Mock).mockReturnValue({
+        selectedPanelIds: [id],
+        setSelectedPanelIds: mockSetSelectedPanelIds,
+      });
+    };
+    const input = () => screen.getByTestId("panel-settings-filter-input");
+
+    selectPanel("3D!a");
+    const first = await renderComponent({ settings });
+    fireEvent.change(input(), { target: { value: "pointcloud" } });
+    first.unmount();
+
+    selectPanel("3D!b");
+    const second = await renderComponent({ settings });
+    expect(input()).toHaveValue("");
+    second.unmount();
+
+    selectPanel("3D!a");
+    await renderComponent({ settings });
+    expect(input()).toHaveValue("pointcloud");
   });
 });

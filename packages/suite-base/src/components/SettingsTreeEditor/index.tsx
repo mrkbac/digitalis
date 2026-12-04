@@ -33,6 +33,9 @@ import { filterTreeNodes, prepareSettingsNodes } from "./utils";
 
 const makeStablePath = memoizeWeak((key: string) => [key]);
 
+// Filter text per panel id, kept in memory so it survives switching panels but not a reload.
+const filterTextByPanel = new Map<string, string>();
+
 export default function SettingsTreeEditor({
   variant,
   settings: lichtblickSettings,
@@ -41,8 +44,22 @@ export default function SettingsTreeEditor({
   const settings = lichtblickSettings as Immutable<EditorSettingsTree>;
   const { classes } = useStyles();
   const { actionHandler, focusedPath } = settings;
-  const [filterText, setFilterText] = useState<string>("");
   const { t } = useTranslation("settingsEditor");
+
+  const { selectedPanelIds } = useSelectedPanels();
+  const selectedPanelId = useMemo(
+    () => (selectedPanelIds.length === 1 ? selectedPanelIds[0] : undefined),
+    [selectedPanelIds],
+  );
+  const filterKey = selectedPanelId ?? variant;
+  const [filterText, setFilterTextState] = useState(() => filterTextByPanel.get(filterKey) ?? "");
+  const setFilterText = useCallback(
+    (text: string) => {
+      filterTextByPanel.set(filterKey, text);
+      setFilterTextState(text);
+    },
+    [filterKey],
+  );
 
   const filteredNodes = useMemo(() => {
     if (filterText.length > 0) {
@@ -65,11 +82,6 @@ export default function SettingsTreeEditor({
     }));
   }, [filteredNodes, actionHandler, filterText, focusedPath, settings.nodes]);
 
-  const { selectedPanelIds } = useSelectedPanels();
-  const selectedPanelId = useMemo(
-    () => (selectedPanelIds.length === 1 ? selectedPanelIds[0] : undefined),
-    [selectedPanelIds],
-  );
   const panelCatalog = usePanelCatalog();
   const panelType = useMemo(
     () => (selectedPanelId != undefined ? getPanelTypeFromId(selectedPanelId) : undefined),
@@ -108,9 +120,12 @@ export default function SettingsTreeEditor({
   const showTitleField =
     filterText.length === 0 && panelInfo?.hasCustomToolbar !== true && variant !== "log";
 
-  const handleFilterChange = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
-    setFilterText(event.target.value);
-  }, []);
+  const handleFilterChange = useCallback(
+    (event: React.ChangeEvent<HTMLInputElement>) => {
+      setFilterText(event.target.value);
+    },
+    [setFilterText],
+  );
 
   return (
     <Stack fullHeight data-testid="settings-tree-editor">
