@@ -6,7 +6,6 @@ import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import CheckIcon from "@mui/icons-material/Check";
 import ErrorOutlineOutlinedIcon from "@mui/icons-material/ErrorOutlineOutlined";
 import HistoryIcon from "@mui/icons-material/History";
-import LogoutIcon from "@mui/icons-material/Logout";
 import StopIcon from "@mui/icons-material/Stop";
 import UndoIcon from "@mui/icons-material/Undo";
 import {
@@ -37,7 +36,6 @@ import remarkGfm from "remark-gfm";
 import { makeStyles } from "tss-react/mui";
 
 import Logger from "@lichtblick/log";
-import CopyButton from "@lichtblick/suite-base/components/CopyButton";
 import {
   MessagePipelineContext,
   useMessagePipeline,
@@ -51,6 +49,7 @@ import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
 import { fontMonospace } from "@lichtblick/theme";
 
 import { ApprovalCard, useApprovedTools } from "./Approval";
+import { ChatMenu } from "./ChatMenu";
 import { ModelPicker } from "./ModelPicker";
 import { SavedChats } from "./SavedChats";
 import { useAgentStatus } from "./agentStatus";
@@ -695,15 +694,6 @@ export default function AgentChat(): ReactElement {
             </IconButton>
           </span>
         </Tooltip>
-        {history.length > 0 && (
-          <CopyButton
-            size="small"
-            iconSize="small"
-            color="inherit"
-            title={t("copyDebugInfo")}
-            getText={() => debugInfo({ model: model?.id, zdrOnly, error, history })}
-          />
-        )}
         <Tooltip title={t("savedChats")}>
           <span>
             <IconButton
@@ -720,20 +710,14 @@ export default function AgentChat(): ReactElement {
             </IconButton>
           </span>
         </Tooltip>
-        <Tooltip title={t("logout")}>
-          <span>
-            <IconButton
-              size="small"
-              aria-label={t("logout")}
-              disabled={running}
-              onClick={() => {
-                void setApiKey(undefined);
-              }}
-            >
-              <LogoutIcon fontSize="small" />
-            </IconButton>
-          </span>
-        </Tooltip>
+        <ChatMenu
+          history={history}
+          getDebugInfo={() => debugInfo({ model: model?.id, zdrOnly, error, history })}
+          running={running}
+          onLogout={() => {
+            void setApiKey(undefined);
+          }}
+        />
       </Stack>
       {showChats ? (
         <Stack className={classes.messages}>
