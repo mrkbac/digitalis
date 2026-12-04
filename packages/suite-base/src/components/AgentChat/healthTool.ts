@@ -1,0 +1,171 @@
+// SPDX-License-Identifier: MPL-2.0
+
+import { subtract, Time, toSec } from "@foxglove/rostime";
+
+import { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline";
+import {
+  BUCKET_COUNT,
+  inspectSourceTopics,
+  TopicInspection,
+} from "@lichtblick/suite-base/panels/DataSourceInfo/inspection";
+
+import { AgentTool, capText } from "./tools";
+
+/** A gap this many median intervals long is worth reporting. */
+const GAP_FACTOR = 3;
+/** A stretch of the recording at under this share of a topic's usual rate is a rate drop. */
+const DROP_SHARE = 0.5;
+/** Starting or ending this many seconds apart from the recording is worth reporting. */
+const EDGE_S = 1;
+
+const round = (n: number) => Math.round(n * 1000) / 1000;
+
+/**
+ * What stands out in a recording's timing, per topic: no messages, late starts and early ends,
+ * gaps, stretches at a lower rate, duplicate timestamps and jitter. One line per finding, then the
+ * rate of every topic.
+ */
+export function describeHealth(
+  results: ReadonlyMap<string, TopicInspection>,
+  start: Time,
+  end: Time,
+): string {
+  const durationS = toSec(subtract(end, start));
+  const rel = (time: Time) => round(toSec(subtract(time, start)));
+  const findings: string[] = [];
+  const rates: string[] = [];
+
+  for (const [name, topic] of results) {
+    const timing = topic.timing;
+    rates.push(
+      `${name} | ${topic.count} | ${timing?.medianHz != undefined ? round(timing.medianHz) : "-"}`,
+    );
+    if (topic.count === 0 || topic.first == undefined || topic.last == undefined) {
+      findings.push(`${name}: no messages`);
+      continue;
+    }
+    if (rel(topic.first) > EDGE_S) {
+      findings.push(`${name}: first message at [${rel(topic.first)} s](#t=${rel(topic.first)})`);
+    }
+    if (durationS - rel(topic.last) > EDGE_S) {
+      findings.push(`${name}: last message at [${rel(topic.last)} s](#t=${rel(topic.last)})`);
+    }
+    const medianNs = timing?.medianIntervalNs;
+    if (timing == undefined || medianNs == undefined || medianNs <= 0) {
+      continue;
+    }
+    const gaps = topic.largestIntervals.filter(
+      (gap) => Number(gap.nanoseconds) > GAP_FACTOR * medianNs,
+    );
+    for (const gap of gaps) {
+      const at = rel(gap.start);
+      findings.push(
+        `${name}: ${round(Number(gap.nanoseconds) / 1e9)} s gap after [${at} s](#t=${at}) (usually ${round(medianNs / 1e6)} ms)`,
+      );
+    }
+    // Rate drops: stretches inside the topic's own span with far fewer messages than its rate.
+    const bucketS = durationS / BUCKET_COUNT;
+    const expected = (1e9 / medianNs) * bucketS;
+    if (expected >= 4) {
+      const firstBucket = Math.floor(rel(topic.first) / bucketS) + 1;
+      const lastBucket = Math.ceil(rel(topic.last) / bucketS) - 2;
+      const low: number[] = [];
+      for (let i = firstBucket; i <= lastBucket; i++) {
+        if ((topic.buckets[i] ?? 0) < expected * DROP_SHARE) {
+          low.push(i);
+        }
+      }
+      for (const run of runs(low)) {
+        const from = round(run[0]! * bucketS);
+        const to = round((run.at(-1)! + 1) * bucketS);
+        const counts = run.map((i) => topic.buckets[i] ?? 0);
+        const hz = round(counts.reduce((sum, n) => sum + n, 0) / (to - from));
+        findings.push(
+          `${name}: ${hz} Hz from [${from} s](#t=${from}) to [${to} s](#t=${to}) (usually ${round(timing.medianHz ?? 0)} Hz)`,
+        );
+      }
+    }
+    if (timing.duplicateTimestamps > 0) {
+      findings.push(`${name}: ${timing.duplicateTimestamps} messages share a timestamp`);
+    }
+    if (timing.jitterNs > medianNs / 2) {
+      findings.push(
+        `${name}: irregular timing, jitter ${round(timing.jitterNs / 1e6)} ms against ${round(medianNs / 1e6)} ms intervals`,
+      );
+    }
+  }
+
+  return capText(
+    [
+      `Checked ${results.size} topics over ${round(durationS)} s.`,
+      findings.length === 0 ? "No timing problems found." : `Findings (${findings.length}):`,
+      ...findings,
+      "",
+      "Topic | messages | median Hz",
+      ...rates,
+    ].join("\n"),
+  );
+}
+
+/** Consecutive numbers grouped: [1,2,3,7,8] -> [[1,2,3],[7,8]] */
+function runs(values: number[]): number[][] {
+  const result: number[][] = [];
+  for (const value of values) {
+    const last = result.at(-1);
+    if (last?.at(-1) === value - 1) {
+      last.push(value);
+    } else {
+      result.push([value]);
+    }
+  }
+  return result;
+}
+
+export function createHealthTool(getPipeline: () => MessagePipelineContext): AgentTool {
+  return {
+    name: "check_recording",
+    description:
+      "Check the whole recording's timing: topics with no messages, late starts or early ends, gaps, stretches at a lower rate, duplicate timestamps and jitter, with times. Use it for questions about data quality, dropouts or problems in general.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        topics: {
+          type: "array",
+          items: { type: "string" },
+          description: "Topics to check; default all",
+        },
+      },
+      additionalProperties: false,
+    },
+    run: async (input, signal) => {
+      const { playerState, sortedTopics, getBatchIterator, getInspectionIterator } = getPipeline();
+      const data = playerState.activeData;
+      if (!data) {
+        throw new Error("No data source is open");
+      }
+      const names = Array.isArray(input.topics)
+        ? input.topics.filter((name): name is string => typeof name === "string")
+        : sortedTopics.map((topic) => topic.name);
+      const unknown = names.filter((name) => !sortedTopics.some((topic) => topic.name === name));
+      if (unknown.length > 0) {
+        throw new Error(`Unknown topics: ${unknown.join(", ")}`);
+      }
+      const results = new Map<string, TopicInspection>();
+      await inspectSourceTopics({
+        pipeline: { getBatchIterator, getInspectionIterator },
+        topics: sortedTopics,
+        names,
+        start: data.startTime,
+        end: data.endTime,
+        signal,
+        onProgress: () => {},
+        onResult: (found) => {
+          for (const [name, inspection] of found) {
+            results.set(name, inspection);
+          }
+        },
+      });
+      return describeHealth(results, data.startTime, data.endTime);
+    },
+  };
+}

@@ -55,6 +55,7 @@ import { ApprovalCard, useApprovedTools } from "./Approval";
 import { ModelPicker } from "./ModelPicker";
 import { SavedChats } from "./SavedChats";
 import { chatTitle, saveChat, SavedChat } from "./chatStore";
+import { createHealthTool } from "./healthTool";
 import { createLayoutTools } from "./layoutTools";
 import { defaultModel, listToolModels, ModelInfo } from "./models";
 import { AuthError, ChatMessage, getSpendable, login, runOpenRouter, ToolCall } from "./openrouter";
@@ -280,6 +281,8 @@ function describeCall(call: ToolCall, t: TFunction<"agentChat">): string {
       return t("stepSchema", { name: text("schema_name") });
     case "get_messages":
       return t("stepMessages", { path: text("path") });
+    case "check_recording":
+      return t("stepHealth");
     case "get_topic_timing":
       return t("stepTiming", {
         topics: Array.isArray(args.topics) ? args.topics.join(", ") : "?",
@@ -422,6 +425,7 @@ export default function AgentChat(): ReactElement {
   const allTools = useMemo(
     () => [
       ...createAgentTools(getPipeline),
+      createHealthTool(getPipeline),
       ...createLayoutTools({
         actions: layoutActions,
         panelCatalog,
