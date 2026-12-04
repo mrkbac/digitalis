@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { defaultModel, formatContext, formatPrice, recommendedModels, toModelInfo } from "./models";
+import {
+  defaultModel,
+  formatContext,
+  formatPrice,
+  listToolModels,
+  recommendedModels,
+  toModelInfo,
+} from "./models";
 
 const model = (id: string, created: number, prompt = "0.000003", completion = "0.000015") =>
   toModelInfo({
@@ -50,5 +57,18 @@ describe("models", () => {
       model("openai/gpt-7-pro", 2),
     ]);
     expect(both.map((m) => m.id)).toEqual(["openai/gpt-7-pro", "openai/gpt-7-luna"]);
+  });
+
+  it("still lists models when the no-retention list fails", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) =>
+      (url as string).includes("/endpoints/zdr")
+        ? new Response("", { status: 500 })
+        : Response.json({
+            data: [{ id: "a/b", name: "A: B", created: 1, supported_parameters: ["tools"] }],
+          }),
+    );
+    const listed = await listToolModels();
+    expect(listed.map((m) => [m.id, m.zdr])).toEqual([["a/b", false]]);
+    vi.restoreAllMocks();
   });
 });

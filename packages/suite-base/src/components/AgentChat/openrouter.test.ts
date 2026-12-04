@@ -33,6 +33,7 @@ async function run(responses: Response[]) {
     apiKey: "test",
     model: "test:free",
     vision: true,
+    zdrOnly: false,
     tools: [echo],
     history: [{ role: "user", content: "hi" }],
     signal: new AbortController().signal,
@@ -106,6 +107,7 @@ describe("runOpenRouter after Stop", () => {
       apiKey: "test",
       model: "test:free",
       vision: true,
+      zdrOnly: false,
       tools: [stopper],
       history: [{ role: "user", content: "hi" }],
       signal: controller.signal,
@@ -139,6 +141,7 @@ describe("runOpenRouter with images", () => {
       apiKey: "test",
       model: "test:free",
       vision: true,
+      zdrOnly: false,
       tools: [looker],
       history: [{ role: "user", content: "look" }],
       signal: new AbortController().signal,
@@ -213,6 +216,7 @@ describe("caching", () => {
         apiKey: "test",
         model,
         vision: false,
+        zdrOnly: false,
         sessionId: "chat-1",
         tools: [echo],
         history: [{ role: "user", content: "hi" }],
@@ -224,6 +228,31 @@ describe("caching", () => {
     expect(bodies[0]).toMatchObject({ session_id: "chat-1", cache_control: { type: "ephemeral" } });
     expect(bodies[1]).toMatchObject({ session_id: "chat-1" });
     expect(bodies[1]!.cache_control).toBeUndefined();
+  });
+});
+
+describe("zero data retention", () => {
+  it("asks OpenRouter for providers that keep no data, and explains its refusal", async () => {
+    const bodies: Record<string, unknown>[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+      bodies.push(JSON.parse(init?.body as string) as Record<string, unknown>);
+      return new Response(
+        JSON.stringify({ error: { message: "0 endpoints … ZDR violation (account settings)" } }),
+        { status: 404 },
+      );
+    });
+    const request = runOpenRouter({
+      apiKey: "test",
+      model: "test:free",
+      vision: false,
+      zdrOnly: true,
+      tools: [echo],
+      history: [{ role: "user", content: "hi" }],
+      signal: new AbortController().signal,
+      onHistory: () => {},
+    });
+    await expect(request).rejects.toThrow('"No data retention" filter');
+    expect(bodies[0]!.provider).toEqual({ zdr: true });
   });
 });
 

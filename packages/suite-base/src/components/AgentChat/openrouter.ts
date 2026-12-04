@@ -70,6 +70,9 @@ async function errorText(response: Response): Promise<string> {
   }
   try {
     const body = (await response.json()) as { error?: { message?: string } };
+    if (body.error?.message?.includes("ZDR") === true) {
+      return 'Your OpenRouter account allows only providers that keep no data, and this model has none. Turn on the "No data retention" filter in the model list, or change it in your OpenRouter privacy settings.';
+    }
     return body.error?.message ?? `OpenRouter answered ${response.status}`;
   } catch {
     return `OpenRouter answered ${response.status}`;
@@ -223,6 +226,8 @@ type RunArgs = {
   vision: boolean;
   /** The chat, so OpenRouter keeps it on one provider and that provider's prompt cache */
   sessionId?: string;
+  /** Only providers that keep no prompts */
+  zdrOnly: boolean;
   tools: AgentTool[];
   /** The conversation so far, ending with the user's new message */
   history: ChatMessage[];
@@ -250,6 +255,7 @@ export async function runOpenRouter(args: RunArgs): Promise<string | undefined> 
         session_id: args.sessionId,
         // Claude caches only when asked; the other providers cache a repeated prefix on their own.
         ...(args.model.startsWith("anthropic/") && { cache_control: { type: "ephemeral" } }),
+        ...(args.zdrOnly && { provider: { zdr: true } }),
         messages: [
           { role: "system", content: SYSTEM_PROMPT },
           ...latestImageOnly(answeredOnly(history), { vision: args.vision }),

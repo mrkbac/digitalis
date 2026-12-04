@@ -63,6 +63,7 @@ const selectPlayerId = (ctx: MessagePipelineContext) => ctx.playerState.playerId
 const selectSourceName = (ctx: MessagePipelineContext) => ctx.playerState.name;
 
 const MODEL_SETTING = "agent.model";
+const ZDR_SETTING = "agent.zeroDataRetentionOnly";
 /** The user's OpenRouter key, kept so a reload stays logged in; logging out deletes it. */
 const KEY_SETTING = "agent.openRouterKey";
 
@@ -430,7 +431,13 @@ export default function AgentChat(): ReactElement {
   const [apiKey, setApiKey] = useAppConfigurationValue<string>(KEY_SETTING);
   const [logoutReason, setLogoutReason] = useState<string | undefined>();
   const [savedModel, setSavedModel] = useAppConfigurationValue<string>(MODEL_SETTING);
-  const [models, setModels] = useState<ModelInfo[]>([]);
+  const [allModels, setModels] = useState<ModelInfo[]>([]);
+  // For accounts that allow only providers keeping no data: other models would fail every request.
+  const [zdrOnly = false, setZdrOnly] = useAppConfigurationValue<boolean>(ZDR_SETTING);
+  const models = useMemo(
+    () => (zdrOnly ? allModels.filter((m) => m.zdr) : allModels),
+    [allModels, zdrOnly],
+  );
   /** US$ left for paid models; undefined until known (or when OpenRouter doesn't say) */
   const [credit, setCredit] = useState<number | undefined>();
   const canPay = credit == undefined || credit > 0;
@@ -588,6 +595,7 @@ export default function AgentChat(): ReactElement {
           model: model.id,
           vision,
           sessionId: chatIdRef.current,
+          zdrOnly,
           tools,
           history: next,
           signal: controller.signal,
@@ -614,7 +622,7 @@ export default function AgentChat(): ReactElement {
         }
       }
     },
-    [apiKey, chatId, history, model, running, setApiKey, sourceName, tools, vision],
+    [apiKey, chatId, history, model, running, setApiKey, sourceName, tools, vision, zdrOnly],
   );
 
   if (apiKey == undefined) {
@@ -634,13 +642,17 @@ export default function AgentChat(): ReactElement {
   return (
     <Stack className={classes.root}>
       <Stack direction="row" alignItems="center" gap={0.5} className={classes.header}>
-        {model && (
+        {allModels.length > 0 && (
           <ModelPicker
-            models={models}
+            models={allModels}
             value={model}
             credit={credit}
             onChange={(picked) => {
               void setSavedModel(picked.id);
+            }}
+            zdrOnly={zdrOnly}
+            onToggleZdr={() => {
+              void setZdrOnly(!zdrOnly);
             }}
           />
         )}

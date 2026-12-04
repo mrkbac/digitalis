@@ -2,15 +2,18 @@
 
 import {
   Autocomplete,
+  Chip,
   Link,
   ListSubheader,
+  Paper,
+  PaperProps,
   Popper,
   PopperProps,
   TextField,
   Tooltip,
   Typography,
 } from "@mui/material";
-import { ReactElement, useMemo } from "react";
+import { ReactElement, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
@@ -22,6 +25,9 @@ const CREDITS_URL = "https://openrouter.ai/settings/credits";
 
 type Option = { group: string; model: ModelInfo };
 
+/** Narrow the list: each filter keeps only the models that have it. */
+type Filters = { free: boolean; zdr: boolean; vision: boolean };
+
 const useStyles = makeStyles()((theme) => ({
   input: { minWidth: 0, flex: 1 },
   popper: { width: "min(440px, 90vw) !important" },
@@ -31,6 +37,12 @@ const useStyles = makeStyles()((theme) => ({
   free: { color: theme.palette.success.main, whiteSpace: "nowrap" },
   header: { lineHeight: 2.5 },
   group: { padding: 0 },
+  filters: {
+    display: "flex",
+    flexWrap: "wrap",
+    gap: theme.spacing(0.5),
+    padding: theme.spacing(1, 1, 0.5),
+  },
 }));
 
 /**
@@ -42,41 +54,75 @@ export function ModelPicker({
   value,
   credit,
   onChange,
+  zdrOnly,
+  onToggleZdr,
 }: {
   models: ModelInfo[];
-  value: ModelInfo;
+  /** Undefined when the filters leave nothing: the picker stays so they can be turned off. */
+  value: ModelInfo | undefined;
   /** US$ left for paid models, undefined when unknown. Paid models are disabled at 0. */
   credit?: number;
   onChange: (model: ModelInfo) => void;
+  /** Kept by the caller: it also limits the requests to providers that keep no data. */
+  zdrOnly: boolean;
+  onToggleZdr: () => void;
 }): ReactElement {
   const { t } = useTranslation("agentChat");
   const { classes } = useStyles();
+  const [free, setFree] = useState(false);
+  const [vision, setVision] = useState(false);
+  const filters: Filters = { free, zdr: zdrOnly, vision };
+  const chips: { key: keyof Filters; label: string; tooltip: string; toggle: () => void }[] = [
+    {
+      key: "free",
+      label: t("filterFree"),
+      tooltip: t("freeTooltip"),
+      toggle: () => {
+        setFree(!free);
+      },
+    },
+    { key: "zdr", label: t("filterZdr"), tooltip: t("filterZdrTooltip"), toggle: onToggleZdr },
+    {
+      key: "vision",
+      label: t("filterVision"),
+      tooltip: t("filterVisionTooltip"),
+      toggle: () => {
+        setVision(!vision);
+      },
+    },
+  ];
 
   const options = useMemo((): Option[] => {
-    const recommended = recommendedModels(models);
+    const shown = models.filter(
+      (m) => (!free || m.free) && (!zdrOnly || m.zdr) && (!vision || m.vision),
+    );
+    const recommended = recommendedModels(shown);
     return [
       ...recommended.map((model) => ({ group: t("groupRecommended"), model })),
-      ...models
+      ...shown
         .filter((m) => m.free)
         .sort((a, b) => a.name.localeCompare(b.name))
         .map((model) => ({ group: t("groupFree"), model })),
-      ...models
+      ...shown
         .filter((m) => !m.free)
         .sort((a, b) => a.inputPerM + a.outputPerM - (b.inputPerM + b.outputPerM))
         .map((model) => ({ group: t("groupPaid"), model })),
     ];
-  }, [models, t]);
+  }, [free, models, t, vision, zdrOnly]);
 
   const canPay = credit == undefined || credit > 0;
 
   // A stable object: a new one each render would reset the search text on every keystroke.
-  const selected = useMemo(() => ({ group: "", model: value }), [value]);
+  const selected = useMemo(
+    () => (value == undefined ? null : { group: "", model: value }),
+    [value],
+  );
 
   return (
-    <Autocomplete<Option, false, true>
+    <Autocomplete<Option, false, boolean>
       className={classes.input}
       size="small"
-      disableClearable
+      disableClearable={value != undefined}
       autoHighlight
       options={options}
       value={selected}
@@ -93,11 +139,39 @@ export function ModelPicker({
         });
       }}
       onChange={(_event, option) => {
-        onChange(option.model);
+        if (option != undefined) {
+          onChange(option.model);
+        }
       }}
+      noOptionsText={t("noModelsMatch")}
       slots={{
         popper: (props: PopperProps) => (
           <Popper {...props} className={classes.popper} placement="bottom-start" />
+        ),
+        paper: ({ children, ...props }: PaperProps) => (
+          <Paper {...props}>
+            {/* Mouse down would blur the search field and close the list. */}
+            <div
+              className={classes.filters}
+              onMouseDown={(event) => {
+                event.preventDefault();
+              }}
+            >
+              {chips.map(({ key, label, tooltip, toggle }) => (
+                <Tooltip key={key} title={tooltip}>
+                  <Chip
+                    size="small"
+                    label={label}
+                    color={filters[key] ? "primary" : "default"}
+                    variant={filters[key] ? "filled" : "outlined"}
+                    aria-pressed={filters[key]}
+                    onClick={toggle}
+                  />
+                </Tooltip>
+              ))}
+            </div>
+            {children}
+          </Paper>
         ),
       }}
       renderGroup={(params) => (

@@ -12,6 +12,8 @@ export type ModelInfo = {
   contextLength: number;
   /** Takes images, so it can look at panel screenshots */
   vision: boolean;
+  /** Has a provider with zero data retention that can call tools */
+  zdr: boolean;
   /** Unix seconds */
   created: number;
 };
@@ -53,7 +55,7 @@ const RECOMMENDED_FAMILIES = [
 
 const perM = (price: string | undefined) => Number(price ?? 0) * 1e6;
 
-export function toModelInfo(m: ApiModel): ModelInfo {
+export function toModelInfo(m: ApiModel, zdr = new Set<string>()): ModelInfo {
   const inputPerM = perM(m.pricing?.prompt);
   const outputPerM = perM(m.pricing?.completion);
   const colon = m.name.indexOf(": ");
@@ -66,6 +68,7 @@ export function toModelInfo(m: ApiModel): ModelInfo {
     outputPerM,
     contextLength: m.context_length ?? 0,
     vision: m.architecture?.input_modalities?.includes("image") === true,
+    zdr: zdr.has(m.id),
     created: m.created,
   };
 }
@@ -75,15 +78,31 @@ export function toModelInfo(m: ApiModel): ModelInfo {
  * (only :free stays). Needs no key.
  */
 export async function listToolModels(): Promise<ModelInfo[]> {
-  const response = await fetch("https://openrouter.ai/api/v1/models?supported_parameters=tools");
+  const [models, zdrEndpoints] = await Promise.all([
+    getData<ApiModel>("https://openrouter.ai/api/v1/models?supported_parameters=tools"),
+    // Every endpoint whose provider keeps no prompts, for accounts that allow only those.
+    // Optional: without it the list still loads, just with no model marked as keeping no data.
+    getData<{ model_id: string; supported_parameters?: string[] }>(
+      "https://openrouter.ai/api/v1/endpoints/zdr",
+    ).catch(() => []),
+  ]);
+  const zdr = new Set(
+    zdrEndpoints
+      .filter((e) => e.supported_parameters?.includes("tools") === true)
+      .map((e) => e.model_id),
+  );
+  return models
+    .filter((m) => m.supported_parameters?.includes("tools") === true)
+    .filter((m) => !m.id.includes(":") || m.id.endsWith(":free"))
+    .map((m) => toModelInfo(m, zdr));
+}
+
+async function getData<T>(url: string): Promise<T[]> {
+  const response = await fetch(url);
   if (!response.ok) {
     throw new Error(`Couldn't load the model list (${response.status})`);
   }
-  const { data } = (await response.json()) as { data: ApiModel[] };
-  return data
-    .filter((m) => m.supported_parameters?.includes("tools") === true)
-    .filter((m) => !m.id.includes(":") || m.id.endsWith(":free"))
-    .map(toModelInfo);
+  return ((await response.json()) as { data: T[] }).data;
 }
 
 /** A short list to start from: the best free models and the newest of each major family. */
