@@ -660,7 +660,7 @@ export default function AgentChat(): ReactElement {
   return (
     <Stack className={classes.root}>
       <Stack direction="row" alignItems="center" gap={0.5} className={classes.header}>
-        {model && (
+        {allModels.length > 0 && (
           <ModelPicker
             models={allModels}
             value={model}

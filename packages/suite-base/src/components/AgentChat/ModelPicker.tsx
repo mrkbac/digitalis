@@ -58,7 +58,8 @@ export function ModelPicker({
   onToggleZdr,
 }: {
   models: ModelInfo[];
-  value: ModelInfo;
+  /** Undefined when the filters leave nothing: the picker stays so they can be turned off. */
+  value: ModelInfo | undefined;
   /** US$ left for paid models, undefined when unknown. Paid models are disabled at 0. */
   credit?: number;
   onChange: (model: ModelInfo) => void;
@@ -112,13 +113,16 @@ export function ModelPicker({
   const canPay = credit == undefined || credit > 0;
 
   // A stable object: a new one each render would reset the search text on every keystroke.
-  const selected = useMemo(() => ({ group: "", model: value }), [value]);
+  const selected = useMemo(
+    () => (value == undefined ? null : { group: "", model: value }),
+    [value],
+  );
 
   return (
-    <Autocomplete<Option, false, true>
+    <Autocomplete<Option, false, boolean>
       className={classes.input}
       size="small"
-      disableClearable
+      disableClearable={value != undefined}
       autoHighlight
       options={options}
       value={selected}
@@ -135,7 +139,9 @@ export function ModelPicker({
         });
       }}
       onChange={(_event, option) => {
-        onChange(option.model);
+        if (option != undefined) {
+          onChange(option.model);
+        }
       }}
       noOptionsText={t("noModelsMatch")}
       slots={{

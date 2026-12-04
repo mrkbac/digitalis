@@ -76,9 +76,10 @@ export async function listToolModels(): Promise<ModelInfo[]> {
   const [models, zdrEndpoints] = await Promise.all([
     getData<ApiModel>("https://openrouter.ai/api/v1/models?supported_parameters=tools"),
     // Every endpoint whose provider keeps no prompts, for accounts that allow only those.
+    // Optional: without it the list still loads, just with no model marked as keeping no data.
     getData<{ model_id: string; supported_parameters?: string[] }>(
       "https://openrouter.ai/api/v1/endpoints/zdr",
-    ),
+    ).catch(() => []),
   ]);
   const zdr = new Set(
     zdrEndpoints
