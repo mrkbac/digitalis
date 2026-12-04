@@ -139,6 +139,13 @@ const useStyles = makeStyles()((theme) => ({
   stepIcon: { fontSize: 14, flex: "none" },
   footer: { padding: theme.spacing(1), borderTop: `1px solid ${theme.palette.divider}` },
   seekLink: { verticalAlign: "baseline" },
+  screenshot: {
+    maxWidth: "100%",
+    maxHeight: 240,
+    alignSelf: "flex-start",
+    borderRadius: theme.shape.borderRadius,
+    border: `1px solid ${theme.palette.divider}`,
+  },
   chip: { alignSelf: "flex-start", maxWidth: "100%" },
   toolInput: { margin: 0, whiteSpace: "pre-wrap", maxHeight: 300, overflow: "auto" },
 }));
@@ -281,6 +288,8 @@ function describeCall(call: ToolCall, t: TFunction<"agentChat">): string {
       return t("stepSchema", { name: text("schema_name") });
     case "get_messages":
       return t("stepMessages", { path: text("path") });
+    case "look_at_panel":
+      return t("stepLookAt", { panel: text("panel_id") });
     case "check_recording":
       return t("stepHealth");
     case "get_topic_timing":
@@ -362,6 +371,21 @@ function ChatHistory({
   return history.flatMap((message, i) => {
     switch (message.role) {
       case "user":
+        if (typeof message.content !== "string") {
+          // Screenshots the agent took, shown so the user sees what the model saw.
+          return message.content.flatMap((part, j) =>
+            part.type === "image_url"
+              ? [
+                  <img
+                    key={`${i}-${j}`}
+                    src={part.image_url.url}
+                    alt=""
+                    className={classes.screenshot}
+                  />,
+                ]
+              : [],
+          );
+        }
         return [
           <div key={i} className={classes.user}>
             {message.content}
@@ -414,6 +438,7 @@ export default function AgentChat(): ReactElement {
   const model =
     models.find((candidate) => candidate.id === savedModel && (candidate.free || canPay)) ??
     defaultModel(models);
+  const vision = model?.vision ?? false;
   const getPipeline = useMessagePipelineGetter();
   const layoutActions = useCurrentLayoutActions();
   const panelCatalog = usePanelCatalog();
@@ -431,9 +456,10 @@ export default function AgentChat(): ReactElement {
         panelCatalog,
         getPipeline,
         getScriptDiagnostics: (id) => scriptStatesRef.current[id]?.diagnostics,
+        vision,
       }),
     ],
-    [getPipeline, layoutActions, panelCatalog],
+    [getPipeline, layoutActions, panelCatalog, vision],
   );
   // The layout before the agent's first change in the latest answer, to undo it all. Kept as data,
   // not a step number: the history drops its oldest steps, which shifts the numbers.

@@ -5,7 +5,7 @@
 import { act, renderHook } from "@testing-library/react";
 
 import { useApprovedTools } from "./Approval";
-import { AgentTool } from "./tools";
+import { AgentTool, ToolOutput } from "./tools";
 
 function setup({ everyTime = false } = {}) {
   const run = vi.fn(async () => "changed");
@@ -19,7 +19,7 @@ function setup({ everyTime = false } = {}) {
   const hook = renderHook(() => useApprovedTools([tool], () => {}));
   /** Start the change; the approval card shows once React renders. */
   const start = (signal: AbortSignal) => {
-    let result!: Promise<string>;
+    let result!: Promise<ToolOutput>;
     act(() => {
       result = hook.result.current.tools[0]!.run({}, signal);
     });

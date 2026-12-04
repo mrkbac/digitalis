@@ -30,6 +30,7 @@ function setup() {
     panelCatalog,
     getPipeline: () => ({ sortedTopics: [] }) as unknown as MessagePipelineContext,
     getScriptDiagnostics: () => undefined,
+    vision: false,
   });
   const run = async (name: string, input: Record<string, unknown>) =>
     await tools.find((tool) => tool.name === name)!.run(input, new AbortController().signal);

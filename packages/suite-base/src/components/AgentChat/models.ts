@@ -10,6 +10,8 @@ export type ModelInfo = {
   inputPerM: number;
   outputPerM: number;
   contextLength: number;
+  /** Takes images, so it can look at panel screenshots */
+  vision: boolean;
   /** Unix seconds */
   created: number;
 };
@@ -21,6 +23,7 @@ type ApiModel = {
   context_length?: number;
   pricing?: { prompt?: string; completion?: string };
   supported_parameters?: string[];
+  architecture?: { input_modalities?: string[] };
 };
 
 /**
@@ -57,6 +60,7 @@ export function toModelInfo(m: ApiModel): ModelInfo {
     inputPerM,
     outputPerM,
     contextLength: m.context_length ?? 0,
+    vision: m.architecture?.input_modalities?.includes("image") === true,
     created: m.created,
   };
 }

@@ -19,8 +19,12 @@ export type ToolCall = {
   type: "function";
   function: { name: string; arguments: string };
 };
+export type ContentPart =
+  | { type: "text"; text: string }
+  | { type: "image_url"; image_url: { url: string } };
 export type ChatMessage =
-  | { role: "system" | "user"; content: string }
+  | { role: "system"; content: string }
+  | { role: "user"; content: string | ContentPart[] }
   | { role: "assistant"; content: string | null; tool_calls?: ToolCall[] }
   | { role: "tool"; tool_call_id: string; content: string };
 
@@ -233,6 +237,8 @@ export async function runOpenRouter(args: RunArgs): Promise<string | undefined> 
       return choice.finish_reason === "length" ? "The answer hit the length limit." : undefined;
     }
 
+    // Tool messages can't hold images: they follow the round's results as a user message.
+    const images: ContentPart[] = [];
     // One at a time, in order: changes build on each other and each may wait for the user's approval.
     for (const call of toolCalls) {
       const tool = tools.find((candidate) => candidate.name === call.function.name);
@@ -246,7 +252,16 @@ export async function runOpenRouter(args: RunArgs): Promise<string | undefined> 
         if (input == undefined || typeof input !== "object" || Array.isArray(input)) {
           throw new Error("Tool arguments must be a JSON object");
         }
-        content = await tool.run(input as Record<string, unknown>, signal);
+        const output = await tool.run(input as Record<string, unknown>, signal);
+        if (typeof output === "string") {
+          content = output;
+        } else {
+          content = output.text;
+          images.push(
+            { type: "text", text: output.text },
+            { type: "image_url", image_url: { url: output.image } },
+          );
+        }
       } catch (err) {
         content = `Error: ${err instanceof Error ? err.message : String(err)}`;
       }
@@ -257,6 +272,10 @@ export async function runOpenRouter(args: RunArgs): Promise<string | undefined> 
         return "Stopped.";
       }
       history = [...history, { role: "tool", tool_call_id: call.id, content }];
+      args.onHistory(history);
+    }
+    if (images.length > 0) {
+      history = [...history, { role: "user", content: images }];
       args.onHistory(history);
     }
   }

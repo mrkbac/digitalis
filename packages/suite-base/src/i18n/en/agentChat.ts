@@ -42,6 +42,7 @@ export const agentChat = {
   stepOverview: "Read the recording overview",
   stepSchema: "Read the {{name}} schema",
   stepMessages: "Read {{path}}",
+  stepLookAt: "Looked at {{panel}}",
   stepHealth: "Checked the recording for problems",
   stepTiming: "Checked the timing of {{topics}}",
   stepMessageAt: "Read {{path}} at {{time}} s",

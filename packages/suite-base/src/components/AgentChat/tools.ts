@@ -7,6 +7,9 @@ import { simpleGetMessagePathDataItems } from "@lichtblick/suite-base/components
 import { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline";
 import { isTypedArray } from "@lichtblick/suite-base/types/isTypedArray";
 
+/** Text for the model, or text with an image (a data URL) for models that can see. */
+export type ToolOutput = string | { text: string; image: string };
+
 /**
  * The agent's tools, free of any model provider: a name, a JSON schema and a function that returns
  * text for the model. Times are seconds since the recording's start.
@@ -20,7 +23,7 @@ export type AgentTool = {
     required?: string[];
     additionalProperties: false;
   };
-  run: (input: Record<string, unknown>, signal: AbortSignal) => Promise<string>;
+  run: (input: Record<string, unknown>, signal: AbortSignal) => Promise<ToolOutput>;
   /**
    * Set on tools that change something: what the user sees and approves before it runs.
    * `everyTime` asks again even after "Allow in this chat".

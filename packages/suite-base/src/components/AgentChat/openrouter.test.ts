@@ -113,6 +113,46 @@ describe("runOpenRouter after Stop", () => {
   });
 });
 
+describe("runOpenRouter with images", () => {
+  it("sends a tool's image as a user message after the round's tool results", async () => {
+    const looker: AgentTool = {
+      ...echo,
+      run: async () => ({ text: "Screenshot", image: "data:x" }),
+    };
+    const requests: { messages: ChatMessage[] }[] = [];
+    const responses = [
+      reply({
+        role: "assistant",
+        content: null,
+        tool_calls: [{ id: "a", type: "function", function: { name: "echo", arguments: "{}" } }],
+      }),
+      reply({ role: "assistant", content: "I see it" }),
+    ];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+      requests.push(JSON.parse(init?.body as string) as { messages: ChatMessage[] });
+      return responses.shift()!;
+    });
+    await runOpenRouter({
+      apiKey: "test",
+      model: "test:free",
+      tools: [looker],
+      history: [{ role: "user", content: "look" }],
+      signal: new AbortController().signal,
+      onHistory: () => {},
+    });
+    expect(requests[1]!.messages.slice(-2)).toEqual([
+      { role: "tool", tool_call_id: "a", content: "Screenshot" },
+      {
+        role: "user",
+        content: [
+          { type: "text", text: "Screenshot" },
+          { type: "image_url", image_url: { url: "data:x" } },
+        ],
+      },
+    ]);
+  });
+});
+
 describe("answeredOnly", () => {
   it("leaves out tool calls a stopped run never finished", () => {
     const call = (id: string): ToolCall => ({

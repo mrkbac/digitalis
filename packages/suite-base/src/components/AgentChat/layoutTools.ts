@@ -29,6 +29,7 @@ import { getPanelIds } from "@lichtblick/suite-base/util/layoutTree";
 import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
 import { getAllPanelIds } from "@lichtblick/suite-base/util/tabLayout";
 
+import { capturePanel } from "./capturePanel";
 import {
   AgentTool,
   capText,
@@ -45,6 +46,8 @@ export type LayoutToolDeps = {
   getPipeline: () => MessagePipelineContext;
   /** Compile errors and warnings of a user script, once the script player has compiled it */
   getScriptDiagnostics: (scriptId: string) => readonly Diagnostic[] | undefined;
+  /** The model takes images: offer screenshots of panels */
+  vision: boolean;
 };
 
 /** How long write_user_script waits for the script to compile before answering */
@@ -428,7 +431,29 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
     },
   };
 
+  const lookAtPanel: AgentTool = {
+    name: "look_at_panel",
+    description:
+      "See a panel as the user does: a screenshot of it, for what data alone doesn't show (a 3D scene, an image, how a plot looks). The user approves each screenshot.",
+    inputSchema: {
+      type: "object",
+      properties: { panel_id: { type: "string" } },
+      required: ["panel_id"],
+      additionalProperties: false,
+    },
+    confirm: (input) => ({
+      summary: `Take a screenshot of ${panelTitle(stringArg(input, "panel_id"))} for the model`,
+      // The browser only asks to share the tab right after a click, so each one needs the card.
+      everyTime: true,
+    }),
+    run: async (input) => {
+      const id = panelArg(input, "panel_id");
+      return { text: `Screenshot of ${panelTitle(id)} (${id})`, image: await capturePanel(id) };
+    },
+  };
+
   return [
+    ...(deps.vision ? [lookAtPanel] : []),
     getLayout,
     getPanelTypes,
     openInPanel,
