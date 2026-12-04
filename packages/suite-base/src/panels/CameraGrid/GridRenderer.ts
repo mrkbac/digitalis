@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { Time, toNanoSec } from "@foxglove/rostime";
+import { Time, fromNanoSec, toNanoSec } from "@foxglove/rostime";
 
 import { VideoPlayer, canonicalVideoCodec, isVideoKeyframe } from "@lichtblick/den/video";
 import Logger from "@lichtblick/log";
@@ -22,6 +22,10 @@ import {
   normalizeRosImage,
 } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/Images/imageNormalizers";
 import { PreparedVideoFrameStatus } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/Images/types";
+import {
+  imageFileName,
+  orientedImageToPng,
+} from "@lichtblick/suite-base/panels/shared/imageExport";
 import { formatTimeRaw } from "@lichtblick/suite-base/util/time";
 import { toError } from "@lichtblick/suite-base/util/toError";
 
@@ -292,6 +296,18 @@ export class GridRenderer {
 
   public isZoomed(topic: string): boolean {
     return this.#view(topic).zoom > 1;
+  }
+
+  /** The tile's current image as a full-resolution PNG in its orientation, without annotations. */
+  public exportImage(topic: string): { png: Promise<Blob>; fileName: string } | undefined {
+    const { bitmap, config, stampNs } = this.#tiles.get(topic) ?? {};
+    if (!bitmap || !config || stampNs == undefined) {
+      return undefined;
+    }
+    return {
+      png: orientedImageToPng(bitmap, config),
+      fileName: imageFileName(topic, fromNanoSec(stampNs)),
+    };
   }
 
   #view(topic: string): Readonly<View> {

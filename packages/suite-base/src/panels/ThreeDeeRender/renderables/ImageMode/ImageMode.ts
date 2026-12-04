@@ -75,7 +75,12 @@ import {
 import { DEFAULT_IMAGE_CONFIG } from "@lichtblick/suite-base/panels/ThreeDeeRender/settingsNodes/imageMode";
 import { t3D } from "@lichtblick/suite-base/panels/ThreeDeeRender/t3D";
 import { makePose, AnyFrameId } from "@lichtblick/suite-base/panels/ThreeDeeRender/transforms";
-import { downloadFiles } from "@lichtblick/suite-base/util/download";
+import {
+  copyPng,
+  downloadPng,
+  imageFileName,
+  orientedImageToPng,
+} from "@lichtblick/suite-base/panels/shared/imageExport";
 import { toError } from "@lichtblick/suite-base/util/toError";
 
 import { ImageModeCamera } from "./ImageModeCamera";
@@ -1112,85 +1117,51 @@ export class ImageMode
     this.updateSettingsTree();
   };
 
-  #getDownloadImageCallback = (): (() => Promise<void>) => {
-    return async () => {
-      if (!this.imageRenderable) {
-        return;
-      }
-      const currentImage = this.imageRenderable.getDecodedImage();
-      if (!currentImage) {
-        return;
-      }
-
-      const { topic, image: imageMessage } = this.imageRenderable.userData;
-      if (!imageMessage) {
-        return;
-      }
-      const settings = this.getImageModeSettings();
-      const { rotation, flipHorizontal, flipVertical } = settings;
-      const stamp = "header" in imageMessage ? imageMessage.header.stamp : imageMessage.timestamp;
-      try {
-        const width =
-          rotation === 90 || rotation === 270 ? currentImage.height : currentImage.width;
-        const height =
-          rotation === 90 || rotation === 270 ? currentImage.width : currentImage.height;
-
-        // re-render the image onto a new canvas to download the original image
-        const canvas = document.createElement("canvas");
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) {
-          throw new Error("Unable to create rendering context for image download");
-        }
-        // Need to transform ImageData to bitmap because ctx.putImageData does not support canvas transformations
-        const bitmap =
-          currentImage instanceof ImageData ? await createImageBitmap(currentImage) : currentImage;
-
-        // Draw the image in the selected orientation so it aligns with the canvas viewport
-        ctx.translate(width / 2, height / 2);
-        ctx.scale(flipHorizontal ? -1 : 1, flipVertical ? -1 : 1);
-        ctx.rotate((rotation / 180) * Math.PI);
-        ctx.translate(-currentImage.width / 2, -currentImage.height / 2);
-        ctx.drawImage(bitmap, 0, 0);
-
-        // read the canvas data as an image (png)
-        const blob = await new Promise<Blob>((resolve, reject) => {
-          canvas.toBlob((result) => {
-            if (result) {
-              resolve(result);
-            } else {
-              reject(new Error(`Failed to create an image from ${width}x${height} canvas`));
-            }
-          }, "image/png");
-        });
-        // name the image the same name as the topic
-        // note: the / characters in the file name will be replaced with _ by the browser
-        // remove any leading / so the image name doesn't start with _
-        const topicName = topic.replace(/^\/+/, "");
-        const fileName = `${topicName}-${stamp.sec}-${stamp.nsec}`;
-        if (this.renderer.testOptions.onDownloadImage) {
-          this.renderer.testOptions.onDownloadImage(blob, fileName);
-        } else {
-          downloadFiles([{ blob, fileName }]);
-        }
-      } catch (error) {
-        log.error(error);
-        if (this.renderer.displayTemporaryError) {
-          this.renderer.displayTemporaryError(String(error));
-        }
-      }
+  /** The shown image as a PNG in the panel's orientation, with its file name. */
+  #exportImage(): { png: Promise<Blob>; fileName: string } | undefined {
+    const image = this.imageRenderable?.getDecodedImage();
+    const { topic, image: imageMessage } = this.imageRenderable?.userData ?? {};
+    if (!image || !imageMessage || topic == undefined) {
+      return undefined;
+    }
+    const stamp = "header" in imageMessage ? imageMessage.header.stamp : imageMessage.timestamp;
+    return {
+      png: orientedImageToPng(image, this.getImageModeSettings()),
+      fileName: imageFileName(topic, stamp),
     };
+  }
+
+  #reportExportError = (error: unknown): void => {
+    log.error(error);
+    this.renderer.displayTemporaryError?.(String(error));
+  };
+
+  #downloadImage = (): void => {
+    const exported = this.#exportImage();
+    if (!exported) {
+      return;
+    }
+    const { onDownloadImage } = this.renderer.testOptions;
+    const done = onDownloadImage
+      ? exported.png.then((blob) => {
+          onDownloadImage(blob, exported.fileName);
+        })
+      : downloadPng(exported.png, exported.fileName);
+    done.catch(this.#reportExportError);
+  };
+
+  #copyImage = (): void => {
+    const exported = this.#exportImage();
+    if (exported) {
+      copyPng(exported.png).catch(this.#reportExportError);
+    }
   };
 
   public override getContextMenuItems(): PanelContextMenuItem[] {
+    const disabled = this.imageRenderable?.getDecodedImage() == undefined;
     return [
-      {
-        type: "item",
-        label: t3D("downloadImage"),
-        onclick: this.#getDownloadImageCallback(),
-        disabled: this.imageRenderable?.getDecodedImage() == undefined,
-      },
+      { type: "item", label: t3D("downloadImage"), onclick: this.#downloadImage, disabled },
+      { type: "item", label: t3D("copyImage"), onclick: this.#copyImage, disabled },
     ];
   }
 
