@@ -64,6 +64,9 @@ async function errorText(response: Response): Promise<string> {
   }
   try {
     const body = (await response.json()) as { error?: { message?: string } };
+    if (body.error?.message?.includes("ZDR") === true) {
+      return 'Your OpenRouter account allows only providers that keep no data, and this model has none. Turn on the "No data retention" filter in the model list, or change it in your OpenRouter privacy settings.';
+    }
     return body.error?.message ?? `OpenRouter answered ${response.status}`;
   } catch {
     return `OpenRouter answered ${response.status}`;
@@ -215,6 +218,8 @@ type RunArgs = {
   model: string;
   /** Whether the model takes images */
   vision: boolean;
+  /** Only providers that keep no prompts */
+  zdrOnly: boolean;
   tools: AgentTool[];
   /** The conversation so far, ending with the user's new message */
   history: ChatMessage[];
@@ -238,6 +243,7 @@ export async function runOpenRouter(args: RunArgs): Promise<string | undefined> 
       headers: { Authorization: `Bearer ${args.apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         model: args.model,
+        ...(args.zdrOnly && { provider: { zdr: true } }),
         messages: [
           { role: "system", content: SYSTEM_PROMPT },
           ...latestImageOnly(answeredOnly(history), { vision: args.vision }),
