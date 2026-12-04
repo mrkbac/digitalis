@@ -5,6 +5,7 @@ import AddCommentOutlinedIcon from "@mui/icons-material/AddCommentOutlined";
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import CheckIcon from "@mui/icons-material/Check";
 import ErrorOutlineOutlinedIcon from "@mui/icons-material/ErrorOutlineOutlined";
+import HistoryIcon from "@mui/icons-material/History";
 import LogoutIcon from "@mui/icons-material/Logout";
 import StopIcon from "@mui/icons-material/Stop";
 import UndoIcon from "@mui/icons-material/Undo";
@@ -35,6 +36,7 @@ import Markdown, { Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { makeStyles } from "tss-react/mui";
 
+import Logger from "@lichtblick/log";
 import {
   MessagePipelineContext,
   useMessagePipeline,
@@ -46,16 +48,22 @@ import { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext/
 import { usePanelCatalog } from "@lichtblick/suite-base/context/PanelCatalogContext";
 import { useUserScriptState } from "@lichtblick/suite-base/context/UserScriptStateContext";
 import { useAppConfigurationValue } from "@lichtblick/suite-base/hooks/useAppConfigurationValue";
+import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
 import { fontMonospace } from "@lichtblick/theme";
 
 import { ApprovalCard, useApprovedTools } from "./Approval";
 import { ModelPicker } from "./ModelPicker";
+import { SavedChats } from "./SavedChats";
+import { chatTitle, saveChat, SavedChat } from "./chatStore";
 import { createLayoutTools } from "./layoutTools";
 import { defaultModel, listToolModels, ModelInfo } from "./models";
 import { AuthError, ChatMessage, getSpendable, login, runOpenRouter, ToolCall } from "./openrouter";
 import { createAgentTools } from "./tools";
 
+const log = Logger.getLogger(__filename);
+
 const selectPlayerId = (ctx: MessagePipelineContext) => ctx.playerState.playerId;
+const selectSourceName = (ctx: MessagePipelineContext) => ctx.playerState.name;
 
 const MODEL_SETTING = "agent.model";
 /** The user's OpenRouter key, kept so a reload stays logged in; logging out deletes it. */
@@ -449,6 +457,10 @@ export default function AgentChat(): ReactElement {
   const components = useMarkdownComponents();
 
   const [history, setHistory] = useState<ChatMessage[]>([]);
+  /** Where this chat is saved; set with its first question */
+  const [chatId, setChatId] = useState<string | undefined>();
+  const [showChats, setShowChats] = useState(false);
+  const sourceName = useMessagePipeline(selectSourceName);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | undefined>();
   const [abort, setAbort] = useState<AbortController | undefined>();
@@ -490,12 +502,39 @@ export default function AgentChat(): ReactElement {
   const playerId = useMessagePipeline(selectPlayerId);
   // Stop a running chat when the sidebar closes or the source changes.
   useEffect(() => () => abort?.abort(), [abort, playerId]);
+  const startChat = useCallback(
+    (chat?: SavedChat) => {
+      setHistory(chat?.messages ?? []);
+      setChatId(chat?.id);
+      setError(undefined);
+      setUndoTo(undefined);
+      forgetChat();
+    },
+    [forgetChat],
+  );
   useEffect(() => {
-    setHistory([]);
-    setError(undefined);
-    setUndoTo(undefined);
-    forgetChat();
-  }, [forgetChat, playerId]);
+    startChat();
+  }, [startChat, playerId]);
+
+  // Every chat is kept, so a new data source or a new chat loses nothing.
+  const sourceRef = useRef(sourceName);
+  useEffect(() => {
+    sourceRef.current = sourceName;
+  }, [sourceName]);
+  useEffect(() => {
+    if (chatId == undefined || history.length === 0) {
+      return;
+    }
+    saveChat({
+      id: chatId,
+      title: chatTitle(history),
+      source: sourceRef.current,
+      updatedAt: Date.now(),
+      messages: history,
+    }).catch((err: unknown) => {
+      log.warn("Could not save the chat", err);
+    });
+  }, [chatId, history]);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -513,6 +552,10 @@ export default function AgentChat(): ReactElement {
       undoToRef.current = undefined;
       setUndoTo(undefined);
       setDraft("");
+      setShowChats(false);
+      if (chatId == undefined) {
+        setChatId(randomUUID());
+      }
       const next: ChatMessage[] = [...history, { role: "user", content: text.trim() }];
       setHistory(next);
       try {
@@ -545,7 +588,7 @@ export default function AgentChat(): ReactElement {
         }
       }
     },
-    [apiKey, history, model, running, setApiKey, tools],
+    [apiKey, chatId, history, model, running, setApiKey, tools],
   );
 
   if (apiKey == undefined) {
@@ -587,15 +630,29 @@ export default function AgentChat(): ReactElement {
             <IconButton
               size="small"
               aria-label={t("newChat")}
-              disabled={running || history.length === 0}
+              disabled={running || (history.length === 0 && !showChats)}
               onClick={() => {
-                setHistory([]);
-                setError(undefined);
-                setUndoTo(undefined);
-                forgetChat();
+                startChat();
+                setShowChats(false);
               }}
             >
               <AddCommentOutlinedIcon fontSize="small" />
+            </IconButton>
+          </span>
+        </Tooltip>
+        <Tooltip title={t("savedChats")}>
+          <span>
+            <IconButton
+              size="small"
+              aria-label={t("savedChats")}
+              aria-pressed={showChats}
+              color={showChats ? "primary" : "default"}
+              disabled={running}
+              onClick={() => {
+                setShowChats(!showChats);
+              }}
+            >
+              <HistoryIcon fontSize="small" />
             </IconButton>
           </span>
         </Tooltip>
@@ -614,73 +671,85 @@ export default function AgentChat(): ReactElement {
           </span>
         </Tooltip>
       </Stack>
-      <Stack ref={scrollRef} className={classes.messages} gap={1.5}>
-        {history.length === 0 && (
-          <Stack gap={1}>
-            <Typography variant="body2" color="text.secondary">
-              {t("empty")}
-            </Typography>
-            {suggestions.map((suggestion) => (
-              <Chip
-                key={suggestion}
-                label={suggestion}
-                variant="outlined"
-                size="small"
-                className={classes.chip}
-                onClick={() => void send(suggestion)}
-              />
-            ))}
-          </Stack>
-        )}
-        <ChatHistory history={history} components={components} />
-        {pending && <ApprovalCard pending={pending} />}
-        {running && !pending && (
-          <div className={classes.step} role="status">
-            <CircularProgress size={12} color="inherit" className={classes.stepIcon} />
-            <span>{t("thinking")}</span>
-          </div>
-        )}
-        {!running && canUndo && (
-          <Button
-            size="small"
-            color="inherit"
-            startIcon={<UndoIcon fontSize="small" />}
-            className={classes.undo}
-            onClick={() => {
-              const step = layoutActions
-                .getLayoutHistory()
-                .entries.findIndex((entry) => entry.data === undoTo);
-              if (step >= 0) {
-                layoutActions.goToLayoutHistory(step);
-              }
-              setUndoTo(undefined);
+      {showChats ? (
+        <Stack className={classes.messages}>
+          <SavedChats
+            currentId={chatId}
+            onOpen={(chat) => {
+              startChat(chat);
+              setShowChats(false);
             }}
-          >
-            {t("undoChanges")}
-          </Button>
-        )}
-        {error != undefined && (
-          <Alert
-            severity="warning"
-            variant="outlined"
-            action={
-              models.length === 0 && (
-                <Button
-                  color="inherit"
+          />
+        </Stack>
+      ) : (
+        <Stack ref={scrollRef} className={classes.messages} gap={1.5}>
+          {history.length === 0 && (
+            <Stack gap={1}>
+              <Typography variant="body2" color="text.secondary">
+                {t("empty")}
+              </Typography>
+              {suggestions.map((suggestion) => (
+                <Chip
+                  key={suggestion}
+                  label={suggestion}
+                  variant="outlined"
                   size="small"
-                  onClick={() => {
-                    setModelLoads((count) => count + 1);
-                  }}
-                >
-                  {t("retry")}
-                </Button>
-              )
-            }
-          >
-            {error}
-          </Alert>
-        )}
-      </Stack>
+                  className={classes.chip}
+                  onClick={() => void send(suggestion)}
+                />
+              ))}
+            </Stack>
+          )}
+          <ChatHistory history={history} components={components} />
+          {pending && <ApprovalCard pending={pending} />}
+          {running && !pending && (
+            <div className={classes.step} role="status">
+              <CircularProgress size={12} color="inherit" className={classes.stepIcon} />
+              <span>{t("thinking")}</span>
+            </div>
+          )}
+          {!running && canUndo && (
+            <Button
+              size="small"
+              color="inherit"
+              startIcon={<UndoIcon fontSize="small" />}
+              className={classes.undo}
+              onClick={() => {
+                const step = layoutActions
+                  .getLayoutHistory()
+                  .entries.findIndex((entry) => entry.data === undoTo);
+                if (step >= 0) {
+                  layoutActions.goToLayoutHistory(step);
+                }
+                setUndoTo(undefined);
+              }}
+            >
+              {t("undoChanges")}
+            </Button>
+          )}
+          {error != undefined && (
+            <Alert
+              severity="warning"
+              variant="outlined"
+              action={
+                models.length === 0 && (
+                  <Button
+                    color="inherit"
+                    size="small"
+                    onClick={() => {
+                      setModelLoads((count) => count + 1);
+                    }}
+                  >
+                    {t("retry")}
+                  </Button>
+                )
+              }
+            >
+              {error}
+            </Alert>
+          )}
+        </Stack>
+      )}
       <div className={classes.footer}>
         <TextField
           fullWidth
