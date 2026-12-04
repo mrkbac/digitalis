@@ -51,7 +51,8 @@ export default function SettingsTreeEditor({
     () => (selectedPanelIds.length === 1 ? selectedPanelIds[0] : undefined),
     [selectedPanelIds],
   );
-  const filterKey = selectedPanelId ?? variant;
+  // The log editor shows in the same sidebar as a selected panel; keep its filter separate.
+  const filterKey = variant === "log" ? variant : (selectedPanelId ?? variant);
   const [filterText, setFilterTextState] = useState(() => filterTextByPanel.get(filterKey) ?? "");
   const setFilterText = useCallback(
     (text: string) => {
