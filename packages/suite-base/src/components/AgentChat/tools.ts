@@ -21,6 +21,8 @@ export type AgentTool = {
     additionalProperties: false;
   };
   run: (input: Record<string, unknown>, signal: AbortSignal) => Promise<string>;
+  /** Set on tools that change something: what the user sees and approves before it runs. */
+  confirm?: (input: Record<string, unknown>) => { summary: string; detail?: string };
 };
 
 /** Most text one tool result may hand the model; more is cut with a note. */
@@ -70,7 +72,7 @@ export function compact(value: unknown, depth = 0): unknown {
   );
 }
 
-function capText(text: string): string {
+export function capText(text: string): string {
   return text.length > MAX_RESULT_CHARS
     ? `${text.slice(0, MAX_RESULT_CHARS)}\n…(cut at ${MAX_RESULT_CHARS} of ${text.length} chars: narrow the time range or the message path)`
     : text;
@@ -89,7 +91,7 @@ function numberArg(input: Record<string, unknown>, key: string): number | undefi
   return value;
 }
 
-function stringArg(input: Record<string, unknown>, key: string): string {
+export function stringArg(input: Record<string, unknown>, key: string): string {
   const value = input[key];
   if (typeof value !== "string" || value.length === 0) {
     throw new Error(`${key} must be a non-empty string`);

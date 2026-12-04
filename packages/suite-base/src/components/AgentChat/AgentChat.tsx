@@ -7,6 +7,7 @@ import CheckIcon from "@mui/icons-material/Check";
 import ErrorOutlineOutlinedIcon from "@mui/icons-material/ErrorOutlineOutlined";
 import LogoutIcon from "@mui/icons-material/Logout";
 import StopIcon from "@mui/icons-material/Stop";
+import UndoIcon from "@mui/icons-material/Undo";
 import {
   Alert,
   Button,
@@ -32,10 +33,16 @@ import {
   useMessagePipelineGetter,
 } from "@lichtblick/suite-base/components/MessagePipeline";
 import Stack from "@lichtblick/suite-base/components/Stack";
+import { useCurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
+import { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
+import { usePanelCatalog } from "@lichtblick/suite-base/context/PanelCatalogContext";
+import { useUserScriptState } from "@lichtblick/suite-base/context/UserScriptStateContext";
 import { useAppConfigurationValue } from "@lichtblick/suite-base/hooks/useAppConfigurationValue";
 import { fontMonospace } from "@lichtblick/theme";
 
+import { ApprovalCard, useApprovedTools } from "./Approval";
 import { ModelPicker } from "./ModelPicker";
+import { createLayoutTools } from "./layoutTools";
 import { defaultModel, listToolModels, ModelInfo } from "./models";
 import { AuthError, ChatMessage, getSpendable, login, runOpenRouter, ToolCall } from "./openrouter";
 import { createAgentTools } from "./tools";
@@ -111,6 +118,7 @@ const useStyles = makeStyles()((theme) => ({
     fontSize: theme.typography.caption.fontSize,
     "& > span": { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
   },
+  undo: { alignSelf: "flex-start" },
   stepIcon: { fontSize: 14, flex: "none" },
   footer: { padding: theme.spacing(1), borderTop: `1px solid ${theme.palette.divider}` },
   seekLink: { verticalAlign: "baseline" },
@@ -266,6 +274,24 @@ function describeCall(call: ToolCall, t: TFunction<"agentChat">): string {
       return t("stepSeek", { time });
     case "set_playing":
       return args.playing === true ? t("stepPlay") : t("stepPause");
+    case "get_layout":
+      return t("stepLayout");
+    case "get_panel_types":
+      return t("stepPanelTypes");
+    case "open_in_panel":
+      return t("stepOpenIn", { paths: Array.isArray(args.paths) ? args.paths.join(", ") : "?" });
+    case "add_panel":
+      return t("stepAddPanel", { type: text("panel_type") });
+    case "update_panel_config":
+      return t("stepUpdatePanel", { panel: text("panel_id") });
+    case "close_panel":
+      return t("stepClosePanel", { panel: text("panel_id") });
+    case "arrange_layout":
+      return t("stepArrange");
+    case "set_variables":
+      return t("stepVariables");
+    case "write_user_script":
+      return t("stepScript", { name: text("name") });
     default:
       return call.function.name;
   }
@@ -370,7 +396,40 @@ export default function AgentChat(): ReactElement {
     models.find((candidate) => candidate.id === savedModel && (candidate.free || canPay)) ??
     defaultModel(models);
   const getPipeline = useMessagePipelineGetter();
-  const tools = useMemo(() => createAgentTools(getPipeline), [getPipeline]);
+  const layoutActions = useCurrentLayoutActions();
+  const panelCatalog = usePanelCatalog();
+  const scriptStates = useUserScriptState((store) => store.state.scriptStates);
+  const scriptStatesRef = useRef(scriptStates);
+  useEffect(() => {
+    scriptStatesRef.current = scriptStates;
+  }, [scriptStates]);
+  const allTools = useMemo(
+    () => [
+      ...createAgentTools(getPipeline),
+      ...createLayoutTools({
+        actions: layoutActions,
+        panelCatalog,
+        getPipeline,
+        getScriptDiagnostics: (id) => scriptStatesRef.current[id]?.diagnostics,
+      }),
+    ],
+    [getPipeline, layoutActions, panelCatalog],
+  );
+  // The layout before the agent's first change in the latest answer, to undo it all. Kept as data,
+  // not a step number: the history drops its oldest steps, which shifts the numbers.
+  const [undoTo, setUndoTo] = useState<LayoutData | undefined>();
+  const undoToRef = useRef<LayoutData | undefined>(undefined);
+  const onApproved = useCallback(() => {
+    if (undoToRef.current == undefined) {
+      undoToRef.current = layoutActions.getCurrentLayoutState().selectedLayout?.data;
+      setUndoTo(undoToRef.current);
+    }
+  }, [layoutActions]);
+  const undoStep =
+    undoTo == undefined
+      ? -1
+      : layoutActions.getLayoutHistory().entries.findIndex((entry) => entry.data === undoTo);
+  const { tools, pending, forgetChat } = useApprovedTools(allTools, onApproved);
   const components = useMarkdownComponents();
 
   const [history, setHistory] = useState<ChatMessage[]>([]);
@@ -433,6 +492,8 @@ export default function AgentChat(): ReactElement {
       const controller = new AbortController();
       setAbort(controller);
       setError(undefined);
+      undoToRef.current = undefined;
+      setUndoTo(undefined);
       setDraft("");
       const next: ChatMessage[] = [...history, { role: "user", content: text.trim() }];
       setHistory(next);
@@ -510,6 +571,8 @@ export default function AgentChat(): ReactElement {
               onClick={() => {
                 setHistory([]);
                 setError(undefined);
+                setUndoTo(undefined);
+                forgetChat();
               }}
             >
               <AddCommentOutlinedIcon fontSize="small" />
@@ -550,11 +613,26 @@ export default function AgentChat(): ReactElement {
           </Stack>
         )}
         <ChatHistory history={history} components={components} />
-        {running && (
+        {pending && <ApprovalCard pending={pending} />}
+        {running && !pending && (
           <div className={classes.step} role="status">
             <CircularProgress size={12} color="inherit" className={classes.stepIcon} />
             <span>{t("thinking")}</span>
           </div>
+        )}
+        {!running && undoStep >= 0 && (
+          <Button
+            size="small"
+            color="inherit"
+            startIcon={<UndoIcon fontSize="small" />}
+            className={classes.undo}
+            onClick={() => {
+              layoutActions.goToLayoutHistory(undoStep);
+              setUndoTo(undefined);
+            }}
+          >
+            {t("undoChanges")}
+          </Button>
         )}
         {error != undefined && (
           <Alert

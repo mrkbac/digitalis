@@ -72,6 +72,25 @@ async function approve(layoutId: string, scripts: string): Promise<void> {
   }
 }
 
+/**
+ * Trust scripts the user approved in another way (the agent's approval prompt), so they run
+ * without the dialog. Only when the layout's scripts were trusted before (or there were none):
+ * approving one new script must not also approve imported scripts the user never saw.
+ * Call it before the scripts change. Returns whether the new scripts are trusted.
+ */
+export async function trustApprovedScriptEdit(
+  layoutId: string,
+  before: UserScripts,
+  after: UserScripts,
+): Promise<boolean> {
+  const trusted =
+    Object.keys(before).length === 0 || (await isApproved(layoutId, canonical(before)));
+  if (trusted) {
+    await approve(layoutId, canonical(after));
+  }
+  return trusted;
+}
+
 type Decision = { layoutId: string; scripts: string };
 
 /**

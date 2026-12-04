@@ -1,0 +1,456 @@
+// SPDX-License-Identifier: MPL-2.0
+
+import { parseMessagePath } from "@lichtblick/message-path";
+import { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline";
+import { DraggedMessagePath } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
+import {
+  getDefaultPanelType,
+  getOpenInPanels,
+  loadOpenInSchemas,
+} from "@lichtblick/suite-base/components/TopicList/useOpenMessagePathsInPanel";
+import { trustApprovedScriptEdit } from "@lichtblick/suite-base/components/useTrustedUserScripts";
+import { CurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
+import { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
+import { PanelCatalog } from "@lichtblick/suite-base/context/PanelCatalogContext";
+import { Diagnostic } from "@lichtblick/suite-base/players/UserScriptPlayer/types";
+import {
+  dropOnFirstAcceptingPanel,
+  queuePanelDrop,
+} from "@lichtblick/suite-base/services/messagePathDragging/panelDropRegistry";
+import { LayoutDropPosition, LayoutNode } from "@lichtblick/suite-base/types/layouts";
+import { PanelConfig } from "@lichtblick/suite-base/types/panels";
+import { DEFAULT_STUDIO_SCRIPT_PREFIX } from "@lichtblick/suite-base/util/constants";
+import {
+  getPanelIdForType,
+  getPanelTypeFromId,
+  PANEL_TITLE_CONFIG_KEY,
+} from "@lichtblick/suite-base/util/layout";
+import { getPanelIds } from "@lichtblick/suite-base/util/layoutTree";
+import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
+import { getAllPanelIds } from "@lichtblick/suite-base/util/tabLayout";
+
+import { AgentTool, capText, compact, stringArg } from "./tools";
+
+export type LayoutToolDeps = {
+  actions: CurrentLayoutActions;
+  panelCatalog: PanelCatalog;
+  getPipeline: () => MessagePipelineContext;
+  /** Compile errors and warnings of a user script, once the script player has compiled it */
+  getScriptDiagnostics: (scriptId: string) => readonly Diagnostic[] | undefined;
+};
+
+/** How long write_user_script waits for the script to compile before answering */
+const COMPILE_WAIT_MS = 5_000;
+
+const POSITIONS: LayoutDropPosition[] = ["left", "right", "top", "bottom", "center"];
+const positionSchema = {
+  type: "string",
+  enum: POSITIONS,
+  description:
+    'Where the new panel goes, relative to next_to (or the whole layout). "center" adds it as a tab.',
+};
+
+function stringList(input: Record<string, unknown>, key: string): string[] {
+  const value = input[key];
+  if (
+    !Array.isArray(value) ||
+    value.length === 0 ||
+    !value.every((item) => typeof item === "string")
+  ) {
+    throw new Error(`${key} must be a non-empty list of strings`);
+  }
+  return value;
+}
+
+function optionalString(input: Record<string, unknown>, key: string): string | undefined {
+  return input[key] == undefined ? undefined : stringArg(input, key);
+}
+
+function objectArg(input: Record<string, unknown>, key: string): Record<string, unknown> {
+  const value = input[key];
+  if (value == undefined || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error(`${key} must be an object`);
+  }
+  return value as Record<string, unknown>;
+}
+
+function isLayoutNode(value: unknown): value is LayoutNode {
+  if (value == undefined || typeof value !== "object") {
+    return false;
+  }
+  const node = value as Record<string, unknown>;
+  if (Array.isArray(node.panels)) {
+    return node.panels.length > 0 && node.panels.every((id) => typeof id === "string");
+  }
+  return (
+    (node.direction === "row" || node.direction === "column") &&
+    Array.isArray(node.children) &&
+    node.children.length > 0 &&
+    node.children.every(isLayoutNode)
+  );
+}
+
+/** Edit the open layout and its user scripts. Every edit is a step in the layout's undo history. */
+export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
+  const { actions, panelCatalog } = deps;
+
+  const layoutData = (): LayoutData => {
+    const data = actions.getCurrentLayoutState().selectedLayout?.data;
+    if (!data) {
+      throw new Error("No layout is open");
+    }
+    return data;
+  };
+  const panelTitle = (id: string, data = layoutData()): string => {
+    const custom = data.configById[id]?.[PANEL_TITLE_CONFIG_KEY];
+    const type = getPanelTypeFromId(id);
+    return typeof custom === "string" && custom !== ""
+      ? custom
+      : (panelCatalog.getPanelByType(type)?.title ?? type);
+  };
+  const panelArg = (input: Record<string, unknown>, key: string): string => {
+    const id = stringArg(input, key);
+    if (!getAllPanelIds(layoutData()).includes(id)) {
+      throw new Error(`No panel ${id} in the layout. get_layout lists the panel ids.`);
+    }
+    return id;
+  };
+  const placement = (input: Record<string, unknown>) => {
+    const position = optionalString(input, "position") as LayoutDropPosition | undefined;
+    if (position != undefined && !POSITIONS.includes(position)) {
+      throw new Error(`position must be one of ${POSITIONS.join(", ")}`);
+    }
+    const nextTo = input.next_to == undefined ? undefined : panelArg(input, "next_to");
+    return { position: position ?? "right", targetPanelId: nextTo };
+  };
+  const typeArg = (input: Record<string, unknown>): string => {
+    const type = stringArg(input, "panel_type");
+    const panel = panelCatalog.getPanelByType(type);
+    if (!panel || panel.hidden === true) {
+      throw new Error(`Unknown panel type ${type}. get_panel_types lists them.`);
+    }
+    return type;
+  };
+  const draggedPaths = (paths: readonly string[]): DraggedMessagePath[] => {
+    const topics = deps.getPipeline().sortedTopics;
+    return paths.map((path) => {
+      const parsed = parseMessagePath(path);
+      const topic = topics.find((candidate) => candidate.name === parsed?.topicName);
+      if (!parsed || !topic) {
+        throw new Error(`${path} is not a message path on a topic of this recording`);
+      }
+      const isTopic = parsed.messagePath.length === 0;
+      return {
+        path,
+        rootSchemaName: topic.schemaName,
+        isTopic,
+        isLeaf: !isTopic,
+        topicName: topic.name,
+      };
+    });
+  };
+  const typeTitle = (type: string | undefined) =>
+    type == undefined ? "panel" : (panelCatalog.getPanelByType(type)?.title ?? type);
+
+  const getLayout: AgentTool = {
+    name: "get_layout",
+    description:
+      "The open layout: its tree of panel ids, each panel's type, title and config, the global variables and the user scripts. Read it before changing the layout.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    run: async () => {
+      const data = layoutData();
+      const scripts = Object.entries(data.userNodes ?? {}).map(([id, script]) => ({
+        id,
+        name: script.name,
+      }));
+      return capText(
+        JSON.stringify({
+          layout: data.layout,
+          panels: getAllPanelIds(data).map((id) => ({
+            id,
+            type: getPanelTypeFromId(id),
+            title: panelTitle(id, data),
+            config: compact(data.configById[id] ?? {}),
+          })),
+          globalVariables: compact(data.globalVariables),
+          userScripts: scripts,
+        }) ?? "",
+      );
+    },
+  };
+
+  const getPanelTypes: AgentTool = {
+    name: "get_panel_types",
+    description:
+      "The panel types that can be added, with what each shows and which message paths it accepts.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    run: async () =>
+      panelCatalog
+        .getPanels()
+        .filter((panel) => panel.hidden !== true)
+        .map((panel) => {
+          const kind = panel.openIn?.kind;
+          const what = kind === "path" ? "any message path" : `${kind}s`;
+          const several = panel.openIn?.multiple === true ? ", several at once" : "";
+          const accepts = kind == undefined ? "" : ` Accepts ${what}${several}.`;
+          return `${panel.type}: ${panel.title}. ${panel.description ?? ""}${accepts}`;
+        })
+        .join("\n"),
+  };
+
+  const openInPanel: AgentTool = {
+    name: "open_in_panel",
+    description:
+      "Show topics or fields in a panel, the way dropping them on a panel does: the best way to plot a field or view a topic, because the panel sets itself up. Without panel_id it opens a new panel (of panel_type, else the best type for the paths).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        paths: {
+          type: "array",
+          items: { type: "string" },
+          description: 'Topics or message paths, e.g. ["/odom.twist.twist.linear.x"]',
+        },
+        panel_id: { type: "string", description: "An existing panel to add the paths to" },
+        panel_type: { type: "string", description: "Type of the new panel, e.g. Plot" },
+        next_to: { type: "string", description: "Panel id to place the new panel next to" },
+        position: positionSchema,
+      },
+      required: ["paths"],
+      additionalProperties: false,
+    },
+    confirm: (input) => {
+      const paths = stringList(input, "paths").join(", ");
+      const target = optionalString(input, "panel_id");
+      return {
+        summary:
+          target != undefined
+            ? `Show ${paths} in ${panelTitle(target)}`
+            : `Open ${paths} in a new ${typeTitle(optionalString(input, "panel_type"))}`,
+      };
+    },
+    run: async (input) => {
+      const paths = draggedPaths(stringList(input, "paths"));
+      if (input.panel_id != undefined) {
+        const id = panelArg(input, "panel_id");
+        if (dropOnFirstAcceptingPanel([id], paths) == undefined) {
+          throw new Error(`${panelTitle(id)} can't show these paths`);
+        }
+        return `Added them to ${id}.`;
+      }
+      const panels = panelCatalog.getPanels();
+      const type =
+        input.panel_type != undefined
+          ? typeArg(input)
+          : getDefaultPanelType(getOpenInPanels(panels, await loadOpenInSchemas(panels), paths));
+      const openIn = panelCatalog.getPanelByType(type)?.openIn;
+      const shown = openIn?.multiple === true ? paths : paths.slice(0, 1);
+      const id = getPanelIdForType(type);
+      if (openIn?.config) {
+        actions.addPanel({
+          id,
+          config: openIn.config(shown.map((p) => p.topicName)),
+          ...placement(input),
+        });
+      } else {
+        actions.addPanel({ id, ...placement(input) });
+        queuePanelDrop(id, shown);
+      }
+      const left = paths.length - shown.length;
+      const note = left > 0 ? ` It shows one path at a time; ${left} not added.` : "";
+      return `Opened a ${typeTitle(type)} panel ${id}.${note}`;
+    },
+  };
+
+  const addPanel: AgentTool = {
+    name: "add_panel",
+    description:
+      "Add a panel of a type, optionally with config. Its full config, defaults filled in, shows in get_layout once it has loaded; change it with update_panel_config. To show data prefer open_in_panel.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        panel_type: { type: "string" },
+        config: { type: "object", description: "Initial config, merged over the defaults" },
+        next_to: { type: "string", description: "Panel id to place it next to" },
+        position: positionSchema,
+      },
+      required: ["panel_type"],
+      additionalProperties: false,
+    },
+    confirm: (input) => ({
+      summary: `Add a ${typeTitle(stringArg(input, "panel_type"))} panel`,
+      detail: input.config == undefined ? undefined : JSON.stringify(input.config, undefined, 2),
+    }),
+    run: async (input) => {
+      const type = typeArg(input);
+      const id = getPanelIdForType(type);
+      const config =
+        input.config == undefined ? undefined : (objectArg(input, "config") as PanelConfig);
+      actions.addPanel({ id, config, ...placement(input) });
+      return `Added ${id}.`;
+    },
+  };
+
+  const updatePanelConfig: AgentTool = {
+    name: "update_panel_config",
+    description: `Change a panel's config: the given keys replace the panel's top-level keys (read the config with get_layout first and send whole values). Set "${PANEL_TITLE_CONFIG_KEY}" to rename the panel.`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        panel_id: { type: "string" },
+        config: { type: "object" },
+      },
+      required: ["panel_id", "config"],
+      additionalProperties: false,
+    },
+    confirm: (input) => ({
+      summary: `Change the settings of ${panelTitle(stringArg(input, "panel_id"))}`,
+      detail: JSON.stringify(input.config, undefined, 2),
+    }),
+    run: async (input) => {
+      const id = panelArg(input, "panel_id");
+      const config = objectArg(input, "config") as PanelConfig;
+      actions.savePanelConfigs({ configs: [{ id, config }] });
+      return `Updated ${id}.`;
+    },
+  };
+
+  const closePanel: AgentTool = {
+    name: "close_panel",
+    description: "Close a panel.",
+    inputSchema: {
+      type: "object",
+      properties: { panel_id: { type: "string" } },
+      required: ["panel_id"],
+      additionalProperties: false,
+    },
+    confirm: (input) => ({ summary: `Close ${panelTitle(stringArg(input, "panel_id"))}` }),
+    run: async (input) => {
+      const id = panelArg(input, "panel_id");
+      actions.closePanel({ id });
+      return `Closed ${id}.`;
+    },
+  };
+
+  const arrangeLayout: AgentTool = {
+    name: "arrange_layout",
+    description:
+      'Rearrange the panels: a new tree with exactly the panel ids of the current top-level tree (from get_layout). A node is {"panels": [ids], "active"?: id} (tabs) or {"direction": "row"|"column", "children": [nodes], "sizes"?: [percent]}.',
+    inputSchema: {
+      type: "object",
+      properties: { layout: { type: "object" } },
+      required: ["layout"],
+      additionalProperties: false,
+    },
+    confirm: (input) => ({
+      summary: "Rearrange the panels",
+      detail: JSON.stringify(input.layout, undefined, 2),
+    }),
+    run: async (input) => {
+      const layout = input.layout;
+      if (!isLayoutNode(layout)) {
+        throw new Error("layout is not a valid tree of panels, rows and columns");
+      }
+      const before = getPanelIds(layoutData().layout).sort();
+      const after = getPanelIds(layout).sort();
+      if (JSON.stringify(before) !== JSON.stringify(after)) {
+        throw new Error(
+          `The tree must hold exactly these panels: ${before.join(", ")}. Add and close panels with their own tools.`,
+        );
+      }
+      actions.changePanelLayout({ layout });
+      return "Rearranged.";
+    },
+  };
+
+  const setVariables: AgentTool = {
+    name: "set_variables",
+    description:
+      "Set global variables, which panels and message paths can use as $name. Other variables stay.",
+    inputSchema: {
+      type: "object",
+      properties: { variables: { type: "object" } },
+      required: ["variables"],
+      additionalProperties: false,
+    },
+    confirm: (input) => ({
+      summary: "Set global variables",
+      detail: JSON.stringify(input.variables, undefined, 2),
+    }),
+    run: async (input) => {
+      actions.setGlobalVariables(objectArg(input, "variables") as LayoutData["globalVariables"]);
+      return "Set.";
+    },
+  };
+
+  const writeUserScript: AgentTool = {
+    name: "write_user_script",
+    description: `Create or replace a user script: TypeScript that turns messages of input topics into a new topic, computed live in the app. Format:
+import { Input } from "./types";
+export const inputs = ["/input_topic"];
+export const output = "${DEFAULT_STUDIO_SCRIPT_PREFIX}my_topic";
+type Out = { value: number };
+export default function script(event: Input<"/input_topic">): Out | undefined {
+  return { value: event.message.some_field }; // undefined publishes nothing
+}
+The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compile errors to fix, if any. Then show the output with open_in_panel.`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: { type: "string", description: "Short name shown in the script editor" },
+        source_code: { type: "string" },
+        script_id: { type: "string", description: "Id of a script to replace (get_layout)" },
+      },
+      required: ["name", "source_code"],
+      additionalProperties: false,
+    },
+    confirm: (input) => ({
+      summary: `${input.script_id == undefined ? "Create" : "Replace"} the user script "${stringArg(input, "name")}"`,
+      detail: stringArg(input, "source_code"),
+    }),
+    run: async (input, signal) => {
+      const name = stringArg(input, "name");
+      const sourceCode = stringArg(input, "source_code");
+      const id = optionalString(input, "script_id") ?? randomUUID();
+      const layout = actions.getCurrentLayoutState().selectedLayout;
+      const scripts = layout?.data?.userNodes ?? {};
+      // The user approved this code in the agent's prompt, so it needn't ask again.
+      const trusted =
+        layout != undefined &&
+        (await trustApprovedScriptEdit(layout.id, scripts, {
+          ...scripts,
+          [id]: { name, sourceCode },
+        }));
+      const before = deps.getScriptDiagnostics(id);
+      actions.setUserScripts({ [id]: { name, sourceCode } });
+      if (!trusted) {
+        return `Saved script ${id}. The layout has scripts the user hasn't allowed yet, so the app asks them whether to run scripts; it runs once they allow it.`;
+      }
+      // Compiling happens in the script player's worker; its diagnostics arrive in the store.
+      const deadline = Date.now() + COMPILE_WAIT_MS;
+      while (deps.getScriptDiagnostics(id) === before && Date.now() < deadline && !signal.aborted) {
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      }
+      const diagnostics = deps.getScriptDiagnostics(id);
+      if (diagnostics == undefined || diagnostics === before) {
+        return `Saved script ${id}. It compiles when data flows; check its output topic.`;
+      }
+      if (diagnostics.length === 0) {
+        return `Saved script ${id}; it compiled without errors.`;
+      }
+      const lines = diagnostics.map((d) => `line ${d.startLineNumber ?? "?"}: ${d.message}`);
+      return `Saved script ${id}, but it has problems:\n${lines.join("\n")}`;
+    },
+  };
+
+  return [
+    getLayout,
+    getPanelTypes,
+    openInPanel,
+    addPanel,
+    updatePanelConfig,
+    closePanel,
+    arrangeLayout,
+    setVariables,
+    writeUserScript,
+  ];
+}

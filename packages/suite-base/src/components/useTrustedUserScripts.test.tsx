@@ -13,7 +13,7 @@ import { ILayoutManager } from "@lichtblick/suite-base/services/ILayoutManager";
 import { Layout, LayoutPermission } from "@lichtblick/suite-base/services/ILayoutStorage";
 import { UserScripts } from "@lichtblick/suite-base/types/panels";
 
-import { useTrustedUserScripts } from "./useTrustedUserScripts";
+import { trustApprovedScriptEdit, useTrustedUserScripts } from "./useTrustedUserScripts";
 
 const scripts: UserScripts = { a: { name: "Speed", sourceCode: "export default () => 1;" } };
 const changed: UserScripts = { a: { name: "Speed", sourceCode: "export default () => 2;" } };
@@ -125,5 +125,19 @@ describe("useTrustedUserScripts", () => {
     await userEvent.click(screen.getByRole("button", { name: "Don’t run" }));
     expect(hook.result.current.prompt).toBeUndefined();
     expect(hook.result.current.scripts).toEqual({});
+  });
+});
+
+describe("trustApprovedScriptEdit", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("trusts an approved edit only when the scripts before were trusted", async () => {
+    // Untrusted imported scripts stay untrusted, even with an approved script added.
+    await expect(trustApprovedScriptEdit("layout-1", scripts, changed)).resolves.toBe(false);
+    // A layout without scripts gets the approved one, and later approved edits build on it.
+    await expect(trustApprovedScriptEdit("layout-1", {}, scripts)).resolves.toBe(true);
+    await expect(trustApprovedScriptEdit("layout-1", scripts, changed)).resolves.toBe(true);
   });
 });

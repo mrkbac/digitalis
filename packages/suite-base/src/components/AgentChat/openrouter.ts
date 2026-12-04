@@ -30,6 +30,7 @@ const SYSTEM_PROMPT = `You are the assistant inside a robotics data visualizatio
 - Read only what you need: a field path such as "/odom.twist.twist.linear.x" instead of whole messages, and a narrow time range once you know where to look. get_messages reports min/max/mean over every message in the range, so a whole-recording question usually takes one call.
 - For gaps, dropouts, stalls or rates use get_topic_timing: it measures the time between messages. Never claim intervals or periodicity you did not measure.
 - Times are seconds since the recording's start. Whenever you mention a moment in the recording, including in lists and tables, write it as a markdown link "[12.3 s](#t=12.3)": the user can click it to jump there.
+- You can also change the layout and write user scripts when the user asks for it, never on your own. Read get_layout first. To show data use open_in_panel, which sets the panel up; write a user script only for values no message path gives, then show its output topic. The user approves each change and can undo it, so don't ask for permission in text.
 - Base every claim on data you read. Say so when the data can't answer the question.
 - Be brief: lead with the answer in a sentence or two, then at most a short list or small table. No closing offers of further help, and never name your tools.`;
 
@@ -231,33 +232,32 @@ export async function runOpenRouter(args: RunArgs): Promise<string | undefined> 
       return choice.finish_reason === "length" ? "The answer hit the length limit." : undefined;
     }
 
-    const results = await Promise.all(
-      toolCalls.map(async (call): Promise<ChatMessage> => {
-        const tool = tools.find((candidate) => candidate.name === call.function.name);
-        try {
-          if (!tool) {
-            throw new Error(`Unknown tool ${call.function.name}`);
-          }
-          // Models send arguments as a JSON string, and free ones get it wrong now and then.
-          const input = JSON.parse(call.function.arguments || "{}") as unknown;
-          if (input == undefined || typeof input !== "object" || Array.isArray(input)) {
-            throw new Error("Tool arguments must be a JSON object");
-          }
-          const content = await tool.run(input as Record<string, unknown>, signal);
-          return { role: "tool", tool_call_id: call.id, content };
-        } catch (err) {
-          const message = err instanceof Error ? err.message : String(err);
-          return { role: "tool", tool_call_id: call.id, content: `Error: ${message}` };
+    // One at a time, in order: changes build on each other and each may wait for the user's approval.
+    for (const call of toolCalls) {
+      const tool = tools.find((candidate) => candidate.name === call.function.name);
+      let content: string;
+      try {
+        if (!tool) {
+          throw new Error(`Unknown tool ${call.function.name}`);
         }
-      }),
-    );
-    // Stop can come while the tools run; TypeScript keeps the narrowing from before the await.
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-    if (signal.aborted) {
-      return "Stopped.";
+        // Models send arguments as a JSON string, and free ones get it wrong now and then.
+        const input = JSON.parse(call.function.arguments || "{}") as unknown;
+        if (input == undefined || typeof input !== "object" || Array.isArray(input)) {
+          throw new Error("Tool arguments must be a JSON object");
+        }
+        content = await tool.run(input as Record<string, unknown>, signal);
+      } catch (err) {
+        content = `Error: ${err instanceof Error ? err.message : String(err)}`;
+      }
+      // Stop can come while a tool runs or waits for approval: run no further tools and write
+      // nothing back. TypeScript keeps the narrowing from before the await.
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+      if (signal.aborted) {
+        return "Stopped.";
+      }
+      history = [...history, { role: "tool", tool_call_id: call.id, content }];
+      args.onHistory(history);
     }
-    history = [...history, ...results];
-    args.onHistory(history);
   }
   return `Stopped after ${MAX_ROUNDS} tool rounds without an answer.`;
 }
