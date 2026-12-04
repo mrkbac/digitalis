@@ -339,7 +339,8 @@ describe("usage", () => {
       },
     });
     expect(bodies[0]).toMatchObject({ usage: { include: true } });
-    expect(total).toEqual({ tokens: 2170, cachedTokens: 1000, cost: 0.0025 });
+    // The context is the latest request's size, not a sum.
+    expect(total).toEqual({ tokens: 2170, cachedTokens: 1000, cost: 0.0025, contextTokens: 1120 });
   });
 
   it("has no cost when the server reports none", () => {
@@ -412,6 +413,21 @@ describe("latestImageOnly", () => {
         ],
       },
     ]);
+  });
+
+  it("keeps every image the user attached to a question, and the newest screenshot", () => {
+    const question: ChatMessage = { role: "user", content: "What is this?" };
+    const attachedImages: ChatMessage = {
+      role: "user",
+      content: [
+        { type: "image_url", image_url: { url: "a" } },
+        { type: "image_url", image_url: { url: "b" } },
+      ],
+    };
+    expect(
+      latestImageOnly([question, attachedImages, shot("old"), shot("new")], { vision: true }),
+    ).toEqual([question, attachedImages, textOnly, shot("new")]);
+    expect(latestImageOnly([question, attachedImages], { vision: false })).toEqual([question]);
   });
 
   it("sends no screenshots to a model without vision", () => {

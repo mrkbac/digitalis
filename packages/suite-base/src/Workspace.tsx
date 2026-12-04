@@ -423,6 +423,10 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
         "app.toggleRightSidebar": () => {
           sidebarActions.right.setOpen((oldValue) => !oldValue);
         },
+        "app.focusAgent": () => {
+          sidebarActions.right.selectItem("agent");
+          useAgentStatus.setState((state) => ({ focusRequest: state.focusRequest + 1 }));
+        },
         "app.togglePanelSettings": () => {
           sidebarActions.left.selectItem(
             leftSidebarOpen && leftSidebarItem === "panel-settings" ? undefined : "panel-settings",
