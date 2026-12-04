@@ -390,6 +390,8 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
     confirm: (input) => ({
       summary: `${input.script_id == undefined ? "Create" : "Replace"} the user script "${stringArg(input, "name")}"`,
       detail: stringArg(input, "source_code"),
+      // A script runs code: the user reads each one before it does.
+      everyTime: true,
     }),
     run: async (input, signal) => {
       const name = stringArg(input, "name");

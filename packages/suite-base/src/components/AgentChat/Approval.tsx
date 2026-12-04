@@ -15,6 +15,8 @@ type Decision = "once" | "chat" | "deny";
 export type PendingApproval = {
   summary: string;
   detail?: string;
+  /** No "Allow in this chat": this change asks every time */
+  everyTime?: boolean;
   decide: (decision: Decision) => void;
 };
 
@@ -42,8 +44,8 @@ export function useApprovedTools(
         return {
           ...tool,
           run: async (input, signal) => {
-            if (!allowedInChat.current.has(tool.name)) {
-              const request = confirm(input);
+            const request = confirm(input);
+            if (request.everyTime === true || !allowedInChat.current.has(tool.name)) {
               const decision = signal.aborted
                 ? "deny"
                 : await new Promise<Decision>((resolve) => {
@@ -128,14 +130,16 @@ export function ApprovalCard({ pending }: { pending: PendingApproval }): ReactEl
         >
           {t("allow")}
         </Button>
-        <Button
-          size="small"
-          onClick={() => {
-            pending.decide("chat");
-          }}
-        >
-          {t("allowInChat")}
-        </Button>
+        {pending.everyTime !== true && (
+          <Button
+            size="small"
+            onClick={() => {
+              pending.decide("chat");
+            }}
+          >
+            {t("allowInChat")}
+          </Button>
+        )}
         <Button
           size="small"
           color="inherit"

@@ -440,8 +440,11 @@ export default function AgentChat(): ReactElement {
     layoutActions.subscribeLayoutHistory,
     layoutActions.getLayoutHistory,
   );
+  // Only once something changed: a change that failed leaves the layout as it was.
   const canUndo =
-    undoTo != undefined && layoutHistory.entries.some((entry) => entry.data === undoTo);
+    undoTo != undefined &&
+    layoutHistory.entries[layoutHistory.index]?.data !== undoTo &&
+    layoutHistory.entries.some((entry) => entry.data === undoTo);
   const { tools, pending, forgetChat } = useApprovedTools(allTools, onApproved);
   const components = useMarkdownComponents();
 

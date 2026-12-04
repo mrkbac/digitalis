@@ -7,13 +7,13 @@ import { act, renderHook } from "@testing-library/react";
 import { useApprovedTools } from "./Approval";
 import { AgentTool } from "./tools";
 
-function setup() {
+function setup({ everyTime = false } = {}) {
   const run = vi.fn(async () => "changed");
   const tool: AgentTool = {
     name: "change",
     description: "",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
-    confirm: () => ({ summary: "Change it" }),
+    confirm: () => ({ summary: "Change it", everyTime }),
     run,
   };
   const hook = renderHook(() => useApprovedTools([tool], () => {}));
@@ -61,5 +61,16 @@ describe("useApprovedTools", () => {
     });
     await expect(result).resolves.toBe("changed");
     expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks again for every-time changes, even after Allow in this chat", async () => {
+    const { hook, start } = setup({ everyTime: true });
+    const first = start(new AbortController().signal);
+    await act(async () => {
+      hook.result.current.pending!.decide("chat");
+    });
+    await first.result;
+    start(new AbortController().signal);
+    expect(hook.result.current.pending).toBeDefined();
   });
 });

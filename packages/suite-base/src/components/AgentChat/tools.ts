@@ -21,8 +21,15 @@ export type AgentTool = {
     additionalProperties: false;
   };
   run: (input: Record<string, unknown>, signal: AbortSignal) => Promise<string>;
-  /** Set on tools that change something: what the user sees and approves before it runs. */
-  confirm?: (input: Record<string, unknown>) => { summary: string; detail?: string };
+  /**
+   * Set on tools that change something: what the user sees and approves before it runs.
+   * `everyTime` asks again even after "Allow in this chat".
+   */
+  confirm?: (input: Record<string, unknown>) => {
+    summary: string;
+    detail?: string;
+    everyTime?: boolean;
+  };
 };
 
 /** Most text one tool result may hand the model; more is cut with a note. */
