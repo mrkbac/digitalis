@@ -37,7 +37,7 @@ import { HISTORY_LIMIT } from "@lichtblick/suite-base/providers/CurrentLayoutPro
 import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
 
 import { ApprovalCard, useApprovedTools } from "./Approval";
-import { ChatHistory, useMarkdownComponents } from "./ChatHistory";
+import { ChatHistory, ChatScroller, useMarkdownComponents } from "./ChatHistory";
 import { ChatMenu } from "./ChatMenu";
 import { Composer } from "./Composer";
 import { EndpointForm } from "./EndpointForm";
@@ -207,7 +207,8 @@ export default function AgentChat(): ReactElement {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     if (askedDraft != undefined) {
-      setDraft(askedDraft);
+      // Added to what the user typed already, which a panel's menu must not throw away.
+      setDraft((typed) => (typed.trim() === "" ? askedDraft : `${typed.trimEnd()}\n${askedDraft}`));
       useAgentStatus.setState({ draft: undefined });
       inputRef.current?.focus();
     }
@@ -294,11 +295,6 @@ export default function AgentChat(): ReactElement {
     });
   }, [chatId, history]);
 
-  const scrollRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
-  }, [history, running]);
-
   const send = useCallback(
     async (text: string) => {
       // The user's own server, or OpenRouter once logged in with a model to use.
@@ -325,7 +321,11 @@ export default function AgentChat(): ReactElement {
         setChatId(chatIdRef.current);
         chatSource.current = sourceName;
       }
-      const next: ChatMessage[] = [...history, { role: "user", content: text.trim() }];
+      const next: ChatMessage[] = [
+        ...history,
+        { role: "user", content: text.trim(), at: Date.now() },
+      ];
+      const usageBefore = usageRef.current;
       setHistory(next);
       try {
         const stopped = await runOpenRouter({
@@ -353,6 +353,9 @@ export default function AgentChat(): ReactElement {
         if (err instanceof AuthError) {
           // Back to the login, with the question kept for after it.
           setHistory(history);
+          // What it used is counted again when the question is asked after logging in.
+          usageRef.current = usageBefore;
+          setUsage(usageBefore);
           setDraft(text);
           setLogoutReason(err.message);
           void setApiKey(undefined);
@@ -442,6 +445,10 @@ export default function AgentChat(): ReactElement {
     );
   }
 
+  const questions = history.filter(
+    (m) => m.role === "user" && typeof m.content === "string",
+  ).length;
+  const lastMessage = history.at(-1);
   const suggestions = [t("suggestionOverview"), t("suggestionFastest"), t("suggestionErrors")];
 
   return (
@@ -541,7 +548,11 @@ export default function AgentChat(): ReactElement {
           />
         </Stack>
       ) : (
-        <Stack ref={scrollRef} className={classes.messages} gap={1.5}>
+        <ChatScroller
+          className={classes.messages}
+          busy={running}
+          pinKey={`${chatId ?? ""}:${questions}`}
+        >
           {history.length === 0 && (
             <Stack gap={1}>
               <Typography variant="body2" color="text.secondary">
@@ -574,9 +585,10 @@ export default function AgentChat(): ReactElement {
               ))}
             </Stack>
           )}
-          <ChatHistory history={history} components={components} usage={usage} />
+          <ChatHistory history={history} components={components} usage={usage} running={running} />
           {pending && <ApprovalCard pending={pending} />}
-          {running && !pending && (
+          {/* Until the reply starts arriving; then the answer shows its own progress. */}
+          {running && !pending && lastMessage?.role === "user" && (
             <div className={classes.step} role="status">
               <CircularProgress size={12} color="inherit" className={classes.stepIcon} />
               <span>{t("thinking")}</span>
@@ -634,7 +646,7 @@ export default function AgentChat(): ReactElement {
               {shownError}
             </Alert>
           )}
-        </Stack>
+        </ChatScroller>
       )}
       <Composer
         draft={draft}

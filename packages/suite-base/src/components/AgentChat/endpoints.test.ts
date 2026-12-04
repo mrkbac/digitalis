@@ -66,7 +66,13 @@ describe("requests per endpoint", () => {
     expect(url).toBe("http://localhost:11434/v1/chat/completions");
     expect(headers.Authorization).toBeUndefined();
     expect(body.model).toBe("llama3.1");
-    expect(Object.keys(body).sort()).toEqual(["messages", "model", "tools"]);
+    expect(Object.keys(body).sort()).toEqual([
+      "messages",
+      "model",
+      "stream",
+      "stream_options",
+      "tools",
+    ]);
   });
 
   it("sends a server its own key, never the OpenRouter one", async () => {

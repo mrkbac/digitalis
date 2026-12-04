@@ -3,6 +3,7 @@
 import {
   addUsage,
   answeredOnly,
+  apiMessage,
   latestImageOnly,
   AuthError,
   ChatMessage,
@@ -97,7 +98,11 @@ describe("runOpenRouter", () => {
     });
     expect(runs).toHaveBeenCalledTimes(1);
     expect(stopped).toBeUndefined();
-    expect(history.at(-1)!.at(-1)).toEqual({ role: "assistant", content: "answer" });
+    expect(history.at(-1)!.at(-1)).toEqual({
+      role: "assistant",
+      content: "answer",
+      at: expect.any(Number),
+    });
     expect(JSON.stringify(history.at(-1))).toContain("You already called get_overview");
     expect(requests[3]).not.toHaveProperty("tool_choice");
     expect(requests[4]).toMatchObject({ tool_choice: "none" });
@@ -122,7 +127,7 @@ describe("runOpenRouter", () => {
       { role: "tool", tool_call_id: "a", content: 'echo {"x":1}' },
       expect.objectContaining({ tool_call_id: "b", content: expect.stringContaining("Error: ") }),
     ]);
-    expect(final.at(-1)).toEqual({ role: "assistant", content: "done" });
+    expect(final.at(-1)).toEqual({ role: "assistant", content: "done", at: expect.any(Number) });
   });
 
   it("reports a rejected key as an AuthError, so the user logs in again", async () => {
@@ -419,5 +424,127 @@ describe("latestImageOnly", () => {
       textOnly,
       textOnly,
     ]);
+  });
+});
+
+/** A reply streamed as server-sent events, one event per chunk */
+function streamed(chunks: unknown[]): Response {
+  const text =
+    chunks.map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`).join("") + "data: [DONE]\n\n";
+  const bytes = new TextEncoder().encode(`: OPENROUTER PROCESSING\n\n${text}`);
+  // Split mid-event, as the network does.
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (let i = 0; i < bytes.length; i += 7) {
+        controller.enqueue(bytes.slice(i, i + 7));
+      }
+      controller.close();
+    },
+  });
+  return new Response(body, { headers: { "content-type": "text/event-stream" } });
+}
+
+describe("streaming", () => {
+  beforeEach(() => {
+    vi.stubGlobal("requestAnimationFrame", (draw: () => void) => setTimeout(draw, 0));
+    vi.stubGlobal("cancelAnimationFrame", (frame: ReturnType<typeof setTimeout>) => {
+      clearTimeout(frame);
+    });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("puts a streamed reply together: thinking, text, tool calls and usage", async () => {
+    const used: Usage[] = [];
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        streamed([
+          { choices: [{ delta: { reasoning: "Let me " } }] },
+          { choices: [{ delta: { reasoning: "look." } }] },
+          {
+            choices: [
+              {
+                delta: {
+                  tool_calls: [
+                    { index: 0, id: "c1", function: { name: "echo", arguments: '{"a"' } },
+                  ],
+                },
+              },
+            ],
+          },
+          { choices: [{ delta: { tool_calls: [{ index: 0, function: { arguments: ":1}" } }] } }] },
+          { choices: [{ delta: {}, finish_reason: "tool_calls" }] },
+          { choices: [], usage: { prompt_tokens: 10, completion_tokens: 5, cost: 0.001 } },
+        ]),
+      )
+      .mockResolvedValueOnce(
+        streamed([
+          { choices: [{ delta: { content: "Hel" } }] },
+          { choices: [{ delta: { content: "lo" }, finish_reason: "stop" }] },
+        ]),
+      );
+    const history: ChatMessage[][] = [];
+    const stopped = await runOpenRouter({
+      apiKey: "test",
+      model: "test",
+      vision: false,
+      zdrOnly: false,
+      tools: [echo],
+      history: [{ role: "user", content: "hi" }],
+      signal: new AbortController().signal,
+      onHistory: (h) => history.push(h),
+      onUsage: (u) => used.push(u),
+    });
+    expect(stopped).toBeUndefined();
+    const final = history.at(-1)!;
+    expect(final[1]).toMatchObject({
+      role: "assistant",
+      content: null,
+      reasoning: "Let me look.",
+      reasoningMs: expect.any(Number),
+      tool_calls: [
+        { id: "c1", type: "function", function: { name: "echo", arguments: '{"a":1}' } },
+      ],
+    });
+    expect(final[2]).toMatchObject({ role: "tool", tool_call_id: "c1", content: 'echo {"a":1}' });
+    expect(final[3]).toMatchObject({ role: "assistant", content: "Hello" });
+    expect(used).toEqual([{ tokens: 15, cachedTokens: 0, cost: 0.001 }]);
+  });
+
+  it("fails with the provider's error sent mid-stream", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      streamed([
+        { choices: [{ delta: { content: "Hel" } }] },
+        {
+          error: { message: "Provider went away" },
+          choices: [{ delta: {}, finish_reason: "error" }],
+        },
+      ]),
+    );
+    await expect(
+      runOpenRouter({
+        apiKey: "test",
+        model: "test",
+        vision: false,
+        zdrOnly: false,
+        tools: [],
+        history: [{ role: "user", content: "hi" }],
+        signal: new AbortController().signal,
+        onHistory: () => {},
+      }),
+    ).rejects.toThrow("Provider went away");
+  });
+});
+
+describe("apiMessage", () => {
+  it("leaves out what only the chat shows", () => {
+    expect(
+      apiMessage({ role: "assistant", content: "x", reasoning: "r", reasoningMs: 3, at: 1 }),
+    ).toEqual({ role: "assistant", content: "x" });
+    expect(apiMessage({ role: "user", content: "q", at: 1 })).toEqual({
+      role: "user",
+      content: "q",
+    });
   });
 });
