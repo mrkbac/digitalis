@@ -16,6 +16,22 @@ const LOGIN_TIMEOUT_MS = 10 * 60_000;
  */
 const MAX_ROUNDS = 40;
 const MAX_FREE_ROUNDS = 20;
+/** Repeated identical calls before the model must answer with what it has. */
+const MAX_REPEATS = 3;
+
+/** Why a run ended without an answer. "rounds": it can go on where it stopped. */
+export type RunStop = { reason: "rounds" | "stopped" | "length"; message: string };
+
+/** JSON with sorted keys, so the same arguments in another order compare equal. */
+function canonicalJson(value: unknown): string {
+  return (
+    JSON.stringify(value, (_key, item: unknown) =>
+      item != undefined && typeof item === "object" && !Array.isArray(item)
+        ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b)))
+        : item,
+    ) ?? ""
+  );
+}
 
 /** OpenAI-compatible chat messages, as OpenRouter takes them */
 export type ToolCall = {
@@ -242,13 +258,18 @@ type RunArgs = {
 };
 
 /** Run the model and its tool calls until it answers. Returns why it stopped when that isn't an answer. */
-export async function runOpenRouter(args: RunArgs): Promise<string | undefined> {
+export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined> {
   const { tools, signal } = args;
   const toolParams = tools.map((tool) => ({
     type: "function",
     function: { name: tool.name, description: tool.description, parameters: tool.inputSchema },
   }));
   let history = args.history;
+  // Reads already answered in this run, by tool and arguments: some models call the same one
+  // again and again. Cleared by every change, since a change can alter what a read returns.
+  const seen = new Set<string>();
+  let repeats = 0;
+  const stopped: RunStop = { reason: "stopped", message: "Stopped." };
 
   const maxRounds = args.model.endsWith(":free") ? MAX_FREE_ROUNDS : MAX_ROUNDS;
   for (let round = 0; round < maxRounds; round++) {
@@ -267,8 +288,8 @@ export async function runOpenRouter(args: RunArgs): Promise<string | undefined> 
           ...latestImageOnly(answeredOnly(history), { vision: args.vision }),
         ],
         tools: toolParams,
-        // The last round answers with what it has instead of ending on a tool call.
-        ...(round === maxRounds - 1 && { tool_choice: "none" }),
+        // The last round, or a model stuck repeating itself, answers with what it has.
+        ...((round === maxRounds - 1 || repeats >= MAX_REPEATS) && { tool_choice: "none" }),
       }),
     });
     if (!response.ok) {
@@ -279,7 +300,7 @@ export async function runOpenRouter(args: RunArgs): Promise<string | undefined> 
       error?: { message?: string };
     };
     if (signal.aborted) {
-      return "Stopped.";
+      return stopped;
     }
     const choice = body.choices?.[0];
     if (!choice) {
@@ -298,7 +319,9 @@ export async function runOpenRouter(args: RunArgs): Promise<string | undefined> 
     ];
     args.onHistory(history);
     if (toolCalls.length === 0) {
-      return choice.finish_reason === "length" ? "The answer hit the length limit." : undefined;
+      return choice.finish_reason === "length"
+        ? { reason: "length", message: "The answer hit the length limit." }
+        : undefined;
     }
 
     // Tool messages can't hold images: they follow the round's results as a user message.
@@ -315,6 +338,19 @@ export async function runOpenRouter(args: RunArgs): Promise<string | undefined> 
         const input = JSON.parse(call.function.arguments || "{}") as unknown;
         if (input == undefined || typeof input !== "object" || Array.isArray(input)) {
           throw new Error("Tool arguments must be a JSON object");
+        }
+        const key = `${tool.name} ${canonicalJson(input)}`;
+        const changes = tool.confirm != undefined || tool.playback === true;
+        if (!changes && seen.has(key)) {
+          repeats++;
+          throw new Error(
+            `You already called ${tool.name} with these arguments; its result is above. Use it to answer, or call a different tool.`,
+          );
+        }
+        if (changes) {
+          seen.clear();
+        } else {
+          seen.add(key);
         }
         const output = await tool.run(input as Record<string, unknown>, signal);
         if (typeof output === "string") {
@@ -333,7 +369,7 @@ export async function runOpenRouter(args: RunArgs): Promise<string | undefined> 
       // nothing back. TypeScript keeps the narrowing from before the await.
       // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
       if (signal.aborted) {
-        return "Stopped.";
+        return stopped;
       }
       history = [...history, { role: "tool", tool_call_id: call.id, content }];
       args.onHistory(history);
@@ -343,5 +379,5 @@ export async function runOpenRouter(args: RunArgs): Promise<string | undefined> 
       args.onHistory(history);
     }
   }
-  return `Stopped after ${maxRounds} tool rounds without an answer. Say "continue" to let it go on.`;
+  return { reason: "rounds", message: `Stopped after ${maxRounds} tool rounds without an answer.` };
 }
