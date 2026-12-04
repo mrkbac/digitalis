@@ -73,6 +73,13 @@ const placementSchema = {
       "With tab_id: which tab, from 0; default the shown one. One past the last adds a tab.",
   },
 };
+/** A panel's name in its toolbar; without one, panels of a type all read e.g. "Plot". */
+const titleSchema = {
+  title: {
+    type: "string",
+    description: 'Short name shown in the panel\'s toolbar, e.g. "Speed & acceleration"',
+  },
+};
 
 function isLayoutNode(value: unknown): value is LayoutNode {
   if (value == undefined || typeof value !== "object") {
@@ -142,6 +149,10 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
     return id;
   };
   /** `moving`: the panel being moved, which can't go next to or into itself. */
+  const titleConfig = (input: Record<string, unknown>): PanelConfig | undefined => {
+    const title = optionalString(input, "title")?.trim();
+    return title ? { [PANEL_TITLE_CONFIG_KEY]: title } : undefined;
+  };
   const placement = (input: Record<string, unknown>, moving?: string) => {
     const position = optionalString(input, "position") as LayoutDropPosition | undefined;
     if (position != undefined && !POSITIONS.includes(position)) {
@@ -256,6 +267,7 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
         },
         panel_id: { type: "string", description: "An existing panel to add the paths to" },
         panel_type: { type: "string", description: "Type of the new panel, e.g. Plot" },
+        ...titleSchema,
         ...placementSchema,
       },
       required: ["paths"],
@@ -273,10 +285,14 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
     },
     run: async (input) => {
       const paths = draggedPaths(stringList(input, "paths"));
+      const title = titleConfig(input);
       if (input.panel_id != undefined) {
         const id = panelArg(input, "panel_id");
         if (dropOnFirstAcceptingPanel([id], paths) == undefined) {
           throw new Error(`${panelTitle(id)} can't show these paths`);
+        }
+        if (title) {
+          actions.savePanelConfigs({ configs: [{ id, config: title }] });
         }
         return `Added them to ${id}.`;
       }
@@ -291,11 +307,11 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
       if (openIn?.config) {
         actions.addPanel({
           id,
-          config: openIn.config(shown.map((p) => p.topicName)),
+          config: { ...openIn.config(shown.map((p) => p.topicName)), ...title },
           ...placement(input),
         });
       } else {
-        actions.addPanel({ id, ...placement(input) });
+        actions.addPanel({ id, config: title, ...placement(input) });
         queuePanelDrop(id, shown);
       }
       const left = paths.length - shown.length;
@@ -313,6 +329,7 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
       properties: {
         panel_type: { type: "string" },
         config: { type: "object", description: "Initial config, merged over the defaults" },
+        ...titleSchema,
         ...placementSchema,
       },
       required: ["panel_type"],
@@ -325,11 +342,13 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
     run: async (input) => {
       const type = typeArg(input);
       const id = getPanelIdForType(type);
-      const config =
+      const given =
         input.config == undefined ? undefined : (objectArg(input, "config") as PanelConfig);
-      if (config) {
-        checkPanelsOnce(id, config);
+      if (given) {
+        checkPanelsOnce(id, given);
       }
+      const title = titleConfig(input);
+      const config = given || title ? { ...given, ...title } : undefined;
       actions.addPanel({ id, config, ...placement(input) });
       return `Added ${id}.`;
     },
