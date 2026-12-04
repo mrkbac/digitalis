@@ -98,6 +98,10 @@ export async function recordPanel(
   }
   const stream = await capturePanelStream(panelId);
   try {
+    // Stop can come while the user answers the share prompt.
+    if (signal.aborted) {
+      throw new Error("Recording stopped");
+    }
     const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 4_000_000 });
     const chunks: Blob[] = [];
     recorder.ondataavailable = (event) => {
@@ -120,6 +124,8 @@ export async function recordPanel(
     await stopped;
     clearTimeout(timer);
     signal.removeEventListener("abort", stop);
+    // Stop can abort while recording; TypeScript keeps the narrowing from before the await.
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
     if (signal.aborted) {
       throw new Error("Recording stopped");
     }

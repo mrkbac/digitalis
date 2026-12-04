@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { add, fromSec } from "@foxglove/rostime";
+import { add, fromSec, subtract, toSec } from "@foxglove/rostime";
 import i18next from "i18next";
 
 import { parseMessagePath } from "@lichtblick/message-path";
@@ -731,15 +731,21 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
       if (!startPlayback || !pausePlayback) {
         throw new Error("This data source has no playback controls");
       }
-      const startTime = playerState.activeData?.startTime;
-      if (startS != undefined && seekPlayback && startTime) {
+      const { startTime, endTime, isPlaying } = playerState.activeData ?? {};
+      if (startS != undefined && seekPlayback && startTime && endTime) {
         // Before the share prompt, so the panel has the moment loaded when recording starts.
-        seekPlayback(add(startTime, fromSec(startS)));
+        const clamped = Math.min(Math.max(0, startS), toSec(subtract(endTime, startTime)));
+        seekPlayback(add(startTime, fromSec(clamped)));
       }
+      // Leave playback as the user had it: pause only what this tool started.
+      const playback = { started: false };
       try {
         const video = await recordPanel(id, {
           durationMs: seconds * 1000,
-          onStart: startPlayback,
+          onStart: () => {
+            playback.started = isPlaying !== true;
+            startPlayback();
+          },
           signal,
         });
         return {
@@ -747,7 +753,9 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
           video,
         };
       } finally {
-        pausePlayback();
+        if (playback.started) {
+          pausePlayback();
+        }
       }
     },
   };
