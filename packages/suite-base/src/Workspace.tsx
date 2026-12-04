@@ -31,7 +31,6 @@ import { pushAll } from "@lichtblick/den/collection";
 import Logger from "@lichtblick/log";
 import { AppSetting } from "@lichtblick/suite-base/AppSetting";
 import { useStyles } from "@lichtblick/suite-base/Workspace.style";
-import AgentChat from "@lichtblick/suite-base/components/AgentChat/AgentChat";
 import { AlertsList } from "@lichtblick/suite-base/components/AlertList/AlertsList";
 import { AppBar } from "@lichtblick/suite-base/components/AppBar";
 import { AttachmentList } from "@lichtblick/suite-base/components/Attachments/AttachmentList";
@@ -130,6 +129,18 @@ const LAYOUT_FROM_LINK = "link";
 const CompareDialog = lazy(async () => ({
   default: (await import("@lichtblick/suite-base/components/Compare/CompareDialog")).CompareDialog,
 }));
+
+// The agent chat (with its markdown renderer) loads when its tab opens, not at startup
+const LazyAgentChat = lazy(
+  async () => await import("@lichtblick/suite-base/components/AgentChat/AgentChat"),
+);
+function AgentChat(): React.JSX.Element {
+  return (
+    <Suspense fallback={undefined}>
+      <LazyAgentChat />
+    </Suspense>
+  );
+}
 
 const selectPlayerIsPresent = ({ playerState }: MessagePipelineContext) =>
   playerState.presence !== PlayerPresence.NOT_PRESENT;
