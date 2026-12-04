@@ -27,7 +27,7 @@ import {
 } from "@lichtblick/suite-base/util/layout";
 import { getPanelIds } from "@lichtblick/suite-base/util/layoutTree";
 import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
-import { getAllPanelIds, getTabs } from "@lichtblick/suite-base/util/tabLayout";
+import { getAllPanelIds, getTabs, isContainerPanel } from "@lichtblick/suite-base/util/tabLayout";
 
 import { capturePanel } from "./capturePanel";
 import {
@@ -54,11 +54,24 @@ export type LayoutToolDeps = {
 const COMPILE_WAIT_MS = 5_000;
 
 const POSITIONS: LayoutDropPosition[] = ["left", "right", "top", "bottom", "center"];
-const positionSchema = {
-  type: "string",
-  enum: POSITIONS,
-  description:
-    'Where the new panel goes, relative to next_to (or the whole layout). "center" adds it as a tab.',
+/** Where a panel goes: shared by the tools that add or move one. */
+const placementSchema = {
+  next_to: { type: "string", description: "Panel id to place it next to" },
+  position: {
+    type: "string",
+    enum: POSITIONS,
+    description:
+      'Where it goes relative to next_to, else to the tab or the whole layout; default "right". "center" stacks it with next_to.',
+  },
+  tab_id: {
+    type: "string",
+    description: "A Tab panel to put it into, when not next_to a panel",
+  },
+  tab_index: {
+    type: "integer",
+    description:
+      "With tab_id: which tab, from 0; default the shown one. One past the last adds a tab.",
+  },
 };
 
 function isLayoutNode(value: unknown): value is LayoutNode {
@@ -79,7 +92,7 @@ function isLayoutNode(value: unknown): value is LayoutNode {
 
 /** How to build tabs, for the tools an agent reaches for when it wants them. */
 const TABS_HELP =
-  'Tabs: a Tab panel\'s config is {"activeTabIdx": n, "tabs": [{"title", "layout"}]}, each layout a tree like arrange_layout\'s. To make or change tabs, move existing panel ids between tab layouts with update_panel_config on the Tab panel (add_panel a Tab panel first if there is none), so each id is in exactly one place; don\'t copy panels into a new Tab panel and close the originals.';
+  'Tabs: a Tab panel\'s config is {"activeTabIdx": n, "tabs": [{"title", "layout"?}]}, each layout a tree like arrange_layout\'s. To build tabs, add_panel a Tab panel with just the tab titles, then put panels in with tab_id and tab_index on open_in_panel, add_panel or move_panel. Each panel id is in one place only: move panels, don\'t list them in a second place.';
 
 /** Edit the open layout and its user scripts. Every edit is a step in the layout's undo history. */
 export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
@@ -134,7 +147,18 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
       throw new Error(`position must be one of ${POSITIONS.join(", ")}`);
     }
     const nextTo = input.next_to == undefined ? undefined : panelArg(input, "next_to");
-    return { position: position ?? "right", targetPanelId: nextTo };
+    const tabId = input.tab_id == undefined ? undefined : panelArg(input, "tab_id");
+    if (tabId != undefined && !isContainerPanel(tabId)) {
+      throw new Error(`${tabId} is not a Tab panel`);
+    }
+    const tabIndex = input.tab_index as number | undefined;
+    if (tabIndex != undefined) {
+      const count = getTabs(layoutData().configById[tabId ?? ""]).length;
+      if (tabId == undefined || !Number.isInteger(tabIndex) || tabIndex < 0 || tabIndex > count) {
+        throw new Error(`tab_index needs tab_id and must be 0 to ${count}`);
+      }
+    }
+    return { position: position ?? "right", targetPanelId: nextTo, tabId, tabIndex };
   };
   const typeArg = (input: Record<string, unknown>): string => {
     const type = stringArg(input, "panel_type");
@@ -168,7 +192,7 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
   const getLayout: AgentTool = {
     name: "get_layout",
     description:
-      "The open layout: its tree of panel ids, each panel's type, title and config, the global variables and the user scripts. Read it before changing the layout.",
+      "The open layout: its tree of panel ids, each panel's type, title and config, the global variables and the user scripts. Read it once before changing the layout; the tools that add panels return their ids.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     run: async () => {
       const data = layoutData();
@@ -214,7 +238,7 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
   const openInPanel: AgentTool = {
     name: "open_in_panel",
     description:
-      "Show topics or fields in a panel, the way dropping them on a panel does: the best way to plot a field or view a topic, because the panel sets itself up. Without panel_id it opens a new panel (of panel_type, else the best type for the paths).",
+      "Show topics or fields in a panel, the way dropping them on a panel does: the best way to plot a field or view a topic, because the panel sets itself up. Without panel_id it opens a new panel (of panel_type, else the best type for the paths) and returns its id. Call it once per panel, all in one round.",
     inputSchema: {
       type: "object",
       properties: {
@@ -225,8 +249,7 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
         },
         panel_id: { type: "string", description: "An existing panel to add the paths to" },
         panel_type: { type: "string", description: "Type of the new panel, e.g. Plot" },
-        next_to: { type: "string", description: "Panel id to place the new panel next to" },
-        position: positionSchema,
+        ...placementSchema,
       },
       required: ["paths"],
       additionalProperties: false,
@@ -277,14 +300,13 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
   const addPanel: AgentTool = {
     name: "add_panel",
     description:
-      "Add a panel of a type, optionally with config. Its full config, defaults filled in, shows in get_layout once it has loaded; change it with update_panel_config. To show data prefer open_in_panel.",
+      "Add a panel of a type, optionally with config, and return its id. Its full config, defaults filled in, shows in get_layout once it has loaded. To show data prefer open_in_panel.",
     inputSchema: {
       type: "object",
       properties: {
         panel_type: { type: "string" },
         config: { type: "object", description: "Initial config, merged over the defaults" },
-        next_to: { type: "string", description: "Panel id to place it next to" },
-        position: positionSchema,
+        ...placementSchema,
       },
       required: ["panel_type"],
       additionalProperties: false,
@@ -348,9 +370,27 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
     },
   };
 
+  const movePanel: AgentTool = {
+    name: "move_panel",
+    description:
+      "Move a panel somewhere else in the layout, also into or out of a Tab panel's tabs. It keeps its config.",
+    inputSchema: {
+      type: "object",
+      properties: { panel_id: { type: "string" }, ...placementSchema },
+      required: ["panel_id"],
+      additionalProperties: false,
+    },
+    confirm: (input) => ({ summary: `Move ${panelTitle(stringArg(input, "panel_id"))}` }),
+    run: async (input) => {
+      const id = panelArg(input, "panel_id");
+      actions.addPanel({ id, ...placement(input) });
+      return `Moved ${id}.`;
+    },
+  };
+
   const arrangeLayout: AgentTool = {
     name: "arrange_layout",
-    description: `Rearrange the panels of the top-level tree: a new tree with exactly its panel ids (from get_layout). A node is {"panels": [ids], "active"?: id} (panels stacked as tabs in one group) or {"direction": "row"|"column", "children": [nodes], "sizes"?: [percent]}. Panels inside a Tab panel aren't in this tree. ${TABS_HELP}`,
+    description: `Rearrange the panels of the top-level tree: a new tree with exactly its panel ids (from get_layout). A node is {"panels": [ids], "active"?: id} (panels stacked as tabs in one group) or {"direction": "row"|"column", "children": [nodes], "sizes"?: [percent]}. Panels inside a Tab panel aren't in this tree: arrange those by sending the Tab panel's tabs with update_panel_config, and move panels between trees with move_panel.`,
     inputSchema: {
       type: "object",
       properties: { layout: { type: "object" } },
@@ -370,7 +410,7 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
       const after = getPanelIds(layout).sort();
       if (JSON.stringify(before) !== JSON.stringify(after)) {
         throw new Error(
-          `The tree must hold exactly these panels: ${before.join(", ")}. Add and close panels with their own tools.`,
+          `The tree must hold exactly these panels: ${before.join(", ")}. Add, move and close panels with their own tools.`,
         );
       }
       actions.changePanelLayout({ layout });
@@ -482,15 +522,17 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
   };
 
   return [
-    ...(deps.vision ? [lookAtPanel] : []),
     getLayout,
     getPanelTypes,
     openInPanel,
     addPanel,
+    movePanel,
     updatePanelConfig,
     closePanel,
     arrangeLayout,
     setVariables,
     writeUserScript,
+    // Last, so models with and without images share the tools before it.
+    ...(deps.vision ? [lookAtPanel] : []),
   ];
 }

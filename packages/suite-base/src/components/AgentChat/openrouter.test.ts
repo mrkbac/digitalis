@@ -47,6 +47,18 @@ afterEach(() => {
 });
 
 describe("runOpenRouter", () => {
+  it("lets the last round only answer, so a long task ends with what it has", async () => {
+    const call = {
+      role: "assistant",
+      content: null,
+      tool_calls: [{ id: "a", type: "function", function: { name: "echo", arguments: "{}" } }],
+    };
+    const { requests } = await run(Array.from({ length: 20 }, () => reply(call)));
+    expect(requests).toHaveLength(20);
+    expect(requests.at(-1)).toMatchObject({ tool_choice: "none" });
+    expect(requests.at(-2)).not.toHaveProperty("tool_choice");
+  });
+
   it("runs tool calls and sends their results back until the model answers", async () => {
     const { stopped, requests, final } = await run([
       reply({
