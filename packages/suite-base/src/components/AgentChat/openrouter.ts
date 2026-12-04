@@ -73,7 +73,9 @@ Changing the layout (only when the user asks):
 
 Answering:
 - Times are seconds since the recording's start. Write every moment you mention, in lists and tables too, as a markdown link "[12.3 s](#t=12.3)": the user can click it to jump there.
-- Lead with the answer in a sentence or two, then at most a short list or small table. No closing offers of further help, and don't name your tools.`;
+- Write every panel you mention as a link with its id, "[the speed plot](#panel=Plot!a1b2)": clicking it shows that panel.
+- When the user will likely want one of a few next steps, or you need them to choose, end with up to three of them as links "[Plot the speed over time](#ask)". Each shows as a button that sends its text as the user's next message, so word it as their request.
+- Lead with the answer in a sentence or two, then at most a short list or small table. No closing offers of further help in words, and don't name your tools.`;
 
 /** The key was rejected: expired, revoked or deleted. The user has to log in again. */
 export class AuthError extends Error {}
