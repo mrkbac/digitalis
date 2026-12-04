@@ -40,6 +40,8 @@ export const agentChat = {
   answerCached: "{{cached}} from cache",
   answerFree: "free",
   copyAnswer: "Copy answer",
+  jumpTo: "Jump to this moment",
+  panelGone: "That panel is no longer in the layout",
   savePrompt: "Save this question: every new chat offers it",
   copyFailed: "Couldn't copy to the clipboard",
   savedChats: "Earlier chats",
