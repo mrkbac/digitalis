@@ -36,6 +36,7 @@ export const agentChat = {
   usage: "Usage and costs",
   usageHint: "Your requests and spending on OpenRouter",
   copied: "Copied",
+  panelGone: "That panel is no longer in the layout",
   copyFailed: "Couldn't copy to the clipboard",
   savedChats: "Earlier chats",
   noSavedChats: "No earlier chats yet. Every chat is kept in this browser.",
