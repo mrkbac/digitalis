@@ -22,7 +22,7 @@ function reply(message: unknown, status = 200): Response {
   return new Response(JSON.stringify({ choices: [{ message }] }), { status });
 }
 
-async function run(responses: Response[]) {
+async function run(responses: Response[], instructions?: string) {
   const requests: { messages: ChatMessage[] }[] = [];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
     requests.push(JSON.parse(init?.body as string) as { messages: ChatMessage[] });
@@ -36,6 +36,7 @@ async function run(responses: Response[]) {
     zdrOnly: false,
     tools: [echo],
     history: [{ role: "user", content: "hi" }],
+    instructions,
     signal: new AbortController().signal,
     onHistory: (h) => history.push(h),
   });
@@ -47,6 +48,16 @@ afterEach(() => {
 });
 
 describe("runOpenRouter", () => {
+  it("sends the user's instructions after the fixed system prompt, which stays the same", async () => {
+    const plain = await run([reply({ role: "assistant", content: "ok" })]);
+    const custom = await run([reply({ role: "assistant", content: "ok" })], "Answer briefly");
+    const [fixed, extra, question] = custom.requests[0]!.messages;
+    expect(fixed).toEqual(plain.requests[0]!.messages[0]);
+    expect(extra).toEqual({ role: "system", content: "The user's instructions:\nAnswer briefly" });
+    expect(question).toEqual({ role: "user", content: "hi" });
+    expect(plain.requests[0]!.messages.map(({ role }) => role)).toEqual(["system", "user"]);
+  });
+
   it("lets the last round only answer, and offers to go on", async () => {
     const call = (i: number) => ({
       role: "assistant",

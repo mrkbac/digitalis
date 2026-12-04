@@ -58,12 +58,13 @@ import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
 import { getAllPanelIds, showPanel } from "@lichtblick/suite-base/util/tabLayout";
 import { fontMonospace } from "@lichtblick/theme";
 
+import { InstructionsIndicator, NOTIFY_SETTING, useAgentInstructions } from "./AgentSettings";
 import { ApprovalCard, useApprovedTools } from "./Approval";
 import { ChatMenu } from "./ChatMenu";
 import { EndpointForm } from "./EndpointForm";
 import { ModelPicker } from "./ModelPicker";
 import { SavedChats } from "./SavedChats";
-import { useAgentStatus } from "./agentStatus";
+import { answerFinished, useAgentStatus } from "./agentStatus";
 import { chatTitle, saveChat, SavedChat } from "./chatStore";
 import { debugInfo } from "./debugInfo";
 import { Endpoint, isLocalEndpoint, parseEndpoints } from "./endpoints";
@@ -597,6 +598,8 @@ export default function AgentChat(): ReactElement {
   const endpoints = useMemo(() => parseEndpoints(endpointsJson), [endpointsJson]);
   const [promptsJson, setPromptsJson] = useAppConfigurationValue<string>(PROMPTS_SETTING);
   const prompts = useMemo(() => parsePrompts(promptsJson), [promptsJson]);
+  const instructions = useAgentInstructions();
+  const [notify = false] = useAppConfigurationValue<boolean>(NOTIFY_SETTING);
   const savePrompts = (next: string[]) => {
     void setPromptsJson(JSON.stringify(next));
   };
@@ -809,17 +812,20 @@ export default function AgentChat(): ReactElement {
       }
       const next: ChatMessage[] = [...history, { role: "user", content: text.trim() }];
       setHistory(next);
+      const startedAt = Date.now();
       try {
         const stopped = await runOpenRouter({
           ...(target.endpoint == undefined ? { ...target, sessionId: chatIdRef.current } : target),
           vision,
           tools,
           history: next,
+          instructions,
           signal: controller.signal,
           onHistory: setHistory,
         });
         // A Stop or a new data source ended it: the user knows, and a new chat shows no leftovers.
         if (!controller.signal.aborted) {
+          answerFinished({ startedAt, notify, title: t("answerReady"), body: text.trim() });
           setError(stopped?.message);
           setCanContinue(stopped?.reason === "rounds");
         }
@@ -845,10 +851,13 @@ export default function AgentChat(): ReactElement {
       chatId,
       endpoint,
       history,
+      instructions,
       model,
+      notify,
       running,
       setApiKey,
       sourceName,
+      t,
       tools,
       vision,
       zdrOnly,
@@ -978,6 +987,7 @@ export default function AgentChat(): ReactElement {
             </IconButton>
           </span>
         </Tooltip>
+        <InstructionsIndicator />
         <ChatMenu
           history={history}
           getDebugInfo={() =>

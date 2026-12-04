@@ -275,6 +275,8 @@ type RunArgs = Target & {
   tools: AgentTool[];
   /** The conversation so far, ending with the user's new message */
   history: ChatMessage[];
+  /** The user's own instructions, sent after the fixed prompt so that one stays cacheable */
+  instructions?: string;
   signal: AbortSignal;
   onHistory: (history: ChatMessage[]) => void;
 };
@@ -323,6 +325,9 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
         }),
         messages: [
           { role: "system", content: SYSTEM_PROMPT },
+          ...(args.instructions
+            ? [{ role: "system", content: `The user's instructions:\n${args.instructions}` }]
+            : []),
           ...latestImageOnly(answeredOnly(history), { vision: args.vision }),
         ],
         tools: toolParams,
