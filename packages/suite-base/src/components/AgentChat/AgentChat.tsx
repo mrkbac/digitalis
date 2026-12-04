@@ -37,6 +37,7 @@ import remarkGfm from "remark-gfm";
 import { makeStyles } from "tss-react/mui";
 
 import Logger from "@lichtblick/log";
+import CopyButton from "@lichtblick/suite-base/components/CopyButton";
 import {
   MessagePipelineContext,
   useMessagePipeline,
@@ -53,6 +54,7 @@ import { ApprovalCard, useApprovedTools } from "./Approval";
 import { ModelPicker } from "./ModelPicker";
 import { SavedChats } from "./SavedChats";
 import { chatTitle, saveChat, SavedChat } from "./chatStore";
+import { debugInfo } from "./debugInfo";
 import { defaultModel, listToolModels, ModelInfo } from "./models";
 import { AuthError, ChatMessage, getSpendable, login, runOpenRouter, ToolCall } from "./openrouter";
 import { useAgentTools } from "./useAgentTools";
@@ -678,6 +680,15 @@ export default function AgentChat(): ReactElement {
             </IconButton>
           </span>
         </Tooltip>
+        {history.length > 0 && (
+          <CopyButton
+            size="small"
+            iconSize="small"
+            color="inherit"
+            title={t("copyDebugInfo")}
+            getText={() => debugInfo({ model: model?.id, zdrOnly, error, history })}
+          />
+        )}
         <Tooltip title={t("savedChats")}>
           <span>
             <IconButton

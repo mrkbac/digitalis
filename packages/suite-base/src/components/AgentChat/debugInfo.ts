@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: MPL-2.0
+
+import { ChatMessage } from "./openrouter";
+
+/**
+ * The chat as JSON for a bug report: every tool call with its input and result, the model and
+ * the last error. Screenshots become a placeholder, so it pastes anywhere.
+ */
+export function debugInfo(args: {
+  model: string | undefined;
+  zdrOnly: boolean;
+  error: string | undefined;
+  history: readonly ChatMessage[];
+}): string {
+  const history = args.history.map((message) =>
+    message.role === "user" && Array.isArray(message.content)
+      ? {
+          ...message,
+          content: message.content.map((part) =>
+            part.type === "image_url" ? { type: "text", text: "[screenshot]" } : part,
+          ),
+        }
+      : message,
+  );
+  const rounds = args.history.filter(
+    (message) => message.role === "assistant" && message.tool_calls != undefined,
+  ).length;
+  return JSON.stringify({ ...args, rounds, history }, undefined, 2) ?? "";
+}
