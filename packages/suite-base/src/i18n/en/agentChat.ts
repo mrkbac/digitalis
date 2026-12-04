@@ -7,13 +7,15 @@ export const agentChat = {
   waitingForLogin: "Finish logging in in the OpenRouter window. Closed it? Click the button again.",
   privacy:
     "What the agent reads from your data is sent to OpenRouter and the model's provider; free providers may log it. You stay logged in on this browser until you log out.",
+  switchAccount:
+    "Logging in uses the account you're signed in to on OpenRouter. For another account, sign out there first.",
+  openOpenRouter: "Open OpenRouter",
   pasteKey: "Or paste an OpenRouter key",
   logout: "Log out of OpenRouter",
   model: "Model",
   free: "Free",
   retry: "Retry",
   searchModels: "Search models…",
-  groupRecent: "Recent",
   groupRecommended: "Recommended",
   groupFree: "Free",
   groupPaid: "Paid",

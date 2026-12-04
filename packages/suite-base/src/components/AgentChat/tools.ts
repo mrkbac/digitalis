@@ -139,15 +139,13 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
   const overview: AgentTool = {
     name: "get_overview",
     description:
-      "The open data source: name, duration, playhead, and every topic with its schema, message count and rate. Call this first.",
+      "The open data source: duration, playhead, and every topic with its schema, message count and rate. Call this first.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     run: async () => {
-      const { playerState, sortedTopics } = getPipeline();
+      const { sortedTopics } = getPipeline();
       const data = activeData();
       const duration = toSec(subtract(data.endTime, data.startTime));
       const lines = [
-        `Source: ${playerState.name ?? "unknown"}`,
-        `Starts: ${new Date(toSec(data.startTime) * 1000).toISOString()}`,
         `Duration: ${round(duration)} s`,
         `Playhead: ${rel(data.currentTime)} s (${data.isPlaying ? "playing" : "paused"})`,
         `Topics (${sortedTopics.length}): name | schema | messages | Hz`,

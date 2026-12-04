@@ -43,8 +43,6 @@ import { createAgentTools } from "./tools";
 const selectPlayerId = (ctx: MessagePipelineContext) => ctx.playerState.playerId;
 
 const MODEL_SETTING = "agent.model";
-/** Recently picked model ids, newest first, comma-separated */
-const RECENT_SETTING = "agent.recentModels";
 /** The user's OpenRouter key, kept so a reload stays logged in; logging out deletes it. */
 const KEY_SETTING = "agent.openRouterKey";
 
@@ -211,6 +209,12 @@ function LoginForm({
       )}
       {error != undefined && <Alert severity="warning">{error}</Alert>}
       <Typography variant="body2" color="text.secondary">
+        {t("switchAccount")}{" "}
+        <Link href="https://openrouter.ai" target="_blank" rel="noopener">
+          {t("openOpenRouter")}
+        </Link>
+      </Typography>
+      <Typography variant="body2" color="text.secondary">
         {t("privacy")}
       </Typography>
       <TextField
@@ -323,7 +327,13 @@ function ChatHistory({
           ...(message.content != undefined && message.content.trim() !== ""
             ? [
                 <div key={i} className={classes.answer}>
-                  <Markdown remarkPlugins={[remarkGfm]} components={components}>
+                  <Markdown
+                    remarkPlugins={[remarkGfm]}
+                    components={components}
+                    // An image URL is a request the model chooses: injected text could leak data.
+                    disallowedElements={["img"]}
+                    unwrapDisallowed
+                  >
                     {message.content}
                   </Markdown>
                 </div>,
@@ -351,8 +361,6 @@ export default function AgentChat(): ReactElement {
   const [apiKey, setApiKey] = useAppConfigurationValue<string>(KEY_SETTING);
   const [logoutReason, setLogoutReason] = useState<string | undefined>();
   const [savedModel, setSavedModel] = useAppConfigurationValue<string>(MODEL_SETTING);
-  const [recentSetting = "", setRecent] = useAppConfigurationValue<string>(RECENT_SETTING);
-  const recent = useMemo(() => recentSetting.split(",").filter(Boolean), [recentSetting]);
   const [models, setModels] = useState<ModelInfo[]>([]);
   /** US$ left for paid models; undefined until known (or when OpenRouter doesn't say) */
   const [credit, setCredit] = useState<number | undefined>();
@@ -403,23 +411,14 @@ export default function AgentChat(): ReactElement {
     };
   }, [apiKey, creditChecks]);
 
-  // Stop a running chat when the sidebar closes.
-  useEffect(() => () => abort?.abort(), [abort]);
-
   // A chat is about one data source: its times and findings mean nothing for the next one.
   const playerId = useMessagePipeline(selectPlayerId);
-  const abortRef = useRef(abort);
+  // Stop a running chat when the sidebar closes or the source changes.
+  useEffect(() => () => abort?.abort(), [abort, playerId]);
   useEffect(() => {
-    abortRef.current = abort;
-  }, [abort]);
-  useEffect(
-    () => () => {
-      abortRef.current?.abort();
-      setHistory([]);
-      setError(undefined);
-    },
-    [playerId],
-  );
+    setHistory([]);
+    setError(undefined);
+  }, [playerId]);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -489,13 +488,9 @@ export default function AgentChat(): ReactElement {
           <ModelPicker
             models={models}
             value={model}
-            recent={recent}
             credit={credit}
             onChange={(picked) => {
               void setSavedModel(picked.id);
-              void setRecent(
-                [picked.id, ...recent.filter((id) => id !== picked.id)].slice(0, 5).join(","),
-              );
             }}
           />
         )}

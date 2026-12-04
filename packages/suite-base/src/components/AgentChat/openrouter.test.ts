@@ -75,6 +75,37 @@ describe("runOpenRouter", () => {
   });
 });
 
+describe("runOpenRouter after Stop", () => {
+  it("writes nothing back once stopped during a tool call", async () => {
+    const controller = new AbortController();
+    const stopper: AgentTool = {
+      ...echo,
+      run: async () => {
+        controller.abort();
+        return "late";
+      },
+    };
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      reply({
+        role: "assistant",
+        content: null,
+        tool_calls: [{ id: "a", type: "function", function: { name: "echo", arguments: "{}" } }],
+      }),
+    );
+    const history: ChatMessage[][] = [];
+    const stopped = await runOpenRouter({
+      apiKey: "test",
+      model: "test:free",
+      tools: [stopper],
+      history: [{ role: "user", content: "hi" }],
+      signal: controller.signal,
+      onHistory: (h) => history.push(h),
+    });
+    expect(stopped).toBe("Stopped.");
+    expect(history.flat().some((m) => m.role === "tool")).toBe(false);
+  });
+});
+
 describe("getSpendable", () => {
   function answer(credits: unknown, key: unknown) {
     vi.spyOn(globalThis, "fetch").mockImplementation(

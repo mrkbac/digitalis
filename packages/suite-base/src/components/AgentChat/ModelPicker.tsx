@@ -34,20 +34,17 @@ const useStyles = makeStyles()((theme) => ({
 }));
 
 /**
- * Pick from hundreds of OpenRouter models without wading through them: recent and recommended
- * models come first, everything else is one search away, each with its price.
+ * Pick from hundreds of OpenRouter models without wading through them: recommended models come
+ * first, everything else is one search away, each with its price.
  */
 export function ModelPicker({
   models,
   value,
-  recent,
   credit,
   onChange,
 }: {
   models: ModelInfo[];
   value: ModelInfo;
-  /** Recently used model ids, newest first */
-  recent: string[];
   /** US$ left for paid models, undefined when unknown. Paid models are disabled at 0. */
   credit?: number;
   onChange: (model: ModelInfo) => void;
@@ -56,11 +53,8 @@ export function ModelPicker({
   const { classes } = useStyles();
 
   const options = useMemo((): Option[] => {
-    const byId = new Map(models.map((m) => [m.id, m]));
-    const recentModels = recent.flatMap((id) => byId.get(id) ?? []);
     const recommended = recommendedModels(models);
     return [
-      ...recentModels.map((model) => ({ group: t("groupRecent"), model })),
       ...recommended.map((model) => ({ group: t("groupRecommended"), model })),
       ...models
         .filter((m) => m.free)
@@ -71,7 +65,7 @@ export function ModelPicker({
         .sort((a, b) => a.inputPerM + a.outputPerM - (b.inputPerM + b.outputPerM))
         .map((model) => ({ group: t("groupPaid"), model })),
     ];
-  }, [models, recent, t]);
+  }, [models, t]);
 
   const canPay = credit == undefined || credit > 0;
 

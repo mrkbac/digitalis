@@ -188,6 +188,9 @@ export async function runOpenRouter(args: RunArgs): Promise<string | undefined> 
       choices?: { message: ChatMessage & { role: "assistant" }; finish_reason?: string }[];
       error?: { message?: string };
     };
+    if (signal.aborted) {
+      return "Stopped.";
+    }
     const choice = body.choices?.[0];
     if (!choice) {
       // Providers behind OpenRouter can fail inside a 200.
@@ -228,11 +231,13 @@ export async function runOpenRouter(args: RunArgs): Promise<string | undefined> 
         }
       }),
     );
-    history = [...history, ...results];
-    args.onHistory(history);
+    // Stop can come while the tools run; TypeScript keeps the narrowing from before the await.
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
     if (signal.aborted) {
       return "Stopped.";
     }
+    history = [...history, ...results];
+    args.onHistory(history);
   }
   return `Stopped after ${MAX_ROUNDS} tool rounds without an answer.`;
 }
