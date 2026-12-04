@@ -460,6 +460,13 @@ function NodeEditorComponent(props: Readonly<NodeEditorProps>): React.JSX.Elemen
     }
   }, [focusedPath, isFocused, props.path, setState]);
 
+  // Centered, so the sticky search field above the tree doesn't cover the row.
+  useEffect(() => {
+    if (highlighted) {
+      rootRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+  }, [highlighted]);
+
   const { fields, children } = settings;
   const hasChildren = children != undefined && Object.keys(children).length > 0;
   const hasProperties = fields != undefined || hasChildren || topicNamespace != undefined;
