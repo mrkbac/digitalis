@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
 export const agentChat = {
-  apiKey: "Anthropic API key",
-  apiKeyHelp:
-    "Kept in this browser and sent only to Anthropic. Recording data the agent reads goes to Anthropic too, with your key.",
-  getKey: "Get a key",
-  saveKey: "Save",
-  forgetKey: "Forget API key",
+  intro:
+    "Ask questions about the open recording. The agent reads its topics and messages to answer, using free models through OpenRouter.",
+  login: "Log in with OpenRouter",
+  privacy:
+    "What the agent reads from your data is sent to OpenRouter and the model's provider; free providers may log it. You stay logged in until you reload the page.",
+  pasteKey: "Or paste an OpenRouter key",
+  logout: "Log out of OpenRouter",
   model: "Model",
   newChat: "New chat",
   placeholder: "Ask about the data…",
@@ -16,6 +17,5 @@ export const agentChat = {
   suggestionOverview: "What's in this recording?",
   suggestionFastest: "When was the robot moving fastest?",
   suggestionErrors: "Are there any errors or warnings?",
-  usageTooltip: "Estimated cost of this chat ({{tokens}} tokens)",
   toolFailed: "Failed",
 };

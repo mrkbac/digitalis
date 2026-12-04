@@ -1,0 +1,18 @@
+<!doctype html>
+<!-- OpenRouter login (agent sidebar) lands here in a popup; the code goes back to the app window. -->
+<meta charset="utf-8" />
+<title>Signing in…</title>
+<script>
+  const params = new URLSearchParams(location.search);
+  const code = params.get("code");
+  if (window.opener && code) {
+    window.opener.postMessage(
+      { type: "openrouter-code", code, state: params.get("state") },
+      location.origin,
+    );
+    window.close();
+  } else {
+    document.title = "Sign-in finished";
+    document.documentElement.textContent = "Sign-in finished. You can close this window.";
+  }
+</script>

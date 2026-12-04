@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import type Anthropic from "@anthropic-ai/sdk";
 import { add, fromSec } from "@foxglove/rostime";
-import KeyOffIcon from "@mui/icons-material/KeyOff";
+import LogoutIcon from "@mui/icons-material/Logout";
 import {
   Alert,
   Button,
   Chip,
   IconButton,
+  LinearProgress,
   Link,
   MenuItem,
   Select,
@@ -29,13 +29,23 @@ import {
 import Stack from "@lichtblick/suite-base/components/Stack";
 import { useAppConfigurationValue } from "@lichtblick/suite-base/hooks/useAppConfigurationValue";
 
-import { CHAT_MODELS, runClaude, Usage } from "./claude";
+import {
+  ChatMessage,
+  ChatModel,
+  listFreeToolModels,
+  login,
+  runOpenRouter,
+  ToolCall,
+} from "./openrouter";
 import { createAgentTools } from "./tools";
 
-const API_KEY_SETTING = "agent.anthropicApiKey";
 const MODEL_SETTING = "agent.model";
 
-type History = Anthropic.Beta.BetaMessageParam[];
+/**
+ * The OpenRouter key lives in memory only, as OpenRouter advises: a reload logs out, and logging in
+ * again is one click. Kept outside the component so switching sidebar tabs keeps it.
+ */
+let sessionKey: string | undefined;
 
 const useStyles = makeStyles()((theme) => ({
   root: { height: "100%", minHeight: 0 },
@@ -64,7 +74,8 @@ const useStyles = makeStyles()((theme) => ({
   seekLink: { verticalAlign: "baseline" },
   chip: { alignSelf: "flex-start", maxWidth: "100%" },
   pending: { opacity: 0.6 },
-  modelSelect: { fontSize: theme.typography.body2.fontSize },
+  modelSelect: { fontSize: theme.typography.body2.fontSize, minWidth: 0 },
+  toolInput: { margin: 0, whiteSpace: "pre-wrap", maxHeight: 300, overflow: "auto" },
 }));
 
 /** "#t=12.3" links from the agent seek the player there. */
@@ -103,65 +114,73 @@ function useMarkdownComponents(): Components {
   );
 }
 
-function ApiKeyForm({ onSave }: { onSave: (key: string) => void }): ReactElement {
+function LoginForm({ onKey }: { onKey: (key: string) => void }): ReactElement {
   const { t } = useTranslation("agentChat");
-  const [key, setKey] = useState("");
+  const [pasted, setPasted] = useState("");
+  const [error, setError] = useState<string | undefined>();
+  const [busy, setBusy] = useState(false);
   return (
     <Stack gap={1.5} padding={2}>
+      <Typography variant="body2">{t("intro")}</Typography>
+      <Button
+        variant="contained"
+        disabled={busy}
+        onClick={() => {
+          setBusy(true);
+          setError(undefined);
+          login()
+            .then(onKey)
+            .catch((err: unknown) => {
+              setError(err instanceof Error ? err.message : String(err));
+            })
+            .finally(() => {
+              setBusy(false);
+            });
+        }}
+      >
+        {t("login")}
+      </Button>
+      {error != undefined && <Alert severity="warning">{error}</Alert>}
+      <Typography variant="body2" color="text.secondary">
+        {t("privacy")}
+      </Typography>
       <TextField
-        label={t("apiKey")}
+        label={t("pasteKey")}
         type="password"
         size="small"
         autoComplete="off"
-        value={key}
+        value={pasted}
         onChange={(event) => {
-          setKey(event.target.value);
+          setPasted(event.target.value);
         }}
         onKeyDown={(event) => {
-          if (event.key === "Enter" && key.trim() !== "") {
-            onSave(key.trim());
+          if (event.key === "Enter" && pasted.trim() !== "") {
+            onKey(pasted.trim());
           }
         }}
       />
-      <Typography variant="body2" color="text.secondary">
-        {t("apiKeyHelp")}{" "}
-        <Link href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">
-          {t("getKey")}
-        </Link>
-      </Typography>
-      <Button
-        variant="contained"
-        disabled={key.trim() === ""}
-        onClick={() => {
-          onSave(key.trim());
-        }}
-      >
-        {t("saveKey")}
-      </Button>
     </Stack>
   );
 }
 
-/** One tool call as a chip: what it did, with the input on hover. */
-function ToolChip({
-  use,
-  result,
-}: {
-  use: Anthropic.Beta.BetaToolUseBlock | Anthropic.Beta.BetaToolUseBlockParam;
-  result: Anthropic.Beta.BetaToolResultBlockParam | undefined;
-}): ReactElement {
+/** One tool call as a chip: what it read, with the arguments on hover. */
+function ToolChip({ call, result }: { call: ToolCall; result: string | undefined }): ReactElement {
   const { t } = useTranslation("agentChat");
   const { classes, cx } = useStyles();
-  const input = use.input as Record<string, unknown> | undefined;
-  const subject = typeof input?.path === "string" ? ` ${input.path}` : "";
-  const failed = result?.is_error === true;
-  const resultText = typeof result?.content === "string" ? result.content : "";
+  let input: Record<string, unknown> = {};
+  try {
+    input = JSON.parse(call.function.arguments || "{}") as Record<string, unknown>;
+  } catch {
+    // shown raw below
+  }
+  const subject = typeof input.path === "string" ? ` ${input.path}` : "";
+  const failed = result?.startsWith("Error: ") === true;
   return (
     <Tooltip
       title={
-        <pre style={{ margin: 0, whiteSpace: "pre-wrap", maxHeight: 300, overflow: "auto" }}>
-          {JSON.stringify(use.input, undefined, 1)}
-          {failed ? `\n${t("toolFailed")}: ${resultText}` : ""}
+        <pre className={classes.toolInput}>
+          {call.function.arguments}
+          {failed ? `\n${t("toolFailed")}: ${result}` : ""}
         </pre>
       }
     >
@@ -169,71 +188,84 @@ function ToolChip({
         size="small"
         variant="outlined"
         color={failed ? "error" : "default"}
-        label={`${use.name}${subject}`}
-        className={cx(classes.chip, { [classes.pending]: !result })}
+        label={`${call.function.name}${subject}`}
+        className={cx(classes.chip, { [classes.pending]: result == undefined })}
       />
     </Tooltip>
   );
 }
 
-function ChatHistory({ history, components }: { history: History; components: Components }) {
+function ChatHistory({
+  history,
+  components,
+}: {
+  history: ChatMessage[];
+  components: Components;
+}): ReactElement[] {
   const { classes } = useStyles();
-  const results = new Map<string, Anthropic.Beta.BetaToolResultBlockParam>();
+  const results = new Map<string, string>();
   for (const message of history) {
-    if (Array.isArray(message.content)) {
-      for (const block of message.content) {
-        if (block.type === "tool_result") {
-          results.set(block.tool_use_id, block);
-        }
-      }
+    if (message.role === "tool") {
+      results.set(message.tool_call_id, message.content);
     }
   }
   return history.flatMap((message, i) => {
-    if (typeof message.content === "string") {
-      return message.role === "user"
-        ? [
-            <div key={i} className={classes.user}>
-              {message.content}
-            </div>,
-          ]
-        : [];
-    }
-    return (message.content ?? []).flatMap((block, j) => {
-      const key = `${i}-${j}`;
-      if (block.type === "text" && message.role === "assistant") {
+    switch (message.role) {
+      case "user":
         return [
-          <div key={key} className={classes.answer}>
-            <Markdown remarkPlugins={[remarkGfm]} components={components}>
-              {block.text}
-            </Markdown>
+          <div key={i} className={classes.user}>
+            {message.content}
           </div>,
         ];
-      }
-      if (block.type === "tool_use") {
-        return [<ToolChip key={key} use={block} result={results.get(block.id)} />];
-      }
-      return [];
-    });
+      case "assistant":
+        return [
+          ...(message.content != undefined && message.content.trim() !== ""
+            ? [
+                <div key={i} className={classes.answer}>
+                  <Markdown remarkPlugins={[remarkGfm]} components={components}>
+                    {message.content}
+                  </Markdown>
+                </div>,
+              ]
+            : []),
+          ...(message.tool_calls ?? []).map((call) => (
+            <ToolChip key={call.id} call={call} result={results.get(call.id)} />
+          )),
+        ];
+      default:
+        return [];
+    }
   });
 }
 
 export default function AgentChat(): ReactElement {
   const { t } = useTranslation("agentChat");
   const { classes } = useStyles();
-  const [apiKey, setApiKey] = useAppConfigurationValue<string>(API_KEY_SETTING);
-  const [modelId, setModelId] = useAppConfigurationValue<string>(MODEL_SETTING);
-  const model = CHAT_MODELS.find((candidate) => candidate.id === modelId) ?? CHAT_MODELS[0]!;
+  const [apiKey, setApiKeyState] = useState(sessionKey);
+  const setApiKey = useCallback((key: string | undefined) => {
+    sessionKey = key;
+    setApiKeyState(key);
+  }, []);
+  const [savedModel, setSavedModel] = useAppConfigurationValue<string>(MODEL_SETTING);
+  const [models, setModels] = useState<ChatModel[]>([]);
+  const model = models.find((candidate) => candidate.id === savedModel) ?? models[0];
   const getPipeline = useMessagePipelineGetter();
   const tools = useMemo(() => createAgentTools(getPipeline), [getPipeline]);
   const components = useMarkdownComponents();
 
-  const [history, setHistory] = useState<History>([]);
-  const [streamingText, setStreamingText] = useState("");
+  const [history, setHistory] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | undefined>();
-  const [usage, setUsage] = useState<Usage>({ inputTokens: 0, outputTokens: 0, costUsd: 0 });
   const [abort, setAbort] = useState<AbortController | undefined>();
   const running = abort != undefined;
+
+  useEffect(() => {
+    listFreeToolModels()
+      .then(setModels)
+      .catch((err: unknown) => {
+        setError(err instanceof Error ? err.message : String(err));
+      });
+  }, []);
 
   // Stop a running chat when the sidebar closes.
   useEffect(() => () => abort?.abort(), [abort]);
@@ -241,43 +273,35 @@ export default function AgentChat(): ReactElement {
   const scrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
-  }, [history, streamingText]);
+  }, [history, running]);
 
   const send = useCallback(
     async (text: string) => {
-      if (apiKey == undefined || text.trim() === "" || running) {
+      if (apiKey == undefined || model == undefined || text.trim() === "" || running) {
         return;
       }
       const controller = new AbortController();
       setAbort(controller);
       setError(undefined);
       setDraft("");
-      const next: History = [...history, { role: "user", content: text.trim() }];
+      const next: ChatMessage[] = [...history, { role: "user", content: text.trim() }];
       setHistory(next);
       try {
-        const stopped = await runClaude({
-          apiKey,
-          model,
-          tools,
-          history: next,
-          signal: controller.signal,
-          onText: setStreamingText,
-          onHistory: setHistory,
-          onUsage: (turn) => {
-            setUsage((total) => ({
-              inputTokens: total.inputTokens + turn.inputTokens,
-              outputTokens: total.outputTokens + turn.outputTokens,
-              costUsd: total.costUsd + turn.costUsd,
-            }));
-          },
-        });
-        setError(stopped);
+        setError(
+          await runOpenRouter({
+            apiKey,
+            model: model.id,
+            tools,
+            history: next,
+            signal: controller.signal,
+            onHistory: setHistory,
+          }),
+        );
       } catch (err) {
         if (!controller.signal.aborted) {
           setError(err instanceof Error ? err.message : String(err));
         }
       } finally {
-        setStreamingText("");
         setAbort(undefined);
       }
     },
@@ -285,7 +309,7 @@ export default function AgentChat(): ReactElement {
   );
 
   if (apiKey == undefined) {
-    return <ApiKeyForm onSave={(key) => void setApiKey(key)} />;
+    return <LoginForm onKey={setApiKey} />;
   }
 
   const suggestions = [t("suggestionOverview"), t("suggestionFastest"), t("suggestionErrors")];
@@ -297,43 +321,37 @@ export default function AgentChat(): ReactElement {
           size="small"
           variant="standard"
           disableUnderline
-          value={model.id}
+          value={model?.id ?? ""}
           aria-label={t("model")}
-          onChange={(event) => void setModelId(event.target.value)}
+          onChange={(event) => void setSavedModel(event.target.value)}
           className={classes.modelSelect}
         >
-          {CHAT_MODELS.map((candidate) => (
+          {models.map((candidate) => (
             <MenuItem key={candidate.id} value={candidate.id}>
-              {candidate.label}
+              {candidate.name}
             </MenuItem>
           ))}
         </Select>
         <Stack flex="auto" />
-        {usage.costUsd > 0 && (
-          <Tooltip
-            title={t("usageTooltip", {
-              tokens: (usage.inputTokens + usage.outputTokens).toLocaleString(),
-            })}
-          >
-            <Typography variant="caption" color="text.secondary" noWrap>
-              ${usage.costUsd.toFixed(usage.costUsd < 1 ? 3 : 2)}
-            </Typography>
-          </Tooltip>
-        )}
         <Button
           size="small"
           disabled={running || history.length === 0}
           onClick={() => {
             setHistory([]);
             setError(undefined);
-            setUsage({ inputTokens: 0, outputTokens: 0, costUsd: 0 });
           }}
         >
           {t("newChat")}
         </Button>
-        <Tooltip title={t("forgetKey")}>
-          <IconButton size="small" disabled={running} onClick={() => void setApiKey(undefined)}>
-            <KeyOffIcon fontSize="small" />
+        <Tooltip title={t("logout")}>
+          <IconButton
+            size="small"
+            disabled={running}
+            onClick={() => {
+              setApiKey(undefined);
+            }}
+          >
+            <LogoutIcon fontSize="small" />
           </IconButton>
         </Tooltip>
       </Stack>
@@ -355,13 +373,7 @@ export default function AgentChat(): ReactElement {
           </Stack>
         )}
         <ChatHistory history={history} components={components} />
-        {streamingText !== "" && (
-          <div className={classes.answer}>
-            <Markdown remarkPlugins={[remarkGfm]} components={components}>
-              {streamingText}
-            </Markdown>
-          </div>
-        )}
+        {running && <LinearProgress />}
         {error != undefined && <Alert severity="warning">{error}</Alert>}
       </Stack>
       <Stack direction="row" gap={1} alignItems="flex-end" className={classes.footer}>
@@ -395,7 +407,7 @@ export default function AgentChat(): ReactElement {
         ) : (
           <Button
             variant="contained"
-            disabled={draft.trim() === ""}
+            disabled={draft.trim() === "" || model == undefined}
             onClick={() => void send(draft)}
           >
             {t("send")}
