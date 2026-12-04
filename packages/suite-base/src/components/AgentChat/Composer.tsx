@@ -8,7 +8,17 @@ import MicIcon from "@mui/icons-material/Mic";
 import MicNoneOutlinedIcon from "@mui/icons-material/MicNoneOutlined";
 import StopIcon from "@mui/icons-material/Stop";
 import { IconButton, InputBase, Tooltip } from "@mui/material";
-import { Dispatch, ReactElement, Ref, SetStateAction, useEffect, useState } from "react";
+import { useForkRef } from "@mui/material/utils";
+import {
+  Dispatch,
+  ReactElement,
+  Ref,
+  SetStateAction,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
@@ -16,12 +26,23 @@ import { APP_SHORTCUTS } from "@lichtblick/suite-base/components/KeyboardShortcu
 import { shortcutLabel } from "@lichtblick/suite-base/util/keyboardShortcuts";
 
 import { ContextMeter } from "./ContextMeter";
+import {
+  applySuggestion,
+  Suggestion,
+  SuggestionList,
+  suggestQuery,
+  useSuggestions,
+} from "./Suggestions";
 
 /** Big enough to read a screenshot, small enough to keep requests and saved chats light. */
 const MAX_IMAGE_SIDE = 1568;
 
 const useStyles = makeStyles()((theme) => ({
-  footer: { padding: theme.spacing(1), borderTop: `1px solid ${theme.palette.divider}` },
+  footer: {
+    position: "relative",
+    padding: theme.spacing(1),
+    borderTop: `1px solid ${theme.palette.divider}`,
+  },
   box: {
     border: `1px solid ${theme.palette.divider}`,
     borderRadius: theme.shape.borderRadius,
@@ -55,6 +76,7 @@ const useStyles = makeStyles()((theme) => ({
     backgroundColor: theme.palette.background.paper,
     "&:hover": { backgroundColor: theme.palette.background.paper },
   },
+  removeIcon: { fontSize: 12 },
   listening: { color: theme.palette.error.main },
 }));
 
@@ -154,6 +176,7 @@ export function Composer({
   canSend,
   prompts,
   onSavePrompt,
+  onDeletePrompt,
   inputRef,
   lastQuestion,
   images,
@@ -171,6 +194,7 @@ export function Composer({
   /** The saved questions, so a saved one offers no save button */
   prompts: readonly string[];
   onSavePrompt: (prompt: string) => void;
+  onDeletePrompt: (prompt: string) => void;
   inputRef: Ref<HTMLTextAreaElement>;
   /** What ↑ in the empty box brings back */
   lastQuestion: string | undefined;
@@ -187,6 +211,35 @@ export function Composer({
   const [dragging, setDragging] = useState(false);
   const dictation = useDictation(draft, onDraftChange);
   const text = draft.trim();
+
+  // "/" and "@" lists, by where the caret is.
+  const ownInputRef = useRef<HTMLTextAreaElement>(null);
+  const forkedInputRef = useForkRef(inputRef, ownInputRef);
+  const [caret, setCaret] = useState(0);
+  const query = suggestQuery(draft, caret);
+  const [dismissed, setDismissed] = useState<string | undefined>();
+  const queryKey = query && `${query.trigger}${query.start}`;
+  const items = useSuggestions(queryKey === dismissed ? undefined : query, prompts);
+  const [active, setActive] = useState(0);
+  const listId = useId();
+  const shownActive = Math.min(active, items.length - 1);
+  const pick = (item: Suggestion) => {
+    if (query == undefined) {
+      return;
+    }
+    const next = applySuggestion(draft, caret, query, item);
+    onDraftChange(next.draft);
+    setCaret(next.caret);
+    setActive(0);
+    // Put the caret after the insertion once the new text is in.
+    requestAnimationFrame(() => {
+      ownInputRef.current?.setSelectionRange(next.caret, next.caret);
+    });
+  };
+  const trackCaret = (target: HTMLTextAreaElement | HTMLInputElement) => {
+    setCaret(target.selectionStart ?? target.value.length);
+  };
+
   const send = () => {
     dictation?.cancel();
     onSend(draft);
@@ -205,6 +258,18 @@ export function Composer({
 
   return (
     <div className={classes.footer}>
+      {query && items.length > 0 && (
+        <SuggestionList
+          id={listId}
+          trigger={query.trigger}
+          items={items}
+          active={shownActive}
+          onPick={pick}
+          onDelete={(item) => {
+            onDeletePrompt(item.insert);
+          }}
+        />
+      )}
       <div
         className={cx(classes.box, { [classes.dragging]: dragging })}
         onDragOver={(event) => {
@@ -236,7 +301,7 @@ export function Composer({
                     onImagesChange?.((current) => current.filter((_, j) => j !== i));
                   }}
                 >
-                  <CloseIcon sx={{ fontSize: 12 }} />
+                  <CloseIcon className={classes.removeIcon} />
                 </IconButton>
               </div>
             ))}
@@ -250,10 +315,26 @@ export function Composer({
           placeholder={t("placeholder", {
             shortcut: shortcutLabel(APP_SHORTCUTS, "app.focusAgent"),
           })}
-          inputRef={inputRef}
+          inputRef={forkedInputRef}
           value={draft}
           onChange={(event) => {
             onDraftChange(event.target.value);
+            trackCaret(event.target);
+            setActive(0);
+            // An Esc keeps the list closed until the caret leaves that "/" or "@".
+            const caretNow = event.target.selectionStart ?? event.target.value.length;
+            if (suggestQuery(event.target.value, caretNow) == undefined) {
+              setDismissed(undefined);
+            }
+          }}
+          onSelect={(event) => {
+            trackCaret(event.target as HTMLTextAreaElement);
+          }}
+          inputProps={{
+            role: "combobox",
+            "aria-expanded": items.length > 0,
+            "aria-controls": items.length > 0 ? listId : undefined,
+            "aria-activedescendant": items.length > 0 ? `${listId}-${shownActive}` : undefined,
           }}
           onPaste={(event) => {
             if (attach(event.clipboardData.files)) {
@@ -261,6 +342,24 @@ export function Composer({
             }
           }}
           onKeyDown={(event) => {
+            if (items.length > 0) {
+              const move = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+              if (move != undefined) {
+                event.preventDefault();
+                setActive((shownActive + move + items.length) % items.length);
+                return;
+              }
+              if (event.key === "Enter" || event.key === "Tab") {
+                event.preventDefault();
+                pick(items[shownActive]!);
+                return;
+              }
+              if (event.key === "Escape") {
+                event.preventDefault();
+                setDismissed(queryKey);
+                return;
+              }
+            }
             if (event.key === "Enter" && !event.shiftKey) {
               event.preventDefault();
               send();
@@ -320,7 +419,7 @@ export function Composer({
             </Tooltip>
           ) : (
             <>
-              {text !== "" && !prompts.includes(text) && (
+              {text !== "" && !prompts.includes(text) && items.length === 0 && (
                 <Tooltip title={t("savePrompt")}>
                   <IconButton
                     size="small"

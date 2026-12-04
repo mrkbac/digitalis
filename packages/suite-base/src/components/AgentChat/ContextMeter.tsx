@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { Box, CircularProgress, IconButton, Menu, MenuItem, Tooltip } from "@mui/material";
+import { CircularProgress, IconButton, Menu, MenuItem, Tooltip } from "@mui/material";
 import { ReactElement, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { makeStyles } from "tss-react/mui";
 
 import { formatContext } from "./models";
 
@@ -12,6 +13,17 @@ export function meterLevel(fraction: number): "normal" | "warning" | "error" {
 }
 
 const SIZE = 18;
+
+const useStyles = makeStyles<{ level: "normal" | "warning" | "error" }>()((theme, { level }) => ({
+  ring: {
+    position: "relative",
+    width: SIZE,
+    height: SIZE,
+    color: level === "normal" ? theme.palette.text.secondary : theme.palette[level].main,
+    "& > *": { position: "absolute", inset: 0 },
+  },
+  track: { opacity: 0.25 },
+}));
 
 /**
  * A ring by the send button: how much of the model's context the chat fills, from the latest
@@ -35,7 +47,7 @@ export function ContextMeter({
     limit: formatContext(limit),
     percent: Math.round(fraction * 100),
   });
-  const color = level === "normal" ? "text.secondary" : `${level}.main`;
+  const { classes } = useStyles({ level });
   return (
     <>
       <Tooltip title={label}>
@@ -46,7 +58,7 @@ export function ContextMeter({
             setAnchor(event.currentTarget);
           }}
         >
-          <Box sx={{ position: "relative", width: SIZE, height: SIZE, color }}>
+          <div className={classes.ring}>
             {/* The track: the whole ring, faint */}
             <CircularProgress
               variant="determinate"
@@ -54,7 +66,7 @@ export function ContextMeter({
               size={SIZE}
               thickness={5}
               color="inherit"
-              sx={{ position: "absolute", opacity: 0.25 }}
+              className={classes.track}
             />
             {/* Never quite empty, so a new chat's few tokens still show */}
             <CircularProgress
@@ -63,9 +75,8 @@ export function ContextMeter({
               size={SIZE}
               thickness={5}
               color="inherit"
-              sx={{ position: "absolute" }}
             />
-          </Box>
+          </div>
         </IconButton>
       </Tooltip>
       <Menu

@@ -685,6 +685,9 @@ export default function AgentChat(): ReactElement {
         onSavePrompt={(prompt) => {
           savePrompts([...prompts, prompt]);
         }}
+        onDeletePrompt={(prompt) => {
+          savePrompts(prompts.filter((saved) => saved !== prompt));
+        }}
         inputRef={inputRef}
         lastQuestion={lastQuestion}
         images={vision ? images : []}
