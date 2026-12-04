@@ -21,11 +21,13 @@ import React, { MouseEvent, useCallback, useContext, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
+import { useAgentStatus } from "@lichtblick/suite-base/components/AgentChat/agentStatus";
 import PanelContext from "@lichtblick/suite-base/components/PanelContext";
 import ChangePanelMenu from "@lichtblick/suite-base/components/PanelToolbar/ChangePanelMenu";
 import ToolbarIconButton from "@lichtblick/suite-base/components/PanelToolbar/ToolbarIconButton";
 import { PanelWindowContext } from "@lichtblick/suite-base/components/PanelWindow";
 import { useCurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
+import { PANEL_TITLE_CONFIG_KEY } from "@lichtblick/suite-base/util/layout";
 
 type Props = {
   isUnknownPanel: boolean;
@@ -167,6 +169,25 @@ function PanelActionsDropdownComponent({ isUnknownPanel }: Props): React.JSX.Ele
           anchorEl={changePanelOpen ? subMenuAnchorEl : undefined}
           onClose={handleSubmenuClose}
         />
+        <MenuItem
+          onClick={(event) => {
+            event.stopPropagation();
+            // The workspace opens the agent; the id lets it find the panel. The user finishes it.
+            if (panelContext) {
+              const custom = panelContext.config[PANEL_TITLE_CONFIG_KEY];
+              const title =
+                typeof custom === "string" && custom !== "" ? custom : panelContext.title;
+              useAgentStatus.setState({
+                draft: `About the panel "${title}" (${panelContext.id}): `,
+              });
+            }
+            handleMenuClose();
+          }}
+          onMouseEnter={handleSubmenuClose}
+          className={classes.menuItem}
+        >
+          {t("askAgent")}
+        </MenuItem>
         <Divider variant="middle" />
         {!isUnknownPanel && (
           <MenuItem

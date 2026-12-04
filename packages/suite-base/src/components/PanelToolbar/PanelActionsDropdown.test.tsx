@@ -8,6 +8,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom/vitest";
 
+import { useAgentStatus } from "@lichtblick/suite-base/components/AgentChat/agentStatus";
 import { PanelCatalog } from "@lichtblick/suite-base/components/PanelCatalog";
 import PanelContext from "@lichtblick/suite-base/components/PanelContext";
 import { PanelActionsDropdown } from "@lichtblick/suite-base/components/PanelToolbar/PanelActionsDropdown";
@@ -41,7 +42,14 @@ function Providers({ children }: { children: React.ReactNode }): React.JSX.Eleme
     <ThemeProvider isDark={false}>
       <PanelCatalogContext.Provider value={catalog}>
         <PanelContext.Provider
-          value={{ id: "Tab!a", type: "Tab" } as unknown as PanelContextType<PanelConfig>}
+          value={
+            {
+              id: "Tab!a",
+              type: "Tab",
+              title: "Tabs",
+              config: { lichtblickPanelTitle: "Overview" },
+            } as unknown as PanelContextType<PanelConfig>
+          }
         >
           {children}
         </PanelContext.Provider>
@@ -106,5 +114,25 @@ describe("panel catalog search focus", () => {
 
     // Then the submenu closes
     expect(screen.queryByPlaceholderText("Search panels")).not.toBeInTheDocument();
+  });
+});
+
+describe("ask the agent", () => {
+  it("leaves a question about the panel, with its id, for the agent", async () => {
+    // Given an open panel menu
+    const user = userEvent.setup();
+    render(
+      <Providers>
+        <PanelActionsDropdown isUnknownPanel={false} />
+      </Providers>,
+    );
+    await user.click(screen.getByTestId("panel-menu"));
+
+    // When "Ask the agent" is clicked
+    await user.click(screen.getByRole("menuitem", { name: "Ask the agent about this panel" }));
+
+    // Then the agent gets a draft naming the panel and its id, and the menu closes
+    expect(useAgentStatus.getState().draft).toBe('About the panel "Overview" (Tab!a): ');
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 });
