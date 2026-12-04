@@ -53,6 +53,10 @@ import {
   TransformOffsets,
   withFrameOffset,
 } from "@lichtblick/suite-base/panels/ThreeDeeRender/transforms/transformOffsets";
+import {
+  allUnattachedFrames,
+  useUnattachedFramesStore,
+} from "@lichtblick/suite-base/panels/ThreeDeeRender/transforms/unattachedFrames";
 import { formatSeconds } from "@lichtblick/suite-base/panels/TopicHealth/health";
 import { SubscribePayload } from "@lichtblick/suite-base/players/types";
 import { usePanelSettingsTreeUpdate } from "@lichtblick/suite-base/providers/PanelStateContextProvider";
@@ -379,6 +383,17 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
     () => allRows.filter((row) => row.depth === 0).map((row) => row.frame),
     [allRows],
   );
+  // Frames open 3D panels found in messages that no transform connects; the tree can't know them
+  const reportedByPanel = useUnattachedFramesStore((state) => state.byPanel);
+  const unattached = useMemo(() => {
+    const inTree = new Set(allRows.map((row) => row.frame));
+    return allUnattachedFrames({ byPanel: reportedByPanel }).filter((frame) => !inTree.has(frame));
+  }, [allRows, reportedByPanel]);
+  const attachSuggestions = useMemo(() => [...unattached, ...roots], [unattached, roots]);
+  const hasRecordedParent = useCallback(
+    (frame: string) => recordedKnown.has(frame),
+    [recordedKnown],
+  );
 
   // Report each problem once in the panel log when it appears, with details. "noData" is left out
   // because it is expected for a moment after every seek.
@@ -506,9 +521,9 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
             </span>
           )}
           <AttachFrame
-            suggestions={roots}
+            suggestions={attachSuggestions}
             parents={frameNames}
-            hasRecordedParent={(frame) => recordedKnown.has(frame)}
+            hasRecordedParent={hasRecordedParent}
             onAttach={attach}
           />
         </div>
@@ -634,6 +649,28 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
   return (
     <Stack fullHeight overflow="hidden">
       <PanelToolbar />
+      {unattached.length > 0 && (
+        <div className={classes.unattached} title={t("attach.unattachedHelp")}>
+          <span className={classes.warningText}>
+            <WarningFilledIcon style={{ fontSize: 16 }} />
+            {t("attach.unattachedCount", { count: unattached.length })}
+          </span>
+          {unattached.map((frame) => (
+            <div key={frame} className={classes.unattachedRow}>
+              <span className={classes.unattachedFrame}>{frame}</span>
+              <AttachFrame
+                frame={frame}
+                suggestions={attachSuggestions}
+                parents={
+                  frameNames.length > 0 ? frameNames : unattached.filter((other) => other !== frame)
+                }
+                hasRecordedParent={hasRecordedParent}
+                onAttach={attach}
+              />
+            </div>
+          ))}
+        </div>
+      )}
       {body}
     </Stack>
   );

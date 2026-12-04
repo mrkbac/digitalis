@@ -15,6 +15,8 @@ type Props = {
   /** Whether the recording already gives the frame a parent, which would win over an attachment */
   hasRecordedParent: (frame: string) => boolean;
   onAttach: (frame: string, parent: string) => void;
+  /** Attach this frame: the form only asks for the parent */
+  frame?: string;
 };
 
 /**
@@ -26,11 +28,13 @@ export function AttachFrame({
   parents,
   hasRecordedParent,
   onAttach,
+  frame: fixedFrame,
 }: Props): React.JSX.Element {
   const { classes } = useStyles();
   const { t } = useTranslation("transformTree");
   const [anchor, setAnchor] = useState<HTMLElement | undefined>();
-  const [frame, setFrame] = useState("");
+  const [typedFrame, setFrame] = useState("");
+  const frame = fixedFrame ?? typedFrame;
   const [parent, setParent] = useState<string | null>(null);
 
   const trimmed = frame.trim();
@@ -46,7 +50,7 @@ export function AttachFrame({
           setAnchor(event.currentTarget);
         }}
       >
-        {t("attach.button")}
+        {fixedFrame != undefined ? t("attach.attach") : t("attach.button")}
       </Button>
       <Popover
         open={anchor != undefined}
@@ -69,24 +73,26 @@ export function AttachFrame({
           }}
         >
           <span className={classes.attachHelp}>{t("attach.help")}</span>
-          <Autocomplete
-            freeSolo
-            size="small"
-            options={suggestions}
-            inputValue={frame}
-            onInputChange={(_event, value) => {
-              setFrame(value);
-            }}
-            renderInput={(params) => (
-              <TextField
-                {...params}
-                autoFocus
-                label={t("attach.frame")}
-                error={recorded}
-                helperText={recorded ? t("attach.hasRecordedParent") : undefined}
-              />
-            )}
-          />
+          {fixedFrame == undefined && (
+            <Autocomplete
+              freeSolo
+              size="small"
+              options={suggestions}
+              inputValue={frame}
+              onInputChange={(_event, value) => {
+                setFrame(value);
+              }}
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  autoFocus
+                  label={t("attach.frame")}
+                  error={recorded}
+                  helperText={recorded ? t("attach.hasRecordedParent") : undefined}
+                />
+              )}
+            />
+          )}
           <Autocomplete
             size="small"
             options={parents}
@@ -94,7 +100,17 @@ export function AttachFrame({
             onChange={(_event, value) => {
               setParent(value);
             }}
-            renderInput={(params) => <TextField {...params} label={t("attach.parent")} />}
+            renderInput={(params) => (
+              <TextField
+                {...params}
+                autoFocus={fixedFrame != undefined}
+                label={
+                  fixedFrame != undefined
+                    ? t("attach.parentOf", { frame: fixedFrame })
+                    : t("attach.parent")
+                }
+              />
+            )}
           />
           <Button type="submit" variant="contained" size="small" disabled={!canAttach}>
             {t("attach.submit")}

@@ -47,6 +47,12 @@ export const transformTree = {
     frame: "Frame",
     parent: "Parent",
     submit: "Attach",
+    attach: "Attach…",
+    parentOf: "Parent of {{frame}}",
+    unattachedHelp:
+      "Frames that open 3D panels found in messages, but that no transform connects to the tree, so their data can't be shown. Attach one to a parent, then adjust it.",
+    unattachedCount_one: "{{count}} frame not connected",
+    unattachedCount_other: "{{count}} frames not connected",
     hasRecordedParent: "The recording already gives this frame a parent; adjust that one instead",
   },
   editor: {

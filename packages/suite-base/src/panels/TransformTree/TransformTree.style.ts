@@ -133,6 +133,28 @@ export const useStyles = makeStyles()((theme) => ({
     padding: theme.spacing(0, 1),
     textTransform: "none",
   },
+  unattached: {
+    flex: "none",
+    display: "flex",
+    flexDirection: "column",
+    padding: theme.spacing(0.5, 1),
+    borderBottom: `1px solid ${theme.palette.divider}`,
+    maxHeight: "30%",
+    overflowY: "auto",
+  },
+  unattachedRow: {
+    display: "flex",
+    alignItems: "center",
+    gap: theme.spacing(1),
+    paddingLeft: theme.spacing(2.5),
+  },
+  unattachedFrame: {
+    fontFamily: fontMonospace,
+    minWidth: 0,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+  },
   attachForm: {
     display: "flex",
     flexDirection: "column",

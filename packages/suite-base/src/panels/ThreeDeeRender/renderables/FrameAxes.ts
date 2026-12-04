@@ -76,6 +76,7 @@ import {
   Vec3,
   withFrameOffset,
 } from "../transforms/transformOffsets";
+import { useUnattachedFramesStore } from "../transforms/unattachedFrames";
 import { makeLinePickingMaterial } from "./markers/materials";
 
 export type LayerSettingsTransform = BaseSettings & {
@@ -141,6 +142,7 @@ const tempLower: [Duration, Transform] = [0n, Transform.Identity()];
 const tempUpper: [Duration, Transform] = [0n, Transform.Identity()];
 const tempRecorded = Transform.Identity();
 const tempTfPath: [string, string] = ["transforms", ""];
+let nextPanelKey = 0;
 
 export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
   public static extensionId = "foxglove.FrameAxes";
@@ -161,6 +163,8 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
   #hudFrameId: string | undefined;
   /** Child -> parent of the static transforms this panel added for frames attached in settings */
   #attached = new Map<string, string>();
+  /** This panel's key in the shared list of unattached frames */
+  #panelKey = `3d-${nextPanelKey++}`;
   /** Label colors of the frame-to-frame measurement ends and the frame under the cursor */
   #labelHighlights: ReadonlyMap<string, string> = new Map();
 
@@ -196,6 +200,7 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
   }
 
   public override dispose(): void {
+    useUnattachedFramesStore.getState().report(this.#panelKey, undefined);
     this.renderer.off("transformTreeUpdated", this.#handleTransformTreeUpdated);
     this.renderer.off("variablesChange", this.#handleVariablesChange);
     this.renderer.ownerWindow.removeEventListener("keydown", this.#handleKeyDown, {
@@ -588,6 +593,7 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
   #handleTransformTreeUpdated = (): void => {
     // A cleared tree (seek, new source) lost the attached frames' transforms
     this.#syncAttachedFrames();
+    this.#reportUnattachedFrames();
     for (const frameId of this.renderer.transformTree.frames().keys()) {
       this.#addFrameAxis(frameId);
     }
@@ -1045,6 +1051,26 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
       displayType: "notice",
       getMessage: () => t("threeDee:showingOriginalHud"),
     });
+  }
+
+  /**
+   * Shares frames that nothing connects (no parent, no children), e.g. a sensor whose frame_id
+   * no transform mentions, so the Transform Tree panel can offer to attach them
+   */
+  #reportUnattachedFrames(): void {
+    const frames = this.renderer.transformTree.frames();
+    const parents = new Set<string>();
+    for (const frame of frames.values()) {
+      const parentId = frame.parent()?.id;
+      if (parentId != undefined) {
+        parents.add(parentId);
+      }
+    }
+    const unattached = [...frames.values()]
+      .filter((frame) => frame.parent() == undefined && !parents.has(frame.id))
+      .map((frame) => frame.id)
+      .sort();
+    useUnattachedFramesStore.getState().report(this.#panelKey, unattached);
   }
 
   /** Adds and removes the static transforms of frames attached to a parent in the settings */

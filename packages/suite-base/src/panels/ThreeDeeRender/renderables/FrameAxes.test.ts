@@ -26,6 +26,7 @@ import {
   TransformOffsets,
   Vec3,
 } from "../transforms/transformOffsets";
+import { allUnattachedFrames, useUnattachedFramesStore } from "../transforms/unattachedFrames";
 
 vi.mock("three/examples/jsm/libs/draco/draco_decoder.wasm", () => ({ default: "" }));
 
@@ -669,6 +670,21 @@ describe("FrameAxes", () => {
       update(["transforms", "frame:lidar", "parent"], "");
       expect(lastPublished().frames.lidar).toBeUndefined();
       expect(renderer.transformTree.frame("lidar")?.parent()).toBeUndefined();
+    });
+
+    it("shares frames nothing connects with other panels until they are attached", () => {
+      const unattached = () => allUnattachedFrames(useUnattachedFramesStore.getState());
+      renderer.addCoordinateFrame("lidar");
+      expect(unattached()).toEqual(["lidar"]); // base has a child, so it is no orphan
+
+      update(["transforms", "frame:lidar", "parent"], "sensor");
+      expect(unattached()).toEqual([]);
+
+      update(["transforms", "frame:lidar", "parent"], "");
+      expect(unattached()).toEqual(["lidar"]);
+      renderer.dispose();
+      expect(unattached()).toEqual([]);
+      renderer = new Renderer({ ...defaultRendererProps, canvas }); // afterEach disposes it
     });
 
     it("shows one editable translation and rotation for a frame without an offset", () => {
