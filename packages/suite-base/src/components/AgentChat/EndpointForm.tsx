@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import {
+  Alert,
   Autocomplete,
   Button,
   Checkbox,
@@ -15,7 +16,7 @@ import { useTranslation } from "react-i18next";
 import Stack from "@lichtblick/suite-base/components/Stack";
 import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
 
-import { Endpoint, ENDPOINT_PRESETS, listEndpointModels } from "./endpoints";
+import { Endpoint, ENDPOINT_PRESETS, isLocalEndpoint, listEndpointModels } from "./endpoints";
 
 /** What the model list was last asked of: only finished input, so the key goes to no half-typed host. */
 type Probe = { name: string; baseUrl: string; apiKey: string };
@@ -32,11 +33,14 @@ type Models =
  */
 export function EndpointForm({
   initial,
+  zdrOnly,
   onSave,
   onCancel,
   onDelete,
 }: {
   initial: Endpoint | undefined;
+  /** Only servers on this machine are usable: nothing tells us what a remote one keeps. */
+  zdrOnly: boolean;
   onSave: (endpoint: Endpoint) => void;
   onCancel: () => void;
   onDelete?: () => void;
@@ -94,7 +98,8 @@ export function EndpointForm({
     };
   }, [probe, t]);
 
-  const canSave = baseUrl.trim() !== "" && model.trim() !== "";
+  const blockedByZdr = zdrOnly && baseUrl.trim() !== "" && !isLocalEndpoint({ baseUrl });
+  const canSave = baseUrl.trim() !== "" && model.trim() !== "" && !blockedByZdr;
   const save = () => {
     if (!canSave) {
       return;
@@ -134,9 +139,12 @@ export function EndpointForm({
               variant={baseUrl === preset.baseUrl ? "filled" : "outlined"}
               color={baseUrl === preset.baseUrl ? "primary" : "default"}
               onClick={() => {
+                // A key typed for one host must not go to another.
+                const key = preset.baseUrl === baseUrl ? apiKey : "";
                 setName(preset.name);
                 setBaseUrl(preset.baseUrl);
-                probeWith({ name: preset.name, baseUrl: preset.baseUrl, apiKey });
+                setApiKey(key);
+                probeWith({ name: preset.name, baseUrl: preset.baseUrl, apiKey: key });
               }}
             />
           ))}
@@ -207,6 +215,7 @@ export function EndpointForm({
       <Typography variant="body2" color="text.secondary">
         {t("serverPrivacy")}
       </Typography>
+      {blockedByZdr && <Alert severity="info">{t("serverBlockedByZdr")}</Alert>}
       <Stack direction="row" gap={1}>
         <Button variant="contained" disabled={!canSave} onClick={save}>
           {t("save")}

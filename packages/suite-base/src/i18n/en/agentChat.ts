@@ -87,6 +87,8 @@ export const agentChat = {
   groupServers: "Your servers",
   addServer: "Add a server (OpenAI, Ollama, LM Studio…)",
   addServerTitle: "Add a server",
+  serverBlockedByZdr:
+    'The "No data retention" filter is on, so only servers on this machine can be used. Turn it off in the model list to use this one.',
   addServerHint: "OpenAI, Ollama, LM Studio or another OpenAI-compatible API",
   editServer: "Edit server",
   removeServer: "Remove",

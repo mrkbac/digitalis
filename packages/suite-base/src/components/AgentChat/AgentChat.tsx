@@ -539,6 +539,13 @@ export default function AgentChat(): ReactElement {
   const [error, setError] = useState<string | undefined>();
   /** The last run stopped at its round limit and can go on. */
   const [canContinue, setCanContinue] = useState(false);
+  // An error belongs to the server that gave it: debug info hides only a custom server's errors,
+  // so one must not stay up, unhidden, after switching to OpenRouter.
+  const serverId = endpoint?.id;
+  useEffect(() => {
+    setError(undefined);
+    setCanContinue(false);
+  }, [serverId]);
   const [abort, setAbort] = useState<AbortController | undefined>();
   const running = abort != undefined;
   useEffect(() => {
@@ -713,6 +720,7 @@ export default function AgentChat(): ReactElement {
     return (
       <EndpointForm
         initial={current}
+        zdrOnly={zdrOnly}
         onCancel={() => {
           setEditing(undefined);
         }}
