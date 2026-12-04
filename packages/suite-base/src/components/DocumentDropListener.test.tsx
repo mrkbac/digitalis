@@ -73,6 +73,14 @@ describe("<DocumentDropListener>", () => {
     expect(windowDragoverHandler).not.toHaveBeenCalled();
   });
 
+  it("cancels a file drop synchronously so the browser does not also open/download it", () => {
+    const event = new MouseEvent("drop", { bubbles: true, cancelable: true });
+    (event as any).dataTransfer = { types: ["Files"], items: [] };
+    document.dispatchEvent(event);
+
+    expect(event.defaultPrevented).toBe(true);
+  });
+
   afterEach(() => {
     wrapper.remove();
     window.removeEventListener("dragover", windowDragoverHandler);
