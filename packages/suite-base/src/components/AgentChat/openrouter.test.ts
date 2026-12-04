@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { AuthError, ChatMessage, getSpendable, runOpenRouter } from "./openrouter";
+import {
+  answeredOnly,
+  AuthError,
+  ChatMessage,
+  getSpendable,
+  runOpenRouter,
+  ToolCall,
+} from "./openrouter";
 import { AgentTool } from "./tools";
 
 const echo: AgentTool = {
@@ -103,6 +110,27 @@ describe("runOpenRouter after Stop", () => {
     });
     expect(stopped).toBe("Stopped.");
     expect(history.flat().some((m) => m.role === "tool")).toBe(false);
+  });
+});
+
+describe("answeredOnly", () => {
+  it("leaves out tool calls a stopped run never finished", () => {
+    const call = (id: string): ToolCall => ({
+      id,
+      type: "function",
+      function: { name: "echo", arguments: "{}" },
+    });
+    const done: ChatMessage[] = [
+      { role: "user", content: "a" },
+      { role: "assistant", content: null, tool_calls: [call("1")] },
+      { role: "tool", tool_call_id: "1", content: "ok" },
+    ];
+    const stopped: ChatMessage[] = [
+      { role: "assistant", content: null, tool_calls: [call("2"), call("3")] },
+      { role: "tool", tool_call_id: "2", content: "ok" },
+    ];
+    const next: ChatMessage = { role: "user", content: "b" };
+    expect(answeredOnly([...done, ...stopped, next])).toEqual([...done, next]);
   });
 });
 

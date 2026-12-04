@@ -151,6 +151,26 @@ export async function login(): Promise<string> {
   return key;
 }
 
+/**
+ * A stopped run can leave tool calls without results, and providers reject a conversation like
+ * that. Leave those calls, and any results they did get, out of what the model sees.
+ */
+export function answeredOnly(history: ChatMessage[]): ChatMessage[] {
+  const answered = new Set(history.flatMap((m) => (m.role === "tool" ? [m.tool_call_id] : [])));
+  const dropped = new Set(
+    history.flatMap((m) =>
+      m.role === "assistant" && m.tool_calls?.some((call) => !answered.has(call.id)) === true
+        ? m.tool_calls.map((call) => call.id)
+        : [],
+    ),
+  );
+  return history.filter((m) =>
+    m.role === "assistant"
+      ? m.tool_calls?.some((call) => dropped.has(call.id)) !== true
+      : m.role !== "tool" || !dropped.has(m.tool_call_id),
+  );
+}
+
 type RunArgs = {
   apiKey: string;
   model: string;
@@ -177,7 +197,7 @@ export async function runOpenRouter(args: RunArgs): Promise<string | undefined> 
       headers: { Authorization: `Bearer ${args.apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         model: args.model,
-        messages: [{ role: "system", content: SYSTEM_PROMPT }, ...history],
+        messages: [{ role: "system", content: SYSTEM_PROMPT }, ...answeredOnly(history)],
         tools: toolParams,
       }),
     });
