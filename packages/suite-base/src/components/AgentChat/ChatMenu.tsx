@@ -6,6 +6,7 @@ import { useSnackbar } from "notistack";
 import { ReactElement, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useWorkspaceActions } from "@lichtblick/suite-base/context/Workspace/useWorkspaceActions";
 import clipboard from "@lichtblick/suite-base/util/clipboard";
 
 import { ChatMessage } from "./openrouter";
@@ -47,6 +48,7 @@ export function ChatMenu({
 }): ReactElement {
   const { t } = useTranslation("agentChat");
   const { enqueueSnackbar } = useSnackbar();
+  const { dialogActions } = useWorkspaceActions();
   const [anchor, setAnchor] = useState<HTMLElement | undefined>();
   const close = () => {
     setAnchor(undefined);
@@ -111,6 +113,14 @@ export function ChatMenu({
           }}
         >
           <ListItemText primary={t("addServerTitle")} secondary={t("addServerHint")} />
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            close();
+            dialogActions.preferences.open("agent");
+          }}
+        >
+          <ListItemText primary={t("agentSettings")} />
         </MenuItem>
         {onLogout && <Divider />}
         {onLogout && (

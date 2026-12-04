@@ -58,7 +58,7 @@ import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
 import { getAllPanelIds, showPanel } from "@lichtblick/suite-base/util/tabLayout";
 import { fontMonospace } from "@lichtblick/theme";
 
-import { InstructionsIndicator, NOTIFY_SETTING, useAgentInstructions } from "./AgentSettings";
+import { InstructionsIndicator, useAgentInstructions } from "./AgentSettings";
 import { ApprovalCard, useApprovedTools } from "./Approval";
 import { ChatMenu } from "./ChatMenu";
 import { EndpointForm } from "./EndpointForm";
@@ -70,35 +70,22 @@ import { debugInfo } from "./debugInfo";
 import { Endpoint, isLocalEndpoint, parseEndpoints } from "./endpoints";
 import { defaultModel, listToolModels, ModelInfo } from "./models";
 import { AuthError, ChatMessage, getSpendable, login, runOpenRouter, ToolCall } from "./openrouter";
+import {
+  ENDPOINT_SETTING,
+  ENDPOINTS_SETTING,
+  KEY_SETTING,
+  MODEL_SETTING,
+  NOTIFY_SETTING,
+  parsePrompts,
+  PROMPTS_SETTING,
+  ZDR_SETTING,
+} from "./settingKeys";
 import { useAgentTools } from "./useAgentTools";
 
 const log = Logger.getLogger(__filename);
 
 const selectPlayerId = (ctx: MessagePipelineContext) => ctx.playerState.playerId;
 const selectSourceName = (ctx: MessagePipelineContext) => ctx.playerState.name;
-
-const MODEL_SETTING = "agent.model";
-const ZDR_SETTING = "agent.zeroDataRetentionOnly";
-/** The user's OpenRouter key, kept so a reload stays logged in; logging out deletes it. */
-const KEY_SETTING = "agent.openRouterKey";
-/** The user's own servers as JSON, their keys included, kept like the OpenRouter key */
-const ENDPOINTS_SETTING = "agent.endpoints";
-/** The id of the server in use; unset means OpenRouter */
-const ENDPOINT_SETTING = "agent.endpoint";
-/** Questions the user saved, as a JSON list of strings, offered in every new chat */
-const PROMPTS_SETTING = "agent.prompts";
-
-/** The saved questions; anything else in the setting is dropped. */
-function parsePrompts(json: string | undefined): string[] {
-  try {
-    const parsed = JSON.parse(json ?? "[]") as unknown;
-    return Array.isArray(parsed)
-      ? parsed.filter((prompt): prompt is string => typeof prompt === "string")
-      : [];
-  } catch {
-    return [];
-  }
-}
 
 const useStyles = makeStyles()((theme) => ({
   root: { height: "100%", minHeight: 0 },
