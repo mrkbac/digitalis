@@ -21,11 +21,16 @@ const useStyles = makeStyles()((theme) => ({
     gap: theme.spacing(1),
     fontVariantNumeric: "tabular-nums",
   },
+  // Fixed box + strict containment: changing the text relayouts only this box, never the app bar.
   stat: {
+    fontSize: theme.typography.caption.fontSize,
     display: "flex",
     alignItems: "center",
     flexDirection: "column",
-    minWidth: 40,
+    width: "6ch",
+    height: "2.2em",
+    overflow: "hidden",
+    contain: "strict",
   },
   label: {
     fontWeight: "bold",
@@ -117,6 +122,13 @@ function useDebugStats(): DebugStats | undefined {
   return stats;
 }
 
+const HAS_HEAP = (performance as { memory?: HeapInfo }).memory != undefined;
+
+/** At most 5 characters, so it always fits the fixed stat width. */
+function formatMs(ms: number): string {
+  return ms < 1000 ? `${ms.toFixed(0)}ms` : `${Math.min(ms / 1000, 99.9).toFixed(1)}s`;
+}
+
 function toMB(bytes: number): string {
   return Math.round(bytes / 1024 / 1024).toLocaleString();
 }
@@ -157,8 +169,16 @@ function MemoryUseIndicator(): React.JSX.Element {
   const stats = useDebugStats();
   const { classes } = useStyles();
 
+  // Always render every stat (placeholders until the first sample) so the app bar never shifts.
   if (!stats) {
-    return <></>;
+    return (
+      <div className={classes.root}>
+        <Stat label="FPS" value="–" tooltip="" />
+        <Stat label="DRAW" value="–" tooltip="" />
+        <Stat label="MAX" value="–" tooltip="" />
+        {HAS_HEAP && <Stat label="MEM" value="–" tooltip="" />}
+      </div>
+    );
   }
 
   const heapPercent = stats.heap
@@ -186,11 +206,11 @@ function MemoryUseIndicator(): React.JSX.Element {
       />
       <Stat
         label="MAX"
-        value={`${stats.maxFrameMs.toFixed(0)}ms`}
+        value={formatMs(stats.maxFrameMs)}
         level={level(stats.maxFrameMs, 50, 200)}
         tooltip="Longest frame in the last second (stutter / main-thread block)"
       />
-      {stats.heap && heapPercent != undefined && (
+      {HAS_HEAP && stats.heap && heapPercent != undefined && (
         <Stat
           label="MEM"
           value={`${heapPercent.toFixed(1)}%`}
