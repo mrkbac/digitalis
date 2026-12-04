@@ -163,6 +163,8 @@ export class TransformTree {
     this.#sampleCount += child.transformsSize() - sizeBefore;
     this.version++;
     this.#removeEmptyAncestors(child);
+    // A frame kept for its children has no transform to its old parent anymore
+    child.clearParentIfEmpty();
   }
 
   /**
