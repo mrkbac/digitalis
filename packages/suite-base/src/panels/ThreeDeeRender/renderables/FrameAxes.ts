@@ -44,6 +44,7 @@ import {
 } from "../settingsNodes/global";
 import { isThreeDeeShortcut } from "../shortcuts";
 import {
+  AddTransformResult,
   CoordinateFrame,
   Duration,
   makePose,
@@ -158,6 +159,8 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
   #history: TransformOffsets[] = [];
   #lastHistoryTime = 0;
   #hudFrameId: string | undefined;
+  /** Child -> parent of the static transforms this panel added for frames attached in settings */
+  #attached = new Map<string, string>();
   /** Label colors of the frame-to-frame measurement ends and the frame under the cursor */
   #labelHighlights: ReadonlyMap<string, string> = new Map();
 
@@ -188,6 +191,7 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
 
     this.#defaultRenderableSettings = { ...DEFAULT_SETTINGS, ...defaultRenderableSettings };
     this.#offsets = parseTransformOffsets(renderer.variables.get(TRANSFORM_OFFSETS_VARIABLE));
+    this.#syncAttachedFrames();
     this.#updateHud();
   }
 
@@ -546,6 +550,18 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
     } else {
       const frameKey = path[1]!;
       const frameId = frameKey.replace(/^frame:/, "");
+      if (path[2] === "parent") {
+        const value = action.payload.value;
+        const parent = typeof value === "string" && value !== "" ? value : undefined;
+        const offset = this.#offsetFor(frameId);
+        this.#editFrame(
+          frameId,
+          parent == undefined
+            ? undefined
+            : { xyz: offset?.xyz ?? [0, 0, 0], rpy: offset?.rpy ?? [0, 0, 0], parent },
+        );
+        return;
+      }
       if (this.#handleOffsetField(frameId, path[2]!, action.payload.value)) {
         return;
       }
@@ -570,6 +586,8 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
   }
 
   #handleTransformTreeUpdated = (): void => {
+    // A cleared tree (seek, new source) lost the attached frames' transforms
+    this.#syncAttachedFrames();
     for (const frameId of this.renderer.transformTree.frames().keys()) {
       this.#addFrameAxis(frameId);
     }
@@ -680,9 +698,16 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
   ): DocumentedFields {
     const parentFrameId = frame?.parent()?.id;
     const config = this.renderer.config;
+    // A root frame, or one attached in the settings, gets a parent the user picks
+    const attachable =
+      frame != undefined &&
+      (parentFrameId == undefined || this.#attached.get(frame.id) === parentFrameId);
+    const parentOptions = attachable
+      ? this.renderer.coordinateFrameList.filter(({ value }) => value !== frame.id)
+      : undefined;
     if (!frame || parentFrameId == undefined) {
       return frameFields(
-        { parentFrameId: undefined, age: undefined, historySize: 0 },
+        { parentFrameId: undefined, age: undefined, historySize: 0, parentOptions },
         config,
         undefined,
       );
@@ -709,15 +734,19 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
         parentFrameId,
         age: ageValue,
         historySize: frame.transformsSize(),
-        adjusted: offset && {
-          recordedXyz: recorded ? roundVec3(recorded.position, PRECISION_DISTANCE) : undefined,
-          recordedRpy: recorded ? rpy(recorded.rotation) : undefined,
-          offsetXyz: offset.xyz,
-          offsetRpy: roundVec3(
-            convertEulerDegrees(offset.rpy, "intrinsic", convention),
-            PRECISION_ADJUST_DEGREES,
-          ),
-        },
+        parentOptions,
+        // An attached frame's recorded transform is the identity: the offset is the transform
+        adjusted: attachable
+          ? undefined
+          : offset && {
+              recordedXyz: recorded ? roundVec3(recorded.position, PRECISION_DISTANCE) : undefined,
+              recordedRpy: recorded ? rpy(recorded.rotation) : undefined,
+              offsetXyz: offset.xyz,
+              offsetRpy: roundVec3(
+                convertEulerDegrees(offset.rpy, "intrinsic", convention),
+                PRECISION_ADJUST_DEGREES,
+              ),
+            },
         resultXyz: result ? roundVec3(result.position, PRECISION_DISTANCE) : undefined,
         resultRpy: result ? rpy(result.rotation) : undefined,
       },
@@ -769,7 +798,12 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
       return;
     }
     if (actionId === "reset-adjustment") {
-      this.#editFrame(frameId, undefined);
+      // An attached frame keeps its parent, at the parent's origin
+      const parent = this.#offsetFor(frameId)?.parent;
+      this.#editFrame(
+        frameId,
+        parent == undefined ? undefined : { xyz: [0, 0, 0], rpy: [0, 0, 0], parent },
+      );
       return;
     }
     const frame = this.renderer.transformTree.frame(frameId);
@@ -871,6 +905,7 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
 
   #applyOffsets(next: TransformOffsets): void {
     this.#offsets = next;
+    this.#syncAttachedFrames();
     this.#updateFrameAxes();
     this.#updateHud();
     this.updateSettingsTree();
@@ -1010,6 +1045,38 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
       displayType: "notice",
       getMessage: () => t("threeDee:showingOriginalHud"),
     });
+  }
+
+  /** Adds and removes the static transforms of frames attached to a parent in the settings */
+  #syncAttachedFrames(): void {
+    for (const [child, parent] of this.#attached) {
+      if (frameOffset(this.#offsets, child)?.parent !== parent) {
+        this.#attached.delete(child);
+        this.renderer.removeTransform(child, parent, 0n);
+        // Removing the transform prunes frames left without history; they are still in the data
+        this.renderer.addCoordinateFrame(child);
+        this.renderer.addCoordinateFrame(parent);
+      }
+    }
+    const tree = this.renderer.transformTree;
+    for (const [child, { parent }] of Object.entries(this.#offsets.frames)) {
+      // A parent from the recording wins; the identity carries the offset, like a recorded one
+      if (parent == undefined || tree.frame(child)?.latestParent() != undefined) {
+        continue;
+      }
+      this.#attached.set(child, parent);
+      const result = this.renderer.addTransform(
+        parent,
+        child,
+        0n,
+        { x: 0, y: 0, z: 0 },
+        { x: 0, y: 0, z: 0, w: 1 },
+        ["transforms", `frame:${child}`],
+      );
+      if (result === AddTransformResult.CYCLE_DETECTED) {
+        this.#attached.delete(child);
+      }
+    }
   }
 
   #updateFrameAxes(): void {

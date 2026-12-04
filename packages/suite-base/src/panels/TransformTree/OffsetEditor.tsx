@@ -77,6 +77,8 @@ type Props = {
   onShowOriginalChange: (change: { showOriginal: boolean }) => void;
   onStepChange: (step: AdjustStep) => void;
   onClose: () => void;
+  /** Set for a frame attached in the layout: removes the attachment */
+  onDetach?: () => void;
 };
 
 /**
@@ -96,6 +98,7 @@ export function OffsetEditor({
   onShowOriginalChange,
   onStepChange,
   onClose,
+  onDetach,
 }: Props): React.JSX.Element {
   const { classes } = useStyles();
   const { t } = useTranslation("transformTree");
@@ -250,6 +253,11 @@ export function OffsetEditor({
           title={t("editor.showOriginalHelp")}
         />
         <span className={classes.spacer} />
+        {onDetach && (
+          <Button size="small" title={t("editor.detachHelp")} onClick={onDetach}>
+            {t("editor.detach")}
+          </Button>
+        )}
         <Button
           size="small"
           disabled={offset == undefined}

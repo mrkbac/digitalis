@@ -59,6 +59,7 @@ import { usePanelSettingsTreeUpdate } from "@lichtblick/suite-base/providers/Pan
 import { SaveConfig } from "@lichtblick/suite-base/types/panels";
 import { findShortcut } from "@lichtblick/suite-base/util/keyboardShortcuts";
 
+import { AttachFrame } from "./AttachFrame";
 import { OffsetEditor, RotationConventionInfo } from "./OffsetEditor";
 import { useStyles } from "./TransformTree.style";
 import { TRANSFORM_TREE_BUTTONS } from "./buttons";
@@ -72,11 +73,13 @@ import { TRANSFORM_TREE_SHORTCUTS } from "./shortcuts";
 import { isTransformSchema } from "./transforms";
 import {
   addTransformState,
+  ATTACHED_TOPIC,
   buildRows,
   EMPTY_TRANSFORM_STATE,
   measureBetween,
   mergeEntries,
   TransformState,
+  withAttachedFrames,
 } from "./tree";
 import { FrameEntries, FrameEntry, FrameRow, FrameWarning, TransformTreeConfig } from "./types";
 
@@ -91,6 +94,7 @@ const onlyTopics = (entries: FrameEntries, topics: ReadonlySet<string>): FrameEn
   new Map([...entries].filter(([, entry]) => topics.has(entry.topic)));
 
 const NO_COLLAPSED: ReadonlySet<string> = new Set();
+const ZERO_OFFSET: FrameOffset = { xyz: [0, 0, 0], rpy: [0, 0, 0] };
 
 /**
  * Fixed widths (in characters of the monospace table font) for the value columns, so the layout
@@ -240,7 +244,7 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
     [staticBlocks],
   );
 
-  const current = useMemo(
+  const recordedCurrent = useMemo(
     () => onlyTopics(mergeEntries(preloadedStatic.entries, streamed.entries), visibleTopicSet),
     [preloadedStatic, streamed, visibleTopicSet],
   );
@@ -265,17 +269,17 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
 
   // Every frame seen for this data source, so the tree keeps its shape across seeks.
   const knownRef = useRef({ playerId, visibleTopics, entries: EMPTY_ENTRIES });
-  const known = useMemo(() => {
+  const recordedKnown = useMemo(() => {
     const previous =
       knownRef.current.playerId === playerId && knownRef.current.visibleTopics === visibleTopics
         ? knownRef.current.entries
         : EMPTY_ENTRIES;
-    return mergeEntries(previous, current);
-  }, [current, playerId, visibleTopics]);
+    return mergeEntries(previous, recordedCurrent);
+  }, [recordedCurrent, playerId, visibleTopics]);
   // Only remember committed results; a render React discards must not change what is known.
   useEffect(() => {
-    knownRef.current = { playerId, visibleTopics, entries: known };
-  }, [known, playerId, visibleTopics]);
+    knownRef.current = { playerId, visibleTopics, entries: recordedKnown };
+  }, [recordedKnown, playerId, visibleTopics]);
 
   // Ages follow playback while shown; a hidden panel catches up once per interval, and right away
   // on a seek so the clock matches the (unbatched) transforms and warns of no false staleness
@@ -293,6 +297,15 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
       setGlobalVariables({ [TRANSFORM_OFFSETS_VARIABLE]: next });
     },
     [setGlobalVariables],
+  );
+  // Frames attached in the offsets join the tree; kept out of `known` so detaching removes them
+  const current = useMemo(
+    () => withAttachedFrames(recordedCurrent, offsets, now),
+    [recordedCurrent, offsets, now],
+  );
+  const known = useMemo(
+    () => withAttachedFrames(recordedKnown, offsets, now),
+    [recordedKnown, offsets, now],
   );
   // Frame-to-frame measurement shared with every 3D and Transform Tree panel of the layout
   const measurementValue = globalVariables[FRAME_MEASUREMENT_VARIABLE];
@@ -328,14 +341,23 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
   }, [current, measurement, offsets]);
 
   const [selectedFrame, setSelectedFrame] = useState<string | undefined>();
+  const attach = useCallback(
+    (frame: string, parent: string) => {
+      setOffsets(withFrameOffset(offsets, frame, { ...ZERO_OFFSET, parent }));
+      setSelectedFrame(frame);
+    },
+    [offsets, setOffsets],
+  );
   const selectFrame = useCallback((frame: string) => {
     setSelectedFrame((previous) => (previous === frame ? undefined : frame));
   }, []);
 
   const collapsed = useMemo(() => new Set(config.collapsed), [config.collapsed]);
+  // Attached frames never go stale
+  const rowStaticTopics = useMemo(() => new Set([...staticTopics, ATTACHED_TOPIC]), [staticTopics]);
   const rows = useMemo(
-    () => buildRows({ current, known, now, collapsed, staticTopics }),
-    [current, known, now, collapsed, staticTopics],
+    () => buildRows({ current, known, now, collapsed, staticTopics: rowStaticTopics }),
+    [current, known, now, collapsed, rowStaticTopics],
   );
 
   // Warnings and counts cover every frame, including those under collapsed frames.
@@ -343,8 +365,14 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
     () =>
       collapsed.size === 0
         ? rows
-        : buildRows({ current, known, now, collapsed: NO_COLLAPSED, staticTopics }),
-    [rows, collapsed.size, current, known, now, staticTopics],
+        : buildRows({
+            current,
+            known,
+            now,
+            collapsed: NO_COLLAPSED,
+            staticTopics: rowStaticTopics,
+          }),
+    [rows, collapsed.size, current, known, now, rowStaticTopics],
   );
   const frameNames = useMemo(() => allRows.map((row) => row.frame).sort(), [allRows]);
   const roots = useMemo(
@@ -477,6 +505,12 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
               {offsets.showOriginal === true && ` (${t("showingOriginal")})`}
             </span>
           )}
+          <AttachFrame
+            suggestions={roots}
+            parents={frameNames}
+            hasRecordedParent={(frame) => recordedKnown.has(frame)}
+            onAttach={attach}
+          />
         </div>
         <div className={classes.scroll}>
           <table className={classes.table} style={{ minWidth: tableMinWidth(maxDepth) }}>
@@ -563,8 +597,24 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
             step={config.adjustStep ?? "medium"}
             convention={convention}
             onChange={(offset) => {
-              setOffsets(withFrameOffset(offsets, selectedFrame, offset));
+              // An attached frame keeps its parent; Reset puts it at the parent's origin
+              const parent = frameOffset(offsets, selectedFrame)?.parent;
+              setOffsets(
+                withFrameOffset(
+                  offsets,
+                  selectedFrame,
+                  parent == undefined ? offset : { ...(offset ?? ZERO_OFFSET), parent },
+                ),
+              );
             }}
+            onDetach={
+              selectedEntry.topic === ATTACHED_TOPIC
+                ? () => {
+                    setOffsets(withFrameOffset(offsets, selectedFrame, undefined));
+                    setSelectedFrame(undefined);
+                  }
+                : undefined
+            }
             onShowOriginalChange={({ showOriginal }) => {
               const { showOriginal: _old, ...rest } = offsets;
               setOffsets(showOriginal ? { ...rest, showOriginal } : rest);
@@ -637,7 +687,7 @@ const FrameTableRow = memo(function FrameTableRowImpl({
     ...(entry
       ? [
           t("parent", { parent: entry.parent }),
-          t("topic", { topic: entry.topic }),
+          t("topic", { topic: entry.topic === ATTACHED_TOPIC ? t("attachedTopic") : entry.topic }),
           t("quaternion", {
             value: [entry.rotation.x, entry.rotation.y, entry.rotation.z, entry.rotation.w]
               .map((value) => value.toFixed(4))

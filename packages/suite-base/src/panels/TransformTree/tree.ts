@@ -11,6 +11,7 @@ import {
   Pose,
   relativePose,
 } from "@lichtblick/suite-base/panels/ThreeDeeRender/transforms/frameMeasurement";
+import { TransformOffsets } from "@lichtblick/suite-base/panels/ThreeDeeRender/transforms/transformOffsets";
 import { MIN_STALE_SEC, STALE_PERIODS } from "@lichtblick/suite-base/panels/TopicHealth/health";
 import { MessageEvent } from "@lichtblick/suite-base/players/types";
 // A dynamic frame is stale after STALE_PERIODS missed periods, but never sooner than MIN_STALE_SEC.
@@ -82,6 +83,40 @@ export function mergeEntries(base: FrameEntries, overlay: FrameEntries): Map<str
     merged.set(frame, { ...entry, parents, firstReceiveTime });
   }
   return merged;
+}
+
+/** Topic of frames attached to a parent in the layout's transform offsets, not by a recording */
+export const ATTACHED_TOPIC = "(attached)";
+
+/**
+ * Adds the frames attached in the offsets as static identity transforms; the offset carries the
+ * actual transform. A frame the recording gives a parent keeps that one, as in the 3D panel.
+ */
+export function withAttachedFrames(
+  entries: FrameEntries,
+  offsets: TransformOffsets,
+  now: number | undefined,
+): FrameEntries {
+  let result: Map<string, FrameEntry> | undefined;
+  for (const [child, { parent }] of Object.entries(offsets.frames)) {
+    if (parent == undefined || entries.has(child)) {
+      continue;
+    }
+    const time = now ?? 0;
+    (result ??= new Map(entries)).set(child, {
+      parent,
+      child,
+      translation: { x: 0, y: 0, z: 0 },
+      rotation: { x: 0, y: 0, z: 0, w: 1 },
+      stamp: time,
+      topic: ATTACHED_TOPIC,
+      receiveTime: time,
+      firstReceiveTime: time,
+      recentReceiveTimes: [],
+      parents: [parent],
+    });
+  }
+  return result ?? entries;
 }
 
 function rateOf(entry: FrameEntry): number | undefined {

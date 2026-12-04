@@ -128,6 +128,22 @@ export const useStyles = makeStyles()((theme) => ({
   adjusted: {
     color: theme.palette.info.main,
   },
+  attachButton: {
+    marginLeft: "auto",
+    padding: theme.spacing(0, 1),
+    textTransform: "none",
+  },
+  attachForm: {
+    display: "flex",
+    flexDirection: "column",
+    gap: theme.spacing(1),
+    padding: theme.spacing(1.5),
+    width: 320,
+  },
+  attachHelp: {
+    color: theme.palette.text.secondary,
+    fontSize: theme.typography.caption.fontSize,
+  },
   adjustedBadge: {
     flex: "none",
     color: theme.palette.info.main,

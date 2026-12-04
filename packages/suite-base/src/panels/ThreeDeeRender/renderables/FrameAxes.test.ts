@@ -639,6 +639,38 @@ describe("FrameAxes", () => {
       expect(stored[2]).toBeCloseTo(0, 2);
     });
 
+    it("attaches a frame without parent, calibrates it, and keeps it across a tree clear", () => {
+      // Given: a sensor frame the recording gives no parent
+      renderer.addCoordinateFrame("lidar");
+      const lidarNode = () => frameAxes.settingsNodes()[0]!.node.children!["frame:lidar"]!;
+      expect(lidarNode().fields?.parent?.input).toBe("select");
+
+      // When: it is attached to "sensor" and its transform typed in
+      update(["transforms", "frame:lidar", "parent"], "sensor");
+      update(["transforms", "frame:lidar", "resultXyz"], [1, 2, 3]);
+
+      // Then: the offset is the transform, shared through the layout variable
+      expect(lastPublished().frames.lidar).toEqual({
+        xyz: [1, 2, 3],
+        rpy: [0, 0, 0],
+        parent: "sensor",
+      });
+      expect(renderer.transformTree.frame("lidar")?.parent()?.id).toBe("sensor");
+      expect(renderer.transformTree.frame("lidar")?.offsetPosition).toEqual([1, 2, 3]);
+      expect(Object.keys(lidarNode().fields ?? {})).toEqual(["parent", "resultXyz", "resultRpy"]);
+
+      // A backward seek clears the tree; the attachment comes back
+      renderer.transformTree.clear();
+      renderer.emit("transformTreeUpdated", renderer);
+      expect(renderer.transformTree.frame("lidar")?.parent()?.id).toBe("sensor");
+      expect(renderer.transformTree.frame("lidar")?.offsetPosition).toEqual([1, 2, 3]);
+
+      // Detaching makes it a root again
+      update(["transforms", "frame:lidar", "parent"], "");
+      expect(lastPublished().frames.lidar).toBeUndefined();
+      expect(renderer.transformTree.frame("lidar")?.parent()).toBeUndefined();
+    });
+
     it("shows one editable translation and rotation for a frame without an offset", () => {
       const node = frameAxes.settingsNodes()[0]!.node.children!["frame:sensor"]!;
       expect(Object.keys(node.fields ?? {})).toEqual([

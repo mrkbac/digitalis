@@ -175,6 +175,13 @@ export class CoordinateFrame<ID extends AnyFrameId = UserFrameId> {
     return size;
   }
 
+  /** Forgets the parent once no transform to it is left, so the frame is a root again */
+  public clearParentIfEmpty(): void {
+    if (this.#transforms.size() === 0 && this.#earlier.length === 0) {
+      this.#parent = undefined;
+    }
+  }
+
   /**
    * Set the parent frame for this frame. If the parent frame is already set to a different frame,
    * the transform history starts over. A preloaded history keeps the earlier parent and its

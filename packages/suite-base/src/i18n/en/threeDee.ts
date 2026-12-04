@@ -199,6 +199,9 @@ export const threeDee = {
   frameLineWidthHelp: "Width in pixels of the line from each frame to its parent.",
   frameLineColorHelp: "Color of the line from each frame to its parent.",
   parentHelp: "The frame this frame's transform is relative to.",
+  attachParentHelp:
+    "The recording gives this frame no parent. Pick one to attach it with a static transform you can calibrate: set Translation and Rotation, nudge it with the keyboard, then copy the result as URDF, static_transform_publisher or YAML. Shared by all panels in the layout.",
+  attachParentNone: "None (root)",
   ageHelp: "How long ago the transform in use was recorded, relative to the playhead.",
   historySizeHelp: "Number of transforms stored for this frame.",
   recordedTranslationHelp: "Translation from the parent frame as recorded, in meters.",

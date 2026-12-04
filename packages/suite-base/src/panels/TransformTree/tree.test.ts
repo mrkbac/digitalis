@@ -14,6 +14,7 @@ import {
   EMPTY_TRANSFORM_STATE,
   measureBetween,
   mergeEntries,
+  withAttachedFrames,
 } from "./tree";
 import { FrameEntries, FrameEntry } from "./types";
 
@@ -310,5 +311,40 @@ describe("malformed transforms", () => {
     // Then it is skipped without throwing, and its topic is reported
     expect([...state.entries.keys()]).toEqual(["b"]);
     expect([...state.malformedTopics]).toEqual(["/tf"]);
+  });
+});
+
+describe("withAttachedFrames", () => {
+  const recorded = addTransformEvents(new Map(), [rosTf("/tf_static", 1, [["base", "sensor"]])]);
+  const zero: Vec3 = [0, 0, 0];
+
+  it("adds frames attached in the offsets under their parent, static and with data", () => {
+    const entries = withAttachedFrames(
+      recorded,
+      { frames: { lidar: { xyz: [1, 0, 0], rpy: zero, parent: "sensor" } } },
+      5,
+    );
+    const attachedRows = buildRows({
+      current: entries,
+      known: entries,
+      now: 5,
+      collapsed: new Set(),
+      staticTopics: new Set(["/tf_static", "(attached)"]),
+    });
+    expect(attachedRows.map((row) => [row.frame, row.depth, row.warnings])).toEqual([
+      ["base", 0, []],
+      ["sensor", 1, []],
+      ["lidar", 2, []],
+    ]);
+  });
+
+  it("leaves a frame the recording gives a parent, and offsets without a parent, alone", () => {
+    const offsets = {
+      frames: {
+        sensor: { xyz: zero, rpy: zero, parent: "elsewhere" },
+        base: { xyz: [1, 0, 0] as Vec3, rpy: zero },
+      },
+    };
+    expect(withAttachedFrames(recorded, offsets, 5)).toBe(recorded);
   });
 });

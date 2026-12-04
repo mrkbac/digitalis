@@ -551,6 +551,11 @@ export type FrameFieldValues = {
   historySize: number;
   /** The recorded transform and the frame's offset, when the frame is adjusted. */
   adjusted?: { recordedXyz?: Vec3; recordedRpy?: Vec3; offsetXyz: Vec3; offsetRpy: Vec3 };
+  /**
+   * Set when the user picks the parent: the frame has no recorded parent, or is attached by the
+   * user. The parent becomes a select and the transform is always editable.
+   */
+  parentOptions?: SelectOption[];
   /** Recorded transform plus offset. */
   resultXyz?: Vec3;
   resultRpy?: Vec3;
@@ -565,24 +570,37 @@ export function frameFields(
   config: Pick<RendererConfig, "scene">,
   step: { meters: number; degrees: number } | undefined,
 ): DocumentedFields {
+  const { parentOptions } = values;
+  const parentSelect: DocumentedFields | undefined = parentOptions && {
+    parent: {
+      label: t("threeDee:parent"),
+      help: t("threeDee:attachParentHelp"),
+      input: "select",
+      value: values.parentFrameId ?? "",
+      options: [{ label: t("threeDee:attachParentNone"), value: "" }, ...parentOptions],
+    },
+  };
   if (values.parentFrameId == undefined) {
-    return {
-      parent: {
-        label: t("threeDee:parent"),
-        help: t("threeDee:parentHelp"),
-        input: "string",
-        readonly: true,
-        value: "<root>",
-      },
-    };
+    return (
+      parentSelect ?? {
+        parent: {
+          label: t("threeDee:parent"),
+          help: t("threeDee:parentHelp"),
+          input: "string",
+          readonly: true,
+          value: "<root>",
+        },
+      }
+    );
   }
-  const editable = config.scene.transforms?.editable ?? DEFAULT_EDITABLE;
+  const editable =
+    parentSelect != undefined || (config.scene.transforms?.editable ?? DEFAULT_EDITABLE);
   const rotationHelp = rotationConventionHelp(
     config.scene.transforms?.rotationConvention ?? DEFAULT_ROTATION_CONVENTION,
   );
   const { adjusted } = values;
 
-  const fields: DocumentedFields = {
+  const fields: DocumentedFields = parentSelect ?? {
     parent: {
       label: t("threeDee:parent"),
       help: t("threeDee:parentHelp"),

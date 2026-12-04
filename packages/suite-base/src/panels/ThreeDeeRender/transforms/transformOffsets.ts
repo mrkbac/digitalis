@@ -15,7 +15,11 @@ export type Vec3 = [number, number, number];
 /** [x, y, z, w] */
 export type Quat = [number, number, number, number];
 
-export type FrameOffset = { xyz: Vec3; rpy: Vec3 };
+/**
+ * `parent`: set for a frame the recording gives no parent. The frame is then attached to `parent`
+ * by a static identity transform, so the offset alone is the parent_T_child transform.
+ */
+export type FrameOffset = { xyz: Vec3; rpy: Vec3; parent?: string };
 export type TransformOffsets = {
   /** Render recorded transforms only, ignoring all offsets (A/B comparison) */
   showOriginal?: boolean;
@@ -83,9 +87,13 @@ export function parseTransformOffsets(value: unknown): TransformOffsets {
   }
   if (frames != undefined && typeof frames === "object" && !Array.isArray(frames)) {
     for (const [frameId, offset] of Object.entries(frames as Record<string, unknown>)) {
-      const { xyz, rpy } = (offset ?? {}) as Record<string, unknown>;
+      const { xyz, rpy, parent } = (offset ?? {}) as Record<string, unknown>;
       if (isVec3(xyz) && isVec3(rpy)) {
-        setFrame(result.frames, frameId, { xyz: [...xyz], rpy: [...rpy] });
+        setFrame(result.frames, frameId, {
+          xyz: [...xyz],
+          rpy: [...rpy],
+          ...(typeof parent === "string" && parent !== "" && parent !== frameId && { parent }),
+        });
       }
     }
   }
@@ -99,12 +107,16 @@ export function withFrameOffset(
   offset: FrameOffset | undefined,
 ): TransformOffsets {
   const frames = { ...offsets.frames };
-  if (offset == undefined || (isZeroVec3(offset.xyz) && isZeroVec3(offset.rpy))) {
+  if (
+    offset == undefined ||
+    (offset.parent == undefined && isZeroVec3(offset.xyz) && isZeroVec3(offset.rpy))
+  ) {
     delete frames[frameId];
   } else {
     setFrame(frames, frameId, {
       xyz: offset.xyz.map(clean) as Vec3,
       rpy: offset.rpy.map(clean) as Vec3,
+      ...(offset.parent != undefined && { parent: offset.parent }),
     });
   }
   return { ...offsets, frames };
