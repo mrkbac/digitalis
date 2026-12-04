@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { ChatMessage, runOpenRouter } from "./openrouter";
+import { AuthError, ChatMessage, runOpenRouter } from "./openrouter";
 import { AgentTool } from "./tools";
 
 const echo: AgentTool = {
@@ -57,6 +57,10 @@ describe("runOpenRouter", () => {
       expect.objectContaining({ tool_call_id: "b", content: expect.stringContaining("Error: ") }),
     ]);
     expect(final.at(-1)).toEqual({ role: "assistant", content: "done" });
+  });
+
+  it("reports a rejected key as an AuthError, so the user logs in again", async () => {
+    await expect(run([new Response("{}", { status: 401 })])).rejects.toBeInstanceOf(AuthError);
   });
 
   it("explains the free-model rate limit", async () => {

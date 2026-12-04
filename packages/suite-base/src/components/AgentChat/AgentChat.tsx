@@ -30,6 +30,7 @@ import Stack from "@lichtblick/suite-base/components/Stack";
 import { useAppConfigurationValue } from "@lichtblick/suite-base/hooks/useAppConfigurationValue";
 
 import {
+  AuthError,
   ChatMessage,
   ChatModel,
   listFreeToolModels,
@@ -40,12 +41,8 @@ import {
 import { createAgentTools } from "./tools";
 
 const MODEL_SETTING = "agent.model";
-
-/**
- * The OpenRouter key lives in memory only, as OpenRouter advises: a reload logs out, and logging in
- * again is one click. Kept outside the component so switching sidebar tabs keeps it.
- */
-let sessionKey: string | undefined;
+/** The user's OpenRouter key, kept so a reload stays logged in; logging out deletes it. */
+const KEY_SETTING = "agent.openRouterKey";
 
 const useStyles = makeStyles()((theme) => ({
   root: { height: "100%", minHeight: 0 },
@@ -114,10 +111,17 @@ function useMarkdownComponents(): Components {
   );
 }
 
-function LoginForm({ onKey }: { onKey: (key: string) => void }): ReactElement {
+function LoginForm({
+  onKey,
+  reason,
+}: {
+  onKey: (key: string) => void;
+  /** Why the user is logged out, e.g. an expired key */
+  reason: string | undefined;
+}): ReactElement {
   const { t } = useTranslation("agentChat");
   const [pasted, setPasted] = useState("");
-  const [error, setError] = useState<string | undefined>();
+  const [error, setError] = useState(reason);
   const [waiting, setWaiting] = useState(false);
   // The app can't see the login window close, so the button stays clickable: a new click starts
   // over and the older attempt's outcome is ignored.
@@ -254,11 +258,8 @@ function ChatHistory({
 export default function AgentChat(): ReactElement {
   const { t } = useTranslation("agentChat");
   const { classes } = useStyles();
-  const [apiKey, setApiKeyState] = useState(sessionKey);
-  const setApiKey = useCallback((key: string | undefined) => {
-    sessionKey = key;
-    setApiKeyState(key);
-  }, []);
+  const [apiKey, setApiKey] = useAppConfigurationValue<string>(KEY_SETTING);
+  const [logoutReason, setLogoutReason] = useState<string | undefined>();
   const [savedModel, setSavedModel] = useAppConfigurationValue<string>(MODEL_SETTING);
   const [models, setModels] = useState<ChatModel[]>([]);
   const model = models.find((candidate) => candidate.id === savedModel) ?? models[0];
@@ -311,18 +312,32 @@ export default function AgentChat(): ReactElement {
           }),
         );
       } catch (err) {
-        if (!controller.signal.aborted) {
+        if (err instanceof AuthError) {
+          // Back to the login, with the question kept for after it.
+          setHistory(history);
+          setDraft(text);
+          setLogoutReason(err.message);
+          void setApiKey(undefined);
+        } else if (!controller.signal.aborted) {
           setError(err instanceof Error ? err.message : String(err));
         }
       } finally {
         setAbort(undefined);
       }
     },
-    [apiKey, history, model, running, tools],
+    [apiKey, history, model, running, setApiKey, tools],
   );
 
   if (apiKey == undefined) {
-    return <LoginForm onKey={setApiKey} />;
+    return (
+      <LoginForm
+        reason={logoutReason}
+        onKey={(key) => {
+          setLogoutReason(undefined);
+          void setApiKey(key);
+        }}
+      />
+    );
   }
 
   const suggestions = [t("suggestionOverview"), t("suggestionFastest"), t("suggestionErrors")];
@@ -361,7 +376,7 @@ export default function AgentChat(): ReactElement {
             size="small"
             disabled={running}
             onClick={() => {
-              setApiKey(undefined);
+              void setApiKey(undefined);
             }}
           >
             <LogoutIcon fontSize="small" />

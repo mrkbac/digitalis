@@ -6,7 +6,7 @@ export const agentChat = {
   login: "Log in with OpenRouter",
   waitingForLogin: "Finish logging in in the OpenRouter window. Closed it? Click the button again.",
   privacy:
-    "What the agent reads from your data is sent to OpenRouter and the model's provider; free providers may log it. You stay logged in until you reload the page.",
+    "What the agent reads from your data is sent to OpenRouter and the model's provider; free providers may log it. You stay logged in on this browser until you log out.",
   pasteKey: "Or paste an OpenRouter key",
   logout: "Log out of OpenRouter",
   model: "Model",

@@ -37,12 +37,20 @@ const SYSTEM_PROMPT = `You are the assistant inside a robotics data visualizatio
 /** Preferred free models, best tool use first; the rest of the free list follows. */
 const PREFERRED = ["nvidia/nemotron-3-ultra-550b-a55b:free", "google/gemma-4-31b-it:free"];
 
+/** The key was rejected: expired, revoked or deleted. The user has to log in again. */
+export class AuthError extends Error {}
+
+/** Throw a readable error for a failed response; an AuthError when the key no longer works. */
+async function throwFor(response: Response): Promise<never> {
+  if (response.status === 401) {
+    throw new AuthError("Your OpenRouter login expired or was revoked. Log in again.");
+  }
+  throw new Error(await errorText(response));
+}
+
 async function errorText(response: Response): Promise<string> {
   if (response.status === 429) {
     return "OpenRouter's free limit is reached (20 requests a minute; 50 a day, or 1000 after buying $10 of credits). Try again later or pick another model.";
-  }
-  if (response.status === 401) {
-    return "OpenRouter rejected the key. Log in again.";
   }
   if (response.status === 402) {
     return "Your OpenRouter balance is negative, which blocks free models too.";
@@ -59,7 +67,7 @@ async function errorText(response: Response): Promise<string> {
 export async function listFreeToolModels(): Promise<ChatModel[]> {
   const response = await fetch(`${API}/models?supported_parameters=tools`);
   if (!response.ok) {
-    throw new Error(await errorText(response));
+    await throwFor(response);
   }
   const { data } = (await response.json()) as {
     data: { id: string; name: string; supported_parameters?: string[] }[];
@@ -133,7 +141,7 @@ export async function login(): Promise<string> {
     }),
   });
   if (!response.ok) {
-    throw new Error(await errorText(response));
+    await throwFor(response);
   }
   const { key } = (await response.json()) as { key: string };
   return key;
@@ -170,7 +178,7 @@ export async function runOpenRouter(args: RunArgs): Promise<string | undefined> 
       }),
     });
     if (!response.ok) {
-      throw new Error(await errorText(response));
+      await throwFor(response);
     }
     const body = (await response.json()) as {
       choices?: { message: ChatMessage & { role: "assistant" }; finish_reason?: string }[];
