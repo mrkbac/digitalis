@@ -64,6 +64,13 @@ export const agentChat = {
   stepVariables: "Set global variables",
   stepScript: "Wrote the script {{name}}",
   allow: "Allow",
+  filterFree: "Free",
+  filterZdr: "No data retention",
+  filterZdrTooltip:
+    "Only models with a provider that keeps none of your prompts, and requests go only to those providers",
+  filterVision: "Sees images",
+  filterVisionTooltip: "Models that can look at panel screenshots",
+  noModelsMatch: "No model matches these filters",
   browserAgentAsks: "An AI agent in your browser wants to change Lichtblick",
   allowInChat: "Allow in this chat",
   deny: "Deny",
