@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import AddIcon from "@mui/icons-material/Add";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import {
   Autocomplete,
@@ -27,18 +26,11 @@ import { formatContext, formatPrice, ModelInfo, recommendedModels } from "./mode
 
 const CREDITS_URL = "https://openrouter.ai/settings/credits";
 
-/** An OpenRouter model, one of the user's own servers, or the row that adds a server */
-type Option =
-  | { group: string; model: ModelInfo }
-  | { group: string; endpoint: Endpoint }
-  | { group: string; add: true };
+/** An OpenRouter model or one of the user's own servers */
+type Option = { group: string; model: ModelInfo } | { group: string; endpoint: Endpoint };
 
 const optionId = (option: Option) =>
-  "model" in option
-    ? option.model.id
-    : "endpoint" in option
-      ? `endpoint:${option.endpoint.id}`
-      : "add";
+  "model" in option ? option.model.id : `endpoint:${option.endpoint.id}`;
 
 /** Narrow the list: each filter keeps only the models that have it. */
 type Filters = { free: boolean; zdr: boolean; vision: boolean };
@@ -93,8 +85,7 @@ export function ModelPicker({
   /** The server in use instead of OpenRouter */
   endpoint: Endpoint | undefined;
   onPickEndpoint: (endpoint: Endpoint) => void;
-  /** Change a server, or add one when undefined */
-  onEditEndpoint: (endpoint: Endpoint | undefined) => void;
+  onEditEndpoint: (endpoint: Endpoint) => void;
   /** Kept by the caller: it also limits the requests to providers that keep no data. */
   zdrOnly: boolean;
   onToggleZdr: () => void;
@@ -132,7 +123,6 @@ export function ModelPicker({
     const servers = t("groupServers");
     return [
       ...endpoints.filter((e) => !vision || e.vision).map((e) => ({ group: servers, endpoint: e })),
-      { group: servers, add: true as const },
       ...recommended.map((model) => ({ group: t("groupRecommended"), model })),
       ...shown
         .filter((m) => m.free)
@@ -167,13 +157,7 @@ export function ModelPicker({
       options={options}
       value={selected}
       groupBy={(option) => option.group}
-      getOptionLabel={(option) =>
-        "model" in option
-          ? option.model.name
-          : "endpoint" in option
-            ? option.endpoint.model
-            : t("addServer")
-      }
+      getOptionLabel={(option) => ("model" in option ? option.model.name : option.endpoint.model)}
       getOptionKey={(option) => `${option.group}/${optionId(option)}`}
       getOptionDisabled={(option) => "model" in option && !option.model.free && !canPay}
       isOptionEqualToValue={(option, current) => optionId(option) === optionId(current)}
@@ -183,12 +167,9 @@ export function ModelPicker({
           const text = (
             "model" in option
               ? `${option.model.name} ${option.model.provider} ${option.model.id}`
-              : "endpoint" in option
-                ? `${option.endpoint.name} ${option.endpoint.model}`
-                : ""
+              : `${option.endpoint.name} ${option.endpoint.model}`
           ).toLowerCase();
-          // Adding a server stays offered whatever the search.
-          return !text || words.every((word) => text.includes(word));
+          return words.every((word) => text.includes(word));
         });
       }}
       onChange={(_event, option) => {
@@ -197,10 +178,8 @@ export function ModelPicker({
         }
         if ("model" in option) {
           onChange(option.model);
-        } else if ("endpoint" in option) {
-          onPickEndpoint(option.endpoint);
         } else {
-          onEditEndpoint(undefined);
+          onPickEndpoint(option.endpoint);
         }
       }}
       noOptionsText={t("noModelsMatch")}
@@ -252,18 +231,6 @@ export function ModelPicker({
         </li>
       )}
       renderOption={({ key, ...props }, option) => {
-        if ("add" in option) {
-          return (
-            <li key={key} {...props}>
-              <Stack direction="row" alignItems="center" gap={1} className={classes.row}>
-                <AddIcon fontSize="small" color="action" />
-                <Typography variant="body2" className={classes.subtle}>
-                  {t("addServer")}
-                </Typography>
-              </Stack>
-            </li>
-          );
-        }
         if ("endpoint" in option) {
           const { endpoint: server } = option;
           return (
