@@ -296,6 +296,10 @@ export function makeConfig(
         module: /node_modules\/@protobufjs\/inquire\/index\.js$/,
         message: /Critical dependency: the request of a dependency is an expression/,
       },
+      {
+        module: /node_modules\/@sqlite\.org\/sqlite-wasm\//,
+        message: /Critical dependency: the request of a dependency is an expression/,
+      },
     ],
   };
 }
