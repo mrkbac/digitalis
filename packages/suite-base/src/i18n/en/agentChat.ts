@@ -40,6 +40,7 @@ export const agentChat = {
   answerCached: "{{cached}} from cache",
   answerFree: "free",
   copyAnswer: "Copy answer",
+  savePrompt: "Save this question: every new chat offers it",
   copyFailed: "Couldn't copy to the clipboard",
   savedChats: "Earlier chats",
   noSavedChats: "No earlier chats yet. Every chat is kept in this browser.",
