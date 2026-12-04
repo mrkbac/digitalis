@@ -7,6 +7,7 @@
 
 export const workspace = {
   events: "Events",
+  agent: "Agent",
   layoutHistory: "History",
   panel: "Panel",
   performance: "Performance",

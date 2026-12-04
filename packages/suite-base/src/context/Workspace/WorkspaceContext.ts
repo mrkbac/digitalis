@@ -24,6 +24,7 @@ export const LeftSidebarItemKeys = [
 export type LeftSidebarItemKey = (typeof LeftSidebarItemKeys)[number];
 
 export const RightSidebarItemKeys = [
+  "agent",
   "events",
   "variables",
   "logs-settings",

@@ -1,0 +1,353 @@
+// SPDX-License-Identifier: MPL-2.0
+
+import { add, fromSec, subtract, Time, toSec } from "@foxglove/rostime";
+
+import { parseMessagePath } from "@lichtblick/message-path";
+import { simpleGetMessagePathDataItems } from "@lichtblick/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
+import { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline";
+import { isTypedArray } from "@lichtblick/suite-base/types/isTypedArray";
+
+/**
+ * The agent's tools, free of any model provider: a name, a JSON schema and a function that returns
+ * text for the model. Times are seconds since the recording's start.
+ */
+export type AgentTool = {
+  name: string;
+  description: string;
+  inputSchema: {
+    type: "object";
+    properties: Record<string, unknown>;
+    required?: string[];
+    additionalProperties: false;
+  };
+  run: (input: Record<string, unknown>, signal: AbortSignal) => Promise<string>;
+};
+
+/** Most text one tool result may hand the model; more is cut with a note. */
+const MAX_RESULT_CHARS = 30_000;
+const MAX_ARRAY_ITEMS = 10;
+const MAX_STRING_CHARS = 300;
+const MAX_DEPTH = 8;
+const DEFAULT_LIMIT = 20;
+const MAX_LIMIT = 200;
+
+/** Shrink a decoded message to something worth reading: long arrays, strings and blobs are cut. */
+export function compact(value: unknown, depth = 0): unknown {
+  if (typeof value === "bigint") {
+    return value.toString();
+  }
+  if (typeof value === "string") {
+    return value.length > MAX_STRING_CHARS
+      ? `${value.slice(0, MAX_STRING_CHARS)}…(${value.length} chars)`
+      : value;
+  }
+  if (value == undefined || typeof value !== "object") {
+    return value;
+  }
+  if (depth >= MAX_DEPTH) {
+    return "…";
+  }
+  if (value instanceof Uint8Array || value instanceof Int8Array) {
+    // Bytes are images, point clouds or blobs: their numbers mean nothing one by one.
+    return `<${value.constructor.name} length ${value.length}>`;
+  }
+  if (Array.isArray(value) || isTypedArray(value)) {
+    const items = Array.from(value as ArrayLike<unknown>);
+    const head = items.slice(0, MAX_ARRAY_ITEMS).map((item) => compact(item, depth + 1));
+    return items.length > MAX_ARRAY_ITEMS
+      ? [...head, `…(${items.length - MAX_ARRAY_ITEMS} more, ${items.length} total)`]
+      : head;
+  }
+  return Object.fromEntries(
+    Object.entries(value).map(([key, item]) => [key, compact(item, depth + 1)]),
+  );
+}
+
+function capText(text: string): string {
+  return text.length > MAX_RESULT_CHARS
+    ? `${text.slice(0, MAX_RESULT_CHARS)}\n…(cut at ${MAX_RESULT_CHARS} of ${text.length} chars: narrow the time range or the message path)`
+    : text;
+}
+
+const round = (n: number) => Math.round(n * 1000) / 1000;
+
+function numberArg(input: Record<string, unknown>, key: string): number | undefined {
+  const value = input[key];
+  if (value == undefined) {
+    return undefined;
+  }
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    throw new Error(`${key} must be a number`);
+  }
+  return value;
+}
+
+function stringArg(input: Record<string, unknown>, key: string): string {
+  const value = input[key];
+  if (typeof value !== "string" || value.length === 0) {
+    throw new Error(`${key} must be a non-empty string`);
+  }
+  return value;
+}
+
+/** Numbers across every message read, so a whole-recording question needs one call. */
+type Stats = { count: number; min: number; max: number; sum: number; minAt: number; maxAt: number };
+
+function addStat(stats: Stats | undefined, value: number, at: number): Stats {
+  if (!stats) {
+    return { count: 1, min: value, max: value, sum: value, minAt: at, maxAt: at };
+  }
+  stats.count++;
+  stats.sum += value;
+  if (value < stats.min) {
+    stats.min = value;
+    stats.minAt = at;
+  }
+  if (value > stats.max) {
+    stats.max = value;
+    stats.maxAt = at;
+  }
+  return stats;
+}
+
+export function createAgentTools(getPipeline: () => MessagePipelineContext): AgentTool[] {
+  function activeData() {
+    const data = getPipeline().playerState.activeData;
+    if (!data) {
+      throw new Error("No data source is open");
+    }
+    return data;
+  }
+  const rel = (time: Time) => round(toSec(subtract(time, activeData().startTime)));
+  const abs = (seconds: number) => add(activeData().startTime, fromSec(seconds));
+
+  function parsePath(path: string) {
+    const parsed = parseMessagePath(path);
+    if (!parsed) {
+      throw new Error(`Not a valid message path: ${path}`);
+    }
+    return parsed;
+  }
+
+  const overview: AgentTool = {
+    name: "get_overview",
+    description:
+      "The open data source: name, duration, playhead, and every topic with its schema, message count and rate. Call this first.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    run: async () => {
+      const { playerState, sortedTopics } = getPipeline();
+      const data = activeData();
+      const duration = toSec(subtract(data.endTime, data.startTime));
+      const lines = [
+        `Source: ${playerState.name ?? "unknown"}`,
+        `Starts: ${new Date(toSec(data.startTime) * 1000).toISOString()}`,
+        `Duration: ${round(duration)} s`,
+        `Playhead: ${rel(data.currentTime)} s (${data.isPlaying ? "playing" : "paused"})`,
+        `Topics (${sortedTopics.length}): name | schema | messages | Hz`,
+      ];
+      for (const topic of sortedTopics) {
+        const stats = data.topicStats.get(topic.name);
+        const span =
+          stats?.firstMessageTime && stats.lastMessageTime
+            ? toSec(subtract(stats.lastMessageTime, stats.firstMessageTime))
+            : duration;
+        const hz = stats && span > 0 ? round(stats.numMessages / span) : undefined;
+        lines.push(
+          `${topic.name} | ${topic.schemaName ?? "?"} | ${stats?.numMessages ?? "?"} | ${hz ?? "?"}`,
+        );
+      }
+      return lines.join("\n");
+    },
+  };
+
+  const schema: AgentTool = {
+    name: "get_schema",
+    description:
+      "Fields of a schema (from get_overview), including the nested schemas it uses. Use it to write message paths.",
+    inputSchema: {
+      type: "object",
+      properties: { schema_name: { type: "string" } },
+      required: ["schema_name"],
+      additionalProperties: false,
+    },
+    run: async (input) => {
+      const { datatypes } = getPipeline();
+      const root = stringArg(input, "schema_name");
+      if (!datatypes.has(root)) {
+        throw new Error(`Unknown schema: ${root}`);
+      }
+      const lines: string[] = [];
+      const queue = [root];
+      const seen = new Set(queue);
+      for (let name = queue.shift(); name != undefined; name = queue.shift()) {
+        lines.push(`${name}:`);
+        for (const field of datatypes.get(name)?.definitions ?? []) {
+          const array = field.isArray === true ? `[${field.arrayLength ?? ""}]` : "";
+          const constant = field.isConstant === true ? ` = ${String(field.value)}` : "";
+          lines.push(`  ${field.name}: ${field.type}${array}${constant}`);
+          if (field.isComplex === true && !seen.has(field.type)) {
+            seen.add(field.type);
+            queue.push(field.type);
+          }
+        }
+      }
+      return capText(lines.join("\n"));
+    },
+  };
+
+  const messages: AgentTool = {
+    name: "get_messages",
+    description: [
+      "Read messages of one topic over a time range of the recording, without moving the playhead.",
+      "`path` is a message path: a topic, optionally followed by fields, slices and filters,",
+      'e.g. "/odom", "/odom.twist.twist.linear.x", "/diagnostics.status[:]{level==2}.name".',
+      "Every message in the range is read; up to `limit` values are returned spread evenly over it.",
+      "When the path yields numbers, count/min/max/mean over ALL messages in the range are included.",
+      "Prefer a field path over whole messages: it is far cheaper to read.",
+    ].join(" "),
+    inputSchema: {
+      type: "object",
+      properties: {
+        path: { type: "string" },
+        start_s: { type: "number", description: "Seconds since start; default 0" },
+        end_s: { type: "number", description: "Seconds since start; default the end" },
+        limit: { type: "number", description: `Values returned, default ${DEFAULT_LIMIT}` },
+      },
+      required: ["path"],
+      additionalProperties: false,
+    },
+    run: async (input, signal) => {
+      const parsed = parsePath(stringArg(input, "path"));
+      const data = activeData();
+      const startS = Math.max(0, numberArg(input, "start_s") ?? 0);
+      const endS = numberArg(input, "end_s") ?? toSec(subtract(data.endTime, data.startTime));
+      const limit = Math.min(MAX_LIMIT, Math.max(1, numberArg(input, "limit") ?? DEFAULT_LIMIT));
+      const iterator = getPipeline().getBatchIterator(parsed.topicName, {
+        start: abs(startS),
+        end: abs(endS),
+      });
+      if (!iterator) {
+        throw new Error("This data source can't read a time range (live sources can't)");
+      }
+
+      // One sample per bucket keeps the samples spread over the range without knowing the count.
+      const bucketS = Math.max(endS - startS, 1e-9) / limit;
+      const samples = new Map<number, { t: number; values: unknown[] }>();
+      let read = 0;
+      let matched = 0;
+      let stats: Stats | undefined;
+      try {
+        for await (const result of iterator) {
+          if (signal.aborted) {
+            break;
+          }
+          if (result.type !== "message-event") {
+            continue;
+          }
+          read++;
+          const t = rel(result.msgEvent.receiveTime);
+          const values = simpleGetMessagePathDataItems(result.msgEvent, parsed);
+          if (values.length === 0) {
+            continue;
+          }
+          matched++;
+          for (const value of values) {
+            if (typeof value === "number" && Number.isFinite(value)) {
+              stats = addStat(stats, value, t);
+            }
+          }
+          const bucket = Math.min(limit - 1, Math.floor((t - startS) / bucketS));
+          if (!samples.has(bucket)) {
+            samples.set(bucket, { t, values });
+          }
+        }
+      } finally {
+        await iterator.return?.();
+      }
+
+      const lines = [
+        `${read} messages read from ${round(startS)} s to ${round(endS)} s, ${matched} matched the path.`,
+      ];
+      if (signal.aborted) {
+        lines.push("Stopped early: the user cancelled.");
+      }
+      if (stats) {
+        lines.push(
+          `Numbers: count ${stats.count}, min ${stats.min} at ${stats.minAt} s, max ${stats.max} at ${stats.maxAt} s, mean ${stats.sum / stats.count}`,
+        );
+      }
+      for (const [, sample] of [...samples].sort(([a], [b]) => a - b)) {
+        const value = sample.values.length === 1 ? sample.values[0] : sample.values;
+        lines.push(`t=${sample.t} s: ${JSON.stringify(compact(value))}`);
+      }
+      return capText(lines.join("\n"));
+    },
+  };
+
+  const messageAt: AgentTool = {
+    name: "get_message_at",
+    description:
+      "The latest message on the path's topic at or before a time, with the path applied. Does not move the playhead.",
+    inputSchema: {
+      type: "object",
+      properties: { path: { type: "string" }, time_s: { type: "number" } },
+      required: ["path", "time_s"],
+      additionalProperties: false,
+    },
+    run: async (input, signal) => {
+      const parsed = parsePath(stringArg(input, "path"));
+      const time = numberArg(input, "time_s") ?? 0;
+      const event = await getPipeline().getMessageAtTime(parsed.topicName, abs(time), signal);
+      if (!event) {
+        return "No message at or before that time (or this source can't look one up).";
+      }
+      const values = simpleGetMessagePathDataItems(event, parsed);
+      const value = values.length === 1 ? values[0] : values;
+      return capText(
+        `t=${rel(event.receiveTime)} s: ${JSON.stringify(compact(value), undefined, 1)}`,
+      );
+    },
+  };
+
+  const seek: AgentTool = {
+    name: "seek",
+    description: "Move the playhead so every panel shows that moment.",
+    inputSchema: {
+      type: "object",
+      properties: { time_s: { type: "number" } },
+      required: ["time_s"],
+      additionalProperties: false,
+    },
+    run: async (input) => {
+      const { seekPlayback } = getPipeline();
+      if (!seekPlayback) {
+        throw new Error("This data source can't seek");
+      }
+      const time = numberArg(input, "time_s") ?? 0;
+      seekPlayback(abs(time));
+      return `Playhead at ${time} s`;
+    },
+  };
+
+  const playback: AgentTool = {
+    name: "set_playing",
+    description: "Start or pause playback.",
+    inputSchema: {
+      type: "object",
+      properties: { playing: { type: "boolean" } },
+      required: ["playing"],
+      additionalProperties: false,
+    },
+    run: async (input) => {
+      const { startPlayback, pausePlayback } = getPipeline();
+      const action = input.playing === true ? startPlayback : pausePlayback;
+      if (!action) {
+        throw new Error("This data source has no playback controls");
+      }
+      action();
+      return input.playing === true ? "Playing" : "Paused";
+    },
+  };
+
+  return [overview, schema, messages, messageAt, seek, playback];
+}

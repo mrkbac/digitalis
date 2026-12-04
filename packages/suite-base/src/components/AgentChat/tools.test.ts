@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: MPL-2.0
+
+import type { Mock } from "vitest";
+
+import { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline";
+import { MessageEvent } from "@lichtblick/suite-base/players/types";
+
+import { compact, createAgentTools } from "./tools";
+
+const START = { sec: 100, nsec: 0 };
+
+function event(seconds: number, speed: number): MessageEvent {
+  return {
+    topic: "/odom",
+    schemaName: "Odom",
+    receiveTime: { sec: START.sec + seconds, nsec: 0 },
+    message: { speed, cloud: new Uint8Array(1000) },
+    sizeInBytes: 0,
+  };
+}
+
+/** Ten seconds of /odom at 1 Hz; speed peaks at t=7. */
+function pipeline(): () => MessagePipelineContext {
+  const events = Array.from({ length: 10 }, (_, i) => event(i, i === 7 ? 9 : i % 3));
+  const ctx = {
+    playerState: {
+      name: "example.mcap",
+      activeData: {
+        startTime: START,
+        endTime: { sec: START.sec + 10, nsec: 0 },
+        currentTime: START,
+        isPlaying: false,
+        topicStats: new Map([["/odom", { numMessages: 10 }]]),
+      },
+    },
+    sortedTopics: [{ name: "/odom", schemaName: "Odom" }],
+    datatypes: new Map(),
+    getBatchIterator: (topic: string) =>
+      (async function* () {
+        for (const msgEvent of events.filter((e) => e.topic === topic)) {
+          yield { type: "message-event" as const, msgEvent };
+        }
+      })(),
+  };
+  return () => ctx as unknown as MessagePipelineContext;
+}
+
+function tool(name: string) {
+  const found = createAgentTools(pipeline()).find((candidate) => candidate.name === name);
+  if (!found) {
+    throw new Error(name);
+  }
+  return found;
+}
+
+describe("compact", () => {
+  it("cuts long arrays and hides byte blobs", () => {
+    expect(compact({ a: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], b: new Uint8Array(5) })).toEqual({
+      a: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, "…(2 more, 12 total)"],
+      b: "<Uint8Array length 5>",
+    });
+  });
+});
+
+describe("get_messages", () => {
+  it("reports stats over every message and spreads samples over the range", async () => {
+    const result = await tool("get_messages").run(
+      { path: "/odom.speed", limit: 2 },
+      new AbortController().signal,
+    );
+    expect(result).toContain("10 messages read");
+    expect(result).toContain("max 9 at 7 s");
+    expect(result).toContain("t=0 s: 0");
+    expect(result).toContain("t=5 s: 2");
+  });
+
+  it("rejects an invalid path", async () => {
+    await expect(
+      tool("get_messages").run({ path: "/odom.[" }, new AbortController().signal),
+    ).rejects.toThrow("Not a valid message path");
+    // The parser logs what it couldn't parse.
+    (console.error as Mock).mockClear();
+  });
+});
+
+describe("get_overview", () => {
+  it("lists topics with counts and rates", async () => {
+    const result = await tool("get_overview").run({}, new AbortController().signal);
+    expect(result).toContain("Duration: 10 s");
+    expect(result).toContain("/odom | Odom | 10 | 1");
+  });
+});
