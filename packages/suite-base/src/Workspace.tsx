@@ -31,6 +31,7 @@ import { pushAll } from "@lichtblick/den/collection";
 import Logger from "@lichtblick/log";
 import { AppSetting } from "@lichtblick/suite-base/AppSetting";
 import { useStyles } from "@lichtblick/suite-base/Workspace.style";
+import { useAgentStatus } from "@lichtblick/suite-base/components/AgentChat/agentStatus";
 import { AlertsList } from "@lichtblick/suite-base/components/AlertList/AlertsList";
 import { AppBar } from "@lichtblick/suite-base/components/AppBar";
 import { AttachmentList } from "@lichtblick/suite-base/components/Attachments/AttachmentList";
@@ -363,6 +364,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
     return items;
   }, [PanelSettingsSidebar, alertCount, highestSeverity, hasAttachments]);
 
+  const agentStatus = useAgentStatus((state) => state.status);
   const rightSidebarItems = useMemo(() => {
     const items = new Map<RightSidebarItemKey, SidebarItem>([
       [
@@ -373,7 +375,20 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
         },
       ],
       ["layout-history", { title: t("workspace:layoutHistory"), component: LayoutHistoryList }],
-      ["agent", { title: t("workspace:agent"), component: AgentChat }],
+      [
+        "agent",
+        {
+          title: t("workspace:agent"),
+          component: AgentChat,
+          keepMounted: true,
+          badge:
+            agentStatus === "idle"
+              ? undefined
+              : agentStatus === "waiting"
+                ? { color: "warning", label: t("workspace:agentWaiting") }
+                : { color: "primary", label: t("workspace:agentWorking") },
+        },
+      ],
     ]);
     if (enableDebugMode) {
       items.set("logs-settings", {
@@ -388,7 +403,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
       });
     }
     return items;
-  }, [enableDebugMode, showEventsTab]);
+  }, [agentStatus, enableDebugMode, showEventsTab]);
 
   const toggleColorScheme = useToggleColorScheme();
   const keyDownHandlers = useMemo(

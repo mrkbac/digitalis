@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { render, screen } from "@testing-library/react";
+import { useEffect } from "react";
 
 import { NewSidebar } from "@lichtblick/suite-base/components/Sidebars/NewSidebar";
 import { NewSidebarProps, SidebarItem } from "@lichtblick/suite-base/components/Sidebars/types";
@@ -149,7 +150,7 @@ describe("NewSidebar", () => {
     renderComponent({ items, activeTab: undefined });
 
     expect(screen.getByText(expectedItem.title)).toBeDefined();
-    expect(screen.getByText(expectedItem.badge!.count)).toBeDefined();
+    expect(screen.getByText(expectedItem.badge!.count!)).toBeDefined();
   });
 
   it("should call setActiveTab when a tab is clicked", () => {
@@ -222,5 +223,43 @@ describe("NewSidebar", () => {
     // Only the second component is rendered
     expect(() => screen.getByText(`Component of ${sidebarItems[0]?.title}`)).toThrow();
     expect(screen.getByText(`Component of ${sidebarItems[1]?.title}`)).toBeDefined();
+  });
+
+  it("keeps a keepMounted tab running while another tab shows", () => {
+    const unmounted = vi.fn();
+    const Agent = () => {
+      useEffect(() => unmounted, []);
+      return <div>agent</div>;
+    };
+    const items = new Map<string, SidebarItem>([
+      ["agent", { title: "Agent", component: Agent, keepMounted: true }],
+      ["other", { title: "Other", component: () => <div>other</div> }],
+    ]);
+    const props = { anchor: "left" as const, items, onClose: vi.fn(), setActiveTab: vi.fn() };
+    const { rerender } = render(<NewSidebar {...props} activeTab="agent" />);
+    rerender(<NewSidebar {...props} activeTab="other" />);
+    expect(unmounted).not.toHaveBeenCalled();
+    expect(screen.getByText("agent").parentElement!.hidden).toBe(true);
+    expect(screen.getByText("other")).toBeTruthy();
+    rerender(<NewSidebar {...props} activeTab="agent" />);
+    expect(screen.getByText("agent").parentElement!.hidden).toBe(false);
+    expect(screen.queryByText("other")).toBeNull();
+  });
+
+  it("shows a status dot and says the status with the tab's name", () => {
+    const items = new Map<string, SidebarItem>([
+      ["agent", { title: "Agent", badge: { color: "primary", label: "working" } }],
+    ]);
+    render(
+      <NewSidebar
+        anchor="right"
+        items={items}
+        onClose={vi.fn()}
+        setActiveTab={vi.fn()}
+        activeTab={undefined}
+      />,
+    );
+    expect(screen.getByRole("tab", { name: "Agent, working" })).toBeTruthy();
+    expect(document.querySelector(".MuiBadge-dot")).not.toBeNull();
   });
 });

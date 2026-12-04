@@ -7,7 +7,7 @@
 
 import CloseIcon from "@mui/icons-material/Close";
 import { Badge, Divider, IconButton, Tab, Tabs } from "@mui/material";
-import { Suspense, lazy, useCallback, useMemo, useRef } from "react";
+import { Suspense, lazy, useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useStyles } from "@lichtblick/suite-base/components/Sidebars/NewSidebar.style";
@@ -39,7 +39,13 @@ export function NewSidebar<K extends string>({
     [activeTab, setActiveTab],
   );
 
-  const Selected = activeTab != undefined ? items.get(activeTab)?.component : undefined;
+  const selectedItem = activeTab != undefined ? items.get(activeTab) : undefined;
+  const Selected = selectedItem?.component;
+  // Kept tabs opened so far, rendered hidden while another tab shows.
+  const [kept, setKept] = useState<readonly K[]>([]);
+  if (activeTab != undefined && selectedItem?.keepMounted === true && !kept.includes(activeTab)) {
+    setKept([...kept, activeTab]);
+  }
 
   const memoizedTabs = useMemo(() => {
     return Array.from(items.entries(), ([key, item]) => (
@@ -49,6 +55,7 @@ export function NewSidebar<K extends string>({
           <Badge
             invisible={!item.badge}
             badgeContent={item.badge?.count}
+            variant={item.badge && item.badge.count == undefined ? "dot" : "standard"}
             color={item.badge?.color}
             classes={{
               root: classes.badgeRoot,
@@ -60,8 +67,10 @@ export function NewSidebar<K extends string>({
           </Badge>
         }
         value={key}
-        // The badge count is not part of the name
-        aria-label={item.title}
+        // The badge count is not part of the name; a status label is
+        aria-label={
+          item.badge?.label != undefined ? `${item.title}, ${item.badge.label}` : item.title
+        }
         data-testid={`${key}-${anchor}`}
       />
     ));
@@ -105,9 +114,19 @@ export function NewSidebar<K extends string>({
         </IconButton>
       </Stack>
       <Divider />
-      {activeTab != undefined && (
+      {activeTab != undefined && selectedItem?.keepMounted !== true && (
         <div className={classes.tabContent}>{Selected && <Selected />}</div>
       )}
+      {kept.map((key) => {
+        const Kept = items.get(key)?.component;
+        return (
+          Kept && (
+            <div key={key} className={classes.tabContent} hidden={key !== activeTab}>
+              <Kept />
+            </div>
+          )
+        );
+      })}
     </Stack>
   );
 }

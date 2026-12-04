@@ -8,6 +8,8 @@
 export const workspace = {
   events: "Events",
   agent: "Agent",
+  agentWorking: "working",
+  agentWaiting: "waiting for your approval",
   layoutHistory: "History",
   panel: "Panel",
   performance: "Performance",
