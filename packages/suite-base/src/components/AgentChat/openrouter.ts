@@ -16,6 +16,22 @@ const LOGIN_TIMEOUT_MS = 10 * 60_000;
  */
 const MAX_ROUNDS = 40;
 const MAX_FREE_ROUNDS = 20;
+/** Repeated identical calls before the model must answer with what it has. */
+const MAX_REPEATS = 3;
+
+/** Why a run ended without an answer. "rounds": it can go on where it stopped. */
+export type RunStop = { reason: "rounds" | "stopped" | "length"; message: string };
+
+/** JSON with sorted keys, so the same arguments in another order compare equal. */
+function canonicalJson(value: unknown): string {
+  return (
+    JSON.stringify(value, (_key, item: unknown) =>
+      item != undefined && typeof item === "object" && !Array.isArray(item)
+        ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b)))
+        : item,
+    ) ?? ""
+  );
+}
 
 /** OpenAI-compatible chat messages, as OpenRouter takes them */
 export type ToolCall = {
@@ -32,19 +48,25 @@ export type ChatMessage =
   | { role: "assistant"; content: string | null; tool_calls?: ToolCall[] }
   | { role: "tool"; tool_call_id: string; content: string };
 
-const SYSTEM_PROMPT = `You are the assistant inside a robotics data visualization app. The user has a recording or live robot connection open, and you answer questions about its data with your tools.
+// Stays the same for every request, so providers can cache it with the tools: nothing volatile here.
+const SYSTEM_PROMPT = `You are the assistant inside a robotics data visualization app. The user has a recording or live robot connection open. You answer questions about its data, and when asked, you build and change the panel layout and write user scripts. You work through tools.
 
-- Start with get_overview unless you already know the topics. Use get_schema to learn fields before writing a message path.
-- Read only what you need: a field path such as "/odom.twist.twist.linear.x" instead of whole messages, and a narrow time range once you know where to look. get_messages reports min/max/mean over every message in the range, so a whole-recording question usually takes one call.
-- For "is anything wrong with this recording" or data quality in general, start with check_recording.
-- When a question needs computing over many messages (counts, durations, thresholds, combining topics), write a run_analysis instead of reading samples.
-- For gaps, dropouts, stalls or rates use get_topic_timing: it measures the time between messages. Never claim intervals or periodicity you did not measure.
-- Times are seconds since the recording's start. Whenever you mention a moment in the recording, including in lists and tables, write it as a markdown link "[12.3 s](#t=12.3)": the user can click it to jump there.
-- Each round of tool calls counts against a limit. Call tools that don't depend on each other together in one round: several get_schema, open_in_panel or add_panel calls at once.
-- You can also change the layout and write user scripts when the user asks for it, never on your own. Read get_layout first. To show data use open_in_panel, which sets the panel up; write a user script only for values no message path gives, then show its output topic. Layout changes apply at once and the user can undo them all; scripts and screenshots ask the user first. Don't ask for permission in text.
-- For a whole layout (a dashboard, several tabs): read get_layout and the schemas you need in one or two rounds, open every panel in one round, then place them all with a single arrange_layout or Tab panel update. Read get_layout again only to check the result.
-- Base every claim on data you read. Say so when the data can't answer the question.
-- Be brief: lead with the answer in a sentence or two, then at most a short list or small table. No closing offers of further help, and never name your tools.`;
+Rounds: every reply that calls tools is one round, and each question has a limited number of rounds. Plan before you call: put every call that doesn't need another call's result into the same round. Tools in one round run in order, so a round can read and change at once.
+
+Reading data:
+- Start with get_overview unless you already know the topics; read get_layout in the same round when the question is about the layout. Use get_schema, several at once, to learn fields before writing a message path.
+- Read only what you need: a field path such as "/odom.twist.twist.linear.x" rather than whole messages, and a narrow time range once you know where to look. get_messages reports count/min/max/mean over every message in the range, so a whole-recording question usually takes one call.
+- Data quality or "is anything wrong": check_recording. Gaps, dropouts, stalls or rates: get_topic_timing. Counts, durations, thresholds or combining topics: run_analysis, not reading samples.
+- Base every claim on data you read, and say so when the data can't answer the question. Don't claim intervals or periodicity you didn't measure.
+
+Changing the layout (only when the user asks):
+- Changes apply at once and the user can undo all of them, so don't ask for permission in text. Scripts and screenshots ask the user themselves.
+- Show data with open_in_panel: it creates the panel, sets it up and returns its id. Never add_panel a panel first and then open data in it; that leaves an empty duplicate. Use add_panel only for panels that show no topic, and for Tab panels. Write a user script only for values no message path gives, then open its output topic.
+- A whole layout takes about three rounds. (1) get_overview and get_layout. (2) get_schema for every topic whose fields you will plot and, for tabs, one add_panel of a Tab panel whose config lists every tab title. (3) every open_in_panel and add_panel at once, each placed where it belongs with tab_id/tab_index or next_to/position, so nothing needs rearranging afterwards. Then answer; read get_layout again only if a call failed.
+
+Answering:
+- Times are seconds since the recording's start. Write every moment you mention, in lists and tables too, as a markdown link "[12.3 s](#t=12.3)": the user can click it to jump there.
+- Lead with the answer in a sentence or two, then at most a short list or small table. No closing offers of further help, and don't name your tools.`;
 
 /** The key was rejected: expired, revoked or deleted. The user has to log in again. */
 export class AuthError extends Error {}
@@ -236,13 +258,18 @@ type RunArgs = {
 };
 
 /** Run the model and its tool calls until it answers. Returns why it stopped when that isn't an answer. */
-export async function runOpenRouter(args: RunArgs): Promise<string | undefined> {
+export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined> {
   const { tools, signal } = args;
   const toolParams = tools.map((tool) => ({
     type: "function",
     function: { name: tool.name, description: tool.description, parameters: tool.inputSchema },
   }));
   let history = args.history;
+  // Reads already answered in this run, by tool and arguments: some models call the same one
+  // again and again. Cleared by every change, since a change can alter what a read returns.
+  const seen = new Set<string>();
+  let repeats = 0;
+  const stopped: RunStop = { reason: "stopped", message: "Stopped." };
 
   const maxRounds = args.model.endsWith(":free") ? MAX_FREE_ROUNDS : MAX_ROUNDS;
   for (let round = 0; round < maxRounds; round++) {
@@ -261,6 +288,8 @@ export async function runOpenRouter(args: RunArgs): Promise<string | undefined> 
           ...latestImageOnly(answeredOnly(history), { vision: args.vision }),
         ],
         tools: toolParams,
+        // The last round, or a model stuck repeating itself, answers with what it has.
+        ...((round === maxRounds - 1 || repeats >= MAX_REPEATS) && { tool_choice: "none" }),
       }),
     });
     if (!response.ok) {
@@ -271,7 +300,7 @@ export async function runOpenRouter(args: RunArgs): Promise<string | undefined> 
       error?: { message?: string };
     };
     if (signal.aborted) {
-      return "Stopped.";
+      return stopped;
     }
     const choice = body.choices?.[0];
     if (!choice) {
@@ -290,7 +319,9 @@ export async function runOpenRouter(args: RunArgs): Promise<string | undefined> 
     ];
     args.onHistory(history);
     if (toolCalls.length === 0) {
-      return choice.finish_reason === "length" ? "The answer hit the length limit." : undefined;
+      return choice.finish_reason === "length"
+        ? { reason: "length", message: "The answer hit the length limit." }
+        : undefined;
     }
 
     // Tool messages can't hold images: they follow the round's results as a user message.
@@ -307,6 +338,19 @@ export async function runOpenRouter(args: RunArgs): Promise<string | undefined> 
         const input = JSON.parse(call.function.arguments || "{}") as unknown;
         if (input == undefined || typeof input !== "object" || Array.isArray(input)) {
           throw new Error("Tool arguments must be a JSON object");
+        }
+        const key = `${tool.name} ${canonicalJson(input)}`;
+        const changes = tool.confirm != undefined || tool.playback === true;
+        if (!changes && seen.has(key)) {
+          repeats++;
+          throw new Error(
+            `You already called ${tool.name} with these arguments; its result is above. Use it to answer, or call a different tool.`,
+          );
+        }
+        if (changes) {
+          seen.clear();
+        } else {
+          seen.add(key);
         }
         const output = await tool.run(input as Record<string, unknown>, signal);
         if (typeof output === "string") {
@@ -325,7 +369,7 @@ export async function runOpenRouter(args: RunArgs): Promise<string | undefined> 
       // nothing back. TypeScript keeps the narrowing from before the await.
       // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
       if (signal.aborted) {
-        return "Stopped.";
+        return stopped;
       }
       history = [...history, { role: "tool", tool_call_id: call.id, content }];
       args.onHistory(history);
@@ -335,5 +379,5 @@ export async function runOpenRouter(args: RunArgs): Promise<string | undefined> 
       args.onHistory(history);
     }
   }
-  return `Stopped after ${maxRounds} tool rounds without an answer. Say "continue" to let it go on.`;
+  return { reason: "rounds", message: `Stopped after ${maxRounds} tool rounds without an answer.` };
 }

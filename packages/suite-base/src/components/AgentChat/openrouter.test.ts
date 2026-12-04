@@ -47,6 +47,60 @@ afterEach(() => {
 });
 
 describe("runOpenRouter", () => {
+  it("lets the last round only answer, and offers to go on", async () => {
+    const call = (i: number) => ({
+      role: "assistant",
+      content: null,
+      tool_calls: [
+        { id: `c${i}`, type: "function", function: { name: "echo", arguments: `{"i":${i}}` } },
+      ],
+    });
+    const { stopped, requests } = await run(Array.from({ length: 20 }, (_, i) => reply(call(i))));
+    expect(requests).toHaveLength(20);
+    expect(requests.at(-1)).toMatchObject({ tool_choice: "none" });
+    expect(requests.at(-2)).not.toHaveProperty("tool_choice");
+    expect(stopped?.reason).toBe("rounds");
+  });
+
+  it("runs a repeated read once, then has a model stuck repeating it answer", async () => {
+    const runs = vi.fn(async () => "result");
+    const tool: AgentTool = { ...echo, name: "get_overview", run: runs };
+    const call = (id: string, args: string) => ({
+      role: "assistant",
+      content: null,
+      tool_calls: [{ id, type: "function", function: { name: "get_overview", arguments: args } }],
+    });
+    const requests: Record<string, unknown>[] = [];
+    const responses = [
+      reply(call("a", '{"x":1,"y":2}')),
+      reply(call("b", '{"y":2,"x":1}')),
+      reply(call("c", '{"x":1,"y":2}')),
+      reply(call("d", '{"x":1,"y":2}')),
+      reply({ role: "assistant", content: "answer" }),
+    ];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+      requests.push(JSON.parse(init?.body as string) as Record<string, unknown>);
+      return responses.shift()!;
+    });
+    const history: ChatMessage[][] = [];
+    const stopped = await runOpenRouter({
+      apiKey: "test",
+      model: "test:free",
+      vision: false,
+      zdrOnly: false,
+      tools: [tool],
+      history: [{ role: "user", content: "hi" }],
+      signal: new AbortController().signal,
+      onHistory: (h) => history.push(h),
+    });
+    expect(runs).toHaveBeenCalledTimes(1);
+    expect(stopped).toBeUndefined();
+    expect(history.at(-1)!.at(-1)).toEqual({ role: "assistant", content: "answer" });
+    expect(JSON.stringify(history.at(-1))).toContain("You already called get_overview");
+    expect(requests[3]).not.toHaveProperty("tool_choice");
+    expect(requests[4]).toMatchObject({ tool_choice: "none" });
+  });
+
   it("runs tool calls and sends their results back until the model answers", async () => {
     const { stopped, requests, final } = await run([
       reply({
@@ -113,7 +167,7 @@ describe("runOpenRouter after Stop", () => {
       signal: controller.signal,
       onHistory: (h) => history.push(h),
     });
-    expect(stopped).toBe("Stopped.");
+    expect(stopped).toEqual({ reason: "stopped", message: "Stopped." });
     expect(history.flat().some((m) => m.role === "tool")).toBe(false);
   });
 });

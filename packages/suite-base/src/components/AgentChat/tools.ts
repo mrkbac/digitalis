@@ -210,7 +210,7 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
   const overview: AgentTool = {
     name: "get_overview",
     description:
-      "The open data source: duration, playhead, and every topic with its schema, message count and rate. Call this first.",
+      "The open data source: duration, playhead, and every topic with its schema, message count and rate. Call it before reading data unless you already know the topics.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     run: async () => {
       const { sortedTopics } = getPipeline();
@@ -278,7 +278,7 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
       "`path` is a message path: a topic, optionally followed by fields, slices and filters,",
       'e.g. "/odom", "/odom.twist.twist.linear.x", "/diagnostics.status[:]{level==2}.name".',
       "Every message in the range is read; up to `limit` values are returned spread evenly over it.",
-      "When the path yields numbers, count/min/max/mean over ALL messages in the range are included.",
+      "When the path yields numbers, count/min/max/mean over every message in the range are included, not just the returned ones.",
       "Prefer a field path over whole messages: it is far cheaper to read.",
     ].join(" "),
     inputSchema: {

@@ -15,6 +15,7 @@ export const agentChat = {
   model: "Model",
   free: "Free",
   retry: "Retry",
+  continue: "Continue",
   searchModels: "Search models…",
   groupRecommended: "Recommended",
   groupFree: "Free",

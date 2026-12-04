@@ -492,6 +492,8 @@ export default function AgentChat(): ReactElement {
   const sourceName = useMessagePipeline(selectSourceName);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | undefined>();
+  /** The last run stopped at its round limit and can go on. */
+  const [canContinue, setCanContinue] = useState(false);
   const [abort, setAbort] = useState<AbortController | undefined>();
   const running = abort != undefined;
 
@@ -543,6 +545,7 @@ export default function AgentChat(): ReactElement {
     chatIdRef.current = chat?.id;
     setChatId(chat?.id);
     setError(undefined);
+    setCanContinue(false);
     setUndoTo(undefined);
   }, []);
   useEffect(() => {
@@ -579,6 +582,7 @@ export default function AgentChat(): ReactElement {
       const controller = new AbortController();
       setAbort(controller);
       setError(undefined);
+      setCanContinue(false);
       undoToRef.current = undefined;
       changesRef.current = 0;
       setUndoTo(undefined);
@@ -605,7 +609,8 @@ export default function AgentChat(): ReactElement {
         });
         // A Stop or a new data source ended it: the user knows, and a new chat shows no leftovers.
         if (!controller.signal.aborted) {
-          setError(stopped);
+          setError(stopped?.message);
+          setCanContinue(stopped?.reason === "rounds");
         }
       } catch (err) {
         if (err instanceof AuthError) {
@@ -788,7 +793,7 @@ export default function AgentChat(): ReactElement {
               severity="warning"
               variant="outlined"
               action={
-                models.length === 0 && (
+                models.length === 0 ? (
                   <Button
                     color="inherit"
                     size="small"
@@ -798,6 +803,18 @@ export default function AgentChat(): ReactElement {
                   >
                     {t("retry")}
                   </Button>
+                ) : (
+                  canContinue && (
+                    <Button
+                      color="inherit"
+                      size="small"
+                      onClick={() => {
+                        void send(t("continue"));
+                      }}
+                    >
+                      {t("continue")}
+                    </Button>
+                  )
                 )
               }
             >
