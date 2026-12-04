@@ -80,6 +80,7 @@ import { FieldEditor } from "./FieldEditor";
 import { NodeActionsMenu } from "./NodeActionsMenu";
 import { VisibilityToggle } from "./VisibilityToggle";
 import { icons } from "./icons";
+import { useHighlightStyles, useIsHighlighted } from "./settingsHighlight";
 import { buildTopicNameTree, TopicNameTreeEntry } from "./topicNameTree";
 import { filterTreeNodes, prepareSettingsNodes } from "./utils";
 
@@ -216,6 +217,8 @@ function NodeEditorComponent(props: Readonly<NodeEditorProps>): React.JSX.Elemen
   });
   const { t } = useTranslation("settingsEditor");
   const { classes, cx, theme } = useStyles();
+  const { classes: highlight } = useHighlightStyles();
+  const highlighted = useIsHighlighted(props.path);
 
   const indent = props.indent ?? props.path.length;
   const label = props.displayLabel ?? settings.label ?? t("general");
@@ -453,7 +456,8 @@ function NodeEditorComponent(props: Readonly<NodeEditorProps>): React.JSX.Elemen
     }
 
     if (isFocused) {
-      rootRef.current?.scrollIntoView();
+      // Centered, so the sticky search field above the tree doesn't cover the row.
+      rootRef.current?.scrollIntoView({ block: "center" });
     }
   }, [focusedPath, isFocused, props.path, setState]);
 
@@ -829,6 +833,7 @@ function NodeEditorComponent(props: Readonly<NodeEditorProps>): React.JSX.Elemen
       <div
         className={cx(classes.nodeHeader, {
           [classes.focusedNode]: isFocused,
+          [highlight.highlighted]: highlighted,
           [classes.nodeHeaderVisible]: visible && topicNamespace == undefined,
           [classes.nodeHeaderDragging]: isDragging,
           [classes.nodeHeaderDropBefore]: dropEdge === "before",

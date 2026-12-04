@@ -12,6 +12,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
+import { TFunction } from "i18next";
 import { Fragment, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
@@ -105,7 +106,7 @@ export function schemaDisplayNames(names: Iterable<string>): string[] {
   return [...out].sort();
 }
 
-type Row = {
+export type Row = {
   term: string;
   text: string;
   button?: PanelButton;
@@ -114,7 +115,56 @@ type Row = {
   /** Sub-heading the row sits under, e.g. a settings node's path. */
   group?: string;
 };
-type Section = { title: string; rows: Row[] };
+export type Section = { title: string; rows: Row[] };
+
+/** The translations a panel's docs are written in. */
+export type DocsTranslations = {
+  t: TFunction<"panelToolbar">;
+  tButtons: TFunction<"panelButtons">;
+  tShortcuts: TFunction<"keyboardShortcuts">;
+};
+
+/**
+ * A panel's docs as display sections, for the panel guide and the agent: the hand-written facts
+ * first, then what's generated from the panel's declarations (buttons, settings, keyboard and
+ * mouse), and the schemas it reads.
+ */
+export function docSections(
+  info: PanelInfo,
+  docs: PanelDocs,
+  { t, tButtons, tShortcuts }: DocsTranslations,
+): { schemas: string[]; sections: Section[] } {
+  const schemas = schemaDisplayNames(docs.schemas ?? []);
+  const sections: Section[] = (docs.sections ?? []).map((section) => ({
+    title: section.title,
+    rows: section.items.map(([term, text]) => ({ term, text })),
+  }));
+  if (docs.buttons != undefined && docs.buttons.length > 0) {
+    sections.push({
+      title: t("buttons"),
+      rows: docs.buttons.map((button) => ({
+        term: tButtons(`${button.id}.title`),
+        text: tButtons(`${button.id}.help`),
+        button,
+      })),
+    });
+  }
+  // One section; each settings node's path is a sub-heading.
+  const settings = settingsRows(docs.settings?.() ?? {}).map(
+    (row): Row => ({ term: row.label, text: row.help, group: row.path || undefined }),
+  );
+  if (settings.length > 0) {
+    sections.push({ title: t("settings"), rows: settings });
+  }
+  const shortcuts = shortcutRows(info.shortcuts ?? [], (key) => tShortcuts(key));
+  if (shortcuts.length > 0) {
+    sections.push({
+      title: t("keyboardAndMouse"),
+      rows: shortcuts.map((row) => ({ term: row.keys.join(" "), text: row.title, keys: row.keys })),
+    });
+  }
+  return { schemas, sections };
+}
 
 type LoadedDocs = {
   info: PanelInfo;
@@ -312,40 +362,7 @@ export function PanelGuideDialog(): React.JSX.Element {
     const results = await Promise.allSettled(
       panels.map(async (info): Promise<LoadedDocs> => {
         const docs = (await info.docs!()).default;
-        const schemas = schemaDisplayNames(docs.schemas ?? []);
-        // Hand-written facts first: they're what the panel's declarations can't tell.
-        const sections: Section[] = (docs.sections ?? []).map((section) => ({
-          title: section.title,
-          rows: section.items.map(([term, text]) => ({ term, text })),
-        }));
-        if (docs.buttons != undefined && docs.buttons.length > 0) {
-          sections.push({
-            title: t("buttons"),
-            rows: docs.buttons.map((button) => ({
-              term: tButtons(`${button.id}.title`),
-              text: tButtons(`${button.id}.help`),
-              button,
-            })),
-          });
-        }
-        // One section; each settings node's path is a sub-heading.
-        const settings = settingsRows(docs.settings?.() ?? {}).map(
-          (row): Row => ({ term: row.label, text: row.help, group: row.path || undefined }),
-        );
-        if (settings.length > 0) {
-          sections.push({ title: t("settings"), rows: settings });
-        }
-        const shortcuts = shortcutRows(info.shortcuts ?? [], (key) => tShortcuts(key));
-        if (shortcuts.length > 0) {
-          sections.push({
-            title: t("keyboardAndMouse"),
-            rows: shortcuts.map((row) => ({
-              term: row.keys.join(" "),
-              text: row.title,
-              keys: row.keys,
-            })),
-          });
-        }
+        const { schemas, sections } = docSections(info, docs, { t, tButtons, tShortcuts });
         const haystack = [
           info.title,
           docs.intro,

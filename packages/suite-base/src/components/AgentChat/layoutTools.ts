@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import i18next from "i18next";
+
 import { parseMessagePath } from "@lichtblick/message-path";
+import { Immutable, SettingsTree, SettingsTreeNodes } from "@lichtblick/suite";
 import { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline";
+import { docSections } from "@lichtblick/suite-base/components/PanelDocs/PanelDocs";
 import { DraggedMessagePath } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
 import {
   getDefaultPanelType,
@@ -48,6 +52,10 @@ export type LayoutToolDeps = {
   getScriptDiagnostics: (scriptId: string) => readonly Diagnostic[] | undefined;
   /** The model takes images: offer screenshots of panels */
   vision: boolean;
+  /** The settings a panel shows in its sidebar, once the panel has drawn them */
+  getSettingsTree: (panelId: string) => Immutable<SettingsTree> | undefined;
+  /** Select the panel, open its settings and point at the row at `path` */
+  showSetting: (panelId: string, path: readonly string[]) => void;
 };
 
 /** How long write_user_script waits for the script to compile before answering */
@@ -100,6 +108,54 @@ function isLayoutNode(value: unknown): value is LayoutNode {
 /** How to build tabs, for the tools an agent reaches for when it wants them. */
 const TABS_HELP =
   'Tabs: a Tab panel\'s config is {"activeTabIdx": n, "tabs": [{"title", "layout"?}]}, each layout a tree like arrange_layout\'s. To build tabs, add_panel a Tab panel with just the tab titles, then put panels in with tab_id and tab_index on open_in_panel, add_panel or move_panel. Each panel id is in one place only: move panels, don\'t list them in a second place.';
+
+/**
+ * One line per settings row: its key path (what show_setting takes), its labels, and for fields
+ * the current value and help. Hidden nodes are marked: the user turns them on with their eye icon.
+ */
+export function settingsTreeLines(
+  nodes: Immutable<SettingsTreeNodes>,
+  keys: readonly string[] = [],
+  labels: readonly string[] = [],
+): string[] {
+  return Object.entries(nodes).flatMap(([key, node]) => {
+    if (node == undefined) {
+      return [];
+    }
+    const path = [...keys, key];
+    const nodeLabels = node.label != undefined ? [...labels, node.label] : labels;
+    const hidden = node.visible === false ? " (hidden)" : "";
+    const lines = [`${JSON.stringify(path)} ${nodeLabels.join(" › ")}${hidden}`];
+    for (const [fieldKey, field] of Object.entries(node.fields ?? {})) {
+      if (field != undefined) {
+        const value = JSON.stringify(compact(field.value)) ?? "unset";
+        const fieldHelp = field.help != undefined ? `: ${field.help}` : "";
+        const fieldLabels = [...nodeLabels, field.label].join(" › ");
+        lines.push(`${JSON.stringify([...path, fieldKey])} ${fieldLabels} = ${value}${fieldHelp}`);
+      }
+    }
+    return [...lines, ...settingsTreeLines(node.children ?? {}, path, nodeLabels)];
+  });
+}
+
+/** Whether `path` names a node or field of the tree. */
+export function hasSettingsPath(
+  nodes: Immutable<SettingsTreeNodes>,
+  path: readonly string[],
+): boolean {
+  const [key, ...rest] = path;
+  const node = key != undefined ? nodes[key] : undefined;
+  if (node == undefined) {
+    return false;
+  }
+  if (rest.length === 0) {
+    return true;
+  }
+  if (rest.length === 1 && node.fields?.[rest[0]!] != undefined) {
+    return true;
+  }
+  return hasSettingsPath(node.children ?? {}, rest);
+}
 
 /** Edit the open layout and its user scripts. Every edit is a step in the layout's undo history. */
 export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
@@ -527,6 +583,96 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
     },
   };
 
+  const getPanelDocs: AgentTool = {
+    name: "get_panel_docs",
+    description:
+      "A panel type's guide: what it is for, its toolbar buttons, every setting with what it does, keyboard and mouse input. Use it to explain how to use a panel or where something is set.",
+    inputSchema: {
+      type: "object",
+      properties: { panel_type: { type: "string" } },
+      required: ["panel_type"],
+      additionalProperties: false,
+    },
+    run: async (input) => {
+      const info = panelCatalog.getPanelByType(typeArg(input))!;
+      if (!info.docs) {
+        return `${info.title}: ${info.description ?? ""}\nThis panel has no guide.`;
+      }
+      const docs = (await info.docs()).default;
+      const { schemas, sections } = docSections(info, docs, {
+        t: i18next.getFixedT(null, "panelToolbar"),
+        tButtons: i18next.getFixedT(null, "panelButtons"),
+        tShortcuts: i18next.getFixedT(null, "keyboardShortcuts"),
+      });
+      const lines = [`# ${info.title}`, docs.intro];
+      for (const section of sections) {
+        lines.push(`## ${section.title}`);
+        for (const row of section.rows) {
+          lines.push(
+            `- ${row.group != undefined ? `${row.group} › ` : ""}${row.term}: ${row.text}`,
+          );
+        }
+      }
+      if (schemas.length > 0) {
+        lines.push(`## Schemas it reads\n${schemas.join(", ")}`);
+      }
+      return capText(lines.join("\n"));
+    },
+  };
+
+  const getPanelSettings: AgentTool = {
+    name: "get_panel_settings",
+    description:
+      "The settings a panel in the layout shows in its settings sidebar right now: each row's path for show_setting, its labels, current value and help.",
+    inputSchema: {
+      type: "object",
+      properties: { panel_id: { type: "string" } },
+      required: ["panel_id"],
+      additionalProperties: false,
+    },
+    run: async (input) => {
+      const id = panelArg(input, "panel_id");
+      const tree = deps.getSettingsTree(id);
+      if (!tree) {
+        return `${panelTitle(id)} shows no settings yet; it draws them once it is on screen.`;
+      }
+      const lines = [`Settings of ${panelTitle(id)} (${id}):`, ...settingsTreeLines(tree.nodes)];
+      return capText(lines.join("\n"));
+    },
+  };
+
+  const showSetting: AgentTool = {
+    name: "show_setting",
+    description:
+      "Point the user at a setting: selects the panel, opens its settings sidebar, scrolls to the row and makes it blink for a few seconds. Use it when explaining where something is changed.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        panel_id: { type: "string" },
+        path: {
+          type: "array",
+          items: { type: "string" },
+          description: "The row's path from get_panel_settings",
+        },
+      },
+      required: ["panel_id", "path"],
+      additionalProperties: false,
+    },
+    playback: true,
+    run: async (input) => {
+      const id = panelArg(input, "panel_id");
+      const path = stringList(input, "path");
+      const tree = deps.getSettingsTree(id);
+      if (!tree || !hasSettingsPath(tree.nodes, path)) {
+        throw new Error(
+          `${panelTitle(id)} has no setting ${JSON.stringify(path)}. get_panel_settings lists its rows.`,
+        );
+      }
+      deps.showSetting(id, path);
+      return `Showing ${JSON.stringify(path)} in the settings of ${panelTitle(id)}`;
+    },
+  };
+
   const lookAtPanel: AgentTool = {
     name: "look_at_panel",
     description:
@@ -559,6 +705,9 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
     arrangeLayout,
     setVariables,
     writeUserScript,
+    getPanelDocs,
+    getPanelSettings,
+    showSetting,
     // Last, so models with and without images share the tools before it.
     ...(deps.vision ? [lookAtPanel] : []),
   ];
