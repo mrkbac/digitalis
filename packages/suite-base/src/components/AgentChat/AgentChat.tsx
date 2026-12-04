@@ -493,10 +493,8 @@ export default function AgentChat(): ReactElement {
   const [history, setHistory] = useState<ChatMessage[]>([]);
   /** Where this chat is saved; set with its first question */
   const [chatId, setChatId] = useState<string | undefined>();
+  // Set together with chatId, so a delete finishing before the next render sees the chat open now.
   const chatIdRef = useRef(chatId);
-  useEffect(() => {
-    chatIdRef.current = chatId;
-  }, [chatId]);
   const [showChats, setShowChats] = useState(false);
   const sourceName = useMessagePipeline(selectSourceName);
   const [draft, setDraft] = useState("");
@@ -550,6 +548,7 @@ export default function AgentChat(): ReactElement {
       savedHistory.current = chat?.messages ?? [];
       chatSource.current = chat?.source;
       setHistory(savedHistory.current);
+      chatIdRef.current = chat?.id;
       setChatId(chat?.id);
       setError(undefined);
       setUndoTo(undefined);
@@ -596,7 +595,8 @@ export default function AgentChat(): ReactElement {
       setDraft("");
       setShowChats(false);
       if (chatId == undefined) {
-        setChatId(randomUUID());
+        chatIdRef.current = randomUUID();
+        setChatId(chatIdRef.current);
         chatSource.current = sourceName;
       }
       const next: ChatMessage[] = [...history, { role: "user", content: text.trim() }];
