@@ -49,6 +49,9 @@ const useStyles = makeStyles<void, "avatar">()((theme, _params, classes) => {
     toolbar: {
       display: "grid",
       width: "100%",
+      // Fixed to the bar: a child taller than the bar then overflows evenly instead of growing the
+      // toolbar downward and pushing every control below center
+      height: "100%",
       gridTemplateAreas: `"start middle end"`,
       gridTemplateColumns: "1fr auto 1fr",
       alignItems: "center",
