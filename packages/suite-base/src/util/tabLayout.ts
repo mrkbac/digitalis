@@ -291,8 +291,9 @@ function normalizeTabsOnce<T extends TreeData>(data: T): T {
         if (!isTabPanel(id)) {
           return group;
         }
-        // A monitor needs a stable container even when empty or holding just one panel.
-        if (configById[id]?.isWindow === true) {
+        // A monitor needs a stable container even when empty or holding just one panel. A Tab panel
+        // just added from the panel list has no config until it fills its defaults.
+        if (configById[id] == undefined || configById[id].isWindow === true) {
           return group;
         }
         const tabs = getTabs(configById[id]);
