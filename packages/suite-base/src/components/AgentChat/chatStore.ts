@@ -2,7 +2,7 @@
 
 import { createKeyValueStore } from "@lichtblick/suite-base/util/idbKeyValueStore";
 
-import { ChatMessage } from "./openrouter";
+import { ChatMessage, Usage } from "./openrouter";
 
 /** A conversation kept in this browser, so it can be read again or continued later. */
 export type SavedChat = {
@@ -13,6 +13,8 @@ export type SavedChat = {
   source?: string;
   updatedAt: number;
   messages: ChatMessage[];
+  /** What each answer used, by the index of the question it answers */
+  usage?: Record<number, Usage>;
 };
 
 /** Older chats beyond this are dropped, so the store can't grow without bound. */
