@@ -321,6 +321,7 @@ export const threeDee = {
   // Image annotations
   imageAnnotations: "Image annotations",
   downloadImage: "Download image",
+  copyImage: "Copy image",
 
   // Images
   cameraInfo: "Camera info",

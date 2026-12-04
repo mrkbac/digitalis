@@ -31,6 +31,7 @@ describe("CameraGrid tile", () => {
           showTimestamps={false}
           maximized={false}
           onToggleMaximize={onToggleMaximize}
+          onPress={vi.fn()}
         />
       </ThemeProvider>,
     );

@@ -15,9 +15,15 @@ import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
 import { useDeepMemo } from "@lichtblick/hooks";
+import Log from "@lichtblick/log";
 import { Immutable, SettingsTreeAction, Topic } from "@lichtblick/suite";
+import {
+  PanelContextMenu,
+  PanelContextMenuItem,
+} from "@lichtblick/suite-base/components/PanelContextMenu";
 import { BuiltinPanelExtensionContext } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
 import { useElementSize } from "@lichtblick/suite-base/hooks/useElementSize";
+import { copyPng, downloadPng } from "@lichtblick/suite-base/panels/shared/imageExport";
 import { addTopicsDrop } from "@lichtblick/suite-base/panels/shared/pathDrop";
 import { findShortcut } from "@lichtblick/suite-base/util/keyboardShortcuts";
 import { fontMonospace } from "@lichtblick/theme";
@@ -28,6 +34,8 @@ import { autoColumns, imageKind, imageTopicNames } from "./layout";
 import { addAllTopics, buildSettingsTree, settingsReducer } from "./settings";
 import { CAMERA_GRID_SHORTCUTS } from "./shortcuts";
 import { CameraGridConfig, DEFAULT_CONFIG, TileConfig } from "./types";
+
+const log = Log.getLogger(__filename);
 
 const DEFAULT_ASPECT = 4 / 3;
 
@@ -142,6 +150,8 @@ type TileProps = {
   showTimestamps: boolean;
   maximized: boolean;
   onToggleMaximize: (topic: string) => void;
+  /** Called on any press, so the context menu knows which tile it is for. */
+  onPress: (topic: string) => void;
 };
 
 export function Tile({
@@ -151,6 +161,7 @@ export function Tile({
   showTimestamps,
   maximized,
   onToggleMaximize,
+  onPress,
 }: TileProps): React.JSX.Element {
   const { classes, cx } = useStyles();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -248,6 +259,7 @@ export function Tile({
         event.stopPropagation();
       }}
       onPointerDown={(event) => {
+        onPress(tile.topic);
         if (event.button === 0 && renderer.isZoomed(tile.topic)) {
           event.currentTarget.setPointerCapture(event.pointerId);
           dragRef.current = { x: event.clientX, y: event.clientY };
@@ -433,6 +445,28 @@ export function CameraGrid({
     setMaximizedTopic((current) => (current === topic ? undefined : topic));
   }, []);
 
+  const pressedTopicRef = useRef<string | undefined>(undefined);
+  const setPressedTopic = useCallback((topic: string) => {
+    pressedTopicRef.current = topic;
+  }, []);
+
+  const getContextMenuItems = useCallback((): PanelContextMenuItem[] => {
+    const topic = pressedTopicRef.current ?? "";
+    const disabled = renderer.aspect(topic) == undefined;
+    const run = (action: (png: Promise<Blob>, fileName: string) => Promise<void>) => () => {
+      const exported = renderer.exportImage(topic);
+      if (exported) {
+        action(exported.png, exported.fileName).catch((error: unknown) => {
+          log.error(error);
+        });
+      }
+    };
+    return [
+      { type: "item", label: t("downloadImage"), disabled, onclick: run(downloadPng) },
+      { type: "item", label: t("copyImage"), disabled, onclick: run(copyPng) },
+    ];
+  }, [renderer, t]);
+
   if (visibleTiles.length === 0) {
     return (
       <div className={classes.root}>
@@ -490,9 +524,11 @@ export function CameraGrid({
             showTimestamps={config.showTimestamps}
             maximized={maximizedTile != undefined}
             onToggleMaximize={toggleMaximize}
+            onPress={setPressedTopic}
           />
         ))}
       </div>
+      <PanelContextMenu getItems={getContextMenuItems} />
     </div>
   );
 }
