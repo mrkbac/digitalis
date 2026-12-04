@@ -493,6 +493,10 @@ export default function AgentChat(): ReactElement {
   const [history, setHistory] = useState<ChatMessage[]>([]);
   /** Where this chat is saved; set with its first question */
   const [chatId, setChatId] = useState<string | undefined>();
+  const chatIdRef = useRef(chatId);
+  useEffect(() => {
+    chatIdRef.current = chatId;
+  }, [chatId]);
   const [showChats, setShowChats] = useState(false);
   const sourceName = useMessagePipeline(selectSourceName);
   const [draft, setDraft] = useState("");
@@ -720,8 +724,9 @@ export default function AgentChat(): ReactElement {
               setShowChats(false);
             }}
             onDeleted={(id) => {
-              // Sending again would save the deleted chat back.
-              if (id == undefined || id === chatId) {
+              // Sending again would save the deleted chat back. The chat open now, not at the
+              // click: another may have been opened while the delete ran.
+              if (id == undefined || id === chatIdRef.current) {
                 startChat();
               }
             }}

@@ -62,15 +62,11 @@ export async function runInSandbox(
 
   let wake: ((reply: Reply) => void) | undefined;
   let failure: Error | undefined;
-  let rejectFailed: (error: Error) => void = () => {};
-  /** Rejects on Stop or the timeout, so a read the source hasn't answered yet can't hold the run. */
-  const failed = new Promise<never>((_resolve, reject) => {
-    rejectFailed = reject;
-  });
-  failed.catch(() => {});
+  /** Ends the pending source read on Stop or the timeout, so a slow source can't hold the run. */
+  let interrupt: ((error: Error) => void) | undefined;
   const fail = (error: Error) => {
     failure ??= error;
-    rejectFailed(failure);
+    interrupt?.(failure);
     wake?.({ type: "error", message: error.message });
   };
   const onMessage = (event: MessageEvent<Reply>) => {
@@ -111,9 +107,19 @@ export async function runInSandbox(
     send({ type: "start", code });
     await next();
     const iterator = items[Symbol.asyncIterator]();
+    // The next batch, or the failure if Stop or the timeout comes first. Not Promise.race against
+    // one long-lived promise, which would keep a reaction per batch.
+    const read = async () =>
+      await new Promise<IteratorResult<AnalysisItem[]>>((resolve, reject) => {
+        interrupt = reject;
+        iterator.next().then(resolve, reject);
+      });
     try {
       for (;;) {
-        const batch = await Promise.race([iterator.next(), failed]);
+        if (failure) {
+          throw failure;
+        }
+        const batch = await read();
         if (batch.done === true) {
           break;
         }

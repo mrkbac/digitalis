@@ -186,12 +186,26 @@ export function latestImageOnly(
   history: ChatMessage[],
   { vision }: { vision: boolean },
 ): ChatMessage[] {
-  const hasImage = (m: ChatMessage) =>
-    m.role === "user" && Array.isArray(m.content) && m.content.some((p) => p.type === "image_url");
-  const keep = vision ? history.findLastIndex(hasImage) : -1;
+  // Index of the newest image part, in the message that holds it; one round can add several.
+  let keep: [number, number] | undefined;
+  if (vision) {
+    history.forEach((m, i) => {
+      if (m.role === "user" && Array.isArray(m.content)) {
+        const part = m.content.findLastIndex((p) => p.type === "image_url");
+        if (part !== -1) {
+          keep = [i, part];
+        }
+      }
+    });
+  }
   return history.map((m, i) =>
-    i !== keep && m.role === "user" && Array.isArray(m.content)
-      ? { ...m, content: m.content.filter((p) => p.type !== "image_url") }
+    m.role === "user" && Array.isArray(m.content)
+      ? {
+          ...m,
+          content: m.content.filter(
+            (p, j) => p.type !== "image_url" || (keep?.[0] === i && keep[1] === j),
+          ),
+        }
       : m,
   );
 }

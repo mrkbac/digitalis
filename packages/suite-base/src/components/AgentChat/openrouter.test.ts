@@ -218,6 +218,28 @@ describe("latestImageOnly", () => {
     ]);
   });
 
+  it("keeps only the newest of two screenshots from one round", () => {
+    const two: ChatMessage = {
+      role: "user",
+      content: [
+        { type: "text", text: "A" },
+        { type: "image_url", image_url: { url: "a" } },
+        { type: "text", text: "B" },
+        { type: "image_url", image_url: { url: "b" } },
+      ],
+    };
+    expect(latestImageOnly([two], { vision: true })).toEqual([
+      {
+        role: "user",
+        content: [
+          { type: "text", text: "A" },
+          { type: "text", text: "B" },
+          { type: "image_url", image_url: { url: "b" } },
+        ],
+      },
+    ]);
+  });
+
   it("sends no screenshots to a model without vision", () => {
     expect(latestImageOnly([shot("old"), shot("new")], { vision: false })).toEqual([
       textOnly,
