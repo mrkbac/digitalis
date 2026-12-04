@@ -4,6 +4,7 @@ export const agentChat = {
   intro:
     "Ask questions about the open recording. The agent reads its topics and messages to answer, using free models through OpenRouter.",
   login: "Log in with OpenRouter",
+  waitingForLogin: "Finish logging in in the OpenRouter window. Closed it? Click the button again.",
   privacy:
     "What the agent reads from your data is sent to OpenRouter and the model's provider; free providers may log it. You stay logged in until you reload the page.",
   pasteKey: "Or paste an OpenRouter key",

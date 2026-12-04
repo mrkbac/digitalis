@@ -118,28 +118,41 @@ function LoginForm({ onKey }: { onKey: (key: string) => void }): ReactElement {
   const { t } = useTranslation("agentChat");
   const [pasted, setPasted] = useState("");
   const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
+  const [waiting, setWaiting] = useState(false);
+  // The app can't see the login window close, so the button stays clickable: a new click starts
+  // over and the older attempt's outcome is ignored.
+  const attempt = useRef(0);
   return (
     <Stack gap={1.5} padding={2}>
       <Typography variant="body2">{t("intro")}</Typography>
       <Button
         variant="contained"
-        disabled={busy}
         onClick={() => {
-          setBusy(true);
+          const current = ++attempt.current;
+          setWaiting(true);
           setError(undefined);
-          login()
-            .then(onKey)
-            .catch((err: unknown) => {
-              setError(err instanceof Error ? err.message : String(err));
-            })
-            .finally(() => {
-              setBusy(false);
-            });
+          login().then(
+            (key) => {
+              if (current === attempt.current) {
+                onKey(key);
+              }
+            },
+            (err: unknown) => {
+              if (current === attempt.current) {
+                setWaiting(false);
+                setError(err instanceof Error ? err.message : String(err));
+              }
+            },
+          );
         }}
       >
         {t("login")}
       </Button>
+      {waiting && (
+        <Typography variant="body2" color="text.secondary">
+          {t("waitingForLogin")}
+        </Typography>
+      )}
       {error != undefined && <Alert severity="warning">{error}</Alert>}
       <Typography variant="body2" color="text.secondary">
         {t("privacy")}

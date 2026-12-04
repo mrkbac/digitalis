@@ -6,6 +6,9 @@ const API = "https://openrouter.ai/api/v1";
 
 /** Served from the app's origin (suite-web public/); hands the login code back to this window. */
 const CALLBACK_PATH = "openrouter-callback.html";
+const LOGIN_CHANNEL = "openrouter-login";
+/** OpenRouter's login code expires after 10 minutes. */
+const LOGIN_TIMEOUT_MS = 10 * 60_000;
 
 /** Tool rounds per question. Free models allow 50 requests a day, so a looping model must stop. */
 const MAX_ROUNDS = 12;
@@ -97,41 +100,37 @@ export async function login(): Promise<string> {
   authUrl.searchParams.set("code_challenge", challenge);
   authUrl.searchParams.set("code_challenge_method", "S256");
 
-  const popup = window.open(authUrl, "openrouter-login", "popup,width=520,height=720");
-  if (!popup) {
+  // The app is cross-origin isolated (COOP same-origin), so the popup loses its opener as soon as
+  // it reaches openrouter.ai: `popup.closed` turns true at once and postMessage to the opener can't
+  // work. The callback page answers on a BroadcastChannel instead, which any same-origin page reaches.
+  if (!window.open(authUrl, "openrouter-login", "popup,width=520,height=720")) {
     throw new Error("The browser blocked the login window. Allow popups for this site.");
   }
-  const code = await new Promise<string>((resolve, reject) => {
-    const closedCheck = setInterval(() => {
-      if (popup.closed) {
-        cleanup();
-        reject(new Error("Login window closed"));
-      }
-    }, 500);
-    function onMessage(event: MessageEvent<unknown>) {
-      const data = event.data as { type?: unknown; code?: unknown; state?: unknown } | undefined;
-      if (
-        event.origin !== window.location.origin ||
-        data?.type !== "openrouter-code" ||
-        data.state !== state ||
-        typeof data.code !== "string"
-      ) {
+  const channel = new BroadcastChannel(LOGIN_CHANNEL);
+  const code = new Promise<string>((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      channel.close();
+      reject(new Error("Login timed out"));
+    }, LOGIN_TIMEOUT_MS);
+    channel.onmessage = (event: MessageEvent<unknown>) => {
+      const data = event.data as { code?: unknown; state?: unknown } | undefined;
+      if (data?.state !== state || typeof data.code !== "string") {
         return;
       }
-      cleanup();
+      clearTimeout(timeout);
+      channel.close();
       resolve(data.code);
-    }
-    function cleanup() {
-      clearInterval(closedCheck);
-      window.removeEventListener("message", onMessage);
-    }
-    window.addEventListener("message", onMessage);
+    };
   });
 
   const response = await fetch(`${API}/auth/keys`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ code, code_verifier: verifier, code_challenge_method: "S256" }),
+    body: JSON.stringify({
+      code: await code,
+      code_verifier: verifier,
+      code_challenge_method: "S256",
+    }),
   });
   if (!response.ok) {
     throw new Error(await errorText(response));
