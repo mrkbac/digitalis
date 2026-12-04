@@ -34,7 +34,6 @@ import { findShortcut } from "@lichtblick/suite-base/util/keyboardShortcuts";
 import { PANEL_TITLE_CONFIG_KEY, getPanelTypeFromId } from "@lichtblick/suite-base/util/layout";
 import { getPanelIds } from "@lichtblick/suite-base/util/layoutTree";
 import {
-  DEFAULT_TAB_PANEL_CONFIG,
   TAB_PANEL_TYPE,
   TabPanelConfig,
   getActiveTabIndex,
@@ -459,6 +458,8 @@ function TabPanel({ config, saveConfig }: Props): React.JSX.Element {
 }
 
 TabPanel.panelType = TAB_PANEL_TYPE;
-TabPanel.defaultConfig = DEFAULT_TAB_PANEL_CONFIG;
+// Added from the panel list: two empty tabs, so it stays a Tab panel (one tab left collapses into
+// that tab's layout) and both show the panel picker until filled.
+TabPanel.defaultConfig = { activeTabIdx: 0, tabs: [{ title: "" }, { title: "" }] };
 
 export default Panel(TabPanel);
