@@ -148,11 +148,12 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
     }
     return id;
   };
-  /** `moving`: the panel being moved, which can't go next to or into itself. */
+  /** The `title` input as a panel config; long ones are cut to fit the toolbar. */
   const titleConfig = (input: Record<string, unknown>): PanelConfig | undefined => {
-    const title = optionalString(input, "title")?.trim();
+    const title = optionalString(input, "title")?.trim().slice(0, 60);
     return title ? { [PANEL_TITLE_CONFIG_KEY]: title } : undefined;
   };
+  /** `moving`: the panel being moved, which can't go next to or into itself. */
   const placement = (input: Record<string, unknown>, moving?: string) => {
     const position = optionalString(input, "position") as LayoutDropPosition | undefined;
     if (position != undefined && !POSITIONS.includes(position)) {
