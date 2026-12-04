@@ -48,7 +48,9 @@ export type ToolCall = {
 };
 export type ContentPart =
   | { type: "text"; text: string }
-  | { type: "image_url"; image_url: { url: string } };
+  | { type: "image_url"; image_url: { url: string } }
+  /** A clip the agent recorded, for the user: shown and saved with the chat, never sent */
+  | { type: "video"; video: Blob };
 export type ChatMessage =
   | { role: "system"; content: string }
   | { role: "user"; content: string | ContentPart[] }
@@ -63,6 +65,7 @@ Rounds: every reply that calls tools is one round, and each question has a limit
 Reading data:
 - Start with get_overview unless you already know the topics; read get_layout in the same round when the question is about the layout. Use get_schema, several at once, to learn fields before writing a message path.
 - Read only what you need: a field path such as "/odom.twist.twist.linear.x" rather than whole messages, and a narrow time range once you know where to look. get_messages reports count/min/max/mean over every message in the range, so a whole-recording question usually takes one call.
+- To show the user how something moves or looks over time (for sharing, too), record_clip records a GIF of a panel; you can't see it, so say what it shows from the data.
 - Data quality or "is anything wrong": check_recording. Gaps, dropouts, stalls or rates: get_topic_timing. Counts, durations, thresholds or combining topics: run_analysis, not reading samples.
 - Base every claim on data you read, and say so when the data can't answer the question. Don't claim intervals or periodicity you didn't measure.
 
@@ -218,7 +221,8 @@ export function answeredOnly(history: ChatMessage[]): ChatMessage[] {
 
 /**
  * Screenshots are large and only the newest one shows the panel as it is now: send that one, and
- * none to a model that can't take images (the user can switch models mid-chat).
+ * none to a model that can't take images (the user can switch models mid-chat). Clips are for the
+ * user only: never sent, and a message left empty without them is dropped.
  */
 export function latestImageOnly(
   history: ChatMessage[],
@@ -236,16 +240,15 @@ export function latestImageOnly(
       }
     });
   }
-  return history.map((m, i) =>
-    m.role === "user" && Array.isArray(m.content)
-      ? {
-          ...m,
-          content: m.content.filter(
-            (p, j) => p.type !== "image_url" || (keep?.[0] === i && keep[1] === j),
-          ),
-        }
-      : m,
-  );
+  return history.flatMap((m, i) => {
+    if (m.role !== "user" || !Array.isArray(m.content)) {
+      return [m];
+    }
+    const content = m.content.filter(
+      (p, j) => p.type === "text" || (p.type === "image_url" && keep?.[0] === i && keep[1] === j),
+    );
+    return content.length > 0 ? [{ ...m, content }] : [];
+  });
 }
 
 /** Where requests go: a user-added server with its own key, or OpenRouter with the user's key. */
@@ -391,6 +394,9 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
         const output = await tool.run(input as Record<string, unknown>, signal);
         if (typeof output === "string") {
           content = output;
+        } else if ("video" in output) {
+          content = output.text;
+          images.push({ type: "video", video: output.video });
         } else {
           content = output.text;
           images.push(

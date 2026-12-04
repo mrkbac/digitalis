@@ -50,6 +50,7 @@ import { fontMonospace } from "@lichtblick/theme";
 
 import { ApprovalCard, useApprovedTools } from "./Approval";
 import { ChatMenu } from "./ChatMenu";
+import { Clip } from "./Clip";
 import { EndpointForm } from "./EndpointForm";
 import { ModelPicker } from "./ModelPicker";
 import { SavedChats } from "./SavedChats";
@@ -408,7 +409,7 @@ function ChatHistory({
     switch (message.role) {
       case "user":
         if (typeof message.content !== "string") {
-          // Screenshots the agent took, shown so the user sees what the model saw.
+          // Screenshots the agent took, shown so the user sees what the model saw, and clips.
           return message.content.flatMap((part, j) =>
             part.type === "image_url"
               ? [
@@ -419,7 +420,9 @@ function ChatHistory({
                     className={classes.screenshot}
                   />,
                 ]
-              : [],
+              : part.type === "video"
+                ? [<Clip key={`${i}-${j}`} video={part.video} />]
+                : [],
           );
         }
         return [

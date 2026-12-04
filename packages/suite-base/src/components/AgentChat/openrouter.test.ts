@@ -349,6 +349,11 @@ describe("latestImageOnly", () => {
     ]);
   });
 
+  it("never sends clips, and drops a message that held only clips", () => {
+    const clip: ChatMessage = { role: "user", content: [{ type: "video", video: new Blob() }] };
+    expect(latestImageOnly([shot("a"), clip], { vision: true })).toEqual([shot("a")]);
+  });
+
   it("sends no screenshots to a model without vision", () => {
     expect(latestImageOnly([shot("old"), shot("new")], { vision: false })).toEqual([
       textOnly,

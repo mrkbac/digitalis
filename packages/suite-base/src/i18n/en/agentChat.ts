@@ -16,6 +16,7 @@ export const agentChat = {
   free: "Free",
   retry: "Retry",
   continue: "Continue",
+  downloadClip: "Download GIF (video)",
   searchModels: "Search models…",
   groupRecommended: "Recommended",
   groupFree: "Free",

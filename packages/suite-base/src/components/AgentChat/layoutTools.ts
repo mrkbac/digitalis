@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { add, fromSec } from "@foxglove/rostime";
+
 import { parseMessagePath } from "@lichtblick/message-path";
 import { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline";
 import { DraggedMessagePath } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
@@ -29,11 +31,12 @@ import { getPanelIds } from "@lichtblick/suite-base/util/layoutTree";
 import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
 import { getAllPanelIds, getTabs, isContainerPanel } from "@lichtblick/suite-base/util/tabLayout";
 
-import { capturePanel } from "./capturePanel";
+import { capturePanel, recordPanel } from "./capturePanel";
 import {
   AgentTool,
   capText,
   compact,
+  numberArg,
   objectArg,
   optionalString,
   stringArg,
@@ -49,6 +52,10 @@ export type LayoutToolDeps = {
   /** The model takes images: offer screenshots of panels */
   vision: boolean;
 };
+
+/** Longest clip record_clip takes: enough to show a motion, small enough to share. */
+const MAX_CLIP_S = 30;
+const DEFAULT_CLIP_S = 5;
 
 /** How long write_user_script waits for the script to compile before answering */
 const COMPILE_WAIT_MS = 5_000;
@@ -548,6 +555,58 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
     },
   };
 
+  const clipSeconds = (input: Record<string, unknown>): number =>
+    Math.min(MAX_CLIP_S, Math.max(1, numberArg(input, "duration_s") ?? DEFAULT_CLIP_S));
+  const recordClip: AgentTool = {
+    name: "record_clip",
+    description: `Record a GIF (a short video) of a panel while the recording plays, for the user to watch or share, e.g. to show how something moves or what a layout looks like. You can't see it. The user approves each one, and it plays at the current speed.`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        panel_id: { type: "string" },
+        start_s: { type: "number", description: "Seconds since start; default the playhead" },
+        duration_s: {
+          type: "number",
+          description: `Seconds, ${DEFAULT_CLIP_S} by default, at most ${MAX_CLIP_S}`,
+        },
+      },
+      required: ["panel_id"],
+      additionalProperties: false,
+    },
+    confirm: (input) => ({
+      summary: `Record a ${clipSeconds(input)} s GIF of ${panelTitle(stringArg(input, "panel_id"))}`,
+      // The browser only asks to share the tab right after a click, so each one needs the card.
+      ask: true,
+    }),
+    run: async (input, signal) => {
+      const id = panelArg(input, "panel_id");
+      const seconds = clipSeconds(input);
+      const startS = numberArg(input, "start_s");
+      const { seekPlayback, startPlayback, pausePlayback, playerState } = deps.getPipeline();
+      if (!startPlayback || !pausePlayback) {
+        throw new Error("This data source has no playback controls");
+      }
+      const startTime = playerState.activeData?.startTime;
+      if (startS != undefined && seekPlayback && startTime) {
+        // Before the share prompt, so the panel has the moment loaded when recording starts.
+        seekPlayback(add(startTime, fromSec(startS)));
+      }
+      try {
+        const video = await recordPanel(id, {
+          durationMs: seconds * 1000,
+          onStart: startPlayback,
+          signal,
+        });
+        return {
+          text: `Recorded a ${seconds} s GIF of ${panelTitle(id)}; the user can play and download it in the chat.`,
+          video,
+        };
+      } finally {
+        pausePlayback();
+      }
+    },
+  };
+
   return [
     getLayout,
     getPanelTypes,
@@ -559,6 +618,7 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
     arrangeLayout,
     setVariables,
     writeUserScript,
+    recordClip,
     // Last, so models with and without images share the tools before it.
     ...(deps.vision ? [lookAtPanel] : []),
   ];
