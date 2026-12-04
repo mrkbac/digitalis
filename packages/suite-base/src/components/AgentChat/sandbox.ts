@@ -62,8 +62,15 @@ export async function runInSandbox(
 
   let wake: ((reply: Reply) => void) | undefined;
   let failure: Error | undefined;
+  let rejectFailed: (error: Error) => void = () => {};
+  /** Rejects on Stop or the timeout, so a read the source hasn't answered yet can't hold the run. */
+  const failed = new Promise<never>((_resolve, reject) => {
+    rejectFailed = reject;
+  });
+  failed.catch(() => {});
   const fail = (error: Error) => {
     failure ??= error;
+    rejectFailed(failure);
     wake?.({ type: "error", message: error.message });
   };
   const onMessage = (event: MessageEvent<Reply>) => {
@@ -103,12 +110,19 @@ export async function runInSandbox(
     await ready;
     send({ type: "start", code });
     await next();
-    for await (const batch of items) {
-      if (failure) {
-        throw failure;
+    const iterator = items[Symbol.asyncIterator]();
+    try {
+      for (;;) {
+        const batch = await Promise.race([iterator.next(), failed]);
+        if (batch.done === true) {
+          break;
+        }
+        send({ type: "batch", items: batch.value });
+        await next();
       }
-      send({ type: "batch", items: batch });
-      await next();
+    } finally {
+      // Ends the source's read, also one still pending after a Stop.
+      void iterator.return?.().catch(() => {});
     }
     send({ type: "end" });
     const reply = await next();

@@ -46,6 +46,34 @@ const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 200;
 /** run_analysis stops after this, reading included */
 const ANALYSIS_TIMEOUT_MS = 60_000;
+const BATCH_ITEMS = 1000;
+const BATCH_BYTES = 16 * 1024 * 1024;
+
+/**
+ * Roughly how much memory a value holds: its binary data and strings, one level deep, where
+ * images and point clouds keep theirs.
+ * ponytail: shallow estimate, enough for message fields like `data`; recurse if nested blobs show up.
+ */
+function approxBytes(value: unknown): number {
+  if (ArrayBuffer.isView(value)) {
+    return value.byteLength;
+  }
+  if (typeof value === "string") {
+    return value.length * 2;
+  }
+  if (typeof value !== "object" || value == undefined) {
+    return 8;
+  }
+  let bytes = 0;
+  for (const field of Object.values(value)) {
+    bytes += ArrayBuffer.isView(field)
+      ? field.byteLength
+      : typeof field === "string"
+        ? field.length * 2
+        : 8;
+  }
+  return bytes;
+}
 
 /** Shrink a decoded message to something worth reading: long arrays, strings and blobs are cut. */
 export function compact(value: unknown, depth = 0): unknown {
@@ -501,6 +529,7 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
             throw new Error("This data source can't read a time range (live sources can't)");
           }
           let batch: AnalysisItem[] = [];
+          let batchBytes = 0;
           try {
             for await (const result of iterator) {
               if (result.type !== "message-event") {
@@ -518,10 +547,14 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
               const t = rel(result.msgEvent.receiveTime);
               for (const value of simpleGetMessagePathDataItems(result.msgEvent, path)) {
                 batch.push({ path: paths[i]!, t, value });
-              }
-              if (batch.length >= 1000) {
-                yield batch;
-                batch = [];
+                batchBytes += approxBytes(value);
+                // A path like /samples[:] can give a million values from one message, and a
+                // whole image message is megabytes: cap a batch by both.
+                if (batch.length >= BATCH_ITEMS || batchBytes >= BATCH_BYTES) {
+                  yield batch;
+                  batch = [];
+                  batchBytes = 0;
+                }
               }
             }
           } finally {

@@ -72,4 +72,19 @@ describe("describeHealth", () => {
       "No timing problems found.",
     );
   });
+
+  it("reports duplicate timestamps on a topic with no interval", () => {
+    const stuck = topic(() => 10, {
+      timing: {
+        medianHz: undefined,
+        medianIntervalNs: undefined,
+        medianEstimated: false,
+        jitterNs: 0,
+        duplicateTimestamps: 479,
+      },
+    });
+    expect(describeHealth(new Map([["/stuck", stuck]]), start, end)).toContain(
+      "/stuck: 479 messages share a timestamp",
+    );
+  });
 });

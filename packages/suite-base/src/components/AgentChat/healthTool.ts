@@ -52,6 +52,10 @@ export function describeHealth(
     if (!once && durationS - rel(topic.last) > EDGE_S) {
       findings.push(`${name}: last message at [${rel(topic.last)} s](#t=${rel(topic.last)})`);
     }
+    // Messages that all share one time have no median interval, but still count here.
+    if (timing != undefined && timing.duplicateTimestamps > 0) {
+      findings.push(`${name}: ${timing.duplicateTimestamps} messages share a timestamp`);
+    }
     const medianNs = timing?.medianIntervalNs;
     if (timing == undefined || medianNs == undefined || medianNs <= 0) {
       continue;
@@ -81,14 +85,12 @@ export function describeHealth(
         const from = round(run[0]! * bucketS);
         const to = round((run.at(-1)! + 1) * bucketS);
         const counts = run.map((i) => topic.buckets[i] ?? 0);
-        const hz = round(counts.reduce((sum, n) => sum + n, 0) / (to - from));
+        // Rounded times can be equal for short buckets: divide by the exact span.
+        const hz = round(counts.reduce((sum, n) => sum + n, 0) / (run.length * bucketS));
         findings.push(
           `${name}: ${hz} Hz from [${from} s](#t=${from}) to [${to} s](#t=${to}) (usually ${round(timing.medianHz ?? 0)} Hz)`,
         );
       }
-    }
-    if (timing.duplicateTimestamps > 0) {
-      findings.push(`${name}: ${timing.duplicateTimestamps} messages share a timestamp`);
     }
     if (timing.jitterNs > medianNs / 2) {
       findings.push(

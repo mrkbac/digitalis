@@ -539,9 +539,12 @@ export default function AgentChat(): ReactElement {
   // The history as last saved or opened: opening a chat must not save it again, which would move
   // it to the top and bring it back if it was just deleted.
   const savedHistory = useRef<ChatMessage[]>([]);
+  // The data source a chat is about: kept from when it started, also when it's opened later.
+  const chatSource = useRef<string | undefined>(undefined);
   const startChat = useCallback(
     (chat?: SavedChat) => {
       savedHistory.current = chat?.messages ?? [];
+      chatSource.current = chat?.source;
       setHistory(savedHistory.current);
       setChatId(chat?.id);
       setError(undefined);
@@ -555,10 +558,6 @@ export default function AgentChat(): ReactElement {
   }, [startChat, playerId]);
 
   // Every chat is kept, so a new data source or a new chat loses nothing.
-  const sourceRef = useRef(sourceName);
-  useEffect(() => {
-    sourceRef.current = sourceName;
-  }, [sourceName]);
   useEffect(() => {
     if (chatId == undefined || history === savedHistory.current) {
       return;
@@ -567,7 +566,7 @@ export default function AgentChat(): ReactElement {
     saveChat({
       id: chatId,
       title: chatTitle(history),
-      source: sourceRef.current,
+      source: chatSource.current,
       updatedAt: Date.now(),
       messages: history,
     }).catch((err: unknown) => {
@@ -594,6 +593,7 @@ export default function AgentChat(): ReactElement {
       setShowChats(false);
       if (chatId == undefined) {
         setChatId(randomUUID());
+        chatSource.current = sourceName;
       }
       const next: ChatMessage[] = [...history, { role: "user", content: text.trim() }];
       setHistory(next);
@@ -628,7 +628,7 @@ export default function AgentChat(): ReactElement {
         }
       }
     },
-    [apiKey, chatId, history, model, running, setApiKey, tools, vision],
+    [apiKey, chatId, history, model, running, setApiKey, sourceName, tools, vision],
   );
 
   if (apiKey == undefined) {
@@ -718,6 +718,12 @@ export default function AgentChat(): ReactElement {
             onOpen={(chat) => {
               startChat(chat);
               setShowChats(false);
+            }}
+            onDeleted={(id) => {
+              // Sending again would save the deleted chat back.
+              if (id == undefined || id === chatId) {
+                startChat();
+              }
             }}
           />
         </Stack>

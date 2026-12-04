@@ -25,9 +25,12 @@ const log = Logger.getLogger(__filename);
 export function SavedChats({
   currentId,
   onOpen,
+  onDeleted,
 }: {
   currentId: string | undefined;
   onOpen: (chat: SavedChat) => void;
+  /** After a chat is deleted, or all of them (no id) */
+  onDeleted: (id?: string) => void;
 }): ReactElement {
   const { t, i18n } = useTranslation("agentChat");
   const [chats, setChats] = useState<SavedChat[]>();
@@ -71,10 +74,23 @@ export function SavedChats({
     if (answer !== "ok") {
       return;
     }
-    setChats([]);
-    await deleteAllChats().catch((err: unknown) => {
+    try {
+      await deleteAllChats();
+      setChats([]);
+      onDeleted();
+    } catch (err) {
       log.warn("Could not delete the saved chats", err);
-    });
+    }
+  };
+  // The row goes once the chat is really gone, so a failed delete leaves it listed.
+  const deleteOne = async (id: string) => {
+    try {
+      await deleteChat(id);
+      setChats((current) => current?.filter((chat) => chat.id !== id));
+      onDeleted(id);
+    } catch (err) {
+      log.warn("Could not delete a saved chat", err);
+    }
   };
   return (
     <>
@@ -89,12 +105,7 @@ export function SavedChats({
                   edge="end"
                   size="small"
                   aria-label={t("deleteChat")}
-                  onClick={() => {
-                    setChats(chats.filter(({ id }) => id !== chat.id));
-                    void deleteChat(chat.id).catch((err: unknown) => {
-                      log.warn("Could not delete a saved chat", err);
-                    });
-                  }}
+                  onClick={() => void deleteOne(chat.id)}
                 >
                   <DeleteOutlineIcon fontSize="small" />
                 </IconButton>
