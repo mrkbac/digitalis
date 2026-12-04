@@ -53,7 +53,7 @@ async function errorText(response: Response): Promise<string> {
     return "OpenRouter's free limit is reached (20 requests a minute; 50 a day, or 1000 after buying $10 of credits). Try again later or pick another model.";
   }
   if (response.status === 402) {
-    return "Your OpenRouter balance is negative, which blocks free models too.";
+    return "Out of OpenRouter credits. Add credits on openrouter.ai, or pick a free model (a negative balance blocks those too).";
   }
   try {
     const body = (await response.json()) as { error?: { message?: string } };
