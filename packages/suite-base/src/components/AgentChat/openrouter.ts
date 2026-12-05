@@ -249,13 +249,6 @@ export function answeredOnly(history: ChatMessage[]): ChatMessage[] {
   );
 }
 
-/**
- * Screenshots are large and only the newest one shows the panel as it is now: send that one, and
- * none to a model that can't take images (the user can switch models mid-chat). Images the user
- * attached to a question (a message of images right after it) are kept for the newest such question
- * only, so follow-ups about them work without resending every earlier one in each request. Clips
- * are for the user only: never sent.
- */
 /** Whether a message is a question the user typed: attached images and screenshots are arrays. */
 export function isQuestion(
   message: ChatMessage | undefined,
@@ -263,6 +256,13 @@ export function isQuestion(
   return message?.role === "user" && typeof message.content === "string";
 }
 
+/**
+ * Screenshots are large and only the newest one shows the panel as it is now: send that one, and
+ * none to a model that can't take images (the user can switch models mid-chat). Images the user
+ * attached to a question (a message of images right after it) are kept for the newest such question
+ * only, so follow-ups about them work without resending every earlier one in each request. Clips
+ * are for the user only: never sent.
+ */
 export function latestImageOnly(
   history: ChatMessage[],
   { vision }: { vision: boolean },
