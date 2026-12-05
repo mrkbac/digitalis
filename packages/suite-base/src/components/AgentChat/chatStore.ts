@@ -4,6 +4,7 @@ import { pushAll } from "@digitalis/den/collection";
 import { createKeyValueStore } from "@digitalis/suite-base/util/idbKeyValueStore";
 
 import { chatMarkdown } from "./ChatMenu";
+import { Summary } from "./compaction";
 import { ChatMessage, isQuestion, Usage } from "./openrouter";
 
 /** A conversation kept in this browser, so it can be read again or continued later. */
@@ -28,8 +29,16 @@ export type SavedChat = {
   thread?: Thread;
 };
 
-/** A question and the messages answering it, with what they used */
-export type Turn = { messages: ChatMessage[]; usage?: Usage };
+/**
+ * A question and the messages answering it, with what they used. `summary` covers this turn and
+ * all before it: editing one of them starts a version without it, as the summary is about the old.
+ */
+export type Turn = {
+  messages: ChatMessage[];
+  usage?: Usage;
+  /** Of this turn and all before it: where it ends follows from the turn it is kept on */
+  summary?: Omit<Summary, "upTo">;
+};
 
 /**
  * The versions of a question (each edit or retry adds one), which one shows, and what was asked
@@ -52,20 +61,25 @@ export function shownTurns(
   return turns;
 }
 
-/** The messages shown, and what each answer used by its question's index */
+/** The messages shown, what each answer used by its question's index, and the newest summary */
 export function shownMessages(thread: Thread | undefined): {
   messages: ChatMessage[];
   usage: Record<number, Usage>;
+  summary?: Summary;
 } {
   const messages: ChatMessage[] = [];
   const usage: Record<number, Usage> = {};
+  let summary: Summary | undefined;
   for (const { turn } of shownTurns(thread)) {
     if (turn.usage) {
       usage[messages.length] = turn.usage;
     }
     pushAll(messages, turn.messages);
+    if (turn.summary) {
+      summary = { ...turn.summary, upTo: messages.length };
+    }
   }
-  return { messages, usage };
+  return { messages, usage, ...(summary && { summary }) };
 }
 
 /** A chat saved before versions, as a thread: each question starts a turn. */
@@ -136,6 +150,16 @@ export function updateLastTurn(thread: Thread, change: (turn: Turn) => Turn): Th
     const version = versions[last.shown]!;
     versions[last.shown] = { ...version, turn: change(version.turn) };
     return { ...last, versions };
+  });
+}
+
+/** `thread` with a summary of its first `depth + 1` turns shown, kept on the last of them */
+export function setSummary(thread: Thread, depth: number, summary: Omit<Summary, "upTo">): Thread {
+  return atDepth(thread, depth, (versions) => {
+    const all = [...versions.versions];
+    const version = all[versions.shown]!;
+    all[versions.shown] = { ...version, turn: { ...version.turn, summary } };
+    return { ...versions, versions: all };
   });
 }
 

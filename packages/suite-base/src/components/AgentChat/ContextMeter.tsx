@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { CircularProgress, IconButton, Menu, MenuItem, Tooltip } from "@mui/material";
+import { CircularProgress, IconButton, ListItemText, Menu, MenuItem, Tooltip } from "@mui/material";
 import { ReactElement, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
@@ -27,16 +27,19 @@ const useStyles = makeStyles<{ level: "normal" | "warning" | "error" }>()((theme
 
 /**
  * A ring by the send button: how much of the model's context the chat fills, from the latest
- * request. A full context makes the model forget the start or fail, so it offers a new chat.
+ * request. The chat summarizes itself before it overflows; this offers that now, or a new chat.
  */
 export function ContextMeter({
   used,
   limit,
   onNewChat,
+  onCompact,
 }: {
   used: number;
   limit: number;
   onNewChat: () => void;
+  /** Unset when there is nothing new to summarize, or the agent is busy */
+  onCompact?: () => void;
 }): ReactElement {
   const { t } = useTranslation("agentChat");
   const [anchor, setAnchor] = useState<HTMLElement | undefined>();
@@ -90,6 +93,16 @@ export function ContextMeter({
       >
         <MenuItem disabled dense>
           {label}
+        </MenuItem>
+        <MenuItem
+          dense
+          disabled={onCompact == undefined}
+          onClick={() => {
+            setAnchor(undefined);
+            onCompact?.();
+          }}
+        >
+          <ListItemText primary={t("compactNow")} secondary={t("compactNowHint")} />
         </MenuItem>
         <MenuItem
           dense
