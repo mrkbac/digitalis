@@ -53,6 +53,8 @@ export function useCatalogFolder(slot?: string): CatalogBackend {
   const [name, setName] = useState<string>();
   const [relist, setRelist] = useState<() => Promise<FolderFile[]>>();
   const [files, setFiles] = useState<FolderFile[]>([]);
+  // The listing `files` came from: the catalog's identity, which changes only with the files.
+  const [shownListing, setShownListing] = useState<() => Promise<FolderFile[]>>();
   const [recordings, setRecordings] = useState<CatalogRecording[]>([]);
   const [progress, setProgress] = useState<{ done: number; total: number }>();
   const [error, setError] = useState<string>();
@@ -82,6 +84,7 @@ export function useCatalogFolder(slot?: string): CatalogBackend {
           return;
         }
         setFiles(folderFiles);
+        setShownListing(() => list);
         setRecordings([]);
         setProgress({ done: 0, total: folderFiles.length });
         const withFolderMetadata = (recording: CatalogRecording): CatalogRecording => ({
@@ -342,6 +345,6 @@ export function useCatalogFolder(slot?: string): CatalogBackend {
     open,
     getFile,
     canRead,
-    id: relist == undefined ? undefined : folderId(relist),
+    id: shownListing == undefined ? undefined : folderId(shownListing),
   };
 }
