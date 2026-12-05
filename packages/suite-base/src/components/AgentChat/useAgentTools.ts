@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { useEffect, useMemo, useRef } from "react";
+import { useContext, useEffect, useMemo, useRef } from "react";
 
 import { useMessagePipelineGetter } from "@lichtblick/suite-base/components/MessagePipeline";
-import { useCurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
+import { useSettingsHighlight } from "@lichtblick/suite-base/components/SettingsTreeEditor/settingsHighlight";
+import {
+  useCurrentLayoutActions,
+  useSelectedPanels,
+} from "@lichtblick/suite-base/context/CurrentLayoutContext";
 import { usePanelCatalog } from "@lichtblick/suite-base/context/PanelCatalogContext";
+import { PanelStateContext } from "@lichtblick/suite-base/context/PanelStateContext";
 import { useUserScriptState } from "@lichtblick/suite-base/context/UserScriptStateContext";
+import { useWorkspaceActions } from "@lichtblick/suite-base/context/Workspace/useWorkspaceActions";
 
 import { createHealthTool } from "./healthTool";
 import { createLayoutTools } from "./layoutTools";
@@ -16,6 +22,9 @@ export function useAgentTools({ vision }: { vision: boolean }): AgentTool[] {
   const getPipeline = useMessagePipelineGetter();
   const layoutActions = useCurrentLayoutActions();
   const panelCatalog = usePanelCatalog();
+  const panelState = useContext(PanelStateContext);
+  const { setSelectedPanelIds } = useSelectedPanels();
+  const { openPanelSettings } = useWorkspaceActions();
   const scriptStates = useUserScriptState((store) => store.state.scriptStates);
   const scriptStatesRef = useRef(scriptStates);
   useEffect(() => {
@@ -31,8 +40,22 @@ export function useAgentTools({ vision }: { vision: boolean }): AgentTool[] {
         getPipeline,
         getScriptDiagnostics: (id) => scriptStatesRef.current[id]?.diagnostics,
         vision,
+        getSettingsTree: (id) => panelState?.getState().settingsTrees[id],
+        showSetting: (id, path) => {
+          setSelectedPanelIds([id]);
+          openPanelSettings();
+          useSettingsHighlight.getState().show(id, path);
+        },
       }),
     ],
-    [getPipeline, layoutActions, panelCatalog, vision],
+    [
+      getPipeline,
+      layoutActions,
+      openPanelSettings,
+      panelCatalog,
+      panelState,
+      setSelectedPanelIds,
+      vision,
+    ],
   );
 }

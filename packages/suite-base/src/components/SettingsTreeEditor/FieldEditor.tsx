@@ -21,7 +21,7 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import React, { useCallback } from "react";
+import React, { useCallback, useEffect, useRef } from "react";
 
 import { Immutable, SettingsTreeFieldVec2, SettingsTreeFieldVec3 } from "@lichtblick/suite";
 import MessagePathInput from "@lichtblick/suite-base/components/MessagePathSyntax/MessagePathInput";
@@ -36,6 +36,7 @@ import Stack from "@lichtblick/suite-base/components/Stack";
 import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
 
 import { ColorGradientInput, ColorPickerInput, NumberInput, VecInput } from "./inputs";
+import { useHighlightStyles, useIsHighlighted } from "./settingsHighlight";
 
 /** Used to allow both undefined and empty string in select inputs. */
 const UNDEFINED_SENTINEL_VALUE = randomUUID();
@@ -454,10 +455,20 @@ function FieldEditorComponent(props: Readonly<FieldEditorProps>): React.JSX.Elem
   const indent = Math.min(props.indent ?? props.path.length, 4);
   const paddingLeft = 0.75 + 2 * (indent - 1);
   const { classes, cx } = useStyles();
+  const { classes: highlight } = useHighlightStyles();
+  const highlighted = useIsHighlighted(props.path);
+  const labelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (highlighted) {
+      labelRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+  }, [highlighted]);
 
   return (
     <>
       <Stack
+        ref={labelRef}
+        className={cx({ [highlight.highlighted]: highlighted })}
         direction="row"
         alignItems="center"
         justifyContent="flex-end"
@@ -497,6 +508,7 @@ function FieldEditorComponent(props: Readonly<FieldEditorProps>): React.JSX.Elem
       >
         <div
           className={cx(classes.fieldWrapper, {
+            [highlight.highlighted]: highlighted,
             [classes.error]: props.field.error != undefined,
             [classes.warning]: props.field.error == undefined && props.field.warning != undefined,
           })}

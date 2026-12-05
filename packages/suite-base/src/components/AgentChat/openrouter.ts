@@ -71,9 +71,14 @@ Changing the layout (only when the user asks):
 - Show data with open_in_panel: it creates the panel, sets it up and returns its id. Never add_panel a panel first and then open data in it; that leaves an empty duplicate. Use add_panel only for panels that show no topic, and for Tab panels. Write a user script only for values no message path gives, then open its output topic.
 - A whole layout takes about three rounds. (1) get_overview and get_layout. (2) get_schema for every topic whose fields you will plot and, for tabs, one add_panel of a Tab panel whose config lists every tab title. (3) every open_in_panel and add_panel at once, each with a short title saying what it shows and placed where it belongs with tab_id/tab_index or next_to/position, so nothing needs rearranging afterwards. Then answer; read get_layout again only if a call failed.
 
+Explaining the app:
+- For "how do I…" or "where can I…" questions about a panel, read get_panel_docs for its type and answer from the guide, not from memory. When such a panel is in the layout, also read get_panel_settings and point at the row with show_setting, so the user sees where to change it.
+
 Answering:
 - Times are seconds since the recording's start. Write every moment you mention, in lists and tables too, as a markdown link "[12.3 s](#t=12.3)": the user can click it to jump there.
-- Lead with the answer in a sentence or two, then at most a short list or small table. No closing offers of further help, and don't name your tools.`;
+- Write every panel you mention as a link with its id, "[the speed plot](#panel=Plot!a1b2)": clicking it shows that panel.
+- When the user will likely want one of a few next steps, or you need them to choose, end with up to three of them as links "[Plot the speed over time](#ask)". Each shows as a button that sends its text as the user's next message, so word it as their request.
+- Lead with the answer in a sentence or two, then at most a short list or small table. No closing offers of further help in words, and don't name your tools.`;
 
 /** The key was rejected: expired, revoked or deleted. The user has to log in again. */
 export class AuthError extends Error {}
@@ -263,6 +268,19 @@ type Target =
       zdrOnly: boolean;
     };
 
+/** What an answer used, summed over its rounds. `cost` is in US dollars, when the server reports it. */
+export type Usage = { tokens: number; cachedTokens: number; cost?: number };
+
+export function addUsage(a: Usage | undefined, b: Usage): Usage {
+  const cost =
+    a?.cost == undefined && b.cost == undefined ? undefined : (a?.cost ?? 0) + (b.cost ?? 0);
+  return {
+    tokens: (a?.tokens ?? 0) + b.tokens,
+    cachedTokens: (a?.cachedTokens ?? 0) + b.cachedTokens,
+    ...(cost != undefined && { cost }),
+  };
+}
+
 type RunArgs = Target & {
   model: string;
   /** Whether the model takes images */
@@ -272,6 +290,8 @@ type RunArgs = Target & {
   history: ChatMessage[];
   signal: AbortSignal;
   onHistory: (history: ChatMessage[]) => void;
+  /** What each request used */
+  onUsage?: (usage: Usage) => void;
 };
 
 /** One chat completions request, to OpenRouter or the user's own server. */
@@ -315,6 +335,7 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
           // Claude caches only when asked; the other providers cache a repeated prefix on their own.
           ...(args.model.startsWith("anthropic/") && { cache_control: { type: "ephemeral" } }),
           ...(args.zdrOnly && { provider: { zdr: true } }),
+          usage: { include: true },
         }),
         messages: [
           { role: "system", content: SYSTEM_PROMPT },
@@ -334,7 +355,22 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
     const body = (await response.json()) as {
       choices?: { message: ChatMessage & { role: "assistant" }; finish_reason?: string }[];
       error?: { message?: string };
+      usage?: {
+        prompt_tokens?: number;
+        completion_tokens?: number;
+        cost?: number;
+        prompt_tokens_details?: { cached_tokens?: number };
+      };
     };
+    // Paid for even when stopped now.
+    if (body.usage) {
+      const { prompt_tokens, completion_tokens, cost, prompt_tokens_details } = body.usage;
+      args.onUsage?.({
+        tokens: (prompt_tokens ?? 0) + (completion_tokens ?? 0),
+        cachedTokens: prompt_tokens_details?.cached_tokens ?? 0,
+        ...(cost != undefined && { cost }),
+      });
+    }
     if (signal.aborted) {
       return stopped;
     }

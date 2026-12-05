@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { SettingsTree } from "@lichtblick/suite";
 import { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline";
 import { CurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
 import { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
@@ -15,7 +16,21 @@ const data: LayoutData = {
   playbackConfig: { speed: 1 },
 };
 
+const settingsTree: SettingsTree = {
+  actionHandler: () => undefined,
+  nodes: {
+    general: {
+      label: "General",
+      fields: {
+        showLegend: { label: "Show legend", input: "boolean", value: true, help: "Legend" },
+      },
+      children: { axis: { label: "Axis", visible: false } },
+    },
+  },
+};
+
 function setup(layout: LayoutData = data) {
+  const showSetting = vi.fn();
   const actions = {
     getCurrentLayoutState: () => ({ selectedLayout: { id: "l", data: layout } }),
     savePanelConfigs: vi.fn(),
@@ -34,10 +49,12 @@ function setup(layout: LayoutData = data) {
       ({ sortedTopics: [{ name: "/a", schemaName: "S" }] }) as unknown as MessagePipelineContext,
     getScriptDiagnostics: () => undefined,
     vision: false,
+    getSettingsTree: (id) => (id === "Plot!a" ? settingsTree : undefined),
+    showSetting,
   });
   const run = async (name: string, input: Record<string, unknown>) =>
     await tools.find((tool) => tool.name === name)!.run(input, new AbortController().signal);
-  return { actions, run, tools };
+  return { actions, run, showSetting, tools };
 }
 
 describe("layout tools", () => {
@@ -133,5 +150,29 @@ describe("layout tools", () => {
     expect(actions.savePanelConfigs).toHaveBeenCalledWith({
       configs: [{ id: "Plot!a", config: { title: "Velocity" } }],
     });
+  });
+
+  it("lists a panel's settings rows and points only at rows that exist", async () => {
+    const { run, showSetting } = setup();
+    expect(await run("get_panel_settings", { panel_id: "Plot!a" })).toBe(
+      [
+        "Settings of Plot (Plot!a):",
+        '["general"] General',
+        '["general","showLegend"] General › Show legend = true: Legend',
+        '["general","axis"] General › Axis (hidden)',
+      ].join("\n"),
+    );
+    await expect(
+      run("show_setting", { panel_id: "Plot!a", path: ["general", "nope"] }),
+    ).rejects.toThrow("get_panel_settings lists its rows");
+    await expect(run("show_setting", { panel_id: "3D!b", path: ["general"] })).rejects.toThrow(
+      "has no setting",
+    );
+    await run("show_setting", { panel_id: "Plot!a", path: ["general", "showLegend"] });
+    await run("show_setting", { panel_id: "Plot!a", path: ["general", "axis"] });
+    expect(showSetting.mock.calls).toEqual([
+      ["Plot!a", ["general", "showLegend"]],
+      ["Plot!a", ["general", "axis"]],
+    ]);
   });
 });
