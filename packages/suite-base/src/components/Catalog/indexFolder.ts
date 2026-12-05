@@ -26,8 +26,9 @@ const previewStore = createKeyValueStore(`${DB_NAME}-previews`, "previews");
 const LAST_FOLDER_KEY = "last";
 
 const CONCURRENCY = 4;
-// Bump when CatalogSummary gains fields, so cached summaries are read again.
-const CACHE_VERSION = 7;
+// Bump when CatalogSummary gains fields or files are classified differently, so cached summaries
+// are read again.
+const CACHE_VERSION = 8;
 
 function isMcap(name: string): boolean {
   return name.toLowerCase().endsWith(".mcap");
