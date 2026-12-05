@@ -53,6 +53,8 @@ let transpiler: Promise<Comlink.Remote<TransformerWorkerApi>> | undefined;
  * ponytail: the worker stays up for the session once started; close it if its memory matters.
  */
 export async function transpileAnalysis(code: string, signal: AbortSignal): Promise<string> {
+  // Before any work starts, the worker's first load included.
+  signal.throwIfAborted();
   transpiler ??= import("@lichtblick/suite-base/players/UserScriptPlayer").then(
     ({ default: UserScriptPlayer }) => {
       const { port } = UserScriptPlayer.CreateTransformWorker();
@@ -65,8 +67,6 @@ export async function transpileAnalysis(code: string, signal: AbortSignal): Prom
       throw error;
     },
   );
-  // Before the work starts: abortable checks only once the compile was already sent.
-  signal.throwIfAborted();
   const result = await abortable(
     transpiler.then(async (api) => await api.transpileAnalysis(code)),
     signal,
