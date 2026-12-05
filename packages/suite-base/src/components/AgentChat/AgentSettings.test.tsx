@@ -10,7 +10,14 @@ import type { Mock } from "vitest";
 import { useAppConfigurationValue } from "@lichtblick/suite-base/hooks/useAppConfigurationValue";
 
 import { AgentSettings, moveItem } from "./AgentSettings";
-import { ENDPOINTS_SETTING, KEY_SETTING, PROMPTS_SETTING, ZDR_SETTING } from "./settingKeys";
+import { ModelInfo } from "./models";
+import {
+  ENDPOINTS_SETTING,
+  KEY_SETTING,
+  MODEL_SETTING,
+  PROMPTS_SETTING,
+  ZDR_SETTING,
+} from "./settingKeys";
 
 vi.mock("@lichtblick/suite-base/hooks/useAppConfigurationValue", () => ({
   useAppConfigurationValue: vi.fn(),
@@ -21,10 +28,20 @@ vi.mock("@lichtblick/suite-base/context/Workspace/useWorkspaceActions", () => ({
     sidebarActions: { right: { selectItem: vi.fn() } },
   }),
 }));
+vi.mock("./openrouter", async (original) => ({
+  ...(await original<typeof import("./openrouter")>()),
+  getSpendable: async () => 0,
+}));
 vi.mock("./models", async (original) => ({
   ...(await original<typeof import("./models")>()),
-  listToolModels: async () => [],
+  listToolModels: async () => [model("paid/model", "paid"), model("free/model", "free")],
 }));
+
+function model(id: string, price: "free" | "paid"): ModelInfo {
+  const free = price === "free";
+  const info = { id, name: id, provider: "", free, inputPerM: 0, outputPerM: 0 };
+  return { ...info, contextLength: 1, vision: false, zdr: false, created: 0 };
+}
 
 /** App settings kept in a plain object, so a change re-renders like the real hook */
 let config: Record<string, unknown> = {};
@@ -66,6 +83,13 @@ describe("AgentSettings", () => {
     expect(JSON.parse(config[PROMPTS_SETTING] as string)).toEqual(["second", "first", "third"]);
     fireEvent.click(screen.getAllByRole("button", { name: "Remove" })[2]!);
     expect(JSON.parse(config[PROMPTS_SETTING] as string)).toEqual(["second", "first"]);
+  });
+
+  it("shows the model the chat answers with: a free one while there are no credits", async () => {
+    config[KEY_SETTING] = "key";
+    config[MODEL_SETTING] = "paid/model";
+    await renderSettings();
+    expect(screen.getByRole("combobox", { name: "Model" })).toHaveValue("free/model");
   });
 
   it("logs out of OpenRouter", async () => {

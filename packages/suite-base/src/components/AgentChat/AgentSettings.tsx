@@ -24,7 +24,7 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import { ReactElement, useEffect, useMemo, useState } from "react";
+import { ReactElement, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
@@ -32,20 +32,19 @@ import Stack from "@lichtblick/suite-base/components/Stack";
 import { useWorkspaceActions } from "@lichtblick/suite-base/context/Workspace/useWorkspaceActions";
 import { useAppConfigurationValue } from "@lichtblick/suite-base/hooks/useAppConfigurationValue";
 
-import { EndpointForm } from "./EndpointForm";
+import { EndpointEditor } from "./EndpointEditor";
 import { Endpoint, isLocalEndpoint, parseEndpoints } from "./endpoints";
-import { defaultModel, listToolModels, ModelInfo } from "./models";
 import {
   ENDPOINT_SETTING,
   ENDPOINTS_SETTING,
   INSTRUCTIONS_SETTING,
   KEY_SETTING,
-  MODEL_SETTING,
   NOTIFY_SETTING,
   parsePrompts,
   PROMPTS_SETTING,
   ZDR_SETTING,
 } from "./settingKeys";
+import { useAgentModel } from "./useAgentModel";
 
 const CREDITS_URL = "https://openrouter.ai/settings/credits";
 const ACTIVITY_URL = "https://openrouter.ai/activity";
@@ -161,34 +160,12 @@ function AnswerSettings(): ReactElement {
   const { t } = useTranslation("agentChat");
   const [endpointsJson] = useAppConfigurationValue<string>(ENDPOINTS_SETTING);
   const [endpointId, setEndpointId] = useAppConfigurationValue<string>(ENDPOINT_SETTING);
-  const [savedModel, setSavedModel] = useAppConfigurationValue<string>(MODEL_SETTING);
   const [zdrOnly = false, setZdrOnly] = useAppConfigurationValue<boolean>(ZDR_SETTING);
   const endpoints = useMemo(() => parseEndpoints(endpointsJson), [endpointsJson]);
   const usable = zdrOnly ? endpoints.filter(isLocalEndpoint) : endpoints;
   const inUse = usable.find((endpoint) => endpoint.id === endpointId);
 
-  const [allModels, setAllModels] = useState<ModelInfo[]>();
-  const [modelsError, setModelsError] = useState<string>();
-  useEffect(() => {
-    let current = true;
-    listToolModels()
-      .then((loaded) => {
-        if (current) {
-          setAllModels(loaded);
-        }
-      })
-      .catch((err: unknown) => {
-        if (current) {
-          setModelsError(err instanceof Error ? err.message : String(err));
-        }
-      });
-    return () => {
-      current = false;
-    };
-  }, []);
-  const models = (zdrOnly ? allModels?.filter((m) => m.zdr) : allModels) ?? [];
-  // As the chat picks it: the saved model if it's offered, else the default one
-  const model = models.find((m) => m.id === savedModel) ?? defaultModel(models);
+  const { allModels, models, model, setModel, modelsError } = useAgentModel();
 
   return (
     <Stack gap={1.5}>
@@ -213,13 +190,13 @@ function AnswerSettings(): ReactElement {
           fullWidth
           options={models}
           value={model ?? null}
-          loading={allModels == undefined && modelsError == undefined}
+          loading={allModels.length === 0 && modelsError == undefined}
           getOptionLabel={(option) => option.name}
           isOptionEqualToValue={(option, value) => option.id === value.id}
           onChange={(_event, picked) => {
             // Clearing keeps the model: the chat needs one
             if (picked != undefined) {
-              void setSavedModel(picked.id);
+              setModel(picked.id);
             }
           }}
           renderInput={(params) => (
@@ -249,39 +226,18 @@ function AnswerSettings(): ReactElement {
 function ServerSettings(): ReactElement {
   const { t } = useTranslation("agentChat");
   const { classes } = useStyles();
-  const [endpointsJson, setEndpointsJson] = useAppConfigurationValue<string>(ENDPOINTS_SETTING);
-  const [endpointId, setEndpointId] = useAppConfigurationValue<string>(ENDPOINT_SETTING);
-  const [zdrOnly = false] = useAppConfigurationValue<boolean>(ZDR_SETTING);
+  const [endpointsJson] = useAppConfigurationValue<string>(ENDPOINTS_SETTING);
   const endpoints = useMemo(() => parseEndpoints(endpointsJson), [endpointsJson]);
   /** The server form, open on a server or on a new one ("new") */
   const [editing, setEditing] = useState<Endpoint | "new">();
-  const save = (next: Endpoint[]) => void setEndpointsJson(JSON.stringify(next));
 
   if (editing != undefined) {
-    const current = editing === "new" ? undefined : editing;
     return (
-      <EndpointForm
-        initial={current}
-        zdrOnly={zdrOnly}
-        onCancel={() => {
+      <EndpointEditor
+        editing={editing}
+        onClose={() => {
           setEditing(undefined);
         }}
-        onSave={(saved) => {
-          save(
-            current ? endpoints.map((e) => (e.id === saved.id ? saved : e)) : [...endpoints, saved],
-          );
-          setEditing(undefined);
-        }}
-        onDelete={
-          current &&
-          (() => {
-            save(endpoints.filter((e) => e.id !== current.id));
-            if (endpointId === current.id) {
-              void setEndpointId(undefined);
-            }
-            setEditing(undefined);
-          })
-        }
       />
     );
   }

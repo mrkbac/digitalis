@@ -50,14 +50,15 @@ afterEach(() => {
 });
 
 describe("runOpenRouter", () => {
-  it("sends the user's instructions after the fixed system prompt, which stays the same", async () => {
+  it("adds the user's instructions after the fixed system prompt, in the one system message", async () => {
     const plain = await run([reply({ role: "assistant", content: "ok" })]);
     const custom = await run([reply({ role: "assistant", content: "ok" })], "Answer briefly");
-    const [fixed, extra, question] = custom.requests[0]!.messages;
-    expect(fixed).toEqual(plain.requests[0]!.messages[0]);
-    expect(extra).toEqual({ role: "system", content: "The user's instructions:\nAnswer briefly" });
-    expect(question).toEqual({ role: "user", content: "hi" });
-    expect(plain.requests[0]!.messages.map(({ role }) => role)).toEqual(["system", "user"]);
+    const fixed = plain.requests[0]!.messages[0]!;
+    expect(custom.requests[0]!.messages.map(({ role }) => role)).toEqual(["system", "user"]);
+    expect(custom.requests[0]!.messages[0]).toEqual({
+      role: "system",
+      content: `${fixed.content as string}\n\nThe user's instructions:\nAnswer briefly`,
+    });
   });
 
   it("lets the last round only answer, and offers to go on", async () => {

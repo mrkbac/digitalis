@@ -59,7 +59,9 @@ export function answerFinished({
   useAgentStatus.setState({ unread: true });
   const allowed = "Notification" in window && Notification.permission === "granted";
   if (notify && document.hidden && allowed) {
-    const notification = new Notification(title, { body, tag: "agent-answer" });
+    // A short preview: the system's notification center shows and keeps it.
+    const preview = body.length > 80 ? `${body.slice(0, 79)}…` : body;
+    const notification = new Notification(title, { body: preview, tag: "agent-answer" });
     notification.onclick = () => {
       window.focus();
       notification.close();
