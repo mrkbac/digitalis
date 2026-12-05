@@ -141,7 +141,8 @@ export function createHealthTool(getPipeline: () => MessagePipelineContext): Age
         topics: {
           type: "array",
           items: { type: "string" },
-          description: "Topics to check; default all",
+          minItems: 1,
+          description: "Topics to check; omit for all",
         },
       },
       additionalProperties: false,

@@ -600,6 +600,7 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
         topics: {
           type: "array",
           items: { type: "string" },
+          minItems: 1,
           description: 'Topic names, e.g. ["/odom"]',
         },
       },
