@@ -87,7 +87,19 @@ export type CatalogBackend = {
   reopenLastFolder?: () => Promise<void>;
   /** Look for new files and retry failed ones; undefined while no folder is open. */
   rescan?: () => Promise<void>;
-  open: (recording: CatalogRecording) => Promise<void>;
+  /**
+   * Which catalog this is, for the agent to tell catalogs with one name apart: the saved folder
+   * slot with its folder, or the catalog URL.
+   */
+  id?: string;
+  /**
+   * `canSelect`, asked right before the switch (after e.g. a file read): false switches nothing.
+   */
+  open: (recording: CatalogRecording, options?: { canSelect?: () => boolean }) => Promise<void>;
+  /** A recording's file, for catalogs of local files; lets the agent read it without opening it. */
+  getFile?: (recording: CatalogRecording) => Promise<Blob | undefined>;
+  /** False when opening the recording needs a click to read it again (an expired permission). */
+  canRead?: (recording: CatalogRecording) => Promise<boolean>;
   /** Preview frames of one of a recording's image topics. */
   loadPreview: (recording: CatalogRecording, topic: string) => Promise<PreviewFrame[]>;
   /**

@@ -9,8 +9,13 @@ import { takeSourcePick } from "./sourcePick";
  * Launch app URL state (`ds`, `layoutUrl`, ...) from inside the app. Workspace applies it exactly
  * like a link that opened the app, including downloading and installing the layout.
  */
-export const useAppLaunch = create<{ url?: URL; launch: (state: AppURLState) => void }>((set) => ({
-  launch: (state) => {
+export const useAppLaunch = create<{
+  url?: URL;
+  /** The launch's `canSelect`, asked right before its source is selected: false selects nothing. */
+  canSelect?: () => boolean;
+  launch: (state: AppURLState, options?: { canSelect?: () => boolean }) => void;
+}>((set) => ({
+  launch: (state, options) => {
     // Picked for something else (e.g. a comparison row): hand the source over, and neither open it
     // nor apply its layout
     if (
@@ -25,6 +30,6 @@ export const useAppLaunch = create<{ url?: URL; launch: (state: AppURLState) => 
     }
     // From the bare page URL, so no time or source params of what is open now carry over.
     const page = new URL(window.location.pathname, window.location.origin);
-    set({ url: updateAppURLState(page, state) });
+    set({ url: updateAppURLState(page, state), canSelect: options?.canSelect });
   },
 }));

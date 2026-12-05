@@ -93,6 +93,7 @@ export function useCatalogUrl(url: string): CatalogBackend {
 
   return useMemo(
     (): CatalogBackend => ({
+      id: url,
       name: catalog?.name ?? hostOf(url),
       recordings: catalog?.recordings ?? [],
       progress: catalog == undefined && error == undefined ? { done: 0, total: 1 } : undefined,
@@ -100,10 +101,10 @@ export function useCatalogUrl(url: string): CatalogBackend {
       rescan: async () => {
         setRevision((previous) => previous + 1);
       },
-      open: async ({ source, layoutUrl, name }: CatalogRecording) => {
+      open: async ({ source, layoutUrl, name }: CatalogRecording, options) => {
         if (source.type !== "local-file") {
           // The name titles the window and recents instead of the URL
-          launch({ ds: source.type, dsParams: { url: source.url, name }, layoutUrl });
+          launch({ ds: source.type, dsParams: { url: source.url, name }, layoutUrl }, options);
         }
       },
       loadPreview: async (recording, topic) => recording.previews?.[topic] ?? [],

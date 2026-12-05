@@ -173,6 +173,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
   const { classes } = useStyles();
   const containerRef = useRef<HTMLDivElement>(null);
   const startRef = useRef<StartHandle>(null);
+  const [layoutArea, setLayoutArea] = useState<HTMLDivElement | null>(null);
   const { availableSources, selectSource } = usePlayerSelection();
   const playerPresence = useMessagePipeline(selectPlayerPresence);
   const { alertCount, highestSeverity } = useAlertCount();
@@ -315,8 +316,14 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
 
   // Launches from inside the app, e.g. a catalog entry with its layout, apply like a link.
   const appLaunchURL = useAppLaunch((state) => state.url);
+  // Each in-app launch's `canSelect`, by its URL: other launches (files, links) have none.
+  const launchGuards = useRef(new WeakMap<URL, () => boolean>());
   useEffect(() => {
     if (appLaunchURL) {
+      const { canSelect } = useAppLaunch.getState();
+      if (canSelect) {
+        launchGuards.current.set(appLaunchURL, canSelect);
+      }
       setLaunchedURL(appLaunchURL);
     }
   }, [appLaunchURL]);
@@ -492,6 +499,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
         dsParams: Record<string, string> | undefined;
         urls?: readonly string[];
         layoutUrl?: string;
+        canSelect?: () => boolean;
       }
     | undefined
   >(
@@ -523,6 +531,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
             dsParams: state.dsParams,
             urls: state.dsParamsArray?.urls,
             layoutUrl: state.layoutUrl,
+            canSelect: launchGuards.current.get(launchedURL),
           }
         : undefined,
     );
@@ -676,10 +685,21 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
     let shouldUpdate = false;
 
     // Apply any available data source args
-    const { ds, dsParams, urls } = unappliedSourceArgs;
+    const { ds, dsParams, urls, layoutUrl, canSelect } = unappliedSourceArgs;
+    const applyLayout = () => {
+      if (layoutUrl) {
+        fetchLayoutFromUrl(layoutUrl).catch((error: unknown) => {
+          log.error("Failed to fetch layout from URL", error);
+        });
+      }
+    };
     if (ds) {
       log.debug("Initialising source from url", unappliedSourceArgs);
       const open = ({ installed }: { installed: boolean }) => {
+        // False once the launch is moot (e.g. the user opened another source): nothing applies.
+        if (canSelect?.() === false) {
+          return;
+        }
         selectSource(ds, {
           type: "connection",
           params: dsParams,
@@ -688,6 +708,10 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
           ...(installed && { keepLayout: true }),
         });
         selectEvent(dsParams?.eventId);
+        // A guarded launch's layout comes only with its source.
+        if (canSelect) {
+          applyLayout();
+        }
       };
       const layoutInstall = sharedLayoutInstall.current;
       sharedLayoutInstall.current = undefined;
@@ -699,10 +723,10 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
       shouldUpdate = true;
     }
     // Apply any available layout URL
-    if (unappliedSourceArgs.layoutUrl) {
-      fetchLayoutFromUrl(unappliedSourceArgs.layoutUrl).catch((error: unknown) => {
-        log.error("Failed to fetch layout from URL", error);
-      });
+    if (layoutUrl) {
+      if (!ds || !canSelect) {
+        applyLayout();
+      }
       shouldUpdate = true;
     }
     if (shouldUpdate) {
@@ -761,7 +785,6 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
 
   return (
     <PanelStateContextProvider>
-      {dataSourceDialog.open && <DataSourceDialog startRef={startRef} />}
       <DocumentDropListener onDrop={dropHandler} allowedExtensions={allowedDropExtensions} />
       <SyncAdapters />
       <KeyListener global keyDownHandlers={keyDownHandlers} />
@@ -784,7 +807,8 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
         {appBar}
         <Sidebars
           leftItems={leftSidebarItems}
-          selectedLeftKey={leftSidebarOpen ? leftSidebarItem : undefined}
+          // The start page has no panels to set up: only the right sidebar (the agent) shows.
+          selectedLeftKey={leftSidebarOpen && !dataSourceDialog.open ? leftSidebarItem : undefined}
           onSelectLeftKey={sidebarActions.left.selectItem}
           leftSidebarSize={leftSidebarSize}
           setLeftSidebarSize={sidebarActions.left.setSize}
@@ -796,9 +820,14 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
         >
           {/* To ensure no stale player state remains, we unmount all panels when players change */}
           {/* capturePanel.ts finds the layout area by this test id to lay out a clip's stage. */}
-          <Stack key={playerId} data-testid="workspace-panels">
-            <PanelLayout />
-          </Stack>
+          <div ref={setLayoutArea} className={classes.layoutArea}>
+            <Stack key={playerId} data-testid="workspace-panels">
+              <PanelLayout />
+            </Stack>
+            {dataSourceDialog.open && layoutArea && (
+              <DataSourceDialog startRef={startRef} container={layoutArea} />
+            )}
+          </div>
         </Sidebars>
         {play && pause && seek && (
           <div style={{ flexShrink: 0 }} data-testid="playback-controls">

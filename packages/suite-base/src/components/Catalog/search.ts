@@ -77,6 +77,13 @@ function hasPredicate(kind: string): Predicate | undefined {
     : undefined;
 }
 
+/** The `has:` kinds a recording has, e.g. ["image", "tf"]. */
+export function recordingKinds(recording: CatalogRecording): string[] {
+  return ["image", "gps", "pointcloud", "tf", "video"].filter(
+    (kind) => hasPredicate(kind)?.(recording) === true,
+  );
+}
+
 function statusPredicate(status: string): Predicate | undefined {
   switch (status) {
     case "error":

@@ -1,0 +1,447 @@
+// SPDX-License-Identifier: MPL-2.0
+
+import { McapWriter, TempBuffer } from "@digitalis/mcap-core";
+import { useAgentCatalogs } from "@digitalis/suite-base/components/Catalog/agentCatalogs";
+import { CatalogRecording } from "@digitalis/suite-base/components/Catalog/types";
+import { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline";
+import { RecentSource } from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { PlayerPresence } from "@digitalis/suite-base/players/types";
+
+import { AnalysisItem } from "./sandbox";
+import { createStartTools, StartToolsDeps, toolsForSource } from "./startTools";
+
+const sandbox = vi.hoisted(() => ({ failOnMax: undefined as number | undefined }));
+
+// The sandbox needs a real browser: here it hands back what the code would have been fed.
+vi.mock("./sandbox", () => ({
+  transpileAnalysis: async (code: string) => code,
+  runInSandbox: async (_code: string, items: AsyncIterable<AnalysisItem[]>) => {
+    let count = 0;
+    let max = -Infinity;
+    for await (const batch of items) {
+      for (const item of batch) {
+        count++;
+        max = Math.max(max, item.value as number);
+      }
+    }
+    if (max === sandbox.failOnMax) {
+      throw new Error("The analysis code failed: boom");
+    }
+    return JSON.stringify({ count, max });
+  },
+}));
+
+/** Remote recordings, by URL, served from memory. */
+const served = vi.hoisted(() => new Map<string, Blob>());
+vi.mock("@digitalis/suite-base/players/IterablePlayer/Mcap/RemoteFileReadable", async () => {
+  const { BlobReadable } = await import("@digitalis/mcap-core");
+  return {
+    RemoteFileReadable: class {
+      #inner: InstanceType<typeof BlobReadable>;
+      public constructor(url: string) {
+        this.#inner = new BlobReadable(served.get(url)!);
+      }
+      public async open() {}
+      public close() {}
+      public async size() {
+        return await this.#inner.size();
+      }
+      public async read(offset: bigint, size: bigint) {
+        return await this.#inner.read(offset, size);
+      }
+    },
+  };
+});
+
+const SEC = 1_000_000_000n;
+const T0 = 1_780_000_000n * SEC;
+
+/** An MCAP with `speeds` on /odom, one message per second and per chunk. */
+async function writeMcap(speeds: number[]): Promise<Blob> {
+  const buffer = new TempBuffer();
+  const writer = new McapWriter({ writable: buffer, chunkSize: 1 });
+  await writer.start({ library: "", profile: "" });
+  const schemaId = await writer.registerSchema({
+    name: "pkg/Odom",
+    encoding: "jsonschema",
+    data: new Uint8Array(),
+  });
+  const channelId = await writer.registerChannel({
+    topic: "/odom",
+    schemaId,
+    messageEncoding: "json",
+    metadata: new Map(),
+  });
+  for (const [i, speed] of speeds.entries()) {
+    const logTime = T0 + BigInt(i) * SEC;
+    await writer.addMessage({
+      channelId,
+      sequence: i,
+      logTime,
+      publishTime: logTime,
+      data: new TextEncoder().encode(JSON.stringify({ speed })),
+    });
+  }
+  await writer.end();
+  return new Blob([new Uint8Array(buffer.get())]);
+}
+
+function recording(name: string, extra: Partial<CatalogRecording> = {}): CatalogRecording {
+  return {
+    id: name,
+    name,
+    source: { type: "local-file", path: name },
+    start: { sec: 1_780_000_000, nsec: 0 },
+    end: { sec: 1_780_000_099, nsec: 0 },
+    topics: [{ name: "/odom", schema: "pkg/Odom", messages: 100 }],
+    ...extra,
+  };
+}
+
+function setup({ recents = [] }: { recents?: RecentSource[] } = {}) {
+  let selections = 0;
+  let state = {
+    playerState: { playerId: "", presence: PlayerPresence.NOT_PRESENT },
+    sortedTopics: [],
+  } as unknown as MessagePipelineContext;
+  const deps: StartToolsDeps = {
+    getPipeline: () => state,
+    getRecents: () => recents,
+    selectRecent: vi.fn(() => {
+      selections++;
+    }),
+    selectSource: vi.fn(() => {
+      selections++;
+    }),
+    getSelectionCount: () => selections,
+    getTimeZone: () => "UTC",
+    setOpening: vi.fn(),
+    offerReopen: vi.fn(),
+    setProgress: vi.fn(),
+  };
+  const tools = new Map(createStartTools(deps).map((tool) => [tool.name, tool]));
+  const run = async (name: string, input: Record<string, unknown>) =>
+    await tools.get(name)!.run(input, new AbortController().signal);
+  const emit = (next: Partial<MessagePipelineContext["playerState"]>) => {
+    state = { ...state, playerState: { ...state.playerState, ...next } };
+  };
+  const selectByUser = () => {
+    selections++;
+  };
+  return { deps, run, emit, selectByUser };
+}
+
+describe("start tools", () => {
+  const slow = Array.from({ length: 100 }, () => 1);
+  const fast = Array.from({ length: 100 }, (_, i) => (i === 70 ? 9 : 2));
+
+  let files: Record<string, Blob>;
+  let slowReadable = true;
+  beforeEach(async () => {
+    sandbox.failOnMax = undefined;
+    slowReadable = true;
+    files = {
+      "slow.mcap": await writeMcap(slow),
+      "fast.mcap": await writeMcap(fast),
+    };
+    useAgentCatalogs.setState({
+      catalogs: {
+        drives: {
+          key: "drives",
+          name: "drives",
+          indexing: false,
+          recordings: [
+            recording("slow.mcap"),
+            recording("fast.mcap"),
+            recording("bag.bag", { topics: [] }),
+          ],
+          open: vi.fn(async () => {}),
+          getFile: async (r) => new File([files[r.name]!], r.name, { lastModified: 1 }),
+          canRead: async (r) => r.name !== "slow.mcap" || slowReadable,
+        },
+      },
+    });
+  });
+
+  it("finds recordings by their summaries, a recent apart from a catalog file of its name", async () => {
+    const { run } = setup({
+      recents: [
+        { id: "x", title: "fast.mcap", type: "file", lastOpened: 0 },
+        {
+          id: "y",
+          title: "ws://localhost:8765",
+          type: "connection",
+          sourceId: "foxglove-websocket",
+        },
+      ],
+    });
+    const text = (await run("find_recordings", {
+      query: "topic:/odom",
+      with_topics: true,
+    })) as string;
+    expect(text).toContain('Catalog "drives": 3 recordings');
+    expect(text).toContain("2 of 5 recordings match");
+    expect(text).toMatch(/fast\.mcap · catalog "drives"/);
+    const byName = (await run("find_recordings", { query: "fast" })) as string;
+    expect(byName).toContain("2 of 5 recordings match");
+    expect(byName).toMatch(/fast\.mcap · recent · .*last opened/);
+    expect(text).toContain("  /odom (pkg/Odom, 100 msgs)");
+    expect(text).not.toContain("localhost");
+  });
+
+  it("samples a few chunks per file, or reads them all in full", async () => {
+    const { deps, run } = setup();
+    const sampled = (await run("search_recordings", {
+      query: "topic:/odom",
+      paths: ["/odom.speed"],
+      code: "…",
+    })) as string;
+    // 24 of 100 one-message chunks per file.
+    expect(sampled).toContain('slow.mcap: {"count":24,"max":1}');
+    expect(deps.setProgress).toHaveBeenCalledWith({
+      tool: "search_recordings",
+      fraction: 0.5,
+      text: "fast.mcap · 2 of 2 files",
+    });
+    expect(deps.setProgress).toHaveBeenLastCalledWith(undefined);
+    const full = (await run("search_recordings", {
+      query: "fast",
+      paths: ["/odom.speed"],
+      code: "…",
+      mode: "full",
+    })) as string;
+    expect(full).toContain('fast.mcap: {"count":100,"max":9}');
+  });
+
+  it("reads a file again once it changed", async () => {
+    const { run } = setup();
+    const search = async () =>
+      (await run("search_recordings", {
+        query: "slow",
+        paths: ["/odom.speed"],
+        code: "…",
+      })) as string;
+    expect(await search()).toContain('"max":1}');
+    files["slow.mcap"] = await writeMcap(Array.from({ length: 120 }, () => 3));
+    expect(await search()).toContain('"max":3}');
+  });
+
+  it("reads a remote file every time: a URL can serve a new file of the same size", async () => {
+    served.set("https://example.com/example.mcap", await writeMcap([1, 1]));
+    useAgentCatalogs.setState({
+      catalogs: {
+        remote: {
+          key: "remote",
+          name: "remote",
+          indexing: false,
+          recordings: [
+            recording("example.mcap", {
+              source: { type: "remote-file", url: "https://example.com/example.mcap" },
+            }),
+          ],
+          open: vi.fn(async () => {}),
+        },
+      },
+    });
+    const { run } = setup();
+    const search = async () =>
+      (await run("search_recordings", {
+        query: "example",
+        paths: ["/odom.speed"],
+        code: "…",
+        mode: "full",
+      })) as string;
+    expect(await search()).toContain('example.mcap: {"count":2,"max":1}');
+    served.set("https://example.com/example.mcap", await writeMcap([1, 2]));
+    expect(await search()).toContain('example.mcap: {"count":2,"max":2}');
+  });
+
+  it("keeps one file's code error to that file", async () => {
+    sandbox.failOnMax = 1;
+    const { run } = setup();
+    const text = (await run("search_recordings", {
+      query: "topic:/odom",
+      paths: ["/odom.speed"],
+      code: "…",
+      mode: "full",
+    })) as string;
+    expect(text).toContain("slow.mcap: skipped, The analysis code failed: boom");
+    expect(text).toContain('fast.mcap: {"count":100,"max":9}');
+  });
+
+  it("skips files it can't read without opening them", async () => {
+    const { run } = setup();
+    const text = (await run("search_recordings", {
+      query: "bag",
+      paths: ["/odom.speed"],
+      code: "…",
+    })) as string;
+    expect(text).toContain("bag.bag: skipped, only MCAP files");
+  });
+
+  it("opens a catalog's recording through the catalog, with its layout and the selection check", async () => {
+    const example = recording("example.mcap", {
+      source: { type: "remote-file", url: "https://example.com/example.mcap" },
+      layoutUrl: "https://example.com/layout.json",
+    });
+    const catalog = {
+      key: "remote",
+      name: "remote",
+      indexing: false,
+      recordings: [example],
+      open: vi.fn(async () => {}),
+    };
+    useAgentCatalogs.setState({ catalogs: { remote: catalog } });
+    const { run } = setup();
+    const id = /(r\d+): example\.mcap/.exec((await run("find_recordings", {})) as string)![1]!;
+    void run("open_source", { id });
+    await vi.waitFor(() => {
+      expect(catalog.open).toHaveBeenCalledWith(
+        expect.objectContaining({ layoutUrl: "https://example.com/layout.json" }),
+        { canSelect: expect.any(Function) },
+      );
+    });
+  });
+
+  it("opens a URL and waits until the source is open", async () => {
+    const { deps, run, emit } = setup();
+    const opening = run("open_source", { url: "ws://localhost:8765" });
+    await Promise.resolve();
+    expect(deps.selectSource).toHaveBeenCalledWith("foxglove-websocket", {
+      type: "connection",
+      params: { url: "ws://localhost:8765" },
+    });
+    expect(deps.setOpening).toHaveBeenLastCalledWith({ opening: true });
+    emit({
+      playerId: "p1",
+      presence: PlayerPresence.PRESENT,
+      name: "ws://localhost:8765",
+      activeData: { startTime: { sec: 0, nsec: 0 }, endTime: { sec: 90, nsec: 0 } },
+    } as Partial<MessagePipelineContext["playerState"]>);
+    const result = await opening;
+    expect(result).toContain("Opened ws://localhost:8765: 1m 30s");
+    expect(result).not.toContain("Another source");
+    expect(deps.setOpening).toHaveBeenLastCalledWith({ opening: false });
+  });
+
+  it("says when the user selected another source while it opened", async () => {
+    const { run, emit, selectByUser } = setup();
+    const opening = run("open_source", { url: "ws://localhost:8765" });
+    await Promise.resolve();
+    selectByUser();
+    emit({
+      playerId: "p2",
+      presence: PlayerPresence.PRESENT,
+      name: "other.mcap",
+      activeData: { startTime: { sec: 0, nsec: 0 }, endTime: { sec: 1, nsec: 0 } },
+    } as Partial<MessagePipelineContext["playerState"]>);
+    expect(await opening).toContain("Another source was opened or closed (by the user)");
+  });
+
+  it("lets a source the user opens while the file is read win, and then opens nothing", async () => {
+    const { run, emit, selectByUser } = setup();
+    const id = /(r\d+): slow\.mcap/.exec((await run("find_recordings", {})) as string)![1]!;
+    let finishRead: (() => void) | undefined;
+    let selected = false;
+    useAgentCatalogs.getState().catalogs.drives!.open = async (_recording, options) => {
+      await new Promise<void>((resolve) => {
+        finishRead = resolve;
+      });
+      selected = options?.canSelect?.() !== false;
+    };
+    const opening = run("open_source", { id });
+    await vi.waitFor(() => {
+      expect(finishRead).toBeDefined();
+    });
+    selectByUser();
+    emit({
+      playerId: "p2",
+      presence: PlayerPresence.PRESENT,
+      name: "other.mcap",
+      activeData: { startTime: { sec: 0, nsec: 0 }, endTime: { sec: 1, nsec: 0 } },
+    } as Partial<MessagePipelineContext["playerState"]>);
+    expect(await opening).toContain("Another source was opened or closed (by the user)");
+    finishRead!();
+    await Promise.resolve();
+    expect(selected).toBe(false);
+  });
+
+  it("opens nothing when the file read ends right after the user opened a source", async () => {
+    const { run, selectByUser } = setup();
+    const id = /(r\d+): slow\.mcap/.exec((await run("find_recordings", {})) as string)![1]!;
+    let finishRead: (() => void) | undefined;
+    let selected = false;
+    useAgentCatalogs.getState().catalogs.drives!.open = async (_recording, options) => {
+      await new Promise<void>((resolve) => {
+        finishRead = resolve;
+      });
+      selected = options?.canSelect?.() !== false;
+    };
+    const opening = run("open_source", { id });
+    await vi.waitFor(() => {
+      expect(finishRead).toBeDefined();
+    });
+    // Before the next poll could see it.
+    selectByUser();
+    finishRead!();
+    expect(await opening).toContain("Another source was opened or closed (by the user)");
+    expect(selected).toBe(false);
+  });
+
+  it("opens nothing when the user opens a source while it checks the file can be read", async () => {
+    const { run, selectByUser } = setup();
+    const id = /(r\d+): slow\.mcap/.exec((await run("find_recordings", {})) as string)![1]!;
+    const catalog = useAgentCatalogs.getState().catalogs.drives!;
+    catalog.canRead = async () => {
+      selectByUser();
+      return true;
+    };
+    expect(await run("open_source", { id })).toContain("Another source was opened or closed");
+    expect(catalog.open).not.toHaveBeenCalled();
+  });
+
+  it("offers a Reopen button instead of opening a file it may no longer read", async () => {
+    slowReadable = false;
+    const { deps, run } = setup();
+    const id = /(r\d+): slow\.mcap/.exec((await run("find_recordings", {})) as string)![1]!;
+    expect(await run("open_source", { id })).toContain('A "Reopen" button is showing');
+    expect(deps.offerReopen).toHaveBeenCalledWith("slow.mcap", expect.any(Function));
+    expect(deps.setOpening).not.toHaveBeenCalled();
+    const catalog = useAgentCatalogs.getState().catalogs.drives!;
+    vi.mocked(deps.offerReopen).mock.calls[0]![1]();
+    expect(catalog.open).toHaveBeenCalled();
+  });
+
+  it("offers only the tools that work with nothing open", () => {
+    const tools = [{ name: "find_recordings" }, { name: "get_overview" }, { name: "get_messages" }];
+    expect(toolsForSource(tools, { sourceOpen: false }).map((t) => t.name)).toEqual([
+      "find_recordings",
+      "get_overview",
+    ]);
+    expect(toolsForSource(tools, { sourceOpen: true })).toHaveLength(3);
+  });
+
+  it("opens nothing once stopped", async () => {
+    const { deps } = setup();
+    const tool = createStartTools(deps).find((t) => t.name === "open_source")!;
+    const controller = new AbortController();
+    controller.abort();
+    await expect(tool.run({ url: "ws://localhost:8765" }, controller.signal)).rejects.toThrow();
+    expect(deps.selectSource).not.toHaveBeenCalled();
+  });
+
+  it("opens nothing when stopped while checking the file can be read", async () => {
+    const { deps, run } = setup();
+    const id = /(r\d+): slow\.mcap/.exec((await run("find_recordings", {})) as string)![1]!;
+    const controller = new AbortController();
+    const catalog = useAgentCatalogs.getState().catalogs.drives!;
+    catalog.canRead = async () => {
+      controller.abort();
+      return false;
+    };
+    const tool = createStartTools(deps).find((t) => t.name === "open_source")!;
+    await expect(tool.run({ id }, controller.signal)).rejects.toThrow();
+    expect(deps.offerReopen).not.toHaveBeenCalled();
+    expect(catalog.open).not.toHaveBeenCalled();
+  });
+});

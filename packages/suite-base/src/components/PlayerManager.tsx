@@ -14,7 +14,6 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { Button } from "@mui/material";
 import * as _ from "lodash-es";
 import { useSnackbar } from "notistack";
 import {
@@ -29,14 +28,10 @@ import {
   useSyncExternalStore,
 } from "react";
 
-import { promiseTimeout } from "@digitalis/den/async";
 import { useLatest, useMountedState } from "@digitalis/hooks";
 import Logger from "@digitalis/log";
 import { Immutable } from "@digitalis/suite";
-import {
-  HANDLE_TIMEOUT_MS,
-  relinkFileHandle,
-} from "@digitalis/suite-base/components/Catalog/indexFolder";
+import { relinkFileHandle } from "@digitalis/suite-base/components/Catalog/indexFolder";
 import { CompareProvider } from "@digitalis/suite-base/components/Compare/CompareContext";
 import { MessagePipelineProvider } from "@digitalis/suite-base/components/MessagePipeline";
 import {
@@ -85,6 +80,7 @@ import {
   recentFileTitle,
   urlsOf,
 } from "@digitalis/suite-base/util/recentSources";
+import { canReadHandles, offerReopen } from "@digitalis/suite-base/util/reopenFiles";
 import { takeSourcePick } from "@digitalis/suite-base/util/sourcePick";
 import { toError } from "@digitalis/suite-base/util/toError";
 
@@ -272,7 +268,7 @@ export default function PlayerManager(
     });
   }, [player, userScripts, isLayoutLoading]);
 
-  const { enqueueSnackbar, closeSnackbar } = useSnackbar();
+  const { enqueueSnackbar } = useSnackbar();
 
   const [selectedSource, setSelectedSource] = useState<IDataSourceFactory | undefined>();
   const [selectedRecordings, setSelectedRecordings] = useState<readonly Recording[] | undefined>();
@@ -687,42 +683,21 @@ export default function PlayerManager(
 
     const seq = selectionSeq.current;
     void (async () => {
-      const permissions = await Promise.all(
-        recent.handles.map(async (h) =>
-          typeof h === "string"
-            ? "granted"
-            : // A dead handle can hang: ask with a click, which relinks or says why it can't
-              await promiseTimeout(h.queryPermission({ mode: "read" }), HANDLE_TIMEOUT_MS).catch(
-                () => "prompt",
-              ),
-        ),
-      );
+      const readable = await canReadHandles(recent.handles);
       // The user opened or closed a source meanwhile: don't override that with the restore
       if (seq !== selectionSeq.current) {
         return;
       }
-      if (permissions.every((p) => p === "granted")) {
+      const reopen = () => {
         void openSourceRef.current(recent.sourceId, recentArgs(recent));
-        return;
+      };
+      if (readable) {
+        reopen();
+      } else {
+        offerReopen(recent.title, reopen);
       }
-      // requestPermission needs a user gesture, so ask with a click
-      enqueueSnackbar(`Reopen ${recent.title}?`, {
-        variant: "info",
-        persist: true,
-        action: (key) => (
-          <Button
-            color="inherit"
-            onClick={() => {
-              closeSnackbar(key);
-              void openSourceRef.current(recent.sourceId, recentArgs(recent));
-            }}
-          >
-            Reopen
-          </Button>
-        ),
-      });
     })();
-  }, [recentsLoaded, recents, openSourceRef, enqueueSnackbar, closeSnackbar]);
+  }, [recentsLoaded, recents, openSourceRef]);
 
   const closeSource = useCallback(() => {
     selectionSeq.current++;
@@ -757,6 +732,7 @@ export default function PlayerManager(
         label: item.label,
         sourceId: item.sourceId,
         type: item.type,
+        handles: item.type === "file" ? item.handles : undefined,
         lastOpened: item.lastOpened,
         pinned: item.pinned,
         current: item.id === currentRecentId,
@@ -766,10 +742,13 @@ export default function PlayerManager(
     return _.sortBy(sources, (source) => (source.pinned === true ? 0 : 1));
   }, [recents, currentRecentId]);
 
+  const getSelectionCount = useCallback(() => selectionSeq.current, []);
+
   const value = useMemo(
     (): PlayerSelection => ({
       selectSource,
       closeSource,
+      getSelectionCount,
       selectRecent,
       removeRecent,
       togglePinRecent,
@@ -785,6 +764,7 @@ export default function PlayerManager(
     [
       selectSource,
       closeSource,
+      getSelectionCount,
       selectRecent,
       removeRecent,
       togglePinRecent,

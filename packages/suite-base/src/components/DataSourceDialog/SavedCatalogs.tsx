@@ -101,8 +101,8 @@ function RemoteCatalog({
       {...props}
       folder={{
         ...backend,
-        open: async (recording) => {
-          await backend.open(recording);
+        open: async (recording, options) => {
+          await backend.open(recording, options);
           dialogActions.dataSource.close();
         },
       }}

@@ -36,14 +36,21 @@ const useStyles = makeStyles()(() => ({
   belowAppBar: {
     top: APP_BAR_HEIGHT,
   },
+  // Covers its container (the panels' area) instead of the window, beside the sidebars.
+  contained: {
+    position: "absolute",
+  },
 }));
 
 const selectDataSourceDialog = (store: WorkspaceContextStore) => store.dialogs.dataSource;
 
 export function DataSourceDialog({
   startRef,
+  container,
 }: {
   startRef?: React.Ref<StartHandle>;
+  /** Where the page goes: it covers this element, and focus may leave it (e.g. for the agent). */
+  container?: HTMLElement;
 }): React.JSX.Element {
   const { classes } = useStyles();
   const { dialogActions } = useWorkspaceActions();
@@ -87,11 +94,16 @@ export function DataSourceDialog({
       onClose={onModalClose}
       fullWidth
       fullScreen
-      className={classes.belowAppBar}
+      className={container ? classes.contained : classes.belowAppBar}
+      container={container}
+      disableEnforceFocus={container != undefined}
+      disableScrollLock={container != undefined}
+      // Beside the sidebars it isn't modal: the agent next to it must stay reachable.
+      aria-modal={container == undefined}
       maxWidth="lg"
       slotProps={{
         backdrop: {
-          className: classes.belowAppBar,
+          className: container ? classes.contained : classes.belowAppBar,
         },
         paper: {
           square: false,

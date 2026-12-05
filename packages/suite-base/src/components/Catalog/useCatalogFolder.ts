@@ -5,8 +5,12 @@ import * as _ from "lodash-es";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useAsync, useMountedState } from "@digitalis/hooks";
-import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectionContext";
+import {
+  DataSourceArgs,
+  usePlayerSelection,
+} from "@digitalis/suite-base/context/PlayerSelectionContext";
 import { parseLiveRecordingName } from "@digitalis/suite-base/players/liveHistory/liveRecordings";
+import { canReadHandles } from "@digitalis/suite-base/util/reopenFiles";
 
 import {
   FolderFile,
@@ -27,12 +31,30 @@ function isAccessError(err: unknown): boolean {
 }
 
 /** Index a local folder of recordings, reopening the last one when the browser allows it. */
+let lastFolderId = 0;
+const folderIds = new WeakMap<() => Promise<FolderFile[]>, string>();
+
+/**
+ * One id per folder opened (its listing), kept by rescans: two folders of one name, in one slot
+ * one after the other, are different catalogs to the agent.
+ */
+export function folderId(list: () => Promise<FolderFile[]>): string {
+  let id = folderIds.get(list);
+  if (id == undefined) {
+    id = `folder:${++lastFolderId}`;
+    folderIds.set(list, id);
+  }
+  return id;
+}
+
 export function useCatalogFolder(slot?: string): CatalogBackend {
   const { selectSource } = usePlayerSelection();
 
   const [name, setName] = useState<string>();
   const [relist, setRelist] = useState<() => Promise<FolderFile[]>>();
   const [files, setFiles] = useState<FolderFile[]>([]);
+  // The listing `files` came from: the catalog's identity, which changes only with the files.
+  const [shownListing, setShownListing] = useState<() => Promise<FolderFile[]>>();
   const [recordings, setRecordings] = useState<CatalogRecording[]>([]);
   const [progress, setProgress] = useState<{ done: number; total: number }>();
   const [error, setError] = useState<string>();
@@ -62,6 +84,7 @@ export function useCatalogFolder(slot?: string): CatalogBackend {
           return;
         }
         setFiles(folderFiles);
+        setShownListing(() => list);
         setRecordings([]);
         setProgress({ done: 0, total: folderFiles.length });
         const withFolderMetadata = (recording: CatalogRecording): CatalogRecording => ({
@@ -238,7 +261,8 @@ export function useCatalogFolder(slot?: string): CatalogBackend {
   );
 
   const open = useCallback(
-    async (recording: CatalogRecording) => {
+    async (recording: CatalogRecording, options?: { canSelect?: () => boolean }) => {
+      const canSelect = options?.canSelect ?? (() => true);
       const { source } = recording;
       switch (source.type) {
         case "local-file": {
@@ -246,24 +270,49 @@ export function useCatalogFolder(slot?: string): CatalogBackend {
           if (!file) {
             return;
           }
-          selectSource(
-            "mcap-local-file",
-            file.handle
-              ? { type: "file", handles: [file.handle] }
-              : { type: "file", files: [await file.getFile()] },
-          );
+          const args: DataSourceArgs = file.handle
+            ? { type: "file", handles: [file.handle] }
+            : { type: "file", files: [await file.getFile()] };
+          if (!canSelect()) {
+            return;
+          }
+          selectSource("mcap-local-file", args);
           break;
         }
         case "remote-file":
         case "foxglove-websocket":
-          selectSource(source.type, {
-            type: "connection",
-            params: { url: source.url, name: recording.name },
-          });
+          if (canSelect()) {
+            selectSource(source.type, {
+              type: "connection",
+              params: { url: source.url, name: recording.name },
+            });
+          }
           break;
       }
     },
     [files, selectSource],
+  );
+
+  const getFile = useCallback(
+    async (recording: CatalogRecording) => {
+      const { source } = recording;
+      const file =
+        source.type === "local-file" ? files.find((f) => f.path === source.path) : undefined;
+      return await file?.getFile();
+    },
+    [files],
+  );
+
+  const canRead = useCallback(
+    async (recording: CatalogRecording) => {
+      const { source } = recording;
+      const handle =
+        source.type === "local-file"
+          ? files.find((f) => f.path === source.path)?.handle
+          : undefined;
+      return handle == undefined || (await canReadHandles([handle]));
+    },
+    [files],
   );
 
   const loadRecordingPreview = useCallback(
@@ -294,5 +343,8 @@ export function useCatalogFolder(slot?: string): CatalogBackend {
     reopenLastFolder,
     rescan,
     open,
+    getFile,
+    canRead,
+    id: shownListing == undefined ? undefined : folderId(shownListing),
   };
 }

@@ -29,12 +29,12 @@ import Logger from "@digitalis/log";
 import {
   MessagePipelineContext,
   useMessagePipeline,
-  useMessagePipelineGetter,
 } from "@digitalis/suite-base/components/MessagePipeline";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { useCurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
 import { useAppConfigurationValue } from "@digitalis/suite-base/hooks/useAppConfigurationValue";
+import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import { HISTORY_LIMIT } from "@digitalis/suite-base/providers/CurrentLayoutProvider/layoutHistory";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
@@ -47,7 +47,7 @@ import { EndpointEditor } from "./EndpointEditor";
 import { LoginForm } from "./LoginForm";
 import { ModelPicker } from "./ModelPicker";
 import { SavedChats } from "./SavedChats";
-import { answerFinished, useAgentStatus } from "./agentStatus";
+import { answerFinished, shouldResetChat, useAgentStatus } from "./agentStatus";
 import {
   addVersion,
   appendTurn,
@@ -84,8 +84,9 @@ import {
   PROMPTS_SETTING,
   ZDR_SETTING,
 } from "./settingKeys";
+import { toolsForSource } from "./startTools";
 import { useAgentModel } from "./useAgentModel";
-import { useAgentTools } from "./useAgentTools";
+import { useAgentTools, useCurrentPipeline } from "./useAgentTools";
 import {
   cancelWatch,
   clearWatches,
@@ -194,7 +195,7 @@ export default function AgentChat(): ReactElement {
     : model?.contextLength;
   const layoutActions = useCurrentLayoutActions();
   const agentTools = useAgentTools({ vision });
-  const getPipeline = useMessagePipelineGetter();
+  const { getPipeline } = useCurrentPipeline();
   const notifyRef = useLatest(notify);
   // Only the in-app chat can be woken by a watch, so browser agents (WebMCP) don't get these.
   const allTools = useMemo(
@@ -232,6 +233,7 @@ export default function AgentChat(): ReactElement {
     layoutHistory.entries[layoutHistory.index]?.data !== undoTo &&
     layoutHistory.entries.some((entry) => entry.data === undoTo);
   const { tools, pending } = useApprovedTools(allTools, onApproved);
+  const toolsRef = useLatest(tools);
 
   // Every question with its versions. A ref too, so a running answer adds to the latest.
   const [thread, setThread] = useState<Thread | undefined>();
@@ -324,8 +326,18 @@ export default function AgentChat(): ReactElement {
 
   // A chat is about one data source: its times and findings mean nothing for the next one.
   const playerId = useMessagePipeline(selectPlayerId);
-  // Stop a running chat when the sidebar closes or the source changes.
-  useEffect(() => () => abort?.abort(), [abort, playerId]);
+  const [chatEpoch, setChatEpoch] = useState(0);
+  const lastPlayerId = useRef(playerId);
+  useEffect(() => {
+    const previous = lastPlayerId.current;
+    lastPlayerId.current = playerId;
+    const opening = useAgentStatus.getState().opening === true;
+    if (shouldResetChat({ previous, next: playerId, opening })) {
+      setChatEpoch((epoch) => epoch + 1);
+    }
+  }, [playerId]);
+  // Stop a running chat when the sidebar closes or the chat's source goes.
+  useEffect(() => () => abort?.abort(), [abort, chatEpoch]);
   // The chat as last saved or opened: opening a chat must not save it again, which would move
   // it to the top and bring it back if it was just deleted.
   const savedThread = useRef<Thread | undefined>(undefined);
@@ -349,7 +361,13 @@ export default function AgentChat(): ReactElement {
   );
   useEffect(() => {
     startChat();
-  }, [startChat, playerId]);
+  }, [startChat, chatEpoch]);
+  // A chat started with nothing open is about the source it opened.
+  useEffect(() => {
+    if (chatIdRef.current != undefined && chatSource.current == undefined) {
+      chatSource.current = sourceName;
+    }
+  }, [sourceName]);
 
   // Every chat is kept, so a new data source or a new chat loses nothing.
   useEffect(() => {
@@ -525,7 +543,11 @@ export default function AgentChat(): ReactElement {
         const stopped = await runOpenRouter({
           ...(target.endpoint == undefined ? { ...target, sessionId: chatIdRef.current } : target),
           vision,
-          tools,
+          // Read each round: with nothing open only the start tools work, all once one opens.
+          tools: () =>
+            toolsForSource(toolsRef.current, {
+              sourceOpen: getPipeline().playerState.presence !== PlayerPresence.NOT_PRESENT,
+            }),
           history: next,
           instructions,
           signal: controller.signal,
@@ -592,9 +614,10 @@ export default function AgentChat(): ReactElement {
       running,
       setApiKey,
       sourceName,
+      getPipeline,
       t,
       target,
-      tools,
+      toolsRef,
       vision,
     ],
   );
@@ -668,7 +691,10 @@ export default function AgentChat(): ReactElement {
   const awaitingReply = !history
     .slice(history.findLastIndex(isQuestion))
     .some((message) => message.role === "assistant");
-  const suggestions = [t("suggestionOverview"), t("suggestionFastest"), t("suggestionErrors")];
+  const suggestions =
+    playerId === ""
+      ? [t("suggestionFindFastest"), t("suggestionFindCamera"), t("suggestionConnect")]
+      : [t("suggestionOverview"), t("suggestionFastest"), t("suggestionErrors")];
   const lastQuestion = history.findLast(isQuestion)?.content;
   // How full the context is, from the latest question's last request.
   // Integer keys enumerate in ascending order.
@@ -781,7 +807,7 @@ export default function AgentChat(): ReactElement {
           {history.length === 0 && (
             <Stack gap={1}>
               <Typography variant="body2" color="text.secondary">
-                {t("empty")}
+                {playerId === "" ? t("emptyStart") : t("empty")}
               </Typography>
               {prompts.map((prompt, i) => (
                 <Chip

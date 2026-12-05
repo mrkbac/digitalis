@@ -25,6 +25,9 @@ const storedRecents = vi.hoisted(() => ({
 const enqueueSnackbar = vi.hoisted(() => vi.fn());
 vi.mock("notistack", () => ({
   useSnackbar: () => ({ enqueueSnackbar, closeSnackbar: vi.fn() }),
+  // The Reopen prompt is shared with the agent, outside any component.
+  enqueueSnackbar,
+  closeSnackbar: vi.fn(),
 }));
 vi.mock("@digitalis/suite-base/context/CurrentLayoutContext", () => ({
   useCurrentLayoutSelector: () => undefined,

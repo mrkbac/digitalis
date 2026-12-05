@@ -170,10 +170,14 @@ export function useLiveCatalog(name: string): LiveCatalog {
       rescan: async () => {
         await scan({ retryErrors: true });
       },
-      open: async (recording) => {
+      open: async (recording, options) => {
         const file = fileOf(recording);
         if (file) {
-          selectSource("mcap-local-file", { type: "file", files: [await file.getFile()] });
+          const blob = await file.getFile();
+          // Asked after the read: a source the user opened meanwhile wins.
+          if (options?.canSelect?.() !== false) {
+            selectSource("mcap-local-file", { type: "file", files: [blob] });
+          }
         }
       },
       loadPreview: async (recording, topic) => {

@@ -4,6 +4,31 @@ import { enqueueSnackbar } from "notistack";
 import { useEffect } from "react";
 import { create } from "zustand";
 
+export type ToolProgress = {
+  tool: string;
+  /** 0 to 1 */
+  fraction: number;
+  /** What it is at, e.g. "fast.mcap · 3 of 12 files" */
+  text: string;
+};
+
+/**
+ * Whether a change of data source starts a new chat. A chat is about one source, but one that
+ * found a recording goes on with it: one opened while nothing was open (from the start page), or
+ * one the agent opened itself.
+ */
+export function shouldResetChat({
+  previous,
+  next,
+  opening,
+}: {
+  previous: string;
+  next: string;
+  opening: boolean;
+}): boolean {
+  return previous !== next && previous !== "" && !opening;
+}
+
 /** Answers quicker than this were waited for: no notice needed. */
 const NOTICE_AFTER_MS = 10_000;
 
@@ -20,6 +45,10 @@ export const useAgentStatus = create<{
   /** Whether the Agent tab is the open one in the right sidebar */
   tabShown: boolean;
   focusRequest: number;
+  /** The agent is opening a data source: the chat goes on with it instead of starting over. */
+  opening?: boolean;
+  /** How far the running tool is, for tools that read for long (searching many recordings). */
+  toolProgress?: ToolProgress;
 }>()(() => ({ status: "idle", unread: false, tabShown: false, focusRequest: 0 }));
 
 /** Tell the store whether the Agent tab is open; seeing it, with the browser tab visible, reads it. */
