@@ -1,17 +1,30 @@
 /** @vitest-environment jsdom */
 // SPDX-License-Identifier: MPL-2.0
 
+import { needsHttpProxy, proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
+
 import {
   DEFAULT_MAX_TOKENS,
   detectContextTokens,
   Endpoint,
   endpointErrorText,
+  fetchEndpoint,
   isLocalEndpoint,
   listEndpointModels,
   parseEndpoints,
   unreachableMessage,
 } from "./endpoints";
 import { runOpenRouter } from "./openrouter";
+
+// The real proxy decision (jsdom's page is http://localhost, so it never proxies), observable
+vi.mock("@digitalis/suite-base/util/httpProxy", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@digitalis/suite-base/util/httpProxy")>();
+  return {
+    ...real,
+    needsHttpProxy: vi.fn(real.needsHttpProxy),
+    proxiedFetch: vi.fn(real.proxiedFetch),
+  };
+});
 
 const ollama: Endpoint = {
   id: "1",
@@ -116,6 +129,26 @@ describe("requests per endpoint", () => {
         onHistory: () => {},
       }),
     ).rejects.toThrow(`OLLAMA_ORIGINS=${window.location.origin}`);
+  });
+});
+
+describe("fetchEndpoint", () => {
+  const remote = { name: "GPU box", baseUrl: "http://gpu-box:11434/v1" };
+
+  it("sends requests through proxiedFetch, which relays a remote http:// server", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}"));
+    const signal = new AbortController().signal;
+    const init = { method: "POST", body: "{}", signal };
+    await fetchEndpoint(remote, "http://gpu-box:11434/v1/chat/completions", init);
+    expect(proxiedFetch).toHaveBeenCalledWith("http://gpu-box:11434/v1/chat/completions", init);
+  });
+
+  it("names the extension's origin when the relayed request failed", async () => {
+    vi.mocked(needsHttpProxy).mockReturnValueOnce(true);
+    vi.mocked(proxiedFetch).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await expect(fetchEndpoint(remote, "http://gpu-box:11434/v1/models")).rejects.toThrow(
+      "OLLAMA_ORIGINS=chrome-extension://*",
+    );
   });
 });
 
