@@ -28,6 +28,7 @@ function makeConfig(settings: Record<string, unknown>): RendererConfig {
     cameraState: DEFAULT_CAMERA_STATE,
     followMode: "follow-pose",
     followTf: undefined,
+    fixedFrame: undefined,
     scene: {},
     transforms: {},
     topics: { [TOPIC]: { visible: true, ...settings } },

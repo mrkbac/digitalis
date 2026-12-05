@@ -135,6 +135,7 @@ describe("FoxgloveGrid", () => {
       cameraState: DEFAULT_CAMERA_STATE,
       followMode: "follow-pose",
       followTf: undefined,
+      fixedFrame: undefined,
       scene: {},
       transforms: {},
       topics: {

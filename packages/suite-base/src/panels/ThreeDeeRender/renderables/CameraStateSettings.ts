@@ -49,6 +49,7 @@ const tempVec3 = new THREE.Vector3();
 const tempSpherical = new THREE.Spherical();
 const tempEuler = new THREE.Euler();
 const FOLLOW_TF_PATH = ["general", "followTf"];
+const FIXED_FRAME_PATH = ["general", "fixedFrame"];
 /** How long the camera must rest before its state is written to the config and settings tree */
 const CAMERA_COMMIT_DELAY_MS = 150;
 export class CameraStateSettings extends SceneExtension implements ICameraHandler {
@@ -238,14 +239,39 @@ export class CameraStateSettings extends SceneExtension implements ICameraHandle
 
     const followTfError = this.renderer.settings.errors.errors.errorAtPath(FOLLOW_TF_PATH);
 
+    // Root frame first (the default), then every frame; a saved frame that is gone stays listed
+    const rootFrameId = this.renderer.transformTree.frame(followTfValue ?? "")?.root().id;
+    const fixedFrameOptions = [
+      {
+        label:
+          rootFrameId == undefined
+            ? t("threeDee:rootFrame")
+            : t("threeDee:rootFrameNamed", { frameId: CoordinateFrame.DisplayName(rootFrameId) }),
+        value: undefined,
+      },
+      ...this.renderer.coordinateFrameList,
+    ];
+    if (
+      config.fixedFrame != undefined &&
+      !this.renderer.transformTree.hasFrame(config.fixedFrame)
+    ) {
+      fixedFrameOptions.splice(1, 0, {
+        label: CoordinateFrame.DisplayName(config.fixedFrame),
+        value: config.fixedFrame,
+      });
+    }
+
     const node = frameSettingsNode(
       {
         followTf: followTfValue,
         followMode: config.followMode,
+        fixedFrame: config.fixedFrame,
         syncTimestamps: config.scene.syncTimestamps,
       },
       followTfOptions,
       followTfError,
+      fixedFrameOptions,
+      this.renderer.settings.errors.errors.errorAtPath(FIXED_FRAME_PATH),
     );
     return { path: ["general"], node: { ...node, handler } };
   }
@@ -318,6 +344,12 @@ export class CameraStateSettings extends SceneExtension implements ICameraHandle
 
         this.#updateFollowFrameId();
         this.renderer.settings.errors.clearPath(["general", "followTf"]);
+      } else if (path[1] === "fixedFrame") {
+        // Stored at the top level of config, not under `general`
+        this.renderer.updateConfig((draft) => {
+          draft.fixedFrame = value as string | undefined;
+        });
+        this.renderer.settings.errors.clearPath(FIXED_FRAME_PATH);
       } else if (path[1] === "followMode") {
         const followMode = value as FollowMode;
         // Update the configuration. This is done manually since followMode is at the top level of

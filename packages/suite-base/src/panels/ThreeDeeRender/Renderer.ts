@@ -134,6 +134,8 @@ const DARK_BACKDROP = new THREE.Color(palette.dark.background?.default);
 // Define rendering layers for multipass rendering used for the selection effect
 
 const FOLLOW_TF_PATH = ["general", "followTf"];
+const FIXED_FRAME_PATH = ["general", "fixedFrame"];
+const FIXED_FRAME_NOT_CONNECTED = "FIXED_FRAME_NOT_CONNECTED";
 /** Expected until the first transform arrives, so it is not reported in the panel log. */
 export const NO_FRAME_SELECTED = "NO_FRAME_SELECTED";
 const CYCLE_DETECTED = "CYCLE_DETECTED";
@@ -2075,10 +2077,23 @@ export class Renderer extends EventEmitter<RendererEvents> {
 
     if (frame == undefined) {
       this.fixedFrameId = undefined;
+      this.settings.errors.remove(FIXED_FRAME_PATH, FIXED_FRAME_NOT_CONNECTED);
       return;
     }
-    const fixedFrame = frame.root();
-    const fixedFrameId = fixedFrame.id;
+    const root = frame.root();
+    const chosenId = this.config.fixedFrame;
+    const chosen = chosenId != undefined ? this.transformTree.frame(chosenId) : undefined;
+    // A chosen frame outside the display frame's tree cannot anchor the scene: use the root
+    const fixedFrameId = chosen?.root() === root ? chosen.id : root.id;
+    if (chosenId == undefined || fixedFrameId === chosenId) {
+      this.settings.errors.remove(FIXED_FRAME_PATH, FIXED_FRAME_NOT_CONNECTED);
+    } else {
+      this.settings.errors.add(
+        FIXED_FRAME_PATH,
+        FIXED_FRAME_NOT_CONNECTED,
+        i18next.t("threeDee:fixedFrameNotConnected", { frameId: chosenId, rootFrameId: root.id }),
+      );
+    }
     if (this.fixedFrameId !== fixedFrameId) {
       if (this.fixedFrameId == undefined) {
         log.debug(`Setting fixed frame to ${fixedFrameId}`);
