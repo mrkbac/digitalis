@@ -289,7 +289,7 @@ export const panelButtons = {
   },
   tabClose: {
     title: "Close tab",
-    help: "Shown on a hovered tab: removes it and its panels. With one tab left, the tab panel is replaced by its contents.",
+    help: "Shown on a hovered tab: removes it and its panels.",
   },
   stateTransitionsDeleteSeries: {
     title: "Delete series",

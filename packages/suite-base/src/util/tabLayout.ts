@@ -241,8 +241,9 @@ export function mapLayoutTrees<T extends TreeData>(
 }
 
 /**
- * Remove panels from every layout tree. A tab whose last panel left goes with it; tabs that were
- * already empty stay, since they show the panel picker until filled or closed.
+ * Remove panels from every layout tree. A tab whose last panel left goes with it, unless it is the
+ * Tab panel's last tab; tabs that were already empty stay, since they show the panel picker until
+ * filled or closed.
  */
 export function removePanelsFromTrees<T extends TreeData>(data: T, panelIds: readonly string[]): T {
   const removed = mapLayoutTrees(data, (tree) => removePanels(tree, panelIds));
@@ -253,9 +254,12 @@ export function removePanelsFromTrees<T extends TreeData>(data: T, panelIds: rea
     }
     const before = getTabs(data.configById[id]);
     const all = getTabs(config);
-    const tabs = all.filter(
+    const kept = all.filter(
       (tab, i) => getPanelIds(tab.layout).length > 0 || getPanelIds(before[i]?.layout).length === 0,
     );
+    // A Tab panel keeps one tab, empty, rather than none, which would show nothing.
+    const tabs =
+      kept.length > 0 || all.length === 0 ? kept : [all[getActiveTabIndex(config)] ?? all[0]!];
     if (tabs.length !== all.length) {
       const shown = all[getActiveTabIndex(config)];
       const active = Math.max(0, shown ? tabs.indexOf(shown) : 0);
@@ -265,6 +269,40 @@ export function removePanelsFromTrees<T extends TreeData>(data: T, panelIds: rea
   return _.isEmpty(configs)
     ? removed
     : { ...removed, configById: { ...removed.configById, ...configs } };
+}
+
+/**
+ * Tab panels that went from two or more tabs to one whose panels are still there become that tab's
+ * layout, so dropping a panel onto another and dragging it back out undoes the Tab panel. Only for
+ * panels taken out: a Tab panel set up with one tab stays. Monitors keep their container.
+ */
+export function collapseLeftTabPanels<T extends TreeData>(before: TreeData, after: T): T {
+  const collapsing = new Map<string, LayoutNode>();
+  for (const id of getAllPanelIds(after)) {
+    const config = after.configById[id];
+    const tabs = getTabs(config);
+    const layout = tabs[0]?.layout ?? undefined;
+    if (
+      isTabPanel(id) &&
+      config?.isWindow !== true &&
+      tabs.length === 1 &&
+      getTabs(before.configById[id]).length >= 2 &&
+      layout != undefined &&
+      getPanelIds(layout).length > 0
+    ) {
+      collapsing.set(id, layout);
+    }
+  }
+  if (collapsing.size === 0) {
+    return after;
+  }
+  return mapLayoutTrees(after, (tree) =>
+    tree == undefined
+      ? undefined
+      : mapGroups(tree, (group) =>
+          group.panels.length === 1 ? (collapsing.get(group.panels[0]!) ?? group) : group,
+        ),
+  );
 }
 
 function normalizeTabsOnce<T extends TreeData>(data: T): T {
@@ -286,19 +324,9 @@ function normalizeTabsOnce<T extends TreeData>(data: T): T {
           if (tabs.length !== all.length) {
             configs[id] = { ...configById[id], tabs };
           }
-          return group;
         }
-        if (!isTabPanel(id)) {
-          return group;
-        }
-        // A monitor needs a stable container even when empty or holding just one panel. A Tab panel
-        // just added from the panel list has no config until it fills its defaults.
-        if (configById[id] == undefined || configById[id].isWindow === true) {
-          return group;
-        }
-        const tabs = getTabs(configById[id]);
-        // A Tab panel with one tab left becomes that tab's layout; one with none goes away.
-        return tabs.length <= 1 ? tabs[0]?.layout : group;
+        // A Tab panel stays with any number of tabs, so one added with one tab isn't dissolved.
+        return group;
       }
       // Panels stacked onto each other become one Tab panel with a tab per panel. Stacked Tab
       // panels contribute their tabs; the first of them is kept.
@@ -330,8 +358,8 @@ function normalizeTabsOnce<T extends TreeData>(data: T): T {
 }
 
 /**
- * Keep tabs in one shape: panels stacked in a group become a Tab panel with a tab per panel, and a
- * Tab panel with a single tab left is replaced by that tab's layout. Empty tabs stay until closed.
+ * Keep tabs in one shape: panels stacked in a group become a Tab panel with a tab per panel. A Tab
+ * panel keeps its tabs, even one or none, and empty tabs stay until closed.
  * Configs of panels that leave the layout are not removed here.
  */
 export function normalizeTabs<T extends TreeData>(data: T): T {

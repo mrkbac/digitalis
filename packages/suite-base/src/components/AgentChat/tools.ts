@@ -2,12 +2,12 @@
 
 import { add, fromSec, subtract, Time, toSec } from "@foxglove/rostime";
 
-import { parseMessagePath } from "@lichtblick/message-path";
+import { MessagePath, parseMessagePath } from "@lichtblick/message-path";
 import { simpleGetMessagePathDataItems } from "@lichtblick/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
 import { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline";
 import { isTypedArray } from "@lichtblick/suite-base/types/isTypedArray";
 
-import { AnalysisItem, runInSandbox } from "./sandbox";
+import { AnalysisItem, runInSandbox, transpileAnalysis } from "./sandbox";
 
 /**
  * Text for the model, or text with an image (a data URL) for models that can see, or text with a
@@ -205,6 +205,31 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
   const rel = (time: Time) => round(toSec(subtract(time, activeData().startTime)));
   const abs = (seconds: number) => add(activeData().startTime, fromSec(seconds));
 
+  /**
+   * Throws when a path of plain fields steps over an array, e.g. /odom.points.x, which reads
+   * nothing: with the path that reads every item, /odom.points[:].x.
+   */
+  function checkArrayStep(message: unknown, parsed: MessagePath): void {
+    const names = parsed.messagePath.filter((part) => part.type === "name");
+    if (names.length !== parsed.messagePath.length) {
+      return;
+    }
+    let value = message;
+    for (const [i, part] of names.entries()) {
+      if (Array.isArray(value) || isTypedArray(value)) {
+        const fields = (parts: typeof names) => parts.map((p) => `.${p.repr}`).join("");
+        const before = `${parsed.topicNameRepr}${fields(names.slice(0, i))}`;
+        throw new Error(
+          `${before} is an array, so pick its items: ${before}[:]${fields(names.slice(i))} reads every item, [0] the first.`,
+        );
+      }
+      if (value == undefined || typeof value !== "object") {
+        return;
+      }
+      value = (value as Record<string, unknown>)[part.name];
+    }
+  }
+
   function parsePath(path: string) {
     const parsed = parseMessagePath(path);
     if (!parsed) {
@@ -248,17 +273,27 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
       "Fields of a schema (from get_overview), including the nested schemas it uses. Use it to write message paths.",
     inputSchema: {
       type: "object",
-      properties: { schema_name: { type: "string" } },
+      properties: {
+        schema_name: { type: "string", description: "A schema, or a topic for its schema" },
+      },
       required: ["schema_name"],
       additionalProperties: false,
     },
     run: async (input) => {
-      const { datatypes } = getPipeline();
-      const root = stringArg(input, "schema_name");
+      const { datatypes, sortedTopics } = getPipeline();
+      const written = stringArg(input, "schema_name");
+      // Models pass a topic here too; a schema of that name wins.
+      const topic = datatypes.has(written)
+        ? undefined
+        : sortedTopics.find((candidate) => candidate.name === written);
+      if (topic && topic.schemaName == undefined) {
+        throw new Error(`Topic ${written} has no schema, so its fields are unknown`);
+      }
+      const root = topic?.schemaName ?? written;
       if (!datatypes.has(root)) {
         throw new Error(`Unknown schema: ${root}`);
       }
-      const lines: string[] = [];
+      const lines: string[] = topic ? [`Topic ${topic.name} has schema ${root}.`] : [];
       const queue = [root];
       const seen = new Set(queue);
       for (let name = queue.shift(); name != undefined; name = queue.shift()) {
@@ -318,6 +353,7 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
       let read = 0;
       let matched = 0;
       let stats: Stats | undefined;
+      let sawValue = false;
       try {
         for await (const result of iterator) {
           if (signal.aborted) {
@@ -329,6 +365,14 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
           read++;
           const t = rel(result.msgEvent.receiveTime);
           const values = simpleGetMessagePathDataItems(result.msgEvent, parsed);
+          // Until a message has a value: the first may just lack an optional field.
+          if (!sawValue) {
+            if (values.every((value) => value == undefined)) {
+              checkArrayStep(result.msgEvent.message, parsed);
+            } else {
+              sawValue = true;
+            }
+          }
           if (values.length === 0) {
             continue;
           }
@@ -384,6 +428,9 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
         return "No message at or before that time (or this source can't look one up).";
       }
       const values = simpleGetMessagePathDataItems(event, parsed);
+      if (values.every((v) => v == undefined)) {
+        checkArrayStep(event.message, parsed);
+      }
       const value = values.length === 1 ? values[0] : values;
       return capText(
         `t=${rel(event.receiveTime)} s: ${JSON.stringify(compact(value), undefined, 1)}`,
@@ -502,7 +549,7 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
     description: [
       "Run your own JavaScript over every value of some message paths in a time range, for questions the other tools can't answer:",
       "counting events, durations above a threshold, distances, correlations between topics.",
-      "`code` defines `function process(value, path, t)`, called for each value (t: seconds since start),",
+      "`code` is TypeScript or JavaScript, with no imports or exports. It defines `function process(value, path, t)`, called for each value (t: seconds since start),",
       "and `function finish()`, whose JSON-serializable return value is the result. Keep state in top-level variables.",
       "Values come path by path, each in time order. The code runs sandboxed: no network, no DOM, 60 s at most.",
     ].join(" "),
@@ -525,11 +572,13 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
         throw new Error("paths must list at least one message path");
       }
       const parsed = paths.map(parsePath);
+      const deadline = AbortSignal.any([signal, AbortSignal.timeout(ANALYSIS_TIMEOUT_MS)]);
+      // Before reading any data, so code that doesn't compile fails at once.
+      const code = await transpileAnalysis(stringArg(input, "code"), deadline);
       const data = activeData();
       const startS = Math.max(0, numberArg(input, "start_s") ?? 0);
       const endS = numberArg(input, "end_s") ?? toSec(subtract(data.endTime, data.startTime));
       let read = 0;
-      const deadline = AbortSignal.any([signal, AbortSignal.timeout(ANALYSIS_TIMEOUT_MS)]);
       async function* items(): AsyncGenerator<AnalysisItem[]> {
         for (const [i, path] of parsed.entries()) {
           const iterator = getPipeline().getBatchIterator(path.topicName, {
@@ -576,12 +625,7 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
           }
         }
       }
-      const result = await runInSandbox(
-        stringArg(input, "code"),
-        items(),
-        signal,
-        ANALYSIS_TIMEOUT_MS,
-      );
+      const result = await runInSandbox(code, items(), signal, ANALYSIS_TIMEOUT_MS);
       return capText(`${read} messages read. Result: ${result}`);
     },
   };
