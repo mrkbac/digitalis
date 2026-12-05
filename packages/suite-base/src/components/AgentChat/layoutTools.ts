@@ -3,7 +3,7 @@
 import i18next from "i18next";
 
 import { parseMessagePath } from "@lichtblick/message-path";
-import { Immutable, SettingsTree, SettingsTreeNodes } from "@lichtblick/suite";
+import { Immutable, SettingsTree, SettingsTreeAction, SettingsTreeNodes } from "@lichtblick/suite";
 import { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline";
 import { docSections } from "@lichtblick/suite-base/components/PanelDocs/PanelDocs";
 import { DraggedMessagePath } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
@@ -15,7 +15,7 @@ import {
 import { trustApprovedScriptEdit } from "@lichtblick/suite-base/components/useTrustedUserScripts";
 import { CurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
 import { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
-import { PanelCatalog } from "@lichtblick/suite-base/context/PanelCatalogContext";
+import { PanelCatalog, PanelInfo } from "@lichtblick/suite-base/context/PanelCatalogContext";
 import { Diagnostic } from "@lichtblick/suite-base/players/UserScriptPlayer/types";
 import {
   dropOnFirstAcceptingPanel,
@@ -34,6 +34,15 @@ import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
 import { getAllPanelIds, getTabs, isContainerPanel } from "@lichtblick/suite-base/util/tabLayout";
 
 import { capturePanel } from "./capturePanel";
+import {
+  checkConfigChange,
+  kindLabel,
+  fieldType,
+  nodeActions,
+  settingsRow,
+  settingValueError,
+  settledTree,
+} from "./settingsTools";
 import {
   AgentTool,
   capText,
@@ -109,6 +118,10 @@ function isLayoutNode(value: unknown): value is LayoutNode {
 const TABS_HELP =
   'Tabs: a Tab panel\'s config is {"activeTabIdx": n, "tabs": [{"title", "layout"?}]}, each layout a tree like arrange_layout\'s. To build tabs, add_panel a Tab panel with just the tab titles, then put panels in with tab_id and tab_index on open_in_panel, add_panel or move_panel. Each panel id is in one place only: move panels, don\'t list them in a second place.';
 
+/** Where an agent turns when a raw config edit is refused */
+const SETTINGS_HINT =
+  "get_panel_settings lists what the panel takes: change values with change_settings, add things (layers, series) with run_setting_action and its buttons.";
+
 /**
  * One line per settings row: its key path (what show_setting takes), its labels, and for fields
  * the current value and help. Hidden nodes are marked: the user turns them on with their eye icon.
@@ -126,12 +139,21 @@ export function settingsTreeLines(
     const nodeLabels = node.label != undefined ? [...labels, node.label] : labels;
     const hidden = node.visible === false ? " (hidden)" : "";
     const lines = [`${JSON.stringify(path)} ${nodeLabels.join(" › ")}${hidden}`];
+    if (node.visible != undefined) {
+      lines.push(`${JSON.stringify([...path, "visible"])} shown = ${node.visible} (true or false)`);
+    }
+    const buttons = nodeActions(node).map((action) => `"${action.id}" (${action.label})`);
+    if (buttons.length > 0) {
+      lines.push(`${JSON.stringify(path)} buttons: ${buttons.join(", ")}`);
+    }
     for (const [fieldKey, field] of Object.entries(node.fields ?? {})) {
       if (field != undefined) {
         const value = JSON.stringify(compact(field.value)) ?? "unset";
         const fieldHelp = field.help != undefined ? `: ${field.help}` : "";
         const fieldLabels = [...nodeLabels, field.label].join(" › ");
-        lines.push(`${JSON.stringify([...path, fieldKey])} ${fieldLabels} = ${value}${fieldHelp}`);
+        lines.push(
+          `${JSON.stringify([...path, fieldKey])} ${fieldLabels} = ${value} (${fieldType(field)})${fieldHelp}`,
+        );
       }
     }
     return [...lines, ...settingsTreeLines(node.children ?? {}, path, nodeLabels)];
@@ -143,18 +165,7 @@ export function hasSettingsPath(
   nodes: Immutable<SettingsTreeNodes>,
   path: readonly string[],
 ): boolean {
-  const [key, ...rest] = path;
-  const node = key != undefined ? nodes[key] : undefined;
-  if (node == undefined) {
-    return false;
-  }
-  if (rest.length === 0) {
-    return true;
-  }
-  if (rest.length === 1 && node.fields?.[rest[0]!] != undefined) {
-    return true;
-  }
-  return hasSettingsPath(node.children ?? {}, rest);
+  return settingsRow(nodes, path) != undefined;
 }
 
 /** Edit the open layout and its user scripts. Every edit is a step in the layout's undo history. */
@@ -413,7 +424,7 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
 
   const updatePanelConfig: AgentTool = {
     name: "update_panel_config",
-    description: `Change a panel's config: the given keys replace the panel's top-level keys (read the config with get_layout first and send whole values). Set "${PANEL_TITLE_CONFIG_KEY}" to rename the panel. ${TABS_HELP}`,
+    description: `Change a panel's raw config, for what its settings don't cover: the given keys replace the panel's top-level keys (read the config with get_layout first and send whole values). Prefer change_settings and run_setting_action, which take what the settings sidebar shows. Values of another kind than the current config's are refused, and new keys or entries the panel's settings don't then show are undone. Set "${PANEL_TITLE_CONFIG_KEY}" to rename the panel. ${TABS_HELP}`,
     inputSchema: {
       type: "object",
       properties: {
@@ -427,11 +438,31 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
       summary: `Change the settings of ${panelTitle(stringArg(input, "panel_id"))}`,
       detail: JSON.stringify(input.config, undefined, 2),
     }),
-    run: async (input) => {
+    run: async (input, signal) => {
       const id = panelArg(input, "panel_id");
       const config = objectArg(input, "config") as PanelConfig;
-      checkPanelsOnce(id, { ...layoutData().configById[id], ...config });
+      const current = layoutData().configById[id] ?? {};
+      checkPanelsOnce(id, { ...current, ...config });
+      const { errors, adds } = checkConfigChange(current, config, [PANEL_TITLE_CONFIG_KEY]);
+      if (errors.length > 0) {
+        throw new Error(`Not changed: ${errors.join("; ")}. ${SETTINGS_HINT}`);
+      }
+      const tree = deps.getSettingsTree(id);
+      const before = tree && settingsTreeLines(tree.nodes).join("\n");
       actions.savePanelConfigs({ configs: [{ id, config }] });
+      if (adds && before != undefined) {
+        const after = await settledTree(() => deps.getSettingsTree(id), tree, signal);
+        if (after && settingsTreeLines(after.nodes).join("\n") === before) {
+          // The panel ignored the new entries: its own format differs from what the model wrote.
+          const previous = Object.fromEntries(
+            Object.keys(config).map((key) => [key, current[key]]),
+          );
+          actions.savePanelConfigs({ configs: [{ id, config: previous }] });
+          throw new Error(
+            `Undone: ${panelTitle(id)}'s settings didn't change, so it doesn't read these new keys or entries in this format. ${SETTINGS_HINT}`,
+          );
+        }
+      }
       return `Updated ${id}.`;
     },
   };
@@ -583,6 +614,36 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
     },
   };
 
+  /**
+   * How an agent changes a panel of this type, for any panel: through the settings of the ones in
+   * the layout, else its raw config, whose keys and value kinds the panel's defaults show.
+   */
+  const changingSection = async (info: PanelInfo): Promise<string> => {
+    const ids = getAllPanelIds(layoutData()).filter((id) => getPanelTypeFromId(id) === info.type);
+    const lines = [
+      "## Changing it",
+      ids.length > 0
+        ? `In this layout: ${ids.join(", ")}. get_panel_settings on one lists the rows of its settings (the settings below) with their paths, current values, the kind of value each takes, and buttons.`
+        : "None is in the layout. Once one is (open_in_panel or add_panel), get_panel_settings lists the rows of its settings (the settings below) with paths, values, value kinds and buttons.",
+      "change_settings sets values, run_setting_action presses buttons such as adding a layer or series, show_setting points the user at a row. Use these over update_panel_config: they take exactly what the sidebar takes and refuse anything else.",
+    ];
+    let defaults: PanelConfig | undefined;
+    try {
+      defaults = (await info.module()).default.defaultConfig;
+    } catch {
+      // A panel that fails to load still has its guide.
+    }
+    const keys = Object.entries(defaults ?? {}).map(
+      ([key, value]) => `${key}: ${kindLabel(value)}`,
+    );
+    if (keys.length > 0) {
+      lines.push(
+        `Raw config keys (update_panel_config; send values of these kinds): ${keys.join(", ")}`,
+      );
+    }
+    return lines.join("\n");
+  };
+
   const getPanelDocs: AgentTool = {
     name: "get_panel_docs",
     description:
@@ -595,8 +656,9 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
     },
     run: async (input) => {
       const info = panelCatalog.getPanelByType(typeArg(input))!;
+      const changing = await changingSection(info);
       if (!info.docs) {
-        return `${info.title}: ${info.description ?? ""}\nThis panel has no guide.`;
+        return `${info.title}: ${info.description ?? ""}\nThis panel has no guide.\n${changing}`;
       }
       const docs = (await info.docs()).default;
       const { schemas, sections } = docSections(info, docs, {
@@ -604,7 +666,8 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
         tButtons: i18next.getFixedT(null, "panelButtons"),
         tShortcuts: i18next.getFixedT(null, "keyboardShortcuts"),
       });
-      const lines = [`# ${info.title}`, docs.intro];
+      // How to change it comes first: a long guide is cut at the end.
+      const lines = [`# ${info.title}`, docs.intro, changing];
       for (const section of sections) {
         lines.push(`## ${section.title}`);
         for (const row of section.rows) {
@@ -623,7 +686,7 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
   const getPanelSettings: AgentTool = {
     name: "get_panel_settings",
     description:
-      "The settings a panel in the layout shows in its settings sidebar right now: each row's path for show_setting, its labels, current value and help.",
+      "The settings a panel in the layout shows in its settings sidebar right now: each row's path (for show_setting and change_settings), its labels, current value, the kind of value it takes and help, and each row's buttons (for run_setting_action, e.g. adding a layer or series).",
     inputSchema: {
       type: "object",
       properties: { panel_id: { type: "string" } },
@@ -638,6 +701,149 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
       }
       const lines = [`Settings of ${panelTitle(id)} (${id}):`, ...settingsTreeLines(tree.nodes)];
       return capText(lines.join("\n"));
+    },
+  };
+
+  /** The panel's settings tree, or why there is none to change */
+  const treeOf = (id: string): Immutable<SettingsTree> => {
+    const tree = deps.getSettingsTree(id);
+    if (!tree) {
+      throw new Error(
+        `${panelTitle(id)} shows no settings yet; it draws them once it is on screen.`,
+      );
+    }
+    return tree;
+  };
+  /** The rows a change added, so the model can go on with e.g. the new layer's path */
+  const newRows = (before: readonly string[], after: Immutable<SettingsTree> | undefined) => {
+    const added = after ? settingsTreeLines(after.nodes).filter((l) => !before.includes(l)) : [];
+    return added.length > 0 ? `\nNew or changed rows:\n${capText(added.join("\n"))}` : "";
+  };
+
+  const changeSettings: AgentTool = {
+    name: "change_settings",
+    description:
+      'Change settings of a panel in the layout the way its settings sidebar does, checked against what each row takes. Works for every panel: get paths and value kinds from get_panel_settings. `null` clears a field; a node\'s [..., "visible"] row shows or hides it. Several changes go in one call, applied in order.',
+    inputSchema: {
+      type: "object",
+      properties: {
+        panel_id: { type: "string" },
+        changes: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              path: {
+                type: "array",
+                items: { type: "string" },
+                description: "A field's path from get_panel_settings",
+              },
+              value: { description: "A value of the kind get_panel_settings shows for the field" },
+            },
+            required: ["path", "value"],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ["panel_id", "changes"],
+      additionalProperties: false,
+    },
+    confirm: (input) => ({
+      summary: `Change the settings of ${panelTitle(stringArg(input, "panel_id"))}`,
+      detail: JSON.stringify(input.changes, undefined, 2),
+    }),
+    run: async (input, signal) => {
+      const id = panelArg(input, "panel_id");
+      const changes = input.changes;
+      if (!Array.isArray(changes) || changes.length === 0) {
+        throw new Error("changes must list at least one { path, value }");
+      }
+      const tree = treeOf(id);
+      const before = settingsTreeLines(tree.nodes);
+      // Every change is checked before any is made, so a bad one leaves the panel as it was.
+      const updates = changes.map((change: { path?: unknown; value?: unknown }) => {
+        const path = change.path;
+        if (!Array.isArray(path) || !path.every((key) => typeof key === "string")) {
+          throw new Error("Each change needs a path: an array of strings from get_panel_settings");
+        }
+        const row = settingsRow(tree.nodes, path);
+        const name = JSON.stringify(path);
+        if (row == undefined || row.kind === "node") {
+          throw new Error(
+            `${panelTitle(id)} has no setting ${name}${row ? " (that's a group: name one of its fields)" : ""}. get_panel_settings lists its rows.`,
+          );
+        }
+        if (row.kind === "visible") {
+          if (typeof change.value !== "boolean") {
+            throw new Error(`${name} takes true or false`);
+          }
+          return { path, input: "boolean" as const, value: change.value };
+        }
+        const error = settingValueError(row.field, change.value);
+        if (error != undefined) {
+          throw new Error(`${name} ${error}. Nothing was changed.`);
+        }
+        return { path, input: row.field.input, value: change.value ?? undefined };
+      });
+      // One at a time, each through the newest tree: some panels' handlers hold the config they
+      // were drawn with, so a second change through the same handler would drop the first.
+      let after: Immutable<SettingsTree> | undefined = tree;
+      for (const payload of updates) {
+        // The payload's value was checked against the field's input above.
+        (after ?? tree).actionHandler({ action: "update", payload } as SettingsTreeAction);
+        after = await settledTree(() => deps.getSettingsTree(id), after, signal);
+      }
+      return `Changed ${updates.length} setting${updates.length === 1 ? "" : "s"} of ${panelTitle(id)}.${newRows(before, after)}`;
+    },
+  };
+
+  const runSettingAction: AgentTool = {
+    name: "run_setting_action",
+    description:
+      "Press a button in a panel's settings, e.g. \"Add grid\" on a 3D panel's custom layers or adding a series: get the buttons from get_panel_settings. Returns the rows the button added, whose fields change_settings then sets.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        panel_id: { type: "string" },
+        path: {
+          type: "array",
+          items: { type: "string" },
+          description: "The path of the row with the button",
+        },
+        action: { type: "string", description: "The button's id from get_panel_settings" },
+      },
+      required: ["panel_id", "path", "action"],
+      additionalProperties: false,
+    },
+    confirm: (input) => ({
+      summary: `Press "${optionalString(input, "action") ?? ""}" in the settings of ${panelTitle(stringArg(input, "panel_id"))}`,
+    }),
+    run: async (input, signal) => {
+      const id = panelArg(input, "panel_id");
+      const path = stringList(input, "path");
+      const wanted = stringArg(input, "action");
+      const tree = treeOf(id);
+      const row = settingsRow(tree.nodes, path);
+      if (row?.kind !== "node") {
+        throw new Error(
+          `${panelTitle(id)} has no settings row ${JSON.stringify(path)} with buttons. get_panel_settings lists them.`,
+        );
+      }
+      const buttons = nodeActions(row.node);
+      const action = buttons.find(
+        (button) =>
+          button.id === wanted || button.label.toLowerCase() === wanted.trim().toLowerCase(),
+      );
+      if (!action) {
+        const list = buttons.map((button) => `"${button.id}" (${button.label})`).join(", ");
+        throw new Error(
+          `${JSON.stringify(path)} has no button ${JSON.stringify(wanted)}; ${list === "" ? "it has none" : `its buttons: ${list}`}.`,
+        );
+      }
+      const before = settingsTreeLines(tree.nodes);
+      tree.actionHandler({ action: "perform-node-action", payload: { id: action.id, path } });
+      const after = await settledTree(() => deps.getSettingsTree(id), tree, signal);
+      return `Pressed "${action.label}" in ${panelTitle(id)}.${newRows(before, after)}`;
     },
   };
 
@@ -707,6 +913,8 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
     writeUserScript,
     getPanelDocs,
     getPanelSettings,
+    changeSettings,
+    runSettingAction,
     showSetting,
     // Last, so models with and without images share the tools before it.
     ...(deps.vision ? [lookAtPanel] : []),
