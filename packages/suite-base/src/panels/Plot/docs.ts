@@ -13,14 +13,44 @@ const docs: PanelDocs = {
     "Plots numeric values from any message path over time, against an index, or against another path.",
   buttons: [...Object.values(PLOT_BUTTONS), ...Object.values(DELTA_OVERLAY_BUTTONS)],
   settings: () => buildSettingsTree(DEFAULT_PLOT_CONFIG, sharedI18nObject.getFixedT(null, "plot")),
+  tasks: [
+    {
+      title: "Plot a value over time",
+      steps: [
+        "Click **Add series** in the legend.",
+        "Type a path, e.g. `/odom.pose.pose.position.x`.",
+        "Or drop a number from **Raw Messages** onto the plot.",
+      ],
+    },
+    {
+      title: "Plot one value against another",
+      steps: [
+        "Open **Settings › X Axis**.",
+        "Set **Value** to **Path (accumulated)**.",
+        "Enter the X path in **Message path**.",
+      ],
+    },
+    {
+      title: "Mark a limit",
+      steps: [
+        "In **Settings › Series**, click **Add reference line**.",
+        "Set **Value** to the limit.",
+        "Set **Shade** to color the area past it.",
+      ],
+    },
+    {
+      title: "Smooth a noisy signal",
+      steps: ["Open the series in **Settings › Series**.", "Set **Moving average** to 10."],
+    },
+    {
+      title: "See a signal's frequencies",
+      steps: ["Open **Settings › General**.", "Set **Display** to **Frequency spectrum (FFT)**."],
+    },
+  ],
   sections: [
     {
       title: "Data",
-      items: [
-        ["Message path", "Any numeric field, e.g. /odom.pose.pose.position.x."],
-        ["Reference line", "A fixed value drawn as a horizontal or vertical line."],
-        ["Timestamp", "Receive time, header stamp, or a custom field of the same message."],
-      ],
+      items: [["Message path", "Any numeric field. Add `.@mul(3.6)` to scale it."]],
     },
   ],
 };

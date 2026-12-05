@@ -50,6 +50,7 @@ const PANELS: PanelInfo[] = [
           fields: { size: { input: "number", label: "Size", help: "Point size in pixels." } },
         },
       }),
+      tasks: [{ title: "Zoom in", steps: ["Open **View**.", "Set `size` to 2."] }],
       sections: [{ title: "Data", items: [["Paths", "Any numeric field."]] }],
     },
     {
@@ -125,10 +126,18 @@ describe("PanelGuide", () => {
     // Keyboard and mouse: keys and gestures of one declaration.
     expect(screen.getByText("R")).toBeInTheDocument();
     expect(screen.getByText("Right-drag")).toBeInTheDocument();
-    // Hand-written facts first, then the generated sections, schemas last.
+    // Tasks: numbered steps, UI labels bold, paths as code.
+    expect(screen.getByText("Zoom in")).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "Open View.",
+      "Set size to 2.",
+    ]);
+    expect(screen.getByText("View", { selector: "strong" })).toBeInTheDocument();
+    expect(screen.getByText("size", { selector: "code" })).toBeInTheDocument();
+    // Tasks and hand-written facts first, then the generated sections, schemas last.
     expect(
       screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent),
-    ).toEqual(["Data", "Buttons", "Settings", "Keyboard and mouse", "Supported schemas"]);
+    ).toEqual(["How to", "Data", "Buttons", "Settings", "Keyboard and mouse", "Supported schemas"]);
     // Panels without docs aren't listed.
     expect(screen.queryByRole("button", { name: "Extension" })).not.toBeInTheDocument();
   });

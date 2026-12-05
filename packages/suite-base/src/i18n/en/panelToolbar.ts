@@ -35,4 +35,5 @@ export const panelToolbar = {
   splitRight: "Split right",
   supportedSchemas: "Supported schemas",
   tabTitle: "Tab title",
+  tasks: "How to",
 };

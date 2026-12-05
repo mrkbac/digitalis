@@ -96,7 +96,19 @@ Declare everything once; the panel and its guide page (ⓘ button, panel guide) 
 - **Settings:** a pure builder returning `DocumentedNodes` (`panels/shared/documentedSettings.ts`), used by the panel and by `docs.ts` with the default config. Every field needs `help`; `usePanelSettingsTreeUpdate` rejects trees without it.
 - **Buttons:** `buttons.ts` with `PanelButton` declarations, title and help in `i18n/en/panelButtons.ts`; draw them with `PanelIconButton` (or `usePanelButtonTitle` for custom elements).
 - **Keyboard and mouse:** `shortcuts.ts` with `KeyboardShortcut` declarations (keys and mouse gestures of one action together), registered in `panels/index.ts`. Bind key handling from them with `shortcutKeyHandlers` / `findShortcut`.
-- **`docs.ts`:** a one-sentence intro, schemas from the panel's constants, `buttons`, `settings`, and `sections` only for facts no declaration covers. Never name keys or gestures in prose.
+- **`docs.ts`:** a one-sentence intro, schemas from the panel's constants, `buttons`, `settings`, `tasks` for what users come to do (Plot is the reference), and `sections` only for facts no declaration covers. Never name keys or gestures in prose.
+
+### Writing docs and help text
+
+Readers scan. Write less.
+
+- One idea per sentence, at most about 15 words.
+- Say what it does for the user, not how it works inside.
+- Use the exact label the UI shows, as **bold** in tasks. Paths and values in `code`.
+- Task titles start with a verb ("Plot one value against another"). Steps are numbered, one action each.
+- Show an example instead of explaining. Use short generic paths (`/odom.pose.pose.position.x`).
+- Don't repeat what the UI or the generated settings rows already say.
+- No filler ("simply", "easily", "allows you to", "in order to").
 
 ## Fork Workflow (mrkbac/digitalis)
 

@@ -39,6 +39,16 @@ export type PanelDocsSection = {
 };
 
 /**
+ * One thing a user wants to do, as numbered steps of one action each. Steps may mark UI labels
+ * as **bold** and paths as `code`.
+ */
+export type PanelDocsTask = {
+  /** Starts with a verb, e.g. "Plot one value against another". */
+  title: string;
+  steps: readonly string[];
+};
+
+/**
  * In-app documentation for a panel, shown in the panel guide (the ⓘ button in a panel's toolbar,
  * or the app menu). Lives next to the panel and loads lazily. Everything the panel declares comes
  * from those declarations, so docs can't drift: buttons from its `buttons.ts`, settings from its
@@ -56,6 +66,8 @@ export type PanelDocs = {
   buttons?: readonly PanelButton[];
   /** The panel's settings tree for its default config, built by the panel's own builder. */
   settings?: () => DocumentedNodes;
+  /** What users come to do with the panel, shown first. */
+  tasks?: readonly PanelDocsTask[];
   /** Short facts no declaration covers, e.g. what a message path accepts. */
   sections?: readonly PanelDocsSection[];
 };
@@ -114,6 +126,8 @@ export type Row = {
   keys?: string[];
   /** Sub-heading the row sits under, e.g. a settings node's path. */
   group?: string;
+  /** A task's steps, drawn as a numbered list; `text` holds them as one line. */
+  steps?: readonly string[];
 };
 export type Section = { title: string; rows: Row[] };
 
@@ -135,10 +149,23 @@ export function docSections(
   { t, tButtons, tShortcuts }: DocsTranslations,
 ): { schemas: string[]; sections: Section[] } {
   const schemas = schemaDisplayNames(docs.schemas ?? []);
-  const sections: Section[] = (docs.sections ?? []).map((section) => ({
-    title: section.title,
-    rows: section.items.map(([term, text]) => ({ term, text })),
-  }));
+  const sections: Section[] = [];
+  if (docs.tasks != undefined && docs.tasks.length > 0) {
+    sections.push({
+      title: t("tasks"),
+      rows: docs.tasks.map((task) => ({
+        term: task.title,
+        text: task.steps.map((step, index) => `${index + 1}. ${step}`).join(" "),
+        steps: task.steps,
+      })),
+    });
+  }
+  for (const section of docs.sections ?? []) {
+    sections.push({
+      title: section.title,
+      rows: section.items.map(([term, text]) => ({ term, text })),
+    });
+  }
   if (docs.buttons != undefined && docs.buttons.length > 0) {
     sections.push({
       title: t("buttons"),
@@ -221,6 +248,9 @@ const useStyles = makeStyles()((theme) => ({
   chips: { display: "flex", flexWrap: "wrap", gap: theme.spacing(0.5) },
   chip: { fontFamily: customTypography.fontMonospace },
   term: { fontWeight: 600 },
+  taskTitle: { fontWeight: 600, alignSelf: "start" },
+  steps: { margin: theme.spacing(0, 0, 1), paddingLeft: theme.spacing(2.5) },
+  code: { fontFamily: customTypography.fontMonospace, fontSize: "0.9em" },
   kbd: {
     fontFamily: customTypography.fontMonospace,
     fontSize: theme.typography.caption.fontSize,
@@ -233,6 +263,28 @@ const useStyles = makeStyles()((theme) => ({
 }));
 
 const sectionId = (index: number) => `panel-guide-section-${index}`;
+
+/** Draws `**label**` bold and `` `path` `` as code; everything else as plain text. */
+function InlineMarkup(props: { text: string }): React.JSX.Element {
+  const { classes } = useStyles();
+  // Captured delimiters land at odd indices.
+  const parts = props.text.split(/(\*\*[^*]+\*\*|`[^`]+`)/);
+  return (
+    <>
+      {parts.map((part, index) =>
+        index % 2 === 0 ? (
+          part
+        ) : part.startsWith("**") ? (
+          <strong key={index}>{part.slice(2, -2)}</strong>
+        ) : (
+          <code key={index} className={classes.code}>
+            {part.slice(1, -1)}
+          </code>
+        ),
+      )}
+    </>
+  );
+}
 
 function SectionTitle(props: { title: string; id: string }): React.JSX.Element {
   const { classes } = useStyles();
@@ -285,7 +337,7 @@ function PanelDocsView(props: { entry: LoadedDocs; words: string[] }): React.JSX
         {sections.map((section, sectionIndex) => (
           <Fragment key={section.title}>
             <SectionTitle title={section.title} id={sectionId(sectionIndex)} />
-            {section.rows.map(({ term, text, button, keys, group }, index) => (
+            {section.rows.map(({ term, text, button, keys, group, steps }, index) => (
               // Merged settings nodes can repeat a label (e.g. two "Scale" fields).
               <Fragment key={`${index}:${term}`}>
                 {group != undefined && group !== section.rows[index - 1]?.group && (
@@ -308,13 +360,26 @@ function PanelDocsView(props: { entry: LoadedDocs; words: string[] }): React.JSX
                     ))}
                   </span>
                 ) : (
-                  <Typography variant="body2" className={classes.term}>
+                  <Typography
+                    variant="body2"
+                    className={steps != undefined ? classes.taskTitle : classes.term}
+                  >
                     {term}
                   </Typography>
                 )}
-                <Typography variant="body2" color="text.secondary">
-                  {text}
-                </Typography>
+                {steps != undefined ? (
+                  <ol className={classes.steps}>
+                    {steps.map((step) => (
+                      <Typography key={step} component="li" variant="body2">
+                        <InlineMarkup text={step} />
+                      </Typography>
+                    ))}
+                  </ol>
+                ) : (
+                  <Typography variant="body2" color="text.secondary">
+                    <InlineMarkup text={text} />
+                  </Typography>
+                )}
               </Fragment>
             ))}
           </Fragment>
