@@ -127,16 +127,23 @@ export function compact(value: unknown, depth = 0): unknown {
   );
 }
 
-/** Whether `value` holds something compact() cut, which can't be written back as it is. */
+/**
+ * Whether `value` holds something compact() cut, which can't be written back as it is. A bare "…"
+ * or `<Uint8Array length N>` counts only nested in a list or object: alone it may be the user's
+ * own text, e.g. a title.
+ */
 export function isCompacted(value: unknown): boolean {
   if (typeof value === "string") {
-    return (
-      value === "…" ||
-      /…\(\d+ (more, \d+ total|chars)\)$/.test(value) ||
-      /^<\w+Array length \d+>$/.test(value)
-    );
+    return /…\(\d+ (more, \d+ total|chars)\)$/.test(value);
   }
-  return value != undefined && typeof value === "object" && Object.values(value).some(isCompacted);
+  return value != undefined && typeof value === "object" && Object.values(value).some(isCutItem);
+}
+
+function isCutItem(value: unknown): boolean {
+  return (
+    (typeof value === "string" && (value === "…" || /^<\w+Array length \d+>$/.test(value))) ||
+    isCompacted(value)
+  );
 }
 
 /** Cut a result that's too long, with `hint` saying how this tool gets the rest. */
