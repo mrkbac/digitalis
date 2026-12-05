@@ -26,6 +26,16 @@ function latestTimeAtOrBefore(frame: CoordinateFrame, time: bigint): bigint | un
     : undefined;
 }
 describe("TransformTree", () => {
+  it("applies a pose in the render frame without a path to the fixed frame", () => {
+    const tfTree = new TransformTree();
+    tfTree.addTransform("base_link", "odom", 0n, tf);
+    tfTree.addTransform("map", "world", 0n, tf); // fixed frame, not connected to base_link
+    const pose = { position: { x: 1, y: 2, z: 3 }, orientation: { x: 0, y: 0, z: 0, w: 1 } };
+    const out = { position: { x: 0, y: 0, z: 0 }, orientation: { x: 0, y: 0, z: 0, w: 1 } };
+    expect(tfTree.apply(out, pose, "base_link", "map", "base_link", 5n, 5n)).toEqual(pose);
+    // Different times still go through the fixed frame
+    expect(tfTree.apply(out, pose, "base_link", "map", "base_link", 5n, 4n)).toBeUndefined();
+  });
   it("updates tree when adding a transform that would not create a cycle", () => {
     const tfTree = new TransformTree();
     tfTree.addTransform("b", "a", 0n, tf);
