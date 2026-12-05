@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import {
+  addUsage,
   answeredOnly,
   latestImageOnly,
   AuthError,
@@ -8,6 +9,7 @@ import {
   getSpendable,
   runOpenRouter,
   ToolCall,
+  Usage,
 } from "./openrouter";
 import { AgentTool } from "./tools";
 
@@ -293,6 +295,69 @@ describe("caching", () => {
     expect(bodies[0]).toMatchObject({ session_id: "chat-1", cache_control: { type: "ephemeral" } });
     expect(bodies[1]).toMatchObject({ session_id: "chat-1" });
     expect(bodies[1]!.cache_control).toBeUndefined();
+  });
+});
+
+describe("usage", () => {
+  it("reports what each request used, and sums them per answer", async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const responses = [
+      {
+        choices: [
+          {
+            message: {
+              role: "assistant",
+              content: null,
+              tool_calls: [
+                { id: "a", type: "function", function: { name: "echo", arguments: "{}" } },
+              ],
+            },
+          },
+        ],
+        usage: {
+          prompt_tokens: 1000,
+          completion_tokens: 50,
+          cost: 0.002,
+          prompt_tokens_details: { cached_tokens: 0 },
+        },
+      },
+      {
+        choices: [{ message: { role: "assistant", content: "done" } }],
+        usage: {
+          prompt_tokens: 1100,
+          completion_tokens: 20,
+          cost: 0.0005,
+          prompt_tokens_details: { cached_tokens: 1000 },
+        },
+      },
+    ];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+      bodies.push(JSON.parse(init?.body as string) as Record<string, unknown>);
+      return new Response(JSON.stringify(responses.shift()));
+    });
+    let total: Usage | undefined;
+    await runOpenRouter({
+      apiKey: "test",
+      model: "openai/gpt-6",
+      vision: false,
+      zdrOnly: false,
+      tools: [echo],
+      history: [{ role: "user", content: "hi" }],
+      signal: new AbortController().signal,
+      onHistory: () => {},
+      onUsage: (used) => {
+        total = addUsage(total, used);
+      },
+    });
+    expect(bodies[0]).toMatchObject({ usage: { include: true } });
+    expect(total).toEqual({ tokens: 2170, cachedTokens: 1000, cost: 0.0025 });
+  });
+
+  it("has no cost when the server reports none", () => {
+    expect(addUsage(undefined, { tokens: 5, cachedTokens: 0 })).toEqual({
+      tokens: 5,
+      cachedTokens: 0,
+    });
   });
 });
 
