@@ -103,7 +103,7 @@ import {
 } from "../../settingsNodes/imageMode";
 import { topicIsConvertibleToSchema } from "../../topicIsConvertibleToSchema";
 import { ICameraHandler } from "../ICameraHandler";
-import { getTopicMatchPrefix, sortPrefixMatchesToFront } from "../Images/topicPrefixMatching";
+import { nextCalibrationTopic, sortPrefixMatchesToFront } from "../Images/topicPrefixMatching";
 
 const log = Logger.getLogger(__filename);
 
@@ -430,43 +430,43 @@ export class ImageMode
     this.hud.displayIfTrue(imageTopic == undefined, NO_IMAGE_TOPICS_HUD_ITEM);
 
     if (imageTopic) {
-      this.setImageTopic(imageTopic);
+      this.setImageTopic(imageTopic, this.getImageModeSettings());
     }
   };
 
-  /** Sets specified image topic on the config and updates calibration topic if a match is found.
-   *  Does not check that image topic is different
+  /** Sets specified image topic on the config and picks its calibration topic (see
+   *  `nextCalibrationTopic`) given the config before the change. Does not check that image topic is
+   *  different.
    **/
-  protected setImageTopic(imageTopic: Topic): void {
-    const matchingCalibrationTopic = this.#getMatchingCalibrationTopic(imageTopic.name);
+  protected setImageTopic(
+    imageTopic: Topic,
+    prev: Pick<ImageModeConfig, "imageTopic" | "calibrationTopic">,
+  ): void {
+    const calibrationTopic = nextCalibrationTopic({
+      imageTopic: imageTopic.name,
+      prevImageTopic: prev.imageTopic,
+      prevCalibrationTopic: prev.calibrationTopic,
+      calibrationTopics: filterMap(this.renderer.topics ?? [], (topic) =>
+        topicIsConvertibleToSchema(topic, ALL_SUPPORTED_CALIBRATION_SCHEMAS)
+          ? topic.name
+          : undefined,
+      ),
+    });
     // don't want renderables shared across topics to ensure clean state for new topic
     this.#removeImageRenderable();
 
     this.renderer.updateConfig((draft) => {
       draft.imageMode.imageTopic = imageTopic.name;
-      if (matchingCalibrationTopic != undefined) {
-        if (draft.imageMode.calibrationTopic !== matchingCalibrationTopic.name) {
-          this.#clearCameraModel();
-        }
-        draft.imageMode.calibrationTopic = matchingCalibrationTopic.name;
+      if (draft.imageMode.calibrationTopic !== calibrationTopic) {
+        this.#clearCameraModel();
       }
+      draft.imageMode.calibrationTopic = calibrationTopic;
     });
-    if (matchingCalibrationTopic) {
+    if (calibrationTopic != undefined) {
       this.renderer.disableImageOnlySubscriptionMode();
+    } else {
+      this.renderer.enableImageOnlySubscriptionMode();
     }
-  }
-
-  /** Choose a calibration topic that best matches the given `imageTopic`. */
-  #getMatchingCalibrationTopic(imageTopic: string): Topic | undefined {
-    const prefix = getTopicMatchPrefix(imageTopic);
-    if (prefix == undefined) {
-      return undefined;
-    }
-    return this.renderer.topics?.find(
-      (topic) =>
-        topicIsConvertibleToSchema(topic, ALL_SUPPORTED_CALIBRATION_SCHEMAS) &&
-        topic.name.startsWith(prefix),
-    );
   }
 
   public override settingsNodes(): SettingsTreeEntry[] {
@@ -695,7 +695,7 @@ export class ImageMode
     if (imageTopicChanged && config.imageTopic != undefined) {
       const imageTopic = this.renderer.topics?.find((topic) => topic.name === config.imageTopic);
       if (imageTopic) {
-        this.setImageTopic(imageTopic);
+        this.setImageTopic(imageTopic, prevImageModeConfig);
       }
     }
 

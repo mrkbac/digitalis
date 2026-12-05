@@ -5,7 +5,12 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { getTopicMatchPrefix, sortPrefixMatchesToFront } from "./topicPrefixMatching";
+import {
+  findCalibrationTopic,
+  getTopicMatchPrefix,
+  nextCalibrationTopic,
+  sortPrefixMatchesToFront,
+} from "./topicPrefixMatching";
 
 describe("getTopicMatchPrefix", () => {
   it("returns up until the last / if topic follows ROS naming conventions", () => {
@@ -30,5 +35,55 @@ describe("sortPrefixMatchesToFront", () => {
       { topic: "/a/annotations2" },
       { topic: "/b/annotations" },
     ]);
+  });
+});
+
+describe("findCalibrationTopic", () => {
+  const calibrations = ["/camera_info", "/cam/rear/camera_info", "/cam/front/camera_info"];
+
+  it("matches a calibration in a namespace containing the image topic", () => {
+    expect(findCalibrationTopic("/cam/front/image_raw/compressed", calibrations)).toBe(
+      "/cam/front/camera_info",
+    );
+    expect(findCalibrationTopic("/cam/front/image_raw", calibrations)).toBe(
+      "/cam/front/camera_info",
+    );
+  });
+
+  it("prefers the deepest namespace and ignores root-level and sibling calibrations", () => {
+    expect(findCalibrationTopic("/cam/front/image", ["/cam/camera_info", ...calibrations])).toBe(
+      "/cam/front/camera_info",
+    );
+    expect(findCalibrationTopic("/cam/side/image", calibrations)).toBeUndefined();
+  });
+});
+
+describe("nextCalibrationTopic", () => {
+  const calibrationTopics = ["/cam/front/camera_info", "/cam/rear/camera_info"];
+  const next = (
+    prevImageTopic?: string,
+    prevCalibrationTopic?: string,
+    imageTopic = "/cam/rear/image",
+  ) =>
+    nextCalibrationTopic({ imageTopic, prevImageTopic, prevCalibrationTopic, calibrationTopics });
+
+  it("picks the matching calibration for the first image topic", () => {
+    expect(next(undefined, undefined)).toBe("/cam/rear/camera_info");
+  });
+
+  it("keeps no calibration when the user chose none", () => {
+    expect(next("/cam/front/image", undefined)).toBeUndefined();
+  });
+
+  it("follows the camera when the calibration was paired with the previous image", () => {
+    expect(next("/cam/front/image", "/cam/front/camera_info")).toBe("/cam/rear/camera_info");
+    expect(next("/cam/front/image", "/cam/front/camera_info", "/other/image")).toBeUndefined();
+  });
+
+  it("keeps a hand-picked calibration unless the new image has its own", () => {
+    expect(next("/x/image", "/cam/front/camera_info", "/other/image")).toBe(
+      "/cam/front/camera_info",
+    );
+    expect(next("/x/image", "/cam/front/camera_info")).toBe("/cam/rear/camera_info");
   });
 });
