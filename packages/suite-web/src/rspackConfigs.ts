@@ -211,9 +211,12 @@ export const mainConfig =
               swDest: path.join(params.outputPath, "sw.js"),
               // serve the precached app shell for any navigation (deep links, file_handlers launches)
               navigateFallback: "index.html",
-              // a static page of its own, opened in a popup by the agent sidebar's login. Cloudflare
-              // Pages redirects it to the name without ".html", so match both.
-              navigateFallbackDenylist: [/\/openrouter-callback(\.html)?(\?|$)/],
+              // static pages of their own: the agent sidebar's login popup and the proxy extension's
+              // privacy policy. Cloudflare Pages redirects them to the name without ".html", so match both.
+              navigateFallbackDenylist: [
+                /\/openrouter-callback(\.html)?(\?|$)/,
+                /\/chrome-extension-privacy(\.html)?(\?|$)/,
+              ],
               // their fetch listeners run before workbox's (see SW_IMPORT_SCRIPTS)
               importScripts: SW_IMPORT_SCRIPTS,
               cleanupOutdatedCaches: true,

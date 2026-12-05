@@ -2,7 +2,7 @@
 
 Chrome blocks an `https://` page from opening a `ws://` socket or fetching an
 `http://` URL on anything but loopback (mixed content). This extension lets
-Digitalis connect to plain `ws://` Foxglove WebSocket servers, and open `http://`
+Digitalis connect to plain `ws://` WebSocket servers, and open `http://`
 catalogs, recordings, layouts and thumbnails, without the "Not Secure" badge.
 
 ```
@@ -10,7 +10,7 @@ page ──MessagePort──▶ content.js ──runtime port (JSON)──▶ ba
 ```
 
 The app uses it automatically when the page is `https:` and the URL is a
-non-loopback `ws://` (`ExtensionProxySocket.ts` in the Foxglove WebSocket player)
+non-loopback `ws://` (`ExtensionProxySocket.ts` in the WebSocket player)
 or `http://` (`util/httpProxy.ts`). `wss://`, `https://` and loopback connect
 directly. Data source workers can't reach the content script, so the main thread
 passes each one a channel port to it.
@@ -29,6 +29,20 @@ headers (`Access-Control-Allow-Origin`, and `Access-Control-Expose-Headers` for
 2. **Load unpacked** → pick this `chrome-extension/` folder.
 3. Reload the extension if previously installed, then reload the Digitalis tab.
 4. Remove the "Insecure content → Allow" site setting if you set it earlier.
+
+## Publish to the Chrome Web Store
+
+Bump `version` in `manifest.json`, then build the upload zip (store images stay out of it):
+
+```bash
+cd chrome-extension && rm -f ../digitalis-proxy.zip && zip -r ../digitalis-proxy.zip manifest.json background.js content.js icons -x icons/icon.svg
+```
+
+Listing assets are in `store/` (440×280 promo tile, 1280×800 screenshot; the `.svg` files are
+their sources, render with `rsvg-convert`). Privacy policy URL:
+`https://digitalis.marko.im/chrome-extension-privacy.html`. Privacy tab: single purpose
+"relays ws:// and http:// connections for the Digitalis web app"; no permissions to justify; no
+remote code; data use "website content", not collected or sent to the developer.
 
 ## Scope
 
