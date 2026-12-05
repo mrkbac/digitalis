@@ -685,14 +685,20 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
     let shouldUpdate = false;
 
     // Apply any available data source args
-    const { ds, dsParams, urls, canSelect } = unappliedSourceArgs;
-    // False once the launch is moot (e.g. the user opened another source): nothing applies.
-    let selected = true;
+    const { ds, dsParams, urls, layoutUrl, canSelect } = unappliedSourceArgs;
+    const applyLayout = () => {
+      if (layoutUrl) {
+        fetchLayoutFromUrl(layoutUrl).catch((error: unknown) => {
+          log.error("Failed to fetch layout from URL", error);
+        });
+      }
+    };
     if (ds) {
       log.debug("Initialising source from url", unappliedSourceArgs);
-      const open = ({ installed }: { installed: boolean }): boolean => {
+      const open = ({ installed }: { installed: boolean }) => {
+        // False once the launch is moot (e.g. the user opened another source): nothing applies.
         if (canSelect?.() === false) {
-          return false;
+          return;
         }
         selectSource(ds, {
           type: "connection",
@@ -702,22 +708,25 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
           ...(installed && { keepLayout: true }),
         });
         selectEvent(dsParams?.eventId);
-        return true;
+        // A guarded launch's layout comes only with its source.
+        if (canSelect) {
+          applyLayout();
+        }
       };
       const layoutInstall = sharedLayoutInstall.current;
       sharedLayoutInstall.current = undefined;
       if (layoutInstall) {
         void layoutInstall.then(open);
       } else {
-        selected = open({ installed: false });
+        open({ installed: false });
       }
       shouldUpdate = true;
     }
     // Apply any available layout URL
-    if (unappliedSourceArgs.layoutUrl && selected) {
-      fetchLayoutFromUrl(unappliedSourceArgs.layoutUrl).catch((error: unknown) => {
-        log.error("Failed to fetch layout from URL", error);
-      });
+    if (layoutUrl) {
+      if (!ds || !canSelect) {
+        applyLayout();
+      }
       shouldUpdate = true;
     }
     if (shouldUpdate) {

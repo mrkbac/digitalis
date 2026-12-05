@@ -24,6 +24,7 @@ import { useHandleFiles } from "@digitalis/suite-base/hooks/useHandleFiles";
 import { useLayoutTransfer } from "@digitalis/suite-base/hooks/useLayoutTransfer";
 import { rememberPlaybackForReload } from "@digitalis/suite-base/hooks/useServiceWorkerUpdate";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
+import { useAppLaunch } from "@digitalis/suite-base/util/appLaunch";
 import { parseAppURLState } from "@digitalis/suite-base/util/appURLState";
 import { encodeSharedLayout } from "@digitalis/suite-base/util/shareLink";
 
@@ -670,6 +671,32 @@ describe("Workspace - fetchLayoutFromUrl", () => {
     expect(mockEnqueueSnackbar).not.toHaveBeenCalled();
     view.unmount();
     delete window.launchQueue;
+  });
+
+  it.each([
+    { allowed: false, applied: "neither" },
+    { allowed: true, applied: "both" },
+  ])("applies $applied of a guarded launch's source and layout", async ({ allowed }) => {
+    const selectSource = vi.fn();
+    (usePlayerSelection as Mock).mockReturnValue({ availableSources: [], selectSource });
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, text: async () => "{}" });
+    const view = render(<Workspace />);
+    (parseAppURLState as Mock).mockReturnValue({
+      ds: "remote-file",
+      dsParams: { url: "https://example.com/example.mcap" },
+      layoutUrl: "https://example.com/layout.json",
+    });
+    act(() => {
+      useAppLaunch.setState({
+        url: new URL("http://localhost/?launch=1"),
+        canSelect: () => allowed,
+      });
+    });
+    await act(async () => {});
+    expect(selectSource).toHaveBeenCalledTimes(allowed ? 1 : 0);
+    expect(global.fetch).toHaveBeenCalledTimes(allowed ? 1 : 0);
+    view.unmount();
+    useAppLaunch.setState({ url: undefined, canSelect: undefined });
   });
 
   it("should fetch and install layout from valid https URL", async () => {
