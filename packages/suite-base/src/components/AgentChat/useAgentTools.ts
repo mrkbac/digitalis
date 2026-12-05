@@ -15,6 +15,7 @@ import { useWorkspaceActions } from "@lichtblick/suite-base/context/Workspace/us
 
 import { createHealthTool } from "./healthTool";
 import { createLayoutTools } from "./layoutTools";
+import { createTfTools } from "./tfTool";
 import { AgentTool, createAgentTools } from "./tools";
 
 /** Every tool the agent has, for the in-app chat and for browser agents (WebMCP). */
@@ -34,6 +35,7 @@ export function useAgentTools({ vision }: { vision: boolean }): AgentTool[] {
     () => [
       ...createAgentTools(getPipeline),
       createHealthTool(getPipeline),
+      ...createTfTools(getPipeline, layoutActions),
       ...createLayoutTools({
         actions: layoutActions,
         panelCatalog,
