@@ -2154,6 +2154,43 @@ describe("3D Renderer", () => {
       z: 0,
     });
   });
+  it("uses the configured fixed frame when it is in the display frame's tree", () => {
+    const renderer = new Renderer({
+      ...defaultRendererProps,
+      canvas,
+      config: {
+        ...defaultRendererConfig,
+        followTf: "base_link",
+        fixedFrame: "odom",
+        scene: { transforms: { enablePreloading: false } },
+      },
+    });
+    renderer.setCurrentTime(1n);
+    renderer.addMessageEvent(createTFMessageEvent("map", "odom", 1n, [1n]));
+    renderer.addMessageEvent(createTFMessageEvent("odom", "base_link", 1n, [1n]));
+    renderer.addMessageEvent(createTFMessageEvent("other_root", "other", 1n, [1n]));
+    renderer.animationFrame();
+    expect(renderer.fixedFrameId).toEqual("odom");
+    expect(renderer.settings.errors.errors.errorAtPath(["general", "fixedFrame"])).toBeUndefined();
+
+    // A frame in another tree falls back to the root frame and reports why
+    renderer.updateConfig((draft) => {
+      draft.fixedFrame = "other";
+    });
+    renderer.animationFrame();
+    expect(renderer.fixedFrameId).toEqual("map");
+    expect(renderer.settings.errors.errors.errorAtPath(["general", "fixedFrame"])).toContain(
+      "other",
+    );
+
+    // Unset uses the root frame again
+    renderer.updateConfig((draft) => {
+      draft.fixedFrame = undefined;
+    });
+    renderer.animationFrame();
+    expect(renderer.fixedFrameId).toEqual("map");
+    expect(renderer.settings.errors.errors.errorAtPath(["general", "fixedFrame"])).toBeUndefined();
+  });
   it("in fixed follow mode: ensures that the unfollowPoseSnapshot updates when there is a new fixedFrame", () => {
     const renderer = new Renderer({
       ...defaultRendererProps,

@@ -40,9 +40,13 @@ type SelectOption = { label: string; value: string | undefined };
 // ---- Frame and view ----
 
 export function frameSettingsNode(
-  config: Pick<RendererConfig, "followTf" | "followMode"> & { syncTimestamps?: boolean },
+  config: Pick<RendererConfig, "followTf" | "followMode" | "fixedFrame"> & {
+    syncTimestamps?: boolean;
+  },
   frameOptions: SelectOption[],
   followTfError: string | undefined,
+  fixedFrameOptions: SelectOption[] = [],
+  fixedFrameError?: string,
 ): DocumentedNode {
   return {
     label: t("threeDee:frame"),
@@ -54,6 +58,14 @@ export function frameSettingsNode(
         options: frameOptions,
         value: config.followTf,
         error: followTfError,
+      },
+      fixedFrame: {
+        label: t("threeDee:fixedFrame"),
+        help: t("threeDee:fixedFrameHelp"),
+        input: "select",
+        options: fixedFrameOptions,
+        value: config.fixedFrame,
+        error: fixedFrameError,
       },
       followMode: {
         label: t("threeDee:followMode"),
