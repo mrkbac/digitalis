@@ -150,6 +150,8 @@ describe("LiveRecorder", () => {
     await flush(); // handed to the worker, which is still writing it
     recorder.record(channel, { sec: 2, nsec: 0 }, new Uint8Array(100 * MIB)); // skipped
     recorder.record(channel, { sec: 3, nsec: 0 }, new Uint8Array(1)); // skipped
+    // A new channel's first message is kept: a latched topic sends it only once.
+    recorder.record({ ...channel, topic: "/latched" }, { sec: 3, nsec: 0 }, new Uint8Array(1));
     expect(onBehind).toHaveBeenCalledTimes(1);
     finishAppend();
     await flush();
@@ -158,6 +160,14 @@ describe("LiveRecorder", () => {
     await recorder.stop();
 
     expect(onError).not.toHaveBeenCalled();
-    expect(calls).toEqual(["start file", "channel 0", "append 1", "append 1", "stop"]);
+    expect(calls).toEqual([
+      "start file",
+      "channel 0",
+      "append 1",
+      "channel 1",
+      "append 1",
+      "append 1",
+      "stop",
+    ]);
   });
 });
