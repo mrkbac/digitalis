@@ -40,14 +40,15 @@ import { PanelInfo } from "@digitalis/suite-base/context/PanelCatalogContext";
 import { AUDIO_SHORTCUTS } from "./Audio/shortcuts";
 import audioThumbnail from "./Audio/thumbnail.png";
 import { CALL_SERVICE_SHORTCUTS } from "./CallService/shortcuts";
+import callServiceThumbnail from "./CallService/thumbnail.png";
 import { CAMERA_GRID_SHORTCUTS } from "./CameraGrid/shortcuts";
 import cameraGridThumbnail from "./CameraGrid/thumbnail.png";
 import { SOURCE_INFO_SHORTCUTS } from "./DataSourceInfo/shortcuts";
 import dataSourceInfoThumbnail from "./DataSourceInfo/thumbnail.png";
-import diagnosticStatusThumbnail from "./DiagnosticStatus/assets/diagnostic-status.png";
 import { DIAGNOSTIC_STATUS_SHORTCUTS } from "./DiagnosticStatus/shortcuts";
-import diagnosticSummaryThumbnail from "./DiagnosticSummary/assets/diagnostic-summary.png";
+import diagnosticStatusThumbnail from "./DiagnosticStatus/thumbnail.png";
 import { DIAGNOSTIC_SUMMARY_SHORTCUTS } from "./DiagnosticSummary/shortcuts";
+import diagnosticSummaryThumbnail from "./DiagnosticSummary/thumbnail.png";
 import { GAUGE_SHORTCUTS } from "./Gauge/shortcuts";
 import gaugeThumbnail from "./Gauge/thumbnail.png";
 import imageThumbnail from "./Image/thumbnail.png";
@@ -63,6 +64,7 @@ import { PARAMETERS_SHORTCUTS } from "./Parameters/shortcuts";
 import parametersThumbnail from "./Parameters/thumbnail.png";
 import { PIE_CHART_SHORTCUTS } from "./PieChart/shortcuts";
 import pieChartThumbnail from "./PieChart/thumbnail.png";
+import playbackPerformanceThumbnail from "./PlaybackPerformance/thumbnail.png";
 import { PLOT_SHORTCUTS } from "./Plot/shortcuts";
 import plotThumbnail from "./Plot/thumbnail.png";
 import { PUBLISH_SHORTCUTS } from "./Publish/shortcuts";
@@ -85,6 +87,7 @@ import topicGraphThumbnail from "./TopicGraph/thumbnail.png";
 import { TOPIC_HEALTH_SHORTCUTS } from "./TopicHealth/shortcuts";
 import topicHealthThumbnail from "./TopicHealth/thumbnail.png";
 import { TRANSFORM_TREE_SHORTCUTS } from "./TransformTree/shortcuts";
+import transformTreeThumbnail from "./TransformTree/thumbnail.png";
 import { USER_SCRIPTS_SHORTCUTS } from "./UserScriptEditor/shortcuts";
 import userScriptEditorThumbnail from "./UserScriptEditor/thumbnail.png";
 import variableSliderThumbnail from "./VariableSlider/thumbnail.png";
@@ -271,7 +274,7 @@ export const getBuiltin: (t: TFunction<"panels">) => PanelInfo[] = (t) => [
     icon: PowerOutlinedIcon,
     keywords: ["rosservice", "srv"],
     description: t("callServiceDescription"),
-    thumbnail: publishThumbnail,
+    thumbnail: callServiceThumbnail,
     module: async () => await import("./CallService"),
     docs: async () => await import("./CallService/docs"),
     shortcuts: CALL_SERVICE_SHORTCUTS,
@@ -366,6 +369,7 @@ export const getBuiltin: (t: TFunction<"panels">) => PanelInfo[] = (t) => [
     icon: AccountTreeOutlinedIcon,
     keywords: ["tf", "tf_static", "frames", "transforms"],
     description: t("transformTreeDescription"),
+    thumbnail: transformTreeThumbnail,
     module: async () => await import("./TransformTree"),
     docs: async () => await import("./TransformTree/docs"),
     shortcuts: TRANSFORM_TREE_SHORTCUTS,
@@ -437,6 +441,7 @@ export const getBuiltin: (t: TFunction<"panels">) => PanelInfo[] = (t) => [
     type: "PlaybackPerformance",
     icon: SpeedOutlinedIcon,
     description: t("playbackPerformanceDescription"),
+    thumbnail: playbackPerformanceThumbnail,
     module: async () => await import("./PlaybackPerformance"),
     docs: async () => await import("./PlaybackPerformance/docs"),
   },
