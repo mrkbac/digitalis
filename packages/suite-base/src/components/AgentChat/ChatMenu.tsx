@@ -7,6 +7,7 @@ import DnsOutlinedIcon from "@mui/icons-material/DnsOutlined";
 import LogoutIcon from "@mui/icons-material/Logout";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import ReceiptLongOutlinedIcon from "@mui/icons-material/ReceiptLongOutlined";
+import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
 import {
   Divider,
   IconButton,
@@ -20,6 +21,7 @@ import { useSnackbar } from "notistack";
 import { ReactElement, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useWorkspaceActions } from "@lichtblick/suite-base/context/Workspace/useWorkspaceActions";
 import clipboard from "@lichtblick/suite-base/util/clipboard";
 
 import { ChatMessage } from "./openrouter";
@@ -65,6 +67,7 @@ export function ChatMenu({
 }): ReactElement {
   const { t } = useTranslation("agentChat");
   const { enqueueSnackbar } = useSnackbar();
+  const { dialogActions } = useWorkspaceActions();
   const [anchor, setAnchor] = useState<HTMLElement | undefined>();
   const close = () => {
     setAnchor(undefined);
@@ -176,6 +179,17 @@ export function ChatMenu({
             <ListItemText>{t("addServerTitle")}</ListItemText>
           </MenuItem>
         </Tooltip>
+        <MenuItem
+          onClick={() => {
+            close();
+            dialogActions.preferences.open("agent");
+          }}
+        >
+          <ListItemIcon>
+            <SettingsOutlinedIcon fontSize="small" />
+          </ListItemIcon>
+          <ListItemText>{t("agentSettings")}</ListItemText>
+        </MenuItem>
         {onLogout && <Divider />}
         {onLogout && (
           <MenuItem

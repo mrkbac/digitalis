@@ -309,7 +309,7 @@ type RunArgs = Target & {
   tools: AgentTool[];
   /** The conversation so far, ending with the user's new message */
   history: ChatMessage[];
-  /** The user's own instructions, sent after the fixed prompt so that one stays cacheable */
+  /** The user's own instructions, added after the fixed prompt so its start stays cacheable */
   instructions?: string;
   signal: AbortSignal;
   onHistory: (history: ChatMessage[]) => void;
@@ -362,10 +362,13 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
           usage: { include: true },
         }),
         messages: [
-          { role: "system", content: SYSTEM_PROMPT },
-          ...(args.instructions
-            ? [{ role: "system", content: `The user's instructions:\n${args.instructions}` }]
-            : []),
+          // One system message: some local servers' chat templates allow no second one.
+          {
+            role: "system",
+            content: args.instructions
+              ? `${SYSTEM_PROMPT}\n\nThe user's instructions:\n${args.instructions}`
+              : SYSTEM_PROMPT,
+          },
           ...latestImageOnly(answeredOnly(history), { vision: args.vision }),
         ],
         tools: toolParams,

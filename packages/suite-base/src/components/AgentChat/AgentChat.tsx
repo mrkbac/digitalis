@@ -36,12 +36,12 @@ import { useAppConfigurationValue } from "@lichtblick/suite-base/hooks/useAppCon
 import { HISTORY_LIMIT } from "@lichtblick/suite-base/providers/CurrentLayoutProvider/layoutHistory";
 import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
 
-import { InstructionsIndicator, NOTIFY_SETTING, useAgentInstructions } from "./AgentSettings";
+import { InstructionsIndicator, useAgentInstructions } from "./AgentSettings";
 import { ApprovalCard, useApprovedTools } from "./Approval";
 import { ChatHistory, useMarkdownComponents } from "./ChatHistory";
 import { ChatMenu } from "./ChatMenu";
 import { Composer } from "./Composer";
-import { EndpointForm } from "./EndpointForm";
+import { EndpointEditor } from "./EndpointEditor";
 import { LoginForm } from "./LoginForm";
 import { ModelPicker } from "./ModelPicker";
 import { SavedChats } from "./SavedChats";
@@ -49,37 +49,23 @@ import { answerFinished, useAgentStatus } from "./agentStatus";
 import { chatTitle, saveChat, SavedChat } from "./chatStore";
 import { debugInfo } from "./debugInfo";
 import { Endpoint, isLocalEndpoint, parseEndpoints } from "./endpoints";
-import { defaultModel, listToolModels, ModelInfo } from "./models";
-import { addUsage, AuthError, ChatMessage, getSpendable, runOpenRouter, Usage } from "./openrouter";
+import { addUsage, AuthError, ChatMessage, runOpenRouter, Usage } from "./openrouter";
+import {
+  ENDPOINT_SETTING,
+  ENDPOINTS_SETTING,
+  KEY_SETTING,
+  NOTIFY_SETTING,
+  parsePrompts,
+  PROMPTS_SETTING,
+  ZDR_SETTING,
+} from "./settingKeys";
+import { useAgentModel } from "./useAgentModel";
 import { useAgentTools } from "./useAgentTools";
 
 const log = Logger.getLogger(__filename);
 
 const selectPlayerId = (ctx: MessagePipelineContext) => ctx.playerState.playerId;
 const selectSourceName = (ctx: MessagePipelineContext) => ctx.playerState.name;
-
-const MODEL_SETTING = "agent.model";
-const ZDR_SETTING = "agent.zeroDataRetentionOnly";
-/** The user's OpenRouter key, kept so a reload stays logged in; logging out deletes it. */
-const KEY_SETTING = "agent.openRouterKey";
-/** The user's own servers as JSON, their keys included, kept like the OpenRouter key */
-const ENDPOINTS_SETTING = "agent.endpoints";
-/** The id of the server in use; unset means OpenRouter */
-const ENDPOINT_SETTING = "agent.endpoint";
-/** Questions the user saved, as a JSON list of strings, offered in every new chat */
-const PROMPTS_SETTING = "agent.prompts";
-
-/** The saved questions; anything else in the setting is dropped. */
-function parsePrompts(json: string | undefined): string[] {
-  try {
-    const parsed = JSON.parse(json ?? "[]") as unknown;
-    return Array.isArray(parsed)
-      ? parsed.filter((prompt): prompt is string => typeof prompt === "string")
-      : [];
-  } catch {
-    return [];
-  }
-}
 
 const useStyles = makeStyles()((theme) => ({
   root: { height: "100%", minHeight: 0 },
@@ -106,7 +92,7 @@ export default function AgentChat(): ReactElement {
   const { t } = useTranslation("agentChat");
   const { classes } = useStyles();
   const [apiKey, setApiKey] = useAppConfigurationValue<string>(KEY_SETTING);
-  const [endpointsJson, setEndpointsJson] = useAppConfigurationValue<string>(ENDPOINTS_SETTING);
+  const [endpointsJson] = useAppConfigurationValue<string>(ENDPOINTS_SETTING);
   const endpoints = useMemo(() => parseEndpoints(endpointsJson), [endpointsJson]);
   const [promptsJson, setPromptsJson] = useAppConfigurationValue<string>(PROMPTS_SETTING);
   const prompts = useMemo(() => parsePrompts(promptsJson), [promptsJson]);
@@ -128,19 +114,8 @@ export default function AgentChat(): ReactElement {
   /** The server form, open on a server or on a new one ("new") */
   const [editing, setEditing] = useState<Endpoint | "new" | undefined>();
   const [logoutReason, setLogoutReason] = useState<string | undefined>();
-  const [savedModel, setSavedModel] = useAppConfigurationValue<string>(MODEL_SETTING);
-  const [allModels, setModels] = useState<ModelInfo[]>([]);
-  const models = useMemo(
-    () => (zdrOnly ? allModels.filter((m) => m.zdr) : allModels),
-    [allModels, zdrOnly],
-  );
-  /** US$ left for paid models; undefined until known (or when OpenRouter doesn't say) */
-  const [credit, setCredit] = useState<number | undefined>();
-  const canPay = credit == undefined || credit > 0;
-  // A saved paid model without credits would fail on the first question: start on a free one.
-  const model =
-    models.find((candidate) => candidate.id === savedModel && (candidate.free || canPay)) ??
-    defaultModel(models);
+  const { allModels, model, setModel, credit, checkCredit, modelsError, reloadModels } =
+    useAgentModel();
   const vision = endpoint ? endpoint.vision : (model?.vision ?? false);
   const layoutActions = useCurrentLayoutActions();
   const allTools = useAgentTools({ vision });
@@ -225,40 +200,8 @@ export default function AgentChat(): ReactElement {
     }
   }, [focusRequest]);
 
-  const [modelLoads, setModelLoads] = useState(0);
-  /** Why OpenRouter's model list didn't load; no matter while the user's own server is in use */
-  const [modelsError, setModelsError] = useState<string | undefined>();
-  useEffect(() => {
-    listToolModels()
-      .then((loaded) => {
-        setModels(loaded);
-        setModelsError(undefined);
-      })
-      .catch((err: unknown) => {
-        setModelsError(err instanceof Error ? err.message : String(err));
-      });
-  }, [modelLoads]);
+  // OpenRouter's model list error is no matter while the user's own server is in use.
   const shownError = error ?? (endpoint == undefined ? modelsError : undefined);
-
-  const [creditChecks, setCreditChecks] = useState(0);
-  useEffect(() => {
-    if (apiKey == undefined) {
-      setCredit(undefined);
-      return;
-    }
-    let current = true;
-    getSpendable(apiKey)
-      .then((amount) => {
-        if (current) {
-          setCredit(amount);
-        }
-      })
-      // Not knowing the balance blocks nothing: a paid question then fails with its own message.
-      .catch(() => {});
-    return () => {
-      current = false;
-    };
-  }, [apiKey, creditChecks]);
 
   // A chat is about one data source: its times and findings mean nothing for the next one.
   const playerId = useMessagePipeline(selectPlayerId);
@@ -394,12 +337,13 @@ export default function AgentChat(): ReactElement {
       } finally {
         setAbort(undefined);
         if (endpoint == undefined && model?.free === false) {
-          setCreditChecks((count) => count + 1);
+          checkCredit();
         }
       }
     },
     [
       apiKey,
+      checkCredit,
       chatId,
       endpoint,
       history,
@@ -427,35 +371,12 @@ export default function AgentChat(): ReactElement {
     void setEndpointId(picked.id);
   };
   if (editing != undefined) {
-    const current = editing === "new" ? undefined : editing;
     return (
-      <EndpointForm
-        initial={current}
-        zdrOnly={zdrOnly}
-        onCancel={() => {
+      <EndpointEditor
+        editing={editing}
+        onClose={() => {
           setEditing(undefined);
         }}
-        onSave={(saved) => {
-          void setEndpointsJson(
-            JSON.stringify(
-              current
-                ? endpoints.map((e) => (e.id === saved.id ? saved : e))
-                : [...endpoints, saved],
-            ),
-          );
-          pickEndpoint(saved);
-          setEditing(undefined);
-        }}
-        onDelete={
-          current &&
-          (() => {
-            void setEndpointsJson(JSON.stringify(endpoints.filter((e) => e.id !== current.id)));
-            if (endpointId === current.id) {
-              void setEndpointId(undefined);
-            }
-            setEditing(undefined);
-          })
-        }
       />
     );
   }
@@ -495,7 +416,7 @@ export default function AgentChat(): ReactElement {
             value={model}
             credit={credit}
             onChange={(picked) => {
-              void setSavedModel(picked.id);
+              setModel(picked.id);
               void setEndpointId(undefined);
             }}
             endpoints={usableEndpoints}
@@ -654,7 +575,7 @@ export default function AgentChat(): ReactElement {
                     color="inherit"
                     size="small"
                     onClick={() => {
-                      setModelLoads((count) => count + 1);
+                      reloadModels();
                     }}
                   >
                     {t("retry")}
