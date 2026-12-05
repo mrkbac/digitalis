@@ -24,6 +24,7 @@ export const agentChat = {
     "Free: 50 requests a day (1000 after buying $10 of credits). Providers may log prompts.",
   needsCredits: "Needs OpenRouter credits.",
   addCredits: "Add credits",
+  credits: "Credits",
   creditLeft: "${{amount}} left",
   creditTooltip: "OpenRouter credits left for paid models",
   priceTooltip: "US$ per million tokens, input / output. Billed to your OpenRouter credits.",
@@ -139,6 +140,9 @@ export const agentChat = {
   serverModelsLoaded_one: "Connected: the server offers {{count}} model",
   serverModelsLoaded_other: "Connected: the server offers {{count}} models",
   serverVision: "The model sees images, so the agent can look at panel screenshots",
+  serverMaxTokens: "Max answer tokens",
+  serverMaxTokensHelp:
+    "Most tokens one answer may use, thinking included. Empty means {{default}}. Lower it if the server's context is smaller.",
   serverPrivacy:
     "Requests go straight from this browser to the server. The key is kept in this browser until you remove the server.",
   save: "Save",
