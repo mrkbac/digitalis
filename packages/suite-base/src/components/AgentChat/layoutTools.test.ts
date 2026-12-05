@@ -203,8 +203,9 @@ describe("layout tools", () => {
       [
         "Settings of Plot (Plot!a):",
         '["general"] General',
-        '["general","showLegend"] General › Show legend = true: Legend',
+        '["general","showLegend"] General › Show legend = true (true or false): Legend',
         '["general","axis"] General › Axis (hidden)',
+        '["general","axis","visible"] shown = false (true or false)',
       ].join("\n"),
     );
     await expect(
@@ -219,5 +220,170 @@ describe("layout tools", () => {
       ["Plot!a", ["general", "showLegend"]],
       ["Plot!a", ["general", "axis"]],
     ]);
+  });
+});
+
+/**
+ * A stand-in 3D-like panel: its settings tree is drawn from its config, its handler changes the
+ * config, and it reads only grid layers in its own format, like a real panel ignoring the rest.
+ */
+function fakePanel() {
+  type Layer = { layerId: string; size: number; position: [number, number, number] };
+  const layout: LayoutData = {
+    configById: { "3D!c": { distance: 20, layers: {} } },
+    layout: { panels: ["3D!c"] },
+    globalVariables: {},
+    playbackConfig: { speed: 1 },
+  };
+  const config = () =>
+    layout.configById["3D!c"]! as { distance: number; layers: Record<string, Layer> };
+  const save = (change: Record<string, unknown>) => {
+    layout.configById["3D!c"] = { ...config(), ...change };
+    tree = draw();
+  };
+  const draw = (): SettingsTree => ({
+    actionHandler: (action) => {
+      if (action.action === "perform-node-action" && action.payload.id === "add-grid") {
+        save({
+          layers: { ...config().layers, g1: { layerId: "grid", size: 10, position: [0, 0, 0] } },
+        });
+      } else if (action.action === "update") {
+        const [, key, field] = action.payload.path;
+        if (key === "distance") {
+          save({ distance: action.payload.value });
+        } else if (key != undefined && field != undefined) {
+          const layer = config().layers[key]!;
+          save({
+            layers: { ...config().layers, [key]: { ...layer, [field]: action.payload.value } },
+          });
+        }
+      }
+    },
+    nodes: {
+      view: {
+        label: "View",
+        fields: {
+          distance: { label: "Distance", input: "number", min: 0, value: config().distance },
+        },
+      },
+      layers: {
+        label: "Custom layers",
+        actions: [{ type: "action", id: "add-grid", label: "Add grid" }],
+        children: Object.fromEntries(
+          Object.entries(config().layers)
+            .filter(([, layer]) => layer.layerId === "grid")
+            .map(([key, layer]) => [
+              key,
+              {
+                label: "Grid",
+                fields: {
+                  size: { label: "Size", input: "number" as const, min: 0, value: layer.size },
+                  position: { label: "Position", input: "vec3" as const, value: layer.position },
+                },
+              },
+            ]),
+        ),
+      },
+    },
+  });
+  let tree = draw();
+  const actions = {
+    getCurrentLayoutState: () => ({ selectedLayout: { id: "l", data: layout } }),
+    savePanelConfigs: vi.fn(({ configs }: { configs: { config: Record<string, unknown> }[] }) => {
+      save(configs[0]!.config);
+    }),
+  } as unknown as CurrentLayoutActions;
+  const tools = createLayoutTools({
+    actions,
+    panelCatalog: {
+      getPanels: () => [],
+      getPanelByType: (type) => ({
+        type,
+        title: type,
+        module: async () => ({ default: { defaultConfig: { distance: 20, layers: {} } } }) as never,
+      }),
+    },
+    getPipeline: () => ({ sortedTopics: [] }) as unknown as MessagePipelineContext,
+    getScriptDiagnostics: () => undefined,
+    vision: false,
+    getSettingsTree: () => tree,
+    showSetting: vi.fn(),
+  });
+  const run = async (name: string, input: Record<string, unknown>) =>
+    await tools.find((tool) => tool.name === name)!.run(input, new AbortController().signal);
+  return { run, config, actions };
+}
+
+describe("changing panels through their settings", () => {
+  it("lists value kinds and buttons, presses buttons and sets checked values", async () => {
+    const { run, config } = fakePanel();
+    const rows = (await run("get_panel_settings", { panel_id: "3D!c" })) as string;
+    expect(rows).toContain('["view","distance"] View › Distance = 20 (number 0 to …)');
+    expect(rows).toContain('["layers"] buttons: "add-grid" (Add grid)');
+
+    const added = await run("run_setting_action", {
+      panel_id: "3D!c",
+      path: ["layers"],
+      action: "Add grid",
+    });
+    expect(added).toContain('["layers","g1","position"]');
+
+    await run("change_settings", {
+      panel_id: "3D!c",
+      changes: [
+        { path: ["layers", "g1", "position"], value: [1, 2, 0] },
+        { path: ["layers", "g1", "size"], value: 4 },
+      ],
+    });
+    // Both changes land: each goes through the tree drawn after the one before.
+    expect(config().layers.g1).toMatchObject({ size: 4, position: [1, 2, 0] });
+  });
+
+  it("refuses values a row doesn't take, and changes nothing then", async () => {
+    const { run, config } = fakePanel();
+    await expect(
+      run("change_settings", {
+        panel_id: "3D!c",
+        changes: [
+          { path: ["view", "distance"], value: 5 },
+          { path: ["view", "distance"], value: -1 },
+        ],
+      }),
+    ).rejects.toThrow('["view","distance"] takes number 0 to …, not -1');
+    await expect(
+      run("change_settings", { panel_id: "3D!c", changes: [{ path: ["view"], value: 1 }] }),
+    ).rejects.toThrow("that's a group");
+    await expect(
+      run("run_setting_action", { panel_id: "3D!c", path: ["layers"], action: "add-plane" }),
+    ).rejects.toThrow('its buttons: "add-grid" (Add grid)');
+    expect(config().distance).toBe(20);
+  });
+
+  it("refuses raw config of another kind, and undoes entries the panel doesn't read", async () => {
+    const { run, config } = fakePanel();
+    await expect(
+      run("update_panel_config", { panel_id: "3D!c", config: { distance: "far" } }),
+    ).rejects.toThrow('distance is a number like 20, not "far"');
+
+    await expect(
+      run("update_panel_config", {
+        panel_id: "3D!c",
+        config: { layers: { plane: { type: "grid", size: [10, 10] } } },
+      }),
+    ).rejects.toThrow("Undone");
+    expect(config().layers).toEqual({});
+
+    await run("update_panel_config", {
+      panel_id: "3D!c",
+      config: { layers: { g2: { layerId: "grid", size: 3, position: [0, 0, 0] } } },
+    });
+    expect(Object.keys(config().layers)).toEqual(["g2"]);
+  });
+
+  it("tells how to change a panel in its guide, with its raw config keys", async () => {
+    const { run } = fakePanel();
+    const docs = (await run("get_panel_docs", { panel_type: "3D" })) as string;
+    expect(docs).toContain("In this layout: 3D!c.");
+    expect(docs).toContain("distance: number, layers: object");
   });
 });
