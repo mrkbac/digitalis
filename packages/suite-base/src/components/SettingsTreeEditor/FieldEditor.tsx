@@ -30,6 +30,7 @@ import { LegendControls } from "@lichtblick/suite-base/components/SettingsTreeEd
 import {
   EditorSettingsTreeAction,
   EditorSettingsTreeField,
+  EditorSettingsTreeFieldCustomSelect,
   FieldEditorProps,
 } from "@lichtblick/suite-base/components/SettingsTreeEditor/types";
 import Stack from "@lichtblick/suite-base/components/Stack";
@@ -42,6 +43,77 @@ import { useHighlightStyles, useIsHighlighted } from "./settingsHighlight";
 const UNDEFINED_SENTINEL_VALUE = randomUUID();
 /** Used to avoid MUI errors when an invalid option is selected */
 const INVALID_SENTINEL_VALUE = randomUUID();
+
+type SelectOption = EditorSettingsTreeFieldCustomSelect["options"][number];
+
+/** Searchable select that also commits typed text (Enter or blur), e.g. a topic not yet published. */
+function CustomValueSelect({
+  actionHandler,
+  field,
+  path,
+}: {
+  actionHandler: (action: EditorSettingsTreeAction) => void;
+  field: Immutable<
+    EditorSettingsTreeFieldCustomSelect & Pick<EditorSettingsTreeField, "disabled" | "readonly">
+  >;
+  path: readonly string[];
+}): React.JSX.Element {
+  const { classes } = useStyles();
+  const selectedOption = field.options.find((option) => option.value === field.value);
+
+  const commit = (value: string | undefined) => {
+    if (value !== field.value) {
+      actionHandler({ action: "update", payload: { path, input: "select", value } });
+    }
+  };
+  // Typed text matching an option's label means that option (e.g. "None" -> undefined).
+  const commitText = (text: string) => {
+    const trimmed = text.trim();
+    const match = field.options.find((option) => option.label.trim() === trimmed);
+    commit(match ? match.value : trimmed === "" ? undefined : trimmed);
+  };
+
+  return (
+    <Autocomplete<Immutable<SelectOption>, false, false, true>
+      data-testid="FieldEditor-CustomValueSelect"
+      className={classes.autocomplete}
+      size="small"
+      freeSolo
+      selectOnFocus
+      handleHomeEndKeys
+      disabled={field.disabled}
+      readOnly={field.readonly}
+      value={selectedOption ?? (typeof field.value === "string" ? field.value : null)}
+      options={field.options}
+      getOptionLabel={(option) => (typeof option === "string" ? option : option.label)}
+      getOptionDisabled={(option) => option.disabled === true}
+      isOptionEqualToValue={(option, value) =>
+        typeof value !== "string" && option.value === value.value
+      }
+      renderOption={({ key, ...props }, option, { selected }) => (
+        <MenuItem key={key} selected={selected} {...props}>
+          {option.label}
+        </MenuItem>
+      )}
+      slotProps={{
+        clearIndicator: { size: "small", className: classes.clearIndicator },
+        listbox: { dense: true, component: MenuList } as Partial<MenuListProps>,
+      }}
+      clearIcon={<CancelIcon fontSize="small" />}
+      renderInput={(params) => <TextField {...params} variant="filled" size="small" />}
+      onChange={(_event, value) => {
+        if (typeof value === "string") {
+          commitText(value);
+        } else {
+          commit(value?.value);
+        }
+      }}
+      onBlur={(event) => {
+        commitText((event.target as HTMLInputElement).value);
+      }}
+    />
+  );
+}
 
 function FieldInput({
   actionHandler,
@@ -274,6 +346,9 @@ function FieldInput({
         />
       );
     case "select": {
+      if ("allowCustomValue" in field) {
+        return <CustomValueSelect actionHandler={actionHandler} field={field} path={path} />;
+      }
       const selectedOptionIndex = // use findIndex instead of find to avoid confusing TypeScript with union of arrays
         field.options.findIndex((option) => option.value === field.value);
       const selectedOption = field.options[selectedOptionIndex];

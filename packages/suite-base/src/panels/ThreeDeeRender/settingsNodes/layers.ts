@@ -8,6 +8,7 @@ import { t } from "i18next";
 
 import type { UrdfJoint } from "@lichtblick/den/urdf";
 import type { SettingsTreeNodeAction } from "@lichtblick/suite";
+import { topicSelectField } from "@lichtblick/suite-base/components/SettingsTreeEditor/types";
 import {
   layerStackActions,
   layerStackChildren,
@@ -668,7 +669,7 @@ export function mapSettingsNode(
     label: config.label,
     icon: "Map",
     fields: {
-      locationTopic: {
+      locationTopic: topicSelectField({
         label: "Location topic",
         input: "select",
         options: [
@@ -677,7 +678,7 @@ export function mapSettingsNode(
         ],
         value: config.locationTopic,
         help: "NavSatFix or LocationFix topic that places the map. For fixes without a frame_id, select the location frame; otherwise the fix is placed at the ENU frame's origin.",
-      },
+      }),
       locationFrame: {
         label: t("threeDee:locationFrame"),
         input: "select",

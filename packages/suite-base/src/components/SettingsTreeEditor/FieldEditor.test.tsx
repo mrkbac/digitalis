@@ -144,6 +144,58 @@ describe("FieldEditor", () => {
     });
   });
 
+  describe("select with allowCustomValue (topic picker)", () => {
+    const options = [
+      { label: "None", value: undefined },
+      { label: "/camera/image/compressed", value: "/camera/image/compressed" },
+      { label: "/lidar/points", value: "/lidar/points" },
+    ];
+    const field = { input: "select", label, options, allowCustomValue: true } as const;
+
+    it("filters options by case-insensitive substring", async () => {
+      const { user } = await renderComponent({ field });
+
+      await user.type(screen.getByRole("combobox"), "IMAGE");
+
+      expect(screen.getByRole("option", { name: "/camera/image/compressed" })).toBeInTheDocument();
+      expect(screen.queryByRole("option", { name: "/lidar/points" })).not.toBeInTheDocument();
+    });
+
+    it("commits a typed topic that isn't listed on Enter and on blur", async () => {
+      const { user, props } = await renderComponent({ field });
+      const combobox = screen.getByRole("combobox");
+
+      await user.type(combobox, "/camera/image/compressed/throttled{Enter}");
+      expect(props.actionHandler).toHaveBeenLastCalledWith({
+        action: "update",
+        payload: { path: props.path, input: "select", value: "/camera/image/compressed/throttled" },
+      });
+
+      await user.clear(combobox);
+      await user.type(combobox, "/not/yet/publishing");
+      await user.tab();
+      expect(props.actionHandler).toHaveBeenLastCalledWith({
+        action: "update",
+        payload: { path: props.path, input: "select", value: "/not/yet/publishing" },
+      });
+    });
+
+    it("shows a value that isn't in the options and maps typed labels to their value", async () => {
+      const { user, props } = await renderComponent({
+        field: { ...field, value: "/not/listed" },
+      });
+      const combobox = screen.getByRole("combobox");
+      expect(combobox).toHaveValue("/not/listed");
+
+      await user.clear(combobox);
+      await user.type(combobox, "None{Enter}");
+      expect(props.actionHandler).toHaveBeenLastCalledWith({
+        action: "update",
+        payload: { path: props.path, input: "select", value: undefined },
+      });
+    });
+  });
+
   describe("ToggleButtonGroup - toggle input type", () => {
     const options = BasicBuilder.strings({ count: 2 });
     it("should render ToggleButtonGroup component", async () => {

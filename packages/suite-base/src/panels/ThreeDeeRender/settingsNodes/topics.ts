@@ -7,6 +7,7 @@
 import { t } from "i18next";
 
 import type { Topic } from "@lichtblick/suite";
+import { topicSelectField } from "@lichtblick/suite-base/components/SettingsTreeEditor/types";
 import type {
   DocumentedField,
   DocumentedFields,
@@ -744,13 +745,13 @@ export function imageProjectionSettingsNode(
 ): DocumentedNode {
   const renderMode = config.renderMode ?? "default";
   const fields: DocumentedFields = {
-    cameraInfoTopic: {
+    cameraInfoTopic: topicSelectField({
       label: t("threeDee:cameraInfo"),
       help: t("threeDee:cameraInfoHelp"),
       input: "select",
       options: cameraInfoOptions,
       value: config.cameraInfoTopic,
-    },
+    }),
     renderMode: {
       label: t("threeDee:renderMode"),
       help: t("threeDee:renderModeHelp"),
@@ -836,13 +837,13 @@ export function imageProjectionSettingsNode(
           placeholder: t("threeDee:auto"),
           value: config.depthScale,
         },
-        rgbTopic: {
+        rgbTopic: topicSelectField({
           label: t("threeDee:rgbTopic"),
           help: t("threeDee:rgbTopicHelp"),
           input: "select",
           options: [{ label: t("threeDee:rgbTopicNone"), value: undefined }, ...rgbTopicOptions],
           value: config.rgbTopic,
-        },
+        }),
       } satisfies DocumentedFields);
       if (config.rgbTopic == undefined) {
         Object.assign(
@@ -1093,7 +1094,7 @@ export function pointCloudSettingsNode(
             [key, colorMode],
             [
               "colorCameraTopic",
-              {
+              topicSelectField({
                 label: t("threeDee:colorCameraTopic"),
                 help: t("threeDee:colorCameraTopicHelp"),
                 input: "select",
@@ -1102,7 +1103,7 @@ export function pointCloudSettingsNode(
                   ...cameraTopics.map((value) => ({ label: value, value })),
                 ],
                 value: config.colorCameraTopic,
-              },
+              }),
             ],
             [
               "cameraColorProjection",

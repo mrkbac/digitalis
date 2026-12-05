@@ -6,6 +6,7 @@
 
 import { t } from "i18next";
 
+import { topicSelectField } from "@lichtblick/suite-base/components/SettingsTreeEditor/types";
 import type {
   DocumentedFields,
   DocumentedNode,
@@ -79,22 +80,22 @@ export function imageModeSettingsNode(
   },
 ): DocumentedNode {
   const fields: DocumentedFields = {
-    imageTopic: {
+    imageTopic: topicSelectField({
       label: t("threeDee:topic"),
       help: "Image topic to show. A calibration topic with a matching name is picked automatically.",
       input: "select",
       value: settings.imageTopic,
       options: imageTopics,
       error: errors.imageTopic,
-    },
-    calibrationTopic: {
+    }),
+    calibrationTopic: topicSelectField({
       label: "Calibration",
       help: "Camera calibration used to project 3D topics onto the image. None shows the image only.",
       input: "select",
       value: settings.calibrationTopic,
       options: calibrationTopics,
       error: errors.calibrationTopic,
-    },
+    }),
     synchronize: {
       input: "boolean",
       label: "Sync annotations",
