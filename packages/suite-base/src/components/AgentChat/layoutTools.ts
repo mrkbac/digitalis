@@ -166,14 +166,6 @@ export function settingsTreeLines(
   });
 }
 
-/** Whether `path` names a node or field of the tree. */
-export function hasSettingsPath(
-  nodes: Immutable<SettingsTreeNodes>,
-  path: readonly string[],
-): boolean {
-  return settingsRow(nodes, path) != undefined;
-}
-
 /** Edit the open layout and its user scripts. Every edit is a step in the layout's undo history. */
 export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
   const { actions, panelCatalog } = deps;
@@ -471,7 +463,7 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
 
   const updatePanelConfig: AgentTool = {
     name: "update_panel_config",
-    description: `Change a panel's raw config, for what its settings don't cover: the given keys replace the panel's top-level keys (read the config with get_layout first and send whole values). Prefer change_settings and run_setting_action, which take what the settings sidebar shows. Values of another kind than the current config's are refused, and new keys or entries the panel's settings don't then show are undone. Set "${PANEL_TITLE_CONFIG_KEY}" to rename the panel. ${TABS_HELP}`,
+    description: `Change a panel's raw config, for what its settings don't cover: the given keys replace the panel's top-level keys (read the config with get_layout first and send whole values). Prefer change_settings and run_setting_action, which take what the settings sidebar shows. Values of another kind than the current config's are refused, and new top-level keys the panel's settings don't then show are undone. Set "${PANEL_TITLE_CONFIG_KEY}" to rename the panel. ${TABS_HELP}`,
     inputSchema: {
       type: "object",
       properties: {
@@ -506,7 +498,7 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
           );
           actions.savePanelConfigs({ configs: [{ id, config: previous }] });
           throw new Error(
-            `Undone: ${panelTitle(id)}'s settings didn't change, so it doesn't read these new keys or entries in this format. ${SETTINGS_HINT}`,
+            `Undone: ${panelTitle(id)}'s settings didn't change, so it doesn't read these new keys. ${SETTINGS_HINT}`,
           );
         }
       }
@@ -837,7 +829,10 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
       let after: Immutable<SettingsTree> | undefined = tree;
       for (const payload of updates) {
         // The payload's value was checked against the field's input above.
-        (after ?? tree).actionHandler({ action: "update", payload } as SettingsTreeAction);
+        if (after == undefined) {
+          throw new Error(`${panelTitle(id)} closed while changing its settings.`);
+        }
+        after.actionHandler({ action: "update", payload } as SettingsTreeAction);
         after = await settledTree(() => deps.getSettingsTree(id), after, signal);
       }
       return `Changed ${updates.length} setting${updates.length === 1 ? "" : "s"} of ${panelTitle(id)}.${newRows(before, after)}`;
@@ -916,7 +911,7 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
       const id = panelArg(input, "panel_id");
       const path = stringList(input, "path");
       const tree = deps.getSettingsTree(id);
-      if (!tree || !hasSettingsPath(tree.nodes, path)) {
+      if (!tree || settingsRow(tree.nodes, path) == undefined) {
         throw new Error(
           `${panelTitle(id)} has no setting ${JSON.stringify(path)}. get_panel_settings lists its rows.`,
         );

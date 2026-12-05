@@ -166,6 +166,25 @@ describe("layout tools", () => {
     expect(actions.addPanel).not.toHaveBeenCalled();
   });
 
+  it("reshapes tabs whose layouts are panel ids or splits", async () => {
+    const { actions, run } = setup({
+      ...data,
+      configById: {
+        ...data.configById,
+        "Tab!t": { activeTabIdx: 0, tabs: [{ title: "A", layout: "Map!m" }] },
+      },
+      layout: { direction: "row", children: [{ panels: ["Plot!a"] }, { panels: ["Tab!t"] }] },
+    });
+    const tabs = [
+      { title: "A", layout: { first: "Map!m", second: "Map!n", direction: "row" } },
+      { title: "B", layout: "Map!o" },
+    ];
+    await run("update_panel_config", { panel_id: "Tab!t", config: { tabs } });
+    expect(actions.savePanelConfigs).toHaveBeenCalledWith({
+      configs: [{ id: "Tab!t", config: { tabs } }],
+    });
+  });
+
   it("still changes a layout that already holds a panel twice", async () => {
     const { actions, run } = setup({
       ...data,
@@ -359,7 +378,7 @@ describe("changing panels through their settings", () => {
     expect(config().distance).toBe(20);
   });
 
-  it("refuses raw config of another kind, and undoes entries the panel doesn't read", async () => {
+  it("refuses raw config of another kind, and undoes keys the panel doesn't read", async () => {
     const { run, config } = fakePanel();
     await expect(
       run("update_panel_config", { panel_id: "3D!c", config: { distance: "far" } }),
@@ -368,16 +387,18 @@ describe("changing panels through their settings", () => {
     await expect(
       run("update_panel_config", {
         panel_id: "3D!c",
-        config: { layers: { plane: { type: "grid", size: [10, 10] } } },
+        config: { planes: { plane: { type: "grid", size: [10, 10] } } },
       }),
     ).rejects.toThrow("Undone");
-    expect(config().layers).toEqual({});
+    expect(config()).toMatchObject({ planes: undefined });
 
+    // Entries of a known key stay even when the panel doesn't draw them (yet), like a topic
+    // whose messages haven't loaded.
     await run("update_panel_config", {
       panel_id: "3D!c",
-      config: { layers: { g2: { layerId: "grid", size: 3, position: [0, 0, 0] } } },
+      config: { layers: { later: { layerId: "unloaded", size: 3, position: [0, 0, 0] } } },
     });
-    expect(Object.keys(config().layers)).toEqual(["g2"]);
+    expect(Object.keys(config().layers)).toEqual(["later"]);
   });
 
   it("tells how to change a panel in its guide, with its raw config keys", async () => {

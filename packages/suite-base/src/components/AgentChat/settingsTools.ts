@@ -197,9 +197,11 @@ export function kindLabel(value: unknown): string {
 
 /**
  * Checks new config values against the panel's current config, which holds its defaults once it
- * has loaded: values must be of the same kinds at every depth the current config has. `adds` is
- * whether the change brings keys the config lacks (a new layer, series or optional key), which
- * only the panel itself can say it understood, by showing them in its settings.
+ * has loaded: values must be of the same kinds as the current ones, in nested objects too. Array items
+ * aren't checked: they can differ in kind (a tab's layout is a panel id or a split). `adds` is whether the change brings top-level keys the config
+ * lacks, which only the panel itself can say it understood, by showing them in its settings. New
+ * keys deeper down are not counted: entries of a known key (a topic not yet loaded, an optional
+ * key of a tab) are the panel's own business, and many panels draw them only once data arrives.
  */
 export function checkConfigChange(
   current: Readonly<Record<string, unknown>>,
@@ -207,7 +209,6 @@ export function checkConfigChange(
   alwaysAllowed: readonly string[],
 ): { errors: string[]; adds: boolean } {
   const errors: string[] = [];
-  let adds = false;
   const compare = (path: string, before: unknown, after: unknown): void => {
     const was = kindOf(before);
     const is = kindOf(after);
@@ -220,22 +221,14 @@ export function checkConfigChange(
       );
       return;
     }
-    if (is === "array") {
-      const sample = (before as unknown[])[0];
-      (after as unknown[]).forEach((item, i) => {
-        compare(`${path}[${i}]`, sample, item);
-      });
-    } else if (is === "object") {
+    if (is === "object") {
       const old = before as Record<string, unknown>;
       for (const [key, value] of Object.entries(after as Record<string, unknown>)) {
-        if (key in old) {
-          compare(`${path}.${key}`, old[key], value);
-        } else {
-          adds = true;
-        }
+        compare(`${path}.${key}`, old[key], value);
       }
     }
   };
+  let adds = false;
   for (const [key, value] of Object.entries(change)) {
     if (alwaysAllowed.includes(key)) {
       continue;
