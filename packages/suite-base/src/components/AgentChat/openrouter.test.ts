@@ -888,6 +888,7 @@ describe("streaming", () => {
   });
 
   it("fails with the provider's error sent mid-stream", async () => {
+    const history: ChatMessage[][] = [];
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       streamed([
         { choices: [{ delta: { content: "Hel" } }] },
@@ -906,9 +907,11 @@ describe("streaming", () => {
         tools: [],
         history: [{ role: "user", content: "hi" }],
         signal: new AbortController().signal,
-        onHistory: () => {},
+        onHistory: (h) => history.push(h),
       }),
     ).rejects.toThrow("Provider went away");
+    // What arrived before the error stays, though no frame showed it yet.
+    expect(history.at(-1)!.at(-1)).toMatchObject({ role: "assistant", content: "Hel" });
   });
 });
 
