@@ -23,18 +23,14 @@ import {
 } from "@mui/material";
 import React, { useCallback, useEffect, useRef } from "react";
 
-import {
-  Immutable,
-  SettingsTreeFieldSelectString,
-  SettingsTreeFieldVec2,
-  SettingsTreeFieldVec3,
-} from "@digitalis/suite";
+import { Immutable, SettingsTreeFieldVec2, SettingsTreeFieldVec3 } from "@digitalis/suite";
 import MessagePathInput from "@digitalis/suite-base/components/MessagePathSyntax/MessagePathInput";
 import { useStyles } from "@digitalis/suite-base/components/SettingsTreeEditor/FieldEditor.style";
 import { LegendControls } from "@digitalis/suite-base/components/SettingsTreeEditor/inputs/LegendControls";
 import {
   EditorSettingsTreeAction,
   EditorSettingsTreeField,
+  EditorSettingsTreeFieldCustomSelect,
   FieldEditorProps,
 } from "@digitalis/suite-base/components/SettingsTreeEditor/types";
 import Stack from "@digitalis/suite-base/components/Stack";
@@ -48,7 +44,7 @@ const UNDEFINED_SENTINEL_VALUE = randomUUID();
 /** Used to avoid MUI errors when an invalid option is selected */
 const INVALID_SENTINEL_VALUE = randomUUID();
 
-type SelectOption = SettingsTreeFieldSelectString["options"][number];
+type SelectOption = EditorSettingsTreeFieldCustomSelect["options"][number];
 
 /** Searchable select that also commits typed text (Enter or blur), e.g. a topic not yet published. */
 function CustomValueSelect({
@@ -58,7 +54,7 @@ function CustomValueSelect({
 }: {
   actionHandler: (action: EditorSettingsTreeAction) => void;
   field: Immutable<
-    SettingsTreeFieldSelectString & Pick<EditorSettingsTreeField, "disabled" | "readonly">
+    EditorSettingsTreeFieldCustomSelect & Pick<EditorSettingsTreeField, "disabled" | "readonly">
   >;
   path: readonly string[];
 }): React.JSX.Element {
@@ -350,7 +346,7 @@ function FieldInput({
         />
       );
     case "select": {
-      if ("allowCustomValue" in field && field.allowCustomValue === true) {
+      if ("allowCustomValue" in field) {
         return <CustomValueSelect actionHandler={actionHandler} field={field} path={path} />;
       }
       const selectedOptionIndex = // use findIndex instead of find to avoid confusing TypeScript with union of arrays

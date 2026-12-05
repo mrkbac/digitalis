@@ -817,12 +817,6 @@ export type SettingsTreeFieldSelectString = {
   input: "select";
   value?: string | string[];
   options: Array<{ label: string; value: undefined | string; disabled?: boolean }>;
-
-  /**
-   * Make the select searchable and also accept typed text that matches no option, e.g. a topic
-   * that isn't publishing yet. Defaults to false.
-   */
-  allowCustomValue?: boolean;
 };
 
 export type SettingsTreeFieldString = {

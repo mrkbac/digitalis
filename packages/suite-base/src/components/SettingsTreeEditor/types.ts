@@ -20,7 +20,7 @@ import type { TopicListSettings } from "@digitalis/suite-base/panels/shared/topi
 import { TopicVisibility } from "./topicNameTree";
 
 // The editor renders trees from both Lichtblick and Foxglove extensions. These "Editor" types are
-// the union of both settings tree APIs. They stay internal: extensions see only `@digitalis/suite`.
+// the union of both settings tree APIs. They stay internal: `@digitalis/suite` matches upstream.
 
 export type EditorSettingsIcon = SettingsIcon | Foxglove.SettingsIcon;
 
@@ -36,9 +36,15 @@ type MessagePathFieldExtras = {
 export type EditorSettingsTreeFieldMessagePath = SettingsTreeFieldMessagePath &
   MessagePathFieldExtras;
 
+/** A string select that also accepts typed values; set it with `topicSelectField`. */
+export type EditorSettingsTreeFieldCustomSelect = SettingsTreeFieldSelectString & {
+  allowCustomValue: true;
+};
+
 export type EditorSettingsTreeFieldValue =
   | Exclude<SettingsTreeFieldValue, { input: "messagepath" }>
   | EditorSettingsTreeFieldMessagePath
+  | EditorSettingsTreeFieldCustomSelect
   | Extract<Foxglove.SettingsTreeFieldValue, { input: "multiline-string" }>;
 
 export type EditorSettingsTreeField = EditorSettingsTreeFieldValue &
@@ -92,7 +98,9 @@ export function builtinMessagePathField<
  * Built-in panels: a topic select the user can search and type any topic into, including one that
  * isn't publishing yet. Use it for every field that picks a topic.
  */
-export function topicSelectField<F extends SettingsTreeFieldSelectString>(field: F): F {
+export function topicSelectField<F extends SettingsTreeFieldSelectString>(
+  field: F,
+): F & { allowCustomValue: true } {
   return { ...field, allowCustomValue: true };
 }
 
