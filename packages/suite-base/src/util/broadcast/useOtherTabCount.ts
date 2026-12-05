@@ -13,7 +13,7 @@ const POLL_INTERVAL_MS = 3000;
 const TAB_ID = randomUUID();
 
 /**
- * Number of other Lichtblick tabs (same origin) that are using this hook right now.
+ * Number of other Digitalis tabs (same origin) that are using this hook right now.
  *
  * Each mount holds a Web Lock named after its tab. The browser releases it when the tab closes or crashes,
  * so `navigator.locks.query()` is an exact list of open tabs, even hidden or throttled ones.

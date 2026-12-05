@@ -1,4 +1,4 @@
-# End-to-End (E2E) Testing for Lichtblick
+# End-to-End (E2E) Testing for Digitalis
 
 This directory contains all end-to-end (E2E) tests using [Playwright](https://playwright.dev/). They run against the web app.
 
@@ -159,4 +159,4 @@ Avoid XPath selectors and MUI class names (e.g., `.MuiButton-root`).
 
 ---
 
-> For questions or improvements, contact the Lichtblick team or refer to the [Playwright docs](https://playwright.dev/docs/intro).
+> For questions or improvements, open an issue or refer to the [Playwright docs](https://playwright.dev/docs/intro).

@@ -97,7 +97,7 @@ describe("SyncInstanceToggle", () => {
     const button = setup({ syncInstances: false, otherTabs: 0 });
 
     fireEvent.mouseOver(button);
-    expect(await screen.findByText(/Open Lichtblick in another tab/)).toBeInTheDocument();
+    expect(await screen.findByText(/Open TestApp in another tab/)).toBeInTheDocument();
   });
 
   it("explains itself on keyboard focus while disabled", async () => {
@@ -105,6 +105,6 @@ describe("SyncInstanceToggle", () => {
 
     await userEvent.tab();
     expect(button).toHaveFocus();
-    expect(await screen.findByText(/Open Lichtblick in another tab/)).toBeInTheDocument();
+    expect(await screen.findByText(/Open TestApp in another tab/)).toBeInTheDocument();
   });
 });

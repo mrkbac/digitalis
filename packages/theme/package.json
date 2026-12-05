@@ -1,6 +1,6 @@
 {
   "name": "@digitalis/theme",
-  "description": "Foxglove @mui/material theme",
+  "description": "Digitalis @mui/material theme",
   "private": true,
   "repository": {
     "type": "git",

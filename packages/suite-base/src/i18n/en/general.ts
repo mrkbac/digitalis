@@ -7,7 +7,6 @@
 
 // Generic global translation
 export const general = {
-  foxglove: "Foxglove",
   moreTabs: "Tabs that don't fit",
   closeSidebar: "Close sidebar",
   noDefaultLayoutParameter:

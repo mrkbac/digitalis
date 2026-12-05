@@ -16,7 +16,7 @@ vi.mock("electron-updater", () => ({
   },
 }));
 
-vi.mock("../common/webpackDefines", () => ({ LICHTBLICK_PRODUCT_NAME: "Lichtblick" }));
+vi.mock("../common/webpackDefines", () => ({ LICHTBLICK_PRODUCT_NAME: "TestApp" }));
 
 vi.mock("./settings", () => ({
   getAppSetting: vi.fn(),
