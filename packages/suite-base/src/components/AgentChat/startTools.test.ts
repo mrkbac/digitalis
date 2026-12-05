@@ -343,4 +343,19 @@ describe("start tools", () => {
     await expect(tool.run({ url: "ws://localhost:8765" }, controller.signal)).rejects.toThrow();
     expect(deps.selectSource).not.toHaveBeenCalled();
   });
+
+  it("opens nothing when stopped while checking the file can be read", async () => {
+    const { deps, run } = setup();
+    const id = /(r\d+): slow\.mcap/.exec((await run("find_recordings", {})) as string)![1]!;
+    const controller = new AbortController();
+    const catalog = useAgentCatalogs.getState().catalogs.drives!;
+    catalog.canRead = async () => {
+      controller.abort();
+      return false;
+    };
+    const tool = createStartTools(deps).find((t) => t.name === "open_source")!;
+    await expect(tool.run({ id }, controller.signal)).rejects.toThrow();
+    expect(deps.offerReopen).not.toHaveBeenCalled();
+    expect(catalog.open).not.toHaveBeenCalled();
+  });
 });

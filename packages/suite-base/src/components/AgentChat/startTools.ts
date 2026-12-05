@@ -759,7 +759,9 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
       } else {
         throw new Error("Give an id or a url");
       }
-      if (!(await canRead())) {
+      const readable = await canRead();
+      signal.throwIfAborted();
+      if (!readable) {
         deps.offerReopen(expected, () => void start());
         return `Not opened: the browser needs the user's OK to read ${expected} again, which takes a click. A "Reopen" button is showing: tell the user to click it, and the recording opens.`;
       }
