@@ -226,7 +226,8 @@ export function answeredOnly(history: ChatMessage[]): ChatMessage[] {
 /**
  * Screenshots are large and only the newest one shows the panel as it is now: send that one, and
  * none to a model that can't take images (the user can switch models mid-chat). Images the user
- * attached to a question (a message of images right after it) are part of the question: all kept.
+ * attached to a question (a message of images right after it) are kept for the newest such question
+ * only, so follow-ups about them work without resending every earlier one in each request.
  */
 export function latestImageOnly(
   history: ChatMessage[],
@@ -236,6 +237,9 @@ export function latestImageOnly(
     const before = history[i - 1];
     return before?.role === "user" && typeof before.content === "string";
   };
+  const lastAttached = history.findLastIndex(
+    (m, i) => m.role === "user" && Array.isArray(m.content) && attached(i),
+  );
   // Index of the newest screenshot, in the message that holds it; one round can add several.
   let keep: [number, number] | undefined;
   if (vision) {
@@ -251,7 +255,7 @@ export function latestImageOnly(
   return (
     history
       .map((m, i) =>
-        m.role === "user" && Array.isArray(m.content) && !(vision && attached(i))
+        m.role === "user" && Array.isArray(m.content) && !(vision && i === lastAttached)
           ? {
               ...m,
               content: m.content.filter(

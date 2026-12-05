@@ -70,6 +70,11 @@ export const agentChat = {
   attachImage: "Attach images: or paste or drop them here",
   attachedImage: "Attached image",
   removeImage: "Remove image",
+  imageFailed_one: "Couldn't read one image: it's too large or in a format the browser can't show",
+  imageFailed_other:
+    "Couldn't read {{count}} images: they're too large or in a format the browser can't show",
+  tooManyImages: "Up to {{count}} images per question: the rest were left out",
+  dictationFailed: "Dictation stopped ({{error}}). Check the microphone permission for this site.",
   dictate: "Dictate",
   stopDictation: "Stop dictating",
   suggestSaved: "Saved questions",

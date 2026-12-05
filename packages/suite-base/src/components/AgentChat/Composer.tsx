@@ -9,6 +9,7 @@ import MicNoneOutlinedIcon from "@mui/icons-material/MicNoneOutlined";
 import StopIcon from "@mui/icons-material/Stop";
 import { IconButton, InputBase, Tooltip } from "@mui/material";
 import { useForkRef } from "@mui/material/utils";
+import { useSnackbar } from "notistack";
 import {
   Dispatch,
   ReactElement,
@@ -36,6 +37,10 @@ import {
 
 /** Big enough to read a screenshot, small enough to keep requests and saved chats light. */
 const MAX_IMAGE_SIDE = 1568;
+/** Images per question; more makes requests slow and costly. */
+const MAX_IMAGES = 10;
+/** Files larger than this are refused before decoding, which happens at full size. */
+const MAX_IMAGE_BYTES = 30e6;
 
 const useStyles = makeStyles()((theme) => ({
   footer: {
@@ -89,6 +94,9 @@ export function recall(draft: string, lastQuestion: string | undefined): string 
 
 /** A JPEG data URL of an image file, scaled down to MAX_IMAGE_SIDE. */
 async function readImage(file: File): Promise<string> {
+  if (file.size > MAX_IMAGE_BYTES) {
+    throw new Error(`${file.name} is too large`);
+  }
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement("canvas");
@@ -112,6 +120,7 @@ type Recognition = {
   continuous: boolean;
   onresult: (event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
   onend: () => void;
+  onerror: (event: { error: string }) => void;
   start: () => void;
   stop: () => void;
   /** Stops without a last result */
@@ -128,7 +137,11 @@ const SpeechRecognition =
       (window as RecognitionWindow).webkitSpeechRecognition);
 
 /** Dictation into the box: what is said goes after what is typed, live as it is recognized. */
-function useDictation(draft: string, onDraftChange: (draft: string) => void) {
+function useDictation(
+  draft: string,
+  onDraftChange: (draft: string) => void,
+  onError: (error: string) => void,
+) {
   const [recognition, setRecognition] = useState<Recognition | undefined>();
   useEffect(() => () => recognition?.abort(), [recognition]);
   if (SpeechRecognition == undefined) {
@@ -154,6 +167,12 @@ function useDictation(draft: string, onDraftChange: (draft: string) => void) {
       started.onresult = (event) => {
         const said = Array.from(event.results, (result) => result[0]?.transcript ?? "").join("");
         onDraftChange([typed, said.trim()].filter((part) => part !== "").join(" "));
+      };
+      started.onerror = (event) => {
+        // Silence and a stop are no failures.
+        if (event.error !== "no-speech" && event.error !== "aborted") {
+          onError(event.error);
+        }
       };
       started.onend = () => {
         setRecognition(undefined);
@@ -209,7 +228,10 @@ export function Composer({
   const { t } = useTranslation("agentChat");
   const { classes, cx } = useStyles();
   const [dragging, setDragging] = useState(false);
-  const dictation = useDictation(draft, onDraftChange);
+  const { enqueueSnackbar } = useSnackbar();
+  const dictation = useDictation(draft, onDraftChange, (error) => {
+    enqueueSnackbar(t("dictationFailed", { error }), { variant: "warning" });
+  });
   const text = draft.trim();
 
   // "/" and "@" lists, by where the caret is.
@@ -250,8 +272,18 @@ export function Composer({
     if (onImagesChange == undefined || picked.length === 0) {
       return false;
     }
-    void Promise.all(picked.map(readImage)).then((read) => {
-      onImagesChange((current) => [...current, ...read]);
+    void Promise.allSettled(picked.map(readImage)).then((results) => {
+      const read = results.flatMap((result) =>
+        result.status === "fulfilled" ? [result.value] : [],
+      );
+      const failed = results.length - read.length;
+      if (failed > 0) {
+        enqueueSnackbar(t("imageFailed", { count: failed }), { variant: "warning" });
+      }
+      onImagesChange((current) => [...current, ...read].slice(0, MAX_IMAGES));
+      if (images.length + read.length > MAX_IMAGES) {
+        enqueueSnackbar(t("tooManyImages", { count: MAX_IMAGES }), { variant: "warning" });
+      }
     });
     return true;
   };
@@ -337,7 +369,11 @@ export function Composer({
             "aria-activedescendant": items.length > 0 ? `${listId}-${shownActive}` : undefined,
           }}
           onPaste={(event) => {
-            if (attach(event.clipboardData.files)) {
+            // Office apps copy text with a picture of it: then the text is what is meant.
+            if (
+              !event.clipboardData.types.includes("text/plain") &&
+              attach(event.clipboardData.files)
+            ) {
               event.preventDefault();
             }
           }}
