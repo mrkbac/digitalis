@@ -286,19 +286,9 @@ function normalizeTabsOnce<T extends TreeData>(data: T): T {
           if (tabs.length !== all.length) {
             configs[id] = { ...configById[id], tabs };
           }
-          return group;
         }
-        if (!isTabPanel(id)) {
-          return group;
-        }
-        // A monitor needs a stable container even when empty or holding just one panel. A Tab panel
-        // just added from the panel list has no config until it fills its defaults.
-        if (configById[id] == undefined || configById[id].isWindow === true) {
-          return group;
-        }
-        const tabs = getTabs(configById[id]);
-        // A Tab panel with one tab left becomes that tab's layout; one with none goes away.
-        return tabs.length <= 1 ? tabs[0]?.layout : group;
+        // A Tab panel stays with any number of tabs, so one added with one tab isn't dissolved.
+        return group;
       }
       // Panels stacked onto each other become one Tab panel with a tab per panel. Stacked Tab
       // panels contribute their tabs; the first of them is kept.
@@ -330,8 +320,8 @@ function normalizeTabsOnce<T extends TreeData>(data: T): T {
 }
 
 /**
- * Keep tabs in one shape: panels stacked in a group become a Tab panel with a tab per panel, and a
- * Tab panel with a single tab left is replaced by that tab's layout. Empty tabs stay until closed.
+ * Keep tabs in one shape: panels stacked in a group become a Tab panel with a tab per panel. A Tab
+ * panel keeps its tabs, even one or none, and empty tabs stay until closed.
  * Configs of panels that leave the layout are not removed here.
  */
 export function normalizeTabs<T extends TreeData>(data: T): T {

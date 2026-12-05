@@ -35,8 +35,8 @@ function pipeline(drop: number[] = []): () => MessagePipelineContext {
         topicStats: new Map([["/odom", { numMessages: 10 }]]),
       },
     },
-    sortedTopics: [{ name: "/odom", schemaName: "Odom" }],
-    datatypes: new Map(),
+    sortedTopics: [{ name: "/odom", schemaName: "Odom" }, { name: "/raw" }],
+    datatypes: new Map([["Odom", { definitions: [{ name: "speed", type: "float64" }] }]]),
     getBatchIterator: (topic: string) =>
       (async function* () {
         for (const msgEvent of events.filter((e) => e.topic === topic)) {
@@ -90,6 +90,17 @@ describe("get_overview", () => {
     const result = await tool("get_overview").run({}, new AbortController().signal);
     expect(result).toContain("Duration: 10 s");
     expect(result).toContain("/odom | Odom | 10 | 1");
+  });
+});
+
+describe("get_schema", () => {
+  it("takes a topic for its schema", async () => {
+    const run = async (name: string) =>
+      await tool("get_schema").run({ schema_name: name }, new AbortController().signal);
+    expect(await run("Odom")).toBe("Odom:\n  speed: float64");
+    expect(await run("/odom")).toBe("Topic /odom has schema Odom.\nOdom:\n  speed: float64");
+    await expect(run("/raw")).rejects.toThrow("Topic /raw has no schema");
+    await expect(run("/nope")).rejects.toThrow("Unknown schema: /nope");
   });
 });
 

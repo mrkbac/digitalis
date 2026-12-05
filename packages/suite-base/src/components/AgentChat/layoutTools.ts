@@ -190,7 +190,20 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
     }
   };
 
-  const panelTitle = (id: string, data = layoutData()): string => {
+  /**
+   * A panel id as the model wrote it: whole (`Plot!a1b2`), or just the part after the `!`, which
+   * models drop the type from. Undefined when no panel or more than one matches.
+   */
+  const findPanelId = (written: string, data = layoutData()): string | undefined => {
+    const ids = getAllPanelIds(data);
+    if (ids.includes(written)) {
+      return written;
+    }
+    const matches = ids.filter((id) => id.endsWith(`!${written}`));
+    return matches.length === 1 ? matches[0] : undefined;
+  };
+  const panelTitle = (written: string, data = layoutData()): string => {
+    const id = findPanelId(written, data) ?? written;
     const custom = data.configById[id]?.[PANEL_TITLE_CONFIG_KEY];
     const type = getPanelTypeFromId(id);
     return typeof custom === "string" && custom !== ""
@@ -198,11 +211,23 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
       : (panelCatalog.getPanelByType(type)?.title ?? type);
   };
   const panelArg = (input: Record<string, unknown>, key: string): string => {
-    const id = stringArg(input, key);
-    if (!getAllPanelIds(layoutData()).includes(id)) {
-      throw new Error(`No panel ${id} in the layout. get_layout lists the panel ids.`);
+    const written = stringArg(input, key);
+    const id = findPanelId(written);
+    if (id == undefined) {
+      throw new Error(`No panel ${written} in the layout. get_layout lists the panel ids.`);
     }
     return id;
+  };
+  /**
+   * open_in_panel's input. A Tab or Stack panel shows no paths itself, so as panel_id it means a
+   * new panel inside it, as tab_id would.
+   */
+  const openInInput = (input: Record<string, unknown>): Record<string, unknown> => {
+    const written = optionalString(input, "panel_id");
+    const id = written == undefined ? undefined : findPanelId(written);
+    return id != undefined && isContainerPanel(id) && input.tab_id == undefined
+      ? { ...input, panel_id: undefined, tab_id: id }
+      : input;
   };
   /** The `title` input as a panel config; long ones are cut to fit the toolbar. */
   const titleConfig = (input: Record<string, unknown>): PanelConfig | undefined => {
@@ -248,6 +273,18 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
     return paths.map((path) => {
       const parsed = parseMessagePath(path);
       const topic = topics.find((candidate) => candidate.name === parsed?.topicName);
+      if (parsed && !topic) {
+        // Models write fields like topic levels: /odom/twist instead of /odom.twist.
+        const prefix = topics
+          .filter((candidate) => parsed.topicName.startsWith(`${candidate.name}/`))
+          .sort((a, b) => b.name.length - a.name.length)[0];
+        if (prefix) {
+          const fields = parsed.topicName.slice(prefix.name.length + 1).replaceAll("/", ".");
+          throw new Error(
+            `${path} is not a topic. Fields follow the topic after a dot, not a slash: ${prefix.name}.${fields}`,
+          );
+        }
+      }
       if (!parsed || !topic) {
         throw new Error(`${path} is not a message path on a topic of this recording`);
       }
@@ -330,7 +367,8 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
       required: ["paths"],
       additionalProperties: false,
     },
-    confirm: (input) => {
+    confirm: (written) => {
+      const input = openInInput(written);
       const paths = stringList(input, "paths").join(", ");
       const target = optionalString(input, "panel_id");
       return {
@@ -340,7 +378,8 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
             : `Open ${paths} in a new ${typeTitle(optionalString(input, "panel_type"))}`,
       };
     },
-    run: async (input) => {
+    run: async (written) => {
+      const input = openInInput(written);
       const paths = draggedPaths(stringList(input, "paths"));
       const title = titleConfig(input);
       if (input.panel_id != undefined) {

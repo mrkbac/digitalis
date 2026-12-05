@@ -245,17 +245,27 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
       "Fields of a schema (from get_overview), including the nested schemas it uses. Use it to write message paths.",
     inputSchema: {
       type: "object",
-      properties: { schema_name: { type: "string" } },
+      properties: {
+        schema_name: { type: "string", description: "A schema, or a topic for its schema" },
+      },
       required: ["schema_name"],
       additionalProperties: false,
     },
     run: async (input) => {
-      const { datatypes } = getPipeline();
-      const root = stringArg(input, "schema_name");
+      const { datatypes, sortedTopics } = getPipeline();
+      const written = stringArg(input, "schema_name");
+      // Models pass a topic here too; a schema of that name wins.
+      const topic = datatypes.has(written)
+        ? undefined
+        : sortedTopics.find((candidate) => candidate.name === written);
+      if (topic && topic.schemaName == undefined) {
+        throw new Error(`Topic ${written} has no schema, so its fields are unknown`);
+      }
+      const root = topic?.schemaName ?? written;
       if (!datatypes.has(root)) {
         throw new Error(`Unknown schema: ${root}`);
       }
-      const lines: string[] = [];
+      const lines: string[] = topic ? [`Topic ${topic.name} has schema ${root}.`] : [];
       const queue = [root];
       const seen = new Set(queue);
       for (let name = queue.shift(); name != undefined; name = queue.shift()) {

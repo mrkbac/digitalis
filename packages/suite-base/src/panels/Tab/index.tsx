@@ -296,7 +296,7 @@ function TabPanel({ config, saveConfig }: Props): React.JSX.Element {
   const { classes, cx } = useStyles();
   const { id: panelId } = usePanelContext();
   const { t } = useTranslation("panelToolbar");
-  const { addPanel } = useCurrentLayoutActions();
+  const { addPanel, closePanel } = useCurrentLayoutActions();
   const panelCatalog = usePanelCatalog();
   // Stable while the tabs don't change, so the title selector below stays stable too.
   const rawTabs = config.tabs;
@@ -341,6 +341,11 @@ function TabPanel({ config, saveConfig }: Props): React.JSX.Element {
   };
 
   const close = (index: number) => {
+    // Closing the last tab closes the Tab panel, which would show nothing.
+    if (tabs.length === 1 && config.isWindow !== true) {
+      closePanel({ id: panelId });
+      return;
+    }
     // Closing a tab removes its panels; their configs go with it.
     saveConfig({
       tabs:
@@ -458,8 +463,7 @@ function TabPanel({ config, saveConfig }: Props): React.JSX.Element {
 }
 
 TabPanel.panelType = TAB_PANEL_TYPE;
-// Added from the panel list: two empty tabs, so it stays a Tab panel (one tab left collapses into
-// that tab's layout) and both show the panel picker until filled.
+// Added from the panel list: two empty tabs, both showing the panel picker until filled.
 TabPanel.defaultConfig = { activeTabIdx: 0, tabs: [{ title: "" }, { title: "" }] };
 
 export default Panel(TabPanel);

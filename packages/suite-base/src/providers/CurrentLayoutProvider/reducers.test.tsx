@@ -66,6 +66,15 @@ describe("layout reducers", () => {
       expect(panels.configById).toEqual({ "Audio!x": { foo: "bar" } });
     });
 
+    it("keeps a Tab panel added with a title, before it fills its default tabs", () => {
+      const panels = panelsReducer(emptyLayout, {
+        type: "ADD_PANEL",
+        payload: { id: "Tab!t", config: { title: "Overview" } },
+      });
+      expect(panels.layout).toEqual({ panels: ["Tab!t"] });
+      expect(panels.configById).toEqual({ "Tab!t": { title: "Overview" } });
+    });
+
     it("adds a panel on the left of the layout by default", () => {
       const panels = panelsReducer(
         { ...emptyLayout, layout: twoPanels },
@@ -359,7 +368,7 @@ describe("layout reducers", () => {
     it("closing a Tab panel or one of its tabs drops the configs of the panels in it", () => {
       const closed = panelsReducer(withTabs, { type: "CLOSE_PANEL", payload: { id: "Tab!t" } });
       expect(Object.keys(closed.configById)).toEqual(["A!1"]);
-      // With one tab left, the Tab panel is replaced by that tab's layout.
+      // A Tab panel with one tab left stays a Tab panel.
       const tabClosed = panelsReducer(withTabs, {
         type: "SAVE_PANEL_CONFIGS",
         payload: {
@@ -368,8 +377,8 @@ describe("layout reducers", () => {
           ],
         },
       });
-      expect(getPanelIds(tabClosed.layout)).toEqual(["E!1", "A!1"]);
-      expect(Object.keys(tabClosed.configById).sort()).toEqual(["A!1", "E!1"]);
+      expect(getPanelIds(tabClosed.layout)).toEqual(["Tab!t", "A!1"]);
+      expect(Object.keys(tabClosed.configById).sort()).toEqual(["A!1", "E!1", "Tab!t"]);
     });
 
     it("changes the layout of a tab", () => {
@@ -433,8 +442,8 @@ describe("layout reducers", () => {
         type: "ADD_PANEL",
         payload: { id: "D!1", tabId: "Tab!t" },
       });
-      // A Tab panel without tabs goes away; the panel lands in the root.
-      expect(result.layout).toEqual({ panels: ["D!1"] });
+      // With no tab to go into, the panel lands in the root next to the Tab panel.
+      expect(getPanelIds(result.layout)).toEqual(["D!1", "Tab!t"]);
     });
 
     it("stacking onto a panel that fills a tab adds a tab to that Tab panel", () => {
@@ -475,11 +484,8 @@ describe("layout reducers", () => {
       const result = panelsReducer(withTabs, { type: "CLOSE_PANEL", payload: { id: "B!1" } });
       expect(getTabs(result.configById["Tab!t"]).map((tab) => tab.title)).toEqual(["one", "two"]);
       const both = panelsReducer(result, { type: "CLOSE_PANEL", payload: { id: "C!1" } });
-      expect(both.layout).toEqual({
-        direction: "row",
-        children: [{ panels: ["E!1"] }, { panels: ["A!1"] }],
-        sizes: [50, 50],
-      });
+      expect(getPanelIds(both.layout)).toEqual(["Tab!t", "A!1"]);
+      expect(getTabs(both.configById["Tab!t"]).map((tab) => tab.title)).toEqual(["two"]);
     });
 
     it("keeps a tab that was empty already, e.g. one just added with +", () => {
