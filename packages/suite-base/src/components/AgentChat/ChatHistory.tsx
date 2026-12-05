@@ -2,21 +2,26 @@
 
 import { add, fromSec } from "@foxglove/rostime";
 import CheckIcon from "@mui/icons-material/Check";
+import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
+import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import ErrorOutlineOutlinedIcon from "@mui/icons-material/ErrorOutlineOutlined";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
+import ReplayIcon from "@mui/icons-material/Replay";
 import SpaceDashboardOutlinedIcon from "@mui/icons-material/SpaceDashboardOutlined";
 import {
   alpha,
   ButtonBase,
   Chip,
   CircularProgress,
+  Button,
   Collapse,
   Dialog,
   IconButton,
   Link,
+  TextField,
   Tooltip,
   Typography,
 } from "@mui/material";
@@ -70,6 +75,22 @@ const useStyles = makeStyles()((theme) => ({
     fontSize: theme.typography.body2.fontSize,
     whiteSpace: "pre-wrap",
     overflowWrap: "anywhere",
+  },
+  question: {
+    position: "relative",
+    display: "flex",
+    justifyContent: "flex-end",
+    "&:hover [data-question-actions], &:focus-within [data-question-actions]": {
+      opacity: 1,
+      pointerEvents: "auto",
+    },
+  },
+  editor: { alignSelf: "flex-end", width: "85%", gap: theme.spacing(0.5) },
+  versions: {
+    display: "flex",
+    alignItems: "center",
+    fontSize: 11,
+    fontVariantNumeric: "tabular-nums",
   },
   answer: {
     fontSize: theme.typography.body2.fontSize,
@@ -260,6 +281,8 @@ const useStyles = makeStyles()((theme) => ({
     opacity: 1,
     pointerEvents: "auto",
   },
+  // Under a question, below the bubble so it hides none of a short question
+  questionActions: { bottom: "auto", top: `calc(100% - ${theme.spacing(0.5)})` },
   actionIcon: { fontSize: 16 },
   usage: { fontSize: 11, cursor: "default", fontVariantNumeric: "tabular-nums" },
   stepIcon: { fontSize: 14, flex: "none" },
@@ -320,13 +343,20 @@ const useStyles = makeStyles()((theme) => ({
 /** Set inside an answer whose last code fence is still being written: nothing to copy yet. */
 const OpenFence = createContext(false);
 
-/** A fenced code block: its language and a copy button over the code, which scrolls on its own. */
-function CodeBlock({ node, children }: ComponentProps<"pre"> & ExtraProps): ReactElement {
+/** Copies text to the clipboard; its icon turns into a check for 2 s. */
+function CopyButton({
+  label,
+  text,
+  disabled = false,
+}: {
+  label: string;
+  /** Read at the click */
+  text: () => string;
+  disabled?: boolean;
+}): ReactElement {
   const { classes } = useStyles();
   const { t } = useTranslation("agentChat");
   const { enqueueSnackbar } = useSnackbar();
-  const open = useContext(OpenFence);
-  const ref = useRef<HTMLPreElement>(null);
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) {
@@ -339,6 +369,39 @@ function CodeBlock({ node, children }: ComponentProps<"pre"> & ExtraProps): Reac
       clearTimeout(timer);
     };
   }, [copied]);
+  return (
+    <Tooltip title={copied ? t("copied") : label}>
+      <span>
+        <IconButton
+          size="small"
+          aria-label={label}
+          disabled={disabled}
+          onClick={() => {
+            clipboard
+              .copy(text())
+              .then(() => {
+                setCopied(true);
+              })
+              .catch(() => enqueueSnackbar(t("copyFailed"), { variant: "error" }));
+          }}
+        >
+          {copied ? (
+            <CheckIcon className={classes.actionIcon} />
+          ) : (
+            <ContentCopyIcon className={classes.actionIcon} />
+          )}
+        </IconButton>
+      </span>
+    </Tooltip>
+  );
+}
+
+/** A fenced code block: its language and a copy button over the code, which scrolls on its own. */
+function CodeBlock({ node, children }: ComponentProps<"pre"> & ExtraProps): ReactElement {
+  const { classes } = useStyles();
+  const { t } = useTranslation("agentChat");
+  const open = useContext(OpenFence);
+  const ref = useRef<HTMLPreElement>(null);
   const code = node?.children[0];
   const classNames = code?.type === "element" ? code.properties.className : undefined;
   const language = Array.isArray(classNames)
@@ -348,29 +411,11 @@ function CodeBlock({ node, children }: ComponentProps<"pre"> & ExtraProps): Reac
     <div className={classes.codeBlock}>
       <div className={classes.codeHeader}>
         <span>{language == undefined ? "" : String(language).slice(9)}</span>
-        <Tooltip title={copied ? t("copied") : t("copyCode")}>
-          <span>
-            <IconButton
-              size="small"
-              aria-label={t("copyCode")}
-              disabled={open}
-              onClick={() => {
-                clipboard
-                  .copy(ref.current?.textContent ?? "")
-                  .then(() => {
-                    setCopied(true);
-                  })
-                  .catch(() => enqueueSnackbar(t("copyFailed"), { variant: "error" }));
-              }}
-            >
-              {copied ? (
-                <CheckIcon className={classes.actionIcon} />
-              ) : (
-                <ContentCopyIcon className={classes.actionIcon} />
-              )}
-            </IconButton>
-          </span>
-        </Tooltip>
+        <CopyButton
+          label={t("copyCode")}
+          disabled={open}
+          text={() => ref.current?.textContent ?? ""}
+        />
       </div>
       <pre ref={ref}>{children}</pre>
     </div>
@@ -951,16 +996,25 @@ export function ChatHistory({
   components,
   usage,
   running,
+  versions,
+  onAskAgain,
+  onShowVersion,
 }: {
   history: ChatMessage[];
   components: Components;
   usage: Record<number, Usage>;
   /** The agent is answering the last question */
   running: boolean;
+  /** By turn: how many versions it has and which one shows */
+  versions: readonly { count: number; shown: number }[];
+  /** Ask the question of a turn again, edited or not, as a new version of it */
+  onAskAgain: (turn: number, text: string) => void;
+  onShowVersion: (turn: number, version: number) => void;
 }): ReactElement[] {
   const { classes, cx } = useStyles();
   const { t } = useTranslation("agentChat");
-  const { enqueueSnackbar } = useSnackbar();
+  /** The question being edited, by its turn */
+  const [edit, setEdit] = useState<{ turn: number; text: string } | undefined>();
   /** An image the user attached, shown full size */
   const [zoomed, setZoomed] = useState<string | undefined>();
   const results = new Map<string, ToolResult>();
@@ -969,12 +1023,6 @@ export function ChatHistory({
       results.set(message.tool_call_id, message);
     }
   }
-  const copy = (text: string) => {
-    clipboard
-      .copy(text)
-      .then(() => enqueueSnackbar(t("copied"), { variant: "success" }))
-      .catch(() => enqueueSnackbar(t("copyFailed"), { variant: "error" }));
-  };
   const zoomDialog = (
     <Dialog
       key="zoomed"
@@ -987,8 +1035,10 @@ export function ChatHistory({
       <img src={zoomed} alt="" className={classes.zoomed} />
     </Dialog>
   );
-  const rendered = turns(history).map(({ start, end }) => {
+  const rendered = turns(history).map(({ start, end }, k) => {
     const messages = history.slice(start, end + 1);
+    const question = messages[0]?.role === "user" ? messages[0].content : undefined;
+    const version = versions[k];
     const active = running && end === history.length - 1;
     // The answer's text, without tool steps: what a copy is for.
     const texts = messages.filter(
@@ -1010,32 +1060,64 @@ export function ChatHistory({
     const attached = rest[0]?.role === "user" && isQuestion(first) ? 1 : 0;
     return (
       <Stack key={start} gap={1.5} className={classes.turn}>
-        {[first, ...rest.slice(0, attached)].flatMap((message, j) =>
-          message == undefined ? [] : renderMessage(message, start + j, { streaming: false }),
-        )}
+        {typeof question === "string"
+          ? renderQuestion(k, question, first?.at)
+          : first != undefined && renderMessage(first, start, { streaming: false })}
+        {rest
+          .slice(0, attached)
+          .flatMap((message, j) => renderMessage(message, start + 1 + j, { streaming: false }))}
         <WorkSummary messages={messages} results={results} active={active} />
         {rest.slice(attached).flatMap((message, j) => {
           const i = start + 1 + attached + j;
           return renderMessage(message, i, { streaming: active && i === history.length - 1 });
         })}
-        {!active && (answer !== "" || usageText != undefined) && (
+        {!active && (answer !== "" || typeof question === "string") && (
           // The latest answer's actions always show; older ones on hover, so they stay out of the way.
           <div
             data-answer-actions
             className={cx(classes.actions, end === history.length - 1 && classes.actionsShown)}
           >
-            {answer !== "" && (
-              <Tooltip title={t("copyAnswer")}>
+            {answer !== "" && <CopyButton label={t("copyAnswer")} text={() => answer} />}
+            {typeof question === "string" && (
+              <Tooltip title={t("retry")}>
+                <span>
+                  <IconButton
+                    size="small"
+                    aria-label={t("retry")}
+                    disabled={running}
+                    onClick={() => {
+                      onAskAgain(k, question);
+                    }}
+                  >
+                    <ReplayIcon className={classes.actionIcon} />
+                  </IconButton>
+                </span>
+              </Tooltip>
+            )}
+            {version != undefined && version.count > 1 && (
+              <div className={classes.versions}>
                 <IconButton
                   size="small"
-                  aria-label={t("copyAnswer")}
+                  aria-label={t("previousVersion")}
+                  disabled={running || version.shown === 0}
                   onClick={() => {
-                    copy(answer);
+                    onShowVersion(k, version.shown - 1);
                   }}
                 >
-                  <ContentCopyIcon className={classes.actionIcon} />
+                  <ChevronLeftIcon className={classes.actionIcon} />
                 </IconButton>
-              </Tooltip>
+                {t("versionOf", { version: version.shown + 1, count: version.count })}
+                <IconButton
+                  size="small"
+                  aria-label={t("nextVersion")}
+                  disabled={running || version.shown === version.count - 1}
+                  onClick={() => {
+                    onShowVersion(k, version.shown + 1);
+                  }}
+                >
+                  <ChevronRightIcon className={classes.actionIcon} />
+                </IconButton>
+              </div>
             )}
             {usageText != undefined && (
               <Tooltip title={hint}>
@@ -1050,6 +1132,95 @@ export function ChatHistory({
     );
   });
   return [...rendered, zoomDialog];
+
+  /** A question, which can be edited into a new version of it */
+  function renderQuestion(turn: number, text: string, at: number | undefined): ReactElement {
+    if (edit?.turn === turn) {
+      const save = () => {
+        // Kept open while an answer runs, so Enter doesn't drop the edit.
+        if (!running && edit.text.trim() !== "") {
+          setEdit(undefined);
+          onAskAgain(turn, edit.text);
+        }
+      };
+      return (
+        <Stack key="question" className={classes.editor}>
+          <TextField
+            multiline
+            autoFocus
+            size="small"
+            maxRows={12}
+            value={edit.text}
+            aria-label={t("editQuestion")}
+            onChange={(event) => {
+              setEdit({ turn, text: event.target.value });
+            }}
+            onFocus={(event) => {
+              // The cursor at the end, where an edit usually goes
+              const end = event.target.value.length;
+              event.target.setSelectionRange(end, end);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                save();
+              } else if (event.key === "Escape") {
+                event.stopPropagation();
+                setEdit(undefined);
+              }
+            }}
+          />
+          <Stack direction="row" justifyContent="flex-end" gap={0.5}>
+            <Button
+              size="small"
+              color="inherit"
+              onClick={() => {
+                setEdit(undefined);
+              }}
+            >
+              {t("cancel")}
+            </Button>
+            <Button
+              size="small"
+              variant="contained"
+              disabled={running || edit.text.trim() === ""}
+              onClick={save}
+            >
+              {t("send")}
+            </Button>
+          </Stack>
+        </Stack>
+      );
+    }
+    return (
+      <div key="question" className={classes.question}>
+        <Tooltip
+          placement="left"
+          enterDelay={400}
+          title={at == undefined ? "" : t("sentAt", { time: formatTime(at) })}
+        >
+          <div className={classes.user}>{text}</div>
+        </Tooltip>
+        {/* Takes no space: it floats over the question's bottom edge on hover or focus. */}
+        <div data-question-actions className={cx(classes.actions, classes.questionActions)}>
+          <CopyButton label={t("copyQuestion")} text={() => text} />
+          {!running && (
+            <Tooltip title={t("editQuestion")}>
+              <IconButton
+                size="small"
+                aria-label={t("editQuestion")}
+                onClick={() => {
+                  setEdit({ turn, text });
+                }}
+              >
+                <EditOutlinedIcon className={classes.actionIcon} />
+              </IconButton>
+            </Tooltip>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   function renderMessage(
     message: ChatMessage,
