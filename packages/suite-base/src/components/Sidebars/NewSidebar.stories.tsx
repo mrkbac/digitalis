@@ -9,8 +9,8 @@ import { PropsWithChildren, useState } from "react";
 import { screen, userEvent } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
 
-import { SidebarItem } from "@lichtblick/suite-base/components/Sidebars/types";
-import Stack from "@lichtblick/suite-base/components/Stack";
+import { SidebarItem } from "@digitalis/suite-base/components/Sidebars/types";
+import Stack from "@digitalis/suite-base/components/Stack";
 
 import Sidebars from ".";
 

@@ -4,11 +4,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import "@testing-library/jest-dom/vitest";
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { render } from "@testing-library/react";
 
-import { AppSetting } from "@lichtblick/suite-base/AppSetting";
-import AppConfigurationContext from "@lichtblick/suite-base/context/AppConfigurationContext";
-import { BasicBuilder } from "@lichtblick/test-builders";
+import { AppSetting } from "@digitalis/suite-base/AppSetting";
+import AppConfigurationContext from "@digitalis/suite-base/context/AppConfigurationContext";
 
 import ObjectSummary from "./ObjectSummary";
 

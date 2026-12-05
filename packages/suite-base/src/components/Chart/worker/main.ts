@@ -18,7 +18,7 @@
 
 import * as Comlink from "@foxglove/comlink";
 
-import { inWebWorker } from "@lichtblick/suite-base/util/workers";
+import { inWebWorker } from "@digitalis/suite-base/util/workers";
 
 import ChartJsMux from "./ChartJsMux";
 

@@ -15,14 +15,14 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { renderHook, waitFor } from "@testing-library/react";
 import type { Mock } from "vitest";
 
-import MockMessagePipelineProvider from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
-import { MessageEvent, Topic } from "@lichtblick/suite-base/players/types";
-import MockCurrentLayoutProvider from "@lichtblick/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
-import { BasicBuilder } from "@lichtblick/test-builders";
+import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
+import { MessageEvent, Topic } from "@digitalis/suite-base/players/types";
+import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 
 import type { Options } from "./types";
 import { useMessageDataItem } from "./useMessageDataItem";

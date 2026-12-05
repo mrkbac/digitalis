@@ -14,8 +14,8 @@ import { Line2 } from "three/examples/jsm/lines/webgpu/Line2.js";
 import { LineSegments2 } from "three/examples/jsm/lines/webgpu/LineSegments2.js";
 import { assert } from "ts-essentials";
 
-import { LineMaterialWithAlphaVertex } from "@lichtblick/suite-base/panels/ThreeDeeRender/LineMaterialWithAlphaVertex";
-import { makeLinePickingMaterial } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/markers/materials";
+import { LineMaterialWithAlphaVertex } from "@digitalis/suite-base/panels/ThreeDeeRender/LineMaterialWithAlphaVertex";
+import { makeLinePickingMaterial } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/markers/materials";
 
 import { LinePart, RenderablePrimitive } from "./RenderablePrimitive";
 import type { Renderer } from "../../Renderer";

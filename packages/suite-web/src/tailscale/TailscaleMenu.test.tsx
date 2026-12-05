@@ -4,7 +4,7 @@
 import { MenuList } from "@mui/material";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
-import { openDialog } from "@lichtblick/suite-base/i18n/en/openDialog";
+import { openDialog } from "@digitalis/suite-base/i18n/en/openDialog";
 
 import TailscaleMenu from "./TailscaleMenu";
 import type { SessionStatus } from "./worker";

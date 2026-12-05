@@ -3,12 +3,12 @@
 
 import { TFunction } from "i18next";
 
-import { SettingsTreeAction } from "@lichtblick/suite";
-import { builtinMessagePathField } from "@lichtblick/suite-base/components/SettingsTreeEditor/types";
+import { SettingsTreeAction } from "@digitalis/suite";
+import { builtinMessagePathField } from "@digitalis/suite-base/components/SettingsTreeEditor/types";
 import type {
   DocumentedNode,
   DocumentedNodes,
-} from "@lichtblick/suite-base/panels/shared/documentedSettings";
+} from "@digitalis/suite-base/panels/shared/documentedSettings";
 
 import { WatchConfig, WatchRow, newRow, validStaleAfter } from "./config";
 

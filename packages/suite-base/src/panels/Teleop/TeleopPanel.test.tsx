@@ -5,9 +5,9 @@ import "@testing-library/jest-dom/vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { Mock } from "vitest";
 
-import KeyListener from "@lichtblick/suite-base/components/KeyListener";
-import { DEFAULT_CONFIG } from "@lichtblick/suite-base/panels/Teleop/constants";
-import { DirectionalPadProps, TeleopConfig } from "@lichtblick/suite-base/panels/Teleop/types";
+import KeyListener from "@digitalis/suite-base/components/KeyListener";
+import { DEFAULT_CONFIG } from "@digitalis/suite-base/panels/Teleop/constants";
+import { DirectionalPadProps, TeleopConfig } from "@digitalis/suite-base/panels/Teleop/types";
 
 import TeleopPanel from "./TeleopPanel";
 
@@ -23,19 +23,19 @@ function MockDirectionalPad({ onAction }: DirectionalPadProps): React.JSX.Elemen
 
 vi.mock("./DirectionalPad", () => ({ __esModule: true, default: MockDirectionalPad }));
 
-vi.mock("@lichtblick/suite-base/theme/ThemeProvider", () => ({
+vi.mock("@digitalis/suite-base/theme/ThemeProvider", () => ({
   __esModule: true,
   default: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 
-vi.mock("@lichtblick/suite-base/components/EmptyState", () => ({
+vi.mock("@digitalis/suite-base/components/EmptyState", () => ({
   __esModule: true,
   default: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="empty-state">{children}</div>
   ),
 }));
 
-vi.mock("@lichtblick/suite-base/components/Stack", () => ({
+vi.mock("@digitalis/suite-base/components/Stack", () => ({
   __esModule: true,
   default: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));

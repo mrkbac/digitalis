@@ -8,10 +8,10 @@ import { alpha, useTheme } from "@mui/material/styles";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import MessagePathInput from "@lichtblick/suite-base/components/MessagePathSyntax/MessagePathInput";
-import { usePanelButtonTitle } from "@lichtblick/suite-base/components/PanelButton";
-import { useSeriesDrag } from "@lichtblick/suite-base/panels/shared/useSeriesDrag";
-import { findShortcut } from "@lichtblick/suite-base/util/keyboardShortcuts";
+import MessagePathInput from "@digitalis/suite-base/components/MessagePathSyntax/MessagePathInput";
+import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
+import { useSeriesDrag } from "@digitalis/suite-base/panels/shared/useSeriesDrag";
+import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 
 import { useStyles } from "./Watch.style";
 import { HISTORY_SIZE, WatchStore, historyValues } from "./WatchStore";

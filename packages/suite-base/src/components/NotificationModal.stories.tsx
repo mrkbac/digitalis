@@ -7,7 +7,7 @@
 
 import { StoryObj } from "storybook-react-rsbuild";
 
-import NotificationModal from "@lichtblick/suite-base/components/NotificationModal";
+import NotificationModal from "@digitalis/suite-base/components/NotificationModal";
 
 const fakeError = () => {
   const err = Error("This error is on purpose - it comes from the story");

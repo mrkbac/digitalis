@@ -14,10 +14,10 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { Time } from "@lichtblick/suite";
-import formatMessage from "@lichtblick/suite-base/panels/Log/formatMessages";
-import { NormalizedLogMessage } from "@lichtblick/suite-base/panels/Log/types";
-import { formatTime } from "@lichtblick/suite-base/util/formatTime";
+import { Time } from "@digitalis/suite";
+import formatMessage from "@digitalis/suite-base/panels/Log/formatMessages";
+import { NormalizedLogMessage } from "@digitalis/suite-base/panels/Log/types";
+import { formatTime } from "@digitalis/suite-base/util/formatTime";
 
 describe("formatMessage", () => {
   beforeEach(() => {

@@ -14,7 +14,7 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { Fixture } from "@lichtblick/suite-base/stories/PanelSetup";
+import { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
 
 export const fixture: Fixture = {
   topics: [

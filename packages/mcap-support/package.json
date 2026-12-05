@@ -1,5 +1,5 @@
 {
-  "name": "@lichtblick/mcap-support",
+  "name": "@digitalis/mcap-support",
   "description": "Common schema and message parsing logic for use with MCAP and related protocols",
   "license": "MPL-2.0",
   "private": true,
@@ -32,7 +32,7 @@
     "@foxglove/wasm-bz2": "0.3.0",
     "@foxglove/wasm-lz4": "1.1.1",
     "@foxglove/wasm-zstd": "1.0.1",
-    "@lichtblick/mcap-core": "workspace:*",
+    "@digitalis/mcap-core": "workspace:*",
     "cbor-x": "1.6.9",
     "flatbuffers": "25.9.23",
     "flatbuffers_reflection": "1.3.0",

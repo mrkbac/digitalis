@@ -3,8 +3,8 @@
 
 import { toNanoSec } from "@foxglove/rostime";
 
-import { MessageEvent, SubscribeMessageRangeArgs } from "@lichtblick/suite";
-import MessageEventBuilder from "@lichtblick/suite-base/testing/builders/MessageEventBuilder";
+import { MessageEvent, SubscribeMessageRangeArgs } from "@digitalis/suite";
+import MessageEventBuilder from "@digitalis/suite-base/testing/builders/MessageEventBuilder";
 
 import { readTransformRange, readTransformsBefore } from "./transformHistoryReads";
 

@@ -8,21 +8,21 @@ import userEvent from "@testing-library/user-event";
 import type { Mock } from "vitest";
 import "@testing-library/jest-dom/vitest";
 
-import { useWorkspaceStore } from "@lichtblick/suite-base/context/Workspace/WorkspaceContext";
-import { useWorkspaceActions } from "@lichtblick/suite-base/context/Workspace/useWorkspaceActions";
-import { useOtherTabCount } from "@lichtblick/suite-base/util/broadcast/useOtherTabCount";
+import { useWorkspaceStore } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
+import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import { useOtherTabCount } from "@digitalis/suite-base/util/broadcast/useOtherTabCount";
 
 import SyncInstanceToggle from "./SyncInstanceToggle";
 
-vi.mock("@lichtblick/suite-base/context/Workspace/WorkspaceContext", () => ({
+vi.mock("@digitalis/suite-base/context/Workspace/WorkspaceContext", () => ({
   useWorkspaceStore: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/context/Workspace/useWorkspaceActions", () => ({
+vi.mock("@digitalis/suite-base/context/Workspace/useWorkspaceActions", () => ({
   useWorkspaceActions: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/util/broadcast/useOtherTabCount", () => ({
+vi.mock("@digitalis/suite-base/util/broadcast/useOtherTabCount", () => ({
   useOtherTabCount: vi.fn(),
 }));
 

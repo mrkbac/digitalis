@@ -5,9 +5,9 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Immutable } from "@lichtblick/suite";
-import { applySamplingGuardToSubscription } from "@lichtblick/suite-base/players/samplingGuard";
-import { InternalSubscribePayload } from "@lichtblick/suite-base/players/types";
+import { Immutable } from "@digitalis/suite";
+import { applySamplingGuardToSubscription } from "@digitalis/suite-base/players/samplingGuard";
+import { InternalSubscribePayload } from "@digitalis/suite-base/players/types";
 
 /**
  * Merge two SubscribePayloads, using either all of the fields or the union of

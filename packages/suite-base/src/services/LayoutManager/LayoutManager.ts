@@ -8,18 +8,18 @@
 import EventEmitter from "eventemitter3";
 import * as _ from "lodash-es";
 
-import { MutexLocked } from "@lichtblick/den/async";
-import Logger from "@lichtblick/log";
-import { LayoutID } from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
-import { UserProfileStorage } from "@lichtblick/suite-base/context/UserProfileStorageContext";
+import { MutexLocked } from "@digitalis/den/async";
+import Logger from "@digitalis/log";
+import { LayoutID } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
+import { UserProfileStorage } from "@digitalis/suite-base/context/UserProfileStorageContext";
 import {
   ILayoutManager,
   LayoutFavorites,
   LayoutManagerChangeEvent,
   LayoutManagerEventTypes,
   SetOnlineProps,
-} from "@lichtblick/suite-base/services/ILayoutManager";
+} from "@digitalis/suite-base/services/ILayoutManager";
 import {
   ILayoutStorage,
   ISO8601Timestamp,
@@ -28,19 +28,19 @@ import {
   layoutAppearsDeleted,
   layoutIsShared,
   layoutPermissionIsShared,
-} from "@lichtblick/suite-base/services/ILayoutStorage";
-import { IRemoteLayoutFavoritesStorage } from "@lichtblick/suite-base/services/IRemoteLayoutFavoritesStorage";
+} from "@digitalis/suite-base/services/ILayoutStorage";
+import { IRemoteLayoutFavoritesStorage } from "@digitalis/suite-base/services/IRemoteLayoutFavoritesStorage";
 import {
   IRemoteLayoutStorage,
   RemoteLayout,
-} from "@lichtblick/suite-base/services/IRemoteLayoutStorage";
+} from "@digitalis/suite-base/services/IRemoteLayoutStorage";
 import computeLayoutSyncOperations, {
   SyncOperation,
-} from "@lichtblick/suite-base/services/LayoutManager/utils/computeLayoutSyncOperations";
-import { isLayoutEqual } from "@lichtblick/suite-base/services/LayoutManager/utils/isLayoutEqual";
-import { updateOrFetchLayout } from "@lichtblick/suite-base/services/LayoutManager/utils/updateOrFetchLayouts";
-import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
-import { toError } from "@lichtblick/suite-base/util/toError";
+} from "@digitalis/suite-base/services/LayoutManager/utils/computeLayoutSyncOperations";
+import { isLayoutEqual } from "@digitalis/suite-base/services/LayoutManager/utils/isLayoutEqual";
+import { updateOrFetchLayout } from "@digitalis/suite-base/services/LayoutManager/utils/updateOrFetchLayouts";
+import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 import { migratePanelsState } from "../migrateLayout";
 import { NamespacedLayoutStorage } from "./NamespacedLayoutStorage";

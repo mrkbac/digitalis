@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import type { PanelDocs } from "@lichtblick/suite-base/components/PanelDocs/PanelDocs";
-import { sharedI18nObject } from "@lichtblick/suite-base/i18n";
+import type { PanelDocs } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
+import { sharedI18nObject } from "@digitalis/suite-base/i18n";
 import type {
   DocumentedFields,
   DocumentedNodes,
-} from "@lichtblick/suite-base/panels/shared/documentedSettings";
+} from "@digitalis/suite-base/panels/shared/documentedSettings";
 
 import { DEFAULT_CONFIG } from "./constants";
 import { ColorModeConfig, GaugeConfig } from "./types";

@@ -3,7 +3,7 @@
 
 import { makeStyles } from "tss-react/mui";
 
-import { IndicatorStyle } from "@lichtblick/suite-base/panels/Indicator/types";
+import { IndicatorStyle } from "@digitalis/suite-base/panels/Indicator/types";
 
 export const useStyles = makeStyles<Partial<{ style: IndicatorStyle; backgroundColor: string }>>()(
   ({ spacing }, { style, backgroundColor = "transparent" }) => ({

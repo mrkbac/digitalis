@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import type { PanelDocs } from "@lichtblick/suite-base/components/PanelDocs/PanelDocs";
-import { sharedI18nObject } from "@lichtblick/suite-base/i18n";
-import { ALL_SUPPORTED_ANNOTATION_SCHEMAS } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/ImageMode/annotations/normalizeAnnotations";
+import type { PanelDocs } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
+import { sharedI18nObject } from "@digitalis/suite-base/i18n";
+import { ALL_SUPPORTED_ANNOTATION_SCHEMAS } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/ImageMode/annotations/normalizeAnnotations";
 
 import { IMAGE_SCHEMAS } from "./layout";
 import { buildSettingsTree } from "./settings";

@@ -7,15 +7,15 @@
 
 import { useCallback, useMemo, useRef } from "react";
 
-import { Immutable } from "@lichtblick/suite";
-import { usePanelContext } from "@lichtblick/suite-base/components/PanelContext";
+import { Immutable } from "@digitalis/suite";
+import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
 import {
   LayoutState,
   SharedPanelState,
   useCurrentLayoutActions,
   useCurrentLayoutSelector,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { getPanelTypeFromId } from "@lichtblick/suite-base/util/layout";
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 
 const EmptySharedPanelState: Record<string, SharedPanelState> = Object.freeze({});
 const selectSharedState = (state: LayoutState) => state.sharedPanelState ?? EmptySharedPanelState;

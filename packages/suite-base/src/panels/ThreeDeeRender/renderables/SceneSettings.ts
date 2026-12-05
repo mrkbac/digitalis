@@ -7,7 +7,7 @@
 
 import * as _ from "lodash-es";
 
-import { SettingsTreeAction } from "@lichtblick/suite";
+import { SettingsTreeAction } from "@digitalis/suite";
 
 import type { Renderer } from "../Renderer";
 import { SceneExtension } from "../SceneExtension";

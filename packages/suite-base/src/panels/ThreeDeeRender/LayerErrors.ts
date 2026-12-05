@@ -7,7 +7,7 @@
 
 import EventEmitter from "eventemitter3";
 
-import Logger from "@lichtblick/log";
+import Logger from "@digitalis/log";
 
 export type Path = ReadonlyArray<string>;
 
@@ -126,7 +126,7 @@ export class LayerErrors extends EventEmitter<LayerErrorEvents> {
    * @param errorId - id unique to error
    * @param errorMessage - error message
    */
-  // eslint-disable-next-line @lichtblick/no-boolean-parameters
+  // eslint-disable-next-line @digitalis/no-boolean-parameters
   public errorIfFalse(value: boolean, path: Path, errorId: string, errorMessage: string): void {
     if (!value) {
       this.add(path, errorId, errorMessage);

@@ -7,14 +7,14 @@
 
 import { useEffect } from "react";
 
-import { useSessionStorageValue } from "@lichtblick/hooks";
-import { AppSetting } from "@lichtblick/suite-base/AppSetting";
+import { useSessionStorageValue } from "@digitalis/hooks";
+import { AppSetting } from "@digitalis/suite-base/AppSetting";
 import {
   MessagePipelineContext,
   useMessagePipeline,
-} from "@lichtblick/suite-base/components/MessagePipeline";
-import { LaunchPreferenceValue } from "@lichtblick/suite-base/types/LaunchPreferenceValue";
-import isDesktopApp from "@lichtblick/suite-base/util/isDesktopApp";
+} from "@digitalis/suite-base/components/MessagePipeline";
+import { LaunchPreferenceValue } from "@digitalis/suite-base/types/LaunchPreferenceValue";
+import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
 
 const selectHasUrlState = (ctx: MessagePipelineContext) => ctx.playerState.urlState != undefined;
 

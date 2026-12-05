@@ -2,7 +2,7 @@
 
 import { compare } from "@foxglove/rostime";
 
-import { Immutable, MessageEvent } from "@lichtblick/suite";
+import { Immutable, MessageEvent } from "@digitalis/suite";
 
 type Frame = Immutable<MessageEvent[]>;
 

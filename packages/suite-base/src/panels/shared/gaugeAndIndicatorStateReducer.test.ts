@@ -1,33 +1,30 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
+import { BasicBuilder } from "@lichtblick/test-builders";
 import type { Mock } from "vitest";
 
-import { MessagePath, MessagePathPart, parseMessagePath } from "@lichtblick/message-path";
-import { MessageEvent } from "@lichtblick/suite";
-import { simpleGetMessagePathDataItems } from "@lichtblick/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
+import { MessagePath, MessagePathPart, parseMessagePath } from "@digitalis/message-path";
+import { MessageEvent } from "@digitalis/suite";
+import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
 import {
   GaugeAndIndicatorState,
   GaugeAndIndicatorAction,
   FrameAction,
   PathAction,
   SeekAction,
-} from "@lichtblick/suite-base/panels/shared/types";
-import GlobalVariableBuilder from "@lichtblick/suite-base/testing/builders/GlobalVariableBuilder";
-import MessageEventBuilder from "@lichtblick/suite-base/testing/builders/MessageEventBuilder";
-import { BasicBuilder } from "@lichtblick/test-builders";
+} from "@digitalis/suite-base/panels/shared/types";
+import GlobalVariableBuilder from "@digitalis/suite-base/testing/builders/GlobalVariableBuilder";
+import MessageEventBuilder from "@digitalis/suite-base/testing/builders/MessageEventBuilder";
 
 import { stateReducer, getSingleDataItem } from "./gaugeAndIndicatorStateReducer";
 
-vi.mock("@lichtblick/message-path", () => ({
+vi.mock("@digitalis/message-path", () => ({
   parseMessagePath: vi.fn(),
 }));
 
-vi.mock(
-  "@lichtblick/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems",
-  () => ({
-    simpleGetMessagePathDataItems: vi.fn(),
-  }),
-);
+vi.mock("@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems", () => ({
+  simpleGetMessagePathDataItems: vi.fn(),
+}));
 
 describe("getSingleDataItem", () => {
   it("should return the single item when the array has one element", () => {

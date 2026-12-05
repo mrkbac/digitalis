@@ -7,10 +7,10 @@
 
 import { PropsWithChildren, useEffect, useRef, useState } from "react";
 
-import Log from "@lichtblick/log";
-import { SESSION_STORAGE_LOGS_SETTINGS } from "@lichtblick/suite-base/constants/browserStorageKeys";
-import { StudioLogsSettingsContext } from "@lichtblick/suite-base/context/StudioLogsSettingsContext";
-import { useLocalStorage } from "@lichtblick/suite-base/hooks/useLocalStorage";
+import Log from "@digitalis/log";
+import { SESSION_STORAGE_LOGS_SETTINGS } from "@digitalis/suite-base/constants/browserStorageKeys";
+import { StudioLogsSettingsContext } from "@digitalis/suite-base/context/StudioLogsSettingsContext";
+import { useLocalStorage } from "@digitalis/suite-base/hooks/useLocalStorage";
 
 import { createStudioLogsSettingsStore } from "./store";
 import { LocalStorageSaveState } from "./types";

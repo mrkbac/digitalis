@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { MessageEvent } from "@lichtblick/suite";
-import MessageEventBuilder from "@lichtblick/suite-base/testing/builders/MessageEventBuilder";
+import { MessageEvent } from "@digitalis/suite";
+import MessageEventBuilder from "@digitalis/suite-base/testing/builders/MessageEventBuilder";
 
 import { HIDDEN_RENDER_INTERVAL_MS, HiddenFrames } from "./hiddenFrames";
 

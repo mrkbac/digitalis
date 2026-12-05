@@ -7,10 +7,10 @@
 
 import * as Comlink from "@foxglove/comlink";
 
-import { IterableSourceInitializeArgs } from "@lichtblick/suite-base/players/IterablePlayer/IIterableSource";
-import { WorkerIterableSourceWorker } from "@lichtblick/suite-base/players/IterablePlayer/WorkerIterableSourceWorker";
-import { MultiIterableSource } from "@lichtblick/suite-base/players/IterablePlayer/shared/MultiIterableSource";
-import { setHttpProxyChannel } from "@lichtblick/suite-base/util/httpProxy";
+import { IterableSourceInitializeArgs } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
+import { WorkerIterableSourceWorker } from "@digitalis/suite-base/players/IterablePlayer/WorkerIterableSourceWorker";
+import { MultiIterableSource } from "@digitalis/suite-base/players/IterablePlayer/shared/MultiIterableSource";
+import { setHttpProxyChannel } from "@digitalis/suite-base/util/httpProxy";
 
 import { McapIterableSource } from "./McapIterableSource";
 

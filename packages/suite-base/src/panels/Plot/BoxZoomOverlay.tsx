@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import usePreventWheelDefault from "@lichtblick/suite-base/hooks/usePreventWheelDefault";
+import usePreventWheelDefault from "@digitalis/suite-base/hooks/usePreventWheelDefault";
 
 import { zoomModeForModifiers } from "./hooks/usePlotInteractionHandlers";
 import { PixelRect, ZoomMode } from "./types";

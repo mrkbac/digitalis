@@ -1,9 +1,10 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import RosTimeBuilder from "@lichtblick/suite-base/testing/builders/RosTimeBuilder";
-import MockBroadcastChannel from "@lichtblick/suite-base/util/broadcast/MockBroadcastChannel";
 import { BasicBuilder } from "@lichtblick/test-builders";
+
+import RosTimeBuilder from "@digitalis/suite-base/testing/builders/RosTimeBuilder";
+import MockBroadcastChannel from "@digitalis/suite-base/util/broadcast/MockBroadcastChannel";
 
 import BroadcastManager, { BROADCAST_CHANNEL_NAME } from "./BroadcastManager";
 import { BroadcastMessageEvent } from "./types";

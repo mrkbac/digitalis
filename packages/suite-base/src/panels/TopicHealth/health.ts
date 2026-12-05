@@ -6,8 +6,8 @@
 
 import { Time, toSec } from "@foxglove/rostime";
 
-import { TopicStats } from "@lichtblick/suite-base/players/types";
-import { LiveRate } from "@lichtblick/suite-base/util/LiveTopicRates";
+import { TopicStats } from "@digitalis/suite-base/players/types";
+import { LiveRate } from "@digitalis/suite-base/util/LiveTopicRates";
 
 export type TopicHealthStatus = "ok" | "slow" | "stale" | "unmeasured";
 

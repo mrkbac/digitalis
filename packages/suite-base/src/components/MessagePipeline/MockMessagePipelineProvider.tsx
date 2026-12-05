@@ -22,15 +22,15 @@ import { Writable } from "ts-essentials";
 import { createStore } from "zustand";
 import { shallow } from "zustand/shallow";
 
-import { Condvar } from "@lichtblick/den/async";
-import { Metadata, ParameterValue } from "@lichtblick/suite";
+import { Condvar } from "@digitalis/den/async";
+import { Metadata, ParameterValue } from "@digitalis/suite";
 import {
   FramePromise,
   pauseFrameForPromises,
-} from "@lichtblick/suite-base/components/MessagePipeline/pauseFrameForPromise";
-import { BuiltinPanelExtensionContext } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
-import { freezeMetadata } from "@lichtblick/suite-base/players/IterablePlayer/freezeMetadata";
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
+} from "@digitalis/suite-base/components/MessagePipeline/pauseFrameForPromise";
+import { BuiltinPanelExtensionContext } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import { freezeMetadata } from "@digitalis/suite-base/players/IterablePlayer/freezeMetadata";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import {
   AdvertiseOptions,
   MessageEvent,
@@ -44,8 +44,8 @@ import {
   SubscribePayload,
   Topic,
   TopicStats,
-} from "@lichtblick/suite-base/players/types";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
+} from "@digitalis/suite-base/players/types";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 
 import { ContextInternal } from "./index";
 import { MessagePipelineInternalState, MessagePipelineStateAction, reducer } from "./store";

@@ -7,14 +7,14 @@
 
 import { useCallback } from "react";
 
-import { PanelSelection } from "@lichtblick/suite-base/components/PanelCatalog";
+import { PanelSelection } from "@digitalis/suite-base/components/PanelCatalog";
 import {
   useCurrentLayoutActions,
   useSelectedPanels,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { AddPanelPayload } from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
-import { getPanelIdForType } from "@lichtblick/suite-base/util/layout";
-import { isTabPanel } from "@lichtblick/suite-base/util/tabLayout";
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { AddPanelPayload } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
+import { getPanelIdForType } from "@digitalis/suite-base/util/layout";
+import { isTabPanel } from "@digitalis/suite-base/util/tabLayout";
 
 export type PanelBox = { id: string; width: number; height: number };
 

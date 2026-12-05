@@ -3,28 +3,28 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { useSnackbar } from "notistack";
 import type { Mock } from "vitest";
 
-import { LayoutSelectionState } from "@lichtblick/suite-base/components/LayoutBrowser/types";
+import { LayoutSelectionState } from "@digitalis/suite-base/components/LayoutBrowser/types";
 import {
   LayoutID,
   useCurrentLayoutSelector,
   useCurrentLayoutActions,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { useLayoutManager } from "@lichtblick/suite-base/context/LayoutManagerContext";
-import { useWorkspaceStore } from "@lichtblick/suite-base/context/Workspace/WorkspaceContext";
-import { useWorkspaceActions } from "@lichtblick/suite-base/context/Workspace/useWorkspaceActions";
-import { useConfirm } from "@lichtblick/suite-base/hooks/useConfirm";
-import { useLayoutNavigation } from "@lichtblick/suite-base/hooks/useLayoutNavigation";
-import { usePrompt } from "@lichtblick/suite-base/hooks/usePrompt";
-import { LayoutFavorites } from "@lichtblick/suite-base/services/ILayoutManager";
-import { Layout } from "@lichtblick/suite-base/services/ILayoutStorage";
-import MockLayoutManager from "@lichtblick/suite-base/services/LayoutManager/MockLayoutManager";
-import LayoutBuilder from "@lichtblick/suite-base/testing/builders/LayoutBuilder";
-import { BasicBuilder } from "@lichtblick/test-builders";
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
+import { useWorkspaceStore } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
+import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import { useConfirm } from "@digitalis/suite-base/hooks/useConfirm";
+import { useLayoutNavigation } from "@digitalis/suite-base/hooks/useLayoutNavigation";
+import { usePrompt } from "@digitalis/suite-base/hooks/usePrompt";
+import { LayoutFavorites } from "@digitalis/suite-base/services/ILayoutManager";
+import { Layout } from "@digitalis/suite-base/services/ILayoutStorage";
+import MockLayoutManager from "@digitalis/suite-base/services/LayoutManager/MockLayoutManager";
+import LayoutBuilder from "@digitalis/suite-base/testing/builders/LayoutBuilder";
 
 import LayoutSection from "./LayoutSection";
 import LayoutBrowser from "./index";
@@ -33,51 +33,51 @@ vi.mock("notistack", () => ({
   useSnackbar: vi.fn().mockReturnValue({ enqueueSnackbar: vi.fn() }),
 }));
 
-vi.mock("@lichtblick/suite-base/context/LayoutManagerContext", () => ({
+vi.mock("@digitalis/suite-base/context/LayoutManagerContext", () => ({
   useLayoutManager: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/context/CurrentLayoutContext", () => ({
+vi.mock("@digitalis/suite-base/context/CurrentLayoutContext", () => ({
   useCurrentLayoutSelector: vi.fn(),
   useCurrentLayoutActions: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/hooks/useLayoutNavigation", () => ({
+vi.mock("@digitalis/suite-base/hooks/useLayoutNavigation", () => ({
   useLayoutNavigation: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/hooks/useConfirm", () => ({
+vi.mock("@digitalis/suite-base/hooks/useConfirm", () => ({
   useConfirm: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/hooks/usePrompt", () => ({
+vi.mock("@digitalis/suite-base/hooks/usePrompt", () => ({
   usePrompt: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/context/Workspace/WorkspaceContext", () => ({
+vi.mock("@digitalis/suite-base/context/Workspace/WorkspaceContext", () => ({
   useWorkspaceStore: vi.fn(),
   WorkspaceStoreSelectors: {
     selectLayoutSectionExpanded: vi.fn(),
   },
 }));
 
-vi.mock("@lichtblick/suite-base/context/Workspace/useWorkspaceActions", () => ({
+vi.mock("@digitalis/suite-base/context/Workspace/useWorkspaceActions", () => ({
   useWorkspaceActions: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/hooks/useLayoutTransfer", () => ({
+vi.mock("@digitalis/suite-base/hooks/useLayoutTransfer", () => ({
   useLayoutTransfer: vi.fn().mockReturnValue({
     importLayout: vi.fn(),
     exportLayout: vi.fn(),
   }),
 }));
 
-vi.mock("@lichtblick/suite-base/hooks/useCallbackWithToast", () => ({
+vi.mock("@digitalis/suite-base/hooks/useCallbackWithToast", () => ({
   __esModule: true,
   default: <Args extends unknown[]>(fn: (...args: Args) => Promise<void>) => fn,
 }));
 
-vi.mock("@lichtblick/suite-base/hooks/useLayoutActions", () => ({
+vi.mock("@digitalis/suite-base/hooks/useLayoutActions", () => ({
   useLayoutActions: vi.fn().mockReturnValue({
     onRenameLayout: vi.fn(),
     onDuplicateLayout: vi.fn(),

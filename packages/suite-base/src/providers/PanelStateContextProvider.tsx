@@ -8,15 +8,15 @@
 import { PropsWithChildren, useCallback, useEffect, useState } from "react";
 import { StoreApi, createStore } from "zustand";
 
-import { Immutable } from "@lichtblick/suite";
-import { usePanelContext } from "@lichtblick/suite-base/components/PanelContext";
+import { Immutable } from "@digitalis/suite";
+import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
 import {
   ImmutableSettingsTree,
   PanelStateContext,
   PanelStateStore,
   usePanelStateStore,
-} from "@lichtblick/suite-base/context/PanelStateContext";
-import type { DocumentedSettingsTree } from "@lichtblick/suite-base/panels/shared/documentedSettings";
+} from "@digitalis/suite-base/context/PanelStateContext";
+import type { DocumentedSettingsTree } from "@digitalis/suite-base/panels/shared/documentedSettings";
 
 function createPanelStateStore(initialState?: Partial<PanelStateStore>): StoreApi<PanelStateStore> {
   return createStore((set) => {

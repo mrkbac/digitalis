@@ -3,8 +3,8 @@
 import type {
   AdjustStep,
   RotationConvention,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/transforms/transformOffsets";
-import { Quaternion, Vector3 } from "@lichtblick/suite-base/util/geometry";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/transforms/transformOffsets";
+import { Quaternion, Vector3 } from "@digitalis/suite-base/util/geometry";
 
 /** One parent->child transform extracted from a TF message. */
 export type TransformSample = {

@@ -4,44 +4,41 @@
 import { Time } from "@foxglove/rostime";
 import { useMemo } from "react";
 
-import { PathSampleColumns } from "@lichtblick/suite-base/components/MessagePathSyntax/PathSampleColumns";
-import {
-  ChartDataset,
-  ChartDatasets,
-} from "@lichtblick/suite-base/components/TimeBasedChart/types";
+import { PathSampleColumns } from "@digitalis/suite-base/components/MessagePathSyntax/PathSampleColumns";
+import { ChartDataset, ChartDatasets } from "@digitalis/suite-base/components/TimeBasedChart/types";
 import {
   ArrayRowKey,
   SelectRow,
   collectArrayRows,
   makeSelectRow,
-} from "@lichtblick/suite-base/panels/StateTransitions/arrayRows";
-import { parseCondition } from "@lichtblick/suite-base/panels/StateTransitions/condition";
+} from "@digitalis/suite-base/panels/StateTransitions/arrayRows";
+import { parseCondition } from "@digitalis/suite-base/panels/StateTransitions/condition";
 import {
   ARRAY_ROW_SPACING,
   ROW_MARGIN,
   ROW_SPACING,
-} from "@lichtblick/suite-base/panels/StateTransitions/hooks/constants";
+} from "@digitalis/suite-base/panels/StateTransitions/hooks/constants";
 import {
   StateTransitionRow,
   UseStateTransitionsData,
-} from "@lichtblick/suite-base/panels/StateTransitions/hooks/types";
+} from "@digitalis/suite-base/panels/StateTransitions/hooks/types";
 import {
   LiveDatasetCache,
   messagesToDataset,
-} from "@lichtblick/suite-base/panels/StateTransitions/messagesToDataset";
-import { datasetContainsArray } from "@lichtblick/suite-base/panels/StateTransitions/shared";
+} from "@digitalis/suite-base/panels/StateTransitions/messagesToDataset";
+import { datasetContainsArray } from "@digitalis/suite-base/panels/StateTransitions/shared";
 import {
   STEP_LINE_WIDTH,
   StepLane,
   applyStepLanes,
   stepLanesHeight,
-} from "@lichtblick/suite-base/panels/StateTransitions/stepLanes";
+} from "@digitalis/suite-base/panels/StateTransitions/stepLanes";
 import {
   MessageDatasetArgs,
   PathState,
   SamplesByPath,
   StateTransitionPath,
-} from "@lichtblick/suite-base/panels/StateTransitions/types";
+} from "@digitalis/suite-base/panels/StateTransitions/types";
 
 /** Collects the x of every segment where a condition series turns true (within `keep`). */
 export function addMatchStarts(
@@ -98,7 +95,7 @@ function useStateTransitionsData(
   startTime: Readonly<Time> | undefined,
   itemsByPath: SamplesByPath,
   decodedBlocks: readonly SamplesByPath[],
-  // eslint-disable-next-line @lichtblick/no-boolean-parameters
+  // eslint-disable-next-line @digitalis/no-boolean-parameters
   showPoints: boolean,
   colorScheme: "light" | "dark" = "dark",
 ): UseStateTransitionsData {

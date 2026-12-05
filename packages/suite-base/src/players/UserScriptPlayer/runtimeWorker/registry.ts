@@ -14,19 +14,19 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { GlobalVariables } from "@lichtblick/suite-base/hooks/useGlobalVariables";
+import { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
 import {
   DIAGNOSTIC_SEVERITY,
   SOURCES,
   ERROR_CODES,
-} from "@lichtblick/suite-base/players/UserScriptPlayer/constants";
+} from "@digitalis/suite-base/players/UserScriptPlayer/constants";
 import {
   Diagnostic,
   ProcessMessageOutput,
   RegistrationOutput,
   UserScriptLog,
-} from "@lichtblick/suite-base/players/UserScriptPlayer/types";
-import { DEFAULT_STUDIO_SCRIPT_PREFIX } from "@lichtblick/suite-base/util/constants";
+} from "@digitalis/suite-base/players/UserScriptPlayer/types";
+import { DEFAULT_STUDIO_SCRIPT_PREFIX } from "@digitalis/suite-base/util/constants";
 
 // Each script runtime worker runs one script at a time, hence why we have one
 // global declaration of 'nodeCallback'.

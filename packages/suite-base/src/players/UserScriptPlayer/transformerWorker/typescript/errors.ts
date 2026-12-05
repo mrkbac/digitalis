@@ -17,7 +17,7 @@ import {
   DIAGNOSTIC_SEVERITY,
   SOURCES,
   ERROR_CODES,
-} from "@lichtblick/suite-base/players/UserScriptPlayer/constants";
+} from "@digitalis/suite-base/players/UserScriptPlayer/constants";
 
 export const noFuncError = {
   severity: DIAGNOSTIC_SEVERITY.Error,

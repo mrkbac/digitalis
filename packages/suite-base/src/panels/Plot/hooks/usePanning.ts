@@ -3,8 +3,8 @@
 
 import { useEffect } from "react";
 
-import { PlotCoordinator } from "@lichtblick/suite-base/panels/Plot/PlotCoordinator";
-import { listenForPan } from "@lichtblick/suite-base/util/listenForPan";
+import { PlotCoordinator } from "@digitalis/suite-base/panels/Plot/PlotCoordinator";
+import { listenForPan } from "@digitalis/suite-base/util/listenForPan";
 
 const usePanning = (
   canvasDiv: HTMLDivElement | null,

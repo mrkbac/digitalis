@@ -3,30 +3,30 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import "@testing-library/jest-dom/vitest";
 
-import { Immutable, SettingsTreeAction, SettingsTreeNode } from "@lichtblick/suite";
+import { Immutable, SettingsTreeAction, SettingsTreeNode } from "@digitalis/suite";
 import {
   dropEdgeAt,
   handleDropNode,
   NodeEditor,
   reorderChildrenAction,
-} from "@lichtblick/suite-base/components/SettingsTreeEditor/NodeEditor";
+} from "@digitalis/suite-base/components/SettingsTreeEditor/NodeEditor";
 import {
   FieldEditorProps,
   NodeEditorProps,
   SelectVisibilityFilterValue,
-} from "@lichtblick/suite-base/components/SettingsTreeEditor/types";
-import { BasicBuilder } from "@lichtblick/test-builders";
+} from "@digitalis/suite-base/components/SettingsTreeEditor/types";
 
 // Keyed by the last path segment (e.g. "visibilityFilter", "textFilter") since multiple
 // FieldEditor mocks can be rendered at once for a single NodeEditor.
 const capturedActionHandlers: Record<string, (action: SettingsTreeAction) => void> = {};
 
-vi.mock("@lichtblick/suite-base/components/SettingsTreeEditor/FieldEditor", () => ({
+vi.mock("@digitalis/suite-base/components/SettingsTreeEditor/FieldEditor", () => ({
   FieldEditor: (props: FieldEditorProps) => {
     const key = props.path[props.path.length - 1] ?? "";
     capturedActionHandlers[key] = props.actionHandler;

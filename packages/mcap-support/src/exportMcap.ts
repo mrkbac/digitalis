@@ -11,7 +11,7 @@ import {
   McapRecordBuilder,
   McapTypes,
   Opcode,
-} from "@lichtblick/mcap-core";
+} from "@digitalis/mcap-core";
 
 import { loadDecompressHandlers } from "./decompressHandlers";
 

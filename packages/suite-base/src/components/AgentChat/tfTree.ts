@@ -5,9 +5,9 @@
 
 import { compare, fromSec, subtract, Time, toSec } from "@foxglove/rostime";
 
-import { Immutable } from "@lichtblick/suite";
-import { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline";
-import { CurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
+import { Immutable } from "@digitalis/suite";
+import { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline";
+import { CurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import {
   frameOffset,
   parseTransformOffsets,
@@ -16,28 +16,28 @@ import {
   TransformOffsets,
   Vec3,
   withFrameOffset,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/transforms/transformOffsets";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/transforms/transformOffsets";
 import {
   allUnattachedFrames,
   useUnattachedFramesStore,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/transforms/unattachedFrames";
-import { resolveTopics } from "@lichtblick/suite-base/panels/TransformTree/settings";
-import { isTransformSchema } from "@lichtblick/suite-base/panels/TransformTree/transforms";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/transforms/unattachedFrames";
+import { resolveTopics } from "@digitalis/suite-base/panels/TransformTree/settings";
+import { isTransformSchema } from "@digitalis/suite-base/panels/TransformTree/transforms";
 import {
   addTransformState,
   ATTACHED_TOPIC,
   buildRows,
   EMPTY_TRANSFORM_STATE,
   withAttachedFrames,
-} from "@lichtblick/suite-base/panels/TransformTree/tree";
+} from "@digitalis/suite-base/panels/TransformTree/tree";
 import {
   FrameEntries,
   FrameRow,
   TransformTreeConfig,
-} from "@lichtblick/suite-base/panels/TransformTree/types";
-import { isRecordingSource } from "@lichtblick/suite-base/players/constants";
-import { MessageEvent } from "@lichtblick/suite-base/players/types";
-import { getPanelTypeFromId } from "@lichtblick/suite-base/util/layout";
+} from "@digitalis/suite-base/panels/TransformTree/types";
+import { isRecordingSource } from "@digitalis/suite-base/players/constants";
+import { MessageEvent } from "@digitalis/suite-base/players/types";
+import { getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 
 import { capText, optionalString, round, stringArg, stringList } from "./tools";
 

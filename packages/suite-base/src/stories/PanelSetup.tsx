@@ -19,33 +19,33 @@ import { TFunction } from "i18next";
 import { ComponentProps, ReactNode, useLayoutEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useShallowMemo } from "@lichtblick/hooks";
+import { useShallowMemo } from "@digitalis/hooks";
 import {
   MessageEvent,
   ParameterValue,
   RegisterMessageConverterArgs,
   SettingsTree,
-} from "@lichtblick/suite";
-import MockMessagePipelineProvider from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
-import SettingsTreeEditor from "@lichtblick/suite-base/components/SettingsTreeEditor";
-import AppConfigurationContext from "@lichtblick/suite-base/context/AppConfigurationContext";
-import { useCurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { PanelsActions } from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
+} from "@digitalis/suite";
+import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
+import SettingsTreeEditor from "@digitalis/suite-base/components/SettingsTreeEditor";
+import AppConfigurationContext from "@digitalis/suite-base/context/AppConfigurationContext";
+import { useCurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { PanelsActions } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
 import PanelCatalogContext, {
   PanelCatalog,
-} from "@lichtblick/suite-base/context/PanelCatalogContext";
+} from "@digitalis/suite-base/context/PanelCatalogContext";
 import {
   PanelStateStore,
   usePanelStateStore,
-} from "@lichtblick/suite-base/context/PanelStateContext";
+} from "@digitalis/suite-base/context/PanelStateContext";
 import {
   UserScriptStateProvider,
   UserScriptStore,
   useUserScriptState,
-} from "@lichtblick/suite-base/context/UserScriptStateContext";
-import { GlobalVariables } from "@lichtblick/suite-base/hooks/useGlobalVariables";
-import * as panels from "@lichtblick/suite-base/panels";
-import { Diagnostic, UserScriptLog } from "@lichtblick/suite-base/players/UserScriptPlayer/types";
+} from "@digitalis/suite-base/context/UserScriptStateContext";
+import { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
+import * as panels from "@digitalis/suite-base/panels";
+import { Diagnostic, UserScriptLog } from "@digitalis/suite-base/players/UserScriptPlayer/types";
 import {
   AdvertiseOptions,
   PlayerPresence,
@@ -53,17 +53,17 @@ import {
   Progress,
   PublishPayload,
   Topic,
-} from "@lichtblick/suite-base/players/types";
-import AlertsContextProvider from "@lichtblick/suite-base/providers/AlertsContextProvider";
-import MockCurrentLayoutProvider from "@lichtblick/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
-import ExtensionCatalogProvider from "@lichtblick/suite-base/providers/ExtensionCatalogProvider/ExtensionCatalogProvider";
-import { PanelStateContextProvider } from "@lichtblick/suite-base/providers/PanelStateContextProvider";
-import TimelineInteractionStateProvider from "@lichtblick/suite-base/providers/TimelineInteractionStateProvider";
-import WorkspaceContextProvider from "@lichtblick/suite-base/providers/WorkspaceContextProvider";
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
-import { LayoutNode } from "@lichtblick/suite-base/types/layouts";
-import { SavedProps, UserScripts } from "@lichtblick/suite-base/types/panels";
+} from "@digitalis/suite-base/players/types";
+import AlertsContextProvider from "@digitalis/suite-base/providers/AlertsContextProvider";
+import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
+import ExtensionCatalogProvider from "@digitalis/suite-base/providers/ExtensionCatalogProvider/ExtensionCatalogProvider";
+import { PanelStateContextProvider } from "@digitalis/suite-base/providers/PanelStateContextProvider";
+import TimelineInteractionStateProvider from "@digitalis/suite-base/providers/TimelineInteractionStateProvider";
+import WorkspaceContextProvider from "@digitalis/suite-base/providers/WorkspaceContextProvider";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
+import { LayoutNode } from "@digitalis/suite-base/types/layouts";
+import { SavedProps, UserScripts } from "@digitalis/suite-base/types/panels";
 
 function noop() {}
 

@@ -3,8 +3,8 @@
 
 import { TFunction } from "i18next";
 
-import { SettingsTreeAction } from "@lichtblick/suite";
-import type { DocumentedNodes } from "@lichtblick/suite-base/panels/shared/documentedSettings";
+import { SettingsTreeAction } from "@digitalis/suite";
+import type { DocumentedNodes } from "@digitalis/suite-base/panels/shared/documentedSettings";
 
 import {
   AUDIO_FORMATS,

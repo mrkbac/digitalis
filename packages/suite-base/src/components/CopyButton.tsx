@@ -10,7 +10,7 @@ import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import { Button, ButtonProps, IconButton, IconButtonProps, Tooltip, useTheme } from "@mui/material";
 import React, { useCallback, useState, PropsWithChildren } from "react";
 
-import clipboard from "@lichtblick/suite-base/util/clipboard";
+import clipboard from "@digitalis/suite-base/util/clipboard";
 
 function CopyButtonComponent(
   props: PropsWithChildren<{

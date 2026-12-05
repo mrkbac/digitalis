@@ -8,13 +8,13 @@
 import * as Comlink from "@foxglove/comlink";
 import { compare, toSec, subtract as subtractTime } from "@foxglove/rostime";
 
-import { pushAll } from "@lichtblick/den/collection";
-import { ComlinkWrap } from "@lichtblick/den/worker";
-import { Immutable, MessageEvent, Time } from "@lichtblick/suite";
-import { simpleGetMessagePathDataItems } from "@lichtblick/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
-import type { Bounds1D } from "@lichtblick/suite-base/components/TimeBasedChart/types";
-import { PlayerState } from "@lichtblick/suite-base/players/types";
-import { getTimestampForMessage } from "@lichtblick/suite-base/util/time";
+import { pushAll } from "@digitalis/den/collection";
+import { ComlinkWrap } from "@digitalis/den/worker";
+import { Immutable, MessageEvent, Time } from "@digitalis/suite";
+import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
+import type { Bounds1D } from "@digitalis/suite-base/components/TimeBasedChart/types";
+import { PlayerState } from "@digitalis/suite-base/players/types";
+import { getTimestampForMessage } from "@digitalis/suite-base/util/time";
 
 import {
   CsvDataset,

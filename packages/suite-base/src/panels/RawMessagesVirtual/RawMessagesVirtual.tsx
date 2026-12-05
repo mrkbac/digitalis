@@ -4,34 +4,34 @@ import { InputBase, Typography } from "@mui/material";
 import * as _ from "lodash-es";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { useDataSourceInfo } from "@lichtblick/suite-base/PanelAPI";
-import EmptyState from "@lichtblick/suite-base/components/EmptyState";
-import { useMessagePipeline } from "@lichtblick/suite-base/components/MessagePipeline";
-import { selectIsPlaying } from "@lichtblick/suite-base/components/MessagePipeline/selectors";
-import { usePanelContext } from "@lichtblick/suite-base/components/PanelContext";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import DiffStats from "@lichtblick/suite-base/panels/RawMessagesCommon/DiffStats";
-import MaybeCollapsedValue from "@lichtblick/suite-base/panels/RawMessagesCommon/MaybeCollapsedValue";
-import Metadata from "@lichtblick/suite-base/panels/RawMessagesCommon/Metadata";
-import ObjectSummary from "@lichtblick/suite-base/panels/RawMessagesCommon/ObjectSummary";
-import { StepButtons } from "@lichtblick/suite-base/panels/RawMessagesCommon/StepButtons";
-import { Toolbar } from "@lichtblick/suite-base/panels/RawMessagesCommon/Toolbar";
-import Value from "@lichtblick/suite-base/panels/RawMessagesCommon/Value";
-import { CUSTOM_METHOD } from "@lichtblick/suite-base/panels/RawMessagesCommon/constants";
-import getDiff from "@lichtblick/suite-base/panels/RawMessagesCommon/getDiff";
+import { useDataSourceInfo } from "@digitalis/suite-base/PanelAPI";
+import EmptyState from "@digitalis/suite-base/components/EmptyState";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
+import { selectIsPlaying } from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
+import Stack from "@digitalis/suite-base/components/Stack";
+import DiffStats from "@digitalis/suite-base/panels/RawMessagesCommon/DiffStats";
+import MaybeCollapsedValue from "@digitalis/suite-base/panels/RawMessagesCommon/MaybeCollapsedValue";
+import Metadata from "@digitalis/suite-base/panels/RawMessagesCommon/Metadata";
+import ObjectSummary from "@digitalis/suite-base/panels/RawMessagesCommon/ObjectSummary";
+import { StepButtons } from "@digitalis/suite-base/panels/RawMessagesCommon/StepButtons";
+import { Toolbar } from "@digitalis/suite-base/panels/RawMessagesCommon/Toolbar";
+import Value from "@digitalis/suite-base/panels/RawMessagesCommon/Value";
+import { CUSTOM_METHOD } from "@digitalis/suite-base/panels/RawMessagesCommon/constants";
+import getDiff from "@digitalis/suite-base/panels/RawMessagesCommon/getDiff";
 import {
   useStylesRawMessagesVirtual,
   useStylesToolbar,
-} from "@lichtblick/suite-base/panels/RawMessagesCommon/index.style";
-import { buildSettingsTree } from "@lichtblick/suite-base/panels/RawMessagesCommon/settings";
+} from "@digitalis/suite-base/panels/RawMessagesCommon/index.style";
+import { buildSettingsTree } from "@digitalis/suite-base/panels/RawMessagesCommon/settings";
 import {
   diffLabels,
   DiffObject,
   PropsRawMessagesVirtual,
   TreeNode,
-} from "@lichtblick/suite-base/panels/RawMessagesCommon/types";
-import { useValueRenderer } from "@lichtblick/suite-base/panels/RawMessagesCommon/useRenderers";
-import { useSharedRawMessagesLogic } from "@lichtblick/suite-base/panels/RawMessagesCommon/useSharedRawMessagesLogic";
+} from "@digitalis/suite-base/panels/RawMessagesCommon/types";
+import { useValueRenderer } from "@digitalis/suite-base/panels/RawMessagesCommon/useRenderers";
+import { useSharedRawMessagesLogic } from "@digitalis/suite-base/panels/RawMessagesCommon/useSharedRawMessagesLogic";
 import {
   dataWithoutWrappingArray,
   getSingleValue,
@@ -39,11 +39,11 @@ import {
   getValueString,
   isSingleElemArray,
   handleStepKeyDown,
-} from "@lichtblick/suite-base/panels/RawMessagesCommon/utils";
-import { VirtualizedTree } from "@lichtblick/suite-base/panels/RawMessagesVirtual/VirtualizedTree";
-import { RAW_MESSAGES_SHORTCUTS } from "@lichtblick/suite-base/panels/RawMessagesVirtual/shortcuts";
-import { usePanelSettingsTreeUpdate } from "@lichtblick/suite-base/providers/PanelStateContextProvider";
-import { findShortcut } from "@lichtblick/suite-base/util/keyboardShortcuts";
+} from "@digitalis/suite-base/panels/RawMessagesCommon/utils";
+import { VirtualizedTree } from "@digitalis/suite-base/panels/RawMessagesVirtual/VirtualizedTree";
+import { RAW_MESSAGES_SHORTCUTS } from "@digitalis/suite-base/panels/RawMessagesVirtual/shortcuts";
+import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
+import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 
 const RawMessagesVirtual = (props: PropsRawMessagesVirtual): React.JSX.Element => {
   const { classes } = useStylesRawMessagesVirtual();

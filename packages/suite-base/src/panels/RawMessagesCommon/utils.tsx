@@ -4,13 +4,13 @@
 import { foxgloveMessageSchemas } from "@foxglove/schemas/internal";
 import * as _ from "lodash-es";
 
-import { MessagePathStructureItem, PrimitiveType } from "@lichtblick/message-path";
-import { MessagePathDataItem } from "@lichtblick/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
+import { MessagePathStructureItem, PrimitiveType } from "@digitalis/message-path";
+import { MessagePathDataItem } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
 import {
   DATA_ARRAY_PREVIEW_LIMIT,
   PATH_NAME_AGGREGATOR,
   ROS1_COMMON_MSG_PACKAGES,
-} from "@lichtblick/suite-base/panels/RawMessagesCommon/constants";
+} from "@digitalis/suite-base/panels/RawMessagesCommon/constants";
 import {
   diffLabels,
   DiffObject,
@@ -19,8 +19,8 @@ import {
   MessageStepping,
   ValueLabels,
   ValueLabelsProps,
-} from "@lichtblick/suite-base/panels/RawMessagesCommon/types";
-import { isTypedArray } from "@lichtblick/suite-base/types/isTypedArray";
+} from "@digitalis/suite-base/panels/RawMessagesCommon/types";
+import { isTypedArray } from "@digitalis/suite-base/types/isTypedArray";
 
 ROS1_COMMON_MSG_PACKAGES.add("turtlesim");
 

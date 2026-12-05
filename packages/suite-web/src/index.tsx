@@ -8,13 +8,13 @@
 import { useEffect } from "react";
 import { createRoot } from "react-dom/client";
 
-import Logger from "@lichtblick/log";
-import CssBaseline from "@lichtblick/suite-base/components/CssBaseline";
+import Logger from "@digitalis/log";
+import CssBaseline from "@digitalis/suite-base/components/CssBaseline";
 import {
   recoverFromMissingAssets,
   reloadToLatestVersion,
-} from "@lichtblick/suite-base/hooks/useServiceWorkerUpdate";
-import waitForFonts from "@lichtblick/suite-base/util/waitForFonts";
+} from "@digitalis/suite-base/hooks/useServiceWorkerUpdate";
+import waitForFonts from "@digitalis/suite-base/util/waitForFonts";
 
 import { CompatibilityBanner } from "./CompatibilityBanner";
 import {
@@ -206,7 +206,7 @@ export async function main(): Promise<void> {
   // CssBaseline (imported above) declared the font faces; download them while the JS loads
   const fontsPromise = waitForFonts();
   const { installDevtoolsFormatters, overwriteFetch, initI18n, StudioApp, completeLoginRedirect } =
-    await import(/* webpackChunkName: "startup-app" */ "@lichtblick/suite-base");
+    await import(/* webpackChunkName: "startup-app" */ "@digitalis/suite-base");
   installDevtoolsFormatters();
   overwriteFetch();
   // Before anything reads the URL: a login redirect carries a code and restores the original URL.

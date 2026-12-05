@@ -5,7 +5,7 @@ import {
   AppURLState,
   readableHref,
   updateAppURLState,
-} from "@lichtblick/suite-base/util/appURLState";
+} from "@digitalis/suite-base/util/appURLState";
 
 /** Fragment key of a layout embedded in a share link: `#layout=<deflate-raw, base64url>` */
 const LAYOUT_HASH_PREFIX = "layout=";

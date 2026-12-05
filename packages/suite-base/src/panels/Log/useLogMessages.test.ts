@@ -5,20 +5,20 @@
 import { act, renderHook } from "@testing-library/react";
 import type { Mock } from "vitest";
 
-import { RingBuffer } from "@lichtblick/den/collection";
-import { MessageEvent, SubscribeMessageRangeArgs } from "@lichtblick/suite";
-import { useMessageHistory } from "@lichtblick/suite-base/PanelAPI";
-import { useMessagePipeline } from "@lichtblick/suite-base/components/MessagePipeline";
-import { useSubscribeMessageRange } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
-import { PlayerPresence } from "@lichtblick/suite-base/players/types";
+import { RingBuffer } from "@digitalis/den/collection";
+import { MessageEvent, SubscribeMessageRangeArgs } from "@digitalis/suite";
+import { useMessageHistory } from "@digitalis/suite-base/PanelAPI";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
+import { useSubscribeMessageRange } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import { PlayerPresence } from "@digitalis/suite-base/players/types";
 
 import { normalizeLogEvent } from "./conversion";
 import { NormalizedLogMessage } from "./types";
 import { mergeByReceiveTime, RangeAccumulator, useLogMessages } from "./useLogMessages";
 
-vi.mock("@lichtblick/suite-base/components/MessagePipeline");
-vi.mock("@lichtblick/suite-base/components/PanelExtensionAdapter");
-vi.mock("@lichtblick/suite-base/PanelAPI");
+vi.mock("@digitalis/suite-base/components/MessagePipeline");
+vi.mock("@digitalis/suite-base/components/PanelExtensionAdapter");
+vi.mock("@digitalis/suite-base/PanelAPI");
 
 const at = (sec: number, topic = "/a"): NormalizedLogMessage => ({
   topic,

@@ -6,10 +6,10 @@
 import { render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 
-import { DIAGNOSTIC_SEVERITY } from "@lichtblick/suite-base/players/UserScriptPlayer/constants";
-import { Diagnostic } from "@lichtblick/suite-base/players/UserScriptPlayer/types";
-import UserScriptBuilder from "@lichtblick/suite-base/testing/builders/UserScriptBuilder";
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
+import { DIAGNOSTIC_SEVERITY } from "@digitalis/suite-base/players/UserScriptPlayer/constants";
+import { Diagnostic } from "@digitalis/suite-base/players/UserScriptPlayer/types";
+import UserScriptBuilder from "@digitalis/suite-base/testing/builders/UserScriptBuilder";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import DiagnosticsSection from "./DiagnosticsSection";
 

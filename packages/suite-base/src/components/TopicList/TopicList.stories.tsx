@@ -9,10 +9,10 @@ import { ros2humble } from "@foxglove/rosmsg-msgs-common";
 import { fireEvent, userEvent, waitFor, within } from "storybook/test";
 import { Meta, StoryObj } from "storybook-react-rsbuild";
 
-import MockMessagePipelineProvider from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
-import { TopicStats } from "@lichtblick/suite-base/players/types";
-import MockCurrentLayoutProvider from "@lichtblick/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
+import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import { TopicStats } from "@digitalis/suite-base/players/types";
+import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
 
 import { TopicList } from "./TopicList";
 

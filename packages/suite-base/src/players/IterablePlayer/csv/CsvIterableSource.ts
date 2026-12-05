@@ -3,9 +3,9 @@
 
 import { compare, fromNanoSec, toNanoSec } from "@foxglove/rostime";
 
-import { MessageEvent } from "@lichtblick/suite";
-import { PlayerAlert, Topic, TopicStats } from "@lichtblick/suite-base/players/types";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
+import { MessageEvent } from "@digitalis/suite";
+import { PlayerAlert, Topic, TopicStats } from "@digitalis/suite-base/players/types";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 
 import {
   TimeFormat,

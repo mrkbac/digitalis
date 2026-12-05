@@ -2,10 +2,10 @@
 
 import i18next from "i18next";
 
-import Logger from "@lichtblick/log";
-import { Asset } from "@lichtblick/suite-base/components/PanelExtensionAdapter/types";
-import { createKeyValueStore, KeyValueStore } from "@lichtblick/suite-base/util/idbKeyValueStore";
-import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
+import Logger from "@digitalis/log";
+import { Asset } from "@digitalis/suite-base/components/PanelExtensionAdapter/types";
+import { createKeyValueStore, KeyValueStore } from "@digitalis/suite-base/util/idbKeyValueStore";
+import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
 const log = Logger.getLogger(__filename);
 const FOLDERS_KEY = "folders";

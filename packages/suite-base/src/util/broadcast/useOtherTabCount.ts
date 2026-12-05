@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from "react";
 
-import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
+import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
 const LOCK_PREFIX = "lichtblick-tab:";
 const PRESENCE_CHANNEL_NAME = "lichtblick-tab-presence";

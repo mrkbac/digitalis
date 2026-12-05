@@ -16,17 +16,17 @@ import * as _ from "lodash-es";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { assert } from "ts-essentials";
 
-import { ComlinkWrap } from "@lichtblick/den/worker";
-import { useMountedState } from "@lichtblick/hooks";
-import Logger from "@lichtblick/log";
+import { ComlinkWrap } from "@digitalis/den/worker";
+import { useMountedState } from "@digitalis/hooks";
+import Logger from "@digitalis/log";
 import ChartJsMux, {
   ChartUpdateMessage,
-} from "@lichtblick/suite-base/components/Chart/worker/ChartJsMux";
-import usePreventWheelDefault from "@lichtblick/suite-base/hooks/usePreventWheelDefault";
-import { listenForPan } from "@lichtblick/suite-base/util/listenForPan";
-import { mightActuallyBePartial } from "@lichtblick/suite-base/util/mightActuallyBePartial";
-import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
-import { toError } from "@lichtblick/suite-base/util/toError";
+} from "@digitalis/suite-base/components/Chart/worker/ChartJsMux";
+import usePreventWheelDefault from "@digitalis/suite-base/hooks/usePreventWheelDefault";
+import { listenForPan } from "@digitalis/suite-base/util/listenForPan";
+import { mightActuallyBePartial } from "@digitalis/suite-base/util/mightActuallyBePartial";
+import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 import { ChartData, RpcElement, RpcScales } from "./types";
 

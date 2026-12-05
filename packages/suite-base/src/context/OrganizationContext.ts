@@ -4,16 +4,16 @@
 import * as _ from "lodash-es";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 
-import Logger from "@lichtblick/log";
-import { OrganizationLayoutStorage } from "@lichtblick/suite-base/api/organization/OrganizationLayoutStorage";
+import Logger from "@digitalis/log";
+import { OrganizationLayoutStorage } from "@digitalis/suite-base/api/organization/OrganizationLayoutStorage";
 import {
   OrganizationApiClient,
   Schemas,
   createOrganizationApiClient,
   fetchCurrentSession,
-} from "@lichtblick/suite-base/api/organization/client";
-import { getAccessToken, logout, startLogin } from "@lichtblick/suite-base/api/organization/oidc";
-import { toError } from "@lichtblick/suite-base/util/toError";
+} from "@digitalis/suite-base/api/organization/client";
+import { getAccessToken, logout, startLogin } from "@digitalis/suite-base/api/organization/oidc";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 const log = Logger.getLogger(__filename);
 

@@ -9,24 +9,24 @@ import * as _ from "lodash-es";
 import { useEffect } from "react";
 import { useDebounce } from "use-debounce";
 
-import { useDeepMemo } from "@lichtblick/hooks";
+import { useDeepMemo } from "@digitalis/hooks";
 import {
   MessagePipelineContext,
   useMessagePipeline,
-} from "@lichtblick/suite-base/components/MessagePipeline";
-import { selectCurrentTime } from "@lichtblick/suite-base/components/MessagePipeline/selectors";
-import { EventsStore, useEvents } from "@lichtblick/suite-base/context/EventsContext";
+} from "@digitalis/suite-base/components/MessagePipeline";
+import { selectCurrentTime } from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import { EventsStore, useEvents } from "@digitalis/suite-base/context/EventsContext";
 import {
   IDataSourceFactory,
   usePlayerSelection,
-} from "@lichtblick/suite-base/context/PlayerSelectionContext";
-import { isRecordingSource } from "@lichtblick/suite-base/players/constants";
-import { CompareSide, PlayerURLState } from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { isRecordingSource } from "@digitalis/suite-base/players/constants";
+import { CompareSide, PlayerURLState } from "@digitalis/suite-base/players/types";
 import {
   AppURLState,
   readableHref,
   updateAppURLState,
-} from "@lichtblick/suite-base/util/appURLState";
+} from "@digitalis/suite-base/util/appURLState";
 
 const selectCanSeek = (ctx: MessagePipelineContext) =>
   isRecordingSource(ctx.playerState.capabilities);

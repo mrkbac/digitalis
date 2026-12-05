@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { omitUndefined } from "@lichtblick/suite-base/util/omitUndefined";
+import { omitUndefined } from "@digitalis/suite-base/util/omitUndefined";
 
 import type { SourceParams } from "./layers";
 

@@ -28,10 +28,10 @@ import type { Context as DatalabelContext } from "chartjs-plugin-datalabels";
 import DatalabelPlugin from "chartjs-plugin-datalabels";
 import { type Options as DatalabelsPluginOptions } from "chartjs-plugin-datalabels/types/options";
 
-import Logger from "@lichtblick/log";
-import { ObjectData, RpcElement, RpcScales } from "@lichtblick/suite-base/components/Chart/types";
+import Logger from "@digitalis/log";
+import { ObjectData, RpcElement, RpcScales } from "@digitalis/suite-base/components/Chart/types";
 // Not the package index: it pulls MUI component styles and icons, which crash in a worker
-import { fontMonospace } from "@lichtblick/theme/src/typography";
+import { fontMonospace } from "@digitalis/theme/src/typography";
 
 import { ChartViewport, PanInput, WheelInput } from "./ChartViewport";
 import { lineSegmentLabelColor } from "./lineSegments";

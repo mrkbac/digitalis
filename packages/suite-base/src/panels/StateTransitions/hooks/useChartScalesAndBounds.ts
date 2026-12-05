@@ -4,13 +4,13 @@
 import { ScaleOptions } from "chart.js";
 import { RefCallback, useEffect, useMemo } from "react";
 
-import { useElementSize } from "@lichtblick/suite-base/hooks/useElementSize";
+import { useElementSize } from "@digitalis/suite-base/hooks/useElementSize";
 import {
   DEFAULT_X_END_TIME,
   Y_AXIS_MAX,
-} from "@lichtblick/suite-base/panels/StateTransitions/hooks/constants";
-import { StateTransitionConfig } from "@lichtblick/suite-base/panels/StateTransitions/types";
-import { Bounds } from "@lichtblick/suite-base/types/Bounds";
+} from "@digitalis/suite-base/panels/StateTransitions/hooks/constants";
+import { StateTransitionConfig } from "@digitalis/suite-base/panels/StateTransitions/types";
+import { Bounds } from "@digitalis/suite-base/types/Bounds";
 
 type UseChartScalesAndBounds = {
   yScale: ScaleOptions<"linear">;

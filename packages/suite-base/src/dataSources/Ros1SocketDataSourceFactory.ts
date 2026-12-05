@@ -7,13 +7,13 @@
 
 import { RosNode } from "@foxglove/ros1";
 
-import OsContextSingleton from "@lichtblick/suite-base/OsContextSingleton";
+import OsContextSingleton from "@digitalis/suite-base/OsContextSingleton";
 import {
   IDataSourceFactory,
   DataSourceFactoryInitializeArgs,
-} from "@lichtblick/suite-base/context/PlayerSelectionContext";
-import { loadRos1Player } from "@lichtblick/suite-base/dataSources/playerModules";
-import { Player } from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { loadRos1Player } from "@digitalis/suite-base/dataSources/playerModules";
+import { Player } from "@digitalis/suite-base/players/types";
 
 class Ros1SocketDataSourceFactory implements IDataSourceFactory {
   public id = "ros1-socket";

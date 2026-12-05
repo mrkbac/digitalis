@@ -9,8 +9,8 @@ import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
 import { ButtonBase, Collapse, Typography, List } from "@mui/material";
 import { MouseEvent } from "react";
 
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { Layout } from "@lichtblick/suite-base/services/ILayoutStorage";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { Layout } from "@digitalis/suite-base/services/ILayoutStorage";
 
 import LayoutRow from "./LayoutRow";
 import { useLayoutSectionStyles } from "./LayoutSection.style";

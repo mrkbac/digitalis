@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { renderHook } from "@testing-library/react";
 
-import { PlotCoordinator } from "@lichtblick/suite-base/panels/Plot/PlotCoordinator";
+import { PlotCoordinator } from "@digitalis/suite-base/panels/Plot/PlotCoordinator";
 
 import usePanning from "./usePanning";
 

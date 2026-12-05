@@ -246,7 +246,7 @@ function taper(position: THREE.Node<"vec3">): THREE.Node<"vec3"> {
 class CylinderMaterial extends MeshStandardMaterialWithInstanceOpacity {
   // Node materials share compiled shaders by `type`; the override keeps the taper out of the plain
   // material's cache entry. three.js defines `type` as a static getter.
-  // eslint-disable-next-line @lichtblick/no-getters-setters
+  // eslint-disable-next-line @digitalis/no-getters-setters
   public static override get type(): string {
     return "CylinderMaterial";
   }

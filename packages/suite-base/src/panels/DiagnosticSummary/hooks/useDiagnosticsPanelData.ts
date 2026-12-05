@@ -6,27 +6,27 @@ import { produce } from "immer";
 import * as _ from "lodash-es";
 import { useCallback, useEffect, useMemo } from "react";
 
-import { SettingsTreeAction } from "@lichtblick/suite";
-import { useMessagePipeline } from "@lichtblick/suite-base/components/MessagePipeline";
-import { selectSeekPlayback } from "@lichtblick/suite-base/components/MessagePipeline/selectors";
-import { DEFAULT_SECONDS_UNTIL_STALE } from "@lichtblick/suite-base/panels/DiagnosticSummary/constants";
-import { useDiagnosticHistory } from "@lichtblick/suite-base/panels/DiagnosticSummary/hooks/useDiagnosticHistory";
+import { SettingsTreeAction } from "@digitalis/suite";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
+import { selectSeekPlayback } from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import { DEFAULT_SECONDS_UNTIL_STALE } from "@digitalis/suite-base/panels/DiagnosticSummary/constants";
+import { useDiagnosticHistory } from "@digitalis/suite-base/panels/DiagnosticSummary/hooks/useDiagnosticHistory";
 import {
   DiagnosticTopics,
   DiagnosticTopicsConfig,
   handleTopicToggle,
   useDiagnosticTopics,
   useDiagnosticTopicsDrop,
-} from "@lichtblick/suite-base/panels/DiagnosticSummary/hooks/useDiagnosticTopics";
-import useDiagnostics from "@lichtblick/suite-base/panels/DiagnosticSummary/hooks/useDiagnostics";
-import usePlaybackTimes from "@lichtblick/suite-base/panels/DiagnosticSummary/hooks/usePlaybackTimes";
-import { DiagnosticsById } from "@lichtblick/suite-base/panels/DiagnosticSummary/types";
-import { getDiagnosticsWithStales } from "@lichtblick/suite-base/panels/DiagnosticSummary/utils/getDiagnosticsWithStales";
-import { HistoryById } from "@lichtblick/suite-base/panels/DiagnosticSummary/utils/history";
-import { getStaleTime } from "@lichtblick/suite-base/panels/DiagnosticSummary/utils/util";
-import type { DocumentedNodes } from "@lichtblick/suite-base/panels/shared/documentedSettings";
-import { usePanelSettingsTreeUpdate } from "@lichtblick/suite-base/providers/PanelStateContextProvider";
-import { SaveConfig } from "@lichtblick/suite-base/types/panels";
+} from "@digitalis/suite-base/panels/DiagnosticSummary/hooks/useDiagnosticTopics";
+import useDiagnostics from "@digitalis/suite-base/panels/DiagnosticSummary/hooks/useDiagnostics";
+import usePlaybackTimes from "@digitalis/suite-base/panels/DiagnosticSummary/hooks/usePlaybackTimes";
+import { DiagnosticsById } from "@digitalis/suite-base/panels/DiagnosticSummary/types";
+import { getDiagnosticsWithStales } from "@digitalis/suite-base/panels/DiagnosticSummary/utils/getDiagnosticsWithStales";
+import { HistoryById } from "@digitalis/suite-base/panels/DiagnosticSummary/utils/history";
+import { getStaleTime } from "@digitalis/suite-base/panels/DiagnosticSummary/utils/util";
+import type { DocumentedNodes } from "@digitalis/suite-base/panels/shared/documentedSettings";
+import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
+import { SaveConfig } from "@digitalis/suite-base/types/panels";
 
 export type TimelineRange = { start: number; end: number; current: number | undefined };
 

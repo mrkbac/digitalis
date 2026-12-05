@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { Immutable } from "@lichtblick/suite";
+import { Immutable } from "@digitalis/suite";
 
 import { EditorSettingsTreeNode } from "./types";
 

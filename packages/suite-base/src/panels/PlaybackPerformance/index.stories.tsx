@@ -16,7 +16,7 @@
 
 import { StoryObj } from "storybook-react-rsbuild";
 
-import PanelSetup from "@lichtblick/suite-base/stories/PanelSetup";
+import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 
 import PlaybackPerformance from "./index";
 

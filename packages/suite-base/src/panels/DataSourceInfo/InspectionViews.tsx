@@ -10,17 +10,17 @@ import { Button, Chip, Typography } from "@mui/material";
 import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { formatByteSize } from "@lichtblick/den/format";
-import { Immutable } from "@lichtblick/suite";
-import { AttachmentDialog } from "@lichtblick/suite-base/components/Attachments/AttachmentDialog";
-import { useExportableFile } from "@lichtblick/suite-base/components/ExportRecordingDialog/exportSource";
-import { useMessagePipelineBatchedWhenHidden } from "@lichtblick/suite-base/components/MessagePipeline";
+import { formatByteSize } from "@digitalis/den/format";
+import { Immutable } from "@digitalis/suite";
+import { AttachmentDialog } from "@digitalis/suite-base/components/Attachments/AttachmentDialog";
+import { useExportableFile } from "@digitalis/suite-base/components/ExportRecordingDialog/exportSource";
+import { useMessagePipelineBatchedWhenHidden } from "@digitalis/suite-base/components/MessagePipeline";
 import {
   selectCurrentTime,
   selectLastSeekTime,
-} from "@lichtblick/suite-base/components/MessagePipeline/selectors";
-import { RecordingFileInfo } from "@lichtblick/suite-base/players/types";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
+} from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import { RecordingFileInfo } from "@digitalis/suite-base/players/types";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 
 import { useStyles } from "./index.style";
 import { bucketTime } from "./inspection";

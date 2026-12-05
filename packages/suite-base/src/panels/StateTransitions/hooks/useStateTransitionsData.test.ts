@@ -7,19 +7,19 @@ import { Time } from "@foxglove/rostime";
 import { renderHook } from "@testing-library/react";
 import type { Mock } from "vitest";
 
-import { PathSampleColumns } from "@lichtblick/suite-base/components/MessagePathSyntax/PathSampleColumns";
-import { messagesToDataset } from "@lichtblick/suite-base/panels/StateTransitions/messagesToDataset";
-import { datasetContainsArray } from "@lichtblick/suite-base/panels/StateTransitions/shared";
+import { PathSampleColumns } from "@digitalis/suite-base/components/MessagePathSyntax/PathSampleColumns";
+import { messagesToDataset } from "@digitalis/suite-base/panels/StateTransitions/messagesToDataset";
+import { datasetContainsArray } from "@digitalis/suite-base/panels/StateTransitions/shared";
 import {
   StateTransitionPath,
   SamplesByPath,
-} from "@lichtblick/suite-base/panels/StateTransitions/types";
-import RosTimeBuilder from "@lichtblick/suite-base/testing/builders/RosTimeBuilder";
+} from "@digitalis/suite-base/panels/StateTransitions/types";
+import RosTimeBuilder from "@digitalis/suite-base/testing/builders/RosTimeBuilder";
 
 import useStateTransitionsData from "./useStateTransitionsData";
 
-vi.mock("@lichtblick/suite-base/panels/StateTransitions/messagesToDataset");
-vi.mock("@lichtblick/suite-base/panels/StateTransitions/shared");
+vi.mock("@digitalis/suite-base/panels/StateTransitions/messagesToDataset");
+vi.mock("@digitalis/suite-base/panels/StateTransitions/shared");
 
 describe("useStateTransitionsData", () => {
   const mockMessagesToDataset = messagesToDataset as Mock;

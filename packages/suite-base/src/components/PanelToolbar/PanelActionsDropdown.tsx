@@ -21,13 +21,13 @@ import React, { MouseEvent, useCallback, useContext, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import { useAgentStatus } from "@lichtblick/suite-base/components/AgentChat/agentStatus";
-import PanelContext from "@lichtblick/suite-base/components/PanelContext";
-import ChangePanelMenu from "@lichtblick/suite-base/components/PanelToolbar/ChangePanelMenu";
-import ToolbarIconButton from "@lichtblick/suite-base/components/PanelToolbar/ToolbarIconButton";
-import { PanelWindowContext } from "@lichtblick/suite-base/components/PanelWindow";
-import { useCurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { PANEL_TITLE_CONFIG_KEY } from "@lichtblick/suite-base/util/layout";
+import { useAgentStatus } from "@digitalis/suite-base/components/AgentChat/agentStatus";
+import PanelContext from "@digitalis/suite-base/components/PanelContext";
+import ChangePanelMenu from "@digitalis/suite-base/components/PanelToolbar/ChangePanelMenu";
+import ToolbarIconButton from "@digitalis/suite-base/components/PanelToolbar/ToolbarIconButton";
+import { PanelWindowContext } from "@digitalis/suite-base/components/PanelWindow";
+import { useCurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
 
 type Props = {
   isUnknownPanel: boolean;

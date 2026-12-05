@@ -15,21 +15,21 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 
-import { LOCAL_STORAGE_MONITOR_SETUP } from "@lichtblick/suite-base/constants/browserStorageKeys";
+import { LOCAL_STORAGE_MONITOR_SETUP } from "@digitalis/suite-base/constants/browserStorageKeys";
 import {
   LayoutState,
   useCurrentLayoutActions,
   useCurrentLayoutSelector,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { useLayoutManager } from "@lichtblick/suite-base/context/LayoutManagerContext";
-import isDesktopApp from "@lichtblick/suite-base/util/isDesktopApp";
-import { getPanelIdForType, PANEL_TITLE_CONFIG_KEY } from "@lichtblick/suite-base/util/layout";
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
+import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
+import { getPanelIdForType, PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
 import {
   getAllPanelIds,
   findLayoutTree,
   DEFAULT_TAB_PANEL_CONFIG,
   TAB_PANEL_TYPE,
-} from "@lichtblick/suite-base/util/tabLayout";
+} from "@digitalis/suite-base/util/tabLayout";
 
 import {
   captureMonitor,

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { stringToRgba } from "@lichtblick/suite-base/panels/ThreeDeeRender/color";
-import { isLight, parseColor, toHex6, toHex8 } from "@lichtblick/suite-base/util/parseColor";
-import { darkColor, lightColor } from "@lichtblick/suite-base/util/plotColors";
+import { stringToRgba } from "@digitalis/suite-base/panels/ThreeDeeRender/color";
+import { isLight, parseColor, toHex6, toHex8 } from "@digitalis/suite-base/util/parseColor";
+import { darkColor, lightColor } from "@digitalis/suite-base/util/plotColors";
 
 describe("parseColor", () => {
   it("accepts names, bare hex, padding and css functions", () => {

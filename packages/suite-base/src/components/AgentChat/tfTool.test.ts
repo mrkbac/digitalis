@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline";
-import { CurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
-import { EMPTY_OFFSETS } from "@lichtblick/suite-base/panels/ThreeDeeRender/transforms/transformOffsets";
-import { useUnattachedFramesStore } from "@lichtblick/suite-base/panels/ThreeDeeRender/transforms/unattachedFrames";
+import { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline";
+import { CurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
+import { EMPTY_OFFSETS } from "@digitalis/suite-base/panels/ThreeDeeRender/transforms/transformOffsets";
+import { useUnattachedFramesStore } from "@digitalis/suite-base/panels/ThreeDeeRender/transforms/unattachedFrames";
 import {
   addTransformState,
   EMPTY_TRANSFORM_STATE,
-} from "@lichtblick/suite-base/panels/TransformTree/tree";
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
-import { MessageEvent } from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/panels/TransformTree/tree";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import { MessageEvent } from "@digitalis/suite-base/players/types";
 
 import { createTfTools } from "./tfTool";
 import { describeTfTree, TfSnapshot } from "./tfTree";

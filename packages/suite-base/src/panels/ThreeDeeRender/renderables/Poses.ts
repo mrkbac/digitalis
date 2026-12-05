@@ -9,9 +9,9 @@ import { toNanoSec } from "@foxglove/rostime";
 import { Odometry, Point3InFrame, PoseInFrame } from "@foxglove/schemas";
 import * as _ from "lodash-es";
 
-import { SettingsTreeAction } from "@lichtblick/suite";
-import { AXIS_LENGTH } from "@lichtblick/suite-base/panels/ThreeDeeRender/settings";
-import type { RosValue } from "@lichtblick/suite-base/players/types";
+import { SettingsTreeAction } from "@digitalis/suite";
+import { AXIS_LENGTH } from "@digitalis/suite-base/panels/ThreeDeeRender/settings";
+import type { RosValue } from "@digitalis/suite-base/players/types";
 
 import { Axis } from "./Axis";
 import type { AnyRendererSubscription } from "../IRenderer";

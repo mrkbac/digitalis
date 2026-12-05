@@ -4,7 +4,7 @@ import {
   KeyboardShortcut,
   KeyEventLike,
   matchesCombo,
-} from "@lichtblick/suite-base/util/keyboardShortcuts";
+} from "@digitalis/suite-base/util/keyboardShortcuts";
 
 const ARROWS = [
   { key: "ArrowUp" },

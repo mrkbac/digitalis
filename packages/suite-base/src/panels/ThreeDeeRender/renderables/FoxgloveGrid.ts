@@ -40,13 +40,13 @@ import {
 } from "three/tsl";
 import * as THREE from "three/webgpu";
 
-import { SettingsTreeAction } from "@lichtblick/suite";
-import { GRID_DATATYPES } from "@lichtblick/suite-base/panels/ThreeDeeRender/foxglove";
+import { SettingsTreeAction } from "@digitalis/suite";
+import { GRID_DATATYPES } from "@digitalis/suite-base/panels/ThreeDeeRender/foxglove";
 import {
   ColorModeSettings,
   NEEDS_MIN_MAX,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/settingsNodes/colorMode";
-import type { RosValue } from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/colorMode";
+import type { RosValue } from "@digitalis/suite-base/players/types";
 
 import { rainbowLinear, turboLinear } from "./colorMapNodes";
 import { autoSelectColorSettings, getColorConverter } from "./colorMode";

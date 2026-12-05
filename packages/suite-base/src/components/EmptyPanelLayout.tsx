@@ -20,15 +20,15 @@ import { useCallback, useContext, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import { LayoutTabContext } from "@lichtblick/suite-base/components/LayoutTabContext";
-import { PanelCatalog, PanelSelection } from "@lichtblick/suite-base/components/PanelCatalog";
+import { LayoutTabContext } from "@digitalis/suite-base/components/LayoutTabContext";
+import { PanelCatalog, PanelSelection } from "@digitalis/suite-base/components/PanelCatalog";
 import {
   getPanelDragData,
   isPanelDrag,
-} from "@lichtblick/suite-base/components/PanelCatalog/panelDrag";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { useCurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { getPanelIdForType } from "@lichtblick/suite-base/util/layout";
+} from "@digitalis/suite-base/components/PanelCatalog/panelDrag";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { useCurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { getPanelIdForType } from "@digitalis/suite-base/util/layout";
 
 const useStyles = makeStyles()((theme) => ({
   hint: { padding: theme.spacing(2, 2, 0) },

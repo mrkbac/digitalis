@@ -17,9 +17,9 @@ import {
 import { useState } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { APP_CONFIG } from "@lichtblick/suite-base/constants/config";
-import { createMuiTheme } from "@lichtblick/theme";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
+import { createMuiTheme } from "@digitalis/theme";
 
 // First Chrome with every Baseline API we use (e.g. Uint8Array.fromBase64)
 const MINIMUM_CHROME_VERSION = 140;

@@ -15,22 +15,22 @@ import {
 import { useTranslation } from "react-i18next";
 import { createStore } from "zustand";
 
-import { AppBarContainer } from "@lichtblick/suite-base/components/AppBar/AppBarContainer";
-import { AppBarIconButton } from "@lichtblick/suite-base/components/AppBar/AppBarIconButton";
-import PanelSettings from "@lichtblick/suite-base/components/PanelSettings";
-import Sidebars from "@lichtblick/suite-base/components/Sidebars";
-import { SidebarItem } from "@lichtblick/suite-base/components/Sidebars/types";
-import Stack from "@lichtblick/suite-base/components/Stack";
+import { AppBarContainer } from "@digitalis/suite-base/components/AppBar/AppBarContainer";
+import { AppBarIconButton } from "@digitalis/suite-base/components/AppBar/AppBarIconButton";
+import PanelSettings from "@digitalis/suite-base/components/PanelSettings";
+import Sidebars from "@digitalis/suite-base/components/Sidebars";
+import { SidebarItem } from "@digitalis/suite-base/components/Sidebars/types";
+import Stack from "@digitalis/suite-base/components/Stack";
 import CurrentLayoutContext, {
   ICurrentLayout,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext";
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
 import {
   WorkspaceContext,
   WorkspaceContextStore,
   useWorkspaceStore,
-} from "@lichtblick/suite-base/context/Workspace/WorkspaceContext";
-import { useWorkspaceActions } from "@lichtblick/suite-base/context/Workspace/useWorkspaceActions";
-import { getAllPanelIds } from "@lichtblick/suite-base/util/tabLayout";
+} from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
+import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import { getAllPanelIds } from "@digitalis/suite-base/util/tabLayout";
 
 type Props = PropsWithChildren<{ target: Window; title: string; rootId?: string }>;
 const selectLeft = (state: WorkspaceContextStore) => state.sidebars.left;

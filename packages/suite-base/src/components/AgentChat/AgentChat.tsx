@@ -24,19 +24,19 @@ import {
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import { useLatest } from "@lichtblick/hooks";
-import Logger from "@lichtblick/log";
+import { useLatest } from "@digitalis/hooks";
+import Logger from "@digitalis/log";
 import {
   MessagePipelineContext,
   useMessagePipeline,
   useMessagePipelineGetter,
-} from "@lichtblick/suite-base/components/MessagePipeline";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { useCurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
-import { useAppConfigurationValue } from "@lichtblick/suite-base/hooks/useAppConfigurationValue";
-import { HISTORY_LIMIT } from "@lichtblick/suite-base/providers/CurrentLayoutProvider/layoutHistory";
-import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
+} from "@digitalis/suite-base/components/MessagePipeline";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { useCurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
+import { useAppConfigurationValue } from "@digitalis/suite-base/hooks/useAppConfigurationValue";
+import { HISTORY_LIMIT } from "@digitalis/suite-base/providers/CurrentLayoutProvider/layoutHistory";
+import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
 import { InstructionsIndicator, useAgentInstructions } from "./AgentSettings";
 import { ApprovalCard, useApprovedTools } from "./Approval";

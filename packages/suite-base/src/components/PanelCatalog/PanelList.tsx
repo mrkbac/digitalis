@@ -10,7 +10,7 @@ import { Fragment, useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import { PanelInfo } from "@lichtblick/suite-base/context/PanelCatalogContext";
+import { PanelInfo } from "@digitalis/suite-base/context/PanelCatalogContext";
 
 import { PanelListItem } from "./PanelListItem";
 import { PanelSelection } from "./types";

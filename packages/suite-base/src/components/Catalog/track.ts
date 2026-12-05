@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { isGeoJSONSchema, isSupportedSchema } from "@lichtblick/suite-base/panels/Map/support";
-import { NavSatFixMsg, NavSatFixStatus } from "@lichtblick/suite-base/panels/Map/types";
+import { isGeoJSONSchema, isSupportedSchema } from "@digitalis/suite-base/panels/Map/support";
+import { NavSatFixMsg, NavSatFixStatus } from "@digitalis/suite-base/panels/Map/types";
 
 import { CatalogTrack } from "./types";
 

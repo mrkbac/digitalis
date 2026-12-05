@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { KeyboardShortcut } from "@lichtblick/suite-base/util/keyboardShortcuts";
+import { KeyboardShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 
 /** Keys are bound by TabButton from this list (on a focused tab); mouse gestures are display only. */
 export const TAB_SHORTCUTS = [

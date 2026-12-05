@@ -10,9 +10,9 @@ import { Card, CardActionArea, CardContent, CardMedia, Typography } from "@mui/m
 import { useCallback } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import { fuzzyPositions, HighlightChars } from "@lichtblick/suite-base/components/HighlightChars";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { PanelInfo } from "@lichtblick/suite-base/context/PanelCatalogContext";
+import { fuzzyPositions, HighlightChars } from "@digitalis/suite-base/components/HighlightChars";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { PanelInfo } from "@digitalis/suite-base/context/PanelCatalogContext";
 
 const useStyles = makeStyles()((theme) => {
   return {

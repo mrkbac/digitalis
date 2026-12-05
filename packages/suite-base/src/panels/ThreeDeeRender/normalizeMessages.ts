@@ -8,7 +8,7 @@
 import type { Time } from "@foxglove/rostime";
 import { FrameTransform, FrameTransforms, NumericType } from "@foxglove/schemas";
 
-import { stampToTime } from "@lichtblick/suite-base/util/time";
+import { stampToTime } from "@digitalis/suite-base/util/time";
 
 import type { PartialMessage } from "./SceneExtension";
 import {

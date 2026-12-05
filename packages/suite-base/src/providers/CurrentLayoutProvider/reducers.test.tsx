@@ -14,11 +14,11 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
-import { LayoutNode } from "@lichtblick/suite-base/types/layouts";
-import { getPanelTypeFromId } from "@lichtblick/suite-base/util/layout";
-import { getPanelIds } from "@lichtblick/suite-base/util/layoutTree";
-import { getTabs } from "@lichtblick/suite-base/util/tabLayout";
+import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
+import { LayoutNode } from "@digitalis/suite-base/types/layouts";
+import { getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
+import { getPanelIds } from "@digitalis/suite-base/util/layoutTree";
+import { getTabs } from "@digitalis/suite-base/util/tabLayout";
 
 import panelsReducer, { defaultPlaybackConfig } from "./reducers";
 

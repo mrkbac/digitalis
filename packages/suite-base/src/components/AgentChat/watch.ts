@@ -4,14 +4,14 @@ import { compare as compareTime, Time, toDate } from "@foxglove/rostime";
 import { useEffect } from "react";
 import { create } from "zustand";
 
-import { MessagePath, parseMessagePath } from "@lichtblick/message-path";
-import { simpleGetMessagePathDataItems } from "@lichtblick/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
+import { MessagePath, parseMessagePath } from "@digitalis/message-path";
+import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
 import {
   MessagePipelineContext,
   useMessagePipeline,
   useMessagePipelineSubscribe,
-} from "@lichtblick/suite-base/components/MessagePipeline";
-import { MessageEvent } from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/components/MessagePipeline";
+import { MessageEvent } from "@digitalis/suite-base/players/types";
 
 import { compact } from "./tools";
 

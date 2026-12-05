@@ -17,8 +17,8 @@ import {
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import clipboard from "@lichtblick/suite-base/util/clipboard";
-import { fontMonospace } from "@lichtblick/theme";
+import clipboard from "@digitalis/suite-base/util/clipboard";
+import { fontMonospace } from "@digitalis/theme";
 
 import {
   DEFAULT_MEASURE_CONVENTION,

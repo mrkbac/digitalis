@@ -14,19 +14,19 @@ import {
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import { useDeepMemo } from "@lichtblick/hooks";
-import Log from "@lichtblick/log";
-import { Immutable, SettingsTreeAction, Topic } from "@lichtblick/suite";
+import { useDeepMemo } from "@digitalis/hooks";
+import Log from "@digitalis/log";
+import { Immutable, SettingsTreeAction, Topic } from "@digitalis/suite";
 import {
   PanelContextMenu,
   PanelContextMenuItem,
-} from "@lichtblick/suite-base/components/PanelContextMenu";
-import { BuiltinPanelExtensionContext } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
-import { useElementSize } from "@lichtblick/suite-base/hooks/useElementSize";
-import { copyPng, downloadPng } from "@lichtblick/suite-base/panels/shared/imageExport";
-import { addTopicsDrop } from "@lichtblick/suite-base/panels/shared/pathDrop";
-import { findShortcut } from "@lichtblick/suite-base/util/keyboardShortcuts";
-import { fontMonospace } from "@lichtblick/theme";
+} from "@digitalis/suite-base/components/PanelContextMenu";
+import { BuiltinPanelExtensionContext } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import { useElementSize } from "@digitalis/suite-base/hooks/useElementSize";
+import { copyPng, downloadPng } from "@digitalis/suite-base/panels/shared/imageExport";
+import { addTopicsDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
+import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
+import { fontMonospace } from "@digitalis/theme";
 
 import { GridRenderer } from "./GridRenderer";
 import { annotationTopicNames, tileAnnotationTopics } from "./annotations";

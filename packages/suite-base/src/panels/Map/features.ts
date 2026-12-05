@@ -5,10 +5,10 @@ import { compare } from "@foxglove/rostime";
 import type { Feature, FeatureCollection } from "geojson";
 import type { LayerSpecification, SourceSpecification } from "maplibre-gl";
 
-import { MessageEvent } from "@lichtblick/suite";
-import { turboColorString } from "@lichtblick/suite-base/util/colorUtils";
-import { darkColor, lightColor } from "@lichtblick/suite-base/util/plotColors";
-import { upperBound } from "@lichtblick/suite-base/util/sortedSearch";
+import { MessageEvent } from "@digitalis/suite";
+import { turboColorString } from "@digitalis/suite-base/util/colorUtils";
+import { darkColor, lightColor } from "@digitalis/suite-base/util/plotColors";
+import { upperBound } from "@digitalis/suite-base/util/sortedSearch";
 
 import { normalize } from "./colorBy";
 import { DEFAULT_POINT_SIZE, TopicStyle } from "./config";

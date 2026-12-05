@@ -12,8 +12,8 @@ import { PropsWithChildren } from "react";
 import AppConfigurationContext, {
   IAppConfiguration,
   AppConfigurationValue,
-} from "@lichtblick/suite-base/context/AppConfigurationContext";
-import { useAppConfigurationValue } from "@lichtblick/suite-base/hooks/useAppConfigurationValue";
+} from "@digitalis/suite-base/context/AppConfigurationContext";
+import { useAppConfigurationValue } from "@digitalis/suite-base/hooks/useAppConfigurationValue";
 
 class FakeProvider implements IAppConfiguration {
   public get(key: string): AppConfigurationValue {

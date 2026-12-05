@@ -9,14 +9,14 @@ import { useCallback } from "react";
 import { userEvent } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
 
-import Panel from "@lichtblick/suite-base/components/Panel";
+import Panel from "@digitalis/suite-base/components/Panel";
 import {
   PanelContextMenu,
   PanelContextMenuItem,
-} from "@lichtblick/suite-base/components/PanelContextMenu";
-import PanelToolbar from "@lichtblick/suite-base/components/PanelToolbar";
-import PanelSetup from "@lichtblick/suite-base/stories/PanelSetup";
-import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
+} from "@digitalis/suite-base/components/PanelContextMenu";
+import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
+import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
+import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
 export default {
   title: "components/PanelContextMenu",

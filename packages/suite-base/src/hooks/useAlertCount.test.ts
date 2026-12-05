@@ -3,18 +3,18 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { renderHook } from "@testing-library/react";
 import type { Mock } from "vitest";
 
-import { useMessagePipeline } from "@lichtblick/suite-base/components/MessagePipeline";
-import { getAlertKey, useAlertsStore } from "@lichtblick/suite-base/context/AlertsContext";
-import { PlayerAlert } from "@lichtblick/suite-base/players/types";
-import { BasicBuilder } from "@lichtblick/test-builders";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
+import { getAlertKey, useAlertsStore } from "@digitalis/suite-base/context/AlertsContext";
+import { PlayerAlert } from "@digitalis/suite-base/players/types";
 
 import useAlertCount from "./useAlertCount";
 
-vi.mock("@lichtblick/suite-base/components/MessagePipeline");
-vi.mock("@lichtblick/suite-base/context/AlertsContext");
+vi.mock("@digitalis/suite-base/components/MessagePipeline");
+vi.mock("@digitalis/suite-base/context/AlertsContext");
 
 describe("useAlertCount", () => {
   const mockUseMessagePipeline = useMessagePipeline as Mock;

@@ -20,17 +20,17 @@ import * as _ from "lodash-es";
 import {
   lib_dts,
   lib_filename,
-} from "@lichtblick/suite-base/players/UserScriptPlayer/transformerWorker/typescript/lib";
-import rawUserUtils from "@lichtblick/suite-base/players/UserScriptPlayer/transformerWorker/typescript/rawUserUtils";
+} from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/typescript/lib";
+import rawUserUtils from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/typescript/rawUserUtils";
 import {
   ros_lib_dts,
   ros_lib_filename,
-} from "@lichtblick/suite-base/players/UserScriptPlayer/transformerWorker/typescript/ros";
+} from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/typescript/ros";
 import {
   UserScriptProjectConfig,
   UserScriptProjectFile,
-} from "@lichtblick/suite-base/players/UserScriptPlayer/transformerWorker/typescript/types";
-import { DEFAULT_STUDIO_SCRIPT_PREFIX } from "@lichtblick/suite-base/util/constants";
+} from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/typescript/types";
+import { DEFAULT_STUDIO_SCRIPT_PREFIX } from "@digitalis/suite-base/util/constants";
 
 /**
  * Generates virtual ts files for each type exported by the @foxglove/schemas package.

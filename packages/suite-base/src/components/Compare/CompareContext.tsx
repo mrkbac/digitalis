@@ -13,18 +13,18 @@ import {
 } from "react";
 import { StoreApi } from "zustand";
 
-import { useGuaranteedContext } from "@lichtblick/hooks";
-import { Immutable } from "@lichtblick/suite";
-import KeyListener from "@lichtblick/suite-base/components/KeyListener";
-import { APP_SHORTCUTS } from "@lichtblick/suite-base/components/KeyboardShortcuts/appShortcuts";
+import { useGuaranteedContext } from "@digitalis/hooks";
+import { Immutable } from "@digitalis/suite";
+import KeyListener from "@digitalis/suite-base/components/KeyListener";
+import { APP_SHORTCUTS } from "@digitalis/suite-base/components/KeyboardShortcuts/appShortcuts";
 import {
   ContextInternal,
   MessagePipelineContext,
   useMessagePipeline,
-} from "@lichtblick/suite-base/components/MessagePipeline";
-import { MessagePipelineInternalState } from "@lichtblick/suite-base/components/MessagePipeline/store";
-import { CompareSide } from "@lichtblick/suite-base/players/types";
-import { shortcutKeyHandlers } from "@lichtblick/suite-base/util/keyboardShortcuts";
+} from "@digitalis/suite-base/components/MessagePipeline";
+import { MessagePipelineInternalState } from "@digitalis/suite-base/components/MessagePipeline/store";
+import { CompareSide } from "@digitalis/suite-base/players/types";
+import { shortcutKeyHandlers } from "@digitalis/suite-base/util/keyboardShortcuts";
 
 import { OffsetRequest, nextOffsets, pendingRequests } from "./offsetRequests";
 import { SideView } from "./sideView";

@@ -5,13 +5,13 @@ import PushPinIcon from "@mui/icons-material/PushPin";
 import { Tooltip, Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
 
-import { useStyles } from "@lichtblick/suite-base/components/RecentSourceLabel.style";
+import { useStyles } from "@digitalis/suite-base/components/RecentSourceLabel.style";
 import {
   RecentSource,
   usePlayerSelection,
-} from "@lichtblick/suite-base/context/PlayerSelectionContext";
-import ICONS from "@lichtblick/suite-base/theme/icons";
-import { formatTimeAgo, splitRecentTitle } from "@lichtblick/suite-base/util/recentSources";
+} from "@digitalis/suite-base/context/PlayerSelectionContext";
+import ICONS from "@digitalis/suite-base/theme/icons";
+import { formatTimeAgo, splitRecentTitle } from "@digitalis/suite-base/util/recentSources";
 
 type Props = {
   recent: RecentSource;

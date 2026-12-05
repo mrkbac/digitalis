@@ -4,8 +4,8 @@
 import { fromSec } from "@foxglove/rostime";
 import type { Mock } from "vitest";
 
-import { MessageEvent } from "@lichtblick/suite";
-import { BlockCache } from "@lichtblick/suite-base/players/types";
+import { MessageEvent } from "@digitalis/suite";
+import { BlockCache } from "@digitalis/suite-base/players/types";
 
 import {
   PREVIEW_TOPIC_OFF,

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { makeStyles } from "tss-react/mui";
 
-import { customTypography } from "@lichtblick/theme";
+import { customTypography } from "@digitalis/theme";
 
 export const useStyles = makeStyles()((theme) => ({
   perfInfo: {

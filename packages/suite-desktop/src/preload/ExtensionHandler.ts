@@ -6,7 +6,7 @@ import { mkdir, readdir, readFile, rm, writeFile } from "fs/promises";
 import JSZip from "jszip";
 import { dirname, join as pathJoin, resolve } from "path";
 
-import Logger from "@lichtblick/log";
+import Logger from "@digitalis/log";
 
 import { ExtensionPackageJson, PackageName } from "./types";
 import { resolveInside } from "../common/resolveInside";

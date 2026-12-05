@@ -10,10 +10,10 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import { useMessagePipeline } from "@lichtblick/suite-base/components/MessagePipeline";
-import { selectCurrentTime } from "@lichtblick/suite-base/components/MessagePipeline/selectors";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { formatDuration } from "@lichtblick/suite-base/util/formatTime";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
+import { selectCurrentTime } from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { formatDuration } from "@digitalis/suite-base/util/formatTime";
 
 import { CompareSideInfo, sideSharedEnd, useCompare } from "./CompareContext";
 

@@ -7,9 +7,9 @@ import { Button, CircularProgress, Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import { PANEL_TOOLBAR_HEIGHT } from "@lichtblick/suite-base/components/PanelToolbar/constants";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { useWorkspaceActions } from "@lichtblick/suite-base/context/Workspace/useWorkspaceActions";
+import { PANEL_TOOLBAR_HEIGHT } from "@digitalis/suite-base/components/PanelToolbar/constants";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 
 import { usePlayerStatus, useRetrySource } from "./usePlayerStatus";
 

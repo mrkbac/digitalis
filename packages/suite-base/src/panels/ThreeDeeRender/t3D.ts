@@ -7,6 +7,6 @@
 
 import { t } from "i18next";
 
-import { threeDee } from "@lichtblick/suite-base/i18n/en";
+import { threeDee } from "@digitalis/suite-base/i18n/en";
 
 export const t3D = (threeDeeKey: keyof typeof threeDee): string => t(`threeDee:${threeDeeKey}`);

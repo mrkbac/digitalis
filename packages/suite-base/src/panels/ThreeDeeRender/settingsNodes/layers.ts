@@ -6,22 +6,22 @@
 
 import { t } from "i18next";
 
-import type { UrdfJoint } from "@lichtblick/den/urdf";
-import type { SettingsTreeNodeAction } from "@lichtblick/suite";
-import { topicSelectField } from "@lichtblick/suite-base/components/SettingsTreeEditor/types";
+import type { UrdfJoint } from "@digitalis/den/urdf";
+import type { SettingsTreeNodeAction } from "@digitalis/suite";
+import { topicSelectField } from "@digitalis/suite-base/components/SettingsTreeEditor/types";
 import {
   layerStackActions,
   layerStackChildren,
   MAP_SOURCE_KINDS,
-} from "@lichtblick/suite-base/panels/Map/layerSettings";
-import type { MapLayer, SourceKind, SourceParams } from "@lichtblick/suite-base/panels/Map/layers";
+} from "@digitalis/suite-base/panels/Map/layerSettings";
+import type { MapLayer, SourceKind, SourceParams } from "@digitalis/suite-base/panels/Map/layers";
 import type {
   DocumentedField,
   DocumentedFields,
   DocumentedNode,
   DocumentedNodes,
-} from "@lichtblick/suite-base/panels/shared/documentedSettings";
-import isDesktopApp from "@lichtblick/suite-base/util/isDesktopApp";
+} from "@digitalis/suite-base/panels/shared/documentedSettings";
+import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
 
 import type { LayerSettingsGrid } from "../renderables/Grids";
 import type { LayerSettingsMap } from "../renderables/Maps";

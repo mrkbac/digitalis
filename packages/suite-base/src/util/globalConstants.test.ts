@@ -10,7 +10,7 @@ vi.mock("@mui/material", () => ({
   useTheme: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/util/constants", () => ({
+vi.mock("@digitalis/suite-base/util/constants", () => ({
   JSON_TREE_THEME_COLORS: {
     light: {
       null: "#808080",

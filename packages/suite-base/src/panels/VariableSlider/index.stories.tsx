@@ -16,8 +16,8 @@
 
 import { StoryObj } from "storybook-react-rsbuild";
 
-import VariableSliderPanel from "@lichtblick/suite-base/panels/VariableSlider/index";
-import PanelSetup from "@lichtblick/suite-base/stories/PanelSetup";
+import VariableSliderPanel from "@digitalis/suite-base/panels/VariableSlider/index";
+import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 
 const fixture = {
   topics: [],

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { isEmptyMcap } from "@lichtblick/mcap-core";
-import { createKeyValueStore } from "@lichtblick/suite-base/util/idbKeyValueStore";
+import { isEmptyMcap } from "@digitalis/mcap-core";
+import { createKeyValueStore } from "@digitalis/suite-base/util/idbKeyValueStore";
 
 /** Folder in the origin private file system (browser storage) that holds live recordings. */
 export const LIVE_RECORDINGS_DIR = "live-recordings";

@@ -3,7 +3,7 @@
 
 import { ChartOptions } from "chart.js";
 
-import { fontMonospace } from "@lichtblick/theme";
+import { fontMonospace } from "@digitalis/theme";
 
 import { getChartOptions } from "./getChartOptions";
 

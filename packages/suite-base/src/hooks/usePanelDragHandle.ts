@@ -3,8 +3,8 @@
 import { LocalSelectionTransfer, PanelTransfer } from "dockview-react";
 import { useCallback, useContext } from "react";
 
-import { DockPanelContext } from "@lichtblick/suite-base/components/DockPanelContext";
-import { LayoutTabContext } from "@lichtblick/suite-base/components/LayoutTabContext";
+import { DockPanelContext } from "@digitalis/suite-base/components/DockPanelContext";
+import { LayoutTabContext } from "@digitalis/suite-base/components/LayoutTabContext";
 
 /**
  * Ref callback that makes an element (such as a panel toolbar) a drag handle for its panel. The

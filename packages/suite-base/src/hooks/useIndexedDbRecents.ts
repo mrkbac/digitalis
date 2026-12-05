@@ -8,11 +8,11 @@
 import * as _ from "lodash-es";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import { useAsync } from "@lichtblick/hooks";
-import Logger from "@lichtblick/log";
-import { createKeyValueStore } from "@lichtblick/suite-base/util/idbKeyValueStore";
-import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
-import { connectionRecentArgs } from "@lichtblick/suite-base/util/recentSources";
+import { useAsync } from "@digitalis/hooks";
+import Logger from "@digitalis/log";
+import { createKeyValueStore } from "@digitalis/suite-base/util/idbKeyValueStore";
+import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
+import { connectionRecentArgs } from "@digitalis/suite-base/util/recentSources";
 
 const log = Logger.getLogger(__filename);
 

@@ -30,8 +30,8 @@ import {
 } from "three/tsl";
 import * as THREE from "three/webgpu";
 
-import { SettingsTreeAction } from "@lichtblick/suite";
-import type { RosValue } from "@lichtblick/suite-base/players/types";
+import { SettingsTreeAction } from "@digitalis/suite";
+import type { RosValue } from "@digitalis/suite-base/players/types";
 
 import { colorHasTransparency, getColorConverter } from "./colorMode";
 import type { AnyRendererSubscription } from "../IRenderer";

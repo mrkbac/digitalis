@@ -19,10 +19,10 @@ import {
 } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import { Immutable } from "@lichtblick/suite";
-import { NumberInput } from "@lichtblick/suite-base/components/SettingsTreeEditor/inputs/NumberInput";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
-import { customTypography } from "@lichtblick/theme";
+import { Immutable } from "@digitalis/suite";
+import { NumberInput } from "@digitalis/suite-base/components/SettingsTreeEditor/inputs/NumberInput";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
+import { customTypography } from "@digitalis/theme";
 
 import buildSampleMessage from "./buildSampleMessage";
 

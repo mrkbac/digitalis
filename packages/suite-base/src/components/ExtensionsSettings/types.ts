@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { AsyncState } from "@lichtblick/hooks";
-import { Immutable } from "@lichtblick/suite";
-import { OperationStatus } from "@lichtblick/suite-base/components/types";
-import { ExtensionMarketplaceDetail } from "@lichtblick/suite-base/context/ExtensionMarketplaceContext";
+import { AsyncState } from "@digitalis/hooks";
+import { Immutable } from "@digitalis/suite";
+import { OperationStatus } from "@digitalis/suite-base/components/types";
+import { ExtensionMarketplaceDetail } from "@digitalis/suite-base/context/ExtensionMarketplaceContext";
 
 export type FocusedExtension = {
   installed: boolean;

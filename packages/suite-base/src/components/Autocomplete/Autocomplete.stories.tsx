@@ -17,7 +17,7 @@
 import { fireEvent, within } from "storybook/test";
 import { Meta, StoryObj } from "storybook-react-rsbuild";
 
-import Stack from "@lichtblick/suite-base/components/Stack";
+import Stack from "@digitalis/suite-base/components/Stack";
 
 import { Autocomplete } from "./Autocomplete";
 

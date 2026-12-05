@@ -1,13 +1,13 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { SettingsTreeAction, Topic } from "@lichtblick/suite";
+import { SettingsTreeAction, Topic } from "@digitalis/suite";
 import {
   applySettingsAction,
   buildSettingsTreeTeleop,
-} from "@lichtblick/suite-base/panels/Teleop/buildSettingsTree";
-import { DEFAULT_CONFIG } from "@lichtblick/suite-base/panels/Teleop/constants";
-import PlayerBuilder from "@lichtblick/suite-base/testing/builders/PlayerBuilder";
+} from "@digitalis/suite-base/panels/Teleop/buildSettingsTree";
+import { DEFAULT_CONFIG } from "@digitalis/suite-base/panels/Teleop/constants";
+import PlayerBuilder from "@digitalis/suite-base/testing/builders/PlayerBuilder";
 
 function update(path: string[], value: unknown): SettingsTreeAction {
   return { action: "update", payload: { path, value, input: "string" } } as SettingsTreeAction;

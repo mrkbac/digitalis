@@ -18,9 +18,9 @@ import { useTheme } from "@mui/material";
 import { PropsWithChildren } from "react";
 import { StoryObj } from "storybook-react-rsbuild";
 
-import Stack from "@lichtblick/suite-base/components/Stack";
-import PanelSetup from "@lichtblick/suite-base/stories/PanelSetup";
-import { PointCloud2 } from "@lichtblick/suite-base/types/Messages";
+import Stack from "@digitalis/suite-base/components/Stack";
+import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
+import { PointCloud2 } from "@digitalis/suite-base/types/Messages";
 
 import Interactions from "./Interactions";
 

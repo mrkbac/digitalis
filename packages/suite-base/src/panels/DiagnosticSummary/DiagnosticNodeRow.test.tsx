@@ -4,15 +4,15 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import "@testing-library/jest-dom/vitest";
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { fireEvent, render, screen } from "@testing-library/react";
 
-import { DiagnosticInfo } from "@lichtblick/suite-base/panels/DiagnosticStatus/types";
+import { DiagnosticInfo } from "@digitalis/suite-base/panels/DiagnosticStatus/types";
 import DiagnosticNodeRow, {
   NodeRowProps,
-} from "@lichtblick/suite-base/panels/DiagnosticSummary/DiagnosticNodeRow";
-import PanelSetup from "@lichtblick/suite-base/stories/PanelSetup";
-import DiagnosticsBuilder from "@lichtblick/suite-base/testing/builders/DiagnosticsBuilder";
-import { BasicBuilder } from "@lichtblick/test-builders";
+} from "@digitalis/suite-base/panels/DiagnosticSummary/DiagnosticNodeRow";
+import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
+import DiagnosticsBuilder from "@digitalis/suite-base/testing/builders/DiagnosticsBuilder";
 
 describe("DiagnosticNodeRow", () => {
   const onClick = vi.fn();

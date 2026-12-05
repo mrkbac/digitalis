@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import type { PanelDocs } from "@lichtblick/suite-base/components/PanelDocs/PanelDocs";
-import { sharedI18nObject } from "@lichtblick/suite-base/i18n";
-import { ALLOWED_DATATYPES } from "@lichtblick/suite-base/panels/DiagnosticSummary/constants";
+import type { PanelDocs } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
+import { sharedI18nObject } from "@digitalis/suite-base/i18n";
+import { ALLOWED_DATATYPES } from "@digitalis/suite-base/panels/DiagnosticSummary/constants";
 
 import { DIAGNOSTIC_STATUS_BUTTONS } from "./buttons";
 import { DEFAULT_CONFIG } from "./constants";

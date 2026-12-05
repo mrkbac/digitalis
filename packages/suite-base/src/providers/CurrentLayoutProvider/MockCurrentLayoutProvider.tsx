@@ -7,21 +7,21 @@
 
 import { useCallback, useMemo, useRef, useState } from "react";
 
-import { useShallowMemo } from "@lichtblick/hooks";
+import { useShallowMemo } from "@digitalis/hooks";
 import CurrentLayoutContext, {
   ICurrentLayout,
   LayoutID,
   LayoutState,
   SelectedLayout,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext";
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
 import {
   LayoutData,
   PanelsActions,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
-import type { HistorySnapshot } from "@lichtblick/suite-base/providers/CurrentLayoutProvider/layoutHistory";
+} from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
+import type { HistorySnapshot } from "@digitalis/suite-base/providers/CurrentLayoutProvider/layoutHistory";
 import panelsReducer, {
   defaultPlaybackConfig,
-} from "@lichtblick/suite-base/providers/CurrentLayoutProvider/reducers";
+} from "@digitalis/suite-base/providers/CurrentLayoutProvider/reducers";
 
 /**
  * An alternative implementation of CurrentLayoutProvider, which performs actions synchronously,

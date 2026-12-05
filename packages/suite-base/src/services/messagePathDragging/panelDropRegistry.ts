@@ -3,7 +3,7 @@
 import {
   DraggedMessagePath,
   MessagePathDropConfig,
-} from "@lichtblick/suite-base/components/PanelExtensionAdapter";
+} from "@digitalis/suite-base/components/PanelExtensionAdapter";
 
 // Lets code outside a panel (e.g. the topic list) "drop" message paths onto it without dragging.
 // Module-level state: only one layout is mounted at a time.

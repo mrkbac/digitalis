@@ -5,31 +5,31 @@
 // This Source Code Form is subject to the terms of the Mozilla Public
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { act, render, renderHook, waitFor } from "@testing-library/react";
 import { useEffect } from "react";
 import type { Mock } from "vitest";
 
-import { ExtensionPanelRegistration, PanelSettings } from "@lichtblick/suite";
-import { useConfigById } from "@lichtblick/suite-base/PanelAPI";
-import Panel from "@lichtblick/suite-base/components/Panel";
+import { ExtensionPanelRegistration, PanelSettings } from "@digitalis/suite";
+import { useConfigById } from "@digitalis/suite-base/PanelAPI";
+import Panel from "@digitalis/suite-base/components/Panel";
 import {
   ContributionPoints,
   ExtensionCatalog,
   ExtensionData,
   InstallExtensionsResult,
   useExtensionCatalog,
-} from "@lichtblick/suite-base/context/ExtensionCatalogContext";
-import { TopicAliasFunctions } from "@lichtblick/suite-base/players/TopicAliasingPlayer/StateProcessorFactory";
-import { IExtensionLoader } from "@lichtblick/suite-base/services/extension/IExtensionLoader";
-import PanelSetup from "@lichtblick/suite-base/stories/PanelSetup";
-import ExtensionBuilder from "@lichtblick/suite-base/testing/builders/ExtensionBuilder";
-import { Namespace } from "@lichtblick/suite-base/types";
-import { ExtensionInfo } from "@lichtblick/suite-base/types/Extensions";
-import { InstalledMessageConverter } from "@lichtblick/suite-base/types/messageConverters";
-import { CLOUDINI_SCHEMA, cloudiniMessageConverter } from "@lichtblick/suite-base/util/cloudini";
-import { dracoMessageConverters } from "@lichtblick/suite-base/util/draco";
-import isDesktopApp from "@lichtblick/suite-base/util/isDesktopApp";
-import { BasicBuilder } from "@lichtblick/test-builders";
+} from "@digitalis/suite-base/context/ExtensionCatalogContext";
+import { TopicAliasFunctions } from "@digitalis/suite-base/players/TopicAliasingPlayer/StateProcessorFactory";
+import { IExtensionLoader } from "@digitalis/suite-base/services/extension/IExtensionLoader";
+import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
+import ExtensionBuilder from "@digitalis/suite-base/testing/builders/ExtensionBuilder";
+import { Namespace } from "@digitalis/suite-base/types";
+import { ExtensionInfo } from "@digitalis/suite-base/types/Extensions";
+import { InstalledMessageConverter } from "@digitalis/suite-base/types/messageConverters";
+import { CLOUDINI_SCHEMA, cloudiniMessageConverter } from "@digitalis/suite-base/util/cloudini";
+import { dracoMessageConverters } from "@digitalis/suite-base/util/draco";
+import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
 
 import ExtensionCatalogProvider from "./ExtensionCatalogProvider";
 
@@ -38,7 +38,7 @@ function extensionConverters(catalog: Pick<ExtensionCatalog, "installedMessageCo
   return catalog.installedMessageConverters?.filter(({ extensionId }) => extensionId != undefined);
 }
 
-vi.mock("@lichtblick/suite-base/util/isDesktopApp", () => ({ default: vi.fn() }));
+vi.mock("@digitalis/suite-base/util/isDesktopApp", () => ({ default: vi.fn() }));
 
 describe("ExtensionCatalogProvider", () => {
   beforeEach(() => {

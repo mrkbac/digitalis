@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { ChartDataset } from "@lichtblick/suite-base/components/TimeBasedChart/types";
-import { grey } from "@lichtblick/suite-base/util/toolsColorScheme";
+import { ChartDataset } from "@digitalis/suite-base/components/TimeBasedChart/types";
+import { grey } from "@digitalis/suite-base/util/toolsColorScheme";
 
 import { createLabel } from "./messagesToDataset";
 import { ValidQueriedDataValue } from "./types";

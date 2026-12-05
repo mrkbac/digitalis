@@ -8,13 +8,13 @@ import "@testing-library/jest-dom/vitest";
 import {
   shiftRange,
   useTrimStore,
-} from "@lichtblick/suite-base/components/ExportRecordingDialog/trimStore";
-import EventsProvider from "@lichtblick/suite-base/providers/EventsProvider";
-import PanelSetup from "@lichtblick/suite-base/stories/PanelSetup";
+} from "@digitalis/suite-base/components/ExportRecordingDialog/trimStore";
+import EventsProvider from "@digitalis/suite-base/providers/EventsProvider";
+import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 
 import Scrubber from "./Scrubber";
 
-vi.mock("@lichtblick/suite-base/hooks/useElementSize", () => ({
+vi.mock("@digitalis/suite-base/hooks/useElementSize", () => ({
   useElementSize: () => ({ ref: undefined, width: 100 }),
 }));
 

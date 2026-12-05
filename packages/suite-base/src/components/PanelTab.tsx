@@ -6,7 +6,7 @@ import { DragEvent, useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import { isPanelDrag } from "@lichtblick/suite-base/components/PanelCatalog/panelDrag";
+import { isPanelDrag } from "@digitalis/suite-base/components/PanelCatalog/panelDrag";
 
 /** How long a drag must rest on a background tab before the tab opens. */
 export const TAB_HOVER_ACTIVATE_MS = 500;

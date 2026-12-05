@@ -7,7 +7,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import EventEmitter from "eventemitter3";
 import * as THREE from "three";
 
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import { FrameMeasureOverlay } from "./FrameMeasureOverlay";
 import type { Renderer } from "./Renderer";

@@ -8,9 +8,9 @@
 import { MessageDefinition } from "@foxglove/message-definition";
 import { ImageAnnotations } from "@foxglove/schemas/jsonschema";
 
-import { parseChannel } from "@lichtblick/mcap-support";
-import { getMessagePathSearchItems } from "@lichtblick/suite-base/components/TopicList/getMessagePathSearchItems";
-import { Topic } from "@lichtblick/suite-base/players/types";
+import { parseChannel } from "@digitalis/mcap-support";
+import { getMessagePathSearchItems } from "@digitalis/suite-base/components/TopicList/getMessagePathSearchItems";
+import { Topic } from "@digitalis/suite-base/players/types";
 
 describe("getMessagePathSearchItems", () => {
   it("returns items with correct paths and types", () => {

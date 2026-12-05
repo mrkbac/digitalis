@@ -7,9 +7,9 @@
 
 import { createRoot } from "react-dom/client";
 
-import Logger from "@lichtblick/log";
-import { initI18n } from "@lichtblick/suite-base";
-import { IdbLayoutStorage } from "@lichtblick/suite-base/IdbLayoutStorage";
+import Logger from "@digitalis/log";
+import { initI18n } from "@digitalis/suite-base";
+import { IdbLayoutStorage } from "@digitalis/suite-base/IdbLayoutStorage";
 
 const log = Logger.getLogger(__filename);
 log.debug("initializing");
@@ -19,7 +19,7 @@ window.onerror = (...args) => {
 };
 
 async function main() {
-  const { overwriteFetch, waitForFonts } = await import("@lichtblick/suite-base");
+  const { overwriteFetch, waitForFonts } = await import("@digitalis/suite-base");
   overwriteFetch();
   // consider moving waitForFonts into App to display an app loading screen
   await waitForFonts();

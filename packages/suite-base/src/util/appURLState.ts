@@ -8,8 +8,8 @@
 import { Time, toRFC3339String } from "@foxglove/rostime";
 import * as _ from "lodash-es";
 
-import { LayoutID } from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { parseTimeUrlString } from "@lichtblick/suite-base/util/time";
+import { LayoutID } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { parseTimeUrlString } from "@digitalis/suite-base/util/time";
 
 import { keyMap } from "./constants";
 import { splitRemoteRecordingUrlList } from "./recentSources";

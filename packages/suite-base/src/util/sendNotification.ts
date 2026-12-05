@@ -22,7 +22,7 @@
 
 import { ReactNode } from "react";
 
-import { inWebWorker } from "@lichtblick/suite-base/util/workers";
+import { inWebWorker } from "@digitalis/suite-base/util/workers";
 
 export type NotificationType = "app" | "user";
 export type DetailsType = string | Error | ReactNode;

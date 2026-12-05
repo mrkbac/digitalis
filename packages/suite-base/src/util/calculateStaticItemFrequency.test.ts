@@ -1,9 +1,10 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { RosTime } from "@lichtblick/suite-base/panels/ThreeDeeRender/ros";
-import { calculateStaticItemFrequency } from "@lichtblick/suite-base/util/calculateStaticItemFrequency";
 import { BasicBuilder } from "@lichtblick/test-builders";
+
+import { RosTime } from "@digitalis/suite-base/panels/ThreeDeeRender/ros";
+import { calculateStaticItemFrequency } from "@digitalis/suite-base/util/calculateStaticItemFrequency";
 
 describe("calculateStaticItemFrequency", () => {
   const numMessages = 200;

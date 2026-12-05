@@ -11,11 +11,11 @@ import { RefObject } from "react";
 import { createStore, StoreApi } from "zustand";
 import { shallow } from "zustand/shallow";
 
-import { Condvar } from "@lichtblick/den/async";
-import { Immutable, MessageEvent } from "@lichtblick/suite";
-import { mergeSubscriptions } from "@lichtblick/suite-base/components/MessagePipeline/subscriptions";
-import { isRecordingSource, PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
-import { subscriptionCovers } from "@lichtblick/suite-base/players/subscriptionEquality";
+import { Condvar } from "@digitalis/den/async";
+import { Immutable, MessageEvent } from "@digitalis/suite";
+import { mergeSubscriptions } from "@digitalis/suite-base/components/MessagePipeline/subscriptions";
+import { isRecordingSource, PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import { subscriptionCovers } from "@digitalis/suite-base/players/subscriptionEquality";
 import {
   BatchIteratorOptions,
   AdvertiseOptions,
@@ -23,11 +23,11 @@ import {
   PlayerPresence,
   PlayerState,
   SubscribePayload,
-} from "@lichtblick/suite-base/players/types";
-import { proxiedFetch } from "@lichtblick/suite-base/util/httpProxy";
-import isDesktopApp from "@lichtblick/suite-base/util/isDesktopApp";
-import { localResourceFolders } from "@lichtblick/suite-base/util/localResourceFolders";
-import { toError } from "@lichtblick/suite-base/util/toError";
+} from "@digitalis/suite-base/players/types";
+import { proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
+import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
+import { localResourceFolders } from "@digitalis/suite-base/util/localResourceFolders";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 import { FramePromise } from "./pauseFrameForPromise";
 import { MessagePipelineContext } from "./types";

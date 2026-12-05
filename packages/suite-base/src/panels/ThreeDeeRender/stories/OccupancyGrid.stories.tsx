@@ -8,10 +8,10 @@
 import { screen, userEvent, waitFor } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
 
-import { MessageEvent } from "@lichtblick/suite";
-import { LayerSettingsOccupancyGrid } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/OccupancyGrids";
-import { Topic } from "@lichtblick/suite-base/players/types";
-import PanelSetup from "@lichtblick/suite-base/stories/PanelSetup";
+import { MessageEvent } from "@digitalis/suite";
+import { LayerSettingsOccupancyGrid } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/OccupancyGrids";
+import { Topic } from "@digitalis/suite-base/players/types";
+import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 
 import { QUAT_IDENTITY, rad2deg } from "./common";
 import useDelayedFixture from "./useDelayedFixture";

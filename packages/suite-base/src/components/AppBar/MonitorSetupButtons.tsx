@@ -6,7 +6,7 @@ import RestoreIcon from "@mui/icons-material/Restore";
 import SaveIcon from "@mui/icons-material/Save";
 import { useTranslation } from "react-i18next";
 
-import { useMonitorSetup } from "@lichtblick/suite-base/components/MonitorSetupContext";
+import { useMonitorSetup } from "@digitalis/suite-base/components/MonitorSetupContext";
 
 import { AppBarIconButton } from "./AppBarIconButton";
 

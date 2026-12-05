@@ -31,23 +31,23 @@ import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import { Immutable } from "@lichtblick/suite";
-import { ExtensionActionButton } from "@lichtblick/suite-base/components/ExtensionsSettings/components/ExtensionActionButton/ExtensionActionButton";
+import { Immutable } from "@digitalis/suite";
+import { ExtensionActionButton } from "@digitalis/suite-base/components/ExtensionsSettings/components/ExtensionActionButton/ExtensionActionButton";
 import {
   ExtensionListProps,
   initialPagination,
-} from "@lichtblick/suite-base/components/ExtensionsSettings/components/ExtensionList/types";
-import { generatePlaceholderList } from "@lichtblick/suite-base/components/ExtensionsSettings/components/ExtensionList/utils";
-import { useExtensionOperations } from "@lichtblick/suite-base/components/ExtensionsSettings/hooks/useExtensionOperations";
+} from "@digitalis/suite-base/components/ExtensionsSettings/components/ExtensionList/types";
+import { generatePlaceholderList } from "@digitalis/suite-base/components/ExtensionsSettings/components/ExtensionList/utils";
+import { useExtensionOperations } from "@digitalis/suite-base/components/ExtensionsSettings/hooks/useExtensionOperations";
 import {
   ExtensionActionsLabel,
   ExtensionOperationStatusLabel,
-} from "@lichtblick/suite-base/components/ExtensionsSettings/types";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { useExtensionCatalog } from "@lichtblick/suite-base/context/ExtensionCatalogContext";
-import { ExtensionMarketplaceDetail } from "@lichtblick/suite-base/context/ExtensionMarketplaceContext";
-import { canInstallExtension } from "@lichtblick/suite-base/util/canInstallExtension";
-import isDesktopApp from "@lichtblick/suite-base/util/isDesktopApp";
+} from "@digitalis/suite-base/components/ExtensionsSettings/types";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { useExtensionCatalog } from "@digitalis/suite-base/context/ExtensionCatalogContext";
+import { ExtensionMarketplaceDetail } from "@digitalis/suite-base/context/ExtensionMarketplaceContext";
+import { canInstallExtension } from "@digitalis/suite-base/util/canInstallExtension";
+import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
 
 const features = tableFeatures({
   rowSortingFeature,

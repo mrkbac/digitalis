@@ -7,7 +7,7 @@ import * as monacoApi from "monaco-editor/editor/editor.api.js";
 import "monaco-editor/features/register.all.js";
 import { ReactElement, useEffect, useRef } from "react";
 
-import { useLatest } from "@lichtblick/hooks";
+import { useLatest } from "@digitalis/hooks";
 
 type Monaco = typeof monacoApi;
 type Editor = monacoApi.editor.IStandaloneCodeEditor;

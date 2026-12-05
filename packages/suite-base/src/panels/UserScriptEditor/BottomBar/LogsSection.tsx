@@ -10,10 +10,10 @@ import { useEffect, useRef, useState } from "react";
 import { JSONTree as Tree } from "react-json-tree";
 import { makeStyles } from "tss-react/mui";
 
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { APP_CONFIG } from "@lichtblick/suite-base/constants/config";
-import { UserScriptLog } from "@lichtblick/suite-base/players/UserScriptPlayer/types";
-import { useJsonTreeTheme } from "@lichtblick/suite-base/util/globalConstants";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
+import { UserScriptLog } from "@digitalis/suite-base/players/UserScriptPlayer/types";
+import { useJsonTreeTheme } from "@digitalis/suite-base/util/globalConstants";
 
 const useStyles = makeStyles()({
   list: {

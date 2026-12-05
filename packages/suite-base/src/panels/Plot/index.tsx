@@ -14,7 +14,7 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import Panel from "@lichtblick/suite-base/components/Panel";
+import Panel from "@digitalis/suite-base/components/Panel";
 
 import Plot from "./Plot";
 import { DEFAULT_PLOT_CONFIG } from "./constants";

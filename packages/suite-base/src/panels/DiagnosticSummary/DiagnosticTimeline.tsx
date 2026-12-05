@@ -10,18 +10,18 @@ import { makeStyles } from "tss-react/mui";
 import {
   TimelineHoverCursor,
   usePublishPlaybackHover,
-} from "@lichtblick/suite-base/components/TimelineHoverCursor";
-import { useAppTimeFormat } from "@lichtblick/suite-base/hooks";
+} from "@digitalis/suite-base/components/TimelineHoverCursor";
+import { useAppTimeFormat } from "@digitalis/suite-base/hooks";
 import {
   LEVEL_NAMES,
   LEVELS,
   TIMELINE_BUCKETS,
-} from "@lichtblick/suite-base/panels/DiagnosticSummary/constants";
+} from "@digitalis/suite-base/panels/DiagnosticSummary/constants";
 import {
   CheckHistory,
   levelAt,
   toTimelineRuns,
-} from "@lichtblick/suite-base/panels/DiagnosticSummary/utils/history";
+} from "@digitalis/suite-base/panels/DiagnosticSummary/utils/history";
 
 const useStyles = makeStyles()((theme) => ({
   root: {

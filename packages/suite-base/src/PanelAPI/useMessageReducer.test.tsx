@@ -19,23 +19,23 @@ import { renderHook, act } from "@testing-library/react";
 import { PropsWithChildren, useState } from "react";
 import type { Mock } from "vitest";
 
-import { PanelVisibleContext } from "@lichtblick/suite-base/components/DockPanelContext";
+import { PanelVisibleContext } from "@digitalis/suite-base/components/DockPanelContext";
 import {
   MessagePipelineContext,
   MessagePipelineProvider,
   useMessagePipelineBatchedWhenHidden,
-} from "@lichtblick/suite-base/components/MessagePipeline";
-import FakePlayer from "@lichtblick/suite-base/components/MessagePipeline/FakePlayer";
-import MockMessagePipelineProvider from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
-import AppConfigurationContext from "@lichtblick/suite-base/context/AppConfigurationContext";
+} from "@digitalis/suite-base/components/MessagePipeline";
+import FakePlayer from "@digitalis/suite-base/components/MessagePipeline/FakePlayer";
+import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
+import AppConfigurationContext from "@digitalis/suite-base/context/AppConfigurationContext";
 import {
   Player,
   PlayerStateActiveData,
   Topic,
   MessageEvent,
-} from "@lichtblick/suite-base/players/types";
-import MockCurrentLayoutProvider from "@lichtblick/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
-import { makeMockAppConfiguration } from "@lichtblick/suite-base/util/makeMockAppConfiguration";
+} from "@digitalis/suite-base/players/types";
+import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
+import { makeMockAppConfiguration } from "@digitalis/suite-base/util/makeMockAppConfiguration";
 
 import * as PanelAPI from ".";
 

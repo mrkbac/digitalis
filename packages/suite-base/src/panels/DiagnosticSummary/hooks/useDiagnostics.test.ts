@@ -3,23 +3,23 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { renderHook } from "@testing-library/react";
 import type { Mock } from "vitest";
 
-import * as PanelAPI from "@lichtblick/suite-base/PanelAPI";
+import * as PanelAPI from "@digitalis/suite-base/PanelAPI";
 import {
   DiagnosticStatusArrayMsg,
   DiagnosticStatusMessage,
-} from "@lichtblick/suite-base/panels/DiagnosticStatus/types";
-import { LEVELS } from "@lichtblick/suite-base/panels/DiagnosticSummary/constants";
-import { getDiagnosticId } from "@lichtblick/suite-base/panels/DiagnosticSummary/utils/util";
-import DiagnosticsBuilder from "@lichtblick/suite-base/testing/builders/DiagnosticsBuilder";
-import MessageEventBuilder from "@lichtblick/suite-base/testing/builders/MessageEventBuilder";
-import { BasicBuilder } from "@lichtblick/test-builders";
+} from "@digitalis/suite-base/panels/DiagnosticStatus/types";
+import { LEVELS } from "@digitalis/suite-base/panels/DiagnosticSummary/constants";
+import { getDiagnosticId } from "@digitalis/suite-base/panels/DiagnosticSummary/utils/util";
+import DiagnosticsBuilder from "@digitalis/suite-base/testing/builders/DiagnosticsBuilder";
+import MessageEventBuilder from "@digitalis/suite-base/testing/builders/MessageEventBuilder";
 
 import useDiagnostics, { addMessages, DiagnosticsState } from "./useDiagnostics";
 
-vi.mock("@lichtblick/suite-base/PanelAPI");
+vi.mock("@digitalis/suite-base/PanelAPI");
 
 const empty = (): DiagnosticsState => ({ latest: new Map(), history: new Map() });
 

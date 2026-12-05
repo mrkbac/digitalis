@@ -6,8 +6,8 @@ import { ChartOptions } from "chart.js";
 import {
   SamplesByPath,
   StateTransitionPath,
-} from "@lichtblick/suite-base/panels/StateTransitions/types";
-import { fontMonospace } from "@lichtblick/theme";
+} from "@digitalis/suite-base/panels/StateTransitions/types";
+import { fontMonospace } from "@digitalis/theme";
 
 export const EMPTY_ITEMS_BY_PATH: SamplesByPath = {};
 /**

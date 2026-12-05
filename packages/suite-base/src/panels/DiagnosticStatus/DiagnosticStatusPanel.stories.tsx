@@ -7,10 +7,10 @@
 
 import { StoryObj } from "storybook-react-rsbuild";
 
-import DiagnosticStatusPanel from "@lichtblick/suite-base/panels/DiagnosticStatus";
-import { makeDiagnosticMessage } from "@lichtblick/suite-base/panels/DiagnosticSummary/DiagnosticSummary.stories";
-import { LEVELS } from "@lichtblick/suite-base/panels/DiagnosticSummary/constants";
-import PanelSetup, { Fixture } from "@lichtblick/suite-base/stories/PanelSetup";
+import DiagnosticStatusPanel from "@digitalis/suite-base/panels/DiagnosticStatus";
+import { makeDiagnosticMessage } from "@digitalis/suite-base/panels/DiagnosticSummary/DiagnosticSummary.stories";
+import { LEVELS } from "@digitalis/suite-base/panels/DiagnosticSummary/constants";
+import PanelSetup, { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
 
 export default {
   title: "panels/DiagnosticStatus/DiagnosticStatusPanel",

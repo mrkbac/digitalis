@@ -4,10 +4,10 @@ import { IconButton, IconButtonProps, Typography } from "@mui/material";
 import { ComponentType, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import OverlayToolbar from "@lichtblick/suite-base/components/OverlayToolbar";
-import ToolbarIconButton from "@lichtblick/suite-base/components/PanelToolbar/ToolbarIconButton";
-import type { panelButtons } from "@lichtblick/suite-base/i18n/en/panelButtons";
-import { firstBindingLabel, KeyboardShortcut } from "@lichtblick/suite-base/util/keyboardShortcuts";
+import OverlayToolbar from "@digitalis/suite-base/components/OverlayToolbar";
+import ToolbarIconButton from "@digitalis/suite-base/components/PanelToolbar/ToolbarIconButton";
+import type { panelButtons } from "@digitalis/suite-base/i18n/en/panelButtons";
+import { firstBindingLabel, KeyboardShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 
 /**
  * A panel button, declared once (usually in the panel's `buttons.ts`). The panel draws it with

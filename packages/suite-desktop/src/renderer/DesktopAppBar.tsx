@@ -3,7 +3,7 @@
 
 import { useEffect } from "react";
 
-import { AppBar, AppBarProps, useWorkspaceActions } from "@lichtblick/suite-base";
+import { AppBar, AppBarProps, useWorkspaceActions } from "@digitalis/suite-base";
 
 import { NativeMenuBridge } from "../common/types";
 

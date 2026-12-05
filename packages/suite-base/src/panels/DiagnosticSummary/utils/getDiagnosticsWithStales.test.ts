@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { Time } from "@foxglove/rostime";
-
-import { DiagnosticInfo } from "@lichtblick/suite-base/panels/DiagnosticStatus/types";
-import { LEVELS } from "@lichtblick/suite-base/panels/DiagnosticSummary/constants";
-import { DiagnosticsById } from "@lichtblick/suite-base/panels/DiagnosticSummary/types";
-import { getDiagnosticsWithStales } from "@lichtblick/suite-base/panels/DiagnosticSummary/utils/getDiagnosticsWithStales";
-import DiagnosticsBuilder from "@lichtblick/suite-base/testing/builders/DiagnosticsBuilder";
 import { BasicBuilder } from "@lichtblick/test-builders";
+
+import { DiagnosticInfo } from "@digitalis/suite-base/panels/DiagnosticStatus/types";
+import { LEVELS } from "@digitalis/suite-base/panels/DiagnosticSummary/constants";
+import { DiagnosticsById } from "@digitalis/suite-base/panels/DiagnosticSummary/types";
+import { getDiagnosticsWithStales } from "@digitalis/suite-base/panels/DiagnosticSummary/utils/getDiagnosticsWithStales";
+import DiagnosticsBuilder from "@digitalis/suite-base/testing/builders/DiagnosticsBuilder";
 
 describe("getDiagnosticsWithStales", () => {
   const staleTime: Time = { sec: 100, nsec: 0 };

@@ -7,8 +7,8 @@
 
 import * as IDB from "idb";
 
-import Log from "@lichtblick/log";
-import { ExtensionInfo, StoredExtension } from "@lichtblick/suite-base/types/Extensions";
+import Log from "@digitalis/log";
+import { ExtensionInfo, StoredExtension } from "@digitalis/suite-base/types/Extensions";
 
 const log = Log.getLogger(__filename);
 

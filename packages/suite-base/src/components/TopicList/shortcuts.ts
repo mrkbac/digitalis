@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { KeyboardShortcut } from "@lichtblick/suite-base/util/keyboardShortcuts";
+import { KeyboardShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 
 /**
  * Bound by the Topics list while it has focus and one topic selected, so a focused panel that

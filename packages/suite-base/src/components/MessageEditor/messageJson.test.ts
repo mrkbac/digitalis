@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 
 import {
   isEditedMessage,

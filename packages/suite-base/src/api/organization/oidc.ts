@@ -5,7 +5,7 @@
 // logout. Lichtblick has no login screens of its own; the identity provider named by the
 // organization API does that.
 
-import Logger from "@lichtblick/log";
+import Logger from "@digitalis/log";
 
 import { Schemas } from "./client";
 

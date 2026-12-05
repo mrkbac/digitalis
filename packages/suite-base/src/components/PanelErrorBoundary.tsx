@@ -8,12 +8,12 @@
 import { Button, Link } from "@mui/material";
 import { Component, ErrorInfo, PropsWithChildren, ReactNode } from "react";
 
-import ErrorDisplay from "@lichtblick/suite-base/components/ErrorDisplay";
-import Stack from "@lichtblick/suite-base/components/Stack";
+import ErrorDisplay from "@digitalis/suite-base/components/ErrorDisplay";
+import Stack from "@digitalis/suite-base/components/Stack";
 import {
   PanelErrorBoundaryProps,
   PanelErrorBoundaryState,
-} from "@lichtblick/suite-base/components/types";
+} from "@digitalis/suite-base/components/types";
 
 export default class PanelErrorBoundary extends Component<
   PropsWithChildren<PanelErrorBoundaryProps>,

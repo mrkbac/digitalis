@@ -7,11 +7,11 @@ import { render, renderHook, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { webcrypto } from "node:crypto";
 
-import LayoutManagerContext from "@lichtblick/suite-base/context/LayoutManagerContext";
-import { initI18n } from "@lichtblick/suite-base/i18n";
-import { ILayoutManager } from "@lichtblick/suite-base/services/ILayoutManager";
-import { Layout, LayoutPermission } from "@lichtblick/suite-base/services/ILayoutStorage";
-import { UserScripts } from "@lichtblick/suite-base/types/panels";
+import LayoutManagerContext from "@digitalis/suite-base/context/LayoutManagerContext";
+import { initI18n } from "@digitalis/suite-base/i18n";
+import { ILayoutManager } from "@digitalis/suite-base/services/ILayoutManager";
+import { Layout, LayoutPermission } from "@digitalis/suite-base/services/ILayoutStorage";
+import { UserScripts } from "@digitalis/suite-base/types/panels";
 
 import { trustApprovedScriptEdit, useTrustedUserScripts } from "./useTrustedUserScripts";
 

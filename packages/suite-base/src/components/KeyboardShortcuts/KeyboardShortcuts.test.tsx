@@ -5,14 +5,14 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 
 import { KeyboardShortcuts, useKeyboardShortcutsStore } from "./KeyboardShortcuts";
 
-vi.mock("@lichtblick/suite-base/context/CurrentLayoutContext", () => ({
+vi.mock("@digitalis/suite-base/context/CurrentLayoutContext", () => ({
   useCurrentLayoutSelector: () => ({
     direction: "row",
     children: [{ panels: ["Plot!a", "Log!b"] }],
   }),
   useSelectedPanels: () => ({ selectedPanelIds: [] }),
 }));
-vi.mock("@lichtblick/suite-base/context/PanelCatalogContext", () => ({
+vi.mock("@digitalis/suite-base/context/PanelCatalogContext", () => ({
   usePanelCatalog: () => ({
     getPanelByType: (type: string) =>
       type === "Plot"

@@ -4,20 +4,20 @@
 import { compare, Time } from "@foxglove/rostime";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { pushAll } from "@lichtblick/den/collection";
-import { useShallowMemo } from "@lichtblick/hooks";
-import { useMessageHistory } from "@lichtblick/suite-base/PanelAPI";
+import { pushAll } from "@digitalis/den/collection";
+import { useShallowMemo } from "@digitalis/hooks";
+import { useMessageHistory } from "@digitalis/suite-base/PanelAPI";
 import {
   MessagePipelineContext,
   useMessagePipeline,
-} from "@lichtblick/suite-base/components/MessagePipeline";
+} from "@digitalis/suite-base/components/MessagePipeline";
 import {
   selectLastSeekTime,
   selectPlayerId,
-} from "@lichtblick/suite-base/components/MessagePipeline/selectors";
-import { useSubscribeMessageRange } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
-import { LiveHistoryRead } from "@lichtblick/suite-base/components/PanelExtensionAdapter/LiveHistoryRead";
-import { PlayerPresence } from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import { useSubscribeMessageRange } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import { LiveHistoryRead } from "@digitalis/suite-base/components/PanelExtensionAdapter/LiveHistoryRead";
+import { PlayerPresence } from "@digitalis/suite-base/players/types";
 
 import { clearLogStrings, normalizeLogEvent } from "./conversion";
 import { searchByTime } from "./timeIndex";

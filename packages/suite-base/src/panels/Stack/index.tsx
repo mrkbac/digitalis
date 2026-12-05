@@ -22,28 +22,28 @@ import {
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import { SettingsTreeAction } from "@lichtblick/suite";
-import { PanelVisibleContext } from "@lichtblick/suite-base/components/DockPanelContext";
-import Panel from "@lichtblick/suite-base/components/Panel";
-import { PanelIconButton } from "@lichtblick/suite-base/components/PanelButton";
-import { PanelCatalog, PanelSelection } from "@lichtblick/suite-base/components/PanelCatalog";
-import { getDroppedPanel } from "@lichtblick/suite-base/components/PanelCatalog/panelDrag";
-import { usePanelContext } from "@lichtblick/suite-base/components/PanelContext";
-import { UnconnectedPanelLayout } from "@lichtblick/suite-base/components/PanelLayout";
-import { isPanelBeingDragged } from "@lichtblick/suite-base/components/PanelTab";
-import PanelToolbar from "@lichtblick/suite-base/components/PanelToolbar";
+import { SettingsTreeAction } from "@digitalis/suite";
+import { PanelVisibleContext } from "@digitalis/suite-base/components/DockPanelContext";
+import Panel from "@digitalis/suite-base/components/Panel";
+import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
+import { PanelCatalog, PanelSelection } from "@digitalis/suite-base/components/PanelCatalog";
+import { getDroppedPanel } from "@digitalis/suite-base/components/PanelCatalog/panelDrag";
+import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
+import { UnconnectedPanelLayout } from "@digitalis/suite-base/components/PanelLayout";
+import { isPanelBeingDragged } from "@digitalis/suite-base/components/PanelTab";
+import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
 import {
   FLOATING_TOOLBARS_ATTRIBUTE,
   FLOATING_TOOLBARS_STYLE,
-} from "@lichtblick/suite-base/components/PanelToolbar/constants";
-import { useCurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { usePanelCatalog } from "@lichtblick/suite-base/context/PanelCatalogContext";
-import { usePanelSettingsTreeUpdate } from "@lichtblick/suite-base/providers/PanelStateContextProvider";
-import { LayoutNode } from "@lichtblick/suite-base/types/layouts";
-import { SaveConfig } from "@lichtblick/suite-base/types/panels";
-import { getPanelIdForType, getPanelTypeFromId } from "@lichtblick/suite-base/util/layout";
-import { getPanelIds } from "@lichtblick/suite-base/util/layoutTree";
-import { STACK_PANEL_TYPE, TabConfig, getTabs } from "@lichtblick/suite-base/util/tabLayout";
+} from "@digitalis/suite-base/components/PanelToolbar/constants";
+import { useCurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
+import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
+import { LayoutNode } from "@digitalis/suite-base/types/layouts";
+import { SaveConfig } from "@digitalis/suite-base/types/panels";
+import { getPanelIdForType, getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
+import { getPanelIds } from "@digitalis/suite-base/util/layoutTree";
+import { STACK_PANEL_TYPE, TabConfig, getTabs } from "@digitalis/suite-base/util/tabLayout";
 
 import { ScrollRail, STACK_ITEM_ATTRIBUTE } from "./ScrollRail";
 import { STACK_BUTTONS } from "./buttons";

@@ -3,10 +3,10 @@
 
 import { fromNanoSec, fromSec } from "@foxglove/rostime";
 
-import { MessagePath } from "@lichtblick/message-path";
-import { Immutable, MessageEvent, Time } from "@lichtblick/suite";
-import { simpleGetMessagePathDataItems } from "@lichtblick/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
-import { getTimestampForMessage, stampToTime } from "@lichtblick/suite-base/util/time";
+import { MessagePath } from "@digitalis/message-path";
+import { Immutable, MessageEvent, Time } from "@digitalis/suite";
+import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
+import { getTimestampForMessage, stampToTime } from "@digitalis/suite-base/util/time";
 
 import { PlotTimestampMethod } from "./config";
 

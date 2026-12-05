@@ -10,7 +10,7 @@ import {
   AppConfigurationValue,
   IAppConfiguration,
   LOCAL_STORAGE_APP_CONFIGURATION,
-} from "@lichtblick/suite-base";
+} from "@digitalis/suite-base";
 
 export default class LocalStorageAppConfiguration
   extends AppConfigurationListeners

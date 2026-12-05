@@ -8,7 +8,7 @@
 import { Time } from "@foxglove/rostime";
 import { CompressedImage, RawImage } from "@foxglove/schemas";
 
-import { CAMERA_CALIBRATION_DATATYPES } from "@lichtblick/suite-base/panels/ThreeDeeRender/foxglove";
+import { CAMERA_CALIBRATION_DATATYPES } from "@digitalis/suite-base/panels/ThreeDeeRender/foxglove";
 
 import {
   Image as RosImage,

@@ -12,8 +12,8 @@ import * as _ from "lodash-es";
 import { useCallback, useRef } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import { useLatest } from "@lichtblick/hooks";
-import { customTypography } from "@lichtblick/theme";
+import { useLatest } from "@digitalis/hooks";
+import { customTypography } from "@digitalis/theme";
 
 const Constants = {
   ScrubPrecision: 4,

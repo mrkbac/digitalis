@@ -8,7 +8,7 @@
 import { Link, Button, Typography } from "@mui/material";
 import { Component, ErrorInfo, PropsWithChildren, ReactNode } from "react";
 
-import Stack from "@lichtblick/suite-base/components/Stack";
+import Stack from "@digitalis/suite-base/components/Stack";
 
 import ErrorDisplay from "./ErrorDisplay";
 

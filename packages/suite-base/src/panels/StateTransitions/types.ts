@@ -7,12 +7,12 @@
 
 import { Time } from "@foxglove/rostime";
 
-import { SettingsTreeNodeActionItem } from "@lichtblick/suite";
-import { PathSampleColumns } from "@lichtblick/suite-base/components/MessagePathSyntax/PathSampleColumns";
-import type { SelectRow } from "@lichtblick/suite-base/panels/StateTransitions/arrayRows";
-import type { StateTransitionRow } from "@lichtblick/suite-base/panels/StateTransitions/hooks/types";
-import { SaveConfig } from "@lichtblick/suite-base/types/panels";
-import { TimestampMethod } from "@lichtblick/suite-base/util/time";
+import { SettingsTreeNodeActionItem } from "@digitalis/suite";
+import { PathSampleColumns } from "@digitalis/suite-base/components/MessagePathSyntax/PathSampleColumns";
+import type { SelectRow } from "@digitalis/suite-base/panels/StateTransitions/arrayRows";
+import type { StateTransitionRow } from "@digitalis/suite-base/panels/StateTransitions/hooks/types";
+import { SaveConfig } from "@digitalis/suite-base/types/panels";
+import { TimestampMethod } from "@digitalis/suite-base/util/time";
 
 export type StateTransitionPath = {
   color?: string;

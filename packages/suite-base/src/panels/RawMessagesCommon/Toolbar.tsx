@@ -16,17 +16,17 @@ import {
 } from "@mui/material";
 import React from "react";
 
-import MessagePathInput from "@lichtblick/suite-base/components/MessagePathSyntax/MessagePathInput";
-import { usePanelButtonTitle } from "@lichtblick/suite-base/components/PanelButton";
-import PanelToolbar from "@lichtblick/suite-base/components/PanelToolbar";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { useStylesToolbar } from "@lichtblick/suite-base/panels/RawMessagesCommon/index.style";
+import MessagePathInput from "@digitalis/suite-base/components/MessagePathSyntax/MessagePathInput";
+import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
+import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { useStylesToolbar } from "@digitalis/suite-base/panels/RawMessagesCommon/index.style";
 import {
   PropsToolbar,
   RawMessagesVirtualPanelConfig,
-} from "@lichtblick/suite-base/panels/RawMessagesCommon/types";
-import { RAW_MESSAGES_SHORTCUTS } from "@lichtblick/suite-base/panels/RawMessagesVirtual/shortcuts";
-import { shortcutLabel } from "@lichtblick/suite-base/util/keyboardShortcuts";
+} from "@digitalis/suite-base/panels/RawMessagesCommon/types";
+import { RAW_MESSAGES_SHORTCUTS } from "@digitalis/suite-base/panels/RawMessagesVirtual/shortcuts";
+import { shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
 
 import { RAW_MESSAGES_BUTTONS } from "./buttons";
 import { PREV_MSG_METHOD, CUSTOM_METHOD } from "./constants";

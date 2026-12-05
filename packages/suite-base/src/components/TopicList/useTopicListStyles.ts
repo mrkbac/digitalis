@@ -13,7 +13,7 @@ import { badgeClasses } from "@mui/material";
 import { colord } from "colord";
 import { makeStyles } from "tss-react/mui";
 
-import { parseColor } from "@lichtblick/suite-base/util/parseColor";
+import { parseColor } from "@digitalis/suite-base/util/parseColor";
 
 // Linear RGB blend (colord's mix plugin blends in LAB, which gives a different color).
 function mixRgb(from: string, to: string, amount: number): string {

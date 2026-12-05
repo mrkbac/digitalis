@@ -5,7 +5,7 @@
 import "@testing-library/jest-dom";
 import { render, screen } from "@testing-library/react";
 
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import { MeasurePanel } from "./MeasurePanel";
 import type { Renderer } from "./Renderer";

@@ -19,29 +19,29 @@ import {
   ImageAnnotations as FoxgloveImageAnnotations,
 } from "@foxglove/schemas";
 
-import { Immutable, MessageEvent } from "@lichtblick/suite";
+import { Immutable, MessageEvent } from "@digitalis/suite";
 import {
   HUDItem,
   HUDItemManager,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/HUDItemManager";
-import { ImageModeConfig } from "@lichtblick/suite-base/panels/ThreeDeeRender/IRenderer";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/HUDItemManager";
+import { ImageModeConfig } from "@digitalis/suite-base/panels/ThreeDeeRender/IRenderer";
 import {
   AnyImage,
   CompressedVideo,
   getTimestampFromImage,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/Images/ImageTypes";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/ImageTypes";
 import {
   normalizeCompressedImage,
   normalizeCompressedVideo,
   normalizeRawImage,
   normalizeRosCompressedImage,
   normalizeRosImage,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/Images/imageNormalizers";
-import { normalizeCameraInfo } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/projections";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/imageNormalizers";
+import { normalizeCameraInfo } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/projections";
 import {
   ImageMarker as RosImageMarker,
   ImageMarkerArray as RosImageMarkerArray,
-} from "@lichtblick/suite-base/types/Messages";
+} from "@digitalis/suite-base/types/Messages";
 
 import { normalizeAnnotations } from "./annotations/normalizeAnnotations";
 import { Annotation } from "./annotations/types";

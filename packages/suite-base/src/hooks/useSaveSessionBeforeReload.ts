@@ -3,16 +3,16 @@
 
 import { useEffect } from "react";
 
-import { flushPendingLayoutSave } from "@lichtblick/suite-base/components/CurrentLayoutLocalStorageSyncAdapter";
-import { useMessagePipelineGetter } from "@lichtblick/suite-base/components/MessagePipeline";
-import { useLayoutManager } from "@lichtblick/suite-base/context/LayoutManagerContext";
+import { flushPendingLayoutSave } from "@digitalis/suite-base/components/CurrentLayoutLocalStorageSyncAdapter";
+import { useMessagePipelineGetter } from "@digitalis/suite-base/components/MessagePipeline";
+import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
 import {
   playerSourceKey,
   setSaveSessionBeforeReload,
-} from "@lichtblick/suite-base/hooks/useServiceWorkerUpdate";
-import { updateUrl } from "@lichtblick/suite-base/hooks/useStateToURLSynchronization";
-import { isRecordingSource } from "@lichtblick/suite-base/players/constants";
-import type { ILayoutManager } from "@lichtblick/suite-base/services/ILayoutManager";
+} from "@digitalis/suite-base/hooks/useServiceWorkerUpdate";
+import { updateUrl } from "@digitalis/suite-base/hooks/useStateToURLSynchronization";
+import { isRecordingSource } from "@digitalis/suite-base/players/constants";
+import type { ILayoutManager } from "@digitalis/suite-base/services/ILayoutManager";
 
 /** An update must never hang on a stuck save */
 const MAX_SAVE_WAIT_MS = 3000;

@@ -18,11 +18,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { fireEvent } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
 
-import { useAsync } from "@lichtblick/hooks";
-import MockMessagePipelineProvider from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
-import { triggerWheel } from "@lichtblick/suite-base/stories/PanelSetup";
-import { useReadySignal } from "@lichtblick/suite-base/stories/ReadySignalContext";
-import delay from "@lichtblick/suite-base/util/delay";
+import { useAsync } from "@digitalis/hooks";
+import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
+import { triggerWheel } from "@digitalis/suite-base/stories/PanelSetup";
+import { useReadySignal } from "@digitalis/suite-base/stories/ReadySignalContext";
+import delay from "@digitalis/suite-base/util/delay";
 
 import type { Props } from "./index";
 import TimeBasedChart from "./index";

@@ -21,7 +21,7 @@ import {
   DIAGNOSTIC_SEVERITY,
   SOURCES,
   ERROR_CODES,
-} from "@lichtblick/suite-base/players/UserScriptPlayer/constants";
+} from "@digitalis/suite-base/players/UserScriptPlayer/constants";
 import {
   noFuncError,
   nonFuncError,
@@ -37,9 +37,9 @@ import {
   noTuples,
   limitedUnionsError,
   noNestedAny,
-} from "@lichtblick/suite-base/players/UserScriptPlayer/transformerWorker/typescript/errors";
-import { Diagnostic } from "@lichtblick/suite-base/players/UserScriptPlayer/types";
-import type { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
+} from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/typescript/errors";
+import { Diagnostic } from "@digitalis/suite-base/players/UserScriptPlayer/types";
+import type { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 
 type TypeParam = {
   parent?: TypeParam;
@@ -320,9 +320,9 @@ export const constructDatatypes = (
   const getRosMsgField = (
     name: string,
     tsNode: ts.Node,
-    // eslint-disable-next-line @lichtblick/no-boolean-parameters
+    // eslint-disable-next-line @digitalis/no-boolean-parameters
     isArray: boolean = false,
-    // eslint-disable-next-line @lichtblick/no-boolean-parameters
+    // eslint-disable-next-line @digitalis/no-boolean-parameters
     isComplex: boolean = false,
     typeMap: TypeMap = {},
     innerDepth: number = 1,

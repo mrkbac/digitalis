@@ -4,11 +4,11 @@
 // End to end through LayoutManager: share, rename, reload, sync, against an in-memory server
 // that follows openapi.yaml (revisions, ETags, list versions).
 
-import { Layout } from "@lichtblick/suite-base/services/ILayoutStorage";
-import LayoutManager from "@lichtblick/suite-base/services/LayoutManager/LayoutManager";
-import MockLayoutStorage from "@lichtblick/suite-base/services/MockLayoutStorage";
-import { migrateLayout } from "@lichtblick/suite-base/services/migrateLayout";
-import LayoutBuilder from "@lichtblick/suite-base/testing/builders/LayoutBuilder";
+import { Layout } from "@digitalis/suite-base/services/ILayoutStorage";
+import LayoutManager from "@digitalis/suite-base/services/LayoutManager/LayoutManager";
+import MockLayoutStorage from "@digitalis/suite-base/services/MockLayoutStorage";
+import { migrateLayout } from "@digitalis/suite-base/services/migrateLayout";
+import LayoutBuilder from "@digitalis/suite-base/testing/builders/LayoutBuilder";
 
 import { OrganizationLayoutStorage } from "./OrganizationLayoutStorage";
 import { Schemas, createOrganizationApiClient } from "./client";

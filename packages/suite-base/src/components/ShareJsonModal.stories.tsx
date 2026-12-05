@@ -11,7 +11,7 @@ import { StoryObj } from "storybook-react-rsbuild";
 import {
   ShareJsonModal,
   ShareJsonModalProps,
-} from "@lichtblick/suite-base/components/ShareJsonModal";
+} from "@digitalis/suite-base/components/ShareJsonModal";
 
 export default {
   title: "components/ShareJsonModal",

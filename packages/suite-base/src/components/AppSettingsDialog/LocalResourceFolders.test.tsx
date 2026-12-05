@@ -4,7 +4,7 @@
 import "@testing-library/jest-dom/vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-import { localResourceFolders } from "@lichtblick/suite-base/util/localResourceFolders";
+import { localResourceFolders } from "@digitalis/suite-base/util/localResourceFolders";
 
 import { LocalResourceFolders } from "./LocalResourceFolders";
 

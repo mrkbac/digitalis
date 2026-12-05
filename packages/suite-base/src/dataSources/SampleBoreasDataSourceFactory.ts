@@ -5,10 +5,10 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { IDataSourceFactory } from "@lichtblick/suite-base/context/PlayerSelectionContext";
-import { loadIterablePlayer } from "@lichtblick/suite-base/dataSources/playerModules";
-import { createMcapSourceWorker } from "@lichtblick/suite-base/players/IterablePlayer/Mcap/createMcapSourceWorker";
-import { Player } from "@lichtblick/suite-base/players/types";
+import { IDataSourceFactory } from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { loadIterablePlayer } from "@digitalis/suite-base/dataSources/playerModules";
+import { createMcapSourceWorker } from "@digitalis/suite-base/players/IterablePlayer/Mcap/createMcapSourceWorker";
+import { Player } from "@digitalis/suite-base/players/types";
 
 import SampleBoreasLayout from "./SampleBoreasLayout.json";
 

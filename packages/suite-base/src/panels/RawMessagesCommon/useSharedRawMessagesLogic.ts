@@ -5,32 +5,32 @@ import type { Time } from "@foxglove/rostime";
 import { add as addTime, compare, subtract as subtractTime } from "@foxglove/rostime";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import Logger from "@lichtblick/log";
-import { parseMessagePath, MessagePath, MessagePathStructureItem } from "@lichtblick/message-path";
-import { useDataSourceInfo } from "@lichtblick/suite-base/PanelAPI";
+import Logger from "@digitalis/log";
+import { parseMessagePath, MessagePath, MessagePathStructureItem } from "@digitalis/message-path";
+import { useDataSourceInfo } from "@digitalis/suite-base/PanelAPI";
 import {
   messagePathStructures,
   traverseStructure,
-} from "@lichtblick/suite-base/components/MessagePathSyntax/messagePathsForDatatype";
+} from "@digitalis/suite-base/components/MessagePathSyntax/messagePathsForDatatype";
 import {
   MessageAndData,
   useCachedGetMessagePathDataItems,
-} from "@lichtblick/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
-import { useMessageDataItem } from "@lichtblick/suite-base/components/MessagePathSyntax/useMessageDataItem";
+} from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
+import { useMessageDataItem } from "@digitalis/suite-base/components/MessagePathSyntax/useMessageDataItem";
 import {
   MessagePipelineContext,
   useMessagePipeline,
   useMessagePipelineGetter,
-} from "@lichtblick/suite-base/components/MessagePipeline";
+} from "@digitalis/suite-base/components/MessagePipeline";
 import {
   selectCurrentTime,
   selectGetBatchIterator,
   selectPausePlayback,
   selectSeekPlayback,
   selectTopicStats,
-} from "@lichtblick/suite-base/components/MessagePipeline/selectors";
-import { usePanelContext } from "@lichtblick/suite-base/components/PanelContext";
-import { Topic } from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
+import { Topic } from "@digitalis/suite-base/players/types";
 
 import { PREV_MSG_METHOD } from "./constants";
 import { NodeState } from "./types";

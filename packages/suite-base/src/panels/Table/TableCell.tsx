@@ -18,8 +18,8 @@ import { Row } from "@tanstack/react-table";
 import React, { PropsWithChildren } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import { PanelIconButton } from "@lichtblick/suite-base/components/PanelButton";
-import { CellValue, TableFeatures } from "@lichtblick/suite-base/panels/Table/types";
+import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
+import { CellValue, TableFeatures } from "@digitalis/suite-base/panels/Table/types";
 
 import { TABLE_BUTTONS } from "./buttons";
 

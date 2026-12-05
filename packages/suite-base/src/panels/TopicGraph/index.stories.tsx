@@ -8,9 +8,9 @@
 import { useEffect, useState } from "react";
 import { StoryObj } from "storybook-react-rsbuild";
 
-import { useAsync } from "@lichtblick/hooks";
-import PanelSetup, { Fixture } from "@lichtblick/suite-base/stories/PanelSetup";
-import delay from "@lichtblick/suite-base/util/delay";
+import { useAsync } from "@digitalis/hooks";
+import PanelSetup, { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
+import delay from "@digitalis/suite-base/util/delay";
 
 import TopicGraph, { TopicVisibility } from "./index";
 

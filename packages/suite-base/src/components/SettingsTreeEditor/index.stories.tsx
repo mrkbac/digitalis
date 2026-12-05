@@ -11,17 +11,17 @@ import { useCallback, useMemo, useState, useEffect } from "react";
 import { userEvent, within } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
 
-import Logger from "@lichtblick/log";
+import Logger from "@digitalis/log";
 import {
   SettingsTreeNode,
   SettingsTreeNodes,
   SettingsTreeFieldValue,
   SettingsTreeAction,
-} from "@lichtblick/suite";
-import { MessagePathInputStoryFixture } from "@lichtblick/suite-base/components/MessagePathSyntax/fixture";
-import SettingsTreeEditor from "@lichtblick/suite-base/components/SettingsTreeEditor";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import PanelSetup from "@lichtblick/suite-base/stories/PanelSetup";
+} from "@digitalis/suite";
+import { MessagePathInputStoryFixture } from "@digitalis/suite-base/components/MessagePathSyntax/fixture";
+import SettingsTreeEditor from "@digitalis/suite-base/components/SettingsTreeEditor";
+import Stack from "@digitalis/suite-base/components/Stack";
+import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 
 export default {
   title: "components/SettingsTreeEditor",

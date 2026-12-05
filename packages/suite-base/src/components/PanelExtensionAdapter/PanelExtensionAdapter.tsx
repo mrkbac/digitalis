@@ -19,8 +19,8 @@ import {
   useState,
 } from "react";
 
-import { useLatest, useMountedState } from "@lichtblick/hooks";
-import Logger from "@lichtblick/log";
+import { useLatest, useMountedState } from "@digitalis/hooks";
+import Logger from "@digitalis/log";
 import {
   AppSettingValue,
   ExtensionPanelRegistration,
@@ -32,54 +32,54 @@ import {
   Subscription,
   Time,
   VariableValue,
-} from "@lichtblick/suite";
-import { PanelVisibleContext } from "@lichtblick/suite-base/components/DockPanelContext";
+} from "@digitalis/suite";
+import { PanelVisibleContext } from "@digitalis/suite-base/components/DockPanelContext";
 import {
   MessagePipelineContext,
   useMessagePipeline,
   useMessagePipelineGetter,
   useMessagePipelineSubscribe,
-} from "@lichtblick/suite-base/components/MessagePipeline";
-import { getTopicToSchemaNameMap } from "@lichtblick/suite-base/components/MessagePipeline/selectors";
-import { usePanelContext } from "@lichtblick/suite-base/components/PanelContext";
+} from "@digitalis/suite-base/components/MessagePipeline";
+import { getTopicToSchemaNameMap } from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
 import {
   collateTopicSchemaConversions,
   ConverterKey,
-} from "@lichtblick/suite-base/components/PanelExtensionAdapter/messageProcessing";
-import PanelToolbar from "@lichtblick/suite-base/components/PanelToolbar";
+} from "@digitalis/suite-base/components/PanelExtensionAdapter/messageProcessing";
+import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
 import {
   EditorSettingsTree,
   EditorSettingsTreeAction,
-} from "@lichtblick/suite-base/components/SettingsTreeEditor/types";
-import { useAlertsActions } from "@lichtblick/suite-base/context/AlertsContext";
-import { useAppConfiguration } from "@lichtblick/suite-base/context/AppConfigurationContext";
+} from "@digitalis/suite-base/components/SettingsTreeEditor/types";
+import { useAlertsActions } from "@digitalis/suite-base/context/AlertsContext";
+import { useAppConfiguration } from "@digitalis/suite-base/context/AppConfigurationContext";
 import {
   ExtensionCatalog,
   getExtensionPanelSettings,
   useExtensionCatalog,
-} from "@lichtblick/suite-base/context/ExtensionCatalogContext";
-import { ImmutableSettingsTree } from "@lichtblick/suite-base/context/PanelStateContext";
+} from "@digitalis/suite-base/context/ExtensionCatalogContext";
+import { ImmutableSettingsTree } from "@digitalis/suite-base/context/PanelStateContext";
 import {
   useClearHoverValue,
   useHoverValue,
   useSetHoverValue,
-} from "@lichtblick/suite-base/context/TimelineInteractionStateContext";
-import useGlobalVariables from "@lichtblick/suite-base/hooks/useGlobalVariables";
-import { isRecordingSource, PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
+} from "@digitalis/suite-base/context/TimelineInteractionStateContext";
+import useGlobalVariables from "@digitalis/suite-base/hooks/useGlobalVariables";
+import { isRecordingSource, PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import {
   AdvertiseOptions,
   InternalSubscribePayload,
   PlayerAlert,
   PlayerPresence,
-} from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/players/types";
 import {
   useSetDefaultPanelTitle,
   useUncheckedPanelSettingsTreeUpdate,
-} from "@lichtblick/suite-base/providers/PanelStateContextProvider";
-import { PanelConfig, SaveConfig } from "@lichtblick/suite-base/types/panels";
-import { assertNever } from "@lichtblick/suite-base/util/assertNever";
-import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
-import { toError } from "@lichtblick/suite-base/util/toError";
+} from "@digitalis/suite-base/providers/PanelStateContextProvider";
+import { PanelConfig, SaveConfig } from "@digitalis/suite-base/types/panels";
+import { assertNever } from "@digitalis/suite-base/util/assertNever";
+import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 import { PanelConfigVersionError } from "./PanelConfigVersionError";
 import { HiddenFrames } from "./hiddenFrames";
@@ -1081,7 +1081,7 @@ function PanelExtensionAdapter(
       // eslint-disable-next-line @typescript-eslint/no-deprecated
       UNSTABLE_subscribeMessageRange: subscribeInstanceRange,
 
-      // eslint-disable-next-line @lichtblick/no-getters-setters
+      // eslint-disable-next-line @digitalis/no-getters-setters
       set onRender(renderFunction: RenderFn | undefined) {
         // A stale instance's cleanup (`onRender = undefined`) must not clear the new one's.
         if (isCurrentInstance) {

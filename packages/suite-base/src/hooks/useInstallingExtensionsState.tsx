@@ -9,8 +9,8 @@ import {
   useExtensionCatalog,
   UseInstallingExtensionsState,
   UseInstallingExtensionsStateProps,
-} from "@lichtblick/suite-base/context/ExtensionCatalogContext";
-import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
+} from "@digitalis/suite-base/context/ExtensionCatalogContext";
+import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
 import {
   IDLE_INSTALLING_PROGRESS,

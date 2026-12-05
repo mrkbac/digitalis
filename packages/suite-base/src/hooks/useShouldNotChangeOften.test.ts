@@ -17,7 +17,7 @@
 
 import { renderHook } from "@testing-library/react";
 
-import useShouldNotChangeOften from "@lichtblick/suite-base/hooks/useShouldNotChangeOften";
+import useShouldNotChangeOften from "@digitalis/suite-base/hooks/useShouldNotChangeOften";
 
 describe("useShouldNotChangeOften", () => {
   it("logs when value changes twice in a row", () => {

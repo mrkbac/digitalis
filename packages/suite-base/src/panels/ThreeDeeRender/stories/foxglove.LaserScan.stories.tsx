@@ -11,11 +11,11 @@ import { screen, userEvent } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
 import * as THREE from "three";
 
-import { MessageEvent } from "@lichtblick/suite";
-import { xyzrpyToPose } from "@lichtblick/suite-base/panels/ThreeDeeRender/transforms";
-import { Topic } from "@lichtblick/suite-base/players/types";
-import PanelSetup from "@lichtblick/suite-base/stories/PanelSetup";
-import { emptyPose } from "@lichtblick/suite-base/util/Pose";
+import { MessageEvent } from "@digitalis/suite";
+import { xyzrpyToPose } from "@digitalis/suite-base/panels/ThreeDeeRender/transforms";
+import { Topic } from "@digitalis/suite-base/players/types";
+import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
+import { emptyPose } from "@digitalis/suite-base/util/Pose";
 
 import { QUAT_IDENTITY, rad2deg } from "./common";
 import useDelayedFixture from "./useDelayedFixture";

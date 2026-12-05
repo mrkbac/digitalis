@@ -18,13 +18,13 @@ import {
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import CopyButton from "@lichtblick/suite-base/components/CopyButton";
-import EmptyState from "@lichtblick/suite-base/components/EmptyState";
-import { useMessagePipeline } from "@lichtblick/suite-base/components/MessagePipeline";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { useAlertsActions, useAlertsStore } from "@lichtblick/suite-base/context/AlertsContext";
-import { PlayerAlertGuide } from "@lichtblick/suite-base/players/types";
-import { DetailsType, NotificationSeverity } from "@lichtblick/suite-base/util/sendNotification";
+import CopyButton from "@digitalis/suite-base/components/CopyButton";
+import EmptyState from "@digitalis/suite-base/components/EmptyState";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { useAlertsActions, useAlertsStore } from "@digitalis/suite-base/context/AlertsContext";
+import { PlayerAlertGuide } from "@digitalis/suite-base/players/types";
+import { DetailsType, NotificationSeverity } from "@digitalis/suite-base/util/sendNotification";
 
 import { AlertDetails } from "./AlertDetails";
 import { AlertIcon } from "./AlertIcon";

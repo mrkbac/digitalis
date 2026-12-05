@@ -9,10 +9,10 @@ import { createContext, useState } from "react";
 import { StoreApi, createStore } from "zustand";
 import { useStoreWithEqualityFn } from "zustand/traditional";
 
-import { useGuaranteedContext } from "@lichtblick/hooks";
-import { generateEmptyTypesLib } from "@lichtblick/suite-base/players/UserScriptPlayer/transformerWorker/generateTypesLib";
-import { ros_lib_dts } from "@lichtblick/suite-base/players/UserScriptPlayer/transformerWorker/typescript/ros";
-import { Diagnostic, UserScriptLog } from "@lichtblick/suite-base/players/UserScriptPlayer/types";
+import { useGuaranteedContext } from "@digitalis/hooks";
+import { generateEmptyTypesLib } from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/generateTypesLib";
+import { ros_lib_dts } from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/typescript/ros";
+import { Diagnostic, UserScriptLog } from "@digitalis/suite-base/players/UserScriptPlayer/types";
 
 type UserScriptState = {
   rosLib: string;

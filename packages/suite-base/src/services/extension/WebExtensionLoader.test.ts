@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import ExtensionBuilder from "@lichtblick/suite-base/testing/builders/ExtensionBuilder";
+import ExtensionBuilder from "@digitalis/suite-base/testing/builders/ExtensionBuilder";
 
 import { WebExtensionLoader } from "./WebExtensionLoader";
 
@@ -39,7 +39,7 @@ vi.mock("idb", () => {
     }),
   };
 });
-vi.mock("@lichtblick/suite-base/services/extension/IdbExtensionLoader", () => ({
+vi.mock("@digitalis/suite-base/services/extension/IdbExtensionLoader", () => ({
   IdbExtensionLoader: class {
     public namespace = "local";
     public type = "browser";

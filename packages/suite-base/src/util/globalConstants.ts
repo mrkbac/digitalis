@@ -15,7 +15,7 @@
 //   You may not use this file except in compliance with the License.
 import { useTheme } from "@mui/material";
 
-import { JSON_TREE_THEME_COLORS } from "@lichtblick/suite-base/util/constants";
+import { JSON_TREE_THEME_COLORS } from "@digitalis/suite-base/util/constants";
 
 /**
  * Get color for value type based on theme mode

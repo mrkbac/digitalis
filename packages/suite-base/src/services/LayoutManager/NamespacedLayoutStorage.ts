@@ -5,9 +5,9 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import Logger from "@lichtblick/log";
-import { LayoutID } from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { ILayoutStorage, Layout } from "@lichtblick/suite-base/services/ILayoutStorage";
+import Logger from "@digitalis/log";
+import { LayoutID } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { ILayoutStorage, Layout } from "@digitalis/suite-base/services/ILayoutStorage";
 
 const log = Logger.getLogger(__filename);
 

@@ -3,8 +3,8 @@
 
 import { StoryObj } from "storybook-react-rsbuild";
 
-import Watch from "@lichtblick/suite-base/panels/Watch";
-import PanelSetup, { Fixture } from "@lichtblick/suite-base/stories/PanelSetup";
+import Watch from "@digitalis/suite-base/panels/Watch";
+import PanelSetup, { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
 
 import { DEFAULT_CONFIG, WatchConfig } from "./config";
 

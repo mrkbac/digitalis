@@ -8,7 +8,7 @@
     "types": ["node", "vitest/globals"],
     "lib": ["dom", "dom.iterable", "es2025", "esnext.typedarrays", "webworker"],
     "paths": {
-      "@lichtblick/suite-base/*": ["../../../suite-base/src/*"]
+      "@digitalis/suite-base/*": ["../../../suite-base/src/*"]
     }
   }
 }

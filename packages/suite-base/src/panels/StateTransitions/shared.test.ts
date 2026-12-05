@@ -1,19 +1,20 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder } from "@lichtblick/test-builders";
+
 import {
   PathSample,
   PathSampleColumns,
   toPathSample,
-} from "@lichtblick/suite-base/components/MessagePathSyntax/PathSampleColumns";
-import { MessagePathDataItem } from "@lichtblick/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
+} from "@digitalis/suite-base/components/MessagePathSyntax/PathSampleColumns";
+import { MessagePathDataItem } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
 import {
   ImmutableDataset,
   StateTransitionPath,
-} from "@lichtblick/suite-base/panels/StateTransitions/types";
-import { MessageEvent } from "@lichtblick/suite-base/players/types";
-import MessageEventBuilder from "@lichtblick/suite-base/testing/builders/MessageEventBuilder";
-import { BasicBuilder } from "@lichtblick/test-builders";
+} from "@digitalis/suite-base/panels/StateTransitions/types";
+import { MessageEvent } from "@digitalis/suite-base/players/types";
+import MessageEventBuilder from "@digitalis/suite-base/testing/builders/MessageEventBuilder";
 
 import { datasetContainsArray, stateTransitionPathDisplayName } from "./shared";
 

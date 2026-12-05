@@ -6,7 +6,7 @@ import "@testing-library/jest-dom";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { editor, IKeyboardEvent } from "monaco-editor/editor/editor.api.js";
 
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import { Notes, SAVE_DEBOUNCE_MS } from "./Notes";
 import { NotesConfig } from "./types";
@@ -14,7 +14,7 @@ import type { EditorDidMount } from "../UserScriptEditor/MonacoEditor";
 
 vi.mock("monaco-editor/languages/definitions/markdown/register.js", () => ({}));
 vi.mock("../UserScriptEditor/theme", () => ({ themes: [] }));
-vi.mock("@lichtblick/suite-base/components/PanelToolbar", () => ({ default: () => <div /> }));
+vi.mock("@digitalis/suite-base/components/PanelToolbar", () => ({ default: () => <div /> }));
 vi.mock("./useNotesSettings", () => ({ useNotesSettings: vi.fn() }));
 
 const mocks = vi.hoisted(() => ({

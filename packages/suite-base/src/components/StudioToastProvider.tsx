@@ -21,7 +21,7 @@ import {
 import { PropsWithChildren, Ref } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import { APP_BAR_HEIGHT } from "@lichtblick/suite-base/components/AppBar/constants";
+import { APP_BAR_HEIGHT } from "@digitalis/suite-base/components/AppBar/constants";
 
 const useStyles = makeStyles<void, "icon" | "dismissButton">()((theme, _params, classes) => ({
   icon: {},

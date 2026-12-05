@@ -17,9 +17,9 @@ import {
 import { ReactElement, Ref } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import { PANEL_ROOT_CLASS_NAME } from "@lichtblick/suite-base/components/PanelRoot";
-import { PANEL_TOOLBAR_HEIGHT } from "@lichtblick/suite-base/components/PanelToolbar/constants";
-import { parseColor } from "@lichtblick/suite-base/util/parseColor";
+import { PANEL_ROOT_CLASS_NAME } from "@digitalis/suite-base/components/PanelRoot";
+import { PANEL_TOOLBAR_HEIGHT } from "@digitalis/suite-base/components/PanelToolbar/constants";
+import { parseColor } from "@digitalis/suite-base/util/parseColor";
 
 const useStyles = makeStyles<void, "buttonGroup">()((theme, _params, classes) => {
   const transparentBackground = parseColor(theme.palette.background.default).alpha(0).toRgbString();

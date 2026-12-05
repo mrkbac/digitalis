@@ -8,9 +8,9 @@
 import { useState } from "react";
 import { StoryObj } from "storybook-react-rsbuild";
 
-import { ParameterValue } from "@lichtblick/suite";
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
-import PanelSetup from "@lichtblick/suite-base/stories/PanelSetup";
+import { ParameterValue } from "@digitalis/suite";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 
 import Parameters from "./index";
 import { parametersToYaml } from "./utils";

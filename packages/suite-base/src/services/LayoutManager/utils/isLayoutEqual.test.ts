@@ -5,9 +5,10 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
-import LayoutBuilder from "@lichtblick/suite-base/testing/builders/LayoutBuilder";
 import { BasicBuilder } from "@lichtblick/test-builders";
+
+import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
+import LayoutBuilder from "@digitalis/suite-base/testing/builders/LayoutBuilder";
 
 import { isLayoutEqual } from "./isLayoutEqual";
 

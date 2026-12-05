@@ -10,57 +10,57 @@ import { Tooltip, Fade, useTheme } from "@mui/material";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { MessagePath } from "@lichtblick/message-path";
-import { Immutable } from "@lichtblick/suite";
-import * as PanelAPI from "@lichtblick/suite-base/PanelAPI";
-import { CompareSideInfo } from "@lichtblick/suite-base/components/Compare/CompareContext";
+import { MessagePath } from "@digitalis/message-path";
+import { Immutable } from "@digitalis/suite";
+import * as PanelAPI from "@digitalis/suite-base/PanelAPI";
+import { CompareSideInfo } from "@digitalis/suite-base/components/Compare/CompareContext";
 import {
   configuredFocus,
   sidePath,
   useComparedPaths,
-} from "@lichtblick/suite-base/components/Compare/comparedPaths";
-import KeyListener from "@lichtblick/suite-base/components/KeyListener";
-import { messagePathStructures } from "@lichtblick/suite-base/components/MessagePathSyntax/messagePathsForDatatype";
-import { resolveEnumNamesInPath } from "@lichtblick/suite-base/components/MessagePathSyntax/resolveEnumNames";
+} from "@digitalis/suite-base/components/Compare/comparedPaths";
+import KeyListener from "@digitalis/suite-base/components/KeyListener";
+import { messagePathStructures } from "@digitalis/suite-base/components/MessagePathSyntax/messagePathsForDatatype";
+import { resolveEnumNamesInPath } from "@digitalis/suite-base/components/MessagePathSyntax/resolveEnumNames";
 import {
   useMessagePipelineGetter,
   useMessagePipelineSubscribe,
-} from "@lichtblick/suite-base/components/MessagePipeline";
-import { PanelIconButton } from "@lichtblick/suite-base/components/PanelButton";
-import { usePanelContext } from "@lichtblick/suite-base/components/PanelContext";
-import { PanelContextMenu } from "@lichtblick/suite-base/components/PanelContextMenu";
-import { useSubscribeMessageRange } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
-import PanelToolbar from "@lichtblick/suite-base/components/PanelToolbar";
-import { PANEL_TITLE_TOOLBAR_SPACE } from "@lichtblick/suite-base/components/PanelToolbar/constants";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import TimeBasedChartTooltipContent from "@lichtblick/suite-base/components/TimeBasedChart/TimeBasedChartTooltipContent";
-import useGlobalVariables from "@lichtblick/suite-base/hooks/useGlobalVariables";
-import usePreventWheelDefault from "@lichtblick/suite-base/hooks/usePreventWheelDefault";
-import { DeltaMarkerBars } from "@lichtblick/suite-base/panels/Plot/DeltaMarkerBars";
-import { VerticalBars } from "@lichtblick/suite-base/panels/Plot/VerticalBars";
-import { PLOT_BUTTONS } from "@lichtblick/suite-base/panels/Plot/buttons";
-import useDeltaMeasureMode from "@lichtblick/suite-base/panels/Plot/hooks/useDeltaMeasureMode";
-import usePanning from "@lichtblick/suite-base/panels/Plot/hooks/usePanning";
-import usePlotInteractionHandlers from "@lichtblick/suite-base/panels/Plot/hooks/usePlotInteractionHandlers";
-import { PLOT_SHORTCUTS } from "@lichtblick/suite-base/panels/Plot/shortcuts";
+} from "@digitalis/suite-base/components/MessagePipeline";
+import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
+import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
+import { PanelContextMenu } from "@digitalis/suite-base/components/PanelContextMenu";
+import { useSubscribeMessageRange } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
+import { PANEL_TITLE_TOOLBAR_SPACE } from "@digitalis/suite-base/components/PanelToolbar/constants";
+import Stack from "@digitalis/suite-base/components/Stack";
+import TimeBasedChartTooltipContent from "@digitalis/suite-base/components/TimeBasedChart/TimeBasedChartTooltipContent";
+import useGlobalVariables from "@digitalis/suite-base/hooks/useGlobalVariables";
+import usePreventWheelDefault from "@digitalis/suite-base/hooks/usePreventWheelDefault";
+import { DeltaMarkerBars } from "@digitalis/suite-base/panels/Plot/DeltaMarkerBars";
+import { VerticalBars } from "@digitalis/suite-base/panels/Plot/VerticalBars";
+import { PLOT_BUTTONS } from "@digitalis/suite-base/panels/Plot/buttons";
+import useDeltaMeasureMode from "@digitalis/suite-base/panels/Plot/hooks/useDeltaMeasureMode";
+import usePanning from "@digitalis/suite-base/panels/Plot/hooks/usePanning";
+import usePlotInteractionHandlers from "@digitalis/suite-base/panels/Plot/hooks/usePlotInteractionHandlers";
+import { PLOT_SHORTCUTS } from "@digitalis/suite-base/panels/Plot/shortcuts";
 import {
   PixelRect,
   PlotProps,
   TooltipStateSetter,
   ZoomMode,
-} from "@lichtblick/suite-base/panels/Plot/types";
+} from "@digitalis/suite-base/panels/Plot/types";
 import {
   PlotPath,
   getPlotMode,
   isReferenceLinePlotPathType,
-} from "@lichtblick/suite-base/panels/Plot/utils/config";
-import { createMeasureModeEscapeHandler } from "@lichtblick/suite-base/panels/shared/measureModeEscapeHandler";
-import { addPathsDrop } from "@lichtblick/suite-base/panels/shared/pathDrop";
-import useAppendOnlyKey from "@lichtblick/suite-base/panels/shared/useAppendOnlyKey";
-import { enumValuesByDatatypeAndField } from "@lichtblick/suite-base/util/enums";
-import { shortcutKeyHandlers } from "@lichtblick/suite-base/util/keyboardShortcuts";
-import { getLineColor } from "@lichtblick/suite-base/util/plotColors";
-import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
+} from "@digitalis/suite-base/panels/Plot/utils/config";
+import { createMeasureModeEscapeHandler } from "@digitalis/suite-base/panels/shared/measureModeEscapeHandler";
+import { addPathsDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
+import useAppendOnlyKey from "@digitalis/suite-base/panels/shared/useAppendOnlyKey";
+import { enumValuesByDatatypeAndField } from "@digitalis/suite-base/util/enums";
+import { shortcutKeyHandlers } from "@digitalis/suite-base/util/keyboardShortcuts";
+import { getLineColor } from "@digitalis/suite-base/util/plotColors";
+import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
 import { BoxZoomOverlay } from "./BoxZoomOverlay";
 import { useStyles } from "./Plot.style";

@@ -5,16 +5,16 @@
 
 /* eslint-disable @typescript-eslint/unbound-method */
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { renderHook } from "@testing-library/react";
 import type { Mock } from "vitest";
 
-import { useTimelineInteractionState } from "@lichtblick/suite-base/context/TimelineInteractionStateContext";
-import { PlotCoordinator } from "@lichtblick/suite-base/panels/Plot/PlotCoordinator";
-import { BasicBuilder } from "@lichtblick/test-builders";
+import { useTimelineInteractionState } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
+import { PlotCoordinator } from "@digitalis/suite-base/panels/Plot/PlotCoordinator";
 
 import useGlobalSync from "./useGlobalSync";
 
-vi.mock("@lichtblick/suite-base/context/TimelineInteractionStateContext");
+vi.mock("@digitalis/suite-base/context/TimelineInteractionStateContext");
 
 describe("useGlobalSync", () => {
   let coordinator: PlotCoordinator | undefined;

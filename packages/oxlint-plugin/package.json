@@ -1,5 +1,5 @@
 {
-  "name": "@lichtblick/oxlint-plugin",
+  "name": "@digitalis/oxlint-plugin",
   "license": "MPL-2.0",
   "private": true,
   "main": "./index.js",

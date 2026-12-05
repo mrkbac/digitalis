@@ -16,7 +16,7 @@
 
 import { Time, fromSec } from "@foxglove/rostime";
 
-import permutations from "@lichtblick/suite-base/test/permutations";
+import permutations from "@digitalis/suite-base/test/permutations";
 
 import { getBagChunksOverlapCount } from "./bags";
 

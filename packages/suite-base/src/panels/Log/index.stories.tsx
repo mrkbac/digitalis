@@ -16,8 +16,8 @@
 
 import { StoryObj } from "storybook-react-rsbuild";
 
-import Log from "@lichtblick/suite-base/panels/Log";
-import PanelSetup, { Fixture } from "@lichtblick/suite-base/stories/PanelSetup";
+import Log from "@digitalis/suite-base/panels/Log";
+import PanelSetup, { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
 
 const fixture: Fixture = {
   topics: [{ name: "/rosout", schemaName: "rosgraph_msgs/Log" }],

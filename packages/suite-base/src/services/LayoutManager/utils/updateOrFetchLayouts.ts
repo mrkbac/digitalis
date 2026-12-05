@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import Logger from "@lichtblick/log";
+import Logger from "@digitalis/log";
 import {
   IRemoteLayoutStorage,
   RemoteLayout,
-} from "@lichtblick/suite-base/services/IRemoteLayoutStorage";
+} from "@digitalis/suite-base/services/IRemoteLayoutStorage";
 
 const log = Logger.getLogger(__filename);
 

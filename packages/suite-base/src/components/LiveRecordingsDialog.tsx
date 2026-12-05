@@ -5,7 +5,7 @@ import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from "@mui/
 import { useTranslation } from "react-i18next";
 import { create } from "zustand";
 
-import { LiveRecordingsList } from "@lichtblick/suite-base/components/LiveRecordingsList";
+import { LiveRecordingsList } from "@digitalis/suite-base/components/LiveRecordingsList";
 
 /** Whether the live recordings dialog is open, so the app menu can open it. */
 export const useLiveRecordingsDialog = create<{

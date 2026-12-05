@@ -14,12 +14,12 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import type { VariableValue } from "@lichtblick/suite";
+import type { VariableValue } from "@digitalis/suite";
 import {
   LayoutState,
   useCurrentLayoutActions,
   useCurrentLayoutSelector,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext";
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
 
 export type GlobalVariables = { [key: string]: VariableValue };
 

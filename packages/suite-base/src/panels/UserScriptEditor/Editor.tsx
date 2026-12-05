@@ -26,15 +26,15 @@ import { StandaloneServices } from "monaco-editor/editor/standalone/browser/stan
 import * as typescript from "monaco-editor/languages/features/typescript/register.js";
 import React, { ReactElement, useCallback, useEffect, useRef } from "react";
 
-import { useLatest } from "@lichtblick/hooks";
-import ErrorBoundary from "@lichtblick/suite-base/components/ErrorBoundary";
-import getPrettifiedCode from "@lichtblick/suite-base/panels/UserScriptEditor/getPrettifiedCode";
-import { Script } from "@lichtblick/suite-base/panels/UserScriptEditor/script";
-import { getUserScriptProjectConfig } from "@lichtblick/suite-base/players/UserScriptPlayer/transformerWorker/typescript/projectConfig";
-import inScreenshotTests from "@lichtblick/suite-base/stories/inScreenshotTests";
-import { DEFAULT_STUDIO_SCRIPT_PREFIX } from "@lichtblick/suite-base/util/constants";
-import { mightActuallyBePartial } from "@lichtblick/suite-base/util/mightActuallyBePartial";
-import { basename } from "@lichtblick/suite-base/util/path";
+import { useLatest } from "@digitalis/hooks";
+import ErrorBoundary from "@digitalis/suite-base/components/ErrorBoundary";
+import getPrettifiedCode from "@digitalis/suite-base/panels/UserScriptEditor/getPrettifiedCode";
+import { Script } from "@digitalis/suite-base/panels/UserScriptEditor/script";
+import { getUserScriptProjectConfig } from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/typescript/projectConfig";
+import inScreenshotTests from "@digitalis/suite-base/stories/inScreenshotTests";
+import { DEFAULT_STUDIO_SCRIPT_PREFIX } from "@digitalis/suite-base/util/constants";
+import { mightActuallyBePartial } from "@digitalis/suite-base/util/mightActuallyBePartial";
+import { basename } from "@digitalis/suite-base/util/path";
 
 import MonacoEditor, { EditorDidMount, EditorWillMount } from "./MonacoEditor";
 import { themes } from "./theme";

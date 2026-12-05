@@ -11,9 +11,9 @@ import {
   canonicalVideoCodec,
   isVideoKeyframe,
   videoCodecNeedsSeekBackfill,
-} from "@lichtblick/den/video";
-import { MessageEvent } from "@lichtblick/suite";
-import { COMPRESSED_VIDEO_DATATYPES } from "@lichtblick/suite-base/util/foxgloveSchemas";
+} from "@digitalis/den/video";
+import { MessageEvent } from "@digitalis/suite";
+import { COMPRESSED_VIDEO_DATATYPES } from "@digitalis/suite-base/util/foxgloveSchemas";
 
 import { IDeserializedIterableSource } from "./IIterableSource";
 

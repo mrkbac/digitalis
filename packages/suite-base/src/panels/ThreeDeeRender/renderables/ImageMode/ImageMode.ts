@@ -10,26 +10,20 @@ import * as _ from "lodash-es";
 import * as THREE from "three";
 import { Writable } from "ts-essentials";
 
-import { filterMap } from "@lichtblick/den/collection";
-import { selectCameraModel } from "@lichtblick/den/image";
-import { CameraModelsMap } from "@lichtblick/den/image/types";
-import Logger from "@lichtblick/log";
-import {
-  ICameraModel,
-  Immutable,
-  MessageEvent,
-  SettingsTreeAction,
-  Topic,
-} from "@lichtblick/suite";
-import { PanelContextMenuItem } from "@lichtblick/suite-base/components/PanelContextMenu";
-import { DraggedMessagePath } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
-import { Path } from "@lichtblick/suite-base/panels/ThreeDeeRender/LayerErrors";
-import { makeTrackpadScrollDetector } from "@lichtblick/suite-base/panels/ThreeDeeRender/camera";
+import { filterMap } from "@digitalis/den/collection";
+import { selectCameraModel } from "@digitalis/den/image";
+import { CameraModelsMap } from "@digitalis/den/image/types";
+import Logger from "@digitalis/log";
+import { ICameraModel, Immutable, MessageEvent, SettingsTreeAction, Topic } from "@digitalis/suite";
+import { PanelContextMenuItem } from "@digitalis/suite-base/components/PanelContextMenu";
+import { DraggedMessagePath } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import { Path } from "@digitalis/suite-base/panels/ThreeDeeRender/LayerErrors";
+import { makeTrackpadScrollDetector } from "@digitalis/suite-base/panels/ThreeDeeRender/camera";
 import {
   COMPRESSED_VIDEO_DATATYPES,
   COMPRESSED_IMAGE_DATATYPES,
   RAW_IMAGE_DATATYPES,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/foxglove";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/foxglove";
 import {
   CALIBRATION_TOPIC_PATH,
   CALIBRATION_TOPIC_UNAVAILABLE,
@@ -45,43 +39,43 @@ import {
   BOTH_TOPICS_DO_NOT_EXIST_HUD_ITEM_ID,
   IMAGE_TOPIC_DOES_NOT_EXIST_HUD_ITEM_ID,
   CALIBRATION_TOPIC_DOES_NOT_EXIST_HUD_ITEM_ID,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/ImageMode/constants";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/ImageMode/constants";
 import {
   ALL_SUPPORTED_CALIBRATION_SCHEMAS,
   ALL_SUPPORTED_IMAGE_SCHEMAS,
   SUPPORTED_RAW_IMAGE_SCHEMAS,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/ImageMode/schemas";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/ImageMode/schemas";
 import {
   ConfigWithDefaults,
   ImageModeEventMap,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/ImageMode/types";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/ImageMode/types";
 import {
   IMAGE_RENDERABLE_DEFAULT_SETTINGS,
   ImageRenderable,
   ImageRenderableSettings,
   ImageUserData,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/Images/ImageRenderable";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/ImageRenderable";
 import {
   AnyImage,
   CompressedVideo,
   getFrameIdFromImage,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/Images/ImageTypes";
-import { isCompressedDepthFormat } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/Images/decodeCompressedDepth";
-import { filterCompressedVideoQueue } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/Images/filterCompressedVideoQueue";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/ImageTypes";
+import { isCompressedDepthFormat } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/decodeCompressedDepth";
+import { filterCompressedVideoQueue } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/filterCompressedVideoQueue";
 import {
   cameraInfosEqual,
   normalizeCameraInfo,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/projections";
-import { DEFAULT_IMAGE_CONFIG } from "@lichtblick/suite-base/panels/ThreeDeeRender/settingsNodes/imageMode";
-import { t3D } from "@lichtblick/suite-base/panels/ThreeDeeRender/t3D";
-import { makePose, AnyFrameId } from "@lichtblick/suite-base/panels/ThreeDeeRender/transforms";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/projections";
+import { DEFAULT_IMAGE_CONFIG } from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/imageMode";
+import { t3D } from "@digitalis/suite-base/panels/ThreeDeeRender/t3D";
+import { makePose, AnyFrameId } from "@digitalis/suite-base/panels/ThreeDeeRender/transforms";
 import {
   copyPng,
   downloadPng,
   imageFileName,
   orientedImageToPng,
-} from "@lichtblick/suite-base/panels/shared/imageExport";
-import { toError } from "@lichtblick/suite-base/util/toError";
+} from "@digitalis/suite-base/panels/shared/imageExport";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 import { ImageModeCamera } from "./ImageModeCamera";
 import { MessageHandler, MessageRenderState } from "./MessageHandler";

@@ -8,10 +8,9 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import "@testing-library/jest-dom/vitest";
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-
-import { BasicBuilder } from "@lichtblick/test-builders";
 
 import MaybeCollapsedValue from "./MaybeCollapsedValue";
 import { COLLAPSE_TEXT_OVER_LENGTH } from "./constants";

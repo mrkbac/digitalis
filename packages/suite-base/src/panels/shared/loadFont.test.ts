@@ -6,7 +6,7 @@ import type { Mock } from "vitest";
 
 import { loadDefaultFont } from "./loadFont";
 
-vi.mock("@lichtblick/suite-base/styles/assets/PlexMono.woff2", () => ({
+vi.mock("@digitalis/suite-base/styles/assets/PlexMono.woff2", () => ({
   default: "mock-font.woff2",
 }));
 

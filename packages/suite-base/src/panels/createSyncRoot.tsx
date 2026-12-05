@@ -7,7 +7,7 @@
 
 import { createRoot, Root } from "react-dom/client";
 
-import { ThemeDocumentContext } from "@lichtblick/suite-base/theme/ThemeProvider";
+import { ThemeDocumentContext } from "@digitalis/suite-base/theme/ThemeProvider";
 
 /**
  * Creates a root for rendering React components.

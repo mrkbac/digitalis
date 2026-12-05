@@ -7,9 +7,9 @@
 
 import { StoryObj } from "storybook-react-rsbuild";
 
-import { MessageEvent } from "@lichtblick/suite";
-import { Topic } from "@lichtblick/suite-base/players/types";
-import PanelSetup from "@lichtblick/suite-base/stories/PanelSetup";
+import { MessageEvent } from "@digitalis/suite";
+import { Topic } from "@digitalis/suite-base/players/types";
+import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 
 import { makeColor, OBJ_CUBE_MESH_RESOURCE, QUAT_IDENTITY, STL_CUBE_MESH_RESOURCE } from "./common";
 import useDelayedFixture from "./useDelayedFixture";

@@ -5,22 +5,22 @@ import { enqueueSnackbar } from "notistack";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 
-import Log from "@lichtblick/log";
+import Log from "@digitalis/log";
 import {
   MessagePipelineContext,
   useMessagePipeline,
   useMessagePipelineGetter,
-} from "@lichtblick/suite-base/components/MessagePipeline";
-import { useCurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { EventsStore, useEvents } from "@lichtblick/suite-base/context/EventsContext";
-import { usePlayerSelection } from "@lichtblick/suite-base/context/PlayerSelectionContext";
+} from "@digitalis/suite-base/components/MessagePipeline";
+import { useCurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { EventsStore, useEvents } from "@digitalis/suite-base/context/EventsContext";
+import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectionContext";
 import {
   isLocalFileSource,
   sourceURLState,
-} from "@lichtblick/suite-base/hooks/useStateToURLSynchronization";
-import { isRecordingSource } from "@lichtblick/suite-base/players/constants";
-import clipboard from "@lichtblick/suite-base/util/clipboard";
-import { buildShareLink, encodeSharedLayout } from "@lichtblick/suite-base/util/shareLink";
+} from "@digitalis/suite-base/hooks/useStateToURLSynchronization";
+import { isRecordingSource } from "@digitalis/suite-base/players/constants";
+import clipboard from "@digitalis/suite-base/util/clipboard";
+import { buildShareLink, encodeSharedLayout } from "@digitalis/suite-base/util/shareLink";
 
 const log = Log.getLogger(__filename);
 

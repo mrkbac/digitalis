@@ -2,9 +2,9 @@
 
 import { toSec } from "@foxglove/rostime";
 
-import { applyModifier, MessagePath } from "@lichtblick/message-path";
-import { simpleGetMessagePathDataItems } from "@lichtblick/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
-import { MessageEvent } from "@lichtblick/suite-base/players/types";
+import { applyModifier, MessagePath } from "@digitalis/message-path";
+import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
+import { MessageEvent } from "@digitalis/suite-base/players/types";
 
 import { toPlottable } from "./format";
 

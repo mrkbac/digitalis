@@ -3,13 +3,13 @@
 
 import { TFunction } from "i18next";
 
-import { DiagnosticStatusConfig } from "@lichtblick/suite-base/panels/DiagnosticStatus/types";
-import type { DiagnosticTopics } from "@lichtblick/suite-base/panels/DiagnosticSummary/hooks/useDiagnosticTopics";
+import { DiagnosticStatusConfig } from "@digitalis/suite-base/panels/DiagnosticStatus/types";
+import type { DiagnosticTopics } from "@digitalis/suite-base/panels/DiagnosticSummary/hooks/useDiagnosticTopics";
 import {
   buildTopicsSettingsNode,
   staleTimeoutField,
-} from "@lichtblick/suite-base/panels/DiagnosticSummary/utils/buildSettingsTree";
-import type { DocumentedNodes } from "@lichtblick/suite-base/panels/shared/documentedSettings";
+} from "@digitalis/suite-base/panels/DiagnosticSummary/utils/buildSettingsTree";
+import type { DocumentedNodes } from "@digitalis/suite-base/panels/shared/documentedSettings";
 
 export function buildStatusPanelSettingsTree(
   config: DiagnosticStatusConfig,

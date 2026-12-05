@@ -9,10 +9,10 @@ import { Time, compare, fromMicros, isTimeInRangeInclusive } from "@foxglove/ros
 import { DataSectionMessage, MessageType, ULog } from "@foxglove/ulog";
 import { BlobReader } from "@foxglove/ulog/web";
 
-import Logger from "@lichtblick/log";
-import { MessageEvent, ParameterValue } from "@lichtblick/suite";
-import { Topic, TopicStats, PlayerAlert } from "@lichtblick/suite-base/players/types";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
+import Logger from "@digitalis/log";
+import { MessageEvent, ParameterValue } from "@digitalis/suite";
+import { Topic, TopicStats, PlayerAlert } from "@digitalis/suite-base/players/types";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 
 import { messageDefinitionToRos, logLevelToRosout } from "./support";
 import {

@@ -17,9 +17,9 @@ import {
   Opcode,
   isKnownOpcode,
   parseRecord,
-} from "@lichtblick/mcap-core";
-import { loadDecompressHandlers, parseChannel, ParsedChannel } from "@lichtblick/mcap-support";
-import { Metadata } from "@lichtblick/suite";
+} from "@digitalis/mcap-core";
+import { loadDecompressHandlers, parseChannel, ParsedChannel } from "@digitalis/mcap-support";
+import { Metadata } from "@digitalis/suite";
 import {
   GetBackfillMessagesArgs,
   Initialization,
@@ -27,17 +27,17 @@ import {
   IteratorResult,
   MessageIteratorArgs,
   TopicWithDecodingInfo,
-} from "@lichtblick/suite-base/players/IterablePlayer/IIterableSource";
+} from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
 import {
   MessageEvent,
   PlayerAlert,
   RecordingFileInfo,
   TopicStats,
-} from "@lichtblick/suite-base/players/types";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
-import type { ReadOptions } from "@lichtblick/suite-base/util/CachedFilelike.types";
-import { abortable } from "@lichtblick/suite-base/util/abortable";
-import { toError } from "@lichtblick/suite-base/util/toError";
+} from "@digitalis/suite-base/players/types";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
+import type { ReadOptions } from "@digitalis/suite-base/util/CachedFilelike.types";
+import { abortable } from "@digitalis/suite-base/util/abortable";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 const DURATION_YEAR_SEC = 365 * 24 * 60 * 60;
 const RECORD_PREFIX_BYTES = 9; // opcode + content length

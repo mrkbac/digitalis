@@ -4,9 +4,9 @@
 import * as _ from "lodash-es";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { useAsync, useMountedState } from "@lichtblick/hooks";
-import { usePlayerSelection } from "@lichtblick/suite-base/context/PlayerSelectionContext";
-import { parseLiveRecordingName } from "@lichtblick/suite-base/players/liveHistory/liveRecordings";
+import { useAsync, useMountedState } from "@digitalis/hooks";
+import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { parseLiveRecordingName } from "@digitalis/suite-base/players/liveHistory/liveRecordings";
 
 import {
   FolderFile,

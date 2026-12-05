@@ -4,9 +4,9 @@
 import { Time } from "@foxglove/rostime";
 import { ChartDataset } from "chart.js";
 
-import { MessagePath } from "@lichtblick/message-path";
-import { Immutable } from "@lichtblick/suite";
-import { Datum } from "@lichtblick/suite-base/panels/Plot/utils/datum";
+import { MessagePath } from "@digitalis/message-path";
+import { Immutable } from "@digitalis/suite";
+import { Datum } from "@digitalis/suite-base/panels/Plot/utils/datum";
 
 type DatumWithReceiveTime = Datum & {
   receiveTime: Time;

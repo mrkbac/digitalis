@@ -14,16 +14,16 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { initI18n } from "@lichtblick/suite-base/i18n";
+import { initI18n } from "@digitalis/suite-base/i18n";
 import {
   setupMockSendNotification,
   mockSendNotification,
   mockSetNotificationHandler,
-} from "@lichtblick/suite-base/test/MockSendNotification";
+} from "@digitalis/suite-base/test/MockSendNotification";
 
 // Mock out sendNotification for all tests
-vi.mock("@lichtblick/suite-base/util/sendNotification", async () => {
-  const actual = await vi.importActual("@lichtblick/suite-base/util/sendNotification");
+vi.mock("@digitalis/suite-base/util/sendNotification", async () => {
+  const actual = await vi.importActual("@digitalis/suite-base/util/sendNotification");
   return {
     ...actual,
     __esModule: true,

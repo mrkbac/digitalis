@@ -7,9 +7,9 @@
 
 import * as Comlink from "@foxglove/comlink";
 
-import { IWritable, type McapIndexedReader } from "@lichtblick/mcap-core";
-import { ChunkJob, ExportMcapOptions, ExportTopicOptions } from "@lichtblick/mcap-support";
-import { downloadFiles } from "@lichtblick/suite-base/util/download";
+import { IWritable, type McapIndexedReader } from "@digitalis/mcap-core";
+import { ChunkJob, ExportMcapOptions, ExportTopicOptions } from "@digitalis/mcap-support";
+import { downloadFiles } from "@digitalis/suite-base/util/download";
 
 import type { ExportChunkWorker } from "./exportChunk.worker";
 

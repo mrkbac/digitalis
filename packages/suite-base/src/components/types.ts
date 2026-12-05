@@ -3,10 +3,10 @@
 
 import { ErrorInfo } from "react";
 
-import { Immutable, Time } from "@lichtblick/suite";
-import { MessagePathDropConfig } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
-import { ExtensionMarketplaceDetail } from "@lichtblick/suite-base/context/ExtensionMarketplaceContext";
-import { OpenSiblingPanel, PanelConfig, SaveConfig } from "@lichtblick/suite-base/types/panels";
+import { Immutable, Time } from "@digitalis/suite";
+import { MessagePathDropConfig } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import { ExtensionMarketplaceDetail } from "@digitalis/suite-base/context/ExtensionMarketplaceContext";
+import { OpenSiblingPanel, PanelConfig, SaveConfig } from "@digitalis/suite-base/types/panels";
 
 export type GenericPanelProps<Config> = {
   childId?: string;
@@ -49,7 +49,7 @@ export type PanelContextType<T> = {
   isFullscreen: boolean;
 
   /** Used to adjust z-index settings on parent panels when children are fullscreen */
-  // eslint-disable-next-line @lichtblick/no-boolean-parameters
+  // eslint-disable-next-line @digitalis/no-boolean-parameters
   setHasFullscreenDescendant: (hasFullscreenDescendant: boolean) => void;
 
   /** Ref callback that makes an element a drag handle for moving the panel in the layout. */

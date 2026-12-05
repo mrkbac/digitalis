@@ -9,8 +9,8 @@ import {
   McapTypes,
   McapWriter,
   TempBuffer,
-} from "@lichtblick/mcap-core";
-import { loadDecompressHandlers } from "@lichtblick/mcap-support";
+} from "@digitalis/mcap-core";
+import { loadDecompressHandlers } from "@digitalis/mcap-support";
 
 import { McapIterableSource } from "./McapIterableSource";
 import { MAX_CACHE_BYTES, scanWithIndexCache } from "./mcapIndexCache";

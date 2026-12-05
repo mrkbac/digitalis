@@ -18,17 +18,17 @@
 
 import { Time, add as addTime, compare, toSec } from "@foxglove/rostime";
 
-import Logger from "@lichtblick/log";
-import { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline";
-import { RESULT_TYPE_MESSAGE_EVENT } from "@lichtblick/suite-base/components/TopicList/constants";
+import Logger from "@digitalis/log";
+import { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline";
+import { RESULT_TYPE_MESSAGE_EVENT } from "@digitalis/suite-base/components/TopicList/constants";
 import {
   DEFAULT_WINDOW_MS,
   MAX_WINDOW_MS,
   MIN_WINDOW_MS,
   WINDOW_GROWTH_FACTOR,
   subtractMilliseconds,
-} from "@lichtblick/suite-base/components/TopicList/timeWindowHelpers";
-import { TopicStats } from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/components/TopicList/timeWindowHelpers";
+import { TopicStats } from "@digitalis/suite-base/players/types";
 
 const log = Logger.getLogger(__filename);
 

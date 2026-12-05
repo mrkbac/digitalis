@@ -2,11 +2,11 @@
 
 // SPDX-License-Identifier: MPL-2.0
 
-import isDesktopApp from "@lichtblick/suite-base/util/isDesktopApp";
+import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
 
 import { LAYOUT_SHORTCUTS } from "./layoutShortcuts";
 
-vi.mock("@lichtblick/suite-base/util/isDesktopApp", () => ({ default: vi.fn(() => false) }));
+vi.mock("@digitalis/suite-base/util/isDesktopApp", () => ({ default: vi.fn(() => false) }));
 
 const match = (init: KeyboardEventInit) =>
   LAYOUT_SHORTCUTS.find((s) => s.matches(new KeyboardEvent("keydown", init)))?.id;

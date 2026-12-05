@@ -10,18 +10,18 @@ import { useState } from "react";
 import { makeStyles } from "tss-react/mui";
 import { useStore } from "zustand";
 
-import HoverableIconButton from "@lichtblick/suite-base/components/HoverableIconButton";
+import HoverableIconButton from "@digitalis/suite-base/components/HoverableIconButton";
 import {
   MessagePipelineContext,
   useMessagePipeline,
   useMessagePipelineGetter,
-} from "@lichtblick/suite-base/components/MessagePipeline";
+} from "@digitalis/suite-base/components/MessagePipeline";
 import {
   formatLiveHistoryWindow,
   LIVE_HISTORY_WINDOW_OPTIONS_SEC,
   liveHistorySettings,
-} from "@lichtblick/suite-base/players/liveHistory/liveHistorySettings";
-import { Player } from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/players/liveHistory/liveHistorySettings";
+import { Player } from "@digitalis/suite-base/players/types";
 
 const useStyles = makeStyles()((theme) => ({
   liveButton: {

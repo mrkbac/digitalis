@@ -10,17 +10,17 @@ import { CompressedImage, RawImage } from "@foxglove/schemas";
 import * as THREE from "three";
 import { assert } from "ts-essentials";
 
-import { selectCameraModel } from "@lichtblick/den/image";
-import { CameraModelsMap } from "@lichtblick/den/image/types";
-import Logger from "@lichtblick/log";
-import { SettingsTreeAction } from "@lichtblick/suite";
-import { ALL_SUPPORTED_IMAGE_SCHEMAS } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/ImageMode/schemas";
+import { selectCameraModel } from "@digitalis/den/image";
+import { CameraModelsMap } from "@digitalis/den/image/types";
+import Logger from "@digitalis/log";
+import { SettingsTreeAction } from "@digitalis/suite";
+import { ALL_SUPPORTED_IMAGE_SCHEMAS } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/ImageMode/schemas";
 import {
   imageProjectionSettingsNode,
   pointCloudColorCamera,
   type PointCloudCameraSettings,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/settingsNodes/topics";
-import { toError } from "@lichtblick/suite-base/util/toError";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/topics";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 import type { AnyRendererSubscription } from "../IRenderer";
 import type { Renderer } from "../Renderer";

@@ -60,7 +60,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",
-    "@lichtblick/den": "workspace:*",
+    "@digitalis/den": "workspace:*",
     "@lichtblick/tsconfig": "1.1.2",
     "@mui/material": "9.5.0",
     "@playwright/test": "1.65.1",

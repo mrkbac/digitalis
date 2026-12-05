@@ -18,19 +18,19 @@ import {
 import { useCallback, useMemo } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import { useMessagePipeline } from "@lichtblick/suite-base/components/MessagePipeline";
-import { selectSeekPlayback } from "@lichtblick/suite-base/components/MessagePipeline/selectors";
-import Stack from "@lichtblick/suite-base/components/Stack";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
+import { selectSeekPlayback } from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import Stack from "@digitalis/suite-base/components/Stack";
 import {
   EventsStore,
   TimelinePositionedEvent,
   useEvents,
-} from "@lichtblick/suite-base/context/EventsContext";
+} from "@digitalis/suite-base/context/EventsContext";
 import {
   TimelineInteractionStateStore,
   useTimelineInteractionState,
-} from "@lichtblick/suite-base/context/TimelineInteractionStateContext";
-import { useAppTimeFormat } from "@lichtblick/suite-base/hooks";
+} from "@digitalis/suite-base/context/TimelineInteractionStateContext";
+import { useAppTimeFormat } from "@digitalis/suite-base/hooks";
 
 import { EventView } from "./EventView";
 

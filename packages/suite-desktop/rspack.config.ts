@@ -9,14 +9,14 @@ import { type Configuration, rspack } from "@rspack/core";
 import { ReactRefreshRspackPlugin } from "@rspack/plugin-react-refresh";
 import path from "node:path";
 
-import { resolveConfigs, type RspackArgv } from "@lichtblick/suite-base/RspackArgv.ts";
+import { resolveConfigs, type RspackArgv } from "@digitalis/suite-base/RspackArgv.ts";
 import {
   isOverlayRuntimeError,
   makeConfig,
   productInfo,
   swcRule,
-} from "@lichtblick/suite-base/rspack.ts";
-import * as palette from "@lichtblick/theme/src/palette.ts";
+} from "@digitalis/suite-base/rspack.ts";
+import * as palette from "@digitalis/theme/src/palette.ts";
 
 import packageJson from "../../package.json" with { type: "json" };
 

@@ -5,14 +5,14 @@ import { AccordionDetails } from "@mui/material";
 import { lazy, Suspense, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import { PlayerAlertGuide } from "@lichtblick/suite-base/players/types";
-import { DetailsType } from "@lichtblick/suite-base/util/sendNotification";
+import { PlayerAlertGuide } from "@digitalis/suite-base/players/types";
+import { DetailsType } from "@digitalis/suite-base/util/sendNotification";
 
 import { useStyles } from "./AlertsList.style";
 
 // Loaded on demand: it's only needed after the browser blocked a ws:// connection
 const WsMixedContentHelp = lazy(
-  async () => await import("@lichtblick/suite-base/components/WsMixedContentHelp"),
+  async () => await import("@digitalis/suite-base/components/WsMixedContentHelp"),
 );
 
 export function AlertDetails(

@@ -26,12 +26,12 @@ ruleTester.run("heavy-imports", plugin.rules["heavy-imports"], {
     { filename: SHARED, code: `const m = await import("maplibre-gl");` },
     {
       filename: SHARED,
-      code: `import { DEFAULT_CAMERA_STATE } from "@lichtblick/suite-base/panels/ThreeDeeRender/defaults";`,
+      code: `import { DEFAULT_CAMERA_STATE } from "@digitalis/suite-base/panels/ThreeDeeRender/defaults";`,
     },
     { filename: "/repo/packages/suite-base/src/components/Foo.test.tsx", code: `import "three";` },
     {
       filename: "/repo/packages/suite-base/src/dataSources/Ros1SocketDataSourceFactory.ts",
-      code: `import Ros1Player from "@lichtblick/suite-base/players/Ros1Player";`,
+      code: `import Ros1Player from "@digitalis/suite-base/players/Ros1Player";`,
     },
   ],
   invalid: [
@@ -50,12 +50,12 @@ ruleTester.run("heavy-imports", plugin.rules["heavy-imports"], {
     },
     {
       filename: "/repo/packages/suite-base/src/panels/Plot/Foo.ts",
-      code: `export { ThreeDeeRender } from "@lichtblick/suite-base/panels/ThreeDeeRender/ThreeDeeRender";`,
+      code: `export { ThreeDeeRender } from "@digitalis/suite-base/panels/ThreeDeeRender/ThreeDeeRender";`,
       errors,
     },
     {
       filename: SHARED,
-      code: `import Ros1Player from "@lichtblick/suite-base/players/Ros1Player";`,
+      code: `import Ros1Player from "@digitalis/suite-base/players/Ros1Player";`,
       errors,
     },
   ],

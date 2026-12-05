@@ -5,9 +5,9 @@ import { Fragment, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import { Immutable } from "@lichtblick/suite";
-import { DeltaMarker } from "@lichtblick/suite-base/panels/shared/types";
-import { customTypography } from "@lichtblick/theme";
+import { Immutable } from "@digitalis/suite";
+import { DeltaMarker } from "@digitalis/suite-base/panels/shared/types";
+import { customTypography } from "@digitalis/theme";
 
 import type { PlotCoordinator } from "./PlotCoordinator";
 import { CsvDataset } from "./builders/IDatasetsBuilder";

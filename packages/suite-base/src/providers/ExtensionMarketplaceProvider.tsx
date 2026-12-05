@@ -7,10 +7,10 @@
 
 import { useCallback } from "react";
 
-import { useShallowMemo } from "@lichtblick/hooks";
+import { useShallowMemo } from "@digitalis/hooks";
 import ExtensionMarketplaceContext, {
   ExtensionMarketplaceDetail,
-} from "@lichtblick/suite-base/context/ExtensionMarketplaceContext";
+} from "@digitalis/suite-base/context/ExtensionMarketplaceContext";
 
 const MARKETPLACE_URL =
   "https://raw.githubusercontent.com/foxglove/studio-extension-marketplace/main/extensions.json";

@@ -10,14 +10,14 @@
 import { act, render, screen, fireEvent } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 
-import MockMessagePipelineProvider from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
+import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
 import PlaybackSpeedControls, {
   formatSpeed,
   roundSpeed,
   stepSpeed,
-} from "@lichtblick/suite-base/components/PlaybackSpeedControls";
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
-import MockCurrentLayoutProvider from "@lichtblick/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
+} from "@digitalis/suite-base/components/PlaybackSpeedControls";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
 
 describe("Given PlaybackSpeedControls", () => {
   const renderWithProviders = (activeData?: { speed?: number }) => {

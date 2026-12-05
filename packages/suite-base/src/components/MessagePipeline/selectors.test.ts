@@ -5,9 +5,9 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { getTopicToSchemaNameMap } from "@lichtblick/suite-base/components/MessagePipeline/selectors";
-import { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline/types";
-import { PlayerPresence } from "@lichtblick/suite-base/players/types";
+import { getTopicToSchemaNameMap } from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline/types";
+import { PlayerPresence } from "@digitalis/suite-base/players/types";
 
 it("map schema names by topic name", () => {
   const state: MessagePipelineContext = {

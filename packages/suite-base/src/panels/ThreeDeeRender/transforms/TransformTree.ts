@@ -236,7 +236,7 @@ export class TransformTree {
    * received by the time set with {@link setReceivedUntil}. Turning it off clears the tree, since
    * the history would exceed the bounds.
    */
-  // eslint-disable-next-line @lichtblick/no-boolean-parameters
+  // eslint-disable-next-line @digitalis/no-boolean-parameters
   public setComplete(complete: boolean): void {
     if (this.#complete === complete) {
       return;

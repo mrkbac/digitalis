@@ -7,8 +7,8 @@
 
 import { List, ListItem, ListItemButton, ListItemText } from "@mui/material";
 
-import Stack from "@lichtblick/suite-base/components/Stack";
-import templates from "@lichtblick/suite-base/players/UserScriptPlayer/transformerWorker/typescript/templates";
+import Stack from "@digitalis/suite-base/components/Stack";
+import templates from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/typescript/templates";
 
 import { SidebarHeader } from "./SidebarHeader";
 

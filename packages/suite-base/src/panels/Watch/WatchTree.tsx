@@ -7,10 +7,10 @@ import { IconButton, Tooltip } from "@mui/material";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { quoteFieldNameIfNeeded } from "@lichtblick/message-path";
-import { usePanelButtonTitle } from "@lichtblick/suite-base/components/PanelButton";
-import { useSeriesDrag } from "@lichtblick/suite-base/panels/shared/useSeriesDrag";
-import { isTypedArray } from "@lichtblick/suite-base/types/isTypedArray";
+import { quoteFieldNameIfNeeded } from "@digitalis/message-path";
+import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
+import { useSeriesDrag } from "@digitalis/suite-base/panels/shared/useSeriesDrag";
+import { isTypedArray } from "@digitalis/suite-base/types/isTypedArray";
 
 import { useStyles } from "./Watch.style";
 import { WATCH_BUTTONS } from "./buttons";

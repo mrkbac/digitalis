@@ -3,13 +3,13 @@
 
 import { Time, fromNanoSec, toNanoSec } from "@foxglove/rostime";
 
-import { Immutable, MessageEvent } from "@lichtblick/suite";
+import { Immutable, MessageEvent } from "@digitalis/suite";
 import {
   CompareSide,
   SubscribePayload,
   TopicSelection,
   TopicStats,
-} from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/players/types";
 
 import {
   GetBackfillMessagesArgs,

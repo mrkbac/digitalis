@@ -15,14 +15,14 @@ import {
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import Catalog from "@lichtblick/suite-base/components/Catalog/Catalog";
-import { forgetCatalogFolder } from "@lichtblick/suite-base/components/Catalog/indexFolder";
-import { CatalogBackend } from "@lichtblick/suite-base/components/Catalog/types";
-import { useCatalogFolder } from "@lichtblick/suite-base/components/Catalog/useCatalogFolder";
-import { useCatalogUrl } from "@lichtblick/suite-base/components/Catalog/useCatalogUrl";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { useWorkspaceActions } from "@lichtblick/suite-base/context/Workspace/useWorkspaceActions";
-import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
+import Catalog from "@digitalis/suite-base/components/Catalog/Catalog";
+import { forgetCatalogFolder } from "@digitalis/suite-base/components/Catalog/indexFolder";
+import { CatalogBackend } from "@digitalis/suite-base/components/Catalog/types";
+import { useCatalogFolder } from "@digitalis/suite-base/components/Catalog/useCatalogFolder";
+import { useCatalogUrl } from "@digitalis/suite-base/components/Catalog/useCatalogUrl";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
 type SavedCatalog = {
   id: string;

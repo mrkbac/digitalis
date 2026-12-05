@@ -11,8 +11,8 @@ import { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
 import { LineSegments2 } from "three/examples/jsm/lines/webgpu/LineSegments2.js";
 
-import { ICameraModel } from "@lichtblick/suite";
-import { RosObject, RosValue } from "@lichtblick/suite-base/players/types";
+import { ICameraModel } from "@digitalis/suite";
+import { RosObject, RosValue } from "@digitalis/suite-base/players/types";
 
 import {
   ANNOTATION_RENDER_ORDER,

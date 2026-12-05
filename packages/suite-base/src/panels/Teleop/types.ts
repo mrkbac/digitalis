@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { BuiltinPanelExtensionContext } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
-import type { STANDARD_BUTTONS } from "@lichtblick/suite-base/panels/Teleop/constants";
+import { BuiltinPanelExtensionContext } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import type { STANDARD_BUTTONS } from "@digitalis/suite-base/panels/Teleop/constants";
 
 export type TeleopPanelProps = {
   context: BuiltinPanelExtensionContext;

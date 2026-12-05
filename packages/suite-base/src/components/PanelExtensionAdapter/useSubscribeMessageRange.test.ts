@@ -3,22 +3,22 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { renderHook, act } from "@testing-library/react";
 import type { Mock } from "vitest";
 
-import { MessageEvent } from "@lichtblick/suite";
-import { useMessagePipelineGetter } from "@lichtblick/suite-base/components/MessagePipeline";
-import { useExtensionCatalog } from "@lichtblick/suite-base/context/ExtensionCatalogContext";
-import { BasicBuilder } from "@lichtblick/test-builders";
+import { MessageEvent } from "@digitalis/suite";
+import { useMessagePipelineGetter } from "@digitalis/suite-base/components/MessagePipeline";
+import { useExtensionCatalog } from "@digitalis/suite-base/context/ExtensionCatalogContext";
 
 import { createMessageRangeIterator } from "./messageRangeIterator";
 import { useSubscribeMessageRange } from "./useSubscribeMessageRange";
 
-vi.mock("@lichtblick/suite-base/components/MessagePipeline", () => ({
+vi.mock("@digitalis/suite-base/components/MessagePipeline", () => ({
   useMessagePipelineGetter: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/context/ExtensionCatalogContext", () => ({
+vi.mock("@digitalis/suite-base/context/ExtensionCatalogContext", () => ({
   useExtensionCatalog: vi.fn(),
 }));
 

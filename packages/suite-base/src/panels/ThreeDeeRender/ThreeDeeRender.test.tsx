@@ -12,20 +12,20 @@ import { act, render, waitFor } from "@testing-library/react";
 import { produce } from "immer";
 import type { Mock } from "vitest";
 
-import { SettingsTreeAction, SubscribeMessageRangeArgs, Topic } from "@lichtblick/suite";
-import MockPanelContextProvider from "@lichtblick/suite-base/components/MockPanelContextProvider";
+import { SettingsTreeAction, SubscribeMessageRangeArgs, Topic } from "@digitalis/suite";
+import MockPanelContextProvider from "@digitalis/suite-base/components/MockPanelContextProvider";
 import {
   BuiltinPanelExtensionContext,
   PanelExtensionAdapter,
-} from "@lichtblick/suite-base/components/PanelExtensionAdapter";
-import { DEFAULT_FOLLOW_MODE } from "@lichtblick/suite-base/panels/ThreeDeeRender/constants";
-import type { MessageEvent } from "@lichtblick/suite-base/players/types";
-import * as PanelStateContextProvider from "@lichtblick/suite-base/providers/PanelStateContextProvider";
-import PanelSetup from "@lichtblick/suite-base/stories/PanelSetup";
-import MessageEventBuilder from "@lichtblick/suite-base/testing/builders/MessageEventBuilder";
-import RenderStateBuilder from "@lichtblick/suite-base/testing/builders/RenderStateBuilder";
-import { SaveConfig } from "@lichtblick/suite-base/types/panels";
-import { localResourceFolders } from "@lichtblick/suite-base/util/localResourceFolders";
+} from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import { DEFAULT_FOLLOW_MODE } from "@digitalis/suite-base/panels/ThreeDeeRender/constants";
+import type { MessageEvent } from "@digitalis/suite-base/players/types";
+import * as PanelStateContextProvider from "@digitalis/suite-base/providers/PanelStateContextProvider";
+import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
+import MessageEventBuilder from "@digitalis/suite-base/testing/builders/MessageEventBuilder";
+import RenderStateBuilder from "@digitalis/suite-base/testing/builders/RenderStateBuilder";
+import { SaveConfig } from "@digitalis/suite-base/types/panels";
+import { localResourceFolders } from "@digitalis/suite-base/util/localResourceFolders";
 
 import { RendererConfig } from "./IRenderer";
 import { Renderer } from "./Renderer";
@@ -125,7 +125,7 @@ vi.mock("./Renderer", () => ({
   }),
 }));
 
-vi.mock("@lichtblick/suite-base/theme/ThemeProvider", () => ({
+vi.mock("@digitalis/suite-base/theme/ThemeProvider", () => ({
   __esModule: true,
   default: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));

@@ -7,39 +7,39 @@ import { renderHook } from "@testing-library/react";
 import {
   MessagePipelineContext,
   useMessagePipeline,
-} from "@lichtblick/suite-base/components/MessagePipeline";
+} from "@digitalis/suite-base/components/MessagePipeline";
 import {
   useCurrentLayoutActions,
   useCurrentLayoutSelector,
   useSelectedPanels,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { ChangePanelLayoutPayload } from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
-import { usePanelCatalog } from "@lichtblick/suite-base/context/PanelCatalogContext";
-import { usePlayerSelection } from "@lichtblick/suite-base/context/PlayerSelectionContext";
-import { useWorkspaceActions } from "@lichtblick/suite-base/context/Workspace/useWorkspaceActions";
-import { useLayoutTransfer } from "@lichtblick/suite-base/hooks/useLayoutTransfer";
-import { LayoutNode } from "@lichtblick/suite-base/types/layouts";
-import { findGroup, getPanelIds } from "@lichtblick/suite-base/util/layoutTree";
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { ChangePanelLayoutPayload } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
+import { usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
+import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import { useLayoutTransfer } from "@digitalis/suite-base/hooks/useLayoutTransfer";
+import { LayoutNode } from "@digitalis/suite-base/types/layouts";
+import { findGroup, getPanelIds } from "@digitalis/suite-base/util/layoutTree";
 
 import { Command } from "./commands";
 import { useAppCommands } from "./useAppCommands";
 
-vi.mock("@lichtblick/suite-base/components/MessagePipeline");
-vi.mock("@lichtblick/suite-base/context/CurrentLayoutContext");
-vi.mock("@lichtblick/suite-base/context/LayoutManagerContext");
-vi.mock("@lichtblick/suite-base/context/PanelCatalogContext");
-vi.mock("@lichtblick/suite-base/context/PlayerSelectionContext");
-vi.mock("@lichtblick/suite-base/hooks/useShareLink", () => ({
+vi.mock("@digitalis/suite-base/components/MessagePipeline");
+vi.mock("@digitalis/suite-base/context/CurrentLayoutContext");
+vi.mock("@digitalis/suite-base/context/LayoutManagerContext");
+vi.mock("@digitalis/suite-base/context/PanelCatalogContext");
+vi.mock("@digitalis/suite-base/context/PlayerSelectionContext");
+vi.mock("@digitalis/suite-base/hooks/useShareLink", () => ({
   useShareLink: () => ({ availability: "none", copyLink: async () => {} }),
 }));
-vi.mock("@lichtblick/suite-base/context/Workspace/WorkspaceContext");
-vi.mock("@lichtblick/suite-base/context/Workspace/useWorkspaceActions");
-vi.mock("@lichtblick/suite-base/hooks/useAddPanel");
-vi.mock("@lichtblick/suite-base/components/LayoutTemplates", () => ({
+vi.mock("@digitalis/suite-base/context/Workspace/WorkspaceContext");
+vi.mock("@digitalis/suite-base/context/Workspace/useWorkspaceActions");
+vi.mock("@digitalis/suite-base/hooks/useAddPanel");
+vi.mock("@digitalis/suite-base/components/LayoutTemplates", () => ({
   useLayoutTemplateCommands: () => [],
 }));
-vi.mock("@lichtblick/suite-base/hooks/useLayoutTransfer");
-vi.mock("@lichtblick/suite-base/components/ColorSchemeThemeProvider", () => ({
+vi.mock("@digitalis/suite-base/hooks/useLayoutTransfer");
+vi.mock("@digitalis/suite-base/components/ColorSchemeThemeProvider", () => ({
   useToggleColorScheme: () => vi.fn(),
 }));
 

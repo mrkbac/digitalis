@@ -3,14 +3,14 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import * as THREE from "three/webgpu";
 import type { Mock } from "vitest";
 
-import { PinholeCameraModel } from "@lichtblick/den/image";
-import { H265SliceType, VideoPlayer } from "@lichtblick/den/video";
-import type { Renderer } from "@lichtblick/suite-base/panels/ThreeDeeRender/Renderer";
-import H265FrameBuilder from "@lichtblick/suite-base/testing/builders/H265FrameBuilder";
-import { BasicBuilder } from "@lichtblick/test-builders";
+import { PinholeCameraModel } from "@digitalis/den/image";
+import { H265SliceType, VideoPlayer } from "@digitalis/den/video";
+import type { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
+import H265FrameBuilder from "@digitalis/suite-base/testing/builders/H265FrameBuilder";
 
 import {
   ImageRenderable,

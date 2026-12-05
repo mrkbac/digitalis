@@ -9,7 +9,7 @@ import { useSnackbar } from "notistack";
 import { useEffect } from "react";
 import { StoryObj } from "storybook-react-rsbuild";
 
-import StudioToastProvider from "@lichtblick/suite-base/components/StudioToastProvider";
+import StudioToastProvider from "@digitalis/suite-base/components/StudioToastProvider";
 
 export default {
   title: "components/StudioToastProvider",

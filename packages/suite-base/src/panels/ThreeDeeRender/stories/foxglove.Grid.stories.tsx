@@ -8,10 +8,10 @@
 import { Grid, NumericType } from "@foxglove/schemas";
 import { StoryObj } from "storybook-react-rsbuild";
 
-import { MessageEvent } from "@lichtblick/suite";
-import { LayerSettingsFoxgloveGrid } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/FoxgloveGrid";
-import { Topic } from "@lichtblick/suite-base/players/types";
-import PanelSetup from "@lichtblick/suite-base/stories/PanelSetup";
+import { MessageEvent } from "@digitalis/suite";
+import { LayerSettingsFoxgloveGrid } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/FoxgloveGrid";
+import { Topic } from "@digitalis/suite-base/players/types";
+import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 
 import { QUAT_IDENTITY, rad2deg } from "./common";
 import useDelayedFixture from "./useDelayedFixture";

@@ -10,10 +10,10 @@ import { useEffect, useState } from "react";
 import { userEvent, screen } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
 
-import { MessageEvent } from "@lichtblick/suite";
-import { Topic } from "@lichtblick/suite-base/players/types";
-import PanelSetup, { Fixture } from "@lichtblick/suite-base/stories/PanelSetup";
-import { useReadySignal } from "@lichtblick/suite-base/stories/ReadySignalContext";
+import { MessageEvent } from "@digitalis/suite";
+import { Topic } from "@digitalis/suite-base/players/types";
+import PanelSetup, { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
+import { useReadySignal } from "@digitalis/suite-base/stories/ReadySignalContext";
 
 import { PNG_TEST_IMAGE, rad2deg, SENSOR_FRAME_ID } from "./common";
 import ThreeDeePanel from "../index";

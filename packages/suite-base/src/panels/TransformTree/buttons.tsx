@@ -3,7 +3,7 @@
 import CloseIcon from "@mui/icons-material/Close";
 import { useTranslation } from "react-i18next";
 
-import type { PanelButton } from "@lichtblick/suite-base/components/PanelButton";
+import type { PanelButton } from "@digitalis/suite-base/components/PanelButton";
 
 function MeasureFromLabel(): React.JSX.Element {
   const { t } = useTranslation("threeDee");

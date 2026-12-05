@@ -8,7 +8,7 @@ import ImageOutlinedIcon from "@mui/icons-material/ImageOutlined";
 import { Divider, ListItemIcon, ListItemText, ListSubheader, Menu, MenuItem } from "@mui/material";
 import { useState } from "react";
 
-import HoverableIconButton from "@lichtblick/suite-base/components/HoverableIconButton";
+import HoverableIconButton from "@digitalis/suite-base/components/HoverableIconButton";
 
 import { PREVIEW_TOPIC_OFF } from "./scrubPreview";
 import { usePreviewTopic } from "./useScrubPreview";

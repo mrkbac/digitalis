@@ -8,7 +8,7 @@
 import { Theme } from "@mui/material";
 import { makeStyles } from "tss-react/mui";
 
-import { parseColor, toHex6 } from "@lichtblick/suite-base/util/parseColor";
+import { parseColor, toHex6 } from "@digitalis/suite-base/util/parseColor";
 
 function calculateBorderColor(theme: Theme, color: string): string {
   const parsedColor = parseColor(color);

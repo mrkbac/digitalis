@@ -2,7 +2,7 @@
 
 import VolumeUpOutlinedIcon from "@mui/icons-material/VolumeUpOutlined";
 
-import type { PanelButton } from "@lichtblick/suite-base/components/PanelButton";
+import type { PanelButton } from "@digitalis/suite-base/components/PanelButton";
 
 export const AUDIO_BUTTONS = {
   mute: { id: "audioMute", icon: VolumeUpOutlinedIcon, placement: "inline" },

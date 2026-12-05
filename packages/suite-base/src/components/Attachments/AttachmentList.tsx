@@ -5,14 +5,14 @@ import { List, ListItemButton, ListItemIcon, ListItemText, Typography } from "@m
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { formatByteSize } from "@lichtblick/den/format";
-import EmptyState from "@lichtblick/suite-base/components/EmptyState";
+import { formatByteSize } from "@digitalis/den/format";
+import EmptyState from "@digitalis/suite-base/components/EmptyState";
 import {
   useExportSource,
   useExportableFile,
-} from "@lichtblick/suite-base/components/ExportRecordingDialog/exportSource";
-import { useMessagePipeline } from "@lichtblick/suite-base/components/MessagePipeline";
-import { selectRecordingFiles } from "@lichtblick/suite-base/components/MessagePipeline/selectors";
+} from "@digitalis/suite-base/components/ExportRecordingDialog/exportSource";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
+import { selectRecordingFiles } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 
 import { AttachmentDialog } from "./AttachmentDialog";
 import { useStyles } from "./AttachmentList.style";

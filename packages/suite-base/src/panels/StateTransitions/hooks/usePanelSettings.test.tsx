@@ -1,6 +1,7 @@
 /** @jest-environment jsdom */
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { act, renderHook } from "@testing-library/react";
 import { t, TFunction } from "i18next";
 import { produce } from "immer";
@@ -8,28 +9,27 @@ import * as _ from "lodash-es";
 import { PropsWithChildren } from "react";
 import type { Mock } from "vitest";
 
-import { SettingsTreeAction } from "@lichtblick/suite";
-import MockPanelContextProvider from "@lichtblick/suite-base/components/MockPanelContextProvider";
-import { DEFAULT_STATE_TRANSITION_PATH } from "@lichtblick/suite-base/panels/StateTransitions/constants";
-import { usePanelSettings } from "@lichtblick/suite-base/panels/StateTransitions/hooks/usePanelSettings";
+import { SettingsTreeAction } from "@digitalis/suite";
+import MockPanelContextProvider from "@digitalis/suite-base/components/MockPanelContextProvider";
+import { DEFAULT_STATE_TRANSITION_PATH } from "@digitalis/suite-base/panels/StateTransitions/constants";
+import { usePanelSettings } from "@digitalis/suite-base/panels/StateTransitions/hooks/usePanelSettings";
 import {
   buildSettingsTree,
   makeRootSeriesNode,
   makeSeriesNode,
   setSeriesAction,
-} from "@lichtblick/suite-base/panels/StateTransitions/settings";
+} from "@digitalis/suite-base/panels/StateTransitions/settings";
 import {
   PathState,
   SeriesAction,
   SeriesActionId,
   StateTransitionConfig,
   StateTransitionPath,
-} from "@lichtblick/suite-base/panels/StateTransitions/types";
-import { PLOTABLE_ROS_TYPES } from "@lichtblick/suite-base/panels/shared/constants";
-import { PanelStateContextProvider } from "@lichtblick/suite-base/providers/PanelStateContextProvider";
-import { SaveConfig } from "@lichtblick/suite-base/types/panels";
-import { TimestampMethod } from "@lichtblick/suite-base/util/time";
-import { BasicBuilder } from "@lichtblick/test-builders";
+} from "@digitalis/suite-base/panels/StateTransitions/types";
+import { PLOTABLE_ROS_TYPES } from "@digitalis/suite-base/panels/shared/constants";
+import { PanelStateContextProvider } from "@digitalis/suite-base/providers/PanelStateContextProvider";
+import { SaveConfig } from "@digitalis/suite-base/types/panels";
+import { TimestampMethod } from "@digitalis/suite-base/util/time";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
@@ -38,7 +38,7 @@ vi.mock("react-i18next", () => ({
 }));
 
 const { updatePanelSettingsTree } = vi.hoisted(() => ({ updatePanelSettingsTree: vi.fn() }));
-vi.mock("@lichtblick/suite-base/providers/PanelStateContextProvider", async (importOriginal) => ({
+vi.mock("@digitalis/suite-base/providers/PanelStateContextProvider", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   usePanelSettingsTreeUpdate: () => updatePanelSettingsTree,
 }));

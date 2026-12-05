@@ -4,10 +4,10 @@
 import { enqueueSnackbar } from "notistack";
 import { useEffect } from "react";
 
-import { useMessagePipelineGetter } from "@lichtblick/suite-base/components/MessagePipeline";
-import { useAppParameters } from "@lichtblick/suite-base/context/AppParametersContext";
-import { PlayerPresence } from "@lichtblick/suite-base/players/types";
-import { parseTimestampStr } from "@lichtblick/suite-base/util/parseMultipleTimes";
+import { useMessagePipelineGetter } from "@digitalis/suite-base/components/MessagePipeline";
+import { useAppParameters } from "@digitalis/suite-base/context/AppParametersContext";
+import { PlayerPresence } from "@digitalis/suite-base/players/types";
+import { parseTimestampStr } from "@digitalis/suite-base/util/parseMultipleTimes";
 
 const useSeekTimeFromCLI = (): void => {
   const {

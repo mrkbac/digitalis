@@ -4,7 +4,7 @@
 import {
   FromWorkerMessage,
   ToWorkerMessage,
-} from "@lichtblick/suite-base/players/FoxgloveWebSocketPlayer/types";
+} from "@digitalis/suite-base/players/FoxgloveWebSocketPlayer/types";
 
 let ws: WebSocket | undefined = undefined;
 

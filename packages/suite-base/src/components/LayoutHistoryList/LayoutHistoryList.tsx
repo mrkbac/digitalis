@@ -4,11 +4,11 @@ import { Chip, List, ListItemButton, ListItemText, Tooltip, Typography } from "@
 import { ReactElement, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 
-import EmptyState from "@lichtblick/suite-base/components/EmptyState";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { useCurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { usePanelCatalog } from "@lichtblick/suite-base/context/PanelCatalogContext";
-import type { HistoryEntry } from "@lichtblick/suite-base/providers/CurrentLayoutProvider/layoutHistory";
+import EmptyState from "@digitalis/suite-base/components/EmptyState";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { useCurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
+import type { HistoryEntry } from "@digitalis/suite-base/providers/CurrentLayoutProvider/layoutHistory";
 
 import { describeChange } from "./describeChange";
 

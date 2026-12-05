@@ -9,9 +9,9 @@ import { Meta, StoryObj } from "storybook-react-rsbuild";
 
 import MockMessagePipelineProvider, {
   MockMessagePipelineProps,
-} from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { PlayerPresence } from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { PlayerPresence } from "@digitalis/suite-base/players/types";
 
 import { AppBar } from ".";
 import { StorybookDecorator } from "./StorybookDecorator.stories";

@@ -7,15 +7,15 @@
 
 import type { Mock } from "vitest";
 
-import { MessageEvent } from "@lichtblick/suite";
+import { MessageEvent } from "@digitalis/suite";
 import {
   GetBackfillMessagesArgs,
   ISerializedIterableSource,
   Initialization,
   IteratorResult,
   MessageIteratorArgs,
-} from "@lichtblick/suite-base/players/IterablePlayer/IIterableSource";
-import { estimateObjectSize } from "@lichtblick/suite-base/players/messageMemoryEstimation";
+} from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
+import { estimateObjectSize } from "@digitalis/suite-base/players/messageMemoryEstimation";
 
 import { DeserializingIterableSource } from "./DeserializingIterableSource";
 

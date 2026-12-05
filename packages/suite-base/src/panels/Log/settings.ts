@@ -10,8 +10,8 @@ import { TFunction } from "i18next";
 import type {
   DocumentedNode,
   DocumentedNodes,
-} from "@lichtblick/suite-base/panels/shared/documentedSettings";
-import { topicListNode } from "@lichtblick/suite-base/panels/shared/topicList";
+} from "@digitalis/suite-base/panels/shared/documentedSettings";
+import { topicListNode } from "@digitalis/suite-base/panels/shared/topicList";
 
 import { Config, LogLevel, VisibilityFilter } from "./types";
 

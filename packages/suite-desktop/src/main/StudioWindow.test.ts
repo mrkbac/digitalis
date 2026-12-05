@@ -39,14 +39,14 @@ vi.mock("electron", async () => {
     systemPreferences: { getUserDefault: vi.fn() },
   };
 });
-vi.mock("@lichtblick/log", () => {
+vi.mock("@digitalis/log", () => {
   const logger = { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() };
   return { default: { getLogger: () => logger }, getLogger: () => logger };
 });
-vi.mock("@lichtblick/suite-base/src/i18n", () => ({
+vi.mock("@digitalis/suite-base/src/i18n", () => ({
   sharedI18nObject: { on: vi.fn(), t: (key: string) => key },
 }));
-vi.mock("@lichtblick/theme", () => ({
+vi.mock("@digitalis/theme", () => ({
   palette: {
     light: { background: { default: "#fff" }, appBar: { main: "#111" } },
     dark: { background: { default: "#000" }, appBar: { main: "#222" } },

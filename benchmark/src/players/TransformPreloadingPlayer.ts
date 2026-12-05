@@ -8,20 +8,20 @@
 import { Time, compare } from "@foxglove/rostime";
 import { FrameTransform, Vector3 } from "@foxglove/schemas";
 
-import Log from "@lichtblick/log";
-import { MessageEvent } from "@lichtblick/suite";
-import { normalizeFrameTransform } from "@lichtblick/suite-base/panels/ThreeDeeRender/normalizeMessages";
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
+import Log from "@digitalis/log";
+import { MessageEvent } from "@digitalis/suite";
+import { normalizeFrameTransform } from "@digitalis/suite-base/panels/ThreeDeeRender/normalizeMessages";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import {
   BlockCache,
   Player,
   PlayerPresence,
   Topic,
   TopicStats,
-} from "@lichtblick/suite-base/players/types";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
-import { basicDatatypes } from "@lichtblick/suite-base/util/basicDatatypes";
-import delay from "@lichtblick/suite-base/util/delay";
+} from "@digitalis/suite-base/players/types";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
+import { basicDatatypes } from "@digitalis/suite-base/util/basicDatatypes";
+import delay from "@digitalis/suite-base/util/delay";
 
 import { BenchmarkPlayerBase } from "./BenchmarkPlayerBase";
 

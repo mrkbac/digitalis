@@ -4,7 +4,7 @@ import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import PowerInputIcon from "@mui/icons-material/PowerInput";
 import ShowChartIcon from "@mui/icons-material/ShowChart";
 
-import type { PanelButton } from "@lichtblick/suite-base/components/PanelButton";
+import type { PanelButton } from "@digitalis/suite-base/components/PanelButton";
 
 function PlotIcon(): React.JSX.Element {
   return <ShowChartIcon fontSize="inherit" />;

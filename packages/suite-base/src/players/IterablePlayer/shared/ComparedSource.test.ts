@@ -3,7 +3,7 @@
 
 import { Time } from "@foxglove/rostime";
 
-import { MessageEvent } from "@lichtblick/suite";
+import { MessageEvent } from "@digitalis/suite";
 
 import {
   IIterableSource,

@@ -1,12 +1,12 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import type { Mocked } from "vitest";
 
-import { ILayoutStorage } from "@lichtblick/suite-base/services/ILayoutStorage";
-import { NamespacedLayoutStorage } from "@lichtblick/suite-base/services/LayoutManager/NamespacedLayoutStorage";
-import LayoutBuilder from "@lichtblick/suite-base/testing/builders/LayoutBuilder";
-import { BasicBuilder } from "@lichtblick/test-builders";
+import { ILayoutStorage } from "@digitalis/suite-base/services/ILayoutStorage";
+import { NamespacedLayoutStorage } from "@digitalis/suite-base/services/LayoutManager/NamespacedLayoutStorage";
+import LayoutBuilder from "@digitalis/suite-base/testing/builders/LayoutBuilder";
 
 describe("NamespacedLayoutStorage", () => {
   let mockStorage: Mocked<Required<ILayoutStorage>>;

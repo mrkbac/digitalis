@@ -17,13 +17,13 @@ import { Fragment, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import { useAsync } from "@lichtblick/hooks";
-import Log from "@lichtblick/log";
-import { PanelButton, PanelButtonPreview } from "@lichtblick/suite-base/components/PanelButton";
-import { PanelInfo, usePanelCatalog } from "@lichtblick/suite-base/context/PanelCatalogContext";
-import type { DocumentedNodes } from "@lichtblick/suite-base/panels/shared/documentedSettings";
-import { shortcutRows } from "@lichtblick/suite-base/util/keyboardShortcuts";
-import { customTypography } from "@lichtblick/theme";
+import { useAsync } from "@digitalis/hooks";
+import Log from "@digitalis/log";
+import { PanelButton, PanelButtonPreview } from "@digitalis/suite-base/components/PanelButton";
+import { PanelInfo, usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
+import type { DocumentedNodes } from "@digitalis/suite-base/panels/shared/documentedSettings";
+import { shortcutRows } from "@digitalis/suite-base/util/keyboardShortcuts";
+import { customTypography } from "@digitalis/theme";
 
 import { usePanelGuideStore } from "./PanelGuide";
 

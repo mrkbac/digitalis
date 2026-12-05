@@ -2,8 +2,8 @@
 
 import { Time, subtract, toSec } from "@foxglove/rostime";
 
-import { Immutable } from "@lichtblick/suite";
-import { RecordingFileInfo, TopicStats } from "@lichtblick/suite-base/players/types";
+import { Immutable } from "@digitalis/suite";
+import { RecordingFileInfo, TopicStats } from "@digitalis/suite-base/players/types";
 
 import { TopicInspection } from "./inspection";
 

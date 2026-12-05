@@ -5,7 +5,7 @@
 import "@testing-library/jest-dom/vitest";
 import { render } from "@testing-library/react";
 
-import GraphBuilder from "@lichtblick/suite-base/testing/builders/GraphBuilder";
+import GraphBuilder from "@digitalis/suite-base/testing/builders/GraphBuilder";
 
 import Graph from "./Graph";
 

@@ -6,8 +6,8 @@ import {
   ColorModeConfig,
   ColorStops,
   GaugeConfig,
-} from "@lichtblick/suite-base/panels/Gauge/types";
-import { turboColorString } from "@lichtblick/suite-base/util/colorUtils";
+} from "@digitalis/suite-base/panels/Gauge/types";
+import { turboColorString } from "@digitalis/suite-base/util/colorUtils";
 
 export const DATA_TYPES = [
   "float32",

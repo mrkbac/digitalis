@@ -6,12 +6,12 @@ import * as _ from "lodash-es";
 import {
   ExtensionCatalog,
   ExtensionData,
-} from "@lichtblick/suite-base/context/ExtensionCatalogContext";
-import { SingleLoaderInstallResult } from "@lichtblick/suite-base/providers/ExtensionCatalogProvider/types";
-import { buildContributionPoints } from "@lichtblick/suite-base/providers/helpers/buildContributionPoints";
-import { IExtensionLoader } from "@lichtblick/suite-base/services/extension/IExtensionLoader";
-import { Namespace } from "@lichtblick/suite-base/types";
-import { toError } from "@lichtblick/suite-base/util/toError";
+} from "@digitalis/suite-base/context/ExtensionCatalogContext";
+import { SingleLoaderInstallResult } from "@digitalis/suite-base/providers/ExtensionCatalogProvider/types";
+import { buildContributionPoints } from "@digitalis/suite-base/providers/helpers/buildContributionPoints";
+import { IExtensionLoader } from "@digitalis/suite-base/services/extension/IExtensionLoader";
+import { Namespace } from "@digitalis/suite-base/types";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 /** Matches what one installed extension contributed: the same id can be installed in several
  * namespaces, and each namespace's copy owns its own contributions. */

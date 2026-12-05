@@ -4,9 +4,9 @@ import { Button, LinearProgress, TextField } from "@mui/material";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import Catalog from "@lichtblick/suite-base/components/Catalog/Catalog";
-import { useCatalogUrl } from "@lichtblick/suite-base/components/Catalog/useCatalogUrl";
-import Stack from "@lichtblick/suite-base/components/Stack";
+import Catalog from "@digitalis/suite-base/components/Catalog/Catalog";
+import { useCatalogUrl } from "@digitalis/suite-base/components/Catalog/useCatalogUrl";
+import Stack from "@digitalis/suite-base/components/Stack";
 
 import { useStyles } from "./index.style";
 

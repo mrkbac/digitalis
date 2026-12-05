@@ -11,20 +11,20 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import { formatByteSize } from "@lichtblick/den/format";
-import { TempBuffer } from "@lichtblick/mcap-core";
-import { Immutable } from "@lichtblick/suite";
-import { useCompare } from "@lichtblick/suite-base/components/Compare/CompareContext";
-import { CompareSidesEditor } from "@lichtblick/suite-base/components/Compare/CompareSidesEditor";
+import { formatByteSize } from "@digitalis/den/format";
+import { TempBuffer } from "@digitalis/mcap-core";
+import { Immutable } from "@digitalis/suite";
+import { useCompare } from "@digitalis/suite-base/components/Compare/CompareContext";
+import { CompareSidesEditor } from "@digitalis/suite-base/components/Compare/CompareSidesEditor";
 import {
   compareSourceFor,
   useShowCompareDialog,
-} from "@lichtblick/suite-base/components/Compare/compareDialogStore";
-import CopyButton from "@lichtblick/suite-base/components/CopyButton";
+} from "@digitalis/suite-base/components/Compare/compareDialogStore";
+import CopyButton from "@digitalis/suite-base/components/CopyButton";
 import {
   MessagePipelineContext,
   useMessagePipeline,
-} from "@lichtblick/suite-base/components/MessagePipeline";
+} from "@digitalis/suite-base/components/MessagePipeline";
 import {
   selectEndTime,
   selectPlayerName,
@@ -32,19 +32,19 @@ import {
   selectRecordingFiles,
   selectStartTime,
   selectTopicStats,
-} from "@lichtblick/suite-base/components/MessagePipeline/selectors";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import TextMiddleTruncate from "@lichtblick/suite-base/components/TextMiddleTruncate";
-import Timestamp from "@lichtblick/suite-base/components/Timestamp";
-import { usePlayerSelection } from "@lichtblick/suite-base/context/PlayerSelectionContext";
-import { useAppTimeFormat } from "@lichtblick/suite-base/hooks";
-import { PlayerPresence, RecordingFileInfo } from "@lichtblick/suite-base/players/types";
-import { mergeArgs } from "@lichtblick/suite-base/util/compareSides";
-import { downloadFiles } from "@lichtblick/suite-base/util/download";
-import { formatDuration, formatHms } from "@lichtblick/suite-base/util/formatTime";
-import { formatTimeAgo } from "@lichtblick/suite-base/util/recentSources";
-import { formatTimeRaw, isAbsoluteTime } from "@lichtblick/suite-base/util/time";
-import { customTypography } from "@lichtblick/theme";
+} from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import Stack from "@digitalis/suite-base/components/Stack";
+import TextMiddleTruncate from "@digitalis/suite-base/components/TextMiddleTruncate";
+import Timestamp from "@digitalis/suite-base/components/Timestamp";
+import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { useAppTimeFormat } from "@digitalis/suite-base/hooks";
+import { PlayerPresence, RecordingFileInfo } from "@digitalis/suite-base/players/types";
+import { mergeArgs } from "@digitalis/suite-base/util/compareSides";
+import { downloadFiles } from "@digitalis/suite-base/util/download";
+import { formatDuration, formatHms } from "@digitalis/suite-base/util/formatTime";
+import { formatTimeAgo } from "@digitalis/suite-base/util/recentSources";
+import { formatTimeRaw, isAbsoluteTime } from "@digitalis/suite-base/util/time";
+import { customTypography } from "@digitalis/theme";
 
 const useStyles = makeStyles<void, "copyButton">()((theme, _params, classes) => ({
   label: {

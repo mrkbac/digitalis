@@ -17,14 +17,14 @@
 import { Link, Typography } from "@mui/material";
 import { useCallback } from "react";
 
-import { useLatest } from "@lichtblick/hooks";
-import CopyButton from "@lichtblick/suite-base/components/CopyButton";
-import { usePanelButtonTitle } from "@lichtblick/suite-base/components/PanelButton";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { useStylesMetadata } from "@lichtblick/suite-base/panels/RawMessagesCommon/index.style";
-import { PropsMetadata } from "@lichtblick/suite-base/panels/RawMessagesCommon/types";
-import { getMessageDocumentationLink } from "@lichtblick/suite-base/panels/RawMessagesCommon/utils";
-import { formatTimeRaw } from "@lichtblick/suite-base/util/time";
+import { useLatest } from "@digitalis/hooks";
+import CopyButton from "@digitalis/suite-base/components/CopyButton";
+import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { useStylesMetadata } from "@digitalis/suite-base/panels/RawMessagesCommon/index.style";
+import { PropsMetadata } from "@digitalis/suite-base/panels/RawMessagesCommon/types";
+import { getMessageDocumentationLink } from "@digitalis/suite-base/panels/RawMessagesCommon/utils";
+import { formatTimeRaw } from "@digitalis/suite-base/util/time";
 
 import { StepButtons } from "./StepButtons";
 import { RAW_MESSAGES_BUTTONS } from "./buttons";

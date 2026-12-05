@@ -10,14 +10,14 @@ import * as _ from "lodash-es";
 import { useCallback, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
-import { SettingsTreeAction } from "@lichtblick/suite";
-import { DEFAULT_PLOT_PATH } from "@lichtblick/suite-base/panels/Plot/constants";
-import { HandleUpdateAction } from "@lichtblick/suite-base/panels/Plot/types";
-import { buildSettingsTree } from "@lichtblick/suite-base/panels/Plot/utils/buildSettingsTree";
-import { assignDefaultColorsToSeries, moveItem } from "@lichtblick/suite-base/panels/utils";
-import { usePanelSettingsTreeUpdate } from "@lichtblick/suite-base/providers/PanelStateContextProvider";
-import { SaveConfig } from "@lichtblick/suite-base/types/panels";
-import { lineColors } from "@lichtblick/suite-base/util/plotColors";
+import { SettingsTreeAction } from "@digitalis/suite";
+import { DEFAULT_PLOT_PATH } from "@digitalis/suite-base/panels/Plot/constants";
+import { HandleUpdateAction } from "@digitalis/suite-base/panels/Plot/types";
+import { buildSettingsTree } from "@digitalis/suite-base/panels/Plot/utils/buildSettingsTree";
+import { assignDefaultColorsToSeries, moveItem } from "@digitalis/suite-base/panels/utils";
+import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
+import { SaveConfig } from "@digitalis/suite-base/types/panels";
+import { lineColors } from "@digitalis/suite-base/util/plotColors";
 
 import { PlotConfig, PlotLegendDisplay } from "../utils/config";
 

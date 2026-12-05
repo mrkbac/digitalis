@@ -7,11 +7,11 @@
 
 import * as Comlink from "@foxglove/comlink";
 
-import { promiseTimeout } from "@lichtblick/den/async";
-import { ComlinkWrap } from "@lichtblick/den/worker";
-import Log from "@lichtblick/log";
-import { Immutable, MessageEvent, Time } from "@lichtblick/suite";
-import { openHttpProxyChannel } from "@lichtblick/suite-base/util/httpProxy";
+import { promiseTimeout } from "@digitalis/den/async";
+import { ComlinkWrap } from "@digitalis/den/worker";
+import Log from "@digitalis/log";
+import { Immutable, MessageEvent, Time } from "@digitalis/suite";
+import { openHttpProxyChannel } from "@digitalis/suite-base/util/httpProxy";
 
 import type {
   GetBackfillMessagesArgs,

@@ -16,9 +16,9 @@
 
 import { ReactNode } from "react";
 
-import PanelContext from "@lichtblick/suite-base/components/PanelContext";
-import { PanelContextType } from "@lichtblick/suite-base/components/types";
-import { PanelConfig } from "@lichtblick/suite-base/types/panels";
+import PanelContext from "@digitalis/suite-base/components/PanelContext";
+import { PanelContextType } from "@digitalis/suite-base/components/types";
+import { PanelConfig } from "@digitalis/suite-base/types/panels";
 
 type MockProps = Partial<PanelContextType<PanelConfig>>;
 const DEFAULT_MOCK_PANEL_CONTEXT: PanelContextType<PanelConfig> = {

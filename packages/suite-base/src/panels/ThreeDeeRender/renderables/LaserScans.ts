@@ -9,7 +9,7 @@ import { Time, toNanoSec } from "@foxglove/rostime";
 import { LaserScan as FoxgloveLaserScan } from "@foxglove/schemas";
 import * as THREE from "three/webgpu";
 
-import { SettingsTreeAction } from "@lichtblick/suite";
+import { SettingsTreeAction } from "@digitalis/suite";
 import {
   createGeometry,
   PointsRenderable,
@@ -22,13 +22,13 @@ import {
   pointStyle,
   placeScans,
   type ScanEntry,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/pointExtensionUtils";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/pointExtensionUtils";
 import {
   DEFAULT_POINT_SETTINGS,
   LayerSettingsPointExtension,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/settingsNodes/topics";
-import type { MessageEvent, RosObject, RosValue } from "@lichtblick/suite-base/players/types";
-import { emptyPose } from "@lichtblick/suite-base/util/Pose";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/topics";
+import type { MessageEvent, RosObject, RosValue } from "@digitalis/suite-base/players/types";
+import { emptyPose } from "@digitalis/suite-base/util/Pose";
 
 import { getColorConverter } from "./colorMode";
 import type { DynamicBufferGeometry } from "../DynamicBufferGeometry";

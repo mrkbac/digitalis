@@ -13,9 +13,9 @@ import { List, ListItem, ListItemIcon, ListItemText, Typography } from "@mui/mat
 import { ReactElement } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { DIAGNOSTIC_SEVERITY } from "@lichtblick/suite-base/players/UserScriptPlayer/constants";
-import { Diagnostic } from "@lichtblick/suite-base/players/UserScriptPlayer/types";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { DIAGNOSTIC_SEVERITY } from "@digitalis/suite-base/players/UserScriptPlayer/constants";
+import { Diagnostic } from "@digitalis/suite-base/players/UserScriptPlayer/types";
 
 const severityIcons = {
   Hint: <HelpIcon fontSize="small" />,

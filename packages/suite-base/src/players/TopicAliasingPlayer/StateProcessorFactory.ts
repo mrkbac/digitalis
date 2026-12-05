@@ -7,10 +7,10 @@
 
 import * as _ from "lodash-es";
 
-import { TopicAliasFunction, Immutable as Im } from "@lichtblick/suite";
-import { GlobalVariables } from "@lichtblick/suite-base/hooks/useGlobalVariables";
-import { PlayerAlert, Topic } from "@lichtblick/suite-base/players/types";
-import { Namespace } from "@lichtblick/suite-base/types";
+import { TopicAliasFunction, Immutable as Im } from "@digitalis/suite";
+import { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
+import { PlayerAlert, Topic } from "@digitalis/suite-base/players/types";
+import { Namespace } from "@digitalis/suite-base/types";
 
 import { AliasingStateProcessor, TopicAliasMap } from "./AliasingStateProcessor";
 

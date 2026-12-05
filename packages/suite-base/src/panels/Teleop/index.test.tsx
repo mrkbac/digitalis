@@ -6,8 +6,8 @@ import "@testing-library/jest-dom/vitest";
 import { render } from "@testing-library/react";
 import type { MockedFunction } from "vitest";
 
-import { useCrash } from "@lichtblick/hooks";
-import { SaveConfig } from "@lichtblick/suite-base/types/panels";
+import { useCrash } from "@digitalis/hooks";
+import { SaveConfig } from "@digitalis/suite-base/types/panels";
 
 import TeleopPanelAdapter from "./index";
 
@@ -17,16 +17,16 @@ type TeleopPanelAdapterProps = {
 };
 
 // Mock dependencies
-vi.mock("@lichtblick/hooks", () => ({
+vi.mock("@digitalis/hooks", () => ({
   useCrash: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/components/Panel", () => ({
+vi.mock("@digitalis/suite-base/components/Panel", () => ({
   __esModule: true,
   default: (Component: any) => Component,
 }));
 
-vi.mock("@lichtblick/suite-base/components/PanelExtensionAdapter", () => ({
+vi.mock("@digitalis/suite-base/components/PanelExtensionAdapter", () => ({
   PanelExtensionAdapter: ({
     config,
     highestSupportedConfigVersion,
@@ -42,13 +42,13 @@ vi.mock("@lichtblick/suite-base/components/PanelExtensionAdapter", () => ({
   ),
 }));
 
-vi.mock("@lichtblick/suite-base/components/CaptureErrorBoundary", () => ({
+vi.mock("@digitalis/suite-base/components/CaptureErrorBoundary", () => ({
   CaptureErrorBoundary: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="capture-error-boundary">{children}</div>
   ),
 }));
 
-vi.mock("@lichtblick/suite-base/panels/createSyncRoot", () => ({
+vi.mock("@digitalis/suite-base/panels/createSyncRoot", () => ({
   createSyncRoot: (element: React.ReactNode) => <div data-testid="sync-root">{element}</div>,
 }));
 

@@ -6,7 +6,7 @@ import { ButtonBase, CircularProgress, Tooltip } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import { useWorkspaceActions } from "@lichtblick/suite-base/context/Workspace/useWorkspaceActions";
+import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 
 import { PlayerStatusKind, usePlayerStatus } from "./usePlayerStatus";
 

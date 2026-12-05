@@ -5,9 +5,9 @@
 
 import { compare } from "@foxglove/rostime";
 
-import { H265 } from "@lichtblick/den/video";
-import { MessageEvent } from "@lichtblick/suite";
-import MessageEventBuilder from "@lichtblick/suite-base/testing/builders/MessageEventBuilder";
+import { H265 } from "@digitalis/den/video";
+import { MessageEvent } from "@digitalis/suite";
+import MessageEventBuilder from "@digitalis/suite-base/testing/builders/MessageEventBuilder";
 
 import { IteratorResult, MessageIteratorArgs } from "./IIterableSource";
 import {

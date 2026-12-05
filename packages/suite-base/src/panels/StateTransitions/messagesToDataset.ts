@@ -8,11 +8,11 @@
 import { Time, subtract as subtractTimes, toSec } from "@foxglove/rostime";
 import { darken } from "@mui/material";
 
-import { PathSampleColumns } from "@lichtblick/suite-base/components/MessagePathSyntax/PathSampleColumns";
-import { ChartDataset } from "@lichtblick/suite-base/components/TimeBasedChart/types";
-import { hashString } from "@lichtblick/suite-base/util/hashString";
-import { expandedLineColors } from "@lichtblick/suite-base/util/plotColors";
-import { grey } from "@lichtblick/suite-base/util/toolsColorScheme";
+import { PathSampleColumns } from "@digitalis/suite-base/components/MessagePathSyntax/PathSampleColumns";
+import { ChartDataset } from "@digitalis/suite-base/components/TimeBasedChart/types";
+import { hashString } from "@digitalis/suite-base/util/hashString";
+import { expandedLineColors } from "@digitalis/suite-base/util/plotColors";
+import { grey } from "@digitalis/suite-base/util/toolsColorScheme";
 
 import { conditionMatches, parseCondition } from "./condition";
 import { MessageDatasetArgs, ValidQueriedDataValue } from "./types";
@@ -174,7 +174,7 @@ export function messagesToDataset(
       const { constantName: rawConstantName, value: rawValue } = sample;
 
       // A null value marks a gap: break the line here and start a fresh segment once data resumes.
-      // eslint-disable-next-line @lichtblick/strict-equality
+      // eslint-disable-next-line @digitalis/strict-equality
       if (rawValue === null) {
         if (state.inGap) {
           continue;

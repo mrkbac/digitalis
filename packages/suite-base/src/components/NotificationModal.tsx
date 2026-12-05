@@ -10,7 +10,7 @@ import { Dialog, DialogTitle, IconButton, Typography } from "@mui/material";
 import { useMemo } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import { NotificationMessage } from "@lichtblick/suite-base/util/sendNotification";
+import { NotificationMessage } from "@digitalis/suite-base/util/sendNotification";
 
 const useStyles = makeStyles()((theme) => ({
   container: {

@@ -3,33 +3,30 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { renderHook, act } from "@testing-library/react";
 import type { Mock } from "vitest";
 
 import {
   useCurrentLayoutActions,
   useCurrentLayoutSelector,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { useLayoutManager } from "@lichtblick/suite-base/context/LayoutManagerContext";
-import { useConfirm } from "@lichtblick/suite-base/hooks/useConfirm";
-import {
-  LayoutSetupOptions,
-  useLayoutActions,
-} from "@lichtblick/suite-base/hooks/useLayoutActions";
-import MockLayoutManager from "@lichtblick/suite-base/services/LayoutManager/MockLayoutManager";
-import LayoutBuilder from "@lichtblick/suite-base/testing/builders/LayoutBuilder";
-import { BasicBuilder } from "@lichtblick/test-builders";
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
+import { useConfirm } from "@digitalis/suite-base/hooks/useConfirm";
+import { LayoutSetupOptions, useLayoutActions } from "@digitalis/suite-base/hooks/useLayoutActions";
+import MockLayoutManager from "@digitalis/suite-base/services/LayoutManager/MockLayoutManager";
+import LayoutBuilder from "@digitalis/suite-base/testing/builders/LayoutBuilder";
 
-vi.mock("@lichtblick/suite-base/context/LayoutManagerContext", () => ({
+vi.mock("@digitalis/suite-base/context/LayoutManagerContext", () => ({
   useLayoutManager: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/context/CurrentLayoutContext", () => ({
+vi.mock("@digitalis/suite-base/context/CurrentLayoutContext", () => ({
   useCurrentLayoutActions: vi.fn(),
   useCurrentLayoutSelector: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/hooks/useConfirm", () => ({
+vi.mock("@digitalis/suite-base/hooks/useConfirm", () => ({
   useConfirm: vi.fn().mockReturnValue([vi.fn().mockResolvedValue("ok"), undefined]),
 }));
 

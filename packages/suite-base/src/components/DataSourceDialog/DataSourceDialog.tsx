@@ -10,16 +10,16 @@ import { useCallback, useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import { useMountedState } from "@lichtblick/hooks";
-import { APP_BAR_HEIGHT } from "@lichtblick/suite-base/components/AppBar/constants";
-import Stack from "@lichtblick/suite-base/components/Stack";
+import { useMountedState } from "@digitalis/hooks";
+import { APP_BAR_HEIGHT } from "@digitalis/suite-base/components/AppBar/constants";
+import Stack from "@digitalis/suite-base/components/Stack";
 import {
   WorkspaceContextStore,
   useWorkspaceStore,
-} from "@lichtblick/suite-base/context/Workspace/WorkspaceContext";
-import { useWorkspaceActions } from "@lichtblick/suite-base/context/Workspace/useWorkspaceActions";
-import { SAMPLES_CATALOG_URL } from "@lichtblick/suite-base/dataSources/constants";
-import { useSourcePick } from "@lichtblick/suite-base/util/sourcePick";
+} from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
+import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import { SAMPLES_CATALOG_URL } from "@digitalis/suite-base/dataSources/constants";
+import { useSourcePick } from "@digitalis/suite-base/util/sourcePick";
 
 import { CatalogUrlView } from "./CatalogUrlView";
 import Start, { type StartHandle } from "./Start";

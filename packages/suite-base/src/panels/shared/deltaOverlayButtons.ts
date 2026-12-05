@@ -2,7 +2,7 @@
 
 import CloseIcon from "@mui/icons-material/Close";
 
-import type { PanelButton } from "@lichtblick/suite-base/components/PanelButton";
+import type { PanelButton } from "@digitalis/suite-base/components/PanelButton";
 
 /** Buttons of the shared delta overlay (Plot and State Transitions measure mode). */
 export const DELTA_OVERLAY_BUTTONS = {

@@ -8,11 +8,11 @@ import type { Mock } from "vitest";
 
 import "@testing-library/jest-dom/vitest";
 
-import { useAppConfigurationValue } from "@lichtblick/suite-base/hooks";
+import { useAppConfigurationValue } from "@digitalis/suite-base/hooks";
 
 import DontShowThisAgainCheckbox from "./DontShowThisAgainCheckbox";
 
-vi.mock("@lichtblick/suite-base/hooks", () => ({
+vi.mock("@digitalis/suite-base/hooks", () => ({
   useAppConfigurationValue: vi.fn(),
 }));
 

@@ -2,7 +2,7 @@
 
 import VolumeUpIcon from "@mui/icons-material/VolumeUp";
 
-import type { PanelButton } from "@lichtblick/suite-base/components/PanelButton";
+import type { PanelButton } from "@digitalis/suite-base/components/PanelButton";
 
 function MuteIcon(): React.JSX.Element {
   return <VolumeUpIcon fontSize="small" />;

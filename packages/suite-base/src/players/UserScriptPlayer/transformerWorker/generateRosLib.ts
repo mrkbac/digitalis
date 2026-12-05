@@ -16,9 +16,9 @@
 
 import ts from "typescript/lib/typescript";
 
-import { filterMap } from "@lichtblick/den/collection";
-import { Topic } from "@lichtblick/suite-base/players/types";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
+import { filterMap } from "@digitalis/den/collection";
+import { Topic } from "@digitalis/suite-base/players/types";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 
 export type InterfaceDeclarations = {
   [datatype: string]: ts.InterfaceDeclaration;

@@ -3,30 +3,30 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { renderHook } from "@testing-library/react";
 
-import { GlobalVariables } from "@lichtblick/suite-base/hooks/useGlobalVariables";
-import { CurrentCustomDatasetsBuilder } from "@lichtblick/suite-base/panels/Plot/builders/CurrentCustomDatasetsBuilder";
-import { CustomDatasetsBuilder } from "@lichtblick/suite-base/panels/Plot/builders/CustomDatasetsBuilder";
-import { TimestampDatasetsBuilder } from "@lichtblick/suite-base/panels/Plot/builders/TimestampDatasetsBuilder";
-import PlotBuilder from "@lichtblick/suite-base/testing/builders/PlotBuilder";
-import { BasicBuilder } from "@lichtblick/test-builders";
+import { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
+import { CurrentCustomDatasetsBuilder } from "@digitalis/suite-base/panels/Plot/builders/CurrentCustomDatasetsBuilder";
+import { CustomDatasetsBuilder } from "@digitalis/suite-base/panels/Plot/builders/CustomDatasetsBuilder";
+import { TimestampDatasetsBuilder } from "@digitalis/suite-base/panels/Plot/builders/TimestampDatasetsBuilder";
+import PlotBuilder from "@digitalis/suite-base/testing/builders/PlotBuilder";
 
 import usePlotDataHandling from "./usePlotDataHandling";
 import { IndexDatasetsBuilder } from "../builders/IndexDatasetsBuilder";
 
-vi.mock("@lichtblick/message-path", () => ({
+vi.mock("@digitalis/message-path", () => ({
   parseMessagePath: vi.fn(),
 }));
 
 vi.mock(
-  "@lichtblick/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems",
+  "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems",
   () => ({
     fillInGlobalVariablesInPath: vi.fn(),
   }),
 );
 
-vi.mock("@lichtblick/suite-base/util/plotColors", () => ({
+vi.mock("@digitalis/suite-base/util/plotColors", () => ({
   getLineColor: vi.fn(function (color: string | undefined, idx: number) {
     return color ?? `default-color-${idx}`;
   }),

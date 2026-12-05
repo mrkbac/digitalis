@@ -10,27 +10,27 @@ import type { Mock } from "vitest";
 import {
   useMessagePipeline,
   useMessagePipelineGetter,
-} from "@lichtblick/suite-base/components/MessagePipeline";
-import Sidebars from "@lichtblick/suite-base/components/Sidebars";
-import { SidebarItem } from "@lichtblick/suite-base/components/Sidebars/types";
-import { useEvents } from "@lichtblick/suite-base/context/EventsContext";
-import { useLayoutManager } from "@lichtblick/suite-base/context/LayoutManagerContext";
-import { usePlayerSelection } from "@lichtblick/suite-base/context/PlayerSelectionContext";
-import { useWorkspaceStore } from "@lichtblick/suite-base/context/Workspace/WorkspaceContext";
-import { useWorkspaceActions } from "@lichtblick/suite-base/context/Workspace/useWorkspaceActions";
-import { useAppConfigurationValue } from "@lichtblick/suite-base/hooks";
-import useAlertCount from "@lichtblick/suite-base/hooks/useAlertCount";
-import { useHandleFiles } from "@lichtblick/suite-base/hooks/useHandleFiles";
-import { useLayoutTransfer } from "@lichtblick/suite-base/hooks/useLayoutTransfer";
-import { rememberPlaybackForReload } from "@lichtblick/suite-base/hooks/useServiceWorkerUpdate";
-import { PlayerPresence } from "@lichtblick/suite-base/players/types";
-import { parseAppURLState } from "@lichtblick/suite-base/util/appURLState";
-import { encodeSharedLayout } from "@lichtblick/suite-base/util/shareLink";
+} from "@digitalis/suite-base/components/MessagePipeline";
+import Sidebars from "@digitalis/suite-base/components/Sidebars";
+import { SidebarItem } from "@digitalis/suite-base/components/Sidebars/types";
+import { useEvents } from "@digitalis/suite-base/context/EventsContext";
+import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
+import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { useWorkspaceStore } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
+import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import { useAppConfigurationValue } from "@digitalis/suite-base/hooks";
+import useAlertCount from "@digitalis/suite-base/hooks/useAlertCount";
+import { useHandleFiles } from "@digitalis/suite-base/hooks/useHandleFiles";
+import { useLayoutTransfer } from "@digitalis/suite-base/hooks/useLayoutTransfer";
+import { rememberPlaybackForReload } from "@digitalis/suite-base/hooks/useServiceWorkerUpdate";
+import { PlayerPresence } from "@digitalis/suite-base/players/types";
+import { parseAppURLState } from "@digitalis/suite-base/util/appURLState";
+import { encodeSharedLayout } from "@digitalis/suite-base/util/shareLink";
 
 import Workspace from "./Workspace";
 
 // ── style ─────────────────────────────────────────────────────────────────────
-vi.mock("@lichtblick/suite-base/Workspace.style", () => ({
+vi.mock("@digitalis/suite-base/Workspace.style", () => ({
   useStyles: () => ({ classes: { container: "" } }),
 }));
 
@@ -40,7 +40,7 @@ vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
   Trans: ({ children }: React.PropsWithChildren) => <>{children}</>,
 }));
-vi.mock("@lichtblick/log", () => ({
+vi.mock("@digitalis/log", () => ({
   __esModule: true,
   default: { getLogger: () => ({ debug: vi.fn(), error: vi.fn() }) },
 }));
@@ -51,36 +51,36 @@ vi.mock("notistack", () => ({
 }));
 
 // ── components (rendered as null — Sidebars is the exception below) ────────────
-vi.mock("@lichtblick/suite-base/components/Sidebars", () => ({
+vi.mock("@digitalis/suite-base/components/Sidebars", () => ({
   __esModule: true,
   default: vi.fn(() => undefined),
 }));
-vi.mock("@lichtblick/suite-base/components/AppBar", () => ({
+vi.mock("@digitalis/suite-base/components/AppBar", () => ({
   AppBar: () => undefined,
 }));
-vi.mock("@lichtblick/suite-base/components/AlertList/AlertsList", () => ({
+vi.mock("@digitalis/suite-base/components/AlertList/AlertsList", () => ({
   AlertsList: () => undefined,
 }));
-vi.mock("@lichtblick/suite-base/components/DataSourceDialog/DataSourceDialog", () => ({
+vi.mock("@digitalis/suite-base/components/DataSourceDialog/DataSourceDialog", () => ({
   DataSourceDialog: () => undefined,
 }));
-vi.mock("@lichtblick/suite-base/components/DocumentDropListener", () => ({
+vi.mock("@digitalis/suite-base/components/DocumentDropListener", () => ({
   __esModule: true,
   default: () => undefined,
 }));
-vi.mock("@lichtblick/suite-base/components/EventsList", () => ({
+vi.mock("@digitalis/suite-base/components/EventsList", () => ({
   EventsList: () => undefined,
 }));
-vi.mock("@lichtblick/suite-base/components/KeyListener", () => ({
+vi.mock("@digitalis/suite-base/components/KeyListener", () => ({
   __esModule: true,
   default: () => undefined,
 }));
-vi.mock("@lichtblick/suite-base/components/LayoutBrowser", () => ({
+vi.mock("@digitalis/suite-base/components/LayoutBrowser", () => ({
   __esModule: true,
   default: () => undefined,
 }));
 const { mockPanelLayoutMount } = vi.hoisted(() => ({ mockPanelLayoutMount: vi.fn() }));
-vi.mock("@lichtblick/suite-base/components/PanelLayout", async () => {
+vi.mock("@digitalis/suite-base/components/PanelLayout", async () => {
   const { useEffect } = await import("react");
   return {
     __esModule: true,
@@ -92,109 +92,109 @@ vi.mock("@lichtblick/suite-base/components/PanelLayout", async () => {
     },
   };
 });
-vi.mock("@lichtblick/suite-base/components/PanelSettings", () => ({
+vi.mock("@digitalis/suite-base/components/PanelSettings", () => ({
   __esModule: true,
   default: () => undefined,
 }));
-vi.mock("@lichtblick/suite-base/components/PlaybackControls", () => ({
+vi.mock("@digitalis/suite-base/components/PlaybackControls", () => ({
   __esModule: true,
   default: () => undefined,
 }));
-vi.mock("@lichtblick/suite-base/components/Stack", () => ({
+vi.mock("@digitalis/suite-base/components/Stack", () => ({
   __esModule: true,
   default: ({ children }: React.PropsWithChildren) => <>{children}</>,
 }));
-vi.mock("@lichtblick/suite-base/components/StudioLogsSettings/StudioLogsSettings", () => ({
+vi.mock("@digitalis/suite-base/components/StudioLogsSettings/StudioLogsSettings", () => ({
   StudioLogsSettings: () => undefined,
 }));
-vi.mock("@lichtblick/suite-base/components/SyncAdapters", () => ({
+vi.mock("@digitalis/suite-base/components/SyncAdapters", () => ({
   SyncAdapters: () => undefined,
 }));
-vi.mock("@lichtblick/suite-base/components/TopicList/TopicList", () => ({
+vi.mock("@digitalis/suite-base/components/TopicList/TopicList", () => ({
   TopicList: () => undefined,
 }));
-vi.mock("@lichtblick/suite-base/components/VariablesList", () => ({
+vi.mock("@digitalis/suite-base/components/VariablesList", () => ({
   __esModule: true,
   default: () => undefined,
 }));
-vi.mock("@lichtblick/suite-base/components/WorkspaceDialogs", () => ({
+vi.mock("@digitalis/suite-base/components/WorkspaceDialogs", () => ({
   WorkspaceDialogs: () => undefined,
 }));
 
 // ── providers ─────────────────────────────────────────────────────────────────
-vi.mock("@lichtblick/suite-base/providers/WorkspaceContextProvider", () => ({
+vi.mock("@digitalis/suite-base/providers/WorkspaceContextProvider", () => ({
   __esModule: true,
   default: ({ children }: React.PropsWithChildren) => <>{children}</>,
 }));
-vi.mock("@lichtblick/suite-base/providers/PanelStateContextProvider", () => ({
+vi.mock("@digitalis/suite-base/providers/PanelStateContextProvider", () => ({
   PanelStateContextProvider: ({ children }: React.PropsWithChildren) => <>{children}</>,
 }));
 
 // ── hooks ─────────────────────────────────────────────────────────────────────
-vi.mock("@lichtblick/suite-base/components/MessagePipeline", () => ({
+vi.mock("@digitalis/suite-base/components/MessagePipeline", () => ({
   useMessagePipeline: vi.fn(),
   useMessagePipelineGetter: vi.fn(),
 }));
-vi.mock("@lichtblick/suite-base/context/CurrentLayoutContext", () => ({
+vi.mock("@digitalis/suite-base/context/CurrentLayoutContext", () => ({
   useCurrentLayoutSelector: vi.fn().mockReturnValue(undefined),
   useCurrentLayoutActions: vi.fn().mockReturnValue({
     setSelectedLayoutId: vi.fn(),
   }),
 }));
-vi.mock("@lichtblick/suite-base/context/EventsContext", () => ({
+vi.mock("@digitalis/suite-base/context/EventsContext", () => ({
   useEvents: vi.fn(),
 }));
-vi.mock("@lichtblick/suite-base/context/LayoutManagerContext", () => ({
+vi.mock("@digitalis/suite-base/context/LayoutManagerContext", () => ({
   useLayoutManager: vi.fn().mockReturnValue({
     getLayouts: vi.fn().mockResolvedValue([]),
     deleteLayout: vi.fn().mockResolvedValue(undefined),
     saveNewLayout: vi.fn().mockResolvedValue({ id: "test-layout-id" }),
   }),
 }));
-vi.mock("@lichtblick/suite-base/context/PlayerSelectionContext", () => ({
+vi.mock("@digitalis/suite-base/context/PlayerSelectionContext", () => ({
   usePlayerSelection: vi.fn(),
 }));
-vi.mock("@lichtblick/suite-base/context/Workspace/WorkspaceContext", () => ({
+vi.mock("@digitalis/suite-base/context/Workspace/WorkspaceContext", () => ({
   useWorkspaceStore: vi.fn(),
 }));
-vi.mock("@lichtblick/suite-base/context/Workspace/useWorkspaceActions", () => ({
+vi.mock("@digitalis/suite-base/context/Workspace/useWorkspaceActions", () => ({
   useWorkspaceActions: vi.fn(),
 }));
-vi.mock("@lichtblick/suite-base/hooks", () => ({
+vi.mock("@digitalis/suite-base/hooks", () => ({
   useAppConfigurationValue: vi.fn(),
 }));
-vi.mock("@lichtblick/suite-base/hooks/useAlertCount", () => ({
+vi.mock("@digitalis/suite-base/hooks/useAlertCount", () => ({
   __esModule: true,
   default: vi.fn(),
 }));
-vi.mock("@lichtblick/suite-base/hooks/useDefaultWebLaunchPreference", () => ({
+vi.mock("@digitalis/suite-base/hooks/useDefaultWebLaunchPreference", () => ({
   useDefaultWebLaunchPreference: vi.fn(),
 }));
-vi.mock("@lichtblick/suite-base/hooks/useElectronFilesToOpen", () => ({
+vi.mock("@digitalis/suite-base/hooks/useElectronFilesToOpen", () => ({
   __esModule: true,
   default: vi.fn().mockReturnValue(undefined),
 }));
-vi.mock("@lichtblick/suite-base/hooks/useHandleFiles", () => ({
+vi.mock("@digitalis/suite-base/hooks/useHandleFiles", () => ({
   useHandleFiles: vi.fn(),
 }));
-vi.mock("@lichtblick/suite-base/hooks/useLayoutTransfer", () => ({
+vi.mock("@digitalis/suite-base/hooks/useLayoutTransfer", () => ({
   useLayoutTransfer: vi.fn().mockReturnValue({
     parseAndInstallLayout: vi.fn().mockResolvedValue({ id: "default-layout-id" }),
     importLayout: vi.fn(),
     exportLayout: vi.fn(),
   }),
 }));
-vi.mock("@lichtblick/suite-base/hooks/useSeekTimeFromCLI", () => ({
+vi.mock("@digitalis/suite-base/hooks/useSeekTimeFromCLI", () => ({
   __esModule: true,
   default: vi.fn(),
 }));
-vi.mock("@lichtblick/suite-base/panels/Plot/hooks/useStructureItemsStoreManager", () => ({
+vi.mock("@digitalis/suite-base/panels/Plot/hooks/useStructureItemsStoreManager", () => ({
   useStructureItemsStoreManager: vi.fn(),
 }));
-vi.mock("@lichtblick/suite-base/util/appURLState", () => ({
+vi.mock("@digitalis/suite-base/util/appURLState", () => ({
   parseAppURLState: vi.fn().mockReturnValue(undefined),
 }));
-vi.mock("@lichtblick/suite-base/util/broadcast/useBroadcast", () => ({
+vi.mock("@digitalis/suite-base/util/broadcast/useBroadcast", () => ({
   __esModule: true,
   default: vi.fn(),
 }));

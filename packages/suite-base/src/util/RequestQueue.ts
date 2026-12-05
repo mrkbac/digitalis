@@ -3,7 +3,7 @@
 
 import { Semaphore } from "async-mutex";
 
-import { GLOBAL_REQUEST_QUEUE_MAX_CONCURRENT } from "@lichtblick/suite-base/util/constants";
+import { GLOBAL_REQUEST_QUEUE_MAX_CONCURRENT } from "@digitalis/suite-base/util/constants";
 
 // Global concurrency limit for all HTTP requests
 export const globalRequestQueue = new Semaphore(GLOBAL_REQUEST_QUEUE_MAX_CONCURRENT);

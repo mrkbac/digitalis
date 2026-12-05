@@ -6,10 +6,10 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { add, toNanoSec, toSec } from "@foxglove/rostime";
-
-import { TimelinePositionedEvent } from "@lichtblick/suite-base/context/EventsContext";
-import RosTimeBuilder from "@lichtblick/suite-base/testing/builders/RosTimeBuilder";
 import { BasicBuilder } from "@lichtblick/test-builders";
+
+import { TimelinePositionedEvent } from "@digitalis/suite-base/context/EventsContext";
+import RosTimeBuilder from "@digitalis/suite-base/testing/builders/RosTimeBuilder";
 
 export function makeMockEvents(
   count: number,

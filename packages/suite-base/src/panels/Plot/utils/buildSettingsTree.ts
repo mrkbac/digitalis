@@ -3,13 +3,13 @@
 
 import { TFunction } from "i18next";
 
-import { parseMessagePath } from "@lichtblick/message-path";
-import { builtinMessagePathField } from "@lichtblick/suite-base/components/SettingsTreeEditor/types";
+import { parseMessagePath } from "@digitalis/message-path";
+import { builtinMessagePathField } from "@digitalis/suite-base/components/SettingsTreeEditor/types";
 import {
   DEFAULT_PLOT_PATH,
   DEFAULT_SLIDING_WINDOW_SECONDS,
-} from "@lichtblick/suite-base/panels/Plot/constants";
-import type { MakeRootSeriesNode, MakeSeriesNode } from "@lichtblick/suite-base/panels/Plot/types";
+} from "@digitalis/suite-base/panels/Plot/constants";
+import type { MakeRootSeriesNode, MakeSeriesNode } from "@digitalis/suite-base/panels/Plot/types";
 import {
   getPlotMode,
   getTimeWindow,
@@ -18,17 +18,14 @@ import {
   PlotPath,
   plotPathDisplayName,
   yBound,
-} from "@lichtblick/suite-base/panels/Plot/utils/config";
-import {
-  PLOTABLE_ROS_TYPES,
-  ROS2_TIME_TYPES,
-} from "@lichtblick/suite-base/panels/shared/constants";
+} from "@digitalis/suite-base/panels/Plot/utils/config";
+import { PLOTABLE_ROS_TYPES, ROS2_TIME_TYPES } from "@digitalis/suite-base/panels/shared/constants";
 import type {
   DocumentedFields,
   DocumentedNode,
   DocumentedNodes,
-} from "@lichtblick/suite-base/panels/shared/documentedSettings";
-import { lineColors } from "@lichtblick/suite-base/util/plotColors";
+} from "@digitalis/suite-base/panels/shared/documentedSettings";
+import { lineColors } from "@digitalis/suite-base/util/plotColors";
 
 const makeSeriesNode = ({
   canDelete,

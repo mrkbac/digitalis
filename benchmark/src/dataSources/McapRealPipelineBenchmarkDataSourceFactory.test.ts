@@ -7,22 +7,22 @@
 
 import type { Mock } from "vitest";
 
-import { DataSourceFactoryInitializeArgs } from "@lichtblick/suite-base/context/PlayerSelectionContext";
-import { IterablePlayer } from "@lichtblick/suite-base/players/IterablePlayer";
-import { DeserializingIterableSource } from "@lichtblick/suite-base/players/IterablePlayer/DeserializingIterableSource";
-import { McapIterableSource } from "@lichtblick/suite-base/players/IterablePlayer/Mcap/McapIterableSource";
+import { DataSourceFactoryInitializeArgs } from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { IterablePlayer } from "@digitalis/suite-base/players/IterablePlayer";
+import { DeserializingIterableSource } from "@digitalis/suite-base/players/IterablePlayer/DeserializingIterableSource";
+import { McapIterableSource } from "@digitalis/suite-base/players/IterablePlayer/Mcap/McapIterableSource";
 
 import { McapRealPipelineBenchmarkDataSourceFactory } from "./McapRealPipelineBenchmarkDataSourceFactory";
 
-vi.mock("@lichtblick/suite-base/players/IterablePlayer", () => ({
+vi.mock("@digitalis/suite-base/players/IterablePlayer", () => ({
   IterablePlayer: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/players/IterablePlayer/DeserializingIterableSource", () => ({
+vi.mock("@digitalis/suite-base/players/IterablePlayer/DeserializingIterableSource", () => ({
   DeserializingIterableSource: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/players/IterablePlayer/Mcap/McapIterableSource", () => ({
+vi.mock("@digitalis/suite-base/players/IterablePlayer/Mcap/McapIterableSource", () => ({
   McapIterableSource: vi.fn(),
 }));
 

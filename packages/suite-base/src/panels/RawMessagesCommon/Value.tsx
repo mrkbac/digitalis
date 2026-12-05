@@ -10,21 +10,21 @@ import { Tooltip, useTheme } from "@mui/material";
 import React, { useCallback, useMemo, useState, useRef, useEffect } from "react";
 import { withStyles } from "tss-react/mui";
 
-import HoverableIconButton from "@lichtblick/suite-base/components/HoverableIconButton";
-import { usePanelButtonTitle } from "@lichtblick/suite-base/components/PanelButton";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { openSiblingPlotPanel } from "@lichtblick/suite-base/panels/Plot/utils/openSiblingPlotPanel";
-import HighlightedValue from "@lichtblick/suite-base/panels/RawMessagesCommon/HighlightedValue";
-import { RAW_MESSAGES_BUTTONS } from "@lichtblick/suite-base/panels/RawMessagesCommon/buttons";
-import { copyMessageReplacer } from "@lichtblick/suite-base/panels/RawMessagesCommon/copyMessageReplacer";
-import { useStylesValue } from "@lichtblick/suite-base/panels/RawMessagesCommon/index.style";
-import { PropsValue, ValueActionItem } from "@lichtblick/suite-base/panels/RawMessagesCommon/types";
-import { TRANSITIONABLE_ROS_TYPES } from "@lichtblick/suite-base/panels/StateTransitions/constants";
-import { openSiblingStateTransitionsPanel } from "@lichtblick/suite-base/panels/StateTransitions/openSiblingStateTransitionsPanel";
-import { PLOTABLE_ROS_TYPES } from "@lichtblick/suite-base/panels/shared/constants";
-import { useSeriesDrag } from "@lichtblick/suite-base/panels/shared/useSeriesDrag";
-import clipboard from "@lichtblick/suite-base/util/clipboard";
-import { getValueColor } from "@lichtblick/suite-base/util/globalConstants";
+import HoverableIconButton from "@digitalis/suite-base/components/HoverableIconButton";
+import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { openSiblingPlotPanel } from "@digitalis/suite-base/panels/Plot/utils/openSiblingPlotPanel";
+import HighlightedValue from "@digitalis/suite-base/panels/RawMessagesCommon/HighlightedValue";
+import { RAW_MESSAGES_BUTTONS } from "@digitalis/suite-base/panels/RawMessagesCommon/buttons";
+import { copyMessageReplacer } from "@digitalis/suite-base/panels/RawMessagesCommon/copyMessageReplacer";
+import { useStylesValue } from "@digitalis/suite-base/panels/RawMessagesCommon/index.style";
+import { PropsValue, ValueActionItem } from "@digitalis/suite-base/panels/RawMessagesCommon/types";
+import { TRANSITIONABLE_ROS_TYPES } from "@digitalis/suite-base/panels/StateTransitions/constants";
+import { openSiblingStateTransitionsPanel } from "@digitalis/suite-base/panels/StateTransitions/openSiblingStateTransitionsPanel";
+import { PLOTABLE_ROS_TYPES } from "@digitalis/suite-base/panels/shared/constants";
+import { useSeriesDrag } from "@digitalis/suite-base/panels/shared/useSeriesDrag";
+import clipboard from "@digitalis/suite-base/util/clipboard";
+import { getValueColor } from "@digitalis/suite-base/util/globalConstants";
 
 const StyledIconButton = withStyles(HoverableIconButton, (theme) => ({
   root: {

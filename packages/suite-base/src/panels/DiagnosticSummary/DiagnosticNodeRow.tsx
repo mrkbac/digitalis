@@ -6,22 +6,22 @@ import { ListItem, ListItemButton, ListItemText, Typography } from "@mui/materia
 import React, { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 
-import { PanelIconButton } from "@lichtblick/suite-base/components/PanelButton";
-import PublishPointIcon from "@lichtblick/suite-base/components/PublishPointIcon";
-import { useAppTimeFormat } from "@lichtblick/suite-base/hooks";
-import { DiagnosticInfo } from "@lichtblick/suite-base/panels/DiagnosticStatus/types";
-import { useStyles } from "@lichtblick/suite-base/panels/DiagnosticSummary/DiagnosticSummary.style";
-import DiagnosticTimeline from "@lichtblick/suite-base/panels/DiagnosticSummary/DiagnosticTimeline";
+import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
+import PublishPointIcon from "@digitalis/suite-base/components/PublishPointIcon";
+import { useAppTimeFormat } from "@digitalis/suite-base/hooks";
+import { DiagnosticInfo } from "@digitalis/suite-base/panels/DiagnosticStatus/types";
+import { useStyles } from "@digitalis/suite-base/panels/DiagnosticSummary/DiagnosticSummary.style";
+import DiagnosticTimeline from "@digitalis/suite-base/panels/DiagnosticSummary/DiagnosticTimeline";
 import {
   LEVEL_NAMES,
   MESSAGE_COLORS,
-} from "@lichtblick/suite-base/panels/DiagnosticSummary/constants";
-import { TimelineRange } from "@lichtblick/suite-base/panels/DiagnosticSummary/hooks/useDiagnosticsPanelData";
+} from "@digitalis/suite-base/panels/DiagnosticSummary/constants";
+import { TimelineRange } from "@digitalis/suite-base/panels/DiagnosticSummary/hooks/useDiagnosticsPanelData";
 import {
   CheckHistory,
   formatElapsed,
   levelAt,
-} from "@lichtblick/suite-base/panels/DiagnosticSummary/utils/history";
+} from "@digitalis/suite-base/panels/DiagnosticSummary/utils/history";
 
 import { DIAGNOSTIC_SUMMARY_BUTTONS } from "./buttons";
 

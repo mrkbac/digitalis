@@ -19,19 +19,19 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useLatest } from "@lichtblick/hooks";
-import HoverableIconButton from "@lichtblick/suite-base/components/HoverableIconButton";
-import KeyListener from "@lichtblick/suite-base/components/KeyListener";
-import { PLAYBACK_SHORTCUTS } from "@lichtblick/suite-base/components/KeyboardShortcuts/appShortcuts";
-import { useMessagePipeline } from "@lichtblick/suite-base/components/MessagePipeline";
-import { useStyles } from "@lichtblick/suite-base/components/PlaybackSpeedControls.style";
-import Stack from "@lichtblick/suite-base/components/Stack";
+import { useLatest } from "@digitalis/hooks";
+import HoverableIconButton from "@digitalis/suite-base/components/HoverableIconButton";
+import KeyListener from "@digitalis/suite-base/components/KeyListener";
+import { PLAYBACK_SHORTCUTS } from "@digitalis/suite-base/components/KeyboardShortcuts/appShortcuts";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
+import { useStyles } from "@digitalis/suite-base/components/PlaybackSpeedControls.style";
+import Stack from "@digitalis/suite-base/components/Stack";
 import {
   LayoutState,
   useCurrentLayoutActions,
   useCurrentLayoutSelector,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { shortcutKeyHandlers } from "@lichtblick/suite-base/util/keyboardShortcuts";
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { shortcutKeyHandlers } from "@digitalis/suite-base/util/keyboardShortcuts";
 
 export const PLAYBACK_SPEED_OPTIONS = [
   0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 0.8, 1, 2, 3, 5, 10, 20, 50, 100,

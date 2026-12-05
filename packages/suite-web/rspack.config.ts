@@ -7,7 +7,7 @@
 
 import path from "path";
 
-import { productInfo } from "@lichtblick/suite-base/rspack.ts";
+import { productInfo } from "@digitalis/suite-base/rspack.ts";
 
 import packageJson from "../../package.json" with { type: "json" };
 import { type ConfigParams, mainConfig } from "./src/rspackConfigs.ts";

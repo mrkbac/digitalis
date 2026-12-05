@@ -11,19 +11,19 @@ import { Badge } from "@mui/material";
 import React, { Ref, useCallback, useContext, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import { CompareSidePicker } from "@lichtblick/suite-base/components/Compare/CompareSidePicker";
-import PanelContext from "@lichtblick/suite-base/components/PanelContext";
-import { useStyles } from "@lichtblick/suite-base/components/PanelToolbar/PanelToolbarControls.style";
-import ToolbarIconButton from "@lichtblick/suite-base/components/PanelToolbar/ToolbarIconButton";
-import { PanelToolbarControlsProps } from "@lichtblick/suite-base/components/PanelToolbar/types";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { useSelectedPanels } from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import PanelCatalogContext from "@lichtblick/suite-base/context/PanelCatalogContext";
+import { CompareSidePicker } from "@digitalis/suite-base/components/Compare/CompareSidePicker";
+import PanelContext from "@digitalis/suite-base/components/PanelContext";
+import { useStyles } from "@digitalis/suite-base/components/PanelToolbar/PanelToolbarControls.style";
+import ToolbarIconButton from "@digitalis/suite-base/components/PanelToolbar/ToolbarIconButton";
+import { PanelToolbarControlsProps } from "@digitalis/suite-base/components/PanelToolbar/types";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { useSelectedPanels } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import PanelCatalogContext from "@digitalis/suite-base/context/PanelCatalogContext";
 import {
   PanelStateStore,
   usePanelStateStore,
-} from "@lichtblick/suite-base/context/PanelStateContext";
-import { useWorkspaceActions } from "@lichtblick/suite-base/context/Workspace/useWorkspaceActions";
+} from "@digitalis/suite-base/context/PanelStateContext";
+import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 
 import { PanelActionsDropdown } from "./PanelActionsDropdown";
 

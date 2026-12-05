@@ -22,10 +22,10 @@ import {
   DiagnosticId,
   DiagnosticInfo,
   DiagnosticStatusMessage,
-} from "@lichtblick/suite-base/panels/DiagnosticStatus/types";
-import { getDisplayName } from "@lichtblick/suite-base/panels/DiagnosticStatus/utils/getDisplayName";
-import { MAX_STRING_LENGTH } from "@lichtblick/suite-base/panels/DiagnosticSummary/constants";
-import { DiagnosticsById } from "@lichtblick/suite-base/panels/DiagnosticSummary/types";
+} from "@digitalis/suite-base/panels/DiagnosticStatus/types";
+import { getDisplayName } from "@digitalis/suite-base/panels/DiagnosticStatus/utils/getDisplayName";
+import { MAX_STRING_LENGTH } from "@digitalis/suite-base/panels/DiagnosticSummary/constants";
+import { DiagnosticsById } from "@digitalis/suite-base/panels/DiagnosticSummary/types";
 
 export function getDiagnosticId(hardwareId: string, name?: string): DiagnosticId {
   const trimmedHardwareId = hardwareId.startsWith("/") ? hardwareId.slice(1) : hardwareId;

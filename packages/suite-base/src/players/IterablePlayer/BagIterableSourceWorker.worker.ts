@@ -7,9 +7,9 @@
 
 import * as Comlink from "@foxglove/comlink";
 
-import { IterableSourceInitializeArgs } from "@lichtblick/suite-base/players/IterablePlayer/IIterableSource";
-import { WorkerIterableSourceWorker } from "@lichtblick/suite-base/players/IterablePlayer/WorkerIterableSourceWorker";
-import { setHttpProxyChannel } from "@lichtblick/suite-base/util/httpProxy";
+import { IterableSourceInitializeArgs } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
+import { WorkerIterableSourceWorker } from "@digitalis/suite-base/players/IterablePlayer/WorkerIterableSourceWorker";
+import { setHttpProxyChannel } from "@digitalis/suite-base/util/httpProxy";
 
 import { BagIterableSource } from "./BagIterableSource";
 

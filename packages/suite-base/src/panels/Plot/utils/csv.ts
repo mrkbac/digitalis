@@ -5,10 +5,10 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Immutable } from "@lichtblick/suite";
-import { CsvDataset } from "@lichtblick/suite-base/panels/Plot/builders/IDatasetsBuilder";
-import { downloadFiles } from "@lichtblick/suite-base/util/download";
-import { formatTimeRaw } from "@lichtblick/suite-base/util/time";
+import { Immutable } from "@digitalis/suite";
+import { CsvDataset } from "@digitalis/suite-base/panels/Plot/builders/IDatasetsBuilder";
+import { downloadFiles } from "@digitalis/suite-base/util/download";
+import { formatTimeRaw } from "@digitalis/suite-base/util/time";
 
 import { PlotXAxisVal } from "./config";
 import { OriginalValue } from "./datum";

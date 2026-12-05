@@ -19,16 +19,16 @@ import { renderHook } from "@testing-library/react";
 import { ReactNode } from "react";
 import type { Mock } from "vitest";
 
-import { useMessagePipeline } from "@lichtblick/suite-base/components/MessagePipeline";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import PlayerSelectionContext, {
   IDataSourceFactory,
   PlayerSelection,
-} from "@lichtblick/suite-base/context/PlayerSelectionContext";
-import { useStateToURLSynchronization } from "@lichtblick/suite-base/hooks/useStateToURLSynchronization";
-import EventsProvider from "@lichtblick/suite-base/providers/EventsProvider";
+} from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { useStateToURLSynchronization } from "@digitalis/suite-base/hooks/useStateToURLSynchronization";
+import EventsProvider from "@digitalis/suite-base/providers/EventsProvider";
 
-vi.mock("@lichtblick/suite-base/context/CurrentLayoutContext");
-vi.mock("@lichtblick/suite-base/components/MessagePipeline");
+vi.mock("@digitalis/suite-base/context/CurrentLayoutContext");
+vi.mock("@digitalis/suite-base/components/MessagePipeline");
 
 function selectionWith(source: Pick<IDataSourceFactory, "id" | "type">): PlayerSelection {
   return {

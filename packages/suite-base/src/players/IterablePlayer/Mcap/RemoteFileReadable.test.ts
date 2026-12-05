@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import type { McapTypes } from "@lichtblick/mcap-core";
-import CachedFilelike from "@lichtblick/suite-base/util/CachedFilelike";
+import type { McapTypes } from "@digitalis/mcap-core";
+import CachedFilelike from "@digitalis/suite-base/util/CachedFilelike";
 
 import { RemoteFileReadable } from "./RemoteFileReadable";
 
@@ -12,7 +12,7 @@ const mockSize = vi.fn().mockReturnValue(1024);
 const mockRead = vi.fn().mockResolvedValue(new Uint8Array([1, 2, 3]));
 const mockClose = vi.fn();
 
-vi.mock("@lichtblick/suite-base/util/CachedFilelike", () => {
+vi.mock("@digitalis/suite-base/util/CachedFilelike", () => {
   return {
     default: vi.fn().mockImplementation(function () {
       return {
@@ -25,7 +25,7 @@ vi.mock("@lichtblick/suite-base/util/CachedFilelike", () => {
   };
 });
 
-vi.mock("@lichtblick/suite-base/util/BrowserHttpReader", () => {
+vi.mock("@digitalis/suite-base/util/BrowserHttpReader", () => {
   return { default: vi.fn() };
 });
 

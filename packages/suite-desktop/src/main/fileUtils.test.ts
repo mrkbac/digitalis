@@ -11,7 +11,7 @@ vi.mock("fs");
 const mockFs = fs as Mocked<typeof fs>;
 
 // Mock the logger to avoid actual logging during tests
-vi.mock("@lichtblick/log", () => ({
+vi.mock("@digitalis/log", () => ({
   default: {
     getLogger: () => ({
       error: vi.fn(),

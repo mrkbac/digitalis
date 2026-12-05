@@ -3,9 +3,9 @@
 
 import * as THREE from "three/webgpu";
 
-import type { Renderer } from "@lichtblick/suite-base/panels/ThreeDeeRender/Renderer";
-import { DEFAULT_POINT_SETTINGS } from "@lichtblick/suite-base/panels/ThreeDeeRender/settingsNodes/topics";
-import { makePose, Pose } from "@lichtblick/suite-base/panels/ThreeDeeRender/transforms";
+import type { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
+import { DEFAULT_POINT_SETTINGS } from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/topics";
+import { makePose, Pose } from "@digitalis/suite-base/panels/ThreeDeeRender/transforms";
 
 import { DecayPointRing } from "./DecayPointRing";
 import { pointStyle } from "../pointExtensionUtils";

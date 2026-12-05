@@ -6,12 +6,12 @@
 import { render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 
-import { DataSourceInfoView } from "@lichtblick/suite-base/components/DataSourceInfoView";
-import MockMessagePipelineProvider from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
-import AppConfigurationContext from "@lichtblick/suite-base/context/AppConfigurationContext";
-import { RecordingFileInfo } from "@lichtblick/suite-base/players/types";
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
-import { makeMockAppConfiguration } from "@lichtblick/suite-base/util/makeMockAppConfiguration";
+import { DataSourceInfoView } from "@digitalis/suite-base/components/DataSourceInfoView";
+import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
+import AppConfigurationContext from "@digitalis/suite-base/context/AppConfigurationContext";
+import { RecordingFileInfo } from "@digitalis/suite-base/players/types";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import { makeMockAppConfiguration } from "@digitalis/suite-base/util/makeMockAppConfiguration";
 
 function file(name: string, startSec: number, endSec: number): RecordingFileInfo {
   return {

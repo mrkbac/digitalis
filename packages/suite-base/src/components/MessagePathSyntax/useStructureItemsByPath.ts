@@ -3,10 +3,10 @@
 
 import { useMemo } from "react";
 
-import { MessagePathStructureItem } from "@lichtblick/message-path";
-import * as PanelAPI from "@lichtblick/suite-base/PanelAPI";
-import { messagePathStructures } from "@lichtblick/suite-base/components/MessagePathSyntax/messagePathsForDatatype";
-import { structureAllItemsByPath } from "@lichtblick/suite-base/components/MessagePathSyntax/structureAllItemsByPath";
+import { MessagePathStructureItem } from "@digitalis/message-path";
+import * as PanelAPI from "@digitalis/suite-base/PanelAPI";
+import { messagePathStructures } from "@digitalis/suite-base/components/MessagePathSyntax/messagePathsForDatatype";
+import { structureAllItemsByPath } from "@digitalis/suite-base/components/MessagePathSyntax/structureAllItemsByPath";
 
 import { useStructureItemsByPathStore } from "./useStructureItemsByPathStore";
 

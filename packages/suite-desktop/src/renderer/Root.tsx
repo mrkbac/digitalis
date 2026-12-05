@@ -24,7 +24,7 @@ import {
   StudioApp,
   UlogLocalDataSourceFactory,
   VelodyneDataSourceFactory,
-} from "@lichtblick/suite-base";
+} from "@digitalis/suite-base";
 
 import { DesktopAppBar } from "./DesktopAppBar";
 import { DesktopExtensionLoader } from "./services/DesktopExtensionLoader";

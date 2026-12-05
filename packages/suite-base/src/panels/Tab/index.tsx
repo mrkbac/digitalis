@@ -6,39 +6,36 @@ import { DragEvent, useCallback, useContext, useMemo, useRef, useState } from "r
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import { PanelVisibleContext } from "@lichtblick/suite-base/components/DockPanelContext";
-import Panel from "@lichtblick/suite-base/components/Panel";
-import {
-  PanelIconButton,
-  usePanelButtonTitle,
-} from "@lichtblick/suite-base/components/PanelButton";
-import { getDroppedPanel } from "@lichtblick/suite-base/components/PanelCatalog/panelDrag";
-import { usePanelContext } from "@lichtblick/suite-base/components/PanelContext";
-import { UnconnectedPanelLayout } from "@lichtblick/suite-base/components/PanelLayout";
+import { PanelVisibleContext } from "@digitalis/suite-base/components/DockPanelContext";
+import Panel from "@digitalis/suite-base/components/Panel";
+import { PanelIconButton, usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
+import { getDroppedPanel } from "@digitalis/suite-base/components/PanelCatalog/panelDrag";
+import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
+import { UnconnectedPanelLayout } from "@digitalis/suite-base/components/PanelLayout";
 import {
   TabTitleInput,
   isPanelBeingDragged,
   useDragHoverActivation,
-} from "@lichtblick/suite-base/components/PanelTab";
-import PanelToolbar from "@lichtblick/suite-base/components/PanelToolbar";
-import { TabOverflowMenu } from "@lichtblick/suite-base/components/TabOverflowMenu";
+} from "@digitalis/suite-base/components/PanelTab";
+import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
+import { TabOverflowMenu } from "@digitalis/suite-base/components/TabOverflowMenu";
 import {
   LayoutState,
   useCurrentLayoutActions,
   useCurrentLayoutSelector,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { usePanelCatalog } from "@lichtblick/suite-base/context/PanelCatalogContext";
-import { LayoutNode } from "@lichtblick/suite-base/types/layouts";
-import { SaveConfig } from "@lichtblick/suite-base/types/panels";
-import { findShortcut } from "@lichtblick/suite-base/util/keyboardShortcuts";
-import { PANEL_TITLE_CONFIG_KEY, getPanelTypeFromId } from "@lichtblick/suite-base/util/layout";
-import { getPanelIds } from "@lichtblick/suite-base/util/layoutTree";
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
+import { LayoutNode } from "@digitalis/suite-base/types/layouts";
+import { SaveConfig } from "@digitalis/suite-base/types/panels";
+import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
+import { PANEL_TITLE_CONFIG_KEY, getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
+import { getPanelIds } from "@digitalis/suite-base/util/layoutTree";
 import {
   TAB_PANEL_TYPE,
   TabPanelConfig,
   getActiveTabIndex,
   getTabs,
-} from "@lichtblick/suite-base/util/tabLayout";
+} from "@digitalis/suite-base/util/tabLayout";
 
 import { TAB_BUTTONS } from "./buttons";
 import { TAB_SHORTCUTS } from "./shortcuts";

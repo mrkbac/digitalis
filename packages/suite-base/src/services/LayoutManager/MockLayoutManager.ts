@@ -7,7 +7,7 @@
 
 import type { Mock } from "vitest";
 
-import { ILayoutManager, LayoutFavorites } from "@lichtblick/suite-base/services/ILayoutManager";
+import { ILayoutManager, LayoutFavorites } from "@digitalis/suite-base/services/ILayoutManager";
 
 export default class MockLayoutManager implements ILayoutManager {
   public supportsSharing = false;

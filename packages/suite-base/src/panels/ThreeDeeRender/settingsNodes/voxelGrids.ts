@@ -5,11 +5,11 @@
 
 import { t } from "i18next";
 
-import type { Topic } from "@lichtblick/suite";
+import type { Topic } from "@digitalis/suite";
 import type {
   DocumentedFields,
   DocumentedNode,
-} from "@lichtblick/suite-base/panels/shared/documentedSettings";
+} from "@digitalis/suite-base/panels/shared/documentedSettings";
 
 import { colorModeSettingsFields, type ColorModeSettings } from "./colorMode";
 import { type BaseSettings, rgbaToCssString } from "../settings";

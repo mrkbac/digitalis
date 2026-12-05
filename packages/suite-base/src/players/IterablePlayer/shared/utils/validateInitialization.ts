@@ -3,8 +3,8 @@
 
 import * as _ from "lodash-es";
 
-import { Initialization } from "@lichtblick/suite-base/players/IterablePlayer/IIterableSource";
-import { OptionalMessageDefinition } from "@lichtblick/suite-base/types/RosDatatypes";
+import { Initialization } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
+import { OptionalMessageDefinition } from "@digitalis/suite-base/types/RosDatatypes";
 
 /**
  * Validates that topics maintain a consistent datatype across all MCAPs.

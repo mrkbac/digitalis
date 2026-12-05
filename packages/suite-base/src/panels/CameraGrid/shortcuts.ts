@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { KeyboardShortcut } from "@lichtblick/suite-base/util/keyboardShortcuts";
+import { KeyboardShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 
 /** Escape is bound by the panel's onKeyDown, the other keys by the focused tile's; gestures are display only. */
 export const CAMERA_GRID_SHORTCUTS = [

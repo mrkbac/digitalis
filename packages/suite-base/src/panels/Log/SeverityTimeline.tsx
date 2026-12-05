@@ -6,24 +6,24 @@ import { useTheme } from "@mui/material";
 import { useCallback } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import { Time } from "@lichtblick/suite";
-import AutoSizingCanvas from "@lichtblick/suite-base/components/AutoSizingCanvas";
+import { Time } from "@digitalis/suite";
+import AutoSizingCanvas from "@digitalis/suite-base/components/AutoSizingCanvas";
 import {
   MessagePipelineContext,
   useMessagePipeline,
   useMessagePipelineBatchedWhenHidden,
   useMessagePipelineGetter,
-} from "@lichtblick/suite-base/components/MessagePipeline";
+} from "@digitalis/suite-base/components/MessagePipeline";
 import {
   selectCurrentTime,
   selectEndTime,
   selectLastSeekTime,
   selectStartTime,
-} from "@lichtblick/suite-base/components/MessagePipeline/selectors";
+} from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import {
   TimelineHoverCursor,
   usePublishPlaybackHover,
-} from "@lichtblick/suite-base/components/TimelineHoverCursor";
+} from "@digitalis/suite-base/components/TimelineHoverCursor";
 
 import { LogLevel, NormalizedLogMessage } from "./types";
 

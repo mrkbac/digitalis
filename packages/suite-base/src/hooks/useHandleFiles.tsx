@@ -3,16 +3,16 @@
 
 import { useCallback } from "react";
 
-import Logger from "@lichtblick/log";
-import { AllowedFileExtensions } from "@lichtblick/suite-base/constants/allowedFileExtensions";
-import { ExtensionData } from "@lichtblick/suite-base/context/ExtensionCatalogContext";
+import Logger from "@digitalis/log";
+import { AllowedFileExtensions } from "@digitalis/suite-base/constants/allowedFileExtensions";
+import { ExtensionData } from "@digitalis/suite-base/context/ExtensionCatalogContext";
 import {
   DataSourceArgs,
   IDataSourceFactory,
-} from "@lichtblick/suite-base/context/PlayerSelectionContext";
-import { useInstallingExtensionsState } from "@lichtblick/suite-base/hooks/useInstallingExtensionsState";
-import { useLayoutTransfer } from "@lichtblick/suite-base/hooks/useLayoutTransfer";
-import { extname } from "@lichtblick/suite-base/util/path";
+} from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { useInstallingExtensionsState } from "@digitalis/suite-base/hooks/useInstallingExtensionsState";
+import { useLayoutTransfer } from "@digitalis/suite-base/hooks/useLayoutTransfer";
+import { extname } from "@digitalis/suite-base/util/path";
 
 type UseHandleFiles = {
   handleFiles: (files: File[], handles?: FileSystemFileHandle[]) => Promise<void>;

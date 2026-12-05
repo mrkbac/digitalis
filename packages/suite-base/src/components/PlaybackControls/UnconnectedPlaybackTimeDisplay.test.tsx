@@ -5,9 +5,9 @@
 
 import { act, fireEvent, render, screen } from "@testing-library/react";
 
-import { IAppTimeFormat } from "@lichtblick/suite-base/hooks/useAppTimeFormat";
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
-import clipboard from "@lichtblick/suite-base/util/clipboard";
+import { IAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import clipboard from "@digitalis/suite-base/util/clipboard";
 
 import {
   UnconnectedPlaybackTimeDisplay,

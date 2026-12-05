@@ -5,7 +5,7 @@
 
 import { t } from "i18next";
 
-import type { DocumentedFields } from "@lichtblick/suite-base/panels/shared/documentedSettings";
+import type { DocumentedFields } from "@digitalis/suite-base/panels/shared/documentedSettings";
 
 import type { BaseSettings } from "../settings";
 

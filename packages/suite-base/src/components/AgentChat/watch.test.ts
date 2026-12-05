@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { MessageEvent } from "@lichtblick/suite-base/players/types";
+import { MessageEvent } from "@digitalis/suite-base/players/types";
 
 import {
   addWatch,

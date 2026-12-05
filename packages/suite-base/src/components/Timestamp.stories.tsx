@@ -10,10 +10,10 @@ import { Stack } from "@mui/material";
 import { PropsWithChildren, useState } from "react";
 import { StoryObj } from "storybook-react-rsbuild";
 
-import { AppSetting } from "@lichtblick/suite-base/AppSetting";
-import Timestamp from "@lichtblick/suite-base/components/Timestamp";
-import AppConfigurationContext from "@lichtblick/suite-base/context/AppConfigurationContext";
-import { makeMockAppConfiguration } from "@lichtblick/suite-base/util/makeMockAppConfiguration";
+import { AppSetting } from "@digitalis/suite-base/AppSetting";
+import Timestamp from "@digitalis/suite-base/components/Timestamp";
+import AppConfigurationContext from "@digitalis/suite-base/context/AppConfigurationContext";
+import { makeMockAppConfiguration } from "@digitalis/suite-base/util/makeMockAppConfiguration";
 
 const ABSOLUTE_TIME = { sec: 1643800942, nsec: 222222222 };
 const RELATIVE_TIME = { sec: 630720000, nsec: 597648236 };

@@ -6,8 +6,8 @@ import {
   MessagePathFilter,
   MessagePathStructureItem,
   MessagePathStructureItemMessage,
-} from "@lichtblick/message-path";
-import { enumValuesByDatatypeAndField } from "@lichtblick/suite-base/util/enums";
+} from "@digitalis/message-path";
+import { enumValuesByDatatypeAndField } from "@digitalis/suite-base/util/enums";
 
 type EnumValues = ReturnType<typeof enumValuesByDatatypeAndField>;
 

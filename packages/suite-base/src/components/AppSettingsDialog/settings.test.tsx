@@ -7,12 +7,12 @@ import "@testing-library/jest-dom/vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import type { Mock } from "vitest";
 
-import { useAppConfigurationValue } from "@lichtblick/suite-base/hooks/useAppConfigurationValue";
-import { liveHistorySettings } from "@lichtblick/suite-base/players/liveHistory/liveHistorySettings";
+import { useAppConfigurationValue } from "@digitalis/suite-base/hooks/useAppConfigurationValue";
+import { liveHistorySettings } from "@digitalis/suite-base/players/liveHistory/liveHistorySettings";
 
 import { AutoUpdate, LiveHistorySettings, StepSize } from "./settings";
 
-vi.mock("@lichtblick/suite-base/hooks/useAppConfigurationValue", () => ({
+vi.mock("@digitalis/suite-base/hooks/useAppConfigurationValue", () => ({
   useAppConfigurationValue: vi.fn(),
 }));
 

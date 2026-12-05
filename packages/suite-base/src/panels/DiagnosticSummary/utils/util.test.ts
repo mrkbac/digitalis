@@ -14,12 +14,12 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { DiagnosticInfo } from "@lichtblick/suite-base/panels/DiagnosticStatus/types";
+import { DiagnosticInfo } from "@digitalis/suite-base/panels/DiagnosticStatus/types";
 import {
   LEVELS,
   MAX_STRING_LENGTH,
-} from "@lichtblick/suite-base/panels/DiagnosticSummary/constants";
-import { DiagnosticsById } from "@lichtblick/suite-base/panels/DiagnosticSummary/types";
+} from "@digitalis/suite-base/panels/DiagnosticSummary/constants";
+import { DiagnosticsById } from "@digitalis/suite-base/panels/DiagnosticSummary/types";
 
 import {
   getDiagnosticId,

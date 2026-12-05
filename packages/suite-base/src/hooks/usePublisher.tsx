@@ -16,11 +16,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { Immutable } from "@lichtblick/suite";
-import { useMessagePipeline } from "@lichtblick/suite-base/components/MessagePipeline";
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
-import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
+import { Immutable } from "@digitalis/suite";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
+import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
 type Props = Immutable<{
   topic: string;

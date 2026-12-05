@@ -16,7 +16,7 @@
 
 import * as _ from "lodash-es";
 
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 
 import { basicDatatypes } from "./basicDatatypes";
 import rosDatatypesToMessageDefinition from "./rosDatatypesToMessageDefinition";

@@ -8,10 +8,10 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import "@testing-library/jest-dom/vitest";
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { render, screen } from "@testing-library/react";
 
-import { diffArrow } from "@lichtblick/suite-base/panels/RawMessagesCommon/constants";
-import { BasicBuilder } from "@lichtblick/test-builders";
+import { diffArrow } from "@digitalis/suite-base/panels/RawMessagesCommon/constants";
 
 import HighlightedValue from "./HighlightedValue";
 

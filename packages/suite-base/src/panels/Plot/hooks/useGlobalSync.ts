@@ -3,13 +3,13 @@
 
 import { Dispatch, SetStateAction, useEffect } from "react";
 
-import { Immutable } from "@lichtblick/suite";
-import { Bounds1D } from "@lichtblick/suite-base/components/TimeBasedChart/types";
+import { Immutable } from "@digitalis/suite";
+import { Bounds1D } from "@digitalis/suite-base/components/TimeBasedChart/types";
 import {
   TimelineInteractionStateStore,
   useTimelineInteractionState,
-} from "@lichtblick/suite-base/context/TimelineInteractionStateContext";
-import { PlotCoordinator } from "@lichtblick/suite-base/panels/Plot/PlotCoordinator";
+} from "@digitalis/suite-base/context/TimelineInteractionStateContext";
+import { PlotCoordinator } from "@digitalis/suite-base/panels/Plot/PlotCoordinator";
 
 // Only bounds a user zoomed or panned to: TimeBasedChart (State Transitions) also publishes its
 // automatic data range, which would reset this plot's zoom on every redraw

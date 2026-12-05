@@ -3,14 +3,14 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import "@testing-library/jest-dom/vitest";
 
-import Sidebars from "@lichtblick/suite-base/components/Sidebars";
-import { SidebarItem, SidebarProps } from "@lichtblick/suite-base/components/Sidebars/types";
-import { BasicBuilder } from "@lichtblick/test-builders";
+import Sidebars from "@digitalis/suite-base/components/Sidebars";
+import { SidebarItem, SidebarProps } from "@digitalis/suite-base/components/Sidebars/types";
 
 describe("Sidebars", () => {
   const renderComponent = async (overrides: Partial<SidebarProps<string, string>> = {}) => {

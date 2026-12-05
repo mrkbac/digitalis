@@ -12,11 +12,11 @@ import { compare } from "@foxglove/rostime";
 import Bzip2 from "@foxglove/wasm-bz2";
 import decompressLZ4 from "@foxglove/wasm-lz4";
 
-import { MessageEvent, PlayerAlert, TopicStats } from "@lichtblick/suite-base/players/types";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
-import BrowserHttpReader from "@lichtblick/suite-base/util/BrowserHttpReader";
-import CachedFilelike from "@lichtblick/suite-base/util/CachedFilelike";
-import { getBagChunksOverlapCount } from "@lichtblick/suite-base/util/bags";
+import { MessageEvent, PlayerAlert, TopicStats } from "@digitalis/suite-base/players/types";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
+import BrowserHttpReader from "@digitalis/suite-base/util/BrowserHttpReader";
+import CachedFilelike from "@digitalis/suite-base/util/CachedFilelike";
+import { getBagChunksOverlapCount } from "@digitalis/suite-base/util/bags";
 
 import {
   GetBackfillMessagesArgs,

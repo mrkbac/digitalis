@@ -5,17 +5,17 @@
 
 import { render, screen } from "@testing-library/react";
 
-import PanelContext from "@lichtblick/suite-base/components/PanelContext";
+import PanelContext from "@digitalis/suite-base/components/PanelContext";
 
 import { PlotLegendRow, formatLegendNumber } from "./PlotLegendRow";
 
-vi.mock("@lichtblick/suite-base/panels/shared/useSeriesDrag", () => ({
+vi.mock("@digitalis/suite-base/panels/shared/useSeriesDrag", () => ({
   useSeriesDrag: () => ({ dragRef: undefined, isDragging: false }),
 }));
-vi.mock("@lichtblick/hooks", () => ({
+vi.mock("@digitalis/hooks", () => ({
   useGuaranteedContext: vi.fn(() => ({ setState: vi.fn(), state: {} })),
 }));
-vi.mock("@lichtblick/suite-base/context/CurrentLayoutContext", () => ({
+vi.mock("@digitalis/suite-base/context/CurrentLayoutContext", () => ({
   useCurrentLayoutActions: vi.fn(() => ({ getCurrentLayoutState: vi.fn() })),
   useSelectedPanels: vi.fn(() => ({ setSelectedPanelIds: vi.fn() })),
 }));

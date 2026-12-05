@@ -7,8 +7,8 @@ import {
   MessagePathPart,
   MessagePathStructureItem,
   MessagePathStructureItemMessage,
-} from "@lichtblick/message-path/src/types";
-import { MessageEvent, SubscribePayload, Topic } from "@lichtblick/suite-base/players/types";
+} from "@digitalis/message-path/src/types";
+import { MessageEvent, SubscribePayload, Topic } from "@digitalis/suite-base/players/types";
 
 import { MessageAndData } from "./useCachedGetMessagePathDataItems";
 

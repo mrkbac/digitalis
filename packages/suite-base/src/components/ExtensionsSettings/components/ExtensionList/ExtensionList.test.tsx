@@ -3,25 +3,25 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { Mock } from "vitest";
 
 import "@testing-library/jest-dom/vitest";
 
-import { Immutable } from "@lichtblick/suite";
-import ExtensionList from "@lichtblick/suite-base/components/ExtensionsSettings/components/ExtensionList/ExtensionList";
-import { generatePlaceholderList } from "@lichtblick/suite-base/components/ExtensionsSettings/components/ExtensionList/utils";
-import { useExtensionCatalog } from "@lichtblick/suite-base/context/ExtensionCatalogContext";
-import { ExtensionMarketplaceDetail } from "@lichtblick/suite-base/context/ExtensionMarketplaceContext";
-import ExtensionBuilder from "@lichtblick/suite-base/testing/builders/ExtensionBuilder";
-import isDesktopApp from "@lichtblick/suite-base/util/isDesktopApp";
-import { BasicBuilder } from "@lichtblick/test-builders";
+import { Immutable } from "@digitalis/suite";
+import ExtensionList from "@digitalis/suite-base/components/ExtensionsSettings/components/ExtensionList/ExtensionList";
+import { generatePlaceholderList } from "@digitalis/suite-base/components/ExtensionsSettings/components/ExtensionList/utils";
+import { useExtensionCatalog } from "@digitalis/suite-base/context/ExtensionCatalogContext";
+import { ExtensionMarketplaceDetail } from "@digitalis/suite-base/context/ExtensionMarketplaceContext";
+import ExtensionBuilder from "@digitalis/suite-base/testing/builders/ExtensionBuilder";
+import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
 
-vi.mock("@lichtblick/suite-base/util/isDesktopApp", () => ({
+vi.mock("@digitalis/suite-base/util/isDesktopApp", () => ({
   default: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/context/ExtensionCatalogContext", () => ({
+vi.mock("@digitalis/suite-base/context/ExtensionCatalogContext", () => ({
   useExtensionCatalog: vi.fn(),
 }));
 

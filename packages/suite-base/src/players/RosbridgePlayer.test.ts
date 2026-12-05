@@ -18,7 +18,7 @@ import { Time } from "@foxglove/rostime";
 
 import RosbridgePlayer, {
   ROSBRIDGE_DEAD_LINK_MS,
-} from "@lichtblick/suite-base/players/RosbridgePlayer";
+} from "@digitalis/suite-base/players/RosbridgePlayer";
 
 const headerMessage = ({
   seq,

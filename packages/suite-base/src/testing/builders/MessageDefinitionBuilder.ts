@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { MessageDefinition, MessageDefinitionField } from "@foxglove/message-definition";
-
 import { BasicBuilder, defaults } from "@lichtblick/test-builders";
 
 export default class MessageDefinitionBuilder {

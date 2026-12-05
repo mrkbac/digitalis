@@ -20,7 +20,7 @@ vi.mock("./TailscaleBackend", () => ({
     }
   },
 }));
-vi.mock("@lichtblick/suite-base/i18n", () => ({ sharedI18nObject: { t: (key: string) => key } }));
+vi.mock("@digitalis/suite-base/i18n", () => ({ sharedI18nObject: { t: (key: string) => key } }));
 
 beforeEach(() => {
   dispose.mockClear();

@@ -11,11 +11,11 @@ import { useCallback, useMemo } from "react";
 import {
   IDataSourceFactory,
   usePlayerSelection,
-} from "@lichtblick/suite-base/context/PlayerSelectionContext";
-import { FILE_ACCEPT_TYPE } from "@lichtblick/suite-base/context/Workspace/constants";
-import { normalizeExtensions } from "@lichtblick/suite-base/context/Workspace/utils";
-import { extname } from "@lichtblick/suite-base/util/path";
-import showOpenFilePicker from "@lichtblick/suite-base/util/showOpenFilePicker";
+} from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { FILE_ACCEPT_TYPE } from "@digitalis/suite-base/context/Workspace/constants";
+import { normalizeExtensions } from "@digitalis/suite-base/context/Workspace/utils";
+import { extname } from "@digitalis/suite-base/util/path";
+import showOpenFilePicker from "@digitalis/suite-base/util/showOpenFilePicker";
 
 export function useOpenFile(sources: readonly IDataSourceFactory[]): () => Promise<void> {
   const { selectSource } = usePlayerSelection();

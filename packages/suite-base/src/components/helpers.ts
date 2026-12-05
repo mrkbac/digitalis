@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { LOCAL_STORAGE_PANEL_LOGS_HEIGHT } from "@lichtblick/suite-base/constants/browserStorageKeys";
-import { MAX_HEIGHT } from "@lichtblick/suite-base/constants/panelLogs";
+import { LOCAL_STORAGE_PANEL_LOGS_HEIGHT } from "@digitalis/suite-base/constants/browserStorageKeys";
+import { MAX_HEIGHT } from "@digitalis/suite-base/constants/panelLogs";
 
 /** Helper function to load saved panel logs height from localStorage */
 export function loadPanelLogsHeight(): number {

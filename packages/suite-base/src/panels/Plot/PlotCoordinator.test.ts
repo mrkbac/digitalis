@@ -1,23 +1,23 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
+import { BasicBuilder } from "@lichtblick/test-builders";
 import type { Theme } from "@mui/material";
 import { EventEmitter } from "eventemitter3";
 import type { Mock, Mocked } from "vitest";
 
-import { MessagePath, parseMessagePath } from "@lichtblick/message-path";
-import { simpleGetMessagePathDataItems } from "@lichtblick/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
-import { stringifyMessagePath } from "@lichtblick/suite-base/components/MessagePathSyntax/stringifyRosPath";
-import { fillInGlobalVariablesInPath } from "@lichtblick/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
-import { UseSubscribeMessageRange } from "@lichtblick/suite-base/components/PanelExtensionAdapter/useSubscribeMessageRange";
-import { InteractionEvent, Scale } from "@lichtblick/suite-base/panels/Plot/types";
-import { PlotXAxisVal } from "@lichtblick/suite-base/panels/Plot/utils/config";
-import { Topic } from "@lichtblick/suite-base/players/types";
-import PlayerBuilder from "@lichtblick/suite-base/testing/builders/PlayerBuilder";
-import PlotBuilder from "@lichtblick/suite-base/testing/builders/PlotBuilder";
-import { PlotCoordinatorBuilder } from "@lichtblick/suite-base/testing/builders/PlotCoordinatorBuilder";
-import RosTimeBuilder from "@lichtblick/suite-base/testing/builders/RosTimeBuilder";
-import { Bounds } from "@lichtblick/suite-base/types/Bounds";
-import { BasicBuilder } from "@lichtblick/test-builders";
+import { MessagePath, parseMessagePath } from "@digitalis/message-path";
+import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
+import { stringifyMessagePath } from "@digitalis/suite-base/components/MessagePathSyntax/stringifyRosPath";
+import { fillInGlobalVariablesInPath } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
+import { UseSubscribeMessageRange } from "@digitalis/suite-base/components/PanelExtensionAdapter/useSubscribeMessageRange";
+import { InteractionEvent, Scale } from "@digitalis/suite-base/panels/Plot/types";
+import { PlotXAxisVal } from "@digitalis/suite-base/panels/Plot/utils/config";
+import { Topic } from "@digitalis/suite-base/players/types";
+import PlayerBuilder from "@digitalis/suite-base/testing/builders/PlayerBuilder";
+import PlotBuilder from "@digitalis/suite-base/testing/builders/PlotBuilder";
+import { PlotCoordinatorBuilder } from "@digitalis/suite-base/testing/builders/PlotCoordinatorBuilder";
+import RosTimeBuilder from "@digitalis/suite-base/testing/builders/RosTimeBuilder";
+import { Bounds } from "@digitalis/suite-base/types/Bounds";
 
 import { OffscreenCanvasRenderer } from "./OffscreenCanvasRenderer";
 import { PlotCoordinator } from "./PlotCoordinator";
@@ -46,25 +46,22 @@ global.OffscreenCanvas = class {
   }
 } as unknown as typeof OffscreenCanvas;
 
-vi.mock(
-  "@lichtblick/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems",
-  () => ({
-    simpleGetMessagePathDataItems: vi.fn(),
-  }),
-);
+vi.mock("@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems", () => ({
+  simpleGetMessagePathDataItems: vi.fn(),
+}));
 
-vi.mock("@lichtblick/message-path", () => ({
+vi.mock("@digitalis/message-path", () => ({
   parseMessagePath: vi.fn(),
 }));
 
 vi.mock(
-  "@lichtblick/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems",
+  "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems",
   () => ({
     fillInGlobalVariablesInPath: vi.fn(),
   }),
 );
 
-vi.mock("@lichtblick/suite-base/components/MessagePathSyntax/stringifyRosPath", () => ({
+vi.mock("@digitalis/suite-base/components/MessagePathSyntax/stringifyRosPath", () => ({
   stringifyMessagePath: vi.fn(),
 }));
 
@@ -73,7 +70,7 @@ vi.mock("./utils/subscription", () => ({
 }));
 
 const mockSubscribeMessageRange = vi.fn();
-vi.mock("@lichtblick/suite-base/components/PanelExtensionAdapter", () => ({
+vi.mock("@digitalis/suite-base/components/PanelExtensionAdapter", () => ({
   useSubscribeMessageRange: () => mockSubscribeMessageRange,
 }));
 
@@ -1575,7 +1572,7 @@ describe("PlotCoordinator", () => {
   });
 
   describe("setShouldSync", () => {
-    // eslint-disable-next-line @lichtblick/no-boolean-parameters
+    // eslint-disable-next-line @digitalis/no-boolean-parameters
     it.each([true, false])("should update shouldSync property", (shouldSync: boolean) => {
       plotCoordinator.setShouldSync({ shouldSync });
 

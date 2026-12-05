@@ -16,7 +16,7 @@
 
 import { MessageDefinition } from "@foxglove/message-definition";
 
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 
 // For one datatype in the datatypes, find the MessageDefinition that we can use
 // to either write or parse it. `datatypes` should contain the root datatype and

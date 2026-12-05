@@ -16,22 +16,22 @@ import {
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useShowCompareDialog } from "@lichtblick/suite-base/components/Compare/compareDialogStore";
-import { FormField } from "@lichtblick/suite-base/components/DataSourceDialog/FormField";
-import { useStyles } from "@lichtblick/suite-base/components/DataSourceDialog/OpenUrlInput.style";
-import Stack from "@lichtblick/suite-base/components/Stack";
+import { useShowCompareDialog } from "@digitalis/suite-base/components/Compare/compareDialogStore";
+import { FormField } from "@digitalis/suite-base/components/DataSourceDialog/FormField";
+import { useStyles } from "@digitalis/suite-base/components/DataSourceDialog/OpenUrlInput.style";
+import Stack from "@digitalis/suite-base/components/Stack";
 import {
   IDataSourceFactory,
   usePlayerSelection,
-} from "@lichtblick/suite-base/context/PlayerSelectionContext";
-import { useWorkspaceActions } from "@lichtblick/suite-base/context/Workspace/useWorkspaceActions";
+} from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import {
   detectConnection,
   hostUrl,
   looksLikeHost,
   splitRemoteRecordingUrlList,
-} from "@lichtblick/suite-base/util/recentSources";
-import { useSourcePick } from "@lichtblick/suite-base/util/sourcePick";
+} from "@digitalis/suite-base/util/recentSources";
+import { useSourcePick } from "@digitalis/suite-base/util/sourcePick";
 
 /** id of the address bar, so the open-connection shortcut can focus it while the page is open. */
 export const START_ADDRESS_INPUT_ID = "start-address-input";

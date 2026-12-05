@@ -31,21 +31,21 @@ import { useState, useCallback, useMemo, useEffect, MouseEvent, useRef } from "r
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import CopyButton from "@lichtblick/suite-base/components/CopyButton";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { IAppTimeFormat } from "@lichtblick/suite-base/hooks/useAppTimeFormat";
-import { ShareLinkAvailability } from "@lichtblick/suite-base/hooks/useShareLink";
-import { playbackTime } from "@lichtblick/suite-base/i18n/en/playbackTime";
-import { TimeDisplayMethod } from "@lichtblick/suite-base/types/panels";
-import clipboard from "@lichtblick/suite-base/util/clipboard";
+import CopyButton from "@digitalis/suite-base/components/CopyButton";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { IAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
+import { ShareLinkAvailability } from "@digitalis/suite-base/hooks/useShareLink";
+import { playbackTime } from "@digitalis/suite-base/i18n/en/playbackTime";
+import { TimeDisplayMethod } from "@digitalis/suite-base/types/panels";
+import clipboard from "@digitalis/suite-base/util/clipboard";
 import {
   format,
   formatHms,
   getValidatedTimeAndMethodFromString,
-} from "@lichtblick/suite-base/util/formatTime";
-import { matchesCombo } from "@lichtblick/suite-base/util/keyboardShortcuts";
-import { formatTimeRaw } from "@lichtblick/suite-base/util/time";
-import { customTypography } from "@lichtblick/theme";
+} from "@digitalis/suite-base/util/formatTime";
+import { matchesCombo } from "@digitalis/suite-base/util/keyboardShortcuts";
+import { formatTimeRaw } from "@digitalis/suite-base/util/time";
+import { customTypography } from "@digitalis/theme";
 
 type PlaybackTimeDisplayMethodProps = {
   appTimeFormat: IAppTimeFormat;

@@ -7,9 +7,9 @@
 
 import * as Comlink from "@foxglove/comlink";
 
-import { McapWriter } from "@lichtblick/mcap-core";
-import { loadRewriteChunkDeps } from "@lichtblick/mcap-support";
-import { APP_CONFIG } from "@lichtblick/suite-base/constants/config";
+import { McapWriter } from "@digitalis/mcap-core";
+import { loadRewriteChunkDeps } from "@digitalis/mcap-support";
+import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
 
 import { LIVE_RECORDINGS_DIR, liveRecordingLockName } from "./liveRecordings";
 

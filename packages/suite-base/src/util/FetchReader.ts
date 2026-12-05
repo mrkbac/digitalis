@@ -15,10 +15,10 @@
 //   You may not use this file except in compliance with the License.
 import { EventEmitter } from "eventemitter3";
 
-import Log from "@lichtblick/log";
-import { globalRequestQueue } from "@lichtblick/suite-base/util/RequestQueue";
-import { proxiedFetch } from "@lichtblick/suite-base/util/httpProxy";
-import { toError } from "@lichtblick/suite-base/util/toError";
+import Log from "@digitalis/log";
+import { globalRequestQueue } from "@digitalis/suite-base/util/RequestQueue";
+import { proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 const log = Log.getLogger(__filename);
 

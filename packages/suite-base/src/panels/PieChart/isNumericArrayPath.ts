@@ -3,8 +3,8 @@
 
 import { MessageDefinition, MessageDefinitionField } from "@foxglove/message-definition";
 
-import { parseMessagePath } from "@lichtblick/message-path";
-import { Immutable } from "@lichtblick/suite";
+import { parseMessagePath } from "@digitalis/message-path";
+import { Immutable } from "@digitalis/suite";
 
 import { NUMERIC_TYPES } from "./constants";
 

@@ -5,9 +5,9 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import Logger from "@lichtblick/log";
-import { Layout, layoutIsShared } from "@lichtblick/suite-base/services/ILayoutStorage";
-import { RemoteLayout } from "@lichtblick/suite-base/services/IRemoteLayoutStorage";
+import Logger from "@digitalis/log";
+import { Layout, layoutIsShared } from "@digitalis/suite-base/services/ILayoutStorage";
+import { RemoteLayout } from "@digitalis/suite-base/services/IRemoteLayoutStorage";
 
 const log = Logger.getLogger(__filename);
 

@@ -7,7 +7,7 @@
 
 import { CardHeader, CardHeaderProps } from "@mui/material";
 
-import { PanelIconButton } from "@lichtblick/suite-base/components/PanelButton";
+import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
 
 import { USER_SCRIPTS_BUTTONS } from "../buttons";
 

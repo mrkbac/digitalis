@@ -3,15 +3,16 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder } from "@lichtblick/test-builders";
+
 import {
   SettingsTreeAction,
   SettingsTreeActionUpdate,
   SettingsTreeActionUpdatePayload,
-} from "@lichtblick/suite";
-import LogPanelExport, { createActionHandler } from "@lichtblick/suite-base/panels/Log";
-import { isTopicVisible } from "@lichtblick/suite-base/panels/Log/settings";
-import { Config, LogLevel } from "@lichtblick/suite-base/panels/Log/types";
-import { BasicBuilder } from "@lichtblick/test-builders";
+} from "@digitalis/suite";
+import LogPanelExport, { createActionHandler } from "@digitalis/suite-base/panels/Log";
+import { isTopicVisible } from "@digitalis/suite-base/panels/Log/settings";
+import { Config, LogLevel } from "@digitalis/suite-base/panels/Log/types";
 
 describe("Log Panel actionHandler", () => {
   describe("update action", () => {

@@ -8,14 +8,14 @@
 import * as Comlink from "@foxglove/comlink";
 import * as _ from "lodash-es";
 
-import { pushAll } from "@lichtblick/den/collection";
-import { ComlinkWrap } from "@lichtblick/den/worker";
-import { MessagePath } from "@lichtblick/message-path";
-import { Immutable, MessageEvent } from "@lichtblick/suite";
-import { simpleGetMessagePathDataItems } from "@lichtblick/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
-import { Bounds1D } from "@lichtblick/suite-base/components/TimeBasedChart/types";
-import { PlayerState } from "@lichtblick/suite-base/players/types";
-import { extendBounds1D, unionBounds1D } from "@lichtblick/suite-base/types/Bounds";
+import { pushAll } from "@digitalis/den/collection";
+import { ComlinkWrap } from "@digitalis/den/worker";
+import { MessagePath } from "@digitalis/message-path";
+import { Immutable, MessageEvent } from "@digitalis/suite";
+import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
+import { Bounds1D } from "@digitalis/suite-base/components/TimeBasedChart/types";
+import { PlayerState } from "@digitalis/suite-base/players/types";
+import { extendBounds1D, unionBounds1D } from "@digitalis/suite-base/types/Bounds";
 
 import {
   CustomDatasetsBuilderImpl,

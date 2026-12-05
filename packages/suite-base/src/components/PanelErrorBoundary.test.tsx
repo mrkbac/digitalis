@@ -7,8 +7,8 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import { Component, ReactNode } from "react";
 import type { Mock } from "vitest";
 
-import PanelErrorBoundary from "@lichtblick/suite-base/components/PanelErrorBoundary";
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
+import PanelErrorBoundary from "@digitalis/suite-base/components/PanelErrorBoundary";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 interface ErrorThrowingComponentProps {
   triggerError?: boolean;

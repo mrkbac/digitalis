@@ -7,8 +7,8 @@
 
 import { toSec } from "@foxglove/rostime";
 
-import { Time } from "@lichtblick/suite";
-import { stampToTime } from "@lichtblick/suite-base/util/time";
+import { Time } from "@digitalis/suite";
+import { stampToTime } from "@digitalis/suite-base/util/time";
 
 // In addition to the base datum, we also add receiveTime and optionally header stamp to our datums
 // These are used in the csv export.
@@ -21,7 +21,7 @@ export type Datum = { x: number; y: number } & {
 export type OriginalValue = string | bigint | number | boolean | Time | null;
 
 export function isChartValue(value: unknown): value is OriginalValue {
-  // eslint-disable-next-line @lichtblick/strict-equality
+  // eslint-disable-next-line @digitalis/strict-equality
   if (value === null) {
     return true;
   }
@@ -39,7 +39,7 @@ export function isChartValue(value: unknown): value is OriginalValue {
 }
 
 export function getChartValue(value: unknown): number | undefined {
-  // eslint-disable-next-line @lichtblick/strict-equality
+  // eslint-disable-next-line @digitalis/strict-equality
   if (value === null) {
     return Number.NaN;
   }
@@ -75,7 +75,7 @@ export function resolveChartDatum(item: unknown): ChartDatum | undefined {
   if (!isChartValue(item)) {
     return undefined;
   }
-  // eslint-disable-next-line @lichtblick/strict-equality
+  // eslint-disable-next-line @digitalis/strict-equality
   if (item === null) {
     return { y: Number.NaN, value: null };
   }

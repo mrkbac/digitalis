@@ -19,37 +19,37 @@ import { useSnackbar } from "notistack";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useAsyncFn } from "@lichtblick/hooks";
-import Logger from "@lichtblick/log";
-import { LayoutTemplateMenu } from "@lichtblick/suite-base/components/LayoutTemplates";
-import Stack from "@lichtblick/suite-base/components/Stack";
+import { useAsyncFn } from "@digitalis/hooks";
+import Logger from "@digitalis/log";
+import { LayoutTemplateMenu } from "@digitalis/suite-base/components/LayoutTemplates";
+import Stack from "@digitalis/suite-base/components/Stack";
 import {
   LayoutID,
   LayoutState,
   useCurrentLayoutSelector,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
-import { useLayoutManager } from "@lichtblick/suite-base/context/LayoutManagerContext";
-import { useOrganization } from "@lichtblick/suite-base/context/OrganizationContext";
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
+import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
+import { useOrganization } from "@digitalis/suite-base/context/OrganizationContext";
 import {
   WorkspaceStoreSelectors,
   useWorkspaceStore,
-} from "@lichtblick/suite-base/context/Workspace/WorkspaceContext";
-import { useWorkspaceActions } from "@lichtblick/suite-base/context/Workspace/useWorkspaceActions";
-import useCallbackWithToast from "@lichtblick/suite-base/hooks/useCallbackWithToast";
-import { useLayoutActions } from "@lichtblick/suite-base/hooks/useLayoutActions";
-import { useLayoutFavorites } from "@lichtblick/suite-base/hooks/useLayoutFavorites";
-import { useLayoutNavigation } from "@lichtblick/suite-base/hooks/useLayoutNavigation";
-import { useLayoutTransfer } from "@lichtblick/suite-base/hooks/useLayoutTransfer";
-import { usePrompt } from "@lichtblick/suite-base/hooks/usePrompt";
-import { defaultPlaybackConfig } from "@lichtblick/suite-base/providers/CurrentLayoutProvider/reducers";
-import { layoutIsFavorite } from "@lichtblick/suite-base/services/ILayoutManager";
+} from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
+import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import useCallbackWithToast from "@digitalis/suite-base/hooks/useCallbackWithToast";
+import { useLayoutActions } from "@digitalis/suite-base/hooks/useLayoutActions";
+import { useLayoutFavorites } from "@digitalis/suite-base/hooks/useLayoutFavorites";
+import { useLayoutNavigation } from "@digitalis/suite-base/hooks/useLayoutNavigation";
+import { useLayoutTransfer } from "@digitalis/suite-base/hooks/useLayoutTransfer";
+import { usePrompt } from "@digitalis/suite-base/hooks/usePrompt";
+import { defaultPlaybackConfig } from "@digitalis/suite-base/providers/CurrentLayoutProvider/reducers";
+import { layoutIsFavorite } from "@digitalis/suite-base/services/ILayoutManager";
 import {
   Layout,
   layoutIsShared,
   personalLayoutCopy,
-} from "@lichtblick/suite-base/services/ILayoutStorage";
-import { toError } from "@lichtblick/suite-base/util/toError";
+} from "@digitalis/suite-base/services/ILayoutStorage";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 import LayoutSection from "./LayoutSection";
 import { useStyles } from "./index.style";

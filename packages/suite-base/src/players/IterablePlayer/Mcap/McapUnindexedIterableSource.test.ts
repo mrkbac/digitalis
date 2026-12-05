@@ -12,8 +12,8 @@ import {
   McapWriter,
   Opcode,
   TempBuffer,
-} from "@lichtblick/mcap-core";
-import { McapUnindexedIterableSource } from "@lichtblick/suite-base/players/IterablePlayer/Mcap/McapUnindexedIterableSource";
+} from "@digitalis/mcap-core";
+import { McapUnindexedIterableSource } from "@digitalis/suite-base/players/IterablePlayer/Mcap/McapUnindexedIterableSource";
 
 /** A readable over `bytes` that counts its reads */
 function readableOf(bytes: Uint8Array): McapTypes.IReadable & { reads: number } {

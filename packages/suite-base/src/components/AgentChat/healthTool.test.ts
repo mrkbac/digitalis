@@ -2,12 +2,12 @@
 
 import { fromSec } from "@foxglove/rostime";
 
-import { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline";
+import { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline";
 import {
   BUCKET_COUNT,
   TopicInspection,
-} from "@lichtblick/suite-base/panels/DataSourceInfo/inspection";
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
+} from "@digitalis/suite-base/panels/DataSourceInfo/inspection";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 
 import { createHealthTool, describeHealth } from "./healthTool";
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { parseMessagePath } from "@lichtblick/message-path";
-import { MessageEvent } from "@lichtblick/suite-base/players/types";
+import { parseMessagePath } from "@digitalis/message-path";
+import { MessageEvent } from "@digitalis/suite-base/players/types";
 
 import {
   CompiledRow,

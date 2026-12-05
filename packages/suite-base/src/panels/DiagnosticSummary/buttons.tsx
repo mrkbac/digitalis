@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import type { PanelButton } from "@lichtblick/suite-base/components/PanelButton";
-import PublishPointIcon from "@lichtblick/suite-base/components/PublishPointIcon";
+import type { PanelButton } from "@digitalis/suite-base/components/PanelButton";
+import PublishPointIcon from "@digitalis/suite-base/components/PublishPointIcon";
 
 function PinIcon(): React.JSX.Element {
   return <PublishPointIcon fontSize="small" />;

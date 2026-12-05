@@ -3,9 +3,9 @@
 import { TFunction } from "i18next";
 import * as _ from "lodash-es";
 
-import { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
-import { getPanelTypeFromId } from "@lichtblick/suite-base/util/layout";
-import { getAllPanelIds } from "@lichtblick/suite-base/util/tabLayout";
+import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
+import { getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
+import { getAllPanelIds } from "@digitalis/suite-base/util/tabLayout";
 
 /** Short, human-readable lines describing what changed from `prev` to `next`. */
 export function describeChange(

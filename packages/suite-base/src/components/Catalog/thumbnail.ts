@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { COMPRESSED_IMAGE_DATATYPES as FOXGLOVE_COMPRESSED_IMAGE } from "@lichtblick/suite-base/panels/ThreeDeeRender/foxglove";
-import { normalizeByteArray } from "@lichtblick/suite-base/panels/ThreeDeeRender/normalizeMessages";
-import { COMPRESSED_IMAGE_DATATYPES as ROS_COMPRESSED_IMAGE } from "@lichtblick/suite-base/panels/ThreeDeeRender/ros";
+import { COMPRESSED_IMAGE_DATATYPES as FOXGLOVE_COMPRESSED_IMAGE } from "@digitalis/suite-base/panels/ThreeDeeRender/foxglove";
+import { normalizeByteArray } from "@digitalis/suite-base/panels/ThreeDeeRender/normalizeMessages";
+import { COMPRESSED_IMAGE_DATATYPES as ROS_COMPRESSED_IMAGE } from "@digitalis/suite-base/panels/ThreeDeeRender/ros";
 
 const THUMBNAIL_WIDTH = 240;
 

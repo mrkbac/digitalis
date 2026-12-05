@@ -19,7 +19,7 @@ import { ReactElement, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import Stack from "@lichtblick/suite-base/components/Stack";
+import Stack from "@digitalis/suite-base/components/Stack";
 
 import { Endpoint } from "./endpoints";
 import { formatContext, formatPrice, ModelInfo, recommendedModels } from "./models";

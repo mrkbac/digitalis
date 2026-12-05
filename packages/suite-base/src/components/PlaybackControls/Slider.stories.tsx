@@ -18,7 +18,7 @@ import { useState } from "react";
 import { StoryObj } from "storybook-react-rsbuild";
 import { makeStyles } from "tss-react/mui";
 
-import Stack from "@lichtblick/suite-base/components/Stack";
+import Stack from "@digitalis/suite-base/components/Stack";
 
 import Slider from "./Slider";
 

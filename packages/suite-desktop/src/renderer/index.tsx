@@ -12,14 +12,14 @@ import { Sockets } from "@foxglove/electron-socket/renderer";
 import { useEffect } from "react";
 import { createRoot } from "react-dom/client";
 
-import Logger from "@lichtblick/log";
+import Logger from "@digitalis/log";
 import {
   installDevtoolsFormatters,
   overwriteFetch,
   waitForFonts,
   initI18n,
   IAppConfiguration,
-} from "@lichtblick/suite-base";
+} from "@digitalis/suite-base";
 
 import Root from "./Root";
 import { Desktop } from "../common/types";

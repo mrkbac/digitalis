@@ -4,9 +4,9 @@
 // SPDX-FileCopyrightText: Copyright (C) 2025 Takayuki Honda <takayuki.honda@tier4.jp>
 // SPDX-License-Identifier: MPL-2.0
 
-import { parseMessagePath } from "@lichtblick/message-path";
-import { simpleGetMessagePathDataItems } from "@lichtblick/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
-import { toError } from "@lichtblick/suite-base/util/toError";
+import { parseMessagePath } from "@digitalis/message-path";
+import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 import { toPieValues } from "./toPieValues";
 import type { PieChartState, PieChartAction } from "../types";

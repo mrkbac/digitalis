@@ -3,19 +3,19 @@
 
 import { useCallback, useMemo, useRef } from "react";
 
-import { filterMap } from "@lichtblick/den/collection";
-import { useLatest, useShallowMemo } from "@lichtblick/hooks";
-import { parseMessagePath } from "@lichtblick/message-path";
-import { useMessageReducer } from "@lichtblick/suite-base/PanelAPI/useMessageReducer";
+import { filterMap } from "@digitalis/den/collection";
+import { useLatest, useShallowMemo } from "@digitalis/hooks";
+import { parseMessagePath } from "@digitalis/message-path";
+import { useMessageReducer } from "@digitalis/suite-base/PanelAPI/useMessageReducer";
 import {
   fillInGlobalVariablesInPath,
   useCachedGetMessagePathDataItems,
-} from "@lichtblick/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
+} from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
 import useGlobalVariables, {
   GlobalVariables,
-} from "@lichtblick/suite-base/hooks/useGlobalVariables";
-import { subscribePayloadFromMessagePath } from "@lichtblick/suite-base/players/subscribePayloadFromMessagePath";
-import { MessageEvent } from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/hooks/useGlobalVariables";
+import { subscribePayloadFromMessagePath } from "@digitalis/suite-base/players/subscribePayloadFromMessagePath";
+import { MessageEvent } from "@digitalis/suite-base/players/types";
 
 import { PathSampleColumns } from "./PathSampleColumns";
 

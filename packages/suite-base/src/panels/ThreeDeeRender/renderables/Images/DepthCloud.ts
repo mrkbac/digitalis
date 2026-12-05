@@ -17,7 +17,7 @@ import {
 } from "three/tsl";
 import * as THREE from "three/webgpu";
 
-import type { ICameraModel } from "@lichtblick/suite";
+import type { ICameraModel } from "@digitalis/suite";
 
 import type { DecodedDepth, DepthDistanceType } from "./imageRenderModeSettings";
 import { computeDepthRays } from "./imageRenderModes";

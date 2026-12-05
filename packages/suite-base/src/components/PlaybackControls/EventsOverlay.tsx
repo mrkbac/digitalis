@@ -14,11 +14,11 @@ import {
   EventsStore,
   TimelinePositionedEvent,
   useEvents,
-} from "@lichtblick/suite-base/context/EventsContext";
+} from "@digitalis/suite-base/context/EventsContext";
 import {
   TimelineInteractionStateStore,
   useTimelineInteractionState,
-} from "@lichtblick/suite-base/context/TimelineInteractionStateContext";
+} from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 
 const useStyles = makeStyles()(({ transitions, palette }) => ({
   root: {

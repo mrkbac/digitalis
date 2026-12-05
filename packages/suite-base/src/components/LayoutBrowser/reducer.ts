@@ -12,7 +12,7 @@ import { Dispatch, useReducer } from "react";
 import {
   LayoutSelectionState,
   LayoutSelectionAction,
-} from "@lichtblick/suite-base/components/LayoutBrowser/types";
+} from "@digitalis/suite-base/components/LayoutBrowser/types";
 
 function reducer(draft: LayoutSelectionState, action: LayoutSelectionAction) {
   switch (action.type) {

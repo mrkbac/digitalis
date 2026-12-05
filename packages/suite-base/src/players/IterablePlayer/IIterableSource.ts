@@ -7,7 +7,7 @@
 
 import { Time } from "@foxglove/rostime";
 
-import { Immutable, Metadata } from "@lichtblick/suite";
+import { Immutable, Metadata } from "@digitalis/suite";
 import {
   MessageEvent,
   PlayerAlert,
@@ -16,8 +16,8 @@ import {
   Topic,
   TopicSelection,
   TopicStats,
-} from "@lichtblick/suite-base/players/types";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
+} from "@digitalis/suite-base/players/types";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 
 /**
  * A skimmed read keeps every message in the last SKIM_TAIL_NS of each window: enough for every fast

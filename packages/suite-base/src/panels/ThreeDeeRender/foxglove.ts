@@ -5,11 +5,11 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { addFoxgloveSchema } from "@lichtblick/suite-base/util/foxgloveSchemas";
+import { addFoxgloveSchema } from "@digitalis/suite-base/util/foxgloveSchemas";
 
 // Re-exported so existing consumers keep importing it from here; the single source of truth lives
 // in `util/foxgloveSchemas` so the player layer can share it without importing a panel module.
-export { COMPRESSED_VIDEO_DATATYPES } from "@lichtblick/suite-base/util/foxgloveSchemas";
+export { COMPRESSED_VIDEO_DATATYPES } from "@digitalis/suite-base/util/foxgloveSchemas";
 
 const foxgloveSchemas = (...schemas: string[]): Set<string> =>
   schemas.reduce((output, schema) => addFoxgloveSchema(output, schema), new Set<string>());

@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { Metadata } from "@lichtblick/suite";
-import { Initialization } from "@lichtblick/suite-base/players/IterablePlayer/IIterableSource";
-import RosTimeBuilder from "@lichtblick/suite-base/testing/builders/RosTimeBuilder";
 import { BasicBuilder, defaults } from "@lichtblick/test-builders";
+
+import { Metadata } from "@digitalis/suite";
+import { Initialization } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
+import RosTimeBuilder from "@digitalis/suite-base/testing/builders/RosTimeBuilder";
 
 export default class InitializationSourceBuilder {
   public static initialization(props: Partial<Initialization> = {}): Initialization {

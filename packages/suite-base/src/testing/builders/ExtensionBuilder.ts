@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { ExtensionMarketplaceDetail } from "@lichtblick/suite-base/context/ExtensionMarketplaceContext";
-import { Namespace } from "@lichtblick/suite-base/types";
-import { ExtensionInfo, StoredExtension } from "@lichtblick/suite-base/types/Extensions";
 import { BasicBuilder, defaults } from "@lichtblick/test-builders";
+
+import { ExtensionMarketplaceDetail } from "@digitalis/suite-base/context/ExtensionMarketplaceContext";
+import { Namespace } from "@digitalis/suite-base/types";
+import { ExtensionInfo, StoredExtension } from "@digitalis/suite-base/types/Extensions";
 
 export default class ExtensionBuilder {
   public static extensionInfo(props: Partial<ExtensionInfo> = {}): ExtensionInfo {

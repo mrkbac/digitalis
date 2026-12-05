@@ -6,17 +6,17 @@ import * as _ from "lodash-es";
 import {
   LayoutData,
   PanelsActions,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
-import panelsReducer from "@lichtblick/suite-base/providers/CurrentLayoutProvider/reducers";
-import { LayoutDropPosition, LayoutNode } from "@lichtblick/suite-base/types/layouts";
-import { PanelConfig } from "@lichtblick/suite-base/types/panels";
-import { getPanelIds, isLayoutGroup } from "@lichtblick/suite-base/util/layoutTree";
+} from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
+import panelsReducer from "@digitalis/suite-base/providers/CurrentLayoutProvider/reducers";
+import { LayoutDropPosition, LayoutNode } from "@digitalis/suite-base/types/layouts";
+import { PanelConfig } from "@digitalis/suite-base/types/panels";
+import { getPanelIds, isLayoutGroup } from "@digitalis/suite-base/util/layoutTree";
 import {
   findLayoutTree,
   getAllPanelIds,
   getTabs,
   isTabPanel,
-} from "@lichtblick/suite-base/util/tabLayout";
+} from "@digitalis/suite-base/util/tabLayout";
 
 /** Undo steps kept per layout. */
 export const HISTORY_LIMIT = 100;

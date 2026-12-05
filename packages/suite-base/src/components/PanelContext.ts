@@ -7,8 +7,8 @@
 
 import React from "react";
 
-import { PanelContextType } from "@lichtblick/suite-base/components/types";
-import { PanelConfig } from "@lichtblick/suite-base/types/panels";
+import { PanelContextType } from "@digitalis/suite-base/components/types";
+import { PanelConfig } from "@digitalis/suite-base/types/panels";
 
 // Context used for components to know which panel they are inside
 const PanelContext = React.createContext<PanelContextType<PanelConfig> | undefined>(undefined);

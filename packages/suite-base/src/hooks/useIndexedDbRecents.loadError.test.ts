@@ -6,7 +6,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { Mock } from "vitest";
 
-import useIndexedDbRecents from "@lichtblick/suite-base/hooks/useIndexedDbRecents";
+import useIndexedDbRecents from "@digitalis/suite-base/hooks/useIndexedDbRecents";
 
 const store = vi.hoisted(() => ({
   get: vi.fn(async () => {
@@ -15,7 +15,7 @@ const store = vi.hoisted(() => ({
   set: vi.fn(async () => {}),
   readwrite: vi.fn(),
 }));
-vi.mock("@lichtblick/suite-base/util/idbKeyValueStore", () => ({
+vi.mock("@digitalis/suite-base/util/idbKeyValueStore", () => ({
   createKeyValueStore: () => store,
 }));
 

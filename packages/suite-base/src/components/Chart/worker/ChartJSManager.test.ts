@@ -3,6 +3,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import {
   Chart,
   ChartData,
@@ -13,8 +14,7 @@ import {
   ScatterController,
 } from "chart.js";
 
-import { RpcScales } from "@lichtblick/suite-base/components/Chart/types";
-import { BasicBuilder } from "@lichtblick/test-builders";
+import { RpcScales } from "@digitalis/suite-base/components/Chart/types";
 
 import ChartJSManager, { InitOpts } from "./ChartJSManager";
 import { lineSegmentLabelColor } from "./lineSegments";

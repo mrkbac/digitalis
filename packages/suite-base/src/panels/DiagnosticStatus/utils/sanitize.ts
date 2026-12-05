@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import DOMPurify from "dompurify";
 
-import { ALLOWED_TAGS } from "@lichtblick/suite-base/panels/DiagnosticStatus/constants";
+import { ALLOWED_TAGS } from "@digitalis/suite-base/panels/DiagnosticStatus/constants";
 
 export function sanitize(value: string): { __html: string } {
   return {

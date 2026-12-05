@@ -5,15 +5,16 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import DenH265FrameBuilder from "@lichtblick/den/testing/builders/H265FrameBuilder";
-import { H265SliceType } from "@lichtblick/den/video";
-import { CompressedVideo } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/Images/ImageTypes";
-import RosTimeBuilder from "@lichtblick/suite-base/testing/builders/RosTimeBuilder";
 import { BasicBuilder, defaults } from "@lichtblick/test-builders";
+
+import DenH265FrameBuilder from "@digitalis/den/testing/builders/H265FrameBuilder";
+import { H265SliceType } from "@digitalis/den/video";
+import { CompressedVideo } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/ImageTypes";
+import RosTimeBuilder from "@digitalis/suite-base/testing/builders/RosTimeBuilder";
 
 /**
  * Test scaffolding for H.265 `CompressedVideo` messages. The byte-level NAL unit, slice, and
- * frame builders live in `@lichtblick/den/testing/builders/H265FrameBuilder` so they can be reused by
+ * frame builders live in `@digitalis/den/testing/builders/H265FrameBuilder` so they can be reused by
  * the codec parser tests; this class wraps them and adds a `frame()` factory that produces a
  * full `CompressedVideo` message with sensible defaults.
  */

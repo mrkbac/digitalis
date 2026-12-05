@@ -27,40 +27,40 @@ import {
   useState,
 } from "react";
 
-import { pushAll } from "@lichtblick/den/collection";
-import Logger from "@lichtblick/log";
-import { AppSetting } from "@lichtblick/suite-base/AppSetting";
-import { useStyles } from "@lichtblick/suite-base/Workspace.style";
-import { ClipPanels } from "@lichtblick/suite-base/components/AgentChat/ClipPanels";
+import { pushAll } from "@digitalis/den/collection";
+import Logger from "@digitalis/log";
+import { AppSetting } from "@digitalis/suite-base/AppSetting";
+import { useStyles } from "@digitalis/suite-base/Workspace.style";
+import { ClipPanels } from "@digitalis/suite-base/components/AgentChat/ClipPanels";
 import {
   useAgentStatus,
   useAgentTabShown,
-} from "@lichtblick/suite-base/components/AgentChat/agentStatus";
-import { AlertsList } from "@lichtblick/suite-base/components/AlertList/AlertsList";
-import { AppBar } from "@lichtblick/suite-base/components/AppBar";
-import { AttachmentList } from "@lichtblick/suite-base/components/Attachments/AttachmentList";
-import { useToggleColorScheme } from "@lichtblick/suite-base/components/ColorSchemeThemeProvider";
-import { CommandPalette } from "@lichtblick/suite-base/components/CommandPalette/CommandPalette";
-import { LayoutShortcutListener } from "@lichtblick/suite-base/components/CommandPalette/layoutShortcuts";
-import { useCompareDialog } from "@lichtblick/suite-base/components/Compare/compareDialogStore";
+} from "@digitalis/suite-base/components/AgentChat/agentStatus";
+import { AlertsList } from "@digitalis/suite-base/components/AlertList/AlertsList";
+import { AppBar } from "@digitalis/suite-base/components/AppBar";
+import { AttachmentList } from "@digitalis/suite-base/components/Attachments/AttachmentList";
+import { useToggleColorScheme } from "@digitalis/suite-base/components/ColorSchemeThemeProvider";
+import { CommandPalette } from "@digitalis/suite-base/components/CommandPalette/CommandPalette";
+import { LayoutShortcutListener } from "@digitalis/suite-base/components/CommandPalette/layoutShortcuts";
+import { useCompareDialog } from "@digitalis/suite-base/components/Compare/compareDialogStore";
 import {
   DataSourceDialog,
   DataSourceDialogItem,
-} from "@lichtblick/suite-base/components/DataSourceDialog/DataSourceDialog";
-import type { StartHandle } from "@lichtblick/suite-base/components/DataSourceDialog/Start";
-import DocumentDropListener from "@lichtblick/suite-base/components/DocumentDropListener";
-import { EventsList } from "@lichtblick/suite-base/components/EventsList";
-import KeyListener from "@lichtblick/suite-base/components/KeyListener";
-import { KeyboardShortcuts } from "@lichtblick/suite-base/components/KeyboardShortcuts/KeyboardShortcuts";
-import { APP_SHORTCUTS } from "@lichtblick/suite-base/components/KeyboardShortcuts/appShortcuts";
-import LayoutBrowser from "@lichtblick/suite-base/components/LayoutBrowser";
-import LayoutHistoryList from "@lichtblick/suite-base/components/LayoutHistoryList/LayoutHistoryList";
-import { LiveRecordingsDialog } from "@lichtblick/suite-base/components/LiveRecordingsDialog";
+} from "@digitalis/suite-base/components/DataSourceDialog/DataSourceDialog";
+import type { StartHandle } from "@digitalis/suite-base/components/DataSourceDialog/Start";
+import DocumentDropListener from "@digitalis/suite-base/components/DocumentDropListener";
+import { EventsList } from "@digitalis/suite-base/components/EventsList";
+import KeyListener from "@digitalis/suite-base/components/KeyListener";
+import { KeyboardShortcuts } from "@digitalis/suite-base/components/KeyboardShortcuts/KeyboardShortcuts";
+import { APP_SHORTCUTS } from "@digitalis/suite-base/components/KeyboardShortcuts/appShortcuts";
+import LayoutBrowser from "@digitalis/suite-base/components/LayoutBrowser";
+import LayoutHistoryList from "@digitalis/suite-base/components/LayoutHistoryList/LayoutHistoryList";
+import { LiveRecordingsDialog } from "@digitalis/suite-base/components/LiveRecordingsDialog";
 import {
   MessagePipelineContext,
   useMessagePipeline,
   useMessagePipelineGetter,
-} from "@lichtblick/suite-base/components/MessagePipeline";
+} from "@digitalis/suite-base/components/MessagePipeline";
 import {
   selectIsPlaying,
   selectPausePlayback,
@@ -69,58 +69,58 @@ import {
   selectRecordingFiles,
   selectSeekPlayback,
   selectStartPlayback,
-} from "@lichtblick/suite-base/components/MessagePipeline/selectors";
-import { MonitorSetupProvider } from "@lichtblick/suite-base/components/MonitorSetupContext";
-import { PanelGuide } from "@lichtblick/suite-base/components/PanelDocs/PanelGuide";
-import PanelLayout from "@lichtblick/suite-base/components/PanelLayout";
-import PanelSettings from "@lichtblick/suite-base/components/PanelSettings";
-import { COMPACT_PANELS_ATTRIBUTE } from "@lichtblick/suite-base/components/PanelToolbar/constants";
-import PlaybackControls from "@lichtblick/suite-base/components/PlaybackControls";
-import Sidebars from "@lichtblick/suite-base/components/Sidebars";
-import { SidebarItem } from "@lichtblick/suite-base/components/Sidebars/types";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { StudioLogsSettings } from "@lichtblick/suite-base/components/StudioLogsSettings/StudioLogsSettings";
-import { SyncAdapters } from "@lichtblick/suite-base/components/SyncAdapters";
-import { TopicList } from "@lichtblick/suite-base/components/TopicList/TopicList";
-import VariablesList from "@lichtblick/suite-base/components/VariablesList";
-import { WorkspaceDialogs } from "@lichtblick/suite-base/components/WorkspaceDialogs";
-import { AllowedFileExtensions } from "@lichtblick/suite-base/constants/allowedFileExtensions";
-import { EventsStore, useEvents } from "@lichtblick/suite-base/context/EventsContext";
-import { useLayoutManager } from "@lichtblick/suite-base/context/LayoutManagerContext";
-import { usePlayerSelection } from "@lichtblick/suite-base/context/PlayerSelectionContext";
+} from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import { MonitorSetupProvider } from "@digitalis/suite-base/components/MonitorSetupContext";
+import { PanelGuide } from "@digitalis/suite-base/components/PanelDocs/PanelGuide";
+import PanelLayout from "@digitalis/suite-base/components/PanelLayout";
+import PanelSettings from "@digitalis/suite-base/components/PanelSettings";
+import { COMPACT_PANELS_ATTRIBUTE } from "@digitalis/suite-base/components/PanelToolbar/constants";
+import PlaybackControls from "@digitalis/suite-base/components/PlaybackControls";
+import Sidebars from "@digitalis/suite-base/components/Sidebars";
+import { SidebarItem } from "@digitalis/suite-base/components/Sidebars/types";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { StudioLogsSettings } from "@digitalis/suite-base/components/StudioLogsSettings/StudioLogsSettings";
+import { SyncAdapters } from "@digitalis/suite-base/components/SyncAdapters";
+import { TopicList } from "@digitalis/suite-base/components/TopicList/TopicList";
+import VariablesList from "@digitalis/suite-base/components/VariablesList";
+import { WorkspaceDialogs } from "@digitalis/suite-base/components/WorkspaceDialogs";
+import { AllowedFileExtensions } from "@digitalis/suite-base/constants/allowedFileExtensions";
+import { EventsStore, useEvents } from "@digitalis/suite-base/context/EventsContext";
+import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
+import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectionContext";
 import {
   LeftSidebarItemKey,
   RightSidebarItemKey,
   WorkspaceContextStore,
   useWorkspaceStore,
-} from "@lichtblick/suite-base/context/Workspace/WorkspaceContext";
-import { useAppConfigurationValue } from "@lichtblick/suite-base/hooks";
-import useAlertCount from "@lichtblick/suite-base/hooks/useAlertCount";
-import { useDefaultWebLaunchPreference } from "@lichtblick/suite-base/hooks/useDefaultWebLaunchPreference";
-import useElectronFilesToOpen from "@lichtblick/suite-base/hooks/useElectronFilesToOpen";
-import { useHandleFiles } from "@lichtblick/suite-base/hooks/useHandleFiles";
-import { useLayoutTransfer } from "@lichtblick/suite-base/hooks/useLayoutTransfer";
-import { useSaveSessionBeforeReload } from "@lichtblick/suite-base/hooks/useSaveSessionBeforeReload";
-import useSeekTimeFromCLI from "@lichtblick/suite-base/hooks/useSeekTimeFromCLI";
+} from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
+import { useAppConfigurationValue } from "@digitalis/suite-base/hooks";
+import useAlertCount from "@digitalis/suite-base/hooks/useAlertCount";
+import { useDefaultWebLaunchPreference } from "@digitalis/suite-base/hooks/useDefaultWebLaunchPreference";
+import useElectronFilesToOpen from "@digitalis/suite-base/hooks/useElectronFilesToOpen";
+import { useHandleFiles } from "@digitalis/suite-base/hooks/useHandleFiles";
+import { useLayoutTransfer } from "@digitalis/suite-base/hooks/useLayoutTransfer";
+import { useSaveSessionBeforeReload } from "@digitalis/suite-base/hooks/useSaveSessionBeforeReload";
+import useSeekTimeFromCLI from "@digitalis/suite-base/hooks/useSeekTimeFromCLI";
 import {
   playerSourceKey,
   takeResumePlayback,
-} from "@lichtblick/suite-base/hooks/useServiceWorkerUpdate";
-import { useStructureItemsStoreManager } from "@lichtblick/suite-base/panels/Plot/hooks/useStructureItemsStoreManager";
-import { PlayerPresence } from "@lichtblick/suite-base/players/types";
-import { PanelStateContextProvider } from "@lichtblick/suite-base/providers/PanelStateContextProvider";
-import WorkspaceContextProvider from "@lichtblick/suite-base/providers/WorkspaceContextProvider";
-import { layoutIsShared } from "@lichtblick/suite-base/services/ILayoutStorage";
-import { WorkspaceProps } from "@lichtblick/suite-base/types";
-import { useAppLaunch } from "@lichtblick/suite-base/util/appLaunch";
-import { parseAppURLState } from "@lichtblick/suite-base/util/appURLState";
-import useBroadcast from "@lichtblick/suite-base/util/broadcast/useBroadcast";
-import { proxiedFetch } from "@lichtblick/suite-base/util/httpProxy";
-import isDesktopApp from "@lichtblick/suite-base/util/isDesktopApp";
-import { shortcutKeyHandlers } from "@lichtblick/suite-base/util/keyboardShortcuts";
-import { basename, extname } from "@lichtblick/suite-base/util/path";
-import { pwaProtocolUrl } from "@lichtblick/suite-base/util/pwaProtocolUrl";
-import { decodeSharedLayout, sharedLayoutFromHash } from "@lichtblick/suite-base/util/shareLink";
+} from "@digitalis/suite-base/hooks/useServiceWorkerUpdate";
+import { useStructureItemsStoreManager } from "@digitalis/suite-base/panels/Plot/hooks/useStructureItemsStoreManager";
+import { PlayerPresence } from "@digitalis/suite-base/players/types";
+import { PanelStateContextProvider } from "@digitalis/suite-base/providers/PanelStateContextProvider";
+import WorkspaceContextProvider from "@digitalis/suite-base/providers/WorkspaceContextProvider";
+import { layoutIsShared } from "@digitalis/suite-base/services/ILayoutStorage";
+import { WorkspaceProps } from "@digitalis/suite-base/types";
+import { useAppLaunch } from "@digitalis/suite-base/util/appLaunch";
+import { parseAppURLState } from "@digitalis/suite-base/util/appURLState";
+import useBroadcast from "@digitalis/suite-base/util/broadcast/useBroadcast";
+import { proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
+import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
+import { shortcutKeyHandlers } from "@digitalis/suite-base/util/keyboardShortcuts";
+import { basename, extname } from "@digitalis/suite-base/util/path";
+import { pwaProtocolUrl } from "@digitalis/suite-base/util/pwaProtocolUrl";
+import { decodeSharedLayout, sharedLayoutFromHash } from "@digitalis/suite-base/util/shareLink";
 
 import { useWorkspaceActions } from "./context/Workspace/useWorkspaceActions";
 import { severityToBadgeColor } from "./utils";
@@ -132,16 +132,16 @@ const LAYOUT_FROM_LINK = "link";
 
 // Loaded once a comparison is edited, so it costs nothing at startup
 const CompareDialog = lazy(async () => ({
-  default: (await import("@lichtblick/suite-base/components/Compare/CompareDialog")).CompareDialog,
+  default: (await import("@digitalis/suite-base/components/Compare/CompareDialog")).CompareDialog,
 }));
 
 // The agent chat (with its markdown renderer) loads when its tab opens, not at startup
 const LazyAgentChat = lazy(
-  async () => await import("@lichtblick/suite-base/components/AgentChat/AgentChat"),
+  async () => await import("@digitalis/suite-base/components/AgentChat/AgentChat"),
 );
 // Offers the agent's tools to AI agents built into the browser; loads only where it has WebMCP.
 const LazyWebMcp = lazy(
-  async () => await import("@lichtblick/suite-base/components/AgentChat/WebMcp"),
+  async () => await import("@digitalis/suite-base/components/AgentChat/WebMcp"),
 );
 
 function AgentChat(): React.JSX.Element {

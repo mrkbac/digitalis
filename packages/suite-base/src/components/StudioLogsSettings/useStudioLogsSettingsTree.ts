@@ -7,10 +7,10 @@
 
 import { useMemo } from "react";
 
-import Log, { toLogLevel } from "@lichtblick/log";
-import { SettingsTree, SettingsTreeNode, SettingsTreeNodes } from "@lichtblick/suite";
-import { useStudioLogsSettings } from "@lichtblick/suite-base/context/StudioLogsSettingsContext";
-import { extname } from "@lichtblick/suite-base/util/path";
+import Log, { toLogLevel } from "@digitalis/log";
+import { SettingsTree, SettingsTreeNode, SettingsTreeNodes } from "@digitalis/suite";
+import { useStudioLogsSettings } from "@digitalis/suite-base/context/StudioLogsSettingsContext";
+import { extname } from "@digitalis/suite-base/util/path";
 
 const log = Log.getLogger(__filename);
 

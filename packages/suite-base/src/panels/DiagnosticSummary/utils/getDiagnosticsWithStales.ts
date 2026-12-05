@@ -3,8 +3,8 @@
 
 import { compare, Time } from "@foxglove/rostime";
 
-import { LEVELS } from "@lichtblick/suite-base/panels/DiagnosticSummary/constants";
-import { DiagnosticsById } from "@lichtblick/suite-base/panels/DiagnosticSummary/types";
+import { LEVELS } from "@digitalis/suite-base/panels/DiagnosticSummary/constants";
+import { DiagnosticsById } from "@digitalis/suite-base/panels/DiagnosticSummary/types";
 
 /**
  * Keeps only diagnostics from `topics` (statuses from topics the user has hidden stay in the

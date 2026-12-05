@@ -1,14 +1,14 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { COLOR_MAPS } from "@lichtblick/suite-base/panels/Gauge/constants";
+import { COLOR_MAPS } from "@digitalis/suite-base/panels/Gauge/constants";
 import {
   BuildConicGradientProps,
   ColorMapConfig,
   ColorModeConfig,
   GaugeConfig,
-} from "@lichtblick/suite-base/panels/Gauge/types";
-import { turboColorString } from "@lichtblick/suite-base/util/colorUtils";
+} from "@digitalis/suite-base/panels/Gauge/types";
+import { turboColorString } from "@digitalis/suite-base/util/colorUtils";
 
 import { buildConicGradient } from "./buildConicGradient";
 

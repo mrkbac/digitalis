@@ -7,18 +7,18 @@
 
 import { Fragment, Suspense, useEffect, useMemo } from "react";
 
-import { IdbLayoutStorage } from "@lichtblick/suite-base/IdbLayoutStorage";
+import { IdbLayoutStorage } from "@digitalis/suite-base/IdbLayoutStorage";
 import {
   OrganizationProvider,
   useOrganizationSession,
-} from "@lichtblick/suite-base/context/OrganizationContext";
-import { useSharedRootContext } from "@lichtblick/suite-base/context/SharedRootContext";
-import AlertsContextProvider from "@lichtblick/suite-base/providers/AlertsContextProvider";
-import EventsProvider from "@lichtblick/suite-base/providers/EventsProvider";
-import LayoutManagerProvider from "@lichtblick/suite-base/providers/LayoutManagerProvider";
-import { StudioLogsSettingsProvider } from "@lichtblick/suite-base/providers/StudioLogsSettingsProvider/StudioLogsSettingsProvider";
-import TimelineInteractionStateProvider from "@lichtblick/suite-base/providers/TimelineInteractionStateProvider";
-import UserProfileLocalStorageProvider from "@lichtblick/suite-base/providers/UserProfileLocalStorageProvider";
+} from "@digitalis/suite-base/context/OrganizationContext";
+import { useSharedRootContext } from "@digitalis/suite-base/context/SharedRootContext";
+import AlertsContextProvider from "@digitalis/suite-base/providers/AlertsContextProvider";
+import EventsProvider from "@digitalis/suite-base/providers/EventsProvider";
+import LayoutManagerProvider from "@digitalis/suite-base/providers/LayoutManagerProvider";
+import { StudioLogsSettingsProvider } from "@digitalis/suite-base/providers/StudioLogsSettingsProvider/StudioLogsSettingsProvider";
+import TimelineInteractionStateProvider from "@digitalis/suite-base/providers/TimelineInteractionStateProvider";
+import UserProfileLocalStorageProvider from "@digitalis/suite-base/providers/UserProfileLocalStorageProvider";
 
 import Workspace from "./Workspace";
 import DocumentTitleAdapter from "./components/DocumentTitleAdapter";

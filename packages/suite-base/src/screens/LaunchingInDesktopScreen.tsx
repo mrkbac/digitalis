@@ -8,11 +8,11 @@
 import { Link, Typography } from "@mui/material";
 import { ReactElement, useEffect } from "react";
 
-import { useSessionStorageValue } from "@lichtblick/hooks";
-import { AppSetting } from "@lichtblick/suite-base/AppSetting";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { APP_CONFIG } from "@lichtblick/suite-base/constants/config";
-import { LaunchPreferenceValue } from "@lichtblick/suite-base/types/LaunchPreferenceValue";
+import { useSessionStorageValue } from "@digitalis/hooks";
+import { AppSetting } from "@digitalis/suite-base/AppSetting";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
+import { LaunchPreferenceValue } from "@digitalis/suite-base/types/LaunchPreferenceValue";
 
 /** The `lichtblick://` link that opens the web app's `webURL` in the desktop app. */
 export function desktopLaunchURL(webURL: URL): URL {

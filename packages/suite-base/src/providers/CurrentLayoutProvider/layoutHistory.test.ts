@@ -4,10 +4,10 @@
 import {
   LayoutData,
   PanelsActions,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
-import { LayoutNode } from "@lichtblick/suite-base/types/layouts";
-import { findGroup } from "@lichtblick/suite-base/util/layoutTree";
-import { findLayoutTree, getTabs } from "@lichtblick/suite-base/util/tabLayout";
+} from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
+import { LayoutNode } from "@digitalis/suite-base/types/layouts";
+import { findGroup } from "@digitalis/suite-base/util/layoutTree";
+import { findLayoutTree, getTabs } from "@digitalis/suite-base/util/tabLayout";
 
 import { COALESCE_MS, HISTORY_LIMIT, LayoutHistory, reopenPlacements } from "./layoutHistory";
 

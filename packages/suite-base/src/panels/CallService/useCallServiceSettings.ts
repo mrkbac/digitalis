@@ -9,14 +9,14 @@ import { produce } from "immer";
 import * as _ from "lodash-es";
 import { useCallback, useEffect } from "react";
 
-import { Immutable, SettingsTreeAction } from "@lichtblick/suite";
+import { Immutable, SettingsTreeAction } from "@digitalis/suite";
 import {
   isEditedMessage,
   sampleMessageJson,
-} from "@lichtblick/suite-base/components/MessageEditor/messageJson";
-import { usePanelSettingsTreeUpdate } from "@lichtblick/suite-base/providers/PanelStateContextProvider";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
-import { SaveConfig } from "@lichtblick/suite-base/types/panels";
+} from "@digitalis/suite-base/components/MessageEditor/messageJson";
+import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
+import { SaveConfig } from "@digitalis/suite-base/types/panels";
 
 import { buildSettingsTree } from "./settings";
 import { Config } from "./types";

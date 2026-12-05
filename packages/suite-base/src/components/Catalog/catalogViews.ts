@@ -2,7 +2,7 @@
 
 import { isGreaterThan, isLessThan, subtract, toSec, type Time } from "@foxglove/rostime";
 
-import { isAbsoluteTime } from "@lichtblick/suite-base/util/time";
+import { isAbsoluteTime } from "@digitalis/suite-base/util/time";
 
 import { CatalogRecording } from "./types";
 

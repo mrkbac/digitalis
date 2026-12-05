@@ -5,8 +5,8 @@
 
 import { fireEvent, render, screen } from "@testing-library/react";
 
-import { ShareJsonModal } from "@lichtblick/suite-base/components/ShareJsonModal";
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
+import { ShareJsonModal } from "@digitalis/suite-base/components/ShareJsonModal";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 describe("ShareJsonModal", () => {
   it.each(["null", "5", "[]"])("does not apply non-object JSON %s", (text) => {

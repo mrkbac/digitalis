@@ -1,20 +1,20 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { VideoPlayer } from "@lichtblick/den/video";
-import { Immutable, MessageEvent } from "@lichtblick/suite";
-import type { PartialMessage } from "@lichtblick/suite-base/panels/ThreeDeeRender/SceneExtension";
-import { WorkerImageDecoder } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/Images/WorkerImageDecoder";
-import { isCompressedDepthFormat } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/Images/decodeCompressedDepth";
+import { VideoPlayer } from "@digitalis/den/video";
+import { Immutable, MessageEvent } from "@digitalis/suite";
+import type { PartialMessage } from "@digitalis/suite-base/panels/ThreeDeeRender/SceneExtension";
+import { WorkerImageDecoder } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/WorkerImageDecoder";
+import { isCompressedDepthFormat } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/decodeCompressedDepth";
 import {
   decodeCompressedImageToBitmap,
   prepareVideoFrame,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/Images/decodeImage";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/decodeImage";
 import {
   normalizeCompressedImage,
   normalizeCompressedVideo,
   normalizeRawImage,
   normalizeRosImage,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/Images/imageNormalizers";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/imageNormalizers";
 
 import {
   COMPRESSED_IMAGE_SCHEMAS,

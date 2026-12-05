@@ -8,8 +8,8 @@
 import { dialog } from "electron";
 import { autoUpdater, UpdateInfo } from "electron-updater";
 
-import Logger from "@lichtblick/log";
-import { AppSetting } from "@lichtblick/suite-base/src/AppSetting";
+import Logger from "@digitalis/log";
+import { AppSetting } from "@digitalis/suite-base/src/AppSetting";
 
 import { getAppSetting } from "./settings";
 import { LICHTBLICK_PRODUCT_NAME } from "../common/webpackDefines";

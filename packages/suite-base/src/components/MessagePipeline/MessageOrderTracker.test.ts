@@ -14,7 +14,7 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { MessageEvent, PlayerPresence, PlayerState } from "@lichtblick/suite-base/players/types";
+import { MessageEvent, PlayerPresence, PlayerState } from "@digitalis/suite-base/players/types";
 
 import MessageOrderTracker from "./MessageOrderTracker";
 

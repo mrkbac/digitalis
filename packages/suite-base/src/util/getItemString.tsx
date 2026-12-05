@@ -8,12 +8,12 @@
 import { colord } from "colord";
 import { ReactNode } from "react";
 
-import { filterMap } from "@lichtblick/den/collection";
-import { isTypicalFilterName } from "@lichtblick/suite-base/components/MessagePathSyntax/isTypicalFilterName";
-import { format, formatDuration } from "@lichtblick/suite-base/util/formatTime";
-import { toHex8 } from "@lichtblick/suite-base/util/parseColor";
-import { quatToEuler } from "@lichtblick/suite-base/util/quatToEuler";
-import { isAbsoluteTime } from "@lichtblick/suite-base/util/time";
+import { filterMap } from "@digitalis/den/collection";
+import { isTypicalFilterName } from "@digitalis/suite-base/components/MessagePathSyntax/isTypicalFilterName";
+import { format, formatDuration } from "@digitalis/suite-base/util/formatTime";
+import { toHex8 } from "@digitalis/suite-base/util/parseColor";
+import { quatToEuler } from "@digitalis/suite-base/util/quatToEuler";
+import { isAbsoluteTime } from "@digitalis/suite-base/util/time";
 
 const PRIMITIVE_TYPES = ["string", "number", "bigint", "boolean"];
 

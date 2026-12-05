@@ -12,7 +12,7 @@ import { makeStyles } from "tss-react/mui";
 import {
   type MessagePipelineContext,
   useMessagePipelineSubscribe,
-} from "@lichtblick/suite-base/components/MessagePipeline";
+} from "@digitalis/suite-base/components/MessagePipeline";
 
 const useStyles = makeStyles()((theme) => ({
   root: {

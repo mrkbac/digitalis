@@ -3,10 +3,10 @@
 
 import { DBSchema, openDB } from "idb";
 
-import { InstallExtensionProps } from "@lichtblick/suite-base/services/extension/IExtensionLoader";
-import { IdbExtensionLoader } from "@lichtblick/suite-base/services/extension/IdbExtensionLoader";
-import validatePackageInfo from "@lichtblick/suite-base/services/extension/utils/validatePackageInfo";
-import { ExtensionInfo } from "@lichtblick/suite-base/types/Extensions";
+import { InstallExtensionProps } from "@digitalis/suite-base/services/extension/IExtensionLoader";
+import { IdbExtensionLoader } from "@digitalis/suite-base/services/extension/IdbExtensionLoader";
+import validatePackageInfo from "@digitalis/suite-base/services/extension/utils/validatePackageInfo";
+import { ExtensionInfo } from "@digitalis/suite-base/types/Extensions";
 
 type DirectoryExtension = { directory: FileSystemDirectoryHandle; info: ExtensionInfo };
 interface DirectoryDB extends DBSchema {

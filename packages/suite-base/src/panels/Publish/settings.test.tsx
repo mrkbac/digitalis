@@ -6,17 +6,17 @@ import { renderHook, waitFor } from "@testing-library/react";
 import { ReactNode } from "react";
 import type { Mock } from "vitest";
 
-import { SettingsTreeAction } from "@lichtblick/suite";
-import MockPanelContextProvider from "@lichtblick/suite-base/components/MockPanelContextProvider";
-import { MessagePathDropConfig } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
-import { usePanelSettingsTreeUpdate } from "@lichtblick/suite-base/providers/PanelStateContextProvider";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
+import { SettingsTreeAction } from "@digitalis/suite";
+import MockPanelContextProvider from "@digitalis/suite-base/components/MockPanelContextProvider";
+import { MessagePathDropConfig } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 
 import { usePublishPanelSettings } from "./settings";
 import { defaultConfig } from "./settingsTree";
 import { PublishConfig } from "./types";
 
-vi.mock("@lichtblick/suite-base/providers/PanelStateContextProvider", () => ({
+vi.mock("@digitalis/suite-base/providers/PanelStateContextProvider", () => ({
   usePanelSettingsTreeUpdate: vi.fn(),
 }));
 

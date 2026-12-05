@@ -10,7 +10,7 @@ import {
   AppConfigurationListeners,
   AppConfigurationValue,
   IAppConfiguration,
-} from "@lichtblick/suite-base";
+} from "@digitalis/suite-base";
 
 import { SETTINGS_DATASTORE_NAME, SETTINGS_JSON_DATASTORE_KEY } from "../../common/storage";
 import { Storage } from "../../common/types";

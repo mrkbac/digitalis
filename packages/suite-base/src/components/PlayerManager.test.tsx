@@ -10,10 +10,10 @@ import {
   IDataSourceFactory,
   PlayerSelection,
   usePlayerSelection,
-} from "@lichtblick/suite-base/context/PlayerSelectionContext";
-import type { RecentRecord } from "@lichtblick/suite-base/hooks/useIndexedDbRecents";
-import { Player } from "@lichtblick/suite-base/players/types";
-import { useSourcePick } from "@lichtblick/suite-base/util/sourcePick";
+} from "@digitalis/suite-base/context/PlayerSelectionContext";
+import type { RecentRecord } from "@digitalis/suite-base/hooks/useIndexedDbRecents";
+import { Player } from "@digitalis/suite-base/players/types";
+import { useSourcePick } from "@digitalis/suite-base/util/sourcePick";
 
 import PlayerManager from "./PlayerManager";
 
@@ -26,17 +26,17 @@ const enqueueSnackbar = vi.hoisted(() => vi.fn());
 vi.mock("notistack", () => ({
   useSnackbar: () => ({ enqueueSnackbar, closeSnackbar: vi.fn() }),
 }));
-vi.mock("@lichtblick/suite-base/context/CurrentLayoutContext", () => ({
+vi.mock("@digitalis/suite-base/context/CurrentLayoutContext", () => ({
   useCurrentLayoutSelector: () => undefined,
   useCurrentLayoutActions: () => ({ setSelectedLayoutId: vi.fn() }),
 }));
-vi.mock("@lichtblick/suite-base/context/LayoutManagerContext", () => ({
+vi.mock("@digitalis/suite-base/context/LayoutManagerContext", () => ({
   useLayoutManager: () => ({}),
 }));
-vi.mock("@lichtblick/suite-base/context/UserScriptStateContext", () => ({
+vi.mock("@digitalis/suite-base/context/UserScriptStateContext", () => ({
   useUserScriptState: () => ({}),
 }));
-vi.mock("@lichtblick/suite-base/hooks/useIndexedDbRecents", () => ({
+vi.mock("@digitalis/suite-base/hooks/useIndexedDbRecents", () => ({
   default: () => ({
     recents: storedRecents.recents,
     recentsLoaded: storedRecents.recentsLoaded,
@@ -49,10 +49,10 @@ vi.mock("@lichtblick/suite-base/hooks/useIndexedDbRecents", () => ({
 vi.mock("./useTrustedUserScripts", () => ({
   useTrustedUserScripts: () => ({ scripts: {}, prompt: undefined }),
 }));
-vi.mock("@lichtblick/suite-base/components/MessagePipeline", () => ({
+vi.mock("@digitalis/suite-base/components/MessagePipeline", () => ({
   MessagePipelineProvider: ({ children }: PropsWithChildren) => <>{children}</>,
 }));
-vi.mock("@lichtblick/suite-base/components/Compare/CompareContext", () => ({
+vi.mock("@digitalis/suite-base/components/Compare/CompareContext", () => ({
   CompareProvider: ({ children }: PropsWithChildren) => <>{children}</>,
 }));
 

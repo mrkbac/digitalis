@@ -3,8 +3,8 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 
-import { useLayoutManager } from "@lichtblick/suite-base/context/LayoutManagerContext";
-import { LayoutFavorites } from "@lichtblick/suite-base/services/ILayoutManager";
+import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
+import { LayoutFavorites } from "@digitalis/suite-base/services/ILayoutManager";
 
 /** The current user's favorite layouts, re-rendering whenever they change. */
 export function useLayoutFavorites(): LayoutFavorites {

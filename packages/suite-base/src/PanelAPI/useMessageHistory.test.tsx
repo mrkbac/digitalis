@@ -17,8 +17,8 @@
 
 import { renderHook } from "@testing-library/react";
 
-import MockMessagePipelineProvider from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
-import { MessageEvent } from "@lichtblick/suite-base/players/types";
+import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
+import { MessageEvent } from "@digitalis/suite-base/players/types";
 
 import { HistoryByTopic, useMessageHistory } from "./useMessageHistory";
 

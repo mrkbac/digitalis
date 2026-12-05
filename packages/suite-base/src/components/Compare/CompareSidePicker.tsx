@@ -15,9 +15,9 @@ import { useContext, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import { APP_SHORTCUTS } from "@lichtblick/suite-base/components/KeyboardShortcuts/appShortcuts";
-import PanelContext from "@lichtblick/suite-base/components/PanelContext";
-import { shortcutLabel } from "@lichtblick/suite-base/util/keyboardShortcuts";
+import { APP_SHORTCUTS } from "@digitalis/suite-base/components/KeyboardShortcuts/appShortcuts";
+import PanelContext from "@digitalis/suite-base/components/PanelContext";
+import { shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
 
 import { useCompare } from "./CompareContext";
 import {

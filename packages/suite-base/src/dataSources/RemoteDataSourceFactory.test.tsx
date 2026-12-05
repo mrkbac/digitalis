@@ -5,21 +5,21 @@
 
 import type { Mock } from "vitest";
 
-import { DataSourceFactoryInitializeArgs } from "@lichtblick/suite-base/context/PlayerSelectionContext";
-import { sourceURLState } from "@lichtblick/suite-base/hooks/useStateToURLSynchronization";
-import { IterablePlayer } from "@lichtblick/suite-base/players/IterablePlayer";
-import { WorkerSerializedIterableSource } from "@lichtblick/suite-base/players/IterablePlayer/WorkerIterableSource";
-import { expandVideoSeekBackfill } from "@lichtblick/suite-base/players/IterablePlayer/videoSeekBackfill";
-import { parseAppURLState } from "@lichtblick/suite-base/util/appURLState";
-import { buildShareLink } from "@lichtblick/suite-base/util/shareLink";
+import { DataSourceFactoryInitializeArgs } from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { sourceURLState } from "@digitalis/suite-base/hooks/useStateToURLSynchronization";
+import { IterablePlayer } from "@digitalis/suite-base/players/IterablePlayer";
+import { WorkerSerializedIterableSource } from "@digitalis/suite-base/players/IterablePlayer/WorkerIterableSource";
+import { expandVideoSeekBackfill } from "@digitalis/suite-base/players/IterablePlayer/videoSeekBackfill";
+import { parseAppURLState } from "@digitalis/suite-base/util/appURLState";
+import { buildShareLink } from "@digitalis/suite-base/util/shareLink";
 
 import RemoteDataSourceFactory from "./RemoteDataSourceFactory";
 
-vi.mock("@lichtblick/suite-base/players/IterablePlayer", () => ({
+vi.mock("@digitalis/suite-base/players/IterablePlayer", () => ({
   IterablePlayer: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/players/IterablePlayer/WorkerIterableSource", () => ({
+vi.mock("@digitalis/suite-base/players/IterablePlayer/WorkerIterableSource", () => ({
   WorkerSerializedIterableSource: vi.fn(),
 }));
 

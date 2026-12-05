@@ -18,12 +18,12 @@ import {
 import { ReactElement, useState } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import { useSessionStorageValue } from "@lichtblick/hooks";
-import { AppSetting } from "@lichtblick/suite-base/AppSetting";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { APP_CONFIG } from "@lichtblick/suite-base/constants/config";
-import { useAppConfigurationValue } from "@lichtblick/suite-base/hooks";
-import { LaunchPreferenceValue } from "@lichtblick/suite-base/types/LaunchPreferenceValue";
+import { useSessionStorageValue } from "@digitalis/hooks";
+import { AppSetting } from "@digitalis/suite-base/AppSetting";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
+import { useAppConfigurationValue } from "@digitalis/suite-base/hooks";
+import { LaunchPreferenceValue } from "@digitalis/suite-base/types/LaunchPreferenceValue";
 
 const useStyles = makeStyles()((theme) => ({
   button: {

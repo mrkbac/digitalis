@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { lowerBound, upperBound } from "@lichtblick/suite-base/util/sortedSearch";
+import { lowerBound, upperBound } from "@digitalis/suite-base/util/sortedSearch";
 
 import { haversineMeters, Units } from "./geo";
 import { SampleStore, TrackStore } from "./track";

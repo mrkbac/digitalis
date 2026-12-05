@@ -3,8 +3,8 @@
 import { buttonClasses } from "@mui/material";
 import { makeStyles } from "tss-react/mui";
 
-import { parseColor } from "@lichtblick/suite-base/util/parseColor";
-import { fontMonospace } from "@lichtblick/theme";
+import { parseColor } from "@digitalis/suite-base/util/parseColor";
+import { fontMonospace } from "@digitalis/theme";
 
 export default makeStyles()((theme) => ({
   chartOverlay: {

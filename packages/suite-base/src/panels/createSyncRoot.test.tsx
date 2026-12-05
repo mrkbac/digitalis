@@ -7,7 +7,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 import { act, screen, waitFor } from "@testing-library/react";
 
-import { createSyncRoot } from "@lichtblick/suite-base/panels/createSyncRoot";
+import { createSyncRoot } from "@digitalis/suite-base/panels/createSyncRoot";
 
 describe("createSyncRoot", () => {
   afterEach(() => {

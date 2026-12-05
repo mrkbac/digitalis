@@ -7,11 +7,11 @@ import {
   PathSample,
   PathSampleColumns,
   toPathSample,
-} from "@lichtblick/suite-base/components/MessagePathSyntax/PathSampleColumns";
-import { MessagePathDataItem } from "@lichtblick/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
-import { addMatchStarts } from "@lichtblick/suite-base/panels/StateTransitions/hooks/useStateTransitionsData";
-import { MessageEvent } from "@lichtblick/suite-base/players/types";
-import MessageEventBuilder from "@lichtblick/suite-base/testing/builders/MessageEventBuilder";
+} from "@digitalis/suite-base/components/MessagePathSyntax/PathSampleColumns";
+import { MessagePathDataItem } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
+import { addMatchStarts } from "@digitalis/suite-base/panels/StateTransitions/hooks/useStateTransitionsData";
+import { MessageEvent } from "@digitalis/suite-base/players/types";
+import MessageEventBuilder from "@digitalis/suite-base/testing/builders/MessageEventBuilder";
 
 import { conditionMatches, parseCondition } from "./condition";
 import { messagesToDataset } from "./messagesToDataset";

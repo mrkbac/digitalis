@@ -16,27 +16,27 @@ import { Fade, PopperProps, Tooltip } from "@mui/material";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import { useLatest } from "@lichtblick/hooks";
-import { CompareTimelineOverlay } from "@lichtblick/suite-base/components/Compare/CompareTimelineOverlay";
-import { clampTimeToCut } from "@lichtblick/suite-base/components/ExportRecordingDialog/trimStore";
+import { useLatest } from "@digitalis/hooks";
+import { CompareTimelineOverlay } from "@digitalis/suite-base/components/Compare/CompareTimelineOverlay";
+import { clampTimeToCut } from "@digitalis/suite-base/components/ExportRecordingDialog/trimStore";
 import {
   MessagePipelineContext,
   useMessagePipeline,
-} from "@lichtblick/suite-base/components/MessagePipeline";
+} from "@digitalis/suite-base/components/MessagePipeline";
 import {
   selectCurrentTime,
   selectEndTime,
   selectPlayerPresence,
   selectStartTime,
-} from "@lichtblick/suite-base/components/MessagePipeline/selectors";
-import Stack from "@lichtblick/suite-base/components/Stack";
+} from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import Stack from "@digitalis/suite-base/components/Stack";
 import {
   useClearHoverValue,
   useSetHoverValue,
-} from "@lichtblick/suite-base/context/TimelineInteractionStateContext";
-import { PlayerPresence } from "@lichtblick/suite-base/players/types";
-import BroadcastManager from "@lichtblick/suite-base/util/broadcast/BroadcastManager";
-import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
+} from "@digitalis/suite-base/context/TimelineInteractionStateContext";
+import { PlayerPresence } from "@digitalis/suite-base/players/types";
+import BroadcastManager from "@digitalis/suite-base/util/broadcast/BroadcastManager";
+import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
 import { EventsOverlay } from "./EventsOverlay";
 import { PanelTimeRangeOverlay } from "./PanelTimeRangeOverlay";

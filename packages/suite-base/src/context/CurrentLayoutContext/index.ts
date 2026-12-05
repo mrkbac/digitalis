@@ -11,13 +11,13 @@ import {
   selectWithUnstableIdentityWarning,
   useGuaranteedContext,
   useShallowMemo,
-} from "@lichtblick/hooks";
-import Logger from "@lichtblick/log";
-import { RenderState, VariableValue } from "@lichtblick/suite";
-import useShouldNotChangeOften from "@lichtblick/suite-base/hooks/useShouldNotChangeOften";
-import type { HistorySnapshot } from "@lichtblick/suite-base/providers/CurrentLayoutProvider/layoutHistory";
-import { PanelConfig, PlaybackConfig, UserScripts } from "@lichtblick/suite-base/types/panels";
-import { getAllPanelIds } from "@lichtblick/suite-base/util/tabLayout";
+} from "@digitalis/hooks";
+import Logger from "@digitalis/log";
+import { RenderState, VariableValue } from "@digitalis/suite";
+import useShouldNotChangeOften from "@digitalis/suite-base/hooks/useShouldNotChangeOften";
+import type { HistorySnapshot } from "@digitalis/suite-base/providers/CurrentLayoutProvider/layoutHistory";
+import { PanelConfig, PlaybackConfig, UserScripts } from "@digitalis/suite-base/types/panels";
+import { getAllPanelIds } from "@digitalis/suite-base/util/tabLayout";
 
 import {
   AddPanelPayload,

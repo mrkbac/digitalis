@@ -3,9 +3,9 @@
 
 import { Time } from "@foxglove/rostime";
 
-import type { MessagePathDataItem } from "@lichtblick/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
-import type { MessageEvent } from "@lichtblick/suite-base/players/types";
-import { getTimestampForMessage } from "@lichtblick/suite-base/util/time";
+import type { MessagePathDataItem } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
+import type { MessageEvent } from "@digitalis/suite-base/players/types";
+import { getTimestampForMessage } from "@digitalis/suite-base/util/time";
 
 /**
  * A message path's value in one message, without the message. `value` and `constantName` are only
@@ -71,7 +71,7 @@ function itemsKey(items: readonly PathItem[]): string {
 
 function toItem({ value, constantName }: PathItem): SampleValue {
   // Objects can't be drawn as a state, and keeping them would keep their messages alive.
-  // eslint-disable-next-line @lichtblick/strict-equality
+  // eslint-disable-next-line @digitalis/strict-equality
   return typeof value === "object" && value !== null ? INVALID : { count: 1, value, constantName };
 }
 
@@ -460,7 +460,7 @@ export class PathSampleColumns {
 
   #isGap(i: number): boolean {
     const index = this.#data[i * STRIDE + 4]! & NUMBER;
-    // eslint-disable-next-line @lichtblick/strict-equality
+    // eslint-disable-next-line @digitalis/strict-equality
     return index !== NUMBER && this.#values[index]!.value === null;
   }
 
@@ -506,7 +506,7 @@ export class PathSampleColumns {
     this.#nextRecent = (slot + 1) % RECENT;
     this.#lastRecent = slot;
     // An object is stored as INVALID, like undefined: don't keep it alive here either.
-    // eslint-disable-next-line @lichtblick/strict-equality
+    // eslint-disable-next-line @digitalis/strict-equality
     this.#recentValue[slot] = typeof value === "object" && value !== null ? undefined : value;
     this.#recentConstantName[slot] = constantName;
     this.#recentCount[slot] = count;
@@ -539,7 +539,7 @@ export class PathSampleColumns {
       return index;
     }
     // Objects and arrays can't be drawn as a state, and keying them would keep every one alive.
-    // eslint-disable-next-line @lichtblick/strict-equality
+    // eslint-disable-next-line @digitalis/strict-equality
     if (value === undefined || (typeof value === "object" && value !== null)) {
       return (this.#invalidIndex ??= this.#values.push(INVALID) - 1);
     }

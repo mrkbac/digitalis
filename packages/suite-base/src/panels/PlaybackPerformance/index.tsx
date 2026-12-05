@@ -19,23 +19,23 @@ import { Typography } from "@mui/material";
 import React, { ReactElement, useContext, useEffect, useReducer, useRef } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import { formatByteSize } from "@lichtblick/den/format";
-import { Immutable } from "@lichtblick/suite";
-import { PanelVisibleContext } from "@lichtblick/suite-base/components/DockPanelContext";
+import { formatByteSize } from "@digitalis/den/format";
+import { Immutable } from "@digitalis/suite";
+import { PanelVisibleContext } from "@digitalis/suite-base/components/DockPanelContext";
 import {
   MessagePipelineContext,
   useMessagePipelineGetter,
   useMessagePipelineSubscribe,
-} from "@lichtblick/suite-base/components/MessagePipeline";
-import Panel from "@lichtblick/suite-base/components/Panel";
-import PanelToolbar from "@lichtblick/suite-base/components/PanelToolbar";
-import { Sparkline, SparklinePoint } from "@lichtblick/suite-base/components/Sparkline";
-import Stack from "@lichtblick/suite-base/components/Stack";
+} from "@digitalis/suite-base/components/MessagePipeline";
+import Panel from "@digitalis/suite-base/components/Panel";
+import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
+import { Sparkline, SparklinePoint } from "@digitalis/suite-base/components/Sparkline";
+import Stack from "@digitalis/suite-base/components/Stack";
 import {
   PlayerStateActiveData,
   Progress,
   SubscribePayload,
-} from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/players/types";
 
 const TIME_RANGE_MS = 10_000;
 const TICK_MS = 250;

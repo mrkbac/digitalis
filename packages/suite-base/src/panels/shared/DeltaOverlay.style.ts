@@ -3,7 +3,7 @@
 
 import { makeStyles } from "tss-react/mui";
 
-import { customTypography } from "@lichtblick/theme";
+import { customTypography } from "@digitalis/theme";
 
 export const useDeltaOverlayStyles = makeStyles()((theme) => ({
   root: {

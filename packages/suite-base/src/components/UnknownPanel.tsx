@@ -5,11 +5,11 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import EmptyState from "@lichtblick/suite-base/components/EmptyState";
-import withPanel from "@lichtblick/suite-base/components/Panel";
-import PanelToolbar from "@lichtblick/suite-base/components/PanelToolbar";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { SaveConfig } from "@lichtblick/suite-base/types/panels";
+import EmptyState from "@digitalis/suite-base/components/EmptyState";
+import withPanel from "@digitalis/suite-base/components/Panel";
+import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { SaveConfig } from "@digitalis/suite-base/types/panels";
 
 // Since the unknown panel never saves its config, the config fields here are used with `overrideConfig`
 // to the connected Panel component (returned from withPanel).

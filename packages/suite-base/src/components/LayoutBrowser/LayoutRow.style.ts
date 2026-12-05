@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-/* eslint-disable @lichtblick/no-restricted-imports, no-restricted-imports */
+/* eslint-disable @digitalis/no-restricted-imports, no-restricted-imports */
 
 // The type-only imports let TypeScript name these packages in the emitted declarations below.
 import type {} from "@emotion/styled";

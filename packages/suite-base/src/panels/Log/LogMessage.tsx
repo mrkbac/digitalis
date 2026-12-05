@@ -18,10 +18,10 @@ import { alpha } from "@mui/material";
 import React from "react";
 import { makeStyles } from "tss-react/mui";
 
-import { usePanelButtonTitle } from "@lichtblick/suite-base/components/PanelButton";
-import useLogStyles from "@lichtblick/suite-base/panels/Log/useLogStyles";
-import { TimeDisplayMethod } from "@lichtblick/suite-base/types/panels";
-import { customTypography } from "@lichtblick/theme";
+import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
+import useLogStyles from "@digitalis/suite-base/panels/Log/useLogStyles";
+import { TimeDisplayMethod } from "@digitalis/suite-base/types/panels";
+import { customTypography } from "@digitalis/theme";
 
 import LevelToString from "./LevelToString";
 import Stamp from "./Stamp";

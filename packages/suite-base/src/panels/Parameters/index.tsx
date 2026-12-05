@@ -38,25 +38,22 @@ import * as _ from "lodash-es";
 import { ReactElement, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import { ParameterValue } from "@lichtblick/suite";
-import EmptyState from "@lichtblick/suite-base/components/EmptyState";
+import { ParameterValue } from "@digitalis/suite";
+import EmptyState from "@digitalis/suite-base/components/EmptyState";
 import {
   MessagePipelineContext,
   useMessagePipeline,
-} from "@lichtblick/suite-base/components/MessagePipeline";
-import { selectPlayerCapabilities } from "@lichtblick/suite-base/components/MessagePipeline/selectors";
-import Panel from "@lichtblick/suite-base/components/Panel";
-import {
-  PanelIconButton,
-  usePanelButtonTitle,
-} from "@lichtblick/suite-base/components/PanelButton";
-import PanelToolbar from "@lichtblick/suite-base/components/PanelToolbar";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
-import { SaveConfig } from "@lichtblick/suite-base/types/panels";
-import { downloadTextFile } from "@lichtblick/suite-base/util/download";
-import { findShortcut } from "@lichtblick/suite-base/util/keyboardShortcuts";
-import { toError } from "@lichtblick/suite-base/util/toError";
+} from "@digitalis/suite-base/components/MessagePipeline";
+import { selectPlayerCapabilities } from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import Panel from "@digitalis/suite-base/components/Panel";
+import { PanelIconButton, usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
+import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import { SaveConfig } from "@digitalis/suite-base/types/panels";
+import { downloadTextFile } from "@digitalis/suite-base/util/download";
+import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 import { ParameterRow } from "./ParameterRow";
 import { PARAMETERS_BUTTONS } from "./buttons";

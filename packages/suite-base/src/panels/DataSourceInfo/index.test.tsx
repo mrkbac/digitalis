@@ -13,24 +13,24 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import {
   MessagePipelineContext,
   useMessagePipeline,
-} from "@lichtblick/suite-base/components/MessagePipeline";
-import MockMessagePipelineProvider from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
-import { IteratorResult } from "@lichtblick/suite-base/players/IterablePlayer/IIterableSource";
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
+} from "@digitalis/suite-base/components/MessagePipeline";
+import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
+import { IteratorResult } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 
 import { RecordingInspector } from "./index";
 
-vi.mock("@lichtblick/suite-base/components/PanelToolbar", () => ({
+vi.mock("@digitalis/suite-base/components/PanelToolbar", () => ({
   __esModule: true,
   default: () => <div />,
 }));
-vi.mock("@lichtblick/suite-base/components/MessagePipeline", async () => ({
-  ...(await vi.importActual("@lichtblick/suite-base/components/MessagePipeline")),
+vi.mock("@digitalis/suite-base/components/MessagePipeline", async () => ({
+  ...(await vi.importActual("@digitalis/suite-base/components/MessagePipeline")),
   useMessagePipeline: vi.fn(),
 }));
 const { useMessagePipeline: actualUseMessagePipeline } = await vi.importActual<
-  typeof import("@lichtblick/suite-base/components/MessagePipeline")
->("@lichtblick/suite-base/components/MessagePipeline");
+  typeof import("@digitalis/suite-base/components/MessagePipeline")
+>("@digitalis/suite-base/components/MessagePipeline");
 const seek = vi.fn();
 const pause = vi.fn();
 

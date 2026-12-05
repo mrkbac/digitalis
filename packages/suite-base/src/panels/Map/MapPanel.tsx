@@ -24,29 +24,29 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { makeStyles } from "tss-react/mui";
 import { useDebounce } from "use-debounce";
 
-import { filterMap, pushAll } from "@lichtblick/den/collection";
-import { useDeepMemo, useLatest } from "@lichtblick/hooks";
-import Logger from "@lichtblick/log";
-import { MessagePath, parseMessagePath } from "@lichtblick/message-path";
-import { MessageEvent, SettingsTreeAction, Topic } from "@lichtblick/suite";
-import { AppSetting } from "@lichtblick/suite-base/AppSetting";
-import { simpleGetMessagePathDataItems } from "@lichtblick/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
-import { OVERLAY_TOOLBAR_BUTTON_SIZE } from "@lichtblick/suite-base/components/OverlayToolbar";
-import { BuiltinPanelExtensionContext } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
-import { EarlierWindows } from "@lichtblick/suite-base/components/PanelExtensionAdapter/EarlierWindows";
+import { filterMap, pushAll } from "@digitalis/den/collection";
+import { useDeepMemo, useLatest } from "@digitalis/hooks";
+import Logger from "@digitalis/log";
+import { MessagePath, parseMessagePath } from "@digitalis/message-path";
+import { MessageEvent, SettingsTreeAction, Topic } from "@digitalis/suite";
+import { AppSetting } from "@digitalis/suite-base/AppSetting";
+import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
+import { OVERLAY_TOOLBAR_BUTTON_SIZE } from "@digitalis/suite-base/components/OverlayToolbar";
+import { BuiltinPanelExtensionContext } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import { EarlierWindows } from "@digitalis/suite-base/components/PanelExtensionAdapter/EarlierWindows";
 import {
   LiveHistoryRead,
   takeLive,
-} from "@lichtblick/suite-base/components/PanelExtensionAdapter/LiveHistoryRead";
-import { PANEL_FLOATING_TOOLBAR_HEIGHT } from "@lichtblick/suite-base/components/PanelToolbar/constants";
-import { addTopicsDrop } from "@lichtblick/suite-base/panels/shared/pathDrop";
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
-import { turboColorString } from "@lichtblick/suite-base/util/colorUtils";
-import { formatTime } from "@lichtblick/suite-base/util/formatTime";
-import { darkColor, lineColors } from "@lichtblick/suite-base/util/plotColors";
-import { upperBound } from "@lichtblick/suite-base/util/sortedSearch";
-import { formatTimeRaw, isAbsoluteTime } from "@lichtblick/suite-base/util/time";
-import { toError } from "@lichtblick/suite-base/util/toError";
+} from "@digitalis/suite-base/components/PanelExtensionAdapter/LiveHistoryRead";
+import { PANEL_FLOATING_TOOLBAR_HEIGHT } from "@digitalis/suite-base/components/PanelToolbar/constants";
+import { addTopicsDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import { turboColorString } from "@digitalis/suite-base/util/colorUtils";
+import { formatTime } from "@digitalis/suite-base/util/formatTime";
+import { darkColor, lineColors } from "@digitalis/suite-base/util/plotColors";
+import { upperBound } from "@digitalis/suite-base/util/sortedSearch";
+import { formatTimeRaw, isAbsoluteTime } from "@digitalis/suite-base/util/time";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 import { AutoHideAttributionControl } from "./AutoHideAttributionControl";
 import { MapToolbar } from "./MapToolbar";

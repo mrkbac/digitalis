@@ -2,16 +2,16 @@
 
 import type * as Foxglove from "@foxglove/extension";
 
-import FakePlayer from "@lichtblick/suite-base/components/MessagePipeline/FakePlayer";
+import FakePlayer from "@digitalis/suite-base/components/MessagePipeline/FakePlayer";
 import {
   MessageBlock,
   MessageEvent,
   PlayerState,
   PlayerStateActiveData,
   SubscribePayload,
-} from "@lichtblick/suite-base/players/types";
-import { buildContributionPoints } from "@lichtblick/suite-base/providers/helpers/buildContributionPoints";
-import ExtensionBuilder from "@lichtblick/suite-base/testing/builders/ExtensionBuilder";
+} from "@digitalis/suite-base/players/types";
+import { buildContributionPoints } from "@digitalis/suite-base/providers/helpers/buildContributionPoints";
+import ExtensionBuilder from "@digitalis/suite-base/testing/builders/ExtensionBuilder";
 
 import UserScriptPlayer from ".";
 import { schemaDescriptionToDatatypes } from "./topicConverters";

@@ -6,20 +6,20 @@
 import { renderHook } from "@testing-library/react";
 import type { Mock } from "vitest";
 
-import { Time } from "@lichtblick/suite";
-import { useWorkspaceStore } from "@lichtblick/suite-base/context/Workspace/WorkspaceContext";
-import RosTimeBuilder from "@lichtblick/suite-base/testing/builders/RosTimeBuilder";
-import MockBroadcastChannel from "@lichtblick/suite-base/util/broadcast/MockBroadcastChannel";
-import { BroadcastMessageEvent } from "@lichtblick/suite-base/util/broadcast/types";
-import useBroadcast from "@lichtblick/suite-base/util/broadcast/useBroadcast";
+import { Time } from "@digitalis/suite";
+import { useWorkspaceStore } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
+import RosTimeBuilder from "@digitalis/suite-base/testing/builders/RosTimeBuilder";
+import MockBroadcastChannel from "@digitalis/suite-base/util/broadcast/MockBroadcastChannel";
+import { BroadcastMessageEvent } from "@digitalis/suite-base/util/broadcast/types";
+import useBroadcast from "@digitalis/suite-base/util/broadcast/useBroadcast";
 
 import BroadcastManager from "./BroadcastManager";
 
-vi.mock("@lichtblick/suite-base/context/Workspace/WorkspaceContext", () => ({
+vi.mock("@digitalis/suite-base/context/Workspace/WorkspaceContext", () => ({
   useWorkspaceStore: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/hooks", () => ({
+vi.mock("@digitalis/suite-base/hooks", () => ({
   useAppConfigurationValue: vi.fn(),
 }));
 

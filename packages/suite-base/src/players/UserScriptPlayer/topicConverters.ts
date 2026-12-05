@@ -4,10 +4,10 @@ import type * as Foxglove from "@foxglove/extension";
 import type { MessageDefinitionField } from "@foxglove/message-definition";
 import * as _ from "lodash-es";
 
-import { Immutable } from "@lichtblick/suite";
-import { MessageEvent } from "@lichtblick/suite-base/players/types";
-import { Namespace } from "@lichtblick/suite-base/types";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
+import { Immutable } from "@digitalis/suite";
+import { MessageEvent } from "@digitalis/suite-base/players/types";
+import { Namespace } from "@digitalis/suite-base/types";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 
 import { ProcessMessages, ScriptRegistration } from "./types";
 

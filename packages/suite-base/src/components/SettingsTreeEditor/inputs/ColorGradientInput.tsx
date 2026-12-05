@@ -8,8 +8,8 @@
 import { Popover, TextField, useTheme } from "@mui/material";
 import { useCallback, useState } from "react";
 
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { parseColor } from "@lichtblick/suite-base/util/parseColor";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { parseColor } from "@digitalis/suite-base/util/parseColor";
 
 import { ColorPickerControl, useColorPickerControl } from "./ColorPickerControl";
 import { ColorSwatch } from "./ColorSwatch";

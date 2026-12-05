@@ -6,7 +6,7 @@
  * @vitest-environment-options {"url": "https://viewer.example/"}
  */
 
-import { PlayerState } from "@lichtblick/suite-base/players/types";
+import { PlayerState } from "@digitalis/suite-base/players/types";
 
 import FoxgloveWebSocketPlayer from "./index";
 

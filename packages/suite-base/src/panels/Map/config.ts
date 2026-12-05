@@ -7,17 +7,17 @@
 
 import { produce } from "immer";
 
-import { parseMessagePath } from "@lichtblick/message-path";
-import { SettingsTreeAction, Topic } from "@lichtblick/suite";
-import { topicSelectField } from "@lichtblick/suite-base/components/SettingsTreeEditor/types";
-import { PLOTABLE_ROS_TYPES } from "@lichtblick/suite-base/panels/shared/constants";
+import { parseMessagePath } from "@digitalis/message-path";
+import { SettingsTreeAction, Topic } from "@digitalis/suite";
+import { topicSelectField } from "@digitalis/suite-base/components/SettingsTreeEditor/types";
+import { PLOTABLE_ROS_TYPES } from "@digitalis/suite-base/panels/shared/constants";
 import type {
   DocumentedFields,
   DocumentedNode,
   DocumentedNodes,
-} from "@lichtblick/suite-base/panels/shared/documentedSettings";
-import { showHideAllValue, topicListNode } from "@lichtblick/suite-base/panels/shared/topicList";
-import { lineColors } from "@lichtblick/suite-base/util/plotColors";
+} from "@digitalis/suite-base/panels/shared/documentedSettings";
+import { showHideAllValue, topicListNode } from "@digitalis/suite-base/panels/shared/topicList";
+import { lineColors } from "@digitalis/suite-base/util/plotColors";
 
 import type { Units } from "./geo";
 import {

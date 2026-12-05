@@ -20,9 +20,9 @@ import * as _ from "lodash-es";
 import { useState, useCallback, useRef, useLayoutEffect, useEffect } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { toError } from "@lichtblick/suite-base/util/toError";
-import { customTypography } from "@lichtblick/theme";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { toError } from "@digitalis/suite-base/util/toError";
+import { customTypography } from "@digitalis/theme";
 
 const useStyles = makeStyles()((theme) => ({
   editor: {

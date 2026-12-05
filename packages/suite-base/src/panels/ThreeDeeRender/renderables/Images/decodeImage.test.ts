@@ -9,9 +9,9 @@ import {
   H265NaluType,
   H265SliceType,
   VideoPlayer,
-} from "@lichtblick/den/video";
-import H265FrameBuilder from "@lichtblick/suite-base/testing/builders/H265FrameBuilder";
-import RosTimeBuilder from "@lichtblick/suite-base/testing/builders/RosTimeBuilder";
+} from "@digitalis/den/video";
+import H265FrameBuilder from "@digitalis/suite-base/testing/builders/H265FrameBuilder";
+import RosTimeBuilder from "@digitalis/suite-base/testing/builders/RosTimeBuilder";
 
 import { CompressedImageTypes, CompressedVideo } from "./ImageTypes";
 import {

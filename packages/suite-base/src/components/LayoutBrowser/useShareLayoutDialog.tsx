@@ -11,8 +11,8 @@ import {
 } from "@mui/material";
 import { useCallback, useRef, useState } from "react";
 
-import { Schemas, cleanText } from "@lichtblick/suite-base/api/organization/client";
-import Stack from "@lichtblick/suite-base/components/Stack";
+import { Schemas, cleanText } from "@digitalis/suite-base/api/organization/client";
+import Stack from "@digitalis/suite-base/components/Stack";
 
 const MAX_NAME_LENGTH = 200;
 

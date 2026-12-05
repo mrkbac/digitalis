@@ -6,8 +6,8 @@ import { ReactElement, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { downloadFiles } from "@lichtblick/suite-base/util/download";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { downloadFiles } from "@digitalis/suite-base/util/download";
 
 const useStyles = makeStyles()((theme) => ({
   video: {
@@ -25,7 +25,7 @@ export function Clip({ video }: { video: Blob }): ReactElement {
   const { t } = useTranslation("agentChat");
   const [url, setUrl] = useState<string>();
   useEffect(() => {
-    // oxlint-disable-next-line @lichtblick/no-object-url -- revoked by this effect's cleanup
+    // oxlint-disable-next-line @digitalis/no-object-url -- revoked by this effect's cleanup
     const objectUrl = URL.createObjectURL(video);
     setUrl(objectUrl);
     return () => {

@@ -1,12 +1,13 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder, defaults } from "@lichtblick/test-builders";
+
 import {
   DIAGNOSTIC_SEVERITY,
   SOURCES,
-} from "@lichtblick/suite-base/players/UserScriptPlayer/constants";
-import { Diagnostic, UserScriptLog } from "@lichtblick/suite-base/players/UserScriptPlayer/types";
-import { BasicBuilder, defaults } from "@lichtblick/test-builders";
+} from "@digitalis/suite-base/players/UserScriptPlayer/constants";
+import { Diagnostic, UserScriptLog } from "@digitalis/suite-base/players/UserScriptPlayer/types";
 
 class UserScriptBuilder {
   public static diagnostic(props: Partial<Diagnostic> = {}): Diagnostic {

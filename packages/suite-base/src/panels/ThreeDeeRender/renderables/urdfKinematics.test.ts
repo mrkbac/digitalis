@@ -3,7 +3,7 @@
 
 import * as THREE from "three";
 
-import type { UrdfJoint } from "@lichtblick/den/urdf";
+import type { UrdfJoint } from "@digitalis/den/urdf";
 
 import { forwardKinematics } from "./urdfKinematics";
 

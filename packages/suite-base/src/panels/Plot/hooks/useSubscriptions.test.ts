@@ -3,35 +3,35 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { renderHook } from "@testing-library/react";
 import type { Mock } from "vitest";
 
-import { parseMessagePath } from "@lichtblick/message-path";
-import { fillInGlobalVariablesInPath } from "@lichtblick/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
-import { useMessagePipeline } from "@lichtblick/suite-base/components/MessagePipeline";
-import useGlobalVariables from "@lichtblick/suite-base/hooks/useGlobalVariables";
+import { parseMessagePath } from "@digitalis/message-path";
+import { fillInGlobalVariablesInPath } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
+import useGlobalVariables from "@digitalis/suite-base/hooks/useGlobalVariables";
 import {
   PlotConfig,
   PlotXAxisVal,
   isReferenceLinePlotPathType,
-} from "@lichtblick/suite-base/panels/Plot/utils/config";
-import GlobalVariableBuilder from "@lichtblick/suite-base/testing/builders/GlobalVariableBuilder";
-import PlotBuilder from "@lichtblick/suite-base/testing/builders/PlotBuilder";
-import { BasicBuilder } from "@lichtblick/test-builders";
+} from "@digitalis/suite-base/panels/Plot/utils/config";
+import GlobalVariableBuilder from "@digitalis/suite-base/testing/builders/GlobalVariableBuilder";
+import PlotBuilder from "@digitalis/suite-base/testing/builders/PlotBuilder";
 
 import useSubscriptions from "./useSubscriptions";
 import { pathToSubscribePayload } from "../utils/subscription";
 
-vi.mock("@lichtblick/suite-base/components/MessagePipeline", () => ({
+vi.mock("@digitalis/suite-base/components/MessagePipeline", () => ({
   useMessagePipeline: vi.fn(),
 }));
 
-vi.mock("@lichtblick/message-path", () => ({
+vi.mock("@digitalis/message-path", () => ({
   parseMessagePath: vi.fn(),
 }));
 
 vi.mock(
-  "@lichtblick/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems",
+  "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems",
   () => ({
     fillInGlobalVariablesInPath: vi.fn(),
   }),
@@ -45,7 +45,7 @@ vi.mock("../utils/subscription", () => ({
   pathToSubscribePayload: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/hooks/useGlobalVariables", () => ({
+vi.mock("@digitalis/suite-base/hooks/useGlobalVariables", () => ({
   __esModule: true,
   default: vi.fn(),
 }));

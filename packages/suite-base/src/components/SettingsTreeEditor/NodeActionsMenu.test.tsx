@@ -4,9 +4,9 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { SettingsTreeNodeActionItem } from "@lichtblick/suite";
-import { NodeActionsMenuProps } from "@lichtblick/suite-base/components/SettingsTreeEditor/types";
-import SettingsTreeNodeBuilder from "@lichtblick/suite-base/testing/builders/SettingsTreeNodeBuilder";
+import { SettingsTreeNodeActionItem } from "@digitalis/suite";
+import { NodeActionsMenuProps } from "@digitalis/suite-base/components/SettingsTreeEditor/types";
+import SettingsTreeNodeBuilder from "@digitalis/suite-base/testing/builders/SettingsTreeNodeBuilder";
 
 import { NodeActionsMenu } from "./NodeActionsMenu";
 

@@ -7,13 +7,13 @@
 
 import { compare } from "@foxglove/rostime";
 
-import { Immutable, Time } from "@lichtblick/suite";
+import { Immutable, Time } from "@digitalis/suite";
 import {
   MAX_POINTS,
   downsamplePathColumns,
   downsampleScatter,
-} from "@lichtblick/suite-base/components/TimeBasedChart/downsample";
-import { Bounds1D } from "@lichtblick/suite-base/components/TimeBasedChart/types";
+} from "@digitalis/suite-base/components/TimeBasedChart/downsample";
+import { Bounds1D } from "@digitalis/suite-base/components/TimeBasedChart/types";
 
 import {
   CsvDataset,

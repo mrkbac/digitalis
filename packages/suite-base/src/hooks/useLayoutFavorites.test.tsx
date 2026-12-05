@@ -6,8 +6,8 @@
 import { act, renderHook } from "@testing-library/react";
 import { PropsWithChildren } from "react";
 
-import LayoutManagerContext from "@lichtblick/suite-base/context/LayoutManagerContext";
-import MockLayoutManager from "@lichtblick/suite-base/services/LayoutManager/MockLayoutManager";
+import LayoutManagerContext from "@digitalis/suite-base/context/LayoutManagerContext";
+import MockLayoutManager from "@digitalis/suite-base/services/LayoutManager/MockLayoutManager";
 
 import { useLayoutFavorites } from "./useLayoutFavorites";
 

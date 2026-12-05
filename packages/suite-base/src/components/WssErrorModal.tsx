@@ -11,12 +11,12 @@ import { lazy, Suspense, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import { Immutable } from "@lichtblick/suite";
-import { PlayerAlert } from "@lichtblick/suite-base/players/types";
+import { Immutable } from "@digitalis/suite";
+import { PlayerAlert } from "@digitalis/suite-base/players/types";
 
 // Loaded on demand: it's only needed after the browser blocked a ws:// connection
 const WsMixedContentHelp = lazy(
-  async () => await import("@lichtblick/suite-base/components/WsMixedContentHelp"),
+  async () => await import("@digitalis/suite-base/components/WsMixedContentHelp"),
 );
 
 const useStyles = makeStyles()({

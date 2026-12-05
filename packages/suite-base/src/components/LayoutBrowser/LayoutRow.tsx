@@ -30,13 +30,13 @@ import React, {
   useState,
 } from "react";
 
-import { useMountedState } from "@lichtblick/hooks";
-import { useLayoutManager } from "@lichtblick/suite-base/context/LayoutManagerContext";
-import useCallbackWithToast from "@lichtblick/suite-base/hooks/useCallbackWithToast";
-import { useConfirm } from "@lichtblick/suite-base/hooks/useConfirm";
-import { useLayoutFavorites } from "@lichtblick/suite-base/hooks/useLayoutFavorites";
-import { layoutIsFavorite } from "@lichtblick/suite-base/services/ILayoutManager";
-import { Layout, layoutIsShared } from "@lichtblick/suite-base/services/ILayoutStorage";
+import { useMountedState } from "@digitalis/hooks";
+import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
+import useCallbackWithToast from "@digitalis/suite-base/hooks/useCallbackWithToast";
+import { useConfirm } from "@digitalis/suite-base/hooks/useConfirm";
+import { useLayoutFavorites } from "@digitalis/suite-base/hooks/useLayoutFavorites";
+import { layoutIsFavorite } from "@digitalis/suite-base/services/ILayoutManager";
+import { Layout, layoutIsShared } from "@digitalis/suite-base/services/ILayoutStorage";
 
 import { StyledListItem, StyledMenuItem } from "./LayoutRow.style";
 import { ADD_TO_FAVORITES_LABEL, OFFLINE_LABEL, REMOVE_FROM_FAVORITES_LABEL } from "./constants";

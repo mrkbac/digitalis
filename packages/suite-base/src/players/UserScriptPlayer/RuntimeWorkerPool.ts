@@ -3,7 +3,7 @@
 
 import * as Comlink from "@foxglove/comlink";
 
-import Log from "@lichtblick/log";
+import Log from "@digitalis/log";
 
 import type { RuntimeWorkerApi } from "./runtimeWorker";
 

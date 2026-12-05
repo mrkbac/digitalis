@@ -5,14 +5,14 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
-import type { RendererConfig } from "@lichtblick/suite-base/panels/ThreeDeeRender/IRenderer";
+import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
+import type { RendererConfig } from "@digitalis/suite-base/panels/ThreeDeeRender/IRenderer";
 import {
   DEFAULT_CAMERA_STATE,
   DEFAULT_PUBLISH_SETTINGS,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/defaults";
-import { getPanelIdForType, getPanelTypeFromId } from "@lichtblick/suite-base/util/layout";
-import { getPanelIds } from "@lichtblick/suite-base/util/layoutTree";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/defaults";
+import { getPanelIdForType, getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
+import { getPanelIds } from "@digitalis/suite-base/util/layoutTree";
 
 import { replacePanel } from "./replacePanel";
 

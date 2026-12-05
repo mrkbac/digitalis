@@ -3,14 +3,14 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { Immutable, MessageEvent } from "@lichtblick/suite";
-import { PreparedVideoFrameStatus } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/Images/types";
+import { Immutable, MessageEvent } from "@digitalis/suite";
+import { PreparedVideoFrameStatus } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/types";
 
 import { GridRenderer, MAX_QUEUED_VIDEO_FRAMES } from "./GridRenderer";
 import { makeTile } from "./types";
 
 const decoded: number[] = [];
-vi.mock("@lichtblick/den/video", async (importOriginal) => ({
+vi.mock("@digitalis/den/video", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   VideoPlayer: class {
     #initialized = false;
@@ -33,7 +33,7 @@ vi.mock("@lichtblick/den/video", async (importOriginal) => ({
   },
 }));
 vi.mock(
-  "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/Images/decodeImage",
+  "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/decodeImage",
   async (importOriginal) => ({
     ...(await importOriginal<object>()),
     prepareVideoFrame: ({ data }: { data: Uint8Array }) => ({

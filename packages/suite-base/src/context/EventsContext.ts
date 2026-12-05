@@ -10,8 +10,8 @@ import { createContext } from "react";
 import { StoreApi } from "zustand";
 import { useStoreWithEqualityFn } from "zustand/traditional";
 
-import { AsyncState, useGuaranteedContext } from "@lichtblick/hooks";
-import { Immutable } from "@lichtblick/suite";
+import { AsyncState, useGuaranteedContext } from "@digitalis/hooks";
+import { Immutable } from "@digitalis/suite";
 
 /**
  * DataSourceEvent representings a single event within a data source.
@@ -61,7 +61,7 @@ export type EventsStore = Immutable<{
   setEvents: (events: AsyncState<TimelinePositionedEvent[]>) => void;
 
   /** Set the flag indicating support for events. */
-  // eslint-disable-next-line @lichtblick/no-boolean-parameters
+  // eslint-disable-next-line @digitalis/no-boolean-parameters
   setEventsSupported: (supported: boolean) => void;
 
   /** Update the current filter expression. */

@@ -3,14 +3,14 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { useLatest } from "@lichtblick/hooks";
-import { parseMessagePath } from "@lichtblick/message-path";
-import { PathSampleColumns } from "@lichtblick/suite-base/components/MessagePathSyntax/PathSampleColumns";
-import { useCachedGetMessagePathDataItems } from "@lichtblick/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
-import { useSubscribeMessageRange } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
-import { EarlierWindows } from "@lichtblick/suite-base/components/PanelExtensionAdapter/EarlierWindows";
-import useGlobalVariables from "@lichtblick/suite-base/hooks/useGlobalVariables";
-import { MAX_SAMPLES_PER_PATH } from "@lichtblick/suite-base/panels/StateTransitions/constants";
+import { useLatest } from "@digitalis/hooks";
+import { parseMessagePath } from "@digitalis/message-path";
+import { PathSampleColumns } from "@digitalis/suite-base/components/MessagePathSyntax/PathSampleColumns";
+import { useCachedGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
+import { useSubscribeMessageRange } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import { EarlierWindows } from "@digitalis/suite-base/components/PanelExtensionAdapter/EarlierWindows";
+import useGlobalVariables from "@digitalis/suite-base/hooks/useGlobalVariables";
+import { MAX_SAMPLES_PER_PATH } from "@digitalis/suite-base/panels/StateTransitions/constants";
 
 /** Decoded samples of each path over the whole recording, oldest first. */
 export type PathSamplesByPath = Readonly<Record<string, PathSampleColumns>>;

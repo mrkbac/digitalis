@@ -9,10 +9,10 @@ import { useEffect } from "react";
 import { screen, userEvent } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
 
-import MockMessagePipelineProvider from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
-import { useEvents } from "@lichtblick/suite-base/context/EventsContext";
-import EventsProvider from "@lichtblick/suite-base/providers/EventsProvider";
-import { makeMockEvents } from "@lichtblick/suite-base/test/mocks/makeMockEvents";
+import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
+import { useEvents } from "@digitalis/suite-base/context/EventsContext";
+import EventsProvider from "@digitalis/suite-base/providers/EventsProvider";
+import { makeMockEvents } from "@digitalis/suite-base/test/mocks/makeMockEvents";
 
 import { EventsList } from "./EventsList";
 

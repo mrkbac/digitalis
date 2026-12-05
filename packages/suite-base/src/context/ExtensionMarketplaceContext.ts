@@ -7,7 +7,7 @@
 
 import { createContext, useContext } from "react";
 
-import { ExtensionInfo } from "@lichtblick/suite-base/types/Extensions";
+import { ExtensionInfo } from "@digitalis/suite-base/types/Extensions";
 
 export type ExtensionMarketplaceDetail = ExtensionInfo & {
   sha256sum?: string;

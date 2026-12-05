@@ -4,22 +4,22 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import "@testing-library/jest-dom/vitest";
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { FzfResultItem } from "fzf";
 import type { Mock } from "vitest";
 
-import { Topic } from "@lichtblick/suite-base/players/types";
-import { BasicBuilder } from "@lichtblick/test-builders";
+import { Topic } from "@digitalis/suite-base/players/types";
 
 import { TopicRow } from "./TopicRow";
 import { useTopicMessageNavigation } from "./useTopicMessageNavigation";
 
 const mockUseMessagePipeline = vi.fn();
-vi.mock("@lichtblick/suite-base/components/MessagePipeline", () => ({
+vi.mock("@digitalis/suite-base/components/MessagePipeline", () => ({
   useMessagePipeline: (selector: unknown) => mockUseMessagePipeline(selector),
 }));
 
-vi.mock("@lichtblick/suite-base/services/messagePathDragging", () => ({
+vi.mock("@digitalis/suite-base/services/messagePathDragging", () => ({
   useMessagePathDrag: vi.fn().mockReturnValue({
     connectDragSource: vi.fn(),
     connectDragPreview: vi.fn(),

@@ -16,13 +16,13 @@
 
 import { Fragment } from "react";
 
-import MaybeCollapsedValue from "@lichtblick/suite-base/panels/RawMessagesCommon/MaybeCollapsedValue";
-import { diffArrow } from "@lichtblick/suite-base/panels/RawMessagesCommon/constants";
-import { useStylesDiffSpan } from "@lichtblick/suite-base/panels/RawMessagesCommon/index.style";
+import MaybeCollapsedValue from "@digitalis/suite-base/panels/RawMessagesCommon/MaybeCollapsedValue";
+import { diffArrow } from "@digitalis/suite-base/panels/RawMessagesCommon/constants";
+import { useStylesDiffSpan } from "@digitalis/suite-base/panels/RawMessagesCommon/index.style";
 import {
   diffLabels,
   PropsHighlightedValue,
-} from "@lichtblick/suite-base/panels/RawMessagesCommon/types";
+} from "@digitalis/suite-base/panels/RawMessagesCommon/types";
 
 /** Splits a number at its decimal point so stacked numbers line up on it; undefined otherwise. */
 function splitAtDecimal(text: string): [string, string] | undefined {

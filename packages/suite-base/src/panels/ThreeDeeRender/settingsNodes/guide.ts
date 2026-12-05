@@ -6,12 +6,12 @@
 
 import { t } from "i18next";
 
-import type { Topic } from "@lichtblick/suite";
+import type { Topic } from "@digitalis/suite";
 import type {
   DocumentedFields,
   DocumentedNode,
   DocumentedNodes,
-} from "@lichtblick/suite-base/panels/shared/documentedSettings";
+} from "@digitalis/suite-base/panels/shared/documentedSettings";
 
 import {
   customLayersRootNode,

@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import * as Comlink from "@foxglove/comlink";
-
-import { WorkerIterableSourceWorker } from "@lichtblick/suite-base/players/IterablePlayer/WorkerIterableSourceWorker";
 import { BasicBuilder } from "@lichtblick/test-builders";
+
+import { WorkerIterableSourceWorker } from "@digitalis/suite-base/players/IterablePlayer/WorkerIterableSourceWorker";
 
 import { RosDb3IterableSource } from "./RosDb3IterableSource";
 import { initialize } from "./RosDb3IterableSourceWorker.worker";
@@ -18,7 +18,7 @@ vi.mock("@foxglove/comlink", () => ({
 }));
 
 vi.mock("./RosDb3IterableSource");
-vi.mock("@lichtblick/suite-base/players/IterablePlayer/WorkerIterableSourceWorker");
+vi.mock("@digitalis/suite-base/players/IterablePlayer/WorkerIterableSourceWorker");
 
 describe("initialize", () => {
   beforeEach(() => {

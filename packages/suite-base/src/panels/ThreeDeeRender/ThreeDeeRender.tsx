@@ -21,8 +21,8 @@ import { useTranslation } from "react-i18next";
 import { DeepPartial } from "ts-essentials";
 import { useDebouncedCallback } from "use-debounce";
 
-import { useLatest } from "@lichtblick/hooks";
-import Logger from "@lichtblick/log";
+import { useLatest } from "@digitalis/hooks";
+import Logger from "@digitalis/log";
 import {
   Immutable,
   LayoutActions,
@@ -34,19 +34,19 @@ import {
   Subscription,
   Topic,
   VariableValue,
-} from "@lichtblick/suite";
-import { AppSetting } from "@lichtblick/suite-base/AppSetting";
-import { EarlierWindows } from "@lichtblick/suite-base/components/PanelExtensionAdapter/EarlierWindows";
-import { TopicSettingsUpdater } from "@lichtblick/suite-base/components/PanelExtensionAdapter/types";
+} from "@digitalis/suite";
+import { AppSetting } from "@digitalis/suite-base/AppSetting";
+import { EarlierWindows } from "@digitalis/suite-base/components/PanelExtensionAdapter/EarlierWindows";
+import { TopicSettingsUpdater } from "@digitalis/suite-base/components/PanelExtensionAdapter/types";
 import {
   DEFAULT_FOLLOW_MODE,
   PANEL_STYLE,
   isTransformPreloadEnabled,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/constants";
-import { SELECTED_ID_VARIABLE } from "@lichtblick/suite-base/panels/ThreeDeeRender/settings";
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
-import { findShortcut } from "@lichtblick/suite-base/util/keyboardShortcuts";
-import { localResourceFolders } from "@lichtblick/suite-base/util/localResourceFolders";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/constants";
+import { SELECTED_ID_VARIABLE } from "@digitalis/suite-base/panels/ThreeDeeRender/settings";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
+import { localResourceFolders } from "@digitalis/suite-base/util/localResourceFolders";
 
 import type { ImageModeConfig, RendererConfig, RendererSubscription } from "./IRenderer";
 import { reportPersistentErrors, type Path } from "./LayerErrors";
@@ -243,7 +243,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
     }
     let disposed = false;
     let instance: SharedMap | undefined;
-    void Promise.all([import("@lichtblick/suite-base/panels/Map/maplibre"), import("./SharedMap")])
+    void Promise.all([import("@digitalis/suite-base/panels/Map/maplibre"), import("./SharedMap")])
       .then(([{ Map, transformRequest }, { SharedMap }]) => {
         if (disposed) {
           return;

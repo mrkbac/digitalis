@@ -19,16 +19,16 @@ import { Badge, Button, Divider, Paper, Tab, Tabs, badgeClasses, tabClasses } fr
 import { ReactElement, useState } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import Stack from "@lichtblick/suite-base/components/Stack";
+import Stack from "@digitalis/suite-base/components/Stack";
 import {
   UserScriptStore,
   useUserScriptState,
-} from "@lichtblick/suite-base/context/UserScriptStateContext";
-import DiagnosticsSection from "@lichtblick/suite-base/panels/UserScriptEditor/BottomBar/DiagnosticsSection";
-import LogsSection from "@lichtblick/suite-base/panels/UserScriptEditor/BottomBar/LogsSection";
-import { USER_SCRIPTS_SHORTCUTS } from "@lichtblick/suite-base/panels/UserScriptEditor/shortcuts";
-import { Diagnostic, UserScriptLog } from "@lichtblick/suite-base/players/UserScriptPlayer/types";
-import { shortcutLabel } from "@lichtblick/suite-base/util/keyboardShortcuts";
+} from "@digitalis/suite-base/context/UserScriptStateContext";
+import DiagnosticsSection from "@digitalis/suite-base/panels/UserScriptEditor/BottomBar/DiagnosticsSection";
+import LogsSection from "@digitalis/suite-base/panels/UserScriptEditor/BottomBar/LogsSection";
+import { USER_SCRIPTS_SHORTCUTS } from "@digitalis/suite-base/panels/UserScriptEditor/shortcuts";
+import { Diagnostic, UserScriptLog } from "@digitalis/suite-base/players/UserScriptPlayer/types";
+import { shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
 
 type Props = {
   diagnostics: readonly Diagnostic[];

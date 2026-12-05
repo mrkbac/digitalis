@@ -29,27 +29,27 @@ import {
   useSyncExternalStore,
 } from "react";
 
-import { promiseTimeout } from "@lichtblick/den/async";
-import { useLatest, useMountedState } from "@lichtblick/hooks";
-import Logger from "@lichtblick/log";
-import { Immutable } from "@lichtblick/suite";
+import { promiseTimeout } from "@digitalis/den/async";
+import { useLatest, useMountedState } from "@digitalis/hooks";
+import Logger from "@digitalis/log";
+import { Immutable } from "@digitalis/suite";
 import {
   HANDLE_TIMEOUT_MS,
   relinkFileHandle,
-} from "@lichtblick/suite-base/components/Catalog/indexFolder";
-import { CompareProvider } from "@lichtblick/suite-base/components/Compare/CompareContext";
-import { MessagePipelineProvider } from "@lichtblick/suite-base/components/MessagePipeline";
+} from "@digitalis/suite-base/components/Catalog/indexFolder";
+import { CompareProvider } from "@digitalis/suite-base/components/Compare/CompareContext";
+import { MessagePipelineProvider } from "@digitalis/suite-base/components/MessagePipeline";
 import {
   LayoutID,
   LayoutState,
   useCurrentLayoutActions,
   useCurrentLayoutSelector,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext";
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
 import {
   ExtensionCatalog,
   ExtensionCatalogContext,
-} from "@lichtblick/suite-base/context/ExtensionCatalogContext";
-import { useLayoutManager } from "@lichtblick/suite-base/context/LayoutManagerContext";
+} from "@digitalis/suite-base/context/ExtensionCatalogContext";
+import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
 import PlayerSelectionContext, {
   DataSourceArgs,
   DataSourceFactoryInitializeArgs,
@@ -57,38 +57,36 @@ import PlayerSelectionContext, {
   PlayerSelection,
   RecentSource,
   RemoteFileSelection,
-} from "@lichtblick/suite-base/context/PlayerSelectionContext";
+} from "@digitalis/suite-base/context/PlayerSelectionContext";
 import {
   UserScriptStore,
   useUserScriptState,
-} from "@lichtblick/suite-base/context/UserScriptStateContext";
-import { createWasmDataLoaderSource } from "@lichtblick/suite-base/dataSources/WasmDataLoaderDataSourceFactory";
-import { GlobalVariables } from "@lichtblick/suite-base/hooks/useGlobalVariables";
-import useIndexedDbRecents, {
-  RecentRecord,
-} from "@lichtblick/suite-base/hooks/useIndexedDbRecents";
+} from "@digitalis/suite-base/context/UserScriptStateContext";
+import { createWasmDataLoaderSource } from "@digitalis/suite-base/dataSources/WasmDataLoaderDataSourceFactory";
+import { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
+import useIndexedDbRecents, { RecentRecord } from "@digitalis/suite-base/hooks/useIndexedDbRecents";
 import {
   TopicAliasFunctions,
   TopicAliasingPlayer,
-} from "@lichtblick/suite-base/players/TopicAliasingPlayer/TopicAliasingPlayer";
-import UserScriptPlayer from "@lichtblick/suite-base/players/UserScriptPlayer";
-import { Player } from "@lichtblick/suite-base/players/types";
-import { UserScripts } from "@lichtblick/suite-base/types/panels";
-import { updateAppURLState } from "@lichtblick/suite-base/util/appURLState";
+} from "@digitalis/suite-base/players/TopicAliasingPlayer/TopicAliasingPlayer";
+import UserScriptPlayer from "@digitalis/suite-base/players/UserScriptPlayer";
+import { Player } from "@digitalis/suite-base/players/types";
+import { UserScripts } from "@digitalis/suite-base/types/panels";
+import { updateAppURLState } from "@digitalis/suite-base/util/appURLState";
 import {
   Recording,
   recordingName,
   rememberHandle,
   remoteCompareNames,
-} from "@lichtblick/suite-base/util/compareSides";
+} from "@digitalis/suite-base/util/compareSides";
 import {
   connectionRecentArgs,
   recentArgs,
   recentFileTitle,
   urlsOf,
-} from "@lichtblick/suite-base/util/recentSources";
-import { takeSourcePick } from "@lichtblick/suite-base/util/sourcePick";
-import { toError } from "@lichtblick/suite-base/util/toError";
+} from "@digitalis/suite-base/util/recentSources";
+import { takeSourcePick } from "@digitalis/suite-base/util/sourcePick";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 import { useTrustedUserScripts } from "./useTrustedUserScripts";
 

@@ -5,10 +5,10 @@ import { InputBase, Switch, Tooltip } from "@mui/material";
 import { ReactElement, useState } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import { ParameterValue } from "@lichtblick/suite";
-import { PanelIconButton } from "@lichtblick/suite-base/components/PanelButton";
-import { findShortcut } from "@lichtblick/suite-base/util/keyboardShortcuts";
-import { customTypography } from "@lichtblick/theme";
+import { ParameterValue } from "@digitalis/suite";
+import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
+import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
+import { customTypography } from "@digitalis/theme";
 
 import { PARAMETERS_BUTTONS } from "./buttons";
 import { PARAMETERS_SHORTCUT } from "./shortcuts";

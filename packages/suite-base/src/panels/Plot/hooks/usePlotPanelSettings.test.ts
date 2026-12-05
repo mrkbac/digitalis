@@ -2,24 +2,24 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { act, renderHook } from "@testing-library/react";
 import type { Mock } from "vitest";
 
-import { SettingsTreeAction, SettingsTreeActionReorder } from "@lichtblick/suite";
-import { DEFAULT_PLOT_PATH } from "@lichtblick/suite-base/panels/Plot/constants";
+import { SettingsTreeAction, SettingsTreeActionReorder } from "@digitalis/suite";
+import { DEFAULT_PLOT_PATH } from "@digitalis/suite-base/panels/Plot/constants";
 import usePlotPanelSettings, {
   handleAddReferenceLineAction,
   handleAddSeriesAction,
   handleDeleteSeriesAction,
   handleUpdateAction,
-} from "@lichtblick/suite-base/panels/Plot/hooks/usePlotPanelSettings";
-import { HandleUpdateAction } from "@lichtblick/suite-base/panels/Plot/types";
-import { usePanelSettingsTreeUpdate } from "@lichtblick/suite-base/providers/PanelStateContextProvider";
-import PlotBuilder from "@lichtblick/suite-base/testing/builders/PlotBuilder";
-import { lineColors } from "@lichtblick/suite-base/util/plotColors";
-import { BasicBuilder } from "@lichtblick/test-builders";
+} from "@digitalis/suite-base/panels/Plot/hooks/usePlotPanelSettings";
+import { HandleUpdateAction } from "@digitalis/suite-base/panels/Plot/types";
+import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
+import PlotBuilder from "@digitalis/suite-base/testing/builders/PlotBuilder";
+import { lineColors } from "@digitalis/suite-base/util/plotColors";
 
-vi.mock("@lichtblick/suite-base/providers/PanelStateContextProvider", () => ({
+vi.mock("@digitalis/suite-base/providers/PanelStateContextProvider", () => ({
   usePanelSettingsTreeUpdate: vi.fn(() => vi.fn()),
 }));
 

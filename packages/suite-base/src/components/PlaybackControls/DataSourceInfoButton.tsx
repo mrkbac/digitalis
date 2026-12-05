@@ -8,8 +8,8 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import { DataSourceInfoView } from "@lichtblick/suite-base/components/DataSourceInfoView";
-import HoverableIconButton from "@lichtblick/suite-base/components/HoverableIconButton";
+import { DataSourceInfoView } from "@digitalis/suite-base/components/DataSourceInfoView";
+import HoverableIconButton from "@digitalis/suite-base/components/HoverableIconButton";
 
 const useStyles = makeStyles()((theme) => ({
   paper: {

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { LEFT_SIDEBAR_MIN_WIDTH_PX } from "@lichtblick/suite-base/components/Sidebars/constants";
+import { LEFT_SIDEBAR_MIN_WIDTH_PX } from "@digitalis/suite-base/components/Sidebars/constants";
 
 /**
  * Clamp a given percentage to the minimum width of the left sidebar.

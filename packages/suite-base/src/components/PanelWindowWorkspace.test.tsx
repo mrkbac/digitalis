@@ -4,16 +4,16 @@
 
 import { fireEvent, render, screen, within } from "@testing-library/react";
 
-import { useSelectedPanels } from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { useWorkspaceStore } from "@lichtblick/suite-base/context/Workspace/WorkspaceContext";
-import { useWorkspaceActions } from "@lichtblick/suite-base/context/Workspace/useWorkspaceActions";
-import MockCurrentLayoutProvider from "@lichtblick/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
-import WorkspaceContextProvider from "@lichtblick/suite-base/providers/WorkspaceContextProvider";
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
+import { useSelectedPanels } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { useWorkspaceStore } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
+import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
+import WorkspaceContextProvider from "@digitalis/suite-base/providers/WorkspaceContextProvider";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import { PanelWindowWorkspace } from "./PanelWindowWorkspace";
 
-vi.mock("@lichtblick/suite-base/components/PanelSettings", () => ({
+vi.mock("@digitalis/suite-base/components/PanelSettings", () => ({
   default: function Settings() {
     const { selectedPanelIds } = useSelectedPanels();
     return <div data-testid="selection">{selectedPanelIds.join(",")}</div>;

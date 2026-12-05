@@ -6,8 +6,8 @@
 import { act, renderHook } from "@testing-library/react";
 import type { Mock } from "vitest";
 
-import { useExtensionCatalog } from "@lichtblick/suite-base/context/ExtensionCatalogContext";
-import { useExtensionMarketplace } from "@lichtblick/suite-base/context/ExtensionMarketplaceContext";
+import { useExtensionCatalog } from "@digitalis/suite-base/context/ExtensionCatalogContext";
+import { useExtensionMarketplace } from "@digitalis/suite-base/context/ExtensionMarketplaceContext";
 
 import useExtensionSettings from "./useExtensionSettings";
 
@@ -26,8 +26,8 @@ type InstalledExtension = {
   qualifiedName: string;
 };
 
-vi.mock("@lichtblick/suite-base/context/ExtensionCatalogContext");
-vi.mock("@lichtblick/suite-base/context/ExtensionMarketplaceContext");
+vi.mock("@digitalis/suite-base/context/ExtensionCatalogContext");
+vi.mock("@digitalis/suite-base/context/ExtensionMarketplaceContext");
 
 describe("useExtensionSettings", () => {
   const mockInstalledExtensions: InstalledExtension[] = [

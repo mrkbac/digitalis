@@ -18,18 +18,18 @@ import { subtract, Time, toSec } from "@foxglove/rostime";
 import { Typography } from "@mui/material";
 import { makeStyles } from "tss-react/mui";
 
-import { AppSetting } from "@lichtblick/suite-base/AppSetting";
-import { useMessagePipeline } from "@lichtblick/suite-base/components/MessagePipeline";
+import { AppSetting } from "@digitalis/suite-base/AppSetting";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import {
   selectCurrentTime,
   selectEndTime,
   selectIsPlaying,
   selectStartTime,
-} from "@lichtblick/suite-base/components/MessagePipeline/selectors";
-import { useAppTimeFormat } from "@lichtblick/suite-base/hooks";
-import { useAppConfigurationValue } from "@lichtblick/suite-base/hooks/useAppConfigurationValue";
-import { useShareLink } from "@lichtblick/suite-base/hooks/useShareLink";
-import { formatHms } from "@lichtblick/suite-base/util/formatTime";
+} from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import { useAppTimeFormat } from "@digitalis/suite-base/hooks";
+import { useAppConfigurationValue } from "@digitalis/suite-base/hooks/useAppConfigurationValue";
+import { useShareLink } from "@digitalis/suite-base/hooks/useShareLink";
+import { formatHms } from "@digitalis/suite-base/util/formatTime";
 
 import { UnconnectedPlaybackTimeDisplay } from "./UnconnectedPlaybackTimeDisplay";
 

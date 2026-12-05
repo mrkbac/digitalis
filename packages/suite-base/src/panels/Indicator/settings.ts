@@ -9,12 +9,12 @@ import { produce } from "immer";
 import * as _ from "lodash-es";
 import memoizeWeak from "memoize-weak";
 
-import { SettingsTreeAction } from "@lichtblick/suite";
+import { SettingsTreeAction } from "@digitalis/suite";
 import type {
   DocumentedNode,
   DocumentedNodes,
-} from "@lichtblick/suite-base/panels/shared/documentedSettings";
-import { moveItem, moveUpDownActions } from "@lichtblick/suite-base/panels/utils";
+} from "@digitalis/suite-base/panels/shared/documentedSettings";
+import { moveItem, moveUpDownActions } from "@digitalis/suite-base/panels/utils";
 
 import { NotificationPermissionState, describeNotificationPermission, hasAlert } from "./alerts";
 import { DEFAULT_FALLBACK_COLOR } from "./constants";

@@ -5,8 +5,8 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { buttonSettingsFields } from "@lichtblick/suite-base/panels/shared/actionButton";
-import type { DocumentedNodes } from "@lichtblick/suite-base/panels/shared/documentedSettings";
+import { buttonSettingsFields } from "@digitalis/suite-base/panels/shared/actionButton";
+import type { DocumentedNodes } from "@digitalis/suite-base/panels/shared/documentedSettings";
 
 import { Config } from "./types";
 

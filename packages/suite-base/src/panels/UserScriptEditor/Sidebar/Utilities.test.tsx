@@ -6,16 +6,16 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 
-import { getUserScriptProjectConfig } from "@lichtblick/suite-base/players/UserScriptPlayer/transformerWorker/typescript/projectConfig";
-import ScriptBuilder from "@lichtblick/suite-base/testing/builders/ScriptBuilder";
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
+import { getUserScriptProjectConfig } from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/typescript/projectConfig";
+import ScriptBuilder from "@digitalis/suite-base/testing/builders/ScriptBuilder";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import { Utilities } from "./Utilities";
 
 const GENERATED_TYPES_PATH = "/studio_script/generatedTypes.ts";
 
 vi.mock(
-  "@lichtblick/suite-base/players/UserScriptPlayer/transformerWorker/typescript/projectConfig",
+  "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/typescript/projectConfig",
   () => ({
     getUserScriptProjectConfig: () => ({
       utilityFiles: [

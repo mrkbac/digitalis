@@ -4,8 +4,8 @@ import { TFunction } from "i18next";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import { DATA_TYPES } from "@lichtblick/suite-base/panels/Gauge/constants";
-import type { DocumentedNode } from "@lichtblick/suite-base/panels/shared/documentedSettings";
+import { DATA_TYPES } from "@digitalis/suite-base/panels/Gauge/constants";
+import type { DocumentedNode } from "@digitalis/suite-base/panels/shared/documentedSettings";
 
 import { validAngles, validLimits } from "./limits";
 import { ColorMapConfig, ColorModeConfig, SettingsTreeNodesProps } from "./types";

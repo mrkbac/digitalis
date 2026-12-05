@@ -15,18 +15,18 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { render, screen, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import { useDebounce } from "use-debounce";
 import type { Mock } from "vitest";
 
-import { MessagePath, parseMessagePath } from "@lichtblick/message-path";
-import { useMessagePipeline } from "@lichtblick/suite-base/components/MessagePipeline";
-import MockPanelContextProvider from "@lichtblick/suite-base/components/MockPanelContextProvider";
-import useGlobalVariables from "@lichtblick/suite-base/hooks/useGlobalVariables";
-import MockLayoutManager from "@lichtblick/suite-base/services/LayoutManager/MockLayoutManager";
-import { BasicBuilder } from "@lichtblick/test-builders";
+import { MessagePath, parseMessagePath } from "@digitalis/message-path";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
+import MockPanelContextProvider from "@digitalis/suite-base/components/MockPanelContextProvider";
+import useGlobalVariables from "@digitalis/suite-base/hooks/useGlobalVariables";
+import MockLayoutManager from "@digitalis/suite-base/services/LayoutManager/MockLayoutManager";
 
 import MessagePathInput, {
   tryToSetDefaultGlobalVar,
@@ -41,16 +41,16 @@ import { MessagePathInputBaseProps } from "./types";
 let mockDatatypes = new Map();
 let mockTopics: Array<{ name: string; schemaName?: string }> = [];
 
-vi.mock("@lichtblick/suite-base/hooks/useGlobalVariables");
-vi.mock("@lichtblick/suite-base/components/MessagePipeline");
-vi.mock("@lichtblick/suite-base/context/CurrentLayoutContext");
-vi.mock("@lichtblick/suite-base/PanelAPI", () => ({
+vi.mock("@digitalis/suite-base/hooks/useGlobalVariables");
+vi.mock("@digitalis/suite-base/components/MessagePipeline");
+vi.mock("@digitalis/suite-base/context/CurrentLayoutContext");
+vi.mock("@digitalis/suite-base/PanelAPI", () => ({
   useDataSourceInfo: () => ({
     datatypes: mockDatatypes,
     topics: mockTopics,
   }),
 }));
-vi.mock("@lichtblick/suite-base/services/LayoutManager/LayoutManager", () => ({
+vi.mock("@digitalis/suite-base/services/LayoutManager/LayoutManager", () => ({
   default: vi.fn(() => {
     return new MockLayoutManager();
   }),

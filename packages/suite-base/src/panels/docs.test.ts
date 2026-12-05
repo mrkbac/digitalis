@@ -2,8 +2,8 @@
 
 import { TFunction } from "i18next";
 
-import { settingsRows } from "@lichtblick/suite-base/components/PanelDocs/PanelDocs";
-import { panelButtons } from "@lichtblick/suite-base/i18n/en/panelButtons";
+import { settingsRows } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
+import { panelButtons } from "@digitalis/suite-base/i18n/en/panelButtons";
 
 import { getBuiltin } from "./index";
 

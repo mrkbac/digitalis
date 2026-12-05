@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { UserScriptLog } from "@lichtblick/suite-base/players/UserScriptPlayer/types";
+import { UserScriptLog } from "@digitalis/suite-base/players/UserScriptPlayer/types";
 
 import { MAX_USER_SCRIPT_LOGS, appendLogs } from "./UserScriptStateContext";
 

@@ -17,8 +17,8 @@
 import { useCallback } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import { Immutable } from "@lichtblick/suite";
-import AutoSizingCanvas from "@lichtblick/suite-base/components/AutoSizingCanvas";
+import { Immutable } from "@digitalis/suite";
+import AutoSizingCanvas from "@digitalis/suite-base/components/AutoSizingCanvas";
 
 export type SparklinePoint = { value: number; timestamp: number };
 

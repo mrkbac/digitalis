@@ -6,8 +6,8 @@ import { VoxelGrid } from "@foxglove/schemas";
 import { attribute, float, positionGeometry, uniform, vec4 } from "three/tsl";
 import * as THREE from "three/webgpu";
 
-import { SettingsTreeAction } from "@lichtblick/suite";
-import type { RosValue } from "@lichtblick/suite-base/players/types";
+import { SettingsTreeAction } from "@digitalis/suite";
+import type { RosValue } from "@digitalis/suite-base/players/types";
 
 import { autoSelectColorSettings, getColorConverter } from "./colorMode";
 import type { AnyRendererSubscription } from "../IRenderer";

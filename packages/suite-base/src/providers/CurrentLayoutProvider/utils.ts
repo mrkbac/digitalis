@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { LayoutState } from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { LayoutFavorites, layoutIsFavorite } from "@lichtblick/suite-base/services/ILayoutManager";
-import { Layout, layoutIsShared } from "@lichtblick/suite-base/services/ILayoutStorage";
-import { getPanelTypeFromId } from "@lichtblick/suite-base/util/layout";
+import { LayoutState } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { LayoutFavorites, layoutIsFavorite } from "@digitalis/suite-base/services/ILayoutManager";
+import { Layout, layoutIsShared } from "@digitalis/suite-base/services/ILayoutStorage";
+import { getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 
 function firstByName(layouts: readonly Layout[]): Layout | undefined {
   return [...layouts].sort((a, b) => a.name.localeCompare(b.name))[0];

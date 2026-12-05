@@ -9,11 +9,11 @@ import { add, compare, fromNanoSec, subtract, toNanoSec } from "@foxglove/rostim
 import EventEmitter from "eventemitter3";
 import * as _ from "lodash-es";
 
-import Log from "@lichtblick/log";
-import { MessageEvent, Time } from "@lichtblick/suite";
-import { ByteBudget } from "@lichtblick/suite-base/players/ByteBudget";
-import { TopicSelection } from "@lichtblick/suite-base/players/types";
-import { Range } from "@lichtblick/suite-base/util/ranges";
+import Log from "@digitalis/log";
+import { MessageEvent, Time } from "@digitalis/suite";
+import { ByteBudget } from "@digitalis/suite-base/players/ByteBudget";
+import { TopicSelection } from "@digitalis/suite-base/players/types";
+import { Range } from "@digitalis/suite-base/util/ranges";
 
 import {
   GetBackfillMessagesArgs,

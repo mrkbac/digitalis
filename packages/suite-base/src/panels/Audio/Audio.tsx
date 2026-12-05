@@ -10,27 +10,27 @@ import { useTranslation } from "react-i18next";
 import { keyframes } from "tss-react";
 import { makeStyles } from "tss-react/mui";
 
-import { useShallowMemo } from "@lichtblick/hooks";
-import { SettingsTreeAction } from "@lichtblick/suite";
-import { useDataSourceInfo } from "@lichtblick/suite-base/PanelAPI";
-import EmptyState from "@lichtblick/suite-base/components/EmptyState";
+import { useShallowMemo } from "@digitalis/hooks";
+import { SettingsTreeAction } from "@digitalis/suite";
+import { useDataSourceInfo } from "@digitalis/suite-base/PanelAPI";
+import EmptyState from "@digitalis/suite-base/components/EmptyState";
 import {
   MessagePipelineContext,
   useMessagePipeline,
   useMessagePipelineGetter,
   useMessagePipelineSubscribe,
-} from "@lichtblick/suite-base/components/MessagePipeline";
-import { PanelIconButton } from "@lichtblick/suite-base/components/PanelButton";
-import { usePanelContext } from "@lichtblick/suite-base/components/PanelContext";
-import PanelToolbar from "@lichtblick/suite-base/components/PanelToolbar";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { replaceDrop } from "@lichtblick/suite-base/panels/shared/pathDrop";
+} from "@digitalis/suite-base/components/MessagePipeline";
+import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
+import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
+import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { replaceDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
 import {
   useDefaultPanelTitle,
   usePanelSettingsTreeUpdate,
-} from "@lichtblick/suite-base/providers/PanelStateContextProvider";
-import { SaveConfig } from "@lichtblick/suite-base/types/panels";
-import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
+} from "@digitalis/suite-base/providers/PanelStateContextProvider";
+import { SaveConfig } from "@digitalis/suite-base/types/panels";
+import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
 import { AudioPlayer } from "./AudioPlayer";
 import { Waveform } from "./Waveform";

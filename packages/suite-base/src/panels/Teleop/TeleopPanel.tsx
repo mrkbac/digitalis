@@ -10,25 +10,25 @@ import { Button, Slider, Typography } from "@mui/material";
 import * as _ from "lodash-es";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
-import { useLatest } from "@lichtblick/hooks";
-import { SettingsTreeAction, Time, Topic } from "@lichtblick/suite";
-import EmptyState from "@lichtblick/suite-base/components/EmptyState";
-import { usePanelButtonTitle } from "@lichtblick/suite-base/components/PanelButton";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import DirectionalPad from "@lichtblick/suite-base/panels/Teleop/DirectionalPad";
-import FaceButtons from "@lichtblick/suite-base/panels/Teleop/FaceButtons";
-import Joystick from "@lichtblick/suite-base/panels/Teleop/Joystick";
+import { useLatest } from "@digitalis/hooks";
+import { SettingsTreeAction, Time, Topic } from "@digitalis/suite";
+import EmptyState from "@digitalis/suite-base/components/EmptyState";
+import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
+import Stack from "@digitalis/suite-base/components/Stack";
+import DirectionalPad from "@digitalis/suite-base/panels/Teleop/DirectionalPad";
+import FaceButtons from "@digitalis/suite-base/panels/Teleop/FaceButtons";
+import Joystick from "@digitalis/suite-base/panels/Teleop/Joystick";
 import {
   applySettingsAction,
   buildSettingsTreeTeleop,
-} from "@lichtblick/suite-base/panels/Teleop/buildSettingsTree";
-import { TELEOP_BUTTONS } from "@lichtblick/suite-base/panels/Teleop/buttons";
+} from "@digitalis/suite-base/panels/Teleop/buildSettingsTree";
+import { TELEOP_BUTTONS } from "@digitalis/suite-base/panels/Teleop/buttons";
 import {
   BUTTON_LABELS,
   DEFAULT_GAMEPAD_DEADZONE,
   DEFAULT_PUBLISH_RATE,
-} from "@lichtblick/suite-base/panels/Teleop/constants";
-import { TELEOP_SHORTCUTS } from "@lichtblick/suite-base/panels/Teleop/shortcuts";
+} from "@digitalis/suite-base/panels/Teleop/constants";
+import { TELEOP_SHORTCUTS } from "@digitalis/suite-base/panels/Teleop/shortcuts";
 import {
   combinePads,
   computeTwist,
@@ -44,7 +44,7 @@ import {
   readGamepad,
   toJoy,
   ZERO_VECTOR,
-} from "@lichtblick/suite-base/panels/Teleop/twist";
+} from "@digitalis/suite-base/panels/Teleop/twist";
 import {
   ButtonName,
   OutputType,
@@ -52,11 +52,11 @@ import {
   TeleopConfig,
   TeleopPanelProps,
   TeleopVector,
-} from "@lichtblick/suite-base/panels/Teleop/types";
-import { replaceDrop } from "@lichtblick/suite-base/panels/shared/pathDrop";
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
-import { findShortcut } from "@lichtblick/suite-base/util/keyboardShortcuts";
-import { ros2CommonDatatypes } from "@lichtblick/suite-base/util/ros2CommonDatatypes";
+} from "@digitalis/suite-base/panels/Teleop/types";
+import { replaceDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
+import { ros2CommonDatatypes } from "@digitalis/suite-base/util/ros2CommonDatatypes";
 
 const SCHEMAS = {
   Twist: "geometry_msgs/Twist",

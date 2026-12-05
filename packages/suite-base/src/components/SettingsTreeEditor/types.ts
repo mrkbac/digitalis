@@ -14,13 +14,13 @@ import {
   SettingsTreeFieldValue,
   SettingsTreeNode,
   SettingsTreeNodeActionDivider,
-} from "@lichtblick/suite";
-import type { TopicListSettings } from "@lichtblick/suite-base/panels/shared/topicList";
+} from "@digitalis/suite";
+import type { TopicListSettings } from "@digitalis/suite-base/panels/shared/topicList";
 
 import { TopicVisibility } from "./topicNameTree";
 
 // The editor renders trees from both Lichtblick and Foxglove extensions. These "Editor" types are
-// the union of both settings tree APIs. They stay internal: `@lichtblick/suite` matches upstream.
+// the union of both settings tree APIs. They stay internal: `@digitalis/suite` matches upstream.
 
 export type EditorSettingsIcon = SettingsIcon | Foxglove.SettingsIcon;
 

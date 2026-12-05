@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { pushAll } from "@lichtblick/den/collection";
-import { createKeyValueStore } from "@lichtblick/suite-base/util/idbKeyValueStore";
+import { pushAll } from "@digitalis/den/collection";
+import { createKeyValueStore } from "@digitalis/suite-base/util/idbKeyValueStore";
 
 import { chatMarkdown } from "./ChatMenu";
 import { ChatMessage, isQuestion, Usage } from "./openrouter";

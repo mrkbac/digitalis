@@ -5,13 +5,13 @@ import { Time, toSec } from "@foxglove/rostime";
 import {
   FRAME_TRANSFORMS_DATATYPES,
   FRAME_TRANSFORM_DATATYPES,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/foxglove";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/foxglove";
 import {
   TF_DATATYPES,
   TRANSFORM_STAMPED_DATATYPES,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/ros";
-import { Quaternion, Vector3 } from "@lichtblick/suite-base/util/geometry";
-import { stampToTime } from "@lichtblick/suite-base/util/time";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/ros";
+import { Quaternion, Vector3 } from "@digitalis/suite-base/util/geometry";
+import { stampToTime } from "@digitalis/suite-base/util/time";
 
 import { TransformSample } from "./types";
 

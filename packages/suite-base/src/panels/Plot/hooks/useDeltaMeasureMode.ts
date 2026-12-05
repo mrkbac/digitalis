@@ -4,15 +4,15 @@
 import { isTime, toSec } from "@foxglove/rostime";
 import { useCallback } from "react";
 
-import { useMountedState } from "@lichtblick/hooks";
+import { useMountedState } from "@digitalis/hooks";
 import {
   UseDeltaMeasureModeProps,
   UseDeltaMeasureModeResult,
-} from "@lichtblick/suite-base/panels/Plot/hooks/types";
-import { HoverElement } from "@lichtblick/suite-base/panels/Plot/types";
-import { OriginalValue } from "@lichtblick/suite-base/panels/Plot/utils/datum";
-import { DeltaMarkerSeriesValue } from "@lichtblick/suite-base/panels/shared/types";
-import useDeltaMarkerState from "@lichtblick/suite-base/panels/shared/useDeltaMarkerState";
+} from "@digitalis/suite-base/panels/Plot/hooks/types";
+import { HoverElement } from "@digitalis/suite-base/panels/Plot/types";
+import { OriginalValue } from "@digitalis/suite-base/panels/Plot/utils/datum";
+import { DeltaMarkerSeriesValue } from "@digitalis/suite-base/panels/shared/types";
+import useDeltaMarkerState from "@digitalis/suite-base/panels/shared/useDeltaMarkerState";
 
 function toSeriesValue(value: OriginalValue | undefined): number | string | undefined {
   switch (typeof value) {

@@ -9,23 +9,23 @@ import VolumeOffIcon from "@mui/icons-material/VolumeOff";
 import { Typography } from "@mui/material";
 import { memo, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 
-import { Immutable, RenderState, SettingsTreeAction } from "@lichtblick/suite";
-import { PanelIconButton } from "@lichtblick/suite-base/components/PanelButton";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { GlobalVariables } from "@lichtblick/suite-base/hooks/useGlobalVariables";
-import { useStyles } from "@lichtblick/suite-base/panels/Indicator/Indicator.style";
+import { Immutable, RenderState, SettingsTreeAction } from "@digitalis/suite";
+import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
+import { useStyles } from "@digitalis/suite-base/panels/Indicator/Indicator.style";
 import {
   DEFAULT_CONFIG,
   DEFAULT_FALLBACK_COLOR,
-} from "@lichtblick/suite-base/panels/Indicator/constants";
+} from "@digitalis/suite-base/panels/Indicator/constants";
 import {
   initialState,
   stateReducer,
-} from "@lichtblick/suite-base/panels/shared/gaugeAndIndicatorStateReducer";
-import { useReplacePathDrop } from "@lichtblick/suite-base/panels/shared/pathDrop";
-import { usePathPanel } from "@lichtblick/suite-base/panels/shared/usePathPanel";
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
-import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
+} from "@digitalis/suite-base/panels/shared/gaugeAndIndicatorStateReducer";
+import { useReplacePathDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
+import { usePathPanel } from "@digitalis/suite-base/panels/shared/usePathPanel";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
 import {
   AlertSnapshot,

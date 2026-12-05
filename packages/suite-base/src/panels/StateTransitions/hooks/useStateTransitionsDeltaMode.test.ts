@@ -4,7 +4,7 @@
 
 import { act, renderHook } from "@testing-library/react";
 
-import { ChartDatasets } from "@lichtblick/suite-base/components/TimeBasedChart/types";
+import { ChartDatasets } from "@digitalis/suite-base/components/TimeBasedChart/types";
 
 import useStateTransitionsDeltaMode, {
   UseStateTransitionsDeltaModeProps,

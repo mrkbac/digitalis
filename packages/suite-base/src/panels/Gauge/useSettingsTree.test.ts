@@ -1,10 +1,10 @@
 /** @jest-environment jsdom */
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { renderHook } from "@testing-library/react";
 
-import GaugeBuilder from "@lichtblick/suite-base/testing/builders/GaugeBuilder";
-import { BasicBuilder } from "@lichtblick/test-builders";
+import GaugeBuilder from "@digitalis/suite-base/testing/builders/GaugeBuilder";
 
 import { ColorMapConfig, ColorModeConfig, SettingsTreeNodesProps } from "./types";
 import { useSettingsTree } from "./useSettingsTree";

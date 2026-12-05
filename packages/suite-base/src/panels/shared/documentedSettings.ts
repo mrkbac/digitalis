@@ -5,7 +5,7 @@ import type {
   SettingsTreeField,
   SettingsTreeNode,
   SettingsTreeNodeAction,
-} from "@lichtblick/suite";
+} from "@digitalis/suite";
 
 import type { TopicListSettings } from "./topicList";
 

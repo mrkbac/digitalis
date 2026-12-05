@@ -8,9 +8,9 @@
 import { fireEvent, userEvent, within } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
 
-import Table from "@lichtblick/suite-base/panels/Table";
-import { mockMessage } from "@lichtblick/suite-base/players/TopicAliasingPlayer/mocks";
-import PanelSetup, { Fixture } from "@lichtblick/suite-base/stories/PanelSetup";
+import Table from "@digitalis/suite-base/panels/Table";
+import { mockMessage } from "@digitalis/suite-base/players/TopicAliasingPlayer/mocks";
+import PanelSetup, { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
 
 const makeArrayData = ({
   length = 50,

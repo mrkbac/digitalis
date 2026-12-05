@@ -5,8 +5,8 @@ import { compare } from "@foxglove/rostime";
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
 
-import { MessageEvent } from "@lichtblick/suite";
-import { TopicSelection } from "@lichtblick/suite-base/players/types";
+import { MessageEvent } from "@digitalis/suite";
+import { TopicSelection } from "@digitalis/suite-base/players/types";
 
 import { IteratorResult } from "./IIterableSource";
 import { playheadWindows, SharedRangeReads } from "./SharedRangeReads";

@@ -16,7 +16,7 @@
 
 import { StoryObj } from "storybook-react-rsbuild";
 
-import { Sparkline, SparklinePoint } from "@lichtblick/suite-base/components/Sparkline";
+import { Sparkline, SparklinePoint } from "@digitalis/suite-base/components/Sparkline";
 
 const points: SparklinePoint[] = [
   { value: 5, timestamp: 10 },

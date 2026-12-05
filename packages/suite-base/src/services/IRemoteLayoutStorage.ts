@@ -5,13 +5,13 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { LayoutID } from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
+import { LayoutID } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
 import {
   ISO8601Timestamp,
   Layout,
   LayoutPermission,
-} from "@lichtblick/suite-base/services/ILayoutStorage";
+} from "@digitalis/suite-base/services/ILayoutStorage";
 
 /**
  * A panel layout stored on a remote server.

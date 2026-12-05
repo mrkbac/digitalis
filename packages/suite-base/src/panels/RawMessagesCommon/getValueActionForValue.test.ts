@@ -14,11 +14,11 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { MessagePathStructureItem } from "@lichtblick/message-path";
+import { MessagePathStructureItem } from "@digitalis/message-path";
 import {
   getValueActionForValue,
   getStructureItemForPath,
-} from "@lichtblick/suite-base/panels/RawMessagesCommon/getValueActionForValue";
+} from "@digitalis/suite-base/panels/RawMessagesCommon/getValueActionForValue";
 
 describe("getValueActionForValue", () => {
   it("returns undefined if it is not a primitive", () => {

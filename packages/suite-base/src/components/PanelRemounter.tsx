@@ -12,11 +12,11 @@ import {
   LayoutState,
   useCurrentLayoutActions,
   useCurrentLayoutSelector,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext";
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
 import {
   PanelStateStore,
   usePanelStateStore,
-} from "@lichtblick/suite-base/context/PanelStateContext";
+} from "@digitalis/suite-base/context/PanelStateContext";
 
 /**
  * Wrapper component used to force-remount the panel when its settings sequence number changes,

@@ -9,13 +9,13 @@ import "@testing-library/jest-dom/vitest";
 import {
   PanelDocs,
   schemaDisplayNames,
-} from "@lichtblick/suite-base/components/PanelDocs/PanelDocs";
+} from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
 import {
   PanelGuide,
   usePanelGuideStore,
-} from "@lichtblick/suite-base/components/PanelDocs/PanelGuide";
-import PanelCatalogContext, { PanelInfo } from "@lichtblick/suite-base/context/PanelCatalogContext";
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
+} from "@digitalis/suite-base/components/PanelDocs/PanelGuide";
+import PanelCatalogContext, { PanelInfo } from "@digitalis/suite-base/context/PanelCatalogContext";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 function panel(type: string, docs: PanelDocs, extra: Partial<PanelInfo> = {}): PanelInfo {
   return {

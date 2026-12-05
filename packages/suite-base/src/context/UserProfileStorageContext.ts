@@ -7,7 +7,7 @@
 
 import { createContext, useContext } from "react";
 
-import { LayoutID } from "@lichtblick/suite-base/context/CurrentLayoutContext";
+import { LayoutID } from "@digitalis/suite-base/context/CurrentLayoutContext";
 
 export type UserProfile = {
   /** The id of the layout the user is currently working with. */

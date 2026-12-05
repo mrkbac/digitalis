@@ -7,10 +7,10 @@
 
 import { Time } from "@foxglove/rostime";
 
-import type { IWritable } from "@lichtblick/mcap-core";
-import { Immutable, MessageEvent, Metadata, ParameterValue } from "@lichtblick/suite";
-import { BuiltinPanelExtensionContext } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
-import { IteratorResult } from "@lichtblick/suite-base/players/IterablePlayer/IIterableSource";
+import type { IWritable } from "@digitalis/mcap-core";
+import { Immutable, MessageEvent, Metadata, ParameterValue } from "@digitalis/suite";
+import { BuiltinPanelExtensionContext } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import { IteratorResult } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
 import {
   BatchIteratorOptions,
   AdvertiseOptions,
@@ -18,8 +18,8 @@ import {
   PublishPayload,
   SubscribePayload,
   Topic,
-} from "@lichtblick/suite-base/players/types";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
+} from "@digitalis/suite-base/players/types";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 
 type ResumeFrame = () => void;
 export type MessagePipelineContext = Immutable<{

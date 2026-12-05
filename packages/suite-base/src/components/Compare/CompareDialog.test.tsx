@@ -8,17 +8,17 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import PlayerSelectionContext, {
   IDataSourceFactory,
   PlayerSelection,
-} from "@lichtblick/suite-base/context/PlayerSelectionContext";
-import WorkspaceContextProvider from "@lichtblick/suite-base/providers/WorkspaceContextProvider";
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
-import { useAppLaunch } from "@lichtblick/suite-base/util/appLaunch";
-import showOpenFilePicker from "@lichtblick/suite-base/util/showOpenFilePicker";
-import { takeSourcePick } from "@lichtblick/suite-base/util/sourcePick";
+} from "@digitalis/suite-base/context/PlayerSelectionContext";
+import WorkspaceContextProvider from "@digitalis/suite-base/providers/WorkspaceContextProvider";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import { useAppLaunch } from "@digitalis/suite-base/util/appLaunch";
+import showOpenFilePicker from "@digitalis/suite-base/util/showOpenFilePicker";
+import { takeSourcePick } from "@digitalis/suite-base/util/sourcePick";
 
 import { CompareDialog } from "./CompareDialog";
 import { useCompareDialog } from "./compareDialogStore";
 
-vi.mock("@lichtblick/suite-base/util/showOpenFilePicker", () => ({ default: vi.fn() }));
+vi.mock("@digitalis/suite-base/util/showOpenFilePicker", () => ({ default: vi.fn() }));
 
 const file = (name: string) =>
   Object.defineProperty(new File([], name), "webkitRelativePath", { value: "" });

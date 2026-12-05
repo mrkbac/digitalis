@@ -8,10 +8,10 @@
 
 import type { Mock } from "vitest";
 
-import FakePlayer from "@lichtblick/suite-base/components/MessagePipeline/FakePlayer";
-import { TopicAliasingPlayer } from "@lichtblick/suite-base/players/TopicAliasingPlayer/TopicAliasingPlayer";
-import UserScriptPlayer from "@lichtblick/suite-base/players/UserScriptPlayer";
-import { localResourceFolders } from "@lichtblick/suite-base/util/localResourceFolders";
+import FakePlayer from "@digitalis/suite-base/components/MessagePipeline/FakePlayer";
+import { TopicAliasingPlayer } from "@digitalis/suite-base/players/TopicAliasingPlayer/TopicAliasingPlayer";
+import UserScriptPlayer from "@digitalis/suite-base/players/UserScriptPlayer";
+import { localResourceFolders } from "@digitalis/suite-base/util/localResourceFolders";
 
 import { createMessagePipelineStore } from "./store";
 

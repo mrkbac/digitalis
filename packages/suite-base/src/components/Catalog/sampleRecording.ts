@@ -2,9 +2,9 @@
 
 import * as _ from "lodash-es";
 
-import { type McapIndexedReader, McapTypes } from "@lichtblick/mcap-core";
-import { parseChannel } from "@lichtblick/mcap-support";
-import { NavSatFixMsg } from "@lichtblick/suite-base/panels/Map/types";
+import { type McapIndexedReader, McapTypes } from "@digitalis/mcap-core";
+import { parseChannel } from "@digitalis/mcap-support";
+import { NavSatFixMsg } from "@digitalis/suite-base/panels/Map/types";
 
 import { CompressedFrame, isCompressedImageSchema, toFrame } from "./thumbnail";
 import { isFixSchema, toPoint } from "./track";

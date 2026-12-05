@@ -6,14 +6,14 @@
 
 import type { Mock } from "vitest";
 
-import { parseMessagePath } from "@lichtblick/message-path";
-import MessageEventBuilder from "@lichtblick/suite-base/testing/builders/MessageEventBuilder";
-import PieChartBuilder from "@lichtblick/suite-base/testing/builders/PieChartBuilder";
+import { parseMessagePath } from "@digitalis/message-path";
+import MessageEventBuilder from "@digitalis/suite-base/testing/builders/MessageEventBuilder";
+import PieChartBuilder from "@digitalis/suite-base/testing/builders/PieChartBuilder";
 
 import { stateReducer } from "./stateReducer";
 import type { PieChartAction } from "../types";
 
-vi.mock("@lichtblick/message-path", () => ({
+vi.mock("@digitalis/message-path", () => ({
   parseMessagePath: vi.fn(),
 }));
 
@@ -83,9 +83,8 @@ describe("stateReducer path", () => {
   });
 
   it("converts the latest message's values for the new path", async () => {
-    const actual = await vi.importActual<typeof import("@lichtblick/message-path")>(
-      "@lichtblick/message-path",
-    );
+    const actual =
+      await vi.importActual<typeof import("@digitalis/message-path")>("@digitalis/message-path");
     (parseMessagePath as Mock).mockImplementation(actual.parseMessagePath);
     const message = MessageEventBuilder.messageEvent({
       topic: "/t",

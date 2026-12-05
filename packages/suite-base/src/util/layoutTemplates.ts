@@ -5,21 +5,21 @@ import {
   MessagePathStructureItem,
   quoteFieldNameIfNeeded,
   quoteTopicNameIfNeeded,
-} from "@lichtblick/message-path";
-import { Immutable } from "@lichtblick/suite";
-import { messagePathStructures } from "@lichtblick/suite-base/components/MessagePathSyntax/messagePathsForDatatype";
-import { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
-import { imageKind, isRawImage } from "@lichtblick/suite-base/panels/CameraGrid/layout";
-import { makeTile } from "@lichtblick/suite-base/panels/CameraGrid/types";
-import { ALLOWED_DATATYPES as DIAGNOSTIC_DATATYPES } from "@lichtblick/suite-base/panels/DiagnosticSummary/constants";
-import { SUPPORTED_DATATYPES as LOG_DATATYPES } from "@lichtblick/suite-base/panels/Log/conversion";
-import { isSupportedSchema as isMapSchema } from "@lichtblick/suite-base/panels/Map/support";
-import * as foxglove from "@lichtblick/suite-base/panels/ThreeDeeRender/foxglove";
-import * as ros from "@lichtblick/suite-base/panels/ThreeDeeRender/ros";
-import { newRow } from "@lichtblick/suite-base/panels/Watch/config";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
-import { LayoutNode } from "@lichtblick/suite-base/types/layouts";
-import { getPanelIdForType } from "@lichtblick/suite-base/util/layout";
+} from "@digitalis/message-path";
+import { Immutable } from "@digitalis/suite";
+import { messagePathStructures } from "@digitalis/suite-base/components/MessagePathSyntax/messagePathsForDatatype";
+import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
+import { imageKind, isRawImage } from "@digitalis/suite-base/panels/CameraGrid/layout";
+import { makeTile } from "@digitalis/suite-base/panels/CameraGrid/types";
+import { ALLOWED_DATATYPES as DIAGNOSTIC_DATATYPES } from "@digitalis/suite-base/panels/DiagnosticSummary/constants";
+import { SUPPORTED_DATATYPES as LOG_DATATYPES } from "@digitalis/suite-base/panels/Log/conversion";
+import { isSupportedSchema as isMapSchema } from "@digitalis/suite-base/panels/Map/support";
+import * as foxglove from "@digitalis/suite-base/panels/ThreeDeeRender/foxglove";
+import * as ros from "@digitalis/suite-base/panels/ThreeDeeRender/ros";
+import { newRow } from "@digitalis/suite-base/panels/Watch/config";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
+import { LayoutNode } from "@digitalis/suite-base/types/layouts";
+import { getPanelIdForType } from "@digitalis/suite-base/util/layout";
 
 /** The part of a data source topic that templates look at. */
 export type TemplateTopic = { name: string; schemaName?: string };

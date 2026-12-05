@@ -8,11 +8,11 @@
 import type { SvgIconComponent } from "@mui/icons-material";
 import { ComponentType, createContext, useContext } from "react";
 
-import type { PanelDocs } from "@lichtblick/suite-base/components/PanelDocs/PanelDocs";
-import { PanelStatics } from "@lichtblick/suite-base/components/types";
-import { Namespace } from "@lichtblick/suite-base/types";
-import { PanelConfig } from "@lichtblick/suite-base/types/panels";
-import { KeyboardShortcut } from "@lichtblick/suite-base/util/keyboardShortcuts";
+import type { PanelDocs } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
+import { PanelStatics } from "@digitalis/suite-base/components/types";
+import { Namespace } from "@digitalis/suite-base/types";
+import { PanelConfig } from "@digitalis/suite-base/types/panels";
+import { KeyboardShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 
 export type PanelComponent = ComponentType<{ childId?: string; tabId?: string }> &
   PanelStatics<PanelConfig>;

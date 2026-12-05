@@ -8,10 +8,10 @@
 import {
   IDataSourceFactory,
   DataSourceFactoryInitializeArgs,
-} from "@lichtblick/suite-base/context/PlayerSelectionContext";
-import { validateWebSocketUrl } from "@lichtblick/suite-base/dataSources/constants";
-import { loadRosbridgePlayer } from "@lichtblick/suite-base/dataSources/playerModules";
-import { Player } from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { validateWebSocketUrl } from "@digitalis/suite-base/dataSources/constants";
+import { loadRosbridgePlayer } from "@digitalis/suite-base/dataSources/playerModules";
+import { Player } from "@digitalis/suite-base/players/types";
 
 class RosbridgeDataSourceFactory implements IDataSourceFactory {
   public id = "rosbridge-websocket";

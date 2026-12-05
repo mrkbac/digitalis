@@ -14,7 +14,7 @@ import LineChartIcon from "@mui/icons-material/ShowChart";
 import UnfoldLessIcon from "@mui/icons-material/UnfoldLess";
 import UnfoldMoreIcon from "@mui/icons-material/UnfoldMore";
 
-import type { PanelButton } from "@lichtblick/suite-base/components/PanelButton";
+import type { PanelButton } from "@digitalis/suite-base/components/PanelButton";
 
 export const RAW_MESSAGES_BUTTONS = {
   diff: { id: "rawMessagesDiff", icon: DiffOutlinedIcon, placement: "toolbar" },

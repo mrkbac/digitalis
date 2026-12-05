@@ -3,43 +3,43 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { act, renderHook } from "@testing-library/react";
 import type { Mock } from "vitest";
 
-import { useLayoutManager } from "@lichtblick/suite-base/context/LayoutManagerContext";
-import { IDataSourceFactory } from "@lichtblick/suite-base/context/PlayerSelectionContext";
+import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
+import { IDataSourceFactory } from "@digitalis/suite-base/context/PlayerSelectionContext";
 import {
   FILE_ACCEPT_TYPE,
   FILE_JSON_TYPE,
-} from "@lichtblick/suite-base/context/Workspace/constants";
-import { useHandleFiles } from "@lichtblick/suite-base/hooks/useHandleFiles";
-import { useInstallingExtensionsState } from "@lichtblick/suite-base/hooks/useInstallingExtensionsState";
-import { useLayoutTransfer } from "@lichtblick/suite-base/hooks/useLayoutTransfer";
-import MockLayoutManager from "@lichtblick/suite-base/services/LayoutManager/MockLayoutManager";
-import { BasicBuilder } from "@lichtblick/test-builders";
+} from "@digitalis/suite-base/context/Workspace/constants";
+import { useHandleFiles } from "@digitalis/suite-base/hooks/useHandleFiles";
+import { useInstallingExtensionsState } from "@digitalis/suite-base/hooks/useInstallingExtensionsState";
+import { useLayoutTransfer } from "@digitalis/suite-base/hooks/useLayoutTransfer";
+import MockLayoutManager from "@digitalis/suite-base/services/LayoutManager/MockLayoutManager";
 
-vi.mock("@lichtblick/suite-base/context/ExtensionCatalogContext", () => ({
+vi.mock("@digitalis/suite-base/context/ExtensionCatalogContext", () => ({
   useExtensionCatalog: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/hooks/useLayoutTransfer", () => ({
+vi.mock("@digitalis/suite-base/hooks/useLayoutTransfer", () => ({
   useLayoutTransfer: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/context/LayoutManagerContext", () => ({
+vi.mock("@digitalis/suite-base/context/LayoutManagerContext", () => ({
   useLayoutManager: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/context/CurrentLayoutContext", () => ({
+vi.mock("@digitalis/suite-base/context/CurrentLayoutContext", () => ({
   useCurrentLayoutActions: vi.fn(() => ({})),
   useCurrentLayoutSelector: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/hooks/useInstallingExtensionsState", () => ({
+vi.mock("@digitalis/suite-base/hooks/useInstallingExtensionsState", () => ({
   useInstallingExtensionsState: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/hooks/useInstallingExtensionsStore", () => ({
+vi.mock("@digitalis/suite-base/hooks/useInstallingExtensionsStore", () => ({
   useInstallingExtensionsStore: (selector: any) =>
     selector({
       setInstallingProgress: vi.fn(),

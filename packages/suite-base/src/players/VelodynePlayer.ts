@@ -9,14 +9,14 @@ import { Sockets, UdpRemoteInfo, UdpSocketRenderer } from "@foxglove/electron-so
 import { Time, fromMillis, add as addTimes, toDate, fromDate, fromMicros } from "@foxglove/rostime";
 import { Model, RawPacket, ReturnMode, packetRate } from "@foxglove/velodyne-cloud";
 
-import { debouncePromise } from "@lichtblick/den/async";
-import Logger from "@lichtblick/log";
-import { ParameterValue } from "@lichtblick/suite";
+import { debouncePromise } from "@digitalis/den/async";
+import Logger from "@digitalis/log";
+import { ParameterValue } from "@digitalis/suite";
 import {
   LIVE_QUEUE_MAX_BYTES,
   LiveMessageQueue,
-} from "@lichtblick/suite-base/players/LiveMessageQueue";
-import PlayerAlertManager from "@lichtblick/suite-base/players/PlayerAlertManager";
+} from "@digitalis/suite-base/players/LiveMessageQueue";
+import PlayerAlertManager from "@digitalis/suite-base/players/PlayerAlertManager";
 import {
   MessageEvent,
   Player,
@@ -27,10 +27,10 @@ import {
   SubscribePayload,
   Topic,
   TopicStats,
-} from "@lichtblick/suite-base/players/types";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
-import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
-import { toError } from "@lichtblick/suite-base/util/toError";
+} from "@digitalis/suite-base/players/types";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
+import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 const log = Logger.getLogger(__filename);
 

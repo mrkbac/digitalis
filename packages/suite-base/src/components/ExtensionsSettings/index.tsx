@@ -9,11 +9,11 @@ import { Alert, AlertTitle, Button, Typography } from "@mui/material";
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { ExtensionDetails } from "@lichtblick/suite-base/components/ExtensionDetails";
-import useExtensionSettings from "@lichtblick/suite-base/components/ExtensionsSettings/hooks/useExtensionSettings";
-import { FocusedExtension } from "@lichtblick/suite-base/components/ExtensionsSettings/types";
-import SearchBar from "@lichtblick/suite-base/components/SearchBar/SearchBar";
-import Stack from "@lichtblick/suite-base/components/Stack";
+import { ExtensionDetails } from "@digitalis/suite-base/components/ExtensionDetails";
+import useExtensionSettings from "@digitalis/suite-base/components/ExtensionsSettings/hooks/useExtensionSettings";
+import { FocusedExtension } from "@digitalis/suite-base/components/ExtensionsSettings/types";
+import SearchBar from "@digitalis/suite-base/components/SearchBar/SearchBar";
+import Stack from "@digitalis/suite-base/components/Stack";
 
 import ExtensionList from "./components/ExtensionList/ExtensionList";
 import { useDirectoryExtensions } from "./hooks/useDirectoryExtensions";

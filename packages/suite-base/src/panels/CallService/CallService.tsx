@@ -17,32 +17,32 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import { useDataSourceInfo } from "@lichtblick/suite-base/PanelAPI";
-import { MessageEditor } from "@lichtblick/suite-base/components/MessageEditor/MessageEditor";
+import { useDataSourceInfo } from "@digitalis/suite-base/PanelAPI";
+import { MessageEditor } from "@digitalis/suite-base/components/MessageEditor/MessageEditor";
 import {
   isEditedMessage,
   parseMessageJson,
   sampleMessageJson,
   stringifyMessage,
-} from "@lichtblick/suite-base/components/MessageEditor/messageJson";
+} from "@digitalis/suite-base/components/MessageEditor/messageJson";
 import {
   MessagePipelineContext,
   useMessagePipeline,
-} from "@lichtblick/suite-base/components/MessagePipeline";
-import { PanelIconButton } from "@lichtblick/suite-base/components/PanelButton";
-import PanelToolbar from "@lichtblick/suite-base/components/PanelToolbar";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { useConfirm } from "@lichtblick/suite-base/hooks/useConfirm";
+} from "@digitalis/suite-base/components/MessagePipeline";
+import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
+import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { useConfirm } from "@digitalis/suite-base/hooks/useConfirm";
 import {
   formatTime,
   useActionButtonStyles,
-} from "@lichtblick/suite-base/panels/shared/actionButton";
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
-import { useDefaultPanelTitle } from "@lichtblick/suite-base/providers/PanelStateContextProvider";
-import { SaveConfig } from "@lichtblick/suite-base/types/panels";
-import { findShortcut, shortcutLabel } from "@lichtblick/suite-base/util/keyboardShortcuts";
-import { toError } from "@lichtblick/suite-base/util/toError";
-import { customTypography } from "@lichtblick/theme";
+} from "@digitalis/suite-base/panels/shared/actionButton";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import { useDefaultPanelTitle } from "@digitalis/suite-base/providers/PanelStateContextProvider";
+import { SaveConfig } from "@digitalis/suite-base/types/panels";
+import { findShortcut, shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
+import { toError } from "@digitalis/suite-base/util/toError";
+import { customTypography } from "@digitalis/theme";
 
 import { CALL_SERVICE_BUTTONS } from "./buttons";
 import { CALL_SERVICE_SHORTCUTS } from "./shortcuts";

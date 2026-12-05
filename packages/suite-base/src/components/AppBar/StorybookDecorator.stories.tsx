@@ -7,14 +7,14 @@
 
 /* eslint-disable storybook/story-exports */
 
-import MockMessagePipelineProvider from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
-import Panel from "@lichtblick/suite-base/components/Panel";
+import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
+import Panel from "@digitalis/suite-base/components/Panel";
 import PanelCatalogContext, {
   PanelCatalog,
   PanelInfo,
-} from "@lichtblick/suite-base/context/PanelCatalogContext";
-import MockCurrentLayoutProvider from "@lichtblick/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
-import WorkspaceContextProvider from "@lichtblick/suite-base/providers/WorkspaceContextProvider";
+} from "@digitalis/suite-base/context/PanelCatalogContext";
+import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
+import WorkspaceContextProvider from "@digitalis/suite-base/providers/WorkspaceContextProvider";
 
 const SamplePanel1 = function () {
   return <div></div>;

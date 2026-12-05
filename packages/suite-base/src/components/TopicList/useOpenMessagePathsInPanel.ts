@@ -3,17 +3,17 @@
 
 import { useCallback } from "react";
 
-import { DraggedMessagePath } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
+import { DraggedMessagePath } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import {
   useCurrentLayoutActions,
   useSelectedPanels,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { PanelInfo, usePanelCatalog } from "@lichtblick/suite-base/context/PanelCatalogContext";
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { PanelInfo, usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import {
   dropOnFirstAcceptingPanel,
   queuePanelDrop,
-} from "@lichtblick/suite-base/services/messagePathDragging/panelDropRegistry";
-import { getPanelIdForType, getPanelTypeFromId } from "@lichtblick/suite-base/util/layout";
+} from "@digitalis/suite-base/services/messagePathDragging/panelDropRegistry";
+import { getPanelIdForType, getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 
 /** Schemas each panel reads, by panel type; from the panels' lazily loaded docs. */
 export type SchemasByPanelType = ReadonlyMap<string, ReadonlySet<string>>;

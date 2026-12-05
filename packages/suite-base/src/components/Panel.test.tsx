@@ -15,18 +15,18 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { render, renderHook, act, fireEvent, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { useEffect, useCallback, useContext } from "react";
 import type { Mock } from "vitest";
 
-import { DockPanelContext } from "@lichtblick/suite-base/components/DockPanelContext";
-import Panel from "@lichtblick/suite-base/components/Panel";
-import PanelContext from "@lichtblick/suite-base/components/PanelContext";
-import { useCurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { PanelsActions } from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
-import PanelSetup from "@lichtblick/suite-base/stories/PanelSetup";
-import { BasicBuilder } from "@lichtblick/test-builders";
+import { DockPanelContext } from "@digitalis/suite-base/components/DockPanelContext";
+import Panel from "@digitalis/suite-base/components/Panel";
+import PanelContext from "@digitalis/suite-base/components/PanelContext";
+import { useCurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { PanelsActions } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
+import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 
 type DummyConfig = { someString: string };
 type DummyProps = { config: DummyConfig; saveConfig: (arg0: Partial<DummyConfig>) => void };

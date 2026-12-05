@@ -24,7 +24,7 @@ import {
   decodeUYVY,
   decodeYUV420,
   decodeYUYV,
-} from "@lichtblick/den/image";
+} from "@digitalis/den/image";
 import {
   H265 as H265Parser,
   VIDEO_CODECS,
@@ -32,8 +32,8 @@ import {
   VideoPlayer,
   canonicalVideoCodec,
   isVideoKeyframe,
-} from "@lichtblick/den/video";
-import { ColorModeSettings } from "@lichtblick/suite-base/panels/ThreeDeeRender/settingsNodes/colorMode";
+} from "@digitalis/den/video";
+import { ColorModeSettings } from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/colorMode";
 
 import { CompressedImageTypes, CompressedVideo } from "./ImageTypes";
 import { PreparedVideoFrame, PreparedVideoFrameStatus, PrepareVideoFrameContext } from "./types";
@@ -43,7 +43,7 @@ import { IMAGE_DEFAULT_COLOR_MODE_SETTINGS } from "../../settingsNodes/imageMode
 import { getColorConverter } from "../colorMode";
 
 // Codec normalization (`VideoCodec`, `canonicalVideoCodec`, `isVideoKeyframe`) lives in
-// `@lichtblick/den/video` so both the renderer and the player-side seek backfill share a single
+// `@digitalis/den/video` so both the renderer and the player-side seek backfill share a single
 // source of truth.
 
 export async function decodeCompressedImageToBitmap(

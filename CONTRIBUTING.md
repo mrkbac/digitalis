@@ -298,12 +298,12 @@ Code quality is enforced through automated tooling. All checks run in CI and mus
 - Do not use property getters or setters — use function syntax instead.
 - Unused variables must have a `_` prefix (e.g., `_unusedParam`).
 - Avoid `@emotion/styled` and MUI's `styled`/`sx`/`Box` — use **tss-react/mui** for styling instead.
-- Use `@lichtblick/den/async` `race` instead of `Promise.race` (see [V8 bug](https://bugs.chromium.org/p/v8/issues/detail?id=9858)).
+- Use `@digitalis/den/async` `race` instead of `Promise.race` (see [V8 bug](https://bugs.chromium.org/p/v8/issues/detail?id=9858)).
 - Allowed console methods: `console.warn`, `console.error`, `console.debug`, `console.assert`.
 
 ### License Headers
 
-All source files must start with the **MPL-2.0** license header. This is enforced by oxlint via the `@lichtblick/license-header` rule, which auto-fixes new files. New files get only the license identifier:
+All source files must start with the **MPL-2.0** license header. This is enforced by oxlint via the `@digitalis/license-header` rule, which auto-fixes new files. New files get only the license identifier:
 
 ```typescript
 // SPDX-License-Identifier: MPL-2.0

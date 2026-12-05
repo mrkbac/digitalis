@@ -7,15 +7,15 @@
 
 import { useContext, useEffect, useMemo } from "react";
 
-import { useOnline, useVisibilityState } from "@lichtblick/hooks";
-import Logger from "@lichtblick/log";
-import LayoutManagerContext from "@lichtblick/suite-base/context/LayoutManagerContext";
-import { UserProfileStorageContext } from "@lichtblick/suite-base/context/UserProfileStorageContext";
-import { LayoutManagerChangeEvent } from "@lichtblick/suite-base/services/ILayoutManager";
-import { ILayoutStorage } from "@lichtblick/suite-base/services/ILayoutStorage";
-import { IRemoteLayoutFavoritesStorage } from "@lichtblick/suite-base/services/IRemoteLayoutFavoritesStorage";
-import { IRemoteLayoutStorage } from "@lichtblick/suite-base/services/IRemoteLayoutStorage";
-import LayoutManager from "@lichtblick/suite-base/services/LayoutManager/LayoutManager";
+import { useOnline, useVisibilityState } from "@digitalis/hooks";
+import Logger from "@digitalis/log";
+import LayoutManagerContext from "@digitalis/suite-base/context/LayoutManagerContext";
+import { UserProfileStorageContext } from "@digitalis/suite-base/context/UserProfileStorageContext";
+import { LayoutManagerChangeEvent } from "@digitalis/suite-base/services/ILayoutManager";
+import { ILayoutStorage } from "@digitalis/suite-base/services/ILayoutStorage";
+import { IRemoteLayoutFavoritesStorage } from "@digitalis/suite-base/services/IRemoteLayoutFavoritesStorage";
+import { IRemoteLayoutStorage } from "@digitalis/suite-base/services/IRemoteLayoutStorage";
+import LayoutManager from "@digitalis/suite-base/services/LayoutManager/LayoutManager";
 
 const log = Logger.getLogger(__filename);
 

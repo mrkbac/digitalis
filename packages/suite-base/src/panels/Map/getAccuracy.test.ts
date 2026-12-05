@@ -5,11 +5,11 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { getAccuracy } from "@lichtblick/suite-base/panels/Map/getAccuracy";
+import { getAccuracy } from "@digitalis/suite-base/panels/Map/getAccuracy";
 import {
   NavSatFixMsg,
   NavSatFixPositionCovarianceType,
-} from "@lichtblick/suite-base/panels/Map/types";
+} from "@digitalis/suite-base/panels/Map/types";
 
 describe("getAccuracy", () => {
   const position = {

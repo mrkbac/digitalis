@@ -13,12 +13,12 @@ import * as THREE from "three";
 import { STLExporter } from "three/examples/jsm/exporters/STLExporter.js";
 import { TeapotGeometry } from "three/examples/jsm/geometries/TeapotGeometry.js";
 
-import { MessageEvent } from "@lichtblick/suite";
-import { ColorRGBA } from "@lichtblick/suite-base/panels/ThreeDeeRender/ros";
-import { xyzrpyToPose } from "@lichtblick/suite-base/panels/ThreeDeeRender/transforms";
-import { Topic } from "@lichtblick/suite-base/players/types";
-import PanelSetup, { Fixture } from "@lichtblick/suite-base/stories/PanelSetup";
-import { useReadySignal } from "@lichtblick/suite-base/stories/ReadySignalContext";
+import { MessageEvent } from "@digitalis/suite";
+import { ColorRGBA } from "@digitalis/suite-base/panels/ThreeDeeRender/ros";
+import { xyzrpyToPose } from "@digitalis/suite-base/panels/ThreeDeeRender/transforms";
+import { Topic } from "@digitalis/suite-base/players/types";
+import PanelSetup, { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
+import { useReadySignal } from "@digitalis/suite-base/stories/ReadySignalContext";
 
 import { makeColor, QUAT_IDENTITY, rad2deg } from "./common";
 import ThreeDeePanel from "../index";

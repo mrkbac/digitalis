@@ -9,17 +9,17 @@ import { createRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { Mock } from "vitest";
 
-import { CatalogRecording } from "@lichtblick/suite-base/components/Catalog/types";
-import { useCatalogFolder } from "@lichtblick/suite-base/components/Catalog/useCatalogFolder";
-import { useCatalogUrl } from "@lichtblick/suite-base/components/Catalog/useCatalogUrl";
-import { APP_CONFIG } from "@lichtblick/suite-base/constants/config";
+import { CatalogRecording } from "@digitalis/suite-base/components/Catalog/types";
+import { useCatalogFolder } from "@digitalis/suite-base/components/Catalog/useCatalogFolder";
+import { useCatalogUrl } from "@digitalis/suite-base/components/Catalog/useCatalogUrl";
+import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
 import {
   IDataSourceFactory,
   RecentSource,
   usePlayerSelection,
-} from "@lichtblick/suite-base/context/PlayerSelectionContext";
-import { useWorkspaceActions } from "@lichtblick/suite-base/context/Workspace/useWorkspaceActions";
-import { useSourcePick } from "@lichtblick/suite-base/util/sourcePick";
+} from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import { useSourcePick } from "@digitalis/suite-base/util/sourcePick";
 
 import Start, { type StartHandle } from "./Start";
 
@@ -27,24 +27,24 @@ vi.mock("react-i18next", () => ({
   useTranslation: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/context/PlayerSelectionContext", () => ({
+vi.mock("@digitalis/suite-base/context/PlayerSelectionContext", () => ({
   usePlayerSelection: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/context/Workspace/useWorkspaceActions", () => ({
+vi.mock("@digitalis/suite-base/context/Workspace/useWorkspaceActions", () => ({
   useWorkspaceActions: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/hooks/useAppTimeFormat", () => ({
+vi.mock("@digitalis/suite-base/hooks/useAppTimeFormat", () => ({
   useAppTimeFormat: () => ({ timeZone: undefined }),
 }));
 
-vi.mock("@lichtblick/suite-base/components/DataSourceDialog/DontShowThisAgainCheckbox", () => ({
+vi.mock("@digitalis/suite-base/components/DataSourceDialog/DontShowThisAgainCheckbox", () => ({
   __esModule: true,
   default: () => <div />,
 }));
 
-vi.mock("@lichtblick/suite-base/components/Catalog/Catalog", () => ({
+vi.mock("@digitalis/suite-base/components/Catalog/Catalog", () => ({
   __esModule: true,
   default: ({
     query,
@@ -60,11 +60,11 @@ vi.mock("@lichtblick/suite-base/components/Catalog/Catalog", () => ({
   ),
 }));
 
-vi.mock("@lichtblick/suite-base/components/Catalog/useCatalogUrl", () => ({
+vi.mock("@digitalis/suite-base/components/Catalog/useCatalogUrl", () => ({
   useCatalogUrl: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/components/Catalog/useCatalogFolder", () => ({
+vi.mock("@digitalis/suite-base/components/Catalog/useCatalogFolder", () => ({
   useCatalogFolder: vi.fn(),
 }));
 

@@ -5,10 +5,10 @@ import { Chip, FormControlLabel, Switch, TextField, Typography } from "@mui/mate
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Immutable } from "@lichtblick/suite";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import TextMiddleTruncate from "@lichtblick/suite-base/components/TextMiddleTruncate";
-import { RecordingFileInfo, TopicStats } from "@lichtblick/suite-base/players/types";
+import { Immutable } from "@digitalis/suite";
+import Stack from "@digitalis/suite-base/components/Stack";
+import TextMiddleTruncate from "@digitalis/suite-base/components/TextMiddleTruncate";
+import { RecordingFileInfo, TopicStats } from "@digitalis/suite-base/players/types";
 
 import { compareRecordings } from "./compareRecordings";
 import { useStyles } from "./index.style";

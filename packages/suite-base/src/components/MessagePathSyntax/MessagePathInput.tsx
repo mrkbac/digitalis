@@ -17,7 +17,7 @@
 import * as _ from "lodash-es";
 import React, { useCallback, useMemo } from "react";
 
-import { filterMap } from "@lichtblick/den/collection";
+import { filterMap } from "@digitalis/den/collection";
 import {
   quoteTopicNameIfNeeded,
   parseMessagePath,
@@ -29,19 +29,19 @@ import {
   modifierSuggestions,
   PrimitiveType,
   STREAM_MODIFIERS,
-} from "@lichtblick/message-path";
-import * as PanelAPI from "@lichtblick/suite-base/PanelAPI";
-import { Autocomplete } from "@lichtblick/suite-base/components/Autocomplete/Autocomplete";
-import { IAutocomplete } from "@lichtblick/suite-base/components/Autocomplete/types";
-import { useStyles } from "@lichtblick/suite-base/components/MessagePathSyntax/MessagePathInput.style";
+} from "@digitalis/message-path";
+import * as PanelAPI from "@digitalis/suite-base/PanelAPI";
+import { Autocomplete } from "@digitalis/suite-base/components/Autocomplete/Autocomplete";
+import { IAutocomplete } from "@digitalis/suite-base/components/Autocomplete/types";
+import { useStyles } from "@digitalis/suite-base/components/MessagePathSyntax/MessagePathInput.style";
 import {
   MessagePathInputBaseProps,
   StructureTraversalResult,
-} from "@lichtblick/suite-base/components/MessagePathSyntax/types";
-import { useStructuredItemsByPath } from "@lichtblick/suite-base/components/MessagePathSyntax/useStructureItemsByPath";
+} from "@digitalis/suite-base/components/MessagePathSyntax/types";
+import { useStructuredItemsByPath } from "@digitalis/suite-base/components/MessagePathSyntax/useStructureItemsByPath";
 import useGlobalVariables, {
   GlobalVariables,
-} from "@lichtblick/suite-base/hooks/useGlobalVariables";
+} from "@digitalis/suite-base/hooks/useGlobalVariables";
 
 import {
   traverseStructure,

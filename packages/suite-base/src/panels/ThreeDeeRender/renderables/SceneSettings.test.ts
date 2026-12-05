@@ -11,14 +11,14 @@ import * as THREE from "three";
 import type { Mock } from "vitest";
 import { setupVitestCanvasMock } from "vitest-canvas-mock";
 
-import { Asset } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
-import { Renderer } from "@lichtblick/suite-base/panels/ThreeDeeRender/Renderer";
+import { Asset } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
 import {
   DEFAULT_CAMERA_STATE,
   DEFAULT_ORBIT_CONTROLS_CONFIG,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/camera";
-import { DEFAULT_LABEL_SCALE_FACTOR } from "@lichtblick/suite-base/panels/ThreeDeeRender/defaults";
-import { DEFAULT_PUBLISH_SETTINGS } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/PublishSettings";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/camera";
+import { DEFAULT_LABEL_SCALE_FACTOR } from "@digitalis/suite-base/panels/ThreeDeeRender/defaults";
+import { DEFAULT_PUBLISH_SETTINGS } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/PublishSettings";
 
 import { RendererConfig } from "../IRenderer";
 import { SceneSettings } from "./SceneSettings";

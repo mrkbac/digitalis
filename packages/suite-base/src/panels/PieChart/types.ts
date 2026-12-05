@@ -5,8 +5,8 @@
 // SPDX-FileCopyrightText: Copyright (C) 2025 Takayuki Honda <takayuki.honda@tier4.jp>
 // SPDX-License-Identifier: MPL-2.0
 
-import { MessagePath } from "@lichtblick/message-path";
-import { MessageEvent } from "@lichtblick/suite";
+import { MessagePath } from "@digitalis/message-path";
+import { MessageEvent } from "@digitalis/suite";
 
 export type PieChartConfig = {
   path: string;

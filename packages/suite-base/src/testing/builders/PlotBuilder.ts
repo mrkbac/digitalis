@@ -1,14 +1,15 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
-import { Datum, HoverElement } from "@lichtblick/suite-base/panels/Plot/types";
+import { BasicBuilder, defaults } from "@lichtblick/test-builders";
+
+import { Datum, HoverElement } from "@digitalis/suite-base/panels/Plot/types";
 import {
   BasePlotPath,
   PlotConfig,
   PlotPath,
   PlotXAxisVal,
-} from "@lichtblick/suite-base/panels/Plot/utils/config";
-import { TimestampMethod } from "@lichtblick/suite-base/util/time";
-import { BasicBuilder, defaults } from "@lichtblick/test-builders";
+} from "@digitalis/suite-base/panels/Plot/utils/config";
+import { TimestampMethod } from "@digitalis/suite-base/util/time";
 
 export default class PlotBuilder {
   public static datum(props: Partial<Datum> = {}): Datum {

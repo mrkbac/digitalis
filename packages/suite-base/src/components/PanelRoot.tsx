@@ -10,7 +10,7 @@ import { HTMLAttributes, PropsWithChildren, Ref } from "react";
 import { TransitionStatus } from "react-transition-group";
 import { makeStyles } from "tss-react/mui";
 
-import { APP_BAR_HEIGHT } from "@lichtblick/suite-base/components/AppBar/constants";
+import { APP_BAR_HEIGHT } from "@digitalis/suite-base/components/AppBar/constants";
 
 export const PANEL_ROOT_CLASS_NAME = "LichtblickPanelRoot-root";
 

@@ -7,7 +7,7 @@
 
 import type { ChartData as AbstractChartData } from "chart.js";
 
-import type { ObjectData, ChartData } from "@lichtblick/suite-base/components/Chart/types";
+import type { ObjectData, ChartData } from "@digitalis/suite-base/components/Chart/types";
 
 // alias types for convenience
 export type ChartDataset = ChartData["datasets"][0] & {

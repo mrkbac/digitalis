@@ -3,31 +3,28 @@
 
 import { Time, fromNanoSec, toNanoSec } from "@foxglove/rostime";
 
-import { VideoPlayer, canonicalVideoCodec, isVideoKeyframe } from "@lichtblick/den/video";
-import Logger from "@lichtblick/log";
-import { Immutable, MessageEvent } from "@lichtblick/suite";
-import type { PartialMessage } from "@lichtblick/suite-base/panels/ThreeDeeRender/SceneExtension";
-import { normalizeAnnotations } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/ImageMode/annotations/normalizeAnnotations";
-import { WorkerImageDecoder } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/Images/WorkerImageDecoder";
-import { isCompressedDepthFormat } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/Images/decodeCompressedDepth";
+import { VideoPlayer, canonicalVideoCodec, isVideoKeyframe } from "@digitalis/den/video";
+import Logger from "@digitalis/log";
+import { Immutable, MessageEvent } from "@digitalis/suite";
+import type { PartialMessage } from "@digitalis/suite-base/panels/ThreeDeeRender/SceneExtension";
+import { normalizeAnnotations } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/ImageMode/annotations/normalizeAnnotations";
+import { WorkerImageDecoder } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/WorkerImageDecoder";
+import { isCompressedDepthFormat } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/decodeCompressedDepth";
 import {
   decodeCompressedImageToBitmap,
   prepareVideoFrame,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/Images/decodeImage";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/decodeImage";
 import {
   normalizeCompressedImage,
   normalizeCompressedVideo,
   normalizeRawImage,
   normalizeRosCompressedImage,
   normalizeRosImage,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/Images/imageNormalizers";
-import { PreparedVideoFrameStatus } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/Images/types";
-import {
-  imageFileName,
-  orientedImageToPng,
-} from "@lichtblick/suite-base/panels/shared/imageExport";
-import { formatTimeRaw } from "@lichtblick/suite-base/util/time";
-import { toError } from "@lichtblick/suite-base/util/toError";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/imageNormalizers";
+import { PreparedVideoFrameStatus } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/types";
+import { imageFileName, orientedImageToPng } from "@digitalis/suite-base/panels/shared/imageExport";
+import { formatTimeRaw } from "@digitalis/suite-base/util/time";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 import {
   AnnotationEntry,

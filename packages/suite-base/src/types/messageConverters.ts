@@ -5,8 +5,8 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { RegisterMessageConverterArgs } from "@lichtblick/suite";
-import { Namespace } from "@lichtblick/suite-base/types";
+import { RegisterMessageConverterArgs } from "@digitalis/suite";
+import { Namespace } from "@digitalis/suite-base/types";
 
 export type InstalledMessageConverter = RegisterMessageConverterArgs<unknown> & {
   extensionNamespace?: Namespace;

@@ -3,33 +3,33 @@
 // SPDX-License-Identifier: MPL-2.0
 /* eslint-disable @typescript-eslint/unbound-method */
 import { Time, toSec } from "@foxglove/rostime";
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { act, renderHook } from "@testing-library/react";
 import type { Mock } from "vitest";
 
-import { debouncePromise } from "@lichtblick/den/async";
-import { useMessagePipelineGetter } from "@lichtblick/suite-base/components/MessagePipeline";
-import { PanelContextMenuItem } from "@lichtblick/suite-base/components/PanelContextMenu";
-import { TimeBasedChartTooltipData } from "@lichtblick/suite-base/components/TimeBasedChart/TimeBasedChartTooltipContent";
+import { debouncePromise } from "@digitalis/den/async";
+import { useMessagePipelineGetter } from "@digitalis/suite-base/components/MessagePipeline";
+import { PanelContextMenuItem } from "@digitalis/suite-base/components/PanelContextMenu";
+import { TimeBasedChartTooltipData } from "@digitalis/suite-base/components/TimeBasedChart/TimeBasedChartTooltipContent";
 import {
   useClearHoverValue,
   useSetHoverValue,
-} from "@lichtblick/suite-base/context/TimelineInteractionStateContext";
-import { PlotCoordinator } from "@lichtblick/suite-base/panels/Plot/PlotCoordinator";
-import { DEFAULT_PLOT_CONFIG } from "@lichtblick/suite-base/panels/Plot/constants";
+} from "@digitalis/suite-base/context/TimelineInteractionStateContext";
+import { PlotCoordinator } from "@digitalis/suite-base/panels/Plot/PlotCoordinator";
+import { DEFAULT_PLOT_CONFIG } from "@digitalis/suite-base/panels/Plot/constants";
 import {
   TooltipStateSetter,
   UsePlotInteractionHandlersProps,
-} from "@lichtblick/suite-base/panels/Plot/types";
-import { PlotConfig } from "@lichtblick/suite-base/panels/Plot/utils/config";
-import { downloadCSV } from "@lichtblick/suite-base/panels/Plot/utils/csv";
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
-import { PlayerState } from "@lichtblick/suite-base/players/types";
-import PlayerBuilder from "@lichtblick/suite-base/testing/builders/PlayerBuilder";
-import PlotBuilder from "@lichtblick/suite-base/testing/builders/PlotBuilder";
-import RosTimeBuilder from "@lichtblick/suite-base/testing/builders/RosTimeBuilder";
-import { downloadFiles } from "@lichtblick/suite-base/util/download";
-import { PANEL_TITLE_CONFIG_KEY } from "@lichtblick/suite-base/util/layout";
-import { BasicBuilder } from "@lichtblick/test-builders";
+} from "@digitalis/suite-base/panels/Plot/types";
+import { PlotConfig } from "@digitalis/suite-base/panels/Plot/utils/config";
+import { downloadCSV } from "@digitalis/suite-base/panels/Plot/utils/csv";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import { PlayerState } from "@digitalis/suite-base/players/types";
+import PlayerBuilder from "@digitalis/suite-base/testing/builders/PlayerBuilder";
+import PlotBuilder from "@digitalis/suite-base/testing/builders/PlotBuilder";
+import RosTimeBuilder from "@digitalis/suite-base/testing/builders/RosTimeBuilder";
+import { downloadFiles } from "@digitalis/suite-base/util/download";
+import { PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
 
 import usePlotInteractionHandlers, {
   formatCursorValues,
@@ -37,26 +37,26 @@ import usePlotInteractionHandlers, {
   liveTimeAgo,
 } from "./usePlotInteractionHandlers";
 
-vi.mock("@lichtblick/suite-base/panels/Plot/utils/csv", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@lichtblick/suite-base/panels/Plot/utils/csv")>()),
+vi.mock("@digitalis/suite-base/panels/Plot/utils/csv", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@digitalis/suite-base/panels/Plot/utils/csv")>()),
   downloadCSV: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/util/download", () => ({
+vi.mock("@digitalis/suite-base/util/download", () => ({
   downloadFiles: vi.fn(),
 }));
 
-vi.mock("@lichtblick/den/async", () => ({
+vi.mock("@digitalis/den/async", () => ({
   debouncePromise: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/context/TimelineInteractionStateContext", () => ({
+vi.mock("@digitalis/suite-base/context/TimelineInteractionStateContext", () => ({
   useSetHoverValue: vi.fn(),
   useClearHoverValue: vi.fn(),
   useTimelineInteractionState: vi.fn(() => vi.fn()),
 }));
 
-vi.mock("@lichtblick/suite-base/components/MessagePipeline", () => ({
+vi.mock("@digitalis/suite-base/components/MessagePipeline", () => ({
   useMessagePipelineGetter: vi.fn(),
 }));
 

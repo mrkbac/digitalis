@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { SeriesConfigKey } from "@lichtblick/suite-base/panels/Plot/builders/IDatasetsBuilder";
-import { TimestampMethod } from "@lichtblick/suite-base/util/time";
+import { SeriesConfigKey } from "@digitalis/suite-base/panels/Plot/builders/IDatasetsBuilder";
+import { TimestampMethod } from "@digitalis/suite-base/util/time";
 
 export class PlotCoordinatorBuilder {
   /**

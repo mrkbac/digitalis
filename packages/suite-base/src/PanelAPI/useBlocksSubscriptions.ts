@@ -17,17 +17,17 @@
 import memoizeWeak from "memoize-weak";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { Immutable } from "@lichtblick/suite";
+import { Immutable } from "@digitalis/suite";
 import {
   MessagePipelineContext,
   useMessagePipeline,
-} from "@lichtblick/suite-base/components/MessagePipeline";
+} from "@digitalis/suite-base/components/MessagePipeline";
 import {
   MessageEvent,
   MessageBlock as PlayerMessageBlock,
   SubscribePayload,
-} from "@lichtblick/suite-base/players/types";
-import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
+} from "@digitalis/suite-base/players/types";
+import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
 export type MessageBlock = Immutable<{
   [topicName: string]: MessageEvent[];

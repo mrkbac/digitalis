@@ -7,10 +7,10 @@ import { renderHook } from "@testing-library/react";
 import { enqueueSnackbar } from "notistack";
 import type { Mock } from "vitest";
 
-import { useMessagePipelineGetter } from "@lichtblick/suite-base/components/MessagePipeline";
-import { useAppParameters } from "@lichtblick/suite-base/context/AppParametersContext";
-import { PlayerPresence } from "@lichtblick/suite-base/players/types";
-import { parseTimestampStr } from "@lichtblick/suite-base/util/parseMultipleTimes";
+import { useMessagePipelineGetter } from "@digitalis/suite-base/components/MessagePipeline";
+import { useAppParameters } from "@digitalis/suite-base/context/AppParametersContext";
+import { PlayerPresence } from "@digitalis/suite-base/players/types";
+import { parseTimestampStr } from "@digitalis/suite-base/util/parseMultipleTimes";
 
 import useSeekTimeFromCLI from "./useSeekTimeFromCLI";
 
@@ -18,9 +18,9 @@ vi.mock("notistack", () => ({
   enqueueSnackbar: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/components/MessagePipeline");
-vi.mock("@lichtblick/suite-base/context/AppParametersContext");
-vi.mock("@lichtblick/suite-base/util/parseMultipleTimes");
+vi.mock("@digitalis/suite-base/components/MessagePipeline");
+vi.mock("@digitalis/suite-base/context/AppParametersContext");
+vi.mock("@digitalis/suite-base/util/parseMultipleTimes");
 vi.mock("notistack", () => ({
   enqueueSnackbar: vi.fn(),
 }));

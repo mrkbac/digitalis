@@ -3,12 +3,12 @@
 
 import { makeStyles } from "tss-react/mui";
 
-import { PANEL_ROOT_CLASS_NAME } from "@lichtblick/suite-base/components/PanelRoot";
+import { PANEL_ROOT_CLASS_NAME } from "@digitalis/suite-base/components/PanelRoot";
 import {
   COMPACT_PANELS_ATTRIBUTE,
   FLOATING_TOOLBARS_ATTRIBUTE,
   PANEL_TOOLBAR_HEIGHT,
-} from "@lichtblick/suite-base/components/PanelToolbar/constants";
+} from "@digitalis/suite-base/components/PanelToolbar/constants";
 
 const COMPACT = `[${COMPACT_PANELS_ATTRIBUTE}]`;
 const FLOATING = `[${FLOATING_TOOLBARS_ATTRIBUTE}]`;

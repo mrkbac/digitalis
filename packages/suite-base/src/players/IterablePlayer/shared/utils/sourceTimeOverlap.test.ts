@@ -3,7 +3,7 @@
 
 import { Time } from "@foxglove/rostime";
 
-import { IIterableSource } from "@lichtblick/suite-base/players/IterablePlayer/IIterableSource";
+import { IIterableSource } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
 
 import {
   sourceOverlapsRange,

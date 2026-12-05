@@ -3,7 +3,7 @@
 
 import { produce } from "immer";
 
-import { SettingsTreeAction, Topic } from "@lichtblick/suite";
+import { SettingsTreeAction, Topic } from "@digitalis/suite";
 import {
   AXIS_LABELS,
   BUTTON_LABELS,
@@ -14,18 +14,18 @@ import {
   JOY_BUTTONS,
   STANDARD_BUTTONS,
   TWIST_FIELDS,
-} from "@lichtblick/suite-base/panels/Teleop/constants";
+} from "@digitalis/suite-base/panels/Teleop/constants";
 import {
   AxisInput,
   ButtonName,
   OutputType,
   TeleopConfig,
   TwistField,
-} from "@lichtblick/suite-base/panels/Teleop/types";
+} from "@digitalis/suite-base/panels/Teleop/types";
 import type {
   DocumentedFields,
   DocumentedNodes,
-} from "@lichtblick/suite-base/panels/shared/documentedSettings";
+} from "@digitalis/suite-base/panels/shared/documentedSettings";
 
 const SCHEMA_PATTERN: Record<OutputType, RegExp> = {
   Twist: /(^|\/)Twist(Stamped)?$/,

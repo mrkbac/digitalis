@@ -4,8 +4,8 @@
 import { useTheme } from "@mui/material";
 import { useRef } from "react";
 
-import { clampToUnit, isActive } from "@lichtblick/suite-base/panels/Teleop/twist";
-import { JoystickProps } from "@lichtblick/suite-base/panels/Teleop/types";
+import { clampToUnit, isActive } from "@digitalis/suite-base/panels/Teleop/twist";
+import { JoystickProps } from "@digitalis/suite-base/panels/Teleop/types";
 
 const CENTER = 128;
 const BASE_RADIUS = 124;

@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { PublishConfig } from "@lichtblick/suite-base/panels/Publish/types";
 import { BasicBuilder, defaults } from "@lichtblick/test-builders";
+
+import { PublishConfig } from "@digitalis/suite-base/panels/Publish/types";
 
 export default class PublishBuilder {
   public static config(props: Partial<PublishConfig> = {}): PublishConfig {

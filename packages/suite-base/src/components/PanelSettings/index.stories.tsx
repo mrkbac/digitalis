@@ -16,10 +16,10 @@
 
 import { StoryObj } from "storybook-react-rsbuild";
 
-import { SettingsTreeNodes } from "@lichtblick/suite";
-import { PanelCatalog, PanelInfo } from "@lichtblick/suite-base/context/PanelCatalogContext";
-import MockCurrentLayoutProvider from "@lichtblick/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
-import PanelSetup from "@lichtblick/suite-base/stories/PanelSetup";
+import { SettingsTreeNodes } from "@digitalis/suite";
+import { PanelCatalog, PanelInfo } from "@digitalis/suite-base/context/PanelCatalogContext";
+import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
+import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 
 import PanelSettings from ".";
 

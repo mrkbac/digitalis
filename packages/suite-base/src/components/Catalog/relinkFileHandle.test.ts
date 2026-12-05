@@ -3,7 +3,7 @@
 import { relinkFileHandle, saveLastFolder } from "./indexFolder";
 
 // Handles with methods can't be structured-cloned into fake-indexeddb
-vi.mock("@lichtblick/suite-base/util/idbKeyValueStore", () => ({
+vi.mock("@digitalis/suite-base/util/idbKeyValueStore", () => ({
   createKeyValueStore: () => {
     const map = new Map<unknown, unknown>();
     return {

@@ -6,17 +6,17 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { Time, toRFC3339String } from "@foxglove/rostime";
+import { BasicBuilder } from "@lichtblick/test-builders";
 import type { MockedFunction } from "vitest";
 
 import {
   AppURLState,
   updateAppURLState,
   parseAppURLState,
-} from "@lichtblick/suite-base/util/appURLState";
-import isDesktopApp from "@lichtblick/suite-base/util/isDesktopApp";
-import { BasicBuilder } from "@lichtblick/test-builders";
+} from "@digitalis/suite-base/util/appURLState";
+import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
 
-vi.mock("@lichtblick/suite-base/util/isDesktopApp", () => ({
+vi.mock("@digitalis/suite-base/util/isDesktopApp", () => ({
   __esModule: true,
   default: vi.fn(),
 }));

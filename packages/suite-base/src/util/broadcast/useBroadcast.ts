@@ -3,8 +3,8 @@
 
 import { useEffect } from "react";
 
-import { Time } from "@lichtblick/suite";
-import { useWorkspaceStore } from "@lichtblick/suite-base/context/Workspace/WorkspaceContext";
+import { Time } from "@digitalis/suite";
+import { useWorkspaceStore } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
 
 import BroadcastManager from "./BroadcastManager";
 import { BroadcastMessageEvent } from "./types";

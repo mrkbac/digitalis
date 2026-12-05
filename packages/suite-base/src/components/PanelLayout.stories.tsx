@@ -17,10 +17,10 @@
 import { fireEvent, screen } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
 
-import Panel from "@lichtblick/suite-base/components/Panel";
-import PanelToolbar from "@lichtblick/suite-base/components/PanelToolbar";
-import { PanelCatalog, PanelInfo } from "@lichtblick/suite-base/context/PanelCatalogContext";
-import PanelSetup from "@lichtblick/suite-base/stories/PanelSetup";
+import Panel from "@digitalis/suite-base/components/Panel";
+import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
+import { PanelCatalog, PanelInfo } from "@digitalis/suite-base/context/PanelCatalogContext";
+import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 
 import PanelLayout from "./PanelLayout";
 

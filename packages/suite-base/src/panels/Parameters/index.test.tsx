@@ -6,9 +6,9 @@ import "@testing-library/jest-dom";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { ParameterValue } from "@lichtblick/suite";
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
-import PanelSetup from "@lichtblick/suite-base/stories/PanelSetup";
+import { ParameterValue } from "@digitalis/suite";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 
 import { ParameterEditor } from "./ParameterEditor";
 import Parameters, { ParametersConfig } from "./index";

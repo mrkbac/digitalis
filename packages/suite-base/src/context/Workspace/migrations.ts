@@ -5,14 +5,14 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { AppSettingsTab } from "@lichtblick/suite-base/components/AppSettingsDialog/types";
-import { DataSourceDialogItem } from "@lichtblick/suite-base/components/DataSourceDialog/DataSourceDialog";
-import { IDataSourceFactory } from "@lichtblick/suite-base/context/PlayerSelectionContext";
+import { AppSettingsTab } from "@digitalis/suite-base/components/AppSettingsDialog/types";
+import { DataSourceDialogItem } from "@digitalis/suite-base/components/DataSourceDialog/DataSourceDialog";
+import { IDataSourceFactory } from "@digitalis/suite-base/context/PlayerSelectionContext";
 import {
   LeftSidebarItemKey,
   RightSidebarItemKey,
   WorkspaceContextStore,
-} from "@lichtblick/suite-base/context/Workspace/WorkspaceContext";
+} from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
 
 // Type of version 0 store, used for migration.
 type WorkspaceContextStoreV0 = {

@@ -3,9 +3,9 @@
 
 import * as _ from "lodash-es";
 
-import { Immutable, SettingsTree, SettingsTreeNode } from "@lichtblick/suite";
-import { getTopicToSchemaNameMap } from "@lichtblick/suite-base/components/MessagePipeline/selectors";
-import { BuildSettingsTreeProps } from "@lichtblick/suite-base/components/PanelSettings/types";
+import { Immutable, SettingsTree, SettingsTreeNode } from "@digitalis/suite";
+import { getTopicToSchemaNameMap } from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import { BuildSettingsTreeProps } from "@digitalis/suite-base/components/PanelSettings/types";
 
 export const buildSettingsTree = ({
   config,

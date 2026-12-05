@@ -1,24 +1,24 @@
 /** @jest-environment jsdom */
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Mock } from "vitest";
 
-import MockPanelContextProvider from "@lichtblick/suite-base/components/MockPanelContextProvider";
-import { useSelectedPanels } from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { useWorkspaceActions } from "@lichtblick/suite-base/context/Workspace/useWorkspaceActions";
-import { PathLegendProps } from "@lichtblick/suite-base/panels/StateTransitions/types";
-import { BasicBuilder } from "@lichtblick/test-builders";
+import MockPanelContextProvider from "@digitalis/suite-base/components/MockPanelContextProvider";
+import { useSelectedPanels } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import { PathLegendProps } from "@digitalis/suite-base/panels/StateTransitions/types";
 
 import { PathLegend } from "./PathLegend";
 
-vi.mock("@lichtblick/suite-base/panels/shared/useSeriesDrag", () => ({
+vi.mock("@digitalis/suite-base/panels/shared/useSeriesDrag", () => ({
   useSeriesDrag: () => ({ dragRef: undefined, isDragging: false }),
 }));
 
-vi.mock("@lichtblick/suite-base/context/CurrentLayoutContext");
-vi.mock("@lichtblick/suite-base/context/Workspace/useWorkspaceActions");
+vi.mock("@digitalis/suite-base/context/CurrentLayoutContext");
+vi.mock("@digitalis/suite-base/context/Workspace/useWorkspaceActions");
 
 describe("PathLegend Component", () => {
   const mockSetFocusedPath = vi.fn();

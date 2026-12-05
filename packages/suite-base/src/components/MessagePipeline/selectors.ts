@@ -5,8 +5,8 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline/types";
-import { Topic, TopicStats } from "@lichtblick/suite-base/players/types";
+import { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline/types";
+import { Topic, TopicStats } from "@digitalis/suite-base/players/types";
 
 // Cache the derived map keyed on the `sortedTopics` array reference. The pipeline store only
 // rebuilds `sortedTopics` (new reference) when the player's topics change, so the same map can be

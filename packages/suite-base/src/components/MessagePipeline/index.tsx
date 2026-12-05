@@ -18,17 +18,17 @@ import {
 import { StoreApi } from "zustand";
 import { useStoreWithEqualityFn } from "zustand/traditional";
 
-import { useGuaranteedContext } from "@lichtblick/hooks";
-import { AppSetting } from "@lichtblick/suite-base/AppSetting";
-import { PanelVisibleContext } from "@lichtblick/suite-base/components/DockPanelContext";
-import { HIDDEN_RENDER_INTERVAL_MS } from "@lichtblick/suite-base/components/PanelExtensionAdapter/hiddenFrames";
-import { AlertsContext } from "@lichtblick/suite-base/context/AlertsContext";
+import { useGuaranteedContext } from "@digitalis/hooks";
+import { AppSetting } from "@digitalis/suite-base/AppSetting";
+import { PanelVisibleContext } from "@digitalis/suite-base/components/DockPanelContext";
+import { HIDDEN_RENDER_INTERVAL_MS } from "@digitalis/suite-base/components/PanelExtensionAdapter/hiddenFrames";
+import { AlertsContext } from "@digitalis/suite-base/context/AlertsContext";
 import CurrentLayoutContext, {
   LayoutState,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { useAppConfigurationValue } from "@lichtblick/suite-base/hooks/useAppConfigurationValue";
-import { GlobalVariables } from "@lichtblick/suite-base/hooks/useGlobalVariables";
-import { Player, PlayerAlert, PlayerState } from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { useAppConfigurationValue } from "@digitalis/suite-base/hooks/useAppConfigurationValue";
+import { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
+import { Player, PlayerAlert, PlayerState } from "@digitalis/suite-base/players/types";
 
 import MessageOrderTracker from "./MessageOrderTracker";
 import { pauseFrameForPromises, FramePromise } from "./pauseFrameForPromise";

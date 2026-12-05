@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { MESSAGE_EDITOR_BUTTONS } from "@lichtblick/suite-base/components/MessageEditor/buttons";
-import type { PanelDocs } from "@lichtblick/suite-base/components/PanelDocs/PanelDocs";
+import { MESSAGE_EDITOR_BUTTONS } from "@digitalis/suite-base/components/MessageEditor/buttons";
+import type { PanelDocs } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
 
 import { PUBLISH_BUTTONS } from "./buttons";
 import { buildSettingsTree, defaultConfig } from "./settingsTree";

@@ -17,10 +17,10 @@
 import * as _ from "lodash-es";
 import { JSONTree as Tree } from "react-json-tree";
 
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { RosValue } from "@lichtblick/suite-base/players/types";
-import { getItemString } from "@lichtblick/suite-base/util/getItemString";
-import { useJsonTreeTheme } from "@lichtblick/suite-base/util/globalConstants";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { RosValue } from "@digitalis/suite-base/players/types";
+import { getItemString } from "@digitalis/suite-base/util/getItemString";
+import { useJsonTreeTheme } from "@digitalis/suite-base/util/globalConstants";
 
 import { InteractionData } from "./types";
 

@@ -4,7 +4,7 @@
 import {
   DraggedMessagePath,
   MessagePathDropConfig,
-} from "@lichtblick/suite-base/components/PanelExtensionAdapter";
+} from "@digitalis/suite-base/components/PanelExtensionAdapter";
 
 import {
   anyPanelAccepts,

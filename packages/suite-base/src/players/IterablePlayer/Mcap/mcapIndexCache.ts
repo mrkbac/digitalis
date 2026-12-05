@@ -4,8 +4,8 @@
 import { crc32 } from "@foxglove/crc";
 import { Semaphore } from "async-mutex";
 
-import Log from "@lichtblick/log";
-import { McapRecoveryScanner, type McapTypes } from "@lichtblick/mcap-core";
+import Log from "@digitalis/log";
+import { McapRecoveryScanner, type McapTypes } from "@digitalis/mcap-core";
 
 const log = Log.getLogger(__filename);
 

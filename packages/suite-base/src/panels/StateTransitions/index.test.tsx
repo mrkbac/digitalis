@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import "@testing-library/jest-dom/vitest";
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
 import type { Mock } from "vitest";
@@ -12,14 +13,13 @@ import {
   PathSample,
   PathSampleColumns,
   toPathSample,
-} from "@lichtblick/suite-base/components/MessagePathSyntax/PathSampleColumns";
-import { MessagePathDataItem } from "@lichtblick/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
-import { usePathSampleHistory } from "@lichtblick/suite-base/components/MessagePathSyntax/usePathSampleHistory";
-import { MAX_SAMPLES_PER_PATH } from "@lichtblick/suite-base/panels/StateTransitions/constants";
-import { SamplesByPath } from "@lichtblick/suite-base/panels/StateTransitions/types";
-import { MessageEvent } from "@lichtblick/suite-base/players/types";
-import MessageEventBuilder from "@lichtblick/suite-base/testing/builders/MessageEventBuilder";
-import { BasicBuilder } from "@lichtblick/test-builders";
+} from "@digitalis/suite-base/components/MessagePathSyntax/PathSampleColumns";
+import { MessagePathDataItem } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
+import { usePathSampleHistory } from "@digitalis/suite-base/components/MessagePathSyntax/usePathSampleHistory";
+import { MAX_SAMPLES_PER_PATH } from "@digitalis/suite-base/panels/StateTransitions/constants";
+import { SamplesByPath } from "@digitalis/suite-base/panels/StateTransitions/types";
+import { MessageEvent } from "@digitalis/suite-base/players/types";
+import MessageEventBuilder from "@digitalis/suite-base/testing/builders/MessageEventBuilder";
 
 import { useDecodedMessageRange } from "./hooks/useDecodedMessageRange";
 import StateTransitionsPanelWithHoc from "./index";
@@ -39,25 +39,25 @@ const StateTransitionsPanel = StateTransitionsPanelWithHoc as unknown as React.C
   saveConfig: (config: Partial<StateTransitionConfig>) => void;
 }>;
 
-vi.mock("@lichtblick/suite-base/components/Panel", () => ({
+vi.mock("@digitalis/suite-base/components/Panel", () => ({
   __esModule: true,
   default: (Component: React.ComponentType) =>
     Object.assign(Component, { panelType: "StateTransitions", defaultConfig: {} }),
 }));
 
 vi.mock(
-  "@lichtblick/suite-base/components/MessagePathSyntax/usePathSampleHistory",
+  "@digitalis/suite-base/components/MessagePathSyntax/usePathSampleHistory",
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import("@lichtblick/suite-base/components/MessagePathSyntax/usePathSampleHistory")
+      typeof import("@digitalis/suite-base/components/MessagePathSyntax/usePathSampleHistory")
     >()),
     usePathSampleHistory: vi.fn(),
   }),
 );
-vi.mock("@lichtblick/suite-base/panels/StateTransitions/hooks/useDecodedMessageRange");
+vi.mock("@digitalis/suite-base/panels/StateTransitions/hooks/useDecodedMessageRange");
 let mockCurrentTime = 0;
 let mockMatchesApproximate = false;
-vi.mock("@lichtblick/suite-base/panels/StateTransitions/hooks/useStateTransitionsTime", () => ({
+vi.mock("@digitalis/suite-base/panels/StateTransitions/hooks/useStateTransitionsTime", () => ({
   __esModule: true,
   default: () => ({
     startTime: { sec: 0, nsec: 0 },
@@ -65,7 +65,7 @@ vi.mock("@lichtblick/suite-base/panels/StateTransitions/hooks/useStateTransition
     endTimeSinceStart: 10,
   }),
 }));
-vi.mock("@lichtblick/suite-base/panels/StateTransitions/hooks/useStateTransitionsData", () => ({
+vi.mock("@digitalis/suite-base/panels/StateTransitions/hooks/useStateTransitionsData", () => ({
   __esModule: true,
   // One point at x=1 so the mocked chart's click (below) lands on real data.
   default: () => ({
@@ -78,7 +78,7 @@ vi.mock("@lichtblick/suite-base/panels/StateTransitions/hooks/useStateTransition
     matchesApproximate: mockMatchesApproximate,
   }),
 }));
-vi.mock("@lichtblick/suite-base/panels/StateTransitions/hooks/useChartScalesAndBounds", () => ({
+vi.mock("@digitalis/suite-base/panels/StateTransitions/hooks/useChartScalesAndBounds", () => ({
   __esModule: true,
   default: () => ({
     yScale: {},
@@ -88,12 +88,12 @@ vi.mock("@lichtblick/suite-base/panels/StateTransitions/hooks/useChartScalesAndB
     sizeRef: { current: undefined },
   }),
 }));
-vi.mock("@lichtblick/suite-base/components/PanelContext", () => ({
+vi.mock("@digitalis/suite-base/components/PanelContext", () => ({
   usePanelContext: () => ({ setMessagePathDropConfig: vi.fn() }),
 }));
-vi.mock("@lichtblick/suite-base/panels/StateTransitions/hooks/usePanelSettings");
+vi.mock("@digitalis/suite-base/panels/StateTransitions/hooks/usePanelSettings");
 const mockSeekPlayback = vi.fn();
-vi.mock("@lichtblick/suite-base/components/MessagePipeline", () => ({
+vi.mock("@digitalis/suite-base/components/MessagePipeline", () => ({
   useMessagePipeline: (selector: (ctx: unknown) => unknown) =>
     selector({ playerState: { presence: "PRESENT" } }),
   useMessagePipelineGetter: () => () => ({
@@ -101,13 +101,13 @@ vi.mock("@lichtblick/suite-base/components/MessagePipeline", () => ({
     playerState: { activeData: { startTime: { sec: 0, nsec: 0 } } },
   }),
 }));
-vi.mock("@lichtblick/suite-base/components/PanelToolbar", () => ({
+vi.mock("@digitalis/suite-base/components/PanelToolbar", () => ({
   __esModule: true,
   default: ({ additionalIcons }: { additionalIcons: React.ReactNode }) => (
     <div data-testid="panel-toolbar">{additionalIcons}</div>
   ),
 }));
-vi.mock("@lichtblick/suite-base/components/TimeBasedChart", () => ({
+vi.mock("@digitalis/suite-base/components/TimeBasedChart", () => ({
   __esModule: true,
   default: ({
     annotations,
@@ -125,10 +125,10 @@ vi.mock("@lichtblick/suite-base/components/TimeBasedChart", () => ({
     />
   ),
 }));
-vi.mock("@lichtblick/suite-base/panels/StateTransitions/PathLegend", () => ({
+vi.mock("@digitalis/suite-base/panels/StateTransitions/PathLegend", () => ({
   PathLegend: () => <div data-testid="path-legend" />,
 }));
-vi.mock("@lichtblick/suite-base/panels/StateTransitions/StateTransitions.style", () => ({
+vi.mock("@digitalis/suite-base/panels/StateTransitions/StateTransitions.style", () => ({
   useStateTransitionsStyles: () => ({ classes: { chartWrapper: "chartWrapper" } }),
 }));
 

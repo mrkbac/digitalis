@@ -22,28 +22,28 @@ import { Time, fromMillis, toSec } from "@foxglove/rostime";
 import { Semaphore } from "async-mutex";
 import * as _ from "lodash-es";
 
-import { debouncePromise } from "@lichtblick/den/async";
-import { filterMap } from "@lichtblick/den/collection";
-import Log from "@lichtblick/log";
-import { createRos2CdrDeserializer } from "@lichtblick/mcap-support";
-import { ParameterValue } from "@lichtblick/suite";
+import { debouncePromise } from "@digitalis/den/async";
+import { filterMap } from "@digitalis/den/collection";
+import Log from "@digitalis/log";
+import { createRos2CdrDeserializer } from "@digitalis/mcap-support";
+import { ParameterValue } from "@digitalis/suite";
 import ExtensionProxySocket, {
   needsExtensionProxy,
-} from "@lichtblick/suite-base/players/FoxgloveWebSocketPlayer/ExtensionProxySocket";
+} from "@digitalis/suite-base/players/FoxgloveWebSocketPlayer/ExtensionProxySocket";
 import {
   reconnectDelayMs,
   STABLE_CONNECTION_MS,
-} from "@lichtblick/suite-base/players/LiveConnectionBackend";
+} from "@digitalis/suite-base/players/LiveConnectionBackend";
 import {
   LIVE_QUEUE_MAX_BYTES,
   LiveMessageQueue,
-} from "@lichtblick/suite-base/players/LiveMessageQueue";
-import PlayerAlertManager from "@lichtblick/suite-base/players/PlayerAlertManager";
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
+} from "@digitalis/suite-base/players/LiveMessageQueue";
+import PlayerAlertManager from "@digitalis/suite-base/players/PlayerAlertManager";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import {
   RosapiTypeDef,
   rosapiTypeDefsToDatatypes,
-} from "@lichtblick/suite-base/players/rosapiTypeDefs";
+} from "@digitalis/suite-base/players/rosapiTypeDefs";
 import {
   AdvertiseOptions,
   MessageEvent,
@@ -55,11 +55,11 @@ import {
   ServiceTypeInfo,
   TopicStats,
   TopicWithSchemaName,
-} from "@lichtblick/suite-base/players/types";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
-import { bagConnectionsToDatatypes } from "@lichtblick/suite-base/util/bagConnectionsHelper";
-import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
-import { toError } from "@lichtblick/suite-base/util/toError";
+} from "@digitalis/suite-base/players/types";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
+import { bagConnectionsToDatatypes } from "@digitalis/suite-base/util/bagConnectionsHelper";
+import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 const log = Log.getLogger(__dirname);
 

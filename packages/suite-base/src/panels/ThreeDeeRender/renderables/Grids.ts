@@ -8,8 +8,8 @@
 import { t } from "i18next";
 import * as _ from "lodash-es";
 
-import Logger from "@lichtblick/log";
-import { SettingsTreeAction } from "@lichtblick/suite";
+import Logger from "@digitalis/log";
+import { SettingsTreeAction } from "@digitalis/suite";
 
 import { BaseUserData, Renderable } from "../Renderable";
 import type { Renderer } from "../Renderer";

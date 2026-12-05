@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
+import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
 
 import { LAYOUT_VERSION, migratePanelsState } from "./migratePanelsState";
 

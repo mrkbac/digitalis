@@ -6,8 +6,8 @@ import "@testing-library/jest-dom";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 
 import { MessageForm } from "./MessageForm";
 

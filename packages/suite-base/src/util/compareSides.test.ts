@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import type { IDataSourceFactory } from "@lichtblick/suite-base/context/PlayerSelectionContext";
+import type { IDataSourceFactory } from "@digitalis/suite-base/context/PlayerSelectionContext";
 
 import {
   draftFromFiles,

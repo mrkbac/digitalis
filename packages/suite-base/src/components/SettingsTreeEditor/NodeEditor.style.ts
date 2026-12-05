@@ -4,8 +4,8 @@
 import { keyframes } from "tss-react";
 import { makeStyles } from "tss-react/mui";
 
-import { NODE_HEADER_MIN_HEIGHT } from "@lichtblick/suite-base/components/SettingsTreeEditor/constants";
-import { parseColor } from "@lichtblick/suite-base/util/parseColor";
+import { NODE_HEADER_MIN_HEIGHT } from "@digitalis/suite-base/components/SettingsTreeEditor/constants";
+import { parseColor } from "@digitalis/suite-base/util/parseColor";
 
 export const useStyles = makeStyles()((theme) => ({
   actionButton: {

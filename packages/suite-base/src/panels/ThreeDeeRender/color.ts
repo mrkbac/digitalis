@@ -7,7 +7,7 @@
 
 import * as THREE from "three";
 
-import { parseColor } from "@lichtblick/suite-base/util/parseColor";
+import { parseColor } from "@digitalis/suite-base/util/parseColor";
 
 import { ColorRGB, ColorRGBA } from "./ros";
 

@@ -8,10 +8,10 @@ import * as _ from "lodash-es";
 import type { ErrorEvent as MapErrorEvent, StyleSpecification } from "maplibre-gl";
 import * as THREE from "three";
 
-import Logger from "@lichtblick/log";
-import { MessageEvent, SettingsTreeAction, Time } from "@lichtblick/suite";
-import { loadGeoTiff } from "@lichtblick/suite-base/panels/Map/geotiff";
-import { applyLayerStackAction } from "@lichtblick/suite-base/panels/Map/layerSettings";
+import Logger from "@digitalis/log";
+import { MessageEvent, SettingsTreeAction, Time } from "@digitalis/suite";
+import { loadGeoTiff } from "@digitalis/suite-base/panels/Map/geotiff";
+import { applyLayerStackAction } from "@digitalis/suite-base/panels/Map/layerSettings";
 import {
   ImageOverlay,
   MapLayer,
@@ -19,12 +19,12 @@ import {
   composeStyle,
   fetchVectorStyle,
   resolveSource,
-} from "@lichtblick/suite-base/panels/Map/layers";
+} from "@digitalis/suite-base/panels/Map/layers";
 import {
   forgetSavedSources,
   loadSavedSources,
   rememberSource,
-} from "@lichtblick/suite-base/panels/Map/savedSources";
+} from "@digitalis/suite-base/panels/Map/savedSources";
 
 import type { AnyRendererSubscription } from "../IRenderer";
 import { createBundledDracoLoader } from "../ModelCache";

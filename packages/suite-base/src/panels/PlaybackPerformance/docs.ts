@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import type { PanelDocs } from "@lichtblick/suite-base/components/PanelDocs/PanelDocs";
+import type { PanelDocs } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
 
 const docs: PanelDocs = {
   intro: "See where playback time and memory go, with sparklines over the last ten seconds.",

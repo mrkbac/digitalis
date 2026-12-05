@@ -17,15 +17,15 @@
 import { useState } from "react";
 import { StoryObj } from "storybook-react-rsbuild";
 
-import { ExtensionDetails } from "@lichtblick/suite-base/components/ExtensionDetails";
-import AppConfigurationContext from "@lichtblick/suite-base/context/AppConfigurationContext";
+import { ExtensionDetails } from "@digitalis/suite-base/components/ExtensionDetails";
+import AppConfigurationContext from "@digitalis/suite-base/context/AppConfigurationContext";
 import ExtensionMarketplaceContext, {
   ExtensionMarketplace,
   ExtensionMarketplaceDetail,
-} from "@lichtblick/suite-base/context/ExtensionMarketplaceContext";
-import ExtensionCatalogProvider from "@lichtblick/suite-base/providers/ExtensionCatalogProvider/ExtensionCatalogProvider";
-import { IExtensionLoader } from "@lichtblick/suite-base/services/extension/IExtensionLoader";
-import { makeMockAppConfiguration } from "@lichtblick/suite-base/util/makeMockAppConfiguration";
+} from "@digitalis/suite-base/context/ExtensionMarketplaceContext";
+import ExtensionCatalogProvider from "@digitalis/suite-base/providers/ExtensionCatalogProvider/ExtensionCatalogProvider";
+import { IExtensionLoader } from "@digitalis/suite-base/services/extension/IExtensionLoader";
+import { makeMockAppConfiguration } from "@digitalis/suite-base/util/makeMockAppConfiguration";
 
 export default {
   title: "components/ExtensionDetails",

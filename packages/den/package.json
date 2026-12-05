@@ -1,6 +1,6 @@
 {
-  "name": "@lichtblick/den",
-  "description": "Incubation area for code that may be released under future @lichtblick packages",
+  "name": "@digitalis/den",
+  "description": "Incubation area for code that may be released under future @digitalis packages",
   "license": "MPL-2.0",
   "private": true,
   "repository": {
@@ -19,6 +19,6 @@
     "xacro-parser": "0.3.11"
   },
   "devDependencies": {
-    "@lichtblick/suite": "workspace:*"
+    "@digitalis/suite": "workspace:*"
   }
 }

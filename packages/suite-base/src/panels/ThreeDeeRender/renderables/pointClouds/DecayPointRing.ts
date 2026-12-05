@@ -3,7 +3,7 @@
 
 import * as THREE from "three/webgpu";
 
-import type { RosValue } from "@lichtblick/suite-base/players/types";
+import type { RosValue } from "@digitalis/suite-base/players/types";
 
 import { MAX_SET_POINTS } from "./PointRaster";
 import { POSE_FLOATS, PointColorEncoding, PointShape, RasterPoints } from "./RasterPoints";

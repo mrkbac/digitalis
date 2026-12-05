@@ -7,7 +7,7 @@ import FitScreenIcon from "@mui/icons-material/FitScreen";
 import HeightIcon from "@mui/icons-material/Height";
 import StraightenIcon from "@mui/icons-material/Straighten";
 
-import type { PanelButton } from "@lichtblick/suite-base/components/PanelButton";
+import type { PanelButton } from "@digitalis/suite-base/components/PanelButton";
 
 export const MAP_BUTTONS = {
   zoomToData: { id: "mapZoomToData", icon: FitScreenIcon, placement: "overlay" },

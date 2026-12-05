@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { RenderState, Topic } from "@lichtblick/suite";
 import { BasicBuilder, defaults } from "@lichtblick/test-builders";
+
+import { RenderState, Topic } from "@digitalis/suite";
 
 class RenderStateBuilder {
   public static renderState(props: Partial<RenderState> = {}): RenderState {

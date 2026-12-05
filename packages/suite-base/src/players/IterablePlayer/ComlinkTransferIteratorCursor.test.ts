@@ -4,8 +4,8 @@
 import * as Comlink from "@foxglove/comlink";
 import type { Mock, Mocked } from "vitest";
 
-import { MessageEvent } from "@lichtblick/suite";
-import RosTimeBuilder from "@lichtblick/suite-base/testing/builders/RosTimeBuilder";
+import { MessageEvent } from "@digitalis/suite";
+import RosTimeBuilder from "@digitalis/suite-base/testing/builders/RosTimeBuilder";
 
 import { ComlinkTransferIteratorCursor } from "./ComlinkTransferIteratorCursor";
 import type { IMessageCursor, IteratorResult } from "./IIterableSource";

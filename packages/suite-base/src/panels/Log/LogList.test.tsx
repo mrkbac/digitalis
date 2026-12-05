@@ -8,16 +8,16 @@ import { createRef } from "react";
 import type { Mock } from "vitest";
 import "@testing-library/jest-dom/vitest";
 
-import MockMessagePipelineProvider from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
-import MockPanelContextProvider from "@lichtblick/suite-base/components/MockPanelContextProvider";
+import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
+import MockPanelContextProvider from "@digitalis/suite-base/components/MockPanelContextProvider";
 import {
   TimelineInteractionStateStore,
   useTimelineInteractionState,
-} from "@lichtblick/suite-base/context/TimelineInteractionStateContext";
-import { useAppTimeFormat } from "@lichtblick/suite-base/hooks";
-import { NormalizedLogMessage } from "@lichtblick/suite-base/panels/Log/types";
-import TimelineInteractionStateProvider from "@lichtblick/suite-base/providers/TimelineInteractionStateProvider";
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
+} from "@digitalis/suite-base/context/TimelineInteractionStateContext";
+import { useAppTimeFormat } from "@digitalis/suite-base/hooks";
+import { NormalizedLogMessage } from "@digitalis/suite-base/panels/Log/types";
+import TimelineInteractionStateProvider from "@digitalis/suite-base/providers/TimelineInteractionStateProvider";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import LogList, { LogListApi, LogListProps } from "./LogList";
 import { PlayheadLogList } from "./index";
@@ -37,7 +37,7 @@ function createMockLogMessage(
 }
 
 // Mock the hooks
-vi.mock("@lichtblick/suite-base/hooks", () => ({
+vi.mock("@digitalis/suite-base/hooks", () => ({
   useAppTimeFormat: vi.fn(),
 }));
 

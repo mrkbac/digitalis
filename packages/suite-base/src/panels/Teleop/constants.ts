@@ -7,7 +7,7 @@ import {
   OutputType,
   TeleopConfig,
   TwistField,
-} from "@lichtblick/suite-base/panels/Teleop/types";
+} from "@digitalis/suite-base/panels/Teleop/types";
 
 export const svgPathsEnabled = {
   up: "M162.707,78.945c-20.74,-14.771 -48.795,-14.771 -69.535,-0l-42.723,-42.723c44.594,-37.791 110.372,-37.794 154.981,-0l-42.723,42.723Z",

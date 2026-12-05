@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
-import { sharedI18nObject } from "@lichtblick/suite-base/i18n";
+import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
+import { sharedI18nObject } from "@digitalis/suite-base/i18n";
 
 import { describeChange } from "./describeChange";
 

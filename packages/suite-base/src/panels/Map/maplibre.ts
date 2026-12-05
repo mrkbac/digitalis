@@ -5,7 +5,7 @@ import type { RequestTransformFunction } from "maplibre-gl";
 import { EtagMismatch, PMTiles, Protocol } from "pmtiles";
 import type { RangeResponse, Source } from "pmtiles";
 
-import { needsHttpProxy, proxiedFetch } from "@lichtblick/suite-base/util/httpProxy";
+import { needsHttpProxy, proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
 
 // Import MapLibre through this module so its global setup runs once for every panel using it.
 

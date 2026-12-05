@@ -18,22 +18,22 @@ import { useEffect, useLayoutEffect } from "react";
 import { action } from "storybook/actions";
 import { StoryObj } from "storybook-react-rsbuild";
 
-import MockMessagePipelineProvider from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
+import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
 import AppConfigurationContext, {
   IAppConfiguration,
-} from "@lichtblick/suite-base/context/AppConfigurationContext";
-import { useEvents } from "@lichtblick/suite-base/context/EventsContext";
-import { useSetHoverValue } from "@lichtblick/suite-base/context/TimelineInteractionStateContext";
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
+} from "@digitalis/suite-base/context/AppConfigurationContext";
+import { useEvents } from "@digitalis/suite-base/context/EventsContext";
+import { useSetHoverValue } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import {
   PlayerPresence,
   PlayerState,
   PlayerStateActiveData,
-} from "@lichtblick/suite-base/players/types";
-import MockCurrentLayoutProvider from "@lichtblick/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
-import EventsProvider from "@lichtblick/suite-base/providers/EventsProvider";
-import WorkspaceContextProvider from "@lichtblick/suite-base/providers/WorkspaceContextProvider";
-import { makeMockEvents } from "@lichtblick/suite-base/test/mocks/makeMockEvents";
+} from "@digitalis/suite-base/players/types";
+import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
+import EventsProvider from "@digitalis/suite-base/providers/EventsProvider";
+import WorkspaceContextProvider from "@digitalis/suite-base/providers/WorkspaceContextProvider";
+import { makeMockEvents } from "@digitalis/suite-base/test/mocks/makeMockEvents";
 
 import PlaybackControls from "./index";
 

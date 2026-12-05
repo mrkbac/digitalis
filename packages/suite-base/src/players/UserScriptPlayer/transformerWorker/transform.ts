@@ -16,32 +16,32 @@
 
 import ts from "typescript/lib/typescript";
 
-import { filterMap } from "@lichtblick/den/collection";
+import { filterMap } from "@digitalis/den/collection";
 import {
   DIAGNOSTIC_SEVERITY,
   SOURCES,
   ERROR_CODES,
-} from "@lichtblick/suite-base/players/UserScriptPlayer/constants";
-import { formatInterfaceName } from "@lichtblick/suite-base/players/UserScriptPlayer/transformerWorker/generateRosLib";
+} from "@digitalis/suite-base/players/UserScriptPlayer/constants";
+import { formatInterfaceName } from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/generateRosLib";
 import {
   constructDatatypes,
   DatatypeExtractionError,
   findDefaultExportFunction,
   findReturnType,
-} from "@lichtblick/suite-base/players/UserScriptPlayer/transformerWorker/typescript/ast";
-import { getUserScriptProjectConfig } from "@lichtblick/suite-base/players/UserScriptPlayer/transformerWorker/typescript/projectConfig";
+} from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/typescript/ast";
+import { getUserScriptProjectConfig } from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/typescript/projectConfig";
 import {
   baseCompilerOptions,
   transformDiagnosticToMarkerData,
-} from "@lichtblick/suite-base/players/UserScriptPlayer/transformerWorker/utils";
+} from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/utils";
 import {
   Diagnostic,
   ScriptData,
   ScriptDataTransformer,
-} from "@lichtblick/suite-base/players/UserScriptPlayer/types";
-import { Topic } from "@lichtblick/suite-base/players/types";
-import { DEFAULT_STUDIO_SCRIPT_PREFIX } from "@lichtblick/suite-base/util/constants";
-import { toError } from "@lichtblick/suite-base/util/toError";
+} from "@digitalis/suite-base/players/UserScriptPlayer/types";
+import { Topic } from "@digitalis/suite-base/players/types";
+import { DEFAULT_STUDIO_SCRIPT_PREFIX } from "@digitalis/suite-base/util/constants";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 import { TransformArgs } from "./types";
 import generatedTypesLibSrc from "./typescript/userUtils/generatedTypes.ts?raw";

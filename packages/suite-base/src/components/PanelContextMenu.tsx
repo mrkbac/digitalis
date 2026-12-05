@@ -8,8 +8,8 @@
 import { Divider, Menu, MenuItem } from "@mui/material";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 
-import { Immutable } from "@lichtblick/suite";
-import { PANEL_ROOT_CLASS_NAME } from "@lichtblick/suite-base/components/PanelRoot";
+import { Immutable } from "@digitalis/suite";
+import { PANEL_ROOT_CLASS_NAME } from "@digitalis/suite-base/components/PanelRoot";
 
 /**
  * Types of items that can be included in a context menu. Either a clickable item

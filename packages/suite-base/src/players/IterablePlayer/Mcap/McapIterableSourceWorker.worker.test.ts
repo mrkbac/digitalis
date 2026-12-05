@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 import * as Comlink from "@foxglove/comlink";
-
-import { WorkerIterableSourceWorker } from "@lichtblick/suite-base/players/IterablePlayer/WorkerIterableSourceWorker";
-import { MultiIterableSource } from "@lichtblick/suite-base/players/IterablePlayer/shared/MultiIterableSource";
 import { BasicBuilder } from "@lichtblick/test-builders";
+
+import { WorkerIterableSourceWorker } from "@digitalis/suite-base/players/IterablePlayer/WorkerIterableSourceWorker";
+import { MultiIterableSource } from "@digitalis/suite-base/players/IterablePlayer/shared/MultiIterableSource";
 
 import { McapIterableSource } from "./McapIterableSource";
 import { initialize } from "./McapIterableSourceWorker.worker";
@@ -18,8 +18,8 @@ vi.mock("@foxglove/comlink", () => ({
 }));
 
 vi.mock("./McapIterableSource");
-vi.mock("@lichtblick/suite-base/players/IterablePlayer/WorkerIterableSourceWorker");
-vi.mock("@lichtblick/suite-base/players/IterablePlayer/shared/MultiIterableSource");
+vi.mock("@digitalis/suite-base/players/IterablePlayer/WorkerIterableSourceWorker");
+vi.mock("@digitalis/suite-base/players/IterablePlayer/shared/MultiIterableSource");
 
 describe("initialize", () => {
   beforeEach(() => {

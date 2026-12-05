@@ -12,9 +12,9 @@ import { HexAlphaColorPicker, HexColorPicker } from "react-colorful";
 import { makeStyles } from "tss-react/mui";
 import { useDebouncedCallback } from "use-debounce";
 
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { parseColor, toHex6, toHex8 } from "@lichtblick/suite-base/util/parseColor";
-import { customTypography } from "@lichtblick/theme";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { parseColor, toHex6, toHex8 } from "@digitalis/suite-base/util/parseColor";
+import { customTypography } from "@digitalis/theme";
 
 const useStyles = makeStyles()((theme) => ({
   picker: {

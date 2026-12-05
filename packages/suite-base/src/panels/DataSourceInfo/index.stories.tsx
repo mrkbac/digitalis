@@ -8,10 +8,10 @@
 import { fromDate } from "@foxglove/rostime";
 import { StoryObj } from "storybook-react-rsbuild";
 
-import MockMessagePipelineProvider from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
-import DataSourceInfoPanel from "@lichtblick/suite-base/panels/DataSourceInfo";
-import { PlayerPresence, Topic } from "@lichtblick/suite-base/players/types";
-import PanelSetup from "@lichtblick/suite-base/stories/PanelSetup";
+import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
+import DataSourceInfoPanel from "@digitalis/suite-base/panels/DataSourceInfo";
+import { PlayerPresence, Topic } from "@digitalis/suite-base/players/types";
+import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 
 export default {
   title: "panels/DataSourceInfo",

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { getFallbackPanelId, getVisiblePanelIds } from "@lichtblick/suite-base/util/tabLayout";
+import { getFallbackPanelId, getVisiblePanelIds } from "@digitalis/suite-base/util/tabLayout";
 
 describe("getVisiblePanelIds", () => {
   it("includes root panels and only the shown tab of each Tab panel", () => {

@@ -9,8 +9,8 @@ import RestartAltIcon from "@mui/icons-material/RestartAlt";
 import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
 import ZoomInIcon from "@mui/icons-material/ZoomIn";
 
-import type { PanelButton } from "@lichtblick/suite-base/components/PanelButton";
-import { shortcutById } from "@lichtblick/suite-base/util/keyboardShortcuts";
+import type { PanelButton } from "@digitalis/suite-base/components/PanelButton";
+import { shortcutById } from "@digitalis/suite-base/util/keyboardShortcuts";
 
 import { PLOT_SHORTCUTS } from "./shortcuts";
 

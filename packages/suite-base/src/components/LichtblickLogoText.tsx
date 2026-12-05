@@ -7,8 +7,8 @@
 
 import { SvgIcon, SvgIconProps } from "@mui/material";
 
-import { APP_CONFIG } from "@lichtblick/suite-base/constants/config";
-import { fontSansSerif } from "@lichtblick/theme";
+import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
+import { fontSansSerif } from "@digitalis/theme";
 
 import { TraceMark } from "./LichtblickLogo";
 

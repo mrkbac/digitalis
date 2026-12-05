@@ -17,7 +17,7 @@ const fakeConfiguration = {
     config[key] = value;
   },
 };
-vi.mock("@lichtblick/suite-base/context/AppConfigurationContext", () => ({
+vi.mock("@digitalis/suite-base/context/AppConfigurationContext", () => ({
   useAppConfiguration: () => fakeConfiguration,
 }));
 

@@ -32,27 +32,27 @@ import {
   VideoPlayer,
   canonicalVideoCodec,
   videoCodecNeedsKeyframeReplay,
-} from "@lichtblick/den/video";
-import Logger from "@lichtblick/log";
-import { ICameraModel } from "@lichtblick/suite";
-import type { ImageOverlayStyle } from "@lichtblick/suite-base/panels/ThreeDeeRender/IRenderer";
-import { BaseUserData, Renderable } from "@lichtblick/suite-base/panels/ThreeDeeRender/Renderable";
-import type { Renderer } from "@lichtblick/suite-base/panels/ThreeDeeRender/Renderer";
-import { stringToRgba } from "@lichtblick/suite-base/panels/ThreeDeeRender/color";
+} from "@digitalis/den/video";
+import Logger from "@digitalis/log";
+import { ICameraModel } from "@digitalis/suite";
+import type { ImageOverlayStyle } from "@digitalis/suite-base/panels/ThreeDeeRender/IRenderer";
+import { BaseUserData, Renderable } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderable";
+import type { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
+import { stringToRgba } from "@digitalis/suite-base/panels/ThreeDeeRender/color";
 import {
   clampBrightness,
   clampContrast,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/ImageMode/utils";
-import { WorkerImageDecoder } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/Images/WorkerImageDecoder";
-import { colorHasTransparency } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/colorMode";
-import { projectPixel } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/projections";
-import { ColorModeSettings } from "@lichtblick/suite-base/panels/ThreeDeeRender/settingsNodes/colorMode";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/ImageMode/utils";
+import { WorkerImageDecoder } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/WorkerImageDecoder";
+import { colorHasTransparency } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/colorMode";
+import { projectPixel } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/projections";
+import { ColorModeSettings } from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/colorMode";
 import {
   INITIAL_BRIGHTNESS,
   INITIAL_CONTRAST,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/settingsNodes/imageMode";
-import { RosValue } from "@lichtblick/suite-base/players/types";
-import { toError } from "@lichtblick/suite-base/util/toError";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/imageMode";
+import { RosValue } from "@digitalis/suite-base/players/types";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 import { DepthCloud } from "./DepthCloud";
 import { AnyImage, CompressedVideo } from "./ImageTypes";

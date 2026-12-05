@@ -7,11 +7,11 @@
 
 import { createStore, StoreApi } from "zustand";
 
-import Log, { Logger, LogLevel, toLogLevel } from "@lichtblick/log";
+import Log, { Logger, LogLevel, toLogLevel } from "@digitalis/log";
 import {
   IStudioLogsSettings,
   StudioLogConfigChannel,
-} from "@lichtblick/suite-base/context/StudioLogsSettingsContext";
+} from "@digitalis/suite-base/context/StudioLogsSettingsContext";
 
 import { LocalStorageSaveState } from "./types";
 

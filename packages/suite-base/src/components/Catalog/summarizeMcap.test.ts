@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { McapWriter, TempBuffer } from "@lichtblick/mcap-core";
-import { loadDecompressHandlers } from "@lichtblick/mcap-support";
+import { McapWriter, TempBuffer } from "@digitalis/mcap-core";
+import { loadDecompressHandlers } from "@digitalis/mcap-support";
 
 import { summarizeMcap } from "./summarizeMcap";
 import { renderThumbnail } from "./thumbnail";
@@ -14,8 +14,8 @@ vi.mock("./thumbnail", async (importOriginal) => ({
 }));
 
 // Real by default; one test makes the handler load fail.
-vi.mock("@lichtblick/mcap-support", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@lichtblick/mcap-support")>();
+vi.mock("@digitalis/mcap-support", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@digitalis/mcap-support")>();
   return { ...actual, loadDecompressHandlers: vi.fn(actual.loadDecompressHandlers) };
 });
 

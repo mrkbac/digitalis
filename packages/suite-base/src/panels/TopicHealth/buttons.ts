@@ -3,7 +3,7 @@
 import InsightsIcon from "@mui/icons-material/Insights";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 
-import type { PanelButton } from "@lichtblick/suite-base/components/PanelButton";
+import type { PanelButton } from "@digitalis/suite-base/components/PanelButton";
 
 export const TOPIC_HEALTH_BUTTONS = {
   detailedStats: { id: "topicHealthDetailedStats", icon: InsightsIcon, placement: "inline" },

@@ -15,22 +15,22 @@ import i18next from "i18next";
 import * as _ from "lodash-es";
 import * as THREE from "three";
 
-import { filterMap } from "@lichtblick/den/collection";
+import { filterMap } from "@digitalis/den/collection";
 import {
   UrdfGeometryMesh,
   UrdfRobot,
   UrdfVisual,
   parseRobot,
   UrdfJoint,
-} from "@lichtblick/den/urdf";
-import Logger from "@lichtblick/log";
-import { SettingsTreeAction } from "@lichtblick/suite";
-import { makeRgba, stringToRgba } from "@lichtblick/suite-base/panels/ThreeDeeRender/color";
-import type { DocumentedNodes } from "@lichtblick/suite-base/panels/shared/documentedSettings";
-import { eulerToQuaternion } from "@lichtblick/suite-base/util/geometry";
-import { isValidUrl } from "@lichtblick/suite-base/util/isValidURL";
-import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
-import { toError } from "@lichtblick/suite-base/util/toError";
+} from "@digitalis/den/urdf";
+import Logger from "@digitalis/log";
+import { SettingsTreeAction } from "@digitalis/suite";
+import { makeRgba, stringToRgba } from "@digitalis/suite-base/panels/ThreeDeeRender/color";
+import type { DocumentedNodes } from "@digitalis/suite-base/panels/shared/documentedSettings";
+import { eulerToQuaternion } from "@digitalis/suite-base/util/geometry";
+import { isValidUrl } from "@digitalis/suite-base/util/isValidURL";
+import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 import { BaseUserData, Renderable } from "../Renderable";
 import { Axis } from "./Axis";

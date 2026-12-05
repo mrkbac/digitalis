@@ -10,8 +10,8 @@ import { TextField, Popover, IconButton, inputBaseClasses, Tooltip } from "@mui/
 import { useCallback, MouseEvent, useState } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { customTypography } from "@lichtblick/theme";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { customTypography } from "@digitalis/theme";
 
 import { ColorPickerControl, useColorPickerControl } from "./ColorPickerControl";
 import { ColorSwatch } from "./ColorSwatch";

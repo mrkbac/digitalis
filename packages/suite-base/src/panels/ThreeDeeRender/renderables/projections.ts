@@ -7,7 +7,7 @@
 
 import { CameraCalibration } from "@foxglove/schemas";
 
-import { ICameraModel } from "@lichtblick/suite";
+import { ICameraModel } from "@digitalis/suite";
 
 import { PartialMessage } from "../SceneExtension";
 import { normalizeHeader, normalizeTime } from "../normalizeMessages";

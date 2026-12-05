@@ -2,14 +2,14 @@
 
 import * as _ from "lodash-es";
 
-import Log from "@lichtblick/log";
+import Log from "@digitalis/log";
 import {
   HISTORY_LIMIT,
   type HistoryEntry,
   type HistorySnapshot,
-} from "@lichtblick/suite-base/providers/CurrentLayoutProvider/layoutHistory";
-import { createKeyValueStore } from "@lichtblick/suite-base/util/idbKeyValueStore";
-import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
+} from "@digitalis/suite-base/providers/CurrentLayoutProvider/layoutHistory";
+import { createKeyValueStore } from "@digitalis/suite-base/util/idbKeyValueStore";
+import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
 const log = Log.getLogger(__filename);
 

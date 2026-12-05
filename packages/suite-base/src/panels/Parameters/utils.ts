@@ -4,8 +4,8 @@
 import * as _ from "lodash-es";
 import YAML, { SchemaOptions } from "yaml";
 
-import { ParameterValue } from "@lichtblick/suite";
-import { toError } from "@lichtblick/suite-base/util/toError";
+import { ParameterValue } from "@digitalis/suite";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 export type ParameterType =
   | "bool"

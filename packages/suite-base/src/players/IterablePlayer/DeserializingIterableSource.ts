@@ -7,8 +7,8 @@
 
 import { compare } from "@foxglove/rostime";
 
-import Logger from "@lichtblick/log";
-import { parseChannel } from "@lichtblick/mcap-support";
+import Logger from "@digitalis/log";
+import { parseChannel } from "@digitalis/mcap-support";
 import {
   MessageIteratorArgs,
   IteratorResult,
@@ -16,10 +16,10 @@ import {
   IDeserializedIterableSource,
   Initialization,
   IIterableSource,
-} from "@lichtblick/suite-base/players/IterablePlayer/IIterableSource";
-import { MessageSizeEstimator } from "@lichtblick/suite-base/players/messageMemoryEstimation";
-import { MessageEvent, SubscribePayload } from "@lichtblick/suite-base/players/types";
-import { toError } from "@lichtblick/suite-base/util/toError";
+} from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
+import { MessageSizeEstimator } from "@digitalis/suite-base/players/messageMemoryEstimation";
+import { MessageEvent, SubscribePayload } from "@digitalis/suite-base/players/types";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 const log = Logger.getLogger(__filename);
 

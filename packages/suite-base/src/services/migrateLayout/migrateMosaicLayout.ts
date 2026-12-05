@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import type { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
-import type { LayoutNode } from "@lichtblick/suite-base/types/layouts";
-import type { SavedProps } from "@lichtblick/suite-base/types/panels";
+import type { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
+import type { LayoutNode } from "@digitalis/suite-base/types/layouts";
+import type { SavedProps } from "@digitalis/suite-base/types/panels";
 import {
   MosaicNode,
   isLayoutNode,
   isMosaicNode,
   normalizeLayout,
-} from "@lichtblick/suite-base/util/layoutTree";
-import { isTabPanel } from "@lichtblick/suite-base/util/tabLayout";
+} from "@digitalis/suite-base/util/layoutTree";
+import { isTabPanel } from "@digitalis/suite-base/util/tabLayout";
 
 function convert(node: MosaicNode): LayoutNode | undefined {
   if (typeof node === "string") {

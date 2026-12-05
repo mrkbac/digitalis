@@ -8,10 +8,10 @@
 import * as IDB from "idb";
 import * as _ from "lodash-es";
 
-import Log from "@lichtblick/log";
-import { LayoutID } from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { ILayoutStorage, Layout } from "@lichtblick/suite-base/services/ILayoutStorage";
-import { migrateLayout } from "@lichtblick/suite-base/services/migrateLayout";
+import Log from "@digitalis/log";
+import { LayoutID } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { ILayoutStorage, Layout } from "@digitalis/suite-base/services/ILayoutStorage";
+import { migrateLayout } from "@digitalis/suite-base/services/migrateLayout";
 
 const log = Log.getLogger(__filename);
 

@@ -16,7 +16,7 @@
 
 import { useLayoutEffect, useState } from "react";
 
-import { useElementSize } from "@lichtblick/suite-base/hooks/useElementSize";
+import { useElementSize } from "@digitalis/suite-base/hooks/useElementSize";
 
 type Draw = (context: CanvasRenderingContext2D, width: number, height: number) => void;
 

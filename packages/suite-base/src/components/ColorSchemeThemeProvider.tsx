@@ -8,9 +8,9 @@
 import { useMediaQuery, useTheme } from "@mui/material";
 import { useCallback } from "react";
 
-import { AppSetting } from "@lichtblick/suite-base/AppSetting";
-import { useAppConfigurationValue } from "@lichtblick/suite-base/hooks";
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
+import { AppSetting } from "@digitalis/suite-base/AppSetting";
+import { useAppConfigurationValue } from "@digitalis/suite-base/hooks";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 export function ColorSchemeThemeProvider({ children }: React.PropsWithChildren): React.JSX.Element {
   const [colorScheme = "system"] = useAppConfigurationValue<string>(AppSetting.COLOR_SCHEME);

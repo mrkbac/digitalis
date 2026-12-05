@@ -3,7 +3,7 @@
 
 import { useTheme } from "@mui/material";
 
-import { ButtonName } from "@lichtblick/suite-base/panels/Teleop/types";
+import { ButtonName } from "@digitalis/suite-base/panels/Teleop/types";
 
 // diamond layout of a standard gamepad
 const BUTTONS: { name: ButtonName; label: string; cx: number; cy: number }[] = [

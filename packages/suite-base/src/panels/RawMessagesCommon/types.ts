@@ -4,13 +4,13 @@
 import type { SvgIconComponent } from "@mui/icons-material";
 import { IconButtonProps } from "@mui/material";
 
-import { MessagePathStructureItem } from "@lichtblick/message-path";
-import { Immutable } from "@lichtblick/suite";
-import { MessagePathDataItem } from "@lichtblick/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
-import { useMessageDataItem } from "@lichtblick/suite-base/components/MessagePathSyntax/useMessageDataItem";
-import type { PanelButton } from "@lichtblick/suite-base/components/PanelButton";
-import { Topic as PlayerTopic, MessageEvent } from "@lichtblick/suite-base/players/types";
-import { OpenSiblingPanel, SaveConfig } from "@lichtblick/suite-base/types/panels";
+import { MessagePathStructureItem } from "@digitalis/message-path";
+import { Immutable } from "@digitalis/suite";
+import { MessagePathDataItem } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
+import { useMessageDataItem } from "@digitalis/suite-base/components/MessagePathSyntax/useMessageDataItem";
+import type { PanelButton } from "@digitalis/suite-base/components/PanelButton";
+import { Topic as PlayerTopic, MessageEvent } from "@digitalis/suite-base/players/types";
+import { OpenSiblingPanel, SaveConfig } from "@digitalis/suite-base/types/panels";
 
 export type RawMessagesVirtualPanelConfig = {
   diffEnabled: boolean;

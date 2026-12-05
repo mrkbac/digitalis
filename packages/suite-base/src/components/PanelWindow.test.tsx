@@ -11,9 +11,9 @@ import {
   LayoutState,
   useCurrentLayoutActions,
   useCurrentLayoutSelector,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import MockCurrentLayoutProvider from "@lichtblick/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
+import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import { DockPanelContext } from "./DockPanelContext";
 import ToolbarIconButton from "./PanelToolbar/ToolbarIconButton";

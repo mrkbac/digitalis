@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { Time } from "@foxglove/rostime";
-
 import { BasicBuilder, defaults } from "@lichtblick/test-builders";
 
 export default class RosTimeBuilder {

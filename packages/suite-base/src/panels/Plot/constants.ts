@@ -3,7 +3,7 @@
 
 import { AnnotationOptions } from "chartjs-plugin-annotation";
 
-import { PlotConfig, PlotPath } from "@lichtblick/suite-base/panels/Plot/utils/config";
+import { PlotConfig, PlotPath } from "@digitalis/suite-base/panels/Plot/utils/config";
 
 export const DEFAULT_SIDEBAR_DIMENSION = 240;
 

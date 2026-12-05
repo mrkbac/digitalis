@@ -20,13 +20,13 @@ import * as _ from "lodash-es";
 import { useCallback, useEffect, useState } from "react";
 import { useDebouncedCallback } from "use-debounce";
 
-import { SettingsTreeAction } from "@lichtblick/suite";
-import Panel from "@lichtblick/suite-base/components/Panel";
-import PanelToolbar from "@lichtblick/suite-base/components/PanelToolbar";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import useGlobalVariables from "@lichtblick/suite-base/hooks/useGlobalVariables";
-import { usePanelSettingsTreeUpdate } from "@lichtblick/suite-base/providers/PanelStateContextProvider";
-import { SaveConfig } from "@lichtblick/suite-base/types/panels";
+import { SettingsTreeAction } from "@digitalis/suite";
+import Panel from "@digitalis/suite-base/components/Panel";
+import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
+import Stack from "@digitalis/suite-base/components/Stack";
+import useGlobalVariables from "@digitalis/suite-base/hooks/useGlobalVariables";
+import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
+import { SaveConfig } from "@digitalis/suite-base/types/panels";
 
 import { buildSettingsTree, defaultConfig } from "./settings";
 import { VariableSliderConfig } from "./types";

@@ -6,13 +6,13 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 
-import templates from "@lichtblick/suite-base/players/UserScriptPlayer/transformerWorker/typescript/templates";
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
+import templates from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/typescript/templates";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import { Templates } from "./Templates";
 
 vi.mock(
-  "@lichtblick/suite-base/players/UserScriptPlayer/transformerWorker/typescript/templates",
+  "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/typescript/templates",
   () => ({
     __esModule: true,
     default: [

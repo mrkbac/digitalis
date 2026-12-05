@@ -14,15 +14,15 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { VariableValue } from "@lichtblick/suite";
-import { GlobalVariables } from "@lichtblick/suite-base/hooks/useGlobalVariables";
-import { LayoutDropPosition, LayoutNode } from "@lichtblick/suite-base/types/layouts";
+import { VariableValue } from "@digitalis/suite";
+import { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
+import { LayoutDropPosition, LayoutNode } from "@digitalis/suite-base/types/layouts";
 import {
   PanelConfig,
   PlaybackConfig,
   SavedProps,
   UserScripts,
-} from "@lichtblick/suite-base/types/panels";
+} from "@digitalis/suite-base/types/panels";
 
 export type LayoutData = {
   // We store config for each panel in an object keyed by the panel id.

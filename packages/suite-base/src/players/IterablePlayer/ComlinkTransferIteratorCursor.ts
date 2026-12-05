@@ -6,7 +6,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 import * as Comlink from "@foxglove/comlink";
 
-import { Time } from "@lichtblick/suite";
+import { Time } from "@digitalis/suite";
 
 import type { IMessageCursor, IteratorResult } from "./IIterableSource";
 import { PackedBatch, packBatch } from "./packedBatch";

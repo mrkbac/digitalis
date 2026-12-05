@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { MessageEvent } from "@lichtblick/suite";
-import { expandLocationFixes, fixLabel, hasFix } from "@lichtblick/suite-base/panels/Map/support";
-import { NavSatFixMsg, NavSatFixStatus } from "@lichtblick/suite-base/panels/Map/types";
+import { MessageEvent } from "@digitalis/suite";
+import { expandLocationFixes, fixLabel, hasFix } from "@digitalis/suite-base/panels/Map/support";
+import { NavSatFixMsg, NavSatFixStatus } from "@digitalis/suite-base/panels/Map/types";
 
 function navSat(status?: NavSatFixStatus): MessageEvent<NavSatFixMsg> {
   return {

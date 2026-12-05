@@ -16,7 +16,7 @@
     "noEmit": true,
     "types": ["node", "vitest/globals"],
     "paths": {
-      "@lichtblick/suite-base/*": ["../suite-base/src/*"]
+      "@digitalis/suite-base/*": ["../suite-base/src/*"]
     }
   }
 }

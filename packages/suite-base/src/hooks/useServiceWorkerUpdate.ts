@@ -3,9 +3,9 @@
 
 import { useEffect, useState } from "react";
 
-import Logger from "@lichtblick/log";
-import type { PlayerState } from "@lichtblick/suite-base/players/types";
-import sendNotification from "@lichtblick/suite-base/util/sendNotification";
+import Logger from "@digitalis/log";
+import type { PlayerState } from "@digitalis/suite-base/players/types";
+import sendNotification from "@digitalis/suite-base/util/sendNotification";
 
 const log = Logger.getLogger(__filename);
 

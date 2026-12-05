@@ -9,12 +9,12 @@ import * as _ from "lodash-es";
 import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import { Immutable } from "@lichtblick/suite";
-import { PanelVisibleContext } from "@lichtblick/suite-base/components/DockPanelContext";
-import { HIDDEN_RENDER_INTERVAL_MS } from "@lichtblick/suite-base/components/PanelExtensionAdapter/hiddenFrames";
-import { PANEL_FLOATING_TOOLBAR_HEIGHT } from "@lichtblick/suite-base/components/PanelToolbar/constants";
-import { SaveConfig } from "@lichtblick/suite-base/types/panels";
-import { parseColor, toHex8 } from "@lichtblick/suite-base/util/parseColor";
+import { Immutable } from "@digitalis/suite";
+import { PanelVisibleContext } from "@digitalis/suite-base/components/DockPanelContext";
+import { HIDDEN_RENDER_INTERVAL_MS } from "@digitalis/suite-base/components/PanelExtensionAdapter/hiddenFrames";
+import { PANEL_FLOATING_TOOLBAR_HEIGHT } from "@digitalis/suite-base/components/PanelToolbar/constants";
+import { SaveConfig } from "@digitalis/suite-base/types/panels";
+import { parseColor, toHex8 } from "@digitalis/suite-base/util/parseColor";
 
 import type { PlotCoordinator } from "./PlotCoordinator";
 import { PlotLegendAddRow, PlotLegendRow, ROW_HEIGHT } from "./PlotLegendRow";

@@ -3,11 +3,11 @@
 
 import React, { type CSSProperties, useRef, useState } from "react";
 
-import { Immutable } from "@lichtblick/suite";
-import { PanelIconButton } from "@lichtblick/suite-base/components/PanelButton";
-import { useDeltaOverlayStyles } from "@lichtblick/suite-base/panels/shared/DeltaOverlay.style";
-import { MISSING_VALUE_PLACEHOLDER } from "@lichtblick/suite-base/panels/shared/constants";
-import { DELTA_OVERLAY_BUTTONS } from "@lichtblick/suite-base/panels/shared/deltaOverlayButtons";
+import { Immutable } from "@digitalis/suite";
+import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
+import { useDeltaOverlayStyles } from "@digitalis/suite-base/panels/shared/DeltaOverlay.style";
+import { MISSING_VALUE_PLACEHOLDER } from "@digitalis/suite-base/panels/shared/constants";
+import { DELTA_OVERLAY_BUTTONS } from "@digitalis/suite-base/panels/shared/deltaOverlayButtons";
 
 export type DeltaOverlayProps = Immutable<{
   deltaRowLabel: string;

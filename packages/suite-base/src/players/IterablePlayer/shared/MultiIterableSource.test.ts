@@ -1,14 +1,14 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import type { Mock, Mocked } from "vitest";
 
-import { MessageEvent, TopicSelection } from "@lichtblick/suite-base/players/types";
-import InitializationSourceBuilder from "@lichtblick/suite-base/testing/builders/InitializationSourceBuilder";
-import MessageEventBuilder from "@lichtblick/suite-base/testing/builders/MessageEventBuilder";
-import RosTimeBuilder from "@lichtblick/suite-base/testing/builders/RosTimeBuilder";
-import delay from "@lichtblick/suite-base/util/delay";
-import { BasicBuilder } from "@lichtblick/test-builders";
+import { MessageEvent, TopicSelection } from "@digitalis/suite-base/players/types";
+import InitializationSourceBuilder from "@digitalis/suite-base/testing/builders/InitializationSourceBuilder";
+import MessageEventBuilder from "@digitalis/suite-base/testing/builders/MessageEventBuilder";
+import RosTimeBuilder from "@digitalis/suite-base/testing/builders/RosTimeBuilder";
+import delay from "@digitalis/suite-base/util/delay";
 
 import { IIterableSource, Initialization, ISerializedIterableSource } from "../IIterableSource";
 import { HydratedSourcePool, SourceHydrator } from "./HydratedSourcePool";
@@ -20,7 +20,7 @@ const DEFAULT_READ_AHEAD_BUFFER_BYTES = 1024 * 1024 * 2;
 // Capture log.warn so individual tests can assert on it. The factory below only reads
 // mockLogWarn inside log.warn(), after this module has run.
 const mockLogWarn = vi.fn();
-vi.mock("@lichtblick/log", () => ({
+vi.mock("@digitalis/log", () => ({
   default: {
     getLogger: vi.fn(function () {
       return {

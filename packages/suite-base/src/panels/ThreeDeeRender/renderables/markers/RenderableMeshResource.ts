@@ -7,8 +7,8 @@
 
 import * as THREE from "three";
 
-import { EDGE_LINE_SEGMENTS_NAME } from "@lichtblick/suite-base/panels/ThreeDeeRender/ModelCache";
-import { toError } from "@lichtblick/suite-base/util/toError";
+import { EDGE_LINE_SEGMENTS_NAME } from "@digitalis/suite-base/panels/ThreeDeeRender/ModelCache";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 import { RenderableMarker } from "./RenderableMarker";
 import { makeStandardMaterial } from "./materials";
@@ -60,7 +60,7 @@ export class RenderableMeshResource extends RenderableMarker {
   public override update(
     newMarker: Marker,
     receiveTime: bigint | undefined,
-    // eslint-disable-next-line @lichtblick/no-boolean-parameters
+    // eslint-disable-next-line @digitalis/no-boolean-parameters
     forceLoad?: boolean,
   ): void {
     const prevMarker = this.userData.marker;

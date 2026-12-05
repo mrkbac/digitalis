@@ -9,26 +9,26 @@
 import { render, waitFor } from "@testing-library/react";
 import type { Mock } from "vitest";
 
-import { useOnline, useVisibilityState } from "@lichtblick/hooks";
-import { UserProfileStorageContext } from "@lichtblick/suite-base/context/UserProfileStorageContext";
+import { useOnline, useVisibilityState } from "@digitalis/hooks";
+import { UserProfileStorageContext } from "@digitalis/suite-base/context/UserProfileStorageContext";
 import LayoutManagerProvider, {
   CHANGES_CHANNEL_NAME,
   nextSyncDelayMs,
   SYNC_LOCK_NAME,
-} from "@lichtblick/suite-base/providers/LayoutManagerProvider";
-import { ILayoutStorage } from "@lichtblick/suite-base/services/ILayoutStorage";
-import { IRemoteLayoutStorage } from "@lichtblick/suite-base/services/IRemoteLayoutStorage";
-import LayoutManager from "@lichtblick/suite-base/services/LayoutManager/LayoutManager";
-import MockLayoutManager from "@lichtblick/suite-base/services/LayoutManager/MockLayoutManager";
+} from "@digitalis/suite-base/providers/LayoutManagerProvider";
+import { ILayoutStorage } from "@digitalis/suite-base/services/ILayoutStorage";
+import { IRemoteLayoutStorage } from "@digitalis/suite-base/services/IRemoteLayoutStorage";
+import LayoutManager from "@digitalis/suite-base/services/LayoutManager/LayoutManager";
+import MockLayoutManager from "@digitalis/suite-base/services/LayoutManager/MockLayoutManager";
 
 // Mock dependencies
-vi.mock("@lichtblick/hooks");
+vi.mock("@digitalis/hooks");
 
 const mockLayoutManager = new MockLayoutManager();
 const layoutStorage = {} as ILayoutStorage;
 const remote = {} as IRemoteLayoutStorage;
 
-vi.mock("@lichtblick/suite-base/services/LayoutManager/LayoutManager", () => ({
+vi.mock("@digitalis/suite-base/services/LayoutManager/LayoutManager", () => ({
   default: vi.fn(function () {
     return mockLayoutManager;
   }),

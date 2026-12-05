@@ -7,7 +7,7 @@ import {
   SettingsTreeNode,
   SettingsTreeNodeActionItem,
   SettingsTreeNodes,
-} from "@lichtblick/suite";
+} from "@digitalis/suite";
 
 /*
  * The agent changes panels the way the settings sidebar does: through the settings tree each panel

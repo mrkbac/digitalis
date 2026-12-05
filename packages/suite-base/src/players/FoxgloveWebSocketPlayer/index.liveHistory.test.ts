@@ -3,15 +3,15 @@
 
 import type { Mock } from "vitest";
 
-import { McapIndexedReader, TempBuffer } from "@lichtblick/mcap-core";
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
-import { liveHistorySettings } from "@lichtblick/suite-base/players/liveHistory/liveHistorySettings";
-import { PlayerState } from "@lichtblick/suite-base/players/types";
+import { McapIndexedReader, TempBuffer } from "@digitalis/mcap-core";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import { liveHistorySettings } from "@digitalis/suite-base/players/liveHistory/liveHistorySettings";
+import { PlayerState } from "@digitalis/suite-base/players/types";
 
 import FoxgloveWebSocketPlayer from "./index";
 
 const recorder = vi.hoisted(() => ({ enabled: false, failNext: 0, record: vi.fn() }));
-vi.mock("@lichtblick/suite-base/players/liveHistory/LiveRecorder", () => ({
+vi.mock("@digitalis/suite-base/players/liveHistory/LiveRecorder", () => ({
   LiveRecorder: class {
     public record = recorder.record;
     public constructor() {
@@ -23,9 +23,9 @@ vi.mock("@lichtblick/suite-base/players/liveHistory/LiveRecorder", () => ({
     public async stop() {}
   },
 }));
-vi.mock("@lichtblick/suite-base/players/liveHistory/liveRecordings", async (importOriginal) => ({
+vi.mock("@digitalis/suite-base/players/liveHistory/liveRecordings", async (importOriginal) => ({
   ...(await importOriginal<
-    typeof import("@lichtblick/suite-base/players/liveHistory/liveRecordings")
+    typeof import("@digitalis/suite-base/players/liveHistory/liveRecordings")
   >()),
   supportsLiveRecording: () => recorder.enabled,
 }));

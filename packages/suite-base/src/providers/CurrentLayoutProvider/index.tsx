@@ -11,15 +11,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { shallow } from "zustand/shallow";
 
-import { useAsync, useAsyncFn, useMountedState, useShallowMemo } from "@lichtblick/hooks";
-import Logger from "@lichtblick/log";
-import { VariableValue } from "@lichtblick/suite";
-import { useAppParameters } from "@lichtblick/suite-base/context/AppParametersContext";
+import { useAsync, useAsyncFn, useMountedState, useShallowMemo } from "@digitalis/hooks";
+import Logger from "@digitalis/log";
+import { VariableValue } from "@digitalis/suite";
+import { useAppParameters } from "@digitalis/suite-base/context/AppParametersContext";
 import CurrentLayoutContext, {
   ICurrentLayout,
   LayoutID,
   LayoutState,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext";
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
 import {
   AddPanelPayload,
   ChangePanelLayoutPayload,
@@ -30,9 +30,9 @@ import {
   SaveConfigsPayload,
   SplitPanelPayload,
   SwapPanelPayload,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
-import { useLayoutManager } from "@lichtblick/suite-base/context/LayoutManagerContext";
-import { useUserProfileStorage } from "@lichtblick/suite-base/context/UserProfileStorageContext";
+} from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
+import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
+import { useUserProfileStorage } from "@digitalis/suite-base/context/UserProfileStorageContext";
 import {
   BUSY_POLLING_INTERVAL_MS,
   BUSY_POLLING_TIMEOUT_MS,
@@ -40,25 +40,25 @@ import {
   FAVORITES_TIMEOUT_MS,
   MAX_SUPPORTED_LAYOUT_VERSION,
   ORG_PERMISSION_PREFIX,
-} from "@lichtblick/suite-base/providers/CurrentLayoutProvider/constants";
-import useUpdateSharedPanelState from "@lichtblick/suite-base/providers/CurrentLayoutProvider/hooks/useUpdateSharedPanelState";
-import { LayoutHistory } from "@lichtblick/suite-base/providers/CurrentLayoutProvider/layoutHistory";
-import { loadDefaultLayouts } from "@lichtblick/suite-base/providers/CurrentLayoutProvider/loadDefaultLayouts";
+} from "@digitalis/suite-base/providers/CurrentLayoutProvider/constants";
+import useUpdateSharedPanelState from "@digitalis/suite-base/providers/CurrentLayoutProvider/hooks/useUpdateSharedPanelState";
+import { LayoutHistory } from "@digitalis/suite-base/providers/CurrentLayoutProvider/layoutHistory";
+import { loadDefaultLayouts } from "@digitalis/suite-base/providers/CurrentLayoutProvider/loadDefaultLayouts";
 import {
   findFavoriteLayout,
   pruneSharedPanelState,
-} from "@lichtblick/suite-base/providers/CurrentLayoutProvider/utils";
-import { LayoutLoader } from "@lichtblick/suite-base/services/ILayoutLoader";
-import { LayoutManagerEventTypes } from "@lichtblick/suite-base/services/ILayoutManager";
+} from "@digitalis/suite-base/providers/CurrentLayoutProvider/utils";
+import { LayoutLoader } from "@digitalis/suite-base/services/ILayoutLoader";
+import { LayoutManagerEventTypes } from "@digitalis/suite-base/services/ILayoutManager";
 import {
   deleteLayoutHistory,
   loadLayoutHistory,
   saveLayoutHistory,
-} from "@lichtblick/suite-base/services/layoutHistoryStorage";
-import { migratePanelsState } from "@lichtblick/suite-base/services/migrateLayout";
-import { PanelConfig, PlaybackConfig, UserScripts } from "@lichtblick/suite-base/types/panels";
-import { windowAppURLState } from "@lichtblick/suite-base/util/appURLState";
-import { toError } from "@lichtblick/suite-base/util/toError";
+} from "@digitalis/suite-base/services/layoutHistoryStorage";
+import { migratePanelsState } from "@digitalis/suite-base/services/migrateLayout";
+import { PanelConfig, PlaybackConfig, UserScripts } from "@digitalis/suite-base/types/panels";
+import { windowAppURLState } from "@digitalis/suite-base/util/appURLState";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 import { IncompatibleLayoutVersionAlert } from "./IncompatibleLayoutVersionAlert";
 

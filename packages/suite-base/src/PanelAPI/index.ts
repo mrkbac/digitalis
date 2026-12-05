@@ -16,7 +16,7 @@
 
 // This file contains hooks and components comprising the public API for
 // Lichtblick panel development.
-// Recommended use: import * as PanelAPI from "@lichtblick/suite-base/PanelAPI";
+// Recommended use: import * as PanelAPI from "@digitalis/suite-base/PanelAPI";
 
 export { useDataSourceInfo } from "./useDataSourceInfo";
 

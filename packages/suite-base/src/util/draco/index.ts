@@ -11,10 +11,10 @@
 
 import type { PackedElementField, PointCloud } from "@foxglove/schemas";
 
-import { InstalledMessageConverter } from "@lichtblick/suite-base/types/messageConverters";
-import { addFoxgloveSchema } from "@lichtblick/suite-base/util/foxgloveSchemas";
-import { preloadDecoder } from "@lichtblick/suite-base/util/preloadDecoder";
-import { toError } from "@lichtblick/suite-base/util/toError";
+import { InstalledMessageConverter } from "@digitalis/suite-base/types/messageConverters";
+import { addFoxgloveSchema } from "@digitalis/suite-base/util/foxgloveSchemas";
+import { preloadDecoder } from "@digitalis/suite-base/util/preloadDecoder";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 export const COMPRESSED_POINT_CLOUD_SCHEMAS = addFoxgloveSchema(
   new Set<string>(),

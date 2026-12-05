@@ -9,8 +9,8 @@ import { createContext } from "react";
 import { StoreApi } from "zustand";
 import { useStoreWithEqualityFn } from "zustand/traditional";
 
-import { useGuaranteedContext } from "@lichtblick/hooks";
-import { Immutable, SettingsTree } from "@lichtblick/suite";
+import { useGuaranteedContext } from "@digitalis/hooks";
+import { Immutable, SettingsTree } from "@digitalis/suite";
 
 export type ImmutableSettingsTree = Immutable<SettingsTree>;
 

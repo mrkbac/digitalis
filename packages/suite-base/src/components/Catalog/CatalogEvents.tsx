@@ -7,10 +7,10 @@ import { useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { useAppTimeFormat } from "@lichtblick/suite-base/hooks/useAppTimeFormat";
-import { format, formatDurationCompact } from "@lichtblick/suite-base/util/formatTime";
-import { isAbsoluteTime } from "@lichtblick/suite-base/util/time";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
+import { format, formatDurationCompact } from "@digitalis/suite-base/util/formatTime";
+import { isAbsoluteTime } from "@digitalis/suite-base/util/time";
 
 import { CatalogRecording } from "./types";
 

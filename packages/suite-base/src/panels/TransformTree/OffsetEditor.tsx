@@ -15,8 +15,8 @@ import {
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { PanelIconButton } from "@lichtblick/suite-base/components/PanelButton";
-import { NumberInput } from "@lichtblick/suite-base/components/SettingsTreeEditor/inputs/NumberInput";
+import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
+import { NumberInput } from "@digitalis/suite-base/components/SettingsTreeEditor/inputs/NumberInput";
 import {
   ADJUST_STEPS,
   AdjustStep,
@@ -31,9 +31,9 @@ import {
   quatToEulerDegrees,
   RotationConvention,
   Vec3,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/transforms/transformOffsets";
-import clipboard from "@lichtblick/suite-base/util/clipboard";
-import { findShortcut } from "@lichtblick/suite-base/util/keyboardShortcuts";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/transforms/transformOffsets";
+import clipboard from "@digitalis/suite-base/util/clipboard";
+import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 
 import { useStyles } from "./TransformTree.style";
 import { TRANSFORM_TREE_BUTTONS } from "./buttons";

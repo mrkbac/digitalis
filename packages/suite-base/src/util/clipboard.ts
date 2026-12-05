@@ -14,8 +14,8 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import Log from "@lichtblick/log";
-import { mightActuallyBePartial } from "@lichtblick/suite-base/util/mightActuallyBePartial";
+import Log from "@digitalis/log";
+import { mightActuallyBePartial } from "@digitalis/suite-base/util/mightActuallyBePartial";
 
 const log = Log.getLogger(__filename);
 

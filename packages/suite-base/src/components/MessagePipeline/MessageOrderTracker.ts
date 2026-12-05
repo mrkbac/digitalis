@@ -16,9 +16,9 @@
 
 import { Time, isLessThan } from "@foxglove/rostime";
 
-import Logger from "@lichtblick/log";
-import { PlayerState, MessageEvent, PlayerAlert } from "@lichtblick/suite-base/players/types";
-import { formatTimeRaw } from "@lichtblick/suite-base/util/time";
+import Logger from "@digitalis/log";
+import { PlayerState, MessageEvent, PlayerAlert } from "@digitalis/suite-base/players/types";
+import { formatTimeRaw } from "@digitalis/suite-base/util/time";
 
 const DRIFT_THRESHOLD_SEC = 1; // Maximum amount of drift allowed.
 const WAIT_FOR_SEEK_SEC = 1; // How long we wait for a change in `lastSeekTime` before warning.

@@ -7,15 +7,14 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { render } from "@testing-library/react";
-
 import { BasicBuilder } from "@lichtblick/test-builders";
+import { render } from "@testing-library/react";
 
 import { WebRoot } from "./WebRoot";
 
 const mockSharedRootProps: Array<Record<string, unknown>> = [];
 
-vi.mock("@lichtblick/suite-base", () => {
+vi.mock("@digitalis/suite-base", () => {
   const Stub = vi.fn();
   return {
     __esModule: true,
@@ -37,7 +36,7 @@ vi.mock("@lichtblick/suite-base", () => {
   };
 });
 
-vi.mock("@lichtblick/suite-base/constants/config", () => ({
+vi.mock("@digitalis/suite-base/constants/config", () => ({
   APP_CONFIG: { apiUrl: undefined },
 }));
 

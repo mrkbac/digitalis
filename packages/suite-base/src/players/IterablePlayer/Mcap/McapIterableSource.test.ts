@@ -6,19 +6,14 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { compare } from "@foxglove/rostime";
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { Blob } from "node:buffer";
 import type { Mock, MockedClass, MockedFunction } from "vitest";
 
-import {
-  McapIndexedReader,
-  McapRecordBuilder,
-  McapWriter,
-  TempBuffer,
-} from "@lichtblick/mcap-core";
-import { loadDecompressHandlers } from "@lichtblick/mcap-support";
-import PlayerBuilder from "@lichtblick/suite-base/testing/builders/PlayerBuilder";
-import RosTimeBuilder from "@lichtblick/suite-base/testing/builders/RosTimeBuilder";
-import { BasicBuilder } from "@lichtblick/test-builders";
+import { McapIndexedReader, McapRecordBuilder, McapWriter, TempBuffer } from "@digitalis/mcap-core";
+import { loadDecompressHandlers } from "@digitalis/mcap-support";
+import PlayerBuilder from "@digitalis/suite-base/testing/builders/PlayerBuilder";
+import RosTimeBuilder from "@digitalis/suite-base/testing/builders/RosTimeBuilder";
 
 import { McapIndexedIterableSource } from "./McapIndexedIterableSource";
 import { McapIterableSource, TAIL_POLL_MS } from "./McapIterableSource";
@@ -31,8 +26,8 @@ vi.mock("./RemoteFileReadable");
 
 const MockRemoteFileReadable = RemoteFileReadable as MockedClass<typeof RemoteFileReadable>;
 
-vi.mock("@lichtblick/mcap-support", async () => ({
-  ...(await vi.importActual("@lichtblick/mcap-support")),
+vi.mock("@digitalis/mcap-support", async () => ({
+  ...(await vi.importActual("@digitalis/mcap-support")),
   loadDecompressHandlers: vi.fn(),
 }));
 
@@ -102,9 +97,7 @@ describe("McapIterableSource", () => {
     mockLoadDecompressHandlers.mockImplementation(
       async () =>
         await (
-          await vi.importActual<typeof import("@lichtblick/mcap-support")>(
-            "@lichtblick/mcap-support",
-          )
+          await vi.importActual<typeof import("@digitalis/mcap-support")>("@digitalis/mcap-support")
         ).loadDecompressHandlers(),
     );
   });
@@ -1195,7 +1188,7 @@ describe("McapIterableSource", () => {
 
       // Spy on both loadDecompressHandlers and Initialize
       const loadHandlersSpy = vi.spyOn(
-        await import("@lichtblick/mcap-support"),
+        await import("@digitalis/mcap-support"),
         "loadDecompressHandlers",
       );
       const initializeSpy = vi.spyOn(McapIndexedReader, "Initialize");

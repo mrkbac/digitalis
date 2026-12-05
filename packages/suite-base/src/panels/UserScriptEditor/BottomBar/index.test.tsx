@@ -3,19 +3,19 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { MockedFunction } from "vitest";
 import "@testing-library/jest-dom/vitest";
 
-import { useUserScriptState } from "@lichtblick/suite-base/context/UserScriptStateContext";
-import { Diagnostic, UserScriptLog } from "@lichtblick/suite-base/players/UserScriptPlayer/types";
-import UserScriptBuilder from "@lichtblick/suite-base/testing/builders/UserScriptBuilder";
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
-import { BasicBuilder } from "@lichtblick/test-builders";
+import { useUserScriptState } from "@digitalis/suite-base/context/UserScriptStateContext";
+import { Diagnostic, UserScriptLog } from "@digitalis/suite-base/players/UserScriptPlayer/types";
+import UserScriptBuilder from "@digitalis/suite-base/testing/builders/UserScriptBuilder";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import BottomBar from "./index";
 
-vi.mock("@lichtblick/suite-base/context/UserScriptStateContext", () => ({
+vi.mock("@digitalis/suite-base/context/UserScriptStateContext", () => ({
   useUserScriptState: vi.fn(),
 }));
 

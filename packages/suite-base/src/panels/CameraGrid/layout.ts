@@ -1,16 +1,16 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { Topic } from "@lichtblick/suite";
+import { Topic } from "@digitalis/suite";
 import {
   COMPRESSED_IMAGE_DATATYPES as FOXGLOVE_COMPRESSED_IMAGE_DATATYPES,
   COMPRESSED_VIDEO_DATATYPES,
   RAW_IMAGE_DATATYPES as FOXGLOVE_RAW_IMAGE_DATATYPES,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/foxglove";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/foxglove";
 import {
   COMPRESSED_IMAGE_DATATYPES as ROS_COMPRESSED_IMAGE_DATATYPES,
   IMAGE_DATATYPES as ROS_IMAGE_DATATYPES,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/ros";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/ros";
 
 export type ImageKind =
   | "raw-ros"

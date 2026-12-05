@@ -7,7 +7,7 @@
 
 import * as Comlink from "@foxglove/comlink";
 
-import { Immutable, MessageEvent } from "@lichtblick/suite";
+import { Immutable, MessageEvent } from "@digitalis/suite";
 
 import { ComlinkTransferIteratorCursor } from "./ComlinkTransferIteratorCursor";
 import type {

@@ -3,8 +3,8 @@
 
 import { memo, useMemo } from "react";
 
-import useGetItemStringWithTimezone from "@lichtblick/suite-base/components/JsonTree/useGetItemStringWithTimezone";
-import { isTypedArray } from "@lichtblick/suite-base/types/isTypedArray";
+import useGetItemStringWithTimezone from "@digitalis/suite-base/components/JsonTree/useGetItemStringWithTimezone";
+import { isTypedArray } from "@digitalis/suite-base/types/isTypedArray";
 
 import { useStyles } from "./ObjectSummary.style";
 

@@ -7,7 +7,7 @@
 
 import { CompressedImage, RawImage } from "@foxglove/schemas";
 
-import { PartialMessage } from "@lichtblick/suite-base/panels/ThreeDeeRender/SceneExtension";
+import { PartialMessage } from "@digitalis/suite-base/panels/ThreeDeeRender/SceneExtension";
 
 import { CompressedVideo } from "./ImageTypes";
 import {

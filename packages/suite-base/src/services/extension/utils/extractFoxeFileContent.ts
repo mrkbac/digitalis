@@ -3,7 +3,7 @@
 
 import type JSZip from "jszip";
 
-import { ALLOWED_FILES } from "@lichtblick/suite-base/services/extension/types";
+import { ALLOWED_FILES } from "@digitalis/suite-base/services/extension/types";
 
 export default async function extractFoxeFileContent(
   zip: JSZip,

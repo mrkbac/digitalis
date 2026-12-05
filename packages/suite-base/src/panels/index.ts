@@ -35,7 +35,7 @@ import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import VolumeUpOutlinedIcon from "@mui/icons-material/VolumeUpOutlined";
 import { TFunction } from "i18next";
 
-import { PanelInfo } from "@lichtblick/suite-base/context/PanelCatalogContext";
+import { PanelInfo } from "@digitalis/suite-base/context/PanelCatalogContext";
 
 import { AUDIO_SHORTCUTS } from "./Audio/shortcuts";
 import audioThumbnail from "./Audio/thumbnail.png";

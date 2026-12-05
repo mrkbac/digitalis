@@ -9,10 +9,10 @@ import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 import { useDebouncedCallback } from "use-debounce";
 
-import PanelToolbar from "@lichtblick/suite-base/components/PanelToolbar";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { SaveConfig } from "@lichtblick/suite-base/types/panels";
-import { findShortcut } from "@lichtblick/suite-base/util/keyboardShortcuts";
+import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { SaveConfig } from "@digitalis/suite-base/types/panels";
+import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 
 import { headingDecorations } from "./headingDecorations";
 import { NOTES_SHORTCUTS } from "./shortcuts";

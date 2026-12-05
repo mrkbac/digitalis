@@ -13,11 +13,11 @@ import {
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { formatByteSize } from "@lichtblick/den/format";
-import { useAsync } from "@lichtblick/hooks";
-import CopyButton from "@lichtblick/suite-base/components/CopyButton";
-import type { ExportSource } from "@lichtblick/suite-base/components/ExportRecordingDialog/exportSource";
-import { downloadFiles } from "@lichtblick/suite-base/util/download";
+import { formatByteSize } from "@digitalis/den/format";
+import { useAsync } from "@digitalis/hooks";
+import CopyButton from "@digitalis/suite-base/components/CopyButton";
+import type { ExportSource } from "@digitalis/suite-base/components/ExportRecordingDialog/exportSource";
+import { downloadFiles } from "@digitalis/suite-base/util/download";
 
 import { useStyles } from "./AttachmentDialog.style";
 import { AttachmentInfo, attachmentData, formatText, hexDump, previewKind } from "./attachments";
@@ -72,7 +72,7 @@ function ObjectUrlPreview({ kind, data }: { kind: PreviewKind; data: Blob }): Re
   const { t } = useTranslation("attachments");
   const [url, setUrl] = useState<string>();
   useEffect(() => {
-    // oxlint-disable-next-line @lichtblick/no-object-url -- revoked on unmount
+    // oxlint-disable-next-line @digitalis/no-object-url -- revoked on unmount
     const created = URL.createObjectURL(data);
     setUrl(created);
     return () => {

@@ -5,11 +5,11 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import type { Mock } from "vitest";
 
-import FakePlayer from "@lichtblick/suite-base/components/MessagePipeline/FakePlayer";
-import { PlayerAlert, PlayerState, Topic } from "@lichtblick/suite-base/players/types";
-import { BasicBuilder } from "@lichtblick/test-builders";
+import FakePlayer from "@digitalis/suite-base/components/MessagePipeline/FakePlayer";
+import { PlayerAlert, PlayerState, Topic } from "@digitalis/suite-base/players/types";
 
 import { TopicAliasFunctions } from "./StateProcessorFactory";
 import { TopicAliasingPlayer } from "./TopicAliasingPlayer";

@@ -8,12 +8,12 @@
 import * as _ from "lodash-es";
 import { useCallback } from "react";
 
-import { useShallowMemo } from "@lichtblick/hooks";
-import { LOCAL_STORAGE_PROFILE_DATA } from "@lichtblick/suite-base/constants/browserStorageKeys";
+import { useShallowMemo } from "@digitalis/hooks";
+import { LOCAL_STORAGE_PROFILE_DATA } from "@digitalis/suite-base/constants/browserStorageKeys";
 import {
   UserProfile,
   UserProfileStorageContext,
-} from "@lichtblick/suite-base/context/UserProfileStorageContext";
+} from "@digitalis/suite-base/context/UserProfileStorageContext";
 
 /**
  * A provider for UserProfileStorage that stores data in localStorage.

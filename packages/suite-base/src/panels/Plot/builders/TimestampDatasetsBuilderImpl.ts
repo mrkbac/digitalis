@@ -5,15 +5,15 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { applyModifier, MessagePathModifier, STREAM_MODIFIERS } from "@lichtblick/message-path";
-import { Immutable } from "@lichtblick/suite";
+import { applyModifier, MessagePathModifier, STREAM_MODIFIERS } from "@digitalis/message-path";
+import { Immutable } from "@digitalis/suite";
 import {
   MAX_POINTS,
   downsampleScatter,
   downsampleTimeseriesColumns,
-} from "@lichtblick/suite-base/components/TimeBasedChart/downsample";
-import type { Bounds1D } from "@lichtblick/suite-base/components/TimeBasedChart/types";
-import { lowerBound, upperBound } from "@lichtblick/suite-base/util/sortedSearch";
+} from "@digitalis/suite-base/components/TimeBasedChart/downsample";
+import type { Bounds1D } from "@digitalis/suite-base/components/TimeBasedChart/types";
+import { lowerBound, upperBound } from "@digitalis/suite-base/util/sortedSearch";
 
 import {
   CsvDataset,

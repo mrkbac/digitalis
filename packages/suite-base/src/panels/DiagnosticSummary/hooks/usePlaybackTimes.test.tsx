@@ -5,16 +5,16 @@ import { Time } from "@foxglove/rostime";
 import { act, renderHook } from "@testing-library/react";
 import type { Mock } from "vitest";
 
-import { PanelVisibleContext } from "@lichtblick/suite-base/components/DockPanelContext";
+import { PanelVisibleContext } from "@digitalis/suite-base/components/DockPanelContext";
 import {
   useMessagePipeline,
   useMessagePipelineGetter,
   useMessagePipelineSubscribe,
-} from "@lichtblick/suite-base/components/MessagePipeline";
+} from "@digitalis/suite-base/components/MessagePipeline";
 
 import usePlaybackTimes from "./usePlaybackTimes";
 
-vi.mock("@lichtblick/suite-base/components/MessagePipeline", () => ({
+vi.mock("@digitalis/suite-base/components/MessagePipeline", () => ({
   useMessagePipelineGetter: vi.fn(),
   useMessagePipeline: vi.fn(),
   useMessagePipelineSubscribe: vi.fn(),

@@ -10,12 +10,12 @@ import { useTheme } from "@mui/material";
 import { useEffect } from "react";
 import { StoryObj } from "storybook-react-rsbuild";
 
-import { AlertsList } from "@lichtblick/suite-base/components/AlertList/AlertsList";
-import MockMessagePipelineProvider from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
-import { useAlertsActions } from "@lichtblick/suite-base/context/AlertsContext";
-import { PlayerPresence, PlayerAlert, Topic } from "@lichtblick/suite-base/players/types";
-import AlertsContextProvider from "@lichtblick/suite-base/providers/AlertsContextProvider";
-import WorkspaceContextProvider from "@lichtblick/suite-base/providers/WorkspaceContextProvider";
+import { AlertsList } from "@digitalis/suite-base/components/AlertList/AlertsList";
+import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
+import { useAlertsActions } from "@digitalis/suite-base/context/AlertsContext";
+import { PlayerPresence, PlayerAlert, Topic } from "@digitalis/suite-base/players/types";
+import AlertsContextProvider from "@digitalis/suite-base/providers/AlertsContextProvider";
+import WorkspaceContextProvider from "@digitalis/suite-base/providers/WorkspaceContextProvider";
 
 function makeAlerts(): PlayerAlert[] {
   return [

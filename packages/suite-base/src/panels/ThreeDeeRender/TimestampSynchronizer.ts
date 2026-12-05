@@ -4,8 +4,8 @@
 import { AVLTree } from "@foxglove/avl";
 import { toNanoSec, type Time } from "@foxglove/rostime";
 
-import type { MessageEvent } from "@lichtblick/suite";
-import { getTimestampForMessage, stampToTime } from "@lichtblick/suite-base/util/time";
+import type { MessageEvent } from "@digitalis/suite";
+import { getTimestampForMessage, stampToTime } from "@digitalis/suite-base/util/time";
 
 /** Stamps this far behind a topic's latest received one are treated as never getting a match. */
 export const SYNC_WINDOW_NS = 10_000_000_000n;

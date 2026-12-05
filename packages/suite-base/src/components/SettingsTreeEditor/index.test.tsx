@@ -3,24 +3,24 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Mock } from "vitest";
 
 import "@testing-library/jest-dom/vitest";
 
-import SettingsTreeEditor from "@lichtblick/suite-base/components/SettingsTreeEditor";
-import { SettingsTreeEditorProps } from "@lichtblick/suite-base/components/SettingsTreeEditor/types";
-import { useSelectedPanels } from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { BasicBuilder } from "@lichtblick/test-builders";
+import SettingsTreeEditor from "@digitalis/suite-base/components/SettingsTreeEditor";
+import { SettingsTreeEditorProps } from "@digitalis/suite-base/components/SettingsTreeEditor/types";
+import { useSelectedPanels } from "@digitalis/suite-base/context/CurrentLayoutContext";
 
-vi.mock("@lichtblick/suite-base/hooks/useGlobalVariables");
-vi.mock("@lichtblick/suite-base/context/PanelCatalogContext", () => ({
+vi.mock("@digitalis/suite-base/hooks/useGlobalVariables");
+vi.mock("@digitalis/suite-base/context/PanelCatalogContext", () => ({
   usePanelCatalog: () => ({ getPanelByType: () => undefined }),
 }));
-vi.mock("@lichtblick/suite-base/context/PanelStateContext");
+vi.mock("@digitalis/suite-base/context/PanelStateContext");
 
-vi.mock("@lichtblick/suite-base/PanelAPI", () => ({
+vi.mock("@digitalis/suite-base/PanelAPI", () => ({
   useDataSourceInfo: () => ({
     datatypes: new Map(),
     topics: [],
@@ -28,7 +28,7 @@ vi.mock("@lichtblick/suite-base/PanelAPI", () => ({
   useConfigById: vi.fn(() => [{}, vi.fn()]),
 }));
 
-vi.mock("@lichtblick/suite-base/context/CurrentLayoutContext", () => ({
+vi.mock("@digitalis/suite-base/context/CurrentLayoutContext", () => ({
   useSelectedPanels: vi.fn(() => ({
     selectedPanelIds: [],
     setSelectedPanelIds: vi.fn(),

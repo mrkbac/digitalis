@@ -8,8 +8,8 @@
 import { subtract as subtractTimes, Time } from "@foxglove/rostime";
 import { useEffect, useMemo, useState } from "react";
 
-import { Immutable } from "@lichtblick/suite";
-import { useMessagePipeline } from "@lichtblick/suite-base/components/MessagePipeline";
+import { Immutable } from "@digitalis/suite";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import {
   selectCurrentTime,
   selectEndTime,
@@ -18,10 +18,10 @@ import {
   selectPlayerId,
   selectStartTime,
   selectTopicStatsOrEmpty,
-} from "@lichtblick/suite-base/components/MessagePipeline/selectors";
-import { isRecordingSource } from "@lichtblick/suite-base/players/constants";
-import { LiveTopicRates } from "@lichtblick/suite-base/util/LiveTopicRates";
-import { calculateStaticItemFrequency } from "@lichtblick/suite-base/util/calculateStaticItemFrequency";
+} from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import { isRecordingSource } from "@digitalis/suite-base/players/constants";
+import { LiveTopicRates } from "@digitalis/suite-base/util/LiveTopicRates";
+import { calculateStaticItemFrequency } from "@digitalis/suite-base/util/calculateStaticItemFrequency";
 
 /** How often live rates are re-evaluated when no messages arrive, so a stopped publisher drops to 0. */
 const LIVE_TICK_MS = 500;

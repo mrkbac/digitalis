@@ -11,16 +11,16 @@ import {
   MessagePipelineContext,
   useMessagePipeline,
   useMessagePipelineBatchedWhenHidden,
-} from "@lichtblick/suite-base/components/MessagePipeline";
-import { subtractTimes } from "@lichtblick/suite-base/players/UserScriptPlayer/transformerWorker/typescript/userUtils/time";
-import { PlayerStateActiveData } from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/components/MessagePipeline";
+import { subtractTimes } from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/typescript/userUtils/time";
+import { PlayerStateActiveData } from "@digitalis/suite-base/players/types";
 
 import useStateTransitionsTime from "./useStateTransitionsTime";
 
-vi.mock("@lichtblick/suite-base/components/MessagePipeline");
+vi.mock("@digitalis/suite-base/components/MessagePipeline");
 vi.mock("@foxglove/rostime");
 vi.mock(
-  "@lichtblick/suite-base/players/UserScriptPlayer/transformerWorker/typescript/userUtils/time",
+  "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/typescript/userUtils/time",
 );
 
 describe("useStateTransitionsTime", () => {

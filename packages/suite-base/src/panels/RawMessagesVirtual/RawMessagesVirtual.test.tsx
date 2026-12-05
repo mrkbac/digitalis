@@ -4,28 +4,28 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import "@testing-library/jest-dom/vitest";
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { render, screen } from "@testing-library/react";
 
-import { AppSetting } from "@lichtblick/suite-base/AppSetting";
-import { useMessageDataItem } from "@lichtblick/suite-base/components/MessagePathSyntax/useMessageDataItem";
-import MockPanelContextProvider from "@lichtblick/suite-base/components/MockPanelContextProvider";
+import { AppSetting } from "@digitalis/suite-base/AppSetting";
+import { useMessageDataItem } from "@digitalis/suite-base/components/MessagePathSyntax/useMessageDataItem";
+import MockPanelContextProvider from "@digitalis/suite-base/components/MockPanelContextProvider";
 import AppConfigurationContext, {
   IAppConfiguration,
-} from "@lichtblick/suite-base/context/AppConfigurationContext";
+} from "@digitalis/suite-base/context/AppConfigurationContext";
 import {
   NodeState,
   RawMessagesVirtualPanelConfig,
   UseSharedRawMessagesLogicResult,
-} from "@lichtblick/suite-base/panels/RawMessagesCommon/types";
-import PanelSetup from "@lichtblick/suite-base/stories/PanelSetup";
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
-import { BasicBuilder } from "@lichtblick/test-builders";
+} from "@digitalis/suite-base/panels/RawMessagesCommon/types";
+import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import RawMessagesVirtual from "./RawMessagesVirtual";
 
 const mockUseSharedRawMessagesLogic = vi.fn();
 
-vi.mock("@lichtblick/suite-base/panels/RawMessagesCommon/useSharedRawMessagesLogic", () => ({
+vi.mock("@digitalis/suite-base/panels/RawMessagesCommon/useSharedRawMessagesLogic", () => ({
   useSharedRawMessagesLogic: vi.fn((args) => mockUseSharedRawMessagesLogic(args)),
 }));
 

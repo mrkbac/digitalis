@@ -3,11 +3,11 @@
 
 import { compare, fromNanoSec, toNanoSec } from "@foxglove/rostime";
 
-import Logger from "@lichtblick/log";
-import { parseChannel } from "@lichtblick/mcap-support";
-import { MessageEvent, TopicStats } from "@lichtblick/suite-base/players/types";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
-import { toError } from "@lichtblick/suite-base/util/toError";
+import Logger from "@digitalis/log";
+import { parseChannel } from "@digitalis/mcap-support";
+import { MessageEvent, TopicStats } from "@digitalis/suite-base/players/types";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 import {
   GetBackfillMessagesArgs,

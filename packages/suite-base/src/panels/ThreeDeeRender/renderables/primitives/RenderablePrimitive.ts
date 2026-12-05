@@ -9,10 +9,10 @@ import { SceneEntity } from "@foxglove/schemas";
 import type * as THREE from "three";
 import type { LineSegments2 } from "three/examples/jsm/lines/webgpu/LineSegments2.js";
 
-import { BaseUserData, Renderable } from "@lichtblick/suite-base/panels/ThreeDeeRender/Renderable";
-import type { Renderer } from "@lichtblick/suite-base/panels/ThreeDeeRender/Renderer";
-import { RosValue } from "@lichtblick/suite-base/players/types";
-import { emptyPose } from "@lichtblick/suite-base/util/Pose";
+import { BaseUserData, Renderable } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderable";
+import type { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
+import { RosValue } from "@digitalis/suite-base/players/types";
+import { emptyPose } from "@digitalis/suite-base/util/Pose";
 
 import type { LineMaterialWithAlphaVertex } from "../../LineMaterialWithAlphaVertex";
 import { LayerSettingsEntity } from "../../settings";

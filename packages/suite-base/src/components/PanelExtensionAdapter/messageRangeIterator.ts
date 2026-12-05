@@ -7,9 +7,9 @@
 
 import { compare, Time } from "@foxglove/rostime";
 
-import Logger from "@lichtblick/log";
-import { MessageEvent, Subscription } from "@lichtblick/suite";
-import { CreateMessageRangeIteratorParams } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
+import Logger from "@digitalis/log";
+import { MessageEvent, Subscription } from "@digitalis/suite";
+import { CreateMessageRangeIteratorParams } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 
 import { collateTopicSchemaConversions, convertMessage } from "./messageProcessing";
 

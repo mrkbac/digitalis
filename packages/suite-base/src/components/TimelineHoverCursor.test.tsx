@@ -10,9 +10,9 @@ import {
   playbackHoverFraction,
   TimelineHoverCursor,
   usePublishPlaybackHover,
-} from "@lichtblick/suite-base/components/TimelineHoverCursor";
-import { useSetHoverValue } from "@lichtblick/suite-base/context/TimelineInteractionStateContext";
-import TimelineInteractionStateProvider from "@lichtblick/suite-base/providers/TimelineInteractionStateProvider";
+} from "@digitalis/suite-base/components/TimelineHoverCursor";
+import { useSetHoverValue } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
+import TimelineInteractionStateProvider from "@digitalis/suite-base/providers/TimelineInteractionStateProvider";
 
 describe("playbackHoverFraction", () => {
   it("maps playback seconds onto the timeline", () => {

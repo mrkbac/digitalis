@@ -18,12 +18,12 @@ import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 import { create } from "zustand";
 
-import Logger from "@lichtblick/log";
-import { HighlightChars } from "@lichtblick/suite-base/components/HighlightChars";
-import KeyListener from "@lichtblick/suite-base/components/KeyListener";
-import { APP_SHORTCUTS } from "@lichtblick/suite-base/components/KeyboardShortcuts/appShortcuts";
-import { shortcutKeyHandlers } from "@lichtblick/suite-base/util/keyboardShortcuts";
-import { customTypography } from "@lichtblick/theme";
+import Logger from "@digitalis/log";
+import { HighlightChars } from "@digitalis/suite-base/components/HighlightChars";
+import KeyListener from "@digitalis/suite-base/components/KeyListener";
+import { APP_SHORTCUTS } from "@digitalis/suite-base/components/KeyboardShortcuts/appShortcuts";
+import { shortcutKeyHandlers } from "@digitalis/suite-base/util/keyboardShortcuts";
+import { customTypography } from "@digitalis/theme";
 
 import {
   Command,

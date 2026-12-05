@@ -10,7 +10,7 @@ import { toNanoSec } from "@foxglove/rostime";
 import { ModelPrimitive, SceneEntity } from "@foxglove/schemas";
 import * as THREE from "three";
 
-import { toError } from "@lichtblick/suite-base/util/toError";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 import { RenderablePrimitive } from "./RenderablePrimitive";
 import { EDGE_LINE_SEGMENTS_NAME, LoadedModel } from "../../ModelCache";
@@ -224,7 +224,7 @@ export class RenderableModels extends RenderablePrimitive {
             renderable = await this.#createRenderable(
               primitive,
               (model) =>
-                // oxlint-disable-next-line @lichtblick/no-object-url -- #createRenderable revokes it once loaded
+                // oxlint-disable-next-line @digitalis/no-object-url -- #createRenderable revokes it once loaded
                 URL.createObjectURL(
                   new Blob([new Uint8Array(model.data)], { type: model.media_type }),
                 ),

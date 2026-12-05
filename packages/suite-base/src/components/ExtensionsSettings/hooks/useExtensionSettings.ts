@@ -5,11 +5,11 @@ import * as _ from "lodash-es";
 import { useEffect, useMemo, useState } from "react";
 import { useDebounce } from "use-debounce";
 
-import { useAsyncFn } from "@lichtblick/hooks";
-import Log from "@lichtblick/log";
-import { UseExtensionSettingsHook } from "@lichtblick/suite-base/components/ExtensionsSettings/types";
-import { useExtensionCatalog } from "@lichtblick/suite-base/context/ExtensionCatalogContext";
-import { useExtensionMarketplace } from "@lichtblick/suite-base/context/ExtensionMarketplaceContext";
+import { useAsyncFn } from "@digitalis/hooks";
+import Log from "@digitalis/log";
+import { UseExtensionSettingsHook } from "@digitalis/suite-base/components/ExtensionsSettings/types";
+import { useExtensionCatalog } from "@digitalis/suite-base/context/ExtensionCatalogContext";
+import { useExtensionMarketplace } from "@digitalis/suite-base/context/ExtensionMarketplaceContext";
 
 const log = Log.getLogger(__filename);
 

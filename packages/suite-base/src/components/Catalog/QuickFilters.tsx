@@ -4,8 +4,8 @@ import { Chip } from "@mui/material";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { useAppTimeFormat } from "@lichtblick/suite-base/hooks/useAppTimeFormat";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
 
 import { filterRecordings } from "./search";
 import { CatalogRecording } from "./types";

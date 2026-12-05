@@ -9,17 +9,17 @@ import { useMemo, useState } from "react";
 import { fireEvent, screen, userEvent, within } from "storybook/test";
 import { StoryObj, StoryContext } from "storybook-react-rsbuild";
 
-import AppConfigurationContext from "@lichtblick/suite-base/context/AppConfigurationContext";
-import { LayoutID } from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
-import { UserProfileStorageContext } from "@lichtblick/suite-base/context/UserProfileStorageContext";
-import CurrentLayoutProvider from "@lichtblick/suite-base/providers/CurrentLayoutProvider";
-import { defaultPlaybackConfig } from "@lichtblick/suite-base/providers/CurrentLayoutProvider/reducers";
-import LayoutManagerProvider from "@lichtblick/suite-base/providers/LayoutManagerProvider";
-import { ISO8601Timestamp, Layout } from "@lichtblick/suite-base/services/ILayoutStorage";
-import LayoutManager from "@lichtblick/suite-base/services/LayoutManager/LayoutManager";
-import MockLayoutStorage from "@lichtblick/suite-base/services/MockLayoutStorage";
-import { makeMockAppConfiguration } from "@lichtblick/suite-base/util/makeMockAppConfiguration";
+import AppConfigurationContext from "@digitalis/suite-base/context/AppConfigurationContext";
+import { LayoutID } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
+import { UserProfileStorageContext } from "@digitalis/suite-base/context/UserProfileStorageContext";
+import CurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider";
+import { defaultPlaybackConfig } from "@digitalis/suite-base/providers/CurrentLayoutProvider/reducers";
+import LayoutManagerProvider from "@digitalis/suite-base/providers/LayoutManagerProvider";
+import { ISO8601Timestamp, Layout } from "@digitalis/suite-base/services/ILayoutStorage";
+import LayoutManager from "@digitalis/suite-base/services/LayoutManager/LayoutManager";
+import MockLayoutStorage from "@digitalis/suite-base/services/MockLayoutStorage";
+import { makeMockAppConfiguration } from "@digitalis/suite-base/util/makeMockAppConfiguration";
 
 import LayoutBrowser from "./index";
 

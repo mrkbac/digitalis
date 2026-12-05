@@ -4,7 +4,7 @@
 
 import { fireEvent, render, screen } from "@testing-library/react";
 
-import JsonInput from "@lichtblick/suite-base/components/JsonInput";
+import JsonInput from "@digitalis/suite-base/components/JsonInput";
 
 describe("JsonInput", () => {
   it("shows the value as formatted JSON", () => {

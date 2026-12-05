@@ -7,8 +7,8 @@
 
 import { toNanoSec } from "@foxglove/rostime";
 
-import { SettingsTreeAction } from "@lichtblick/suite";
-import type { RosValue } from "@lichtblick/suite-base/players/types";
+import { SettingsTreeAction } from "@digitalis/suite";
+import type { RosValue } from "@digitalis/suite-base/players/types";
 
 import type { AnyRendererSubscription } from "../IRenderer";
 import { BaseUserData, Renderable } from "../Renderable";

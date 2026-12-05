@@ -8,9 +8,9 @@
 import * as Comlink from "@foxglove/comlink";
 import type { Theme } from "@mui/material";
 
-import { ComlinkWrap } from "@lichtblick/den/worker";
-import { Immutable } from "@lichtblick/suite";
-import { Bounds } from "@lichtblick/suite-base/types/Bounds";
+import { ComlinkWrap } from "@digitalis/den/worker";
+import { Immutable } from "@digitalis/suite";
+import { Bounds } from "@digitalis/suite-base/types/Bounds";
 
 import { ChartRenderer } from "./ChartRenderer";
 import type { Service } from "./ChartRenderer.worker";

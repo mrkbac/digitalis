@@ -3,13 +3,13 @@
 
 import memoizeWeak from "memoize-weak";
 
-import { ALLOWED_TAGS } from "@lichtblick/suite-base/panels/DiagnosticStatus/constants";
+import { ALLOWED_TAGS } from "@digitalis/suite-base/panels/DiagnosticStatus/constants";
 import {
   DiagnosticStatusMessage,
   FormattedKeyValue,
   KeyValue,
-} from "@lichtblick/suite-base/panels/DiagnosticStatus/types";
-import { sanitize } from "@lichtblick/suite-base/panels/DiagnosticStatus/utils/sanitize";
+} from "@digitalis/suite-base/panels/DiagnosticStatus/types";
+import { sanitize } from "@digitalis/suite-base/panels/DiagnosticStatus/utils/sanitize";
 
 const HAS_ANY_HTML = new RegExp(`<(${ALLOWED_TAGS.join("|")})`);
 

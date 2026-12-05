@@ -11,7 +11,7 @@ import GridOnOutlinedIcon from "@mui/icons-material/GridOnOutlined";
 import TabOutlinedIcon from "@mui/icons-material/TabOutlined";
 import { Meta, StoryObj } from "storybook-react-rsbuild";
 
-import Stack from "@lichtblick/suite-base/components/Stack";
+import Stack from "@digitalis/suite-base/components/Stack";
 
 import { PanelOverlay } from "./PanelOverlay";
 

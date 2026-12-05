@@ -3,8 +3,8 @@
 
 import { useEffect, useLayoutEffect, useState } from "react";
 
-import { Immutable, RenderState, SettingsTree } from "@lichtblick/suite";
-import { BuiltinPanelExtensionContext } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
+import { Immutable, RenderState, SettingsTree } from "@digitalis/suite";
+import { BuiltinPanelExtensionContext } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 
 import { FrameAction, PathAction, SeekAction } from "./types";
 

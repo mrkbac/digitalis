@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
-import { MessageEvent } from "@lichtblick/suite";
-import { GaugeAndIndicatorState } from "@lichtblick/suite-base/panels/shared/types";
+import { MessageEvent } from "@digitalis/suite";
+import { GaugeAndIndicatorState } from "@digitalis/suite-base/panels/shared/types";
 
 import { stateReducer } from "./gaugeAndIndicatorStateReducer";
 
