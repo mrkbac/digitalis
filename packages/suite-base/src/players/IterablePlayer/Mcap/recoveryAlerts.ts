@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import type { McapRecoveryScanner, RecoveryLosses } from "@lichtblick/mcap-core";
-import type { PlayerAlert } from "@lichtblick/suite-base/players/types";
+import type { McapRecoveryScanner, RecoveryLosses } from "@digitalis/mcap-core";
+import type { PlayerAlert } from "@digitalis/suite-base/players/types";
 
 /** What a recovery scan recovered and lost, for the user */
 export function recoveryAlert(scanner: McapRecoveryScanner): PlayerAlert {

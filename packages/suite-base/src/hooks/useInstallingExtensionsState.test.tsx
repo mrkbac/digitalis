@@ -3,6 +3,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { act, renderHook } from "@testing-library/react";
 import { useSnackbar } from "notistack";
 import type { Mock } from "vitest";
@@ -10,8 +11,7 @@ import type { Mock } from "vitest";
 import {
   ExtensionData,
   InstallExtensionsResult,
-} from "@lichtblick/suite-base/context/ExtensionCatalogContext";
-import { BasicBuilder } from "@lichtblick/test-builders";
+} from "@digitalis/suite-base/context/ExtensionCatalogContext";
 
 import { useInstallingExtensionsState } from "./useInstallingExtensionsState";
 
@@ -22,13 +22,13 @@ const mockStore = {
   installingProgress: { installed: 0, total: 0, inProgress: false },
 };
 
-vi.mock("@lichtblick/suite-base/hooks/useInstallingExtensionsStore", async () => ({
-  ...(await vi.importActual("@lichtblick/suite-base/hooks/useInstallingExtensionsStore")),
+vi.mock("@digitalis/suite-base/hooks/useInstallingExtensionsStore", async () => ({
+  ...(await vi.importActual("@digitalis/suite-base/hooks/useInstallingExtensionsStore")),
   useInstallingExtensionsStore: (selector: any) => selector(mockStore),
 }));
 
-vi.mock("@lichtblick/suite-base/context/ExtensionCatalogContext", async () => ({
-  ...(await vi.importActual("@lichtblick/suite-base/context/ExtensionCatalogContext")),
+vi.mock("@digitalis/suite-base/context/ExtensionCatalogContext", async () => ({
+  ...(await vi.importActual("@digitalis/suite-base/context/ExtensionCatalogContext")),
   useExtensionCatalog: (selector: any) =>
     selector({
       installExtensions: mockInstallExtensions,

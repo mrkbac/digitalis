@@ -5,7 +5,7 @@ import { Slider } from "@mui/material";
 import { createContext, useCallback, useRef, useState } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import { PANEL_TOOLBAR_HEIGHT } from "@lichtblick/suite-base/components/PanelToolbar/constants";
+import { PANEL_TOOLBAR_HEIGHT } from "@digitalis/suite-base/components/PanelToolbar/constants";
 
 import { CompareSideInfo, CompareState, SideScope, useCompare } from "./CompareContext";
 import {

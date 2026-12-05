@@ -14,12 +14,12 @@ import { Ref, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import EmptyState from "@lichtblick/suite-base/components/EmptyState";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { loadOpenInSchemas } from "@lichtblick/suite-base/components/TopicList/useOpenMessagePathsInPanel";
-import { PanelInfo, usePanelCatalog } from "@lichtblick/suite-base/context/PanelCatalogContext";
-import { Topic } from "@lichtblick/suite-base/players/types";
-import { mightActuallyBePartial } from "@lichtblick/suite-base/util/mightActuallyBePartial";
+import EmptyState from "@digitalis/suite-base/components/EmptyState";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { loadOpenInSchemas } from "@digitalis/suite-base/components/TopicList/useOpenMessagePathsInPanel";
+import { PanelInfo, usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
+import { Topic } from "@digitalis/suite-base/players/types";
+import { mightActuallyBePartial } from "@digitalis/suite-base/util/mightActuallyBePartial";
 
 import { PanelGrid } from "./PanelGrid";
 import { PanelList } from "./PanelList";

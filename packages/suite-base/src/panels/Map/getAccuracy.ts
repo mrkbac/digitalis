@@ -8,7 +8,7 @@
 import {
   NavSatFixMsg,
   NavSatFixPositionCovarianceType,
-} from "@lichtblick/suite-base/panels/Map/types";
+} from "@digitalis/suite-base/panels/Map/types";
 
 /**
  * Calculates the accuracy of a NavSatFix message, based on its type, and returns

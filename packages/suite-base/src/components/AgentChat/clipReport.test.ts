@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline";
+import { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline";
 
 import { clipReport, configPaths, tallyMessages } from "./clipReport";
 

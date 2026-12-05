@@ -7,10 +7,10 @@
 
 import { StoryObj } from "storybook-react-rsbuild";
 
-import TopicHealthPanel from "@lichtblick/suite-base/panels/TopicHealth";
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
-import { Topic, TopicStats } from "@lichtblick/suite-base/players/types";
-import PanelSetup from "@lichtblick/suite-base/stories/PanelSetup";
+import TopicHealthPanel from "@digitalis/suite-base/panels/TopicHealth";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import { Topic, TopicStats } from "@digitalis/suite-base/players/types";
+import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 
 export default {
   title: "panels/TopicHealth",

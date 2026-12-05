@@ -4,8 +4,8 @@
 import {
   PathSampleColumns,
   SampleValue,
-} from "@lichtblick/suite-base/components/MessagePathSyntax/PathSampleColumns";
-import { grey } from "@lichtblick/suite-base/util/toolsColorScheme";
+} from "@digitalis/suite-base/components/MessagePathSyntax/PathSampleColumns";
+import { grey } from "@digitalis/suite-base/util/toolsColorScheme";
 
 import { createLabel, getColor, isValidValue } from "./messagesToDataset";
 import { ArrayExpansion, ValidQueriedDataValue } from "./types";

@@ -7,7 +7,7 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 
-import Log from "@lichtblick/log";
+import Log from "@digitalis/log";
 
 const log = Log.getLogger(__filename);
 

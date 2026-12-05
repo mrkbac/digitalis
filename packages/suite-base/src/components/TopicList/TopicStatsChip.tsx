@@ -8,7 +8,7 @@
 import { Divider, Paper } from "@mui/material";
 import { makeStyles } from "tss-react/mui";
 
-import { customTypography } from "@lichtblick/theme";
+import { customTypography } from "@digitalis/theme";
 
 const useStyles = makeStyles<void, "selected">()((theme, _props, classes) => ({
   selected: {},

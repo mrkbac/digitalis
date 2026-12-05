@@ -5,8 +5,8 @@
 
 import { renderHook } from "@testing-library/react";
 
-import { PathSampleColumns } from "@lichtblick/suite-base/components/MessagePathSyntax/PathSampleColumns";
-import type { MessageEvent } from "@lichtblick/suite-base/players/types";
+import { PathSampleColumns } from "@digitalis/suite-base/components/MessagePathSyntax/PathSampleColumns";
+import type { MessageEvent } from "@digitalis/suite-base/players/types";
 
 import useStateTransitionsData from "./hooks/useStateTransitionsData";
 import { StateTransitionPath } from "./types";

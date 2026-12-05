@@ -9,13 +9,13 @@ import * as _ from "lodash-es";
 import { ReactNode, useState } from "react";
 import { createStore, StoreApi } from "zustand";
 
-import { TimelinePositionedEvent } from "@lichtblick/suite-base/context/EventsContext";
+import { TimelinePositionedEvent } from "@digitalis/suite-base/context/EventsContext";
 import {
   TimelineInteractionStateContext,
   TimelineInteractionStateStore,
   SyncBounds,
-} from "@lichtblick/suite-base/context/TimelineInteractionStateContext";
-import { HoverValue } from "@lichtblick/suite-base/types/hoverValue";
+} from "@digitalis/suite-base/context/TimelineInteractionStateContext";
+import { HoverValue } from "@digitalis/suite-base/types/hoverValue";
 
 function createTimelineInteractionStateStore(): StoreApi<TimelineInteractionStateStore> {
   return createStore((set) => {

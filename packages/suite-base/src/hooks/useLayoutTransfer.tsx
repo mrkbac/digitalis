@@ -4,24 +4,24 @@
 import { enqueueSnackbar } from "notistack";
 import { useCallback } from "react";
 
-import { useMountedState } from "@lichtblick/hooks";
+import { useMountedState } from "@digitalis/hooks";
 import {
   LayoutData,
   useCurrentLayoutActions,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import useCallbackWithToast from "@lichtblick/suite-base/hooks/useCallbackWithToast";
-import { useLayoutNavigation } from "@lichtblick/suite-base/hooks/useLayoutNavigation";
-import { Layout } from "@lichtblick/suite-base/services/ILayoutStorage";
-import { Namespace } from "@lichtblick/suite-base/types";
-import { downloadTextFile } from "@lichtblick/suite-base/util/download";
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
+import useCallbackWithToast from "@digitalis/suite-base/hooks/useCallbackWithToast";
+import { useLayoutNavigation } from "@digitalis/suite-base/hooks/useLayoutNavigation";
+import { Layout } from "@digitalis/suite-base/services/ILayoutStorage";
+import { Namespace } from "@digitalis/suite-base/types";
+import { downloadTextFile } from "@digitalis/suite-base/util/download";
 import {
   decodeLayoutTrust,
   encodeLayoutTrust,
   validateLayoutData,
-} from "@lichtblick/suite-base/util/layout";
-import { basename, extname } from "@lichtblick/suite-base/util/path";
-import showOpenFilePicker from "@lichtblick/suite-base/util/showOpenFilePicker";
-import { toError } from "@lichtblick/suite-base/util/toError";
+} from "@digitalis/suite-base/util/layout";
+import { basename, extname } from "@digitalis/suite-base/util/path";
+import showOpenFilePicker from "@digitalis/suite-base/util/showOpenFilePicker";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 import { useLayoutManager } from "../context/LayoutManagerContext";
 

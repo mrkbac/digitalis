@@ -16,9 +16,9 @@ import {
 import * as _ from "lodash-es";
 import { DeepPartial } from "ts-essentials";
 
-import { MessageEvent } from "@lichtblick/suite";
-import { HUDItemManager } from "@lichtblick/suite-base/panels/ThreeDeeRender/HUDItemManager";
-import { SYNC_BYTES_PER_TOPIC } from "@lichtblick/suite-base/panels/ThreeDeeRender/TimestampSynchronizer";
+import { MessageEvent } from "@digitalis/suite";
+import { HUDItemManager } from "@digitalis/suite-base/panels/ThreeDeeRender/HUDItemManager";
+import { SYNC_BYTES_PER_TOPIC } from "@digitalis/suite-base/panels/ThreeDeeRender/TimestampSynchronizer";
 import {
   MessageHandler,
   MessageRenderState,
@@ -28,7 +28,7 @@ import {
   WAITING_FOR_IMAGE_NOTICE_HUD_ITEM,
   WAITING_FOR_SYNC_EMPTY_HUD_ITEM,
   WAITING_FOR_SYNC_NOTICE_HUD_ITEM,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/ImageMode/MessageHandler";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/ImageMode/MessageHandler";
 
 import { PartialMessageEvent } from "../../SceneExtension";
 

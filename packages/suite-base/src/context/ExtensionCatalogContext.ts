@@ -9,16 +9,16 @@ import { createContext } from "react";
 import { StoreApi } from "zustand";
 import { useStoreWithEqualityFn } from "zustand/traditional";
 
-import { CameraModelsMap } from "@lichtblick/den/image/types";
-import { useGuaranteedContext } from "@lichtblick/hooks";
-import { ExtensionPanelRegistration, Immutable, PanelSettings } from "@lichtblick/suite";
-import { ExtensionSettings } from "@lichtblick/suite-base/components/PanelSettings/types";
-import { TopicAliasFunctions } from "@lichtblick/suite-base/players/TopicAliasingPlayer/TopicAliasingPlayer";
-import { InstalledTopicConverter } from "@lichtblick/suite-base/players/UserScriptPlayer/topicConverters";
-import { TypeExtensionLoader } from "@lichtblick/suite-base/services/extension/IExtensionLoader";
-import { Namespace } from "@lichtblick/suite-base/types";
-import { ExtensionInfo, InstalledDataLoader } from "@lichtblick/suite-base/types/Extensions";
-import { InstalledMessageConverter } from "@lichtblick/suite-base/types/messageConverters";
+import { CameraModelsMap } from "@digitalis/den/image/types";
+import { useGuaranteedContext } from "@digitalis/hooks";
+import { ExtensionPanelRegistration, Immutable, PanelSettings } from "@digitalis/suite";
+import { ExtensionSettings } from "@digitalis/suite-base/components/PanelSettings/types";
+import { TopicAliasFunctions } from "@digitalis/suite-base/players/TopicAliasingPlayer/TopicAliasingPlayer";
+import { InstalledTopicConverter } from "@digitalis/suite-base/players/UserScriptPlayer/topicConverters";
+import { TypeExtensionLoader } from "@digitalis/suite-base/services/extension/IExtensionLoader";
+import { Namespace } from "@digitalis/suite-base/types";
+import { ExtensionInfo, InstalledDataLoader } from "@digitalis/suite-base/types/Extensions";
+import { InstalledMessageConverter } from "@digitalis/suite-base/types/messageConverters";
 
 export type ExtensionData = {
   buffer: Uint8Array;

@@ -5,7 +5,7 @@ import FitScreenIcon from "@mui/icons-material/FitScreen";
 import RectangleOutlinedIcon from "@mui/icons-material/RectangleOutlined";
 import SwapVertIcon from "@mui/icons-material/SwapVert";
 
-import type { PanelButton } from "@lichtblick/suite-base/components/PanelButton";
+import type { PanelButton } from "@digitalis/suite-base/components/PanelButton";
 
 export const TOPIC_GRAPH_BUTTONS = {
   // Its tooltip says which topics are shown; drawn by ExpandingToolbar.

@@ -9,12 +9,12 @@ import * as rostime from "@foxglove/rostime";
 import { Time } from "@foxglove/rostime";
 import { FrameTransform } from "@foxglove/schemas";
 
-import Log from "@lichtblick/log";
-import { MessageEvent } from "@lichtblick/suite";
-import { Player, PlayerPresence, Topic, TopicStats } from "@lichtblick/suite-base/players/types";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
-import { basicDatatypes } from "@lichtblick/suite-base/util/basicDatatypes";
-import { Quaternion } from "@lichtblick/suite-base/util/geometry";
+import Log from "@digitalis/log";
+import { MessageEvent } from "@digitalis/suite";
+import { Player, PlayerPresence, Topic, TopicStats } from "@digitalis/suite-base/players/types";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
+import { basicDatatypes } from "@digitalis/suite-base/util/basicDatatypes";
+import { Quaternion } from "@digitalis/suite-base/util/geometry";
 
 import { BenchmarkPlayerBase } from "./BenchmarkPlayerBase";
 import { now } from "./time";

@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { Immutable } from "@lichtblick/suite";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
-import { toError } from "@lichtblick/suite-base/util/toError";
+import { Immutable } from "@digitalis/suite";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 import buildSampleMessage from "./buildSampleMessage";
 

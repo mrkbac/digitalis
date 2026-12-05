@@ -6,7 +6,7 @@ import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import LibraryAddOutlinedIcon from "@mui/icons-material/LibraryAddOutlined";
 
-import type { PanelButton } from "@lichtblick/suite-base/components/PanelButton";
+import type { PanelButton } from "@digitalis/suite-base/components/PanelButton";
 
 export const WATCH_BUTTONS = {
   add: { id: "watchAdd", icon: AddIcon, placement: "inline" },

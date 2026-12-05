@@ -3,10 +3,10 @@
 
 import { useEffect, useMemo } from "react";
 
-import { useDataSourceInfo } from "@lichtblick/suite-base/PanelAPI";
-import { usePanelContext } from "@lichtblick/suite-base/components/PanelContext";
-import { ALLOWED_DATATYPES } from "@lichtblick/suite-base/panels/DiagnosticSummary/constants";
-import { addTopicsDrop } from "@lichtblick/suite-base/panels/shared/pathDrop";
+import { useDataSourceInfo } from "@digitalis/suite-base/PanelAPI";
+import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
+import { ALLOWED_DATATYPES } from "@digitalis/suite-base/panels/DiagnosticSummary/constants";
+import { addTopicsDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
 
 export type DiagnosticTopicsConfig = { topics?: string[]; topicToRender?: string };
 

@@ -8,7 +8,7 @@
 import { IconButton, IconButtonProps, Tooltip } from "@mui/material";
 import { makeStyles } from "tss-react/mui";
 
-import { parseColor } from "@lichtblick/suite-base/util/parseColor";
+import { parseColor } from "@digitalis/suite-base/util/parseColor";
 
 const useStyles = makeStyles()((theme) => ({
   tooltip: {

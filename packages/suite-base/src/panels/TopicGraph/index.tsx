@@ -18,14 +18,14 @@ import { FormControlLabel, IconButton, Radio, RadioGroup, Tooltip } from "@mui/m
 import { useCallback, useMemo, useRef, useState } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import EmptyState from "@lichtblick/suite-base/components/EmptyState";
-import ExpandingToolbar from "@lichtblick/suite-base/components/ExpandingToolbar";
-import { useMessagePipeline } from "@lichtblick/suite-base/components/MessagePipeline";
-import Panel from "@lichtblick/suite-base/components/Panel";
-import { usePanelButtonTitle } from "@lichtblick/suite-base/components/PanelButton";
-import PanelToolbar from "@lichtblick/suite-base/components/PanelToolbar";
-import { PANEL_TOOLBAR_HEIGHT } from "@lichtblick/suite-base/components/PanelToolbar/constants";
-import { measureTextWidth } from "@lichtblick/suite-base/util/measureTextWidth";
+import EmptyState from "@digitalis/suite-base/components/EmptyState";
+import ExpandingToolbar from "@digitalis/suite-base/components/ExpandingToolbar";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
+import Panel from "@digitalis/suite-base/components/Panel";
+import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
+import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
+import { PANEL_TOOLBAR_HEIGHT } from "@digitalis/suite-base/components/PanelToolbar/constants";
+import { measureTextWidth } from "@digitalis/suite-base/util/measureTextWidth";
 
 import Graph, { GraphMutation, LABEL_MAX_WIDTH } from "./Graph";
 import { TOPIC_GRAPH_BUTTONS } from "./buttons";

@@ -2,7 +2,7 @@
 
 import { Time } from "@foxglove/rostime";
 
-import { downloadFiles } from "@lichtblick/suite-base/util/download";
+import { downloadFiles } from "@digitalis/suite-base/util/download";
 
 export type ImageOrientation = {
   rotation: number;

@@ -5,7 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { ISO8601Timestamp, Layout } from "@lichtblick/suite-base/services/ILayoutStorage";
+import { ISO8601Timestamp, Layout } from "@digitalis/suite-base/services/ILayoutStorage";
 
 import { migratePanelsState } from "./migrateLayout/migratePanelsState";
 

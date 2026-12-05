@@ -6,16 +6,16 @@ import { TFunction } from "i18next";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useDataSourceInfo } from "@lichtblick/suite-base/PanelAPI";
-import { Command } from "@lichtblick/suite-base/components/CommandPalette/commands";
-import { useCurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { useLayoutManager } from "@lichtblick/suite-base/context/LayoutManagerContext";
-import useCallbackWithToast from "@lichtblick/suite-base/hooks/useCallbackWithToast";
+import { useDataSourceInfo } from "@digitalis/suite-base/PanelAPI";
+import { Command } from "@digitalis/suite-base/components/CommandPalette/commands";
+import { useCurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
+import useCallbackWithToast from "@digitalis/suite-base/hooks/useCallbackWithToast";
 import {
   LAYOUT_TEMPLATES,
   LayoutTemplate,
   LayoutTemplateResult,
-} from "@lichtblick/suite-base/util/layoutTemplates";
+} from "@digitalis/suite-base/util/layoutTemplates";
 
 const MAX_LISTED_TOPICS = 3;
 

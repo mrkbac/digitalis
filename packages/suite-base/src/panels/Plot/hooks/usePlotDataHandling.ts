@@ -3,14 +3,14 @@
 
 import { useEffect, useMemo } from "react";
 
-import { parseMessagePath } from "@lichtblick/message-path";
-import { fillInGlobalVariablesInPath } from "@lichtblick/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
-import { GlobalVariables } from "@lichtblick/suite-base/hooks/useGlobalVariables";
-import { CurrentCustomDatasetsBuilder } from "@lichtblick/suite-base/panels/Plot/builders/CurrentCustomDatasetsBuilder";
-import { CustomDatasetsBuilder } from "@lichtblick/suite-base/panels/Plot/builders/CustomDatasetsBuilder";
-import { UsePlotDataHandling } from "@lichtblick/suite-base/panels/Plot/types";
-import { PlotConfig } from "@lichtblick/suite-base/panels/Plot/utils/config";
-import { getLineColor } from "@lichtblick/suite-base/util/plotColors";
+import { parseMessagePath } from "@digitalis/message-path";
+import { fillInGlobalVariablesInPath } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
+import { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
+import { CurrentCustomDatasetsBuilder } from "@digitalis/suite-base/panels/Plot/builders/CurrentCustomDatasetsBuilder";
+import { CustomDatasetsBuilder } from "@digitalis/suite-base/panels/Plot/builders/CustomDatasetsBuilder";
+import { UsePlotDataHandling } from "@digitalis/suite-base/panels/Plot/types";
+import { PlotConfig } from "@digitalis/suite-base/panels/Plot/utils/config";
+import { getLineColor } from "@digitalis/suite-base/util/plotColors";
 
 import type { IDatasetsBuilder } from "../builders/IDatasetsBuilder";
 import { IndexDatasetsBuilder } from "../builders/IndexDatasetsBuilder";

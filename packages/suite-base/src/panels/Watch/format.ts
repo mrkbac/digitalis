@@ -3,8 +3,8 @@
 
 import { Time, toNanoSec } from "@foxglove/rostime";
 
-import { isTypedArray } from "@lichtblick/suite-base/types/isTypedArray";
-import { stampToTime } from "@lichtblick/suite-base/util/time";
+import { isTypedArray } from "@digitalis/suite-base/types/isTypedArray";
+import { stampToTime } from "@digitalis/suite-base/util/time";
 
 export type EnumNames = Readonly<Record<string, string>>;
 

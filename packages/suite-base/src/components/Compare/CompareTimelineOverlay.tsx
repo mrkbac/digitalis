@@ -2,11 +2,11 @@
 
 import { subtract, toSec } from "@foxglove/rostime";
 
-import { useMessagePipeline } from "@lichtblick/suite-base/components/MessagePipeline";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import {
   selectEndTime,
   selectStartTime,
-} from "@lichtblick/suite-base/components/MessagePipeline/selectors";
+} from "@digitalis/suite-base/components/MessagePipeline/selectors";
 
 import { sideSharedEnd, useCompare } from "./CompareContext";
 

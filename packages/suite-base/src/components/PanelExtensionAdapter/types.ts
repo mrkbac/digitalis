@@ -13,10 +13,10 @@ import {
   PanelExtensionContext,
   SettingsTree,
   SubscribeMessageRangeArgs,
-} from "@lichtblick/suite";
-import { IteratorResult } from "@lichtblick/suite-base/players/IterablePlayer/IIterableSource";
-import { PlayerAlert, Topic } from "@lichtblick/suite-base/players/types";
-import { InstalledMessageConverter } from "@lichtblick/suite-base/types/messageConverters";
+} from "@digitalis/suite";
+import { IteratorResult } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
+import { PlayerAlert, Topic } from "@digitalis/suite-base/players/types";
+import { InstalledMessageConverter } from "@digitalis/suite-base/types/messageConverters";
 
 /**
  * An asset loaded from Studio's asset manager.
@@ -121,7 +121,7 @@ export type BuiltinPanelExtensionContext = {
 /**
  * The context the adapter hands to every panel: the Lichtblick API, the built-in extras, and the
  * whole `@foxglove/extension` panel API so Foxglove-built extensions work. Typing the runtime
- * object with this makes tsc enforce Foxglove compatibility; it is not part of `@lichtblick/suite`.
+ * object with this makes tsc enforce Foxglove compatibility; it is not part of `@digitalis/suite`.
  */
 export type ExtensionPanelContext = BuiltinPanelExtensionContext & Foxglove.PanelExtensionContext;
 

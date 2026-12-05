@@ -3,7 +3,7 @@
 
 import { toSec } from "@foxglove/rostime";
 
-import type { MessageEvent } from "@lichtblick/suite";
+import type { MessageEvent } from "@digitalis/suite";
 
 import { LngLat } from "./geo";
 import { NavSatFixMsg } from "./types";

@@ -19,17 +19,17 @@ import * as _ from "lodash-es";
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import EmptyState from "@lichtblick/suite-base/components/EmptyState";
-import { usePanelContext } from "@lichtblick/suite-base/components/PanelContext";
-import PanelToolbar from "@lichtblick/suite-base/components/PanelToolbar";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { useStyles } from "@lichtblick/suite-base/panels/DiagnosticStatus/DiagnosticStatusPanel.style";
-import { DiagnosticStatusPanelProps } from "@lichtblick/suite-base/panels/DiagnosticStatus/types";
-import { getDisplayName } from "@lichtblick/suite-base/panels/DiagnosticStatus/utils/getDisplayName";
+import EmptyState from "@digitalis/suite-base/components/EmptyState";
+import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
+import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { useStyles } from "@digitalis/suite-base/panels/DiagnosticStatus/DiagnosticStatusPanel.style";
+import { DiagnosticStatusPanelProps } from "@digitalis/suite-base/panels/DiagnosticStatus/types";
+import { getDisplayName } from "@digitalis/suite-base/panels/DiagnosticStatus/utils/getDisplayName";
 import {
   useDiagnosticsPanelData,
   useDiagnosticsPanelSettings,
-} from "@lichtblick/suite-base/panels/DiagnosticSummary/hooks/useDiagnosticsPanelData";
+} from "@digitalis/suite-base/panels/DiagnosticSummary/hooks/useDiagnosticsPanelData";
 
 import DiagnosticTable from "./DiagnosticTable";
 import { buildStatusPanelSettingsTree } from "./utils/buildStatusPanelSettingsTree";

@@ -3,9 +3,9 @@
 
 import { makeStyles } from "tss-react/mui";
 
-import { diffLabels } from "@lichtblick/suite-base/panels/RawMessagesCommon/types";
-import { JSON_TREE_THEME_COLORS } from "@lichtblick/suite-base/util/constants";
-import { customTypography } from "@lichtblick/theme";
+import { diffLabels } from "@digitalis/suite-base/panels/RawMessagesCommon/types";
+import { JSON_TREE_THEME_COLORS } from "@digitalis/suite-base/util/constants";
+import { customTypography } from "@digitalis/theme";
 
 export const useStyles = makeStyles()((theme) => {
   // Use the same color scheme as useJsonTreeTheme for consistency with RawMessages

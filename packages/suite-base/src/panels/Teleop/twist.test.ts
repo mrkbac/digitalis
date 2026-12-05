@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { DEFAULT_CONFIG } from "@lichtblick/suite-base/panels/Teleop/constants";
+import { DEFAULT_CONFIG } from "@digitalis/suite-base/panels/Teleop/constants";
 import {
   applyDeadzone,
   clampToUnit,
@@ -12,8 +12,8 @@ import {
   readGamepad,
   toJoy,
   zeroTwist,
-} from "@lichtblick/suite-base/panels/Teleop/twist";
-import { PadState } from "@lichtblick/suite-base/panels/Teleop/types";
+} from "@digitalis/suite-base/panels/Teleop/twist";
+import { PadState } from "@digitalis/suite-base/panels/Teleop/types";
 
 function pad(overrides: Partial<PadState>): PadState {
   return { ...NEUTRAL_PAD, ...overrides };

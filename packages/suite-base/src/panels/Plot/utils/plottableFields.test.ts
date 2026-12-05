@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { messagePathStructures } from "@lichtblick/suite-base/components/MessagePathSyntax/messagePathsForDatatype";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
+import { messagePathStructures } from "@digitalis/suite-base/components/MessagePathSyntax/messagePathsForDatatype";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 
 import { plottableFields, resolvePlotPaths } from "./plottableFields";
 

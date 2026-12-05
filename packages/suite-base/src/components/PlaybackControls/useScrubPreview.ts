@@ -4,18 +4,18 @@
 import { Time } from "@foxglove/rostime";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { AppSetting } from "@lichtblick/suite-base/AppSetting";
+import { AppSetting } from "@digitalis/suite-base/AppSetting";
 import {
   useMessagePipeline,
   useMessagePipelineGetter,
-} from "@lichtblick/suite-base/components/MessagePipeline";
+} from "@digitalis/suite-base/components/MessagePipeline";
 import {
   selectPlayerId,
   selectSortedTopics,
-} from "@lichtblick/suite-base/components/MessagePipeline/selectors";
-import { useAppConfigurationValue } from "@lichtblick/suite-base/hooks";
-import type { WorkerImageDecoder } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/Images/WorkerImageDecoder";
-import { readVideoGopForSeekTarget } from "@lichtblick/suite-base/players/IterablePlayer/videoSeekBackfill";
+} from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import { useAppConfigurationValue } from "@digitalis/suite-base/hooks";
+import type { WorkerImageDecoder } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/WorkerImageDecoder";
+import { readVideoGopForSeekTarget } from "@digitalis/suite-base/players/IterablePlayer/videoSeekBackfill";
 
 import {
   ThumbnailCache,

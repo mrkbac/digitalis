@@ -5,9 +5,9 @@ import { userEvent, screen } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
 import * as THREE from "three";
 
-import { MessageEvent } from "@lichtblick/suite";
-import { Topic } from "@lichtblick/suite-base/players/types";
-import PanelSetup, { Fixture } from "@lichtblick/suite-base/stories/PanelSetup";
+import { MessageEvent } from "@digitalis/suite";
+import { Topic } from "@digitalis/suite-base/players/types";
+import PanelSetup, { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
 
 import { FIXED_FRAME_ID, rad2deg, SENSOR_FRAME_ID } from "./common";
 import ThreeDeePanel from "../index";

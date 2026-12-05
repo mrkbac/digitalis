@@ -2,8 +2,8 @@
 
 import { compare, fromNanoSec, Time, toNanoSec } from "@foxglove/rostime";
 
-import { MessageEvent } from "@lichtblick/suite-base/players/types";
-import { lowerBound } from "@lichtblick/suite-base/util/sortedSearch";
+import { MessageEvent } from "@digitalis/suite-base/players/types";
+import { lowerBound } from "@digitalis/suite-base/util/sortedSearch";
 
 /** Seed key for topics whose messages replace each other as a whole. */
 const WHOLE_MESSAGE = "";

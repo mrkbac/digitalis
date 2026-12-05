@@ -5,8 +5,8 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { HUDItem } from "@lichtblick/suite-base/panels/ThreeDeeRender/HUDItemManager";
-import { t3D } from "@lichtblick/suite-base/panels/ThreeDeeRender/t3D";
+import { HUDItem } from "@digitalis/suite-base/panels/ThreeDeeRender/HUDItemManager";
+import { t3D } from "@digitalis/suite-base/panels/ThreeDeeRender/t3D";
 
 export const IMAGE_TOPIC_PATH = ["imageMode", "imageTopic"];
 export const DECODE_IMAGE_ERR_KEY = "CreateBitmap";

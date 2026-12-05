@@ -29,22 +29,22 @@ import React, {
 } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import { useMountedState } from "@lichtblick/hooks";
-import { usePublishPanelTimeRange } from "@lichtblick/suite-base/PanelAPI";
-import ChartComponent from "@lichtblick/suite-base/components/Chart/index";
-import { RpcElement, RpcScales } from "@lichtblick/suite-base/components/Chart/types";
-import KeyListener from "@lichtblick/suite-base/components/KeyListener";
-import { useMessagePipeline } from "@lichtblick/suite-base/components/MessagePipeline";
-import Stack from "@lichtblick/suite-base/components/Stack";
+import { useMountedState } from "@digitalis/hooks";
+import { usePublishPanelTimeRange } from "@digitalis/suite-base/PanelAPI";
+import ChartComponent from "@digitalis/suite-base/components/Chart/index";
+import { RpcElement, RpcScales } from "@digitalis/suite-base/components/Chart/types";
+import KeyListener from "@digitalis/suite-base/components/KeyListener";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
+import Stack from "@digitalis/suite-base/components/Stack";
 import {
   TimelineInteractionStateStore,
   useClearHoverValue,
   useSetHoverValue,
   useTimelineInteractionState,
-} from "@lichtblick/suite-base/context/TimelineInteractionStateContext";
-import { Bounds } from "@lichtblick/suite-base/types/Bounds";
-import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
-import { fontMonospace } from "@lichtblick/theme";
+} from "@digitalis/suite-base/context/TimelineInteractionStateContext";
+import { Bounds } from "@digitalis/suite-base/types/Bounds";
+import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
+import { fontMonospace } from "@digitalis/theme";
 
 import HoverBar from "./HoverBar";
 import TimeBasedChartTooltipContent, {

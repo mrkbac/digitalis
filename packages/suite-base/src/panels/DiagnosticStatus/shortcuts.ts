@@ -3,8 +3,8 @@
 import {
   DIAGNOSTICS_DROP_TOPIC_SHORTCUT,
   DIAGNOSTICS_SEEK_SHORTCUT,
-} from "@lichtblick/suite-base/panels/DiagnosticSummary/shortcuts";
-import { KeyboardShortcut } from "@lichtblick/suite-base/util/keyboardShortcuts";
+} from "@digitalis/suite-base/panels/DiagnosticSummary/shortcuts";
+import { KeyboardShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 
 /** Display only: handled by DiagnosticTable. */
 export const DIAGNOSTIC_STATUS_SHORTCUTS = [

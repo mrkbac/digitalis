@@ -14,7 +14,7 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext";
+import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext";
 
 /** A stack of panels shown as tabs. With one panel the tab strip is hidden. */
 export type LayoutGroup = {

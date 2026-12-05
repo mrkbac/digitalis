@@ -3,8 +3,8 @@
 
 import { compare, Time } from "@foxglove/rostime";
 
-import { pushAll } from "@lichtblick/den/collection";
-import { MessageEvent } from "@lichtblick/suite";
+import { pushAll } from "@digitalis/den/collection";
+import { MessageEvent } from "@digitalis/suite";
 
 /** Each message to use now from a live frame: topics whose history is read wait (see live()) */
 export function takeLive<T extends Pick<MessageEvent, "topic" | "receiveTime">>(

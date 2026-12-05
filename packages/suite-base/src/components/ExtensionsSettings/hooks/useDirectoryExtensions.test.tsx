@@ -3,16 +3,16 @@
 
 import { act, renderHook } from "@testing-library/react";
 
-import { ExtensionCatalog } from "@lichtblick/suite-base/context/ExtensionCatalogContext";
-import { IExtensionLoader } from "@lichtblick/suite-base/services/extension/IExtensionLoader";
+import { ExtensionCatalog } from "@digitalis/suite-base/context/ExtensionCatalogContext";
+import { IExtensionLoader } from "@digitalis/suite-base/services/extension/IExtensionLoader";
 
 import { useDirectoryExtensions } from "./useDirectoryExtensions";
 
 const mocks = vi.hoisted(() => ({ refresh: vi.fn(), loaders: [] as IExtensionLoader[] }));
-vi.mock("@lichtblick/suite-base/context/SharedRootContext", () => ({
+vi.mock("@digitalis/suite-base/context/SharedRootContext", () => ({
   useSharedRootContext: () => ({ extensionLoaders: mocks.loaders }),
 }));
-vi.mock("@lichtblick/suite-base/context/ExtensionCatalogContext", () => ({
+vi.mock("@digitalis/suite-base/context/ExtensionCatalogContext", () => ({
   useExtensionCatalog: (
     select: (state: Pick<ExtensionCatalog, "refreshAllExtensions">) => unknown,
   ) => select({ refreshAllExtensions: mocks.refresh }),

@@ -6,7 +6,7 @@ import {
   BuiltinPanelExtensionContext,
   DraggedMessagePath,
   MessagePathDropConfig,
-} from "@lichtblick/suite-base/components/PanelExtensionAdapter";
+} from "@digitalis/suite-base/components/PanelExtensionAdapter";
 
 /** For a panel showing one path or topic: dropping one item it `accepts` replaces it. */
 export function replaceDrop(

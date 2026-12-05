@@ -7,7 +7,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import type { Mock } from "vitest";
 
-import { useAppConfigurationValue } from "@lichtblick/suite-base/hooks/useAppConfigurationValue";
+import { useAppConfigurationValue } from "@digitalis/suite-base/hooks/useAppConfigurationValue";
 
 import { AgentSettings, moveItem } from "./AgentSettings";
 import { ModelInfo } from "./models";
@@ -20,10 +20,10 @@ import {
   ZDR_SETTING,
 } from "./settingKeys";
 
-vi.mock("@lichtblick/suite-base/hooks/useAppConfigurationValue", () => ({
+vi.mock("@digitalis/suite-base/hooks/useAppConfigurationValue", () => ({
   useAppConfigurationValue: vi.fn(),
 }));
-vi.mock("@lichtblick/suite-base/context/Workspace/useWorkspaceActions", () => ({
+vi.mock("@digitalis/suite-base/context/Workspace/useWorkspaceActions", () => ({
   useWorkspaceActions: () => ({
     dialogActions: { preferences: { open: vi.fn(), close: vi.fn() } },
     sidebarActions: { right: { selectItem: vi.fn() } },

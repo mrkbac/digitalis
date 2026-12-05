@@ -20,7 +20,7 @@ import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { makeStyles } from "tss-react/mui";
 
-import { customTypography } from "@lichtblick/theme";
+import { customTypography } from "@digitalis/theme";
 
 const useStyles = makeStyles()(({ palette, shape, spacing, typography, shadows }) => {
   return {

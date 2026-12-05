@@ -5,7 +5,7 @@
 import { render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import { AlertDetails } from "./AlertDetails";
 

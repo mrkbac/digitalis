@@ -9,8 +9,8 @@ import AddIcon from "@mui/icons-material/Add";
 import { Button, List } from "@mui/material";
 import { makeStyles } from "tss-react/mui";
 
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { UserScript, UserScripts } from "@lichtblick/suite-base/types/panels";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { UserScript, UserScripts } from "@digitalis/suite-base/types/panels";
 
 import { ScriptListItem } from "./ScriptListItem";
 import { SidebarHeader } from "./SidebarHeader";

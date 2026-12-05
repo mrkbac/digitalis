@@ -8,7 +8,7 @@
 import { toNanoSec } from "@foxglove/rostime";
 import * as THREE from "three";
 
-import { RosValue } from "@lichtblick/suite-base/players/types";
+import { RosValue } from "@digitalis/suite-base/players/types";
 
 import { BaseUserData, Renderable } from "../../Renderable";
 import type { Renderer } from "../../Renderer";

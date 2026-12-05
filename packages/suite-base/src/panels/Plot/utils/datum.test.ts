@@ -1,13 +1,14 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { Time } from "@lichtblick/suite";
+import { BasicBuilder } from "@lichtblick/test-builders";
+
+import { Time } from "@digitalis/suite";
 import {
   getChartValue,
   isChartValue,
   resolveChartDatum,
-} from "@lichtblick/suite-base/panels/Plot/utils/datum";
-import { BasicBuilder } from "@lichtblick/test-builders";
+} from "@digitalis/suite-base/panels/Plot/utils/datum";
 
 describe("Chart Value Utilities", () => {
   describe("isChartValue", () => {

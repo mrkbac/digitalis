@@ -5,12 +5,12 @@
 
 import { renderHook, waitFor } from "@testing-library/react";
 
-import { Schemas, fetchCurrentSession } from "@lichtblick/suite-base/api/organization/client";
+import { Schemas, fetchCurrentSession } from "@digitalis/suite-base/api/organization/client";
 
 import { useOrganizationSession } from "./OrganizationContext";
 
-vi.mock("@lichtblick/suite-base/api/organization/client", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@lichtblick/suite-base/api/organization/client")>()),
+vi.mock("@digitalis/suite-base/api/organization/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@digitalis/suite-base/api/organization/client")>()),
   fetchCurrentSession: vi.fn(),
 }));
 

@@ -5,11 +5,11 @@
 import { render, screen, fireEvent } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 
-import { AlertsList } from "@lichtblick/suite-base/components/AlertList/AlertsList";
-import MockMessagePipelineProvider from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
-import { PlayerAlert } from "@lichtblick/suite-base/players/types";
-import AlertsContextProvider from "@lichtblick/suite-base/providers/AlertsContextProvider";
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
+import { AlertsList } from "@digitalis/suite-base/components/AlertList/AlertsList";
+import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
+import { PlayerAlert } from "@digitalis/suite-base/players/types";
+import AlertsContextProvider from "@digitalis/suite-base/providers/AlertsContextProvider";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 function renderAlertsList(alerts: PlayerAlert[]) {
   return render(

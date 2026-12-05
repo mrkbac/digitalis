@@ -12,7 +12,7 @@ import {
   FrameOffset,
   RotationConvention,
   rpyDegreesToQuat,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/transforms/transformOffsets";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/transforms/transformOffsets";
 
 import { OffsetEditor } from "./OffsetEditor";
 

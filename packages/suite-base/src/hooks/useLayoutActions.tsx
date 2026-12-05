@@ -6,21 +6,21 @@ import { Dispatch } from "react";
 import {
   LayoutSelectionAction,
   LayoutSelectionState,
-} from "@lichtblick/suite-base/components/LayoutBrowser/types";
+} from "@digitalis/suite-base/components/LayoutBrowser/types";
 import {
   LayoutState,
   useCurrentLayoutActions,
   useCurrentLayoutSelector,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { useLayoutManager } from "@lichtblick/suite-base/context/LayoutManagerContext";
-import useCallbackWithToast from "@lichtblick/suite-base/hooks/useCallbackWithToast";
-import { useConfirm } from "@lichtblick/suite-base/hooks/useConfirm";
-import { UseLayoutNavigation } from "@lichtblick/suite-base/hooks/useLayoutNavigation";
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
+import useCallbackWithToast from "@digitalis/suite-base/hooks/useCallbackWithToast";
+import { useConfirm } from "@digitalis/suite-base/hooks/useConfirm";
+import { UseLayoutNavigation } from "@digitalis/suite-base/hooks/useLayoutNavigation";
 import {
   Layout,
   layoutIsShared,
   personalLayoutCopy,
-} from "@lichtblick/suite-base/services/ILayoutStorage";
+} from "@digitalis/suite-base/services/ILayoutStorage";
 
 export type LayoutSetupOptions = {
   state: LayoutSelectionState;

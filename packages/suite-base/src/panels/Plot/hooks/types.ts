@@ -3,9 +3,9 @@
 
 import { RefObject } from "react";
 
-import type { OffscreenCanvasRenderer } from "@lichtblick/suite-base/panels/Plot/OffscreenCanvasRenderer";
-import type { PlotCoordinator } from "@lichtblick/suite-base/panels/Plot/PlotCoordinator";
-import { DeltaMarker } from "@lichtblick/suite-base/panels/shared/types";
+import type { OffscreenCanvasRenderer } from "@digitalis/suite-base/panels/Plot/OffscreenCanvasRenderer";
+import type { PlotCoordinator } from "@digitalis/suite-base/panels/Plot/PlotCoordinator";
+import { DeltaMarker } from "@digitalis/suite-base/panels/shared/types";
 
 export type UseDeltaMeasureModeProps = {
   coordinator: PlotCoordinator | undefined;

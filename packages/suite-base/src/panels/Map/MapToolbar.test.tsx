@@ -5,7 +5,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { Map as MapLibreMap, MapMouseEvent } from "maplibre-gl";
 
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import { CursorCoordinates } from "./MapToolbar";
 

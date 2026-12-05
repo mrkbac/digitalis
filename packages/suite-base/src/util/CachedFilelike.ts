@@ -16,8 +16,8 @@
 import { Filelike } from "@foxglove/rosbag";
 import * as _ from "lodash-es";
 
-import Logger from "@lichtblick/log";
-import { toError } from "@lichtblick/suite-base/util/toError";
+import Logger from "@digitalis/log";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 import type { FileReader, FileStream, ILogger, ReadOptions } from "./CachedFilelike.types";
 import VirtualLRUBuffer from "./VirtualLRUBuffer";
@@ -69,7 +69,7 @@ export default class CachedFilelike implements Filelike {
   #closed: boolean = false;
   // In-flight uncached reads, tracked so close() can destroy streams and reject promises.
   readonly #activeUncachedReads = new Set<{ cancel: (err: Error) => void }>();
-  // eslint-disable-next-line @lichtblick/no-boolean-parameters
+  // eslint-disable-next-line @digitalis/no-boolean-parameters
   #keepReconnectingCallback?: (reconnecting: boolean) => void;
 
   // The current active connection, if there is one. `remainingRange.start` gets updated whenever
@@ -103,7 +103,7 @@ export default class CachedFilelike implements Filelike {
     // needs the network does (for files opened in bulk that may never be read)
     readAheadFromInitialData?: boolean;
     log?: ILogger;
-    // eslint-disable-next-line @lichtblick/no-boolean-parameters
+    // eslint-disable-next-line @digitalis/no-boolean-parameters
     keepReconnectingCallback?: (reconnecting: boolean) => void;
   }) {
     this.#fileReader = options.fileReader;

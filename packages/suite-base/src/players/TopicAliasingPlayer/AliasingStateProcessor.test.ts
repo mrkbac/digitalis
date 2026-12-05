@@ -5,9 +5,9 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Topic } from "@lichtblick/suite-base/players/types";
-import MessageEventBuilder from "@lichtblick/suite-base/testing/builders/MessageEventBuilder";
-import PlayerBuilder from "@lichtblick/suite-base/testing/builders/PlayerBuilder";
+import { Topic } from "@digitalis/suite-base/players/types";
+import MessageEventBuilder from "@digitalis/suite-base/testing/builders/MessageEventBuilder";
+import PlayerBuilder from "@digitalis/suite-base/testing/builders/PlayerBuilder";
 
 import { AliasingStateProcessor } from "./AliasingStateProcessor";
 import { mockPlayerState } from "./mocks";

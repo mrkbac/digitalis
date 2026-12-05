@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
+import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
 export type WatchRow = {
   id: string;

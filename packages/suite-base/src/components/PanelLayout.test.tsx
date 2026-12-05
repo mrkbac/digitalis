@@ -10,22 +10,22 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createContext, useContext, useEffect, useState } from "react";
 import type { Mock } from "vitest";
 
-import { MessagePipelineProvider } from "@lichtblick/suite-base/components/MessagePipeline";
-import Panel from "@lichtblick/suite-base/components/Panel";
-import AppConfigurationContext from "@lichtblick/suite-base/context/AppConfigurationContext";
-import { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
+import { MessagePipelineProvider } from "@digitalis/suite-base/components/MessagePipeline";
+import Panel from "@digitalis/suite-base/components/Panel";
+import AppConfigurationContext from "@digitalis/suite-base/context/AppConfigurationContext";
+import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
 import PanelCatalogContext, {
   PanelCatalog,
   PanelInfo,
-} from "@lichtblick/suite-base/context/PanelCatalogContext";
-import MockCurrentLayoutProvider from "@lichtblick/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
-import ExtensionCatalogProvider from "@lichtblick/suite-base/providers/ExtensionCatalogProvider/ExtensionCatalogProvider";
-import { PanelStateContextProvider } from "@lichtblick/suite-base/providers/PanelStateContextProvider";
-import WorkspaceContextProvider from "@lichtblick/suite-base/providers/WorkspaceContextProvider";
-import { LayoutNode } from "@lichtblick/suite-base/types/layouts";
-import { getPanelIds } from "@lichtblick/suite-base/util/layoutTree";
-import { makeMockAppConfiguration } from "@lichtblick/suite-base/util/makeMockAppConfiguration";
-import * as containerSize from "@lichtblick/suite-base/util/observeContainerSize";
+} from "@digitalis/suite-base/context/PanelCatalogContext";
+import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
+import ExtensionCatalogProvider from "@digitalis/suite-base/providers/ExtensionCatalogProvider/ExtensionCatalogProvider";
+import { PanelStateContextProvider } from "@digitalis/suite-base/providers/PanelStateContextProvider";
+import WorkspaceContextProvider from "@digitalis/suite-base/providers/WorkspaceContextProvider";
+import { LayoutNode } from "@digitalis/suite-base/types/layouts";
+import { getPanelIds } from "@digitalis/suite-base/util/layoutTree";
+import { makeMockAppConfiguration } from "@digitalis/suite-base/util/makeMockAppConfiguration";
+import * as containerSize from "@digitalis/suite-base/util/observeContainerSize";
 
 import { UnconnectedPanelLayout } from "./PanelLayout";
 

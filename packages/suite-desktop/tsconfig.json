@@ -9,7 +9,7 @@
     "types": ["node", "vitest/globals"],
     "noEmit": true,
     "paths": {
-      "@lichtblick/suite-base/*": ["../suite-base/src/*"]
+      "@digitalis/suite-base/*": ["../suite-base/src/*"]
     }
   }
 }

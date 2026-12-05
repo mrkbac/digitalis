@@ -8,11 +8,11 @@
 import EventEmitter from "eventemitter3";
 import { produce } from "immer";
 
-import { SettingsTreeAction } from "@lichtblick/suite";
+import { SettingsTreeAction } from "@digitalis/suite";
 import type {
   DocumentedNode,
   DocumentedNodes,
-} from "@lichtblick/suite-base/panels/shared/documentedSettings";
+} from "@digitalis/suite-base/panels/shared/documentedSettings";
 
 import { LayerErrors, Path } from "./LayerErrors";
 

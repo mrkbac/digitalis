@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import Logger from "@lichtblick/log";
+import Logger from "@digitalis/log";
 
 // Contract a caller supplies to HydratedSourcePool for a hydrated (heavyweight) value.
 export type SourceHydrator<T> = {
@@ -65,7 +65,7 @@ export class HydratedSourcePool {
     this.#maxBytes = options.maxBytes ?? Number.POSITIVE_INFINITY;
   }
 
-  // eslint-disable-next-line @lichtblick/no-getters-setters
+  // eslint-disable-next-line @digitalis/no-getters-setters
   public get size(): number {
     return this.#entries.size;
   }

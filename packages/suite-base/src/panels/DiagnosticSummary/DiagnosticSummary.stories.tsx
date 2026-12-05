@@ -10,12 +10,12 @@ import { StoryObj } from "storybook-react-rsbuild";
 import {
   DiagnosticStatusArrayMsg,
   KeyValue,
-} from "@lichtblick/suite-base/panels/DiagnosticStatus/types";
-import DiagnosticSummary from "@lichtblick/suite-base/panels/DiagnosticSummary";
-import { LEVELS } from "@lichtblick/suite-base/panels/DiagnosticSummary/constants";
-import { getDiagnosticId } from "@lichtblick/suite-base/panels/DiagnosticSummary/utils/util";
-import { MessageEvent } from "@lichtblick/suite-base/players/types";
-import PanelSetup, { Fixture } from "@lichtblick/suite-base/stories/PanelSetup";
+} from "@digitalis/suite-base/panels/DiagnosticStatus/types";
+import DiagnosticSummary from "@digitalis/suite-base/panels/DiagnosticSummary";
+import { LEVELS } from "@digitalis/suite-base/panels/DiagnosticSummary/constants";
+import { getDiagnosticId } from "@digitalis/suite-base/panels/DiagnosticSummary/utils/util";
+import { MessageEvent } from "@digitalis/suite-base/players/types";
+import PanelSetup, { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
 
 export default {
   title: "panels/DiagnosticSummary/DiagnosticSummary",

@@ -2,14 +2,14 @@
 
 import { subtract, Time, toSec } from "@foxglove/rostime";
 
-import { formatByteSize } from "@lichtblick/den/format";
-import { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline";
+import { formatByteSize } from "@digitalis/den/format";
+import { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline";
 import {
   BUCKET_COUNT,
   inspectSourceTopics,
   TopicInspection,
-} from "@lichtblick/suite-base/panels/DataSourceInfo/inspection";
-import { isRecordingSource, PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
+} from "@digitalis/suite-base/panels/DataSourceInfo/inspection";
+import { isRecordingSource, PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 
 import { AgentTool, capText, round, stringList } from "./tools";
 

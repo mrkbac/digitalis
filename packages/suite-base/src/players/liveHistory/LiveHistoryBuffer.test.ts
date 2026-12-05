@@ -2,7 +2,7 @@
 
 import { fromSec } from "@foxglove/rostime";
 
-import { MessageEvent } from "@lichtblick/suite-base/players/types";
+import { MessageEvent } from "@digitalis/suite-base/players/types";
 
 import {
   CHECKPOINT_INTERVAL,

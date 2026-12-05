@@ -3,7 +3,7 @@
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 
-import type { PanelButton } from "@lichtblick/suite-base/components/PanelButton";
+import type { PanelButton } from "@digitalis/suite-base/components/PanelButton";
 
 export const SOURCE_INFO_BUTTONS = {
   sortDirection: { id: "sourceInfoSortDirection", icon: ArrowUpwardIcon, placement: "inline" },

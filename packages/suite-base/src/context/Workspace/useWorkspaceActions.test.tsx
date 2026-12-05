@@ -9,7 +9,7 @@ import { StoreApi, createStore } from "zustand";
 import { WorkspaceContext, WorkspaceContextStore } from "./WorkspaceContext";
 import { useWorkspaceActions } from "./useWorkspaceActions";
 
-vi.mock("@lichtblick/suite-base/context/PlayerSelectionContext", () => ({
+vi.mock("@digitalis/suite-base/context/PlayerSelectionContext", () => ({
   usePlayerSelection: vi.fn().mockReturnValue({ availableSources: [] }),
 }));
 

@@ -10,17 +10,17 @@ import { Tooltip } from "@mui/material";
 import { useMemo } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import { RpcScales } from "@lichtblick/suite-base/components/Chart/types";
+import { RpcScales } from "@digitalis/suite-base/components/Chart/types";
 import {
   MessagePipelineContext,
   useMessagePipeline,
-} from "@lichtblick/suite-base/components/MessagePipeline";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import HoverBar from "@lichtblick/suite-base/components/TimeBasedChart/HoverBar";
-import { useHoverValue } from "@lichtblick/suite-base/context/TimelineInteractionStateContext";
-import { useAppTimeFormat } from "@lichtblick/suite-base/hooks";
-import { useElementSize } from "@lichtblick/suite-base/hooks/useElementSize";
-import { customTypography } from "@lichtblick/theme";
+} from "@digitalis/suite-base/components/MessagePipeline";
+import Stack from "@digitalis/suite-base/components/Stack";
+import HoverBar from "@digitalis/suite-base/components/TimeBasedChart/HoverBar";
+import { useHoverValue } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
+import { useAppTimeFormat } from "@digitalis/suite-base/hooks";
+import { useElementSize } from "@digitalis/suite-base/hooks/useElementSize";
+import { customTypography } from "@digitalis/theme";
 
 const useStyles = makeStyles()((theme) => ({
   tick: {

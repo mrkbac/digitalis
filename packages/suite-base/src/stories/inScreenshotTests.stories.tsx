@@ -7,7 +7,7 @@
 
 import { StoryObj } from "storybook-react-rsbuild";
 
-import inScreenshotTests from "@lichtblick/suite-base/stories/inScreenshotTests";
+import inScreenshotTests from "@digitalis/suite-base/stories/inScreenshotTests";
 
 export default {
   title: "inScreenshotTests",

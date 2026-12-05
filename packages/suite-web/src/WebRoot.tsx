@@ -21,10 +21,10 @@ import {
   SampleBoreasDataSourceFactory,
   SharedRoot,
   UlogLocalDataSourceFactory,
-} from "@lichtblick/suite-base";
-import { APP_CONFIG } from "@lichtblick/suite-base/constants/config";
-import { AppParametersInput } from "@lichtblick/suite-base/context/AppParametersContext";
-import { sharedI18nObject } from "@lichtblick/suite-base/i18n";
+} from "@digitalis/suite-base";
+import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
+import { AppParametersInput } from "@digitalis/suite-base/context/AppParametersContext";
+import { sharedI18nObject } from "@digitalis/suite-base/i18n";
 
 import LocalStorageAppConfiguration from "./services/LocalStorageAppConfiguration";
 

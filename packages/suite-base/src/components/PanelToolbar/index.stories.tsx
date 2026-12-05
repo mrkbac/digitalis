@@ -20,11 +20,11 @@ import { PropsWithChildren } from "react";
 import { fireEvent, screen } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
 
-import MockPanelContextProvider from "@lichtblick/suite-base/components/MockPanelContextProvider";
-import ToolbarIconButton from "@lichtblick/suite-base/components/PanelToolbar/ToolbarIconButton";
-import MockCurrentLayoutProvider from "@lichtblick/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
-import { PanelStateContextProvider } from "@lichtblick/suite-base/providers/PanelStateContextProvider";
-import WorkspaceContextProvider from "@lichtblick/suite-base/providers/WorkspaceContextProvider";
+import MockPanelContextProvider from "@digitalis/suite-base/components/MockPanelContextProvider";
+import ToolbarIconButton from "@digitalis/suite-base/components/PanelToolbar/ToolbarIconButton";
+import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
+import { PanelStateContextProvider } from "@digitalis/suite-base/providers/PanelStateContextProvider";
+import WorkspaceContextProvider from "@digitalis/suite-base/providers/WorkspaceContextProvider";
 
 import PanelToolbar from "./index";
 

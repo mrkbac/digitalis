@@ -3,11 +3,11 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { renderHook, act } from "@testing-library/react";
 import { RefObject } from "react";
 
-import { LayoutState, LayoutID } from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { BasicBuilder } from "@lichtblick/test-builders";
+import { LayoutState, LayoutID } from "@digitalis/suite-base/context/CurrentLayoutContext";
 
 import useUpdateSharedPanelState from "./useUpdateSharedPanelState";
 

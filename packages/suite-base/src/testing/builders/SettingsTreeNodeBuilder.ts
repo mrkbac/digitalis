@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder, defaults } from "@lichtblick/test-builders";
+
 import {
   SETTINGS_ICONS,
   SettingsIcon,
@@ -8,8 +10,7 @@ import {
   SettingsTreeNodeAction,
   SettingsTreeNodeActionDivider,
   SettingsTreeNodeActionItem,
-} from "@lichtblick/suite";
-import { BasicBuilder, defaults } from "@lichtblick/test-builders";
+} from "@digitalis/suite";
 
 export default class SettingsTreeNodeBuilder {
   public static nodeAction(

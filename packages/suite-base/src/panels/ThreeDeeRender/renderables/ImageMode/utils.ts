@@ -6,13 +6,13 @@ import {
   LOWER_CONTRAST_LIMIT,
   UPPER_BRIGHTNESS_LIMIT,
   UPPER_CONTRAST_LIMIT,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/ImageMode/constants";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/ImageMode/constants";
 import {
   MAX_BRIGHTNESS,
   MAX_CONTRAST,
   MIN_BRIGHTNESS,
   MIN_CONTRAST,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/settingsNodes/imageMode";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/imageMode";
 
 function mapRange(
   value: number,

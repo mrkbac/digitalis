@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import Panel from "@lichtblick/suite-base/components/Panel";
-import DiagnosticStatusPanel from "@lichtblick/suite-base/panels/DiagnosticStatus/DiagnosticStatusPanel";
-import { DEFAULT_CONFIG } from "@lichtblick/suite-base/panels/DiagnosticStatus/constants";
+import Panel from "@digitalis/suite-base/components/Panel";
+import DiagnosticStatusPanel from "@digitalis/suite-base/panels/DiagnosticStatus/DiagnosticStatusPanel";
+import { DEFAULT_CONFIG } from "@digitalis/suite-base/panels/DiagnosticStatus/constants";
 
 // Diagnostic - Detail
 export default Panel(

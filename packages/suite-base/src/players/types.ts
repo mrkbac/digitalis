@@ -16,25 +16,21 @@
 
 import { Time } from "@foxglove/rostime";
 
-import type { IWritable } from "@lichtblick/mcap-core";
-import type {
-  MessageEvent as SuiteMessageEvent,
-  Metadata,
-  ParameterValue,
-} from "@lichtblick/suite";
-import { Immutable } from "@lichtblick/suite";
-import { Asset } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
-import { GlobalVariables } from "@lichtblick/suite-base/hooks/useGlobalVariables";
+import type { IWritable } from "@digitalis/mcap-core";
+import type { MessageEvent as SuiteMessageEvent, Metadata, ParameterValue } from "@digitalis/suite";
+import { Immutable } from "@digitalis/suite";
+import { Asset } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
 import {
   GetBackfillMessagesArgs,
   IteratorResult,
-} from "@lichtblick/suite-base/players/IterablePlayer/IIterableSource";
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
-import { Range } from "@lichtblick/suite-base/util/ranges";
-import { NotificationSeverity } from "@lichtblick/suite-base/util/sendNotification";
+} from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
+import { Range } from "@digitalis/suite-base/util/ranges";
+import { NotificationSeverity } from "@digitalis/suite-base/util/sendNotification";
 
-// re-exported until other import sites are updated from players/types to @lichtblick/suite
+// re-exported until other import sites are updated from players/types to @digitalis/suite
 /** The extension API MessageEvent plus internal fields that are not part of the extension API. */
 export type MessageEvent<T = unknown> = SuiteMessageEvent<T> & {
   /** Exact serialized payload size before decoding, when supplied by the data source. */

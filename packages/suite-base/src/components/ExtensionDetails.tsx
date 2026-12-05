@@ -10,16 +10,16 @@ import { Button, Link, Tab, Tabs, Typography, Divider } from "@mui/material";
 import DOMPurify from "dompurify";
 import { useState } from "react";
 
-import { formatByteSize } from "@lichtblick/den/format";
-import { useAsync } from "@lichtblick/hooks";
-import { useStylesExtensionDetails } from "@lichtblick/suite-base/components/ExtensionDetails.style";
-import { ExtensionActionButton } from "@lichtblick/suite-base/components/ExtensionsSettings/components/ExtensionActionButton/ExtensionActionButton";
-import { useExtensionOperations } from "@lichtblick/suite-base/components/ExtensionsSettings/hooks/useExtensionOperations";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import TextContent from "@lichtblick/suite-base/components/TextContent";
-import { ExtensionDetailsProps, OperationStatus } from "@lichtblick/suite-base/components/types";
-import { useExtensionMarketplace } from "@lichtblick/suite-base/context/ExtensionMarketplaceContext";
-import { isValidUrl } from "@lichtblick/suite-base/util/isValidURL";
+import { formatByteSize } from "@digitalis/den/format";
+import { useAsync } from "@digitalis/hooks";
+import { useStylesExtensionDetails } from "@digitalis/suite-base/components/ExtensionDetails.style";
+import { ExtensionActionButton } from "@digitalis/suite-base/components/ExtensionsSettings/components/ExtensionActionButton/ExtensionActionButton";
+import { useExtensionOperations } from "@digitalis/suite-base/components/ExtensionsSettings/hooks/useExtensionOperations";
+import Stack from "@digitalis/suite-base/components/Stack";
+import TextContent from "@digitalis/suite-base/components/TextContent";
+import { ExtensionDetailsProps, OperationStatus } from "@digitalis/suite-base/components/types";
+import { useExtensionMarketplace } from "@digitalis/suite-base/context/ExtensionMarketplaceContext";
+import { isValidUrl } from "@digitalis/suite-base/util/isValidURL";
 
 /**
  * ExtensionDetails component displays detailed information about a specific extension.

@@ -3,7 +3,7 @@
 
 import * as path from "path";
 
-import { pushAll } from "@lichtblick/den/collection";
+import { pushAll } from "@digitalis/den/collection";
 
 import { isFileToOpen } from "./fileUtils";
 import { parseCLIFlags } from "./parseCLIFlags";

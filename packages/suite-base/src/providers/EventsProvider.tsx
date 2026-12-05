@@ -8,12 +8,12 @@
 import { ReactNode, useState } from "react";
 import { createStore } from "zustand";
 
-import { AsyncState } from "@lichtblick/hooks";
+import { AsyncState } from "@digitalis/hooks";
 import {
   EventsContext,
   EventsStore,
   TimelinePositionedEvent,
-} from "@lichtblick/suite-base/context/EventsContext";
+} from "@digitalis/suite-base/context/EventsContext";
 
 const NO_EVENTS: TimelinePositionedEvent[] = [];
 
@@ -32,7 +32,7 @@ function createEventsStore() {
     setFilter: (filter: string) => {
       set({ filter });
     },
-    // eslint-disable-next-line @lichtblick/no-boolean-parameters
+    // eslint-disable-next-line @digitalis/no-boolean-parameters
     setEventsSupported: (eventsSupported: boolean) => {
       set({ eventsSupported });
     },

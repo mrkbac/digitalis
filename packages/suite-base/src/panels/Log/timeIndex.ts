@@ -2,7 +2,7 @@
 
 import { compare, subtract, toSec } from "@foxglove/rostime";
 
-import { Time } from "@lichtblick/suite";
+import { Time } from "@digitalis/suite";
 
 import { LogLevel, NormalizedLogMessage } from "./types";
 

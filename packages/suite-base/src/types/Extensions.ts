@@ -6,7 +6,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 import type * as Foxglove from "@foxglove/extension";
 
-import { Namespace } from "@lichtblick/suite-base/types";
+import { Namespace } from "@digitalis/suite-base/types";
 
 /**
  * Metadata describing an extension.
@@ -38,6 +38,6 @@ export type InstalledDataLoader = {
   extensionId: string;
   extensionName: string;
   extensionNamespace?: Namespace;
-  // Foxglove's own type: @lichtblick/suite stays identical to upstream (extensionApiCompatibility)
+  // Foxglove's own type: @digitalis/suite stays identical to upstream (extensionApiCompatibility)
   args: Foxglove.Experimental.RegisterDataLoaderArgs;
 };

@@ -4,7 +4,7 @@
 import { alpha } from "@mui/material";
 import { makeStyles } from "tss-react/mui";
 
-import { fontMonospace } from "@lichtblick/theme";
+import { fontMonospace } from "@digitalis/theme";
 
 export const useStylesPanelLogs = makeStyles()((theme) => {
   const levelColor = {

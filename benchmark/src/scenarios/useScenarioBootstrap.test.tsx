@@ -9,15 +9,15 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import type { Mock } from "vitest";
 
-import { useMessagePipeline } from "@lichtblick/suite-base/components/MessagePipeline";
-import { usePlayerSelection } from "@lichtblick/suite-base/context/PlayerSelectionContext";
-import { PlayerPresence } from "@lichtblick/suite-base/players/types";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
+import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { PlayerPresence } from "@digitalis/suite-base/players/types";
 
 import { getScenarioFromUrl } from "./registry";
 import { Scenario } from "./types";
 import { useScenarioBootstrap } from "./useScenarioBootstrap";
 
-vi.mock("@lichtblick/log", () => ({
+vi.mock("@digitalis/log", () => ({
   __esModule: true,
   default: {
     getLogger: vi.fn(() => ({
@@ -29,11 +29,11 @@ vi.mock("@lichtblick/log", () => ({
   },
 }));
 
-vi.mock("@lichtblick/suite-base/components/MessagePipeline", () => ({
+vi.mock("@digitalis/suite-base/components/MessagePipeline", () => ({
   useMessagePipeline: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/context/PlayerSelectionContext", () => ({
+vi.mock("@digitalis/suite-base/context/PlayerSelectionContext", () => ({
   usePlayerSelection: vi.fn(),
 }));
 

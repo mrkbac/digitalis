@@ -9,7 +9,7 @@ import {
   AppConfigurationListeners,
   AppConfigurationValue,
   IAppConfiguration,
-} from "@lichtblick/suite-base";
+} from "@digitalis/suite-base";
 
 /**
  * MemoryAppConfiguration implements IAppConfiguration by storing and reading configuration from

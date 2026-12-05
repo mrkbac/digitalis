@@ -16,7 +16,7 @@
 
 import { StoryObj } from "storybook-react-rsbuild";
 
-import RawMessages from "@lichtblick/suite-base/panels/RawMessages";
+import RawMessages from "@digitalis/suite-base/panels/RawMessages";
 import {
   enumAdvancedFixture,
   enumFixture,
@@ -26,13 +26,13 @@ import {
   topicsToDiffFixture,
   topicsWithIdsToDiffFixture,
   withMissingData,
-} from "@lichtblick/suite-base/panels/RawMessages/fixture";
-import { PREV_MSG_METHOD } from "@lichtblick/suite-base/panels/RawMessagesCommon/constants";
+} from "@digitalis/suite-base/panels/RawMessages/fixture";
+import { PREV_MSG_METHOD } from "@digitalis/suite-base/panels/RawMessagesCommon/constants";
 import {
   NodeState,
   RawMessagesVirtualPanelConfig,
-} from "@lichtblick/suite-base/panels/RawMessagesCommon/types";
-import PanelSetup from "@lichtblick/suite-base/stories/PanelSetup";
+} from "@digitalis/suite-base/panels/RawMessagesCommon/types";
+import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 
 const noDiffConfig = {
   diffMethod: "custom",

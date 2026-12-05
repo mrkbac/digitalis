@@ -9,13 +9,13 @@ import { create } from "zustand";
 import {
   IDataSourceFactory,
   usePlayerSelection,
-} from "@lichtblick/suite-base/context/PlayerSelectionContext";
+} from "@digitalis/suite-base/context/PlayerSelectionContext";
 import {
   CompareDraft,
   Recording,
   draftFromFiles,
   recordingExtension,
-} from "@lichtblick/suite-base/util/compareSides";
+} from "@digitalis/suite-base/util/compareSides";
 
 /**
  * The source that compares `recordings` (local files and remote URLs): a file source that compares

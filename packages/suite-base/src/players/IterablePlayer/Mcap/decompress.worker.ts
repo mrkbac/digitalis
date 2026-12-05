@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { loadDecompressHandlers } from "@lichtblick/mcap-support";
+import { loadDecompressHandlers } from "@digitalis/mcap-support";
 
 import type { DecompressReply, DecompressRequest } from "./DecompressPool";
 

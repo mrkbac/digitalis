@@ -10,9 +10,9 @@ import { fireEvent } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
 import * as THREE from "three";
 
-import { MessageEvent } from "@lichtblick/suite";
-import { makeRawImageAndCalibration } from "@lichtblick/suite-base/panels/ThreeDeeRender/stories/ImageMode/imageCommon";
-import PanelSetup, { Fixture } from "@lichtblick/suite-base/stories/PanelSetup";
+import { MessageEvent } from "@digitalis/suite";
+import { makeRawImageAndCalibration } from "@digitalis/suite-base/panels/ThreeDeeRender/stories/ImageMode/imageCommon";
+import PanelSetup, { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
 
 import { ImagePanel } from "../../index";
 

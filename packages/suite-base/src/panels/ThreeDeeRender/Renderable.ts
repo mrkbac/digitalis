@@ -7,7 +7,7 @@
 
 import * as THREE from "three";
 
-import type { RosValue } from "@lichtblick/suite-base/players/types";
+import type { RosValue } from "@digitalis/suite-base/players/types";
 
 import type { Renderer } from "./Renderer";
 import type { BaseSettings } from "./settings";
@@ -96,7 +96,7 @@ export class Renderable<
   /**
    * Return topic if one exists on the userData.
    */
-  // eslint-disable-next-line @lichtblick/no-getters-setters
+  // eslint-disable-next-line @digitalis/no-getters-setters
   public get topic(): TUserData["topic"] {
     return this.userData.topic;
   }
@@ -104,7 +104,7 @@ export class Renderable<
   /**
    * Return pose as defined in userData
    */
-  // eslint-disable-next-line @lichtblick/no-getters-setters
+  // eslint-disable-next-line @digitalis/no-getters-setters
   public get pose(): Pose {
     return this.userData.pose;
   }

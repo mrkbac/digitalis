@@ -5,23 +5,23 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { AllowedFileExtensions } from "@lichtblick/suite-base/constants/allowedFileExtensions";
+import { AllowedFileExtensions } from "@digitalis/suite-base/constants/allowedFileExtensions";
 import {
   IDataSourceFactory,
   DataSourceFactoryInitializeArgs,
-} from "@lichtblick/suite-base/context/PlayerSelectionContext";
-import { loadIterablePlayer } from "@lichtblick/suite-base/dataSources/playerModules";
-import { createMcapSourceWorker } from "@lichtblick/suite-base/players/IterablePlayer/Mcap/createMcapSourceWorker";
-import { Player } from "@lichtblick/suite-base/players/types";
-import { remoteCompareNames } from "@lichtblick/suite-base/util/compareSides";
-import { extname } from "@lichtblick/suite-base/util/path";
-import { urlsOf } from "@lichtblick/suite-base/util/recentSources";
+} from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { loadIterablePlayer } from "@digitalis/suite-base/dataSources/playerModules";
+import { createMcapSourceWorker } from "@digitalis/suite-base/players/IterablePlayer/Mcap/createMcapSourceWorker";
+import { Player } from "@digitalis/suite-base/players/types";
+import { remoteCompareNames } from "@digitalis/suite-base/util/compareSides";
+import { extname } from "@digitalis/suite-base/util/path";
+import { urlsOf } from "@digitalis/suite-base/util/recentSources";
 
 const initWorkers: Record<string, () => Worker> = {
   ".bag": () => {
     return new Worker(
       new URL(
-        "@lichtblick/suite-base/players/IterablePlayer/BagIterableSourceWorker.worker",
+        "@digitalis/suite-base/players/IterablePlayer/BagIterableSourceWorker.worker",
         import.meta.url,
       ),
     );

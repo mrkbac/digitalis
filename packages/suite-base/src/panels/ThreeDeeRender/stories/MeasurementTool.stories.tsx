@@ -7,10 +7,10 @@
 
 import { StoryObj } from "storybook-react-rsbuild";
 
-import { MessageEvent } from "@lichtblick/suite";
-import { Topic } from "@lichtblick/suite-base/players/types";
-import PanelSetup from "@lichtblick/suite-base/stories/PanelSetup";
-import delay from "@lichtblick/suite-base/util/delay";
+import { MessageEvent } from "@digitalis/suite";
+import { Topic } from "@digitalis/suite-base/players/types";
+import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
+import delay from "@digitalis/suite-base/util/delay";
 
 import { makeColor, QUAT_IDENTITY, rad2deg, TEST_COLORS } from "./common";
 import ThreeDeePanel from "../index";

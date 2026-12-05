@@ -5,15 +5,15 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { AllowedFileExtensions } from "@lichtblick/suite-base/constants/allowedFileExtensions";
+import { AllowedFileExtensions } from "@digitalis/suite-base/constants/allowedFileExtensions";
 import {
   IDataSourceFactory,
   DataSourceFactoryInitializeArgs,
-} from "@lichtblick/suite-base/context/PlayerSelectionContext";
-import { loadIterablePlayer } from "@lichtblick/suite-base/dataSources/playerModules";
-import { createMcapSourceWorker } from "@lichtblick/suite-base/players/IterablePlayer/Mcap/createMcapSourceWorker";
-import { Player } from "@lichtblick/suite-base/players/types";
-import { recordingName } from "@lichtblick/suite-base/util/compareSides";
+} from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { loadIterablePlayer } from "@digitalis/suite-base/dataSources/playerModules";
+import { createMcapSourceWorker } from "@digitalis/suite-base/players/IterablePlayer/Mcap/createMcapSourceWorker";
+import { Player } from "@digitalis/suite-base/players/types";
+import { recordingName } from "@digitalis/suite-base/util/compareSides";
 
 class McapLocalDataSourceFactory implements IDataSourceFactory {
   public id = "mcap-local-file";

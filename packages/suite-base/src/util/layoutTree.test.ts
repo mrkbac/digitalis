@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { LayoutNode } from "@lichtblick/suite-base/types/layouts";
-import { dockviewToLayout, layoutToDockview } from "@lichtblick/suite-base/util/dockviewLayout";
+import { LayoutNode } from "@digitalis/suite-base/types/layouts";
+import { dockviewToLayout, layoutToDockview } from "@digitalis/suite-base/util/dockviewLayout";
 
 import {
   getPanelIds,

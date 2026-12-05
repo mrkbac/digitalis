@@ -4,11 +4,11 @@
 import { TFunction } from "i18next";
 import { produce } from "immer";
 
-import { SettingsTreeAction } from "@lichtblick/suite";
-import { sortPrefixMatchesToFront } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/Images/topicPrefixMatching";
-import type { DocumentedNodes } from "@lichtblick/suite-base/panels/shared/documentedSettings";
-import { showHideAllValue, topicListNode } from "@lichtblick/suite-base/panels/shared/topicList";
-import { moveItem, moveUpDownActions } from "@lichtblick/suite-base/panels/utils";
+import { SettingsTreeAction } from "@digitalis/suite";
+import { sortPrefixMatchesToFront } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/topicPrefixMatching";
+import type { DocumentedNodes } from "@digitalis/suite-base/panels/shared/documentedSettings";
+import { showHideAllValue, topicListNode } from "@digitalis/suite-base/panels/shared/topicList";
+import { moveItem, moveUpDownActions } from "@digitalis/suite-base/panels/utils";
 
 import { tileAnnotationTopics } from "./annotations";
 import { CameraGridConfig, Rotation, makeTile } from "./types";

@@ -8,7 +8,7 @@
 import {
   MessageEditorMode,
   MessagePreset,
-} from "@lichtblick/suite-base/components/MessageEditor/MessageEditor";
+} from "@digitalis/suite-base/components/MessageEditor/MessageEditor";
 
 export type Config = {
   serviceName?: string;

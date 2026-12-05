@@ -23,18 +23,18 @@ import {
 } from "@mui/material";
 import React, { useCallback, useEffect, useRef } from "react";
 
-import { Immutable, SettingsTreeFieldVec2, SettingsTreeFieldVec3 } from "@lichtblick/suite";
-import MessagePathInput from "@lichtblick/suite-base/components/MessagePathSyntax/MessagePathInput";
-import { useStyles } from "@lichtblick/suite-base/components/SettingsTreeEditor/FieldEditor.style";
-import { LegendControls } from "@lichtblick/suite-base/components/SettingsTreeEditor/inputs/LegendControls";
+import { Immutable, SettingsTreeFieldVec2, SettingsTreeFieldVec3 } from "@digitalis/suite";
+import MessagePathInput from "@digitalis/suite-base/components/MessagePathSyntax/MessagePathInput";
+import { useStyles } from "@digitalis/suite-base/components/SettingsTreeEditor/FieldEditor.style";
+import { LegendControls } from "@digitalis/suite-base/components/SettingsTreeEditor/inputs/LegendControls";
 import {
   EditorSettingsTreeAction,
   EditorSettingsTreeField,
   EditorSettingsTreeFieldCustomSelect,
   FieldEditorProps,
-} from "@lichtblick/suite-base/components/SettingsTreeEditor/types";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
+} from "@digitalis/suite-base/components/SettingsTreeEditor/types";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
 import { ColorGradientInput, ColorPickerInput, NumberInput, VecInput } from "./inputs";
 import { useHighlightStyles, useIsHighlighted } from "./settingsHighlight";

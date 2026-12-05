@@ -7,9 +7,9 @@
 
 import { useEffect } from "react";
 
-import { useMessagePipeline } from "@lichtblick/suite-base/components/MessagePipeline";
-import { selectPlayerName } from "@lichtblick/suite-base/components/MessagePipeline/selectors";
-import { APP_CONFIG } from "@lichtblick/suite-base/constants/config";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
+import { selectPlayerName } from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
 
 /**
  * DocumentTitleAdapter sets the document title based on the currently selected player

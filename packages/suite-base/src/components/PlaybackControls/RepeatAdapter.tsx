@@ -8,11 +8,11 @@
 import { compare, fromNanoSec, Time, toNanoSec } from "@foxglove/rostime";
 import { useLayoutEffect } from "react";
 
-import { useTrimStore } from "@lichtblick/suite-base/components/ExportRecordingDialog/trimStore";
+import { useTrimStore } from "@digitalis/suite-base/components/ExportRecordingDialog/trimStore";
 import {
   MessagePipelineContext,
   useMessagePipeline,
-} from "@lichtblick/suite-base/components/MessagePipeline";
+} from "@digitalis/suite-base/components/MessagePipeline";
 
 type RepeatAdapterProps = {
   repeatEnabled: boolean;

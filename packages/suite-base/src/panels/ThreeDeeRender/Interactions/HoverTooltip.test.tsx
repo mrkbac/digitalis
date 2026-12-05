@@ -7,7 +7,7 @@ import "@testing-library/jest-dom/vitest";
 
 import { act, fireEvent, render, waitFor } from "@testing-library/react";
 
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import { HoverTooltip } from "./HoverTooltip";
 import type { HoverEntityInfo } from "./types";

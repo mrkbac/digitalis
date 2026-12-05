@@ -9,12 +9,12 @@ import { ListSubheader, Menu, MenuItem, PaperProps } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import { isSafeUrl } from "@lichtblick/suite-base/api/organization/client";
+import { isSafeUrl } from "@digitalis/suite-base/api/organization/client";
 import {
   OrganizationState,
   useOrganization,
-} from "@lichtblick/suite-base/context/OrganizationContext";
-import type { IDataSourceFactory } from "@lichtblick/suite-base/context/PlayerSelectionContext";
+} from "@digitalis/suite-base/context/OrganizationContext";
+import type { IDataSourceFactory } from "@digitalis/suite-base/context/PlayerSelectionContext";
 
 const useStyles = makeStyles()({
   menuList: {

@@ -8,7 +8,7 @@
 import { Button, Dialog, DialogActions, DialogContent, TextField, Typography } from "@mui/material";
 import { SyntheticEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import Stack from "@lichtblick/suite-base/components/Stack";
+import Stack from "@digitalis/suite-base/components/Stack";
 
 type PromptOptions = {
   title: string;

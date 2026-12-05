@@ -22,35 +22,35 @@ import { useSnackbar } from "notistack";
 import React, { useCallback, useEffect, useId, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useDeepMemo } from "@lichtblick/hooks";
-import { SettingsTreeAction, Time } from "@lichtblick/suite";
-import { useDataSourceInfo } from "@lichtblick/suite-base/PanelAPI";
+import { useDeepMemo } from "@digitalis/hooks";
+import { SettingsTreeAction, Time } from "@digitalis/suite";
+import { useDataSourceInfo } from "@digitalis/suite-base/PanelAPI";
 import {
   useMessagePipeline,
   useMessagePipelineBatchedWhenHidden,
   useMessagePipelineGetter,
-} from "@lichtblick/suite-base/components/MessagePipeline";
+} from "@digitalis/suite-base/components/MessagePipeline";
 import {
   selectCurrentTime,
   selectLastSeekTime,
   selectSeekPlayback,
   selectStartTime,
-} from "@lichtblick/suite-base/components/MessagePipeline/selectors";
-import Panel from "@lichtblick/suite-base/components/Panel";
-import { PanelButton, PanelIconButton } from "@lichtblick/suite-base/components/PanelButton";
-import PanelToolbar from "@lichtblick/suite-base/components/PanelToolbar";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { usePublishPlaybackHover } from "@lichtblick/suite-base/components/TimelineHoverCursor";
+} from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import Panel from "@digitalis/suite-base/components/Panel";
+import { PanelButton, PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
+import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { usePublishPlaybackHover } from "@digitalis/suite-base/components/TimelineHoverCursor";
 import {
   TimelineInteractionStateStore,
   useTimelineInteractionState,
-} from "@lichtblick/suite-base/context/TimelineInteractionStateContext";
-import { useAppTimeFormat } from "@lichtblick/suite-base/hooks/useAppTimeFormat";
-import { FilterTagInput } from "@lichtblick/suite-base/panels/Log/FilterTagInput";
-import formatMessage from "@lichtblick/suite-base/panels/Log/formatMessages";
-import { usePanelSettingsTreeUpdate } from "@lichtblick/suite-base/providers/PanelStateContextProvider";
-import { SaveConfig } from "@lichtblick/suite-base/types/panels";
-import clipboard from "@lichtblick/suite-base/util/clipboard";
+} from "@digitalis/suite-base/context/TimelineInteractionStateContext";
+import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
+import { FilterTagInput } from "@digitalis/suite-base/panels/Log/FilterTagInput";
+import formatMessage from "@digitalis/suite-base/panels/Log/formatMessages";
+import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
+import { SaveConfig } from "@digitalis/suite-base/types/panels";
+import clipboard from "@digitalis/suite-base/util/clipboard";
 
 import LogList, { LogListApi, LogListProps } from "./LogList";
 import { SeverityTimeline } from "./SeverityTimeline";

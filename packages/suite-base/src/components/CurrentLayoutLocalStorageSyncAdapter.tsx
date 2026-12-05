@@ -8,14 +8,14 @@
 import { useEffect, useRef } from "react";
 import { useDebouncedCallback } from "use-debounce";
 
-import Log from "@lichtblick/log";
+import Log from "@digitalis/log";
 import {
   LayoutData,
   LayoutID,
   LayoutState,
   useCurrentLayoutSelector,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { useLayoutManager } from "@lichtblick/suite-base/context/LayoutManagerContext";
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
 
 export function selectLayoutData(state: LayoutState): LayoutData | undefined {
   return state.selectedLayout?.data;

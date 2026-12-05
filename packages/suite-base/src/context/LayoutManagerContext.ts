@@ -7,7 +7,7 @@
 
 import { createContext, useContext } from "react";
 
-import { ILayoutManager } from "@lichtblick/suite-base/services/ILayoutManager";
+import { ILayoutManager } from "@digitalis/suite-base/services/ILayoutManager";
 
 const LayoutManagerContext = createContext<ILayoutManager | undefined>(undefined);
 LayoutManagerContext.displayName = "LayoutManagerContext";

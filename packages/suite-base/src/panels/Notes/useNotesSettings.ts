@@ -4,9 +4,9 @@
 import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import { SettingsTreeAction } from "@lichtblick/suite";
-import { usePanelSettingsTreeUpdate } from "@lichtblick/suite-base/providers/PanelStateContextProvider";
-import { SaveConfig } from "@lichtblick/suite-base/types/panels";
+import { SettingsTreeAction } from "@digitalis/suite";
+import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
+import { SaveConfig } from "@digitalis/suite-base/types/panels";
 
 import { buildSettingsTree } from "./settings";
 import { NotesConfig } from "./types";

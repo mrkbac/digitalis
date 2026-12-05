@@ -9,8 +9,8 @@ import {
   resetServiceWorkerUpdateStateForTests,
   setSaveSessionBeforeReload,
   takeResumePlayback,
-} from "@lichtblick/suite-base/hooks/useServiceWorkerUpdate";
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
+} from "@digitalis/suite-base/hooks/useServiceWorkerUpdate";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import { UpdateIndicator } from "./UpdateIndicator";
 

@@ -20,9 +20,9 @@ import { fireEvent, screen, userEvent } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
 import { makeStyles } from "tss-react/mui";
 
-import PanelSetup, { Fixture, triggerWheel } from "@lichtblick/suite-base/stories/PanelSetup";
-import { fixture } from "@lichtblick/suite-base/test/mocks/mockPlot";
-import delay from "@lichtblick/suite-base/util/delay";
+import PanelSetup, { Fixture, triggerWheel } from "@digitalis/suite-base/stories/PanelSetup";
+import { fixture } from "@digitalis/suite-base/test/mocks/mockPlot";
+import delay from "@digitalis/suite-base/util/delay";
 
 import Plot from "./index";
 import { PlotConfig } from "./utils/config";

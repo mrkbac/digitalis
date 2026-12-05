@@ -20,13 +20,13 @@ import { gzipSync } from "node:zlib";
 import path from "path";
 import { generateSW } from "workbox-build";
 
-import type { RspackArgv } from "@lichtblick/suite-base/RspackArgv.ts";
+import type { RspackArgv } from "@digitalis/suite-base/RspackArgv.ts";
 import {
   isOverlayRuntimeError,
   makeConfig,
   type ProductInfo,
-} from "@lichtblick/suite-base/rspack.ts";
-import * as palette from "@lichtblick/theme/src/palette.ts";
+} from "@digitalis/suite-base/rspack.ts";
+import * as palette from "@digitalis/theme/src/palette.ts";
 
 import { ASSET_LIST_FILE, type AssetList, HASHED_FILE, RUNTIME_CACHE_NAME } from "./assetCache.ts";
 // Match the worker runtime to the versioned static WASM across web deployments.

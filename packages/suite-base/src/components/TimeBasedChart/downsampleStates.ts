@@ -7,7 +7,7 @@
 
 import * as _ from "lodash-es";
 
-import { ObjectData } from "@lichtblick/suite-base/components/Chart/types";
+import { ObjectData } from "@digitalis/suite-base/components/Chart/types";
 
 import { calculateIntervals } from "./downsample";
 import type { PlotViewport } from "./types";

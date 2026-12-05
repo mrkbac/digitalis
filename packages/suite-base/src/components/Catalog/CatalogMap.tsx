@@ -16,9 +16,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import { useLatest } from "@lichtblick/hooks";
-import { AutoHideAttributionControl } from "@lichtblick/suite-base/panels/Map/AutoHideAttributionControl";
-import { PRESETS } from "@lichtblick/suite-base/panels/Map/layers";
+import { useLatest } from "@digitalis/hooks";
+import { AutoHideAttributionControl } from "@digitalis/suite-base/panels/Map/AutoHideAttributionControl";
+import { PRESETS } from "@digitalis/suite-base/panels/Map/layers";
 
 import { Bounds, pickTrack } from "./track";
 import { CatalogRecording } from "./types";

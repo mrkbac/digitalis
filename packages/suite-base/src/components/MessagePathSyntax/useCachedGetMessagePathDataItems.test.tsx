@@ -18,13 +18,13 @@
 import { renderHook } from "@testing-library/react";
 import * as _ from "lodash-es";
 
-import { OperatorType, parseMessagePath } from "@lichtblick/message-path";
-import { messagePathStructures } from "@lichtblick/suite-base/components/MessagePathSyntax/messagePathsForDatatype";
-import MockMessagePipelineProvider from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
-import { MessageEvent, Topic } from "@lichtblick/suite-base/players/types";
-import MockCurrentLayoutProvider from "@lichtblick/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
-import { enumValuesByDatatypeAndField } from "@lichtblick/suite-base/util/enums";
+import { OperatorType, parseMessagePath } from "@digitalis/message-path";
+import { messagePathStructures } from "@digitalis/suite-base/components/MessagePathSyntax/messagePathsForDatatype";
+import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
+import { MessageEvent, Topic } from "@digitalis/suite-base/players/types";
+import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
+import { enumValuesByDatatypeAndField } from "@digitalis/suite-base/util/enums";
 
 import {
   fillInGlobalVariablesInPath,

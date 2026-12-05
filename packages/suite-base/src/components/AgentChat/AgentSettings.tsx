@@ -28,9 +28,9 @@ import { ReactElement, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { useWorkspaceActions } from "@lichtblick/suite-base/context/Workspace/useWorkspaceActions";
-import { useAppConfigurationValue } from "@lichtblick/suite-base/hooks/useAppConfigurationValue";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import { useAppConfigurationValue } from "@digitalis/suite-base/hooks/useAppConfigurationValue";
 
 import { ALWAYS_LABELS, alwaysAllowedTools } from "./Approval";
 import { EndpointEditor } from "./EndpointEditor";

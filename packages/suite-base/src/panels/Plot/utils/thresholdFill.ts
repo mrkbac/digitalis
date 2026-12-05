@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { Immutable } from "@lichtblick/suite";
-import { parseColor, toHex8 } from "@lichtblick/suite-base/util/parseColor";
+import { Immutable } from "@digitalis/suite";
+import { parseColor, toHex8 } from "@digitalis/suite-base/util/parseColor";
 
 import { Dataset, ReferenceLine } from "../types";
 

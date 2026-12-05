@@ -3,7 +3,7 @@
 import ReplayIcon from "@mui/icons-material/Replay";
 import UndoIcon from "@mui/icons-material/Undo";
 
-import type { PanelButton } from "@lichtblick/suite-base/components/PanelButton";
+import type { PanelButton } from "@digitalis/suite-base/components/PanelButton";
 
 export const CALL_SERVICE_BUTTONS = {
   restoreRequest: { id: "callServiceRestoreRequest", icon: UndoIcon, placement: "inline" },

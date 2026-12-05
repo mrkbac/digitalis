@@ -8,9 +8,9 @@
 import {
   IDataSourceFactory,
   DataSourceFactoryInitializeArgs,
-} from "@lichtblick/suite-base/context/PlayerSelectionContext";
-import { loadVelodynePlayer } from "@lichtblick/suite-base/dataSources/playerModules";
-import { Player } from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { loadVelodynePlayer } from "@digitalis/suite-base/dataSources/playerModules";
+import { Player } from "@digitalis/suite-base/players/types";
 
 class VelodyneDataSourceFactory implements IDataSourceFactory {
   public id = "velodyne-device";

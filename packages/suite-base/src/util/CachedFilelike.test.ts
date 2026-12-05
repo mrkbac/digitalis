@@ -16,7 +16,7 @@
 
 import type { Mock } from "vitest";
 
-import delay from "@lichtblick/suite-base/util/delay";
+import delay from "@digitalis/suite-base/util/delay";
 
 import CachedFilelike from "./CachedFilelike";
 import type { FileReader, FileStream } from "./CachedFilelike.types";

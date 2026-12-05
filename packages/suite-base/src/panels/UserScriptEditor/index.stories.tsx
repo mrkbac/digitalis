@@ -18,14 +18,14 @@ import { useCallback, useEffect } from "react";
 import { fireEvent, screen } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
 
-import { useCurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import NodePlayground from "@lichtblick/suite-base/panels/UserScriptEditor";
-import { generateFoxgloveSchemaDeclarations } from "@lichtblick/suite-base/players/UserScriptPlayer/transformerWorker/typescript/projectConfig";
-import rawUserUtils from "@lichtblick/suite-base/players/UserScriptPlayer/transformerWorker/typescript/rawUserUtils";
-import { UserScriptLog } from "@lichtblick/suite-base/players/UserScriptPlayer/types";
-import PanelSetup from "@lichtblick/suite-base/stories/PanelSetup";
-import { ExpectedResult } from "@lichtblick/suite-base/stories/storyHelpers";
-import { DEFAULT_STUDIO_SCRIPT_PREFIX } from "@lichtblick/suite-base/util/constants";
+import { useCurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import NodePlayground from "@digitalis/suite-base/panels/UserScriptEditor";
+import { generateFoxgloveSchemaDeclarations } from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/typescript/projectConfig";
+import rawUserUtils from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/typescript/rawUserUtils";
+import { UserScriptLog } from "@digitalis/suite-base/players/UserScriptPlayer/types";
+import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
+import { ExpectedResult } from "@digitalis/suite-base/stories/storyHelpers";
+import { DEFAULT_STUDIO_SCRIPT_PREFIX } from "@digitalis/suite-base/util/constants";
 
 const userScripts = {
   nodeId1: { name: "/studio_script/script", sourceCode: "const someVariableName = 1;" },

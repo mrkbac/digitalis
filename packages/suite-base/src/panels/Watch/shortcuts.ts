@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { KeyboardShortcut } from "@lichtblick/suite-base/util/keyboardShortcuts";
+import { KeyboardShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 
 /**
  * Open in Plot and cancel edit are bound from here by WatchRowView. The rest is display only:

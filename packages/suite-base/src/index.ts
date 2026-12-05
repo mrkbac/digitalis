@@ -45,7 +45,7 @@ export { default as RemoteDataSourceFactory } from "./dataSources/RemoteDataSour
 export { default as VelodyneDataSourceFactory } from "./dataSources/VelodyneDataSourceFactory";
 export { default as McapLocalDataSourceFactory } from "./dataSources/McapLocalDataSourceFactory";
 export { default as SampleBoreasDataSourceFactory } from "./dataSources/SampleBoreasDataSourceFactory";
-export { LaunchPreferenceValue } from "@lichtblick/suite-base/types/LaunchPreferenceValue";
+export { LaunchPreferenceValue } from "@digitalis/suite-base/types/LaunchPreferenceValue";
 export { AppBar, type AppBarProps } from "./components/AppBar";
 export { useWorkspaceActions } from "./context/Workspace/useWorkspaceActions";
 export { WebExtensionLoader } from "./services/extension/WebExtensionLoader";

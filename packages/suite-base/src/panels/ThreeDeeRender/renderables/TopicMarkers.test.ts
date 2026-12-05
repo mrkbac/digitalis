@@ -7,9 +7,9 @@ import * as THREE from "three";
 import type { Mock } from "vitest";
 import { setupVitestCanvasMock } from "vitest-canvas-mock";
 
-import { Renderer } from "@lichtblick/suite-base/panels/ThreeDeeRender/Renderer";
-import { DEFAULT_CAMERA_STATE } from "@lichtblick/suite-base/panels/ThreeDeeRender/camera";
-import { DEFAULT_PUBLISH_SETTINGS } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/PublishSettings";
+import { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
+import { DEFAULT_CAMERA_STATE } from "@digitalis/suite-base/panels/ThreeDeeRender/camera";
+import { DEFAULT_PUBLISH_SETTINGS } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/PublishSettings";
 
 import { FrameAxes } from "./FrameAxes";
 import { TopicMarkers } from "./TopicMarkers";

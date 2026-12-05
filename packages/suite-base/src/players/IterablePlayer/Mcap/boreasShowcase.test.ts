@@ -21,12 +21,12 @@ import {
   decompressChunk,
   parseMagic,
   parseRecord,
-} from "@lichtblick/mcap-core";
-import { loadDecompressHandlers } from "@lichtblick/mcap-support";
-import { DeserializingIterableSource } from "@lichtblick/suite-base/players/IterablePlayer/DeserializingIterableSource";
-import { IIterableSource } from "@lichtblick/suite-base/players/IterablePlayer/IIterableSource";
-import { McapIndexedIterableSource } from "@lichtblick/suite-base/players/IterablePlayer/Mcap/McapIndexedIterableSource";
-import { McapUnindexedIterableSource } from "@lichtblick/suite-base/players/IterablePlayer/Mcap/McapUnindexedIterableSource";
+} from "@digitalis/mcap-core";
+import { loadDecompressHandlers } from "@digitalis/mcap-support";
+import { DeserializingIterableSource } from "@digitalis/suite-base/players/IterablePlayer/DeserializingIterableSource";
+import { IIterableSource } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
+import { McapIndexedIterableSource } from "@digitalis/suite-base/players/IterablePlayer/Mcap/McapIndexedIterableSource";
+import { McapUnindexedIterableSource } from "@digitalis/suite-base/players/IterablePlayer/Mcap/McapUnindexedIterableSource";
 
 type Scalar = string | number | boolean;
 type ChannelExpectation = {

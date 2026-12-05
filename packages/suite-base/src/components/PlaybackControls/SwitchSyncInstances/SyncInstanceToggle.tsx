@@ -6,11 +6,11 @@ import SyncDisabledIcon from "@mui/icons-material/SyncDisabled";
 import { Tooltip, Typography, useTheme } from "@mui/material";
 import { useTranslation } from "react-i18next";
 
-import HoverableIconButton from "@lichtblick/suite-base/components/HoverableIconButton";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { useWorkspaceStore } from "@lichtblick/suite-base/context/Workspace/WorkspaceContext";
-import { useWorkspaceActions } from "@lichtblick/suite-base/context/Workspace/useWorkspaceActions";
-import { useOtherTabCount } from "@lichtblick/suite-base/util/broadcast/useOtherTabCount";
+import HoverableIconButton from "@digitalis/suite-base/components/HoverableIconButton";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { useWorkspaceStore } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
+import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import { useOtherTabCount } from "@digitalis/suite-base/util/broadcast/useOtherTabCount";
 
 const SyncInstanceToggle = (): React.JSX.Element => {
   const { t } = useTranslation("syncTabs");

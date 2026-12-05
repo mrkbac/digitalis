@@ -11,11 +11,11 @@ import { Time, compare, subtract as subtractTime } from "@foxglove/rostime";
 import { enableMapSet, produce } from "immer";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import Logger from "@lichtblick/log";
+import Logger from "@digitalis/log";
 import {
   MessagePipelineContext,
   useMessagePipeline,
-} from "@lichtblick/suite-base/components/MessagePipeline";
+} from "@digitalis/suite-base/components/MessagePipeline";
 import {
   selectCurrentTime,
   selectEndTime,
@@ -26,13 +26,13 @@ import {
   selectSeekPlayback,
   selectStartTime,
   selectTopicStats,
-} from "@lichtblick/suite-base/components/MessagePipeline/selectors";
-import type { NavigationReads } from "@lichtblick/suite-base/components/TopicList/topicNavigationReads";
+} from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import type { NavigationReads } from "@digitalis/suite-base/components/TopicList/topicNavigationReads";
 import {
   TopicBoundaries,
   UseTopicMessageNavigationReturn,
-} from "@lichtblick/suite-base/components/TopicList/types";
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
+} from "@digitalis/suite-base/components/TopicList/types";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 
 const log = Logger.getLogger(__filename);
 
@@ -51,7 +51,7 @@ const ONE_NANOSECOND: Time = Object.freeze({ sec: 0, nsec: 1 });
 
 // Only needed once someone navigates or selects a topic, so not part of startup
 const loadReads = async () =>
-  await import("@lichtblick/suite-base/components/TopicList/topicNavigationReads");
+  await import("@digitalis/suite-base/components/TopicList/topicNavigationReads");
 
 enableMapSet();
 

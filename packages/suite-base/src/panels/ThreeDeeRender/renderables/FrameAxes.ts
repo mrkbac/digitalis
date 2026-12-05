@@ -13,22 +13,21 @@ import { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
 import { Line2 } from "three/examples/jsm/lines/webgpu/Line2.js";
 import { Line2NodeMaterial } from "three/webgpu";
 
-import { SettingsTreeAction, SettingsTreeNodeAction } from "@lichtblick/suite";
-import { DEFAULT_LABEL_SCALE_FACTOR } from "@lichtblick/suite-base/panels/ThreeDeeRender/defaults";
-import { AXIS_LENGTH } from "@lichtblick/suite-base/panels/ThreeDeeRender/settings";
+import { SettingsTreeAction, SettingsTreeNodeAction } from "@digitalis/suite";
+import { DEFAULT_LABEL_SCALE_FACTOR } from "@digitalis/suite-base/panels/ThreeDeeRender/defaults";
 import type {
   DocumentedFields,
   DocumentedNodes,
-} from "@lichtblick/suite-base/panels/shared/documentedSettings";
-import type { RosValue } from "@lichtblick/suite-base/players/types";
-import clipboard from "@lichtblick/suite-base/util/clipboard";
+} from "@digitalis/suite-base/panels/shared/documentedSettings";
+import type { RosValue } from "@digitalis/suite-base/players/types";
+import clipboard from "@digitalis/suite-base/util/clipboard";
 
 import { BaseUserData, Renderable } from "../Renderable";
 import type { Renderer } from "../Renderer";
 import { SceneExtension } from "../SceneExtension";
 import { SettingsTreeEntry } from "../SettingsManager";
 import { getLuminance, stringToRgb } from "../color";
-import { BaseSettings, PRECISION_DISTANCE } from "../settings";
+import { AXIS_LENGTH, BaseSettings, PRECISION_DISTANCE } from "../settings";
 import {
   DEFAULT_ADJUST_STEP,
   DEFAULT_AXIS_SCALE,
@@ -472,7 +471,7 @@ export class FrameAxes extends SceneExtension<FrameAxisRenderable> {
     }
     const path = action.payload.path;
 
-    // eslint-disable-next-line @lichtblick/no-boolean-parameters
+    // eslint-disable-next-line @digitalis/no-boolean-parameters
     const toggleFrameVisibility = (value: boolean) => {
       for (const renderable of this.renderables.values()) {
         renderable.userData.settings.visible = value;

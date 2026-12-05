@@ -9,9 +9,9 @@ import { action } from "storybook/actions";
 import { expect, userEvent, within } from "storybook/test";
 import { Meta, StoryObj } from "storybook-react-rsbuild";
 
-import Publish from "@lichtblick/suite-base/panels/Publish";
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
-import PanelSetup, { Fixture } from "@lichtblick/suite-base/stories/PanelSetup";
+import Publish from "@digitalis/suite-base/panels/Publish";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import PanelSetup, { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
 
 import { PublishConfig } from "./types";
 

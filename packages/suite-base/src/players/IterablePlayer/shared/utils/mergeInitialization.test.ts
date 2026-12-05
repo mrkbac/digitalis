@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder } from "@lichtblick/test-builders";
+
 import {
   InitMetadata,
   InitTopicStatsMap,
@@ -9,11 +11,10 @@ import {
   mergeTopicStats,
   setEndTime,
   setStartTime,
-} from "@lichtblick/suite-base/players/IterablePlayer/shared/utils/mergeInitialization";
-import { TopicStats } from "@lichtblick/suite-base/players/types";
-import InitializationSourceBuilder from "@lichtblick/suite-base/testing/builders/InitializationSourceBuilder";
-import RosTimeBuilder from "@lichtblick/suite-base/testing/builders/RosTimeBuilder";
-import { BasicBuilder } from "@lichtblick/test-builders";
+} from "@digitalis/suite-base/players/IterablePlayer/shared/utils/mergeInitialization";
+import { TopicStats } from "@digitalis/suite-base/players/types";
+import InitializationSourceBuilder from "@digitalis/suite-base/testing/builders/InitializationSourceBuilder";
+import RosTimeBuilder from "@digitalis/suite-base/testing/builders/RosTimeBuilder";
 
 describe("mergeInitialization utils", () => {
   describe("setStartTime", () => {

@@ -3,15 +3,15 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { toSec } from "@foxglove/rostime";
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { act, renderHook } from "@testing-library/react";
 import type { Mock } from "vitest";
 
-import type { OffscreenCanvasRenderer } from "@lichtblick/suite-base/panels/Plot/OffscreenCanvasRenderer";
-import { PlotCoordinator } from "@lichtblick/suite-base/panels/Plot/PlotCoordinator";
-import { UseDeltaMeasureModeProps } from "@lichtblick/suite-base/panels/Plot/hooks/types";
-import PlotBuilder from "@lichtblick/suite-base/testing/builders/PlotBuilder";
-import RosTimeBuilder from "@lichtblick/suite-base/testing/builders/RosTimeBuilder";
-import { BasicBuilder } from "@lichtblick/test-builders";
+import type { OffscreenCanvasRenderer } from "@digitalis/suite-base/panels/Plot/OffscreenCanvasRenderer";
+import { PlotCoordinator } from "@digitalis/suite-base/panels/Plot/PlotCoordinator";
+import { UseDeltaMeasureModeProps } from "@digitalis/suite-base/panels/Plot/hooks/types";
+import PlotBuilder from "@digitalis/suite-base/testing/builders/PlotBuilder";
+import RosTimeBuilder from "@digitalis/suite-base/testing/builders/RosTimeBuilder";
 
 import useDeltaMeasureMode from "./useDeltaMeasureMode";
 

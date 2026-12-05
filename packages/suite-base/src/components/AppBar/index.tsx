@@ -14,25 +14,25 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import { AppSetting } from "@lichtblick/suite-base/AppSetting";
-import { isSafeUrl } from "@lichtblick/suite-base/api/organization/client";
-import { LichtblickLogo } from "@lichtblick/suite-base/components/LichtblickLogo";
-import { MemoryUseIndicator } from "@lichtblick/suite-base/components/MemoryUseIndicator";
-import Stack from "@lichtblick/suite-base/components/Stack";
+import { AppSetting } from "@digitalis/suite-base/AppSetting";
+import { isSafeUrl } from "@digitalis/suite-base/api/organization/client";
+import { LichtblickLogo } from "@digitalis/suite-base/components/LichtblickLogo";
+import { MemoryUseIndicator } from "@digitalis/suite-base/components/MemoryUseIndicator";
+import Stack from "@digitalis/suite-base/components/Stack";
 import {
   LayoutState,
   useCurrentLayoutSelector,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { useOrganization } from "@lichtblick/suite-base/context/OrganizationContext";
-import { usePlayerSelection } from "@lichtblick/suite-base/context/PlayerSelectionContext";
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { useOrganization } from "@digitalis/suite-base/context/OrganizationContext";
+import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectionContext";
 import {
   WorkspaceContextStore,
   useWorkspaceStore,
-} from "@lichtblick/suite-base/context/Workspace/WorkspaceContext";
-import { useWorkspaceActions } from "@lichtblick/suite-base/context/Workspace/useWorkspaceActions";
-import { useAppConfigurationValue } from "@lichtblick/suite-base/hooks";
-import { parseColor } from "@lichtblick/suite-base/util/parseColor";
-import { customTypography } from "@lichtblick/theme";
+} from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
+import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import { useAppConfigurationValue } from "@digitalis/suite-base/hooks";
+import { parseColor } from "@digitalis/suite-base/util/parseColor";
+import { customTypography } from "@digitalis/theme";
 
 import { AddPanelMenu } from "./AddPanelMenu";
 import { AppBarContainer } from "./AppBarContainer";

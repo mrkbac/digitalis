@@ -4,15 +4,15 @@
 import { Time } from "@foxglove/rostime";
 import { useCallback } from "react";
 
-import { AppSetting } from "@lichtblick/suite-base/AppSetting";
-import { clampTimeToCut } from "@lichtblick/suite-base/components/ExportRecordingDialog/trimStore";
+import { AppSetting } from "@digitalis/suite-base/AppSetting";
+import { clampTimeToCut } from "@digitalis/suite-base/components/ExportRecordingDialog/trimStore";
 import {
   DIRECTION,
   jumpSeek,
-} from "@lichtblick/suite-base/components/PlaybackControls/sharedHelpers";
-import { useAppConfigurationValue } from "@lichtblick/suite-base/hooks";
-import { Player } from "@lichtblick/suite-base/players/types";
-import BroadcastManager from "@lichtblick/suite-base/util/broadcast/BroadcastManager";
+} from "@digitalis/suite-base/components/PlaybackControls/sharedHelpers";
+import { useAppConfigurationValue } from "@digitalis/suite-base/hooks";
+import { Player } from "@digitalis/suite-base/players/types";
+import BroadcastManager from "@digitalis/suite-base/util/broadcast/BroadcastManager";
 
 type UseDirectionalSeek = {
   seekForwardAction: (ev?: KeyboardEvent) => void;

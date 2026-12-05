@@ -4,9 +4,9 @@
 import * as _ from "lodash-es";
 import type { LayerSpecification, SourceSpecification, StyleSpecification } from "maplibre-gl";
 
-import { pushAll } from "@lichtblick/den/collection";
-import { proxiedFetch } from "@lichtblick/suite-base/util/httpProxy";
-import { omitUndefined } from "@lichtblick/suite-base/util/omitUndefined";
+import { pushAll } from "@digitalis/den/collection";
+import { proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
+import { omitUndefined } from "@digitalis/suite-base/util/omitUndefined";
 
 import type { LngLat } from "./geo";
 

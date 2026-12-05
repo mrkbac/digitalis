@@ -14,15 +14,15 @@ import { FzfResultItem } from "fzf";
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import { quoteTopicNameIfNeeded } from "@lichtblick/message-path";
-import { HighlightChars } from "@lichtblick/suite-base/components/HighlightChars";
-import { useMessagePipeline } from "@lichtblick/suite-base/components/MessagePipeline";
-import { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline/types";
-import { DraggedMessagePath } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { Topic } from "@lichtblick/suite-base/players/types";
-import { useMessagePathDrag } from "@lichtblick/suite-base/services/messagePathDragging";
-import { shortcutLabel } from "@lichtblick/suite-base/util/keyboardShortcuts";
+import { quoteTopicNameIfNeeded } from "@digitalis/message-path";
+import { HighlightChars } from "@digitalis/suite-base/components/HighlightChars";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
+import { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline/types";
+import { DraggedMessagePath } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { Topic } from "@digitalis/suite-base/players/types";
+import { useMessagePathDrag } from "@digitalis/suite-base/services/messagePathDragging";
+import { shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
 
 import { TopicStatsChip } from "./TopicStatsChip";
 import { TOPIC_LIST_SHORTCUTS } from "./shortcuts";

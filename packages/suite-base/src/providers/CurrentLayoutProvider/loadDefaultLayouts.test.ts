@@ -2,15 +2,15 @@
 // SPDX-License-Identifier: MPL-2.0
 import type { Mocked } from "vitest";
 
-import { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { loadDefaultLayouts } from "@lichtblick/suite-base/providers/CurrentLayoutProvider/loadDefaultLayouts";
-import { LayoutLoader } from "@lichtblick/suite-base/services/ILayoutLoader";
-import MockLayoutManager from "@lichtblick/suite-base/services/LayoutManager/MockLayoutManager";
+import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { loadDefaultLayouts } from "@digitalis/suite-base/providers/CurrentLayoutProvider/loadDefaultLayouts";
+import { LayoutLoader } from "@digitalis/suite-base/services/ILayoutLoader";
+import MockLayoutManager from "@digitalis/suite-base/services/LayoutManager/MockLayoutManager";
 
 // Mock layout manager
 const mockLayoutManager = new MockLayoutManager();
 
-vi.mock("@lichtblick/suite-base/services/LayoutManager/LayoutManager", () => ({
+vi.mock("@digitalis/suite-base/services/LayoutManager/LayoutManager", () => ({
   default: vi.fn(() => mockLayoutManager),
 }));
 

@@ -3,8 +3,8 @@
 
 import type { Mock } from "vitest";
 
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
-import { PlayerState } from "@lichtblick/suite-base/players/types";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import { PlayerState } from "@digitalis/suite-base/players/types";
 
 import { PROXY_MISSING_REASON } from "./ExtensionProxySocket";
 import FoxgloveWebSocketPlayer from "./index";

@@ -154,7 +154,7 @@ export function makeConfig(
       extensions: [".js", ".ts", ".jsx", ".tsx"],
       alias: {
         ...decoderSrcAliases(),
-        "@lichtblick/suite-base": _nodeFileURLToPath(new URL("src", dirHref)),
+        "@digitalis/suite-base": _nodeFileURLToPath(new URL("src", dirHref)),
         // Code without its own react dependency (pnpm doesn't hoist it) resolves the JSX runtime
         // from suite-base.
         "react/jsx-runtime": localRequire.resolve("react/jsx-runtime"),

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { MessageEvent } from "@lichtblick/suite";
+import { MessageEvent } from "@digitalis/suite";
 
 import { normalizeLogEvent } from "./conversion";
 import { LogLevel } from "./types";

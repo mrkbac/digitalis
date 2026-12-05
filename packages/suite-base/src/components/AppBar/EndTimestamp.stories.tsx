@@ -9,11 +9,11 @@ import { Time } from "@foxglove/rostime";
 import { useState } from "react";
 import { Meta, StoryObj } from "storybook-react-rsbuild";
 
-import { AppSetting } from "@lichtblick/suite-base/AppSetting";
-import MockMessagePipelineProvider from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
-import AppConfigurationContext from "@lichtblick/suite-base/context/AppConfigurationContext";
-import { PlayerPresence } from "@lichtblick/suite-base/players/types";
-import { makeMockAppConfiguration } from "@lichtblick/suite-base/util/makeMockAppConfiguration";
+import { AppSetting } from "@digitalis/suite-base/AppSetting";
+import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
+import AppConfigurationContext from "@digitalis/suite-base/context/AppConfigurationContext";
+import { PlayerPresence } from "@digitalis/suite-base/players/types";
+import { makeMockAppConfiguration } from "@digitalis/suite-base/util/makeMockAppConfiguration";
 
 import { EndTimestamp } from "./EndTimestamp";
 

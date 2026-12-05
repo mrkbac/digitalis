@@ -1,25 +1,25 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import type { Mock, Mocked } from "vitest";
 
-import { LayoutID } from "@lichtblick/suite-base/context/CurrentLayoutContext";
+import { LayoutID } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import {
   UserProfile,
   UserProfileStorage,
-} from "@lichtblick/suite-base/context/UserProfileStorageContext";
-import { layoutIsFavorite } from "@lichtblick/suite-base/services/ILayoutManager";
+} from "@digitalis/suite-base/context/UserProfileStorageContext";
+import { layoutIsFavorite } from "@digitalis/suite-base/services/ILayoutManager";
 import {
   ILayoutStorage,
   ISO8601Timestamp,
   Layout,
   LayoutPermission,
-} from "@lichtblick/suite-base/services/ILayoutStorage";
-import { IRemoteLayoutFavoritesStorage } from "@lichtblick/suite-base/services/IRemoteLayoutFavoritesStorage";
-import { IRemoteLayoutStorage } from "@lichtblick/suite-base/services/IRemoteLayoutStorage";
-import LayoutManager from "@lichtblick/suite-base/services/LayoutManager/LayoutManager";
-import LayoutBuilder from "@lichtblick/suite-base/testing/builders/LayoutBuilder";
-import { BasicBuilder } from "@lichtblick/test-builders";
+} from "@digitalis/suite-base/services/ILayoutStorage";
+import { IRemoteLayoutFavoritesStorage } from "@digitalis/suite-base/services/IRemoteLayoutFavoritesStorage";
+import { IRemoteLayoutStorage } from "@digitalis/suite-base/services/IRemoteLayoutStorage";
+import LayoutManager from "@digitalis/suite-base/services/LayoutManager/LayoutManager";
+import LayoutBuilder from "@digitalis/suite-base/testing/builders/LayoutBuilder";
 
 describe("LayoutManager", () => {
   let mockLocalStorage: Mocked<ILayoutStorage>;

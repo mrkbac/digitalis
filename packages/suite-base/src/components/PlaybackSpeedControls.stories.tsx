@@ -17,9 +17,9 @@
 import { screen, userEvent } from "storybook/test";
 import { Meta, StoryObj } from "storybook-react-rsbuild";
 
-import MockMessagePipelineProvider from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
-import PlaybackSpeedControls from "@lichtblick/suite-base/components/PlaybackSpeedControls";
-import MockCurrentLayoutProvider from "@lichtblick/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
+import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
+import PlaybackSpeedControls from "@digitalis/suite-base/components/PlaybackSpeedControls";
+import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
 
 const CAPABILITIES = ["setSpeed", "playbackControl"];
 

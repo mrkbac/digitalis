@@ -9,7 +9,7 @@ const SUITE_BASE = "/packages/suite-base/src/";
  * loaded with `import()` (or imported with `import type`), so they stay out of the startup bundle.
  * The startup budget in packages/suite-web/src/rspackConfigs.ts catches what gets in transitively.
  *
- * `module` matches a package name, or a normalized path for @lichtblick/suite-base and relative
+ * `module` matches a package name, or a normalized path for @digitalis/suite-base and relative
  * imports ("/packages/suite-base/src/…"). `allowIn` matches the importing file's path.
  */
 const HEAVY_MODULES = [
@@ -64,8 +64,8 @@ function normalizeSource(source, filename) {
   if (source.startsWith(".")) {
     return path.resolve(path.dirname(filename), source).split(path.sep).join("/");
   }
-  if (source.startsWith("@lichtblick/suite-base/")) {
-    return SUITE_BASE + source.slice("@lichtblick/suite-base/".length);
+  if (source.startsWith("@digitalis/suite-base/")) {
+    return SUITE_BASE + source.slice("@digitalis/suite-base/".length);
   }
   return source;
 }

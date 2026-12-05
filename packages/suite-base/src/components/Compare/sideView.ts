@@ -1,16 +1,16 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { Immutable, MessageEvent } from "@lichtblick/suite";
-import { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline/types";
-import { prefixTopic } from "@lichtblick/suite-base/players/IterablePlayer/shared/ComparedSource";
+import { Immutable, MessageEvent } from "@digitalis/suite";
+import { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline/types";
+import { prefixTopic } from "@digitalis/suite-base/players/IterablePlayer/shared/ComparedSource";
 import {
   MessageBlock,
   PlayerState,
   SubscribePayload,
   Topic,
   TopicStats,
-} from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/players/types";
 
 type Block = Immutable<MessageBlock> | undefined;
 

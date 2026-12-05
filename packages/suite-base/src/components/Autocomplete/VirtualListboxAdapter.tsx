@@ -11,7 +11,7 @@ import { FzfResultItem } from "fzf";
 import React, { useMemo, useRef } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import { HighlightChars } from "@lichtblick/suite-base/components/HighlightChars";
+import { HighlightChars } from "@digitalis/suite-base/components/HighlightChars";
 
 const Constants = Object.freeze({
   LISTBOX_PADDING: 8,

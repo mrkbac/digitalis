@@ -3,7 +3,7 @@
 
 import { TFunction } from "i18next";
 
-import type { DocumentedNodes } from "@lichtblick/suite-base/panels/shared/documentedSettings";
+import type { DocumentedNodes } from "@digitalis/suite-base/panels/shared/documentedSettings";
 
 import { NotesConfig } from "./types";
 

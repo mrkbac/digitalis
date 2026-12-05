@@ -5,8 +5,8 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { MessagePathFilter } from "@lichtblick/message-path";
-import { Immutable } from "@lichtblick/suite";
+import { MessagePathFilter } from "@digitalis/message-path";
+import { Immutable } from "@digitalis/suite";
 
 export function filterMatches(filter: Immutable<MessagePathFilter>, value: unknown): boolean {
   if (typeof filter.value === "object") {
@@ -33,10 +33,10 @@ export function filterMatches(filter: Immutable<MessagePathFilter>, value: unkno
   if (currentValue != undefined) {
     switch (filter.operator) {
       case "==":
-        // eslint-disable-next-line @lichtblick/strict-equality
+        // eslint-disable-next-line @digitalis/strict-equality
         return currentValue == filter.value;
       case "!=":
-        // eslint-disable-next-line @lichtblick/strict-equality
+        // eslint-disable-next-line @digitalis/strict-equality
         return currentValue != filter.value;
       case ">=":
         return currentValue >= filter.value;

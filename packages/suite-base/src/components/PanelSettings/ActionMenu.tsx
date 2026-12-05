@@ -10,8 +10,8 @@ import { IconButton, Menu, MenuItem } from "@mui/material";
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useStyles } from "@lichtblick/suite-base/components/PanelSettings/ActionMenu.style";
-import { ActionMenuProps } from "@lichtblick/suite-base/components/PanelSettings/types";
+import { useStyles } from "@digitalis/suite-base/components/PanelSettings/ActionMenu.style";
+import { ActionMenuProps } from "@digitalis/suite-base/components/PanelSettings/types";
 
 export function ActionMenu({
   onReset,

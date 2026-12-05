@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { DraggedMessagePath } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
+import { DraggedMessagePath } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 
 import { addPathsDrop, addTopicsDrop, replaceDrop } from "./pathDrop";
 

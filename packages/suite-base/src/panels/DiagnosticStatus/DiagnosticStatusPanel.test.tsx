@@ -3,23 +3,23 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import "@testing-library/jest-dom";
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { render, screen } from "@testing-library/react";
 import type { Mock } from "vitest";
 
-import MockPanelContextProvider from "@lichtblick/suite-base/components/MockPanelContextProvider";
-import { DiagnosticStatusConfig } from "@lichtblick/suite-base/panels/DiagnosticStatus/types";
+import MockPanelContextProvider from "@digitalis/suite-base/components/MockPanelContextProvider";
+import { DiagnosticStatusConfig } from "@digitalis/suite-base/panels/DiagnosticStatus/types";
 import {
   DiagnosticsPanelData,
   useDiagnosticsPanelData,
-} from "@lichtblick/suite-base/panels/DiagnosticSummary/hooks/useDiagnosticsPanelData";
-import { DiagnosticsById } from "@lichtblick/suite-base/panels/DiagnosticSummary/types";
-import PanelSetup from "@lichtblick/suite-base/stories/PanelSetup";
-import DiagnosticsBuilder from "@lichtblick/suite-base/testing/builders/DiagnosticsBuilder";
-import { BasicBuilder } from "@lichtblick/test-builders";
+} from "@digitalis/suite-base/panels/DiagnosticSummary/hooks/useDiagnosticsPanelData";
+import { DiagnosticsById } from "@digitalis/suite-base/panels/DiagnosticSummary/types";
+import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
+import DiagnosticsBuilder from "@digitalis/suite-base/testing/builders/DiagnosticsBuilder";
 
 import DiagnosticStatusPanel from "./DiagnosticStatusPanel";
 
-vi.mock("@lichtblick/suite-base/panels/DiagnosticSummary/hooks/useDiagnosticsPanelData");
+vi.mock("@digitalis/suite-base/panels/DiagnosticSummary/hooks/useDiagnosticsPanelData");
 
 // Render every row; jsdom has no layout for the virtualizer to measure.
 vi.mock("@tanstack/react-virtual", () => ({

@@ -4,15 +4,15 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import { useGuaranteedContext } from "@lichtblick/hooks";
-import { Immutable } from "@lichtblick/suite";
+import { useGuaranteedContext } from "@digitalis/hooks";
+import { Immutable } from "@digitalis/suite";
 import {
   TimelineInteractionStateContext,
   TimelineInteractionStateStore,
   useClearHoverValue,
   useSetHoverValue,
-} from "@lichtblick/suite-base/context/TimelineInteractionStateContext";
-import type { HoverValue } from "@lichtblick/suite-base/types/hoverValue";
+} from "@digitalis/suite-base/context/TimelineInteractionStateContext";
+import type { HoverValue } from "@digitalis/suite-base/types/hoverValue";
 
 const useStyles = makeStyles()((theme) => ({
   // Same look as the hover bar of TimeBasedChart and Plot

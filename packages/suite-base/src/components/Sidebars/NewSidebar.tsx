@@ -10,13 +10,13 @@ import { Badge, Divider, IconButton, Tab, Tabs } from "@mui/material";
 import { Suspense, lazy, useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useStyles } from "@lichtblick/suite-base/components/Sidebars/NewSidebar.style";
-import { NewSidebarProps } from "@lichtblick/suite-base/components/Sidebars/types";
-import Stack from "@lichtblick/suite-base/components/Stack";
+import { useStyles } from "@digitalis/suite-base/components/Sidebars/NewSidebar.style";
+import { NewSidebarProps } from "@digitalis/suite-base/components/Sidebars/types";
+import Stack from "@digitalis/suite-base/components/Stack";
 
 // Only shows when the tabs overflow: kept out of the startup bundle
 const TabOverflowMenu = lazy(async () => ({
-  default: (await import("@lichtblick/suite-base/components/TabOverflowMenu")).TabOverflowMenu,
+  default: (await import("@digitalis/suite-base/components/TabOverflowMenu")).TabOverflowMenu,
 }));
 
 export function NewSidebar<K extends string>({

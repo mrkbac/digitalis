@@ -31,16 +31,16 @@ import {
 import { Fragment, useContext, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { formatByteSize } from "@lichtblick/den/format";
-import { quoteTopicNameIfNeeded } from "@lichtblick/message-path";
-import CopyButton from "@lichtblick/suite-base/components/CopyButton";
-import { PanelVisibleContext } from "@lichtblick/suite-base/components/DockPanelContext";
-import EmptyState from "@lichtblick/suite-base/components/EmptyState";
+import { formatByteSize } from "@digitalis/den/format";
+import { quoteTopicNameIfNeeded } from "@digitalis/message-path";
+import CopyButton from "@digitalis/suite-base/components/CopyButton";
+import { PanelVisibleContext } from "@digitalis/suite-base/components/DockPanelContext";
+import EmptyState from "@digitalis/suite-base/components/EmptyState";
 import {
   MessagePipelineContext,
   useMessagePipeline,
   useMessagePipelineGetter,
-} from "@lichtblick/suite-base/components/MessagePipeline";
+} from "@digitalis/suite-base/components/MessagePipeline";
 import {
   selectEndTime,
   selectGetBatchIterator,
@@ -54,24 +54,21 @@ import {
   selectSortedTopics,
   selectStartTime,
   selectTopicStats,
-} from "@lichtblick/suite-base/components/MessagePipeline/selectors";
-import Panel from "@lichtblick/suite-base/components/Panel";
-import {
-  PanelIconButton,
-  usePanelButtonTitle,
-} from "@lichtblick/suite-base/components/PanelButton";
-import PanelToolbar from "@lichtblick/suite-base/components/PanelToolbar";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { ContextMenu } from "@lichtblick/suite-base/components/TopicList/ContextMenu";
-import { isRecordingSource, PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
-import { Topic } from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import Panel from "@digitalis/suite-base/components/Panel";
+import { PanelIconButton, usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
+import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { ContextMenu } from "@digitalis/suite-base/components/TopicList/ContextMenu";
+import { isRecordingSource, PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import { Topic } from "@digitalis/suite-base/players/types";
 import {
   LIVE_RATE_WINDOW_MS,
   LiveRate,
   LiveTopicRates,
-} from "@lichtblick/suite-base/util/LiveTopicRates";
-import { formatDuration } from "@lichtblick/suite-base/util/formatTime";
-import { toError } from "@lichtblick/suite-base/util/toError";
+} from "@digitalis/suite-base/util/LiveTopicRates";
+import { formatDuration } from "@digitalis/suite-base/util/formatTime";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 import { CompareView } from "./CompareView";
 import {

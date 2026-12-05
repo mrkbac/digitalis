@@ -4,8 +4,8 @@
 import {
   Quat,
   Vec3,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/transforms/transformOffsets";
-import { MessageEvent } from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/transforms/transformOffsets";
+import { MessageEvent } from "@digitalis/suite-base/players/types";
 
 import { samplesFromMessage } from "./transforms";
 import {

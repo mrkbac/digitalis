@@ -5,15 +5,15 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ReactElement, useEffect } from "react";
 
-import { LOCAL_STORAGE_MONITOR_SETUP } from "@lichtblick/suite-base/constants/browserStorageKeys";
+import { LOCAL_STORAGE_MONITOR_SETUP } from "@digitalis/suite-base/constants/browserStorageKeys";
 import {
   LayoutState,
   useCurrentLayoutSelector,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import LayoutManagerContext from "@lichtblick/suite-base/context/LayoutManagerContext";
-import MockCurrentLayoutProvider from "@lichtblick/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
-import MockLayoutManager from "@lichtblick/suite-base/services/LayoutManager/MockLayoutManager";
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
+import LayoutManagerContext from "@digitalis/suite-base/context/LayoutManagerContext";
+import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
+import MockLayoutManager from "@digitalis/suite-base/services/LayoutManager/MockLayoutManager";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import { MonitorSetupButtons } from "./AppBar/MonitorSetupButtons";
 import { MonitorSetupProvider, useMonitorSetup } from "./MonitorSetupContext";

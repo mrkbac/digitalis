@@ -4,7 +4,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2024-2025 Yukihiro Saito <yukky.saito@gmail.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { extensionPanel } from "@lichtblick/suite-base/panels/extensionPanel";
+import { extensionPanel } from "@digitalis/suite-base/panels/extensionPanel";
 
 import { PieChart } from "./PieChart";
 

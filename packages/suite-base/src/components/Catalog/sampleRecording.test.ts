@@ -7,8 +7,8 @@ import {
   McapTypes,
   McapWriter,
   TempBuffer,
-} from "@lichtblick/mcap-core";
-import { loadDecompressHandlers } from "@lichtblick/mcap-support";
+} from "@digitalis/mcap-core";
+import { loadDecompressHandlers } from "@digitalis/mcap-support";
 
 import { pickChunks, sampleCount, sampleRecording } from "./sampleRecording";
 

@@ -6,10 +6,10 @@ import { useCallback } from "react";
 import {
   MessagePipelineContext,
   useMessagePipeline,
-} from "@lichtblick/suite-base/components/MessagePipeline";
-import { usePlayerSelection } from "@lichtblick/suite-base/context/PlayerSelectionContext";
-import { isRecordingSource } from "@lichtblick/suite-base/players/constants";
-import { PlayerAlert, PlayerPresence } from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/components/MessagePipeline";
+import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { isRecordingSource } from "@digitalis/suite-base/players/constants";
+import { PlayerAlert, PlayerPresence } from "@digitalis/suite-base/players/types";
 
 /**
  * What the data source is doing, from the user's point of view:

@@ -9,7 +9,7 @@ import { existsSync } from "fs";
 import { readdir, readFile } from "fs/promises";
 import { join as pathJoin } from "path";
 
-import Logger from "@lichtblick/log";
+import Logger from "@digitalis/log";
 
 import { DesktopLayout } from "../common/types";
 

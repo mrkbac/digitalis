@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { BlobReadable, ChunkCache, openCachedMcapReader } from "@lichtblick/mcap-core";
-import { loadDecompressHandlers } from "@lichtblick/mcap-support";
+import { BlobReadable, ChunkCache, openCachedMcapReader } from "@digitalis/mcap-core";
+import { loadDecompressHandlers } from "@digitalis/mcap-support";
 
 import { SampledFrame, sampleRecording } from "./sampleRecording";
 import { renderThumbnail } from "./thumbnail";

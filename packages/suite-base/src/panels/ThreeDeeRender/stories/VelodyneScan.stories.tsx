@@ -7,9 +7,9 @@
 
 import { StoryObj } from "storybook-react-rsbuild";
 
-import { Topic } from "@lichtblick/suite-base/players/types";
-import PanelSetup from "@lichtblick/suite-base/stories/PanelSetup";
-import { VelodyneScan } from "@lichtblick/suite-base/types/Messages";
+import { Topic } from "@digitalis/suite-base/players/types";
+import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
+import { VelodyneScan } from "@digitalis/suite-base/types/Messages";
 
 import { rad2deg } from "./common";
 import useDelayedFixture from "./useDelayedFixture";

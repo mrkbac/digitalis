@@ -2,29 +2,30 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import type * as Foxglove from "@foxglove/extension";
+import type * as Lichtblick from "@lichtblick/suite-upstream";
 import * as _ from "lodash-es";
 import React from "react";
 import ReactDOM from "react-dom";
 
-import { CameraModelsMap } from "@lichtblick/den/image/types";
-import Logger from "@lichtblick/log";
+import { CameraModelsMap } from "@digitalis/den/image/types";
+import Logger from "@digitalis/log";
 import {
   RegisterMessageConverterArgs,
   ExtensionContext,
   TopicAliasFunction,
   ExtensionPanelRegistration,
   RegisterCameraModelArgs,
-} from "@lichtblick/suite";
-import { ExtensionSettings } from "@lichtblick/suite-base/components/PanelSettings/types";
+} from "@digitalis/suite";
+import { ExtensionSettings } from "@digitalis/suite-base/components/PanelSettings/types";
 import {
   ContributionPoints,
   RegisteredPanel,
-} from "@lichtblick/suite-base/context/ExtensionCatalogContext";
-import { InstalledTopicConverter } from "@lichtblick/suite-base/players/UserScriptPlayer/topicConverters";
-import { ExtensionInfo, InstalledDataLoader } from "@lichtblick/suite-base/types/Extensions";
-import { InstalledMessageConverter } from "@lichtblick/suite-base/types/messageConverters";
-import sendNotification from "@lichtblick/suite-base/util/sendNotification";
-import { toError } from "@lichtblick/suite-base/util/toError";
+} from "@digitalis/suite-base/context/ExtensionCatalogContext";
+import { InstalledTopicConverter } from "@digitalis/suite-base/players/UserScriptPlayer/topicConverters";
+import { ExtensionInfo, InstalledDataLoader } from "@digitalis/suite-base/types/Extensions";
+import { InstalledMessageConverter } from "@digitalis/suite-base/types/messageConverters";
+import sendNotification from "@digitalis/suite-base/util/sendNotification";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 const log = Logger.getLogger(__filename);
 
@@ -48,7 +49,8 @@ export async function buildContributionPoints(
   const module = { exports: {} };
   const require = (name: string) => {
     // The API packages are type-only, but bundlers may still emit a require for them
-    // (Foxglove's build marks `@foxglove/extension` as external).
+    // (Foxglove's build marks `@foxglove/extension` as external). These specifiers are what
+    // third-party extensions ship with, so they stay as-is whatever our packages are called.
     return {
       react: React,
       "react-dom": ReactDOM,
@@ -64,9 +66,10 @@ export async function buildContributionPoints(
         ? "test"
         : "development";
 
-  // Typed as both APIs so tsc checks that Foxglove-built extensions can call every method,
-  // including the experimental data loader registration.
+  // Typed as all three APIs so tsc checks that Lichtblick- and Foxglove-built extensions can call
+  // every method, including the experimental data loader registration.
   const ctx: ExtensionContext &
+    Lichtblick.ExtensionContext &
     Foxglove.ExtensionContext &
     Pick<Foxglove.Experimental.ExtensionContext, "registerDataLoader"> = {
     mode: extensionMode,

@@ -1,12 +1,12 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { COLOR_MAPS } from "@lichtblick/suite-base/panels/Gauge/constants";
+import { COLOR_MAPS } from "@digitalis/suite-base/panels/Gauge/constants";
 import {
   ColorStops,
   ColorModeConfig,
   BuildConicGradientProps,
-} from "@lichtblick/suite-base/panels/Gauge/types";
+} from "@digitalis/suite-base/panels/Gauge/types";
 
 /** Color stops from min (0) to max (1), shared by the arc and slider displays. */
 export function getColorStops(config: BuildConicGradientProps["config"]): ColorStops[] {

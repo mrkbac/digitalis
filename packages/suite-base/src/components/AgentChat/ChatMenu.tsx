@@ -21,8 +21,8 @@ import { useSnackbar } from "notistack";
 import { ReactElement, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useWorkspaceActions } from "@lichtblick/suite-base/context/Workspace/useWorkspaceActions";
-import clipboard from "@lichtblick/suite-base/util/clipboard";
+import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import clipboard from "@digitalis/suite-base/util/clipboard";
 
 import { ACTIVITY_URL, ChatMessage, CREDITS_URL, isQuestion } from "./openrouter";
 

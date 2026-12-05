@@ -4,7 +4,7 @@
 
 import { act, renderHook } from "@testing-library/react";
 
-import DeltaMarkerBuilder from "@lichtblick/suite-base/testing/builders/DeltaMarkerBuilder";
+import DeltaMarkerBuilder from "@digitalis/suite-base/testing/builders/DeltaMarkerBuilder";
 
 import useDeltaMarkerState, { UseDeltaMarkerStateProps } from "./useDeltaMarkerState";
 

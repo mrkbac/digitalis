@@ -5,9 +5,9 @@ import { TFunction } from "i18next";
 import { produce } from "immer";
 import * as _ from "lodash-es";
 
-import { SettingsTreeAction } from "@lichtblick/suite";
-import type { RotationConvention } from "@lichtblick/suite-base/panels/ThreeDeeRender/transforms/transformOffsets";
-import type { DocumentedNodes } from "@lichtblick/suite-base/panels/shared/documentedSettings";
+import { SettingsTreeAction } from "@digitalis/suite";
+import type { RotationConvention } from "@digitalis/suite-base/panels/ThreeDeeRender/transforms/transformOffsets";
+import type { DocumentedNodes } from "@digitalis/suite-base/panels/shared/documentedSettings";
 
 import { defaultIsStatic } from "./transforms";
 import { TransformTreeConfig } from "./types";

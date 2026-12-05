@@ -10,8 +10,8 @@ import { Divider, Paper, IconButton, Tooltip, Typography } from "@mui/material";
 import React, { ReactNode } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import OverlayToolbar from "@lichtblick/suite-base/components/OverlayToolbar";
-import Stack from "@lichtblick/suite-base/components/Stack";
+import OverlayToolbar from "@digitalis/suite-base/components/OverlayToolbar";
+import Stack from "@digitalis/suite-base/components/Stack";
 
 const PANE_HEIGHT = 240;
 

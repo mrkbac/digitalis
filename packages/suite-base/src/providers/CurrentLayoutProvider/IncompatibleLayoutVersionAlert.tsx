@@ -16,8 +16,8 @@ import {
 } from "@mui/material";
 import { useTranslation } from "react-i18next";
 
-import { APP_CONFIG } from "@lichtblick/suite-base/constants/config";
-import isDesktopApp from "@lichtblick/suite-base/util/isDesktopApp";
+import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
+import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
 
 type Props = {
   isDesktop?: boolean;

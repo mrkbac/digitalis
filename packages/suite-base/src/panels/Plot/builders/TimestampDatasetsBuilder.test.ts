@@ -5,15 +5,15 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { unwrap } from "@lichtblick/den/monads";
-import { makeComlinkWorkerMock } from "@lichtblick/den/testing";
-import { parseMessagePath } from "@lichtblick/message-path";
+import { unwrap } from "@digitalis/den/monads";
+import { makeComlinkWorkerMock } from "@digitalis/den/testing";
+import { parseMessagePath } from "@digitalis/message-path";
 import {
   MessageBlock,
   PlayerPresence,
   PlayerState,
   PlayerStateActiveData,
-} from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/players/types";
 
 import { SeriesConfigKey, SeriesItem } from "./IDatasetsBuilder";
 import { readMessagePathItems, TimestampDatasetsBuilder } from "./TimestampDatasetsBuilder";

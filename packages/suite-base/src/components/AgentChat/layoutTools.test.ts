@@ -1,12 +1,12 @@
 /** @vitest-environment jsdom */
 // SPDX-License-Identifier: MPL-2.0
 
-import { SettingsTree } from "@lichtblick/suite";
-import { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline";
-import { CurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
-import { PanelCatalog } from "@lichtblick/suite-base/context/PanelCatalogContext";
-import { PANEL_TITLE_CONFIG_KEY } from "@lichtblick/suite-base/util/layout";
+import { SettingsTree } from "@digitalis/suite";
+import { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline";
+import { CurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
+import { PanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
+import { PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
 
 import { useClipPanels } from "./ClipPanels";
 import { recordClip } from "./capturePanel";

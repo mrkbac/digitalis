@@ -3,7 +3,7 @@
 
 import * as THREE from "three";
 
-import { ICameraModel } from "@lichtblick/suite";
+import { ICameraModel } from "@digitalis/suite";
 
 import { RenderableLineAnnotation } from "./RenderableLineAnnotation";
 import { RenderablePointsAnnotation } from "./RenderablePointsAnnotation";

@@ -3,19 +3,19 @@
 
 import { useCallback, useEffect } from "react";
 
-import { filterMap } from "@lichtblick/den/collection";
-import { parseMessagePath } from "@lichtblick/message-path";
-import { fillInGlobalVariablesInPath } from "@lichtblick/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
+import { filterMap } from "@digitalis/den/collection";
+import { parseMessagePath } from "@digitalis/message-path";
+import { fillInGlobalVariablesInPath } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
 import {
   MessagePipelineContext,
   useMessagePipeline,
-} from "@lichtblick/suite-base/components/MessagePipeline";
-import useGlobalVariables from "@lichtblick/suite-base/hooks/useGlobalVariables";
+} from "@digitalis/suite-base/components/MessagePipeline";
+import useGlobalVariables from "@digitalis/suite-base/hooks/useGlobalVariables";
 import {
   PlotConfig,
   isReferenceLinePlotPathType,
-} from "@lichtblick/suite-base/panels/Plot/utils/config";
-import { SubscriptionPreloadType } from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/panels/Plot/utils/config";
+import { SubscriptionPreloadType } from "@digitalis/suite-base/players/types";
 
 import { pathToSubscribePayload } from "../utils/subscription";
 

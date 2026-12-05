@@ -7,9 +7,9 @@ import { render, screen } from "@testing-library/react";
 import type { Mock } from "vitest";
 import "@testing-library/jest-dom/vitest";
 
-import { IdbLayoutStorage } from "@lichtblick/suite-base/IdbLayoutStorage";
-import { SharedRootContext } from "@lichtblick/suite-base/context/SharedRootContext";
-import UserProfileLocalStorageProvider from "@lichtblick/suite-base/providers/UserProfileLocalStorageProvider";
+import { IdbLayoutStorage } from "@digitalis/suite-base/IdbLayoutStorage";
+import { SharedRootContext } from "@digitalis/suite-base/context/SharedRootContext";
+import UserProfileLocalStorageProvider from "@digitalis/suite-base/providers/UserProfileLocalStorageProvider";
 
 import { StudioApp } from "./StudioApp";
 import StudioToastProvider from "./components/StudioToastProvider";
@@ -79,7 +79,7 @@ vi.mock("./screens/LaunchPreference", () => ({
   LaunchPreference: ({ children }: any) => <div data-testid="launch-preference">{children}</div>,
 }));
 
-vi.mock("@lichtblick/suite-base/IdbLayoutStorage", () => ({
+vi.mock("@digitalis/suite-base/IdbLayoutStorage", () => ({
   IdbLayoutStorage: vi.fn().mockImplementation(function () {
     return {
       mockLayoutStorage: true,
@@ -87,8 +87,8 @@ vi.mock("@lichtblick/suite-base/IdbLayoutStorage", () => ({
   }),
 }));
 
-vi.mock("@lichtblick/suite-base/context/OrganizationContext", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@lichtblick/suite-base/context/OrganizationContext")>()),
+vi.mock("@digitalis/suite-base/context/OrganizationContext", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@digitalis/suite-base/context/OrganizationContext")>()),
   useOrganizationSession: () => mockOrganizationState,
 }));
 

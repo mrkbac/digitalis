@@ -9,16 +9,16 @@ import { produce } from "immer";
 import * as _ from "lodash-es";
 import { useCallback, useEffect, useReducer, useState } from "react";
 
-import { Immutable, RenderState, SettingsTreeAction } from "@lichtblick/suite";
-import { GlobalVariables } from "@lichtblick/suite-base/hooks/useGlobalVariables";
-import { DEFAULT_CONFIG } from "@lichtblick/suite-base/panels/Gauge/constants";
+import { Immutable, RenderState, SettingsTreeAction } from "@digitalis/suite";
+import { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
+import { DEFAULT_CONFIG } from "@digitalis/suite-base/panels/Gauge/constants";
 import {
   initialState,
   stateReducer,
-} from "@lichtblick/suite-base/panels/shared/gaugeAndIndicatorStateReducer";
-import { useReplacePathDrop } from "@lichtblick/suite-base/panels/shared/pathDrop";
-import { usePathPanel } from "@lichtblick/suite-base/panels/shared/usePathPanel";
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
+} from "@digitalis/suite-base/panels/shared/gaugeAndIndicatorStateReducer";
+import { useReplacePathDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
+import { usePathPanel } from "@digitalis/suite-base/panels/shared/usePathPanel";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import { ArcGauge } from "./ArcGauge";
 import { Inclinometer } from "./Inclinometer";

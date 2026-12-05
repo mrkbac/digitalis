@@ -4,14 +4,14 @@
 import { areEqual, Time } from "@foxglove/rostime";
 import { useCallback, useContext, useEffect, useState } from "react";
 
-import { PanelVisibleContext } from "@lichtblick/suite-base/components/DockPanelContext";
+import { PanelVisibleContext } from "@digitalis/suite-base/components/DockPanelContext";
 import {
   useMessagePipeline,
   useMessagePipelineGetter,
   useMessagePipelineSubscribe,
-} from "@lichtblick/suite-base/components/MessagePipeline";
-import { selectLastSeekTime } from "@lichtblick/suite-base/components/MessagePipeline/selectors";
-import { HIDDEN_RENDER_INTERVAL_MS } from "@lichtblick/suite-base/components/PanelExtensionAdapter/hiddenFrames";
+} from "@digitalis/suite-base/components/MessagePipeline";
+import { selectLastSeekTime } from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import { HIDDEN_RENDER_INTERVAL_MS } from "@digitalis/suite-base/components/PanelExtensionAdapter/hiddenFrames";
 
 export type PlaybackTimes = { start?: Time; end?: Time; current?: Time };
 

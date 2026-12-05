@@ -4,12 +4,12 @@ import { ReactNode, Suspense } from "react";
 import { createPortal } from "react-dom";
 import { create } from "zustand";
 
-import ErrorBoundary from "@lichtblick/suite-base/components/ErrorBoundary";
-import { lazyPanel } from "@lichtblick/suite-base/components/PanelLayout";
-import { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
-import { usePanelCatalog } from "@lichtblick/suite-base/context/PanelCatalogContext";
-import MockCurrentLayoutProvider from "@lichtblick/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
-import { getPanelTypeFromId } from "@lichtblick/suite-base/util/layout";
+import ErrorBoundary from "@digitalis/suite-base/components/ErrorBoundary";
+import { lazyPanel } from "@digitalis/suite-base/components/PanelLayout";
+import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
+import { usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
+import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
+import { getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 
 /**
  * The panels a clip is recording that were made just for it, as a layout of their own: their

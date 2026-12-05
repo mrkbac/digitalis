@@ -1,15 +1,15 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { DynamicBufferGeometry } from "@lichtblick/suite-base/panels/ThreeDeeRender/DynamicBufferGeometry";
-import { LayerErrors } from "@lichtblick/suite-base/panels/ThreeDeeRender/LayerErrors";
-import type { Renderer } from "@lichtblick/suite-base/panels/ThreeDeeRender/Renderer";
-import { MISSING_TRANSFORM } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/transforms";
-import { PointCloud2, PointFieldType } from "@lichtblick/suite-base/panels/ThreeDeeRender/ros";
-import { ColorModeSettings } from "@lichtblick/suite-base/panels/ThreeDeeRender/settingsNodes/colorMode";
-import { DEFAULT_POINT_SETTINGS } from "@lichtblick/suite-base/panels/ThreeDeeRender/settingsNodes/topics";
-import { TransformTree } from "@lichtblick/suite-base/panels/ThreeDeeRender/transforms";
-import { updatePose } from "@lichtblick/suite-base/panels/ThreeDeeRender/updatePose";
+import { DynamicBufferGeometry } from "@digitalis/suite-base/panels/ThreeDeeRender/DynamicBufferGeometry";
+import { LayerErrors } from "@digitalis/suite-base/panels/ThreeDeeRender/LayerErrors";
+import type { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
+import { MISSING_TRANSFORM } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/transforms";
+import { PointCloud2, PointFieldType } from "@digitalis/suite-base/panels/ThreeDeeRender/ros";
+import { ColorModeSettings } from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/colorMode";
+import { DEFAULT_POINT_SETTINGS } from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/topics";
+import { TransformTree } from "@digitalis/suite-base/panels/ThreeDeeRender/transforms";
+import { updatePose } from "@digitalis/suite-base/panels/ThreeDeeRender/updatePose";
 
 import { createStixelMaterial, PointCloudHistoryRenderable, PointClouds } from "./PointClouds";
 import { getColorConverter } from "./colorMode";
@@ -17,7 +17,7 @@ import { DecayPointRing } from "./pointClouds/DecayPointRing";
 import { DECAY_LIMITED } from "./pointExtensionUtils";
 import { normalizeCameraInfo } from "./projections";
 
-vi.mock("@lichtblick/suite-base/panels/ThreeDeeRender/updatePose", () => ({
+vi.mock("@digitalis/suite-base/panels/ThreeDeeRender/updatePose", () => ({
   updatePose: vi.fn(),
 }));
 

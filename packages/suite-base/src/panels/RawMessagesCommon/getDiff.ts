@@ -15,9 +15,9 @@
 //   You may not use this file except in compliance with the License.
 import * as _ from "lodash-es";
 
-import { isTypicalFilterName } from "@lichtblick/suite-base/components/MessagePathSyntax/isTypicalFilterName";
-import { diffArrow } from "@lichtblick/suite-base/panels/RawMessagesCommon/constants";
-import { diffLabels, DiffObject } from "@lichtblick/suite-base/panels/RawMessagesCommon/types";
+import { isTypicalFilterName } from "@digitalis/suite-base/components/MessagePathSyntax/isTypicalFilterName";
+import { diffArrow } from "@digitalis/suite-base/panels/RawMessagesCommon/constants";
+import { diffLabels, DiffObject } from "@digitalis/suite-base/panels/RawMessagesCommon/types";
 
 function findIdField(before: unknown[], after: unknown[]): string | undefined {
   const allItems = before.concat(after);

@@ -7,7 +7,7 @@
 
 import { CameraCalibration, CompressedImage, RawImage } from "@foxglove/schemas";
 
-import { MessageEvent } from "@lichtblick/suite";
+import { MessageEvent } from "@digitalis/suite";
 
 type MakeImageArgs = {
   width: number;

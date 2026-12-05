@@ -4,20 +4,20 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { Time, compare } from "@foxglove/rostime";
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { Mock } from "vitest";
 
-import { useMessagePipeline } from "@lichtblick/suite-base/components/MessagePipeline";
-import { IteratorResult } from "@lichtblick/suite-base/players/IterablePlayer/IIterableSource";
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
-import RosTimeBuilder from "@lichtblick/suite-base/testing/builders/RosTimeBuilder";
-import { BasicBuilder } from "@lichtblick/test-builders";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
+import { IteratorResult } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import RosTimeBuilder from "@digitalis/suite-base/testing/builders/RosTimeBuilder";
 
 import { useTopicMessageNavigation } from "./useTopicMessageNavigation";
 
-vi.mock("@lichtblick/suite-base/components/MessagePipeline");
+vi.mock("@digitalis/suite-base/components/MessagePipeline");
 const mockWarn = vi.hoisted(() => vi.fn());
-vi.mock("@lichtblick/log", () => ({
+vi.mock("@digitalis/log", () => ({
   __esModule: true,
   default: {
     getLogger: () => ({

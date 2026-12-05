@@ -3,11 +3,11 @@
 
 import type { Mock, MockedFunction } from "vitest";
 
-import { ComlinkWrap } from "@lichtblick/den/worker";
+import { ComlinkWrap } from "@digitalis/den/worker";
 
 import { WorkerSerializedIterableSource } from "./WorkerIterableSource";
 
-vi.mock("@lichtblick/den/worker", () => ({
+vi.mock("@digitalis/den/worker", () => ({
   ComlinkWrap: vi.fn(),
 }));
 

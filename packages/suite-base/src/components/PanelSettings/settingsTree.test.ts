@@ -2,17 +2,17 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import type { Mock } from "vitest";
 
-import { SettingsTreeNode, SettingsTreeNodes } from "@lichtblick/suite";
-import { buildSettingsTree } from "@lichtblick/suite-base/components/PanelSettings/settingsTree";
-import { BuildSettingsTreeProps } from "@lichtblick/suite-base/components/PanelSettings/types";
+import { SettingsTreeNode, SettingsTreeNodes } from "@digitalis/suite";
+import { buildSettingsTree } from "@digitalis/suite-base/components/PanelSettings/settingsTree";
+import { BuildSettingsTreeProps } from "@digitalis/suite-base/components/PanelSettings/types";
 import {
   ImmutableSettingsTree,
   PanelStateStore,
-} from "@lichtblick/suite-base/context/PanelStateContext";
-import PlayerBuilder from "@lichtblick/suite-base/testing/builders/PlayerBuilder";
-import { BasicBuilder } from "@lichtblick/test-builders";
+} from "@digitalis/suite-base/context/PanelStateContext";
+import PlayerBuilder from "@digitalis/suite-base/testing/builders/PlayerBuilder";
 
 describe("buildSettingsTree", () => {
   function setup(): Pick<

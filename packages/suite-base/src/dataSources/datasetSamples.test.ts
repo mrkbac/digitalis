@@ -2,14 +2,10 @@
 
 import { existsSync, openAsBlob } from "node:fs";
 
-import { BlobReadable, McapIndexedReader } from "@lichtblick/mcap-core";
-import { loadDecompressHandlers, parseChannel } from "@lichtblick/mcap-support";
-import { decodeCompressedDepth } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/Images/decodeCompressedDepth";
-import {
-  CLOUDINI_SCHEMA,
-  decodeCloudini,
-  loadCloudini,
-} from "@lichtblick/suite-base/util/cloudini";
+import { BlobReadable, McapIndexedReader } from "@digitalis/mcap-core";
+import { loadDecompressHandlers, parseChannel } from "@digitalis/mcap-support";
+import { decodeCompressedDepth } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/decodeCompressedDepth";
+import { CLOUDINI_SCHEMA, decodeCloudini, loadCloudini } from "@digitalis/suite-base/util/cloudini";
 
 const samples = [
   { name: "droid", video: "/camera/wrist", extra: "/camera/exterior_calibration", depth: false },

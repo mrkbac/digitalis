@@ -20,8 +20,8 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import type { Mock } from "vitest";
 
-import DocumentDropListener from "@lichtblick/suite-base/components/DocumentDropListener";
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
+import DocumentDropListener from "@digitalis/suite-base/components/DocumentDropListener";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 describe("<DocumentDropListener>", () => {
   let wrapper: HTMLDivElement;

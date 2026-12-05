@@ -5,8 +5,8 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { AppParametersEnum } from "@lichtblick/suite-base/AppParameters";
-import { useSharedRootContext } from "@lichtblick/suite-base/context/SharedRootContext";
+import { AppParametersEnum } from "@digitalis/suite-base/AppParameters";
+import { useSharedRootContext } from "@digitalis/suite-base/context/SharedRootContext";
 
 // Defines a type for input parameters, allowing any string keys with string values.
 export type AppParametersInput = Readonly<Record<string, string>>;

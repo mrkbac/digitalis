@@ -2,11 +2,11 @@
 
 import { useCallback, useContext, useEffect } from "react";
 
-import PanelContext from "@lichtblick/suite-base/components/PanelContext";
+import PanelContext from "@digitalis/suite-base/components/PanelContext";
 import {
   PanelTimeRange,
   TimelineInteractionStateContext,
-} from "@lichtblick/suite-base/context/TimelineInteractionStateContext";
+} from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 
 /**
  * Publish the visible range in playback seconds for the scrubber to display when this panel

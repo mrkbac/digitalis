@@ -4,7 +4,7 @@
 import { Divider, Paper, Typography } from "@mui/material";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { isThreeDeeShortcut } from "@lichtblick/suite-base/panels/ThreeDeeRender/shortcuts";
+import { isThreeDeeShortcut } from "@digitalis/suite-base/panels/ThreeDeeRender/shortcuts";
 
 import { useStyles } from "./HoverTooltip.style";
 import {

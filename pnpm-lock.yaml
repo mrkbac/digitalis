@@ -26,7 +26,7 @@ importers:
       '@biomejs/biome':
         specifier: 2.6.8
         version: 2.6.8
-      '@lichtblick/den':
+      '@digitalis/den':
         specifier: workspace:*
         version: link:packages/den
       '@lichtblick/tsconfig':
@@ -131,10 +131,25 @@ importers:
 
   benchmark:
     dependencies:
-      '@lichtblick/suite-base':
+      '@digitalis/suite-base':
         specifier: workspace:*
         version: link:../packages/suite-base
     devDependencies:
+      '@digitalis/den':
+        specifier: workspace:*
+        version: link:../packages/den
+      '@digitalis/log':
+        specifier: workspace:*
+        version: link:../packages/log
+      '@digitalis/mcap-core':
+        specifier: workspace:*
+        version: link:../packages/mcap-core
+      '@digitalis/mcap-support':
+        specifier: workspace:*
+        version: link:../packages/mcap-support
+      '@digitalis/suite':
+        specifier: workspace:*
+        version: link:../packages/suite
       '@foxglove/rosmsg':
         specifier: 5.0.5
         version: 5.0.5
@@ -150,21 +165,6 @@ importers:
       '@foxglove/schemas':
         specifier: 2.4.0
         version: 2.4.0
-      '@lichtblick/den':
-        specifier: workspace:*
-        version: link:../packages/den
-      '@lichtblick/log':
-        specifier: workspace:*
-        version: link:../packages/log
-      '@lichtblick/mcap-core':
-        specifier: workspace:*
-        version: link:../packages/mcap-core
-      '@lichtblick/mcap-support':
-        specifier: workspace:*
-        version: link:../packages/mcap-support
-      '@lichtblick/suite':
-        specifier: workspace:*
-        version: link:../packages/suite
       '@rspack/core':
         specifier: 2.3.3
         version: 2.3.3(@swc/helpers@0.5.24)
@@ -215,13 +215,13 @@ importers:
         specifier: 0.3.11
         version: 0.3.11
     devDependencies:
-      '@lichtblick/suite':
+      '@digitalis/suite':
         specifier: workspace:*
         version: link:../suite
 
   packages/hooks:
     dependencies:
-      '@lichtblick/log':
+      '@digitalis/log':
         specifier: workspace:*
         version: link:../log
       lodash-es:
@@ -258,6 +258,9 @@ importers:
 
   packages/mcap-support:
     dependencies:
+      '@digitalis/mcap-core':
+        specifier: workspace:*
+        version: link:../mcap-core
       '@foxglove/message-definition':
         specifier: 0.5.0
         version: 0.5.0
@@ -291,9 +294,6 @@ importers:
       '@foxglove/wasm-zstd':
         specifier: 1.0.1
         version: 1.0.1
-      '@lichtblick/mcap-core':
-        specifier: workspace:*
-        version: link:../mcap-core
       cbor-x:
         specifier: 1.6.9
         version: 1.6.9
@@ -357,6 +357,30 @@ importers:
       '@atlaskit/pragmatic-drag-and-drop':
         specifier: 4.0.0
         version: 4.0.0
+      '@digitalis/den':
+        specifier: workspace:*
+        version: link:../den
+      '@digitalis/hooks':
+        specifier: workspace:*
+        version: link:../hooks
+      '@digitalis/log':
+        specifier: workspace:*
+        version: link:../log
+      '@digitalis/mcap-core':
+        specifier: workspace:*
+        version: link:../mcap-core
+      '@digitalis/mcap-support':
+        specifier: workspace:*
+        version: link:../mcap-support
+      '@digitalis/message-path':
+        specifier: workspace:*
+        version: link:../message-path
+      '@digitalis/suite':
+        specifier: workspace:*
+        version: link:../suite
+      '@digitalis/theme':
+        specifier: workspace:*
+        version: link:../theme
       '@emotion/cache':
         specifier: 11.14.0
         version: 11.14.0
@@ -432,36 +456,12 @@ importers:
       '@foxglove/xmlrpc':
         specifier: 1.4.0
         version: 1.4.0
-      '@lichtblick/den':
-        specifier: workspace:*
-        version: link:../den
-      '@lichtblick/hooks':
-        specifier: workspace:*
-        version: link:../hooks
-      '@lichtblick/log':
-        specifier: workspace:*
-        version: link:../log
-      '@lichtblick/mcap-core':
-        specifier: workspace:*
-        version: link:../mcap-core
-      '@lichtblick/mcap-support':
-        specifier: workspace:*
-        version: link:../mcap-support
-      '@lichtblick/message-path':
-        specifier: workspace:*
-        version: link:../message-path
-      '@lichtblick/suite':
-        specifier: workspace:*
-        version: link:../suite
       '@lichtblick/suite-upstream':
         specifier: npm:@lichtblick/suite@1.31.0
         version: '@lichtblick/suite@1.31.0'
       '@lichtblick/test-builders':
         specifier: 1.0.1
         version: 1.0.1(lodash-es@4.18.1)
-      '@lichtblick/theme':
-        specifier: workspace:*
-        version: link:../theme
       '@maplibre/maplibre-gl-style-spec':
         specifier: 26.9.0
         version: 26.9.0
@@ -687,24 +687,24 @@ importers:
 
   packages/suite-desktop:
     devDependencies:
+      '@digitalis/den':
+        specifier: workspace:*
+        version: link:../den
+      '@digitalis/log':
+        specifier: workspace:*
+        version: link:../log
+      '@digitalis/suite-base':
+        specifier: workspace:*
+        version: link:../suite-base
+      '@digitalis/theme':
+        specifier: workspace:*
+        version: link:../theme
       '@foxglove/electron-socket':
         specifier: 2.1.1
         version: 2.1.1(electron@45.4.1)
-      '@lichtblick/den':
-        specifier: workspace:*
-        version: link:../den
-      '@lichtblick/log':
-        specifier: workspace:*
-        version: link:../log
-      '@lichtblick/suite-base':
-        specifier: workspace:*
-        version: link:../suite-base
       '@lichtblick/test-builders':
         specifier: 1.0.1
         version: 1.0.1(lodash-es@4.18.1)
-      '@lichtblick/theme':
-        specifier: workspace:*
-        version: link:../theme
       '@rspack/core':
         specifier: 2.3.3
         version: 2.3.3(@swc/helpers@0.5.24)
@@ -747,7 +747,7 @@ importers:
       '@ai-ecoverse/wasm-tailscale':
         specifier: 1.104.1-13
         version: 1.104.1-13
-      '@lichtblick/suite-base':
+      '@digitalis/suite-base':
         specifier: workspace:*
         version: link:../suite-base
       '@mui/icons-material':
@@ -757,15 +757,15 @@ importers:
         specifier: 8.0.4
         version: 8.0.4
     devDependencies:
-      '@lichtblick/log':
+      '@digitalis/log':
         specifier: workspace:*
         version: link:../log
+      '@digitalis/theme':
+        specifier: workspace:*
+        version: link:../theme
       '@lichtblick/test-builders':
         specifier: 1.0.1
         version: 1.0.1(lodash-es@4.18.1)
-      '@lichtblick/theme':
-        specifier: workspace:*
-        version: link:../theme
       '@mui/material':
         specifier: 9.5.0
         version: 9.5.0(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.1))(@types/react@19.3.0)(react@19.3.1))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

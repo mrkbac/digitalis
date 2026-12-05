@@ -7,9 +7,9 @@
 
 import type { Feature, FeatureCollection, GeoJSON } from "geojson";
 
-import { MessageEvent } from "@lichtblick/suite";
-import { FoxgloveMessages } from "@lichtblick/suite-base/types/FoxgloveMessages";
-import { addFoxgloveSchema } from "@lichtblick/suite-base/util/foxgloveSchemas";
+import { MessageEvent } from "@digitalis/suite";
+import { FoxgloveMessages } from "@digitalis/suite-base/types/FoxgloveMessages";
+import { addFoxgloveSchema } from "@digitalis/suite-base/util/foxgloveSchemas";
 
 import { MapPanelMessage, NavSatFixMsg, NavSatFixStatus } from "./types";
 

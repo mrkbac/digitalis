@@ -2,9 +2,9 @@
 
 import { compare, type Time } from "@foxglove/rostime";
 
-import { type McapIndexedReader } from "@lichtblick/mcap-core";
-import { parseChannel } from "@lichtblick/mcap-support";
-import { addFoxgloveSchema } from "@lichtblick/suite-base/util/foxgloveSchemas";
+import { type McapIndexedReader } from "@digitalis/mcap-core";
+import { parseChannel } from "@digitalis/mcap-support";
+import { addFoxgloveSchema } from "@digitalis/suite-base/util/foxgloveSchemas";
 
 import { CatalogSummary } from "./types";
 

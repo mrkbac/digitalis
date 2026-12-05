@@ -8,11 +8,11 @@
 import { add as addTime, compare, clampTime, fromNanoSec, toNanoSec } from "@foxglove/rostime";
 import EventEmitter from "eventemitter3";
 
-import { Condvar } from "@lichtblick/den/async";
-import { VecQueue } from "@lichtblick/den/collection";
-import Log from "@lichtblick/log";
-import { Time, MessageEvent } from "@lichtblick/suite";
-import { Range } from "@lichtblick/suite-base/util/ranges";
+import { Condvar } from "@digitalis/den/async";
+import { VecQueue } from "@digitalis/den/collection";
+import Log from "@digitalis/log";
+import { Time, MessageEvent } from "@digitalis/suite";
+import { Range } from "@digitalis/suite-base/util/ranges";
 
 import { CACHE_ITEM_OVERHEAD_BYTES, CachingIterableSource } from "./CachingIterableSource";
 import {

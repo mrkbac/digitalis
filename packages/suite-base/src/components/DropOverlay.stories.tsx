@@ -7,7 +7,7 @@
 
 import { StoryObj } from "storybook-react-rsbuild";
 
-import DropOverlay from "@lichtblick/suite-base/components/DropOverlay";
+import DropOverlay from "@digitalis/suite-base/components/DropOverlay";
 
 export default {
   title: "components/DropOverlay",

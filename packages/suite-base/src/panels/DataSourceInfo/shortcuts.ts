@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { KeyboardShortcut } from "@lichtblick/suite-base/util/keyboardShortcuts";
+import { KeyboardShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 
 /** Display only: handled by the topic table and ActivityChart. */
 export const SOURCE_INFO_SHORTCUTS = [

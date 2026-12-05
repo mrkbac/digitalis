@@ -7,13 +7,13 @@
 
 import EventEmitter from "eventemitter3";
 
-import { LayoutID } from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
+import { LayoutID } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
 import {
   Layout,
   LayoutPermission,
   layoutIsShared,
-} from "@lichtblick/suite-base/services/ILayoutStorage";
+} from "@digitalis/suite-base/services/ILayoutStorage";
 
 export type LayoutManagerChangeEvent =
   | { type: "delete"; updatedLayout?: undefined; layoutId: LayoutID }

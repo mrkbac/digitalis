@@ -12,7 +12,7 @@ import * as React from "react";
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo } from "react";
 import { TssCacheProvider } from "tss-react";
 
-import { createMuiTheme } from "@lichtblick/theme";
+import { createMuiTheme } from "@digitalis/theme";
 
 /** Carries document ownership across built-in panels with separate React roots. */
 export const ThemeDocumentContext = createContext<Document | undefined>(undefined);

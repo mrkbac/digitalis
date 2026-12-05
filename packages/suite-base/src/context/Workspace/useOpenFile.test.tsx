@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { renderHook } from "@testing-library/react";
 import { enqueueSnackbar } from "notistack";
 import type { Mock } from "vitest";
@@ -9,18 +10,17 @@ import type { Mock } from "vitest";
 import {
   IDataSourceFactory,
   usePlayerSelection,
-} from "@lichtblick/suite-base/context/PlayerSelectionContext";
-import { FILE_ACCEPT_TYPE } from "@lichtblick/suite-base/context/Workspace/constants";
-import showOpenFilePicker from "@lichtblick/suite-base/util/showOpenFilePicker";
-import { BasicBuilder } from "@lichtblick/test-builders";
+} from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { FILE_ACCEPT_TYPE } from "@digitalis/suite-base/context/Workspace/constants";
+import showOpenFilePicker from "@digitalis/suite-base/util/showOpenFilePicker";
 
 import { useOpenFile } from "./useOpenFile";
 
-vi.mock("@lichtblick/suite-base/context/PlayerSelectionContext", () => ({
+vi.mock("@digitalis/suite-base/context/PlayerSelectionContext", () => ({
   usePlayerSelection: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/util/showOpenFilePicker", () => ({ default: vi.fn() }));
+vi.mock("@digitalis/suite-base/util/showOpenFilePicker", () => ({ default: vi.fn() }));
 
 vi.mock("notistack", () => ({
   enqueueSnackbar: vi.fn(),

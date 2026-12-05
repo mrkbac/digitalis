@@ -8,7 +8,7 @@
 import {
   IAppConfiguration,
   AppConfigurationValue,
-} from "@lichtblick/suite-base/context/AppConfigurationContext";
+} from "@digitalis/suite-base/context/AppConfigurationContext";
 
 export function makeMockAppConfiguration(
   entries?: [string, AppConfigurationValue][],

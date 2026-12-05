@@ -9,8 +9,8 @@
 
 import "@testing-library/jest-dom/vitest";
 
-import { RAW_MESSAGES_VIRTUAL_DEFAULT_CONFIG } from "@lichtblick/suite-base/panels/RawMessagesVirtual/constants";
-import RawMessagesVirtualPanelExport from "@lichtblick/suite-base/panels/RawMessagesVirtual/index";
+import { RAW_MESSAGES_VIRTUAL_DEFAULT_CONFIG } from "@digitalis/suite-base/panels/RawMessagesVirtual/constants";
+import RawMessagesVirtualPanelExport from "@digitalis/suite-base/panels/RawMessagesVirtual/index";
 
 describe("RawMessagesVirtual Panel Export", () => {
   describe("when verifying panel registration", () => {

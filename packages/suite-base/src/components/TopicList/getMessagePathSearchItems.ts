@@ -7,9 +7,9 @@
 
 import { MessageDefinition } from "@foxglove/message-definition";
 
-import { quoteFieldNameIfNeeded, quoteTopicNameIfNeeded } from "@lichtblick/message-path";
-import { Immutable } from "@lichtblick/suite";
-import { Topic } from "@lichtblick/suite-base/players/types";
+import { quoteFieldNameIfNeeded, quoteTopicNameIfNeeded } from "@digitalis/message-path";
+import { Immutable } from "@digitalis/suite";
+import { Topic } from "@digitalis/suite-base/players/types";
 
 /**
  * Represents a message path inside a specific schema

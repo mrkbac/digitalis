@@ -3,43 +3,43 @@
 import { add, fromSec, subtract, toSec } from "@foxglove/rostime";
 import i18next from "i18next";
 
-import { parseMessagePath } from "@lichtblick/message-path";
-import { Immutable, SettingsTree, SettingsTreeAction, SettingsTreeNodes } from "@lichtblick/suite";
-import { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline";
-import { docSections } from "@lichtblick/suite-base/components/PanelDocs/PanelDocs";
-import { DraggedMessagePath } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
+import { parseMessagePath } from "@digitalis/message-path";
+import { Immutable, SettingsTree, SettingsTreeAction, SettingsTreeNodes } from "@digitalis/suite";
+import { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline";
+import { docSections } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
+import { DraggedMessagePath } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import {
   getDefaultPanelType,
   getOpenInPanels,
   loadOpenInSchemas,
-} from "@lichtblick/suite-base/components/TopicList/useOpenMessagePathsInPanel";
-import { trustApprovedScriptEdit } from "@lichtblick/suite-base/components/useTrustedUserScripts";
-import { CurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
-import { PanelCatalog, PanelInfo } from "@lichtblick/suite-base/context/PanelCatalogContext";
-import { Diagnostic } from "@lichtblick/suite-base/players/UserScriptPlayer/types";
-import { ILayoutManager } from "@lichtblick/suite-base/services/ILayoutManager";
+} from "@digitalis/suite-base/components/TopicList/useOpenMessagePathsInPanel";
+import { trustApprovedScriptEdit } from "@digitalis/suite-base/components/useTrustedUserScripts";
+import { CurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
+import { PanelCatalog, PanelInfo } from "@digitalis/suite-base/context/PanelCatalogContext";
+import { Diagnostic } from "@digitalis/suite-base/players/UserScriptPlayer/types";
+import { ILayoutManager } from "@digitalis/suite-base/services/ILayoutManager";
 import {
   clearPanelDrop,
   dropOnFirstAcceptingPanel,
   queuePanelDrop,
-} from "@lichtblick/suite-base/services/messagePathDragging/panelDropRegistry";
-import { LayoutDropPosition, LayoutNode } from "@lichtblick/suite-base/types/layouts";
-import { PanelConfig } from "@lichtblick/suite-base/types/panels";
-import { DEFAULT_STUDIO_SCRIPT_PREFIX } from "@lichtblick/suite-base/util/constants";
+} from "@digitalis/suite-base/services/messagePathDragging/panelDropRegistry";
+import { LayoutDropPosition, LayoutNode } from "@digitalis/suite-base/types/layouts";
+import { PanelConfig } from "@digitalis/suite-base/types/panels";
+import { DEFAULT_STUDIO_SCRIPT_PREFIX } from "@digitalis/suite-base/util/constants";
 import {
   getPanelIdForType,
   getPanelTypeFromId,
   PANEL_TITLE_CONFIG_KEY,
-} from "@lichtblick/suite-base/util/layout";
-import { getPanelIds } from "@lichtblick/suite-base/util/layoutTree";
-import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
+} from "@digitalis/suite-base/util/layout";
+import { getPanelIds } from "@digitalis/suite-base/util/layoutTree";
+import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 import {
   findLayoutTree,
   getAllPanelIds,
   getTabs,
   isContainerPanel,
-} from "@lichtblick/suite-base/util/tabLayout";
+} from "@digitalis/suite-base/util/tabLayout";
 
 import { useClipPanels } from "./ClipPanels";
 import { capturePanel, recordClip as recordClipVideo } from "./capturePanel";

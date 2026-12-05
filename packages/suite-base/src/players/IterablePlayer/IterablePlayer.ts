@@ -18,16 +18,16 @@ import {
 } from "@foxglove/rostime";
 import * as _ from "lodash-es";
 
-import { debouncePromise } from "@lichtblick/den/async";
-import { filterMap } from "@lichtblick/den/collection";
-import Log from "@lichtblick/log";
-import { Immutable, Metadata, ParameterValue } from "@lichtblick/suite";
-import { DeserializingIterableSource } from "@lichtblick/suite-base/players/IterablePlayer/DeserializingIterableSource";
-import { freezeMetadata } from "@lichtblick/suite-base/players/IterablePlayer/freezeMetadata";
-import PlayerAlertManager from "@lichtblick/suite-base/players/PlayerAlertManager";
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
-import { applySamplingGuardToSubscriptions } from "@lichtblick/suite-base/players/samplingGuard";
-import { sameTopicSelection } from "@lichtblick/suite-base/players/subscriptionEquality";
+import { debouncePromise } from "@digitalis/den/async";
+import { filterMap } from "@digitalis/den/collection";
+import Log from "@digitalis/log";
+import { Immutable, Metadata, ParameterValue } from "@digitalis/suite";
+import { DeserializingIterableSource } from "@digitalis/suite-base/players/IterablePlayer/DeserializingIterableSource";
+import { freezeMetadata } from "@digitalis/suite-base/players/IterablePlayer/freezeMetadata";
+import PlayerAlertManager from "@digitalis/suite-base/players/PlayerAlertManager";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import { applySamplingGuardToSubscriptions } from "@digitalis/suite-base/players/samplingGuard";
+import { sameTopicSelection } from "@digitalis/suite-base/players/subscriptionEquality";
 import {
   BatchIteratorOptions,
   Player,
@@ -43,13 +43,13 @@ import {
   Topic,
   TopicSelection,
   TopicStats,
-} from "@lichtblick/suite-base/players/types";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
-import { preloadCloudini } from "@lichtblick/suite-base/util/cloudini";
-import delay from "@lichtblick/suite-base/util/delay";
-import { preloadDraco } from "@lichtblick/suite-base/util/draco";
-import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
-import { toError } from "@lichtblick/suite-base/util/toError";
+} from "@digitalis/suite-base/players/types";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
+import { preloadCloudini } from "@digitalis/suite-base/util/cloudini";
+import delay from "@digitalis/suite-base/util/delay";
+import { preloadDraco } from "@digitalis/suite-base/util/draco";
+import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 import { BlockLoader } from "./BlockLoader";
 import { BufferedIterableSource } from "./BufferedIterableSource";

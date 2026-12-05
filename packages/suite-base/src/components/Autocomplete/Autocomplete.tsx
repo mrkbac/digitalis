@@ -19,16 +19,16 @@ import { Fzf, FzfResultItem } from "fzf";
 import * as React from "react";
 import { SyntheticEvent, useCallback, useImperativeHandle, useMemo, useRef, useState } from "react";
 
-import { useStyles } from "@lichtblick/suite-base/components/Autocomplete/Autocomplete.style";
+import { useStyles } from "@digitalis/suite-base/components/Autocomplete/Autocomplete.style";
 import {
   EMPTY_SET,
   FAST_FIND_ITEM_CUTOFF,
   MAX_FZF_MATCHES,
-} from "@lichtblick/suite-base/components/Autocomplete/constants";
+} from "@digitalis/suite-base/components/Autocomplete/constants";
 import {
   AutocompleteProps,
   IAutocomplete,
-} from "@lichtblick/suite-base/components/Autocomplete/types";
+} from "@digitalis/suite-base/components/Autocomplete/types";
 
 import { ListboxAdapterChild, VirtualListboxAdapter } from "./VirtualListboxAdapter";
 

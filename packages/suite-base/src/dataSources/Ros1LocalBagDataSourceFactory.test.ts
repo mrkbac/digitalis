@@ -1,15 +1,16 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { DataSourceFactoryInitializeArgs } from "@lichtblick/suite-base/context/PlayerSelectionContext";
-import { IterablePlayer } from "@lichtblick/suite-base/players/IterablePlayer";
-import { WorkerSerializedIterableSource } from "@lichtblick/suite-base/players/IterablePlayer/WorkerIterableSource";
 import { BasicBuilder } from "@lichtblick/test-builders";
+
+import { DataSourceFactoryInitializeArgs } from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { IterablePlayer } from "@digitalis/suite-base/players/IterablePlayer";
+import { WorkerSerializedIterableSource } from "@digitalis/suite-base/players/IterablePlayer/WorkerIterableSource";
 
 import Ros1LocalBagDataSourceFactory from "./Ros1LocalBagDataSourceFactory";
 
-vi.mock("@lichtblick/suite-base/players/IterablePlayer/WorkerIterableSource");
-vi.mock("@lichtblick/suite-base/players/IterablePlayer");
+vi.mock("@digitalis/suite-base/players/IterablePlayer/WorkerIterableSource");
+vi.mock("@digitalis/suite-base/players/IterablePlayer");
 
 describe("Ros1LocalBagDataSourceFactory", () => {
   let factory: Ros1LocalBagDataSourceFactory;

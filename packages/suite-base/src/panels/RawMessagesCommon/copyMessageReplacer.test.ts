@@ -5,7 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { copyMessageReplacer } from "@lichtblick/suite-base/panels/RawMessagesCommon/copyMessageReplacer";
+import { copyMessageReplacer } from "@digitalis/suite-base/panels/RawMessagesCommon/copyMessageReplacer";
 
 describe("copyMessageReplacer", () => {
   it.each([

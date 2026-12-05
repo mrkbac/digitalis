@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { isTypedArray } from "@lichtblick/suite-base/types/isTypedArray";
+import { isTypedArray } from "@digitalis/suite-base/types/isTypedArray";
 
 function flatten(item: unknown): unknown[] {
   if (Array.isArray(item)) {

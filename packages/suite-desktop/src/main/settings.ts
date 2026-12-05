@@ -9,7 +9,7 @@ import { app } from "electron";
 import fs from "fs";
 import path from "path";
 
-import { AppSetting } from "@lichtblick/suite-base/src/AppSetting";
+import { AppSetting } from "@digitalis/suite-base/src/AppSetting";
 
 import {
   DATASTORES_DIR_NAME,

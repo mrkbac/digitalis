@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { LayoutData, LayoutID } from "@lichtblick/suite-base/context/CurrentLayoutContext";
+import { BasicBuilder, defaults } from "@lichtblick/test-builders";
+
+import { LayoutData, LayoutID } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import {
   ISO8601Timestamp,
   Layout,
@@ -9,16 +11,15 @@ import {
   LayoutPermission,
   LayoutSyncInfo,
   LayoutSyncStatus,
-} from "@lichtblick/suite-base/services/ILayoutStorage";
-import { RemoteLayout } from "@lichtblick/suite-base/services/IRemoteLayoutStorage";
-import GlobalVariableBuilder from "@lichtblick/suite-base/testing/builders/GlobalVariableBuilder";
+} from "@digitalis/suite-base/services/ILayoutStorage";
+import { RemoteLayout } from "@digitalis/suite-base/services/IRemoteLayoutStorage";
+import GlobalVariableBuilder from "@digitalis/suite-base/testing/builders/GlobalVariableBuilder";
 import {
   PanelConfig,
   PlaybackConfig,
   UserScript,
   UserScripts,
-} from "@lichtblick/suite-base/types/panels";
-import { BasicBuilder, defaults } from "@lichtblick/test-builders";
+} from "@digitalis/suite-base/types/panels";
 
 export default class LayoutBuilder {
   public static readonly permission: LayoutPermission = BasicBuilder.sample([

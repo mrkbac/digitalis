@@ -16,7 +16,7 @@ import {
   AlertsContextStore,
   SessionAlert,
   getAlertKey,
-} from "@lichtblick/suite-base/context/AlertsContext";
+} from "@digitalis/suite-base/context/AlertsContext";
 
 function createAlertsStore(): StoreApi<AlertsContextStore> {
   return createWithEqualityFn<AlertsContextStore>((set, get) => {

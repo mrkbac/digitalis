@@ -14,9 +14,9 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { unwrap } from "@lichtblick/den/monads";
-import { OperatorType, parseMessagePath } from "@lichtblick/message-path";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
+import { unwrap } from "@digitalis/den/monads";
+import { OperatorType, parseMessagePath } from "@digitalis/message-path";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 
 import {
   traverseStructure,

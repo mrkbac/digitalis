@@ -3,9 +3,9 @@
 
 import { ReactNode, useCallback, useMemo, useState } from "react";
 
-import { MessagePathStructureItem } from "@lichtblick/message-path";
-import { MessagePathDataItem } from "@lichtblick/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
-import { enumValuesByDatatypeAndField } from "@lichtblick/suite-base/util/enums";
+import { MessagePathStructureItem } from "@digitalis/message-path";
+import { MessagePathDataItem } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
+import { enumValuesByDatatypeAndField } from "@digitalis/suite-base/util/enums";
 
 import ObjectSummary from "./ObjectSummary";
 import Value from "./Value";

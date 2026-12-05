@@ -9,8 +9,8 @@
 
 import * as Comlink from "@foxglove/comlink";
 
-import type { TransformerWorkerApi } from "@lichtblick/suite-base/players/UserScriptPlayer/transformerWorker";
-import { abortable } from "@lichtblick/suite-base/util/abortable";
+import type { TransformerWorkerApi } from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker";
+import { abortable } from "@digitalis/suite-base/util/abortable";
 
 /** In the worker: the model's code defines process(value, path, t) and, optionally, finish(). */
 const WORKER = `
@@ -55,7 +55,7 @@ let transpiler: Promise<Comlink.Remote<TransformerWorkerApi>> | undefined;
 export async function transpileAnalysis(code: string, signal: AbortSignal): Promise<string> {
   // Before any work starts, the worker's first load included.
   signal.throwIfAborted();
-  transpiler ??= import("@lichtblick/suite-base/players/UserScriptPlayer").then(
+  transpiler ??= import("@digitalis/suite-base/players/UserScriptPlayer").then(
     ({ default: UserScriptPlayer }) => {
       const { port } = UserScriptPlayer.CreateTransformWorker();
       port.start();

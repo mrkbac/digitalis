@@ -7,12 +7,12 @@
 
 import * as _ from "lodash-es";
 
-import { filterMap } from "@lichtblick/den/collection";
-import { MessagePath } from "@lichtblick/message-path";
-import { Immutable } from "@lichtblick/suite";
-import { simpleGetMessagePathDataItems } from "@lichtblick/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
-import type { Bounds1D } from "@lichtblick/suite-base/components/TimeBasedChart/types";
-import { PlayerState } from "@lichtblick/suite-base/players/types";
+import { filterMap } from "@digitalis/den/collection";
+import { MessagePath } from "@digitalis/message-path";
+import { Immutable } from "@digitalis/suite";
+import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
+import type { Bounds1D } from "@digitalis/suite-base/components/TimeBasedChart/types";
+import { PlayerState } from "@digitalis/suite-base/players/types";
 
 import {
   CsvDataset,

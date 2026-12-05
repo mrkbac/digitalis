@@ -8,7 +8,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { useLayoutEffect, useRef } from "react";
 
-import MockCurrentLayoutProvider from "@lichtblick/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
+import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
 
 import { LayoutState, useCurrentLayoutActions, useCurrentLayoutSelector } from "./index";
 

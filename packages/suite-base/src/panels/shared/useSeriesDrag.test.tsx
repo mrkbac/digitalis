@@ -4,13 +4,13 @@
 
 import { renderHook } from "@testing-library/react";
 
-import MockMessagePipelineProvider from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
-import MockPanelContextProvider from "@lichtblick/suite-base/components/MockPanelContextProvider";
-import { useMessagePathDrag } from "@lichtblick/suite-base/services/messagePathDragging";
+import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
+import MockPanelContextProvider from "@digitalis/suite-base/components/MockPanelContextProvider";
+import { useMessagePathDrag } from "@digitalis/suite-base/services/messagePathDragging";
 
 import { useSeriesDrag } from "./useSeriesDrag";
 
-vi.mock("@lichtblick/suite-base/services/messagePathDragging", () => ({
+vi.mock("@digitalis/suite-base/services/messagePathDragging", () => ({
   useMessagePathDrag: vi.fn(() => ({
     dragRef: vi.fn(),
     isDragging: false,

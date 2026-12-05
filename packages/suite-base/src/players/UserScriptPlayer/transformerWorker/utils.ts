@@ -16,8 +16,8 @@
 
 import ts from "typescript/lib/typescript";
 
-import { DIAGNOSTIC_SEVERITY } from "@lichtblick/suite-base/players/UserScriptPlayer/constants";
-import { Diagnostic } from "@lichtblick/suite-base/players/UserScriptPlayer/types";
+import { DIAGNOSTIC_SEVERITY } from "@digitalis/suite-base/players/UserScriptPlayer/constants";
+import { Diagnostic } from "@digitalis/suite-base/players/UserScriptPlayer/types";
 
 const mapCategoryToDiagnosticSeverity = (
   category: ts.DiagnosticCategory,

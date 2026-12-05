@@ -7,8 +7,8 @@
 
 import { PropsWithChildren } from "react";
 
-import { useSessionStorageValue } from "@lichtblick/hooks";
-import { LaunchPreferenceValue } from "@lichtblick/suite-base/types/LaunchPreferenceValue";
+import { useSessionStorageValue } from "@digitalis/hooks";
+import { LaunchPreferenceValue } from "@digitalis/suite-base/types/LaunchPreferenceValue";
 
 import { LaunchPreferenceScreen } from "./LaunchPreferenceScreen";
 import { LaunchingInDesktopScreen } from "./LaunchingInDesktopScreen";

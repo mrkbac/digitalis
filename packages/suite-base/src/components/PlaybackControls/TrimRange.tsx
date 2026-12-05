@@ -12,22 +12,22 @@ import { useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import { useLatest } from "@lichtblick/hooks";
+import { useLatest } from "@digitalis/hooks";
 import {
   shiftRange,
   useTrimStore,
-} from "@lichtblick/suite-base/components/ExportRecordingDialog/trimStore";
+} from "@digitalis/suite-base/components/ExportRecordingDialog/trimStore";
 import {
   useMessagePipeline,
   useMessagePipelineGetter,
-} from "@lichtblick/suite-base/components/MessagePipeline";
+} from "@digitalis/suite-base/components/MessagePipeline";
 import {
   selectCurrentTime,
   selectEndTime,
   selectHasCurrentTime,
   selectStartTime,
-} from "@lichtblick/suite-base/components/MessagePipeline/selectors";
-import Stack from "@lichtblick/suite-base/components/Stack";
+} from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import Stack from "@digitalis/suite-base/components/Stack";
 
 const HANDLE_WIDTH = 8;
 /** Half height of the strip around the track that keeps scrubbing; the band above and below it moves the cut. */

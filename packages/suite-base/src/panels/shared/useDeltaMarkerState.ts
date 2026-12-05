@@ -3,7 +3,7 @@
 
 import { useCallback, useRef, useState } from "react";
 
-import { DeltaMarker } from "@lichtblick/suite-base/panels/shared/types";
+import { DeltaMarker } from "@digitalis/suite-base/panels/shared/types";
 
 export type UseDeltaMarkerStateProps = {
   resetKey?: string;

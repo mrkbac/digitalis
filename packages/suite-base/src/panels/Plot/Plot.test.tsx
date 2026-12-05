@@ -5,22 +5,22 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Mock } from "vitest";
 
-import useGlobalVariables from "@lichtblick/suite-base/hooks/useGlobalVariables";
-import { DEFAULT_PLOT_CONFIG } from "@lichtblick/suite-base/panels/Plot/constants";
-import useGlobalSync from "@lichtblick/suite-base/panels/Plot/hooks/useGlobalSync";
-import usePanning from "@lichtblick/suite-base/panels/Plot/hooks/usePanning";
-import usePlotDataHandling from "@lichtblick/suite-base/panels/Plot/hooks/usePlotDataHandling";
-import usePlotPanelSettings from "@lichtblick/suite-base/panels/Plot/hooks/usePlotPanelSettings";
-import useRenderer from "@lichtblick/suite-base/panels/Plot/hooks/useRenderer";
-import useSubscriptions from "@lichtblick/suite-base/panels/Plot/hooks/useSubscriptions";
-import { PlotProps } from "@lichtblick/suite-base/panels/Plot/types";
-import { PlotConfig } from "@lichtblick/suite-base/panels/Plot/utils/config";
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
+import useGlobalVariables from "@digitalis/suite-base/hooks/useGlobalVariables";
+import { DEFAULT_PLOT_CONFIG } from "@digitalis/suite-base/panels/Plot/constants";
+import useGlobalSync from "@digitalis/suite-base/panels/Plot/hooks/useGlobalSync";
+import usePanning from "@digitalis/suite-base/panels/Plot/hooks/usePanning";
+import usePlotDataHandling from "@digitalis/suite-base/panels/Plot/hooks/usePlotDataHandling";
+import usePlotPanelSettings from "@digitalis/suite-base/panels/Plot/hooks/usePlotPanelSettings";
+import useRenderer from "@digitalis/suite-base/panels/Plot/hooks/useRenderer";
+import useSubscriptions from "@digitalis/suite-base/panels/Plot/hooks/useSubscriptions";
+import { PlotProps } from "@digitalis/suite-base/panels/Plot/types";
+import { PlotConfig } from "@digitalis/suite-base/panels/Plot/utils/config";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import Plot from "./Plot";
 
 const mockSetMessagePathDropConfig = vi.fn();
-vi.mock("@lichtblick/suite-base/components/PanelContext", () => ({
+vi.mock("@digitalis/suite-base/components/PanelContext", () => ({
   usePanelContext: () => ({
     setMessagePathDropConfig: mockSetMessagePathDropConfig,
   }),
@@ -29,26 +29,26 @@ vi.mock("@lichtblick/suite-base/components/PanelContext", () => ({
 const mockGetMessagePipelineState = vi.fn();
 const mockSubscribeMessagePipeline = vi.fn();
 const mockSubscribeMessageRange = vi.fn();
-vi.mock("@lichtblick/suite-base/components/PanelExtensionAdapter", () => ({
+vi.mock("@digitalis/suite-base/components/PanelExtensionAdapter", () => ({
   useSubscribeMessageRange: () => mockSubscribeMessageRange,
 }));
 
-vi.mock("@lichtblick/suite-base/components/MessagePipeline", () => ({
+vi.mock("@digitalis/suite-base/components/MessagePipeline", () => ({
   useMessagePipelineGetter: () => mockGetMessagePipelineState,
   useMessagePipelineSubscribe: () => mockSubscribeMessagePipeline,
 }));
 
-vi.mock("@lichtblick/suite-base/PanelAPI", () => ({
+vi.mock("@digitalis/suite-base/PanelAPI", () => ({
   useDataSourceInfo: () => ({ topics: [], datatypes: new Map() }),
   usePublishPanelTimeRange: () => mockPublishPanelTimeRange,
 }));
 
-vi.mock("@lichtblick/suite-base/components/PanelContextMenu", () => ({
+vi.mock("@digitalis/suite-base/components/PanelContextMenu", () => ({
   PanelContextMenu: vi.fn(function () {
     return <div data-testid="panel-context-menu" />;
   }),
 }));
-vi.mock("@lichtblick/suite-base/components/PanelToolbar", () => ({
+vi.mock("@digitalis/suite-base/components/PanelToolbar", () => ({
   __esModule: true,
   default: ({ additionalIcons }: { additionalIcons?: React.ReactNode }) => (
     <div data-testid="panel-toolbar">{additionalIcons}</div>
@@ -56,7 +56,7 @@ vi.mock("@lichtblick/suite-base/components/PanelToolbar", () => ({
 }));
 
 let mockLatestLegendProps: any;
-vi.mock("@lichtblick/suite-base/panels/Plot/PlotLegend", async (importOriginal) => ({
+vi.mock("@digitalis/suite-base/panels/Plot/PlotLegend", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   PlotLegend: vi.fn(function (props) {
     mockLatestLegendProps = props;
@@ -64,25 +64,25 @@ vi.mock("@lichtblick/suite-base/panels/Plot/PlotLegend", async (importOriginal) 
   }),
 }));
 
-vi.mock("@lichtblick/suite-base/panels/Plot/VerticalBars", () => ({
+vi.mock("@digitalis/suite-base/panels/Plot/VerticalBars", () => ({
   VerticalBars: vi.fn(function () {
     return <div data-testid="vertical-bars" />;
   }),
 }));
 
-vi.mock("@lichtblick/suite-base/panels/Plot/DeltaMarkerBars", () => ({
+vi.mock("@digitalis/suite-base/panels/Plot/DeltaMarkerBars", () => ({
   DeltaMarkerBars: vi.fn(function () {
     return <div data-testid="delta-marker-bars" />;
   }),
 }));
 
-vi.mock("@lichtblick/suite-base/hooks/useGlobalVariables");
-vi.mock("@lichtblick/suite-base/panels/Plot/hooks/usePlotDataHandling");
-vi.mock("@lichtblick/suite-base/panels/Plot/hooks/useRenderer");
-vi.mock("@lichtblick/suite-base/panels/Plot/hooks/useGlobalSync");
-vi.mock("@lichtblick/suite-base/panels/Plot/hooks/usePanning");
-vi.mock("@lichtblick/suite-base/panels/Plot/hooks/useSubscriptions");
-vi.mock("@lichtblick/suite-base/panels/Plot/hooks/usePlotPanelSettings");
+vi.mock("@digitalis/suite-base/hooks/useGlobalVariables");
+vi.mock("@digitalis/suite-base/panels/Plot/hooks/usePlotDataHandling");
+vi.mock("@digitalis/suite-base/panels/Plot/hooks/useRenderer");
+vi.mock("@digitalis/suite-base/panels/Plot/hooks/useGlobalSync");
+vi.mock("@digitalis/suite-base/panels/Plot/hooks/usePanning");
+vi.mock("@digitalis/suite-base/panels/Plot/hooks/useSubscriptions");
+vi.mock("@digitalis/suite-base/panels/Plot/hooks/usePlotPanelSettings");
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
     t: (key: string) => key,

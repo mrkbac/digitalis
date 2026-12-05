@@ -12,11 +12,11 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import Logger from "@lichtblick/log";
-import { useLayoutManager } from "@lichtblick/suite-base/context/LayoutManagerContext";
-import { ILayoutManager } from "@lichtblick/suite-base/services/ILayoutManager";
-import { Layout, layoutIsShared } from "@lichtblick/suite-base/services/ILayoutStorage";
-import { UserScripts } from "@lichtblick/suite-base/types/panels";
+import Logger from "@digitalis/log";
+import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
+import { ILayoutManager } from "@digitalis/suite-base/services/ILayoutManager";
+import { Layout, layoutIsShared } from "@digitalis/suite-base/services/ILayoutStorage";
+import { UserScripts } from "@digitalis/suite-base/types/panels";
 
 const log = Logger.getLogger(__filename);
 

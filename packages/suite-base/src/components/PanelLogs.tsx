@@ -10,9 +10,9 @@ import { useSnackbar } from "notistack";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useStylesPanelLogs } from "@lichtblick/suite-base/components/PanelLogs.style";
-import { PanelLog, PanelLogLevel, PanelLogsProps } from "@lichtblick/suite-base/components/types";
-import { MAX_HEIGHT, MIN_HEIGHT } from "@lichtblick/suite-base/constants/panelLogs";
+import { useStylesPanelLogs } from "@digitalis/suite-base/components/PanelLogs.style";
+import { PanelLog, PanelLogLevel, PanelLogsProps } from "@digitalis/suite-base/components/types";
+import { MAX_HEIGHT, MIN_HEIGHT } from "@digitalis/suite-base/constants/panelLogs";
 
 /** Most severe first, the order the filter chips are shown in. */
 const LEVELS: readonly PanelLogLevel[] = ["error", "warn", "info", "debug"];

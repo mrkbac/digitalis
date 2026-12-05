@@ -4,11 +4,11 @@
 
 import { render } from "@testing-library/react";
 
-import { FieldEditor } from "@lichtblick/suite-base/components/SettingsTreeEditor/FieldEditor";
-import { EditorSettingsTreeField } from "@lichtblick/suite-base/components/SettingsTreeEditor/types";
+import { FieldEditor } from "@digitalis/suite-base/components/SettingsTreeEditor/FieldEditor";
+import { EditorSettingsTreeField } from "@digitalis/suite-base/components/SettingsTreeEditor/types";
 
 const messagePathInput = vi.hoisted(() => vi.fn((_props: Record<string, unknown>) => null));
-vi.mock("@lichtblick/suite-base/components/MessagePathSyntax/MessagePathInput", () => ({
+vi.mock("@digitalis/suite-base/components/MessagePathSyntax/MessagePathInput", () => ({
   default: messagePathInput,
 }));
 

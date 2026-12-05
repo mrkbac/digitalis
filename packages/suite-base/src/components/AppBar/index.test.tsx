@@ -10,27 +10,27 @@ import { MenuItem } from "@mui/material";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import MockMessagePipelineProvider from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
-import MultiProvider from "@lichtblick/suite-base/components/MultiProvider";
-import StudioToastProvider from "@lichtblick/suite-base/components/StudioToastProvider";
-import AppConfigurationContext from "@lichtblick/suite-base/context/AppConfigurationContext";
-import LayoutManagerContext from "@lichtblick/suite-base/context/LayoutManagerContext";
+import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
+import MultiProvider from "@digitalis/suite-base/components/MultiProvider";
+import StudioToastProvider from "@digitalis/suite-base/components/StudioToastProvider";
+import AppConfigurationContext from "@digitalis/suite-base/context/AppConfigurationContext";
+import LayoutManagerContext from "@digitalis/suite-base/context/LayoutManagerContext";
 import {
   OrganizationProvider,
   type OrganizationState,
-} from "@lichtblick/suite-base/context/OrganizationContext";
+} from "@digitalis/suite-base/context/OrganizationContext";
 import PlayerSelectionContext, {
   type IDataSourceFactory,
   usePlayerSelection,
-} from "@lichtblick/suite-base/context/PlayerSelectionContext";
-import { initI18n } from "@lichtblick/suite-base/i18n";
-import MockCurrentLayoutProvider from "@lichtblick/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
-import EventsProvider from "@lichtblick/suite-base/providers/EventsProvider";
-import TimelineInteractionStateProvider from "@lichtblick/suite-base/providers/TimelineInteractionStateProvider";
-import WorkspaceContextProvider from "@lichtblick/suite-base/providers/WorkspaceContextProvider";
-import MockLayoutManager from "@lichtblick/suite-base/services/LayoutManager/MockLayoutManager";
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
-import { makeMockAppConfiguration } from "@lichtblick/suite-base/util/makeMockAppConfiguration";
+} from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { initI18n } from "@digitalis/suite-base/i18n";
+import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
+import EventsProvider from "@digitalis/suite-base/providers/EventsProvider";
+import TimelineInteractionStateProvider from "@digitalis/suite-base/providers/TimelineInteractionStateProvider";
+import WorkspaceContextProvider from "@digitalis/suite-base/providers/WorkspaceContextProvider";
+import MockLayoutManager from "@digitalis/suite-base/services/LayoutManager/MockLayoutManager";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import { makeMockAppConfiguration } from "@digitalis/suite-base/util/makeMockAppConfiguration";
 
 import { AppBar } from ".";
 

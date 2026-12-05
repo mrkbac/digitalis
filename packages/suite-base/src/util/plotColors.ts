@@ -17,8 +17,8 @@
 import { colord } from "colord";
 import * as _ from "lodash-es";
 
-import { parseColor, toHex6 } from "@lichtblick/suite-base/util/parseColor";
-import { toolsColorScheme } from "@lichtblick/suite-base/util/toolsColorScheme";
+import { parseColor, toHex6 } from "@digitalis/suite-base/util/parseColor";
+import { toolsColorScheme } from "@digitalis/suite-base/util/toolsColorScheme";
 
 // Inspired by the "light" scheme from https://personal.sron.nl/~pault/#sec:qualitative
 // but using our standard tools colors.

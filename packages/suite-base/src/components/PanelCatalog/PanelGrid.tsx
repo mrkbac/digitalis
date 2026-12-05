@@ -13,7 +13,7 @@ import { Container } from "@mui/material";
 import { useCallback } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import { PanelInfo } from "@lichtblick/suite-base/context/PanelCatalogContext";
+import { PanelInfo } from "@digitalis/suite-base/context/PanelCatalogContext";
 
 import { PanelGridCard } from "./PanelGridCard";
 import { PanelSelection } from "./types";

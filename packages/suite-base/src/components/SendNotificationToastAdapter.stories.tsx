@@ -17,9 +17,9 @@
 import { useEffect } from "react";
 import { StoryObj } from "storybook-react-rsbuild";
 
-import SendNotificationToastAdapter from "@lichtblick/suite-base/components/SendNotificationToastAdapter";
-import StudioToastProvider from "@lichtblick/suite-base/components/StudioToastProvider";
-import sendNotification from "@lichtblick/suite-base/util/sendNotification";
+import SendNotificationToastAdapter from "@digitalis/suite-base/components/SendNotificationToastAdapter";
+import StudioToastProvider from "@digitalis/suite-base/components/StudioToastProvider";
+import sendNotification from "@digitalis/suite-base/util/sendNotification";
 
 const fakeError = () => {
   const err = Error("This error is on purpose - it comes from the story");

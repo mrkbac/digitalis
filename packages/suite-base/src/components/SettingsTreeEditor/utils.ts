@@ -7,7 +7,7 @@
 
 import * as _ from "lodash-es";
 
-import { Immutable } from "@lichtblick/suite";
+import { Immutable } from "@digitalis/suite";
 
 import { EditorSettingsTreeNode, EditorSettingsTreeNodes } from "./types";
 

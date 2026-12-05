@@ -16,7 +16,7 @@
 
 import { ChartDataset } from "chart.js";
 
-import type { ObjectData } from "@lichtblick/suite-base/components/Chart/types";
+import type { ObjectData } from "@digitalis/suite-base/components/Chart/types";
 
 import { Bounds } from "./types";
 

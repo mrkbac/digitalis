@@ -23,42 +23,42 @@ import {
 import { useImperativeHandle, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import Catalog from "@lichtblick/suite-base/components/Catalog/Catalog";
+import Catalog from "@digitalis/suite-base/components/Catalog/Catalog";
 import {
   RecordingThumbnail,
   recordingCaption,
-} from "@lichtblick/suite-base/components/Catalog/RecordingThumbnail";
+} from "@digitalis/suite-base/components/Catalog/RecordingThumbnail";
 import {
   DEFAULT_CATALOG_SORT,
   filterRecordings,
   sortRecordings,
-} from "@lichtblick/suite-base/components/Catalog/search";
-import { CatalogRecording } from "@lichtblick/suite-base/components/Catalog/types";
-import { useCatalogFolder } from "@lichtblick/suite-base/components/Catalog/useCatalogFolder";
-import DontShowThisAgainCheckbox from "@lichtblick/suite-base/components/DataSourceDialog/DontShowThisAgainCheckbox";
+} from "@digitalis/suite-base/components/Catalog/search";
+import { CatalogRecording } from "@digitalis/suite-base/components/Catalog/types";
+import { useCatalogFolder } from "@digitalis/suite-base/components/Catalog/useCatalogFolder";
+import DontShowThisAgainCheckbox from "@digitalis/suite-base/components/DataSourceDialog/DontShowThisAgainCheckbox";
 import {
   OpenUrlInput,
   START_ADDRESS_INPUT_ID,
-} from "@lichtblick/suite-base/components/DataSourceDialog/OpenUrlInput";
+} from "@digitalis/suite-base/components/DataSourceDialog/OpenUrlInput";
 import {
   DEFAULT_CATALOG,
   SavedCatalogs,
   useSavedCatalogs,
-} from "@lichtblick/suite-base/components/DataSourceDialog/SavedCatalogs";
-import { useStyles } from "@lichtblick/suite-base/components/DataSourceDialog/index.style";
-import { LiveRecordingsList } from "@lichtblick/suite-base/components/LiveRecordingsList";
-import { usePanelGuideStore } from "@lichtblick/suite-base/components/PanelDocs/PanelGuide";
-import { RecentSourceLabel } from "@lichtblick/suite-base/components/RecentSourceLabel";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { APP_CONFIG } from "@lichtblick/suite-base/constants/config";
+} from "@digitalis/suite-base/components/DataSourceDialog/SavedCatalogs";
+import { useStyles } from "@digitalis/suite-base/components/DataSourceDialog/index.style";
+import { LiveRecordingsList } from "@digitalis/suite-base/components/LiveRecordingsList";
+import { usePanelGuideStore } from "@digitalis/suite-base/components/PanelDocs/PanelGuide";
+import { RecentSourceLabel } from "@digitalis/suite-base/components/RecentSourceLabel";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
 import {
   RecentSource,
   usePlayerSelection,
-} from "@lichtblick/suite-base/context/PlayerSelectionContext";
-import { useWorkspaceActions } from "@lichtblick/suite-base/context/Workspace/useWorkspaceActions";
-import { useAppTimeFormat } from "@lichtblick/suite-base/hooks/useAppTimeFormat";
-import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
-import { splitRecentTitle } from "@lichtblick/suite-base/util/recentSources";
+} from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
+import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
+import { splitRecentTitle } from "@digitalis/suite-base/util/recentSources";
 
 // Number of recents listed on the All tab, unless searching
 const RECENTS_PREVIEW_COUNT = 5;

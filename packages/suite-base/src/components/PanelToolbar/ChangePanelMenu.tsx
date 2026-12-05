@@ -9,9 +9,9 @@ import { ClickAwayListener, Grow, Paper, Popper } from "@mui/material";
 import { useCallback, useContext } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import { PanelCatalog, PanelSelection } from "@lichtblick/suite-base/components/PanelCatalog";
-import PanelContext from "@lichtblick/suite-base/components/PanelContext";
-import { useCurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
+import { PanelCatalog, PanelSelection } from "@digitalis/suite-base/components/PanelCatalog";
+import PanelContext from "@digitalis/suite-base/components/PanelContext";
+import { useCurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
 
 const useStyles = makeStyles()((theme) => ({
   paper: {

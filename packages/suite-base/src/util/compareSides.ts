@@ -3,8 +3,8 @@
 import type {
   DataSourceArgs,
   IDataSourceFactory,
-} from "@lichtblick/suite-base/context/PlayerSelectionContext";
-import { basename, extname } from "@lichtblick/suite-base/util/path";
+} from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { basename, extname } from "@digitalis/suite-base/util/path";
 
 /** A recording to open or compare: a local file, or the URL of a remote one */
 export type Recording = File | string;

@@ -2,10 +2,10 @@
 
 import { RefObject, useCallback, useEffect } from "react";
 
-import { useLatest } from "@lichtblick/hooks";
-import { useMessagePipeline } from "@lichtblick/suite-base/components/MessagePipeline";
-import { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline/types";
-import { findShortcut } from "@lichtblick/suite-base/util/keyboardShortcuts";
+import { useLatest } from "@digitalis/hooks";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
+import { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline/types";
+import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 
 import { TOPIC_LIST_SHORTCUTS } from "./shortcuts";
 import { useTopicMessageNavigation } from "./useTopicMessageNavigation";

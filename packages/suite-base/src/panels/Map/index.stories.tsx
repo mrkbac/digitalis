@@ -14,9 +14,9 @@ import {
   NavSatFixPositionCovarianceType,
   NavSatFixService,
   NavSatFixStatus,
-} from "@lichtblick/suite-base/panels/Map/types";
-import { Topic } from "@lichtblick/suite-base/players/types";
-import PanelSetup, { Fixture } from "@lichtblick/suite-base/stories/PanelSetup";
+} from "@digitalis/suite-base/panels/Map/types";
+import { Topic } from "@digitalis/suite-base/players/types";
+import PanelSetup, { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
 
 import MapPanel from "./index";
 

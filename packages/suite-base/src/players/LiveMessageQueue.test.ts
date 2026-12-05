@@ -6,9 +6,9 @@ import type { Mock } from "vitest";
 import {
   LIVE_QUEUE_FULL_ALERT_ID,
   LiveMessageQueue,
-} from "@lichtblick/suite-base/players/LiveMessageQueue";
-import PlayerAlertManager from "@lichtblick/suite-base/players/PlayerAlertManager";
-import { MessageEvent } from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/players/LiveMessageQueue";
+import PlayerAlertManager from "@digitalis/suite-base/players/PlayerAlertManager";
+import { MessageEvent } from "@digitalis/suite-base/players/types";
 
 function msg(i: number, sizeInBytes: number, topic = "/a", message: unknown = i): MessageEvent {
   return {

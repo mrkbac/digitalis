@@ -27,9 +27,9 @@ import { ReactElement, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import Logger from "@lichtblick/log";
-import { useConfirm } from "@lichtblick/suite-base/hooks/useConfirm";
-import { downloadTextFile } from "@lichtblick/suite-base/util/download";
+import Logger from "@digitalis/log";
+import { useConfirm } from "@digitalis/suite-base/hooks/useConfirm";
+import { downloadTextFile } from "@digitalis/suite-base/util/download";
 
 import {
   chatFile,

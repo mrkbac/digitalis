@@ -5,26 +5,26 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Cameras } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/Cameras";
-import { FoxgloveGrid } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/FoxgloveGrid";
-import { FrameAxes } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/FrameAxes";
-import { GridMaps } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/GridMaps";
-import { Grids } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/Grids";
-import { Images } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/Images";
-import { LaserScans } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/LaserScans";
-import { Maps } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/Maps";
-import { Markers } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/Markers";
-import { OccupancyGrids } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/OccupancyGrids";
-import { PointClouds } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/PointClouds";
-import { Polygons } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/Polygons";
-import { PoseArrays } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/PoseArrays";
-import { Poses } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/Poses";
-import { PublishSettings } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/PublishSettings";
-import { FoxgloveSceneEntities } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/SceneEntities";
-import { SceneSettings } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/SceneSettings";
-import { Urdfs } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/Urdfs";
-import { VelodyneScans } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/VelodyneScans";
-import { VoxelGrids } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/VoxelGrids";
+import { Cameras } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Cameras";
+import { FoxgloveGrid } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/FoxgloveGrid";
+import { FrameAxes } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/FrameAxes";
+import { GridMaps } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/GridMaps";
+import { Grids } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Grids";
+import { Images } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images";
+import { LaserScans } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/LaserScans";
+import { Maps } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Maps";
+import { Markers } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Markers";
+import { OccupancyGrids } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/OccupancyGrids";
+import { PointClouds } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/PointClouds";
+import { Polygons } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Polygons";
+import { PoseArrays } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/PoseArrays";
+import { Poses } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Poses";
+import { PublishSettings } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/PublishSettings";
+import { FoxgloveSceneEntities } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/SceneEntities";
+import { SceneSettings } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/SceneSettings";
+import { Urdfs } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Urdfs";
+import { VelodyneScans } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/VelodyneScans";
+import { VoxelGrids } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/VoxelGrids";
 
 import type { Renderer } from "./Renderer";
 import { SceneExtension } from "./SceneExtension";

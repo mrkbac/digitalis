@@ -5,8 +5,8 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Metadata } from "@lichtblick/suite";
-import { freezeMetadata } from "@lichtblick/suite-base/players/IterablePlayer/freezeMetadata";
+import { Metadata } from "@digitalis/suite";
+import { freezeMetadata } from "@digitalis/suite-base/players/IterablePlayer/freezeMetadata";
 
 describe("freezeMetadata", () => {
   const metadata: Metadata[] = [

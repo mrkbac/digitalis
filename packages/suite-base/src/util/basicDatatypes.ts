@@ -8,7 +8,7 @@
 import { ros1, ros2galactic } from "@foxglove/rosmsg-msgs-common";
 import { foxgloveMessageSchemas, generateRosMsgDefinition } from "@foxglove/schemas/internal";
 
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 
 /**
  * basicDatatypes is a map containing definitions for ROS common datatypes and foxglove datatypes

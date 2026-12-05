@@ -6,12 +6,12 @@ import { makeStyles } from "tss-react/mui";
 import {
   LayoutState,
   useCurrentLayoutSelector,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext";
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
 import {
   TimelineInteractionStateStore,
   useTimelineInteractionState,
-} from "@lichtblick/suite-base/context/TimelineInteractionStateContext";
-import { getVisiblePanelIds } from "@lichtblick/suite-base/util/tabLayout";
+} from "@digitalis/suite-base/context/TimelineInteractionStateContext";
+import { getVisiblePanelIds } from "@digitalis/suite-base/util/tabLayout";
 
 const useStyles = makeStyles()((theme) => ({
   range: {

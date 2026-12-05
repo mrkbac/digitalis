@@ -8,12 +8,12 @@
 import { toNanoSec } from "@foxglove/rostime";
 import { CameraCalibration } from "@foxglove/schemas";
 
-import { selectCameraModel } from "@lichtblick/den/image";
-import { CameraModelsMap } from "@lichtblick/den/image/types";
-import Logger from "@lichtblick/log";
-import { ICameraModel, SettingsTreeAction } from "@lichtblick/suite";
-import type { RosValue } from "@lichtblick/suite-base/players/types";
-import { toError } from "@lichtblick/suite-base/util/toError";
+import { selectCameraModel } from "@digitalis/den/image";
+import { CameraModelsMap } from "@digitalis/den/image/types";
+import Logger from "@digitalis/log";
+import { ICameraModel, SettingsTreeAction } from "@digitalis/suite";
+import type { RosValue } from "@digitalis/suite-base/players/types";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 import { RenderableLineList } from "./markers/RenderableLineList";
 import { cameraInfosEqual, normalizeCameraInfo, projectPixel } from "./projections";

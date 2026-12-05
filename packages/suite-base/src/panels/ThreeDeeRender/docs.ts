@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import type { PanelDocs } from "@lichtblick/suite-base/components/PanelDocs/PanelDocs";
-import { COMPRESSED_VIDEO_DATATYPES } from "@lichtblick/suite-base/util/foxgloveSchemas";
+import type { PanelDocs } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
+import { COMPRESSED_VIDEO_DATATYPES } from "@digitalis/suite-base/util/foxgloveSchemas";
 
 import { THREE_DEE_BUTTONS } from "./buttons";
 import * as foxglove from "./foxglove";

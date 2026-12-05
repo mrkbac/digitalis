@@ -9,8 +9,8 @@ import userEvent from "@testing-library/user-event";
 import PanelCatalogContext, {
   PanelCatalog as PanelCatalogType,
   PanelInfo,
-} from "@lichtblick/suite-base/context/PanelCatalogContext";
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
+} from "@digitalis/suite-base/context/PanelCatalogContext";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import { PanelCatalog } from "./PanelCatalog";
 

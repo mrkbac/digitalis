@@ -21,37 +21,37 @@ import {
 } from "@foxglove/rostime";
 import * as _ from "lodash-es";
 
-import { debouncePromise } from "@lichtblick/den/async";
-import Log from "@lichtblick/log";
-import { IWritable, McapWriter } from "@lichtblick/mcap-core";
-import { parseChannel } from "@lichtblick/mcap-support";
-import { ParameterValue } from "@lichtblick/suite";
-import { Asset } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
-import { APP_CONFIG } from "@lichtblick/suite-base/constants/config";
-import type { IteratorResult } from "@lichtblick/suite-base/players/IterablePlayer/IIterableSource";
+import { debouncePromise } from "@digitalis/den/async";
+import Log from "@digitalis/log";
+import { IWritable, McapWriter } from "@digitalis/mcap-core";
+import { parseChannel } from "@digitalis/mcap-support";
+import { ParameterValue } from "@digitalis/suite";
+import { Asset } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
+import type { IteratorResult } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
 import {
   type LiveConnectionBackend,
   reconnectDelayMs,
   STABLE_CONNECTION_MS,
-} from "@lichtblick/suite-base/players/LiveConnectionBackend";
+} from "@digitalis/suite-base/players/LiveConnectionBackend";
 import {
   LIVE_QUEUE_MAX_BYTES,
   LiveMessageQueue,
-} from "@lichtblick/suite-base/players/LiveMessageQueue";
-import PlayerAlertManager from "@lichtblick/suite-base/players/PlayerAlertManager";
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
+} from "@digitalis/suite-base/players/LiveMessageQueue";
+import PlayerAlertManager from "@digitalis/suite-base/players/PlayerAlertManager";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import {
   HeapUsage,
   heapLimitBytes,
   LiveHistoryBuffer,
-} from "@lichtblick/suite-base/players/liveHistory/LiveHistoryBuffer";
-import { LiveRecorder } from "@lichtblick/suite-base/players/liveHistory/LiveRecorder";
+} from "@digitalis/suite-base/players/liveHistory/LiveHistoryBuffer";
+import { LiveRecorder } from "@digitalis/suite-base/players/liveHistory/LiveRecorder";
 import {
   formatLiveHistoryMemory,
   liveHistorySettings,
-} from "@lichtblick/suite-base/players/liveHistory/liveHistorySettings";
-import { supportsLiveRecording } from "@lichtblick/suite-base/players/liveHistory/liveRecordings";
-import { MessageSizeEstimator } from "@lichtblick/suite-base/players/messageMemoryEstimation";
+} from "@digitalis/suite-base/players/liveHistory/liveHistorySettings";
+import { supportsLiveRecording } from "@digitalis/suite-base/players/liveHistory/liveRecordings";
+import { MessageSizeEstimator } from "@digitalis/suite-base/players/messageMemoryEstimation";
 import {
   BatchIteratorOptions,
   AdvertiseOptions,
@@ -65,11 +65,11 @@ import {
   SubscribePayload,
   Topic,
   TopicStats,
-} from "@lichtblick/suite-base/players/types";
-import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
-import { ros2CommonDatatypes } from "@lichtblick/suite-base/util/ros2CommonDatatypes";
-import rosDatatypesToMessageDefinition from "@lichtblick/suite-base/util/rosDatatypesToMessageDefinition";
-import { toError } from "@lichtblick/suite-base/util/toError";
+} from "@digitalis/suite-base/players/types";
+import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
+import { ros2CommonDatatypes } from "@digitalis/suite-base/util/ros2CommonDatatypes";
+import rosDatatypesToMessageDefinition from "@digitalis/suite-base/util/rosDatatypesToMessageDefinition";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 import { isMixedContentWs, PROXY_MISSING_REASON } from "./ExtensionProxySocket";
 import { JsonMessageWriter } from "./JsonMessageWriter";

@@ -8,15 +8,15 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import "@testing-library/jest-dom/vitest";
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { useVirtualizer as mockedUseVirtualizer } from "@tanstack/react-virtual";
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { Mock } from "vitest";
 
-import KeyListener from "@lichtblick/suite-base/components/KeyListener";
-import { TreeNode } from "@lichtblick/suite-base/panels/RawMessagesCommon/types";
-import { VirtualizedTree } from "@lichtblick/suite-base/panels/RawMessagesVirtual/VirtualizedTree";
-import { RAW_MESSAGES_SHORTCUTS } from "@lichtblick/suite-base/panels/RawMessagesVirtual/shortcuts";
-import { BasicBuilder } from "@lichtblick/test-builders";
+import KeyListener from "@digitalis/suite-base/components/KeyListener";
+import { TreeNode } from "@digitalis/suite-base/panels/RawMessagesCommon/types";
+import { VirtualizedTree } from "@digitalis/suite-base/panels/RawMessagesVirtual/VirtualizedTree";
+import { RAW_MESSAGES_SHORTCUTS } from "@digitalis/suite-base/panels/RawMessagesVirtual/shortcuts";
 
 vi.mock("@tanstack/react-virtual", () => ({
   useVirtualizer: vi.fn(() => ({

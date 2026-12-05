@@ -8,16 +8,16 @@
 import { Chart, Scale as ChartScale, Ticks } from "chart.js";
 import { AnnotationOptions } from "chartjs-plugin-annotation";
 
-import { unwrap } from "@lichtblick/den/monads";
-import { Immutable } from "@lichtblick/suite";
-import { ChartViewport } from "@lichtblick/suite-base/components/Chart/worker/ChartViewport";
-import { DEFAULT_ANNOTATION } from "@lichtblick/suite-base/panels/Plot/constants";
-import { getChartOptions } from "@lichtblick/suite-base/panels/Plot/utils/getChartOptions";
-import { buildThresholdFills } from "@lichtblick/suite-base/panels/Plot/utils/thresholdFill";
-import { Bounds, Bounds1D } from "@lichtblick/suite-base/types/Bounds";
-import { isLight, parseColor } from "@lichtblick/suite-base/util/parseColor";
+import { unwrap } from "@digitalis/den/monads";
+import { Immutable } from "@digitalis/suite";
+import { ChartViewport } from "@digitalis/suite-base/components/Chart/worker/ChartViewport";
+import { DEFAULT_ANNOTATION } from "@digitalis/suite-base/panels/Plot/constants";
+import { getChartOptions } from "@digitalis/suite-base/panels/Plot/utils/getChartOptions";
+import { buildThresholdFills } from "@digitalis/suite-base/panels/Plot/utils/thresholdFill";
+import { Bounds, Bounds1D } from "@digitalis/suite-base/types/Bounds";
+import { isLight, parseColor } from "@digitalis/suite-base/util/parseColor";
 // Not the package index: it pulls MUI component styles and icons, which crash in a worker
-import { fontMonospace } from "@lichtblick/theme/src/typography";
+import { fontMonospace } from "@digitalis/theme/src/typography";
 
 import {
   ChartRendererProps,

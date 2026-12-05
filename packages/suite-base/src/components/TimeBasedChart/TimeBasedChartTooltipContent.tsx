@@ -19,9 +19,9 @@ import * as _ from "lodash-es";
 import { Fragment, PropsWithChildren, useMemo } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import { Immutable } from "@lichtblick/suite";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { customTypography } from "@lichtblick/theme";
+import { Immutable } from "@digitalis/suite";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { customTypography } from "@digitalis/theme";
 
 export type TimeBasedChartTooltipData = {
   configIndex: number;

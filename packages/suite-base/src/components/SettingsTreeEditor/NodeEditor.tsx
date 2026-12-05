@@ -46,20 +46,20 @@ import React, {
 } from "react";
 import { useTranslation } from "react-i18next";
 
-import { filterMap } from "@lichtblick/den/collection";
-import { parseMessagePath, quoteTopicNameIfNeeded } from "@lichtblick/message-path";
-import { Immutable } from "@lichtblick/suite";
+import { filterMap } from "@digitalis/den/collection";
+import { parseMessagePath, quoteTopicNameIfNeeded } from "@digitalis/message-path";
+import { Immutable } from "@digitalis/suite";
 import {
   HighlightChars,
   substringPositions,
-} from "@lichtblick/suite-base/components/HighlightChars";
-import { ContextInternal as MessagePipelineContextInternal } from "@lichtblick/suite-base/components/MessagePipeline";
-import { DraggedMessagePath } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
-import { useStyles } from "@lichtblick/suite-base/components/SettingsTreeEditor/NodeEditor.style";
+} from "@digitalis/suite-base/components/HighlightChars";
+import { ContextInternal as MessagePipelineContextInternal } from "@digitalis/suite-base/components/MessagePipeline";
+import { DraggedMessagePath } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import { useStyles } from "@digitalis/suite-base/components/SettingsTreeEditor/NodeEditor.style";
 import {
   SETTINGS_CHILD_DRAG_TYPE,
   SETTINGS_NODE_DRAG_TYPE,
-} from "@lichtblick/suite-base/components/SettingsTreeEditor/constants";
+} from "@digitalis/suite-base/components/SettingsTreeEditor/constants";
 import {
   ChildReorderContext,
   DragItem,
@@ -72,9 +72,9 @@ import {
   NodeEditorProps,
   NodeEditorState,
   SelectVisibilityFilterValue,
-} from "@lichtblick/suite-base/components/SettingsTreeEditor/types";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { useMessagePathDrag } from "@lichtblick/suite-base/services/messagePathDragging";
+} from "@digitalis/suite-base/components/SettingsTreeEditor/types";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { useMessagePathDrag } from "@digitalis/suite-base/services/messagePathDragging";
 
 import { FieldEditor } from "./FieldEditor";
 import { NodeActionsMenu } from "./NodeActionsMenu";

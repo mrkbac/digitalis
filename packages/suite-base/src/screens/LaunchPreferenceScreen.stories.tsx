@@ -8,7 +8,7 @@
 import { ReactElement } from "react";
 import { StoryObj } from "storybook-react-rsbuild";
 
-import { LaunchPreferenceScreen } from "@lichtblick/suite-base/screens/LaunchPreferenceScreen";
+import { LaunchPreferenceScreen } from "@digitalis/suite-base/screens/LaunchPreferenceScreen";
 
 export default {
   title: "LaunchPreferenceScreen",

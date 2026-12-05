@@ -7,11 +7,11 @@ import { Checkbox, Typography } from "@mui/material";
 import { memo, ReactElement } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import { ParameterValue } from "@lichtblick/suite";
-import CopyButton from "@lichtblick/suite-base/components/CopyButton";
-import { PanelIconButton } from "@lichtblick/suite-base/components/PanelButton";
-import { findShortcut } from "@lichtblick/suite-base/util/keyboardShortcuts";
-import { customTypography } from "@lichtblick/theme";
+import { ParameterValue } from "@digitalis/suite";
+import CopyButton from "@digitalis/suite-base/components/CopyButton";
+import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
+import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
+import { customTypography } from "@digitalis/theme";
 
 import { ParameterEditor } from "./ParameterEditor";
 import { PARAMETERS_BUTTONS } from "./buttons";

@@ -11,9 +11,9 @@ import {
   McapTypes,
   McapWriter,
   TempBuffer,
-} from "@lichtblick/mcap-core";
-import { loadDecompressHandlers } from "@lichtblick/mcap-support";
-import PlayerBuilder from "@lichtblick/suite-base/testing/builders/PlayerBuilder";
+} from "@digitalis/mcap-core";
+import { loadDecompressHandlers } from "@digitalis/mcap-support";
+import PlayerBuilder from "@digitalis/suite-base/testing/builders/PlayerBuilder";
 
 import { CheckChunk, McapIndexedIterableSource, RecoverReader } from "./McapIndexedIterableSource";
 import { McapIterableSource } from "./McapIterableSource";

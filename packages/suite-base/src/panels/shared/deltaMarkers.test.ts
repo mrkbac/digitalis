@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import DeltaMarkerBuilder from "@lichtblick/suite-base/testing/builders/DeltaMarkerBuilder";
 import { BasicBuilder } from "@lichtblick/test-builders";
+
+import DeltaMarkerBuilder from "@digitalis/suite-base/testing/builders/DeltaMarkerBuilder";
 
 import { computeDelta, computeDeltaDisplay } from "./deltaMarkers";
 

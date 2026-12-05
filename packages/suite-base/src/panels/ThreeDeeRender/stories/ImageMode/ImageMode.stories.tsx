@@ -18,16 +18,16 @@ import { useCallback, useMemo, useState } from "react";
 import { fireEvent, screen, userEvent, waitFor } from "storybook/test";
 import { Meta, StoryObj } from "storybook-react-rsbuild";
 
-import { useAsync } from "@lichtblick/hooks";
-import { MessageEvent } from "@lichtblick/suite";
-import Stack from "@lichtblick/suite-base/components/Stack";
+import { useAsync } from "@digitalis/hooks";
+import { MessageEvent } from "@digitalis/suite";
+import Stack from "@digitalis/suite-base/components/Stack";
 import {
   makeCompressedImageAndCalibration,
   makeRawImageAndCalibration,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/stories/ImageMode/imageCommon";
-import { Topic } from "@lichtblick/suite-base/players/types";
-import PanelSetup, { Fixture } from "@lichtblick/suite-base/stories/PanelSetup";
-import delay from "@lichtblick/suite-base/util/delay";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/stories/ImageMode/imageCommon";
+import { Topic } from "@digitalis/suite-base/players/types";
+import PanelSetup, { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
+import delay from "@digitalis/suite-base/util/delay";
 
 import { ImagePanel } from "../../index";
 import { CameraInfo, CompressedImage as RosCompressedImage, Image as RosRawImage } from "../../ros";

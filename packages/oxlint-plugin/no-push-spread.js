@@ -8,7 +8,7 @@ module.exports = {
     type: "problem",
     messages: {
       spread:
-        "Don't spread into push(): it throws RangeError for large arrays. Use pushAll() from @lichtblick/den/collection or a for-of loop.",
+        "Don't spread into push(): it throws RangeError for large arrays. Use pushAll() from @digitalis/den/collection or a for-of loop.",
     },
   },
   create(context) {

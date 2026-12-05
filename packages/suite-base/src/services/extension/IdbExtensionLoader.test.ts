@@ -5,6 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import fs from "fs";
 import { openDB } from "idb";
 import JSZip from "jszip";
@@ -13,10 +14,9 @@ import type { Mock } from "vitest";
 import {
   EXTENSION_STORE_NAME,
   METADATA_STORE_NAME,
-} from "@lichtblick/suite-base/services/extension/IdbExtensionStorage";
-import { ALLOWED_FILES } from "@lichtblick/suite-base/services/extension/types";
-import { ExtensionInfo, StoredExtension } from "@lichtblick/suite-base/types/Extensions";
-import { BasicBuilder } from "@lichtblick/test-builders";
+} from "@digitalis/suite-base/services/extension/IdbExtensionStorage";
+import { ALLOWED_FILES } from "@digitalis/suite-base/services/extension/types";
+import { ExtensionInfo, StoredExtension } from "@digitalis/suite-base/types/Extensions";
 
 import { IdbExtensionLoader } from "./IdbExtensionLoader";
 
@@ -61,7 +61,7 @@ const expectedExtensionInfo: ExtensionInfo = {
 
 const EXT_FILE_TURTLESIM = `${__dirname}/../../test/fixtures/lichtblick.suite-extension-turtlesim-0.0.1.foxe`;
 
-vi.mock("@lichtblick/log", () => ({
+vi.mock("@digitalis/log", () => ({
   default: {
     getLogger: vi.fn(() => ({
       debug: vi.fn(),

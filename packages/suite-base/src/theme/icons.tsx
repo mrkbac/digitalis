@@ -11,7 +11,7 @@ import InsertDriveFileOutlinedIcon from "@mui/icons-material/InsertDriveFileOutl
 import QrCodeScannerIcon from "@mui/icons-material/QrCodeScanner";
 import SchemaOutlinedIcon from "@mui/icons-material/SchemaOutlined";
 
-import { RegisteredIconNames } from "@lichtblick/suite-base/types/Icons";
+import { RegisteredIconNames } from "@digitalis/suite-base/types/Icons";
 
 const icons: {
   // This makes it a type error to forget to add an icon here once it has been added to RegisteredIconNames.

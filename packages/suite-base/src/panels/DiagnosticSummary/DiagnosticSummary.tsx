@@ -19,26 +19,26 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { useCallback, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
-import { filterMap } from "@lichtblick/den/collection";
-import EmptyState from "@lichtblick/suite-base/components/EmptyState";
-import { usePanelContext } from "@lichtblick/suite-base/components/PanelContext";
-import PanelToolbar from "@lichtblick/suite-base/components/PanelToolbar";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { DiagnosticInfo } from "@lichtblick/suite-base/panels/DiagnosticStatus/types";
-import DiagnosticNodeRow from "@lichtblick/suite-base/panels/DiagnosticSummary/DiagnosticNodeRow";
-import { useStyles } from "@lichtblick/suite-base/panels/DiagnosticSummary/DiagnosticSummary.style";
+import { filterMap } from "@digitalis/den/collection";
+import EmptyState from "@digitalis/suite-base/components/EmptyState";
+import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
+import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { DiagnosticInfo } from "@digitalis/suite-base/panels/DiagnosticStatus/types";
+import DiagnosticNodeRow from "@digitalis/suite-base/panels/DiagnosticSummary/DiagnosticNodeRow";
+import { useStyles } from "@digitalis/suite-base/panels/DiagnosticSummary/DiagnosticSummary.style";
 import {
   KNOWN_LEVELS,
   LEVEL_NAMES,
   MESSAGE_COLORS,
-} from "@lichtblick/suite-base/panels/DiagnosticSummary/constants";
-import { getConfiguredTopics } from "@lichtblick/suite-base/panels/DiagnosticSummary/hooks/useDiagnosticTopics";
+} from "@digitalis/suite-base/panels/DiagnosticSummary/constants";
+import { getConfiguredTopics } from "@digitalis/suite-base/panels/DiagnosticSummary/hooks/useDiagnosticTopics";
 import {
   useDiagnosticsPanelData,
   useDiagnosticsPanelSettings,
-} from "@lichtblick/suite-base/panels/DiagnosticSummary/hooks/useDiagnosticsPanelData";
-import { DiagnosticSummaryProps } from "@lichtblick/suite-base/panels/DiagnosticSummary/types";
-import toggle from "@lichtblick/suite-base/util/toggle";
+} from "@digitalis/suite-base/panels/DiagnosticSummary/hooks/useDiagnosticsPanelData";
+import { DiagnosticSummaryProps } from "@digitalis/suite-base/panels/DiagnosticSummary/types";
+import toggle from "@digitalis/suite-base/util/toggle";
 
 import { buildSettingsTree } from "./utils/buildSettingsTree";
 import { filterAndSortDiagnostics, getDiagnosticsByLevel } from "./utils/util";

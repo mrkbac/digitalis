@@ -5,12 +5,12 @@
 import { render } from "@testing-library/react";
 import { createRef } from "react";
 
-import { useMessagePipeline } from "@lichtblick/suite-base/components/MessagePipeline";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 
 import { SelectedTopicKeys } from "./SelectedTopicKeys";
 import { useTopicMessageNavigation } from "./useTopicMessageNavigation";
 
-vi.mock("@lichtblick/suite-base/components/MessagePipeline");
+vi.mock("@digitalis/suite-base/components/MessagePipeline");
 vi.mock("./useTopicMessageNavigation");
 
 describe("SelectedTopicKeys", () => {

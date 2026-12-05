@@ -8,8 +8,8 @@ import NearMeOutlinedIcon from "@mui/icons-material/NearMeOutlined";
 import RouteOutlinedIcon from "@mui/icons-material/RouteOutlined";
 import { useTranslation } from "react-i18next";
 
-import type { PanelButton } from "@lichtblick/suite-base/components/PanelButton";
-import PublishPointIcon from "@lichtblick/suite-base/components/PublishPointIcon";
+import type { PanelButton } from "@digitalis/suite-base/components/PanelButton";
+import PublishPointIcon from "@digitalis/suite-base/components/PublishPointIcon";
 
 import PerspectiveButtonLabel from "./PerspectiveButtonLabel";
 

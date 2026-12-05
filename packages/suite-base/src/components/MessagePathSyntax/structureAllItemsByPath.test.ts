@@ -1,18 +1,18 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import type { Mock } from "vitest";
 
-import { MessagePathStructureItemMessage } from "@lichtblick/message-path/src/types";
-import { messagePathsForStructure } from "@lichtblick/suite-base/components/MessagePathSyntax/messagePathsForDatatype";
-import { MessagePathsForStructure } from "@lichtblick/suite-base/components/MessagePathSyntax/types";
-import { Topic } from "@lichtblick/suite-base/players/types";
-import PlayerBuilder from "@lichtblick/suite-base/testing/builders/PlayerBuilder";
-import { BasicBuilder } from "@lichtblick/test-builders";
+import { MessagePathStructureItemMessage } from "@digitalis/message-path/src/types";
+import { messagePathsForStructure } from "@digitalis/suite-base/components/MessagePathSyntax/messagePathsForDatatype";
+import { MessagePathsForStructure } from "@digitalis/suite-base/components/MessagePathSyntax/types";
+import { Topic } from "@digitalis/suite-base/players/types";
+import PlayerBuilder from "@digitalis/suite-base/testing/builders/PlayerBuilder";
 
 import { structureAllItemsByPath } from "./structureAllItemsByPath";
 
-vi.mock("@lichtblick/suite-base/components/MessagePathSyntax/messagePathsForDatatype", () => ({
+vi.mock("@digitalis/suite-base/components/MessagePathSyntax/messagePathsForDatatype", () => ({
   messagePathsForStructure: vi.fn(() => []),
 }));
 

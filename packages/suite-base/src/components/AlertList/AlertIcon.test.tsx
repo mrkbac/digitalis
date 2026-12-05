@@ -5,8 +5,8 @@
 import { render } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
-import { createMuiTheme } from "@lichtblick/theme";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import { createMuiTheme } from "@digitalis/theme";
 
 import { AlertIcon } from "./AlertIcon";
 

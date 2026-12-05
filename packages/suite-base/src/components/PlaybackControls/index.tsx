@@ -29,33 +29,33 @@ import SkipPreviousOutlinedIcon from "@mui/icons-material/SkipPreviousOutlined";
 import { Suspense, lazy, useCallback, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useExportSource } from "@lichtblick/suite-base/components/ExportRecordingDialog/exportSource";
+import { useExportSource } from "@digitalis/suite-base/components/ExportRecordingDialog/exportSource";
 import {
   clampTimeToCut,
   useTrimStore,
-} from "@lichtblick/suite-base/components/ExportRecordingDialog/trimStore";
-import HoverableIconButton from "@lichtblick/suite-base/components/HoverableIconButton";
-import KeyListener from "@lichtblick/suite-base/components/KeyListener";
-import { PLAYBACK_SHORTCUTS } from "@lichtblick/suite-base/components/KeyboardShortcuts/appShortcuts";
+} from "@digitalis/suite-base/components/ExportRecordingDialog/trimStore";
+import HoverableIconButton from "@digitalis/suite-base/components/HoverableIconButton";
+import KeyListener from "@digitalis/suite-base/components/KeyListener";
+import { PLAYBACK_SHORTCUTS } from "@digitalis/suite-base/components/KeyboardShortcuts/appShortcuts";
 import {
   MessagePipelineContext,
   useMessagePipeline,
-} from "@lichtblick/suite-base/components/MessagePipeline";
-import { selectPlayerPresence } from "@lichtblick/suite-base/components/MessagePipeline/selectors";
-import SyncInstanceToggle from "@lichtblick/suite-base/components/PlaybackControls/SwitchSyncInstances/SyncInstanceToggle";
-import { useStyles } from "@lichtblick/suite-base/components/PlaybackControls/index.style";
-import { useDirectionalSeek } from "@lichtblick/suite-base/components/PlaybackControls/useDirectionalSeek";
-import PlaybackSpeedControls from "@lichtblick/suite-base/components/PlaybackSpeedControls";
-import Stack from "@lichtblick/suite-base/components/Stack";
+} from "@digitalis/suite-base/components/MessagePipeline";
+import { selectPlayerPresence } from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import SyncInstanceToggle from "@digitalis/suite-base/components/PlaybackControls/SwitchSyncInstances/SyncInstanceToggle";
+import { useStyles } from "@digitalis/suite-base/components/PlaybackControls/index.style";
+import { useDirectionalSeek } from "@digitalis/suite-base/components/PlaybackControls/useDirectionalSeek";
+import PlaybackSpeedControls from "@digitalis/suite-base/components/PlaybackSpeedControls";
+import Stack from "@digitalis/suite-base/components/Stack";
 import {
   WorkspaceContextStore,
   useWorkspaceStore,
-} from "@lichtblick/suite-base/context/Workspace/WorkspaceContext";
-import { useWorkspaceActions } from "@lichtblick/suite-base/context/Workspace/useWorkspaceActions";
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
-import { Player, PlayerPresence } from "@lichtblick/suite-base/players/types";
-import BroadcastManager from "@lichtblick/suite-base/util/broadcast/BroadcastManager";
-import { shortcutKeyHandlers } from "@lichtblick/suite-base/util/keyboardShortcuts";
+} from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
+import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import { Player, PlayerPresence } from "@digitalis/suite-base/players/types";
+import BroadcastManager from "@digitalis/suite-base/util/broadcast/BroadcastManager";
+import { shortcutKeyHandlers } from "@digitalis/suite-base/util/keyboardShortcuts";
 
 import { DataSourceInfoButton } from "./DataSourceInfoButton";
 import { LiveHistoryControls } from "./LiveHistoryControls";
@@ -68,7 +68,7 @@ import { TrimBar, useTrimKeyHandlers } from "./TrimRange";
 // Only loads when an export is started: the export code stays out of the startup bundle
 const ExportRecordingDialog = lazy(async () => ({
   default: (
-    await import("@lichtblick/suite-base/components/ExportRecordingDialog/ExportRecordingDialog")
+    await import("@digitalis/suite-base/components/ExportRecordingDialog/ExportRecordingDialog")
   ).ExportRecordingDialog,
 }));
 

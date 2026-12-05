@@ -7,9 +7,9 @@
 
 import { List, ListItem, ListItemButton, ListItemText } from "@mui/material";
 
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { Script } from "@lichtblick/suite-base/panels/UserScriptEditor/script";
-import { getUserScriptProjectConfig } from "@lichtblick/suite-base/players/UserScriptPlayer/transformerWorker/typescript/projectConfig";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { Script } from "@digitalis/suite-base/panels/UserScriptEditor/script";
+import { getUserScriptProjectConfig } from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/typescript/projectConfig";
 
 import { SidebarHeader } from "./SidebarHeader";
 

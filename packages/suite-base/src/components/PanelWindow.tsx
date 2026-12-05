@@ -22,13 +22,13 @@ import {
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
-import AppCssBaseline from "@lichtblick/suite-base/components/CssBaseline";
+import AppCssBaseline from "@digitalis/suite-base/components/CssBaseline";
 import CurrentLayoutContext, {
   LayoutState,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
-import isDesktopApp from "@lichtblick/suite-base/util/isDesktopApp";
-import { getAllPanelIds } from "@lichtblick/suite-base/util/tabLayout";
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
+import { getAllPanelIds } from "@digitalis/suite-base/util/tabLayout";
 
 import { DockPanelContext, PanelVisibleContext } from "./DockPanelContext";
 import { useMonitorSetup } from "./MonitorSetupContext";

@@ -24,24 +24,24 @@ const mockPipeline = {
 };
 
 // Minimal mocks for deps the hook uses
-vi.mock("@lichtblick/suite-base/PanelAPI", () => ({
+vi.mock("@digitalis/suite-base/PanelAPI", () => ({
   useDataSourceInfo: () => ({ topics: mockTopics, datatypes: new Map() }),
 }));
-vi.mock("@lichtblick/suite-base/components/MessagePipeline", () => ({
+vi.mock("@digitalis/suite-base/components/MessagePipeline", () => ({
   useMessagePipeline: (selector: (ctx: typeof mockPipeline) => unknown) => selector(mockPipeline),
   useMessagePipelineGetter: () => () => mockPipeline,
 }));
 vi.mock(
-  "@lichtblick/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems",
+  "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems",
   () => {
     const getItems = () => [{ value: {}, path: "" }];
     return { useCachedGetMessagePathDataItems: () => getItems };
   },
 );
-vi.mock("@lichtblick/suite-base/components/PanelContext", () => ({
+vi.mock("@digitalis/suite-base/components/PanelContext", () => ({
   usePanelContext: () => ({ setMessagePathDropConfig: vi.fn() }),
 }));
-vi.mock("@lichtblick/suite-base/components/MessagePathSyntax/useMessageDataItem", () => ({
+vi.mock("@digitalis/suite-base/components/MessagePathSyntax/useMessageDataItem", () => ({
   useMessageDataItem: () => mockMatches,
 }));
 

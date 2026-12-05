@@ -3,12 +3,12 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { act, render, waitFor } from "@testing-library/react";
 import * as monacoApi from "monaco-editor/editor/editor.api.js";
 import type { Mock } from "vitest";
 
-import { DEFAULT_STUDIO_SCRIPT_PREFIX } from "@lichtblick/suite-base/util/constants";
-import { BasicBuilder } from "@lichtblick/test-builders";
+import { DEFAULT_STUDIO_SCRIPT_PREFIX } from "@digitalis/suite-base/util/constants";
 
 import "@testing-library/jest-dom/vitest";
 
@@ -37,7 +37,7 @@ vi.mock("monaco-editor/languages/features/typescript/register.js", () => ({
   },
 }));
 
-vi.mock("@lichtblick/suite-base/panels/UserScriptEditor/getPrettifiedCode", () => ({
+vi.mock("@digitalis/suite-base/panels/UserScriptEditor/getPrettifiedCode", () => ({
   default: vi.fn(async (code: string) => code),
 }));
 
@@ -173,7 +173,7 @@ const userScriptProjectConfig = vi.hoisted(() => ({
 }));
 
 vi.mock(
-  "@lichtblick/suite-base/players/UserScriptPlayer/transformerWorker/typescript/projectConfig",
+  "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/typescript/projectConfig",
   () => ({
     __esModule: true,
     getUserScriptProjectConfig: vi.fn(() => userScriptProjectConfig),
@@ -181,7 +181,7 @@ vi.mock(
   }),
 );
 
-vi.mock("@lichtblick/suite-base/stories/inScreenshotTests", () => ({
+vi.mock("@digitalis/suite-base/stories/inScreenshotTests", () => ({
   default: vi.fn(() => false),
 }));
 
@@ -432,7 +432,7 @@ describe("Editor", () => {
     const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
     const getPrettifiedCode = vi.mocked(
-      (await import("@lichtblick/suite-base/panels/UserScriptEditor/getPrettifiedCode")).default,
+      (await import("@digitalis/suite-base/panels/UserScriptEditor/getPrettifiedCode")).default,
     );
     getPrettifiedCode.mockRejectedValueOnce(new Error("formatting failure"));
 

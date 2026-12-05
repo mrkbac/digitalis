@@ -3,35 +3,35 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { render, screen, fireEvent } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import React from "react";
 import type { MockedFunction } from "vitest";
 
-import PanelContext from "@lichtblick/suite-base/components/PanelContext";
-import { PanelToolbarControls } from "@lichtblick/suite-base/components/PanelToolbar/PanelToolbarControls";
-import { useSelectedPanels } from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import PanelCatalogContext from "@lichtblick/suite-base/context/PanelCatalogContext";
-import { usePanelStateStore } from "@lichtblick/suite-base/context/PanelStateContext";
-import { useWorkspaceActions } from "@lichtblick/suite-base/context/Workspace/useWorkspaceActions";
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
-import { BasicBuilder } from "@lichtblick/test-builders";
+import PanelContext from "@digitalis/suite-base/components/PanelContext";
+import { PanelToolbarControls } from "@digitalis/suite-base/components/PanelToolbar/PanelToolbarControls";
+import { useSelectedPanels } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import PanelCatalogContext from "@digitalis/suite-base/context/PanelCatalogContext";
+import { usePanelStateStore } from "@digitalis/suite-base/context/PanelStateContext";
+import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 // Mock the dependencies
-vi.mock("@lichtblick/suite-base/context/CurrentLayoutContext", () => ({
+vi.mock("@digitalis/suite-base/context/CurrentLayoutContext", () => ({
   useSelectedPanels: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/context/PanelStateContext", () => ({
+vi.mock("@digitalis/suite-base/context/PanelStateContext", () => ({
   usePanelStateStore: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/context/Workspace/useWorkspaceActions", () => ({
+vi.mock("@digitalis/suite-base/context/Workspace/useWorkspaceActions", () => ({
   useWorkspaceActions: vi.fn(),
 }));
 
 // Mock the PanelActionsDropdown component
-vi.mock("@lichtblick/suite-base/components/PanelToolbar/PanelActionsDropdown", () => ({
+vi.mock("@digitalis/suite-base/components/PanelToolbar/PanelActionsDropdown", () => ({
   PanelActionsDropdown: ({ isUnknownPanel }: { isUnknownPanel: boolean }) => (
     <div data-testid="panel-actions-dropdown" data-unknown-panel={isUnknownPanel}>
       Panel Actions Dropdown

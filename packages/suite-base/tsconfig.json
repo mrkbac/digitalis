@@ -16,7 +16,7 @@
     "declarationMap": false,
     "sourceMap": false,
     "paths": {
-      "@lichtblick/suite-base/*": ["./src/*"]
+      "@digitalis/suite-base/*": ["./src/*"]
     },
     "typeRoots": ["../../node_modules/@types"]
   }

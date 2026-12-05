@@ -5,18 +5,18 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import type { Mock } from "vitest";
 
-import { SubscribeMessageRangeArgs } from "@lichtblick/suite";
-import { useSubscribeMessageRange } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
-import { DiagnosticStatusArrayMsg } from "@lichtblick/suite-base/panels/DiagnosticStatus/types";
-import { LEVELS } from "@lichtblick/suite-base/panels/DiagnosticSummary/constants";
-import { getDiagnosticId } from "@lichtblick/suite-base/panels/DiagnosticSummary/utils/util";
-import { MessageEvent } from "@lichtblick/suite-base/players/types";
-import DiagnosticsBuilder from "@lichtblick/suite-base/testing/builders/DiagnosticsBuilder";
-import MessageEventBuilder from "@lichtblick/suite-base/testing/builders/MessageEventBuilder";
+import { SubscribeMessageRangeArgs } from "@digitalis/suite";
+import { useSubscribeMessageRange } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import { DiagnosticStatusArrayMsg } from "@digitalis/suite-base/panels/DiagnosticStatus/types";
+import { LEVELS } from "@digitalis/suite-base/panels/DiagnosticSummary/constants";
+import { getDiagnosticId } from "@digitalis/suite-base/panels/DiagnosticSummary/utils/util";
+import { MessageEvent } from "@digitalis/suite-base/players/types";
+import DiagnosticsBuilder from "@digitalis/suite-base/testing/builders/DiagnosticsBuilder";
+import MessageEventBuilder from "@digitalis/suite-base/testing/builders/MessageEventBuilder";
 
 import { useDiagnosticHistory } from "./useDiagnosticHistory";
 
-vi.mock("@lichtblick/suite-base/components/PanelExtensionAdapter", () => ({
+vi.mock("@digitalis/suite-base/components/PanelExtensionAdapter", () => ({
   useSubscribeMessageRange: vi.fn(),
 }));
 

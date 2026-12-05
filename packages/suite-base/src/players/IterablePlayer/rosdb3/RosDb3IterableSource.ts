@@ -10,11 +10,11 @@ import { ROS2_TO_DEFINITIONS, Rosbag2 } from "@foxglove/rosbag2";
 import { stringify } from "@foxglove/rosmsg";
 import { Time, add as addTime, compare, toNanoSec } from "@foxglove/rostime";
 
-import { MessageEvent } from "@lichtblick/suite";
-import { APP_CONFIG } from "@lichtblick/suite-base/constants/config";
-import { PlayerAlert, TopicStats } from "@lichtblick/suite-base/players/types";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
-import { basicDatatypes } from "@lichtblick/suite-base/util/basicDatatypes";
+import { MessageEvent } from "@digitalis/suite";
+import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
+import { PlayerAlert, TopicStats } from "@digitalis/suite-base/players/types";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
+import { basicDatatypes } from "@digitalis/suite-base/util/basicDatatypes";
 
 import {
   GetBackfillMessagesArgs,

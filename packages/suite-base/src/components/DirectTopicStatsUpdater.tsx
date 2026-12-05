@@ -8,15 +8,15 @@
 import { Time } from "@foxglove/rostime";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 
-import { useLatest } from "@lichtblick/hooks";
-import { useMessagePipeline } from "@lichtblick/suite-base/components/MessagePipeline";
+import { useLatest } from "@digitalis/hooks";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import {
   selectPlayerCapabilities,
   selectPlayerId,
   selectTopicStatsOrEmpty,
-} from "@lichtblick/suite-base/components/MessagePipeline/selectors";
-import { useTopicPublishFrequencies } from "@lichtblick/suite-base/hooks/useTopicPublishFrequences";
-import { isRecordingSource } from "@lichtblick/suite-base/players/constants";
+} from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import { useTopicPublishFrequencies } from "@digitalis/suite-base/hooks/useTopicPublishFrequences";
+import { isRecordingSource } from "@digitalis/suite-base/players/constants";
 
 const EM_DASH = "\u2014";
 

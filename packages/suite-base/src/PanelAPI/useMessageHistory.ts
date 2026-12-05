@@ -3,9 +3,9 @@
 
 import { useCallback } from "react";
 
-import { ReadonlyRingBuffer, RingBuffer } from "@lichtblick/den/collection";
-import { useDeepMemo } from "@lichtblick/hooks";
-import { MessageEvent, SubscribePayload } from "@lichtblick/suite-base/players/types";
+import { ReadonlyRingBuffer, RingBuffer } from "@digitalis/den/collection";
+import { useDeepMemo } from "@digitalis/hooks";
+import { MessageEvent, SubscribePayload } from "@digitalis/suite-base/players/types";
 
 import { useMessageReducer } from "./useMessageReducer";
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { KeyboardShortcut } from "@lichtblick/suite-base/util/keyboardShortcuts";
+import { KeyboardShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 
 /** The keys are bound by the note editor from this list; the click is handled by its task toggle. */
 export const NOTES_SHORTCUTS = [

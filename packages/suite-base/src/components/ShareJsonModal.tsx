@@ -21,13 +21,13 @@ import {
 import { useCallback, useMemo, useState } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import CopyButton from "@lichtblick/suite-base/components/CopyButton";
-import HoverableIconButton from "@lichtblick/suite-base/components/HoverableIconButton";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { downloadTextFile } from "@lichtblick/suite-base/util/download";
-import { isPlainObject } from "@lichtblick/suite-base/util/layout";
-import { toError } from "@lichtblick/suite-base/util/toError";
-import { customTypography } from "@lichtblick/theme";
+import CopyButton from "@digitalis/suite-base/components/CopyButton";
+import HoverableIconButton from "@digitalis/suite-base/components/HoverableIconButton";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { downloadTextFile } from "@digitalis/suite-base/util/download";
+import { isPlainObject } from "@digitalis/suite-base/util/layout";
+import { toError } from "@digitalis/suite-base/util/toError";
+import { customTypography } from "@digitalis/theme";
 
 export type ShareJsonModalProps = {
   onRequestClose: () => void;

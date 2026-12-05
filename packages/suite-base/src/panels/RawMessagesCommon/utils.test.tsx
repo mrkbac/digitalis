@@ -5,8 +5,10 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { MessagePathDataItem } from "@lichtblick/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
-import { NodeState } from "@lichtblick/suite-base/panels/RawMessagesCommon/types";
+import { BasicBuilder } from "@lichtblick/test-builders";
+
+import { MessagePathDataItem } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
+import { NodeState } from "@digitalis/suite-base/panels/RawMessagesCommon/types";
 import {
   dataWithoutWrappingArray,
   getConstantNameByKeyPath,
@@ -19,8 +21,7 @@ import {
   isNodeExpanded,
   toggleNodeExpansion,
   typedArrayToArray,
-} from "@lichtblick/suite-base/panels/RawMessagesCommon/utils";
-import { BasicBuilder } from "@lichtblick/test-builders";
+} from "@digitalis/suite-base/panels/RawMessagesCommon/utils";
 
 describe("getMessageDocumentationLink", () => {
   it("links to ROS and Foxglove docs", () => {

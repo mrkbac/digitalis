@@ -3,7 +3,7 @@
 
 import { MessageDefinitionField } from "@foxglove/message-definition";
 
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 
 /** Type definition as returned by rosapi's `service_request_details` / `service_response_details`. */
 export type RosapiTypeDef = {

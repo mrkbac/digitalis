@@ -2,7 +2,7 @@
 
 import { ReactElement, useMemo } from "react";
 
-import { useAppConfigurationValue } from "@lichtblick/suite-base/hooks/useAppConfigurationValue";
+import { useAppConfigurationValue } from "@digitalis/suite-base/hooks/useAppConfigurationValue";
 
 import { EndpointForm } from "./EndpointForm";
 import { Endpoint, parseEndpoints } from "./endpoints";

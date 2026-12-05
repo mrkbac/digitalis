@@ -6,7 +6,7 @@
 import {
   availableKey,
   clampLeftSidebarPercentage,
-} from "@lichtblick/suite-base/components/Sidebars/utils";
+} from "@digitalis/suite-base/components/Sidebars/utils";
 
 describe("clampLeftSidebarPercentage", () => {
   beforeEach(() => {

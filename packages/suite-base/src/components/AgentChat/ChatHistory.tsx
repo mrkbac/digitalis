@@ -49,15 +49,15 @@ import { makeStyles } from "tss-react/mui";
 import {
   MessagePipelineContext,
   useMessagePipeline,
-} from "@lichtblick/suite-base/components/MessagePipeline";
-import Stack from "@lichtblick/suite-base/components/Stack";
+} from "@digitalis/suite-base/components/MessagePipeline";
+import Stack from "@digitalis/suite-base/components/Stack";
 import {
   useCurrentLayoutActions,
   useSelectedPanels,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import clipboard from "@lichtblick/suite-base/util/clipboard";
-import { getAllPanelIds, showPanel } from "@lichtblick/suite-base/util/tabLayout";
-import { fontMonospace } from "@lichtblick/theme";
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
+import clipboard from "@digitalis/suite-base/util/clipboard";
+import { getAllPanelIds, showPanel } from "@digitalis/suite-base/util/tabLayout";
+import { fontMonospace } from "@digitalis/theme";
 
 import { Clip } from "./Clip";
 import { ChatMessage, isQuestion, ToolCall, Usage } from "./openrouter";

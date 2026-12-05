@@ -2,21 +2,21 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { renderHook } from "@testing-library/react";
 import * as _ from "lodash-es";
 import { PropsWithChildren } from "react";
 
-import { useShallowMemo } from "@lichtblick/hooks";
-import { LOCAL_STORAGE_PROFILE_DATA } from "@lichtblick/suite-base/constants/browserStorageKeys";
-import { LayoutID } from "@lichtblick/suite-base/context/CurrentLayoutContext";
+import { useShallowMemo } from "@digitalis/hooks";
+import { LOCAL_STORAGE_PROFILE_DATA } from "@digitalis/suite-base/constants/browserStorageKeys";
+import { LayoutID } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import {
   UserProfile,
   useUserProfileStorage,
-} from "@lichtblick/suite-base/context/UserProfileStorageContext";
-import UserProfileLocalStorageProvider from "@lichtblick/suite-base/providers/UserProfileLocalStorageProvider";
-import { BasicBuilder } from "@lichtblick/test-builders";
+} from "@digitalis/suite-base/context/UserProfileStorageContext";
+import UserProfileLocalStorageProvider from "@digitalis/suite-base/providers/UserProfileLocalStorageProvider";
 
-vi.mock("@lichtblick/hooks");
+vi.mock("@digitalis/hooks");
 vi.mock("lodash-es");
 
 const mockedUseShallowMemo = vi.mocked(useShallowMemo);

@@ -9,7 +9,7 @@ import { ipcRenderer } from "electron";
 import { promises as fs } from "fs";
 import path from "path";
 
-import Logger from "@lichtblick/log";
+import Logger from "@digitalis/log";
 
 import { DATASTORES_DIR_NAME } from "../common/storage";
 import type { Storage } from "../common/types";

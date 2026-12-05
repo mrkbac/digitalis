@@ -3,7 +3,7 @@
 import BookmarksIcon from "@mui/icons-material/BookmarksOutlined";
 import RestartAltIcon from "@mui/icons-material/RestartAlt";
 
-import type { PanelButton } from "@lichtblick/suite-base/components/PanelButton";
+import type { PanelButton } from "@digitalis/suite-base/components/PanelButton";
 
 /** Buttons of the shared message editor (Call Service and Publish panels). */
 export const MESSAGE_EDITOR_BUTTONS = {

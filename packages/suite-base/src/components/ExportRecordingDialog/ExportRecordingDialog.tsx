@@ -34,23 +34,23 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useAsync } from "@lichtblick/hooks";
+import { useAsync } from "@digitalis/hooks";
 import {
   ChunkCache,
   type McapIndexedReader,
   type McapTypes,
   openCachedMcapReader,
-} from "@lichtblick/mcap-core";
+} from "@digitalis/mcap-core";
 import {
   ExportCompression,
   countTimesInRange,
   exportMcap,
   loadDecompressHandlers,
   readMessageTimes,
-} from "@lichtblick/mcap-support";
-import { useMessagePipeline } from "@lichtblick/suite-base/components/MessagePipeline";
-import { selectCurrentTime } from "@lichtblick/suite-base/components/MessagePipeline/selectors";
-import { toError } from "@lichtblick/suite-base/util/toError";
+} from "@digitalis/mcap-support";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
+import { selectCurrentTime } from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 import { useStyles } from "./ExportRecordingDialog.style";
 import {

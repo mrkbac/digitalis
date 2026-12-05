@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import type { PanelDocs } from "@lichtblick/suite-base/components/PanelDocs/PanelDocs";
-import type { DocumentedNodes } from "@lichtblick/suite-base/panels/shared/documentedSettings";
+import type { PanelDocs } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
+import type { DocumentedNodes } from "@digitalis/suite-base/panels/shared/documentedSettings";
 
 import { buildSettingsTreeTeleop } from "./buildSettingsTree";
 import { TELEOP_BUTTONS } from "./buttons";

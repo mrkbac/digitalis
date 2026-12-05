@@ -4,16 +4,16 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import "@testing-library/jest-dom/vitest";
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import EventEmitter from "eventemitter3";
 import { Profiler, useMemo } from "react";
 import type { Mock } from "vitest";
 
-import { PanelVisibleContext } from "@lichtblick/suite-base/components/DockPanelContext";
-import PanelContext from "@lichtblick/suite-base/components/PanelContext";
-import { useSelectedPanels } from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { BasicBuilder } from "@lichtblick/test-builders";
+import { PanelVisibleContext } from "@digitalis/suite-base/components/DockPanelContext";
+import PanelContext from "@digitalis/suite-base/components/PanelContext";
+import { useSelectedPanels } from "@digitalis/suite-base/context/CurrentLayoutContext";
 
 import type { PlotCoordinator } from "./PlotCoordinator";
 import { PlotLegend } from "./PlotLegend";
@@ -68,7 +68,7 @@ const setup = (overrides = {}) => {
   );
 };
 
-vi.mock("@lichtblick/suite-base/PanelAPI", () => ({
+vi.mock("@digitalis/suite-base/PanelAPI", () => ({
   useDataSourceInfo: () => ({
     topics: ["/a", "/b", "/c"].map((name) => ({ name, schemaName: "pkg/Xy" })),
     datatypes: new Map([
@@ -85,7 +85,7 @@ vi.mock("@lichtblick/suite-base/PanelAPI", () => ({
   }),
 }));
 
-vi.mock("@lichtblick/suite-base/components/MessagePathSyntax/MessagePathInput", () => ({
+vi.mock("@digitalis/suite-base/components/MessagePathSyntax/MessagePathInput", () => ({
   default: ({ path, onChange }: { path: string; onChange: (value: string) => void }) => (
     <input
       aria-label="Message path"
@@ -97,11 +97,11 @@ vi.mock("@lichtblick/suite-base/components/MessagePathSyntax/MessagePathInput", 
   ),
 }));
 
-vi.mock("@lichtblick/suite-base/panels/shared/useSeriesDrag", () => ({
+vi.mock("@digitalis/suite-base/panels/shared/useSeriesDrag", () => ({
   useSeriesDrag: () => ({ dragRef: undefined, isDragging: false }),
 }));
 
-vi.mock("@lichtblick/hooks", () => ({
+vi.mock("@digitalis/hooks", () => ({
   useGuaranteedContext: vi.fn(() => ({
     setState: vi.fn(),
     state: {},
@@ -110,7 +110,7 @@ vi.mock("@lichtblick/hooks", () => ({
   useContext: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/context/CurrentLayoutContext", () => ({
+vi.mock("@digitalis/suite-base/context/CurrentLayoutContext", () => ({
   useCurrentLayoutActions: vi.fn(() => ({
     getCurrentLayoutState: vi.fn(),
     setCurrentLayout: vi.fn(),

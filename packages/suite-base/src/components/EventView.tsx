@@ -12,11 +12,11 @@ import { makeStyles } from "tss-react/mui";
 import {
   HighlightChars,
   substringPositions,
-} from "@lichtblick/suite-base/components/HighlightChars";
+} from "@digitalis/suite-base/components/HighlightChars";
 import {
   TimelinePositionedEvent,
   DataSourceEvent,
-} from "@lichtblick/suite-base/context/EventsContext";
+} from "@digitalis/suite-base/context/EventsContext";
 
 const useStyles = makeStyles<void, "eventMetadata" | "eventSelected">()(
   (theme, _params, classes) => ({

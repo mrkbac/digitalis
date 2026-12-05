@@ -2,7 +2,7 @@
 
 import RepeatIcon from "@mui/icons-material/Repeat";
 
-import type { PanelButton } from "@lichtblick/suite-base/components/PanelButton";
+import type { PanelButton } from "@digitalis/suite-base/components/PanelButton";
 
 export const PUBLISH_BUTTONS = {
   repeat: { id: "publishRepeat", icon: RepeatIcon, placement: "inline" },

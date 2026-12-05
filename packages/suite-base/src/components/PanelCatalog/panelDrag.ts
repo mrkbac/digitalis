@@ -2,8 +2,8 @@
 
 import { getPanelData } from "dockview-react";
 
-import { PanelConfig } from "@lichtblick/suite-base/types/panels";
-import { getPanelIdForType } from "@lichtblick/suite-base/util/layout";
+import { PanelConfig } from "@digitalis/suite-base/types/panels";
+import { getPanelIdForType } from "@digitalis/suite-base/util/layout";
 
 import { PanelSelection } from "./types";
 

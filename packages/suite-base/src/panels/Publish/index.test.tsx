@@ -7,11 +7,11 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Mock } from "vitest";
 
-import { useDataSourceInfo } from "@lichtblick/suite-base/PanelAPI";
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
-import PanelSetup from "@lichtblick/suite-base/stories/PanelSetup";
-import PublishBuilder from "@lichtblick/suite-base/testing/builders/PublishBuilder";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
+import { useDataSourceInfo } from "@digitalis/suite-base/PanelAPI";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
+import PublishBuilder from "@digitalis/suite-base/testing/builders/PublishBuilder";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 
 import Publish from "./index";
 import { PublishConfig } from "./types";
@@ -19,7 +19,7 @@ import { PublishConfig } from "./types";
 const mockPublish = vi.fn();
 const mockPresence = { current: "PRESENT" };
 
-vi.mock("@lichtblick/suite-base/PanelAPI", () => ({
+vi.mock("@digitalis/suite-base/PanelAPI", () => ({
   useDataSourceInfo: vi.fn(() => ({
     topics: [],
     datatypes: new Map(),
@@ -28,26 +28,26 @@ vi.mock("@lichtblick/suite-base/PanelAPI", () => ({
   useConfigById: vi.fn(() => [undefined, vi.fn()]),
 }));
 
-vi.mock("@lichtblick/suite-base/components/MessagePipeline", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@lichtblick/suite-base/components/MessagePipeline")>()),
+vi.mock("@digitalis/suite-base/components/MessagePipeline", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@digitalis/suite-base/components/MessagePipeline")>()),
   useMessagePipeline: vi.fn((selector: (ctx: unknown) => unknown) =>
     selector({ playerState: { presence: mockPresence.current, capabilities: [] } }),
   ),
 }));
 
-vi.mock("@lichtblick/suite-base/hooks/usePublisher", () => ({
+vi.mock("@digitalis/suite-base/hooks/usePublisher", () => ({
   __esModule: true,
   default: vi.fn(() => mockPublish),
 }));
 
-vi.mock("@lichtblick/suite-base/hooks/useCallbackWithToast", () => ({
+vi.mock("@digitalis/suite-base/hooks/useCallbackWithToast", () => ({
   __esModule: true,
   default: (fn: unknown) => fn,
 }));
 
-vi.mock("@lichtblick/suite-base/providers/PanelStateContextProvider", async (importOriginal) => ({
+vi.mock("@digitalis/suite-base/providers/PanelStateContextProvider", async (importOriginal) => ({
   ...(await importOriginal<
-    typeof import("@lichtblick/suite-base/providers/PanelStateContextProvider")
+    typeof import("@digitalis/suite-base/providers/PanelStateContextProvider")
   >()),
   usePanelSettingsTreeUpdate: vi.fn(),
   useDefaultPanelTitle: vi.fn(() => ["Publish", vi.fn()]),

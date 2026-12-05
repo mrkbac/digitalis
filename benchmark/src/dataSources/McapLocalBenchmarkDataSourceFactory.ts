@@ -8,10 +8,10 @@
 import {
   IDataSourceFactory,
   DataSourceFactoryInitializeArgs,
-} from "@lichtblick/suite-base/context/PlayerSelectionContext";
-import { DeserializingIterableSource } from "@lichtblick/suite-base/players/IterablePlayer/DeserializingIterableSource";
-import { McapIterableSource } from "@lichtblick/suite-base/players/IterablePlayer/Mcap/McapIterableSource";
-import { Player } from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { DeserializingIterableSource } from "@digitalis/suite-base/players/IterablePlayer/DeserializingIterableSource";
+import { McapIterableSource } from "@digitalis/suite-base/players/IterablePlayer/Mcap/McapIterableSource";
+import { Player } from "@digitalis/suite-base/players/types";
 
 import { BenchmarkPlayer } from "../players";
 import { BenchmarkPipelineKind } from "./types";

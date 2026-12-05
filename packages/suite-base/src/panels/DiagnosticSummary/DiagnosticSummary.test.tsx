@@ -6,21 +6,21 @@ import "@testing-library/jest-dom";
 import { render, screen } from "@testing-library/react";
 import type { Mock } from "vitest";
 
-import DiagnosticSummary from "@lichtblick/suite-base/panels/DiagnosticSummary";
-import { DEFAULT_CONFIG, LEVELS } from "@lichtblick/suite-base/panels/DiagnosticSummary/constants";
+import DiagnosticSummary from "@digitalis/suite-base/panels/DiagnosticSummary";
+import { DEFAULT_CONFIG, LEVELS } from "@digitalis/suite-base/panels/DiagnosticSummary/constants";
 import {
   DiagnosticsPanelData,
   useDiagnosticsPanelData,
-} from "@lichtblick/suite-base/panels/DiagnosticSummary/hooks/useDiagnosticsPanelData";
+} from "@digitalis/suite-base/panels/DiagnosticSummary/hooks/useDiagnosticsPanelData";
 import {
   DiagnosticsById,
   DiagnosticSummaryConfig,
-} from "@lichtblick/suite-base/panels/DiagnosticSummary/types";
-import { getDiagnosticId } from "@lichtblick/suite-base/panels/DiagnosticSummary/utils/util";
-import PanelSetup from "@lichtblick/suite-base/stories/PanelSetup";
-import DiagnosticsBuilder from "@lichtblick/suite-base/testing/builders/DiagnosticsBuilder";
+} from "@digitalis/suite-base/panels/DiagnosticSummary/types";
+import { getDiagnosticId } from "@digitalis/suite-base/panels/DiagnosticSummary/utils/util";
+import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
+import DiagnosticsBuilder from "@digitalis/suite-base/testing/builders/DiagnosticsBuilder";
 
-vi.mock("@lichtblick/suite-base/panels/DiagnosticSummary/hooks/useDiagnosticsPanelData");
+vi.mock("@digitalis/suite-base/panels/DiagnosticSummary/hooks/useDiagnosticsPanelData");
 
 function mockData(data: Partial<DiagnosticsPanelData>) {
   const subscribed = ["/diagnostics"];

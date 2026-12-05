@@ -17,8 +17,8 @@
 import * as _ from "lodash-es";
 import { useCallback, useMemo } from "react";
 
-import { filterMap } from "@lichtblick/den/collection";
-import { useDeepMemo, useShallowMemo } from "@lichtblick/hooks";
+import { filterMap } from "@digitalis/den/collection";
+import { useDeepMemo, useShallowMemo } from "@digitalis/hooks";
 import {
   applyModifier,
   quoteTopicNameIfNeeded,
@@ -27,18 +27,18 @@ import {
   MessagePathStructureItemMessage,
   MessagePath,
   MessagePathModifier,
-} from "@lichtblick/message-path";
-import { Immutable } from "@lichtblick/suite";
-import * as PanelAPI from "@lichtblick/suite-base/PanelAPI";
+} from "@digitalis/message-path";
+import { Immutable } from "@digitalis/suite";
+import * as PanelAPI from "@digitalis/suite-base/PanelAPI";
 import useGlobalVariables, {
   GlobalVariables,
-} from "@lichtblick/suite-base/hooks/useGlobalVariables";
-import { MessageEvent, Topic } from "@lichtblick/suite-base/players/types";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
+} from "@digitalis/suite-base/hooks/useGlobalVariables";
+import { MessageEvent, Topic } from "@digitalis/suite-base/players/types";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 import {
   enumValuesByDatatypeAndField,
   extractTypeFromStudioEnumAnnotation,
-} from "@lichtblick/suite-base/util/enums";
+} from "@digitalis/suite-base/util/enums";
 
 import { filterMatches } from "./filterMatches";
 import { TypicalFilterNames } from "./isTypicalFilterName";

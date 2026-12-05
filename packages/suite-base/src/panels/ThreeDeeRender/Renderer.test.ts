@@ -8,31 +8,31 @@
 
 import { fromNanoSec } from "@foxglove/rostime";
 import { FrameTransform, FrameTransforms } from "@foxglove/schemas";
+import { BasicBuilder } from "@lichtblick/test-builders";
 import * as THREE from "three";
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
 import type { Mock } from "vitest";
 import { setupVitestCanvasMock } from "vitest-canvas-mock";
 
-import { CameraModelsMap } from "@lichtblick/den/image/types";
-import { MessageEvent } from "@lichtblick/suite";
-import { Asset, DraggedMessagePath } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
+import { CameraModelsMap } from "@digitalis/den/image/types";
+import { MessageEvent } from "@digitalis/suite";
+import { Asset, DraggedMessagePath } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import {
   Renderer,
   stopThreeAnimationLoop,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/Renderer";
-import { DEFAULT_CAMERA_STATE } from "@lichtblick/suite-base/panels/ThreeDeeRender/camera";
-import { HOVER_PICK_THROTTLE_MS } from "@lichtblick/suite-base/panels/ThreeDeeRender/constants";
-import { CameraStateSettings } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/CameraStateSettings";
-import { DEFAULT_PUBLISH_SETTINGS } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/PublishSettings";
-import { TFMessage, TransformStamped } from "@lichtblick/suite-base/panels/ThreeDeeRender/ros";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
+import { DEFAULT_CAMERA_STATE } from "@digitalis/suite-base/panels/ThreeDeeRender/camera";
+import { HOVER_PICK_THROTTLE_MS } from "@digitalis/suite-base/panels/ThreeDeeRender/constants";
+import { CameraStateSettings } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/CameraStateSettings";
+import { DEFAULT_PUBLISH_SETTINGS } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/PublishSettings";
+import { TFMessage, TransformStamped } from "@digitalis/suite-base/panels/ThreeDeeRender/ros";
 import {
   AddTransformResult,
   makePose,
   MAX_DURATION,
   Transform,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/transforms";
-import { BasicBuilder } from "@lichtblick/test-builders";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/transforms";
 
 import { DynamicBufferGeometry } from "./DynamicBufferGeometry";
 import { RendererConfig } from "./IRenderer";

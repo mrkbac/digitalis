@@ -17,11 +17,11 @@
 import { Typography } from "@mui/material";
 import React from "react";
 
-import type { LayoutActions } from "@lichtblick/suite";
+import type { LayoutActions } from "@digitalis/suite";
 import ExpandingToolbar, {
   ToolGroupFixedSizePane,
-} from "@lichtblick/suite-base/components/ExpandingToolbar";
-import { usePanelButtonTitle } from "@lichtblick/suite-base/components/PanelButton";
+} from "@digitalis/suite-base/components/ExpandingToolbar";
+import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
 
 import ObjectDetails from "./ObjectDetails";
 import TopicLink from "./TopicLink";

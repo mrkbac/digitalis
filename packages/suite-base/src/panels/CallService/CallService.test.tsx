@@ -7,8 +7,8 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Mock } from "vitest";
 
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
-import PanelSetup, { Fixture } from "@lichtblick/suite-base/stories/PanelSetup";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import PanelSetup, { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
 
 import CallServicePanel from "./index";
 import { Config } from "./types";

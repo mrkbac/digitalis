@@ -8,12 +8,12 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import { useTranslation } from "react-i18next";
 import type { Mock } from "vitest";
 
-import { AppMenuProps } from "@lichtblick/suite-base/components/AppBar/types";
-import { useCommandPaletteStore } from "@lichtblick/suite-base/components/CommandPalette/CommandPalette";
-import { usePanelGuideStore } from "@lichtblick/suite-base/components/PanelDocs/PanelGuide";
-import { usePlayerSelection } from "@lichtblick/suite-base/context/PlayerSelectionContext";
-import { useWorkspaceActions } from "@lichtblick/suite-base/context/Workspace/useWorkspaceActions";
-import { useLayoutTransfer } from "@lichtblick/suite-base/hooks/useLayoutTransfer";
+import { AppMenuProps } from "@digitalis/suite-base/components/AppBar/types";
+import { useCommandPaletteStore } from "@digitalis/suite-base/components/CommandPalette/CommandPalette";
+import { usePanelGuideStore } from "@digitalis/suite-base/components/PanelDocs/PanelGuide";
+import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import { useLayoutTransfer } from "@digitalis/suite-base/hooks/useLayoutTransfer";
 
 import { AppMenu } from "./AppMenu";
 
@@ -21,24 +21,24 @@ vi.mock("react-i18next", () => ({
   useTranslation: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/components/MessagePipeline", async (importOriginal) => ({
+vi.mock("@digitalis/suite-base/components/MessagePipeline", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useMessagePipeline: (selector: (ctx: unknown) => unknown) => selector({ playerState: {} }),
 }));
 
-vi.mock("@lichtblick/suite-base/context/PlayerSelectionContext", () => ({
+vi.mock("@digitalis/suite-base/context/PlayerSelectionContext", () => ({
   usePlayerSelection: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/context/Workspace/useWorkspaceActions", () => ({
+vi.mock("@digitalis/suite-base/context/Workspace/useWorkspaceActions", () => ({
   useWorkspaceActions: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/context/CurrentLayoutContext", () => ({
+vi.mock("@digitalis/suite-base/context/CurrentLayoutContext", () => ({
   useCurrentLayoutActions: () => ({}),
 }));
 
-vi.mock("@lichtblick/suite-base/hooks/useLayoutTransfer", () => ({
+vi.mock("@digitalis/suite-base/hooks/useLayoutTransfer", () => ({
   useLayoutTransfer: vi.fn(),
 }));
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import type { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline";
-import type { CurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
+import type { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline";
+import type { CurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
 
 import { AgentTool } from "./tools";
 

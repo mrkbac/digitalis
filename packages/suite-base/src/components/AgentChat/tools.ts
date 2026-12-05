@@ -2,14 +2,14 @@
 
 import { add, fromSec, subtract, Time, toDate, toSec } from "@foxglove/rostime";
 
-import { formatByteSize } from "@lichtblick/den/format";
-import { MessagePath, parseMessagePath } from "@lichtblick/message-path";
-import { Immutable } from "@lichtblick/suite";
-import { simpleGetMessagePathDataItems } from "@lichtblick/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
-import { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline";
-import { isRecordingSource } from "@lichtblick/suite-base/players/constants";
-import { PlayerStateActiveData, RecordingFileInfo } from "@lichtblick/suite-base/players/types";
-import { isTypedArray } from "@lichtblick/suite-base/types/isTypedArray";
+import { formatByteSize } from "@digitalis/den/format";
+import { MessagePath, parseMessagePath } from "@digitalis/message-path";
+import { Immutable } from "@digitalis/suite";
+import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
+import { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline";
+import { isRecordingSource } from "@digitalis/suite-base/players/constants";
+import { PlayerStateActiveData, RecordingFileInfo } from "@digitalis/suite-base/players/types";
+import { isTypedArray } from "@digitalis/suite-base/types/isTypedArray";
 
 import { AnalysisItem, runInSandbox, transpileAnalysis } from "./sandbox";
 

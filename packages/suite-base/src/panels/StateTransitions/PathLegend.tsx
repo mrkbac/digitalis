@@ -10,23 +10,23 @@ import { Button, ButtonGroup, Stack, darken } from "@mui/material";
 import React, { MouseEvent, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 
-import { usePanelButtonTitle } from "@lichtblick/suite-base/components/PanelButton";
-import { usePanelContext } from "@lichtblick/suite-base/components/PanelContext";
-import { useSelectedPanels } from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { useWorkspaceActions } from "@lichtblick/suite-base/context/Workspace/useWorkspaceActions";
-import useStyles from "@lichtblick/suite-base/panels/StateTransitions/PathLegend.style";
-import { STATE_TRANSITIONS_BUTTONS } from "@lichtblick/suite-base/panels/StateTransitions/buttons";
-import { DEFAULT_STATE_TRANSITION_PATH } from "@lichtblick/suite-base/panels/StateTransitions/constants";
+import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
+import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
+import { useSelectedPanels } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import useStyles from "@digitalis/suite-base/panels/StateTransitions/PathLegend.style";
+import { STATE_TRANSITIONS_BUTTONS } from "@digitalis/suite-base/panels/StateTransitions/buttons";
+import { DEFAULT_STATE_TRANSITION_PATH } from "@digitalis/suite-base/panels/StateTransitions/constants";
 import {
   PX_PER_Y_UNIT,
   Y_AXIS_MAX,
-} from "@lichtblick/suite-base/panels/StateTransitions/hooks/constants";
-import { stateTransitionPathDisplayName } from "@lichtblick/suite-base/panels/StateTransitions/shared";
+} from "@digitalis/suite-base/panels/StateTransitions/hooks/constants";
+import { stateTransitionPathDisplayName } from "@digitalis/suite-base/panels/StateTransitions/shared";
 import {
   PathLegendProps,
   StateTransitionPath,
-} from "@lichtblick/suite-base/panels/StateTransitions/types";
-import { useSeriesDrag } from "@lichtblick/suite-base/panels/shared/useSeriesDrag";
+} from "@digitalis/suite-base/panels/StateTransitions/types";
+import { useSeriesDrag } from "@digitalis/suite-base/panels/shared/useSeriesDrag";
 
 /** The series label; dragging it copies the series onto another panel. */
 function SeriesButton({

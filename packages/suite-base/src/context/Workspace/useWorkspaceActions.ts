@@ -8,13 +8,13 @@
 import { Draft, produce } from "immer";
 import { Dispatch, SetStateAction, useCallback, useMemo } from "react";
 
-import { useGuaranteedContext } from "@lichtblick/hooks";
-import { AppSettingsTab } from "@lichtblick/suite-base/components/AppSettingsDialog/types";
-import { DataSourceDialogItem } from "@lichtblick/suite-base/components/DataSourceDialog/DataSourceDialog";
+import { useGuaranteedContext } from "@digitalis/hooks";
+import { AppSettingsTab } from "@digitalis/suite-base/components/AppSettingsDialog/types";
+import { DataSourceDialogItem } from "@digitalis/suite-base/components/DataSourceDialog/DataSourceDialog";
 import {
   IDataSourceFactory,
   usePlayerSelection,
-} from "@lichtblick/suite-base/context/PlayerSelectionContext";
+} from "@digitalis/suite-base/context/PlayerSelectionContext";
 
 import {
   LeftSidebarItemKey,

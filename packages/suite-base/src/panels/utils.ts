@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { SettingsTreeNodeAction } from "@lichtblick/suite";
-import { lineColors } from "@lichtblick/suite-base/util/plotColors";
+import { SettingsTreeNodeAction } from "@digitalis/suite";
+import { lineColors } from "@digitalis/suite-base/util/plotColors";
 
 /**
  * Assigns default colors to series paths that don't have a color set.

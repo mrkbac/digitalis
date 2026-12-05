@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import WorkerMessageSocket from "@lichtblick/suite-base/players/WorkerMessageSocket";
+import WorkerMessageSocket from "@digitalis/suite-base/players/WorkerMessageSocket";
 
 import { attachStream } from "./stream";
 

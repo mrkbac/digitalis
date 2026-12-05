@@ -10,8 +10,8 @@ import { contextBridge, ipcRenderer } from "electron";
 import os from "os";
 import { join as pathJoin } from "path";
 
-import Logger from "@lichtblick/log";
-import { NetworkInterface, OsContext } from "@lichtblick/suite-base/src/OsContext";
+import Logger from "@digitalis/log";
+import { NetworkInterface, OsContext } from "@digitalis/suite-base/src/OsContext";
 
 import { ExtensionsHandler } from "./ExtensionHandler";
 import LocalFileStorage from "./LocalFileStorage";

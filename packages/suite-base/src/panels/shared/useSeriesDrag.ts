@@ -3,12 +3,12 @@
 
 import { useMemo } from "react";
 
-import { parseMessagePath } from "@lichtblick/message-path";
-import { useMessagePipeline } from "@lichtblick/suite-base/components/MessagePipeline";
-import { getTopicToSchemaNameMap } from "@lichtblick/suite-base/components/MessagePipeline/selectors";
-import { usePanelContext } from "@lichtblick/suite-base/components/PanelContext";
-import { DraggedMessagePath } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
-import { useMessagePathDrag } from "@lichtblick/suite-base/services/messagePathDragging";
+import { parseMessagePath } from "@digitalis/message-path";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
+import { getTopicToSchemaNameMap } from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
+import { DraggedMessagePath } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import { useMessagePathDrag } from "@digitalis/suite-base/services/messagePathDragging";
 
 const NO_ITEM: DraggedMessagePath = {
   path: "",

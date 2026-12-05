@@ -16,17 +16,17 @@ import {
   Transformer,
 } from "@foxglove/velodyne-cloud";
 
-import { MessageEvent, SettingsTreeAction } from "@lichtblick/suite";
+import { MessageEvent, SettingsTreeAction } from "@digitalis/suite";
 import {
   createStixelMaterial,
   PointCloudHistoryRenderable,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/PointClouds";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/PointClouds";
 import {
   DEFAULT_POINT_SETTINGS,
   LayerSettingsPointExtension,
   POINT_CLOUD_REQUIRED_FIELDS,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/settingsNodes/topics";
-import { VelodyneScan } from "@lichtblick/suite-base/types/Messages";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/topics";
+import { VelodyneScan } from "@digitalis/suite-base/types/Messages";
 
 import { autoSelectColorSettings } from "./colorMode";
 import { keepDecayingTopics } from "./pointExtensionUtils";

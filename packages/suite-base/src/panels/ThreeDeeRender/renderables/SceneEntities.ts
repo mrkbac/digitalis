@@ -23,7 +23,7 @@ import {
 } from "@foxglove/schemas";
 import * as THREE from "three";
 
-import { SettingsTreeAction } from "@lichtblick/suite";
+import { SettingsTreeAction } from "@digitalis/suite";
 
 import { TopicEntities } from "./TopicEntities";
 import type { AnyRendererSubscription } from "../IRenderer";

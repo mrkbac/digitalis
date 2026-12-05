@@ -10,7 +10,7 @@ import { compare, toSec } from "@foxglove/rostime";
 import memoizeWeak from "memoize-weak";
 import { Writable } from "ts-essentials";
 
-import { filterMap } from "@lichtblick/den/collection";
+import { filterMap } from "@digitalis/den/collection";
 import {
   AppSettingValue,
   Immutable,
@@ -19,18 +19,18 @@ import {
   RenderState,
   Subscription,
   Topic,
-} from "@lichtblick/suite";
+} from "@digitalis/suite";
 import {
   EMPTY_GLOBAL_VARIABLES,
   GlobalVariables,
-} from "@lichtblick/suite-base/hooks/useGlobalVariables";
+} from "@digitalis/suite-base/hooks/useGlobalVariables";
 import {
   MessageBlock,
   PlayerState,
   Topic as PlayerTopic,
-} from "@lichtblick/suite-base/players/types";
-import { HoverValue } from "@lichtblick/suite-base/types/hoverValue";
-import { InstalledMessageConverter } from "@lichtblick/suite-base/types/messageConverters";
+} from "@digitalis/suite-base/players/types";
+import { HoverValue } from "@digitalis/suite-base/types/hoverValue";
+import { InstalledMessageConverter } from "@digitalis/suite-base/types/messageConverters";
 
 import {
   collateTopicSchemaConversions,

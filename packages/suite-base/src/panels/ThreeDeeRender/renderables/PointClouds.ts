@@ -9,9 +9,9 @@ import { Time, toNanoSec } from "@foxglove/rostime";
 import { NumericType, PackedElementField, PointCloud } from "@foxglove/schemas";
 import * as THREE from "three/webgpu";
 
-import { SettingsTreeAction } from "@lichtblick/suite";
-import { DynamicBufferGeometry } from "@lichtblick/suite-base/panels/ThreeDeeRender/DynamicBufferGeometry";
-import { ElasticCapacity } from "@lichtblick/suite-base/panels/ThreeDeeRender/ElasticCapacity";
+import { SettingsTreeAction } from "@digitalis/suite";
+import { DynamicBufferGeometry } from "@digitalis/suite-base/panels/ThreeDeeRender/DynamicBufferGeometry";
+import { ElasticCapacity } from "@digitalis/suite-base/panels/ThreeDeeRender/ElasticCapacity";
 import {
   createGeometry,
   pointCloudColorEncoding,
@@ -26,8 +26,8 @@ import {
   pointDecayTime,
   updateDecayRing,
   isSameRecord,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/pointExtensionUtils";
-import { colorFieldComputedPrefix } from "@lichtblick/suite-base/panels/ThreeDeeRender/settingsNodes/colorMode";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/pointExtensionUtils";
+import { colorFieldComputedPrefix } from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/colorMode";
 import {
   DEFAULT_DECAY_MAX_POINTS_MILLIONS,
   DEFAULT_POINT_SETTINGS,
@@ -36,8 +36,8 @@ import {
   pointCloudColorCamera,
   type PointCloudCameraSettings,
   pointCloudSettingsNode,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/settingsNodes/topics";
-import type { MessageEvent, RosObject, RosValue } from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/topics";
+import type { MessageEvent, RosObject, RosValue } from "@digitalis/suite-base/players/types";
 
 import type { AnyRendererSubscription } from "../IRenderer";
 import { BaseUserData, ChildUserData, Renderable } from "../Renderable";

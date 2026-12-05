@@ -18,8 +18,8 @@ import {
 } from "@mui/material";
 import { useCallback, useMemo, useState } from "react";
 
-import { NodeActionsMenuProps } from "@lichtblick/suite-base/components/SettingsTreeEditor/types";
-import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
+import { NodeActionsMenuProps } from "@digitalis/suite-base/components/SettingsTreeEditor/types";
+import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
 import { icons } from "./icons";
 

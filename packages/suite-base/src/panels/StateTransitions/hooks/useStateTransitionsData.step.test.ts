@@ -4,8 +4,8 @@
 
 import { renderHook } from "@testing-library/react";
 
-import { PathSampleColumns } from "@lichtblick/suite-base/components/MessagePathSyntax/PathSampleColumns";
-import { StateTransitionPath } from "@lichtblick/suite-base/panels/StateTransitions/types";
+import { PathSampleColumns } from "@digitalis/suite-base/components/MessagePathSyntax/PathSampleColumns";
+import { StateTransitionPath } from "@digitalis/suite-base/panels/StateTransitions/types";
 
 import useStateTransitionsData from "./useStateTransitionsData";
 

@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-/* oxlint-disable @lichtblick/license-header -- New fork files must not claim BMW copyright. */
+/* oxlint-disable @digitalis/license-header -- New fork files must not claim BMW copyright. */
 // SPDX-License-Identifier: MPL-2.0
 
 import { act, renderHook } from "@testing-library/react";

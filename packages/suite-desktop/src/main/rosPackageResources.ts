@@ -9,9 +9,9 @@ import { promises as fs } from "fs";
 import path from "path";
 import { pathToFileURL } from "url";
 
-import { pushAll } from "@lichtblick/den/collection";
-import Logger from "@lichtblick/log";
-import { AppSetting } from "@lichtblick/suite-base/src/AppSetting";
+import { pushAll } from "@digitalis/den/collection";
+import Logger from "@digitalis/log";
+import { AppSetting } from "@digitalis/suite-base/src/AppSetting";
 
 import { readAppSetting } from "./settings";
 import { resolveInside } from "../common/resolveInside";

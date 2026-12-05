@@ -8,19 +8,19 @@
 import * as _ from "lodash-es";
 import { useCallback, useMemo } from "react";
 
-import { Topic } from "@lichtblick/suite";
-import { useMessagePipeline } from "@lichtblick/suite-base/components/MessagePipeline";
-import { ExtensionSettings } from "@lichtblick/suite-base/components/PanelSettings/types";
+import { Topic } from "@digitalis/suite";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
+import { ExtensionSettings } from "@digitalis/suite-base/components/PanelSettings/types";
 import {
   LayoutState,
   useCurrentLayoutActions,
   useCurrentLayoutSelector,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext";
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
 import {
   getExtensionPanelSettings,
   useExtensionCatalog,
-} from "@lichtblick/suite-base/context/ExtensionCatalogContext";
-import { SaveConfig } from "@lichtblick/suite-base/types/panels";
+} from "@digitalis/suite-base/context/ExtensionCatalogContext";
+import { SaveConfig } from "@digitalis/suite-base/types/panels";
 
 import { getPanelTypeFromId } from "../util/layout";
 

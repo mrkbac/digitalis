@@ -8,8 +8,8 @@
 import {
   IDataSourceFactory,
   DataSourceFactoryInitializeArgs,
-} from "@lichtblick/suite-base/context/PlayerSelectionContext";
-import { Player } from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { Player } from "@digitalis/suite-base/players/types";
 
 type PlayerConstructor = new () => Player;
 

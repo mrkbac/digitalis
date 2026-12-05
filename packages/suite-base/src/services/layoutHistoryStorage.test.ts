@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 /** @vitest-environment jsdom */
 
-import type { HistorySnapshot } from "@lichtblick/suite-base/providers/CurrentLayoutProvider/layoutHistory";
-import { createKeyValueStore } from "@lichtblick/suite-base/util/idbKeyValueStore";
+import type { HistorySnapshot } from "@digitalis/suite-base/providers/CurrentLayoutProvider/layoutHistory";
+import { createKeyValueStore } from "@digitalis/suite-base/util/idbKeyValueStore";
 
 import { deleteLayoutHistory, loadLayoutHistory, saveLayoutHistory } from "./layoutHistoryStorage";
 

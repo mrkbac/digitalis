@@ -8,7 +8,7 @@
 import { SvgIcon, SvgIconProps } from "@mui/material";
 import { useId } from "react";
 
-import { APP_CONFIG } from "@lichtblick/suite-base/constants/config";
+import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
 
 /** Sample columns separated by a plotted signal. */
 export function TraceMark(): React.JSX.Element {

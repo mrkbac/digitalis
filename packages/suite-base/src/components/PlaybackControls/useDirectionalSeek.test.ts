@@ -7,9 +7,9 @@ import { Time } from "@foxglove/rostime";
 import { renderHook } from "@testing-library/react";
 import type { Mock } from "vitest";
 
-import { useAppConfigurationValue } from "@lichtblick/suite-base/hooks";
-import RosTimeBuilder from "@lichtblick/suite-base/testing/builders/RosTimeBuilder";
-import MockBroadcastChannel from "@lichtblick/suite-base/util/broadcast/MockBroadcastChannel";
+import { useAppConfigurationValue } from "@digitalis/suite-base/hooks";
+import RosTimeBuilder from "@digitalis/suite-base/testing/builders/RosTimeBuilder";
+import MockBroadcastChannel from "@digitalis/suite-base/util/broadcast/MockBroadcastChannel";
 
 import { useDirectionalSeek } from "./useDirectionalSeek";
 
@@ -21,7 +21,7 @@ type Setup = {
 
 (global as any).BroadcastChannel = MockBroadcastChannel;
 
-vi.mock("@lichtblick/suite-base/hooks", () => ({
+vi.mock("@digitalis/suite-base/hooks", () => ({
   useAppConfigurationValue: vi.fn(),
 }));
 

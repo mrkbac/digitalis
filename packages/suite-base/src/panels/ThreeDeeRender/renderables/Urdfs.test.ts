@@ -3,8 +3,8 @@
 
 import * as THREE from "three";
 
-import * as urdf from "@lichtblick/den/urdf";
-import { UrdfRobot } from "@lichtblick/den/urdf";
+import * as urdf from "@digitalis/den/urdf";
+import { UrdfRobot } from "@digitalis/den/urdf";
 
 import { createRenderable, jointPositions, Urdfs } from "./Urdfs";
 import { LoadedModel } from "../ModelCache";

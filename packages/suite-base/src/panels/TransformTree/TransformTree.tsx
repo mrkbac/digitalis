@@ -11,37 +11,37 @@ import * as _ from "lodash-es";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useDeepMemo } from "@lichtblick/hooks";
-import { SettingsTreeAction } from "@lichtblick/suite";
+import { useDeepMemo } from "@digitalis/hooks";
+import { SettingsTreeAction } from "@digitalis/suite";
 import {
   useBlocksSubscriptions,
   useDataSourceInfo,
   useMessageReducer,
-} from "@lichtblick/suite-base/PanelAPI";
-import EmptyState from "@lichtblick/suite-base/components/EmptyState";
-import { useMessagePipelineBatchedWhenHidden } from "@lichtblick/suite-base/components/MessagePipeline";
+} from "@digitalis/suite-base/PanelAPI";
+import EmptyState from "@digitalis/suite-base/components/EmptyState";
+import { useMessagePipelineBatchedWhenHidden } from "@digitalis/suite-base/components/MessagePipeline";
 import {
   selectCurrentTime,
   selectLastSeekTime,
-} from "@lichtblick/suite-base/components/MessagePipeline/selectors";
-import { usePanelButtonTitle } from "@lichtblick/suite-base/components/PanelButton";
-import { usePanelContext } from "@lichtblick/suite-base/components/PanelContext";
-import PanelToolbar from "@lichtblick/suite-base/components/PanelToolbar";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { PanelLogLevel } from "@lichtblick/suite-base/components/types";
-import useGlobalVariables from "@lichtblick/suite-base/hooks/useGlobalVariables";
+} from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
+import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
+import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { PanelLogLevel } from "@digitalis/suite-base/components/types";
+import useGlobalVariables from "@digitalis/suite-base/hooks/useGlobalVariables";
 import {
   FROM_COLOR,
   FrameMeasureCard,
   TO_COLOR,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/FrameMeasureCard";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/FrameMeasureCard";
 import {
   clearFrames,
   FRAME_MEASUREMENT_VARIABLE,
   FrameMeasurement,
   parseFrameMeasurement,
   setEnd,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/transforms/frameMeasurement";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/transforms/frameMeasurement";
 import {
   applyOffset,
   FrameOffset,
@@ -52,16 +52,16 @@ import {
   TRANSFORM_OFFSETS_VARIABLE,
   TransformOffsets,
   withFrameOffset,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/transforms/transformOffsets";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/transforms/transformOffsets";
 import {
   allUnattachedFrames,
   useUnattachedFramesStore,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/transforms/unattachedFrames";
-import { formatSeconds } from "@lichtblick/suite-base/panels/TopicHealth/health";
-import { SubscribePayload } from "@lichtblick/suite-base/players/types";
-import { usePanelSettingsTreeUpdate } from "@lichtblick/suite-base/providers/PanelStateContextProvider";
-import { SaveConfig } from "@lichtblick/suite-base/types/panels";
-import { findShortcut } from "@lichtblick/suite-base/util/keyboardShortcuts";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/transforms/unattachedFrames";
+import { formatSeconds } from "@digitalis/suite-base/panels/TopicHealth/health";
+import { SubscribePayload } from "@digitalis/suite-base/players/types";
+import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
+import { SaveConfig } from "@digitalis/suite-base/types/panels";
+import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 
 import { AttachFrame } from "./AttachFrame";
 import { OffsetEditor, RotationConventionInfo } from "./OffsetEditor";

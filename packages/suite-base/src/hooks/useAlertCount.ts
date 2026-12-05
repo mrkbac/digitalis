@@ -10,17 +10,17 @@ import { useMemo } from "react";
 import {
   MessagePipelineContext,
   useMessagePipeline,
-} from "@lichtblick/suite-base/components/MessagePipeline";
+} from "@digitalis/suite-base/components/MessagePipeline";
 import {
   AlertsContextStore,
   getAlertKey,
   useAlertsStore,
-} from "@lichtblick/suite-base/context/AlertsContext";
-import { PlayerAlert } from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/context/AlertsContext";
+import { PlayerAlert } from "@digitalis/suite-base/players/types";
 import {
   NOTIFICATION_SEVERITY_PRIORITY,
   NotificationSeverity,
-} from "@lichtblick/suite-base/util/sendNotification";
+} from "@digitalis/suite-base/util/sendNotification";
 
 const EMPTY_PLAYER_ALERTS: readonly PlayerAlert[] = [];
 const selectPlayerAlerts = ({ playerState }: MessagePipelineContext) => playerState.alerts;

@@ -9,13 +9,13 @@ import { useTheme } from "@mui/material";
 import { userEvent } from "storybook/test";
 import { Meta, StoryObj } from "storybook-react-rsbuild";
 
-import Panel from "@lichtblick/suite-base/components/Panel";
-import { PanelCatalog as PanelCatalogComponent } from "@lichtblick/suite-base/components/PanelCatalog";
+import Panel from "@digitalis/suite-base/components/Panel";
+import { PanelCatalog as PanelCatalogComponent } from "@digitalis/suite-base/components/PanelCatalog";
 import PanelCatalogContext, {
   PanelCatalog,
   PanelInfo,
-} from "@lichtblick/suite-base/context/PanelCatalogContext";
-import MockCurrentLayoutProvider from "@lichtblick/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
+} from "@digitalis/suite-base/context/PanelCatalogContext";
+import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
 
 const SamplePanel1 = () => <div />;
 SamplePanel1.panelType = "sample";

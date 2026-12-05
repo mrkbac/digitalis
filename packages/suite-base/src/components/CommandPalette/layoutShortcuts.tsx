@@ -3,13 +3,13 @@
 
 import { useMemo } from "react";
 
-import KeyListener from "@lichtblick/suite-base/components/KeyListener";
+import KeyListener from "@digitalis/suite-base/components/KeyListener";
 import {
   CurrentLayoutActions,
   useCurrentLayoutActions,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { formatKeyboardShortcut } from "@lichtblick/suite-base/util/formatKeyboardShortcut";
-import isDesktopApp from "@lichtblick/suite-base/util/isDesktopApp";
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { formatKeyboardShortcut } from "@digitalis/suite-base/util/formatKeyboardShortcut";
+import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
 
 export type LayoutShortcut = {
   /** Command palette id. */

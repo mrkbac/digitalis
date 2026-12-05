@@ -11,11 +11,11 @@ import * as _ from "lodash-es";
 import { useMemo } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import { filterMap } from "@lichtblick/den/collection";
-import { Immutable } from "@lichtblick/suite";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { parseColor, toHex6 } from "@lichtblick/suite-base/util/parseColor";
-import { Range } from "@lichtblick/suite-base/util/ranges";
+import { filterMap } from "@digitalis/den/collection";
+import { Immutable } from "@digitalis/suite";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { parseColor, toHex6 } from "@digitalis/suite-base/util/parseColor";
+import { Range } from "@digitalis/suite-base/util/ranges";
 
 type ProgressProps = Immutable<{
   loading: boolean;

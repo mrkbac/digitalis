@@ -8,20 +8,20 @@
 import i18next from "i18next";
 import * as THREE from "three/webgpu";
 
-import { DynamicBufferGeometry } from "@lichtblick/suite-base/panels/ThreeDeeRender/DynamicBufferGeometry";
+import { DynamicBufferGeometry } from "@digitalis/suite-base/panels/ThreeDeeRender/DynamicBufferGeometry";
 import {
   BaseUserData,
   ChildUserData,
   Renderable,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/Renderable";
-import type { Renderer } from "@lichtblick/suite-base/panels/ThreeDeeRender/Renderer";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/Renderable";
+import type { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
 import {
   MISSING_TRANSFORM,
   missingTransformMessage,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/transforms";
-import { MAX_DURATION } from "@lichtblick/suite-base/panels/ThreeDeeRender/transforms";
-import { updatePose } from "@lichtblick/suite-base/panels/ThreeDeeRender/updatePose";
-import type { MessageEvent } from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/transforms";
+import { MAX_DURATION } from "@digitalis/suite-base/panels/ThreeDeeRender/transforms";
+import { updatePose } from "@digitalis/suite-base/panels/ThreeDeeRender/updatePose";
+import type { MessageEvent } from "@digitalis/suite-base/players/types";
 
 import { colorHasTransparency } from "./colorMode";
 import type { DecayPointRing, RingStyle } from "./pointClouds/DecayPointRing";

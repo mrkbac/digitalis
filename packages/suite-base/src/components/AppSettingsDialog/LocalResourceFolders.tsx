@@ -6,8 +6,8 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { localResourceFolders } from "@lichtblick/suite-base/util/localResourceFolders";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { localResourceFolders } from "@digitalis/suite-base/util/localResourceFolders";
 
 const useStyles = makeStyles()({ path: { overflowWrap: "anywhere" } });
 

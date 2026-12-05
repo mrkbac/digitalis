@@ -9,16 +9,16 @@ import { RefObject, useCallback, useEffect, useMemo, useRef, useState } from "re
 import { createPortal } from "react-dom";
 import { makeStyles } from "tss-react/mui";
 
-import { useLatest } from "@lichtblick/hooks";
+import { useLatest } from "@digitalis/hooks";
 import OverlayToolbar, {
   OverlayToolGroup,
   useIsShorterThan,
-} from "@lichtblick/suite-base/components/OverlayToolbar";
-import { PanelButton, usePanelButtonTitle } from "@lichtblick/suite-base/components/PanelButton";
-import { PANEL_FLOATING_TOOLBAR_HEIGHT } from "@lichtblick/suite-base/components/PanelToolbar/constants";
-import { useLocalStorage } from "@lichtblick/suite-base/hooks/useLocalStorage";
-import { findShortcut } from "@lichtblick/suite-base/util/keyboardShortcuts";
-import { customTypography } from "@lichtblick/theme";
+} from "@digitalis/suite-base/components/OverlayToolbar";
+import { PanelButton, usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
+import { PANEL_FLOATING_TOOLBAR_HEIGHT } from "@digitalis/suite-base/components/PanelToolbar/constants";
+import { useLocalStorage } from "@digitalis/suite-base/hooks/useLocalStorage";
+import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
+import { customTypography } from "@digitalis/theme";
 
 import { MAP_BUTTONS } from "./buttons";
 import { MEASURE_HANDLE_LAYERS } from "./features";

@@ -6,9 +6,9 @@ import { Time } from "@foxglove/rostime";
 import {
   IDataSourceFactory,
   DataSourceFactoryInitializeArgs,
-} from "@lichtblick/suite-base/context/PlayerSelectionContext";
-import { loadIterablePlayer } from "@lichtblick/suite-base/dataSources/playerModules";
-import { Player } from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { loadIterablePlayer } from "@digitalis/suite-base/dataSources/playerModules";
+import { Player } from "@digitalis/suite-base/players/types";
 
 type LocalFileOptions = {
   id: string;

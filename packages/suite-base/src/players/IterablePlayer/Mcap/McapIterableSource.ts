@@ -7,7 +7,7 @@
 
 import { Time, fromNanoSec } from "@foxglove/rostime";
 
-import Log from "@lichtblick/log";
+import Log from "@digitalis/log";
 import {
   BlobReadable,
   checkChunk,
@@ -17,10 +17,10 @@ import {
   type McapRecoveryScanner,
   type McapTypes,
   openCachedMcapReader,
-} from "@lichtblick/mcap-core";
-import { loadDecompressHandlers } from "@lichtblick/mcap-support";
-import { MessageEvent } from "@lichtblick/suite-base/players/types";
-import { toError } from "@lichtblick/suite-base/util/toError";
+} from "@digitalis/mcap-core";
+import { loadDecompressHandlers } from "@digitalis/mcap-support";
+import { MessageEvent } from "@digitalis/suite-base/players/types";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 import { leaseDecompressPool } from "./DecompressPool";
 import { CheckChunk, McapIndexedIterableSource, RecoverReader } from "./McapIndexedIterableSource";

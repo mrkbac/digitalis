@@ -16,15 +16,15 @@
 
 import ts from "typescript/lib/typescript";
 
-import stressTestDatatypes from "@lichtblick/suite-base/players/UserScriptPlayer/transformerWorker/fixtures/example-datatypes";
+import stressTestDatatypes from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/fixtures/example-datatypes";
 import generateRosLib, {
   generateTypeDefs,
   InterfaceDeclarations,
   typedArrayMap,
-} from "@lichtblick/suite-base/players/UserScriptPlayer/transformerWorker/generateRosLib";
-import { compile } from "@lichtblick/suite-base/players/UserScriptPlayer/transformerWorker/transform";
-import { ScriptData } from "@lichtblick/suite-base/players/UserScriptPlayer/types";
-import { Topic } from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/generateRosLib";
+import { compile } from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/transform";
+import { ScriptData } from "@digitalis/suite-base/players/UserScriptPlayer/types";
+import { Topic } from "@digitalis/suite-base/players/types";
 
 const baseNodeData: ScriptData = {
   name: "/studio_script/main",

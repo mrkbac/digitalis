@@ -10,20 +10,14 @@ import { LabelPool } from "@foxglove/three-text/webgpu";
 import * as THREE from "three";
 import { Opaque } from "ts-essentials";
 
-import { filterMap } from "@lichtblick/den/collection";
-import {
-  ICameraModel,
-  Immutable,
-  MessageEvent,
-  SettingsTreeAction,
-  Topic,
-} from "@lichtblick/suite";
-import { Path } from "@lichtblick/suite-base/panels/ThreeDeeRender/LayerErrors";
-import { onlyLastByTopicMessage } from "@lichtblick/suite-base/panels/ThreeDeeRender/SceneExtension";
+import { filterMap } from "@digitalis/den/collection";
+import { ICameraModel, Immutable, MessageEvent, SettingsTreeAction, Topic } from "@digitalis/suite";
+import { Path } from "@digitalis/suite-base/panels/ThreeDeeRender/LayerErrors";
+import { onlyLastByTopicMessage } from "@digitalis/suite-base/panels/ThreeDeeRender/SceneExtension";
 import {
   ImageMarker as RosImageMarker,
   ImageMarkerArray as RosImageMarkerArray,
-} from "@lichtblick/suite-base/types/Messages";
+} from "@digitalis/suite-base/types/Messages";
 
 import { RenderableTopicAnnotations } from "./RenderableTopicAnnotations";
 import { ALL_SUPPORTED_ANNOTATION_SCHEMAS } from "./normalizeAnnotations";
@@ -223,7 +217,7 @@ export class ImageAnnotations extends THREE.Object3D {
 
   #handleTopicVisibilityChange(
     topic: TopicName,
-    visible: boolean, // eslint-disable-line @lichtblick/no-boolean-parameters
+    visible: boolean, // eslint-disable-line @digitalis/no-boolean-parameters
   ): void {
     this.#context.updateConfig((draft) => {
       draft.annotations ??= {};

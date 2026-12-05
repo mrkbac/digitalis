@@ -1,12 +1,12 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { ISO8601Timestamp, LayoutPermission } from "@lichtblick/suite-base/services/ILayoutStorage";
-import LayoutBuilder from "@lichtblick/suite-base/testing/builders/LayoutBuilder";
+import { ISO8601Timestamp, LayoutPermission } from "@digitalis/suite-base/services/ILayoutStorage";
+import LayoutBuilder from "@digitalis/suite-base/testing/builders/LayoutBuilder";
 
 import computeLayoutSyncOperations from "./computeLayoutSyncOperations";
 
-vi.mock("@lichtblick/log", () => ({
+vi.mock("@digitalis/log", () => ({
   default: {
     getLogger: vi.fn(() => ({
       warn: vi.fn(),

@@ -9,7 +9,7 @@ vi.mock("chart.js", async (importOriginal) => ({
   Chart: { register: vi.fn() },
 }));
 vi.mock("@foxglove/comlink", () => ({ expose: vi.fn(), proxy: vi.fn() }));
-vi.mock("@lichtblick/suite-base/panels/shared/loadFont", () => ({
+vi.mock("@digitalis/suite-base/panels/shared/loadFont", () => ({
   loadDefaultFont: vi.fn(async () => undefined),
 }));
 vi.mock("./ChartRenderer", () => ({ ChartRenderer: vi.fn() }));

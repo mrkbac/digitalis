@@ -2,7 +2,7 @@
 
 import CommonRosTypes from "@foxglove/rosmsg-msgs-common";
 
-import { ros2CommonDatatypes } from "@lichtblick/suite-base/util/ros2CommonDatatypes";
+import { ros2CommonDatatypes } from "@digitalis/suite-base/util/ros2CommonDatatypes";
 
 describe("ros2CommonDatatypes", () => {
   it.each([

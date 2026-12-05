@@ -3,7 +3,7 @@
 
 import { compare, Time } from "@foxglove/rostime";
 
-import type { Initialization } from "@lichtblick/suite-base/players/IterablePlayer/IIterableSource";
+import type { Initialization } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
 
 export type InitMetadata = Initialization["metadata"];
 

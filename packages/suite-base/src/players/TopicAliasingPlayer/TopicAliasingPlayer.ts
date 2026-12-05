@@ -8,10 +8,10 @@
 import { Time } from "@foxglove/rostime";
 import * as _ from "lodash-es";
 
-import { MutexLocked } from "@lichtblick/den/async";
-import type { IWritable } from "@lichtblick/mcap-core";
-import { Immutable, Metadata, MessageEvent, ParameterValue } from "@lichtblick/suite";
-import { GlobalVariables } from "@lichtblick/suite-base/hooks/useGlobalVariables";
+import { MutexLocked } from "@digitalis/den/async";
+import type { IWritable } from "@digitalis/mcap-core";
+import { Immutable, Metadata, MessageEvent, ParameterValue } from "@digitalis/suite";
+import { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
 import {
   BatchIteratorOptions,
   AdvertiseOptions,
@@ -19,7 +19,7 @@ import {
   PlayerState,
   PublishPayload,
   SubscribePayload,
-} from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/players/types";
 
 import type { AliasingStateProcessor } from "./AliasingStateProcessor";
 import {

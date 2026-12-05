@@ -39,46 +39,46 @@ import { createPortal } from "react-dom";
 import {
   DockPanelContext,
   PanelVisibleContext,
-} from "@lichtblick/suite-base/components/DockPanelContext";
-import { EmptyPanelLayout } from "@lichtblick/suite-base/components/EmptyPanelLayout";
-import EmptyState from "@lichtblick/suite-base/components/EmptyState";
-import { LayoutTabContext } from "@lichtblick/suite-base/components/LayoutTabContext";
+} from "@digitalis/suite-base/components/DockPanelContext";
+import { EmptyPanelLayout } from "@digitalis/suite-base/components/EmptyPanelLayout";
+import EmptyState from "@digitalis/suite-base/components/EmptyState";
+import { LayoutTabContext } from "@digitalis/suite-base/components/LayoutTabContext";
 import {
   getPanelDragData,
   isPanelDrag,
-} from "@lichtblick/suite-base/components/PanelCatalog/panelDrag";
-import PanelContext from "@lichtblick/suite-base/components/PanelContext";
+} from "@digitalis/suite-base/components/PanelCatalog/panelDrag";
+import PanelContext from "@digitalis/suite-base/components/PanelContext";
 import {
   PanelHost,
   PanelHostContext,
   PanelSlot,
-} from "@lichtblick/suite-base/components/PanelHostContext";
-import Stack from "@lichtblick/suite-base/components/Stack";
+} from "@digitalis/suite-base/components/PanelHostContext";
+import Stack from "@digitalis/suite-base/components/Stack";
 import {
   LayoutState,
   useCurrentLayoutActions,
   useCurrentLayoutSelector,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { useExtensionCatalog } from "@lichtblick/suite-base/context/ExtensionCatalogContext";
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { useExtensionCatalog } from "@digitalis/suite-base/context/ExtensionCatalogContext";
 import {
   PanelCatalog,
   PanelInfo,
   usePanelCatalog,
-} from "@lichtblick/suite-base/context/PanelCatalogContext";
-import { LayoutNode } from "@lichtblick/suite-base/types/layouts";
+} from "@digitalis/suite-base/context/PanelCatalogContext";
+import { LayoutNode } from "@digitalis/suite-base/types/layouts";
 import {
   PANEL_COMPONENT,
   dockviewToLayout,
   layoutToDockview,
-} from "@lichtblick/suite-base/util/dockviewLayout";
+} from "@digitalis/suite-base/util/dockviewLayout";
 import {
   PANEL_TITLE_CONFIG_KEY,
   getPanelIdForType,
   getPanelTypeFromId,
-} from "@lichtblick/suite-base/util/layout";
-import { layoutsEqual } from "@lichtblick/suite-base/util/layoutTree";
-import { observeContainerSize } from "@lichtblick/suite-base/util/observeContainerSize";
-import { getAllPanelIds } from "@lichtblick/suite-base/util/tabLayout";
+} from "@digitalis/suite-base/util/layout";
+import { layoutsEqual } from "@digitalis/suite-base/util/layoutTree";
+import { observeContainerSize } from "@digitalis/suite-base/util/observeContainerSize";
+import { getAllPanelIds } from "@digitalis/suite-base/util/tabLayout";
 
 import ErrorBoundary from "./ErrorBoundary";
 import { useStyles } from "./PanelLayout.style";

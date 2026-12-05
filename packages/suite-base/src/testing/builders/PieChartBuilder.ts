@@ -4,8 +4,9 @@
 // SPDX-FileCopyrightText: Copyright (C) 2025 Takayuki Honda <takayuki.honda@tier4.jp>
 // SPDX-License-Identifier: MPL-2.0
 
-import { PieChartConfig, PieChartState } from "@lichtblick/suite-base/panels/PieChart/types";
 import { BasicBuilder, defaults } from "@lichtblick/test-builders";
+
+import { PieChartConfig, PieChartState } from "@digitalis/suite-base/panels/PieChart/types";
 
 export default class PieChartBuilder {
   public static float32Array(length = 3): Float32Array {

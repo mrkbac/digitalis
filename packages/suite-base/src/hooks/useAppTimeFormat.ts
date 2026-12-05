@@ -7,11 +7,11 @@
 
 import { useCallback } from "react";
 
-import { Time } from "@lichtblick/suite";
-import { AppSetting } from "@lichtblick/suite-base/AppSetting";
-import { TimeDisplayMethod } from "@lichtblick/suite-base/types/panels";
-import { formatDate, formatTime } from "@lichtblick/suite-base/util/formatTime";
-import { formatTimeRaw } from "@lichtblick/suite-base/util/time";
+import { Time } from "@digitalis/suite";
+import { AppSetting } from "@digitalis/suite-base/AppSetting";
+import { TimeDisplayMethod } from "@digitalis/suite-base/types/panels";
+import { formatDate, formatTime } from "@digitalis/suite-base/util/formatTime";
+import { formatTimeRaw } from "@digitalis/suite-base/util/time";
 
 import { useAppConfigurationValue } from "./useAppConfigurationValue";
 

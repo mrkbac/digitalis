@@ -12,25 +12,25 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import { DataSourceInfoView } from "@lichtblick/suite-base/components/DataSourceInfoView";
-import LichtblickLogoText from "@lichtblick/suite-base/components/LichtblickLogoText";
+import { DataSourceInfoView } from "@digitalis/suite-base/components/DataSourceInfoView";
+import LichtblickLogoText from "@digitalis/suite-base/components/LichtblickLogoText";
 import {
   MessagePipelineContext,
   useMessagePipeline,
-} from "@lichtblick/suite-base/components/MessagePipeline";
+} from "@digitalis/suite-base/components/MessagePipeline";
 import {
   selectPlayerName,
   selectPlayerPresence,
-} from "@lichtblick/suite-base/components/MessagePipeline/selectors";
-import { PlayerStatusPill } from "@lichtblick/suite-base/components/PlayerStatus/PlayerStatusPill";
-import { selectIsLive } from "@lichtblick/suite-base/components/PlayerStatus/usePlayerStatus";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import TextMiddleTruncate from "@lichtblick/suite-base/components/TextMiddleTruncate";
-import WssErrorModal from "@lichtblick/suite-base/components/WssErrorModal";
-import { usePlayerSelection } from "@lichtblick/suite-base/context/PlayerSelectionContext";
-import { useShareLink } from "@lichtblick/suite-base/hooks/useShareLink";
-import { PlayerPresence } from "@lichtblick/suite-base/players/types";
-import { recordingName } from "@lichtblick/suite-base/util/compareSides";
+} from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import { PlayerStatusPill } from "@digitalis/suite-base/components/PlayerStatus/PlayerStatusPill";
+import { selectIsLive } from "@digitalis/suite-base/components/PlayerStatus/usePlayerStatus";
+import Stack from "@digitalis/suite-base/components/Stack";
+import TextMiddleTruncate from "@digitalis/suite-base/components/TextMiddleTruncate";
+import WssErrorModal from "@digitalis/suite-base/components/WssErrorModal";
+import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { useShareLink } from "@digitalis/suite-base/hooks/useShareLink";
+import { PlayerPresence } from "@digitalis/suite-base/players/types";
+import { recordingName } from "@digitalis/suite-base/util/compareSides";
 
 import { EndTimestamp } from "./EndTimestamp";
 

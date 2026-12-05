@@ -7,8 +7,8 @@
 
 import { Label, LabelPool } from "@foxglove/three-text/webgpu";
 
-import { ICameraModel } from "@lichtblick/suite";
-import { RosObject, RosValue } from "@lichtblick/suite-base/players/types";
+import { ICameraModel } from "@digitalis/suite";
+import { RosObject, RosValue } from "@digitalis/suite-base/players/types";
 
 import { ANNOTATION_RENDER_ORDER } from "./annotationRenderOrder";
 import { getAnnotationAtPath } from "./normalizeAnnotations";

@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder, defaults } from "@lichtblick/test-builders";
 import { RefObject, createRef } from "react";
 
-import { GraphMutation } from "@lichtblick/suite-base/panels/TopicGraph/Graph";
-import { BasicBuilder, defaults } from "@lichtblick/test-builders";
+import { GraphMutation } from "@digitalis/suite-base/panels/TopicGraph/Graph";
 
 type GraphProps = {
   elements: cytoscape.ElementDefinition[];

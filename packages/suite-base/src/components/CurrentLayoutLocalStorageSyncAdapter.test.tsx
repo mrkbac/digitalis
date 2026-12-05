@@ -11,20 +11,20 @@ import {
   flushPendingLayoutSave,
   selectLayoutData,
   selectLayoutId,
-} from "@lichtblick/suite-base/components/CurrentLayoutLocalStorageSyncAdapter";
+} from "@digitalis/suite-base/components/CurrentLayoutLocalStorageSyncAdapter";
 import {
   LayoutData,
   useCurrentLayoutActions,
   useCurrentLayoutSelector,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { useLayoutManager } from "@lichtblick/suite-base/context/LayoutManagerContext";
-import MockCurrentLayoutProvider from "@lichtblick/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
-import MockLayoutManager from "@lichtblick/suite-base/services/LayoutManager/MockLayoutManager";
-import LayoutBuilder from "@lichtblick/suite-base/testing/builders/LayoutBuilder";
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
+import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
+import MockLayoutManager from "@digitalis/suite-base/services/LayoutManager/MockLayoutManager";
+import LayoutBuilder from "@digitalis/suite-base/testing/builders/LayoutBuilder";
 
-vi.mock("@lichtblick/suite-base/context/CurrentLayoutContext", async () => {
+vi.mock("@digitalis/suite-base/context/CurrentLayoutContext", async () => {
   const originalModule = await vi.importActual(
-    "@lichtblick/suite-base/context/CurrentLayoutContext",
+    "@digitalis/suite-base/context/CurrentLayoutContext",
   );
   return {
     __esModule: true,
@@ -34,9 +34,9 @@ vi.mock("@lichtblick/suite-base/context/CurrentLayoutContext", async () => {
   };
 });
 
-vi.mock("@lichtblick/suite-base/context/LayoutManagerContext", async () => {
+vi.mock("@digitalis/suite-base/context/LayoutManagerContext", async () => {
   const originalModule = await vi.importActual(
-    "@lichtblick/suite-base/context/LayoutManagerContext",
+    "@digitalis/suite-base/context/LayoutManagerContext",
   );
   return {
     __esModule: true,

@@ -4,24 +4,24 @@
 import { Time, compare, fromNanoSec } from "@foxglove/rostime";
 import { Semaphore } from "async-mutex";
 
-import Logger from "@lichtblick/log";
+import Logger from "@digitalis/log";
 import {
   accumulateMap,
   mergeMetadata,
   mergeTopicStats,
   setEndTime,
   setStartTime,
-} from "@lichtblick/suite-base/players/IterablePlayer/shared/utils/mergeInitialization";
-import { mergeSequentialIterators } from "@lichtblick/suite-base/players/IterablePlayer/shared/utils/mergeSequentialIterators";
+} from "@digitalis/suite-base/players/IterablePlayer/shared/utils/mergeInitialization";
+import { mergeSequentialIterators } from "@digitalis/suite-base/players/IterablePlayer/shared/utils/mergeSequentialIterators";
 import {
   filterSourcesForBackfill,
   filterSourcesByTimeRange,
-} from "@lichtblick/suite-base/players/IterablePlayer/shared/utils/sourceTimeOverlap";
+} from "@digitalis/suite-base/players/IterablePlayer/shared/utils/sourceTimeOverlap";
 import {
   validateAndAddNewTopics,
   validateAndAddNewDatatypes,
-} from "@lichtblick/suite-base/players/IterablePlayer/shared/utils/validateInitialization";
-import { MessageEvent } from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/players/IterablePlayer/shared/utils/validateInitialization";
+import { MessageEvent } from "@digitalis/suite-base/players/types";
 
 import {
   IIterableSource,

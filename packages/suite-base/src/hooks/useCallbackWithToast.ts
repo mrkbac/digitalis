@@ -8,7 +8,7 @@
 import { useSnackbar } from "notistack";
 import { useCallback } from "react";
 
-import Logger from "@lichtblick/log";
+import Logger from "@digitalis/log";
 
 const log = Logger.getLogger(__filename);
 

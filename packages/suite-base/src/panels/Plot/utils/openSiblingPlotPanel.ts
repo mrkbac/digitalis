@@ -7,7 +7,7 @@
 
 import * as _ from "lodash-es";
 
-import type { OpenSiblingPanel, PanelConfig } from "@lichtblick/suite-base/types/panels";
+import type { OpenSiblingPanel, PanelConfig } from "@digitalis/suite-base/types/panels";
 
 import type { PlotConfig } from "./config";
 

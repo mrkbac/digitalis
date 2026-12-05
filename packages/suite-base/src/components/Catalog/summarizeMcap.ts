@@ -9,8 +9,8 @@ import {
   MCAP_MAGIC,
   type McapIndexedReader,
   openCachedMcapReader,
-} from "@lichtblick/mcap-core";
-import { loadDecompressHandlers } from "@lichtblick/mcap-support";
+} from "@digitalis/mcap-core";
+import { loadDecompressHandlers } from "@digitalis/mcap-support";
 
 import { Previews, renderPreviews } from "./preview";
 import { readCatalogEvents } from "./readCatalogEvents";

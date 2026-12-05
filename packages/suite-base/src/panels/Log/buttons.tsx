@@ -6,7 +6,7 @@ import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import DoubleArrowDownIcon from "@mui/icons-material/KeyboardDoubleArrowDown";
 import TitleIcon from "@mui/icons-material/Title";
 
-import { type PanelButton, RegexLabel } from "@lichtblick/suite-base/components/PanelButton";
+import { type PanelButton, RegexLabel } from "@digitalis/suite-base/components/PanelButton";
 
 export const LOG_BUTTONS = {
   copy: { id: "logCopy", icon: ContentCopyIcon, placement: "toolbar" },

@@ -2,7 +2,7 @@
 
 import { create } from "zustand";
 
-import type { DataSourceArgs } from "@lichtblick/suite-base/context/PlayerSelectionContext";
+import type { DataSourceArgs } from "@digitalis/suite-base/context/PlayerSelectionContext";
 
 /**
  * A pending "pick a recording" request, e.g. the compare dialog adding a row from recents, a URL or

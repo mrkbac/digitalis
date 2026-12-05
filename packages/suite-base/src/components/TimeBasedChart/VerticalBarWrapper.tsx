@@ -8,7 +8,7 @@
 import { CSSProperties, useMemo } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import { RpcScales } from "@lichtblick/suite-base/components/Chart/types";
+import { RpcScales } from "@digitalis/suite-base/components/Chart/types";
 
 const useStyles = makeStyles()(() => ({
   root: {

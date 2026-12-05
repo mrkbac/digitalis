@@ -265,7 +265,7 @@ export function decodeFloat1c(
   width: number,
   height: number,
   step: number,
-  // eslint-disable-next-line @lichtblick/no-boolean-parameters
+  // eslint-disable-next-line @digitalis/no-boolean-parameters
   is_bigendian: boolean,
   output: Uint8ClampedArray,
   options?: {
@@ -344,7 +344,7 @@ export function decodeMono16(
   width: number,
   height: number,
   step: number,
-  // eslint-disable-next-line @lichtblick/no-boolean-parameters
+  // eslint-disable-next-line @digitalis/no-boolean-parameters
   is_bigendian: boolean,
   output: Uint8ClampedArray,
   options?: {

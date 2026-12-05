@@ -7,8 +7,8 @@
 
 import * as _ from "lodash-es";
 
-import { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
-import { omitUndefined } from "@lichtblick/suite-base/util/omitUndefined";
+import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
+import { omitUndefined } from "@digitalis/suite-base/util/omitUndefined";
 
 /**
  * isLayoutEqual compares two LayoutData instances for "equality". If the two instances are

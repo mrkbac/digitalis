@@ -3,7 +3,7 @@
 
 import { makeStyles } from "tss-react/mui";
 
-import { COMPACT_PANELS_STYLE } from "@lichtblick/suite-base/components/PanelToolbar/constants";
+import { COMPACT_PANELS_STYLE } from "@digitalis/suite-base/components/PanelToolbar/constants";
 
 export const useStyles = makeStyles()({
   container: {

@@ -6,11 +6,11 @@
 import { act, renderHook } from "@testing-library/react";
 import { PropsWithChildren } from "react";
 
-import MockMessagePipelineProvider from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
-import useGlobalVariables from "@lichtblick/suite-base/hooks/useGlobalVariables";
-import { MessageEvent, Topic } from "@lichtblick/suite-base/players/types";
-import MockCurrentLayoutProvider from "@lichtblick/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
+import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
+import useGlobalVariables from "@digitalis/suite-base/hooks/useGlobalVariables";
+import { MessageEvent, Topic } from "@digitalis/suite-base/players/types";
+import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 
 import { usePathSampleHistory } from "./usePathSampleHistory";
 

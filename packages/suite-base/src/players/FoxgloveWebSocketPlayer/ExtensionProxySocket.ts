@@ -5,8 +5,8 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import type { IWebSocket } from "@lichtblick/suite-base/players/FoxgloveWebSocketPlayer/protocol/protocol";
-import { PROXY_ORIGINS, isLoopback } from "@lichtblick/suite-base/players/wsProxyOrigins";
+import type { IWebSocket } from "@digitalis/suite-base/players/FoxgloveWebSocketPlayer/protocol/protocol";
+import { PROXY_ORIGINS, isLoopback } from "@digitalis/suite-base/players/wsProxyOrigins";
 
 // Page half of the WebSocket proxy extension in chrome-extension/. Chrome blocks an https
 // page from opening ws:// to a non-loopback host (mixed content); the extension can, so we

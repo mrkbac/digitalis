@@ -5,27 +5,23 @@ import { Chart, ChartDataset } from "chart.js";
 import { TFunction } from "i18next";
 import { RefObject } from "react";
 
-import { Immutable, SettingsTreeActionUpdatePayload } from "@lichtblick/suite";
+import { Immutable, SettingsTreeActionUpdatePayload } from "@digitalis/suite";
 import type {
   PanInput,
   WheelInput,
-} from "@lichtblick/suite-base/components/Chart/worker/ChartViewport";
-import { PanelContextMenuItem } from "@lichtblick/suite-base/components/PanelContextMenu";
-import { TimeBasedChartTooltipData } from "@lichtblick/suite-base/components/TimeBasedChart/TimeBasedChartTooltipContent";
-import { OffscreenCanvasRenderer } from "@lichtblick/suite-base/panels/Plot/OffscreenCanvasRenderer";
-import type { PlotCoordinator } from "@lichtblick/suite-base/panels/Plot/PlotCoordinator";
-import { CurrentCustomDatasetsBuilder } from "@lichtblick/suite-base/panels/Plot/builders/CurrentCustomDatasetsBuilder";
-import { CustomDatasetsBuilder } from "@lichtblick/suite-base/panels/Plot/builders/CustomDatasetsBuilder";
-import { IndexDatasetsBuilder } from "@lichtblick/suite-base/panels/Plot/builders/IndexDatasetsBuilder";
-import { TimestampDatasetsBuilder } from "@lichtblick/suite-base/panels/Plot/builders/TimestampDatasetsBuilder";
-import {
-  PlotConfig,
-  PlotPath,
-  PlotXAxisVal,
-} from "@lichtblick/suite-base/panels/Plot/utils/config";
-import { DeltaMarker } from "@lichtblick/suite-base/panels/shared/types";
-import { Bounds1D } from "@lichtblick/suite-base/types/Bounds";
-import { SaveConfig } from "@lichtblick/suite-base/types/panels";
+} from "@digitalis/suite-base/components/Chart/worker/ChartViewport";
+import { PanelContextMenuItem } from "@digitalis/suite-base/components/PanelContextMenu";
+import { TimeBasedChartTooltipData } from "@digitalis/suite-base/components/TimeBasedChart/TimeBasedChartTooltipContent";
+import { OffscreenCanvasRenderer } from "@digitalis/suite-base/panels/Plot/OffscreenCanvasRenderer";
+import type { PlotCoordinator } from "@digitalis/suite-base/panels/Plot/PlotCoordinator";
+import { CurrentCustomDatasetsBuilder } from "@digitalis/suite-base/panels/Plot/builders/CurrentCustomDatasetsBuilder";
+import { CustomDatasetsBuilder } from "@digitalis/suite-base/panels/Plot/builders/CustomDatasetsBuilder";
+import { IndexDatasetsBuilder } from "@digitalis/suite-base/panels/Plot/builders/IndexDatasetsBuilder";
+import { TimestampDatasetsBuilder } from "@digitalis/suite-base/panels/Plot/builders/TimestampDatasetsBuilder";
+import { PlotConfig, PlotPath, PlotXAxisVal } from "@digitalis/suite-base/panels/Plot/utils/config";
+import { DeltaMarker } from "@digitalis/suite-base/panels/shared/types";
+import { Bounds1D } from "@digitalis/suite-base/types/Bounds";
+import { SaveConfig } from "@digitalis/suite-base/types/panels";
 
 import { OriginalValue } from "./utils/datum";
 

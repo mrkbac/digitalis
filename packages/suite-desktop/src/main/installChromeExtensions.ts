@@ -7,8 +7,8 @@
 
 import installExtension, { REACT_DEVELOPER_TOOLS } from "electron-devtools-installer";
 
-import { PromiseTimeoutError, promiseTimeout } from "@lichtblick/den/async";
-import Logger from "@lichtblick/log";
+import { PromiseTimeoutError, promiseTimeout } from "@digitalis/den/async";
+import Logger from "@digitalis/log";
 
 const log = Logger.getLogger(__filename);
 

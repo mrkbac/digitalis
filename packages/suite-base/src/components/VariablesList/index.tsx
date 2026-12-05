@@ -8,10 +8,10 @@
 import { Button } from "@mui/material";
 import { useMemo, useRef, useState, ReactElement, useEffect } from "react";
 
-import Stack from "@lichtblick/suite-base/components/Stack";
+import Stack from "@digitalis/suite-base/components/Stack";
 import useGlobalVariables, {
   GlobalVariables,
-} from "@lichtblick/suite-base/hooks/useGlobalVariables";
+} from "@digitalis/suite-base/hooks/useGlobalVariables";
 
 import Variable from "./Variable";
 

@@ -6,6 +6,6 @@
 export {
   IterablePlayer,
   WorkerIterableSource,
-} from "@lichtblick/suite-base/players/IterablePlayer";
-export { WorkerSerializedIterableSource } from "@lichtblick/suite-base/players/IterablePlayer/WorkerIterableSource";
-export { expandVideoSeekBackfill } from "@lichtblick/suite-base/players/IterablePlayer/videoSeekBackfill";
+} from "@digitalis/suite-base/players/IterablePlayer";
+export { WorkerSerializedIterableSource } from "@digitalis/suite-base/players/IterablePlayer/WorkerIterableSource";
+export { expandVideoSeekBackfill } from "@digitalis/suite-base/players/IterablePlayer/videoSeekBackfill";

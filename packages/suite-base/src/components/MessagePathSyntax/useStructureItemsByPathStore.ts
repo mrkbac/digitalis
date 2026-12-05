@@ -3,7 +3,7 @@
 
 import { createWithEqualityFn } from "zustand/traditional";
 
-import { MessagePathStructureItem } from "@lichtblick/message-path";
+import { MessagePathStructureItem } from "@digitalis/message-path";
 
 type StructuredItemsState = {
   structureItemsByPath: Map<string, MessagePathStructureItem>;

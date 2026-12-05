@@ -5,23 +5,23 @@ import { Time, subtract, toSec } from "@foxglove/rostime";
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import { pushAll } from "@lichtblick/den/collection";
-import Logger from "@lichtblick/log";
-import { MessagePathStructureItem } from "@lichtblick/message-path";
-import { useToggleColorScheme } from "@lichtblick/suite-base/components/ColorSchemeThemeProvider";
-import { useShowCompareDialog } from "@lichtblick/suite-base/components/Compare/compareDialogStore";
-import { useKeyboardShortcutsStore } from "@lichtblick/suite-base/components/KeyboardShortcuts/KeyboardShortcuts";
+import { pushAll } from "@digitalis/den/collection";
+import Logger from "@digitalis/log";
+import { MessagePathStructureItem } from "@digitalis/message-path";
+import { useToggleColorScheme } from "@digitalis/suite-base/components/ColorSchemeThemeProvider";
+import { useShowCompareDialog } from "@digitalis/suite-base/components/Compare/compareDialogStore";
+import { useKeyboardShortcutsStore } from "@digitalis/suite-base/components/KeyboardShortcuts/KeyboardShortcuts";
 import {
   APP_SHORTCUTS,
   PLAYBACK_SHORTCUTS,
-} from "@lichtblick/suite-base/components/KeyboardShortcuts/appShortcuts";
-import { useLayoutTemplateCommands } from "@lichtblick/suite-base/components/LayoutTemplates";
-import { useStructureItemsByPathStore } from "@lichtblick/suite-base/components/MessagePathSyntax/useStructureItemsByPathStore";
+} from "@digitalis/suite-base/components/KeyboardShortcuts/appShortcuts";
+import { useLayoutTemplateCommands } from "@digitalis/suite-base/components/LayoutTemplates";
+import { useStructureItemsByPathStore } from "@digitalis/suite-base/components/MessagePathSyntax/useStructureItemsByPathStore";
 import {
   MessagePipelineContext,
   useMessagePipeline,
   useMessagePipelineGetter,
-} from "@lichtblick/suite-base/components/MessagePipeline";
+} from "@digitalis/suite-base/components/MessagePipeline";
 import {
   selectEndTime,
   selectIsPlaying,
@@ -30,44 +30,44 @@ import {
   selectSeekPlayback,
   selectStartPlayback,
   selectStartTime,
-} from "@lichtblick/suite-base/components/MessagePipeline/selectors";
-import { usePanelGuideStore } from "@lichtblick/suite-base/components/PanelDocs/PanelGuide";
-import { PLAYBACK_SPEED_OPTIONS } from "@lichtblick/suite-base/components/PlaybackSpeedControls";
-import { APP_CONFIG } from "@lichtblick/suite-base/constants/config";
+} from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import { usePanelGuideStore } from "@digitalis/suite-base/components/PanelDocs/PanelGuide";
+import { PLAYBACK_SPEED_OPTIONS } from "@digitalis/suite-base/components/PlaybackSpeedControls";
+import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
 import {
   LayoutState,
   useCurrentLayoutActions,
   useCurrentLayoutSelector,
   useSelectedPanels,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { AddPanelPayload } from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
-import { useLayoutManager } from "@lichtblick/suite-base/context/LayoutManagerContext";
-import { PanelInfo, usePanelCatalog } from "@lichtblick/suite-base/context/PanelCatalogContext";
-import { usePlayerSelection } from "@lichtblick/suite-base/context/PlayerSelectionContext";
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { AddPanelPayload } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
+import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
+import { PanelInfo, usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
+import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectionContext";
 import {
   WorkspaceContextStore,
   useWorkspaceStore,
-} from "@lichtblick/suite-base/context/Workspace/WorkspaceContext";
-import { useWorkspaceActions } from "@lichtblick/suite-base/context/Workspace/useWorkspaceActions";
-import useAddPanel from "@lichtblick/suite-base/hooks/useAddPanel";
-import { useLayoutTransfer } from "@lichtblick/suite-base/hooks/useLayoutTransfer";
-import { useShareLink } from "@lichtblick/suite-base/hooks/useShareLink";
-import { DEFAULT_PLOT_PATH } from "@lichtblick/suite-base/panels/Plot/constants";
-import { newRow } from "@lichtblick/suite-base/panels/Watch/config";
-import { PLOTABLE_ROS_TYPES } from "@lichtblick/suite-base/panels/shared/constants";
-import { PlayerPresence, Topic } from "@lichtblick/suite-base/players/types";
-import { PanelConfig } from "@lichtblick/suite-base/types/panels";
-import clipboard from "@lichtblick/suite-base/util/clipboard";
-import isDesktopApp from "@lichtblick/suite-base/util/isDesktopApp";
-import { shortcutLabel } from "@lichtblick/suite-base/util/keyboardShortcuts";
+} from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
+import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import useAddPanel from "@digitalis/suite-base/hooks/useAddPanel";
+import { useLayoutTransfer } from "@digitalis/suite-base/hooks/useLayoutTransfer";
+import { useShareLink } from "@digitalis/suite-base/hooks/useShareLink";
+import { DEFAULT_PLOT_PATH } from "@digitalis/suite-base/panels/Plot/constants";
+import { newRow } from "@digitalis/suite-base/panels/Watch/config";
+import { PLOTABLE_ROS_TYPES } from "@digitalis/suite-base/panels/shared/constants";
+import { PlayerPresence, Topic } from "@digitalis/suite-base/players/types";
+import { PanelConfig } from "@digitalis/suite-base/types/panels";
+import clipboard from "@digitalis/suite-base/util/clipboard";
+import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
+import { shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
 import {
   PANEL_TITLE_CONFIG_KEY,
   getPanelIdForType,
   getPanelTypeFromId,
   isPlainObject,
-} from "@lichtblick/suite-base/util/layout";
-import { getPanelIds, setActivePanel } from "@lichtblick/suite-base/util/layoutTree";
-import { formatTimeRaw } from "@lichtblick/suite-base/util/time";
+} from "@digitalis/suite-base/util/layout";
+import { getPanelIds, setActivePanel } from "@digitalis/suite-base/util/layoutTree";
+import { formatTimeRaw } from "@digitalis/suite-base/util/time";
 
 import { Command, RankedCommand, matchMessagePaths, parseSeekInput } from "./commands";
 import { LAYOUT_SHORTCUTS } from "./layoutShortcuts";

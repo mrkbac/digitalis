@@ -8,7 +8,7 @@
 import { FormHelperText, TextField } from "@mui/material";
 import { ChangeEvent, useState } from "react";
 
-import { Field } from "@lichtblick/suite-base/context/PlayerSelectionContext";
+import { Field } from "@digitalis/suite-base/context/PlayerSelectionContext";
 
 type Props = {
   disabled: boolean;

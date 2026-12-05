@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { ChartDatum } from "@lichtblick/suite-base/components/TimeBasedChart/types";
-import { ValueAtTime } from "@lichtblick/suite-base/panels/StateTransitions/types";
+import { ChartDatum } from "@digitalis/suite-base/components/TimeBasedChart/types";
+import { ValueAtTime } from "@digitalis/suite-base/panels/StateTransitions/types";
 
 /**
  * Finds the state active at `time`: the point with the largest x at or before it (the later row on

@@ -3,19 +3,19 @@
 
 import { MouseEvent, Dispatch } from "react";
 
-import { useLayoutBrowserReducer } from "@lichtblick/suite-base/components/LayoutBrowser/reducer";
+import { useLayoutBrowserReducer } from "@digitalis/suite-base/components/LayoutBrowser/reducer";
 import {
   LayoutSelectionState,
   LayoutSelectionAction,
-} from "@lichtblick/suite-base/components/LayoutBrowser/types";
+} from "@digitalis/suite-base/components/LayoutBrowser/types";
 import {
   LayoutState,
   useCurrentLayoutActions,
   useCurrentLayoutSelector,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { useLayoutManager } from "@lichtblick/suite-base/context/LayoutManagerContext";
-import useCallbackWithToast from "@lichtblick/suite-base/hooks/useCallbackWithToast";
-import { Layout } from "@lichtblick/suite-base/services/ILayoutStorage";
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
+import useCallbackWithToast from "@digitalis/suite-base/hooks/useCallbackWithToast";
+import { Layout } from "@digitalis/suite-base/services/ILayoutStorage";
 
 export type UseLayoutNavigation = {
   onSelectLayout: (item: Layout, params?: { event?: MouseEvent }) => Promise<void>;

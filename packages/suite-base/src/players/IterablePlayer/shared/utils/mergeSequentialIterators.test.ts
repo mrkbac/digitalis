@@ -2,15 +2,15 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { Time } from "@foxglove/rostime";
+import { BasicBuilder } from "@lichtblick/test-builders";
 import type { Mock } from "vitest";
 
 import {
   IIterableSource,
   IteratorResult,
   MessageIteratorArgs,
-} from "@lichtblick/suite-base/players/IterablePlayer/IIterableSource";
-import RosTimeBuilder from "@lichtblick/suite-base/testing/builders/RosTimeBuilder";
-import { BasicBuilder } from "@lichtblick/test-builders";
+} from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
+import RosTimeBuilder from "@digitalis/suite-base/testing/builders/RosTimeBuilder";
 
 import { mergeSequentialIterators } from "./mergeSequentialIterators";
 

@@ -6,9 +6,9 @@
 
 /** @jest-environment jsdom */
 
-import { PieChartAction } from "@lichtblick/suite-base/panels/PieChart/types";
-import MessageEventBuilder from "@lichtblick/suite-base/testing/builders/MessageEventBuilder";
-import PieChartBuilder from "@lichtblick/suite-base/testing/builders/PieChartBuilder";
+import { PieChartAction } from "@digitalis/suite-base/panels/PieChart/types";
+import MessageEventBuilder from "@digitalis/suite-base/testing/builders/MessageEventBuilder";
+import PieChartBuilder from "@digitalis/suite-base/testing/builders/PieChartBuilder";
 
 import { stateReducer } from "./stateReducer";
 

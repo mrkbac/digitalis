@@ -3,8 +3,8 @@
 import { ReactElement, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
-import Logger from "@lichtblick/log";
-import { useConfirm } from "@lichtblick/suite-base/hooks/useConfirm";
+import Logger from "@digitalis/log";
+import { useConfirm } from "@digitalis/suite-base/hooks/useConfirm";
 
 import { AgentTool, ToolOutput } from "./tools";
 import { useAgentTools } from "./useAgentTools";

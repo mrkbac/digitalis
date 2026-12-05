@@ -8,10 +8,10 @@
 import * as rostime from "@foxglove/rostime";
 import { Time } from "@foxglove/rostime";
 
-import Log from "@lichtblick/log";
-import { MessageEvent } from "@lichtblick/suite";
-import { Player, PlayerPresence, Topic, TopicStats } from "@lichtblick/suite-base/players/types";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
+import Log from "@digitalis/log";
+import { MessageEvent } from "@digitalis/suite";
+import { Player, PlayerPresence, Topic, TopicStats } from "@digitalis/suite-base/players/types";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 
 import { BenchmarkPlayerBase } from "./BenchmarkPlayerBase";
 import { BenchmarkStats } from "../BenchmarkStats";

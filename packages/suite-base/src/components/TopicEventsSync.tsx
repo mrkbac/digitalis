@@ -4,20 +4,20 @@ import { compare, subtract, Time, toNanoSec, toSec } from "@foxglove/rostime";
 import type { Event as FoxgloveEvent } from "@foxglove/schemas";
 import { useEffect, useMemo, useState } from "react";
 
-import { useMessagePipeline } from "@lichtblick/suite-base/components/MessagePipeline";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import {
   selectEndTime,
   selectSortedTopics,
   selectStartTime,
-} from "@lichtblick/suite-base/components/MessagePipeline/selectors";
-import { useSubscribeMessageRange } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
+} from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import { useSubscribeMessageRange } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import {
   DataSourceEvent,
   EventsStore,
   TimelinePositionedEvent,
   useEvents,
-} from "@lichtblick/suite-base/context/EventsContext";
-import { addFoxgloveSchema } from "@lichtblick/suite-base/util/foxgloveSchemas";
+} from "@digitalis/suite-base/context/EventsContext";
+import { addFoxgloveSchema } from "@digitalis/suite-base/util/foxgloveSchemas";
 
 export const EVENT_SCHEMAS = addFoxgloveSchema(new Set<string>(), "foxglove.Event");
 

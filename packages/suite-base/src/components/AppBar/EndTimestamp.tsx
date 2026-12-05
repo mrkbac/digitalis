@@ -8,12 +8,12 @@
 import { useTheme } from "@mui/material";
 import { useEffect, useRef } from "react";
 
-import { AppSetting } from "@lichtblick/suite-base/AppSetting";
-import { useMessagePipeline } from "@lichtblick/suite-base/components/MessagePipeline";
-import { selectEndTime } from "@lichtblick/suite-base/components/MessagePipeline/selectors";
-import { useAppConfigurationValue, useAppTimeFormat } from "@lichtblick/suite-base/hooks";
-import { format } from "@lichtblick/suite-base/util/formatTime";
-import { formatTimeRaw, isAbsoluteTime } from "@lichtblick/suite-base/util/time";
+import { AppSetting } from "@digitalis/suite-base/AppSetting";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
+import { selectEndTime } from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import { useAppConfigurationValue, useAppTimeFormat } from "@digitalis/suite-base/hooks";
+import { format } from "@digitalis/suite-base/util/formatTime";
+import { formatTimeRaw, isAbsoluteTime } from "@digitalis/suite-base/util/time";
 
 export function EndTimestamp(): React.JSX.Element | null {
   const endTime = useMessagePipeline(selectEndTime);

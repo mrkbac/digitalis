@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import type { keyboardShortcuts } from "@lichtblick/suite-base/i18n/en/keyboardShortcuts";
+import type { keyboardShortcuts } from "@digitalis/suite-base/i18n/en/keyboardShortcuts";
 import {
   formatKeyboardShortcut,
   ModifierKeys,
-} from "@lichtblick/suite-base/util/formatKeyboardShortcut";
+} from "@digitalis/suite-base/util/formatKeyboardShortcut";
 
 export type KeyboardShortcutTitleKey = keyof typeof keyboardShortcuts;
 

@@ -8,11 +8,11 @@
 import * as _ from "lodash-es";
 import { Opaque } from "ts-essentials";
 
-import { Immutable, MessageConverterContext, Subscription } from "@lichtblick/suite";
-import { GlobalVariables } from "@lichtblick/suite-base/hooks/useGlobalVariables";
-import type { MessageEvent, Topic as PlayerTopic } from "@lichtblick/suite-base/players/types";
-import { InstalledMessageConverter } from "@lichtblick/suite-base/types/messageConverters";
-import { formatTimeRaw } from "@lichtblick/suite-base/util/time";
+import { Immutable, MessageConverterContext, Subscription } from "@digitalis/suite";
+import { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
+import type { MessageEvent, Topic as PlayerTopic } from "@digitalis/suite-base/players/types";
+import { InstalledMessageConverter } from "@digitalis/suite-base/types/messageConverters";
+import { formatTimeRaw } from "@digitalis/suite-base/util/time";
 
 import type { MessageConverterAlertHandler } from "./types";
 

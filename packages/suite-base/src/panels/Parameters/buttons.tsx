@@ -11,7 +11,7 @@ import UnfoldLessIcon from "@mui/icons-material/UnfoldLess";
 import UnfoldMoreIcon from "@mui/icons-material/UnfoldMore";
 import ViewListIcon from "@mui/icons-material/ViewList";
 
-import { type PanelButton, RegexLabel } from "@lichtblick/suite-base/components/PanelButton";
+import { type PanelButton, RegexLabel } from "@digitalis/suite-base/components/PanelButton";
 
 import { PARAMETERS_SHORTCUT } from "./shortcuts";
 

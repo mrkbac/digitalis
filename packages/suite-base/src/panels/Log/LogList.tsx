@@ -18,10 +18,10 @@ import { Fab } from "@mui/material";
 import { elementScroll, useVirtualizer } from "@tanstack/react-virtual";
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 
-import { Time } from "@lichtblick/suite";
-import { usePanelButtonTitle } from "@lichtblick/suite-base/components/PanelButton";
-import { useAppTimeFormat } from "@lichtblick/suite-base/hooks";
-import { NormalizedLogMessage } from "@lichtblick/suite-base/panels/Log/types";
+import { Time } from "@digitalis/suite";
+import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
+import { useAppTimeFormat } from "@digitalis/suite-base/hooks";
+import { NormalizedLogMessage } from "@digitalis/suite-base/panels/Log/types";
 
 import { useStyles } from "./LogList.style";
 import LogMessage from "./LogMessage";

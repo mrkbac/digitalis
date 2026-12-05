@@ -8,11 +8,11 @@
 import { userEvent, screen } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
 
-import { MessageEvent } from "@lichtblick/suite";
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
-import { Topic } from "@lichtblick/suite-base/players/types";
-import PanelSetup from "@lichtblick/suite-base/stories/PanelSetup";
-import delay from "@lichtblick/suite-base/util/delay";
+import { MessageEvent } from "@digitalis/suite";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import { Topic } from "@digitalis/suite-base/players/types";
+import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
+import delay from "@digitalis/suite-base/util/delay";
 
 import { QUAT_IDENTITY, rad2deg } from "./common";
 import useDelayedFixture from "./useDelayedFixture";

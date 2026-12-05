@@ -5,7 +5,7 @@ import * as path from "path";
 import type { MockedClass, MockedFunction } from "vitest";
 
 // Mock all dependencies before any imports
-vi.mock("@lichtblick/log", () => ({
+vi.mock("@digitalis/log", () => ({
   default: {
     getLogger: () => ({
       debug: vi.fn(),

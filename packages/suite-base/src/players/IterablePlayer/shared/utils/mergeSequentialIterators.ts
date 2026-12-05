@@ -8,7 +8,7 @@ import {
   IIterableSource,
   IteratorResult,
   MessageIteratorArgs,
-} from "@lichtblick/suite-base/players/IterablePlayer/IIterableSource";
+} from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
 
 type SourceWithTime = {
   source: IIterableSource;

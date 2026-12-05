@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { productInfo } from "@lichtblick/suite-base/rspack.ts";
+import { productInfo } from "@digitalis/suite-base/rspack.ts";
 
 describe("productInfo", () => {
   it("normalizes the docs and repository URLs from package.json", () => {

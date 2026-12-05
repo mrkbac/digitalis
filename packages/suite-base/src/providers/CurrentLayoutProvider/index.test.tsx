@@ -7,13 +7,14 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { SnackbarProvider, useSnackbar } from "notistack";
 import { useEffect } from "react";
 import type { Mock } from "vitest";
 
-import { Condvar } from "@lichtblick/den/async";
-import { PanelRemounter } from "@lichtblick/suite-base/components/PanelRemounter";
+import { Condvar } from "@digitalis/den/async";
+import { PanelRemounter } from "@digitalis/suite-base/components/PanelRemounter";
 import {
   CurrentLayoutActions,
   LayoutData,
@@ -21,32 +22,31 @@ import {
   LayoutState,
   useCurrentLayoutActions,
   useCurrentLayoutSelector,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import LayoutManagerContext from "@lichtblick/suite-base/context/LayoutManagerContext";
-import { SharedRootContext } from "@lichtblick/suite-base/context/SharedRootContext";
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
+import LayoutManagerContext from "@digitalis/suite-base/context/LayoutManagerContext";
+import { SharedRootContext } from "@digitalis/suite-base/context/SharedRootContext";
 import {
   UserProfileStorage,
   UserProfileStorageContext,
-} from "@lichtblick/suite-base/context/UserProfileStorageContext";
-import CurrentLayoutProvider from "@lichtblick/suite-base/providers/CurrentLayoutProvider";
+} from "@digitalis/suite-base/context/UserProfileStorageContext";
+import CurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider";
 import {
   BUSY_POLLING_INTERVAL_MS,
   BUSY_POLLING_TIMEOUT_MS,
   FAVORITES_TIMEOUT_MS,
   MAX_SUPPORTED_LAYOUT_VERSION,
-} from "@lichtblick/suite-base/providers/CurrentLayoutProvider/constants";
-import { PanelStateContextProvider } from "@lichtblick/suite-base/providers/PanelStateContextProvider";
-import { ILayoutManager, LayoutFavorites } from "@lichtblick/suite-base/services/ILayoutManager";
+} from "@digitalis/suite-base/providers/CurrentLayoutProvider/constants";
+import { PanelStateContextProvider } from "@digitalis/suite-base/providers/PanelStateContextProvider";
+import { ILayoutManager, LayoutFavorites } from "@digitalis/suite-base/services/ILayoutManager";
 import {
   deleteLayoutHistory,
   loadLayoutHistory,
   saveLayoutHistory,
-} from "@lichtblick/suite-base/services/layoutHistoryStorage";
-import { migratePanelsState } from "@lichtblick/suite-base/services/migrateLayout";
-import { BasicBuilder } from "@lichtblick/test-builders";
+} from "@digitalis/suite-base/services/layoutHistoryStorage";
+import { migratePanelsState } from "@digitalis/suite-base/services/migrateLayout";
 
 // Each test starts without a saved layout history.
-vi.mock("@lichtblick/suite-base/services/layoutHistoryStorage", () => ({
+vi.mock("@digitalis/suite-base/services/layoutHistoryStorage", () => ({
   loadLayoutHistory: vi.fn(async () => undefined),
   saveLayoutHistory: vi.fn(),
   deleteLayoutHistory: vi.fn(async () => {}),

@@ -24,22 +24,22 @@ import {
 import { lazy, MouseEvent, Suspense, SyntheticEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { AppSetting } from "@lichtblick/suite-base/AppSetting";
-import OsContextSingleton from "@lichtblick/suite-base/OsContextSingleton";
-import { AgentSettings } from "@lichtblick/suite-base/components/AgentChat/AgentSettings";
-import { useStyles } from "@lichtblick/suite-base/components/AppSettingsDialog/AppSettingsDialog.style";
-import { APP_SETTINGS_ABOUT_ITEMS } from "@lichtblick/suite-base/components/AppSettingsDialog/constants";
-import { AppSettingsTab } from "@lichtblick/suite-base/components/AppSettingsDialog/types";
-import CopyButton from "@lichtblick/suite-base/components/CopyButton";
-import LichtblickLogoText from "@lichtblick/suite-base/components/LichtblickLogoText";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { APP_CONFIG } from "@lichtblick/suite-base/constants/config";
+import { AppSetting } from "@digitalis/suite-base/AppSetting";
+import OsContextSingleton from "@digitalis/suite-base/OsContextSingleton";
+import { AgentSettings } from "@digitalis/suite-base/components/AgentChat/AgentSettings";
+import { useStyles } from "@digitalis/suite-base/components/AppSettingsDialog/AppSettingsDialog.style";
+import { APP_SETTINGS_ABOUT_ITEMS } from "@digitalis/suite-base/components/AppSettingsDialog/constants";
+import { AppSettingsTab } from "@digitalis/suite-base/components/AppSettingsDialog/types";
+import CopyButton from "@digitalis/suite-base/components/CopyButton";
+import LichtblickLogoText from "@digitalis/suite-base/components/LichtblickLogoText";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
 import {
   useWorkspaceStore,
   WorkspaceContextStore,
-} from "@lichtblick/suite-base/context/Workspace/WorkspaceContext";
-import { useAppConfigurationValue } from "@lichtblick/suite-base/hooks/useAppConfigurationValue";
-import isDesktopApp from "@lichtblick/suite-base/util/isDesktopApp";
+} from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
+import { useAppConfigurationValue } from "@digitalis/suite-base/hooks/useAppConfigurationValue";
+import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
 
 import { LocalResourceFolders } from "./LocalResourceFolders";
 import {
@@ -58,7 +58,7 @@ import {
 
 // Lazy so the extension list (data grid, markdown) stays out of the startup bundle.
 const ExtensionsSettings = lazy(
-  async () => await import("@lichtblick/suite-base/components/ExtensionsSettings"),
+  async () => await import("@digitalis/suite-base/components/ExtensionsSettings"),
 );
 
 const selectWorkspaceInitialActiveTab = (store: WorkspaceContextStore) =>

@@ -8,18 +8,18 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom/vitest";
 
-import { useAgentStatus } from "@lichtblick/suite-base/components/AgentChat/agentStatus";
-import { PanelCatalog } from "@lichtblick/suite-base/components/PanelCatalog";
-import PanelContext from "@lichtblick/suite-base/components/PanelContext";
-import { PanelActionsDropdown } from "@lichtblick/suite-base/components/PanelToolbar/PanelActionsDropdown";
-import { PanelContextType } from "@lichtblick/suite-base/components/types";
+import { useAgentStatus } from "@digitalis/suite-base/components/AgentChat/agentStatus";
+import { PanelCatalog } from "@digitalis/suite-base/components/PanelCatalog";
+import PanelContext from "@digitalis/suite-base/components/PanelContext";
+import { PanelActionsDropdown } from "@digitalis/suite-base/components/PanelToolbar/PanelActionsDropdown";
+import { PanelContextType } from "@digitalis/suite-base/components/types";
 import PanelCatalogContext, {
   PanelCatalog as PanelCatalogType,
-} from "@lichtblick/suite-base/context/PanelCatalogContext";
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
-import { PanelConfig } from "@lichtblick/suite-base/types/panels";
+} from "@digitalis/suite-base/context/PanelCatalogContext";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import { PanelConfig } from "@digitalis/suite-base/types/panels";
 
-vi.mock("@lichtblick/suite-base/context/CurrentLayoutContext", () => ({
+vi.mock("@digitalis/suite-base/context/CurrentLayoutContext", () => ({
   useCurrentLayoutActions: () => ({
     swapPanel: vi.fn(),
     closePanel: vi.fn(),

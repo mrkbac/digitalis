@@ -2,15 +2,15 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { act, renderHook } from "@testing-library/react";
 import type { Mock } from "vitest";
 
-import { useCurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { useLayoutNavigation } from "@lichtblick/suite-base/hooks/useLayoutNavigation";
-import LayoutBuilder from "@lichtblick/suite-base/testing/builders/LayoutBuilder";
-import { downloadTextFile } from "@lichtblick/suite-base/util/download";
-import * as filePicker from "@lichtblick/suite-base/util/showOpenFilePicker";
-import { BasicBuilder } from "@lichtblick/test-builders";
+import { useCurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { useLayoutNavigation } from "@digitalis/suite-base/hooks/useLayoutNavigation";
+import LayoutBuilder from "@digitalis/suite-base/testing/builders/LayoutBuilder";
+import { downloadTextFile } from "@digitalis/suite-base/util/download";
+import * as filePicker from "@digitalis/suite-base/util/showOpenFilePicker";
 
 import { useLayoutTransfer } from "./useLayoutTransfer";
 import { useLayoutManager } from "../context/LayoutManagerContext";
@@ -22,23 +22,23 @@ vi.mock("notistack", () => ({
   enqueueSnackbar: (...args: unknown[]) => mockEnqueueSnackbar(...args),
 }));
 
-vi.mock("@lichtblick/suite-base/context/CurrentLayoutContext", () => ({
+vi.mock("@digitalis/suite-base/context/CurrentLayoutContext", () => ({
   useCurrentLayoutActions: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/context/LayoutManagerContext", () => ({
+vi.mock("@digitalis/suite-base/context/LayoutManagerContext", () => ({
   useLayoutManager: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/hooks/useLayoutNavigation", () => ({
+vi.mock("@digitalis/suite-base/hooks/useLayoutNavigation", () => ({
   useLayoutNavigation: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/util/download");
-vi.mock("@lichtblick/suite-base/util/showOpenFilePicker");
+vi.mock("@digitalis/suite-base/util/download");
+vi.mock("@digitalis/suite-base/util/showOpenFilePicker");
 
-vi.mock("@lichtblick/hooks", async () => ({
-  ...(await vi.importActual("@lichtblick/hooks")),
+vi.mock("@digitalis/hooks", async () => ({
+  ...(await vi.importActual("@digitalis/hooks")),
   useMountedState: () => () => true,
 }));
 

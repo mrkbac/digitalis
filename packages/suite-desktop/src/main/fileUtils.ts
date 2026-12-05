@@ -3,7 +3,7 @@
 
 import fs from "fs";
 
-import Logger from "@lichtblick/log";
+import Logger from "@digitalis/log";
 
 const log = Logger.getLogger(__filename);
 

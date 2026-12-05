@@ -6,23 +6,23 @@
  * loader early doubles as a prefetch: the import in `initialize` then resolves from cache.
  */
 
-import type * as IterablePlayerModules from "@lichtblick/suite-base/dataSources/iterablePlayerModules";
-import type FoxgloveWebSocketPlayer from "@lichtblick/suite-base/players/FoxgloveWebSocketPlayer";
-import type Ros1Player from "@lichtblick/suite-base/players/Ros1Player";
-import type RosbridgePlayer from "@lichtblick/suite-base/players/RosbridgePlayer";
-import type VelodynePlayer from "@lichtblick/suite-base/players/VelodynePlayer";
+import type * as IterablePlayerModules from "@digitalis/suite-base/dataSources/iterablePlayerModules";
+import type FoxgloveWebSocketPlayer from "@digitalis/suite-base/players/FoxgloveWebSocketPlayer";
+import type Ros1Player from "@digitalis/suite-base/players/Ros1Player";
+import type RosbridgePlayer from "@digitalis/suite-base/players/RosbridgePlayer";
+import type VelodynePlayer from "@digitalis/suite-base/players/VelodynePlayer";
 
 export const loadIterablePlayer = async (): Promise<typeof IterablePlayerModules> =>
-  await import("@lichtblick/suite-base/dataSources/iterablePlayerModules");
+  await import("@digitalis/suite-base/dataSources/iterablePlayerModules");
 
 export const loadFoxgloveWebSocketPlayer = async (): Promise<typeof FoxgloveWebSocketPlayer> =>
-  (await import("@lichtblick/suite-base/players/FoxgloveWebSocketPlayer")).default;
+  (await import("@digitalis/suite-base/players/FoxgloveWebSocketPlayer")).default;
 
 export const loadRosbridgePlayer = async (): Promise<typeof RosbridgePlayer> =>
-  (await import("@lichtblick/suite-base/players/RosbridgePlayer")).default;
+  (await import("@digitalis/suite-base/players/RosbridgePlayer")).default;
 
 export const loadRos1Player = async (): Promise<typeof Ros1Player> =>
-  (await import("@lichtblick/suite-base/players/Ros1Player")).default;
+  (await import("@digitalis/suite-base/players/Ros1Player")).default;
 
 export const loadVelodynePlayer = async (): Promise<typeof VelodynePlayer> =>
-  (await import("@lichtblick/suite-base/players/VelodynePlayer")).default;
+  (await import("@digitalis/suite-base/players/VelodynePlayer")).default;

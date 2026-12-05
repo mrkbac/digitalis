@@ -9,21 +9,21 @@ import { useEffect, useState } from "react";
 import { fireEvent, screen, waitFor } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
 
-import MultiProvider from "@lichtblick/suite-base/components/MultiProvider";
-import Panel from "@lichtblick/suite-base/components/Panel";
-import { usePanelContext } from "@lichtblick/suite-base/components/PanelContext";
-import { DraggedMessagePath } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
-import PanelToolbar from "@lichtblick/suite-base/components/PanelToolbar";
-import { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext";
+import MultiProvider from "@digitalis/suite-base/components/MultiProvider";
+import Panel from "@digitalis/suite-base/components/Panel";
+import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
+import { DraggedMessagePath } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
+import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import PanelCatalogContext, {
   PanelCatalog,
   PanelInfo,
-} from "@lichtblick/suite-base/context/PanelCatalogContext";
-import MockCurrentLayoutProvider from "@lichtblick/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
-import EventsProvider from "@lichtblick/suite-base/providers/EventsProvider";
-import LayoutManagerProvider from "@lichtblick/suite-base/providers/LayoutManagerProvider";
-import MockLayoutStorage from "@lichtblick/suite-base/services/MockLayoutStorage";
-import PanelSetup, { Fixture } from "@lichtblick/suite-base/stories/PanelSetup";
+} from "@digitalis/suite-base/context/PanelCatalogContext";
+import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
+import EventsProvider from "@digitalis/suite-base/providers/EventsProvider";
+import LayoutManagerProvider from "@digitalis/suite-base/providers/LayoutManagerProvider";
+import MockLayoutStorage from "@digitalis/suite-base/services/MockLayoutStorage";
+import PanelSetup, { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
 
 import Workspace from "./Workspace";
 

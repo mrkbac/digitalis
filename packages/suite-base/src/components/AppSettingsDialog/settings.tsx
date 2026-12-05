@@ -30,12 +30,12 @@ import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 import { useStore } from "zustand";
 
-import { filterMap } from "@lichtblick/den/collection";
-import { AppSetting } from "@lichtblick/suite-base/AppSetting";
-import OsContextSingleton from "@lichtblick/suite-base/OsContextSingleton";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { useAppTimeFormat } from "@lichtblick/suite-base/hooks";
-import { useAppConfigurationValue } from "@lichtblick/suite-base/hooks/useAppConfigurationValue";
+import { filterMap } from "@digitalis/den/collection";
+import { AppSetting } from "@digitalis/suite-base/AppSetting";
+import OsContextSingleton from "@digitalis/suite-base/OsContextSingleton";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { useAppTimeFormat } from "@digitalis/suite-base/hooks";
+import { useAppConfigurationValue } from "@digitalis/suite-base/hooks/useAppConfigurationValue";
 import {
   formatLiveHistoryMemory,
   formatLiveHistoryWindow,
@@ -43,16 +43,16 @@ import {
   LIVE_HISTORY_WINDOW_OPTIONS_SEC,
   liveHistorySettings,
   LIVE_RECORDING_DISK_OPTIONS_MIB,
-} from "@lichtblick/suite-base/players/liveHistory/liveHistorySettings";
-import { LaunchPreferenceValue } from "@lichtblick/suite-base/types/LaunchPreferenceValue";
-import { TimeDisplayMethod } from "@lichtblick/suite-base/types/panels";
+} from "@digitalis/suite-base/players/liveHistory/liveHistorySettings";
+import { LaunchPreferenceValue } from "@digitalis/suite-base/types/LaunchPreferenceValue";
+import { TimeDisplayMethod } from "@digitalis/suite-base/types/panels";
 import {
   formatTime,
   guessTimezone,
   timezoneAbbreviation,
   timezoneOffsetMinutes,
-} from "@lichtblick/suite-base/util/formatTime";
-import { formatTimeRaw } from "@lichtblick/suite-base/util/time";
+} from "@digitalis/suite-base/util/formatTime";
+import { formatTimeRaw } from "@digitalis/suite-base/util/time";
 
 const MESSAGE_RATES = [1, 3, 5, 10, 15, 20, 30, 60];
 

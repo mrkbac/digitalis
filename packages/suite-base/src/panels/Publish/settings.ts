@@ -9,17 +9,17 @@ import { produce } from "immer";
 import * as _ from "lodash-es";
 import { useCallback, useEffect, useMemo } from "react";
 
-import { Immutable, SettingsTreeAction } from "@lichtblick/suite";
+import { Immutable, SettingsTreeAction } from "@digitalis/suite";
 import {
   isEditedMessage,
   sampleMessageJson,
-} from "@lichtblick/suite-base/components/MessageEditor/messageJson";
-import { usePanelContext } from "@lichtblick/suite-base/components/PanelContext";
-import { replaceDrop } from "@lichtblick/suite-base/panels/shared/pathDrop";
-import { Topic } from "@lichtblick/suite-base/players/types";
-import { usePanelSettingsTreeUpdate } from "@lichtblick/suite-base/providers/PanelStateContextProvider";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
-import { SaveConfig } from "@lichtblick/suite-base/types/panels";
+} from "@digitalis/suite-base/components/MessageEditor/messageJson";
+import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
+import { replaceDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
+import { Topic } from "@digitalis/suite-base/players/types";
+import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
+import { SaveConfig } from "@digitalis/suite-base/types/panels";
 
 import { buildSettingsTree } from "./settingsTree";
 import { PublishConfig } from "./types";

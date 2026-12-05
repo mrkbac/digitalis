@@ -6,7 +6,7 @@ import type {
   LayoutGroup,
   LayoutNode,
   LayoutSplit,
-} from "@lichtblick/suite-base/types/layouts";
+} from "@digitalis/suite-base/types/layouts";
 
 export function isLayoutGroup(node: LayoutNode): node is LayoutGroup {
   return "panels" in node;

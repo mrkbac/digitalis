@@ -6,13 +6,13 @@
 
 import { useMemo } from "react";
 
-import { BlobReadable, type McapTypes } from "@lichtblick/mcap-core";
+import { BlobReadable, type McapTypes } from "@digitalis/mcap-core";
 import {
   MessagePipelineContext,
   useMessagePipeline,
-} from "@lichtblick/suite-base/components/MessagePipeline";
-import { usePlayerSelection } from "@lichtblick/suite-base/context/PlayerSelectionContext";
-import { recordingName } from "@lichtblick/suite-base/util/compareSides";
+} from "@digitalis/suite-base/components/MessagePipeline";
+import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { recordingName } from "@digitalis/suite-base/util/compareSides";
 
 /** The opened file, if it can be exported: currently a single local MCAP file. */
 export function useExportableFile(): File | undefined {
@@ -67,7 +67,7 @@ export function useExportSource(): ExportSource | undefined {
         // No read-ahead: opening reads only the summary and indexes, never the whole file.
         // Loaded on demand: the HTTP reader stays out of the startup bundle.
         const { RemoteFileReadable } = await import(
-          "@lichtblick/suite-base/players/IterablePlayer/Mcap/RemoteFileReadable"
+          "@digitalis/suite-base/players/IterablePlayer/Mcap/RemoteFileReadable"
         );
         signal.throwIfAborted();
         const readable = new RemoteFileReadable(url, {

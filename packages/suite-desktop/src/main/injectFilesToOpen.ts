@@ -6,7 +6,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 import { Debugger, dialog } from "electron";
 
-import Logger from "@lichtblick/log";
+import Logger from "@digitalis/log";
 
 const log = Logger.getLogger(__filename);
 

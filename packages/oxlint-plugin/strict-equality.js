@@ -6,7 +6,7 @@
 function isNullLiteral(node) {
   return (
     node.type === "Literal" &&
-    // eslint-disable-next-line @lichtblick/strict-equality
+    // eslint-disable-next-line @digitalis/strict-equality
     node.value === null &&
     !node.regex &&
     !node.bigint

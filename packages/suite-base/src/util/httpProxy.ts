@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { PROXY_ORIGINS, isLoopback } from "@lichtblick/suite-base/players/wsProxyOrigins";
-import { toError } from "@lichtblick/suite-base/util/toError";
+import { PROXY_ORIGINS, isLoopback } from "@digitalis/suite-base/players/wsProxyOrigins";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 // Page half of the proxy extension's HTTP relay (chrome-extension/). Chrome blocks an https page
 // from fetching a non-loopback http:// URL (mixed content); the extension's service worker can, so

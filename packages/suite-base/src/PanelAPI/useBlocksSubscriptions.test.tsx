@@ -17,9 +17,9 @@
 
 import { renderHook } from "@testing-library/react";
 
-import MockMessagePipelineProvider from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
-import { SubscribePayload } from "@lichtblick/suite-base/players/types";
-import { mockMessage } from "@lichtblick/suite-base/test/mocks/mockMessage";
+import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
+import { SubscribePayload } from "@digitalis/suite-base/players/types";
+import { mockMessage } from "@digitalis/suite-base/test/mocks/mockMessage";
 
 import * as PanelAPI from ".";
 

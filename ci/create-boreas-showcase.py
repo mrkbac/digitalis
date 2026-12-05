@@ -551,7 +551,7 @@ def main() -> None:
             [
                 "pnpm",
                 "--filter",
-                "@lichtblick/suite-base",
+                "@digitalis/suite-base",
                 "exec",
                 "node",
                 "-e",

@@ -4,7 +4,7 @@
 import * as _ from "lodash-es";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { usePlayerSelection } from "@lichtblick/suite-base/context/PlayerSelectionContext";
+import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectionContext";
 import {
   chooseRecordingFolder,
   listLiveRecordings,
@@ -12,7 +12,7 @@ import {
   moveLiveRecordingsToFolder,
   parseLiveRecordingName,
   supportsRecordingFolder,
-} from "@lichtblick/suite-base/players/liveHistory/liveRecordings";
+} from "@digitalis/suite-base/players/liveHistory/liveRecordings";
 
 import { FolderFile, indexFiles, loadPreview } from "./indexFolder";
 import { CatalogBackend, CatalogRecording } from "./types";

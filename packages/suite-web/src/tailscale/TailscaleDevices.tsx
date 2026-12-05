@@ -12,9 +12,9 @@ import {
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useStyles } from "@lichtblick/suite-base/components/DataSourceDialog/index.style";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { usePlayerSelection } from "@lichtblick/suite-base/context/PlayerSelectionContext";
+import { useStyles } from "@digitalis/suite-base/components/DataSourceDialog/index.style";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectionContext";
 
 import { useTailscaleAccount } from "./TailscaleAccount";
 

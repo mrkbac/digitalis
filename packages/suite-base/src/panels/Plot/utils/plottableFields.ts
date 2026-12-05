@@ -6,13 +6,10 @@ import {
   MessagePathStructureItemMessage,
   parseMessagePath,
   quoteFieldNameIfNeeded,
-} from "@lichtblick/message-path";
-import { traverseStructure } from "@lichtblick/suite-base/components/MessagePathSyntax/messagePathsForDatatype";
-import {
-  PLOTABLE_ROS_TYPES,
-  ROS2_TIME_TYPES,
-} from "@lichtblick/suite-base/panels/shared/constants";
-import { Topic } from "@lichtblick/suite-base/players/types";
+} from "@digitalis/message-path";
+import { traverseStructure } from "@digitalis/suite-base/components/MessagePathSyntax/messagePathsForDatatype";
+import { PLOTABLE_ROS_TYPES, ROS2_TIME_TYPES } from "@digitalis/suite-base/panels/shared/constants";
+import { Topic } from "@digitalis/suite-base/players/types";
 
 const isHeader = (datatype: string) => /(^|[/.])Header$/.test(datatype);
 

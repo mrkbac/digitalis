@@ -2,9 +2,9 @@
 
 import * as _ from "lodash-es";
 
-import type { Immutable } from "@lichtblick/suite";
-import type { SubscribePayload, TopicSelection } from "@lichtblick/suite-base/players/types";
-import { omitUndefined } from "@lichtblick/suite-base/util/omitUndefined";
+import type { Immutable } from "@digitalis/suite";
+import type { SubscribePayload, TopicSelection } from "@digitalis/suite-base/players/types";
+import { omitUndefined } from "@digitalis/suite-base/util/omitUndefined";
 
 /** The subscription without unset keys and with its fields in order, to compare by meaning. */
 function normalize(subscription: SubscribePayload): Partial<SubscribePayload> {

@@ -18,10 +18,10 @@ import { createContext, useCallback } from "react";
 import { StoreApi } from "zustand";
 import { useStoreWithEqualityFn } from "zustand/traditional";
 
-import { useGuaranteedContext } from "@lichtblick/hooks";
-import { Immutable } from "@lichtblick/suite";
-import { TimelinePositionedEvent } from "@lichtblick/suite-base/context/EventsContext";
-import type { HoverValue } from "@lichtblick/suite-base/types/hoverValue";
+import { useGuaranteedContext } from "@digitalis/hooks";
+import { Immutable } from "@digitalis/suite";
+import { TimelinePositionedEvent } from "@digitalis/suite-base/context/EventsContext";
+import type { HoverValue } from "@digitalis/suite-base/types/hoverValue";
 
 /**
  * Represents the global bounds to which synced plots conform, including the id of the

@@ -9,8 +9,8 @@ import { MessageDefinition } from "@foxglove/message-definition";
 import { Fzf, FzfResultItem, basicMatch } from "fzf";
 import { useMemo } from "react";
 
-import { Immutable } from "@lichtblick/suite";
-import { Topic } from "@lichtblick/suite-base/players/types";
+import { Immutable } from "@digitalis/suite";
+import { Topic } from "@digitalis/suite-base/players/types";
 
 import { MessagePathSearchItem, getMessagePathSearchItems } from "./getMessagePathSearchItems";
 

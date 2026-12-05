@@ -9,7 +9,7 @@ import { Link } from "@mui/material";
 import { useSnackbar, VariantType } from "notistack";
 import { useLayoutEffect, useState } from "react";
 
-import NotificationModal from "@lichtblick/suite-base/components/NotificationModal";
+import NotificationModal from "@digitalis/suite-base/components/NotificationModal";
 import {
   DetailsType,
   NotificationType,
@@ -17,7 +17,7 @@ import {
   unsetNotificationHandler,
   NotificationSeverity,
   NotificationMessage,
-} from "@lichtblick/suite-base/util/sendNotification";
+} from "@digitalis/suite-base/util/sendNotification";
 
 const severityToToastAppearance = (severity: NotificationSeverity): VariantType => {
   switch (severity) {

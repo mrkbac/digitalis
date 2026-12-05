@@ -8,14 +8,14 @@
 import { Time, fromNanoSec } from "@foxglove/rostime";
 import { ImageAnnotations, PointsAnnotationType } from "@foxglove/schemas";
 
-import { filterMap } from "@lichtblick/den/collection";
-import { RosObject } from "@lichtblick/suite-base/players/types";
+import { filterMap } from "@digitalis/den/collection";
+import { RosObject } from "@digitalis/suite-base/players/types";
 import {
   ImageMarker,
   ImageMarkerArray,
   ImageMarkerType,
-} from "@lichtblick/suite-base/types/Messages";
-import { mightActuallyBePartial } from "@lichtblick/suite-base/util/mightActuallyBePartial";
+} from "@digitalis/suite-base/types/Messages";
+import { mightActuallyBePartial } from "@digitalis/suite-base/util/mightActuallyBePartial";
 
 import type { Annotation, PathKey, PointsAnnotation } from "./types";
 import { IMAGE_ANNOTATIONS_DATATYPES } from "../../../foxglove";

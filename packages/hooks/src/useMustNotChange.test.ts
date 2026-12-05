@@ -8,7 +8,7 @@
 
 import { renderHook } from "@testing-library/react";
 
-import Logger from "@lichtblick/log";
+import Logger from "@digitalis/log";
 
 import { useMustNotChangeImpl } from "./useMustNotChange";
 

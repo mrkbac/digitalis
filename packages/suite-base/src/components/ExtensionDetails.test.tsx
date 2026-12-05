@@ -5,36 +5,36 @@
 
 import "@testing-library/jest-dom/vitest";
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { useSnackbar } from "notistack";
 import type { Mock } from "vitest";
 
-import { ExtensionDetails } from "@lichtblick/suite-base/components/ExtensionDetails";
+import { ExtensionDetails } from "@digitalis/suite-base/components/ExtensionDetails";
 import {
   ExtensionData,
   useExtensionCatalog,
-} from "@lichtblick/suite-base/context/ExtensionCatalogContext";
+} from "@digitalis/suite-base/context/ExtensionCatalogContext";
 import {
   ExtensionMarketplaceDetail,
   useExtensionMarketplace,
-} from "@lichtblick/suite-base/context/ExtensionMarketplaceContext";
-import ExtensionBuilder from "@lichtblick/suite-base/testing/builders/ExtensionBuilder";
-import isDesktopApp from "@lichtblick/suite-base/util/isDesktopApp";
-import { BasicBuilder } from "@lichtblick/test-builders";
+} from "@digitalis/suite-base/context/ExtensionMarketplaceContext";
+import ExtensionBuilder from "@digitalis/suite-base/testing/builders/ExtensionBuilder";
+import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
 
 vi.mock("notistack", () => ({
   useSnackbar: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/context/ExtensionCatalogContext", () => ({
+vi.mock("@digitalis/suite-base/context/ExtensionCatalogContext", () => ({
   useExtensionCatalog: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/context/ExtensionMarketplaceContext", () => ({
+vi.mock("@digitalis/suite-base/context/ExtensionMarketplaceContext", () => ({
   useExtensionMarketplace: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/util/isDesktopApp", () => ({ default: vi.fn() }));
+vi.mock("@digitalis/suite-base/util/isDesktopApp", () => ({ default: vi.fn() }));
 
 describe("ExtensionDetails Component", () => {
   const mockEnqueueSnackbar = vi.fn();

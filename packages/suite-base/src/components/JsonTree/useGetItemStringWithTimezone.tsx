@@ -16,9 +16,9 @@
 
 import { ReactNode, useCallback } from "react";
 
-import { AppSetting } from "@lichtblick/suite-base/AppSetting";
-import { useAppConfigurationValue } from "@lichtblick/suite-base/hooks/useAppConfigurationValue";
-import { getItemString } from "@lichtblick/suite-base/util/getItemString";
+import { AppSetting } from "@digitalis/suite-base/AppSetting";
+import { useAppConfigurationValue } from "@digitalis/suite-base/hooks/useAppConfigurationValue";
+import { getItemString } from "@digitalis/suite-base/util/getItemString";
 
 export default function useGetItemStringWithTimezone(): (
   type: string,

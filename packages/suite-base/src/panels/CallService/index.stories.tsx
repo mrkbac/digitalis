@@ -8,9 +8,9 @@
 import { expect, userEvent, within } from "storybook/test";
 import { StoryContext, StoryObj } from "storybook-react-rsbuild";
 
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
-import PanelSetup, { Fixture } from "@lichtblick/suite-base/stories/PanelSetup";
-import delay from "@lichtblick/suite-base/util/delay";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import PanelSetup, { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
+import delay from "@digitalis/suite-base/util/delay";
 
 import CallServicePanel from "./index";
 import { Config } from "./types";

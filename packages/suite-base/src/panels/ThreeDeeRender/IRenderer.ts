@@ -9,8 +9,8 @@ import * as THREE from "three";
 import { positionLocal, referenceAttribute, vec4 } from "three/tsl";
 import { LineBasicNodeMaterial, type Node } from "three/webgpu";
 
-import type { Immutable, MessageEvent, ParameterValue, VariableValue } from "@lichtblick/suite";
-import type { ColorModeSettings } from "@lichtblick/suite-base/panels/ThreeDeeRender/settingsNodes/colorMode";
+import type { Immutable, MessageEvent, ParameterValue, VariableValue } from "@digitalis/suite";
+import type { ColorModeSettings } from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/colorMode";
 
 import type { MeshUpAxis } from "./ModelCache";
 import type { PickedRenderable } from "./Picker";

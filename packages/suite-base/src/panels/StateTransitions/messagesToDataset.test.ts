@@ -1,19 +1,19 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { darken } from "@mui/material";
 
-import { MessageEvent } from "@lichtblick/suite";
+import { MessageEvent } from "@digitalis/suite";
 import {
   PathSample,
   PathSampleColumns,
   toPathSample,
-} from "@lichtblick/suite-base/components/MessagePathSyntax/PathSampleColumns";
-import { MessagePathDataItem } from "@lichtblick/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
-import MessageEventBuilder from "@lichtblick/suite-base/testing/builders/MessageEventBuilder";
-import RosTimeBuilder from "@lichtblick/suite-base/testing/builders/RosTimeBuilder";
-import { TimestampMethod } from "@lichtblick/suite-base/util/time";
-import { BasicBuilder } from "@lichtblick/test-builders";
+} from "@digitalis/suite-base/components/MessagePathSyntax/PathSampleColumns";
+import { MessagePathDataItem } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
+import MessageEventBuilder from "@digitalis/suite-base/testing/builders/MessageEventBuilder";
+import RosTimeBuilder from "@digitalis/suite-base/testing/builders/RosTimeBuilder";
+import { TimestampMethod } from "@digitalis/suite-base/util/time";
 
 import {
   isValidValue,

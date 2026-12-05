@@ -71,7 +71,7 @@ export class HUDItemManager {
     }
   }
 
-  // eslint-disable-next-line @lichtblick/no-boolean-parameters
+  // eslint-disable-next-line @digitalis/no-boolean-parameters
   public displayIfTrue(value: boolean, hudItem: HUDItem): void {
     if (value) {
       this.addHUDItem(hudItem);

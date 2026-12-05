@@ -14,7 +14,7 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { RosObject } from "@lichtblick/suite-base/players/types";
+import { RosObject } from "@digitalis/suite-base/players/types";
 
 export type InteractionData = {
   readonly topic: string | undefined;

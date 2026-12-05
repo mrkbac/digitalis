@@ -3,7 +3,7 @@
 
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
-import { openDialog } from "@lichtblick/suite-base/i18n/en/openDialog";
+import { openDialog } from "@digitalis/suite-base/i18n/en/openDialog";
 
 import TailscaleDevices from "./TailscaleDevices";
 import type { SessionStatus } from "./worker";
@@ -18,7 +18,7 @@ vi.mock("react-i18next", () => ({
 vi.mock("./TailscaleAccount", () => ({
   useTailscaleAccount: () => ({ status, start }),
 }));
-vi.mock("@lichtblick/suite-base/context/PlayerSelectionContext", () => ({
+vi.mock("@digitalis/suite-base/context/PlayerSelectionContext", () => ({
   usePlayerSelection: () => ({ selectSource }),
 }));
 

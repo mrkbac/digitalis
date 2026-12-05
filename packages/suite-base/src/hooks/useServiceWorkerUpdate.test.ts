@@ -5,7 +5,7 @@
 
 import type { Mock } from "vitest";
 
-import sendNotification from "@lichtblick/suite-base/util/sendNotification";
+import sendNotification from "@digitalis/suite-base/util/sendNotification";
 
 import {
   checkForServiceWorkerUpdate,

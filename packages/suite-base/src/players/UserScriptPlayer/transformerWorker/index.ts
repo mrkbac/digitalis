@@ -15,10 +15,10 @@
 //   You may not use this file except in compliance with the License.
 import * as Comlink from "@foxglove/comlink";
 
-import generateRosLib from "@lichtblick/suite-base/players/UserScriptPlayer/transformerWorker/generateRosLib";
-import transform from "@lichtblick/suite-base/players/UserScriptPlayer/transformerWorker/transform";
-import { transpileAnalysis } from "@lichtblick/suite-base/players/UserScriptPlayer/transformerWorker/transpileAnalysis";
-import { enforceFetchIsBlocked, inSharedWorker } from "@lichtblick/suite-base/util/workers";
+import generateRosLib from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/generateRosLib";
+import transform from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/transform";
+import { transpileAnalysis } from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/transpileAnalysis";
+import { enforceFetchIsBlocked, inSharedWorker } from "@digitalis/suite-base/util/workers";
 
 // Errors are queued until the main thread registers its handler with onError()
 let unsentErrors: string[] = [];

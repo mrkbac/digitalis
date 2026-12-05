@@ -2,31 +2,31 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import type { Mock } from "vitest";
 
-import MockPanelContextProvider from "@lichtblick/suite-base/components/MockPanelContextProvider";
+import MockPanelContextProvider from "@digitalis/suite-base/components/MockPanelContextProvider";
 import {
   BuiltinPanelExtensionContext,
   PanelExtensionAdapter,
-} from "@lichtblick/suite-base/components/PanelExtensionAdapter";
-import Indicator from "@lichtblick/suite-base/panels/Indicator";
+} from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import Indicator from "@digitalis/suite-base/panels/Indicator";
 import {
   DEFAULT_CONFIG,
   DEFAULT_FALLBACK_COLOR,
-} from "@lichtblick/suite-base/panels/Indicator/constants";
-import { getMatchingRule } from "@lichtblick/suite-base/panels/Indicator/getMatchingRule";
+} from "@digitalis/suite-base/panels/Indicator/constants";
+import { getMatchingRule } from "@digitalis/suite-base/panels/Indicator/getMatchingRule";
 import {
   IndicatorConfig,
   IndicatorProps,
   IndicatorStyle,
-} from "@lichtblick/suite-base/panels/Indicator/types";
-import PanelSetup from "@lichtblick/suite-base/stories/PanelSetup";
-import IndicatorBuilder from "@lichtblick/suite-base/testing/builders/IndicatorBuilder";
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
-import { BasicBuilder } from "@lichtblick/test-builders";
+} from "@digitalis/suite-base/panels/Indicator/types";
+import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
+import IndicatorBuilder from "@digitalis/suite-base/testing/builders/IndicatorBuilder";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 vi.mock("./getMatchingRule", () => ({
   getMatchingRule: vi.fn(),

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import type { Scale } from "@lichtblick/suite-base/panels/Plot/types";
+import type { Scale } from "@digitalis/suite-base/panels/Plot/types";
 
 /** Get the canvas pixel x location for the plot x value */
 export function getPixelForXValue(

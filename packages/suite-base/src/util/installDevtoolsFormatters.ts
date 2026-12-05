@@ -19,8 +19,8 @@
 
 import { isTime } from "@foxglove/rostime";
 
-import { hashString } from "@lichtblick/suite-base/util/hashString";
-import { mightActuallyBePartial } from "@lichtblick/suite-base/util/mightActuallyBePartial";
+import { hashString } from "@digitalis/suite-base/util/hashString";
+import { mightActuallyBePartial } from "@digitalis/suite-base/util/mightActuallyBePartial";
 
 type HtmlTemplate = unknown;
 type DevtoolFormatterConfig = {

@@ -6,7 +6,7 @@ import RefreshIcon from "@mui/icons-material/Refresh";
 import { useTheme } from "@mui/material";
 import { useTranslation } from "react-i18next";
 
-import { useServiceWorkerUpdate } from "@lichtblick/suite-base/hooks/useServiceWorkerUpdate";
+import { useServiceWorkerUpdate } from "@digitalis/suite-base/hooks/useServiceWorkerUpdate";
 
 import { AppBarIconButton } from "./AppBarIconButton";
 

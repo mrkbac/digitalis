@@ -7,14 +7,14 @@
 
 import { useEffect, useMemo, useRef } from "react";
 
-import { useMessagePipeline } from "@lichtblick/suite-base/components/MessagePipeline";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import {
   selectPausePlayback,
   selectPlayerPresence,
   selectStartPlayback,
-} from "@lichtblick/suite-base/components/MessagePipeline/selectors";
-import { usePlayerSelection } from "@lichtblick/suite-base/context/PlayerSelectionContext";
-import { PlayerPresence } from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { PlayerPresence } from "@digitalis/suite-base/players/types";
 
 import { getScenarioFromUrl } from "./registry";
 

@@ -13,8 +13,8 @@ import {
 import { ReactElement, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
 import {
   DEFAULT_MAX_TOKENS,

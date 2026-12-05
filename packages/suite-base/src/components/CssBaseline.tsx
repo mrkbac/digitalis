@@ -12,10 +12,10 @@ import { makeStyles } from "tss-react/mui";
 import {
   JUNCTION_ACTIVE_CLASS,
   SASH_DRAG_ATTRIBUTE,
-} from "@lichtblick/suite-base/components/sashIntersection";
-import "@lichtblick/suite-base/styles/assets/inter.css";
-import "@lichtblick/suite-base/styles/assets/plex-mono.css";
-import { customTypography } from "@lichtblick/theme";
+} from "@digitalis/suite-base/components/sashIntersection";
+import "@digitalis/suite-base/styles/assets/inter.css";
+import "@digitalis/suite-base/styles/assets/plex-mono.css";
+import { customTypography } from "@digitalis/theme";
 
 const useStyles = makeStyles()(({ palette, shape, typography }) => ({
   root: {

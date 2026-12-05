@@ -7,7 +7,7 @@
 
 import * as THREE from "three";
 
-import { ICameraModel } from "@lichtblick/suite";
+import { ICameraModel } from "@digitalis/suite";
 
 const DEFAULT_CAMERA_STATE = {
   near: 0.001,
@@ -75,13 +75,13 @@ export class ImageModeCamera extends THREE.PerspectiveCamera {
     this.resetModifications();
   }
 
-  // eslint-disable-next-line @lichtblick/no-boolean-parameters
+  // eslint-disable-next-line @digitalis/no-boolean-parameters
   public setFlipHorizontal(flipHorizontal: boolean): void {
     this.#flipHorizontal = flipHorizontal;
     this.resetModifications();
   }
 
-  // eslint-disable-next-line @lichtblick/no-boolean-parameters
+  // eslint-disable-next-line @digitalis/no-boolean-parameters
   public setFlipVertical(flipVertical: boolean): void {
     this.#flipVertical = flipVertical;
     this.resetModifications();

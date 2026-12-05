@@ -8,7 +8,7 @@
 import * as Comlink from "@foxglove/comlink";
 import { RawImage } from "@foxglove/schemas";
 
-import { ComlinkWrap } from "@lichtblick/den/worker";
+import { ComlinkWrap } from "@digitalis/den/worker";
 
 import type { CompressedImageTypes } from "./ImageTypes";
 import type { RawImageOptions } from "./decodeImage";

@@ -12,16 +12,16 @@ import { Time, fromMillis, isGreaterThan, toSec } from "@foxglove/rostime";
 import { HttpServer } from "@foxglove/xmlrpc";
 import * as _ from "lodash-es";
 
-import { debouncePromise } from "@lichtblick/den/async";
-import Logger from "@lichtblick/log";
-import { ParameterValue } from "@lichtblick/suite";
-import OsContextSingleton from "@lichtblick/suite-base/OsContextSingleton";
+import { debouncePromise } from "@digitalis/den/async";
+import Logger from "@digitalis/log";
+import { ParameterValue } from "@digitalis/suite";
+import OsContextSingleton from "@digitalis/suite-base/OsContextSingleton";
 import {
   LIVE_QUEUE_MAX_BYTES,
   LiveMessageQueue,
-} from "@lichtblick/suite-base/players/LiveMessageQueue";
-import PlayerAlertManager from "@lichtblick/suite-base/players/PlayerAlertManager";
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
+} from "@digitalis/suite-base/players/LiveMessageQueue";
+import PlayerAlertManager from "@digitalis/suite-base/players/PlayerAlertManager";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import {
   AdvertiseOptions,
   MessageEvent,
@@ -33,11 +33,11 @@ import {
   SubscribePayload,
   TopicStats,
   TopicWithSchemaName,
-} from "@lichtblick/suite-base/players/types";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
-import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
-import rosDatatypesToMessageDefinition from "@lichtblick/suite-base/util/rosDatatypesToMessageDefinition";
-import { toError } from "@lichtblick/suite-base/util/toError";
+} from "@digitalis/suite-base/players/types";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
+import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
+import rosDatatypesToMessageDefinition from "@digitalis/suite-base/util/rosDatatypesToMessageDefinition";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 const log = Logger.getLogger(__filename);
 const rosLog = Logger.getLogger("ROS1");
@@ -434,7 +434,7 @@ export default class Ros1Player implements Player {
     sizeInBytes: number,
     schemaName: string,
     // This is a hot path so we avoid extra object allocation from a parameters struct
-    // eslint-disable-next-line @lichtblick/no-boolean-parameters
+    // eslint-disable-next-line @digitalis/no-boolean-parameters
     external: boolean,
   ): void => {
     if (this.#providerTopics == undefined) {

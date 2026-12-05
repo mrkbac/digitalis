@@ -6,7 +6,7 @@
 import { renderHook } from "@testing-library/react";
 import type { Mock } from "vitest";
 
-import { useDataSourceInfo } from "@lichtblick/suite-base/PanelAPI";
+import { useDataSourceInfo } from "@digitalis/suite-base/PanelAPI";
 
 import {
   DiagnosticTopicsConfig,
@@ -15,7 +15,7 @@ import {
   useDiagnosticTopics,
 } from "./useDiagnosticTopics";
 
-vi.mock("@lichtblick/suite-base/PanelAPI", () => ({ useDataSourceInfo: vi.fn() }));
+vi.mock("@digitalis/suite-base/PanelAPI", () => ({ useDataSourceInfo: vi.fn() }));
 
 const dataSourceTopics = [
   { name: "/diagnostics", schemaName: "diagnostic_msgs/msg/DiagnosticArray" },

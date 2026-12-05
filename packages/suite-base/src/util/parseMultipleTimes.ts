@@ -3,7 +3,7 @@
 
 import { fromSec, Time } from "@foxglove/rostime";
 
-import { parseTimeStr } from "@lichtblick/suite-base/util/formatTime";
+import { parseTimeStr } from "@digitalis/suite-base/util/formatTime";
 
 export const parseTimestampStr = (timeStr: string): Time | undefined => {
   if (!timeStr.trim()) {

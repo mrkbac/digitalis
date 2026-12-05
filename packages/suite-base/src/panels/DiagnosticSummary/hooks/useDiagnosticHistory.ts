@@ -4,19 +4,19 @@
 import { toSec } from "@foxglove/rostime";
 import { useEffect, useState } from "react";
 
-import { pushAll } from "@lichtblick/den/collection";
-import { useSubscribeMessageRange } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
+import { pushAll } from "@digitalis/den/collection";
+import { useSubscribeMessageRange } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import {
   DiagnosticId,
   DiagnosticStatusArrayMsg,
-} from "@lichtblick/suite-base/panels/DiagnosticStatus/types";
+} from "@digitalis/suite-base/panels/DiagnosticStatus/types";
 import {
   changesFor,
   HistoryById,
   LevelChange,
-} from "@lichtblick/suite-base/panels/DiagnosticSummary/utils/history";
-import { getDiagnosticId } from "@lichtblick/suite-base/panels/DiagnosticSummary/utils/util";
-import { MessageEvent } from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/panels/DiagnosticSummary/utils/history";
+import { getDiagnosticId } from "@digitalis/suite-base/panels/DiagnosticSummary/utils/util";
+import { MessageEvent } from "@digitalis/suite-base/players/types";
 
 const FLUSH_INTERVAL_MS = 250;
 

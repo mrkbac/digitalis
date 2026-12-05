@@ -5,7 +5,7 @@
 
 import { render, fireEvent } from "@testing-library/react";
 
-import DirectionalPad from "@lichtblick/suite-base/panels/Teleop/DirectionalPad";
+import DirectionalPad from "@digitalis/suite-base/panels/Teleop/DirectionalPad";
 
 describe("DirectionalPad", () => {
   it("should call onAction and update state when UP button is clicked", () => {

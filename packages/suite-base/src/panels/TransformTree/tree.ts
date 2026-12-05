@@ -3,17 +3,17 @@
 
 import { toSec } from "@foxglove/rostime";
 
-import { Immutable } from "@lichtblick/suite";
+import { Immutable } from "@digitalis/suite";
 import {
   composePoses,
   findMissingLink,
   MissingLink,
   Pose,
   relativePose,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/transforms/frameMeasurement";
-import { TransformOffsets } from "@lichtblick/suite-base/panels/ThreeDeeRender/transforms/transformOffsets";
-import { MIN_STALE_SEC, STALE_PERIODS } from "@lichtblick/suite-base/panels/TopicHealth/health";
-import { MessageEvent } from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/transforms/frameMeasurement";
+import { TransformOffsets } from "@digitalis/suite-base/panels/ThreeDeeRender/transforms/transformOffsets";
+import { MIN_STALE_SEC, STALE_PERIODS } from "@digitalis/suite-base/panels/TopicHealth/health";
+import { MessageEvent } from "@digitalis/suite-base/players/types";
 // A dynamic frame is stale after STALE_PERIODS missed periods, but never sooner than MIN_STALE_SEC.
 
 import { samplesFromMessage } from "./transforms";

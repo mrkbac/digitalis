@@ -25,27 +25,27 @@ import {
 } from "react-resizable-panels";
 import { makeStyles } from "tss-react/mui";
 
-import { SettingsTreeAction } from "@lichtblick/suite";
-import EmptyState from "@lichtblick/suite-base/components/EmptyState";
-import Panel from "@lichtblick/suite-base/components/Panel";
-import { PanelIconButton } from "@lichtblick/suite-base/components/PanelButton";
-import PanelToolbar from "@lichtblick/suite-base/components/PanelToolbar";
-import Stack from "@lichtblick/suite-base/components/Stack";
+import { SettingsTreeAction } from "@digitalis/suite";
+import EmptyState from "@digitalis/suite-base/components/EmptyState";
+import Panel from "@digitalis/suite-base/components/Panel";
+import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
+import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
+import Stack from "@digitalis/suite-base/components/Stack";
 import {
   LayoutState,
   useCurrentLayoutActions,
   useCurrentLayoutSelector,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext";
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
 import {
   UserScriptStore,
   useUserScriptState,
-} from "@lichtblick/suite-base/context/UserScriptStateContext";
-import BottomBar from "@lichtblick/suite-base/panels/UserScriptEditor/BottomBar";
-import { Sidebar } from "@lichtblick/suite-base/panels/UserScriptEditor/Sidebar";
-import { usePanelSettingsTreeUpdate } from "@lichtblick/suite-base/providers/PanelStateContextProvider";
-import { SaveConfig, UserScripts } from "@lichtblick/suite-base/types/panels";
-import { parseColor } from "@lichtblick/suite-base/util/parseColor";
-import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
+} from "@digitalis/suite-base/context/UserScriptStateContext";
+import BottomBar from "@digitalis/suite-base/panels/UserScriptEditor/BottomBar";
+import { Sidebar } from "@digitalis/suite-base/panels/UserScriptEditor/Sidebar";
+import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
+import { SaveConfig, UserScripts } from "@digitalis/suite-base/types/panels";
+import { parseColor } from "@digitalis/suite-base/util/parseColor";
+import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
 import Config from "./Config";
 import { USER_SCRIPTS_BUTTONS } from "./buttons";
@@ -53,7 +53,7 @@ import { Script } from "./script";
 import { buildSettingsTree, defaultConfig } from "./settings";
 
 const Editor = React.lazy(
-  async () => await import("@lichtblick/suite-base/panels/UserScriptEditor/Editor"),
+  async () => await import("@digitalis/suite-base/panels/UserScriptEditor/Editor"),
 );
 
 const skeletonBody = `\

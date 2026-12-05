@@ -7,16 +7,16 @@
 
 import * as _ from "lodash-es";
 
-import { unwrap } from "@lichtblick/den/monads";
-import { makeComlinkWorkerMock } from "@lichtblick/den/testing";
-import { parseMessagePath } from "@lichtblick/message-path";
-import { MessageEvent } from "@lichtblick/suite";
+import { unwrap } from "@digitalis/den/monads";
+import { makeComlinkWorkerMock } from "@digitalis/den/testing";
+import { parseMessagePath } from "@digitalis/message-path";
+import { MessageEvent } from "@digitalis/suite";
 import {
   MessageBlock,
   PlayerPresence,
   PlayerState,
   PlayerStateActiveData,
-} from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/players/types";
 
 import { CustomDatasetsBuilder, readXYItems } from "./CustomDatasetsBuilder";
 import { CustomDatasetsBuilderImpl } from "./CustomDatasetsBuilderImpl";

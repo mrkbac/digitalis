@@ -15,15 +15,15 @@ import {
   sideLocalTime,
   sideSharedEnd,
   useCompare,
-} from "@lichtblick/suite-base/components/Compare/CompareContext";
-import { useMessagePipeline } from "@lichtblick/suite-base/components/MessagePipeline";
-import { selectStartTime } from "@lichtblick/suite-base/components/MessagePipeline/selectors";
+} from "@digitalis/suite-base/components/Compare/CompareContext";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
+import { selectStartTime } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import {
   TimelineInteractionStateStore,
   useTimelineInteractionState,
-} from "@lichtblick/suite-base/context/TimelineInteractionStateContext";
-import { useAppTimeFormat } from "@lichtblick/suite-base/hooks";
-import { customTypography } from "@lichtblick/theme";
+} from "@digitalis/suite-base/context/TimelineInteractionStateContext";
+import { useAppTimeFormat } from "@digitalis/suite-base/hooks";
+import { customTypography } from "@digitalis/theme";
 
 import { THUMBNAIL_WIDTH } from "./scrubPreview";
 

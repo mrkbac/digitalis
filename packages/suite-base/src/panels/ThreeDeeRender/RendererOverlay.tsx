@@ -20,26 +20,26 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import { useLongPress } from "@lichtblick/hooks";
-import { LayoutActions } from "@lichtblick/suite";
+import { useLongPress } from "@digitalis/hooks";
+import { LayoutActions } from "@digitalis/suite";
 import OverlayToolbar, {
   OverlayToolGroup,
   useIsShorterThan,
-} from "@lichtblick/suite-base/components/OverlayToolbar";
-import { usePanelButtonTitle } from "@lichtblick/suite-base/components/PanelButton";
+} from "@digitalis/suite-base/components/OverlayToolbar";
+import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
 import {
   PanelContextMenu,
   PanelContextMenuItem,
-} from "@lichtblick/suite-base/components/PanelContextMenu";
-import { PANEL_FLOATING_TOOLBAR_HEIGHT } from "@lichtblick/suite-base/components/PanelToolbar/constants";
-import PublishGoalIcon from "@lichtblick/suite-base/components/PublishGoalIcon";
-import PublishPointIcon from "@lichtblick/suite-base/components/PublishPointIcon";
-import PublishPoseEstimateIcon from "@lichtblick/suite-base/components/PublishPoseEstimateIcon";
-import { usePanelMousePresence } from "@lichtblick/suite-base/hooks/usePanelMousePresence";
-import { HUD } from "@lichtblick/suite-base/panels/ThreeDeeRender/HUD";
-import { shortcutLabel } from "@lichtblick/suite-base/util/keyboardShortcuts";
-import { parseColor } from "@lichtblick/suite-base/util/parseColor";
-import { customTypography } from "@lichtblick/theme";
+} from "@digitalis/suite-base/components/PanelContextMenu";
+import { PANEL_FLOATING_TOOLBAR_HEIGHT } from "@digitalis/suite-base/components/PanelToolbar/constants";
+import PublishGoalIcon from "@digitalis/suite-base/components/PublishGoalIcon";
+import PublishPointIcon from "@digitalis/suite-base/components/PublishPointIcon";
+import PublishPoseEstimateIcon from "@digitalis/suite-base/components/PublishPoseEstimateIcon";
+import { usePanelMousePresence } from "@digitalis/suite-base/hooks/usePanelMousePresence";
+import { HUD } from "@digitalis/suite-base/panels/ThreeDeeRender/HUD";
+import { shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
+import { parseColor } from "@digitalis/suite-base/util/parseColor";
+import { customTypography } from "@digitalis/theme";
 
 import { FrameMeasureOverlay } from "./FrameMeasureOverlay";
 import { InteractionContextMenu, Interactions, SelectionObject } from "./Interactions";

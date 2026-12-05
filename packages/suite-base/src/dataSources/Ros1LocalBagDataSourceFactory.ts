@@ -5,8 +5,8 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { AllowedFileExtensions } from "@lichtblick/suite-base/constants/allowedFileExtensions";
-import { LocalFileDataSourceFactory } from "@lichtblick/suite-base/dataSources/LocalFileDataSourceFactory";
+import { AllowedFileExtensions } from "@digitalis/suite-base/constants/allowedFileExtensions";
+import { LocalFileDataSourceFactory } from "@digitalis/suite-base/dataSources/LocalFileDataSourceFactory";
 
 export default class Ros1LocalBagDataSourceFactory extends LocalFileDataSourceFactory {
   public constructor() {
@@ -17,7 +17,7 @@ export default class Ros1LocalBagDataSourceFactory extends LocalFileDataSourceFa
       initWorker: () =>
         new Worker(
           new URL(
-            "@lichtblick/suite-base/players/IterablePlayer/BagIterableSourceWorker.worker",
+            "@digitalis/suite-base/players/IterablePlayer/BagIterableSourceWorker.worker",
             import.meta.url,
           ),
         ),

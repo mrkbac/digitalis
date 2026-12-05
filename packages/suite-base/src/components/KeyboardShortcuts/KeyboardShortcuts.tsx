@@ -7,14 +7,14 @@ import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 import { create } from "zustand";
 
-import { LAYOUT_SHORTCUTS } from "@lichtblick/suite-base/components/CommandPalette/layoutShortcuts";
-import KeyListener from "@lichtblick/suite-base/components/KeyListener";
+import { LAYOUT_SHORTCUTS } from "@digitalis/suite-base/components/CommandPalette/layoutShortcuts";
+import KeyListener from "@digitalis/suite-base/components/KeyListener";
 import {
   LayoutState,
   useCurrentLayoutSelector,
   useSelectedPanels,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { usePanelCatalog } from "@lichtblick/suite-base/context/PanelCatalogContext";
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import {
   filterShortcutGroups,
   KeyboardShortcutTitleKey,
@@ -22,9 +22,9 @@ import {
   ShortcutGroup,
   shortcutKeyHandlers,
   shortcutRows,
-} from "@lichtblick/suite-base/util/keyboardShortcuts";
-import { getPanelIds } from "@lichtblick/suite-base/util/layoutTree";
-import { customTypography } from "@lichtblick/theme";
+} from "@digitalis/suite-base/util/keyboardShortcuts";
+import { getPanelIds } from "@digitalis/suite-base/util/layoutTree";
+import { customTypography } from "@digitalis/theme";
 
 import { APP_SHORTCUTS, PLAYBACK_SHORTCUTS } from "./appShortcuts";
 

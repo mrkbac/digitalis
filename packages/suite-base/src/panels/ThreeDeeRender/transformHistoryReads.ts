@@ -3,9 +3,9 @@
 
 import { fromNanoSec } from "@foxglove/rostime";
 
-import Logger from "@lichtblick/log";
-import { MessageEvent } from "@lichtblick/suite";
-import { BuiltinPanelExtensionContext } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
+import Logger from "@digitalis/log";
+import { MessageEvent } from "@digitalis/suite";
+import { BuiltinPanelExtensionContext } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 
 const log = Logger.getLogger(__filename);
 

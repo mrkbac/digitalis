@@ -7,9 +7,9 @@
 
 import { app, BrowserWindow, ipcMain, Menu, nativeTheme, session } from "electron";
 
-import Logger from "@lichtblick/log";
-import { AppSetting } from "@lichtblick/suite-base/src/AppSetting";
-import { initI18n } from "@lichtblick/suite-base/src/i18n";
+import Logger from "@digitalis/log";
+import { AppSetting } from "@digitalis/suite-base/src/AppSetting";
+import { initI18n } from "@digitalis/suite-base/src/i18n";
 
 import StudioAppUpdater from "./StudioAppUpdater";
 import StudioWindow from "./StudioWindow";

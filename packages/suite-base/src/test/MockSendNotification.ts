@@ -22,7 +22,7 @@ import type {
   NotificationHandler,
   NotificationSeverity,
   NotificationType,
-} from "@lichtblick/suite-base/util/sendNotification";
+} from "@digitalis/suite-base/util/sendNotification";
 
 let currentHandler: NotificationHandler | undefined = undefined;
 

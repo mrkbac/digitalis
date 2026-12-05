@@ -7,7 +7,7 @@
 
 import type { Mock } from "vitest";
 
-import { McapTypes } from "@lichtblick/mcap-core";
+import { McapTypes } from "@digitalis/mcap-core";
 
 import { BatchingReadable } from "./BatchingReadable";
 

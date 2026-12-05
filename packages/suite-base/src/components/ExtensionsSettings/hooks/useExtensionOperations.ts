@@ -4,15 +4,15 @@
 import { useSnackbar } from "notistack";
 import { useCallback, useState } from "react";
 
-import { Immutable } from "@lichtblick/suite";
+import { Immutable } from "@digitalis/suite";
 import {
   UseExtensionOperationsOptions,
   UseExtensionOperationsReturnHook,
-} from "@lichtblick/suite-base/components/ExtensionsSettings/types";
-import { OperationStatus } from "@lichtblick/suite-base/components/types";
-import { useExtensionCatalog } from "@lichtblick/suite-base/context/ExtensionCatalogContext";
-import { ExtensionMarketplaceDetail } from "@lichtblick/suite-base/context/ExtensionMarketplaceContext";
-import isDesktopApp from "@lichtblick/suite-base/util/isDesktopApp";
+} from "@digitalis/suite-base/components/ExtensionsSettings/types";
+import { OperationStatus } from "@digitalis/suite-base/components/types";
+import { useExtensionCatalog } from "@digitalis/suite-base/context/ExtensionCatalogContext";
+import { ExtensionMarketplaceDetail } from "@digitalis/suite-base/context/ExtensionMarketplaceContext";
+import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
 
 /**
  * Custom hook for handling extension install/uninstall operations.

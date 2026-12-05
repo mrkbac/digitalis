@@ -9,9 +9,9 @@ import { createContext } from "react";
 import { StoreApi } from "zustand";
 import { useStoreWithEqualityFn } from "zustand/traditional";
 
-import { useGuaranteedContext } from "@lichtblick/hooks";
-import { Immutable } from "@lichtblick/suite";
-import { PlayerAlert } from "@lichtblick/suite-base/players/types";
+import { useGuaranteedContext } from "@digitalis/hooks";
+import { Immutable } from "@digitalis/suite";
+import { PlayerAlert } from "@digitalis/suite-base/players/types";
 
 export type SessionAlert = PlayerAlert;
 

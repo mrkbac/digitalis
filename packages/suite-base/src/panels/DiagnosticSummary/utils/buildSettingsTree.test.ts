@@ -3,9 +3,9 @@
 
 import { TFunction } from "i18next";
 
-import { buildStatusPanelSettingsTree } from "@lichtblick/suite-base/panels/DiagnosticStatus/utils/buildStatusPanelSettingsTree";
-import { DiagnosticTopics } from "@lichtblick/suite-base/panels/DiagnosticSummary/hooks/useDiagnosticTopics";
-import DiagnosticsBuilder from "@lichtblick/suite-base/testing/builders/DiagnosticsBuilder";
+import { buildStatusPanelSettingsTree } from "@digitalis/suite-base/panels/DiagnosticStatus/utils/buildStatusPanelSettingsTree";
+import { DiagnosticTopics } from "@digitalis/suite-base/panels/DiagnosticSummary/hooks/useDiagnosticTopics";
+import DiagnosticsBuilder from "@digitalis/suite-base/testing/builders/DiagnosticsBuilder";
 
 import { buildSettingsTree } from "./buildSettingsTree";
 

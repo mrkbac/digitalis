@@ -7,14 +7,14 @@
 
 import { useCallback, useRef, useState } from "react";
 
-import ErrorBoundary from "@lichtblick/suite-base/components/ErrorBoundary";
-import { useStyles } from "@lichtblick/suite-base/components/Sidebars/index.style";
-import { SidebarProps } from "@lichtblick/suite-base/components/Sidebars/types";
+import ErrorBoundary from "@digitalis/suite-base/components/ErrorBoundary";
+import { useStyles } from "@digitalis/suite-base/components/Sidebars/index.style";
+import { SidebarProps } from "@digitalis/suite-base/components/Sidebars/types";
 import {
   availableKey,
   clampLeftSidebarPercentage,
-} from "@lichtblick/suite-base/components/Sidebars/utils";
-import Stack from "@lichtblick/suite-base/components/Stack";
+} from "@digitalis/suite-base/components/Sidebars/utils";
+import Stack from "@digitalis/suite-base/components/Stack";
 
 import { NewSidebar } from "./NewSidebar";
 

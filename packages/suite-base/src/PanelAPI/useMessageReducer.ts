@@ -16,21 +16,21 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { useShallowMemo } from "@lichtblick/hooks";
-import Log from "@lichtblick/log";
+import { useShallowMemo } from "@digitalis/hooks";
+import Log from "@digitalis/log";
 import {
   MessagePipelineContext,
   useMessagePipeline,
   useMessagePipelineBatchedWhenHidden,
-} from "@lichtblick/suite-base/components/MessagePipeline";
-import useShouldNotChangeOften from "@lichtblick/suite-base/hooks/useShouldNotChangeOften";
+} from "@digitalis/suite-base/components/MessagePipeline";
+import useShouldNotChangeOften from "@digitalis/suite-base/hooks/useShouldNotChangeOften";
 import {
   MessageEvent,
   PlayerStateActiveData,
   SubscribePayload,
   SubscriptionPreloadType,
-} from "@lichtblick/suite-base/players/types";
-import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
+} from "@digitalis/suite-base/players/types";
+import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
 const log = Log.getLogger(__filename);
 

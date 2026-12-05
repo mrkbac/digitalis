@@ -16,7 +16,7 @@
 
 import { parse as parseMessageDefinition } from "@foxglove/rosmsg";
 
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 
 type DatatypeDescription = {
   messageDefinition: string;

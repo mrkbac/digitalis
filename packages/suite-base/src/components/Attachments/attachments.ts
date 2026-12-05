@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { Opcode, type McapTypes } from "@lichtblick/mcap-core";
-import { RecordingFileInfo } from "@lichtblick/suite-base/players/types";
+import { Opcode, type McapTypes } from "@digitalis/mcap-core";
+import { RecordingFileInfo } from "@digitalis/suite-base/players/types";
 
 import { PreviewKind } from "./types";
 

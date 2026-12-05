@@ -11,7 +11,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import useIndexedDbRecents, {
   isSameRecent,
   MAX_RECENTS,
-} from "@lichtblick/suite-base/hooks/useIndexedDbRecents";
+} from "@digitalis/suite-base/hooks/useIndexedDbRecents";
 
 const connection = (url: string) => ({
   type: "connection" as const,

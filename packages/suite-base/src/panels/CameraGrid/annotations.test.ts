@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { Topic } from "@lichtblick/suite";
-import { Annotation } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/ImageMode/annotations/types";
+import { Topic } from "@digitalis/suite";
+import { Annotation } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/ImageMode/annotations/types";
 
 import {
   annotationTopicNames,

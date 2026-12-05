@@ -5,15 +5,15 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { produce } from "immer";
 import * as _ from "lodash-es";
 
-import { PanelSettings, VariableValue } from "@lichtblick/suite";
-import { EMPTY_GLOBAL_VARIABLES } from "@lichtblick/suite-base/hooks/useGlobalVariables";
-import { RosTime } from "@lichtblick/suite-base/panels/ThreeDeeRender/ros";
-import { MessageBlock, PlayerPresence } from "@lichtblick/suite-base/players/types";
-import PlayerBuilder from "@lichtblick/suite-base/testing/builders/PlayerBuilder";
-import { BasicBuilder } from "@lichtblick/test-builders";
+import { PanelSettings, VariableValue } from "@digitalis/suite";
+import { EMPTY_GLOBAL_VARIABLES } from "@digitalis/suite-base/hooks/useGlobalVariables";
+import { RosTime } from "@digitalis/suite-base/panels/ThreeDeeRender/ros";
+import { MessageBlock, PlayerPresence } from "@digitalis/suite-base/players/types";
+import PlayerBuilder from "@digitalis/suite-base/testing/builders/PlayerBuilder";
 
 import { BuilderRenderStateInput, connectionFromUrl, initRenderStateBuilder } from "./renderState";
 

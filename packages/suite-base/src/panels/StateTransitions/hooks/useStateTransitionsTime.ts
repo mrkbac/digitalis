@@ -7,14 +7,14 @@ import { useMemo } from "react";
 import {
   useMessagePipeline,
   useMessagePipelineBatchedWhenHidden,
-} from "@lichtblick/suite-base/components/MessagePipeline";
+} from "@digitalis/suite-base/components/MessagePipeline";
 import {
   selectCurrentTime,
   selectEndTime,
   selectLastSeekTime,
   selectStartTime,
-} from "@lichtblick/suite-base/components/MessagePipeline/selectors";
-import { subtractTimes } from "@lichtblick/suite-base/players/UserScriptPlayer/transformerWorker/typescript/userUtils/time";
+} from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import { subtractTimes } from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/typescript/userUtils/time";
 
 type UseStateTransitionsTime = {
   startTime: Readonly<Time> | undefined;

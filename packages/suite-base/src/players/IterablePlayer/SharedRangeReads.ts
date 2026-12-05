@@ -3,9 +3,9 @@
 
 import { compare, fromNanoSec, Time, toNanoSec } from "@foxglove/rostime";
 
-import { VecQueue } from "@lichtblick/den/collection";
-import { TopicSelection } from "@lichtblick/suite-base/players/types";
-import { toError } from "@lichtblick/suite-base/util/toError";
+import { VecQueue } from "@digitalis/den/collection";
+import { TopicSelection } from "@digitalis/suite-base/players/types";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 import { IteratorResult as ReadResult } from "./IIterableSource";
 

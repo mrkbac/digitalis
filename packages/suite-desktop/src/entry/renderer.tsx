@@ -5,7 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { AppSetting } from "@lichtblick/suite-base";
+import { AppSetting } from "@digitalis/suite-base";
 
 import { Storage } from "../common/types";
 import { main as rendererMain } from "../renderer/index";

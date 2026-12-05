@@ -2,9 +2,9 @@
 
 import type { Mock } from "vitest";
 
-import { messagePathStructures } from "@lichtblick/suite-base/components/MessagePathSyntax/messagePathsForDatatype";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
-import { enumValuesByDatatypeAndField } from "@lichtblick/suite-base/util/enums";
+import { messagePathStructures } from "@digitalis/suite-base/components/MessagePathSyntax/messagePathsForDatatype";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
+import { enumValuesByDatatypeAndField } from "@digitalis/suite-base/util/enums";
 
 import { Schema, childPaths, compileRows, pathsForEnter, subscriptionsFor } from "./compile";
 

@@ -9,13 +9,13 @@
 
 import { IDBFactory } from "fake-indexeddb";
 
-import { IdbLayoutStorage } from "@lichtblick/suite-base/IdbLayoutStorage";
-import { LayoutID } from "@lichtblick/suite-base/context/CurrentLayoutContext";
+import { IdbLayoutStorage } from "@digitalis/suite-base/IdbLayoutStorage";
+import { LayoutID } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import {
   ISO8601Timestamp,
   Layout,
   LayoutBaseline,
-} from "@lichtblick/suite-base/services/ILayoutStorage";
+} from "@digitalis/suite-base/services/ILayoutStorage";
 
 function makeLayout(id: string, name: string): Layout {
   const baseline: LayoutBaseline = {

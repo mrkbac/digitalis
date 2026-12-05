@@ -4,7 +4,7 @@
 
 import { renderHook } from "@testing-library/react";
 
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 
 import { useSaveSessionBeforeReload } from "./useSaveSessionBeforeReload";
 import { takeResumePlayback } from "./useServiceWorkerUpdate";
@@ -19,7 +19,7 @@ function toggleBusy() {
 }
 let saveSession: (() => Promise<string | undefined>) | undefined;
 
-vi.mock("@lichtblick/suite-base/hooks/useServiceWorkerUpdate", async (importOriginal) => ({
+vi.mock("@digitalis/suite-base/hooks/useServiceWorkerUpdate", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   setSaveSessionBeforeReload: (save: () => Promise<string | undefined>) => {
     saveSession = save;
@@ -33,17 +33,17 @@ const flushPendingLayoutSave = vi.fn(() => {
   }, 200);
   return true;
 });
-vi.mock("@lichtblick/suite-base/components/CurrentLayoutLocalStorageSyncAdapter", () => ({
+vi.mock("@digitalis/suite-base/components/CurrentLayoutLocalStorageSyncAdapter", () => ({
   flushPendingLayoutSave: () => flushPendingLayoutSave(),
 }));
-vi.mock("@lichtblick/suite-base/context/LayoutManagerContext", () => ({
+vi.mock("@digitalis/suite-base/context/LayoutManagerContext", () => ({
   useLayoutManager: () => ({
     isBusy: () => busy,
     on: (_event: string, listener: () => void) => busyListeners.add(listener),
     off: (_event: string, listener: () => void) => busyListeners.delete(listener),
   }),
 }));
-vi.mock("@lichtblick/suite-base/components/MessagePipeline", () => ({
+vi.mock("@digitalis/suite-base/components/MessagePipeline", () => ({
   useMessagePipelineGetter: () => () => ({
     playerState: {
       capabilities: [PLAYER_CAPABILITIES.setSpeed, PLAYER_CAPABILITIES.playbackControl],

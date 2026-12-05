@@ -3,8 +3,8 @@
 
 import { TFunction } from "i18next";
 
-import type { DocumentedNodes } from "@lichtblick/suite-base/panels/shared/documentedSettings";
-import type { TabConfig } from "@lichtblick/suite-base/util/tabLayout";
+import type { DocumentedNodes } from "@digitalis/suite-base/panels/shared/documentedSettings";
+import type { TabConfig } from "@digitalis/suite-base/util/tabLayout";
 
 export const ARRANGEMENTS = ["vertical", "horizontal", "grid"] as const;
 export type Arrangement = (typeof ARRANGEMENTS)[number];

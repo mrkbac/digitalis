@@ -16,7 +16,7 @@
 
 import { Time, toDate, fromDate } from "@foxglove/rostime";
 
-import { TimeDisplayMethod } from "@lichtblick/suite-base/types/panels";
+import { TimeDisplayMethod } from "@digitalis/suite-base/types/panels";
 
 import parseFuzzyRosTime from "./parseFuzzyRosTime";
 

@@ -22,29 +22,29 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "r
 import { useTranslation } from "react-i18next";
 import { useDebounce } from "use-debounce";
 
-import { parseMessagePath } from "@lichtblick/message-path";
-import { OnClickArg as OnChartClickArgs } from "@lichtblick/suite-base/components/Chart";
+import { parseMessagePath } from "@digitalis/message-path";
+import { OnClickArg as OnChartClickArgs } from "@digitalis/suite-base/components/Chart";
 import {
   configuredFocus,
   useComparedPaths,
-} from "@lichtblick/suite-base/components/Compare/comparedPaths";
-import { PanelVisibleContext } from "@lichtblick/suite-base/components/DockPanelContext";
-import KeyListener from "@lichtblick/suite-base/components/KeyListener";
-import { usePathSampleHistory } from "@lichtblick/suite-base/components/MessagePathSyntax/usePathSampleHistory";
+} from "@digitalis/suite-base/components/Compare/comparedPaths";
+import { PanelVisibleContext } from "@digitalis/suite-base/components/DockPanelContext";
+import KeyListener from "@digitalis/suite-base/components/KeyListener";
+import { usePathSampleHistory } from "@digitalis/suite-base/components/MessagePathSyntax/usePathSampleHistory";
 import {
   useMessagePipeline,
   useMessagePipelineGetter,
-} from "@lichtblick/suite-base/components/MessagePipeline";
-import { selectPlayerPresence } from "@lichtblick/suite-base/components/MessagePipeline/selectors";
-import Panel from "@lichtblick/suite-base/components/Panel";
-import { PanelIconButton } from "@lichtblick/suite-base/components/PanelButton";
-import { usePanelContext } from "@lichtblick/suite-base/components/PanelContext";
-import PanelToolbar from "@lichtblick/suite-base/components/PanelToolbar";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import TimeBasedChart from "@lichtblick/suite-base/components/TimeBasedChart";
-import { PathLegend } from "@lichtblick/suite-base/panels/StateTransitions/PathLegend";
-import { useStateTransitionsStyles } from "@lichtblick/suite-base/panels/StateTransitions/StateTransitions.style";
-import { parseCondition } from "@lichtblick/suite-base/panels/StateTransitions/condition";
+} from "@digitalis/suite-base/components/MessagePipeline";
+import { selectPlayerPresence } from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import Panel from "@digitalis/suite-base/components/Panel";
+import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
+import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
+import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
+import Stack from "@digitalis/suite-base/components/Stack";
+import TimeBasedChart from "@digitalis/suite-base/components/TimeBasedChart";
+import { PathLegend } from "@digitalis/suite-base/panels/StateTransitions/PathLegend";
+import { useStateTransitionsStyles } from "@digitalis/suite-base/panels/StateTransitions/StateTransitions.style";
+import { parseCondition } from "@digitalis/suite-base/panels/StateTransitions/condition";
 import {
   EMPTY_ITEMS_BY_PATH,
   MAX_SAMPLES_PER_PATH,
@@ -52,22 +52,22 @@ import {
   EMPTY_PATHS,
   EMPTY_TOPICS,
   STATE_TRANSITION_PLUGINS,
-} from "@lichtblick/suite-base/panels/StateTransitions/constants";
-import { PX_PER_Y_UNIT } from "@lichtblick/suite-base/panels/StateTransitions/hooks/constants";
-import useChartScalesAndBounds from "@lichtblick/suite-base/panels/StateTransitions/hooks/useChartScalesAndBounds";
-import { useDecodedMessageRange } from "@lichtblick/suite-base/panels/StateTransitions/hooks/useDecodedMessageRange";
-import { usePanelSettings } from "@lichtblick/suite-base/panels/StateTransitions/hooks/usePanelSettings";
-import useStateTransitionsData from "@lichtblick/suite-base/panels/StateTransitions/hooks/useStateTransitionsData";
-import useStateTransitionsDeltaMode from "@lichtblick/suite-base/panels/StateTransitions/hooks/useStateTransitionsDeltaMode";
-import useStateTransitionsTime from "@lichtblick/suite-base/panels/StateTransitions/hooks/useStateTransitionsTime";
-import { STATE_TRANSITIONS_SHORTCUTS } from "@lichtblick/suite-base/panels/StateTransitions/shortcuts";
-import { DeltaOverlay } from "@lichtblick/suite-base/panels/shared/DeltaOverlay";
-import { computeDeltaDisplay } from "@lichtblick/suite-base/panels/shared/deltaMarkers";
-import { createMeasureModeEscapeHandler } from "@lichtblick/suite-base/panels/shared/measureModeEscapeHandler";
-import { addPathsDrop } from "@lichtblick/suite-base/panels/shared/pathDrop";
-import useAppendOnlyKey from "@lichtblick/suite-base/panels/shared/useAppendOnlyKey";
-import { PlayerPresence } from "@lichtblick/suite-base/players/types";
-import { shortcutKeyHandlers } from "@lichtblick/suite-base/util/keyboardShortcuts";
+} from "@digitalis/suite-base/panels/StateTransitions/constants";
+import { PX_PER_Y_UNIT } from "@digitalis/suite-base/panels/StateTransitions/hooks/constants";
+import useChartScalesAndBounds from "@digitalis/suite-base/panels/StateTransitions/hooks/useChartScalesAndBounds";
+import { useDecodedMessageRange } from "@digitalis/suite-base/panels/StateTransitions/hooks/useDecodedMessageRange";
+import { usePanelSettings } from "@digitalis/suite-base/panels/StateTransitions/hooks/usePanelSettings";
+import useStateTransitionsData from "@digitalis/suite-base/panels/StateTransitions/hooks/useStateTransitionsData";
+import useStateTransitionsDeltaMode from "@digitalis/suite-base/panels/StateTransitions/hooks/useStateTransitionsDeltaMode";
+import useStateTransitionsTime from "@digitalis/suite-base/panels/StateTransitions/hooks/useStateTransitionsTime";
+import { STATE_TRANSITIONS_SHORTCUTS } from "@digitalis/suite-base/panels/StateTransitions/shortcuts";
+import { DeltaOverlay } from "@digitalis/suite-base/panels/shared/DeltaOverlay";
+import { computeDeltaDisplay } from "@digitalis/suite-base/panels/shared/deltaMarkers";
+import { createMeasureModeEscapeHandler } from "@digitalis/suite-base/panels/shared/measureModeEscapeHandler";
+import { addPathsDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
+import useAppendOnlyKey from "@digitalis/suite-base/panels/shared/useAppendOnlyKey";
+import { PlayerPresence } from "@digitalis/suite-base/players/types";
+import { shortcutKeyHandlers } from "@digitalis/suite-base/util/keyboardShortcuts";
 
 import { STATE_TRANSITIONS_BUTTONS } from "./buttons";
 import { defaultConfig } from "./settings";

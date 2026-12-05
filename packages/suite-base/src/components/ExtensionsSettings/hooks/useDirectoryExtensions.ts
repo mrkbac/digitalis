@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 
-import { useExtensionCatalog } from "@lichtblick/suite-base/context/ExtensionCatalogContext";
-import { useSharedRootContext } from "@lichtblick/suite-base/context/SharedRootContext";
-import { IExtensionLoader } from "@lichtblick/suite-base/services/extension/IExtensionLoader";
+import { useExtensionCatalog } from "@digitalis/suite-base/context/ExtensionCatalogContext";
+import { useSharedRootContext } from "@digitalis/suite-base/context/SharedRootContext";
+import { IExtensionLoader } from "@digitalis/suite-base/services/extension/IExtensionLoader";
 
 export function useDirectoryExtensions(): {
   directoryLoader: IExtensionLoader | undefined;

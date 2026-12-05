@@ -5,12 +5,12 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { CameraModelsMap } from "@lichtblick/den/image/types";
-import { useCrash } from "@lichtblick/hooks";
-import { Time } from "@lichtblick/suite";
-import { BuiltinPanelExtensionContext } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
-import { FollowMode, TestOptions } from "@lichtblick/suite-base/panels/ThreeDeeRender/IRenderer";
-import { CameraState } from "@lichtblick/suite-base/panels/ThreeDeeRender/camera";
+import { CameraModelsMap } from "@digitalis/den/image/types";
+import { useCrash } from "@digitalis/hooks";
+import { Time } from "@digitalis/suite";
+import { BuiltinPanelExtensionContext } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import { FollowMode, TestOptions } from "@digitalis/suite-base/panels/ThreeDeeRender/IRenderer";
+import { CameraState } from "@digitalis/suite-base/panels/ThreeDeeRender/camera";
 
 export type InterfaceMode = "3d" | "image";
 

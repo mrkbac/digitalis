@@ -16,8 +16,8 @@
 
 import React from "react";
 
-import { RpcScales } from "@lichtblick/suite-base/components/Chart/types";
-import { useHoverValue } from "@lichtblick/suite-base/context/TimelineInteractionStateContext";
+import { RpcScales } from "@digitalis/suite-base/components/Chart/types";
+import { useHoverValue } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 
 import { VerticalBarWrapper } from "./VerticalBarWrapper";
 

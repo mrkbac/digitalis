@@ -20,13 +20,13 @@ import {
   DIAGNOSTIC_SEVERITY,
   SOURCES,
   ERROR_CODES,
-} from "@lichtblick/suite-base/players/UserScriptPlayer/constants";
-import exampleDatatypes from "@lichtblick/suite-base/players/UserScriptPlayer/transformerWorker/fixtures/example-datatypes";
-import generateRosLib from "@lichtblick/suite-base/players/UserScriptPlayer/transformerWorker/generateRosLib";
+} from "@digitalis/suite-base/players/UserScriptPlayer/constants";
+import exampleDatatypes from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/fixtures/example-datatypes";
+import generateRosLib from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/generateRosLib";
 import {
   generateEmptyTypesLib,
   generateTypesLib,
-} from "@lichtblick/suite-base/players/UserScriptPlayer/transformerWorker/generateTypesLib";
+} from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/generateTypesLib";
 import {
   getOutputTopic,
   validateInputTopics,
@@ -35,11 +35,11 @@ import {
   extractGlobalVariables,
   compose,
   getInputTopics,
-} from "@lichtblick/suite-base/players/UserScriptPlayer/transformerWorker/transform";
-import { ScriptData } from "@lichtblick/suite-base/players/UserScriptPlayer/types";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
-import { basicDatatypes } from "@lichtblick/suite-base/util/basicDatatypes";
-import { DEFAULT_STUDIO_SCRIPT_PREFIX } from "@lichtblick/suite-base/util/constants";
+} from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/transform";
+import { ScriptData } from "@digitalis/suite-base/players/UserScriptPlayer/types";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
+import { basicDatatypes } from "@digitalis/suite-base/util/basicDatatypes";
+import { DEFAULT_STUDIO_SCRIPT_PREFIX } from "@digitalis/suite-base/util/constants";
 
 // Exported for use in other tests.
 const baseNodeData: ScriptData = {

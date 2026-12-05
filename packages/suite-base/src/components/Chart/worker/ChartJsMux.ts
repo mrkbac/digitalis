@@ -34,7 +34,7 @@ import {
 } from "chart.js";
 import AnnotationPlugin from "chartjs-plugin-annotation";
 
-import { loadDefaultFont } from "@lichtblick/suite-base/panels/shared/loadFont";
+import { loadDefaultFont } from "@digitalis/suite-base/panels/shared/loadFont";
 
 import { RpcElement, RpcScales } from "../types";
 import ChartJSManager, { InitOpts } from "./ChartJSManager";

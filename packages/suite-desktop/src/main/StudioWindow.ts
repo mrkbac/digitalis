@@ -21,10 +21,10 @@ import {
 } from "electron";
 import path from "path";
 
-import Logger from "@lichtblick/log";
-import { APP_BAR_HEIGHT } from "@lichtblick/suite-base/src/components/AppBar/constants";
-import { sharedI18nObject as i18n } from "@lichtblick/suite-base/src/i18n";
-import { palette } from "@lichtblick/theme";
+import Logger from "@digitalis/log";
+import { APP_BAR_HEIGHT } from "@digitalis/suite-base/src/components/AppBar/constants";
+import { sharedI18nObject as i18n } from "@digitalis/suite-base/src/i18n";
+import { palette } from "@digitalis/theme";
 
 import StudioAppUpdater from "./StudioAppUpdater";
 import getDevModeIcon from "./getDevModeIcon";

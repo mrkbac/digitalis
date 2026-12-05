@@ -3,9 +3,9 @@
 
 import { ChartOptions } from "chart.js";
 
-import { ChartOptionsPlot } from "@lichtblick/suite-base/panels/Plot/types";
+import { ChartOptionsPlot } from "@digitalis/suite-base/panels/Plot/types";
 // Not the package index: it pulls MUI component styles and icons, which crash in a worker
-import { fontMonospace } from "@lichtblick/theme/src/typography";
+import { fontMonospace } from "@digitalis/theme/src/typography";
 
 export const getChartOptions = ({
   devicePixelRatio,

@@ -10,44 +10,44 @@ import { Divider, Typography } from "@mui/material";
 import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useLatest } from "@lichtblick/hooks";
-import { SettingsTree } from "@lichtblick/suite";
-import { useConfigById } from "@lichtblick/suite-base/PanelAPI";
-import { PanelSideScope } from "@lichtblick/suite-base/components/Compare/ComparedPanel";
-import EmptyState from "@lichtblick/suite-base/components/EmptyState";
-import { useMessagePipelineGetter } from "@lichtblick/suite-base/components/MessagePipeline";
-import { useMonitorSetup } from "@lichtblick/suite-base/components/MonitorSetupContext";
-import { usePanelGuideStore } from "@lichtblick/suite-base/components/PanelDocs/PanelGuide";
-import { ActionMenu } from "@lichtblick/suite-base/components/PanelSettings/ActionMenu";
-import { buildSettingsTree } from "@lichtblick/suite-base/components/PanelSettings/settingsTree";
-import ToolbarIconButton from "@lichtblick/suite-base/components/PanelToolbar/ToolbarIconButton";
-import { PanelWindowContext } from "@lichtblick/suite-base/components/PanelWindow";
-import SettingsTreeEditor from "@lichtblick/suite-base/components/SettingsTreeEditor";
+import { useLatest } from "@digitalis/hooks";
+import { SettingsTree } from "@digitalis/suite";
+import { useConfigById } from "@digitalis/suite-base/PanelAPI";
+import { PanelSideScope } from "@digitalis/suite-base/components/Compare/ComparedPanel";
+import EmptyState from "@digitalis/suite-base/components/EmptyState";
+import { useMessagePipelineGetter } from "@digitalis/suite-base/components/MessagePipeline";
+import { useMonitorSetup } from "@digitalis/suite-base/components/MonitorSetupContext";
+import { usePanelGuideStore } from "@digitalis/suite-base/components/PanelDocs/PanelGuide";
+import { ActionMenu } from "@digitalis/suite-base/components/PanelSettings/ActionMenu";
+import { buildSettingsTree } from "@digitalis/suite-base/components/PanelSettings/settingsTree";
+import ToolbarIconButton from "@digitalis/suite-base/components/PanelToolbar/ToolbarIconButton";
+import { PanelWindowContext } from "@digitalis/suite-base/components/PanelWindow";
+import SettingsTreeEditor from "@digitalis/suite-base/components/SettingsTreeEditor";
 import {
   SettingsHighlightContext,
   useSettingsHighlight,
-} from "@lichtblick/suite-base/components/SettingsTreeEditor/settingsHighlight";
-import { ShareJsonModal } from "@lichtblick/suite-base/components/ShareJsonModal";
-import { SidebarContent } from "@lichtblick/suite-base/components/SidebarContent";
-import Stack from "@lichtblick/suite-base/components/Stack";
+} from "@digitalis/suite-base/components/SettingsTreeEditor/settingsHighlight";
+import { ShareJsonModal } from "@digitalis/suite-base/components/ShareJsonModal";
+import { SidebarContent } from "@digitalis/suite-base/components/SidebarContent";
+import Stack from "@digitalis/suite-base/components/Stack";
 import {
   LayoutState,
   useCurrentLayoutActions,
   useCurrentLayoutSelector,
   useSelectedPanels,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { usePanelCatalog } from "@lichtblick/suite-base/context/PanelCatalogContext";
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import {
   PanelStateStore,
   usePanelStateStore,
-} from "@lichtblick/suite-base/context/PanelStateContext";
-import { getPanelTypeFromId } from "@lichtblick/suite-base/util/layout";
+} from "@digitalis/suite-base/context/PanelStateContext";
+import { getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 import {
   getAllPanelIds,
   getFallbackPanelId,
   getVisiblePanelIds,
   isTabPanel,
-} from "@lichtblick/suite-base/util/tabLayout";
+} from "@digitalis/suite-base/util/tabLayout";
 
 const selectLayoutData = (state: LayoutState) => state.selectedLayout?.data;
 const EMPTY_IDS: readonly string[] = [];

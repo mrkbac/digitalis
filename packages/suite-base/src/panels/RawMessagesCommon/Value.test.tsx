@@ -8,28 +8,28 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import "@testing-library/jest-dom/vitest";
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { PropsValue, ValueAction } from "@lichtblick/suite-base/panels/RawMessagesCommon/types";
-import { BasicBuilder } from "@lichtblick/test-builders";
+import { PropsValue, ValueAction } from "@digitalis/suite-base/panels/RawMessagesCommon/types";
 
 import Value from "./Value";
 
 // Mock dependencies
-vi.mock("@lichtblick/suite-base/util/clipboard", () => ({
+vi.mock("@digitalis/suite-base/util/clipboard", () => ({
   copy: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock("@lichtblick/suite-base/panels/Plot/utils/openSiblingPlotPanel", () => ({
+vi.mock("@digitalis/suite-base/panels/Plot/utils/openSiblingPlotPanel", () => ({
   openSiblingPlotPanel: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/panels/StateTransitions/openSiblingStateTransitionsPanel", () => ({
+vi.mock("@digitalis/suite-base/panels/StateTransitions/openSiblingStateTransitionsPanel", () => ({
   openSiblingStateTransitionsPanel: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/panels/shared/useSeriesDrag", () => ({
+vi.mock("@digitalis/suite-base/panels/shared/useSeriesDrag", () => ({
   useSeriesDrag: () => ({ dragRef: undefined, isDragging: false }),
 }));
 

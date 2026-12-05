@@ -16,10 +16,10 @@ import {
   ParameterValue,
   RenderState,
   Time,
-} from "@lichtblick/suite";
-import ErrorBoundary from "@lichtblick/suite-base/components/ErrorBoundary";
-import MockPanelContextProvider from "@lichtblick/suite-base/components/MockPanelContextProvider";
-import PanelSetup from "@lichtblick/suite-base/stories/PanelSetup";
+} from "@digitalis/suite";
+import ErrorBoundary from "@digitalis/suite-base/components/ErrorBoundary";
+import MockPanelContextProvider from "@digitalis/suite-base/components/MockPanelContextProvider";
+import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 
 import PanelExtensionAdapter, { VERSION_CONFIG_KEY } from "./PanelExtensionAdapter";
 

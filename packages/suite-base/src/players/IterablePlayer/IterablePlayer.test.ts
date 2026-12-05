@@ -7,20 +7,20 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { compare, fromSec, type Time, toSec } from "@foxglove/rostime";
+import { BasicBuilder } from "@lichtblick/test-builders";
 import * as _ from "lodash-es";
 import type { Mock, MockInstance } from "vitest";
 
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import {
   InternalSubscribePayload,
   MessageEvent,
   PlayerPresence,
   PlayerState,
-} from "@lichtblick/suite-base/players/types";
-import { mockTopicSelection } from "@lichtblick/suite-base/test/mocks/mockTopicSelection";
-import MessageEventBuilder from "@lichtblick/suite-base/testing/builders/MessageEventBuilder";
-import delay from "@lichtblick/suite-base/util/delay";
-import { BasicBuilder } from "@lichtblick/test-builders";
+} from "@digitalis/suite-base/players/types";
+import { mockTopicSelection } from "@digitalis/suite-base/test/mocks/mockTopicSelection";
+import MessageEventBuilder from "@digitalis/suite-base/testing/builders/MessageEventBuilder";
+import delay from "@digitalis/suite-base/util/delay";
 
 import {
   GetBackfillMessagesArgs,

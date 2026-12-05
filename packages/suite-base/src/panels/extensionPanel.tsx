@@ -3,16 +3,16 @@
 
 import { ComponentType, useMemo } from "react";
 
-import { useCrash } from "@lichtblick/hooks";
-import { CaptureErrorBoundary } from "@lichtblick/suite-base/components/CaptureErrorBoundary";
-import Panel from "@lichtblick/suite-base/components/Panel";
+import { useCrash } from "@digitalis/hooks";
+import { CaptureErrorBoundary } from "@digitalis/suite-base/components/CaptureErrorBoundary";
+import Panel from "@digitalis/suite-base/components/Panel";
 import {
   BuiltinPanelExtensionContext,
   PanelExtensionAdapter,
-} from "@lichtblick/suite-base/components/PanelExtensionAdapter";
-import { createSyncRoot } from "@lichtblick/suite-base/panels/createSyncRoot";
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
-import { SaveConfig } from "@lichtblick/suite-base/types/panels";
+} from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import { createSyncRoot } from "@digitalis/suite-base/panels/createSyncRoot";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import { SaveConfig } from "@digitalis/suite-base/types/panels";
 
 type Config = Record<string, unknown>;
 

@@ -1,13 +1,14 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder, defaults } from "@lichtblick/test-builders";
+
 import {
   IndicatorConfig,
   IndicatorRule,
   IndicatorStyle,
   IndicatorOperator,
-} from "@lichtblick/suite-base/panels/Indicator/types";
-import { BasicBuilder, defaults } from "@lichtblick/test-builders";
+} from "@digitalis/suite-base/panels/Indicator/types";
 
 export default class IndicatorBuilder {
   public static style(): IndicatorStyle {

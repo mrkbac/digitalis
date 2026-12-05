@@ -9,9 +9,9 @@ import * as _ from "lodash-es";
 import React, { PropsWithChildren, useEffect, useState } from "react";
 import { StoreApi, createStore } from "zustand";
 
-import { pushAll } from "@lichtblick/den/collection";
-import Logger from "@lichtblick/log";
-import { RegisterMessageConverterArgs } from "@lichtblick/suite";
+import { pushAll } from "@digitalis/den/collection";
+import Logger from "@digitalis/log";
+import { RegisterMessageConverterArgs } from "@digitalis/suite";
 import {
   ContributionPoints,
   ExtensionCatalog,
@@ -19,23 +19,23 @@ import {
   ExtensionData,
   InstallExtensionsResult,
   LoadExtensionsResult,
-} from "@lichtblick/suite-base/context/ExtensionCatalogContext";
+} from "@digitalis/suite-base/context/ExtensionCatalogContext";
 import {
   tryInstallSingleLoader,
   removeExtensionData,
-} from "@lichtblick/suite-base/providers/ExtensionCatalogProvider/utils";
-import { buildContributionPoints } from "@lichtblick/suite-base/providers/helpers/buildContributionPoints";
+} from "@digitalis/suite-base/providers/ExtensionCatalogProvider/utils";
+import { buildContributionPoints } from "@digitalis/suite-base/providers/helpers/buildContributionPoints";
 import {
   IExtensionLoader,
   TypeExtensionLoader,
-} from "@lichtblick/suite-base/services/extension/IExtensionLoader";
-import { Namespace } from "@lichtblick/suite-base/types";
-import { ExtensionInfo } from "@lichtblick/suite-base/types/Extensions";
-import { InstalledMessageConverter } from "@lichtblick/suite-base/types/messageConverters";
-import { cloudiniMessageConverter } from "@lichtblick/suite-base/util/cloudini";
-import { dracoMessageConverters } from "@lichtblick/suite-base/util/draco";
-import { proxiedFetch } from "@lichtblick/suite-base/util/httpProxy";
-import isDesktopApp from "@lichtblick/suite-base/util/isDesktopApp";
+} from "@digitalis/suite-base/services/extension/IExtensionLoader";
+import { Namespace } from "@digitalis/suite-base/types";
+import { ExtensionInfo } from "@digitalis/suite-base/types/Extensions";
+import { InstalledMessageConverter } from "@digitalis/suite-base/types/messageConverters";
+import { cloudiniMessageConverter } from "@digitalis/suite-base/util/cloudini";
+import { dracoMessageConverters } from "@digitalis/suite-base/util/draco";
+import { proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
+import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
 
 const log = Logger.getLogger(__filename);
 

@@ -5,10 +5,10 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { applyModifier, MessagePath } from "@lichtblick/message-path";
-import { Immutable } from "@lichtblick/suite";
-import { MessageEvent } from "@lichtblick/suite-base/players/types";
-import { isTypedArray } from "@lichtblick/suite-base/types/isTypedArray";
+import { applyModifier, MessagePath } from "@digitalis/message-path";
+import { Immutable } from "@digitalis/suite";
+import { MessageEvent } from "@digitalis/suite-base/players/types";
+import { isTypedArray } from "@digitalis/suite-base/types/isTypedArray";
 
 import { filterMatches } from "./filterMatches";
 

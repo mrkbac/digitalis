@@ -23,8 +23,8 @@ import {
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import { APP_SHORTCUTS } from "@lichtblick/suite-base/components/KeyboardShortcuts/appShortcuts";
-import { shortcutLabel } from "@lichtblick/suite-base/util/keyboardShortcuts";
+import { APP_SHORTCUTS } from "@digitalis/suite-base/components/KeyboardShortcuts/appShortcuts";
+import { shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
 
 import { ContextMeter } from "./ContextMeter";
 import {

@@ -8,19 +8,19 @@
 import { useSnackbar } from "notistack";
 import React, { useMemo } from "react";
 
-import { CameraModelsMap } from "@lichtblick/den/image/types";
-import { useCrash } from "@lichtblick/hooks";
-import { Time } from "@lichtblick/suite";
-import { CaptureErrorBoundary } from "@lichtblick/suite-base/components/CaptureErrorBoundary";
-import Panel from "@lichtblick/suite-base/components/Panel";
-import PanelContext from "@lichtblick/suite-base/components/PanelContext";
+import { CameraModelsMap } from "@digitalis/den/image/types";
+import { useCrash } from "@digitalis/hooks";
+import { Time } from "@digitalis/suite";
+import { CaptureErrorBoundary } from "@digitalis/suite-base/components/CaptureErrorBoundary";
+import Panel from "@digitalis/suite-base/components/Panel";
+import PanelContext from "@digitalis/suite-base/components/PanelContext";
 import {
   BuiltinPanelExtensionContext,
   PanelExtensionAdapter,
-} from "@lichtblick/suite-base/components/PanelExtensionAdapter";
-import { useExtensionCatalog } from "@lichtblick/suite-base/context/ExtensionCatalogContext";
-import { createSyncRoot } from "@lichtblick/suite-base/panels/createSyncRoot";
-import { SaveConfig } from "@lichtblick/suite-base/types/panels";
+} from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import { useExtensionCatalog } from "@digitalis/suite-base/context/ExtensionCatalogContext";
+import { createSyncRoot } from "@digitalis/suite-base/panels/createSyncRoot";
+import { SaveConfig } from "@digitalis/suite-base/types/panels";
 
 import { ThreeDeeRender } from "./ThreeDeeRender";
 import { InitPanelArgs, InterfaceMode } from "./types";

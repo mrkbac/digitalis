@@ -6,13 +6,13 @@
 
 import { t } from "i18next";
 
-import type { Topic } from "@lichtblick/suite";
-import { topicSelectField } from "@lichtblick/suite-base/components/SettingsTreeEditor/types";
+import type { Topic } from "@digitalis/suite";
+import { topicSelectField } from "@digitalis/suite-base/components/SettingsTreeEditor/types";
 import type {
   DocumentedField,
   DocumentedFields,
   DocumentedNode,
-} from "@lichtblick/suite-base/panels/shared/documentedSettings";
+} from "@digitalis/suite-base/panels/shared/documentedSettings";
 
 import { colorModeSettingsFields, type ColorModeSettings } from "./colorMode";
 import { POINTCLOUD_DATATYPES as LICHTBLICK_POINTCLOUD_DATATYPES } from "../foxglove";

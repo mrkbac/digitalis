@@ -6,17 +6,17 @@
 import { render, screen } from "@testing-library/react";
 import type { Mock } from "vitest";
 
-import { useMessagePipelineSubscribe } from "@lichtblick/suite-base/components/MessagePipeline";
-import { useHoverValue } from "@lichtblick/suite-base/context/TimelineInteractionStateContext";
+import { useMessagePipelineSubscribe } from "@digitalis/suite-base/components/MessagePipeline";
+import { useHoverValue } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 
 import { VerticalBars } from "./VerticalBars";
 import "@testing-library/jest-dom/vitest";
 
-vi.mock("@lichtblick/suite-base/components/MessagePipeline", () => ({
+vi.mock("@digitalis/suite-base/components/MessagePipeline", () => ({
   useMessagePipelineSubscribe: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/context/TimelineInteractionStateContext", () => ({
+vi.mock("@digitalis/suite-base/context/TimelineInteractionStateContext", () => ({
   useHoverValue: vi.fn(),
 }));
 

@@ -16,18 +16,18 @@
 
 import { useMemo } from "react";
 
-import { Immutable, Time } from "@lichtblick/suite";
+import { Immutable, Time } from "@digitalis/suite";
 import {
   MessagePipelineContext,
   useMessagePipeline,
-} from "@lichtblick/suite-base/components/MessagePipeline";
+} from "@digitalis/suite-base/components/MessagePipeline";
 import {
   selectPlayerCapabilities,
   selectPlayerId,
   selectStartTime,
-} from "@lichtblick/suite-base/components/MessagePipeline/selectors";
-import { Topic } from "@lichtblick/suite-base/players/types";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
+} from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import { Topic } from "@digitalis/suite-base/players/types";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 
 function selectDatatypes(ctx: MessagePipelineContext) {
   return ctx.datatypes;

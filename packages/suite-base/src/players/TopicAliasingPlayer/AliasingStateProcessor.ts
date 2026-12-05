@@ -7,7 +7,7 @@
 
 import memoizeWeak from "memoize-weak";
 
-import { Immutable as Im, MessageEvent } from "@lichtblick/suite";
+import { Immutable as Im, MessageEvent } from "@digitalis/suite";
 import {
   MessageBlock,
   PlayerAlert,
@@ -16,7 +16,7 @@ import {
   SubscribePayload,
   Topic,
   TopicStats,
-} from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/players/types";
 
 import { BlockTopicProcessor } from "./BlockTopicProcessor";
 

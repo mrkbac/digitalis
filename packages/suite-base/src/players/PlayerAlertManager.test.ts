@@ -7,7 +7,7 @@
 
 import type { Mock } from "vitest";
 
-import PlayerAlertManager from "@lichtblick/suite-base/players/PlayerAlertManager";
+import PlayerAlertManager from "@digitalis/suite-base/players/PlayerAlertManager";
 
 describe("PlayerAlertManager", () => {
   it("keys alerts by id", () => {

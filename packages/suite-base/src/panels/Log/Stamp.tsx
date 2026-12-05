@@ -14,9 +14,9 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { Time } from "@lichtblick/suite";
-import { TimeDisplayMethod } from "@lichtblick/suite-base/types/panels";
-import { formatTime } from "@lichtblick/suite-base/util/formatTime";
+import { Time } from "@digitalis/suite";
+import { TimeDisplayMethod } from "@digitalis/suite-base/types/panels";
+import { formatTime } from "@digitalis/suite-base/util/formatTime";
 
 // pad the start of `val` with 0's to make the total string length `count` size
 function PadStart(val: unknown, count: number) {

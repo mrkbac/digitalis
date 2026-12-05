@@ -3,20 +3,20 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Mock } from "vitest";
 
 import "@testing-library/jest-dom/vitest";
 
-import { FieldEditor } from "@lichtblick/suite-base/components/SettingsTreeEditor/FieldEditor";
-import { FieldEditorProps } from "@lichtblick/suite-base/components/SettingsTreeEditor/types";
-import useGlobalVariables from "@lichtblick/suite-base/hooks/useGlobalVariables";
-import { BasicBuilder } from "@lichtblick/test-builders";
+import { FieldEditor } from "@digitalis/suite-base/components/SettingsTreeEditor/FieldEditor";
+import { FieldEditorProps } from "@digitalis/suite-base/components/SettingsTreeEditor/types";
+import useGlobalVariables from "@digitalis/suite-base/hooks/useGlobalVariables";
 
-vi.mock("@lichtblick/suite-base/hooks/useGlobalVariables");
+vi.mock("@digitalis/suite-base/hooks/useGlobalVariables");
 
-vi.mock("@lichtblick/suite-base/PanelAPI", () => ({
+vi.mock("@digitalis/suite-base/PanelAPI", () => ({
   useDataSourceInfo: () => ({
     datatypes: new Map(),
     topics: [],

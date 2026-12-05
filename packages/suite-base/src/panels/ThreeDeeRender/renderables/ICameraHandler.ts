@@ -6,7 +6,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 import * as THREE from "three";
 
-import { SceneExtension } from "@lichtblick/suite-base/panels/ThreeDeeRender/SceneExtension";
+import { SceneExtension } from "@digitalis/suite-base/panels/ThreeDeeRender/SceneExtension";
 
 import { CameraState } from "../camera";
 

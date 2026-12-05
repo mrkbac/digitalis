@@ -9,8 +9,8 @@ import { createContext } from "react";
 import { StoreApi } from "zustand";
 import { useStoreWithEqualityFn } from "zustand/traditional";
 
-import { useGuaranteedContext } from "@lichtblick/hooks";
-import { LogLevel } from "@lichtblick/log";
+import { useGuaranteedContext } from "@digitalis/hooks";
+import { LogLevel } from "@digitalis/log";
 
 type StudioLogConfigChannel = { name: string; enabled: boolean };
 

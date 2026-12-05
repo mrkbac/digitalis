@@ -7,9 +7,9 @@
 
 import type { Mock } from "vitest";
 
-import { MessageEvent } from "@lichtblick/suite";
-import GlobalVariableBuilder from "@lichtblick/suite-base/testing/builders/GlobalVariableBuilder";
-import MessageEventBuilder from "@lichtblick/suite-base/testing/builders/MessageEventBuilder";
+import { MessageEvent } from "@digitalis/suite";
+import GlobalVariableBuilder from "@digitalis/suite-base/testing/builders/GlobalVariableBuilder";
+import MessageEventBuilder from "@digitalis/suite-base/testing/builders/MessageEventBuilder";
 
 import { convertMessage, forEachSortedArrays } from "./messageProcessing";
 

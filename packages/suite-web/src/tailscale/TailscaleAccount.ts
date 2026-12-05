@@ -2,7 +2,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 
-import { sharedI18nObject } from "@lichtblick/suite-base/i18n";
+import { sharedI18nObject } from "@digitalis/suite-base/i18n";
 
 import { TailscaleBackend } from "./TailscaleBackend";
 import type { SessionStatus } from "./worker";

@@ -4,7 +4,7 @@ import { Alert, Button, Link, TextField, Typography } from "@mui/material";
 import { ReactElement, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import Stack from "@lichtblick/suite-base/components/Stack";
+import Stack from "@digitalis/suite-base/components/Stack";
 
 import { Endpoint } from "./endpoints";
 import { login } from "./openrouter";

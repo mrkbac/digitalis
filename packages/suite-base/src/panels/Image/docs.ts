@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import type { PanelDocs } from "@lichtblick/suite-base/components/PanelDocs/PanelDocs";
-import { IMAGE_BUTTONS } from "@lichtblick/suite-base/panels/ThreeDeeRender/buttons";
-import { ALL_SUPPORTED_ANNOTATION_SCHEMAS } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/ImageMode/annotations/normalizeAnnotations";
+import type { PanelDocs } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
+import { IMAGE_BUTTONS } from "@digitalis/suite-base/panels/ThreeDeeRender/buttons";
+import { ALL_SUPPORTED_ANNOTATION_SCHEMAS } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/ImageMode/annotations/normalizeAnnotations";
 import {
   ALL_SUPPORTED_CALIBRATION_SCHEMAS,
   ALL_SUPPORTED_IMAGE_SCHEMAS,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/ImageMode/schemas";
-import { imageGuideSettings } from "@lichtblick/suite-base/panels/ThreeDeeRender/settingsNodes/guide";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/ImageMode/schemas";
+import { imageGuideSettings } from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/guide";
 
 const docs: PanelDocs = {
   intro:

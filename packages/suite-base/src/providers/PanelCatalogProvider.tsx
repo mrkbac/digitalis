@@ -8,16 +8,16 @@
 import { PropsWithChildren, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import { pushAll } from "@lichtblick/den/collection";
-import Panel from "@lichtblick/suite-base/components/Panel";
-import { PanelExtensionAdapter } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
-import { useExtensionCatalog } from "@lichtblick/suite-base/context/ExtensionCatalogContext";
+import { pushAll } from "@digitalis/den/collection";
+import Panel from "@digitalis/suite-base/components/Panel";
+import { PanelExtensionAdapter } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import { useExtensionCatalog } from "@digitalis/suite-base/context/ExtensionCatalogContext";
 import PanelCatalogContext, {
   PanelCatalog,
   PanelInfo,
-} from "@lichtblick/suite-base/context/PanelCatalogContext";
-import * as panels from "@lichtblick/suite-base/panels";
-import { SaveConfig } from "@lichtblick/suite-base/types/panels";
+} from "@digitalis/suite-base/context/PanelCatalogContext";
+import * as panels from "@digitalis/suite-base/panels";
+import { SaveConfig } from "@digitalis/suite-base/types/panels";
 
 type PanelProps = {
   config: unknown;

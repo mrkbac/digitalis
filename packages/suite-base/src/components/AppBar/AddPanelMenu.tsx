@@ -9,10 +9,10 @@ import { Menu, PaperProps, PopoverPosition, PopoverReference } from "@mui/materi
 import { useState } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import { useMessagePipeline } from "@lichtblick/suite-base/components/MessagePipeline";
-import { selectSortedTopics } from "@lichtblick/suite-base/components/MessagePipeline/selectors";
-import { PanelCatalog } from "@lichtblick/suite-base/components/PanelCatalog";
-import useAddPanel from "@lichtblick/suite-base/hooks/useAddPanel";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
+import { selectSortedTopics } from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import { PanelCatalog } from "@digitalis/suite-base/components/PanelCatalog";
+import useAddPanel from "@digitalis/suite-base/hooks/useAddPanel";
 
 const useStyles = makeStyles()((theme) => ({
   menuList: {

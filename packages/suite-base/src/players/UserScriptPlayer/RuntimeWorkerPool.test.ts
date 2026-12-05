@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import MockUserScriptPlayerWorker from "@lichtblick/suite-base/players/UserScriptPlayer/MockUserScriptPlayerWorker";
-import delay from "@lichtblick/suite-base/util/delay";
+import MockUserScriptPlayerWorker from "@digitalis/suite-base/players/UserScriptPlayer/MockUserScriptPlayerWorker";
+import delay from "@digitalis/suite-base/util/delay";
 
 import { RUNTIME_WORKER_IDLE_MS, RuntimeWorkerPool } from "./RuntimeWorkerPool";
 

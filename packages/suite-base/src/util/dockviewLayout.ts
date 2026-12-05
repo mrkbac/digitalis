@@ -2,8 +2,8 @@
 
 import type { GroupviewPanelState, SerializedDockview } from "dockview-react";
 
-import type { LayoutNode } from "@lichtblick/suite-base/types/layouts";
-import { isLayoutGroup, normalizeLayout } from "@lichtblick/suite-base/util/layoutTree";
+import type { LayoutNode } from "@digitalis/suite-base/types/layouts";
+import { isLayoutGroup, normalizeLayout } from "@digitalis/suite-base/util/layoutTree";
 
 /** Every panel is rendered by this one dockview component; the panel id selects the panel. */
 export const PANEL_COMPONENT = "panel";

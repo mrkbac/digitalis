@@ -5,7 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Transform } from "@lichtblick/suite-base/panels/ThreeDeeRender/transforms/Transform";
+import { Transform } from "@digitalis/suite-base/panels/ThreeDeeRender/transforms/Transform";
 
 import { CoordinateFrame, MAX_DURATION } from "./CoordinateFrame";
 import {

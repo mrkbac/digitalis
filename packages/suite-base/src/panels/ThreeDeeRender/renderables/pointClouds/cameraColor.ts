@@ -2,7 +2,7 @@
 
 import { Matrix3, Quaternion, Vector3 } from "three";
 
-import { PinholeCameraModel } from "@lichtblick/den/image";
+import { PinholeCameraModel } from "@digitalis/den/image";
 
 import type { CameraInfo } from "../../ros";
 import type { Pose } from "../../transforms";

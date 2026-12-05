@@ -5,7 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { PlayerAlert } from "@lichtblick/suite-base/players/types";
+import { PlayerAlert } from "@digitalis/suite-base/players/types";
 
 // What the user sees of an alert; two alerts that look the same are the same alert.
 function sameAlert(a: PlayerAlert, b: PlayerAlert): boolean {

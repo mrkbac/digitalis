@@ -27,11 +27,11 @@ import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import { formatByteSize } from "@lichtblick/den/format";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { useAppTimeFormat } from "@lichtblick/suite-base/hooks/useAppTimeFormat";
-import { formatDurationCompact } from "@lichtblick/suite-base/util/formatTime";
-import { formatTimeAgo } from "@lichtblick/suite-base/util/recentSources";
+import { formatByteSize } from "@digitalis/den/format";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
+import { formatDurationCompact } from "@digitalis/suite-base/util/formatTime";
+import { formatTimeAgo } from "@digitalis/suite-base/util/recentSources";
 
 import { AnimatedThumbnail } from "./AnimatedThumbnail";
 import { CatalogEvents, formatCatalogTime } from "./CatalogEvents";

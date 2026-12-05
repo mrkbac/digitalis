@@ -8,11 +8,11 @@
 import { toSec } from "@foxglove/rostime";
 import React, { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 
-import { useLatest } from "@lichtblick/hooks";
-import { useMessagePipelineSubscribe } from "@lichtblick/suite-base/components/MessagePipeline";
-import { useHoverValue } from "@lichtblick/suite-base/context/TimelineInteractionStateContext";
-import { getPixelForXValue } from "@lichtblick/suite-base/panels/Plot/utils/getPixelForXValue";
-import { useStyles } from "@lichtblick/suite-base/panels/Plot/verticalbars.style";
+import { useLatest } from "@digitalis/hooks";
+import { useMessagePipelineSubscribe } from "@digitalis/suite-base/components/MessagePipeline";
+import { useHoverValue } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
+import { getPixelForXValue } from "@digitalis/suite-base/panels/Plot/utils/getPixelForXValue";
+import { useStyles } from "@digitalis/suite-base/panels/Plot/verticalbars.style";
 
 import type { VerticalBarsProps, Scale } from "./types";
 

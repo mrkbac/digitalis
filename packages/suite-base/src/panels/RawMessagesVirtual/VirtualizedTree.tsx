@@ -9,12 +9,12 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import * as _ from "lodash-es";
 import { Fragment, memo, useCallback, useId, useMemo, useRef, useState } from "react";
 
-import { PATH_NAME_AGGREGATOR } from "@lichtblick/suite-base/panels/RawMessagesCommon/constants";
+import { PATH_NAME_AGGREGATOR } from "@digitalis/suite-base/panels/RawMessagesCommon/constants";
 import {
   PropsVirtualizedTree,
   TreeNode,
-} from "@lichtblick/suite-base/panels/RawMessagesCommon/types";
-import { parseRangeKey } from "@lichtblick/suite-base/panels/RawMessagesCommon/utils";
+} from "@digitalis/suite-base/panels/RawMessagesCommon/types";
+import { parseRangeKey } from "@digitalis/suite-base/panels/RawMessagesCommon/utils";
 import {
   COLLAPSED_ICON,
   DEFAULT_FONT_SIZE,
@@ -22,7 +22,7 @@ import {
   SCROLLL_OVERSCAN,
   MAX_KEY_COLUMN_CH,
   TREE_NODE_INDENTATION,
-} from "@lichtblick/suite-base/panels/RawMessagesVirtual/constants";
+} from "@digitalis/suite-base/panels/RawMessagesVirtual/constants";
 
 import { useStyles } from "./VirtualizedTree.style";
 import { flattenTreeData, searchTreeData } from "./flattenTreeData";

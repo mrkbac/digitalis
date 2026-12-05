@@ -7,9 +7,9 @@
 
 import { useState } from "react";
 
-import { useStyles } from "@lichtblick/suite-base/panels/Gauge/Gauge.style";
-import { buildConicGradient } from "@lichtblick/suite-base/panels/Gauge/buildConicGradient";
-import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
+import { useStyles } from "@digitalis/suite-base/panels/Gauge/Gauge.style";
+import { buildConicGradient } from "@digitalis/suite-base/panels/Gauge/buildConicGradient";
+import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
 import { formatReading, toNumber, validLimits } from "./limits";
 import { GaugeConfig } from "./types";

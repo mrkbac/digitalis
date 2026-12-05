@@ -3,7 +3,7 @@
 
 import { fromCustomClient } from "geotiff";
 
-import { proxiedFetch } from "@lichtblick/suite-base/util/httpProxy";
+import { proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
 
 import { LngLat, utmToLngLat, webMercatorToLngLat } from "./geo";
 import type { ImageOverlay } from "./layers";
@@ -130,7 +130,7 @@ export async function loadGeoTiff(url: string, signal: AbortSignal): Promise<Ima
   });
 
   return {
-    // oxlint-disable-next-line @lichtblick/no-object-url -- MapPanel owns and revokes overlay URLs
+    // oxlint-disable-next-line @digitalis/no-object-url -- MapPanel owns and revokes overlay URLs
     url: URL.createObjectURL(blob),
     coordinates: [
       toLngLat(minX, maxY),

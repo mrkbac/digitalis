@@ -3,9 +3,9 @@
 
 import { SvgIconProps } from "@mui/material";
 
-import { PanelSettings } from "@lichtblick/suite";
-import { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline";
-import { ImmutableSettingsTree } from "@lichtblick/suite-base/context/PanelStateContext";
+import { PanelSettings } from "@digitalis/suite";
+import { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline";
+import { ImmutableSettingsTree } from "@digitalis/suite-base/context/PanelStateContext";
 
 export type ExtensionSettings = Record<string, Record<string, PanelSettings<unknown>>>;
 

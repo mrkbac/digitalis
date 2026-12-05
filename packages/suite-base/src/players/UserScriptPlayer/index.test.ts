@@ -15,30 +15,30 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import type { Mock } from "vitest";
 
-import FakePlayer from "@lichtblick/suite-base/components/MessagePipeline/FakePlayer";
-import { GlobalVariables } from "@lichtblick/suite-base/hooks/useGlobalVariables";
-import MockUserScriptPlayerWorker from "@lichtblick/suite-base/players/UserScriptPlayer/MockUserScriptPlayerWorker";
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
+import FakePlayer from "@digitalis/suite-base/components/MessagePipeline/FakePlayer";
+import { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
+import MockUserScriptPlayerWorker from "@digitalis/suite-base/players/UserScriptPlayer/MockUserScriptPlayerWorker";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import {
   AdvertiseOptions,
   MessageEvent,
   PlayerState,
   PlayerStateActiveData,
   Topic,
-} from "@lichtblick/suite-base/players/types";
-import { mockTopicSelection } from "@lichtblick/suite-base/test/mocks/mockTopicSelection";
-import GlobalVariableBuilder from "@lichtblick/suite-base/testing/builders/GlobalVariableBuilder";
-import MessageEventBuilder from "@lichtblick/suite-base/testing/builders/MessageEventBuilder";
-import PlayerBuilder from "@lichtblick/suite-base/testing/builders/PlayerBuilder";
-import RosTimeBuilder from "@lichtblick/suite-base/testing/builders/RosTimeBuilder";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
-import { UserScript } from "@lichtblick/suite-base/types/panels";
-import { basicDatatypes } from "@lichtblick/suite-base/util/basicDatatypes";
-import { DEFAULT_STUDIO_SCRIPT_PREFIX } from "@lichtblick/suite-base/util/constants";
-import delay from "@lichtblick/suite-base/util/delay";
-import { BasicBuilder } from "@lichtblick/test-builders";
+} from "@digitalis/suite-base/players/types";
+import { mockTopicSelection } from "@digitalis/suite-base/test/mocks/mockTopicSelection";
+import GlobalVariableBuilder from "@digitalis/suite-base/testing/builders/GlobalVariableBuilder";
+import MessageEventBuilder from "@digitalis/suite-base/testing/builders/MessageEventBuilder";
+import PlayerBuilder from "@digitalis/suite-base/testing/builders/PlayerBuilder";
+import RosTimeBuilder from "@digitalis/suite-base/testing/builders/RosTimeBuilder";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
+import { UserScript } from "@digitalis/suite-base/types/panels";
+import { basicDatatypes } from "@digitalis/suite-base/util/basicDatatypes";
+import { DEFAULT_STUDIO_SCRIPT_PREFIX } from "@digitalis/suite-base/util/constants";
+import delay from "@digitalis/suite-base/util/delay";
 
 import UserScriptPlayer from ".";
 import { DIAGNOSTIC_SEVERITY, ERROR_CODES, SOURCES } from "./constants";

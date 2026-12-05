@@ -5,8 +5,8 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import getPrettifiedCode from "@lichtblick/suite-base/panels/UserScriptEditor/getPrettifiedCode";
-import { ScriptData } from "@lichtblick/suite-base/players/UserScriptPlayer/types";
+import getPrettifiedCode from "@digitalis/suite-base/panels/UserScriptEditor/getPrettifiedCode";
+import { ScriptData } from "@digitalis/suite-base/players/UserScriptPlayer/types";
 
 import { generateTypesInterface, generateTypesLib } from "./generateTypesLib";
 import { compile } from "./transform";

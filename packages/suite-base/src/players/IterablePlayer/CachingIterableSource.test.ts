@@ -7,8 +7,8 @@
 
 import { compare } from "@foxglove/rostime";
 
-import { MessageEvent, Time } from "@lichtblick/suite";
-import { mockTopicSelection } from "@lichtblick/suite-base/test/mocks/mockTopicSelection";
+import { MessageEvent, Time } from "@digitalis/suite";
+import { mockTopicSelection } from "@digitalis/suite-base/test/mocks/mockTopicSelection";
 
 import { CachingIterableSource } from "./CachingIterableSource";
 import {

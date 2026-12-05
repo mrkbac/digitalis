@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { defaultCompareSides } from "@lichtblick/suite-base/util/compareSides";
+import { defaultCompareSides } from "@digitalis/suite-base/util/compareSides";
 
 import { CompareSideInfo } from "./CompareContext";
 import { compareSupport } from "./compareView";

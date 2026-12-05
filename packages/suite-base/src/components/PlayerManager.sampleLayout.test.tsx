@@ -10,30 +10,30 @@ import PlayerSelectionContext, {
   DataSourceArgs,
   IDataSourceFactory,
   PlayerSelection,
-} from "@lichtblick/suite-base/context/PlayerSelectionContext";
+} from "@digitalis/suite-base/context/PlayerSelectionContext";
 
 import PlayerManager from "./PlayerManager";
 
 const saveNewLayout = vi.fn(async () => ({ id: "sample-layout-id" }));
 const setSelectedLayoutId = vi.fn();
 
-vi.mock("@lichtblick/suite-base/components/MessagePipeline", () => ({
+vi.mock("@digitalis/suite-base/components/MessagePipeline", () => ({
   MessagePipelineProvider: ({ children }: PropsWithChildren) => <>{children}</>,
 }));
-vi.mock("@lichtblick/suite-base/components/Compare/CompareContext", () => ({
+vi.mock("@digitalis/suite-base/components/Compare/CompareContext", () => ({
   CompareProvider: ({ children }: PropsWithChildren) => <>{children}</>,
 }));
-vi.mock("@lichtblick/suite-base/context/CurrentLayoutContext", () => ({
+vi.mock("@digitalis/suite-base/context/CurrentLayoutContext", () => ({
   useCurrentLayoutSelector: () => undefined,
   useCurrentLayoutActions: () => ({ setSelectedLayoutId }),
 }));
-vi.mock("@lichtblick/suite-base/context/LayoutManagerContext", () => ({
+vi.mock("@digitalis/suite-base/context/LayoutManagerContext", () => ({
   useLayoutManager: () => ({ saveNewLayout, getLayout: vi.fn(async () => undefined) }),
 }));
-vi.mock("@lichtblick/suite-base/context/UserScriptStateContext", () => ({
+vi.mock("@digitalis/suite-base/context/UserScriptStateContext", () => ({
   useUserScriptState: () => ({}),
 }));
-vi.mock("@lichtblick/suite-base/hooks/useIndexedDbRecents", () => ({
+vi.mock("@digitalis/suite-base/hooks/useIndexedDbRecents", () => ({
   default: () => ({ recents: [], recentsLoaded: true, addRecent: vi.fn() }),
 }));
 vi.mock("./useTrustedUserScripts", () => ({

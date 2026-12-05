@@ -5,19 +5,19 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import Log from "@lichtblick/log";
+import Log from "@digitalis/log";
 import {
   IExtensionLoader,
   InstallExtensionProps,
   LoadedExtension,
   TypeExtensionLoader,
-} from "@lichtblick/suite-base/services/extension/IExtensionLoader";
-import { ALLOWED_FILES } from "@lichtblick/suite-base/services/extension/types";
-import decompressFile from "@lichtblick/suite-base/services/extension/utils/decompressFile";
-import extractFoxeFileContent from "@lichtblick/suite-base/services/extension/utils/extractFoxeFileContent";
-import validatePackageInfo from "@lichtblick/suite-base/services/extension/utils/validatePackageInfo";
-import { Namespace } from "@lichtblick/suite-base/types";
-import { ExtensionInfo, StoredExtension } from "@lichtblick/suite-base/types/Extensions";
+} from "@digitalis/suite-base/services/extension/IExtensionLoader";
+import { ALLOWED_FILES } from "@digitalis/suite-base/services/extension/types";
+import decompressFile from "@digitalis/suite-base/services/extension/utils/decompressFile";
+import extractFoxeFileContent from "@digitalis/suite-base/services/extension/utils/extractFoxeFileContent";
+import validatePackageInfo from "@digitalis/suite-base/services/extension/utils/validatePackageInfo";
+import { Namespace } from "@digitalis/suite-base/types";
+import { ExtensionInfo, StoredExtension } from "@digitalis/suite-base/types/Extensions";
 
 import { IdbExtensionStorage } from "./IdbExtensionStorage";
 

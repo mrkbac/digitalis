@@ -8,9 +8,9 @@
 import { fromSec, toSec } from "@foxglove/rostime";
 import * as _ from "lodash-es";
 
-import { BlockCache, MessageBlock, MessageEvent } from "@lichtblick/suite-base/players/types";
-import { Fixture } from "@lichtblick/suite-base/stories/PanelSetup";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
+import { BlockCache, MessageBlock, MessageEvent } from "@digitalis/suite-base/players/types";
+import { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 
 const locationMessages = [
   {

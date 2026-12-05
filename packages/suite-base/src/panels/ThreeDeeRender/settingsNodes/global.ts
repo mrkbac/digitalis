@@ -6,13 +6,13 @@
 
 import { t } from "i18next";
 
-import type { SettingsTreeNodeAction, Topic } from "@lichtblick/suite";
+import type { SettingsTreeNodeAction, Topic } from "@digitalis/suite";
 import type {
   DocumentedFields,
   DocumentedNode,
   DocumentedNodes,
-} from "@lichtblick/suite-base/panels/shared/documentedSettings";
-import { topicListNode, TopicQuickFilter } from "@lichtblick/suite-base/panels/shared/topicList";
+} from "@digitalis/suite-base/panels/shared/documentedSettings";
+import { topicListNode, TopicQuickFilter } from "@digitalis/suite-base/panels/shared/topicList";
 
 import type { RendererConfig } from "../IRenderer";
 import { isTransformPreloadEnabled } from "../constants";

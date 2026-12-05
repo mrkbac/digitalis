@@ -5,9 +5,9 @@
 
 import { fireEvent, render, screen } from "@testing-library/react";
 
-import MockMessagePipelineProvider from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
-import { CompareSide } from "@lichtblick/suite-base/players/types";
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
+import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
+import { CompareSide } from "@digitalis/suite-base/players/types";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import { CompareProvider } from "./CompareContext";
 import { CompareSidesEditor } from "./CompareSidesEditor";

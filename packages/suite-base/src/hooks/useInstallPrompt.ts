@@ -3,7 +3,7 @@
 
 import { useMemo, useSyncExternalStore } from "react";
 
-import isDesktopApp from "@lichtblick/suite-base/util/isDesktopApp";
+import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
 
 // https://developer.mozilla.org/en-US/docs/Web/API/BeforeInstallPromptEvent (Chromium only)
 type BeforeInstallPromptEvent = Event & {

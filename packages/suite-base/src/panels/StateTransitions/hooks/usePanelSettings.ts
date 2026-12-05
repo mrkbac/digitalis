@@ -10,12 +10,12 @@ import * as _ from "lodash-es";
 import { useCallback, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
-import { SettingsTreeAction } from "@lichtblick/suite";
-import { DEFAULT_STATE_TRANSITION_PATH } from "@lichtblick/suite-base/panels/StateTransitions/constants";
-import { buildSettingsTree } from "@lichtblick/suite-base/panels/StateTransitions/settings";
-import { assignDefaultColorsToSeries, moveItem } from "@lichtblick/suite-base/panels/utils";
-import { usePanelSettingsTreeUpdate } from "@lichtblick/suite-base/providers/PanelStateContextProvider";
-import { SaveConfig } from "@lichtblick/suite-base/types/panels";
+import { SettingsTreeAction } from "@digitalis/suite";
+import { DEFAULT_STATE_TRANSITION_PATH } from "@digitalis/suite-base/panels/StateTransitions/constants";
+import { buildSettingsTree } from "@digitalis/suite-base/panels/StateTransitions/settings";
+import { assignDefaultColorsToSeries, moveItem } from "@digitalis/suite-base/panels/utils";
+import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
+import { SaveConfig } from "@digitalis/suite-base/types/panels";
 
 import { PathState, SeriesActionId, StateTransitionConfig } from "../types";
 

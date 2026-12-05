@@ -2,28 +2,28 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { act, render, renderHook } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { PropsWithChildren, useContext } from "react";
 import type { Mock, Mocked, MockedFunction } from "vitest";
 
-import Log from "@lichtblick/log";
-import { SESSION_STORAGE_LOGS_SETTINGS } from "@lichtblick/suite-base/constants/browserStorageKeys";
+import Log from "@digitalis/log";
+import { SESSION_STORAGE_LOGS_SETTINGS } from "@digitalis/suite-base/constants/browserStorageKeys";
 import {
   StudioLogsSettingsContext,
   IStudioLogsSettings,
-} from "@lichtblick/suite-base/context/StudioLogsSettingsContext";
-import { useLocalStorage } from "@lichtblick/suite-base/hooks/useLocalStorage";
-import { BasicBuilder } from "@lichtblick/test-builders";
+} from "@digitalis/suite-base/context/StudioLogsSettingsContext";
+import { useLocalStorage } from "@digitalis/suite-base/hooks/useLocalStorage";
 
 import { StudioLogsSettingsProvider } from "./StudioLogsSettingsProvider";
 import { createStudioLogsSettingsStore } from "./store";
 
-vi.mock("@lichtblick/suite-base/hooks/useLocalStorage", () => ({
+vi.mock("@digitalis/suite-base/hooks/useLocalStorage", () => ({
   useLocalStorage: vi.fn(),
 }));
 
-vi.mock("@lichtblick/log");
+vi.mock("@digitalis/log");
 
 vi.mock("./store", () => ({
   createStudioLogsSettingsStore: vi.fn(),

@@ -8,8 +8,8 @@
 import { LabelPool } from "@foxglove/three-text/webgpu";
 import * as THREE from "three";
 
-import { ICameraModel } from "@lichtblick/suite";
-import { RosObject } from "@lichtblick/suite-base/players/types";
+import { ICameraModel } from "@digitalis/suite";
+import { RosObject } from "@digitalis/suite-base/players/types";
 
 import { RenderableLineAnnotation } from "./RenderableLineAnnotation";
 import { RenderablePointsAnnotation } from "./RenderablePointsAnnotation";

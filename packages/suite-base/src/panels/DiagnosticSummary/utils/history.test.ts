@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { LEVELS } from "@lichtblick/suite-base/panels/DiagnosticSummary/constants";
+import { LEVELS } from "@digitalis/suite-base/panels/DiagnosticSummary/constants";
 
 import {
   appendBounded,

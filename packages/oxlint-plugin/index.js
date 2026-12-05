@@ -3,7 +3,7 @@
 
 // Custom lint rules, loaded by oxlint as a JS plugin (see .oxlintrc.json `jsPlugins`).
 module.exports = {
-  meta: { name: "@lichtblick" },
+  meta: { name: "@digitalis" },
   rules: {
     "heavy-imports": require("./heavy-imports"),
     "license-header": require("./license-header"),

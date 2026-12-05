@@ -16,12 +16,12 @@ import { colord } from "colord";
 import { screen, userEvent, within } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
 
-import { MessageEvent } from "@lichtblick/suite";
-import { ImageModeConfig } from "@lichtblick/suite-base/panels/ThreeDeeRender/IRenderer";
-import { makeRawImageAndCalibration } from "@lichtblick/suite-base/panels/ThreeDeeRender/stories/ImageMode/imageCommon";
-import { xyzrpyToPose } from "@lichtblick/suite-base/panels/ThreeDeeRender/transforms";
-import { Topic } from "@lichtblick/suite-base/players/types";
-import PanelSetup, { Fixture } from "@lichtblick/suite-base/stories/PanelSetup";
+import { MessageEvent } from "@digitalis/suite";
+import { ImageModeConfig } from "@digitalis/suite-base/panels/ThreeDeeRender/IRenderer";
+import { makeRawImageAndCalibration } from "@digitalis/suite-base/panels/ThreeDeeRender/stories/ImageMode/imageCommon";
+import { xyzrpyToPose } from "@digitalis/suite-base/panels/ThreeDeeRender/transforms";
+import { Topic } from "@digitalis/suite-base/players/types";
+import PanelSetup, { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
 
 import { ImagePanel } from "../../index";
 import { QUAT_IDENTITY, makeColor } from "../common";

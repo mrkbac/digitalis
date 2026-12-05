@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import type { IWebSocket } from "@lichtblick/suite-base/players/FoxgloveWebSocketPlayer/protocol/protocol";
-import type { LiveConnectionBackend } from "@lichtblick/suite-base/players/LiveConnectionBackend";
-import WorkerMessageSocket from "@lichtblick/suite-base/players/WorkerMessageSocket";
+import type { IWebSocket } from "@digitalis/suite-base/players/FoxgloveWebSocketPlayer/protocol/protocol";
+import type { LiveConnectionBackend } from "@digitalis/suite-base/players/LiveConnectionBackend";
+import WorkerMessageSocket from "@digitalis/suite-base/players/WorkerMessageSocket";
 
 import ExtensionProxySocket, { needsExtensionProxy } from "./ExtensionProxySocket";
 

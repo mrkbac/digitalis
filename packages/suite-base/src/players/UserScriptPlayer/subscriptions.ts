@@ -5,9 +5,9 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Immutable } from "@lichtblick/suite";
-import { mergeSubscriptions } from "@lichtblick/suite-base/components/MessagePipeline/subscriptions";
-import { SubscribePayload } from "@lichtblick/suite-base/players/types";
+import { Immutable } from "@digitalis/suite";
+import { mergeSubscriptions } from "@digitalis/suite-base/components/MessagePipeline/subscriptions";
+import { SubscribePayload } from "@digitalis/suite-base/players/types";
 
 // A mapping from the subscription to the input topics needed to satisfy
 // that request.

@@ -10,10 +10,10 @@ import { Typography } from "@mui/material";
 import { useMemo } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { useAppTimeFormat } from "@lichtblick/suite-base/hooks";
-import { isAbsoluteTime, formatTimeRaw } from "@lichtblick/suite-base/util/time";
-import { customTypography } from "@lichtblick/theme";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { useAppTimeFormat } from "@digitalis/suite-base/hooks";
+import { isAbsoluteTime, formatTimeRaw } from "@digitalis/suite-base/util/time";
+import { customTypography } from "@digitalis/theme";
 
 type Props = {
   time: Time;

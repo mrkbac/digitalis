@@ -16,9 +16,9 @@
 
 import type { SourceFile, TypeChecker } from "typescript";
 
-import { GlobalVariables } from "@lichtblick/suite-base/hooks/useGlobalVariables";
-import { MessageEvent, Topic } from "@lichtblick/suite-base/players/types";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
+import { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
+import { MessageEvent, Topic } from "@digitalis/suite-base/players/types";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 
 import { DIAGNOSTIC_SEVERITY, SOURCES } from "./constants";
 

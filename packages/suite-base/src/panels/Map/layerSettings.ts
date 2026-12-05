@@ -3,13 +3,13 @@
 
 import * as _ from "lodash-es";
 
-import { SettingsTreeAction, SettingsTreeNodeAction } from "@lichtblick/suite";
+import { SettingsTreeAction, SettingsTreeNodeAction } from "@digitalis/suite";
 import type {
   DocumentedFields,
   DocumentedNode,
-} from "@lichtblick/suite-base/panels/shared/documentedSettings";
-import { moveItem, moveUpDownActions } from "@lichtblick/suite-base/panels/utils";
-import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
+} from "@digitalis/suite-base/panels/shared/documentedSettings";
+import { moveItem, moveUpDownActions } from "@digitalis/suite-base/panels/utils";
+import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
 import {
   hiddenVectorGroups,

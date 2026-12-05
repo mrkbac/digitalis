@@ -10,11 +10,11 @@ import * as monacoApi from "monaco-editor/editor/editor.api.js";
 import { SyntheticEvent, useCallback, useState } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import { usePanelButtonTitle } from "@lichtblick/suite-base/components/PanelButton";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { Script } from "@lichtblick/suite-base/panels/UserScriptEditor/script";
-import { UserScript, UserScripts } from "@lichtblick/suite-base/types/panels";
-import { parseColor } from "@lichtblick/suite-base/util/parseColor";
+import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { Script } from "@digitalis/suite-base/panels/UserScriptEditor/script";
+import { UserScript, UserScripts } from "@digitalis/suite-base/types/panels";
+import { parseColor } from "@digitalis/suite-base/util/parseColor";
 
 import { USER_SCRIPTS_BUTTONS } from "../buttons";
 import { ScriptsList } from "./ScriptsList";

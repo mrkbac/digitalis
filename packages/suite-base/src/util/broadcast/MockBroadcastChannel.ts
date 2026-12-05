@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { BROADCAST_CHANNEL_NAME } from "@lichtblick/suite-base/util/broadcast/BroadcastManager";
-import { BroadcastMessageEvent } from "@lichtblick/suite-base/util/broadcast/types";
+import { BROADCAST_CHANNEL_NAME } from "@digitalis/suite-base/util/broadcast/BroadcastManager";
+import { BroadcastMessageEvent } from "@digitalis/suite-base/util/broadcast/types";
 
 // Mock implementation of BroadcastChannel
 export default class MockBroadcastChannel {

@@ -2,8 +2,8 @@
 
 import * as _ from "lodash-es";
 
-import { DiagnosticId } from "@lichtblick/suite-base/panels/DiagnosticStatus/types";
-import { LEVELS } from "@lichtblick/suite-base/panels/DiagnosticSummary/constants";
+import { DiagnosticId } from "@digitalis/suite-base/panels/DiagnosticStatus/types";
+import { LEVELS } from "@digitalis/suite-base/panels/DiagnosticSummary/constants";
 
 /** The check entered `level` at receive time `t` (seconds). */
 export type LevelChange = { t: number; level: number };

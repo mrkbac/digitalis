@@ -2,7 +2,7 @@
 
 import i18next from "i18next";
 
-import { SettingsTreeAction, SettingsTreeChildren, SettingsTreeNode } from "@lichtblick/suite";
+import { SettingsTreeAction, SettingsTreeChildren, SettingsTreeNode } from "@digitalis/suite";
 
 export type TopicQuickFilter = {
   id: string;

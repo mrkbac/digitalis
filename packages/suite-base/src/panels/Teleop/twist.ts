@@ -10,7 +10,7 @@ import {
   JOY_BUTTONS,
   STANDARD_BUTTONS,
   TWIST_FIELDS,
-} from "@lichtblick/suite-base/panels/Teleop/constants";
+} from "@digitalis/suite-base/panels/Teleop/constants";
 import {
   AxisInput,
   ButtonSetting,
@@ -18,7 +18,7 @@ import {
   TeleopConfig,
   TeleopVector,
   Twist,
-} from "@lichtblick/suite-base/panels/Teleop/types";
+} from "@digitalis/suite-base/panels/Teleop/types";
 
 export const ZERO_VECTOR: TeleopVector = { x: 0, y: 0 };
 

@@ -6,18 +6,18 @@
 import { act, renderHook } from "@testing-library/react";
 import type { Mock } from "vitest";
 
-import { MessageEvent, SubscribeMessageRangeArgs } from "@lichtblick/suite";
-import { useCachedGetMessagePathDataItems } from "@lichtblick/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
-import { useSubscribeMessageRange } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
-import useGlobalVariables from "@lichtblick/suite-base/hooks/useGlobalVariables";
-import MessageEventBuilder from "@lichtblick/suite-base/testing/builders/MessageEventBuilder";
-import PlayerBuilder from "@lichtblick/suite-base/testing/builders/PlayerBuilder";
+import { MessageEvent, SubscribeMessageRangeArgs } from "@digitalis/suite";
+import { useCachedGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
+import { useSubscribeMessageRange } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import useGlobalVariables from "@digitalis/suite-base/hooks/useGlobalVariables";
+import MessageEventBuilder from "@digitalis/suite-base/testing/builders/MessageEventBuilder";
+import PlayerBuilder from "@digitalis/suite-base/testing/builders/PlayerBuilder";
 
 import { PathSamplesByPath, useDecodedMessageRange } from "./useDecodedMessageRange";
 
-vi.mock("@lichtblick/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems");
-vi.mock("@lichtblick/suite-base/components/PanelExtensionAdapter");
-vi.mock("@lichtblick/suite-base/hooks/useGlobalVariables");
+vi.mock("@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems");
+vi.mock("@digitalis/suite-base/components/PanelExtensionAdapter");
+vi.mock("@digitalis/suite-base/hooks/useGlobalVariables");
 
 const keyOf = (message: MessageEvent) =>
   `${message.topic}@${message.receiveTime.sec}.${message.receiveTime.nsec}`;

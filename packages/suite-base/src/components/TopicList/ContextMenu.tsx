@@ -21,12 +21,12 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import Log from "@lichtblick/log";
-import { DraggedMessagePath } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
-import { useSelectedPanels } from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { PanelInfo, usePanelCatalog } from "@lichtblick/suite-base/context/PanelCatalogContext";
-import { anyPanelAccepts } from "@lichtblick/suite-base/services/messagePathDragging/panelDropRegistry";
-import clipboard from "@lichtblick/suite-base/util/clipboard";
+import Log from "@digitalis/log";
+import { DraggedMessagePath } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import { useSelectedPanels } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { PanelInfo, usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
+import { anyPanelAccepts } from "@digitalis/suite-base/services/messagePathDragging/panelDropRegistry";
+import clipboard from "@digitalis/suite-base/util/clipboard";
 
 import {
   getDefaultPanelType,

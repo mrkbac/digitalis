@@ -6,9 +6,9 @@
 
 /* eslint-disable no-underscore-dangle -- Emscripten prefixes the module's exports with "_" */
 
-import { InstalledMessageConverter } from "@lichtblick/suite-base/types/messageConverters";
-import { preloadDecoder } from "@lichtblick/suite-base/util/preloadDecoder";
-import { toError } from "@lichtblick/suite-base/util/toError";
+import { InstalledMessageConverter } from "@digitalis/suite-base/types/messageConverters";
+import { preloadDecoder } from "@digitalis/suite-base/util/preloadDecoder";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 import type { CloudiniModule } from "./wasm/cloudini_decoder";
 import wasmUrl from "./wasm/cloudini_decoder.wasm";

@@ -8,15 +8,15 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
 
-import { formatByteSize } from "@lichtblick/den/format";
-import Catalog from "@lichtblick/suite-base/components/Catalog/Catalog";
-import { CatalogRecording } from "@lichtblick/suite-base/components/Catalog/types";
-import { useLiveCatalog } from "@lichtblick/suite-base/components/Catalog/useLiveCatalog";
-import Stack from "@lichtblick/suite-base/components/Stack";
+import { formatByteSize } from "@digitalis/den/format";
+import Catalog from "@digitalis/suite-base/components/Catalog/Catalog";
+import { CatalogRecording } from "@digitalis/suite-base/components/Catalog/types";
+import { useLiveCatalog } from "@digitalis/suite-base/components/Catalog/useLiveCatalog";
+import Stack from "@digitalis/suite-base/components/Stack";
 import {
   formatLiveHistoryMemory,
   liveHistorySettings,
-} from "@lichtblick/suite-base/players/liveHistory/liveHistorySettings";
+} from "@digitalis/suite-base/players/liveHistory/liveHistorySettings";
 import {
   chooseRecordingFolder,
   forgetRecordingFolder,
@@ -25,8 +25,8 @@ import {
   parseLiveRecordingName,
   supportsLiveRecording,
   supportsRecordingFolder,
-} from "@lichtblick/suite-base/players/liveHistory/liveRecordings";
-import { downloadFiles } from "@lichtblick/suite-base/util/download";
+} from "@digitalis/suite-base/players/liveHistory/liveRecordings";
+import { downloadFiles } from "@digitalis/suite-base/util/download";
 
 type FolderState = { name: string; permission: PermissionState } | undefined;
 

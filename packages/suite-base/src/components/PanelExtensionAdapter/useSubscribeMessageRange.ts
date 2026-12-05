@@ -3,13 +3,13 @@
 
 import { useCallback, useEffect, useRef } from "react";
 
-import Logger from "@lichtblick/log";
-import { SubscribeMessageRangeArgs } from "@lichtblick/suite";
-import { useMessagePipelineGetter } from "@lichtblick/suite-base/components/MessagePipeline";
+import Logger from "@digitalis/log";
+import { SubscribeMessageRangeArgs } from "@digitalis/suite";
+import { useMessagePipelineGetter } from "@digitalis/suite-base/components/MessagePipeline";
 import {
   ExtensionCatalog,
   useExtensionCatalog,
-} from "@lichtblick/suite-base/context/ExtensionCatalogContext";
+} from "@digitalis/suite-base/context/ExtensionCatalogContext";
 
 import { createMessageRangeIterator } from "./messageRangeIterator";
 import { BuiltinRangeArgs, MessageConverterAlertHandler } from "./types";

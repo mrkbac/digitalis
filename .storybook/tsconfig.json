@@ -13,7 +13,7 @@
       "ESNext.Disposable"
     ],
     "paths": {
-      "@lichtblick/suite-base/*": ["../packages/suite-base/src/*"]
+      "@digitalis/suite-base/*": ["../packages/suite-base/src/*"]
     }
   }
 }

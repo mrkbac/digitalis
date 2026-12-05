@@ -3,7 +3,7 @@
 
 import * as THREE from "three";
 
-import type { UrdfJoint } from "@lichtblick/den/urdf";
+import type { UrdfJoint } from "@digitalis/den/urdf";
 
 /** A link's pose relative to the root link of its kinematic tree. */
 export type LinkPose = { root: string; matrix: THREE.Matrix4 };

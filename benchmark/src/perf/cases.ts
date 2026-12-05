@@ -14,11 +14,11 @@ import { Encoder as CborEncoder } from "cbor-x/encode";
 import zlib from "node:zlib";
 import { FileDescriptorSet } from "protobufjs/ext/descriptor";
 
-import { McapWriter, TempBuffer } from "@lichtblick/mcap-core";
-import { parseChannel } from "@lichtblick/mcap-support";
-import { Transform } from "@lichtblick/suite-base/panels/ThreeDeeRender/transforms/Transform";
-import { TransformTree } from "@lichtblick/suite-base/panels/ThreeDeeRender/transforms/TransformTree";
-import { McapIterableSource } from "@lichtblick/suite-base/players/IterablePlayer/Mcap/McapIterableSource";
+import { McapWriter, TempBuffer } from "@digitalis/mcap-core";
+import { parseChannel } from "@digitalis/mcap-support";
+import { Transform } from "@digitalis/suite-base/panels/ThreeDeeRender/transforms/Transform";
+import { TransformTree } from "@digitalis/suite-base/panels/ThreeDeeRender/transforms/TransformTree";
+import { McapIterableSource } from "@digitalis/suite-base/players/IterablePlayer/Mcap/McapIterableSource";
 
 export type Metrics = Record<string, number>;
 

@@ -3,22 +3,22 @@
 
 import { fireEvent, render, screen } from "@testing-library/react";
 
-import MockMessagePipelineProvider from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
-import { PlayerPresence } from "@lichtblick/suite-base/players/types";
+import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import { PlayerPresence } from "@digitalis/suite-base/players/types";
 
 import { DataSource } from "./DataSource";
 
-vi.mock("@lichtblick/suite-base/context/PlayerSelectionContext", () => ({
+vi.mock("@digitalis/suite-base/context/PlayerSelectionContext", () => ({
   usePlayerSelection: () => ({ closeSource: vi.fn() }),
 }));
-vi.mock("@lichtblick/suite-base/components/PlayerStatus/PlayerStatusPill", () => ({
+vi.mock("@digitalis/suite-base/components/PlayerStatus/PlayerStatusPill", () => ({
   PlayerStatusPill: () => undefined,
 }));
-vi.mock("@lichtblick/suite-base/hooks/useShareLink", () => ({
+vi.mock("@digitalis/suite-base/hooks/useShareLink", () => ({
   useShareLink: () => ({ availability: "link", copyLink: vi.fn() }),
 }));
-vi.mock("@lichtblick/suite-base/components/DataSourceInfoView", () => ({
+vi.mock("@digitalis/suite-base/components/DataSourceInfoView", () => ({
   DataSourceInfoView: () => undefined,
 }));
 vi.mock("./EndTimestamp", () => ({ EndTimestamp: () => undefined }));

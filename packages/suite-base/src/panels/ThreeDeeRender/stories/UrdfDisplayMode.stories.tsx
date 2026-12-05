@@ -7,8 +7,8 @@
 
 import { StoryObj } from "storybook-react-rsbuild";
 
-import { Topic } from "@lichtblick/suite-base/players/types";
-import PanelSetup, { Fixture } from "@lichtblick/suite-base/stories/PanelSetup";
+import { Topic } from "@digitalis/suite-base/players/types";
+import PanelSetup, { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
 
 import { makeColor } from "./common";
 import ThreeDeePanel from "../index";

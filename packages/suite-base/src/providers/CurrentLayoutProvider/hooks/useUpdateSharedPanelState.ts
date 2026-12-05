@@ -7,7 +7,7 @@ import {
   ICurrentLayout,
   LayoutState,
   UpdatePanelState,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext";
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
 
 type UseUpdateSharedPanelStateReturn = {
   updateSharedPanelState: UpdatePanelState;

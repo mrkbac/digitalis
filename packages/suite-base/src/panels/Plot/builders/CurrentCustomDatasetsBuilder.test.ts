@@ -5,13 +5,13 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { unwrap } from "@lichtblick/den/monads";
-import { parseMessagePath } from "@lichtblick/message-path";
+import { unwrap } from "@digitalis/den/monads";
+import { parseMessagePath } from "@digitalis/message-path";
 import {
   PlayerPresence,
   PlayerState,
   PlayerStateActiveData,
-} from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/players/types";
 
 import { CurrentCustomDatasetsBuilder } from "./CurrentCustomDatasetsBuilder";
 import { SeriesConfigKey, SeriesItem } from "./IDatasetsBuilder";

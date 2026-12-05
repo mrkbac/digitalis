@@ -7,8 +7,8 @@
 
 import * as _ from "lodash-es";
 
-import { MessageEvent } from "@lichtblick/suite";
-import { mockTopicSelection } from "@lichtblick/suite-base/test/mocks/mockTopicSelection";
+import { MessageEvent } from "@digitalis/suite";
+import { mockTopicSelection } from "@digitalis/suite-base/test/mocks/mockTopicSelection";
 
 import { BufferedIterableSource } from "./BufferedIterableSource";
 import {

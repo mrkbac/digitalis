@@ -8,8 +8,8 @@ import {
   McapWriter,
   TempBuffer,
   openCachedMcapReader,
-} from "@lichtblick/mcap-core";
-import { McapIterableSource } from "@lichtblick/suite-base/players/IterablePlayer/Mcap/McapIterableSource";
+} from "@digitalis/mcap-core";
+import { McapIterableSource } from "@digitalis/suite-base/players/IterablePlayer/Mcap/McapIterableSource";
 
 import { AttachmentInfo, attachmentData, formatText, hexDump, previewKind } from "./attachments";
 

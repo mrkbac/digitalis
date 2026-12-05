@@ -4,9 +4,9 @@
 
 import { renderHook } from "@testing-library/react";
 
-import MockMessagePipelineProvider from "@lichtblick/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
-import { PlayerAlert, PlayerPresence } from "@lichtblick/suite-base/players/types";
+import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import { PlayerAlert, PlayerPresence } from "@digitalis/suite-base/players/types";
 
 import { PlayerStatusKind, usePlayerStatus } from "./usePlayerStatus";
 

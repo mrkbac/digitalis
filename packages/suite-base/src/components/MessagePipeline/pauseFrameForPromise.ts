@@ -14,9 +14,9 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { PromiseTimeoutError, promiseTimeout } from "@lichtblick/den/async";
-import sendNotification from "@lichtblick/suite-base/util/sendNotification";
-import { toError } from "@lichtblick/suite-base/util/toError";
+import { PromiseTimeoutError, promiseTimeout } from "@digitalis/den/async";
+import sendNotification from "@digitalis/suite-base/util/sendNotification";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 export type FramePromise = { name: string; promise: Promise<void> };
 

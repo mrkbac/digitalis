@@ -4,9 +4,9 @@
 import * as _ from "lodash-es";
 import { useCallback, useMemo } from "react";
 
-import { parseMessagePath, quoteTopicNameIfNeeded } from "@lichtblick/message-path";
-import { prefixTopic } from "@lichtblick/suite-base/players/IterablePlayer/shared/ComparedSource";
-import { SaveConfig } from "@lichtblick/suite-base/types/panels";
+import { parseMessagePath, quoteTopicNameIfNeeded } from "@digitalis/message-path";
+import { prefixTopic } from "@digitalis/suite-base/players/IterablePlayer/shared/ComparedSource";
+import { SaveConfig } from "@digitalis/suite-base/types/panels";
 
 import { CompareSideInfo, CompareState, useCompare } from "./CompareContext";
 import {

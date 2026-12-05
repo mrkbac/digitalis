@@ -3,7 +3,7 @@
 
 import { compare, Time } from "@foxglove/rostime";
 
-import { MessageEvent } from "@lichtblick/suite";
+import { MessageEvent } from "@digitalis/suite";
 
 /**
  * For a consumer of a playhead-first range read (see BuiltinRangeOptions.playheadFirst) whose

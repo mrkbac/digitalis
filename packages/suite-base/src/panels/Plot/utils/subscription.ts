@@ -5,12 +5,12 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import type { MessagePath, MessagePathName } from "@lichtblick/message-path";
-import type { Immutable } from "@lichtblick/suite";
+import type { MessagePath, MessagePathName } from "@digitalis/message-path";
+import type { Immutable } from "@digitalis/suite";
 import type {
   SubscribePayload,
   SubscriptionPreloadType,
-} from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/players/types";
 
 export function pathToSubscribePayload(
   path: Immutable<MessagePath>,

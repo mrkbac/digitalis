@@ -6,7 +6,7 @@ import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import { useTheme } from "@mui/material";
 
-import { NotificationSeverity } from "@lichtblick/suite-base/util/sendNotification";
+import { NotificationSeverity } from "@digitalis/suite-base/util/sendNotification";
 
 import { useStyles } from "./AlertsList.style";
 

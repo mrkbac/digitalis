@@ -20,7 +20,7 @@ const font = vi.hoisted(() => {
     },
   };
 });
-vi.mock("@lichtblick/suite-base/panels/shared/loadFont", () => ({
+vi.mock("@digitalis/suite-base/panels/shared/loadFont", () => ({
   loadDefaultFont: async () => await font.loaded,
 }));
 

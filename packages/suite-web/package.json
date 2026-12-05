@@ -1,18 +1,18 @@
 {
-  "name": "@lichtblick/suite-web",
+  "name": "@digitalis/suite-web",
   "license": "MPL-2.0",
   "private": true,
   "main": "./src/index.tsx",
   "dependencies": {
     "@ai-ecoverse/wasm-tailscale": "1.104.1-13",
-    "@lichtblick/suite-base": "workspace:*",
+    "@digitalis/suite-base": "workspace:*",
     "@mui/icons-material": "9.5.0",
     "idb": "8.0.4"
   },
   "devDependencies": {
-    "@lichtblick/log": "workspace:*",
+    "@digitalis/log": "workspace:*",
     "@lichtblick/test-builders": "1.0.1",
-    "@lichtblick/theme": "workspace:*",
+    "@digitalis/theme": "workspace:*",
     "@mui/material": "9.5.0",
     "@rspack/core": "2.3.3",
     "@rspack/plugin-react-refresh": "2.0.3",

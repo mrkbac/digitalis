@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { parseMessagePath } from "@lichtblick/message-path";
-import { Immutable, MessageEvent } from "@lichtblick/suite";
-import { simpleGetMessagePathDataItems } from "@lichtblick/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
-import { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline";
+import { parseMessagePath } from "@digitalis/message-path";
+import { Immutable, MessageEvent } from "@digitalis/suite";
+import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
+import { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline";
 
 import { compact } from "./tools";
 

@@ -7,8 +7,8 @@
 
 import { renderHook } from "@testing-library/react";
 
-import PieChartBuilder from "@lichtblick/suite-base/testing/builders/PieChartBuilder";
-import { expandedLineColors } from "@lichtblick/suite-base/util/plotColors";
+import PieChartBuilder from "@digitalis/suite-base/testing/builders/PieChartBuilder";
+import { expandedLineColors } from "@digitalis/suite-base/util/plotColors";
 
 import { useChartData } from "./useChartData";
 

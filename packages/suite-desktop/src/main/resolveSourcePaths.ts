@@ -5,7 +5,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 
-import { pushAll } from "@lichtblick/den/collection";
+import { pushAll } from "@digitalis/den/collection";
 
 import { allowedExtensions } from "./constants";
 

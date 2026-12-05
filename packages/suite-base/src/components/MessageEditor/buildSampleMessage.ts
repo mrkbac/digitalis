@@ -14,8 +14,8 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { Immutable } from "@lichtblick/suite";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
+import { Immutable } from "@digitalis/suite";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 
 export const builtinSampleValues: Record<string, unknown> = {
   bool: false,

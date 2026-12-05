@@ -7,21 +7,21 @@ import "@testing-library/jest-dom/vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import type { Mock } from "vitest";
 
-import { useMessagePipeline } from "@lichtblick/suite-base/components/MessagePipeline";
-import { DraggedMessagePath } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
-import { getDraggedMessagePath } from "@lichtblick/suite-base/components/TopicList/getDraggedMessagePath";
-import { PlayerPresence } from "@lichtblick/suite-base/players/types";
-import { MessagePathSelectionProvider } from "@lichtblick/suite-base/services/messagePathDragging/MessagePathSelectionProvider";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
+import { DraggedMessagePath } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import { getDraggedMessagePath } from "@digitalis/suite-base/components/TopicList/getDraggedMessagePath";
+import { PlayerPresence } from "@digitalis/suite-base/players/types";
+import { MessagePathSelectionProvider } from "@digitalis/suite-base/services/messagePathDragging/MessagePathSelectionProvider";
 
 import { TopicList } from "./TopicList";
 import { useMultiSelection } from "./useMultiSelection";
 import { TopicListItem, useTopicListSearch } from "./useTopicListSearch";
 
 // Mock dependencies
-vi.mock("@lichtblick/suite-base/PanelAPI", () => ({
+vi.mock("@digitalis/suite-base/PanelAPI", () => ({
   useDataSourceInfo: vi.fn().mockReturnValue({ topics: [], datatypes: {} }),
 }));
-vi.mock("@lichtblick/suite-base/components/MessagePipeline");
+vi.mock("@digitalis/suite-base/components/MessagePipeline");
 vi.mock("./useTopicListSearch");
 vi.mock("./useOpenMessagePathsInPanel", () => ({
   useOpenMessagePathsInPanel: () => vi.fn(),
@@ -34,13 +34,13 @@ vi.mock("./useMultiSelection", () => ({
     getSelectedIndexes: vi.fn().mockReturnValue(new Set()),
   }),
 }));
-vi.mock("@lichtblick/suite-base/components/TopicList/getDraggedMessagePath");
-vi.mock("@lichtblick/suite-base/services/messagePathDragging/MessagePathSelectionProvider", () => ({
+vi.mock("@digitalis/suite-base/components/TopicList/getDraggedMessagePath");
+vi.mock("@digitalis/suite-base/services/messagePathDragging/MessagePathSelectionProvider", () => ({
   MessagePathSelectionProvider: vi.fn(({ children }: { children: React.ReactNode }) => (
     <>{children}</>
   )),
 }));
-vi.mock("@lichtblick/suite-base/components/DirectTopicStatsUpdater", () => ({
+vi.mock("@digitalis/suite-base/components/DirectTopicStatsUpdater", () => ({
   DirectTopicStatsUpdater: () => undefined,
 }));
 // Lightweight stand-ins so renderRow branches execute without full component trees
@@ -74,7 +74,7 @@ vi.mock("./MessagePathRow", () => ({
     </div>
   ),
 }));
-vi.mock("@lichtblick/suite-base/components/TopicList/ContextMenu", () => ({
+vi.mock("@digitalis/suite-base/components/TopicList/ContextMenu", () => ({
   ContextMenu: ({ onClose }: { onClose: () => void }) => (
     <div data-testid="context-menu">
       <button onClick={onClose}>close</button>

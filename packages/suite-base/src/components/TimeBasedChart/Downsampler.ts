@@ -5,8 +5,8 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { RpcScales } from "@lichtblick/suite-base/components/Chart/types";
-import { grey } from "@lichtblick/suite-base/util/toolsColorScheme";
+import { RpcScales } from "@digitalis/suite-base/components/Chart/types";
+import { grey } from "@digitalis/suite-base/util/toolsColorScheme";
 
 import { MAX_POINTS } from "./downsample";
 import { downsampleStates, sortedStateWindow } from "./downsampleStates";

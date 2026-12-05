@@ -19,12 +19,12 @@ import {
 import { useMemo, useState } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import { Immutable } from "@lichtblick/suite";
-import { PanelIconButton } from "@lichtblick/suite-base/components/PanelButton";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { usePrompt } from "@lichtblick/suite-base/hooks/usePrompt";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
-import { customTypography } from "@lichtblick/theme";
+import { Immutable } from "@digitalis/suite";
+import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { usePrompt } from "@digitalis/suite-base/hooks/usePrompt";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
+import { customTypography } from "@digitalis/theme";
 
 import { MessageForm, canShowForm } from "./MessageForm";
 import { MESSAGE_EDITOR_BUTTONS } from "./buttons";

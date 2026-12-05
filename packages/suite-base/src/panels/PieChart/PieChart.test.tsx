@@ -11,13 +11,13 @@ import type { Mock } from "vitest";
 
 import "@testing-library/jest-dom/vitest";
 
-import { BuiltinPanelExtensionContext } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
-import { useLegendCount } from "@lichtblick/suite-base/components/SettingsTreeEditor/inputs/useLegendCount";
+import { BuiltinPanelExtensionContext } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import { useLegendCount } from "@digitalis/suite-base/components/SettingsTreeEditor/inputs/useLegendCount";
 
 import { PieChart, buildChartConfig, formatTooltip } from "./PieChart";
 
 // Jest mock for hooks and context
-vi.mock("@lichtblick/suite-base/components/SettingsTreeEditor/inputs/useLegendCount", () => ({
+vi.mock("@digitalis/suite-base/components/SettingsTreeEditor/inputs/useLegendCount", () => ({
   useLegendCount: vi.fn(),
 }));
 

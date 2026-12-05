@@ -9,21 +9,21 @@ import { compare as compareTime, subtract as subtractTime, toSec } from "@foxglo
 import EventEmitter from "eventemitter3";
 import * as _ from "lodash-es";
 
-import { debouncePromise } from "@lichtblick/den/async";
-import { filterMap } from "@lichtblick/den/collection";
-import Logger from "@lichtblick/log";
-import { MessagePath, parseMessagePath } from "@lichtblick/message-path";
-import { Immutable, Time } from "@lichtblick/suite";
-import { simpleGetMessagePathDataItems } from "@lichtblick/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
-import { stringifyMessagePath } from "@lichtblick/suite-base/components/MessagePathSyntax/stringifyRosPath";
-import { fillInGlobalVariablesInPath } from "@lichtblick/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
-import { EarlierWindows } from "@lichtblick/suite-base/components/PanelExtensionAdapter/EarlierWindows";
-import { UseSubscribeMessageRange } from "@lichtblick/suite-base/components/PanelExtensionAdapter/useSubscribeMessageRange";
-import { Bounds1D } from "@lichtblick/suite-base/components/TimeBasedChart/types";
-import { GlobalVariables } from "@lichtblick/suite-base/hooks/useGlobalVariables";
-import { MessageEvent, PlayerState, Topic } from "@lichtblick/suite-base/players/types";
-import { Bounds } from "@lichtblick/suite-base/types/Bounds";
-import { getContrastColor, getLineColor } from "@lichtblick/suite-base/util/plotColors";
+import { debouncePromise } from "@digitalis/den/async";
+import { filterMap } from "@digitalis/den/collection";
+import Logger from "@digitalis/log";
+import { MessagePath, parseMessagePath } from "@digitalis/message-path";
+import { Immutable, Time } from "@digitalis/suite";
+import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
+import { stringifyMessagePath } from "@digitalis/suite-base/components/MessagePathSyntax/stringifyRosPath";
+import { fillInGlobalVariablesInPath } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
+import { EarlierWindows } from "@digitalis/suite-base/components/PanelExtensionAdapter/EarlierWindows";
+import { UseSubscribeMessageRange } from "@digitalis/suite-base/components/PanelExtensionAdapter/useSubscribeMessageRange";
+import { Bounds1D } from "@digitalis/suite-base/components/TimeBasedChart/types";
+import { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
+import { MessageEvent, PlayerState, Topic } from "@digitalis/suite-base/players/types";
+import { Bounds } from "@digitalis/suite-base/types/Bounds";
+import { getContrastColor, getLineColor } from "@digitalis/suite-base/util/plotColors";
 
 import { OffscreenCanvasRenderer } from "./OffscreenCanvasRenderer";
 import {

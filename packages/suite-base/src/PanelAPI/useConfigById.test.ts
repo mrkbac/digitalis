@@ -14,17 +14,17 @@ const mockUseCurrentLayoutSelector = vi.fn();
 const mockUseExtensionCatalog = vi.fn();
 const mockUseMessagePipeline = vi.fn();
 
-vi.mock("@lichtblick/suite-base/context/CurrentLayoutContext", () => ({
+vi.mock("@digitalis/suite-base/context/CurrentLayoutContext", () => ({
   useCurrentLayoutActions: () => mockUseCurrentLayoutActions(),
   useCurrentLayoutSelector: (selector: any) => mockUseCurrentLayoutSelector(selector),
 }));
 
-vi.mock("@lichtblick/suite-base/context/ExtensionCatalogContext", () => ({
+vi.mock("@digitalis/suite-base/context/ExtensionCatalogContext", () => ({
   useExtensionCatalog: (selector: any) => mockUseExtensionCatalog(selector),
   getExtensionPanelSettings: vi.fn(() => ({})),
 }));
 
-vi.mock("@lichtblick/suite-base/components/MessagePipeline", () => ({
+vi.mock("@digitalis/suite-base/components/MessagePipeline", () => ({
   useMessagePipeline: (selector: any) => mockUseMessagePipeline(selector),
 }));
 

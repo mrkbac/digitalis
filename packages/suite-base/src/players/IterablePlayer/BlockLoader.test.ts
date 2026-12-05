@@ -7,10 +7,10 @@
 
 import { compare } from "@foxglove/rostime";
 
-import { Immutable, MessageEvent } from "@lichtblick/suite";
-import PlayerAlertManager from "@lichtblick/suite-base/players/PlayerAlertManager";
-import { MessageBlock } from "@lichtblick/suite-base/players/types";
-import { mockTopicSelection } from "@lichtblick/suite-base/test/mocks/mockTopicSelection";
+import { Immutable, MessageEvent } from "@digitalis/suite";
+import PlayerAlertManager from "@digitalis/suite-base/players/PlayerAlertManager";
+import { MessageBlock } from "@digitalis/suite-base/players/types";
+import { mockTopicSelection } from "@digitalis/suite-base/test/mocks/mockTopicSelection";
 
 import { BlockLoader, MEMORY_INFO_PRELOADED_MSGS } from "./BlockLoader";
 import {

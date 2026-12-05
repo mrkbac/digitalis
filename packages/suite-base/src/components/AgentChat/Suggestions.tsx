@@ -11,14 +11,14 @@ import { makeStyles } from "tss-react/mui";
 import {
   MessagePipelineContext,
   useMessagePipeline,
-} from "@lichtblick/suite-base/components/MessagePipeline";
+} from "@digitalis/suite-base/components/MessagePipeline";
 import {
   LayoutState,
   useCurrentLayoutSelector,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { usePanelCatalog } from "@lichtblick/suite-base/context/PanelCatalogContext";
-import { getPanelTypeFromId, PANEL_TITLE_CONFIG_KEY } from "@lichtblick/suite-base/util/layout";
-import { getAllPanelIds } from "@lichtblick/suite-base/util/tabLayout";
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
+import { getPanelTypeFromId, PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
+import { getAllPanelIds } from "@digitalis/suite-base/util/tabLayout";
 
 /** Rows shown at once; typing narrows them down. */
 const LIMIT = 8;

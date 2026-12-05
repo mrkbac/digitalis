@@ -16,8 +16,8 @@
 
 import { fromRFC3339String, fromString, Time } from "@foxglove/rostime";
 
-import log from "@lichtblick/log";
-import { Header, StampedMessage } from "@lichtblick/suite-base/types/Messages";
+import log from "@digitalis/log";
+import { Header, StampedMessage } from "@digitalis/suite-base/types/Messages";
 
 type MarkerArray = Readonly<{ markers: readonly { header: Header }[] }>;
 

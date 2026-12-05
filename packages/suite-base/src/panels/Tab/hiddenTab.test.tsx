@@ -6,7 +6,7 @@
 import { render, screen } from "@testing-library/react";
 import { makeStyles } from "tss-react/mui";
 
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import { HIDDEN_TAB_STYLE } from "./index";
 

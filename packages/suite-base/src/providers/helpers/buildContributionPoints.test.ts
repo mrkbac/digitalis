@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { TopicAliasFunction, ExtensionPanelRegistration, PanelSettings } from "@lichtblick/suite";
-import ExtensionBuilder from "@lichtblick/suite-base/testing/builders/ExtensionBuilder";
-import { InstalledMessageConverter } from "@lichtblick/suite-base/types/messageConverters";
-import sendNotification from "@lichtblick/suite-base/util/sendNotification";
 import { BasicBuilder } from "@lichtblick/test-builders";
+
+import { TopicAliasFunction, ExtensionPanelRegistration, PanelSettings } from "@digitalis/suite";
+import ExtensionBuilder from "@digitalis/suite-base/testing/builders/ExtensionBuilder";
+import { InstalledMessageConverter } from "@digitalis/suite-base/types/messageConverters";
+import sendNotification from "@digitalis/suite-base/util/sendNotification";
 
 import { buildContributionPoints } from "./buildContributionPoints";
 
@@ -181,6 +182,7 @@ describe("buildContributionPoints", () => {
   it("loads Foxglove-style modules: default export, async activate, external API require", async () => {
     const extensionSource = `
       require("@foxglove/extension");
+      require("@lichtblick/suite");
       exports.default = {
         activate: async (ctx) => {
           await Promise.resolve();

@@ -5,9 +5,9 @@ import { ReactElement, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { useAppConfiguration } from "@lichtblick/suite-base/context/AppConfigurationContext";
-import { fontMonospace } from "@lichtblick/theme";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { useAppConfiguration } from "@digitalis/suite-base/context/AppConfigurationContext";
+import { fontMonospace } from "@digitalis/theme";
 
 import { ALWAYS_ALLOW_SETTING, parseStringList } from "./settingKeys";
 import { AgentTool } from "./tools";

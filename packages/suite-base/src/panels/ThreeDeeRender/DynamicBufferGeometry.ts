@@ -39,7 +39,7 @@ export class DynamicBufferGeometry extends THREE.BufferGeometry {
     name: string,
     arrayConstructor: C,
     itemSize: number,
-    // eslint-disable-next-line @lichtblick/no-boolean-parameters
+    // eslint-disable-next-line @digitalis/no-boolean-parameters
     normalized?: boolean,
   ): THREE.BufferGeometry {
     const data = new arrayConstructor(this.#capacity.capacity * itemSize);

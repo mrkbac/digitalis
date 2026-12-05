@@ -3,11 +3,11 @@
 
 import { IconButton } from "@mui/material";
 
-import { PanelButton, usePanelButtonTitle } from "@lichtblick/suite-base/components/PanelButton";
-import { useStylesMetadata } from "@lichtblick/suite-base/panels/RawMessagesCommon/index.style";
-import { MessageStepping } from "@lichtblick/suite-base/panels/RawMessagesCommon/types";
-import { RAW_MESSAGES_SHORTCUTS } from "@lichtblick/suite-base/panels/RawMessagesVirtual/shortcuts";
-import { shortcutLabel } from "@lichtblick/suite-base/util/keyboardShortcuts";
+import { PanelButton, usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
+import { useStylesMetadata } from "@digitalis/suite-base/panels/RawMessagesCommon/index.style";
+import { MessageStepping } from "@digitalis/suite-base/panels/RawMessagesCommon/types";
+import { RAW_MESSAGES_SHORTCUTS } from "@digitalis/suite-base/panels/RawMessagesVirtual/shortcuts";
+import { shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
 
 import { RAW_MESSAGES_BUTTONS } from "./buttons";
 

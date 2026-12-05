@@ -7,8 +7,8 @@ import "@testing-library/jest-dom";
 
 import { act, fireEvent, render, waitFor } from "@testing-library/react";
 
-import { PanelContextMenuItem } from "@lichtblick/suite-base/components/PanelContextMenu";
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
+import { PanelContextMenuItem } from "@digitalis/suite-base/components/PanelContextMenu";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import { RendererOverlay } from "./RendererOverlay";
 
@@ -35,14 +35,14 @@ vi.mock("./Interactions", () => {
   };
 });
 
-vi.mock("@lichtblick/suite-base/hooks/usePanelMousePresence", () => {
+vi.mock("@digitalis/suite-base/hooks/usePanelMousePresence", () => {
   return {
     __esModule: true,
     usePanelMousePresence: () => true,
   };
 });
 
-vi.mock("@lichtblick/suite-base/panels/ThreeDeeRender/HUD", () => {
+vi.mock("@digitalis/suite-base/panels/ThreeDeeRender/HUD", () => {
   return {
     __esModule: true,
     HUD: () => undefined,

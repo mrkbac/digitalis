@@ -5,9 +5,9 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { McapTypes } from "@lichtblick/mcap-core";
-import type { ReadOptions } from "@lichtblick/suite-base/util/CachedFilelike.types";
-import { toError } from "@lichtblick/suite-base/util/toError";
+import { McapTypes } from "@digitalis/mcap-core";
+import type { ReadOptions } from "@digitalis/suite-base/util/CachedFilelike.types";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 const BATCH_GAP_THRESHOLD_BYTES = 64n * 1024n;
 const BATCH_MAX_COALESCED_BYTES = 4n * 1024n * 1024n;

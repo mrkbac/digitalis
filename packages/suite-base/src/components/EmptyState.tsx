@@ -9,7 +9,7 @@ import { Typography } from "@mui/material";
 import { ReactNode } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import Stack from "@lichtblick/suite-base/components/Stack";
+import Stack from "@digitalis/suite-base/components/Stack";
 
 const useStyles = makeStyles()((theme) => ({
   root: {

@@ -24,17 +24,17 @@ import {
   PrimitiveType,
   MessagePathStructureItem,
   MessagePathStructureItemMessage,
-} from "@lichtblick/message-path";
-import { Immutable } from "@lichtblick/suite";
-import { isTypicalFilterName } from "@lichtblick/suite-base/components/MessagePathSyntax/isTypicalFilterName";
+} from "@digitalis/message-path";
+import { Immutable } from "@digitalis/suite";
+import { isTypicalFilterName } from "@digitalis/suite-base/components/MessagePathSyntax/isTypicalFilterName";
 import {
   MessagePathsForStructure,
   MessagePathsForStructureArgs,
   StructureTraversalResult,
-} from "@lichtblick/suite-base/components/MessagePathSyntax/types";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
-import { assertNever } from "@lichtblick/suite-base/util/assertNever";
-import naturalSort from "@lichtblick/suite-base/util/naturalSort";
+} from "@digitalis/suite-base/components/MessagePathSyntax/types";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
+import { assertNever } from "@digitalis/suite-base/util/assertNever";
+import naturalSort from "@digitalis/suite-base/util/naturalSort";
 
 const STRUCTURE_ITEM_INTEGER_TYPES = [
   "int8",

@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import type { PanelDocs } from "@lichtblick/suite-base/components/PanelDocs/PanelDocs";
-import { sharedI18nObject } from "@lichtblick/suite-base/i18n";
+import type { PanelDocs } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
+import { sharedI18nObject } from "@digitalis/suite-base/i18n";
 
 import { STACK_BUTTONS } from "./buttons";
 import { buildSettingsTree, DEFAULT_STACK_CONFIG } from "./settings";

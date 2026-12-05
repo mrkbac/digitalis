@@ -1,14 +1,14 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { TFunction } from "i18next";
 
-import { SettingsTreeNode, SettingsTreeNodeActionItem } from "@lichtblick/suite";
-import { DEFAULT_PLOT_PATH } from "@lichtblick/suite-base/panels/Plot/constants";
-import { PlotConfig } from "@lichtblick/suite-base/panels/Plot/utils/config";
-import { PLOTABLE_ROS_TYPES } from "@lichtblick/suite-base/panels/shared/constants";
-import PlotBuilder from "@lichtblick/suite-base/testing/builders/PlotBuilder";
-import { lineColors } from "@lichtblick/suite-base/util/plotColors";
-import { BasicBuilder } from "@lichtblick/test-builders";
+import { SettingsTreeNode, SettingsTreeNodeActionItem } from "@digitalis/suite";
+import { DEFAULT_PLOT_PATH } from "@digitalis/suite-base/panels/Plot/constants";
+import { PlotConfig } from "@digitalis/suite-base/panels/Plot/utils/config";
+import { PLOTABLE_ROS_TYPES } from "@digitalis/suite-base/panels/shared/constants";
+import PlotBuilder from "@digitalis/suite-base/testing/builders/PlotBuilder";
+import { lineColors } from "@digitalis/suite-base/util/plotColors";
 
 import { buildSettingsTree } from "./buildSettingsTree";
 

@@ -5,9 +5,9 @@ import { subtract } from "@foxglove/rostime";
 import { Tooltip } from "@mui/material";
 import { makeStyles } from "tss-react/mui";
 
-import { formatByteSize } from "@lichtblick/den/format";
-import { format, formatDurationCompact } from "@lichtblick/suite-base/util/formatTime";
-import { isAbsoluteTime } from "@lichtblick/suite-base/util/time";
+import { formatByteSize } from "@digitalis/den/format";
+import { format, formatDurationCompact } from "@digitalis/suite-base/util/formatTime";
+import { isAbsoluteTime } from "@digitalis/suite-base/util/time";
 
 import { AnimatedThumbnail } from "./AnimatedThumbnail";
 import { CatalogRecording } from "./types";

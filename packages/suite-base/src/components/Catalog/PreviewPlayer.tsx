@@ -9,9 +9,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import { useAsync } from "@lichtblick/hooks";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { formatDurationCompact } from "@lichtblick/suite-base/util/formatTime";
+import { useAsync } from "@digitalis/hooks";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { formatDurationCompact } from "@digitalis/suite-base/util/formatTime";
 
 import { PREVIEW_FPS, PreviewFrame } from "./preview";
 import { isCompressedImageSchema } from "./thumbnail";

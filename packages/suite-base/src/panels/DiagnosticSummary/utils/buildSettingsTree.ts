@@ -7,14 +7,14 @@
 
 import { TFunction } from "i18next";
 
-import { DEFAULT_SECONDS_UNTIL_STALE } from "@lichtblick/suite-base/panels/DiagnosticSummary/constants";
-import type { DiagnosticTopics } from "@lichtblick/suite-base/panels/DiagnosticSummary/hooks/useDiagnosticTopics";
-import { DiagnosticSummaryConfig } from "@lichtblick/suite-base/panels/DiagnosticSummary/types";
+import { DEFAULT_SECONDS_UNTIL_STALE } from "@digitalis/suite-base/panels/DiagnosticSummary/constants";
+import type { DiagnosticTopics } from "@digitalis/suite-base/panels/DiagnosticSummary/hooks/useDiagnosticTopics";
+import { DiagnosticSummaryConfig } from "@digitalis/suite-base/panels/DiagnosticSummary/types";
 import type {
   DocumentedField,
   DocumentedNode,
   DocumentedNodes,
-} from "@lichtblick/suite-base/panels/shared/documentedSettings";
+} from "@digitalis/suite-base/panels/shared/documentedSettings";
 
 /** Settings node listing every diagnostics topic with a visibility toggle. */
 export function buildTopicsSettingsNode(

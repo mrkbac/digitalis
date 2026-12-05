@@ -13,9 +13,9 @@ import {
   McapTypes,
   McapWriter,
   TempBuffer,
-} from "@lichtblick/mcap-core";
-import { loadDecompressHandlers } from "@lichtblick/mcap-support";
-import { McapIndexedIterableSource } from "@lichtblick/suite-base/players/IterablePlayer/Mcap/McapIndexedIterableSource";
+} from "@digitalis/mcap-core";
+import { loadDecompressHandlers } from "@digitalis/mcap-support";
+import { McapIndexedIterableSource } from "@digitalis/suite-base/players/IterablePlayer/Mcap/McapIndexedIterableSource";
 
 describe("McapIndexedIterableSource", () => {
   it("adds a channel whose schema was missing once a later initialize() finds it", async () => {

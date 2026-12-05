@@ -7,10 +7,10 @@
 
 import { createContext, useContext } from "react";
 
-import { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
-import type { LiveConnectionBackend } from "@lichtblick/suite-base/players/LiveConnectionBackend";
-import { Player } from "@lichtblick/suite-base/players/types";
-import { RegisteredIconNames } from "@lichtblick/suite-base/types/Icons";
+import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
+import type { LiveConnectionBackend } from "@digitalis/suite-base/players/LiveConnectionBackend";
+import { Player } from "@digitalis/suite-base/players/types";
+import { RegisteredIconNames } from "@digitalis/suite-base/types/Icons";
 
 export type DataSourceFactoryInitializeArgs = {
   transport?: LiveConnectionBackend;

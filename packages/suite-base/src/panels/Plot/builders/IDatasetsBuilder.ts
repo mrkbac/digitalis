@@ -7,10 +7,10 @@
 
 import { Opaque } from "ts-essentials";
 
-import { MessagePath } from "@lichtblick/message-path";
-import type { Immutable, Time, MessageEvent } from "@lichtblick/suite";
-import type { Bounds1D } from "@lichtblick/suite-base/components/TimeBasedChart/types";
-import type { PlayerState } from "@lichtblick/suite-base/players/types";
+import { MessagePath } from "@digitalis/message-path";
+import type { Immutable, Time, MessageEvent } from "@digitalis/suite";
+import type { Bounds1D } from "@digitalis/suite-base/components/TimeBasedChart/types";
+import type { PlayerState } from "@digitalis/suite-base/players/types";
 
 import type { Dataset } from "../types";
 import type { PlotTimestampMethod } from "../utils/config";

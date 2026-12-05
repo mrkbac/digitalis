@@ -1,5 +1,5 @@
 {
-  "name": "@lichtblick/mcap-core",
+  "name": "@digitalis/mcap-core",
   "description": "MCAP reader and writer (vendored from @mcap/core 2.4.0)",
   "license": "MIT",
   "private": true,

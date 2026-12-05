@@ -3,14 +3,14 @@
 import { toSec } from "@foxglove/rostime";
 import * as _ from "lodash-es";
 
-import * as Foxglove from "@lichtblick/suite-base/panels/ThreeDeeRender/foxglove";
-import * as Ros from "@lichtblick/suite-base/panels/ThreeDeeRender/ros";
+import * as Foxglove from "@digitalis/suite-base/panels/ThreeDeeRender/foxglove";
+import * as Ros from "@digitalis/suite-base/panels/ThreeDeeRender/ros";
 import {
   guessTimezone,
   instantOfWallTime,
   parseTimeStr,
-} from "@lichtblick/suite-base/util/formatTime";
-import { COMPRESSED_VIDEO_DATATYPES } from "@lichtblick/suite-base/util/foxgloveSchemas";
+} from "@digitalis/suite-base/util/formatTime";
+import { COMPRESSED_VIDEO_DATATYPES } from "@digitalis/suite-base/util/foxgloveSchemas";
 
 import { CatalogRecording } from "./types";
 

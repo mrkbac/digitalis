@@ -7,7 +7,7 @@
 
 import type { Time } from "@foxglove/rostime";
 
-import type { MessageEvent } from "@lichtblick/suite";
+import type { MessageEvent } from "@digitalis/suite";
 
 import { stringToRgba } from "../color";
 import type { ColorRGBA, Marker, Point } from "../ros";

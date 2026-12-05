@@ -8,7 +8,7 @@
 import React, { useMemo, useCallback, useEffect } from "react";
 import { useDebouncedCallback } from "use-debounce";
 
-import type { RpcScales } from "@lichtblick/suite-base/components/Chart/types";
+import type { RpcScales } from "@digitalis/suite-base/components/Chart/types";
 
 import { Downsampler } from "./Downsampler";
 import { getBounds } from "./getBounds";

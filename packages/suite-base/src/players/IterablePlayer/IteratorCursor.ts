@@ -7,7 +7,7 @@
 
 import { compare, add as addTime } from "@foxglove/rostime";
 
-import { Time } from "@lichtblick/suite";
+import { Time } from "@digitalis/suite";
 
 import type { IMessageCursor, IteratorResult } from "./IIterableSource";
 

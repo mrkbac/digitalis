@@ -21,15 +21,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import Stack from "@lichtblick/suite-base/components/Stack";
+import Stack from "@digitalis/suite-base/components/Stack";
 import {
   DataSourceArgs,
   IDataSourceFactory,
   usePlayerSelection,
-} from "@lichtblick/suite-base/context/PlayerSelectionContext";
-import { useWorkspaceStore } from "@lichtblick/suite-base/context/Workspace/WorkspaceContext";
-import { FILE_ACCEPT_TYPE } from "@lichtblick/suite-base/context/Workspace/constants";
-import { useWorkspaceActions } from "@lichtblick/suite-base/context/Workspace/useWorkspaceActions";
+} from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { useWorkspaceStore } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
+import { FILE_ACCEPT_TYPE } from "@digitalis/suite-base/context/Workspace/constants";
+import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import {
   CompareDraft,
   Recording,
@@ -40,10 +40,10 @@ import {
   recordingName,
   rememberHandle,
   remoteCompareNames,
-} from "@lichtblick/suite-base/util/compareSides";
-import { urlsOf } from "@lichtblick/suite-base/util/recentSources";
-import showOpenFilePicker from "@lichtblick/suite-base/util/showOpenFilePicker";
-import { useSourcePick } from "@lichtblick/suite-base/util/sourcePick";
+} from "@digitalis/suite-base/util/compareSides";
+import { urlsOf } from "@digitalis/suite-base/util/recentSources";
+import showOpenFilePicker from "@digitalis/suite-base/util/showOpenFilePicker";
+import { useSourcePick } from "@digitalis/suite-base/util/sourcePick";
 
 import { SIDE_COLORS, sideLabel } from "./CompareContext";
 import { compareSourceFor, useCompareDialog } from "./compareDialogStore";

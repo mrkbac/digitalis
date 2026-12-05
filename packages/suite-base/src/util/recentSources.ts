@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import type { DataSourceArgs } from "@lichtblick/suite-base/context/PlayerSelectionContext";
-import type { RecentRecord } from "@lichtblick/suite-base/hooks/useIndexedDbRecents";
+import type { DataSourceArgs } from "@digitalis/suite-base/context/PlayerSelectionContext";
+import type { RecentRecord } from "@digitalis/suite-base/hooks/useIndexedDbRecents";
 
 type FileRecent = Extract<RecentRecord, { type: "file" }>;
 

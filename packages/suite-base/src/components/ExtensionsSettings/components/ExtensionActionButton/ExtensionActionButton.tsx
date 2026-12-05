@@ -7,9 +7,9 @@ import {
   ExtensionActionButtonProps,
   ExtensionActionsLabel,
   ExtensionOperationStatusLabel,
-} from "@lichtblick/suite-base/components/ExtensionsSettings/types";
-import { OperationStatus } from "@lichtblick/suite-base/components/types";
-import { canInstallExtension } from "@lichtblick/suite-base/util/canInstallExtension";
+} from "@digitalis/suite-base/components/ExtensionsSettings/types";
+import { OperationStatus } from "@digitalis/suite-base/components/types";
+import { canInstallExtension } from "@digitalis/suite-base/util/canInstallExtension";
 
 /**
  * Install or uninstall button for an extension.

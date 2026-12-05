@@ -3,7 +3,7 @@
 
 import { StoryObj } from "storybook-react-rsbuild";
 
-import PanelSetup, { Fixture } from "@lichtblick/suite-base/stories/PanelSetup";
+import PanelSetup, { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
 
 import Audio from "./index";
 

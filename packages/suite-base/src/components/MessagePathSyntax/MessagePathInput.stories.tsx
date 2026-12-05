@@ -19,9 +19,9 @@ import { useState } from "react";
 import { fireEvent, screen, userEvent, waitFor, within } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
 
-import { Topic } from "@lichtblick/suite-base/players/types";
-import PanelSetup, { Fixture } from "@lichtblick/suite-base/stories/PanelSetup";
-import { basicDatatypes } from "@lichtblick/suite-base/util/basicDatatypes";
+import { Topic } from "@digitalis/suite-base/players/types";
+import PanelSetup, { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
+import { basicDatatypes } from "@digitalis/suite-base/util/basicDatatypes";
 
 import MessagePathInput from "./MessagePathInput";
 import { MessagePathInputStoryFixture } from "./fixture";

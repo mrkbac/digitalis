@@ -25,13 +25,13 @@ import * as _ from "lodash-es";
 import React, { useMemo, useCallback, useState, useRef } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import { VariableValue } from "@lichtblick/suite";
-import CopyButton from "@lichtblick/suite-base/components/CopyButton";
-import JsonInput from "@lichtblick/suite-base/components/JsonInput";
-import Stack from "@lichtblick/suite-base/components/Stack";
+import { VariableValue } from "@digitalis/suite";
+import CopyButton from "@digitalis/suite-base/components/CopyButton";
+import JsonInput from "@digitalis/suite-base/components/JsonInput";
+import Stack from "@digitalis/suite-base/components/Stack";
 import useGlobalVariables, {
   GlobalVariables,
-} from "@lichtblick/suite-base/hooks/useGlobalVariables";
+} from "@digitalis/suite-base/hooks/useGlobalVariables";
 
 const useStyles = makeStyles<void, "copyButton">()((theme, _params, classes) => ({
   root: {

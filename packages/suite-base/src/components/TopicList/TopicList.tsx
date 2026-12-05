@@ -25,19 +25,19 @@ import { MouseEvent, Suspense, lazy, useCallback, useMemo, useRef, useState } fr
 import { useTranslation } from "react-i18next";
 import { useDebounce } from "use-debounce";
 
-import { filterMap } from "@lichtblick/den/collection";
-import { useLatest, useSessionStorageValue } from "@lichtblick/hooks";
-import { useDataSourceInfo } from "@lichtblick/suite-base/PanelAPI";
-import { DirectTopicStatsUpdater } from "@lichtblick/suite-base/components/DirectTopicStatsUpdater";
-import EmptyState from "@lichtblick/suite-base/components/EmptyState";
-import { useMessagePipeline } from "@lichtblick/suite-base/components/MessagePipeline";
-import { selectPlayerPresence } from "@lichtblick/suite-base/components/MessagePipeline/selectors";
-import { DraggedMessagePath } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
-import SearchBar from "@lichtblick/suite-base/components/SearchBar/SearchBar";
-import { SKELETON_ITEMS } from "@lichtblick/suite-base/components/TopicList/constants";
-import { getDraggedMessagePath } from "@lichtblick/suite-base/components/TopicList/getDraggedMessagePath";
-import { PlayerPresence } from "@lichtblick/suite-base/players/types";
-import { MessagePathSelectionProvider } from "@lichtblick/suite-base/services/messagePathDragging/MessagePathSelectionProvider";
+import { filterMap } from "@digitalis/den/collection";
+import { useLatest, useSessionStorageValue } from "@digitalis/hooks";
+import { useDataSourceInfo } from "@digitalis/suite-base/PanelAPI";
+import { DirectTopicStatsUpdater } from "@digitalis/suite-base/components/DirectTopicStatsUpdater";
+import EmptyState from "@digitalis/suite-base/components/EmptyState";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
+import { selectPlayerPresence } from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import { DraggedMessagePath } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import SearchBar from "@digitalis/suite-base/components/SearchBar/SearchBar";
+import { SKELETON_ITEMS } from "@digitalis/suite-base/components/TopicList/constants";
+import { getDraggedMessagePath } from "@digitalis/suite-base/components/TopicList/getDraggedMessagePath";
+import { PlayerPresence } from "@digitalis/suite-base/players/types";
+import { MessagePathSelectionProvider } from "@digitalis/suite-base/services/messagePathDragging/MessagePathSelectionProvider";
 
 import { MessagePathRow } from "./MessagePathRow";
 import { SelectedTopicKeys } from "./SelectedTopicKeys";
@@ -51,7 +51,7 @@ import { useTopicListStyles } from "./useTopicListStyles";
 
 // Only needed on right-click: kept out of the startup bundle
 const ContextMenu = lazy(async () => ({
-  default: (await import("@lichtblick/suite-base/components/TopicList/ContextMenu")).ContextMenu,
+  default: (await import("@digitalis/suite-base/components/TopicList/ContextMenu")).ContextMenu,
 }));
 
 export function TopicList(): React.JSX.Element {

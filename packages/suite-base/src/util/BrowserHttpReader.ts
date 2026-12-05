@@ -16,16 +16,16 @@
 
 import i18next from "i18next";
 
-import { promiseTimeout } from "@lichtblick/den/async";
-import * as en from "@lichtblick/suite-base/i18n/en";
+import { promiseTimeout } from "@digitalis/den/async";
+import * as en from "@digitalis/suite-base/i18n/en";
 import type {
   FileReader,
   FileReaderOpenResult,
   FileStream,
-} from "@lichtblick/suite-base/util/CachedFilelike.types";
-import FetchReader from "@lichtblick/suite-base/util/FetchReader";
-import { proxiedFetch } from "@lichtblick/suite-base/util/httpProxy";
-import isDesktopApp from "@lichtblick/suite-base/util/isDesktopApp";
+} from "@digitalis/suite-base/util/CachedFilelike.types";
+import FetchReader from "@digitalis/suite-base/util/FetchReader";
+import { proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
+import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
 
 // Bytes fetched from each end of the file when opening it
 const EDGE_BYTES = 64 * 1024;

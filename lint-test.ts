@@ -11,12 +11,12 @@
 /* eslint-disable @typescript-eslint/no-unused-expressions */
 
 ({
-  // eslint-disable-next-line @lichtblick/no-getters-setters
+  // eslint-disable-next-line @digitalis/no-getters-setters
   get x() {
     return 1;
   },
   // @ts-expect-error unused variable
-  // eslint-disable-next-line @lichtblick/no-getters-setters
+  // eslint-disable-next-line @digitalis/no-getters-setters
   set x(newX) {},
 });
 

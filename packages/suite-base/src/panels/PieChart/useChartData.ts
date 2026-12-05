@@ -5,7 +5,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { useMemo } from "react";
 
-import { expandedLineColors } from "@lichtblick/suite-base/util/plotColors";
+import { expandedLineColors } from "@digitalis/suite-base/util/plotColors";
 
 import type { PieChartConfig, PieChartDatum } from "./types";
 

@@ -7,8 +7,8 @@
 
 import { fromNanoSec } from "@foxglove/rostime";
 
-import { MessageEvent, Time } from "@lichtblick/suite";
-import { stampToTime } from "@lichtblick/suite-base/util/time";
+import { MessageEvent, Time } from "@digitalis/suite";
+import { stampToTime } from "@digitalis/suite-base/util/time";
 
 import { LogLevel, NormalizedLogMessage } from "./types";
 

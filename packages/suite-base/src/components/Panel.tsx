@@ -24,65 +24,58 @@ import React, {
 } from "react";
 import { Transition } from "react-transition-group";
 
-import { useLatest, useMountedState, useShallowMemo } from "@lichtblick/hooks";
-import { Time } from "@lichtblick/suite";
-import { useConfigById } from "@lichtblick/suite-base/PanelAPI";
-import { useCompare } from "@lichtblick/suite-base/components/Compare/CompareContext";
-import { ComparedPanel } from "@lichtblick/suite-base/components/Compare/ComparedPanel";
+import { useLatest, useMountedState, useShallowMemo } from "@digitalis/hooks";
+import { Time } from "@digitalis/suite";
+import { useConfigById } from "@digitalis/suite-base/PanelAPI";
+import { useCompare } from "@digitalis/suite-base/components/Compare/CompareContext";
+import { ComparedPanel } from "@digitalis/suite-base/components/Compare/ComparedPanel";
 import {
   COMPARE_VIEW_CONFIG_KEY,
   CompareView,
   compareSupport,
-} from "@lichtblick/suite-base/components/Compare/compareView";
-import { DockPanelContext } from "@lichtblick/suite-base/components/DockPanelContext";
-import KeyListener from "@lichtblick/suite-base/components/KeyListener";
-import { APP_SHORTCUTS } from "@lichtblick/suite-base/components/KeyboardShortcuts/appShortcuts";
-import { useMessagePipelineGetter } from "@lichtblick/suite-base/components/MessagePipeline";
-import { useStyles } from "@lichtblick/suite-base/components/Panel.style";
-import PanelContext from "@lichtblick/suite-base/components/PanelContext";
-import PanelErrorBoundary from "@lichtblick/suite-base/components/PanelErrorBoundary";
-import { MessagePathDropConfig } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
-import PanelLogs from "@lichtblick/suite-base/components/PanelLogs";
-import { PanelOverlay, PanelOverlayProps } from "@lichtblick/suite-base/components/PanelOverlay";
-import { PanelRoot } from "@lichtblick/suite-base/components/PanelRoot";
-import { PanelPlayerState } from "@lichtblick/suite-base/components/PlayerStatus/PanelPlayerState";
-import {
-  loadPanelLogsHeight,
-  savePanelLogsHeight,
-} from "@lichtblick/suite-base/components/helpers";
+} from "@digitalis/suite-base/components/Compare/compareView";
+import { DockPanelContext } from "@digitalis/suite-base/components/DockPanelContext";
+import KeyListener from "@digitalis/suite-base/components/KeyListener";
+import { APP_SHORTCUTS } from "@digitalis/suite-base/components/KeyboardShortcuts/appShortcuts";
+import { useMessagePipelineGetter } from "@digitalis/suite-base/components/MessagePipeline";
+import { useStyles } from "@digitalis/suite-base/components/Panel.style";
+import PanelContext from "@digitalis/suite-base/components/PanelContext";
+import PanelErrorBoundary from "@digitalis/suite-base/components/PanelErrorBoundary";
+import { MessagePathDropConfig } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import PanelLogs from "@digitalis/suite-base/components/PanelLogs";
+import { PanelOverlay, PanelOverlayProps } from "@digitalis/suite-base/components/PanelOverlay";
+import { PanelRoot } from "@digitalis/suite-base/components/PanelRoot";
+import { PanelPlayerState } from "@digitalis/suite-base/components/PlayerStatus/PanelPlayerState";
+import { loadPanelLogsHeight, savePanelLogsHeight } from "@digitalis/suite-base/components/helpers";
 import {
   PanelContextType,
   PanelLog,
   PanelLogLevel,
   PanelStatics,
   GenericPanelProps,
-} from "@lichtblick/suite-base/components/types";
+} from "@digitalis/suite-base/components/types";
 import {
   useCurrentLayoutActions,
   useSelectedPanels,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { usePanelCatalog } from "@lichtblick/suite-base/context/PanelCatalogContext";
-import { TimelineInteractionStateContext } from "@lichtblick/suite-base/context/TimelineInteractionStateContext";
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
+import { TimelineInteractionStateContext } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 import {
   useWorkspaceStore,
   WorkspaceStoreSelectors,
-} from "@lichtblick/suite-base/context/Workspace/WorkspaceContext";
-import { useAppTimeFormat } from "@lichtblick/suite-base/hooks/useAppTimeFormat";
-import { usePanelDragHandle } from "@lichtblick/suite-base/hooks/usePanelDragHandle";
-import { useMessagePathDrop } from "@lichtblick/suite-base/services/messagePathDragging";
+} from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
+import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
+import { usePanelDragHandle } from "@digitalis/suite-base/hooks/usePanelDragHandle";
+import { useMessagePathDrop } from "@digitalis/suite-base/services/messagePathDragging";
 import {
   clearPanelDrop,
   setPanelDropConfig,
-} from "@lichtblick/suite-base/services/messagePathDragging/panelDropRegistry";
-import { OpenSiblingPanel, PanelConfig, SaveConfig } from "@lichtblick/suite-base/types/panels";
-import { shortcutKeyHandlers } from "@lichtblick/suite-base/util/keyboardShortcuts";
-import { getPanelIdForType, getPanelTypeFromId } from "@lichtblick/suite-base/util/layout";
-import { getSiblingGroup } from "@lichtblick/suite-base/util/layoutTree";
-import {
-  findLayoutTree,
-  isContainerPanel,
-  isTabPanel,
-} from "@lichtblick/suite-base/util/tabLayout";
+} from "@digitalis/suite-base/services/messagePathDragging/panelDropRegistry";
+import { OpenSiblingPanel, PanelConfig, SaveConfig } from "@digitalis/suite-base/types/panels";
+import { shortcutKeyHandlers } from "@digitalis/suite-base/util/keyboardShortcuts";
+import { getPanelIdForType, getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
+import { getSiblingGroup } from "@digitalis/suite-base/util/layoutTree";
+import { findLayoutTree, isContainerPanel, isTabPanel } from "@digitalis/suite-base/util/tabLayout";
 
 const MAX_PANEL_LOGS = 1000;
 const LOG_SEVERITY: Record<PanelLogLevel, number> = { debug: 0, info: 1, warn: 2, error: 3 };
@@ -425,7 +418,7 @@ export default function Panel<
     const isFullscreen = dock ? dockMaximized : fullscreen;
 
     const setHasFullscreenDescendant = useCallback(
-      // eslint-disable-next-line @lichtblick/no-boolean-parameters
+      // eslint-disable-next-line @digitalis/no-boolean-parameters
       (value: boolean) => {
         _setHasFullscreenDescendant(value);
         parentPanelContext?.setHasFullscreenDescendant(value);

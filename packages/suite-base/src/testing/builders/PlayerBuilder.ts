@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
+import { BasicBuilder, defaults } from "@lichtblick/test-builders";
+
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import {
   BlockCache,
   MessageBlock,
@@ -14,12 +16,11 @@ import {
   Topic,
   TopicSelection,
   TopicStats,
-} from "@lichtblick/suite-base/players/types";
-import MessageEventBuilder from "@lichtblick/suite-base/testing/builders/MessageEventBuilder";
-import RosDatatypesBuilder from "@lichtblick/suite-base/testing/builders/RosDatatypesBuilder";
-import RosTimeBuilder from "@lichtblick/suite-base/testing/builders/RosTimeBuilder";
-import { Range } from "@lichtblick/suite-base/util/ranges";
-import { BasicBuilder, defaults } from "@lichtblick/test-builders";
+} from "@digitalis/suite-base/players/types";
+import MessageEventBuilder from "@digitalis/suite-base/testing/builders/MessageEventBuilder";
+import RosDatatypesBuilder from "@digitalis/suite-base/testing/builders/RosDatatypesBuilder";
+import RosTimeBuilder from "@digitalis/suite-base/testing/builders/RosTimeBuilder";
+import { Range } from "@digitalis/suite-base/util/ranges";
 
 class PlayerBuilder {
   public static subscribePayload(props: Partial<SubscribePayload> = {}): SubscribePayload {

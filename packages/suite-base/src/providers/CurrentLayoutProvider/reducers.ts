@@ -26,10 +26,10 @@ import {
   SaveFullConfigPayload,
   SplitPanelPayload,
   SwapPanelPayload,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
-import { PanelConfig, PlaybackConfig } from "@lichtblick/suite-base/types/panels";
-import { getPanelIdForType, getPanelTypeFromId } from "@lichtblick/suite-base/util/layout";
-import { getPanelIds, insertPanel, replacePanel } from "@lichtblick/suite-base/util/layoutTree";
+} from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
+import { PanelConfig, PlaybackConfig } from "@digitalis/suite-base/types/panels";
+import { getPanelIdForType, getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
+import { getPanelIds, insertPanel, replacePanel } from "@digitalis/suite-base/util/layoutTree";
 import {
   collapseLeftTabPanels,
   findActiveTabTree,
@@ -45,7 +45,7 @@ import {
   setLayoutTree,
   showPanel,
   TreeLocation,
-} from "@lichtblick/suite-base/util/tabLayout";
+} from "@digitalis/suite-base/util/tabLayout";
 
 export const defaultPlaybackConfig: PlaybackConfig = {
   speed: 1.0,

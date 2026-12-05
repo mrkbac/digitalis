@@ -3,9 +3,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useAppLaunch } from "@lichtblick/suite-base/util/appLaunch";
-import { needsHttpProxy, proxiedFetch } from "@lichtblick/suite-base/util/httpProxy";
-import { toError } from "@lichtblick/suite-base/util/toError";
+import { useAppLaunch } from "@digitalis/suite-base/util/appLaunch";
+import { needsHttpProxy, proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 import { CatalogError, ServedCatalog, parseCatalog } from "./catalogUrl";
 import { CatalogBackend, CatalogRecording } from "./types";
@@ -61,7 +61,7 @@ export function useCatalogUrl(url: string): CatalogBackend {
             }
             // Cleanup may already have run; a URL made after it would never be revoked
             controller.signal.throwIfAborted();
-            // eslint-disable-next-line @lichtblick/no-object-url -- revoked by this effect's cleanup
+            // eslint-disable-next-line @digitalis/no-object-url -- revoked by this effect's cleanup
             const objectUrl = URL.createObjectURL(blob);
             objectUrls.push(objectUrl);
             return { ...recording, thumbnail: objectUrl };

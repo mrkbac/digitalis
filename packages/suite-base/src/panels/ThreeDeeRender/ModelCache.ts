@@ -16,9 +16,9 @@ import { MTLLoader } from "three/examples/jsm/loaders/MTLLoader.js";
 import { OBJLoader } from "three/examples/jsm/loaders/OBJLoader.js";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 
-import Logger from "@lichtblick/log";
-import { BuiltinPanelExtensionContext } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
-import { toError } from "@lichtblick/suite-base/util/toError";
+import Logger from "@digitalis/log";
+import { BuiltinPanelExtensionContext } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 import { disposeMeshesRecursive } from "./dispose";
 import { isTiff, tiffToPng } from "./tiffToPng";
@@ -236,7 +236,7 @@ export class ModelCache {
   async #loadCollada(
     url: string,
     text: string,
-    // eslint-disable-next-line @lichtblick/no-boolean-parameters
+    // eslint-disable-next-line @digitalis/no-boolean-parameters
     ignoreUpAxis: boolean,
     reportError: ErrorCallback,
   ): Promise<LoadedModel> {
@@ -419,7 +419,7 @@ export class ModelCache {
         continue;
       }
       const [resolved, blob] = entry;
-      // oxlint-disable-next-line @lichtblick/no-object-url -- tracked in #objectUrls, revoked in dispose()
+      // oxlint-disable-next-line @digitalis/no-object-url -- tracked in #objectUrls, revoked in dispose()
       const objectUrl = URL.createObjectURL(blob);
       this.#objectUrls.set(objectUrl, resolved);
       urls.set(resolved, objectUrl);

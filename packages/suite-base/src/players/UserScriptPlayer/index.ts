@@ -20,27 +20,27 @@ import { Mutex } from "async-mutex";
 import * as _ from "lodash-es";
 import memoizeWeak from "memoize-weak";
 
-import { MutexLocked } from "@lichtblick/den/async";
-import { filterMap, VecQueue } from "@lichtblick/den/collection";
-import Log from "@lichtblick/log";
-import type { IWritable } from "@lichtblick/mcap-core";
-import { Immutable, Metadata, ParameterValue } from "@lichtblick/suite";
-import { GlobalVariables } from "@lichtblick/suite-base/hooks/useGlobalVariables";
+import { MutexLocked } from "@digitalis/den/async";
+import { filterMap, VecQueue } from "@digitalis/den/collection";
+import Log from "@digitalis/log";
+import type { IWritable } from "@digitalis/mcap-core";
+import { Immutable, Metadata, ParameterValue } from "@digitalis/suite";
+import { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
 import {
   GetBackfillMessagesArgs,
   IteratorResult as IIterableSourceIteratorResult,
-} from "@lichtblick/suite-base/players/IterablePlayer/IIterableSource";
-import { MemoizedLibGenerator } from "@lichtblick/suite-base/players/UserScriptPlayer/MemoizedLibGenerator";
-import { generateTypesLib } from "@lichtblick/suite-base/players/UserScriptPlayer/transformerWorker/generateTypesLib";
-import { TransformArgs } from "@lichtblick/suite-base/players/UserScriptPlayer/transformerWorker/types";
+} from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
+import { MemoizedLibGenerator } from "@digitalis/suite-base/players/UserScriptPlayer/MemoizedLibGenerator";
+import { generateTypesLib } from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/generateTypesLib";
+import { TransformArgs } from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/types";
 import {
   Diagnostic,
   ProcessMessages,
   ScriptRegistration,
   UserScriptLog,
-} from "@lichtblick/suite-base/players/UserScriptPlayer/types";
-import { hasTransformerErrors } from "@lichtblick/suite-base/players/UserScriptPlayer/utils";
-import { isRecordingSource } from "@lichtblick/suite-base/players/constants";
+} from "@digitalis/suite-base/players/UserScriptPlayer/types";
+import { hasTransformerErrors } from "@digitalis/suite-base/players/UserScriptPlayer/utils";
+import { isRecordingSource } from "@digitalis/suite-base/players/constants";
 import {
   BatchIteratorOptions,
   AdvertiseOptions,
@@ -55,12 +55,12 @@ import {
   PublishPayload,
   SubscribePayload,
   Topic,
-} from "@lichtblick/suite-base/players/types";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
-import { UserScript, UserScripts } from "@lichtblick/suite-base/types/panels";
-import { basicDatatypes } from "@lichtblick/suite-base/util/basicDatatypes";
-import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
-import { toError } from "@lichtblick/suite-base/util/toError";
+} from "@digitalis/suite-base/players/types";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
+import { UserScript, UserScripts } from "@digitalis/suite-base/types/panels";
+import { basicDatatypes } from "@digitalis/suite-base/util/basicDatatypes";
+import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 import { RuntimeWorker, RuntimeWorkerPool } from "./RuntimeWorkerPool";
 import {

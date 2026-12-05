@@ -10,10 +10,10 @@ import { Badge, Typography } from "@mui/material";
 import { FzfResultItem } from "fzf";
 import { useMemo } from "react";
 
-import { HighlightChars } from "@lichtblick/suite-base/components/HighlightChars";
-import { DraggedMessagePath } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { useMessagePathDrag } from "@lichtblick/suite-base/services/messagePathDragging";
+import { HighlightChars } from "@digitalis/suite-base/components/HighlightChars";
+import { DraggedMessagePath } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { useMessagePathDrag } from "@digitalis/suite-base/services/messagePathDragging";
 
 import { MessagePathSearchItem } from "./getMessagePathSearchItems";
 import { useTopicListStyles } from "./useTopicListStyles";

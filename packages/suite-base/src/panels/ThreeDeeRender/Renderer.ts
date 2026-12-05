@@ -15,8 +15,8 @@ import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeome
 import * as THREE from "three/webgpu";
 import { DeepPartial, assert } from "ts-essentials";
 
-import { CameraModelsMap } from "@lichtblick/den/image/types";
-import Logger from "@lichtblick/log";
+import { CameraModelsMap } from "@digitalis/den/image/types";
+import Logger from "@digitalis/log";
 import {
   Immutable,
   MessageEvent,
@@ -26,26 +26,26 @@ import {
   SettingsTreeNodeActionItem,
   Topic,
   VariableValue,
-} from "@lichtblick/suite";
-import { PanelContextMenuItem } from "@lichtblick/suite-base/components/PanelContextMenu";
+} from "@digitalis/suite";
+import { PanelContextMenuItem } from "@digitalis/suite-base/components/PanelContextMenu";
 import {
   Asset,
   BuiltinPanelExtensionContext,
   DraggedMessagePath,
   MessagePathDropStatus,
-} from "@lichtblick/suite-base/components/PanelExtensionAdapter";
+} from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import {
   HUDItemManager,
   HUDItem,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/HUDItemManager";
-import { LayerErrors, Path } from "@lichtblick/suite-base/panels/ThreeDeeRender/LayerErrors";
-import { DEFAULT_MESH_UP_AXIS } from "@lichtblick/suite-base/panels/ThreeDeeRender/defaults";
-import { ICameraHandler } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/ICameraHandler";
-import type { DocumentedNodes } from "@lichtblick/suite-base/panels/shared/documentedSettings";
-import { showHideAllValue } from "@lichtblick/suite-base/panels/shared/topicList";
-import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
-import { toError } from "@lichtblick/suite-base/util/toError";
-import { palette, fontMonospace } from "@lichtblick/theme";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/HUDItemManager";
+import { LayerErrors, Path } from "@digitalis/suite-base/panels/ThreeDeeRender/LayerErrors";
+import { DEFAULT_MESH_UP_AXIS } from "@digitalis/suite-base/panels/ThreeDeeRender/defaults";
+import { ICameraHandler } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/ICameraHandler";
+import type { DocumentedNodes } from "@digitalis/suite-base/panels/shared/documentedSettings";
+import { showHideAllValue } from "@digitalis/suite-base/panels/shared/topicList";
+import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
+import { toError } from "@digitalis/suite-base/util/toError";
+import { palette, fontMonospace } from "@digitalis/theme";
 
 import { DynamicBufferGeometry } from "./DynamicBufferGeometry";
 import {
@@ -1055,7 +1055,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
     add(TRANSFORM_STAMPED_DATATYPES, this.#handleTransformStamped);
   }
 
-  // eslint-disable-next-line @lichtblick/no-boolean-parameters
+  // eslint-disable-next-line @digitalis/no-boolean-parameters
   readonly #clearTransformTree = (preserveStaticTransforms?: boolean) => {
     // An emptied tree no longer holds the whole history, so it must be read again
     this.transformTree.setComplete(false);
@@ -1245,7 +1245,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
   }
 
   /** Enable or disable object selection mode */
-  // eslint-disable-next-line @lichtblick/no-boolean-parameters
+  // eslint-disable-next-line @digitalis/no-boolean-parameters
   public setPickingEnabled(enabled: boolean): void {
     this.#pickingEnabled = enabled;
     if (!enabled) {
@@ -2276,7 +2276,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
    * Shows or hides topics (all of them, or only `onlyTopics`) like their visibility checkbox does,
    * so the config, the settings tree and the renderables all follow.
    */
-  // eslint-disable-next-line @lichtblick/no-boolean-parameters
+  // eslint-disable-next-line @digitalis/no-boolean-parameters
   #setTopicsVisible(value: boolean, onlyTopics?: ReadonlySet<string>): void {
     for (const extension of this.sceneExtensions.values()) {
       for (const node of extension.settingsNodes()) {

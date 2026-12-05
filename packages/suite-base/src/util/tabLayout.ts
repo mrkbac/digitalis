@@ -3,11 +3,11 @@
 
 import * as _ from "lodash-es";
 
-import { pushAll } from "@lichtblick/den/collection";
-import type { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
-import type { LayoutNode } from "@lichtblick/suite-base/types/layouts";
-import type { PanelConfig } from "@lichtblick/suite-base/types/panels";
-import { getPanelIdForType, getPanelTypeFromId } from "@lichtblick/suite-base/util/layout";
+import { pushAll } from "@digitalis/den/collection";
+import type { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
+import type { LayoutNode } from "@digitalis/suite-base/types/layouts";
+import type { PanelConfig } from "@digitalis/suite-base/types/panels";
+import { getPanelIdForType, getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 import {
   getGroups,
   getPanelIds,
@@ -16,7 +16,7 @@ import {
   normalizeLayout,
   removePanels,
   setActivePanel,
-} from "@lichtblick/suite-base/util/layoutTree";
+} from "@digitalis/suite-base/util/layoutTree";
 
 /**
  * The Tab panel holds a whole layout per tab, so a tab can be split. It is the only kind of tab:

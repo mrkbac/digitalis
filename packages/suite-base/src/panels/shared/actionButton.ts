@@ -5,7 +5,7 @@
 
 import { makeStyles } from "tss-react/mui";
 
-import type { DocumentedFields } from "@lichtblick/suite-base/panels/shared/documentedSettings";
+import type { DocumentedFields } from "@digitalis/suite-base/panels/shared/documentedSettings";
 
 export const useActionButtonStyles = makeStyles<{ buttonColor?: string }>()(
   (theme, { buttonColor }) => {

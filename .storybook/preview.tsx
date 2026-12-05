@@ -9,18 +9,18 @@ import { GlobalStyles } from "@mui/material";
 import { StoryContext } from "storybook-react-rsbuild";
 import { useMemo, useRef } from "react";
 
-import { Condvar } from "@lichtblick/den/async";
-import CssBaseline from "@lichtblick/suite-base/components/CssBaseline";
-import GlobalCss from "@lichtblick/suite-base/components/GlobalCss";
-import MultiProvider from "@lichtblick/suite-base/components/MultiProvider";
-import StudioToastProvider from "@lichtblick/suite-base/components/StudioToastProvider";
-import AppConfigurationContext from "@lichtblick/suite-base/context/AppConfigurationContext";
-import { initI18n } from "@lichtblick/suite-base/i18n";
-import TimelineInteractionStateProvider from "@lichtblick/suite-base/providers/TimelineInteractionStateProvider";
-import ReadySignalContext from "@lichtblick/suite-base/stories/ReadySignalContext";
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
-import { makeMockAppConfiguration } from "@lichtblick/suite-base/util/makeMockAppConfiguration";
-import waitForFonts from "@lichtblick/suite-base/util/waitForFonts";
+import { Condvar } from "@digitalis/den/async";
+import CssBaseline from "@digitalis/suite-base/components/CssBaseline";
+import GlobalCss from "@digitalis/suite-base/components/GlobalCss";
+import MultiProvider from "@digitalis/suite-base/components/MultiProvider";
+import StudioToastProvider from "@digitalis/suite-base/components/StudioToastProvider";
+import AppConfigurationContext from "@digitalis/suite-base/context/AppConfigurationContext";
+import { initI18n } from "@digitalis/suite-base/i18n";
+import TimelineInteractionStateProvider from "@digitalis/suite-base/providers/TimelineInteractionStateProvider";
+import ReadySignalContext from "@digitalis/suite-base/stories/ReadySignalContext";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import { makeMockAppConfiguration } from "@digitalis/suite-base/util/makeMockAppConfiguration";
+import waitForFonts from "@digitalis/suite-base/util/waitForFonts";
 
 import "./styles.css";
 

@@ -7,10 +7,10 @@ import { Button, Link, Typography } from "@mui/material";
 import { Trans, useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import CopyButton from "@lichtblick/suite-base/components/CopyButton";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { PROXY_ORIGINS } from "@lichtblick/suite-base/players/wsProxyOrigins";
-import { fontMonospace } from "@lichtblick/theme";
+import CopyButton from "@digitalis/suite-base/components/CopyButton";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { PROXY_ORIGINS } from "@digitalis/suite-base/players/wsProxyOrigins";
+import { fontMonospace } from "@digitalis/theme";
 
 const useStyles = makeStyles()((theme) => ({
   root: {

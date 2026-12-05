@@ -27,9 +27,9 @@ import memoizeWeak from "memoize-weak";
 import React from "react";
 import { makeStyles } from "tss-react/mui";
 
-import EmptyState from "@lichtblick/suite-base/components/EmptyState";
-import { PanelIconButton } from "@lichtblick/suite-base/components/PanelButton";
-import Stack from "@lichtblick/suite-base/components/Stack";
+import EmptyState from "@digitalis/suite-base/components/EmptyState";
+import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
+import Stack from "@digitalis/suite-base/components/Stack";
 
 import TableCell from "./TableCell";
 import { TABLE_BUTTONS } from "./buttons";

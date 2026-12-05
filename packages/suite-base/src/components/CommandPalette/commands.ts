@@ -7,7 +7,7 @@ import {
   MessagePathStructureItem,
   parseMessagePath,
   quoteTopicNameIfNeeded,
-} from "@lichtblick/message-path";
+} from "@digitalis/message-path";
 
 export type Command = {
   /** Stable id, used to remember recently used commands. */

@@ -13,7 +13,7 @@ import { render } from "@testing-library/react";
 import { act } from "react";
 import { createStore } from "zustand";
 
-import { Condvar } from "@lichtblick/den/async";
+import { Condvar } from "@digitalis/den/async";
 import {
   PanelExtensionContext,
   RenderState,
@@ -21,17 +21,17 @@ import {
   Immutable,
   Subscription,
   SettingsTreeAction,
-} from "@lichtblick/suite";
-import { PanelVisibleContext } from "@lichtblick/suite-base/components/DockPanelContext";
-import MockPanelContextProvider from "@lichtblick/suite-base/components/MockPanelContextProvider";
-import { AlertsContext, AlertsContextStore } from "@lichtblick/suite-base/context/AlertsContext";
-import { useHoverValue } from "@lichtblick/suite-base/context/TimelineInteractionStateContext";
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
-import { AdvertiseOptions, PlayerPresence } from "@lichtblick/suite-base/players/types";
-import * as PanelStateContextProvider from "@lichtblick/suite-base/providers/PanelStateContextProvider";
-import PanelSetup, { Fixture } from "@lichtblick/suite-base/stories/PanelSetup";
-import MessageEventBuilder from "@lichtblick/suite-base/testing/builders/MessageEventBuilder";
-import ThemeProvider from "@lichtblick/suite-base/theme/ThemeProvider";
+} from "@digitalis/suite";
+import { PanelVisibleContext } from "@digitalis/suite-base/components/DockPanelContext";
+import MockPanelContextProvider from "@digitalis/suite-base/components/MockPanelContextProvider";
+import { AlertsContext, AlertsContextStore } from "@digitalis/suite-base/context/AlertsContext";
+import { useHoverValue } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import { AdvertiseOptions, PlayerPresence } from "@digitalis/suite-base/players/types";
+import * as PanelStateContextProvider from "@digitalis/suite-base/providers/PanelStateContextProvider";
+import PanelSetup, { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
+import MessageEventBuilder from "@digitalis/suite-base/testing/builders/MessageEventBuilder";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import PanelExtensionAdapter from "./PanelExtensionAdapter";
 import { BuiltinPanelExtensionContext } from "./types";

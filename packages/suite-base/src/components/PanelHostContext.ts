@@ -2,9 +2,9 @@
 
 import { ContextType, createContext } from "react";
 
-import type { DockPanelContext } from "@lichtblick/suite-base/components/DockPanelContext";
-import type PanelContext from "@lichtblick/suite-base/components/PanelContext";
-import type { PanelWindowContext } from "@lichtblick/suite-base/components/PanelWindow";
+import type { DockPanelContext } from "@digitalis/suite-base/components/DockPanelContext";
+import type PanelContext from "@digitalis/suite-base/components/PanelContext";
+import type { PanelWindowContext } from "@digitalis/suite-base/components/PanelWindow";
 
 /** Where a panel is shown right now: what it would get from the layout it is shown in. */
 export type PanelSlot = {

@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import type { MockedFunction } from "vitest";
 
-import PlotBuilder from "@lichtblick/suite-base/testing/builders/PlotBuilder";
-import type { OpenSiblingPanel } from "@lichtblick/suite-base/types/panels";
-import { BasicBuilder } from "@lichtblick/test-builders";
+import PlotBuilder from "@digitalis/suite-base/testing/builders/PlotBuilder";
+import type { OpenSiblingPanel } from "@digitalis/suite-base/types/panels";
 
 import { openSiblingPlotPanel } from "./openSiblingPlotPanel";
 

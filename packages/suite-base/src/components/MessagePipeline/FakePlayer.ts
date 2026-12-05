@@ -14,10 +14,10 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { Metadata, ParameterValue } from "@lichtblick/suite";
-import { IteratorResult } from "@lichtblick/suite-base/players/IterablePlayer/IIterableSource";
-import { freezeMetadata } from "@lichtblick/suite-base/players/IterablePlayer/freezeMetadata";
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
+import { Metadata, ParameterValue } from "@digitalis/suite";
+import { IteratorResult } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
+import { freezeMetadata } from "@digitalis/suite-base/players/IterablePlayer/freezeMetadata";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import {
   BatchIteratorOptions,
   PlayerStateActiveData,
@@ -26,7 +26,7 @@ import {
   SubscribePayload,
   AdvertiseOptions,
   PlayerPresence,
-} from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/players/types";
 
 export default class FakePlayer implements Player {
   #listener?: (arg0: PlayerState) => Promise<void>;

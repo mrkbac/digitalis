@@ -16,8 +16,8 @@
 
 import { MessageDefinitionField } from "@foxglove/message-definition";
 
-import { Immutable } from "@lichtblick/suite";
-import { RosDatatypes } from "@lichtblick/suite-base/types/RosDatatypes";
+import { Immutable } from "@digitalis/suite";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 
 // Exported for tests
 /** Records a constant field under its value; returns false if the field is not a constant. */

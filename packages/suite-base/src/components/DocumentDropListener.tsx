@@ -17,11 +17,11 @@
 import { useSnackbar } from "notistack";
 import { useCallback, useLayoutEffect, useState } from "react";
 
-import { pushAll } from "@lichtblick/den/collection";
-import Logger from "@lichtblick/log";
-import DropOverlay from "@lichtblick/suite-base/components/DropOverlay";
-import { rememberFolder } from "@lichtblick/suite-base/util/compareSides";
-import { extname } from "@lichtblick/suite-base/util/path";
+import { pushAll } from "@digitalis/den/collection";
+import Logger from "@digitalis/log";
+import DropOverlay from "@digitalis/suite-base/components/DropOverlay";
+import { rememberFolder } from "@digitalis/suite-base/util/compareSides";
+import { extname } from "@digitalis/suite-base/util/path";
 
 const log = Logger.getLogger(__filename);
 

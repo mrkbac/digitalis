@@ -7,7 +7,7 @@
 
 import type { Time } from "@foxglove/rostime";
 
-import type { Color, Point2D } from "@lichtblick/suite-base/types/Messages";
+import type { Color, Point2D } from "@digitalis/suite-base/types/Messages";
 
 export type PathKey = string | number;
 

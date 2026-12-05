@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import Panel from "@lichtblick/suite-base/components/Panel";
+import Panel from "@digitalis/suite-base/components/Panel";
 
 import { TransformTree } from "./TransformTree";
 import { TransformTreeConfig } from "./types";

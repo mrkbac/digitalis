@@ -7,11 +7,11 @@
 
 import { useMemo } from "react";
 
-import GlobalCss from "@lichtblick/suite-base/components/GlobalCss";
+import GlobalCss from "@digitalis/suite-base/components/GlobalCss";
 import {
   ISharedRootContext,
   SharedRootContext,
-} from "@lichtblick/suite-base/context/SharedRootContext";
+} from "@digitalis/suite-base/context/SharedRootContext";
 
 import { ColorSchemeThemeProvider } from "./components/ColorSchemeThemeProvider";
 import CssBaseline from "./components/CssBaseline";

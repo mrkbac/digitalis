@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import type { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
-import type { PanelConfig } from "@lichtblick/suite-base/types/panels";
-import { getAllPanelIds } from "@lichtblick/suite-base/util/tabLayout";
+import type { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
+import type { PanelConfig } from "@digitalis/suite-base/types/panels";
+import { getAllPanelIds } from "@digitalis/suite-base/util/tabLayout";
 
 export type WindowBounds = { left: number; top: number; width: number; height: number };
 export type MonitorScreen = WindowBounds & { label?: string };

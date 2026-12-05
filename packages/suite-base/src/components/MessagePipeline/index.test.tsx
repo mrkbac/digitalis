@@ -22,13 +22,13 @@ import { act, renderHook } from "@testing-library/react";
 import { PropsWithChildren, useCallback, useState } from "react";
 import { DeepPartial } from "ts-essentials";
 
-import { AlertsContext } from "@lichtblick/suite-base/context/AlertsContext";
-import AppConfigurationContext from "@lichtblick/suite-base/context/AppConfigurationContext";
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
-import { Player, PlayerPresence, TopicStats } from "@lichtblick/suite-base/players/types";
-import MockCurrentLayoutProvider from "@lichtblick/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
-import delay from "@lichtblick/suite-base/util/delay";
-import { makeMockAppConfiguration } from "@lichtblick/suite-base/util/makeMockAppConfiguration";
+import { AlertsContext } from "@digitalis/suite-base/context/AlertsContext";
+import AppConfigurationContext from "@digitalis/suite-base/context/AppConfigurationContext";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import { Player, PlayerPresence, TopicStats } from "@digitalis/suite-base/players/types";
+import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
+import delay from "@digitalis/suite-base/util/delay";
+import { makeMockAppConfiguration } from "@digitalis/suite-base/util/makeMockAppConfiguration";
 
 import {
   MessagePipelineContext,

@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { StatusLevel } from "@lichtblick/suite-base/players/FoxgloveWebSocketPlayer/protocol/protocol";
-import { PlayerAlert } from "@lichtblick/suite-base/players/types";
+import { StatusLevel } from "@digitalis/suite-base/players/FoxgloveWebSocketPlayer/protocol/protocol";
+import { PlayerAlert } from "@digitalis/suite-base/players/types";
 
 export function dataTypeToFullName(dataType: string): string {
   const parts = dataType.split("/");

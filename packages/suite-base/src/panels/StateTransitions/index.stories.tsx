@@ -19,12 +19,12 @@ import { useCallback } from "react";
 import { fireEvent, screen, userEvent } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
 
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { BlockCache } from "@lichtblick/suite-base/players/types";
-import PanelSetup, { Fixture } from "@lichtblick/suite-base/stories/PanelSetup";
-import { useReadySignal } from "@lichtblick/suite-base/stories/ReadySignalContext";
-import delay from "@lichtblick/suite-base/util/delay";
-import { expandedLineColors } from "@lichtblick/suite-base/util/plotColors";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { BlockCache } from "@digitalis/suite-base/players/types";
+import PanelSetup, { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
+import { useReadySignal } from "@digitalis/suite-base/stories/ReadySignalContext";
+import delay from "@digitalis/suite-base/util/delay";
+import { expandedLineColors } from "@digitalis/suite-base/util/plotColors";
 
 import StateTransitions from "./index";
 

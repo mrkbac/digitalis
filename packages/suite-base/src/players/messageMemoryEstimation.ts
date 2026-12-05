@@ -5,8 +5,8 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import Log from "@lichtblick/log";
-import { MessageDefinitionMap } from "@lichtblick/mcap-support/src/types";
+import Log from "@digitalis/log";
+import { MessageDefinitionMap } from "@digitalis/mcap-support/src/types";
 
 import {
   COMPRESSED_POINTER_SIZE,

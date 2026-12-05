@@ -13,12 +13,12 @@ import {
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
-import Logger from "@lichtblick/log";
+import Logger from "@digitalis/log";
 import {
   DraggedMessagePath,
   MessagePathDropConfig,
-} from "@lichtblick/suite-base/components/PanelExtensionAdapter";
-import { MessagePathSelectionContextInternal } from "@lichtblick/suite-base/services/messagePathDragging/MessagePathSelectionProvider";
+} from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import { MessagePathSelectionContextInternal } from "@digitalis/suite-base/services/messagePathDragging/MessagePathSelectionProvider";
 
 import { MessagePathDragParams } from "./types";
 

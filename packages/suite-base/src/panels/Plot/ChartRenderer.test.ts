@@ -1,17 +1,17 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { Chart, ChartOptions, Element, InteractionItem, Scale } from "chart.js";
 import type { Mock } from "vitest";
 
-import { Immutable } from "@lichtblick/suite";
+import { Immutable } from "@digitalis/suite";
 import {
   alignTicksTo,
   ChartRenderer,
   holdXPadding,
-} from "@lichtblick/suite-base/panels/Plot/ChartRenderer";
-import { DEFAULT_ANNOTATION } from "@lichtblick/suite-base/panels/Plot/constants";
-import { getChartOptions } from "@lichtblick/suite-base/panels/Plot/utils/getChartOptions";
-import { BasicBuilder } from "@lichtblick/test-builders";
+} from "@digitalis/suite-base/panels/Plot/ChartRenderer";
+import { DEFAULT_ANNOTATION } from "@digitalis/suite-base/panels/Plot/constants";
+import { getChartOptions } from "@digitalis/suite-base/panels/Plot/utils/getChartOptions";
 
 import {
   ChartOptionsPlot,
@@ -69,7 +69,7 @@ vi.mock("chart.js", () => {
   };
 });
 
-vi.mock("@lichtblick/suite-base/panels/Plot/utils/getChartOptions", () => ({
+vi.mock("@digitalis/suite-base/panels/Plot/utils/getChartOptions", () => ({
   getChartOptions: vi.fn().mockReturnValue({}),
 }));
 

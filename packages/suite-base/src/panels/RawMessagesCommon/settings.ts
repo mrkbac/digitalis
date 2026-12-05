@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { FONT_SIZE_OPTIONS } from "@lichtblick/suite-base/panels/RawMessagesCommon/constants";
-import type { DocumentedNodes } from "@lichtblick/suite-base/panels/shared/documentedSettings";
+import { FONT_SIZE_OPTIONS } from "@digitalis/suite-base/panels/RawMessagesCommon/constants";
+import type { DocumentedNodes } from "@digitalis/suite-base/panels/shared/documentedSettings";
 
 /** Settings tree of the Raw Messages panels; `fontSize` undefined is "auto". */
 export function buildSettingsTree(fontSize: number | undefined): DocumentedNodes {

@@ -10,15 +10,15 @@ import * as _ from "lodash-es";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
-import { SettingsTreeAction } from "@lichtblick/suite";
-import { ICameraHandler } from "@lichtblick/suite-base/panels/ThreeDeeRender/renderables/ICameraHandler";
+import { SettingsTreeAction } from "@digitalis/suite";
+import { ICameraHandler } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/ICameraHandler";
 import {
   AnyFrameId,
   CoordinateFrame,
   Pose,
   UserFrameId,
   makePose,
-} from "@lichtblick/suite-base/panels/ThreeDeeRender/transforms";
+} from "@digitalis/suite-base/panels/ThreeDeeRender/transforms";
 
 import type { FollowMode } from "../IRenderer";
 import type { Renderer } from "../Renderer";

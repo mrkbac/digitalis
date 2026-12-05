@@ -7,7 +7,7 @@
 
 import { RefObject, useCallback, useEffect, useState } from "react";
 
-import { PANEL_ROOT_CLASS_NAME } from "@lichtblick/suite-base/components/PanelRoot";
+import { PANEL_ROOT_CLASS_NAME } from "@digitalis/suite-base/components/PanelRoot";
 
 /**
  * Tracks the presence of the mouse in the parent panel.

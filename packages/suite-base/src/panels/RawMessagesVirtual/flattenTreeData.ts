@@ -5,14 +5,14 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { PATH_NAME_AGGREGATOR } from "@lichtblick/suite-base/panels/RawMessagesCommon/constants";
+import { PATH_NAME_AGGREGATOR } from "@digitalis/suite-base/panels/RawMessagesCommon/constants";
 import {
   DiffStatus,
   diffLabels,
   TreeNode,
-} from "@lichtblick/suite-base/panels/RawMessagesCommon/types";
-import { rangeKey, typedArrayToArray } from "@lichtblick/suite-base/panels/RawMessagesCommon/utils";
-import { isTypedArray } from "@lichtblick/suite-base/types/isTypedArray";
+} from "@digitalis/suite-base/panels/RawMessagesCommon/types";
+import { rangeKey, typedArrayToArray } from "@digitalis/suite-base/panels/RawMessagesCommon/utils";
+import { isTypedArray } from "@digitalis/suite-base/types/isTypedArray";
 
 const DIFF_STATUS_BY_LABEL: Record<string, DiffStatus> = {
   [diffLabels.ADDED.labelText]: "added",

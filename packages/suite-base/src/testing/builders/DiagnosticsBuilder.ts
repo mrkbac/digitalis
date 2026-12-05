@@ -1,17 +1,18 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder, defaults } from "@lichtblick/test-builders";
+
 import {
   DiagnosticInfo,
   DiagnosticStatusArrayMsg,
   DiagnosticStatusConfig,
   DiagnosticStatusMessage,
   KeyValue,
-} from "@lichtblick/suite-base/panels/DiagnosticStatus/types";
-import { DiagnosticSummaryConfig } from "@lichtblick/suite-base/panels/DiagnosticSummary/types";
-import RosTimeBuilder from "@lichtblick/suite-base/testing/builders/RosTimeBuilder";
-import { Header } from "@lichtblick/suite-base/types/Messages";
-import { BasicBuilder, defaults } from "@lichtblick/test-builders";
+} from "@digitalis/suite-base/panels/DiagnosticStatus/types";
+import { DiagnosticSummaryConfig } from "@digitalis/suite-base/panels/DiagnosticSummary/types";
+import RosTimeBuilder from "@digitalis/suite-base/testing/builders/RosTimeBuilder";
+import { Header } from "@digitalis/suite-base/types/Messages";
 
 class DiagnosticsBuilder {
   public static statusConfig(props: Partial<DiagnosticStatusConfig> = {}): DiagnosticStatusConfig {

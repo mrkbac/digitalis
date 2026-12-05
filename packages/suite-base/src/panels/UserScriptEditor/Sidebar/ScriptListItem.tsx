@@ -16,8 +16,8 @@ import {
 import { ChangeEventHandler, FocusEventHandler, KeyboardEvent, useCallback, useState } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import { PanelIconButton } from "@lichtblick/suite-base/components/PanelButton";
-import { findShortcut } from "@lichtblick/suite-base/util/keyboardShortcuts";
+import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
+import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 
 import { USER_SCRIPTS_BUTTONS } from "../buttons";
 import { USER_SCRIPTS_SHORTCUTS } from "../shortcuts";

@@ -8,7 +8,7 @@ import { MessageDefinition } from "@foxglove/message-definition";
 import { ros1, ros2galactic } from "@foxglove/rosmsg-msgs-common";
 import { fromDate } from "@foxglove/rostime";
 
-import { Point, makeCovarianceArray } from "@lichtblick/suite-base/util/geometry";
+import { Point, makeCovarianceArray } from "@digitalis/suite-base/util/geometry";
 
 import { Pose } from "./transforms/geometry";
 

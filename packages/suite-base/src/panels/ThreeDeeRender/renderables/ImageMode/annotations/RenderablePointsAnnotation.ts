@@ -7,8 +7,8 @@
 
 import * as THREE from "three/webgpu";
 
-import { ICameraModel } from "@lichtblick/suite";
-import { RosObject, RosValue } from "@lichtblick/suite-base/players/types";
+import { ICameraModel } from "@digitalis/suite";
+import { RosObject, RosValue } from "@digitalis/suite-base/players/types";
 
 import {
   ANNOTATION_RENDER_ORDER,

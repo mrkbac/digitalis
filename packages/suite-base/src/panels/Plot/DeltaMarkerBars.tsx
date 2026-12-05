@@ -3,13 +3,13 @@
 
 import React, { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 
-import { useLatest } from "@lichtblick/hooks";
-import { DEFAULT_MARKER_COLOR } from "@lichtblick/suite-base/panels/Plot/constants";
-import { getPixelForXValue } from "@lichtblick/suite-base/panels/Plot/utils/getPixelForXValue";
-import { getPixelForYValue } from "@lichtblick/suite-base/panels/Plot/utils/getPixelForYValue";
-import { DeltaOverlay } from "@lichtblick/suite-base/panels/shared/DeltaOverlay";
-import { computeDeltaDisplay } from "@lichtblick/suite-base/panels/shared/deltaMarkers";
-import { DeltaMarker } from "@lichtblick/suite-base/panels/shared/types";
+import { useLatest } from "@digitalis/hooks";
+import { DEFAULT_MARKER_COLOR } from "@digitalis/suite-base/panels/Plot/constants";
+import { getPixelForXValue } from "@digitalis/suite-base/panels/Plot/utils/getPixelForXValue";
+import { getPixelForYValue } from "@digitalis/suite-base/panels/Plot/utils/getPixelForYValue";
+import { DeltaOverlay } from "@digitalis/suite-base/panels/shared/DeltaOverlay";
+import { computeDeltaDisplay } from "@digitalis/suite-base/panels/shared/deltaMarkers";
+import { DeltaMarker } from "@digitalis/suite-base/panels/shared/types";
 
 import { useDeltaMarkerBarsStyles } from "./DeltaMarkerBars.style";
 import type { DeltaMarkerBarsProps, Scale, YScale } from "./types";

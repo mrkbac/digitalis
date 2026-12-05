@@ -18,7 +18,7 @@ import React, { useState, useCallback, ComponentProps, useEffect } from "react";
 import { fireEvent } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
 
-import { useReadySignal } from "@lichtblick/suite-base/stories/ReadySignalContext";
+import { useReadySignal } from "@digitalis/suite-base/stories/ReadySignalContext";
 
 import ChartComponent, { OnClickArg } from ".";
 

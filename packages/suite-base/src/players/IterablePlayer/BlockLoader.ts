@@ -17,23 +17,23 @@ import {
 import { simplify } from "intervals-fn";
 import * as _ from "lodash-es";
 
-import { Condvar } from "@lichtblick/den/async";
-import { filterMap } from "@lichtblick/den/collection";
-import Log from "@lichtblick/log";
-import { Immutable, MessageEvent } from "@lichtblick/suite";
-import { ByteBudget } from "@lichtblick/suite-base/players/ByteBudget";
-import { IteratorCursor } from "@lichtblick/suite-base/players/IterablePlayer/IteratorCursor";
-import PlayerAlertManager from "@lichtblick/suite-base/players/PlayerAlertManager";
+import { Condvar } from "@digitalis/den/async";
+import { filterMap } from "@digitalis/den/collection";
+import Log from "@digitalis/log";
+import { Immutable, MessageEvent } from "@digitalis/suite";
+import { ByteBudget } from "@digitalis/suite-base/players/ByteBudget";
+import { IteratorCursor } from "@digitalis/suite-base/players/IterablePlayer/IteratorCursor";
+import PlayerAlertManager from "@digitalis/suite-base/players/PlayerAlertManager";
 import {
   sameTopicSelection,
   subscriptionCovers,
-} from "@lichtblick/suite-base/players/subscriptionEquality";
+} from "@digitalis/suite-base/players/subscriptionEquality";
 import {
   MessageBlock,
   Progress,
   SubscribePayload,
   TopicSelection,
-} from "@lichtblick/suite-base/players/types";
+} from "@digitalis/suite-base/players/types";
 
 import { IDeserializedIterableSource, MessageIteratorArgs } from "./IIterableSource";
 import { selectPreloadTopics } from "./selectPreloadTopics";

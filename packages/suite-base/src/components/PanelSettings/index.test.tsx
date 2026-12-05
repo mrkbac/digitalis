@@ -2,12 +2,12 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { fireEvent, render, screen } from "@testing-library/react";
 
-import { usePanelGuideStore } from "@lichtblick/suite-base/components/PanelDocs/PanelGuide";
-import { PanelCatalog, PanelInfo } from "@lichtblick/suite-base/context/PanelCatalogContext";
-import PanelSetup, { Fixture } from "@lichtblick/suite-base/stories/PanelSetup";
-import { BasicBuilder } from "@lichtblick/test-builders";
+import { usePanelGuideStore } from "@digitalis/suite-base/components/PanelDocs/PanelGuide";
+import { PanelCatalog, PanelInfo } from "@digitalis/suite-base/context/PanelCatalogContext";
+import PanelSetup, { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
 
 import PanelSettings from ".";
 
@@ -15,8 +15,8 @@ vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 
-vi.mock("@lichtblick/suite-base/hooks", async () => ({
-  ...(await vi.importActual("@lichtblick/suite-base/hooks")),
+vi.mock("@digitalis/suite-base/hooks", async () => ({
+  ...(await vi.importActual("@digitalis/suite-base/hooks")),
   useAppConfigurationValue: vi.fn().mockReturnValue([true, vi.fn()]),
 }));
 

@@ -7,12 +7,12 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { render, screen } from "@testing-library/react";
 
-import { useAppParameters } from "@lichtblick/suite-base/context/AppParametersContext";
-import { IDataSourceFactory } from "@lichtblick/suite-base/context/PlayerSelectionContext";
-import { makeMockAppConfiguration } from "@lichtblick/suite-base/util/makeMockAppConfiguration";
-import { BasicBuilder } from "@lichtblick/test-builders";
+import { useAppParameters } from "@digitalis/suite-base/context/AppParametersContext";
+import { IDataSourceFactory } from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { makeMockAppConfiguration } from "@digitalis/suite-base/util/makeMockAppConfiguration";
 
 import { SharedRoot } from "./SharedRoot";
 import { useSharedRootContext } from "./context/SharedRootContext";

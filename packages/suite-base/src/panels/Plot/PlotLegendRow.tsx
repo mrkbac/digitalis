@@ -13,15 +13,15 @@ import { MouseEventHandler } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import { Immutable } from "@lichtblick/suite";
-import { usePanelButtonTitle } from "@lichtblick/suite-base/components/PanelButton";
-import { usePanelContext } from "@lichtblick/suite-base/components/PanelContext";
-import { useSelectedPanels } from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { useWorkspaceActions } from "@lichtblick/suite-base/context/Workspace/useWorkspaceActions";
-import { useSeriesDrag } from "@lichtblick/suite-base/panels/shared/useSeriesDrag";
-import { getLineColor } from "@lichtblick/suite-base/util/plotColors";
-import { stampToTime } from "@lichtblick/suite-base/util/time";
-import { customTypography } from "@lichtblick/theme";
+import { Immutable } from "@digitalis/suite";
+import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
+import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
+import { useSelectedPanels } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import { useSeriesDrag } from "@digitalis/suite-base/panels/shared/useSeriesDrag";
+import { getLineColor } from "@digitalis/suite-base/util/plotColors";
+import { stampToTime } from "@digitalis/suite-base/util/time";
+import { customTypography } from "@digitalis/theme";
 
 import { PlotPathEditor } from "./PlotPathEditor";
 import { formatStat } from "./RangeStats";

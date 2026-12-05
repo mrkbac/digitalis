@@ -6,12 +6,7 @@
 
 import * as Comlink from "@foxglove/comlink";
 
-import {
-  ChunkJob,
-  ChunkResult,
-  loadRewriteChunkDeps,
-  rewriteChunk,
-} from "@lichtblick/mcap-support";
+import { ChunkJob, ChunkResult, loadRewriteChunkDeps, rewriteChunk } from "@digitalis/mcap-support";
 
 const deps = loadRewriteChunkDeps();
 

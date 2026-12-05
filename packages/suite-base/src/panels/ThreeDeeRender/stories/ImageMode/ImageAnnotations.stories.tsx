@@ -10,12 +10,12 @@ import { useEffect, useState } from "react";
 import { screen, userEvent } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
 
-import { MessageEvent } from "@lichtblick/suite";
-import { ImageModeConfig } from "@lichtblick/suite-base/panels/ThreeDeeRender/IRenderer";
-import { makeRawImageAndCalibration } from "@lichtblick/suite-base/panels/ThreeDeeRender/stories/ImageMode/imageCommon";
-import PanelSetup, { Fixture } from "@lichtblick/suite-base/stories/PanelSetup";
-import { useReadySignal } from "@lichtblick/suite-base/stories/ReadySignalContext";
-import delay from "@lichtblick/suite-base/util/delay";
+import { MessageEvent } from "@digitalis/suite";
+import { ImageModeConfig } from "@digitalis/suite-base/panels/ThreeDeeRender/IRenderer";
+import { makeRawImageAndCalibration } from "@digitalis/suite-base/panels/ThreeDeeRender/stories/ImageMode/imageCommon";
+import PanelSetup, { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
+import { useReadySignal } from "@digitalis/suite-base/stories/ReadySignalContext";
+import delay from "@digitalis/suite-base/util/delay";
 
 import { ImagePanel } from "../../index";
 

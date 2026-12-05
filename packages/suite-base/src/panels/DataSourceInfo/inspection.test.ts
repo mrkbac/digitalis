@@ -7,7 +7,7 @@
 
 import { fromNanoSec } from "@foxglove/rostime";
 
-import { IteratorResult } from "@lichtblick/suite-base/players/IterablePlayer/IIterableSource";
+import { IteratorResult } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
 
 import {
   BUCKET_COUNT,

@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { Immutable, Time } from "@lichtblick/suite";
-import { upperBound } from "@lichtblick/suite-base/util/sortedSearch";
+import { Immutable, Time } from "@digitalis/suite";
+import { upperBound } from "@digitalis/suite-base/util/sortedSearch";
 
 import { Datum, OriginalValue } from "../utils/datum";
 
@@ -32,7 +32,7 @@ export class PointColumns {
   public value(i: number): OriginalValue {
     const value = this.#values?.[i];
     // null is a stored value (a gap); only undefined means "derive from y"
-    // eslint-disable-next-line @lichtblick/strict-equality
+    // eslint-disable-next-line @digitalis/strict-equality
     if (value !== undefined) {
       return value;
     }
@@ -189,7 +189,7 @@ export class PointColumns {
       this.#stampSec[i] = headerStamp?.sec ?? Number.NaN;
       this.#stampNsec![i] = headerStamp?.nsec ?? 0;
     }
-    // eslint-disable-next-line @lichtblick/strict-equality
+    // eslint-disable-next-line @digitalis/strict-equality
     const derivable = value === y || (value === null && Number.isNaN(y));
     if (!derivable) {
       this.#values ??= [];

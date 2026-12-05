@@ -2,11 +2,11 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { BasicBuilder } from "@lichtblick/test-builders";
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { Mock } from "vitest";
 
-import { DeltaMarkerBarsProps, Scale, YScale } from "@lichtblick/suite-base/panels/Plot/types";
-import { BasicBuilder } from "@lichtblick/test-builders";
+import { DeltaMarkerBarsProps, Scale, YScale } from "@digitalis/suite-base/panels/Plot/types";
 
 import { DeltaMarkerBars } from "./DeltaMarkerBars";
 import "@testing-library/jest-dom/vitest";

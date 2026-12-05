@@ -18,13 +18,13 @@ import { produce } from "immer";
 import * as _ from "lodash-es";
 import { useCallback, useEffect, useReducer, useRef, useState, useMemo } from "react";
 
-import { parseMessagePath } from "@lichtblick/message-path";
-import { SettingsTreeAction } from "@lichtblick/suite";
-import { BuiltinPanelExtensionContext } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
-import { useLegendCount } from "@lichtblick/suite-base/components/SettingsTreeEditor/inputs/useLegendCount";
-import { replaceDrop } from "@lichtblick/suite-base/panels/shared/pathDrop";
-import { usePathPanel } from "@lichtblick/suite-base/panels/shared/usePathPanel";
-import { createMuiTheme, fontSansSerif } from "@lichtblick/theme";
+import { parseMessagePath } from "@digitalis/message-path";
+import { SettingsTreeAction } from "@digitalis/suite";
+import { BuiltinPanelExtensionContext } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import { useLegendCount } from "@digitalis/suite-base/components/SettingsTreeEditor/inputs/useLegendCount";
+import { replaceDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
+import { usePathPanel } from "@digitalis/suite-base/panels/shared/usePathPanel";
+import { createMuiTheme, fontSansSerif } from "@digitalis/theme";
 
 import { useStyles } from "./PieChart.style";
 import { DEFAULT_CONFIG } from "./constants";

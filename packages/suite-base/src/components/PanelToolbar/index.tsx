@@ -21,14 +21,14 @@ import { Typography } from "@mui/material";
 import React, { useContext, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import { CompareCopyContext } from "@lichtblick/suite-base/components/Compare/ComparedPanel";
-import PanelContext from "@lichtblick/suite-base/components/PanelContext";
-import { useStyles } from "@lichtblick/suite-base/components/PanelToolbar/PanelToolbar.style";
-import ToolbarIconButton from "@lichtblick/suite-base/components/PanelToolbar/ToolbarIconButton";
-import { PanelToolbarProps } from "@lichtblick/suite-base/components/PanelToolbar/types";
-import { PanelWindowContext } from "@lichtblick/suite-base/components/PanelWindow";
-import { useDefaultPanelTitle } from "@lichtblick/suite-base/providers/PanelStateContextProvider";
-import { PANEL_TITLE_CONFIG_KEY } from "@lichtblick/suite-base/util/layout";
+import { CompareCopyContext } from "@digitalis/suite-base/components/Compare/ComparedPanel";
+import PanelContext from "@digitalis/suite-base/components/PanelContext";
+import { useStyles } from "@digitalis/suite-base/components/PanelToolbar/PanelToolbar.style";
+import ToolbarIconButton from "@digitalis/suite-base/components/PanelToolbar/ToolbarIconButton";
+import { PanelToolbarProps } from "@digitalis/suite-base/components/PanelToolbar/types";
+import { PanelWindowContext } from "@digitalis/suite-base/components/PanelWindow";
+import { useDefaultPanelTitle } from "@digitalis/suite-base/providers/PanelStateContextProvider";
+import { PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
 
 import { PanelToolbarControls } from "./PanelToolbarControls";
 

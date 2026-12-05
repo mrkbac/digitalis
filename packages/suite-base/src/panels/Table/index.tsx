@@ -17,18 +17,18 @@
 import React, { useEffect } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import { parseMessagePath, MessagePath } from "@lichtblick/message-path";
-import { useMessageHistory } from "@lichtblick/suite-base/PanelAPI";
-import EmptyState from "@lichtblick/suite-base/components/EmptyState";
-import MessagePathInput from "@lichtblick/suite-base/components/MessagePathSyntax/MessagePathInput";
-import { useCachedGetMessagePathDataItems } from "@lichtblick/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
-import Panel from "@lichtblick/suite-base/components/Panel";
-import { usePanelContext } from "@lichtblick/suite-base/components/PanelContext";
-import PanelToolbar from "@lichtblick/suite-base/components/PanelToolbar";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import { MessageEvent } from "@lichtblick/suite-base/players/types";
-import { SaveConfig } from "@lichtblick/suite-base/types/panels";
-import { customTypography } from "@lichtblick/theme";
+import { parseMessagePath, MessagePath } from "@digitalis/message-path";
+import { useMessageHistory } from "@digitalis/suite-base/PanelAPI";
+import EmptyState from "@digitalis/suite-base/components/EmptyState";
+import MessagePathInput from "@digitalis/suite-base/components/MessagePathSyntax/MessagePathInput";
+import { useCachedGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
+import Panel from "@digitalis/suite-base/components/Panel";
+import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
+import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
+import Stack from "@digitalis/suite-base/components/Stack";
+import { MessageEvent } from "@digitalis/suite-base/players/types";
+import { SaveConfig } from "@digitalis/suite-base/types/panels";
+import { customTypography } from "@digitalis/theme";
 
 import Table from "./Table";
 

@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MPL-2.0
 import { Time } from "@foxglove/rostime";
 
-import { Header } from "@lichtblick/suite-base/types/Messages";
-import { SaveConfig } from "@lichtblick/suite-base/types/panels";
+import { Header } from "@digitalis/suite-base/types/Messages";
+import { SaveConfig } from "@digitalis/suite-base/types/panels";
 
 export type DiagnosticStatusConfig = {
   selectedHardwareId?: string;

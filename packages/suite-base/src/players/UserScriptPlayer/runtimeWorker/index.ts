@@ -18,8 +18,8 @@ import * as Comlink from "@foxglove/comlink";
 import {
   processMessages,
   registerScript,
-} from "@lichtblick/suite-base/players/UserScriptPlayer/runtimeWorker/registry";
-import { enforceFetchIsBlocked, inSharedWorker } from "@lichtblick/suite-base/util/workers";
+} from "@digitalis/suite-base/players/UserScriptPlayer/runtimeWorker/registry";
+import { enforceFetchIsBlocked, inSharedWorker } from "@digitalis/suite-base/util/workers";
 
 // Errors are queued until the main thread registers its handler with onError()
 let unsentErrors: string[] = [];

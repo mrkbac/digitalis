@@ -15,15 +15,15 @@ import { produce } from "immer";
 import * as _ from "lodash-es";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
-import { formatByteSize } from "@lichtblick/den/format";
-import { MessageEvent, SettingsTreeAction } from "@lichtblick/suite";
-import { useMessageReducer } from "@lichtblick/suite-base/PanelAPI";
-import { PanelVisibleContext } from "@lichtblick/suite-base/components/DockPanelContext";
-import EmptyState from "@lichtblick/suite-base/components/EmptyState";
+import { formatByteSize } from "@digitalis/den/format";
+import { MessageEvent, SettingsTreeAction } from "@digitalis/suite";
+import { useMessageReducer } from "@digitalis/suite-base/PanelAPI";
+import { PanelVisibleContext } from "@digitalis/suite-base/components/DockPanelContext";
+import EmptyState from "@digitalis/suite-base/components/EmptyState";
 import {
   useMessagePipeline,
   useMessagePipelineGetter,
-} from "@lichtblick/suite-base/components/MessagePipeline";
+} from "@digitalis/suite-base/components/MessagePipeline";
 import {
   selectEndTime,
   selectGetBatchIterator,
@@ -32,11 +32,11 @@ import {
   selectPlayerId,
   selectSortedTopics,
   selectStartTime,
-} from "@lichtblick/suite-base/components/MessagePipeline/selectors";
-import Panel from "@lichtblick/suite-base/components/Panel";
-import { usePanelButtonTitle } from "@lichtblick/suite-base/components/PanelButton";
-import { usePanelContext } from "@lichtblick/suite-base/components/PanelContext";
-import PanelToolbar from "@lichtblick/suite-base/components/PanelToolbar";
+} from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import Panel from "@digitalis/suite-base/components/Panel";
+import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
+import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
+import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
 import {
   InspectionState,
   TopicInspection,
@@ -44,18 +44,15 @@ import {
   finishInspection,
   inspectSourceTopics,
   updateInspection,
-} from "@lichtblick/suite-base/panels/DataSourceInfo/inspection";
-import {
-  TopicTreeRow,
-  topicTreeRows,
-} from "@lichtblick/suite-base/panels/DataSourceInfo/topicTree";
-import { isRecordingSource } from "@lichtblick/suite-base/players/constants";
-import { Topic, TopicStats } from "@lichtblick/suite-base/players/types";
-import { usePanelSettingsTreeUpdate } from "@lichtblick/suite-base/providers/PanelStateContextProvider";
-import { SaveConfig } from "@lichtblick/suite-base/types/panels";
-import { LiveTopicRates } from "@lichtblick/suite-base/util/LiveTopicRates";
-import { omitUndefined } from "@lichtblick/suite-base/util/omitUndefined";
-import { toError } from "@lichtblick/suite-base/util/toError";
+} from "@digitalis/suite-base/panels/DataSourceInfo/inspection";
+import { TopicTreeRow, topicTreeRows } from "@digitalis/suite-base/panels/DataSourceInfo/topicTree";
+import { isRecordingSource } from "@digitalis/suite-base/players/constants";
+import { Topic, TopicStats } from "@digitalis/suite-base/players/types";
+import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
+import { SaveConfig } from "@digitalis/suite-base/types/panels";
+import { LiveTopicRates } from "@digitalis/suite-base/util/LiveTopicRates";
+import { omitUndefined } from "@digitalis/suite-base/util/omitUndefined";
+import { toError } from "@digitalis/suite-base/util/toError";
 
 import { TOPIC_HEALTH_BUTTONS } from "./buttons";
 import {

@@ -6,17 +6,17 @@
 import { renderHook } from "@testing-library/react";
 import type { Mock } from "vitest";
 
-import * as PanelAPI from "@lichtblick/suite-base/PanelAPI";
-import * as MessagePathSyntax from "@lichtblick/suite-base/components/MessagePathSyntax/messagePathsForDatatype";
-import * as StructureAllItems from "@lichtblick/suite-base/components/MessagePathSyntax/structureAllItemsByPath";
-import { useStructureItemsByPathStore } from "@lichtblick/suite-base/components/MessagePathSyntax/useStructureItemsByPathStore";
+import * as PanelAPI from "@digitalis/suite-base/PanelAPI";
+import * as MessagePathSyntax from "@digitalis/suite-base/components/MessagePathSyntax/messagePathsForDatatype";
+import * as StructureAllItems from "@digitalis/suite-base/components/MessagePathSyntax/structureAllItemsByPath";
+import { useStructureItemsByPathStore } from "@digitalis/suite-base/components/MessagePathSyntax/useStructureItemsByPathStore";
 
 import { useStructureItemsStoreManager } from "./useStructureItemsStoreManager";
 
-vi.mock("@lichtblick/suite-base/PanelAPI");
-vi.mock("@lichtblick/suite-base/components/MessagePathSyntax/messagePathsForDatatype");
-vi.mock("@lichtblick/suite-base/components/MessagePathSyntax/structureAllItemsByPath");
-vi.mock("@lichtblick/suite-base/components/MessagePathSyntax/useStructureItemsByPathStore");
+vi.mock("@digitalis/suite-base/PanelAPI");
+vi.mock("@digitalis/suite-base/components/MessagePathSyntax/messagePathsForDatatype");
+vi.mock("@digitalis/suite-base/components/MessagePathSyntax/structureAllItemsByPath");
+vi.mock("@digitalis/suite-base/components/MessagePathSyntax/useStructureItemsByPathStore");
 
 describe("useStructureItemsStoreManager", () => {
   const mockSetAllStructureItemsByPath = vi.fn();

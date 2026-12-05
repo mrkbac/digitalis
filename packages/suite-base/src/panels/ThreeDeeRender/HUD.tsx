@@ -10,10 +10,10 @@ import * as React from "react";
 import { keyframes } from "tss-react";
 import { makeStyles } from "tss-react/mui";
 
-import EmptyState from "@lichtblick/suite-base/components/EmptyState";
-import { ATTRIBUTION_AUTO_HIDE_MS } from "@lichtblick/suite-base/panels/Map/layers";
-import type { Renderer } from "@lichtblick/suite-base/panels/ThreeDeeRender/Renderer";
-import { parseColor } from "@lichtblick/suite-base/util/parseColor";
+import EmptyState from "@digitalis/suite-base/components/EmptyState";
+import { ATTRIBUTION_AUTO_HIDE_MS } from "@digitalis/suite-base/panels/Map/layers";
+import type { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
+import { parseColor } from "@digitalis/suite-base/util/parseColor";
 
 import { HUDItem } from "./HUDItemManager";
 import { useRendererProperty } from "./RendererContext";

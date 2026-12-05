@@ -7,15 +7,15 @@ import { renderHook, act } from "@testing-library/react";
 import { MouseEvent } from "react";
 import type { Mock } from "vitest";
 
-import { useLayoutBrowserReducer } from "@lichtblick/suite-base/components/LayoutBrowser/reducer";
-import { LayoutSelectionState } from "@lichtblick/suite-base/components/LayoutBrowser/types";
+import { useLayoutBrowserReducer } from "@digitalis/suite-base/components/LayoutBrowser/reducer";
+import { LayoutSelectionState } from "@digitalis/suite-base/components/LayoutBrowser/types";
 import {
   useCurrentLayoutActions,
   useCurrentLayoutSelector,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { useLayoutManager } from "@lichtblick/suite-base/context/LayoutManagerContext";
-import { Layout } from "@lichtblick/suite-base/services/ILayoutStorage";
-import LayoutBuilder from "@lichtblick/suite-base/testing/builders/LayoutBuilder";
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
+import { Layout } from "@digitalis/suite-base/services/ILayoutStorage";
+import LayoutBuilder from "@digitalis/suite-base/testing/builders/LayoutBuilder";
 
 import { useLayoutNavigation } from "./useLayoutNavigation";
 
@@ -24,21 +24,21 @@ type SetupOptions = {
   layoutProps?: Partial<Layout>;
 };
 
-vi.mock("@lichtblick/suite-base/hooks/useCallbackWithToast", () => ({
+vi.mock("@digitalis/suite-base/hooks/useCallbackWithToast", () => ({
   __esModule: true,
   default: (fn: unknown) => fn,
 }));
 
-vi.mock("@lichtblick/suite-base/context/LayoutManagerContext", () => ({
+vi.mock("@digitalis/suite-base/context/LayoutManagerContext", () => ({
   useLayoutManager: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/context/CurrentLayoutContext", () => ({
+vi.mock("@digitalis/suite-base/context/CurrentLayoutContext", () => ({
   useCurrentLayoutActions: vi.fn(),
   useCurrentLayoutSelector: vi.fn(),
 }));
 
-vi.mock("@lichtblick/suite-base/components/LayoutBrowser/reducer", () => ({
+vi.mock("@digitalis/suite-base/components/LayoutBrowser/reducer", () => ({
   useLayoutBrowserReducer: vi.fn(),
 }));
 

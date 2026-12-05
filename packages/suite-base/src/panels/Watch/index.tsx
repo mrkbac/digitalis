@@ -15,27 +15,27 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useDeepMemo } from "@lichtblick/hooks";
-import { SettingsTreeAction } from "@lichtblick/suite";
-import { useDataSourceInfo, useMessageReducer } from "@lichtblick/suite-base/PanelAPI";
-import { PanelVisibleContext } from "@lichtblick/suite-base/components/DockPanelContext";
-import MessagePathInput from "@lichtblick/suite-base/components/MessagePathSyntax/MessagePathInput";
-import { messagePathStructures } from "@lichtblick/suite-base/components/MessagePathSyntax/messagePathsForDatatype";
+import { useDeepMemo } from "@digitalis/hooks";
+import { SettingsTreeAction } from "@digitalis/suite";
+import { useDataSourceInfo, useMessageReducer } from "@digitalis/suite-base/PanelAPI";
+import { PanelVisibleContext } from "@digitalis/suite-base/components/DockPanelContext";
+import MessagePathInput from "@digitalis/suite-base/components/MessagePathSyntax/MessagePathInput";
+import { messagePathStructures } from "@digitalis/suite-base/components/MessagePathSyntax/messagePathsForDatatype";
 import {
   MessagePipelineContext,
   useMessagePipelineGetter,
-} from "@lichtblick/suite-base/components/MessagePipeline";
-import Panel from "@lichtblick/suite-base/components/Panel";
-import { usePanelButtonTitle } from "@lichtblick/suite-base/components/PanelButton";
-import { usePanelContext } from "@lichtblick/suite-base/components/PanelContext";
-import PanelToolbar from "@lichtblick/suite-base/components/PanelToolbar";
-import useGlobalVariables from "@lichtblick/suite-base/hooks/useGlobalVariables";
-import { openSiblingPlotPanel } from "@lichtblick/suite-base/panels/Plot/utils/openSiblingPlotPanel";
-import { MessageEvent } from "@lichtblick/suite-base/players/types";
-import { usePanelSettingsTreeUpdate } from "@lichtblick/suite-base/providers/PanelStateContextProvider";
-import { SaveConfig } from "@lichtblick/suite-base/types/panels";
-import clipboard from "@lichtblick/suite-base/util/clipboard";
-import { enumValuesByDatatypeAndField } from "@lichtblick/suite-base/util/enums";
+} from "@digitalis/suite-base/components/MessagePipeline";
+import Panel from "@digitalis/suite-base/components/Panel";
+import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
+import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
+import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
+import useGlobalVariables from "@digitalis/suite-base/hooks/useGlobalVariables";
+import { openSiblingPlotPanel } from "@digitalis/suite-base/panels/Plot/utils/openSiblingPlotPanel";
+import { MessageEvent } from "@digitalis/suite-base/players/types";
+import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
+import { SaveConfig } from "@digitalis/suite-base/types/panels";
+import clipboard from "@digitalis/suite-base/util/clipboard";
+import { enumValuesByDatatypeAndField } from "@digitalis/suite-base/util/enums";
 
 import { useStyles } from "./Watch.style";
 import { Painters, RowAction, WatchRowView, isCompositionEnter } from "./WatchRowView";

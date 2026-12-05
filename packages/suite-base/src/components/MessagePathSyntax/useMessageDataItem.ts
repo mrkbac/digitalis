@@ -16,9 +16,9 @@
 
 import { useCallback, useMemo } from "react";
 
-import { useMessageReducer } from "@lichtblick/suite-base/PanelAPI";
-import { subscribePayloadFromMessagePath } from "@lichtblick/suite-base/players/subscribePayloadFromMessagePath";
-import { MessageEvent, SubscribePayload } from "@lichtblick/suite-base/players/types";
+import { useMessageReducer } from "@digitalis/suite-base/PanelAPI";
+import { subscribePayloadFromMessagePath } from "@digitalis/suite-base/players/subscribePayloadFromMessagePath";
+import { MessageEvent, SubscribePayload } from "@digitalis/suite-base/players/types";
 
 import type { Options, ReducedValue } from "./types";
 import {

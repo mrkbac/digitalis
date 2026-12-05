@@ -17,17 +17,17 @@
 import { toSec } from "@foxglove/rostime";
 import { useCallback } from "react";
 
-import { useMessageReducer } from "@lichtblick/suite-base/PanelAPI";
-import { DiagnosticStatusArrayMsg } from "@lichtblick/suite-base/panels/DiagnosticStatus/types";
-import { MAX_LIVE_HISTORY_CHANGES } from "@lichtblick/suite-base/panels/DiagnosticSummary/constants";
-import { DiagnosticsById } from "@lichtblick/suite-base/panels/DiagnosticSummary/types";
+import { useMessageReducer } from "@digitalis/suite-base/PanelAPI";
+import { DiagnosticStatusArrayMsg } from "@digitalis/suite-base/panels/DiagnosticStatus/types";
+import { MAX_LIVE_HISTORY_CHANGES } from "@digitalis/suite-base/panels/DiagnosticSummary/constants";
+import { DiagnosticsById } from "@digitalis/suite-base/panels/DiagnosticSummary/types";
 import {
   appendBounded,
   changesFor,
   HistoryById,
-} from "@lichtblick/suite-base/panels/DiagnosticSummary/utils/history";
-import { MessageEvent } from "@lichtblick/suite-base/players/types";
-import { stampToTime } from "@lichtblick/suite-base/util/time";
+} from "@digitalis/suite-base/panels/DiagnosticSummary/utils/history";
+import { MessageEvent } from "@digitalis/suite-base/players/types";
+import { stampToTime } from "@digitalis/suite-base/util/time";
 
 import { computeDiagnosticInfo } from "../utils/util";
 

@@ -9,10 +9,10 @@ import * as _ from "lodash-es";
 import * as THREE from "three";
 import { DeepPartial, Writable } from "ts-essentials";
 
-import { SettingsTreeAction } from "@lichtblick/suite";
-import { PanelContextMenuItem } from "@lichtblick/suite-base/components/PanelContextMenu";
-import { DraggedMessagePath } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
-import type { MessageEvent } from "@lichtblick/suite-base/players/types";
+import { SettingsTreeAction } from "@digitalis/suite";
+import { PanelContextMenuItem } from "@digitalis/suite-base/components/PanelContextMenu";
+import { DraggedMessagePath } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import type { MessageEvent } from "@digitalis/suite-base/players/types";
 
 import type { AnyRendererSubscription, RendererConfig } from "./IRenderer";
 import { Path } from "./LayerErrors";

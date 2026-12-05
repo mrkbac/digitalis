@@ -7,20 +7,20 @@
 
 import { toRFC3339String } from "@foxglove/rostime";
 
-import { filterMap } from "@lichtblick/den/collection";
-import Log from "@lichtblick/log";
-import { MessageEvent } from "@lichtblick/suite";
-import { BlockLoader } from "@lichtblick/suite-base/players/IterablePlayer/BlockLoader";
-import { IDeserializedIterableSource } from "@lichtblick/suite-base/players/IterablePlayer/IIterableSource";
-import PlayerAlertManager from "@lichtblick/suite-base/players/PlayerAlertManager";
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
+import { filterMap } from "@digitalis/den/collection";
+import Log from "@digitalis/log";
+import { MessageEvent } from "@digitalis/suite";
+import { BlockLoader } from "@digitalis/suite-base/players/IterablePlayer/BlockLoader";
+import { IDeserializedIterableSource } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
+import PlayerAlertManager from "@digitalis/suite-base/players/PlayerAlertManager";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import {
   Player,
   PlayerPresence,
   Progress,
   SubscribePayload,
-} from "@lichtblick/suite-base/players/types";
-import delay from "@lichtblick/suite-base/util/delay";
+} from "@digitalis/suite-base/players/types";
+import delay from "@digitalis/suite-base/util/delay";
 
 import { BenchmarkStats } from "../BenchmarkStats";
 import { BenchmarkPlayerBase } from "./BenchmarkPlayerBase";

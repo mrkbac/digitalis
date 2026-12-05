@@ -5,8 +5,8 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
-import { replacePanel as replacePanelInLayout } from "@lichtblick/suite-base/util/layoutTree";
+import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
+import { replacePanel as replacePanelInLayout } from "@digitalis/suite-base/util/layoutTree";
 
 export function replacePanel(
   panelsState: LayoutData,

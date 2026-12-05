@@ -7,7 +7,7 @@
 
 import { createContext, useMemo } from "react";
 
-import { DraggedMessagePath } from "@lichtblick/suite-base/components/PanelExtensionAdapter";
+import { DraggedMessagePath } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 
 type MessagePathSelectionContext = {
   getSelectedItems: () => DraggedMessagePath[];

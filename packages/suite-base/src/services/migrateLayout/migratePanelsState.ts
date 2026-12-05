@@ -7,8 +7,8 @@
 
 import { MarkOptional } from "ts-essentials";
 
-import { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
-import { normalizeTabs } from "@lichtblick/suite-base/util/tabLayout";
+import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
+import { normalizeTabs } from "@digitalis/suite-base/util/tabLayout";
 
 import { migrateLegacyToNew3DPanels } from "./migrateLegacyToNew3DPanels";
 import { migrateLegacyToNewImagePanels } from "./migrateLegacyToNewImagePanels";

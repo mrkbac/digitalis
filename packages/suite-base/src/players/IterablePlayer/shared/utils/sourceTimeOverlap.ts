@@ -3,7 +3,7 @@
 
 import { Time, compare } from "@foxglove/rostime";
 
-import { IIterableSource } from "@lichtblick/suite-base/players/IterablePlayer/IIterableSource";
+import { IIterableSource } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
 
 /**
  * Returns true if the source's time range [getStart(), getEnd()] overlaps with

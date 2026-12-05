@@ -7,14 +7,14 @@ import {
   MessagePathStructureItemMessage,
   parseMessagePath,
   quoteFieldNameIfNeeded,
-} from "@lichtblick/message-path";
-import { traverseStructure } from "@lichtblick/suite-base/components/MessagePathSyntax/messagePathsForDatatype";
-import { resolveEnumNamesInPath } from "@lichtblick/suite-base/components/MessagePathSyntax/resolveEnumNames";
-import { fillInGlobalVariablesInPath } from "@lichtblick/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
-import { GlobalVariables } from "@lichtblick/suite-base/hooks/useGlobalVariables";
-import { pathToSubscribePayload } from "@lichtblick/suite-base/panels/Plot/utils/subscription";
-import { SubscribePayload } from "@lichtblick/suite-base/players/types";
-import { enumValuesByDatatypeAndField } from "@lichtblick/suite-base/util/enums";
+} from "@digitalis/message-path";
+import { traverseStructure } from "@digitalis/suite-base/components/MessagePathSyntax/messagePathsForDatatype";
+import { resolveEnumNamesInPath } from "@digitalis/suite-base/components/MessagePathSyntax/resolveEnumNames";
+import { fillInGlobalVariablesInPath } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
+import { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
+import { pathToSubscribePayload } from "@digitalis/suite-base/panels/Plot/utils/subscription";
+import { SubscribePayload } from "@digitalis/suite-base/players/types";
+import { enumValuesByDatatypeAndField } from "@digitalis/suite-base/util/enums";
 
 import { CompiledRow } from "./WatchStore";
 import { WatchRow } from "./config";

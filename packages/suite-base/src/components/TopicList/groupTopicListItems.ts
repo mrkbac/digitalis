@@ -3,7 +3,7 @@
 import {
   buildTopicNameTree,
   TopicNameTreeEntry,
-} from "@lichtblick/suite-base/components/SettingsTreeEditor/topicNameTree";
+} from "@digitalis/suite-base/components/SettingsTreeEditor/topicNameTree";
 
 import { TopicListItem } from "./useTopicListSearch";
 

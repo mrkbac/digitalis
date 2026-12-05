@@ -8,8 +8,8 @@
 import { action } from "storybook/actions";
 import { StoryContext, StoryObj } from "storybook-react-rsbuild";
 
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
-import PanelSetup from "@lichtblick/suite-base/stories/PanelSetup";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 
 import TeleopPanel from "./index";
 

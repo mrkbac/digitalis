@@ -3,9 +3,9 @@
 
 import * as THREE from "three";
 
-import { HUDItemManager } from "@lichtblick/suite-base/panels/ThreeDeeRender/HUDItemManager";
-import type { ImageModeConfig } from "@lichtblick/suite-base/panels/ThreeDeeRender/IRenderer";
-import type { Renderer } from "@lichtblick/suite-base/panels/ThreeDeeRender/Renderer";
+import { HUDItemManager } from "@digitalis/suite-base/panels/ThreeDeeRender/HUDItemManager";
+import type { ImageModeConfig } from "@digitalis/suite-base/panels/ThreeDeeRender/IRenderer";
+import type { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
 
 import { ImageMode } from "./ImageMode";
 import type {

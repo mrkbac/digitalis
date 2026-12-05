@@ -6,7 +6,7 @@
 import { Button, Dialog, Menu, darken } from "@mui/material";
 import { render, waitFor } from "@testing-library/react";
 
-import * as palette from "@lichtblick/theme/src/palette";
+import * as palette from "@digitalis/theme/src/palette";
 
 import ThemeProvider, { ThemeDocumentContext } from "./ThemeProvider";
 

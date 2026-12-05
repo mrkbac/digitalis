@@ -2,21 +2,21 @@
 
 import { useContext, useMemo } from "react";
 
-import { useLatest } from "@lichtblick/hooks";
+import { useLatest } from "@digitalis/hooks";
 import {
   useMessagePipelineGetter,
   useMessagePipelineSubscribe,
-} from "@lichtblick/suite-base/components/MessagePipeline";
-import { useSettingsHighlight } from "@lichtblick/suite-base/components/SettingsTreeEditor/settingsHighlight";
+} from "@digitalis/suite-base/components/MessagePipeline";
+import { useSettingsHighlight } from "@digitalis/suite-base/components/SettingsTreeEditor/settingsHighlight";
 import {
   useCurrentLayoutActions,
   useSelectedPanels,
-} from "@lichtblick/suite-base/context/CurrentLayoutContext";
-import { useLayoutManager } from "@lichtblick/suite-base/context/LayoutManagerContext";
-import { usePanelCatalog } from "@lichtblick/suite-base/context/PanelCatalogContext";
-import { PanelStateContext } from "@lichtblick/suite-base/context/PanelStateContext";
-import { useUserScriptState } from "@lichtblick/suite-base/context/UserScriptStateContext";
-import { useWorkspaceActions } from "@lichtblick/suite-base/context/Workspace/useWorkspaceActions";
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
+import { usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
+import { PanelStateContext } from "@digitalis/suite-base/context/PanelStateContext";
+import { useUserScriptState } from "@digitalis/suite-base/context/UserScriptStateContext";
+import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 
 import { createHealthTool } from "./healthTool";
 import { createLayoutTools } from "./layoutTools";

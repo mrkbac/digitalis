@@ -19,8 +19,8 @@ import SettingsIcon from "@mui/icons-material/Settings";
 import { IconButton, Typography } from "@mui/material";
 import React from "react";
 
-import type { LayoutActions } from "@lichtblick/suite";
-import Stack from "@lichtblick/suite-base/components/Stack";
+import type { LayoutActions } from "@digitalis/suite";
+import Stack from "@digitalis/suite-base/components/Stack";
 
 type Props = {
   topic: string;

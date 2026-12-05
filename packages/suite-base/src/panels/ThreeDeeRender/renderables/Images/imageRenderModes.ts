@@ -6,7 +6,7 @@
 
 import type { RawImage } from "@foxglove/schemas";
 
-import type { ICameraModel } from "@lichtblick/suite";
+import type { ICameraModel } from "@digitalis/suite";
 
 import { DepthColorSettings, MIN_PROJECTION_DISTANCE } from "./imageRenderModeSettings";
 import type { Image as RosImage } from "../../ros";

@@ -5,8 +5,8 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { mergeSubscriptions } from "@lichtblick/suite-base/components/MessagePipeline/subscriptions";
-import { InternalSubscribePayload } from "@lichtblick/suite-base/players/types";
+import { mergeSubscriptions } from "@digitalis/suite-base/components/MessagePipeline/subscriptions";
+import { InternalSubscribePayload } from "@digitalis/suite-base/players/types";
 
 describe("mergeSubscriptions", () => {
   it("combines full and partial subscriptions", () => {

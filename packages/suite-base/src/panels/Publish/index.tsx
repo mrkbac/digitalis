@@ -21,32 +21,32 @@ import { Button, Tooltip, Typography } from "@mui/material";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDebounce } from "use-debounce";
 
-import { Immutable } from "@lichtblick/suite";
-import { useDataSourceInfo } from "@lichtblick/suite-base/PanelAPI";
-import { MessageEditor } from "@lichtblick/suite-base/components/MessageEditor/MessageEditor";
-import { parseMessageJson } from "@lichtblick/suite-base/components/MessageEditor/messageJson";
+import { Immutable } from "@digitalis/suite";
+import { useDataSourceInfo } from "@digitalis/suite-base/PanelAPI";
+import { MessageEditor } from "@digitalis/suite-base/components/MessageEditor/MessageEditor";
+import { parseMessageJson } from "@digitalis/suite-base/components/MessageEditor/messageJson";
 import {
   MessagePipelineContext,
   useMessagePipeline,
-} from "@lichtblick/suite-base/components/MessagePipeline";
-import { selectPlayerPresence } from "@lichtblick/suite-base/components/MessagePipeline/selectors";
-import Panel from "@lichtblick/suite-base/components/Panel";
-import { usePanelButtonTitle } from "@lichtblick/suite-base/components/PanelButton";
-import PanelToolbar from "@lichtblick/suite-base/components/PanelToolbar";
-import Stack from "@lichtblick/suite-base/components/Stack";
-import useCallbackWithToast from "@lichtblick/suite-base/hooks/useCallbackWithToast";
-import { useConfirm } from "@lichtblick/suite-base/hooks/useConfirm";
-import usePublisher from "@lichtblick/suite-base/hooks/usePublisher";
+} from "@digitalis/suite-base/components/MessagePipeline";
+import { selectPlayerPresence } from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import Panel from "@digitalis/suite-base/components/Panel";
+import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
+import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
+import Stack from "@digitalis/suite-base/components/Stack";
+import useCallbackWithToast from "@digitalis/suite-base/hooks/useCallbackWithToast";
+import { useConfirm } from "@digitalis/suite-base/hooks/useConfirm";
+import usePublisher from "@digitalis/suite-base/hooks/usePublisher";
 import {
   formatTime,
   useActionButtonStyles,
-} from "@lichtblick/suite-base/panels/shared/actionButton";
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
-import { PlayerPresence } from "@lichtblick/suite-base/players/types";
-import { useDefaultPanelTitle } from "@lichtblick/suite-base/providers/PanelStateContextProvider";
-import { SaveConfig } from "@lichtblick/suite-base/types/panels";
-import { findShortcut, shortcutLabel } from "@lichtblick/suite-base/util/keyboardShortcuts";
-import { ros2CommonDatatypes } from "@lichtblick/suite-base/util/ros2CommonDatatypes";
+} from "@digitalis/suite-base/panels/shared/actionButton";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import { PlayerPresence } from "@digitalis/suite-base/players/types";
+import { useDefaultPanelTitle } from "@digitalis/suite-base/providers/PanelStateContextProvider";
+import { SaveConfig } from "@digitalis/suite-base/types/panels";
+import { findShortcut, shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
+import { ros2CommonDatatypes } from "@digitalis/suite-base/util/ros2CommonDatatypes";
 
 import { PUBLISH_BUTTONS } from "./buttons";
 import { usePublishPanelSettings } from "./settings";

@@ -2,9 +2,9 @@
 
 import type { Mock } from "vitest";
 
-import { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline";
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
-import { MessageEvent } from "@lichtblick/suite-base/players/types";
+import { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import { MessageEvent } from "@digitalis/suite-base/players/types";
 
 import { compact, createAgentTools } from "./tools";
 

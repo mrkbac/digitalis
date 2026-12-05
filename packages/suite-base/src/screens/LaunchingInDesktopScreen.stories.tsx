@@ -8,7 +8,7 @@
 import { ReactElement } from "react";
 import { StoryObj } from "storybook-react-rsbuild";
 
-import { LaunchingInDesktopScreen } from "@lichtblick/suite-base/screens/LaunchingInDesktopScreen";
+import { LaunchingInDesktopScreen } from "@digitalis/suite-base/screens/LaunchingInDesktopScreen";
 
 export default {
   title: "LaunchingInDesktopScreen",

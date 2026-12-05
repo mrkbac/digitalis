@@ -7,9 +7,9 @@
 
 import { Typography } from "@mui/material";
 
-import { useStylesDiffStats } from "@lichtblick/suite-base/panels/RawMessagesCommon/index.style";
-import { diffLabels, DiffObject } from "@lichtblick/suite-base/panels/RawMessagesCommon/types";
-import { getChangeCounts } from "@lichtblick/suite-base/panels/RawMessagesCommon/utils";
+import { useStylesDiffStats } from "@digitalis/suite-base/panels/RawMessagesCommon/index.style";
+import { diffLabels, DiffObject } from "@digitalis/suite-base/panels/RawMessagesCommon/types";
+import { getChangeCounts } from "@digitalis/suite-base/panels/RawMessagesCommon/utils";
 
 export default function DiffStats({ data }: { data: DiffObject }): React.JSX.Element {
   const { classes } = useStylesDiffStats();

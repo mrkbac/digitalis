@@ -7,7 +7,7 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 
-import { Fixture } from "@lichtblick/suite-base/stories/PanelSetup";
+import { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
 
 // useDelayedFixture works around a contract in useMessageReducer which does not re-process an existing
 // frame when topics change.

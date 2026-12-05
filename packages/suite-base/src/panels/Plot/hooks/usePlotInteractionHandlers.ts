@@ -5,38 +5,38 @@ import { add as addTimes, fromSec, isTime, subtract, toSec } from "@foxglove/ros
 import { useCallback, useRef, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { debouncePromise } from "@lichtblick/den/async";
-import { useMountedState } from "@lichtblick/hooks";
-import { Immutable } from "@lichtblick/suite";
-import { useMessagePipelineGetter } from "@lichtblick/suite-base/components/MessagePipeline";
-import { PanelContextMenuItem } from "@lichtblick/suite-base/components/PanelContextMenu";
-import { TimeBasedChartTooltipData } from "@lichtblick/suite-base/components/TimeBasedChart/TimeBasedChartTooltipContent";
+import { debouncePromise } from "@digitalis/den/async";
+import { useMountedState } from "@digitalis/hooks";
+import { Immutable } from "@digitalis/suite";
+import { useMessagePipelineGetter } from "@digitalis/suite-base/components/MessagePipeline";
+import { PanelContextMenuItem } from "@digitalis/suite-base/components/PanelContextMenu";
+import { TimeBasedChartTooltipData } from "@digitalis/suite-base/components/TimeBasedChart/TimeBasedChartTooltipContent";
 import {
   TimelineInteractionStateStore,
   useClearHoverValue,
   useSetHoverValue,
   useTimelineInteractionState,
-} from "@lichtblick/suite-base/context/TimelineInteractionStateContext";
-import { PLOT_SHORTCUTS } from "@lichtblick/suite-base/panels/Plot/shortcuts";
+} from "@digitalis/suite-base/context/TimelineInteractionStateContext";
+import { PLOT_SHORTCUTS } from "@digitalis/suite-base/panels/Plot/shortcuts";
 import {
   ElementAtPixelArgs,
   UseHoverHandlersHook as UsePlotInteractionHandlers,
   UsePlotInteractionHandlersProps,
   ZoomMode,
-} from "@lichtblick/suite-base/panels/Plot/types";
+} from "@digitalis/suite-base/panels/Plot/types";
 import {
   getPlotMode,
   PlotPath,
   PlotXAxisVal,
   plotPathDisplayName,
-} from "@lichtblick/suite-base/panels/Plot/utils/config";
-import { downloadCSV, getCSVColName } from "@lichtblick/suite-base/panels/Plot/utils/csv";
-import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
-import { PlayerState } from "@lichtblick/suite-base/players/types";
-import clipboard from "@lichtblick/suite-base/util/clipboard";
-import { downloadFiles } from "@lichtblick/suite-base/util/download";
-import { PANEL_TITLE_CONFIG_KEY } from "@lichtblick/suite-base/util/layout";
-import { getLineColor } from "@lichtblick/suite-base/util/plotColors";
+} from "@digitalis/suite-base/panels/Plot/utils/config";
+import { downloadCSV, getCSVColName } from "@digitalis/suite-base/panels/Plot/utils/csv";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import { PlayerState } from "@digitalis/suite-base/players/types";
+import clipboard from "@digitalis/suite-base/util/clipboard";
+import { downloadFiles } from "@digitalis/suite-base/util/download";
+import { PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
+import { getLineColor } from "@digitalis/suite-base/util/plotColors";
 
 const selectSetGlobalBounds = (store: TimelineInteractionStateStore) => store.setGlobalBounds;
 
