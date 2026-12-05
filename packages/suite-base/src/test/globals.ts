@@ -3,7 +3,7 @@
 // Globals the webpack build injects with DefinePlugin
 Object.assign(globalThis, {
   LICHTBLICK_SUITE_VERSION: "TEST",
-  LICHTBLICK_PRODUCT_NAME: "Lichtblick",
+  LICHTBLICK_PRODUCT_NAME: "TestApp",
   LICHTBLICK_REPOSITORY_URL: "https://github.com/mrkbac/digitalis",
   API_URL: "/",
 });

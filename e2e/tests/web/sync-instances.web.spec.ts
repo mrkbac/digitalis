@@ -15,7 +15,7 @@ function parseTimestamp(timestamp: string): number {
 }
 
 /**
- * GIVEN two Lichtblick web instances are running in different tabs
+ * GIVEN two Digitalis web instances are running in different tabs
  * WHEN the same file is loaded in both instances
  * AND sync is turned on and play is clicked
  * THEN both instances should have the same timestamp
@@ -31,7 +31,7 @@ test("Should sync playback between multiple web instances", { tag: "@regression"
   const page2 = await context.newPage();
 
   try {
-    // Navigate both pages to the Lichtblick web app
+    // Navigate both pages to the Digitalis web app
     await page1.goto("/");
     await page2.goto("localhost:8080");
 

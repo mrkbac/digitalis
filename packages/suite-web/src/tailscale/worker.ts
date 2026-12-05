@@ -2,6 +2,8 @@
 
 import "@ai-ecoverse/wasm-tailscale/wasm_exec.js";
 
+import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
+
 import type { IPN } from "./ipnTypes";
 import { openProfile, forgetProfile } from "./profile";
 import { attachStream } from "./stream";
@@ -101,7 +103,7 @@ async function start() {
   });
   const ipn = newIPN({
     ephemeral: false,
-    hostname: "lichtblick-web",
+    hostname: `${APP_CONFIG.productName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-web`,
     logUpload: false,
     stateStorage: profile.storage,
   });
