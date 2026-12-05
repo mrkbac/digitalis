@@ -417,6 +417,12 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
           ? typeArg(input)
           : getDefaultPanelType(getOpenInPanels(panels, await loadOpenInSchemas(panels), paths));
       const openIn = panelCatalog.getPanelByType(type)?.openIn;
+      const whole = paths.find((p) => p.isTopic);
+      if (openIn?.kind === "field" && whole) {
+        throw new Error(
+          `A ${typeTitle(type)} panel shows a field, not a whole message: name one, e.g. ${whole.path}.value (get_schema lists the fields).`,
+        );
+      }
       const shown = openIn?.multiple === true ? paths : paths.slice(0, 1);
       const id = getPanelIdForType(type);
       if (openIn?.config) {
@@ -615,7 +621,11 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
       properties: {
         name: { type: "string", description: "Short name shown in the script editor" },
         source_code: { type: "string" },
-        script_id: { type: "string", description: "Id of a script to replace (get_layout)" },
+        script_id: {
+          type: "string",
+          description:
+            "Id of a script to replace (get_layout); a script of the same name is replaced too",
+        },
       },
       required: ["name", "source_code"],
       additionalProperties: false,
@@ -629,9 +639,14 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
     run: async (input, signal) => {
       const name = stringArg(input, "name");
       const sourceCode = stringArg(input, "source_code");
-      const id = optionalString(input, "script_id") ?? randomUUID();
       const layout = actions.getCurrentLayoutState().selectedLayout;
       const scripts = layout?.data?.userNodes ?? {};
+      // Writing a script of the same name again is a fix of it, not a second script whose output
+      // topic clashes with the first one's.
+      const id =
+        optionalString(input, "script_id") ??
+        Object.entries(scripts).find(([, script]) => script.name === name)?.[0] ??
+        randomUUID();
       // The user approved this code in the agent's prompt, so it needn't ask again.
       const trusted =
         layout != undefined &&

@@ -40,7 +40,17 @@ function setup(layout: LayoutData = data) {
   } as unknown as CurrentLayoutActions;
   const panelCatalog: PanelCatalog = {
     getPanels: () => [],
-    getPanelByType: (type) => ({ type, title: type, module: vi.fn() }),
+    getPanelByType: (type) => ({
+      type,
+      title: type,
+      module: vi.fn(),
+      openIn:
+        type === "Gauge"
+          ? undefined
+          : type === "Plot" || type === "Indicator"
+            ? { kind: "field" as const, multiple: type === "Plot" }
+            : { kind: "path" as const },
+    }),
   };
   const tools = createLayoutTools({
     actions,
@@ -173,6 +183,14 @@ describe("layout tools", () => {
     });
     await run("update_panel_config", { panel_id: "Plot!a", config: { title: "Speed" } });
     expect(actions.savePanelConfigs).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses paths a panel type can't show, saying what it takes", async () => {
+    const { actions, run } = setup();
+    await expect(run("open_in_panel", { paths: ["/a"], panel_type: "Indicator" })).rejects.toThrow(
+      "shows a field, not a whole message: name one, e.g. /a.value",
+    );
+    expect(actions.addPanel).not.toHaveBeenCalled();
   });
 
   it("names the panels it opens", async () => {
