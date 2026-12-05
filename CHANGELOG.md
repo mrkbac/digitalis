@@ -2,6 +2,24 @@
 
 Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reached the `licht` branch, in Europe/Berlin time.
 
+## 2026-12-05
+
+- Ask the agent to watch incoming messages for a threshold or state change and alert you when it happens. Watches start with the next message and can be canceled. [#703](https://github.com/mrkbac/lichtblick/pull/703)
+- Record up to 30 seconds of panel playback as MP4 or WebM, depending on browser support. Arrange several panels side by side or stacked, including temporary panels created just for the clip. [#682](https://github.com/mrkbac/lichtblick/pull/682) [#700](https://github.com/mrkbac/lichtblick/pull/700) [#704](https://github.com/mrkbac/lichtblick/pull/704)
+- Choose a fixed frame separately from the 3D display frame so accumulated scans stay aligned when localization jumps. [#697](https://github.com/mrkbac/lichtblick/pull/697)
+- Live recording now recovers from a write backlog. When a message would push the backlog past 256 MiB it is skipped (a channel's first message is kept), a warning shows once per gap, and recording resumes when the backlog drops to half the limit. [#706](https://github.com/mrkbac/lichtblick/pull/706)
+- Open an unfinished MCAP from the catalog after a tab closes or reloads. Files with a valid MCAP signature and no usable summary are listed as **No summary**. [#706](https://github.com/mrkbac/lichtblick/pull/706)
+- Search for a topic directly in panel settings, or enter its name before it starts publishing. [#714](https://github.com/mrkbac/lichtblick/pull/714)
+- Switch cameras in the Image panel to pick the calibration from the closest matching namespace. An explicit **None** stays in effect when the previous camera had a matching calibration. [#715](https://github.com/mrkbac/lichtblick/pull/715)
+- Ask the agent to inspect the transform tree for disconnected or stale frames, attach a missing frame, or adjust its offset. [#692](https://github.com/mrkbac/lichtblick/pull/692)
+- Ask how a panel setting works and jump to its control. The agent can read and change settings through the same controls the panel exposes. [#681](https://github.com/mrkbac/lichtblick/pull/681) [#695](https://github.com/mrkbac/lichtblick/pull/695)
+- Ask about file sizes, compression, attachments, and rebuilt MCAP indexes, or check the incoming data rate and retained history on a live connection. [#702](https://github.com/mrkbac/lichtblick/pull/702)
+- Read an answer as it streams and queue follow-up questions while it runs. Edit a question or retry with another model and switch between the saved versions. [#687](https://github.com/mrkbac/lichtblick/pull/687) [#690](https://github.com/mrkbac/lichtblick/pull/690) [#694](https://github.com/mrkbac/lichtblick/pull/694)
+- Attach images to agent questions or dictate them in browsers with speech recognition. [#689](https://github.com/mrkbac/lichtblick/pull/689)
+- Save recurring questions as shortcuts, set instructions for every answer, and find earlier conversations by searching their text or pinning them. [#680](https://github.com/mrkbac/lichtblick/pull/680) [#686](https://github.com/mrkbac/lichtblick/pull/686) [#683](https://github.com/mrkbac/lichtblick/pull/683)
+- See the cost of OpenRouter answers when the server reports it, including token usage across tool calls. [#679](https://github.com/mrkbac/lichtblick/pull/679)
+- Choose **Always allow** separately for agent scripts, screenshots, and clips in this browser. [#712](https://github.com/mrkbac/lichtblick/pull/712)
+
 ## 2026-12-04
 
 - Ask the Agent sidebar about an open recording or live connection using your OpenRouter account. Click a timestamp in an answer to jump to the corresponding message. [#662](https://github.com/mrkbac/lichtblick/pull/662)
@@ -14,6 +32,8 @@ Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reach
 - Copy a full-resolution PNG from the Image panel, or copy or download one from a Camera Grid tile. The export preserves rotation and flips and omits annotations. [#659](https://github.com/mrkbac/lichtblick/pull/659)
 - Create a Tab panel directly from Add panel. It opens with two empty tabs ready to fill. [#657](https://github.com/mrkbac/lichtblick/pull/657)
 - Dropping a recording onto the web app opens it without also triggering a browser download. [#661](https://github.com/mrkbac/lichtblick/pull/661)
+- Use the Agent sidebar with your own OpenAI-compatible server, including local models served by Ollama, LM Studio, vLLM, or llama.cpp. [#677](https://github.com/mrkbac/lichtblick/pull/677)
+- Copy a chat’s questions and answers as Markdown to share in notes or a ticket. [#676](https://github.com/mrkbac/lichtblick/pull/676)
 
 ## 2026-12-01
 
