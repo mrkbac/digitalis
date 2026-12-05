@@ -130,7 +130,11 @@ export function compact(value: unknown, depth = 0): unknown {
 /** Whether `value` holds something compact() cut, which can't be written back as it is. */
 export function isCompacted(value: unknown): boolean {
   if (typeof value === "string") {
-    return value === "…" || /…\(\d+ (more, \d+ total|chars)\)$/.test(value);
+    return (
+      value === "…" ||
+      /…\(\d+ (more, \d+ total|chars)\)$/.test(value) ||
+      /^<\w+Array length \d+>$/.test(value)
+    );
   }
   return value != undefined && typeof value === "object" && Object.values(value).some(isCompacted);
 }

@@ -143,6 +143,22 @@ function isLayoutNode(value: unknown): value is LayoutNode {
   );
 }
 
+/** Rearranging tools take exactly the panels there are: add, move and close have their own. */
+function checkSamePanels(
+  before: readonly (LayoutNode | undefined)[],
+  after: readonly (LayoutNode | undefined)[],
+  what: string,
+): void {
+  const ids = (trees: readonly (LayoutNode | undefined)[]) =>
+    trees.flatMap((tree) => getPanelIds(tree)).sort();
+  const was = ids(before);
+  if (JSON.stringify(was) !== JSON.stringify(ids(after))) {
+    throw new Error(
+      `${what} must hold exactly these panels: ${was.join(", ") || "none"}. Add, move and close panels with their own tools.`,
+    );
+  }
+}
+
 /** How to build tabs, for the tools an agent reaches for when it wants them. */
 const TABS_HELP =
   'Tabs: a Tab panel\'s config is {"activeTabIdx": n, "tabs": [{"title", "layout"?}]}, each layout a tree like arrange_layout\'s. To build tabs, add_panel a Tab panel with just the tab titles, then put panels in with tab_id and tab_index on open_in_panel, add_panel or move_panel. Each panel id is in one place only: move panels, don\'t list them in a second place.';
@@ -243,25 +259,21 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
    * a layout it can't read, and with it the panels, which the next save then deletes.
    */
   const checkTabs = (current: PanelConfig, tabs: unknown): void => {
-    const layouts = Array.isArray(tabs)
-      ? tabs.map((tab: unknown) =>
-          typeof tab === "object" && tab != undefined
-            ? (tab as Record<string, unknown>).layout
-            : false,
-        )
-      : [false];
+    const invalid = `Not changed: a tab's layout is not a valid tree. ${TABS_HELP}`;
+    if (!Array.isArray(tabs)) {
+      throw new Error(invalid);
+    }
+    const layouts = tabs.map((tab: unknown) =>
+      typeof tab === "object" && tab != undefined ? (tab as Record<string, unknown>).layout : false,
+    );
     if (!layouts.every((layout) => layout == undefined || isLayoutNode(layout))) {
-      throw new Error(`Not changed: a tab's layout is not a valid tree. ${TABS_HELP}`);
+      throw new Error(invalid);
     }
-    const ids = (list: readonly (LayoutNode | undefined)[]) =>
-      list.flatMap((layout) => getPanelIds(layout)).sort();
-    const before = ids(getTabs(current).map((tab) => tab.layout));
-    const after = ids(layouts as (LayoutNode | undefined)[]);
-    if (JSON.stringify(before) !== JSON.stringify(after)) {
-      throw new Error(
-        `Not changed: the tabs must hold exactly these panels: ${before.join(", ") || "none"}. Add, move and close panels with their own tools.`,
-      );
-    }
+    checkSamePanels(
+      getTabs(current).map((tab) => tab.layout),
+      layouts as (LayoutNode | undefined)[],
+      "The tabs",
+    );
   };
 
   /**
@@ -589,7 +601,6 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
       if (isContainerPanel(id) && "tabs" in config) {
         checkTabs(current, config.tabs);
       }
-      checkPanelsOnce(id, { ...current, ...config });
       const { errors, adds } = checkConfigChange(current, config, [PANEL_TITLE_CONFIG_KEY]);
       if (errors.length > 0) {
         throw new Error(`Not changed: ${errors.join("; ")}. ${SETTINGS_HINT}`);
@@ -667,13 +678,7 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
       if (!isLayoutNode(layout)) {
         throw new Error("layout is not a valid tree of panels, rows and columns");
       }
-      const before = getPanelIds(layoutData().layout).sort();
-      const after = getPanelIds(layout).sort();
-      if (JSON.stringify(before) !== JSON.stringify(after)) {
-        throw new Error(
-          `The tree must hold exactly these panels: ${before.join(", ")}. Add, move and close panels with their own tools.`,
-        );
-      }
+      checkSamePanels([layoutData().layout], [layout], "The tree");
       actions.changePanelLayout({ layout });
       return "Rearranged.";
     },
