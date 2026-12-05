@@ -102,6 +102,15 @@ export function recall(draft: string, lastQuestion: string | undefined): string 
     : undefined;
 }
 
+/** ↓ right after ↑ (the box still holds the recalled question, caret at its end) empties it again. */
+export function unrecall(
+  draft: string,
+  lastQuestion: string | undefined,
+  caret: number | null,
+): boolean {
+  return caret === draft.length && draft !== "" && draft === lastQuestion;
+}
+
 /** A JPEG data URL of an image file, scaled down to MAX_IMAGE_SIDE. */
 async function readImage(file: File): Promise<string> {
   if (file.size > MAX_IMAGE_BYTES) {
@@ -502,6 +511,12 @@ export function Composer({
                   event.preventDefault();
                   onDraftChange(recalled);
                 }
+              } else if (
+                event.key === "ArrowDown" &&
+                unrecall(draft, lastQuestion, event.currentTarget.selectionStart)
+              ) {
+                event.preventDefault();
+                onDraftChange("");
               }
             }}
           />
