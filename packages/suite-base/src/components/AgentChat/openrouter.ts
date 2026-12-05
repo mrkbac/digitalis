@@ -9,7 +9,7 @@ import {
   endpointUrl,
   fetchEndpoint,
 } from "./endpoints";
-import { AgentTool } from "./tools";
+import { AgentTool, parseJsonText } from "./tools";
 
 export const API = "https://openrouter.ai/api/v1";
 export const CREDITS_URL = "https://openrouter.ai/settings/credits";
@@ -425,10 +425,7 @@ function chatReply(raw: RawReply): ChatMessage & { role: "assistant" } {
         ...call,
         function: {
           name: call.function.name,
-          arguments:
-            typeof call.function.arguments === "string"
-              ? call.function.arguments
-              : (JSON.stringify(call.function.arguments) ?? "{}"),
+          arguments: argText(call.function.arguments),
         },
       })),
     }),
@@ -618,7 +615,7 @@ async function readReply(
         call.function.name += part.function?.name ?? "";
         const args = part.function?.arguments ?? "";
         // Some local servers send the arguments whole, as an object.
-        call.function.arguments += typeof args === "string" ? args : (JSON.stringify(args) ?? "");
+        call.function.arguments += argText(args);
         if (part.extra_content != undefined) {
           call.extra_content = part.extra_content;
         }
@@ -714,21 +711,21 @@ export function toolInput(tool: AgentTool, args: unknown): Record<string, unknow
 
 /** A value sent as text where the schema asks for another type, as that type when it reads as one */
 function fromText(value: string, type: unknown): unknown {
-  const text = value.trim();
-  if ((type === "number" || type === "integer") && text !== "" && Number.isFinite(Number(text))) {
-    return Number(text);
-  }
-  if (type === "boolean" && (text === "true" || text === "false")) {
-    return text === "true";
-  }
-  if ((type === "array" && text.startsWith("[")) || (type === "object" && text.startsWith("{"))) {
-    try {
-      return JSON.parse(text) as unknown;
-    } catch {
-      return value;
-    }
-  }
-  return value;
+  const parsed = parseJsonText(value);
+  const parsedType = Array.isArray(parsed)
+    ? "array"
+    : Number.isInteger(parsed)
+      ? "integer"
+      : parsed == undefined
+        ? "null"
+        : typeof parsed;
+  const fits = parsedType === type || (type === "number" && parsedType === "integer");
+  return fits ? parsed : value;
+}
+
+/** Arguments as the API takes them: some local servers send them as an object. */
+function argText(args: string | Record<string, unknown>): string {
+  return typeof args === "string" ? args : (JSON.stringify(args) ?? "{}");
 }
 
 /**
@@ -736,7 +733,10 @@ function fromText(value: string, type: unknown): unknown {
  * the model's tool calls (llama.cpp without --jinja, a model LM Studio has no tool format for).
  */
 export function looksLikeTextToolCall(content: string, tools: readonly AgentTool[]): boolean {
-  const marked = /<tool_call>|<\|tool_call|\[TOOL_REQUEST\]|<function=|"name"\s*:/.test(content);
+  // A bare JSON call only when the reply is nothing else: an answer may well show JSON.
+  const marked =
+    /<tool_call>|<\|tool_call|\[TOOL_REQUEST\]|<function=/.test(content) ||
+    /^\{\s*"name"\s*:/.test(content.trim());
   return marked && tools.some((tool) => content.includes(tool.name));
 }
 

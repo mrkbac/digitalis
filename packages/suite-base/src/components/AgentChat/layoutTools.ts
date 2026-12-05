@@ -66,6 +66,7 @@ import {
   optionalString,
   stringArg,
   stringList,
+  parseJsonText,
 } from "./tools";
 
 export type LayoutToolDeps = {
@@ -149,18 +150,6 @@ const SETTINGS_HINT =
  * One line per settings row: its key path (what show_setting takes), its labels, and for fields
  * the current value and help. Hidden nodes are marked: the user turns them on with their eye icon.
  */
-
-/** A JSON value sent as text, or the value as it is when it's not text or not JSON. */
-function parseJsonText(value: unknown): unknown {
-  if (typeof value !== "string") {
-    return value;
-  }
-  try {
-    return JSON.parse(value) as unknown;
-  } catch {
-    return value;
-  }
-}
 
 export function settingsTreeLines(
   nodes: Immutable<SettingsTreeNodes>,
