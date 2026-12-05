@@ -61,6 +61,7 @@ export function NewSidebar<K extends string>({
               root: classes.badgeRoot,
               badge: classes.badge,
               invisible: classes.badgeInvisible,
+              dot: classes.dot,
             }}
           >
             {item.title}
@@ -74,7 +75,7 @@ export function NewSidebar<K extends string>({
         data-testid={`${key}-${anchor}`}
       />
     ));
-  }, [items, classes.badgeRoot, classes.badge, classes.badgeInvisible, anchor]);
+  }, [items, classes.badgeRoot, classes.badge, classes.badgeInvisible, classes.dot, anchor]);
 
   return (
     <Stack

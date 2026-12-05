@@ -24,6 +24,7 @@ export const agentChat = {
     "Free: 50 requests a day (1000 after buying $10 of credits). Providers may log prompts.",
   needsCredits: "Needs OpenRouter credits.",
   addCredits: "Add credits",
+  credits: "Credits",
   creditLeft: "${{amount}} left",
   creditTooltip: "OpenRouter credits left for paid models",
   priceTooltip: "US$ per million tokens, input / output. Billed to your OpenRouter credits.",
