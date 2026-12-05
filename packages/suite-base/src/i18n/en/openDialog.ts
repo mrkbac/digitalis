@@ -64,6 +64,8 @@ export const openDialog = {
   tabRecent: "Recent",
   tabRecordings: "Live recordings",
   tabLive: "Live",
+  askAgent: "Ask the agent",
+  askAgentHint: "Find, search inside, open and set up recordings by asking. Sends what you typed.",
   searchLiveDevices: "Search live devices",
   noLiveDeviceSources: "No live device sources available.",
   sourceKind: "Source kind",

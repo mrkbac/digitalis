@@ -5,6 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import AutoAwesomeOutlinedIcon from "@mui/icons-material/AutoAwesomeOutlined";
 import CloseIcon from "@mui/icons-material/Close";
 import PushPinIcon from "@mui/icons-material/PushPin";
 import PushPinOutlinedIcon from "@mui/icons-material/PushPinOutlined";
@@ -23,6 +24,7 @@ import {
 import { useImperativeHandle, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useAgentStatus } from "@digitalis/suite-base/components/AgentChat/agentStatus";
 import Catalog from "@digitalis/suite-base/components/Catalog/Catalog";
 import {
   RecordingThumbnail,
@@ -99,7 +101,7 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
   const { classes } = useStyles();
   const { t } = useTranslation("openDialog");
   const { timeZone } = useAppTimeFormat();
-  const { dialogActions } = useWorkspaceActions();
+  const { dialogActions, sidebarActions } = useWorkspaceActions();
   const folder = useCatalogFolder();
 
   const [query, setQuery] = useState("");
@@ -276,6 +278,26 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
             <ToggleButton value="remote">{t("kindRemote")}</ToggleButton>
             <ToggleButton value="live">{t("kindLive")}</ToggleButton>
           </ToggleButtonGroup>
+        )}
+        {view !== "recent" && (
+          <Tooltip title={t("askAgentHint")}>
+            <Button
+              size="small"
+              startIcon={<AutoAwesomeOutlinedIcon fontSize="small" />}
+              onClick={() => {
+                sidebarActions.right.selectItem("agent");
+                // A search typed here is the question; else just focus the agent's input.
+                const typed = query.trim();
+                useAgentStatus.setState((state) =>
+                  typed === ""
+                    ? { focusRequest: state.focusRequest + 1 }
+                    : { draft: typed, focusRequest: state.focusRequest + 1 },
+                );
+              }}
+            >
+              {t("askAgent")}
+            </Button>
+          </Tooltip>
         )}
       </div>
 

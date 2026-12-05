@@ -20,6 +20,8 @@ export const useAgentStatus = create<{
   /** Whether the Agent tab is the open one in the right sidebar */
   tabShown: boolean;
   focusRequest: number;
+  /** The agent is opening a data source: the chat goes on with it instead of starting over. */
+  opening?: boolean;
 }>()(() => ({ status: "idle", unread: false, tabShown: false, focusRequest: 0 }));
 
 /** Tell the store whether the Agent tab is open; seeing it, with the browser tab visible, reads it. */

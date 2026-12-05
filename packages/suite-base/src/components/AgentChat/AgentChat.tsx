@@ -283,10 +283,21 @@ export default function AgentChat(): ReactElement {
   // OpenRouter's model list error is no matter while the user's own server is in use.
   const shownError = error ?? (endpoint == undefined ? modelsError : undefined);
 
-  // A chat is about one data source: its times and findings mean nothing for the next one.
+  // A chat is about one data source: its times and findings mean nothing for the next one. But a
+  // chat that found a recording goes on with it: one opened while nothing was open (from the start
+  // page), or one the agent opened itself, which it then looks into and sets up panels for.
   const playerId = useMessagePipeline(selectPlayerId);
-  // Stop a running chat when the sidebar closes or the source changes.
-  useEffect(() => () => abort?.abort(), [abort, playerId]);
+  const [chatEpoch, setChatEpoch] = useState(0);
+  const lastPlayerId = useRef(playerId);
+  useEffect(() => {
+    const previous = lastPlayerId.current;
+    lastPlayerId.current = playerId;
+    if (previous !== playerId && previous !== "" && useAgentStatus.getState().opening !== true) {
+      setChatEpoch((epoch) => epoch + 1);
+    }
+  }, [playerId]);
+  // Stop a running chat when the sidebar closes or the chat's source goes.
+  useEffect(() => () => abort?.abort(), [abort, chatEpoch]);
   // The chat as last saved or opened: opening a chat must not save it again, which would move
   // it to the top and bring it back if it was just deleted.
   const savedThread = useRef<Thread | undefined>(undefined);
@@ -310,7 +321,13 @@ export default function AgentChat(): ReactElement {
   );
   useEffect(() => {
     startChat();
-  }, [startChat, playerId]);
+  }, [startChat, chatEpoch]);
+  // A chat started with nothing open is about the source it opened.
+  useEffect(() => {
+    if (chatIdRef.current != undefined && chatSource.current == undefined) {
+      chatSource.current = sourceName;
+    }
+  }, [sourceName]);
 
   // Every chat is kept, so a new data source or a new chat loses nothing.
   useEffect(() => {
@@ -539,7 +556,10 @@ export default function AgentChat(): ReactElement {
   const awaitingReply = !history
     .slice(history.findLastIndex(isQuestion))
     .some((message) => message.role === "assistant");
-  const suggestions = [t("suggestionOverview"), t("suggestionFastest"), t("suggestionErrors")];
+  const suggestions =
+    playerId === ""
+      ? [t("suggestionFindFastest"), t("suggestionFindCamera"), t("suggestionConnect")]
+      : [t("suggestionOverview"), t("suggestionFastest"), t("suggestionErrors")];
   const lastQuestion = history.findLast(isQuestion)?.content;
   // How full the context is, from the latest question's last request.
   // Integer keys enumerate in ascending order.
@@ -649,7 +669,7 @@ export default function AgentChat(): ReactElement {
           {history.length === 0 && (
             <Stack gap={1}>
               <Typography variant="body2" color="text.secondary">
-                {t("empty")}
+                {playerId === "" ? t("emptyStart") : t("empty")}
               </Typography>
               {prompts.map((prompt, i) => (
                 <Chip

@@ -266,6 +266,16 @@ export function useCatalogFolder(slot?: string): CatalogBackend {
     [files, selectSource],
   );
 
+  const getFile = useCallback(
+    async (recording: CatalogRecording) => {
+      const { source } = recording;
+      const file =
+        source.type === "local-file" ? files.find((f) => f.path === source.path) : undefined;
+      return await file?.getFile();
+    },
+    [files],
+  );
+
   const loadRecordingPreview = useCallback(
     async (recording: CatalogRecording, topic: string) => {
       const { source } = recording;
@@ -294,5 +304,6 @@ export function useCatalogFolder(slot?: string): CatalogBackend {
     reopenLastFolder,
     rescan,
     open,
+    getFile,
   };
 }

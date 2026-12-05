@@ -58,16 +58,16 @@ const MAX_DEPTH = 8;
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 200;
 /** run_analysis stops after this, reading included */
-const ANALYSIS_TIMEOUT_MS = 60_000;
-const BATCH_ITEMS = 1000;
-const BATCH_BYTES = 16 * 1024 * 1024;
+export const ANALYSIS_TIMEOUT_MS = 60_000;
+export const BATCH_ITEMS = 1000;
+export const BATCH_BYTES = 16 * 1024 * 1024;
 
 /**
  * Roughly how much memory a value holds: its binary data and strings, one level deep, where
  * images and point clouds keep theirs.
  * ponytail: shallow estimate, enough for message fields like `data`; recurse if nested blobs show up.
  */
-function approxBytes(value: unknown): number {
+export function approxBytes(value: unknown): number {
   if (ArrayBuffer.isView(value)) {
     return value.byteLength;
   }
@@ -317,7 +317,7 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
   function activeData() {
     const data = getPipeline().playerState.activeData;
     if (!data) {
-      throw new Error("No data source is open");
+      throw new Error("No data source is open: find_recordings and open_source find and open one.");
     }
     return data;
   }

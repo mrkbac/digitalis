@@ -88,6 +88,8 @@ export type CatalogBackend = {
   /** Look for new files and retry failed ones; undefined while no folder is open. */
   rescan?: () => Promise<void>;
   open: (recording: CatalogRecording) => Promise<void>;
+  /** A recording's file, for catalogs of local files; lets the agent read it without opening it. */
+  getFile?: (recording: CatalogRecording) => Promise<Blob | undefined>;
   /** Preview frames of one of a recording's image topics. */
   loadPreview: (recording: CatalogRecording, topic: string) => Promise<PreviewFrame[]>;
   /**

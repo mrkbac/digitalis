@@ -43,6 +43,7 @@ import {
   formatStart,
   recordingCaption,
 } from "./RecordingThumbnail";
+import { useRegisterAgentCatalog } from "./agentCatalogs";
 import {
   CatalogSection,
   GROUP_SECTIONS,
@@ -253,6 +254,7 @@ export default function Catalog({
   const { t, i18n } = useTranslation("catalog");
   const { timeZone } = useAppTimeFormat();
   const { recordings, progress, error, open } = folder;
+  useRegisterAgentCatalog(folder);
 
   const [selectedId, setSelectedId] = useState<string>();
   const [dragging, setDragging] = useState(false);

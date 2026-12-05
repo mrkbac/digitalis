@@ -15,11 +15,15 @@ import {
 import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
 import { usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import { PanelStateContext } from "@digitalis/suite-base/context/PanelStateContext";
+import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectionContext";
 import { useUserScriptState } from "@digitalis/suite-base/context/UserScriptStateContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
 
+import { useAgentStatus } from "./agentStatus";
 import { createHealthTool } from "./healthTool";
 import { createLayoutTools } from "./layoutTools";
+import { createStartTools } from "./startTools";
 import { createTfTools } from "./tfTool";
 import { AgentTool, createAgentTools } from "./tools";
 
@@ -35,8 +39,23 @@ export function useAgentTools({ vision }: { vision: boolean }): AgentTool[] {
   const { openPanelSettings } = useWorkspaceActions();
   const scriptStates = useUserScriptState((store) => store.state.scriptStates);
   const scriptStatesRef = useLatest(scriptStates);
+  const { recentSources, selectRecent, selectSource } = usePlayerSelection();
+  const recentsRef = useLatest(recentSources);
+  const { timeZone } = useAppTimeFormat();
+  const timeZoneRef = useLatest(timeZone);
   return useMemo(
     () => [
+      ...createStartTools({
+        getPipeline,
+        subscribePipeline,
+        getRecents: () => recentsRef.current,
+        selectRecent,
+        selectSource,
+        getTimeZone: () => timeZoneRef.current,
+        setOpening: ({ opening }) => {
+          useAgentStatus.setState({ opening });
+        },
+      }),
       ...createAgentTools(getPipeline),
       createHealthTool(getPipeline),
       ...createTfTools(getPipeline, layoutActions),
@@ -63,9 +82,13 @@ export function useAgentTools({ vision }: { vision: boolean }): AgentTool[] {
       openPanelSettings,
       panelCatalog,
       panelState,
+      recentsRef,
       scriptStatesRef,
+      selectRecent,
+      selectSource,
       setSelectedPanelIds,
       subscribePipeline,
+      timeZoneRef,
       vision,
     ],
   );

@@ -17,4 +17,13 @@ export const useStyles = makeStyles()({
     overflow: "hidden",
     ...COMPACT_PANELS_STYLE,
   },
+  /** The panels' area. The start page covers only it, so the sidebars (the agent) stay usable. */
+  layoutArea: {
+    position: "relative",
+    display: "grid",
+    gridTemplate: "minmax(0, 1fr) / minmax(0, 1fr)",
+    minWidth: 0,
+    minHeight: 0,
+    overflow: "hidden",
+  },
 });

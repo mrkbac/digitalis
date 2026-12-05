@@ -113,8 +113,13 @@ export const agentChat = {
   editQueued: "Edit",
   removeQueued: "Remove",
   empty: "Ask about the open recording. The agent reads its topics and messages to answer.",
+  emptyStart:
+    "Ask about your recordings. The agent searches the catalog and recent files, looks inside them, opens one and sets up panels for it.",
   suggestionOverview: "What's in this recording?",
   suggestionFastest: "When was the robot moving fastest?",
+  suggestionFindFastest: "Which of my recordings drives fastest?",
+  suggestionFindCamera: "Find a recording with camera and lidar, and set up a layout for it",
+  suggestionConnect: "Connect to ws://localhost:8765",
   suggestionErrors: "Are there any errors or warnings?",
   thinking: "Thinking…",
   watchOnce: "Watching: wakes the agent once, then ends",

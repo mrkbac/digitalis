@@ -173,6 +173,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
   const { classes } = useStyles();
   const containerRef = useRef<HTMLDivElement>(null);
   const startRef = useRef<StartHandle>(null);
+  const [layoutArea, setLayoutArea] = useState<HTMLDivElement | null>(null);
   const { availableSources, selectSource } = usePlayerSelection();
   const playerPresence = useMessagePipeline(selectPlayerPresence);
   const { alertCount, highestSeverity } = useAlertCount();
@@ -761,7 +762,6 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
 
   return (
     <PanelStateContextProvider>
-      {dataSourceDialog.open && <DataSourceDialog startRef={startRef} />}
       <DocumentDropListener onDrop={dropHandler} allowedExtensions={allowedDropExtensions} />
       <SyncAdapters />
       <KeyListener global keyDownHandlers={keyDownHandlers} />
@@ -784,7 +784,8 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
         {appBar}
         <Sidebars
           leftItems={leftSidebarItems}
-          selectedLeftKey={leftSidebarOpen ? leftSidebarItem : undefined}
+          // The start page has no panels to set up: only the right sidebar (the agent) shows.
+          selectedLeftKey={leftSidebarOpen && !dataSourceDialog.open ? leftSidebarItem : undefined}
           onSelectLeftKey={sidebarActions.left.selectItem}
           leftSidebarSize={leftSidebarSize}
           setLeftSidebarSize={sidebarActions.left.setSize}
@@ -796,9 +797,14 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
         >
           {/* To ensure no stale player state remains, we unmount all panels when players change */}
           {/* capturePanel.ts finds the layout area by this test id to lay out a clip's stage. */}
-          <Stack key={playerId} data-testid="workspace-panels">
-            <PanelLayout />
-          </Stack>
+          <div ref={setLayoutArea} className={classes.layoutArea}>
+            <Stack key={playerId} data-testid="workspace-panels">
+              <PanelLayout />
+            </Stack>
+            {dataSourceDialog.open && layoutArea && (
+              <DataSourceDialog startRef={startRef} container={layoutArea} />
+            )}
+          </div>
         </Sidebars>
         {play && pause && seek && (
           <div style={{ flexShrink: 0 }} data-testid="playback-controls">
