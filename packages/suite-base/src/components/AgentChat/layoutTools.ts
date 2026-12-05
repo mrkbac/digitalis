@@ -34,7 +34,16 @@ import { getPanelIds } from "@lichtblick/suite-base/util/layoutTree";
 import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
 import { getAllPanelIds, getTabs, isContainerPanel } from "@lichtblick/suite-base/util/tabLayout";
 
-import { capturePanel, recordPanel } from "./capturePanel";
+import { capturePanel, recordClip as recordClipVideo } from "./capturePanel";
+import {
+  CLIP_ARRANGEMENTS,
+  CLIP_FORMAT_NAMES,
+  CLIP_FORMATS,
+  ClipRequest,
+  defaultArrangement,
+  maxPanels,
+  parseClipRequest,
+} from "./clipLayout";
 import {
   checkConfigChange,
   kindLabel,
@@ -944,29 +953,50 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
 
   const clipSeconds = (input: Record<string, unknown>): number =>
     Math.min(MAX_CLIP_S, Math.max(1, numberArg(input, "duration_s") ?? DEFAULT_CLIP_S));
+  const clipRequest = (input: Record<string, unknown>): ClipRequest =>
+    parseClipRequest(input, getAllPanelIds(layoutData()));
+  /** e.g. "9:16 GIF of Image above Gauge" */
+  const clipLabel = ({ format, arrangement, panelIds }: ClipRequest): string =>
+    `${format} GIF of ${panelIds.map((id) => panelTitle(id)).join(arrangement === "vertical" ? " above " : " beside ")}`;
   const recordClip: AgentTool = {
     name: "record_clip",
-    description: `Record a GIF (a short video) of a panel while the recording plays, for the user to watch or share, e.g. to show how something moves or what a layout looks like. You can't see it. The user approves each one, and it plays at the current speed.`,
+    description: `Record a GIF (a short video) of one or more panels while the recording plays, for the user to watch or share, e.g. to show how something moves, or a camera with its speed below it. The panels are laid out at the format's size while recording, whatever their size on screen. You can't see it. The user approves each one, and it plays at the current speed.`,
     inputSchema: {
       type: "object",
       properties: {
-        panel_id: { type: "string" },
+        panel_ids: {
+          type: "array",
+          items: { type: "string" },
+          description:
+            "Panels in the clip, in order: top to bottom, or left to right. A Tab panel's id records its shown tab.",
+        },
+        format: {
+          type: "string",
+          enum: CLIP_FORMAT_NAMES,
+          description: `Video size, default "16:9". ${CLIP_FORMAT_NAMES.map((name) => `${name}: ${CLIP_FORMATS[name].width}×${CLIP_FORMATS[name].height}, at most ${maxPanels(name, defaultArrangement(name))} panels`).join("; ")}. 9:16 suits phones.`,
+        },
+        arrangement: {
+          type: "string",
+          enum: CLIP_ARRANGEMENTS,
+          description:
+            'How several panels share the frame: "vertical" stacks them top to bottom, "horizontal" puts them side by side. Default: vertical for 9:16 and 1:1, horizontal for 16:9 and 4:3.',
+        },
         start_s: { type: "number", description: "Seconds since start; default the playhead" },
         duration_s: {
           type: "number",
           description: `Seconds, ${DEFAULT_CLIP_S} by default, at most ${MAX_CLIP_S}`,
         },
       },
-      required: ["panel_id"],
+      required: ["panel_ids"],
       additionalProperties: false,
     },
     confirm: (input) => ({
-      summary: `Record a ${clipSeconds(input)} s GIF of ${panelTitle(stringArg(input, "panel_id"))}`,
+      summary: `Record a ${clipSeconds(input)} s ${clipLabel(clipRequest(input))}`,
       // The browser only asks to share the tab right after a click, so each one needs the card.
       ask: true,
     }),
     run: async (input, signal) => {
-      const id = panelArg(input, "panel_id");
+      const request = clipRequest(input);
       const seconds = clipSeconds(input);
       const startS = numberArg(input, "start_s");
       const { seekPlayback, startPlayback, pausePlayback, playerState } = deps.getPipeline();
@@ -982,7 +1012,7 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
       // Leave playback as the user had it: pause only what this tool started.
       const playback = { started: false };
       try {
-        const video = await recordPanel(id, {
+        const video = await recordClipVideo(request, {
           durationMs: seconds * 1000,
           onStart: () => {
             playback.started = isPlaying !== true;
@@ -990,8 +1020,9 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
           },
           signal,
         });
+        const { width, height } = CLIP_FORMATS[request.format];
         return {
-          text: `Recorded a ${seconds} s GIF of ${panelTitle(id)}; the user can play and download it in the chat.`,
+          text: `Recorded a ${seconds} s ${clipLabel(request)} (${width}×${height}); the user can play and download it in the chat.`,
           video,
         };
       } finally {
