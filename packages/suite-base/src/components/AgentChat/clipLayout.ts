@@ -132,7 +132,7 @@ const PANELS_HELP =
 /** panels, else panel_ids (or the old panel_id), as small models write them. */
 function parseClipPanels(input: Record<string, unknown>): ClipPanel[] {
   if (input.panels != undefined && (input.panel_ids ?? input.panel_id) != undefined) {
-    throw new Error(`Pass panels or panel_ids, not both. ${PANELS_HELP}`);
+    throw new Error(`Pass panels only. ${PANELS_HELP}`);
   }
   const written = input.panels ?? input.panel_ids ?? input.panel_id;
   // One panel on its own, not in a list.
