@@ -485,8 +485,12 @@ describe("layout reducers", () => {
       const result = panelsReducer(withTabs, { type: "CLOSE_PANEL", payload: { id: "B!1" } });
       expect(getTabs(result.configById["Tab!t"]).map((tab) => tab.title)).toEqual(["one", "two"]);
       const both = panelsReducer(result, { type: "CLOSE_PANEL", payload: { id: "C!1" } });
-      expect(getPanelIds(both.layout)).toEqual(["Tab!t", "A!1"]);
-      expect(getTabs(both.configById["Tab!t"]).map((tab) => tab.title)).toEqual(["two"]);
+      // Panels taken out of a Tab panel until one tab is left turn it back into that tab's layout.
+      expect(both.layout).toEqual({
+        direction: "row",
+        children: [{ panels: ["E!1"] }, { panels: ["A!1"] }],
+        sizes: [50, 50],
+      });
     });
 
     it("keeps the last tab, empty, when the last panel of a one-tab Tab panel leaves", () => {
@@ -506,6 +510,44 @@ describe("layout reducers", () => {
       });
       expect(getPanelIds(moved.layout)).toEqual(["Tab!t", "A!1", "B!1"]);
       expect(getTabs(moved.configById["Tab!t"])).toEqual([{ title: "one" }]);
+    });
+
+    it("collapses only when panels taken out leave one tab, not a Tab panel set up with one", () => {
+      const twoTabs: LayoutData = {
+        ...emptyLayout,
+        layout: { panels: ["Tab!t"] },
+        configById: {
+          "Tab!t": {
+            activeTabIdx: 0,
+            tabs: [
+              { title: "a", layout: { panels: ["A!1"] } },
+              { title: "b", layout: { panels: ["B!1"] } },
+            ],
+          },
+        },
+      };
+      const draggedOut = panelsReducer(twoTabs, {
+        type: "ADD_PANEL",
+        payload: { id: "B!1", position: "right" },
+      });
+      expect(getPanelIds(draggedOut.layout)).toEqual(["A!1", "B!1"]);
+      expect(draggedOut.configById["Tab!t"]).toBeUndefined();
+      // Moving a panel between the tabs of the same Tab panel loses nothing.
+      const movedAcross = panelsReducer(twoTabs, {
+        type: "ADD_PANEL",
+        payload: { id: "B!1", tabId: "Tab!t", tabIndex: 0 },
+      });
+      expect(getPanelIds(movedAcross.layout).sort()).toEqual(["A!1", "B!1"]);
+      const oneTab = panelsReducer(
+        {
+          ...emptyLayout,
+          layout: { panels: ["Tab!t"] },
+          configById: { "Tab!t": { tabs: [{ title: "a" }] } },
+        },
+        { type: "ADD_PANEL", payload: { id: "A!1", tabId: "Tab!t", tabIndex: 0 } },
+      );
+      expect(oneTab.layout).toEqual({ panels: ["Tab!t"] });
+      expect(getTabs(oneTab.configById["Tab!t"])[0]?.layout).toEqual({ panels: ["A!1"] });
     });
 
     it("keeps a tab that was empty already, e.g. one just added with +", () => {

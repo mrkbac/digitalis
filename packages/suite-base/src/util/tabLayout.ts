@@ -271,6 +271,40 @@ export function removePanelsFromTrees<T extends TreeData>(data: T, panelIds: rea
     : { ...removed, configById: { ...removed.configById, ...configs } };
 }
 
+/**
+ * Tab panels that went from two or more tabs to one whose panels are still there become that tab's
+ * layout, so dropping a panel onto another and dragging it back out undoes the Tab panel. Only for
+ * panels taken out: a Tab panel set up with one tab stays. Monitors keep their container.
+ */
+export function collapseLeftTabPanels<T extends TreeData>(before: TreeData, after: T): T {
+  const collapsing = new Map<string, LayoutNode>();
+  for (const id of getAllPanelIds(after)) {
+    const config = after.configById[id];
+    const tabs = getTabs(config);
+    const layout = tabs[0]?.layout ?? undefined;
+    if (
+      isTabPanel(id) &&
+      config?.isWindow !== true &&
+      tabs.length === 1 &&
+      getTabs(before.configById[id]).length >= 2 &&
+      layout != undefined &&
+      getPanelIds(layout).length > 0
+    ) {
+      collapsing.set(id, layout);
+    }
+  }
+  if (collapsing.size === 0) {
+    return after;
+  }
+  return mapLayoutTrees(after, (tree) =>
+    tree == undefined
+      ? undefined
+      : mapGroups(tree, (group) =>
+          group.panels.length === 1 ? (collapsing.get(group.panels[0]!) ?? group) : group,
+        ),
+  );
+}
+
 function normalizeTabsOnce<T extends TreeData>(data: T): T {
   let result = data;
   for (const { location } of getLayoutTrees(data)) {
