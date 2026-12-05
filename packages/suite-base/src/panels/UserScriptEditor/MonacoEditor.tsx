@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import * as monacoApi from "monaco-editor/editor/editor.api.js";
+// Register every editor feature before the first editor exists: Monaco freezes its services then,
+// and the TypeScript language loads all features later, so each throws "depends on UNKNOWN service".
+import "monaco-editor/features/register.all.js";
 import { ReactElement, useEffect, useRef } from "react";
 
 import { useLatest } from "@lichtblick/hooks";
