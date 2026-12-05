@@ -3,7 +3,8 @@
 Chrome blocks an `https://` page from opening a `ws://` socket or fetching an
 `http://` URL on anything but loopback (mixed content). This extension lets
 Digitalis connect to plain `ws://` WebSocket servers, and open `http://`
-catalogs, recordings, layouts and thumbnails, without the "Not Secure" badge.
+catalogs, recordings, layouts, thumbnails and the Agent's own model servers
+(e.g. `http://gpu-box:11434/v1`), without the "Not Secure" badge.
 
 ```
 page ──MessagePort──▶ content.js ──runtime port (JSON)──▶ background.js ──ws://──▶ server
@@ -19,9 +20,16 @@ passes each one a channel port to it.
 page/worker ──MessagePort──▶ content.js ──runtime port (JSON)──▶ background.js ──http://──▶ server
 ```
 
-HTTP requests run from the extension's origin, so the server still needs CORS
-headers (`Access-Control-Allow-Origin`, and `Access-Control-Expose-Headers` for
-`Content-Range`/`Accept-Ranges` on recordings), as for a direct fetch.
+Requests carry their method, headers and body (text, or bytes as base64 over the
+worker hop); the response streams back chunk by chunk, so the Agent's SSE answers
+arrive as they're generated, and aborting the request cancels the server fetch.
+
+HTTP requests run from the extension's origin (`chrome-extension://<id>`), so the
+server still needs CORS headers allowing that origin or `*`
+(`Access-Control-Allow-Origin`, and `Access-Control-Expose-Headers` for
+`Content-Range`/`Accept-Ranges` on recordings). Without host permissions, Chrome
+CORS-checks the service worker's fetch like a page's, preflight included. For
+Ollama: `OLLAMA_ORIGINS=chrome-extension://*`.
 
 ## Install
 
