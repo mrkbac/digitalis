@@ -82,6 +82,7 @@ const COLOR_MODES = ["flat", "gradient", "colormap"] as const;
 const config: RendererConfig = {
   cameraState: DEFAULT_CAMERA_STATE,
   followTf: undefined,
+  fixedFrame: undefined,
   followMode: DEFAULT_FOLLOW_MODE,
   // Editable shows the adjustment fields, which are hidden by default.
   scene: { transforms: { editable: true } },
@@ -220,7 +221,7 @@ export function threeDeeGuideSettings(): DocumentedNodes {
     ),
   };
   return {
-    general: frameSettingsNode(config, [], undefined),
+    general: frameSettingsNode(config, [], undefined, [], undefined),
     cameraState: viewSettingsNode(config, undefined),
     scene: sceneSettingsNode(config.scene, {
       debugPicking: false,

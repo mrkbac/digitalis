@@ -503,6 +503,7 @@ describe("ThreeDeeRender", () => {
       },
       followMode: "follow-position" as const,
       followTf: "base_link",
+      fixedFrame: "odom",
     };
     const props = setup({}, { initialState: customCameraState });
 
@@ -517,6 +518,7 @@ describe("ThreeDeeRender", () => {
     expect(rendererConfig?.cameraState).toEqual(customCameraState.cameraState);
     expect(rendererConfig?.followMode).toBe(customCameraState.followMode);
     expect(rendererConfig?.followTf).toBe(customCameraState.followTf);
+    expect(rendererConfig?.fixedFrame).toBe(customCameraState.fixedFrame);
   });
 
   it("retains cached topics when subscriptions change and clears them on unmount", async () => {

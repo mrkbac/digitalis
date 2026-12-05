@@ -3,6 +3,7 @@
 import type { Mock } from "vitest";
 
 import { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline";
+import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
 import { MessageEvent } from "@lichtblick/suite-base/players/types";
 
 import { compact, createAgentTools } from "./tools";
@@ -25,16 +26,36 @@ function pipeline(drop: number[] = []): () => MessagePipelineContext {
     (_, i) => !drop.includes(i),
   );
   const ctx = {
+    seekPlayback: () => {},
     playerState: {
+      capabilities: [PLAYER_CAPABILITIES.playbackControl],
       name: "example.mcap",
+      urlState: { sourceId: "mcap-local-file" },
       activeData: {
         startTime: START,
         endTime: { sec: START.sec + 10, nsec: 0 },
         currentTime: START,
         isPlaying: false,
         topicStats: new Map([["/odom", { numMessages: 10 }]]),
+        recordingFiles: [
+          {
+            name: "example.mcap",
+            sizeBytes: 2_000_000,
+            library: "mcap example",
+            footerIndexed: true,
+            channels: [{ id: 1, topic: "/odom", messageEncoding: "cdr", metadata: {} }],
+            schemaCount: 1,
+            compression: [
+              { format: "zstd", compressedBytes: 1_000_000, uncompressedBytes: 4_000_000 },
+            ],
+            attachments: [
+              { name: "notes.txt", mediaType: "text/plain", sizeBytes: 100, offset: 0 },
+            ],
+          },
+        ],
       },
     },
+    getMetadata: () => [{ name: "run", metadata: { robot: "example" } }],
     sortedTopics: [{ name: "/odom", schemaName: "Odom" }, { name: "/raw" }],
     datatypes: new Map([["Odom", { definitions: [{ name: "speed", type: "float64" }] }]]),
     getBatchIterator: (topic: string) =>
@@ -97,8 +118,48 @@ describe("get_messages", () => {
 describe("get_overview", () => {
   it("lists topics with counts and rates", async () => {
     const result = await tool("get_overview").run({}, new AbortController().signal);
+    expect(result).toContain("Source: recording example.mcap (local)");
     expect(result).toContain("Duration: 10 s");
+    expect(result).toContain("Start: 1970-01-01T00:01:40.000Z");
+    expect(result).toContain(
+      "File example.mcap: 1.9 MiB; chunks zstd 976.6 KiB, 3.8 MiB uncompressed (4x); 1 channels, 1 schemas; written by mcap example",
+    );
+    expect(result).toContain("Attachments: notes.txt (text/plain, 100 Bytes)");
+    expect(result).toContain("Metadata run: robot=example");
     expect(result).toContain("/odom | Odom | 10 | 1");
+  });
+});
+
+describe("get_overview on a live source", () => {
+  it("says it is live, with the session and the kept history", async () => {
+    const ctx = pipeline()();
+    const live: MessagePipelineContext = {
+      ...ctx,
+      playerState: {
+        ...ctx.playerState,
+        // A live connection with rolling history can seek, but it is still live.
+        capabilities: [PLAYER_CAPABILITIES.playbackControl, PLAYER_CAPABILITIES.liveHistory],
+        name: "ws://localhost:8765",
+        activeData: {
+          ...ctx.playerState.activeData!,
+          recordingFiles: undefined,
+          totalBytesReceived: 6_000_000,
+          liveStats: {
+            connectedAtMs: Date.now() - 60_000,
+            historyMessages: 50,
+            historyBytes: 1024,
+            historyLimitBytes: 2048,
+          },
+        },
+      },
+    };
+    const overview = createAgentTools(() => live).find((t) => t.name === "get_overview")!;
+    const result = await overview.run({}, new AbortController().signal);
+    expect(result).toMatch(
+      /Source: live ws:\/\/localhost:8765, connected 1(\.\d+)? min, 5.7 MiB received/,
+    );
+    expect(result).toContain("History kept: 50 messages, 1.0 KiB of 2.0 KiB");
+    expect(result).toContain("Counts below are so far");
   });
 });
 

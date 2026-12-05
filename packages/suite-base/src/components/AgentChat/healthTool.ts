@@ -2,12 +2,14 @@
 
 import { subtract, Time, toSec } from "@foxglove/rostime";
 
+import { formatByteSize } from "@lichtblick/den/format";
 import { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline";
 import {
   BUCKET_COUNT,
   inspectSourceTopics,
   TopicInspection,
 } from "@lichtblick/suite-base/panels/DataSourceInfo/inspection";
+import { isRecordingSource, PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
 
 import { AgentTool, capText } from "./tools";
 
@@ -38,7 +40,7 @@ export function describeHealth(
   for (const [name, topic] of results) {
     const timing = topic.timing;
     rates.push(
-      `${name} | ${topic.count} | ${timing?.medianHz != undefined ? round(timing.medianHz) : "-"}`,
+      `${name} | ${topic.count} | ${timing?.medianHz != undefined ? round(timing.medianHz) : "-"} | ${formatByteSize(topic.bytes)} | ${topic.count > 0 ? formatByteSize(topic.bytes / topic.count) : "-"}`,
     );
     if (topic.count === 0 || topic.first == undefined || topic.last == undefined) {
       findings.push(`${name}: no messages`);
@@ -99,13 +101,17 @@ export function describeHealth(
     }
   }
 
+  const all = [...results.values()];
+  const bytes = all.reduce((sum, topic) => sum + topic.bytes, 0);
+  const estimated = all.some((topic) => topic.estimatedBytes);
   return capText(
     [
       `Checked ${results.size} topics over ${round(durationS)} s.`,
       findings.length === 0 ? "No timing problems found." : `Findings (${findings.length}):`,
       ...findings,
       "",
-      "Topic | messages | median Hz",
+      `Messages take ${formatByteSize(bytes)} uncompressed${estimated ? " (some sizes estimated from decoded messages)" : ""}.`,
+      "Topic | messages | median Hz | bytes | bytes per message",
       ...rates,
     ].join("\n"),
   );
@@ -129,7 +135,7 @@ export function createHealthTool(getPipeline: () => MessagePipelineContext): Age
   return {
     name: "check_recording",
     description:
-      "Check the whole recording's timing: topics with no messages, late starts or early ends, gaps, stretches at a lower rate, duplicate timestamps and jitter, with times. Use it for questions about data quality, dropouts or problems in general.",
+      "Read every message of the recording once: bytes per topic (uncompressed) and timing problems (topics with no messages, late starts or early ends, gaps, stretches at a lower rate, duplicate timestamps, jitter), with times. Compressed sizes per topic don't exist: chunks mix topics. Use it for sizes per topic, data quality, dropouts or problems in general.",
     inputSchema: {
       type: "object",
       properties: {
@@ -143,9 +149,16 @@ export function createHealthTool(getPipeline: () => MessagePipelineContext): Age
     },
     run: async (input, signal) => {
       const { playerState, sortedTopics, getBatchIterator, getInspectionIterator } = getPipeline();
+      const live = !isRecordingSource(playerState.capabilities);
       const data = playerState.activeData;
       if (!data) {
         throw new Error("No data source is open");
+      }
+      if (live && !playerState.capabilities.includes(PLAYER_CAPABILITIES.liveHistory)) {
+        throw new Error("This live source keeps no history, so there is nothing to check.");
+      }
+      if (live && data.liveStats?.historyMessages === 0) {
+        throw new Error("This live source has kept no messages yet.");
       }
       const names = Array.isArray(input.topics)
         ? input.topics.filter((name): name is string => typeof name === "string")
@@ -156,7 +169,13 @@ export function createHealthTool(getPipeline: () => MessagePipelineContext): Age
       }
       const results = new Map<string, TopicInspection>();
       await inspectSourceTopics({
-        pipeline: { getBatchIterator, getInspectionIterator },
+        // Live: read the history the player keeps, which is what the check covers.
+        pipeline: live
+          ? {
+              getBatchIterator: (topic, options) =>
+                getBatchIterator(topic, { ...options, liveHistory: true }),
+            }
+          : { getBatchIterator, getInspectionIterator },
         topics: sortedTopics,
         names,
         start: data.startTime,
@@ -169,7 +188,10 @@ export function createHealthTool(getPipeline: () => MessagePipelineContext): Age
           }
         },
       });
-      return describeHealth(results, data.startTime, data.endTime);
+      const text = describeHealth(results, data.startTime, data.endTime);
+      return live
+        ? `Live: this covers only the history kept so far, not the whole session.\n${text}`
+        : text;
     },
   };
 }

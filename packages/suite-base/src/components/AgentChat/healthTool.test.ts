@@ -2,12 +2,14 @@
 
 import { fromSec } from "@foxglove/rostime";
 
+import { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline";
 import {
   BUCKET_COUNT,
   TopicInspection,
 } from "@lichtblick/suite-base/panels/DataSourceInfo/inspection";
+import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
 
-import { describeHealth } from "./healthTool";
+import { createHealthTool, describeHealth } from "./healthTool";
 
 const start = fromSec(100);
 const end = fromSec(148); // one bucket per second
@@ -34,6 +36,19 @@ function topic(perBucket: (i: number) => number, extra: Partial<TopicInspection>
 }
 
 describe("describeHealth", () => {
+  it("lists each topic's bytes and the total", () => {
+    const text = describeHealth(
+      new Map([
+        ["/a", topic(() => 10, { bytes: 4800 })],
+        ["/b", topic(() => 10, { bytes: 1024, estimatedBytes: true })],
+      ]),
+      start,
+      end,
+    );
+    expect(text).toContain("Messages take 5.7 KiB uncompressed (some sizes estimated");
+    expect(text).toContain("/a | 480 | 10 | 4.7 KiB | 10 Bytes");
+  });
+
   it("says so when nothing stands out", () => {
     const text = describeHealth(new Map([["/a", topic(() => 10)]]), start, end);
     expect(text).toContain("No timing problems found.");
@@ -85,6 +100,43 @@ describe("describeHealth", () => {
     });
     expect(describeHealth(new Map([["/stuck", stuck]]), start, end)).toContain(
       "/stuck: 479 messages share a timestamp",
+    );
+  });
+});
+
+describe("check_recording on a live source", () => {
+  it("reads the kept history, and says that's all it covers", async () => {
+    const getBatchIterator = vi.fn((_topic: string, options?: { liveHistory?: boolean }) =>
+      options?.liveHistory === true
+        ? (async function* () {
+            yield {
+              type: "message-event" as const,
+              msgEvent: { topic: "/a", receiveTime: start, message: {}, sizeInBytes: 10 },
+            };
+          })()
+        : undefined,
+    );
+    const ctx = {
+      playerState: {
+        capabilities: [PLAYER_CAPABILITIES.playbackControl, PLAYER_CAPABILITIES.liveHistory],
+        activeData: { startTime: start, endTime: end },
+      },
+      sortedTopics: [{ name: "/a" }],
+      getBatchIterator,
+    } as unknown as MessagePipelineContext;
+    const text = await createHealthTool(() => ctx).run({}, new AbortController().signal);
+    expect(text).toContain("Live: this covers only the history kept so far");
+    expect(text).toContain("/a | 1 |");
+  });
+
+  it("says so when a live source keeps no history", async () => {
+    const ctx = {
+      playerState: { capabilities: [], activeData: { startTime: start, endTime: end } },
+      sortedTopics: [{ name: "/a" }],
+      getBatchIterator: () => undefined,
+    } as unknown as MessagePipelineContext;
+    await expect(createHealthTool(() => ctx).run({}, new AbortController().signal)).rejects.toThrow(
+      "keeps no history",
     );
   });
 });

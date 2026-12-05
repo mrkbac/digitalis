@@ -56,6 +56,13 @@ export const threeDee = {
   transformHistoryThinnedAlertTip:
     "There are more transforms than fit in memory, so each frame keeps about 1 in {{factor}} of them. Frames between kept transforms are interpolated.",
   fixed: "Fixed",
+  fixedFrame: "Fixed frame",
+  fixedFrameHelp:
+    "The world frame the scene is anchored to. Data stamped in the past and accumulated data (decay, history) are placed in this frame. Pick a frame closer to the robot, like odom, to avoid jumps when localization corrects itself.",
+  fixedFrameNotConnected:
+    "Frame {{frameId}} is not connected to the display frame, using the root frame {{rootFrameId}}",
+  rootFrame: "Root frame",
+  rootFrameNamed: "Root frame ({{frameId}})",
   followMode: "Follow mode",
   followModeHelp: "Change the camera behavior during playback to follow the display frame or not.",
   frameNotFound: "Frame {{frameId}} not found",

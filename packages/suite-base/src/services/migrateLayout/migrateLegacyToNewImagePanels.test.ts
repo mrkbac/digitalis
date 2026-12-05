@@ -75,6 +75,7 @@ describe("migrateLegacyToNewImagePanels", () => {
               ],
               "thetaOffset": 45,
             },
+            "fixedFrame": undefined,
             "followMode": "follow-pose",
             "followTf": undefined,
             "imageMode": {
@@ -169,6 +170,7 @@ describe("migrateLegacyToNewImagePanels", () => {
               ],
               "thetaOffset": 45,
             },
+            "fixedFrame": undefined,
             "followMode": "follow-pose",
             "followTf": undefined,
             "imageMode": {
