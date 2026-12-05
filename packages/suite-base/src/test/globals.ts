@@ -4,6 +4,6 @@
 Object.assign(globalThis, {
   LICHTBLICK_SUITE_VERSION: "TEST",
   LICHTBLICK_PRODUCT_NAME: "Lichtblick",
-  LICHTBLICK_REPOSITORY_URL: "https://github.com/mrkbac/lichtblick",
+  LICHTBLICK_REPOSITORY_URL: "https://github.com/mrkbac/digitalis",
   API_URL: "/",
 });

@@ -31,8 +31,8 @@ Visualization and diagnosis for robotics, in your browser or as a desktop app on
 Requires [Node.js](https://nodejs.org/) 26+ and [pnpm](https://pnpm.io/) (`npm install --global pnpm` switches to the version pinned in `package.json`).
 
 ```sh
-git clone https://github.com/mrkbac/lichtblick.git
-cd lichtblick
+git clone https://github.com/mrkbac/digitalis.git
+cd digitalis
 pnpm install
 ```
 
