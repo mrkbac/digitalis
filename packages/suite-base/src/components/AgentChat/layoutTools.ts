@@ -19,6 +19,7 @@ import { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext/
 import { PanelCatalog, PanelInfo } from "@lichtblick/suite-base/context/PanelCatalogContext";
 import { Diagnostic } from "@lichtblick/suite-base/players/UserScriptPlayer/types";
 import {
+  clearPanelDrop,
   dropOnFirstAcceptingPanel,
   queuePanelDrop,
 } from "@lichtblick/suite-base/services/messagePathDragging/panelDropRegistry";
@@ -34,16 +35,19 @@ import { getPanelIds } from "@lichtblick/suite-base/util/layoutTree";
 import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
 import { getAllPanelIds, getTabs, isContainerPanel } from "@lichtblick/suite-base/util/tabLayout";
 
+import { useClipPanels } from "./ClipPanels";
 import { capturePanel, recordClip as recordClipVideo } from "./capturePanel";
 import {
   CLIP_ARRANGEMENTS,
   CLIP_FORMAT_NAMES,
   CLIP_FORMATS,
+  ClipPanel,
   ClipRequest,
   defaultArrangement,
   maxPanels,
   parseClipRequest,
 } from "./clipLayout";
+import { clipReport, configPaths, tallyMessages } from "./clipReport";
 import {
   checkConfigChange,
   kindLabel,
@@ -68,6 +72,8 @@ export type LayoutToolDeps = {
   actions: CurrentLayoutActions;
   panelCatalog: PanelCatalog;
   getPipeline: () => MessagePipelineContext;
+  /** Calls `fn` on every change of the pipeline's state until the returned function is called */
+  subscribePipeline: (fn: (state: MessagePipelineContext) => void) => () => void;
   /** Compile errors and warnings of a user script, once the script player has compiled it */
   getScriptDiagnostics: (scriptId: string) => readonly Diagnostic[] | undefined;
   /** The model takes images: offer screenshots of panels */
@@ -81,6 +87,8 @@ export type LayoutToolDeps = {
 /** Longest clip record_clip takes: enough to show a motion, small enough to share. */
 const MAX_CLIP_S = 30;
 const DEFAULT_CLIP_S = 5;
+/** How long record_clip waits for the panels made for it to load */
+const CLIP_PANELS_WAIT_MS = 10_000;
 
 /** How long write_user_script waits for the script to compile before answering */
 const COMPILE_WAIT_MS = 5_000;
@@ -173,6 +181,22 @@ export function settingsTreeLines(
     }
     return [...lines, ...settingsTreeLines(node.children ?? {}, path, nodeLabels)];
   });
+}
+
+/** Waits until the panels are in the page: panels load their code before they first draw. */
+async function panelsOnScreen(ids: readonly string[], signal: AbortSignal): Promise<void> {
+  const deadline = Date.now() + CLIP_PANELS_WAIT_MS;
+  while (
+    !ids.every((id) => document.querySelector(`[data-panel-id="${CSS.escape(id)}"]`) != undefined)
+  ) {
+    if (signal.aborted) {
+      throw new Error("Recording stopped");
+    }
+    if (Date.now() > deadline) {
+      throw new Error("The panels made for the clip didn't load");
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
 }
 
 /** Edit the open layout and its user scripts. Every edit is a step in the layout's undo history. */
@@ -278,8 +302,9 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
     }
     return { position: position ?? "right", targetPanelId: nextTo, tabId, tabIndex };
   };
-  const typeArg = (input: Record<string, unknown>): string => {
-    const type = stringArg(input, "panel_type");
+  const typeArg = (input: Record<string, unknown>): string =>
+    checkedType(stringArg(input, "panel_type"));
+  const checkedType = (type: string): string => {
     const panel = panelCatalog.getPanelByType(type);
     if (!panel || panel.hidden === true) {
       throw new Error(`Unknown panel type ${type}. get_panel_types lists them.`);
@@ -318,6 +343,41 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
   };
   const typeTitle = (type: string | undefined) =>
     type == undefined ? "panel" : (panelCatalog.getPanelByType(type)?.title ?? type);
+  /**
+   * A new panel showing `paths`, the way dropping them on a panel sets it up: its id, its config,
+   * and the paths to drop on it once it has loaded (panels without an openIn config take them as
+   * a drop). Of `panelType`, else the best type for the paths.
+   */
+  const newPanel = async ({
+    paths: written,
+    panelType,
+    title,
+  }: Exclude<ClipPanel, { panelId: string }>) => {
+    const paths = draggedPaths(written);
+    const panels = panelCatalog.getPanels();
+    const type =
+      panelType != undefined
+        ? checkedType(panelType)
+        : getDefaultPanelType(getOpenInPanels(panels, await loadOpenInSchemas(panels), paths));
+    const openIn = panelCatalog.getPanelByType(type)?.openIn;
+    const whole = paths.find((p) => p.isTopic);
+    if (openIn?.kind === "field" && whole) {
+      throw new Error(
+        `A ${typeTitle(type)} panel shows a field, not a whole message: name one, e.g. ${whole.path}.value (get_schema lists the fields).`,
+      );
+    }
+    const shown = openIn?.multiple === true ? paths : paths.slice(0, 1);
+    const titled = titleConfig({ title });
+    return {
+      id: getPanelIdForType(type),
+      type,
+      config: openIn?.config
+        ? { ...openIn.config(shown.map((p) => p.topicName)), ...titled }
+        : titled,
+      drop: openIn?.config ? undefined : shown,
+      notShown: paths.length - shown.length,
+    };
+  };
 
   const getLayout: AgentTool = {
     name: "get_layout",
@@ -400,9 +460,9 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
     },
     run: async (written) => {
       const input = openInInput(written);
-      const paths = draggedPaths(stringList(input, "paths"));
-      const title = titleConfig(input);
       if (input.panel_id != undefined) {
+        const paths = draggedPaths(stringList(input, "paths"));
+        const title = titleConfig(input);
         const id = panelArg(input, "panel_id");
         if (dropOnFirstAcceptingPanel([id], paths) == undefined) {
           throw new Error(`${panelTitle(id)} can't show these paths`);
@@ -412,32 +472,16 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
         }
         return `Added them to ${id}.`;
       }
-      const panels = panelCatalog.getPanels();
-      const type =
-        input.panel_type != undefined
-          ? typeArg(input)
-          : getDefaultPanelType(getOpenInPanels(panels, await loadOpenInSchemas(panels), paths));
-      const openIn = panelCatalog.getPanelByType(type)?.openIn;
-      const whole = paths.find((p) => p.isTopic);
-      if (openIn?.kind === "field" && whole) {
-        throw new Error(
-          `A ${typeTitle(type)} panel shows a field, not a whole message: name one, e.g. ${whole.path}.value (get_schema lists the fields).`,
-        );
+      const { id, type, config, drop, notShown } = await newPanel({
+        paths: stringList(input, "paths"),
+        panelType: optionalString(input, "panel_type"),
+        title: optionalString(input, "title"),
+      });
+      actions.addPanel({ id, config, ...placement(input) });
+      if (drop) {
+        queuePanelDrop(id, drop);
       }
-      const shown = openIn?.multiple === true ? paths : paths.slice(0, 1);
-      const id = getPanelIdForType(type);
-      if (openIn?.config) {
-        actions.addPanel({
-          id,
-          config: { ...openIn.config(shown.map((p) => p.topicName)), ...title },
-          ...placement(input),
-        });
-      } else {
-        actions.addPanel({ id, config: title, ...placement(input) });
-        queuePanelDrop(id, shown);
-      }
-      const left = paths.length - shown.length;
-      const note = left > 0 ? ` It shows one path at a time; ${left} not added.` : "";
+      const note = notShown > 0 ? ` It shows one path at a time; ${notShown} not added.` : "";
       return `Opened a ${typeTitle(type)} panel ${id}.${note}`;
     },
   };
@@ -930,7 +974,7 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
       required: ["panel_id", "path"],
       additionalProperties: false,
     },
-    playback: true,
+    changes: true,
     run: async (input) => {
       const id = panelArg(input, "panel_id");
       const path = stringList(input, "path");
@@ -970,20 +1014,48 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
     Math.min(MAX_CLIP_S, Math.max(1, numberArg(input, "duration_s") ?? DEFAULT_CLIP_S));
   const clipRequest = (input: Record<string, unknown>): ClipRequest =>
     parseClipRequest(input, getAllPanelIds(layoutData()));
+  /** A clip panel's name: its title, else its type, else what it shows. */
+  const clipPanelTitle = (panel: ClipPanel): string =>
+    "panelId" in panel
+      ? panelTitle(panel.panelId)
+      : (panel.title ??
+        (panel.panelType != undefined ? typeTitle(panel.panelType) : panel.paths.join(", ")));
   /** e.g. "9:16 GIF of Image above Gauge" */
-  const clipLabel = ({ format, arrangement, panelIds }: ClipRequest): string =>
-    `${format} GIF of ${panelIds.map((id) => panelTitle(id)).join(arrangement === "vertical" ? " above " : " beside ")}`;
+  const clipLabel = ({ format, arrangement, panels }: ClipRequest): string =>
+    `${format} GIF of ${panels.map(clipPanelTitle).join(arrangement === "vertical" ? " above " : " beside ")}`;
   const recordClip: AgentTool = {
     name: "record_clip",
-    description: `Record a GIF (a short video) of one or more panels while the recording plays, for the user to watch or share, e.g. to show how something moves, or a camera with its speed below it. The panels are laid out at the format's size while recording, whatever their size on screen. You can't see it. The user approves each one, and it plays at the current speed.`,
+    description: `Record a GIF (a short video) of one or more panels while the recording plays, for the user to watch or share, e.g. to show how something moves, or a camera with its speed below it. The panels are laid out at the format's size while recording, whatever their size on screen. A panel can be one of the layout, or one made just for the clip from paths (as open_in_panel takes them), which never enters the layout and is gone after the clip. You can't see the clip, but the result says per panel how many messages its paths got while recording and the last value, so you can tell an empty or wrong panel. The user approves each one, and it plays at the current speed.`,
     inputSchema: {
       type: "object",
       properties: {
+        panels: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              panel_id: { type: "string", description: "A panel of the layout" },
+              paths: {
+                type: "array",
+                items: { type: "string" },
+                description:
+                  "Instead of panel_id: topics or message paths for a panel made just for the clip",
+              },
+              panel_type: {
+                type: "string",
+                description: "With paths: the new panel's type; default the best for the paths",
+              },
+              ...titleSchema,
+            },
+            additionalProperties: false,
+          },
+          description:
+            "Panels in the clip, in order: top to bottom, or left to right. A Tab panel's id records its shown tab.",
+        },
         panel_ids: {
           type: "array",
           items: { type: "string" },
-          description:
-            "Panels in the clip, in order: top to bottom, or left to right. A Tab panel's id records its shown tab.",
+          description: "Instead of panels: ids of layout panels, in order",
         },
         format: {
           type: "string",
@@ -1002,7 +1074,6 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
           description: `Seconds, ${DEFAULT_CLIP_S} by default, at most ${MAX_CLIP_S}`,
         },
       },
-      required: ["panel_ids"],
       additionalProperties: false,
     },
     confirm: (input) => ({
@@ -1014,35 +1085,107 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
       const request = clipRequest(input);
       const seconds = clipSeconds(input);
       const startS = numberArg(input, "start_s");
-      const { seekPlayback, startPlayback, pausePlayback, playerState } = deps.getPipeline();
+      const pipeline = deps.getPipeline();
+      const { seekPlayback, startPlayback, pausePlayback, playerState } = pipeline;
       if (!startPlayback || !pausePlayback) {
         throw new Error("This data source has no playback controls");
       }
-      const { startTime, endTime, isPlaying } = playerState.activeData ?? {};
-      if (startS != undefined && seekPlayback && startTime && endTime) {
-        // Before the share prompt, so the panel has the moment loaded when recording starts.
-        const clamped = Math.min(Math.max(0, startS), toSec(subtract(endTime, startTime)));
-        seekPlayback(add(startTime, fromSec(clamped)));
+      const data = layoutData();
+      const made = await Promise.all(
+        request.panels.map(async (panel) =>
+          "panelId" in panel ? undefined : await newPanel(panel),
+        ),
+      );
+      const topicNames = new Set(pipeline.sortedTopics.map((topic) => topic.name));
+      const recorded = request.panels.map((panel, i) => {
+        const fresh = made[i];
+        return "panelId" in panel
+          ? {
+              id: panel.panelId,
+              label: `${clipPanelTitle(panel)} (${panel.panelId})`,
+              paths: configPaths(data.configById[panel.panelId], topicNames),
+            }
+          : {
+              id: fresh!.id,
+              label: `${clipPanelTitle({ ...panel, panelType: fresh!.type })} (made for the clip)`,
+              paths: panel.paths,
+            };
+      });
+      const throwaway = made.filter((panel) => panel != undefined);
+      // The clip's own panels get a layout of their own: the user's layout never sees them.
+      if (throwaway.length > 0) {
+        useClipPanels.setState({
+          layout: {
+            configById: Object.fromEntries(throwaway.map(({ id, config }) => [id, config ?? {}])),
+            globalVariables: data.globalVariables,
+            userNodes: data.userNodes,
+            playbackConfig: data.playbackConfig,
+          },
+        });
+        for (const { id, drop } of throwaway) {
+          if (drop) {
+            queuePanelDrop(id, drop);
+          }
+        }
       }
+      // Every topic the panels show flows while recording, also for panels that read it in
+      // blocks, so the report can count its messages.
+      const topics = new Set(
+        recorded.flatMap(({ paths }) =>
+          paths.map((path) => parseMessagePath(path)?.topicName ?? path),
+        ),
+      );
+      const subscriberId = `agent-clip-${randomUUID()}`;
+      pipeline.setSubscriptions(
+        subscriberId,
+        [...topics].map((topic) => ({ topic, preloadType: "partial" })),
+      );
       // Leave playback as the user had it: pause only what this tool started.
       const playback = { started: false };
+      let tally: ReturnType<typeof tallyMessages> | undefined;
       try {
-        const video = await recordClipVideo(request, {
-          durationMs: seconds * 1000,
-          onStart: () => {
-            playback.started = isPlaying !== true;
-            startPlayback();
-          },
+        await panelsOnScreen(
+          throwaway.map(({ id }) => id),
           signal,
-        });
+        );
+        const { startTime, endTime, isPlaying } = playerState.activeData ?? {};
+        if (startS != undefined && seekPlayback && startTime && endTime) {
+          // Before the share prompt, so the panel has the moment loaded when recording starts.
+          const clamped = Math.min(Math.max(0, startS), toSec(subtract(endTime, startTime)));
+          seekPlayback(add(startTime, fromSec(clamped)));
+        }
+        const video = await recordClipVideo(
+          {
+            format: request.format,
+            arrangement: request.arrangement,
+            panelIds: recorded.map(({ id }) => id),
+          },
+          {
+            durationMs: seconds * 1000,
+            onStart: () => {
+              tally = tallyMessages(deps.subscribePipeline, topics);
+              playback.started = isPlaying !== true;
+              startPlayback();
+            },
+            signal,
+          },
+        );
         const { width, height } = CLIP_FORMATS[request.format];
         return {
-          text: `Recorded a ${seconds} s ${clipLabel(request)} (${width}×${height}); the user can play and download it in the chat.`,
+          text: `Recorded a ${seconds} s ${clipLabel(request)} (${width}×${height}); the user can play and download it in the chat.${throwaway.length > 0 ? " The panels made for it are gone again." : ""}\n${clipReport(recorded, tally?.tallies ?? new Map())}`,
           video,
         };
       } finally {
+        tally?.stop();
         if (playback.started) {
           pausePlayback();
+        }
+        pipeline.setSubscriptions(subscriberId, []);
+        if (throwaway.length > 0) {
+          useClipPanels.setState({ layout: undefined });
+          for (const { id } of throwaway) {
+            clearPanelDrop(id);
+          }
         }
       }
     },

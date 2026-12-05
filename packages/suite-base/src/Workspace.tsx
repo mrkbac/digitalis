@@ -31,6 +31,7 @@ import { pushAll } from "@lichtblick/den/collection";
 import Logger from "@lichtblick/log";
 import { AppSetting } from "@lichtblick/suite-base/AppSetting";
 import { useStyles } from "@lichtblick/suite-base/Workspace.style";
+import { ClipPanels } from "@lichtblick/suite-base/components/AgentChat/ClipPanels";
 import {
   useAgentStatus,
   useAgentTabShown,
@@ -794,6 +795,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
           setRightSidebarSize={sidebarActions.right.setSize}
         >
           {/* To ensure no stale player state remains, we unmount all panels when players change */}
+          {/* capturePanel.ts finds the layout area by this test id to lay out a clip's stage. */}
           <Stack key={playerId} data-testid="workspace-panels">
             <PanelLayout />
           </Stack>
@@ -812,6 +814,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
         )}
       </div>
       <WorkspaceDialogs />
+      <ClipPanels />
       {"modelContext" in document && (
         <Suspense fallback={undefined}>
           <LazyWebMcp />

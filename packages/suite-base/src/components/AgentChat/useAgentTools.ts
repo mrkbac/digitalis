@@ -2,7 +2,10 @@
 
 import { useContext, useEffect, useMemo, useRef } from "react";
 
-import { useMessagePipelineGetter } from "@lichtblick/suite-base/components/MessagePipeline";
+import {
+  useMessagePipelineGetter,
+  useMessagePipelineSubscribe,
+} from "@lichtblick/suite-base/components/MessagePipeline";
 import { useSettingsHighlight } from "@lichtblick/suite-base/components/SettingsTreeEditor/settingsHighlight";
 import {
   useCurrentLayoutActions,
@@ -21,6 +24,7 @@ import { AgentTool, createAgentTools } from "./tools";
 /** Every tool the agent has, for the in-app chat and for browser agents (WebMCP). */
 export function useAgentTools({ vision }: { vision: boolean }): AgentTool[] {
   const getPipeline = useMessagePipelineGetter();
+  const subscribePipeline = useMessagePipelineSubscribe();
   const layoutActions = useCurrentLayoutActions();
   const panelCatalog = usePanelCatalog();
   const panelState = useContext(PanelStateContext);
@@ -40,6 +44,7 @@ export function useAgentTools({ vision }: { vision: boolean }): AgentTool[] {
         actions: layoutActions,
         panelCatalog,
         getPipeline,
+        subscribePipeline,
         getScriptDiagnostics: (id) => scriptStatesRef.current[id]?.diagnostics,
         vision,
         getSettingsTree: (id) => panelState?.getState().settingsTrees[id],
@@ -57,6 +62,7 @@ export function useAgentTools({ vision }: { vision: boolean }): AgentTool[] {
       panelCatalog,
       panelState,
       setSelectedPanelIds,
+      subscribePipeline,
       vision,
     ],
   );

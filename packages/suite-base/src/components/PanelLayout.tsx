@@ -98,7 +98,7 @@ type PanelComponents = ReadonlyMap<string, React.ComponentType<{ childId: string
  * React retries a suspended tree at a priority that steady live updates can starve.
  */
 const lazyPanels = new WeakMap<PanelInfo["module"], React.ComponentType<{ childId: string }>>();
-function lazyPanel(module: PanelInfo["module"]): React.ComponentType<{ childId: string }> {
+export function lazyPanel(module: PanelInfo["module"]): React.ComponentType<{ childId: string }> {
   let component = lazyPanels.get(module);
   if (component == undefined) {
     component = React.lazy(module);

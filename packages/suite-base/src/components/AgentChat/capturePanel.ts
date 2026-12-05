@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { CLIP_FORMATS, ClipRequest, clipSlots, fitRect } from "./clipLayout";
+import { CLIP_FORMATS, ClipStage, clipSlots, fitRect } from "./clipLayout";
 
 /** Wide enough to read a plot, small enough to keep a chat's images light. */
 const MAX_WIDTH = 1024;
@@ -94,12 +94,20 @@ export async function capturePanel(panelId: string): Promise<string> {
 const CLIP_TYPES = ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm"];
 
 /**
+ * Above all app chrome: the playback bar (z-index 100000) and anything else the app floats over
+ * the layout must not draw into the clip.
+ */
+const STAGE_Z = 2147483000;
+
+/**
  * Lays the panels out at the clip's aspect ratio for as long as it records: each panel moves to a
  * fixed slot of a stage over the layout and draws itself at that size, so a panel squeezed into a
  * thin column still records as a full frame. The stage is as large as fits the layout area, but no
- * larger than the clip in CSS pixels. Returns the stage and a function that puts everything back.
+ * larger than the clip in CSS pixels. It follows the layout area when the window resizes: sharing
+ * the tab makes Chrome show a bar that shrinks the page right after the stage is laid out.
+ * Returns the stage and a function that puts everything back.
  */
-function stagePanels({ format, arrangement, panelIds }: ClipRequest): {
+function stagePanels({ format, arrangement, panelIds }: ClipStage): {
   stage: HTMLElement;
   unstage: () => void;
 } {
@@ -112,58 +120,58 @@ function stagePanels({ format, arrangement, panelIds }: ClipRequest): {
       );
     }
   }
-  // The layout area: every panel on screen, which the stage covers so the moved panels' empty
-  // slots don't show.
-  const rects = Array.from(document.querySelectorAll("[data-panel-id]"), (el) =>
-    el.getBoundingClientRect(),
-  ).filter((rect) => rect.width > 0 && rect.height > 0);
-  const left = Math.min(...rects.map((rect) => rect.left));
-  const top = Math.min(...rects.map((rect) => rect.top));
-  const area = {
-    x: left,
-    y: top,
-    width: Math.max(...rects.map((rect) => rect.right)) - left,
-    height: Math.max(...rects.map((rect) => rect.bottom)) - top,
-  };
-  const size = CLIP_FORMATS[format];
-  const frame = fitRect(size, area, 1);
+  const layoutArea = document.querySelector('[data-testid="workspace-panels"]');
+  if (!layoutArea) {
+    throw new Error("No layout is shown");
+  }
 
   const backdrop = document.createElement("div");
-  backdrop.style.cssText = `position: fixed; left: ${area.x}px; top: ${area.y}px; width: ${area.width}px; height: ${area.height}px; background: #000; z-index: 9998;`;
   const stage = document.createElement("div");
-  stage.style.cssText = `position: fixed; left: ${frame.x}px; top: ${frame.y}px; width: ${frame.width}px; height: ${frame.height}px; background: #000; z-index: 9999; pointer-events: none;`;
   document.body.append(backdrop, stage);
 
   const restyled = new Map<HTMLElement, string>();
+  /** Sets `css` over the element's own style; again replaces the previous `css`. */
   const restyle = (element: HTMLElement, css: string) => {
     if (!restyled.has(element)) {
       restyled.set(element, element.style.cssText);
     }
-    element.style.cssText += css;
+    element.style.cssText = restyled.get(element)! + css;
   };
-  const slots = clipSlots(panels.length, arrangement);
-  panels.forEach((panel, i) => {
-    const slot = slots[i]!;
-    // Whole pixels, so neighbors share an edge without a gap.
-    const x0 = Math.round(frame.x + slot.x * frame.width);
-    const y0 = Math.round(frame.y + slot.y * frame.height);
-    const x1 = Math.round(frame.x + (slot.x + slot.width) * frame.width);
-    const y1 = Math.round(frame.y + (slot.y + slot.height) * frame.height);
-    restyle(
-      panel,
-      `position: fixed; left: ${x0}px; top: ${y0}px; width: ${x1 - x0}px; height: ${y1 - y0}px; right: auto; bottom: auto; z-index: 10000;`,
-    );
-    // Ancestors with a z-index (panel roots have 1, app containers 0) would keep the panel
-    // under the stage, so they lose it while recording.
+  // Ancestors with a z-index (panel roots have 1, app containers 0) would keep a panel under the
+  // stage, so they lose it while recording.
+  for (const panel of panels) {
     for (let outer = panel.parentElement; outer; outer = outer.parentElement) {
       if (getComputedStyle(outer).zIndex !== "auto") {
         restyle(outer, "z-index: auto;");
       }
     }
-  });
+  }
+  const slots = clipSlots(panels.length, arrangement);
+  const place = () => {
+    // The stage covers the layout area so the moved panels' empty slots don't show.
+    const { x, y, width, height } = layoutArea.getBoundingClientRect();
+    const frame = fitRect(CLIP_FORMATS[format], { x, y, width, height }, 1);
+    backdrop.style.cssText = `position: fixed; left: ${x}px; top: ${y}px; width: ${width}px; height: ${height}px; background: #000; z-index: ${STAGE_Z};`;
+    stage.style.cssText = `position: fixed; left: ${frame.x}px; top: ${frame.y}px; width: ${frame.width}px; height: ${frame.height}px; background: #000; z-index: ${STAGE_Z + 1}; pointer-events: none;`;
+    panels.forEach((panel, i) => {
+      const slot = slots[i]!;
+      // Whole pixels, so neighbors share an edge without a gap.
+      const x0 = Math.round(frame.x + slot.x * frame.width);
+      const y0 = Math.round(frame.y + slot.y * frame.height);
+      const x1 = Math.round(frame.x + (slot.x + slot.width) * frame.width);
+      const y1 = Math.round(frame.y + (slot.y + slot.height) * frame.height);
+      restyle(
+        panel,
+        `position: fixed; left: ${x0}px; top: ${y0}px; width: ${x1 - x0}px; height: ${y1 - y0}px; right: auto; bottom: auto; z-index: ${STAGE_Z + 2};`,
+      );
+    });
+  };
+  place();
+  window.addEventListener("resize", place);
   return {
     stage,
     unstage: () => {
+      window.removeEventListener("resize", place);
       backdrop.remove();
       stage.remove();
       for (const [element, css] of restyled) {
@@ -180,7 +188,7 @@ function stagePanels({ format, arrangement, panelIds }: ClipRequest): {
  * share: about 4 Mbit/s.
  */
 export async function recordClip(
-  request: ClipRequest,
+  request: ClipStage,
   { durationMs, onStart, signal }: { durationMs: number; onStart: () => void; signal: AbortSignal },
 ): Promise<Blob> {
   const mimeType = CLIP_TYPES.find((type) => MediaRecorder.isTypeSupported(type));
