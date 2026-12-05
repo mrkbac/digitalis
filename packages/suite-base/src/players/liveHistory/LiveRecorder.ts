@@ -94,7 +94,10 @@ export class LiveRecorder {
     if (this.#failed) {
       return;
     }
-    if (this.#behind || this.#backlogBytes + data.byteLength > MAX_BACKLOG_BYTES) {
+    // A channel's first message is always kept: latched topics (static transforms, a robot
+    // description) arrive once, right after subscribing, while the writer may still be starting.
+    const known = this.#channelKeys.has(channel);
+    if (known && (this.#behind || this.#backlogBytes + data.byteLength > MAX_BACKLOG_BYTES)) {
       if (this.#backlogBytes > MAX_BACKLOG_BYTES / 2) {
         if (!this.#behind) {
           this.#behind = true;
