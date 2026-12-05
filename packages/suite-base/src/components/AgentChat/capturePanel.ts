@@ -9,12 +9,13 @@ declare const CropTarget: { fromElement: (element: Element) => Promise<CropTarge
 type CroppableTrack = MediaStreamTrack & { cropTo: (target: CropTarget) => Promise<void> };
 
 /**
- * A JPEG data URL of what a panel shows right now. Panels draw to WebGL and worker canvases the
- * page can't read back, so this captures the tab and has the browser crop it to the panel. The
- * crop only works on a capture of this tab, so a shared screen or other tab is never sent. The
- * browser asks the user to share each time, and it needs a recent click (the approval card).
+ * A capture of this tab cropped to a panel, for screenshots and clips. Panels draw to WebGL and
+ * worker canvases the page can't read back, so this captures the tab and has the browser crop it
+ * to the panel. The crop only works on a capture of this tab, so a shared screen or other tab is
+ * never used. The browser asks the user to share each time, and it needs a recent click (the
+ * approval card). The caller stops the stream's tracks.
  */
-export async function capturePanel(panelId: string): Promise<string> {
+async function capturePanelStream(panelId: string): Promise<MediaStream> {
   const panel = document.querySelector(`[data-panel-id="${CSS.escape(panelId)}"]`);
   const rect = panel?.getBoundingClientRect();
   if (!panel || !rect || rect.width === 0 || rect.height === 0) {
@@ -41,12 +42,27 @@ export async function capturePanel(panelId: string): Promise<string> {
     }
     throw error;
   }
+  const [track] = stream.getVideoTracks() as CroppableTrack[];
+  // Rejects for anything but this tab.
   try {
-    const [track] = stream.getVideoTracks() as CroppableTrack[];
-    // Rejects for anything but this tab.
-    await track!.cropTo(target).catch(() => {
-      throw new Error("The user shared something other than this tab, so nothing was sent");
-    });
+    await track!.cropTo(target);
+  } catch {
+    stopStream(stream);
+    throw new Error("The user shared something other than this tab, so nothing was captured");
+  }
+  return stream;
+}
+
+function stopStream(stream: MediaStream): void {
+  for (const track of stream.getTracks()) {
+    track.stop();
+  }
+}
+
+/** A JPEG data URL of what a panel shows right now. */
+export async function capturePanel(panelId: string): Promise<string> {
+  const stream = await capturePanelStream(panelId);
+  try {
     const video = document.createElement("video");
     video.srcObject = stream;
     video.muted = true;
@@ -61,8 +77,60 @@ export async function capturePanel(panelId: string): Promise<string> {
     canvas.getContext("2d")?.drawImage(video, 0, 0, canvas.width, canvas.height);
     return canvas.toDataURL("image/jpeg", 0.85);
   } finally {
-    for (const track of stream.getTracks()) {
-      track.stop();
+    stopStream(stream);
+  }
+}
+
+/** MP4 shares inline in more places (chat apps, issue trackers); Chrome before 126 has only WebM. */
+const CLIP_TYPES = ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm"];
+
+/**
+ * A short video of a panel: records from when the user shares the tab, calls `onStart` (to start
+ * playback), and stops after `durationMs` or on abort. Small enough to share: about 4 Mbit/s.
+ */
+export async function recordPanel(
+  panelId: string,
+  { durationMs, onStart, signal }: { durationMs: number; onStart: () => void; signal: AbortSignal },
+): Promise<Blob> {
+  const mimeType = CLIP_TYPES.find((type) => MediaRecorder.isTypeSupported(type));
+  if (mimeType == undefined) {
+    throw new Error("This browser can't record video");
+  }
+  const stream = await capturePanelStream(panelId);
+  try {
+    // Stop can come while the user answers the share prompt.
+    if (signal.aborted) {
+      throw new Error("Recording stopped");
     }
+    const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 4_000_000 });
+    const chunks: Blob[] = [];
+    recorder.ondataavailable = (event) => {
+      chunks.push(event.data);
+    };
+    const stopped = new Promise<void>((resolve) => {
+      recorder.onstop = () => {
+        resolve();
+      };
+    });
+    const stop = () => {
+      if (recorder.state === "recording") {
+        recorder.stop();
+      }
+    };
+    recorder.start();
+    onStart();
+    const timer = setTimeout(stop, durationMs);
+    signal.addEventListener("abort", stop, { once: true });
+    await stopped;
+    clearTimeout(timer);
+    signal.removeEventListener("abort", stop);
+    // Stop can abort while recording; TypeScript keeps the narrowing from before the await.
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+    if (signal.aborted) {
+      throw new Error("Recording stopped");
+    }
+    return new Blob(chunks, { type: mimeType.split(";")[0] });
+  } finally {
+    stopStream(stream);
   }
 }

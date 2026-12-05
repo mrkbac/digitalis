@@ -41,6 +41,11 @@ export function toContent(output: ToolOutput): { content: object[] } {
   if (typeof output === "string") {
     return { content: [{ type: "text", text: output }] };
   }
+  if ("video" in output) {
+    return {
+      content: [{ type: "text", text: `${output.text} It shows in the in-app chat only.` }],
+    };
+  }
   const [header = "", data = ""] = output.image.split(",", 2);
   return {
     content: [

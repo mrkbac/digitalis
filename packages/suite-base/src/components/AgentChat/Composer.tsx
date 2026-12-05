@@ -45,7 +45,7 @@ const MAX_IMAGE_BYTES = 30e6;
 const useStyles = makeStyles()((theme) => ({
   footer: {
     position: "relative",
-    padding: theme.spacing(1),
+    padding: theme.spacing(0.75, 1),
     borderTop: `1px solid ${theme.palette.divider}`,
   },
   box: {
@@ -55,9 +55,9 @@ const useStyles = makeStyles()((theme) => ({
     "&:focus-within": { borderColor: theme.palette.primary.main },
   },
   dragging: { borderColor: theme.palette.primary.main, borderStyle: "dashed" },
-  input: { padding: theme.spacing(1, 1.25, 0.25), fontSize: theme.typography.body2.fontSize },
-  row: { display: "flex", alignItems: "center", gap: 2, padding: theme.spacing(0, 0.5, 0.5) },
-  spacer: { flex: 1 },
+  // One row: the text grows upwards, the buttons stay on its last line.
+  input: { flex: 1, padding: theme.spacing(0.5, 0.75), fontSize: theme.typography.body2.fontSize },
+  row: { display: "flex", alignItems: "flex-end", gap: 2, padding: theme.spacing(0.25, 0.5) },
   images: {
     display: "flex",
     flexWrap: "wrap",
@@ -339,75 +339,6 @@ export function Composer({
             ))}
           </div>
         )}
-        <InputBase
-          fullWidth
-          multiline
-          maxRows={8}
-          className={classes.input}
-          placeholder={t("placeholder", {
-            shortcut: shortcutLabel(APP_SHORTCUTS, "app.focusAgent"),
-          })}
-          inputRef={forkedInputRef}
-          value={draft}
-          onChange={(event) => {
-            onDraftChange(event.target.value);
-            trackCaret(event.target);
-            setActive(0);
-            // An Esc keeps the list closed until the caret leaves that "/" or "@".
-            const caretNow = event.target.selectionStart ?? event.target.value.length;
-            if (suggestQuery(event.target.value, caretNow) == undefined) {
-              setDismissed(undefined);
-            }
-          }}
-          onSelect={(event) => {
-            trackCaret(event.target as HTMLTextAreaElement);
-          }}
-          inputProps={{
-            role: "combobox",
-            "aria-expanded": items.length > 0,
-            "aria-controls": items.length > 0 ? listId : undefined,
-            "aria-activedescendant": items.length > 0 ? `${listId}-${shownActive}` : undefined,
-          }}
-          onPaste={(event) => {
-            // Office apps copy text with a picture of it: then the text is what is meant.
-            if (
-              !event.clipboardData.types.includes("text/plain") &&
-              attach(event.clipboardData.files)
-            ) {
-              event.preventDefault();
-            }
-          }}
-          onKeyDown={(event) => {
-            if (items.length > 0) {
-              const move = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-              if (move != undefined) {
-                event.preventDefault();
-                setActive((shownActive + move + items.length) % items.length);
-                return;
-              }
-              if (event.key === "Enter" || event.key === "Tab") {
-                event.preventDefault();
-                pick(items[shownActive]!);
-                return;
-              }
-              if (event.key === "Escape") {
-                event.preventDefault();
-                setDismissed(queryKey);
-                return;
-              }
-            }
-            if (event.key === "Enter" && !event.shiftKey) {
-              event.preventDefault();
-              send();
-            } else if (event.key === "ArrowUp") {
-              const recalled = recall(draft, lastQuestion);
-              if (recalled != undefined) {
-                event.preventDefault();
-                onDraftChange(recalled);
-              }
-            }
-          }}
-        />
         <div className={classes.row}>
           {onImagesChange && (
             <Tooltip title={t("attachImage")}>
@@ -426,7 +357,74 @@ export function Composer({
               </IconButton>
             </Tooltip>
           )}
-          <div className={classes.spacer} />
+          <InputBase
+            multiline
+            maxRows={8}
+            className={classes.input}
+            placeholder={t("placeholder", {
+              shortcut: shortcutLabel(APP_SHORTCUTS, "app.focusAgent"),
+            })}
+            inputRef={forkedInputRef}
+            value={draft}
+            onChange={(event) => {
+              onDraftChange(event.target.value);
+              trackCaret(event.target);
+              setActive(0);
+              // An Esc keeps the list closed until the caret leaves that "/" or "@".
+              const caretNow = event.target.selectionStart ?? event.target.value.length;
+              if (suggestQuery(event.target.value, caretNow) == undefined) {
+                setDismissed(undefined);
+              }
+            }}
+            onSelect={(event) => {
+              trackCaret(event.target as HTMLTextAreaElement);
+            }}
+            inputProps={{
+              role: "combobox",
+              "aria-expanded": items.length > 0,
+              "aria-controls": items.length > 0 ? listId : undefined,
+              "aria-activedescendant": items.length > 0 ? `${listId}-${shownActive}` : undefined,
+            }}
+            onPaste={(event) => {
+              // Office apps copy text with a picture of it: then the text is what is meant.
+              if (
+                !event.clipboardData.types.includes("text/plain") &&
+                attach(event.clipboardData.files)
+              ) {
+                event.preventDefault();
+              }
+            }}
+            onKeyDown={(event) => {
+              if (items.length > 0) {
+                const move = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+                if (move != undefined) {
+                  event.preventDefault();
+                  setActive((shownActive + move + items.length) % items.length);
+                  return;
+                }
+                if (event.key === "Enter" || event.key === "Tab") {
+                  event.preventDefault();
+                  pick(items[shownActive]!);
+                  return;
+                }
+                if (event.key === "Escape") {
+                  event.preventDefault();
+                  setDismissed(queryKey);
+                  return;
+                }
+              }
+              if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                send();
+              } else if (event.key === "ArrowUp") {
+                const recalled = recall(draft, lastQuestion);
+                if (recalled != undefined) {
+                  event.preventDefault();
+                  onDraftChange(recalled);
+                }
+              }
+            }}
+          />
           {context && context.used > 0 && context.limit > 0 && (
             <ContextMeter used={context.used} limit={context.limit} onNewChat={onNewChat} />
           )}
