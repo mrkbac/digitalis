@@ -7,7 +7,7 @@ import { MessagePath, parseMessagePath } from "@lichtblick/message-path";
 import { Immutable } from "@lichtblick/suite";
 import { simpleGetMessagePathDataItems } from "@lichtblick/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
 import { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline";
-import { RecordingFileInfo } from "@lichtblick/suite-base/players/types";
+import { PlayerStateActiveData, RecordingFileInfo } from "@lichtblick/suite-base/players/types";
 import { isTypedArray } from "@lichtblick/suite-base/types/isTypedArray";
 
 import { AnalysisItem, runInSandbox, transpileAnalysis } from "./sandbox";
@@ -133,6 +133,43 @@ export function capText(text: string): string {
 }
 
 const round = (n: number) => Math.round(n * 1000) / 1000;
+
+const REMOTE_SOURCE = "remote-file";
+
+/** What is open: a live connection with its session and kept history, or a recording */
+function describeSource({
+  name,
+  sourceId,
+  live,
+  data,
+}: {
+  name: string | undefined;
+  sourceId: string | undefined;
+  live: boolean;
+  data: Pick<Immutable<PlayerStateActiveData>, "liveStats" | "totalBytesReceived">;
+}): string[] {
+  if (!live) {
+    const where =
+      sourceId === REMOTE_SOURCE ? "remote" : sourceId === "mcap-local-file" ? "local" : sourceId;
+    return [`Source: recording ${name ?? ""}${where ? ` (${where})` : ""}`];
+  }
+  const stats = data.liveStats;
+  const connectedS =
+    stats?.connectedAtMs != undefined ? Math.max(0, (Date.now() - stats.connectedAtMs) / 1000) : 0;
+  return [
+    `Source: live ${name ?? ""}${
+      connectedS > 0
+        ? `, connected ${round(connectedS / 60)} min, ${formatByteSize(data.totalBytesReceived)} received (${formatByteSize(data.totalBytesReceived / connectedS)}/s)`
+        : ""
+    }`,
+    ...(stats
+      ? [
+          `History kept: ${stats.historyMessages} messages, ${formatByteSize(stats.historyBytes)} of ${formatByteSize(stats.historyLimitBytes)}`,
+        ]
+      : []),
+    "Counts below are so far, and the end time keeps growing.",
+  ];
+}
 
 /** A recording file's container facts, from its summary: one line, plus one for attachments */
 function describeFile(file: Immutable<RecordingFileInfo>): string[] {
@@ -275,11 +312,16 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
       "The open data source: its files (size, compression, writer, attachments), metadata, start time, duration, playhead, and every topic with its schema, message count and rate. Call it before reading data unless you already know the topics.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     run: async () => {
-      const { sortedTopics, playerState, getMetadata } = getPipeline();
+      const { sortedTopics, playerState, getMetadata, seekPlayback } = getPipeline();
       const data = activeData();
       const duration = toSec(subtract(data.endTime, data.startTime));
       const lines = [
-        ...(playerState.name ? [`Source: ${playerState.name}`] : []),
+        ...describeSource({
+          name: playerState.name,
+          sourceId: playerState.urlState?.sourceId,
+          live: seekPlayback == undefined,
+          data,
+        }),
         ...(data.recordingFiles ?? []).flatMap(describeFile),
         ...getMetadata().map(
           ({ name, metadata }) =>
@@ -303,7 +345,11 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
           `${topic.name} | ${topic.schemaName ?? "?"} | ${stats?.numMessages ?? "?"} | ${hz ?? "?"}`,
         );
       }
-      lines.push("check_recording reads every message: bytes per topic and timing problems.");
+      lines.push(
+        playerState.urlState?.sourceId === REMOTE_SOURCE
+          ? "check_recording reads every message: bytes per topic and timing problems. For this remote file that downloads all of it."
+          : "check_recording reads every message: bytes per topic and timing problems.",
+      );
       return capText(lines.join("\n"));
     },
   };

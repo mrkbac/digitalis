@@ -25,8 +25,10 @@ function pipeline(drop: number[] = []): () => MessagePipelineContext {
     (_, i) => !drop.includes(i),
   );
   const ctx = {
+    seekPlayback: () => {},
     playerState: {
       name: "example.mcap",
+      urlState: { sourceId: "mcap-local-file" },
       activeData: {
         startTime: START,
         endTime: { sec: START.sec + 10, nsec: 0 },
@@ -114,6 +116,7 @@ describe("get_messages", () => {
 describe("get_overview", () => {
   it("lists topics with counts and rates", async () => {
     const result = await tool("get_overview").run({}, new AbortController().signal);
+    expect(result).toContain("Source: recording example.mcap (local)");
     expect(result).toContain("Duration: 10 s");
     expect(result).toContain("Start: 1970-01-01T00:01:40.000Z");
     expect(result).toContain(
@@ -122,6 +125,37 @@ describe("get_overview", () => {
     expect(result).toContain("Attachments: notes.txt (text/plain, 100 Bytes)");
     expect(result).toContain("Metadata run: robot=example");
     expect(result).toContain("/odom | Odom | 10 | 1");
+  });
+});
+
+describe("get_overview on a live source", () => {
+  it("says it is live, with the session and the kept history", async () => {
+    const ctx = pipeline()();
+    const live = {
+      ...ctx,
+      seekPlayback: undefined,
+      playerState: {
+        name: "ws://localhost:8765",
+        activeData: {
+          ...ctx.playerState.activeData!,
+          recordingFiles: undefined,
+          totalBytesReceived: 6_000_000,
+          liveStats: {
+            connectedAtMs: Date.now() - 60_000,
+            historyMessages: 50,
+            historyBytes: 1024,
+            historyLimitBytes: 2048,
+          },
+        },
+      },
+    } as MessagePipelineContext;
+    const overview = createAgentTools(() => live).find((t) => t.name === "get_overview")!;
+    const result = await overview.run({}, new AbortController().signal);
+    expect(result).toMatch(
+      /Source: live ws:\/\/localhost:8765, connected 1(\.\d+)? min, 5.7 MiB received/,
+    );
+    expect(result).toContain("History kept: 50 messages, 1.0 KiB of 2.0 KiB");
+    expect(result).toContain("Counts below are so far");
   });
 });
 

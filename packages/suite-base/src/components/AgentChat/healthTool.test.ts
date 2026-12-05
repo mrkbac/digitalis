@@ -2,12 +2,13 @@
 
 import { fromSec } from "@foxglove/rostime";
 
+import { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline";
 import {
   BUCKET_COUNT,
   TopicInspection,
 } from "@lichtblick/suite-base/panels/DataSourceInfo/inspection";
 
-import { describeHealth } from "./healthTool";
+import { createHealthTool, describeHealth } from "./healthTool";
 
 const start = fromSec(100);
 const end = fromSec(148); // one bucket per second
@@ -99,5 +100,29 @@ describe("describeHealth", () => {
     expect(describeHealth(new Map([["/stuck", stuck]]), start, end)).toContain(
       "/stuck: 479 messages share a timestamp",
     );
+  });
+});
+
+describe("check_recording on a live source", () => {
+  it("reads the kept history, and says that's all it covers", async () => {
+    const getBatchIterator = vi.fn((_topic: string, options?: { liveHistory?: boolean }) =>
+      options?.liveHistory === true
+        ? (async function* () {
+            yield {
+              type: "message-event" as const,
+              msgEvent: { topic: "/a", receiveTime: start, message: {}, sizeInBytes: 10 },
+            };
+          })()
+        : undefined,
+    );
+    const ctx = {
+      seekPlayback: undefined,
+      playerState: { activeData: { startTime: start, endTime: end } },
+      sortedTopics: [{ name: "/a" }],
+      getBatchIterator,
+    } as unknown as MessagePipelineContext;
+    const text = await createHealthTool(() => ctx).run({}, new AbortController().signal);
+    expect(text).toContain("Live: this covers only the history kept so far");
+    expect(text).toContain("/a | 1 |");
   });
 });

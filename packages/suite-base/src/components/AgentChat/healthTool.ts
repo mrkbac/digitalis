@@ -147,7 +147,9 @@ export function createHealthTool(getPipeline: () => MessagePipelineContext): Age
       additionalProperties: false,
     },
     run: async (input, signal) => {
-      const { playerState, sortedTopics, getBatchIterator, getInspectionIterator } = getPipeline();
+      const { playerState, sortedTopics, getBatchIterator, getInspectionIterator, seekPlayback } =
+        getPipeline();
+      const live = seekPlayback == undefined;
       const data = playerState.activeData;
       if (!data) {
         throw new Error("No data source is open");
@@ -160,21 +162,37 @@ export function createHealthTool(getPipeline: () => MessagePipelineContext): Age
         throw new Error(`Unknown topics: ${unknown.join(", ")}`);
       }
       const results = new Map<string, TopicInspection>();
-      await inspectSourceTopics({
-        pipeline: { getBatchIterator, getInspectionIterator },
-        topics: sortedTopics,
-        names,
-        start: data.startTime,
-        end: data.endTime,
-        signal,
-        onProgress: () => {},
-        onResult: (found) => {
-          for (const [name, inspection] of found) {
-            results.set(name, inspection);
-          }
-        },
-      });
-      return describeHealth(results, data.startTime, data.endTime);
+      try {
+        await inspectSourceTopics({
+          // Live: read the history the player keeps, which is what the check covers.
+          pipeline: live
+            ? {
+                getBatchIterator: (topic, options) =>
+                  getBatchIterator(topic, { ...options, liveHistory: true }),
+              }
+            : { getBatchIterator, getInspectionIterator },
+          topics: sortedTopics,
+          names,
+          start: data.startTime,
+          end: data.endTime,
+          signal,
+          onProgress: () => {},
+          onResult: (found) => {
+            for (const [name, inspection] of found) {
+              results.set(name, inspection);
+            }
+          },
+        });
+      } catch (err) {
+        if (live && !signal.aborted) {
+          throw new Error("This live source keeps no history to check yet.");
+        }
+        throw err;
+      }
+      const text = describeHealth(results, data.startTime, data.endTime);
+      return live
+        ? `Live: this covers only the history kept so far, not the whole session.\n${text}`
+        : text;
     },
   };
 }
