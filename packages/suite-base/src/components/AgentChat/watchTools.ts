@@ -22,11 +22,23 @@ function compareArg(input: Record<string, unknown>): Compare | undefined {
   if (!(COMPARE_OPS as readonly string[]).includes(op)) {
     throw new Error(`op must be one of ${COMPARE_OPS.join(" ")}`);
   }
-  const { value } = input;
-  if (typeof value !== "number" && typeof value !== "string" && typeof value !== "boolean") {
-    throw new Error("value must be a number, string or boolean when op is set");
+  return { op: op as Compare["op"], value: compareValue(input.value) };
+}
+
+/** The schema asks for text; numbers and true/false in it compare as such. */
+function compareValue(value: unknown): Compare["value"] {
+  if (typeof value === "number" || typeof value === "boolean") {
+    return value;
   }
-  return { op: op as Compare["op"], value };
+  if (typeof value !== "string") {
+    throw new Error("value must be set when op is set");
+  }
+  const text = value.trim();
+  if (text === "true" || text === "false") {
+    return text === "true";
+  }
+  const number = Number(text);
+  return text !== "" && Number.isFinite(number) ? number : value;
 }
 
 /** Tools to watch incoming data and wake the agent when a condition comes true, and to alert. */
@@ -52,8 +64,16 @@ export function createWatchTools(
           description:
             'Message path to watch, e.g. "/battery.percentage" or "/diagnostics.status[:]{level==2}"',
         },
-        op: { type: "string", enum: [...COMPARE_OPS] },
-        value: { type: ["number", "string", "boolean"] },
+        op: {
+          type: "string",
+          enum: [...COMPARE_OPS],
+          description: "How to compare each value with value; omit to fire on any value",
+        },
+        // One plain type: Gemini and some local servers reject a list of types.
+        value: {
+          type: "string",
+          description: 'What op compares with: a number ("2.5"), true/false, or text',
+        },
         repeat: {
           type: "boolean",
           description:

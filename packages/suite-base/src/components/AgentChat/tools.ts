@@ -459,9 +459,13 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
       const iterator = getPipeline().getBatchIterator(parsed.topicName, {
         start: abs(startS),
         end: abs(endS),
+        // Live: what the player keeps of the session; recordings ignore it.
+        liveHistory: true,
       });
       if (!iterator) {
-        throw new Error("This data source can't read a time range (live sources can't)");
+        throw new Error(
+          "This data source can't read a time range (a live source without kept history can't)",
+        );
       }
 
       // One sample per bucket keeps the samples spread over the range without knowing the count.
@@ -589,7 +593,8 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
         const pipeline = getPipeline();
         // Without decoding when the source can; user-script outputs need the decoding reader.
         const iterator =
-          pipeline.getInspectionIterator?.([topic]) ?? pipeline.getBatchIterator(topic);
+          pipeline.getInspectionIterator?.([topic]) ??
+          pipeline.getBatchIterator(topic, { liveHistory: true });
         if (!iterator) {
           lines.push(`${topic}: this data source can't read a time range`);
           continue;
@@ -717,9 +722,12 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
           const iterator = getPipeline().getBatchIterator(path.topicName, {
             start: abs(startS),
             end: abs(endS),
+            liveHistory: true,
           });
           if (!iterator) {
-            throw new Error("This data source can't read a time range (live sources can't)");
+            throw new Error(
+              "This data source can't read a time range (a live source without kept history can't)",
+            );
           }
           let batch: AnalysisItem[] = [];
           let batchBytes = 0;

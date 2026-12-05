@@ -92,8 +92,7 @@ describe("layout tools", () => {
         .filter(([, schema]) => (schema as { description?: string }).description == undefined)
         .map(([name]) => `${tool.name}.${name}`),
     );
-    // add_watch's description explains op and value together.
-    expect(undescribed).toEqual(["add_watch.op", "add_watch.value"]);
+    expect(undescribed).toEqual([]);
   });
 
   it("offers look_at_panel to every model, and says so when it can't see", async () => {
@@ -406,7 +405,8 @@ describe("changing panels through their settings", () => {
       panel_id: "3D!c",
       changes: [
         { path: ["layers", "g1", "position"], value: [1, 2, 0] },
-        { path: ["layers", "g1", "size"], value: 4 },
+        // As text, the way the schema asks for it
+        { path: ["layers", "g1", "size"], value: "4" },
       ],
     });
     // Both changes land: each goes through the tree drawn after the one before.

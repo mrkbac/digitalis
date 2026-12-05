@@ -792,9 +792,15 @@ export default function AgentChat(): ReactElement {
         images={vision ? images : []}
         onImagesChange={vision ? setImages : undefined}
         context={
-          contextTokens != undefined && endpoint == undefined && model != undefined
-            ? { used: contextTokens, limit: model.contextLength }
-            : undefined
+          contextTokens == undefined
+            ? undefined
+            : endpoint != undefined
+              ? endpoint.contextTokens != undefined
+                ? { used: contextTokens, limit: endpoint.contextTokens }
+                : undefined
+              : model != undefined
+                ? { used: contextTokens, limit: model.contextLength }
+                : undefined
         }
         onNewChat={newChat}
       />

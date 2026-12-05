@@ -153,6 +153,19 @@ const SETTINGS_HINT =
  * One line per settings row: its key path (what show_setting takes), its labels, and for fields
  * the current value and help. Hidden nodes are marked: the user turns them on with their eye icon.
  */
+
+/** A JSON value sent as text, or the value as it is when it's not text or not JSON. */
+function parseJsonText(value: unknown): unknown {
+  if (typeof value !== "string") {
+    return value;
+  }
+  try {
+    return JSON.parse(value) as unknown;
+  } catch {
+    return value;
+  }
+}
+
 export function settingsTreeLines(
   nodes: Immutable<SettingsTreeNodes>,
   keys: readonly string[] = [],
@@ -873,7 +886,12 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
                 items: { type: "string" },
                 description: "A field's path from get_panel_settings",
               },
-              value: { description: "A value of the kind get_panel_settings shows for the field" },
+              // One plain type: Gemini and some local servers reject a schema without one.
+              value: {
+                type: "string",
+                description:
+                  'The new value of the kind get_panel_settings shows: text as is, anything else as JSON (3, true, [1,0,0]); "null" clears the field',
+              },
             },
             required: ["path", "value"],
             additionalProperties: false,
@@ -897,7 +915,7 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
       const before = settingsTreeLines(tree.nodes);
       // Every change is checked before any is made, so a bad one leaves the panel as it was.
       const updates = changes.map((change: { path?: unknown; value?: unknown }) => {
-        const path = change.path;
+        const { path, value: sent } = change;
         if (!Array.isArray(path) || !path.every((key) => typeof key === "string")) {
           throw new Error("Each change needs a path: an array of strings from get_panel_settings");
         }
@@ -908,17 +926,21 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
             `${panelTitle(id)} has no setting ${name}${row ? " (that's a group: name one of its fields)" : ""}. get_panel_settings lists its rows.`,
           );
         }
+        // The schema asks for text: a value that doesn't fit as text is read as JSON.
+        const parsed = sent === "null" ? null : parseJsonText(sent);
         if (row.kind === "visible") {
-          if (typeof change.value !== "boolean") {
+          if (typeof parsed !== "boolean") {
             throw new Error(`${name} takes true or false`);
           }
-          return { path, input: "boolean" as const, value: change.value };
+          return { path, input: "boolean" as const, value: parsed };
         }
-        const error = settingValueError(row.field, change.value);
+        const value =
+          sent !== "null" && settingValueError(row.field, sent) == undefined ? sent : parsed;
+        const error = settingValueError(row.field, value);
         if (error != undefined) {
           throw new Error(`${name} ${error}. Nothing was changed.`);
         }
-        return { path, input: row.field.input, value: change.value ?? undefined };
+        return { path, input: row.field.input, value: value ?? undefined };
       });
       // One at a time, each through the newest tree: some panels' handlers hold the config they
       // were drawn with, so a second change through the same handler would drop the first.
