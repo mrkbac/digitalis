@@ -141,8 +141,8 @@ export function LiveRecordingsList({
     () => ({
       ...liveCatalog,
       recordingActions,
-      open: async (recording: CatalogRecording) => {
-        await liveCatalog.open(recording);
+      open: async (recording: CatalogRecording, options?: { canSelect?: () => boolean }) => {
+        await liveCatalog.open(recording, options);
         onOpened?.();
       },
       pickFolder: async () => {

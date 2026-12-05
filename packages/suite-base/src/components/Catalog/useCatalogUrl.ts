@@ -101,8 +101,8 @@ export function useCatalogUrl(url: string): CatalogBackend {
       rescan: async () => {
         setRevision((previous) => previous + 1);
       },
-      open: async ({ source, layoutUrl, name }: CatalogRecording) => {
-        if (source.type !== "local-file") {
+      open: async ({ source, layoutUrl, name }: CatalogRecording, options) => {
+        if (source.type !== "local-file" && options?.canSelect?.() !== false) {
           // The name titles the window and recents instead of the URL
           launch({ ds: source.type, dsParams: { url: source.url, name }, layoutUrl });
         }
