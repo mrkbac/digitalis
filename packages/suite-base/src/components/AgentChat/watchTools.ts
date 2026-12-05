@@ -61,7 +61,8 @@ export function createWatchTools(
         cooldown_s: { type: "number" },
         instruction: {
           type: "string",
-          description: "What to do when it fires",
+          description:
+            "What you'll do when it fires, e.g. 'tell the user the value', 'screenshot the 3D panel'",
         },
       },
       required: ["path", "repeat", "instruction"],

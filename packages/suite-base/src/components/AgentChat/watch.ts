@@ -143,7 +143,7 @@ export function wakeText(due: readonly Watch[]): string {
       batch.count === 1
         ? `matched at ${time(batch.lastAt)}, value ${formatValue(batch.lastValue)}.`
         : `matched ${batch.count} times from ${time(batch.firstAt)} to ${time(batch.lastAt)}, latest value ${formatValue(batch.lastValue)}${batch.min != undefined ? `, min ${batch.min}, max ${batch.max}` : ""}.`,
-      `Your instruction: "${watch.instruction}".`,
+      `You planned to: ${watch.instruction.replace(/\.$/, "")}.`,
     ];
     if (!watch.repeat) {
       parts.push("This watch is done now.");
@@ -154,7 +154,7 @@ export function wakeText(due: readonly Watch[]): string {
     }
     return parts.join(" ");
   });
-  return [...lines, "Do what the instruction says now, briefly."].join("\n");
+  return [...lines, "Do that now, briefly."].join("\n");
 }
 
 type WatchState = {
@@ -172,6 +172,12 @@ export function addWatch(
   const parsed = parseMessagePath(input.path);
   if (!parsed) {
     throw new Error(`Not a valid message path: ${input.path}`);
+  }
+  // A whole message never equals or exceeds a number: the watch would wait forever.
+  if (input.compare && !parsed.messagePath.some((part) => part.type === "name")) {
+    throw new Error(
+      `${input.path} gives whole messages, which op can't compare: add the field, e.g. ${parsed.topicName}.field`,
+    );
   }
   const { watches, nextId } = useWatches.getState();
   if (watches.length >= MAX_WATCHES) {

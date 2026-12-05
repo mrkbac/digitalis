@@ -69,6 +69,10 @@ describe("watch conditions", () => {
     expect(number!.pending).toBeUndefined();
   });
 
+  it("refuses a compare on whole messages, which could never match", () => {
+    expect(() => watch({ path: "/a", compare: { op: ">", value: 2 } })).toThrow("/a.field");
+  });
+
   it("ignores messages from before the watch was set", () => {
     watch({ path: "/a", after: { sec: 105, nsec: 0 } });
     expect(feed(event(5, {}))[0]!.pending).toBeUndefined();
