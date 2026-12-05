@@ -40,15 +40,15 @@ class Foo {
   }
   private static getBaz() {
     this.baz = 3;
-    void this.baz;
+    console.log(this.baz);
   }
   public asdf() {
     this.foo();
     Foo.getBaz();
-    void this.bar;
+    console.log(this.bar);
   }
 }
-void Foo;
+console.log(Foo);
 
 // keep isolatedModules happy
 export default {};

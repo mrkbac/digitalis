@@ -218,6 +218,7 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
   // start over when the visible topics change. useMessageReducer calls `restore` on a seek and
   // whenever `restore` itself changes, so a new function per topic set resets the state.
   const restoreEntries = useMemo(() => {
+    // eslint-disable-next-line typescript/no-meaningless-void-operator -- a new topic set resets the state
     void visibleTopics;
     return (): TransformState => EMPTY_TRANSFORM_STATE;
   }, [visibleTopics]);

@@ -46,6 +46,7 @@ export function useTopicPublishFrequencies(): Immutable<FrequenciesByTopic> {
   const playerId = useMessagePipeline(selectPlayerId);
   // Start over for a new player, so its rates don't build on the previous player's samples
   const liveRates = useMemo(() => {
+    // eslint-disable-next-line typescript/no-meaningless-void-operator -- a new player resets the rates
     void playerId;
     return new LiveTopicRates();
   }, [playerId]);
@@ -73,7 +74,8 @@ export function useTopicPublishFrequencies(): Immutable<FrequenciesByTopic> {
   );
 
   const frequencies = useMemo(() => {
-    void tick; // re-evaluates live rates while no messages arrive
+    // eslint-disable-next-line typescript/no-meaningless-void-operator -- re-evaluates live rates while no messages arrive
+    void tick;
     if (playerCurrentTime == undefined || playerCurrentTime === false) {
       return EMPTY_FREQUENCIES;
     }

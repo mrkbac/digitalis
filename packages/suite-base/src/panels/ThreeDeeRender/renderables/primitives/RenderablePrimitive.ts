@@ -93,9 +93,7 @@ export class RenderablePrimitive extends Renderable<EntityRenderableUserData> {
     return this.userData.entity ?? {};
   }
 
-  public setColorScheme(colorScheme: "dark" | "light"): void {
-    void colorScheme;
-  }
+  public setColorScheme(_colorScheme: "dark" | "light"): void {}
 
   /** Instanced meshes, children of this object, that a batch may draw instead */
   public instancedParts(): readonly InstancedPart[] {

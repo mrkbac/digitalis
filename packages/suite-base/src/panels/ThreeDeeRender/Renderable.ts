@@ -112,8 +112,7 @@ export class Renderable<
    * Return a Plain Old JavaScript Object (POJO) representation of a specific
    * visual instance rendered by this Renderable.
    */
-  public instanceDetails(instanceId: number): Record<string, RosValue> | undefined {
-    void instanceId;
+  public instanceDetails(_instanceId: number): Record<string, RosValue> | undefined {
     return undefined;
   }
 }

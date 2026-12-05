@@ -10,7 +10,6 @@ import { CameraCalibration } from "@foxglove/schemas";
 
 import { selectCameraModel } from "@digitalis/den/image";
 import { CameraModelsMap } from "@digitalis/den/image/types";
-import Logger from "@digitalis/log";
 import { ICameraModel, SettingsTreeAction } from "@digitalis/suite";
 import type { RosValue } from "@digitalis/suite-base/players/types";
 import { toError } from "@digitalis/suite-base/util/toError";
@@ -37,9 +36,6 @@ import { CAMERA_INFO_DEFAULTS, cameraInfoSettingsNode } from "../settingsNodes/t
 import { topicIsConvertibleToSchema } from "../topicIsConvertibleToSchema";
 import { makePose } from "../transforms";
 import { normalizeMarker } from "./Markers";
-
-const log = Logger.getLogger(__filename);
-void log;
 
 export type LayerSettingsCameraInfo = BaseSettings & {
   distance: number;

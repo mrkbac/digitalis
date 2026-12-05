@@ -126,12 +126,11 @@ export class IdbLayoutStorage implements ILayoutStorage {
     }
   }
 
-  public async migrateUnnamespacedLayouts(namespace: string): Promise<void> {
+  public async migrateUnnamespacedLayouts(_namespace: string): Promise<void> {
     await this.#migrateFromLocalStorage();
 
     // At the time IdbLayoutStorage was created, all layouts were already namespaced, so there are
     // no un-namespaced layouts to migrate.
-    void namespace;
   }
 
   /**

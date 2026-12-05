@@ -419,7 +419,8 @@ export function CameraGrid({
   const { width = 0, height = 0, ref: gridRef } = useElementSize<HTMLDivElement>();
 
   const aspect = useMemo(() => {
-    void aspectVersion; // recompute when the renderer reports new image sizes
+    // eslint-disable-next-line typescript/no-meaningless-void-operator -- recompute when the renderer reports new image sizes
+    void aspectVersion;
     const aspects = shownTiles.flatMap((tile) => {
       const value = renderer.aspect(tile.topic);
       if (value == undefined) {
