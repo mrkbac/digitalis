@@ -279,7 +279,12 @@ export default function AgentChat(): ReactElement {
 
   // Every chat is kept, so a new data source or a new chat loses nothing.
   useEffect(() => {
-    if (chatId == undefined || history === savedHistory.current) {
+    // Not a streaming answer's every frame: only once its messages settle, which sets their time.
+    if (
+      chatId == undefined ||
+      history === savedHistory.current ||
+      history.at(-1)?.at == undefined
+    ) {
       return;
     }
     savedHistory.current = history;
@@ -326,6 +331,7 @@ export default function AgentChat(): ReactElement {
         { role: "user", content: text.trim(), at: Date.now() },
       ];
       const usageBefore = usageRef.current;
+      const chat = chatIdRef.current;
       setHistory(next);
       try {
         const stopped = await runOpenRouter({
@@ -334,7 +340,12 @@ export default function AgentChat(): ReactElement {
           tools,
           history: next,
           signal: controller.signal,
-          onHistory: setHistory,
+          onHistory: (messages) => {
+            // Also after a stop, but never into a chat opened since.
+            if (chatIdRef.current === chat) {
+              setHistory(messages);
+            }
+          },
           onUsage: (used) => {
             const question = next.length - 1;
             usageRef.current = {

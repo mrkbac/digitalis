@@ -512,6 +512,78 @@ describe("streaming", () => {
     expect(used).toEqual([{ tokens: 15, cachedTokens: 0, cost: 0.001 }]);
   });
 
+  it("starts a new call for a new id when the server sends no index, and reads a last line without a newline", async () => {
+    const event = (chunk: unknown) => `data: ${JSON.stringify(chunk)}\n\n`;
+    const call = (id: string, args: string) => ({
+      choices: [{ delta: { tool_calls: [{ id, function: { name: "echo", arguments: args } }] } }],
+    });
+    const text = `${event(call("a", "{}"))}${event(call("b", '{"x":1}'))}data: ${JSON.stringify({
+      choices: [],
+      usage: { prompt_tokens: 1, completion_tokens: 1 },
+    })}`;
+    const used: Usage[] = [];
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(text, { headers: { "content-type": "text/event-stream" } }),
+      )
+      .mockResolvedValueOnce(streamed([{ choices: [{ delta: { content: "done" } }] }]));
+    const history: ChatMessage[][] = [];
+    await runOpenRouter({
+      apiKey: "test",
+      model: "test",
+      vision: false,
+      zdrOnly: false,
+      tools: [echo],
+      history: [{ role: "user", content: "hi" }],
+      signal: new AbortController().signal,
+      onHistory: (h) => history.push(h),
+      onUsage: (u) => used.push(u),
+    });
+    const final = history.at(-1)!;
+    expect(final[1]).toMatchObject({ tool_calls: [{ id: "a" }, { id: "b" }] });
+    expect(used).toEqual([{ tokens: 2, cachedTokens: 0 }]);
+  });
+
+  it("keeps what was said before a stop", async () => {
+    const controller = new AbortController();
+    const body = new ReadableStream<Uint8Array>({
+      start(stream) {
+        stream.enqueue(
+          new TextEncoder().encode(
+            `data: ${JSON.stringify({ choices: [{ delta: { content: "Hel" } }] })}\n\n`,
+          ),
+        );
+        controller.signal.addEventListener("abort", () => {
+          stream.error(new DOMException("Aborted", "AbortError"));
+        });
+      },
+    });
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(body, { headers: { "content-type": "text/event-stream" } }),
+    );
+    const history: ChatMessage[][] = [];
+    const stopped = await runOpenRouter({
+      apiKey: "test",
+      model: "test",
+      vision: false,
+      zdrOnly: false,
+      tools: [],
+      history: [{ role: "user", content: "hi" }],
+      signal: controller.signal,
+      onHistory: (h) => {
+        history.push(h);
+        // Stop once the first words show.
+        controller.abort();
+      },
+    });
+    expect(stopped?.reason).toBe("stopped");
+    expect(history.at(-1)!.at(-1)).toEqual({
+      role: "assistant",
+      content: "Hel",
+      at: expect.any(Number),
+    });
+  });
+
   it("fails with the provider's error sent mid-stream", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       streamed([

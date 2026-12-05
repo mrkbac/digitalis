@@ -605,8 +605,9 @@ function formatSeconds(ms: number): string {
 /**
  * Markdown cut at blank lines outside code fences, so a streaming answer re-renders only its last
  * block. A line indented under the one before (a list item's second paragraph) stays with it.
+ * `open`: the markdown ends inside a code fence not closed yet.
  */
-export function splitBlocks(markdown: string): string[] {
+export function splitBlocks(markdown: string): { blocks: string[]; open: boolean } {
   const blocks: string[] = [];
   let current: string[] = [];
   let fence: string | undefined;
@@ -632,19 +633,7 @@ export function splitBlocks(markdown: string): string[] {
   if (current.length > 0) {
     blocks.push(current.join("\n").trimEnd());
   }
-  return blocks;
-}
-
-/** Whether the markdown ends inside a code fence that isn't closed yet */
-export function endsInOpenFence(markdown: string): boolean {
-  let fence: string | undefined;
-  for (const line of markdown.split("\n")) {
-    const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
-    if (marker != undefined && (fence == undefined || marker.startsWith(fence))) {
-      fence = fence == undefined ? marker : undefined;
-    }
-  }
-  return fence != undefined;
+  return { blocks, open: fence != undefined };
 }
 
 /** A rehype plugin wrapping each word in a span, so words fade in as they arrive. */
@@ -708,12 +697,12 @@ function AnswerText({
   streaming: boolean;
 }): ReactElement {
   const { classes, cx } = useStyles();
-  const blocks = useMemo(() => splitBlocks(content), [content]);
+  const { blocks, open } = useMemo(() => splitBlocks(content), [content]);
   return (
     <div className={cx(classes.answer, streaming && classes.streaming)}>
       {blocks.map((block, i) =>
         streaming && i === blocks.length - 1 ? (
-          <OpenFence.Provider key={i} value={endsInOpenFence(block)}>
+          <OpenFence.Provider key={i} value={open}>
             <MarkdownBlock markdown={block} components={components} wordClass={classes.word} />
           </OpenFence.Provider>
         ) : (
