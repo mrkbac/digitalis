@@ -70,6 +70,7 @@ export const agentChat = {
   copyCode: "Copy code",
   jumpToLatest: "Jump to the latest",
   editQuestion: "Edit question",
+  copyQuestion: "Copy question",
   previousVersion: "Previous version",
   nextVersion: "Next version",
   versionOf: "{{version}}/{{count}}",

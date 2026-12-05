@@ -77,20 +77,13 @@ const useStyles = makeStyles()((theme) => ({
     overflowWrap: "anywhere",
   },
   question: {
+    position: "relative",
     display: "flex",
     justifyContent: "flex-end",
-    alignItems: "flex-start",
-    gap: theme.spacing(0.25),
-    "& > button": {
-      width: 28,
-      height: 28,
-      opacity: 0,
-      color: theme.palette.text.secondary,
-      transition: theme.transitions.create("opacity", {
-        duration: theme.transitions.duration.shortest,
-      }),
+    "&:hover [data-question-actions], &:focus-within [data-question-actions]": {
+      opacity: 1,
+      pointerEvents: "auto",
     },
-    "&:hover > button, &:focus-within > button": { opacity: 1 },
   },
   editor: { alignSelf: "flex-end", width: "85%", gap: theme.spacing(0.5) },
   versions: {
@@ -288,6 +281,8 @@ const useStyles = makeStyles()((theme) => ({
     opacity: 1,
     pointerEvents: "auto",
   },
+  // Under a question, below the bubble so it hides none of a short question
+  questionActions: { bottom: "auto", top: `calc(100% - ${theme.spacing(0.5)})` },
   actionIcon: { fontSize: 16 },
   usage: { fontSize: 11, cursor: "default", fontVariantNumeric: "tabular-nums" },
   stepIcon: { fontSize: 14, flex: "none" },
@@ -348,13 +343,20 @@ const useStyles = makeStyles()((theme) => ({
 /** Set inside an answer whose last code fence is still being written: nothing to copy yet. */
 const OpenFence = createContext(false);
 
-/** A fenced code block: its language and a copy button over the code, which scrolls on its own. */
-function CodeBlock({ node, children }: ComponentProps<"pre"> & ExtraProps): ReactElement {
+/** Copies text to the clipboard; its icon turns into a check for 2 s. */
+function CopyButton({
+  label,
+  text,
+  disabled = false,
+}: {
+  label: string;
+  /** Read at the click */
+  text: () => string;
+  disabled?: boolean;
+}): ReactElement {
   const { classes } = useStyles();
   const { t } = useTranslation("agentChat");
   const { enqueueSnackbar } = useSnackbar();
-  const open = useContext(OpenFence);
-  const ref = useRef<HTMLPreElement>(null);
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) {
@@ -367,6 +369,39 @@ function CodeBlock({ node, children }: ComponentProps<"pre"> & ExtraProps): Reac
       clearTimeout(timer);
     };
   }, [copied]);
+  return (
+    <Tooltip title={copied ? t("copied") : label}>
+      <span>
+        <IconButton
+          size="small"
+          aria-label={label}
+          disabled={disabled}
+          onClick={() => {
+            clipboard
+              .copy(text())
+              .then(() => {
+                setCopied(true);
+              })
+              .catch(() => enqueueSnackbar(t("copyFailed"), { variant: "error" }));
+          }}
+        >
+          {copied ? (
+            <CheckIcon className={classes.actionIcon} />
+          ) : (
+            <ContentCopyIcon className={classes.actionIcon} />
+          )}
+        </IconButton>
+      </span>
+    </Tooltip>
+  );
+}
+
+/** A fenced code block: its language and a copy button over the code, which scrolls on its own. */
+function CodeBlock({ node, children }: ComponentProps<"pre"> & ExtraProps): ReactElement {
+  const { classes } = useStyles();
+  const { t } = useTranslation("agentChat");
+  const open = useContext(OpenFence);
+  const ref = useRef<HTMLPreElement>(null);
   const code = node?.children[0];
   const classNames = code?.type === "element" ? code.properties.className : undefined;
   const language = Array.isArray(classNames)
@@ -376,29 +411,11 @@ function CodeBlock({ node, children }: ComponentProps<"pre"> & ExtraProps): Reac
     <div className={classes.codeBlock}>
       <div className={classes.codeHeader}>
         <span>{language == undefined ? "" : String(language).slice(9)}</span>
-        <Tooltip title={copied ? t("copied") : t("copyCode")}>
-          <span>
-            <IconButton
-              size="small"
-              aria-label={t("copyCode")}
-              disabled={open}
-              onClick={() => {
-                clipboard
-                  .copy(ref.current?.textContent ?? "")
-                  .then(() => {
-                    setCopied(true);
-                  })
-                  .catch(() => enqueueSnackbar(t("copyFailed"), { variant: "error" }));
-              }}
-            >
-              {copied ? (
-                <CheckIcon className={classes.actionIcon} />
-              ) : (
-                <ContentCopyIcon className={classes.actionIcon} />
-              )}
-            </IconButton>
-          </span>
-        </Tooltip>
+        <CopyButton
+          label={t("copyCode")}
+          disabled={open}
+          text={() => ref.current?.textContent ?? ""}
+        />
       </div>
       <pre ref={ref}>{children}</pre>
     </div>
@@ -1002,7 +1019,6 @@ export function ChatHistory({
 }): ReactElement[] {
   const { classes, cx } = useStyles();
   const { t } = useTranslation("agentChat");
-  const { enqueueSnackbar } = useSnackbar();
   /** The question being edited, by its turn */
   const [edit, setEdit] = useState<{ turn: number; text: string } | undefined>();
   /** An image the user attached, shown full size */
@@ -1013,12 +1029,6 @@ export function ChatHistory({
       results.set(message.tool_call_id, message);
     }
   }
-  const copy = (text: string) => {
-    clipboard
-      .copy(text)
-      .then(() => enqueueSnackbar(t("copied"), { variant: "success" }))
-      .catch(() => enqueueSnackbar(t("copyFailed"), { variant: "error" }));
-  };
   const zoomDialog = (
     <Dialog
       key="zoomed"
@@ -1073,19 +1083,7 @@ export function ChatHistory({
             data-answer-actions
             className={cx(classes.actions, end === history.length - 1 && classes.actionsShown)}
           >
-            {answer !== "" && (
-              <Tooltip title={t("copyAnswer")}>
-                <IconButton
-                  size="small"
-                  aria-label={t("copyAnswer")}
-                  onClick={() => {
-                    copy(answer);
-                  }}
-                >
-                  <ContentCopyIcon className={classes.actionIcon} />
-                </IconButton>
-              </Tooltip>
-            )}
+            {answer !== "" && <CopyButton label={t("copyAnswer")} text={() => answer} />}
             {typeof question === "string" && (
               <Tooltip title={t("retry")}>
                 <span>
@@ -1201,19 +1199,6 @@ export function ChatHistory({
     }
     return (
       <div key="question" className={classes.question}>
-        {!running && (
-          <Tooltip title={t("editQuestion")}>
-            <IconButton
-              size="small"
-              aria-label={t("editQuestion")}
-              onClick={() => {
-                setEdit({ turn, text });
-              }}
-            >
-              <EditOutlinedIcon className={classes.actionIcon} />
-            </IconButton>
-          </Tooltip>
-        )}
         <Tooltip
           placement="left"
           enterDelay={400}
@@ -1221,6 +1206,23 @@ export function ChatHistory({
         >
           <div className={classes.user}>{text}</div>
         </Tooltip>
+        {/* Takes no space: it floats over the question's bottom edge on hover or focus. */}
+        <div data-question-actions className={cx(classes.actions, classes.questionActions)}>
+          <CopyButton label={t("copyQuestion")} text={() => text} />
+          {!running && (
+            <Tooltip title={t("editQuestion")}>
+              <IconButton
+                size="small"
+                aria-label={t("editQuestion")}
+                onClick={() => {
+                  setEdit({ turn, text });
+                }}
+              >
+                <EditOutlinedIcon className={classes.actionIcon} />
+              </IconButton>
+            </Tooltip>
+          )}
+        </div>
       </div>
     );
   }
