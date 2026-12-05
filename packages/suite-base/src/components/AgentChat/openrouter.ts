@@ -38,6 +38,9 @@ export type RunStop = { reason: "rounds" | "stopped" | "length" | "format"; mess
 
 /** The result of a call the user's Stop came before */
 const NOT_RUN = "Not run: the user pressed Stop.";
+/** The result of a call the user's Stop cut off while it ran */
+const INTERRUPTED =
+  "Stopped by the user while it ran: it may have done part of its work (check before redoing it).";
 
 /** JSON with sorted keys, so the same arguments in another order compare equal. */
 function canonicalJson(value: unknown): string {
@@ -645,6 +648,8 @@ async function readReply(
   } catch (err) {
     // Stopped: what arrived is shown, and what it used is counted.
     if (!(err instanceof Error && err.name === "AbortError")) {
+      // Everything received, also since the last frame, for the caller to keep what was said.
+      onPartial(message());
       throw err;
     }
   } finally {
@@ -730,6 +735,10 @@ export function toolInput(tool: AgentTool, args: unknown): Record<string, unknow
 
 /** A value sent as text where the schema asks for another type, as that type when it reads as one */
 function fromText(value: string, type: unknown): unknown {
+  // Text the schema asks for stays as sent: a title may well be "\"Ready\"".
+  if (type === "string") {
+    return value;
+  }
   const parsed = parseJsonText(value);
   const parsedType = Array.isArray(parsed)
     ? "array"
@@ -743,7 +752,10 @@ function fromText(value: string, type: unknown): unknown {
 }
 
 /** Arguments as the API takes them: some local servers send them as an object. */
-function argText(args: string | Record<string, unknown>): string {
+function argText(args: string | Record<string, unknown> | null | undefined): string {
+  if (args == undefined) {
+    return "{}";
+  }
   return typeof args === "string" ? args : (JSON.stringify(args) ?? "{}");
 }
 
@@ -752,11 +764,15 @@ function argText(args: string | Record<string, unknown>): string {
  * the model's tool calls (llama.cpp without --jinja, a model LM Studio has no tool format for).
  */
 export function looksLikeTextToolCall(content: string, tools: readonly AgentTool[]): boolean {
-  // A bare JSON call only when the reply is nothing else: an answer may well show JSON.
-  const marked =
-    /<tool_call>|<\|tool_call|\[TOOL_REQUEST\]|<function=/.test(content) ||
-    /^\{\s*"name"\s*:/.test(content.trim());
-  return marked && tools.some((tool) => content.includes(tool.name));
+  // Only a reply that is a call, naming one of the tools: an answer may well show JSON or
+  // explain what <tool_call> means.
+  const text = content.trim();
+  if (!/^(<tool_call>|<\|tool_call|\[TOOL_REQUEST\]|<function=|\{\s*"name"\s*:)/.test(text)) {
+    return false;
+  }
+  return tools.some(
+    (tool) => text.includes(`"${tool.name}"`) || text.includes(`<function=${tool.name}`),
+  );
 }
 
 /** Run the model and its tool calls until it answers. Returns why it stopped when that isn't an answer. */
@@ -893,6 +909,7 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
       }
       const tool = tools.find((candidate) => candidate.name === call.function.name);
       let content: string;
+      let started = false;
       let ran = false;
       try {
         if (!tool) {
@@ -914,6 +931,7 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
         } else {
           seen.add(key);
         }
+        started = true;
         const output = await tool.run(input, signal);
         ran = true;
         if (typeof output === "string") {
@@ -932,23 +950,23 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
       } catch (err) {
         content = `Error: ${err instanceof Error ? err.message : String(err)}`;
       }
-      // A Stop while it ran or waited for approval: a change that was made stays in the chat,
-      // so the model knows of it next time.
+      // A Stop while it ran: a change that was made stays in the chat, so the model knows of it
+      // next time; one cut off midway may have done part of its work.
       // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
       if (signal.aborted && !ran) {
-        content = NOT_RUN;
+        content = started ? INTERRUPTED : NOT_RUN;
       }
       history = [...history, { role: "tool", tool_call_id: call.id, content, at: Date.now() }];
       args.onHistory(history);
     }
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-    if (signal.aborted) {
-      args.onHistory(history);
-      return stopped;
-    }
+    // A clip or screenshot made before a Stop is kept with its result.
     if (images.length > 0) {
       history = [...history, { role: "user", content: images, at: Date.now() }];
-      args.onHistory(history);
+    }
+    args.onHistory(history);
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+    if (signal.aborted) {
+      return stopped;
     }
   }
   return { reason: "rounds", message: `Stopped after ${maxRounds} tool rounds without an answer.` };

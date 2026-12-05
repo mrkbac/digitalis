@@ -314,8 +314,10 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
     }
     return data;
   }
-  const rel = (time: Time) => round(toSec(subtract(time, activeData().startTime)));
-  const abs = (seconds: number) => add(activeData().startTime, fromSec(seconds));
+  // A live source's start moves as its history drops old messages: a read takes `start` once,
+  // so its range and the times it reports share one origin.
+  const rel = (time: Time, start = activeData().startTime) => round(toSec(subtract(time, start)));
+  const abs = (seconds: number, start = activeData().startTime) => add(start, fromSec(seconds));
 
   /**
    * Throws when a path of plain fields steps over an array, e.g. /odom.points.x, which reads
@@ -484,8 +486,8 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
       const endS = numberArg(input, "end_s") ?? toSec(subtract(data.endTime, data.startTime));
       const limit = Math.min(MAX_LIMIT, Math.max(1, numberArg(input, "limit") ?? DEFAULT_LIMIT));
       const iterator = getPipeline().getBatchIterator(parsed.topicName, {
-        start: abs(startS),
-        end: abs(endS),
+        start: abs(startS, data.startTime),
+        end: abs(endS, data.startTime),
         // Live: what the player keeps of the session; recordings ignore it.
         liveHistory: true,
       });
@@ -511,7 +513,7 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
             continue;
           }
           read++;
-          const t = rel(result.msgEvent.receiveTime);
+          const t = rel(result.msgEvent.receiveTime, data.startTime);
           const values = simpleGetMessagePathDataItems(result.msgEvent, parsed);
           // Until a message has a value: the first may just lack an optional field.
           if (!sawValue) {
@@ -617,6 +619,7 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
         throw new Error("topics must be a non-empty list of topic names");
       }
       const lines: string[] = [];
+      const origin = activeData().startTime;
       for (const topic of topics) {
         const pipeline = getPipeline();
         // Without decoding when the source can; user-script outputs need the decoding reader.
@@ -634,7 +637,7 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
               break;
             }
             if (result.type === "message-event") {
-              times.push(toSec(subtract(result.msgEvent.receiveTime, activeData().startTime)));
+              times.push(toSec(subtract(result.msgEvent.receiveTime, origin)));
             }
           }
         } finally {
@@ -748,8 +751,8 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
       async function* items(): AsyncGenerator<AnalysisItem[]> {
         for (const [i, path] of parsed.entries()) {
           const iterator = getPipeline().getBatchIterator(path.topicName, {
-            start: abs(startS),
-            end: abs(endS),
+            start: abs(startS, data.startTime),
+            end: abs(endS, data.startTime),
             liveHistory: true,
           });
           if (!iterator) {
@@ -773,7 +776,7 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
                 );
               }
               read++;
-              const t = rel(result.msgEvent.receiveTime);
+              const t = rel(result.msgEvent.receiveTime, data.startTime);
               for (const value of simpleGetMessagePathDataItems(result.msgEvent, path)) {
                 batch.push({ path: paths[i]!, t, value });
                 batchBytes += approxBytes(value);

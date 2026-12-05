@@ -164,12 +164,15 @@ describe("runOpenRouter", () => {
 describe("runOpenRouter after Stop", () => {
   async function stopDuring(during: (stop: () => void) => Promise<string>) {
     const controller = new AbortController();
+    let runs = 0;
     const stopper: AgentTool = {
       ...echo,
-      run: async () =>
-        await during(() => {
+      run: async () => {
+        runs++;
+        return await during(() => {
           controller.abort();
-        }),
+        });
+      },
     };
     const call = (id: string) => ({
       id,
@@ -191,6 +194,8 @@ describe("runOpenRouter after Stop", () => {
       onHistory: (h) => history.push(h),
     });
     expect(stopped).toEqual({ reason: "stopped", message: "Stopped." });
+    // The second call never runs.
+    expect(runs).toBe(1);
     return history
       .at(-1)!
       .filter((m) => m.role === "tool")
@@ -205,12 +210,15 @@ describe("runOpenRouter after Stop", () => {
     expect(results).toEqual(["made", "Not run: the user pressed Stop."]);
   });
 
-  it("says a call stopped before it was made wasn't run", async () => {
+  it("says a call cut off midway may have done part of its work, and later ones weren't run", async () => {
     const results = await stopDuring(async (stop) => {
       stop();
       throw new Error("The user stopped");
     });
-    expect(results).toEqual(["Not run: the user pressed Stop.", "Not run: the user pressed Stop."]);
+    expect(results).toEqual([
+      "Stopped by the user while it ran: it may have done part of its work (check before redoing it).",
+      "Not run: the user pressed Stop.",
+    ]);
   });
 });
 
@@ -311,6 +319,8 @@ describe("toolInput", () => {
     // Encoded twice, and sent as an object by a local server
     expect(toolInput(tool, JSON.stringify(JSON.stringify({ path: "/a" })))).toEqual({ path: "/a" });
     expect(toolInput(tool, { path: "/a" })).toEqual({ path: "/a" });
+    // Text the schema asks for stays exactly as sent.
+    expect(toolInput(tool, JSON.stringify({ path: '"/a"' }))).toEqual({ path: '"/a"' });
     // Text that isn't a number stays text, for the tool's own error.
     expect(toolInput(tool, '{"path":"/a","start_s":"soon"}')).toEqual({
       path: "/a",
@@ -332,6 +342,9 @@ describe("looksLikeTextToolCall", () => {
     expect(looksLikeTextToolCall('<tool_call>{"name": "echo"}</tool_call>', [echo])).toBe(true);
     expect(looksLikeTextToolCall('{"name": "echo", "arguments": {}}', [echo])).toBe(true);
     expect(looksLikeTextToolCall("I used echo to check.", [echo])).toBe(false);
+    expect(
+      looksLikeTextToolCall("A <tool_call> block is how some models call echo as text.", [echo]),
+    ).toBe(false);
     // An answer that shows JSON naming a tool is still an answer.
     expect(
       looksLikeTextToolCall('The call was:\n```json\n{"name": "echo", "arguments": {}}\n```', [
@@ -851,9 +864,10 @@ describe("streaming", () => {
     expect(history.at(-1)!.at(-1)).toMatchObject({ role: "assistant", content: "done" });
   });
 
-  it("leaves no half-streamed tool call behind when the stream fails", async () => {
+  it("keeps what was said but no half-streamed tool call when the stream fails", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       streamed([
+        { choices: [{ delta: { content: "Checking" } }] },
         {
           choices: [{ delta: { tool_calls: [{ index: 0, id: "a", function: { name: "echo" } }] } }],
         },
@@ -873,7 +887,11 @@ describe("streaming", () => {
         onHistory: (h) => history.push(h),
       }),
     ).rejects.toThrow("Provider went away");
-    expect(history.at(-1)).toEqual([{ role: "user", content: "hi" }]);
+    // What was said stays, whether or not a frame showed it; the cut-off call goes.
+    expect(history.at(-1)).toEqual([
+      { role: "user", content: "hi" },
+      { role: "assistant", content: "Checking", at: expect.any(Number) },
+    ]);
   });
 
   it("fails with the provider's error sent mid-stream", async () => {
