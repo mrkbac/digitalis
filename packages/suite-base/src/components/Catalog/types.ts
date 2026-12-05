@@ -92,8 +92,10 @@ export type CatalogBackend = {
    * slot with its folder, or the catalog URL.
    */
   id?: string;
-  /** `signal`: a stop before the switch, e.g. while a file is read, switches nothing. */
-  open: (recording: CatalogRecording, options?: { signal?: AbortSignal }) => Promise<void>;
+  /**
+   * `canSelect`, asked right before the switch (after e.g. a file read): false switches nothing.
+   */
+  open: (recording: CatalogRecording, options?: { canSelect?: () => boolean }) => Promise<void>;
   /** A recording's file, for catalogs of local files; lets the agent read it without opening it. */
   getFile?: (recording: CatalogRecording) => Promise<Blob | undefined>;
   /** False when opening the recording needs a click to read it again (an expired permission). */

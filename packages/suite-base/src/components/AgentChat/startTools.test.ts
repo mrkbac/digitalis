@@ -323,7 +323,7 @@ describe("start tools", () => {
       await new Promise<void>((resolve) => {
         finishRead = resolve;
       });
-      selected = options?.signal?.aborted !== true;
+      selected = options?.canSelect?.() !== false;
     };
     const opening = run("open_source", { id });
     await vi.waitFor(() => {
@@ -339,6 +339,28 @@ describe("start tools", () => {
     expect(await opening).toContain("Another source was opened or closed (by the user)");
     finishRead!();
     await Promise.resolve();
+    expect(selected).toBe(false);
+  });
+
+  it("opens nothing when the file read ends right after the user opened a source", async () => {
+    const { run, selectByUser } = setup();
+    const id = /(r\d+): slow\.mcap/.exec((await run("find_recordings", {})) as string)![1]!;
+    let finishRead: (() => void) | undefined;
+    let selected = false;
+    useAgentCatalogs.getState().catalogs.drives!.open = async (_recording, options) => {
+      await new Promise<void>((resolve) => {
+        finishRead = resolve;
+      });
+      selected = options?.canSelect?.() !== false;
+    };
+    const opening = run("open_source", { id });
+    await vi.waitFor(() => {
+      expect(finishRead).toBeDefined();
+    });
+    // Before the next poll could see it.
+    selectByUser();
+    finishRead!();
+    expect(await opening).toContain("Another source was opened or closed (by the user)");
     expect(selected).toBe(false);
   });
 

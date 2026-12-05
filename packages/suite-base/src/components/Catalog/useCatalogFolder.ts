@@ -31,6 +31,22 @@ function isAccessError(err: unknown): boolean {
 }
 
 /** Index a local folder of recordings, reopening the last one when the browser allows it. */
+let lastFolderId = 0;
+const folderIds = new WeakMap<() => Promise<FolderFile[]>, string>();
+
+/**
+ * One id per folder opened (its listing), kept by rescans: two folders of one name, in one slot
+ * one after the other, are different catalogs to the agent.
+ */
+export function folderId(list: () => Promise<FolderFile[]>): string {
+  let id = folderIds.get(list);
+  if (id == undefined) {
+    id = `folder:${++lastFolderId}`;
+    folderIds.set(list, id);
+  }
+  return id;
+}
+
 export function useCatalogFolder(slot?: string): CatalogBackend {
   const { selectSource } = usePlayerSelection();
 
@@ -242,7 +258,8 @@ export function useCatalogFolder(slot?: string): CatalogBackend {
   );
 
   const open = useCallback(
-    async (recording: CatalogRecording, options?: { signal?: AbortSignal }) => {
+    async (recording: CatalogRecording, options?: { canSelect?: () => boolean }) => {
+      const canSelect = options?.canSelect ?? (() => true);
       const { source } = recording;
       switch (source.type) {
         case "local-file": {
@@ -253,7 +270,7 @@ export function useCatalogFolder(slot?: string): CatalogBackend {
           const args: DataSourceArgs = file.handle
             ? { type: "file", handles: [file.handle] }
             : { type: "file", files: [await file.getFile()] };
-          if (options?.signal?.aborted === true) {
+          if (!canSelect()) {
             return;
           }
           selectSource("mcap-local-file", args);
@@ -261,10 +278,12 @@ export function useCatalogFolder(slot?: string): CatalogBackend {
         }
         case "remote-file":
         case "foxglove-websocket":
-          selectSource(source.type, {
-            type: "connection",
-            params: { url: source.url, name: recording.name },
-          });
+          if (canSelect()) {
+            selectSource(source.type, {
+              type: "connection",
+              params: { url: source.url, name: recording.name },
+            });
+          }
           break;
       }
     },
@@ -323,6 +342,6 @@ export function useCatalogFolder(slot?: string): CatalogBackend {
     open,
     getFile,
     canRead,
-    id: name == undefined ? undefined : `folder:${slot ?? "last"}:${name}`,
+    id: relist == undefined ? undefined : folderId(relist),
   };
 }

@@ -716,7 +716,8 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
       const url = optionalString(input, "url");
       signal.throwIfAborted();
       const previousId = deps.getPipeline().playerState.playerId;
-      let start: (signal?: AbortSignal) => void | Promise<void>;
+      // `canSelect`, asked right before the switch: false once stopped or the user chose another.
+      let start: (canSelect: () => boolean) => void | Promise<void>;
       let expected: string;
       // Reading a local file again may need the user's OK, which only a click can give.
       let canRead = async () => true;
@@ -728,14 +729,15 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
         const { catalog, recent, recording } = entry;
         expected = recording.name;
         if (catalog) {
-          start = async (stop) => {
-            // A file read before the switch may finish after Stop: it then switches nothing.
-            await catalog.open(recording, { signal: stop });
+          start = async (canSelect) => {
+            await catalog.open(recording, { canSelect });
           };
           canRead = async () => (await catalog.canRead?.(recording)) ?? true;
         } else if (recent) {
-          start = () => {
-            deps.selectRecent(recent.id);
+          start = (canSelect) => {
+            if (canSelect()) {
+              deps.selectRecent(recent.id);
+            }
           };
           const { handles } = recent;
           canRead = async () => handles == undefined || (await canReadHandles(handles));
@@ -748,11 +750,13 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
           throw new Error(`Not a URL the app can open: ${url}`);
         }
         expected = detected.url;
-        start = () => {
-          deps.selectSource(detected.sourceId, {
-            type: "connection",
-            params: { url: detected.url },
-          });
+        start = (canSelect) => {
+          if (canSelect()) {
+            deps.selectSource(detected.sourceId, {
+              type: "connection",
+              params: { url: detected.url },
+            });
+          }
         };
       } else {
         throw new Error("Give an id or a url");
@@ -769,7 +773,7 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
         return supersededText(deps.getPipeline().playerState.name);
       }
       if (!readable) {
-        deps.offerReopen(expected, () => void start());
+        deps.offerReopen(expected, () => void start(() => true));
         return `Not opened: the browser needs the user's OK to read ${expected} again, which takes a click. A "Reopen" button is showing: tell the user to click it, and the recording opens.`;
       }
       // Once the wait ends (superseded, timed out, stopped), a pending file read selects nothing.
@@ -781,13 +785,15 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
         void waiting.then(() => {
           cancel.abort();
         });
-        const started = Promise.resolve(start(stop)).then(() => {
-          // start() checks the signal right before it selects, and only a task (not a microtask)
-          // can abort it, so it selected exactly when the signal is still live here.
-          if (!stop.aborted) {
+        const started = Promise.resolve(
+          start(() => {
+            if (stop.aborted || superseded()) {
+              return false;
+            }
             ours = 1;
-          }
-        });
+            return true;
+          }),
+        );
         // Don't wait for a file read the user's own selection made moot.
         return await Promise.race([waiting, started.then(async () => await waiting)]);
       } finally {
