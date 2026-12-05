@@ -62,7 +62,7 @@
     "@biomejs/biome": "2.6.10",
     "@digitalis/den": "workspace:*",
     "@lichtblick/tsconfig": "1.1.2",
-    "@mui/material": "9.5.0",
+    "@mui/material": "9.6.0",
     "@playwright/test": "1.65.2",
     "@rsbuild/core": "2.3.8",
     "@rspack/cli": "2.3.6",
