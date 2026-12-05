@@ -133,10 +133,10 @@ describe("get_overview", () => {
 describe("get_overview on a live source", () => {
   it("says it is live, with the session and the kept history", async () => {
     const ctx = pipeline()();
-    const live = {
+    const live: MessagePipelineContext = {
       ...ctx,
-      seekPlayback: undefined,
       playerState: {
+        ...ctx.playerState,
         // A live connection with rolling history can seek, but it is still live.
         capabilities: [PLAYER_CAPABILITIES.playbackControl, PLAYER_CAPABILITIES.liveHistory],
         name: "ws://localhost:8765",
@@ -152,7 +152,7 @@ describe("get_overview on a live source", () => {
           },
         },
       },
-    } as MessagePipelineContext;
+    };
     const overview = createAgentTools(() => live).find((t) => t.name === "get_overview")!;
     const result = await overview.run({}, new AbortController().signal);
     expect(result).toMatch(
