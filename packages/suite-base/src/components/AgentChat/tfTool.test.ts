@@ -11,7 +11,8 @@ import {
 } from "@lichtblick/suite-base/panels/TransformTree/tree";
 import { MessageEvent } from "@lichtblick/suite-base/players/types";
 
-import { createTfTools, describeTfTree, TfSnapshot } from "./tfTool";
+import { createTfTools } from "./tfTool";
+import { describeTfTree, TfSnapshot } from "./tfTree";
 
 const SCHEMA = "tf2_msgs/msg/TFMessage";
 
