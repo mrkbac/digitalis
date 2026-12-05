@@ -32,6 +32,7 @@ import Stack from "@lichtblick/suite-base/components/Stack";
 import { useWorkspaceActions } from "@lichtblick/suite-base/context/Workspace/useWorkspaceActions";
 import { useAppConfigurationValue } from "@lichtblick/suite-base/hooks/useAppConfigurationValue";
 
+import { useAlwaysAllowed, useAlwaysAllowLabel } from "./Approval";
 import { EndpointEditor } from "./EndpointEditor";
 import { Endpoint, isLocalEndpoint, parseEndpoints } from "./endpoints";
 import {
@@ -40,7 +41,7 @@ import {
   INSTRUCTIONS_SETTING,
   KEY_SETTING,
   NOTIFY_SETTING,
-  parsePrompts,
+  parseStringList,
   PROMPTS_SETTING,
   ZDR_SETTING,
 } from "./settingKeys";
@@ -99,6 +100,7 @@ export function AgentSettings(): ReactElement {
       <ServerSettings />
       <OpenRouterSettings />
       <SavedQuestions />
+      <AlwaysAllowed />
       <NotifySetting />
     </Stack>
   );
@@ -334,7 +336,7 @@ function SavedQuestions(): ReactElement {
   const { t } = useTranslation("agentChat");
   const { classes } = useStyles();
   const [promptsJson, setPromptsJson] = useAppConfigurationValue<string>(PROMPTS_SETTING);
-  const prompts = useMemo(() => parsePrompts(promptsJson), [promptsJson]);
+  const prompts = useMemo(() => parseStringList(promptsJson), [promptsJson]);
   const save = (next: string[]) => void setPromptsJson(JSON.stringify(next));
   return (
     <Stack gap={1}>
@@ -388,6 +390,43 @@ function SavedQuestions(): ReactElement {
                 className={classes.questionText}
                 slotProps={{ primary: { noWrap: true } }}
               />
+            </ListItem>
+          ))}
+        </List>
+      )}
+    </Stack>
+  );
+}
+
+/** Tools the user chose "Always allow" for on the approval card: ask again for each */
+function AlwaysAllowed(): ReactElement {
+  const { t } = useTranslation("agentChat");
+  const { classes } = useStyles();
+  const [allowed, setAllowed] = useAlwaysAllowed();
+  const label = useAlwaysAllowLabel();
+  return (
+    <Stack gap={1}>
+      <FormLabel>{t("alwaysAllowed")}</FormLabel>
+      {allowed.length === 0 ? (
+        <FormHelperText>{t("alwaysAllowedNone")}</FormHelperText>
+      ) : (
+        <List dense disablePadding className={classes.list}>
+          {allowed.map((tool) => (
+            <ListItem
+              key={tool}
+              className={classes.row}
+              secondaryAction={
+                <Button
+                  size="small"
+                  onClick={() => {
+                    setAllowed(allowed.filter((other) => other !== tool));
+                  }}
+                >
+                  {t("revokeAlwaysAllow")}
+                </Button>
+              }
+            >
+              <ListItemText primary={label(tool)} />
             </ListItem>
           ))}
         </List>

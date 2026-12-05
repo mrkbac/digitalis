@@ -69,7 +69,7 @@ import {
   ENDPOINTS_SETTING,
   KEY_SETTING,
   NOTIFY_SETTING,
-  parsePrompts,
+  parseStringList,
   PROMPTS_SETTING,
   ZDR_SETTING,
 } from "./settingKeys";
@@ -118,7 +118,7 @@ export default function AgentChat(): ReactElement {
   const [endpointsJson] = useAppConfigurationValue<string>(ENDPOINTS_SETTING);
   const endpoints = useMemo(() => parseEndpoints(endpointsJson), [endpointsJson]);
   const [promptsJson, setPromptsJson] = useAppConfigurationValue<string>(PROMPTS_SETTING);
-  const prompts = useMemo(() => parsePrompts(promptsJson), [promptsJson]);
+  const prompts = useMemo(() => parseStringList(promptsJson), [promptsJson]);
   const instructions = useAgentInstructions();
   const [notify = false] = useAppConfigurationValue<boolean>(NOTIFY_SETTING);
   const savePrompts = (next: string[]) => {
