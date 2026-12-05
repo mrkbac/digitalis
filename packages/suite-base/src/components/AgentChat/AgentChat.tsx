@@ -184,6 +184,8 @@ export default function AgentChat(): ReactElement {
   const [showChats, setShowChats] = useState(false);
   const sourceName = useMessagePipeline(selectSourceName);
   const [draft, setDraft] = useState("");
+  /** Images attached to the next question, as data URLs */
+  const [images, setImages] = useState<string[]>([]);
   const [error, setError] = useState<string | undefined>();
   /** The last run stopped at its round limit and can go on. */
   const [canContinue, setCanContinue] = useState(false);
@@ -215,6 +217,13 @@ export default function AgentChat(): ReactElement {
       inputRef.current?.focus();
     }
   }, [askedDraft]);
+  // The focus shortcut: the sidebar opens on it, so wait a frame for the box to show.
+  const focusRequest = useAgentStatus((state) => state.focusRequest);
+  useEffect(() => {
+    if (focusRequest > 0) {
+      requestAnimationFrame(() => inputRef.current?.focus());
+    }
+  }, [focusRequest]);
 
   const [modelLoads, setModelLoads] = useState(0);
   /** Why OpenRouter's model list didn't load; no matter while the user's own server is in use */
@@ -303,7 +312,7 @@ export default function AgentChat(): ReactElement {
   }, [history, running]);
 
   const send = useCallback(
-    async (text: string) => {
+    async (text: string, attached: string[] = []) => {
       // The user's own server, or OpenRouter once logged in with a model to use.
       const target =
         endpoint != undefined
@@ -322,13 +331,29 @@ export default function AgentChat(): ReactElement {
       changesRef.current = 0;
       setUndoTo(undefined);
       setDraft("");
+      setImages([]);
       setShowChats(false);
       if (chatId == undefined) {
         chatIdRef.current = randomUUID();
         setChatId(chatIdRef.current);
         chatSource.current = sourceName;
       }
-      const next: ChatMessage[] = [...history, { role: "user", content: text.trim() }];
+      // Attached images follow the question as their own message, like the agent's screenshots.
+      const next: ChatMessage[] = [
+        ...history,
+        { role: "user", content: text.trim() },
+        ...(attached.length > 0
+          ? [
+              {
+                role: "user" as const,
+                content: attached.map((url) => ({
+                  type: "image_url" as const,
+                  image_url: { url },
+                })),
+              },
+            ]
+          : []),
+      ];
       setHistory(next);
       const startedAt = Date.now();
       try {
@@ -341,7 +366,7 @@ export default function AgentChat(): ReactElement {
           signal: controller.signal,
           onHistory: setHistory,
           onUsage: (used) => {
-            const question = next.length - 1;
+            const question = history.length;
             usageRef.current = {
               ...usageRef.current,
               [question]: addUsage(usageRef.current[question], used),
@@ -360,6 +385,7 @@ export default function AgentChat(): ReactElement {
           // Back to the login, with the question kept for after it.
           setHistory(history);
           setDraft(text);
+          setImages(attached);
           setLogoutReason(err.message);
           void setApiKey(undefined);
         } else if (!controller.signal.aborted) {
@@ -452,6 +478,13 @@ export default function AgentChat(): ReactElement {
   }
 
   const suggestions = [t("suggestionOverview"), t("suggestionFastest"), t("suggestionErrors")];
+  const lastQuestion = history.findLast(
+    (message): message is ChatMessage & { content: string } =>
+      message.role === "user" && typeof message.content === "string",
+  )?.content;
+  // How full the context is, from the latest question's last request.
+  const latestUsage = Object.entries(usage).sort(([a], [b]) => Number(b) - Number(a))[0]?.[1];
+  const contextTokens = latestUsage?.contextTokens;
 
   return (
     <Stack className={classes.root}>
@@ -649,7 +682,7 @@ export default function AgentChat(): ReactElement {
       <Composer
         draft={draft}
         onDraftChange={setDraft}
-        onSend={(text) => void send(text)}
+        onSend={(text) => void send(text, vision ? images : [])}
         onStop={
           abort
             ? () => {
@@ -662,7 +695,22 @@ export default function AgentChat(): ReactElement {
         onSavePrompt={(prompt) => {
           savePrompts([...prompts, prompt]);
         }}
+        onDeletePrompt={(prompt) => {
+          savePrompts(prompts.filter((saved) => saved !== prompt));
+        }}
         inputRef={inputRef}
+        lastQuestion={lastQuestion}
+        images={vision ? images : []}
+        onImagesChange={vision ? setImages : undefined}
+        context={
+          contextTokens != undefined && endpoint == undefined && model != undefined
+            ? { used: contextTokens, limit: model.contextLength }
+            : undefined
+        }
+        onNewChat={() => {
+          startChat();
+          setShowChats(false);
+        }}
       />
     </Stack>
   );

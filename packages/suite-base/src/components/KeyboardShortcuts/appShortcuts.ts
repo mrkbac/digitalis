@@ -18,6 +18,11 @@ export const APP_SHORTCUTS = [
   },
   { id: "app.toggleLeftSidebar", titleKey: "toggleLeftSidebar", keys: [{ key: "[" }] },
   { id: "app.toggleRightSidebar", titleKey: "toggleRightSidebar", keys: [{ key: "]" }] },
+  {
+    id: "app.focusAgent",
+    titleKey: "focusAgent",
+    keys: [{ key: "Escape", mod: false, shift: true }],
+  },
   { id: "app.togglePanelSettings", titleKey: "togglePanelSettings", keys: [{ key: "," }] },
   { id: "app.toggleTheme", titleKey: "toggleTheme", keys: [{ key: "t", mod: false, shift: true }] },
   { id: "app.selectAllPanels", titleKey: "selectAllPanels", keys: [{ key: "a", mod: true }] },

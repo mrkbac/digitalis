@@ -350,7 +350,8 @@ describe("usage", () => {
       },
     });
     expect(bodies[0]).toMatchObject({ usage: { include: true } });
-    expect(total).toEqual({ tokens: 2170, cachedTokens: 1000, cost: 0.0025 });
+    // The context is the latest request's size, not a sum.
+    expect(total).toEqual({ tokens: 2170, cachedTokens: 1000, cost: 0.0025, contextTokens: 1120 });
   });
 
   it("has no cost when the server reports none", () => {
@@ -423,6 +424,30 @@ describe("latestImageOnly", () => {
         ],
       },
     ]);
+  });
+
+  it("keeps the images attached to the newest question that has some, and the newest screenshot", () => {
+    const question: ChatMessage = { role: "user", content: "What is this?" };
+    const attachedImages: ChatMessage = {
+      role: "user",
+      content: [
+        { type: "image_url", image_url: { url: "a" } },
+        { type: "image_url", image_url: { url: "b" } },
+      ],
+    };
+    expect(
+      latestImageOnly([question, attachedImages, shot("old"), shot("new")], { vision: true }),
+    ).toEqual([question, attachedImages, textOnly, shot("new")]);
+    expect(latestImageOnly([question, attachedImages], { vision: false })).toEqual([question]);
+    // A later question's images replace the earlier ones in what is sent.
+    const later: ChatMessage = { role: "user", content: "And this one?" };
+    const laterImages: ChatMessage = {
+      role: "user",
+      content: [{ type: "image_url", image_url: { url: "c" } }],
+    };
+    expect(
+      latestImageOnly([question, attachedImages, later, laterImages], { vision: true }),
+    ).toEqual([question, later, laterImages]);
   });
 
   it("sends no screenshots to a model without vision", () => {

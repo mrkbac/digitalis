@@ -225,17 +225,26 @@ export function answeredOnly(history: ChatMessage[]): ChatMessage[] {
 
 /**
  * Screenshots are large and only the newest one shows the panel as it is now: send that one, and
- * none to a model that can't take images (the user can switch models mid-chat).
+ * none to a model that can't take images (the user can switch models mid-chat). Images the user
+ * attached to a question (a message of images right after it) are kept for the newest such question
+ * only, so follow-ups about them work without resending every earlier one in each request.
  */
 export function latestImageOnly(
   history: ChatMessage[],
   { vision }: { vision: boolean },
 ): ChatMessage[] {
-  // Index of the newest image part, in the message that holds it; one round can add several.
+  const attached = (i: number) => {
+    const before = history[i - 1];
+    return before?.role === "user" && typeof before.content === "string";
+  };
+  const lastAttached = history.findLastIndex(
+    (m, i) => m.role === "user" && Array.isArray(m.content) && attached(i),
+  );
+  // Index of the newest screenshot, in the message that holds it; one round can add several.
   let keep: [number, number] | undefined;
   if (vision) {
     history.forEach((m, i) => {
-      if (m.role === "user" && Array.isArray(m.content)) {
+      if (m.role === "user" && Array.isArray(m.content) && !attached(i)) {
         const part = m.content.findLastIndex((p) => p.type === "image_url");
         if (part !== -1) {
           keep = [i, part];
@@ -243,15 +252,20 @@ export function latestImageOnly(
       }
     });
   }
-  return history.map((m, i) =>
-    m.role === "user" && Array.isArray(m.content)
-      ? {
-          ...m,
-          content: m.content.filter(
-            (p, j) => p.type !== "image_url" || (keep?.[0] === i && keep[1] === j),
-          ),
-        }
-      : m,
+  return (
+    history
+      .map((m, i) =>
+        m.role === "user" && Array.isArray(m.content) && !(vision && i === lastAttached)
+          ? {
+              ...m,
+              content: m.content.filter(
+                (p, j) => p.type !== "image_url" || (keep?.[0] === i && keep[1] === j),
+              ),
+            }
+          : m,
+      )
+      // Attached images without vision leave nothing, and providers reject an empty message.
+      .filter((m) => m.role !== "user" || m.content.length > 0)
   );
 }
 
@@ -270,16 +284,21 @@ type Target =
       zdrOnly: boolean;
     };
 
-/** What an answer used, summed over its rounds. `cost` is in US dollars, when the server reports it. */
-export type Usage = { tokens: number; cachedTokens: number; cost?: number };
+/**
+ * What an answer used, summed over its rounds. `cost` is in US dollars, when the server reports it.
+ * `contextTokens` is not a sum: the latest request's prompt and answer, so how full the context is.
+ */
+export type Usage = { tokens: number; cachedTokens: number; cost?: number; contextTokens?: number };
 
 export function addUsage(a: Usage | undefined, b: Usage): Usage {
   const cost =
     a?.cost == undefined && b.cost == undefined ? undefined : (a?.cost ?? 0) + (b.cost ?? 0);
+  const contextTokens = b.contextTokens ?? a?.contextTokens;
   return {
     tokens: (a?.tokens ?? 0) + b.tokens,
     cachedTokens: (a?.cachedTokens ?? 0) + b.cachedTokens,
     ...(cost != undefined && { cost }),
+    ...(contextTokens != undefined && { contextTokens }),
   };
 }
 
@@ -375,6 +394,7 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
       const { prompt_tokens, completion_tokens, cost, prompt_tokens_details } = body.usage;
       args.onUsage?.({
         tokens: (prompt_tokens ?? 0) + (completion_tokens ?? 0),
+        contextTokens: (prompt_tokens ?? 0) + (completion_tokens ?? 0),
         cachedTokens: prompt_tokens_details?.cached_tokens ?? 0,
         ...(cost != undefined && { cost }),
       });
