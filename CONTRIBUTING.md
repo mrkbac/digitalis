@@ -44,14 +44,14 @@ External contributors do not have write access to the repository. To contribute,
 2. **Clone your fork:**
 
    ```sh
-   git clone https://github.com/<your-username>/lichtblick.git
-   cd lichtblick
+   git clone https://github.com/<your-username>/digitalis.git
+   cd digitalis
    ```
 
 3. **Add the upstream remote** (to keep your fork up to date):
 
    ```sh
-   git remote add upstream https://github.com/mrkbac/lichtblick.git
+   git remote add upstream https://github.com/mrkbac/digitalis.git
    ```
 
 ### For internal team members
@@ -59,8 +59,8 @@ External contributors do not have write access to the repository. To contribute,
 Core team members with write access can clone the repository directly and create branches following the [Branching Strategy](#branching-strategy---git-flow):
 
 ```sh
-git clone https://github.com/mrkbac/lichtblick.git
-cd lichtblick
+git clone https://github.com/mrkbac/digitalis.git
+cd digitalis
 ```
 
 ### Setup
@@ -458,7 +458,7 @@ If you want a fresh review of an existing PR, comment:
 
 ## Reporting Issues
 
-Open an [issue](https://github.com/mrkbac/lichtblick/issues/new) with:
+Open an [issue](https://github.com/mrkbac/digitalis/issues/new) with:
 
 - Version
 - Platform (OS, browser, desktop)

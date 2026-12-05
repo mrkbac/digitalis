@@ -31,5 +31,5 @@ export const APP_CONFIG = {
   /**
    * Source repository web URL (root package.json `repository.url`), for source, license and releases
    */
-  repositoryUrl: LICHTBLICK_REPOSITORY_URL ?? "https://github.com/mrkbac/lichtblick",
+  repositoryUrl: LICHTBLICK_REPOSITORY_URL ?? "https://github.com/mrkbac/digitalis",
 } as const;

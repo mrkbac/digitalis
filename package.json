@@ -9,7 +9,7 @@
   "packageManager": "pnpm@10.34.9",
   "repository": {
     "type": "git",
-    "url": "https://github.com/mrkbac/lichtblick.git"
+    "url": "https://github.com/mrkbac/digitalis.git"
   },
   "author": {
     "name": "Lichtblick",
@@ -73,7 +73,7 @@
     "@types/spdx-satisfies": "6.0.0",
     "@types/ws": "8.18.2",
     "@vitest/coverage-v8": "5.1.2",
-    "electron": "45.4.1",
+    "electron": "45.6.1",
     "electron-builder": "26.18.0",
     "eslint": "9.39.5",
     "eslint-plugin-import": "2.32.0",
