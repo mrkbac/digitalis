@@ -862,9 +862,10 @@ describe("streaming", () => {
     expect(history.at(-1)!.at(-1)).toMatchObject({ role: "assistant", content: "done" });
   });
 
-  it("leaves no half-streamed tool call behind when the stream fails", async () => {
+  it("keeps what was said but no half-streamed tool call when the stream fails", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       streamed([
+        { choices: [{ delta: { content: "Checking" } }] },
         {
           choices: [{ delta: { tool_calls: [{ index: 0, id: "a", function: { name: "echo" } }] } }],
         },
@@ -884,11 +885,14 @@ describe("streaming", () => {
         onHistory: (h) => history.push(h),
       }),
     ).rejects.toThrow("Provider went away");
-    expect(history.at(-1)).toEqual([{ role: "user", content: "hi" }]);
+    // What was said stays, whether or not a frame showed it; the cut-off call goes.
+    expect(history.at(-1)).toEqual([
+      { role: "user", content: "hi" },
+      { role: "assistant", content: "Checking", at: expect.any(Number) },
+    ]);
   });
 
   it("fails with the provider's error sent mid-stream", async () => {
-    const history: ChatMessage[][] = [];
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       streamed([
         { choices: [{ delta: { content: "Hel" } }] },
@@ -907,11 +911,9 @@ describe("streaming", () => {
         tools: [],
         history: [{ role: "user", content: "hi" }],
         signal: new AbortController().signal,
-        onHistory: (h) => history.push(h),
+        onHistory: () => {},
       }),
     ).rejects.toThrow("Provider went away");
-    // What arrived before the error stays, though no frame showed it yet.
-    expect(history.at(-1)!.at(-1)).toMatchObject({ role: "assistant", content: "Hel" });
   });
 });
 
