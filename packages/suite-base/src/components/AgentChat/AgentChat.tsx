@@ -5,6 +5,7 @@ import AddCommentOutlinedIcon from "@mui/icons-material/AddCommentOutlined";
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import BookmarkAddOutlinedIcon from "@mui/icons-material/BookmarkAddOutlined";
 import CheckIcon from "@mui/icons-material/Check";
+import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import ErrorOutlineOutlinedIcon from "@mui/icons-material/ErrorOutlineOutlined";
 import HistoryIcon from "@mui/icons-material/History";
 import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
@@ -54,6 +55,7 @@ import {
 import { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext/actions";
 import { useAppConfigurationValue } from "@lichtblick/suite-base/hooks/useAppConfigurationValue";
 import { HISTORY_LIMIT } from "@lichtblick/suite-base/providers/CurrentLayoutProvider/layoutHistory";
+import clipboard from "@lichtblick/suite-base/util/clipboard";
 import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
 import { getAllPanelIds, showPanel } from "@lichtblick/suite-base/util/tabLayout";
 import { fontMonospace } from "@lichtblick/theme";
@@ -69,7 +71,16 @@ import { chatTitle, saveChat, SavedChat } from "./chatStore";
 import { debugInfo } from "./debugInfo";
 import { Endpoint, isLocalEndpoint, parseEndpoints } from "./endpoints";
 import { defaultModel, listToolModels, ModelInfo } from "./models";
-import { AuthError, ChatMessage, getSpendable, login, runOpenRouter, ToolCall } from "./openrouter";
+import {
+  addUsage,
+  AuthError,
+  ChatMessage,
+  getSpendable,
+  login,
+  runOpenRouter,
+  ToolCall,
+  Usage,
+} from "./openrouter";
 import { useAgentTools } from "./useAgentTools";
 
 const log = Logger.getLogger(__filename);
@@ -166,6 +177,24 @@ const useStyles = makeStyles()((theme) => ({
     "& > span": { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
   },
   undo: { alignSelf: "flex-start" },
+  turn: {
+    "&:hover [data-answer-actions], &:focus-within [data-answer-actions]": { opacity: 1 },
+  },
+  actions: {
+    display: "flex",
+    alignItems: "center",
+    gap: theme.spacing(0.5),
+    marginTop: theme.spacing(-1),
+    marginLeft: theme.spacing(-0.75),
+    color: theme.palette.text.secondary,
+    opacity: 0,
+    transition: theme.transitions.create("opacity", {
+      duration: theme.transitions.duration.shortest,
+    }),
+  },
+  actionsShown: { opacity: 1 },
+  actionIcon: { fontSize: 14 },
+  usage: { fontSize: 11, cursor: "default", fontVariantNumeric: "tabular-nums" },
   stepIcon: { fontSize: 14, flex: "none" },
   footer: { padding: theme.spacing(1), borderTop: `1px solid ${theme.palette.divider}` },
   // Times and panels in answers: small pills that read as "click to go there".
@@ -520,21 +549,120 @@ function ToolStep({ call, result }: { call: ToolCall; result: string | undefined
   );
 }
 
+const compact = new Intl.NumberFormat(undefined, { notation: "compact" });
+
+/**
+ * What an answer used: `short` is the cost ("$0.0042", "free"), or the tokens when the server
+ * reports no cost; `full` adds the exact tokens and cached tokens, for the hover.
+ */
+export function formatUsage(
+  usage: Usage,
+  t: TFunction<"agentChat">,
+): { short: string; full: string } {
+  const cost =
+    usage.cost == undefined
+      ? undefined
+      : usage.cost === 0
+        ? t("answerFree")
+        : `$${usage.cost < 0.01 ? usage.cost.toPrecision(2) : usage.cost.toFixed(2)}`;
+  const tokens = [t("answerTokens", { tokens: usage.tokens.toLocaleString() })];
+  if (usage.cachedTokens > 0) {
+    tokens.push(t("answerCached", { cached: usage.cachedTokens.toLocaleString() }));
+  }
+  return {
+    short: cost ?? t("answerTokens", { tokens: compact.format(usage.tokens) }),
+    full: [tokens.join(", "), ...(cost != undefined ? [cost] : [])].join(" · "),
+  };
+}
+
+/** Each question with the messages answering it, as index ranges; anything before the first too. */
+function turns(history: ChatMessage[]): { start: number; end: number }[] {
+  if (history.length === 0) {
+    return [];
+  }
+  const starts = history.flatMap((message, i) =>
+    i > 0 && message.role === "user" && typeof message.content === "string" ? [i] : [],
+  );
+  return [0, ...starts].map((start, k, all) => ({
+    start,
+    end: (all[k + 1] ?? history.length) - 1,
+  }));
+}
+
 function ChatHistory({
   history,
   components,
+  usage,
 }: {
   history: ChatMessage[];
   components: Components;
+  usage: Record<number, Usage>;
 }): ReactElement[] {
-  const { classes } = useStyles();
+  const { classes, cx } = useStyles();
+  const { t } = useTranslation("agentChat");
+  const { enqueueSnackbar } = useSnackbar();
   const results = new Map<string, string>();
   for (const message of history) {
     if (message.role === "tool") {
       results.set(message.tool_call_id, message.content);
     }
   }
-  return history.flatMap((message, i) => {
+  const copy = (text: string) => {
+    clipboard
+      .copy(text)
+      .then(() => enqueueSnackbar(t("copied"), { variant: "success" }))
+      .catch(() => enqueueSnackbar(t("copyFailed"), { variant: "error" }));
+  };
+  return turns(history).map(({ start, end }) => {
+    const messages = history.slice(start, end + 1);
+    // The answer's text, without tool steps: what a copy is for.
+    const answer = messages
+      .flatMap((message) =>
+        message.role === "assistant" &&
+        message.content != undefined &&
+        message.content.trim() !== ""
+          ? [message.content.trim()]
+          : [],
+      )
+      .join("\n\n");
+    const used = usage[start];
+    const usageText = used == undefined ? undefined : formatUsage(used, t);
+    return (
+      <Stack key={start} gap={1.5} className={classes.turn}>
+        {messages.flatMap((message, j) => renderMessage(message, start + j))}
+        {(answer !== "" || usageText != undefined) && (
+          // The latest answer's actions always show; older ones on hover, so they stay out of the way.
+          <div
+            data-answer-actions
+            className={cx(classes.actions, end === history.length - 1 && classes.actionsShown)}
+          >
+            {answer !== "" && (
+              <Tooltip title={t("copyAnswer")}>
+                <IconButton
+                  size="small"
+                  aria-label={t("copyAnswer")}
+                  onClick={() => {
+                    copy(answer);
+                  }}
+                >
+                  <ContentCopyIcon className={classes.actionIcon} />
+                </IconButton>
+              </Tooltip>
+            )}
+            {usageText != undefined && (
+              <Tooltip title={usageText.full}>
+                <Typography variant="caption" className={classes.usage}>
+                  {usageText.short}
+                </Typography>
+              </Tooltip>
+            )}
+          </div>
+        )}
+      </Stack>
+    );
+  });
+
+  function renderMessage(message: ChatMessage, i: number): ReactElement[] {
     switch (message.role) {
       case "user":
         if (typeof message.content !== "string") {
@@ -589,7 +717,7 @@ function ChatHistory({
       default:
         return [];
     }
-  });
+  }
 }
 
 export default function AgentChat(): ReactElement {
@@ -748,7 +876,12 @@ export default function AgentChat(): ReactElement {
   const savedHistory = useRef<ChatMessage[]>([]);
   // The data source a chat is about: kept from when it started, also when it's opened later.
   const chatSource = useRef<string | undefined>(undefined);
+  // What each answer used, by its question's index. A ref too, so saving reads the latest.
+  const [usage, setUsage] = useState<Record<number, Usage>>({});
+  const usageRef = useRef(usage);
   const startChat = useCallback((chat?: SavedChat) => {
+    usageRef.current = chat?.usage ?? {};
+    setUsage(usageRef.current);
     savedHistory.current = chat?.messages ?? [];
     chatSource.current = chat?.source;
     setHistory(savedHistory.current);
@@ -774,6 +907,7 @@ export default function AgentChat(): ReactElement {
       source: chatSource.current,
       updatedAt: Date.now(),
       messages: history,
+      usage: usageRef.current,
     }).catch((err: unknown) => {
       log.warn("Could not save the chat", err);
     });
@@ -820,6 +954,14 @@ export default function AgentChat(): ReactElement {
           history: next,
           signal: controller.signal,
           onHistory: setHistory,
+          onUsage: (used) => {
+            const question = next.length - 1;
+            usageRef.current = {
+              ...usageRef.current,
+              [question]: addUsage(usageRef.current[question], used),
+            };
+            setUsage(usageRef.current);
+          },
         });
         // A Stop or a new data source ended it: the user knows, and a new chat shows no leftovers.
         if (!controller.signal.aborted) {
@@ -1057,7 +1199,7 @@ export default function AgentChat(): ReactElement {
               ))}
             </Stack>
           )}
-          <ChatHistory history={history} components={components} />
+          <ChatHistory history={history} components={components} usage={usage} />
           {pending && <ApprovalCard pending={pending} />}
           {running && !pending && (
             <div className={classes.step} role="status">

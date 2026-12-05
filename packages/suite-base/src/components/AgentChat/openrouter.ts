@@ -271,6 +271,19 @@ type Target =
       zdrOnly: boolean;
     };
 
+/** What an answer used, summed over its rounds. `cost` is in US dollars, when the server reports it. */
+export type Usage = { tokens: number; cachedTokens: number; cost?: number };
+
+export function addUsage(a: Usage | undefined, b: Usage): Usage {
+  const cost =
+    a?.cost == undefined && b.cost == undefined ? undefined : (a?.cost ?? 0) + (b.cost ?? 0);
+  return {
+    tokens: (a?.tokens ?? 0) + b.tokens,
+    cachedTokens: (a?.cachedTokens ?? 0) + b.cachedTokens,
+    ...(cost != undefined && { cost }),
+  };
+}
+
 type RunArgs = Target & {
   model: string;
   /** Whether the model takes images */
@@ -280,6 +293,8 @@ type RunArgs = Target & {
   history: ChatMessage[];
   signal: AbortSignal;
   onHistory: (history: ChatMessage[]) => void;
+  /** What each request used */
+  onUsage?: (usage: Usage) => void;
 };
 
 /** One chat completions request, to OpenRouter or the user's own server. */
@@ -323,6 +338,7 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
           // Claude caches only when asked; the other providers cache a repeated prefix on their own.
           ...(args.model.startsWith("anthropic/") && { cache_control: { type: "ephemeral" } }),
           ...(args.zdrOnly && { provider: { zdr: true } }),
+          usage: { include: true },
         }),
         messages: [
           { role: "system", content: SYSTEM_PROMPT },
@@ -342,7 +358,22 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
     const body = (await response.json()) as {
       choices?: { message: ChatMessage & { role: "assistant" }; finish_reason?: string }[];
       error?: { message?: string };
+      usage?: {
+        prompt_tokens?: number;
+        completion_tokens?: number;
+        cost?: number;
+        prompt_tokens_details?: { cached_tokens?: number };
+      };
     };
+    // Paid for even when stopped now.
+    if (body.usage) {
+      const { prompt_tokens, completion_tokens, cost, prompt_tokens_details } = body.usage;
+      args.onUsage?.({
+        tokens: (prompt_tokens ?? 0) + (completion_tokens ?? 0),
+        cachedTokens: prompt_tokens_details?.cached_tokens ?? 0,
+        ...(cost != undefined && { cost }),
+      });
+    }
     if (signal.aborted) {
       return stopped;
     }
