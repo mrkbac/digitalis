@@ -16,7 +16,13 @@ import { useTranslation } from "react-i18next";
 import Stack from "@lichtblick/suite-base/components/Stack";
 import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
 
-import { Endpoint, ENDPOINT_PRESETS, isLocalEndpoint, listEndpointModels } from "./endpoints";
+import {
+  DEFAULT_MAX_TOKENS,
+  Endpoint,
+  ENDPOINT_PRESETS,
+  isLocalEndpoint,
+  listEndpointModels,
+} from "./endpoints";
 
 /** What the model list was last asked of: only finished input, so the key goes to no half-typed host. */
 type Probe = { name: string; baseUrl: string; apiKey: string };
@@ -51,6 +57,7 @@ export function EndpointForm({
   const [apiKey, setApiKey] = useState(initial?.apiKey ?? "");
   const [model, setModel] = useState(initial?.model ?? "");
   const [vision, setVision] = useState(initial?.vision ?? false);
+  const [maxTokens, setMaxTokens] = useState(initial?.maxTokens?.toString() ?? "");
   const [models, setModels] = useState<Models>({ state: "idle" });
   const [probe, setProbe] = useState<Probe | undefined>(
     initial && { name: initial.name, baseUrl: initial.baseUrl, apiKey: initial.apiKey ?? "" },
@@ -99,7 +106,11 @@ export function EndpointForm({
   }, [probe, t]);
 
   const blockedByZdr = zdrOnly && baseUrl.trim() !== "" && !isLocalEndpoint({ baseUrl });
-  const canSave = baseUrl.trim() !== "" && model.trim() !== "" && !blockedByZdr;
+  const maxTokensValue = maxTokens.trim() === "" ? undefined : Number(maxTokens);
+  const maxTokensInvalid =
+    maxTokensValue != undefined && !(Number.isInteger(maxTokensValue) && maxTokensValue > 0);
+  const canSave =
+    baseUrl.trim() !== "" && model.trim() !== "" && !blockedByZdr && !maxTokensInvalid;
   const save = () => {
     if (!canSave) {
       return;
@@ -111,6 +122,7 @@ export function EndpointForm({
       ...(apiKey.trim() !== "" && { apiKey: apiKey.trim() }),
       model: model.trim(),
       vision,
+      ...(maxTokensValue != undefined && { maxTokens: maxTokensValue }),
     });
   };
 
@@ -211,6 +223,19 @@ export function EndpointForm({
           />
         }
         label={<Typography variant="body2">{t("serverVision")}</Typography>}
+      />
+      <TextField
+        label={t("serverMaxTokens")}
+        size="small"
+        type="number"
+        slotProps={{ htmlInput: { min: 1, step: 1024 } }}
+        placeholder={String(DEFAULT_MAX_TOKENS)}
+        error={maxTokensInvalid}
+        helperText={t("serverMaxTokensHelp", { default: DEFAULT_MAX_TOKENS })}
+        value={maxTokens}
+        onChange={(event) => {
+          setMaxTokens(event.target.value);
+        }}
       />
       <Typography variant="body2" color="text.secondary">
         {t("serverPrivacy")}

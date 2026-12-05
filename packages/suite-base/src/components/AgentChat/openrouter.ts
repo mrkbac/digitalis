@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import {
+  DEFAULT_MAX_TOKENS,
   Endpoint,
   endpointErrorText,
   endpointHeaders,
+  endpointMaxTokens,
   endpointUrl,
   fetchEndpoint,
 } from "./endpoints";
@@ -244,17 +246,26 @@ export function answeredOnly(history: ChatMessage[]): ChatMessage[] {
 
 /**
  * Screenshots are large and only the newest one shows the panel as it is now: send that one, and
- * none to a model that can't take images (the user can switch models mid-chat).
+ * none to a model that can't take images (the user can switch models mid-chat). Images the user
+ * attached to a question (a message of images right after it) are kept for the newest such question
+ * only, so follow-ups about them work without resending every earlier one in each request.
  */
 export function latestImageOnly(
   history: ChatMessage[],
   { vision }: { vision: boolean },
 ): ChatMessage[] {
-  // Index of the newest image part, in the message that holds it; one round can add several.
+  const attached = (i: number) => {
+    const before = history[i - 1];
+    return before?.role === "user" && typeof before.content === "string";
+  };
+  const lastAttached = history.findLastIndex(
+    (m, i) => m.role === "user" && Array.isArray(m.content) && attached(i),
+  );
+  // Index of the newest screenshot, in the message that holds it; one round can add several.
   let keep: [number, number] | undefined;
   if (vision) {
     history.forEach((m, i) => {
-      if (m.role === "user" && Array.isArray(m.content)) {
+      if (m.role === "user" && Array.isArray(m.content) && !attached(i)) {
         const part = m.content.findLastIndex((p) => p.type === "image_url");
         if (part !== -1) {
           keep = [i, part];
@@ -262,15 +273,20 @@ export function latestImageOnly(
       }
     });
   }
-  return history.map((m, i) =>
-    m.role === "user" && Array.isArray(m.content)
-      ? {
-          ...m,
-          content: m.content.filter(
-            (p, j) => p.type !== "image_url" || (keep?.[0] === i && keep[1] === j),
-          ),
-        }
-      : m,
+  return (
+    history
+      .map((m, i) =>
+        m.role === "user" && Array.isArray(m.content) && !(vision && i === lastAttached)
+          ? {
+              ...m,
+              content: m.content.filter(
+                (p, j) => p.type !== "image_url" || (keep?.[0] === i && keep[1] === j),
+              ),
+            }
+          : m,
+      )
+      // Attached images without vision leave nothing, and providers reject an empty message.
+      .filter((m) => m.role !== "user" || m.content.length > 0)
   );
 }
 
@@ -289,16 +305,21 @@ type Target =
       zdrOnly: boolean;
     };
 
-/** What an answer used, summed over its rounds. `cost` is in US dollars, when the server reports it. */
-export type Usage = { tokens: number; cachedTokens: number; cost?: number };
+/**
+ * What an answer used, summed over its rounds. `cost` is in US dollars, when the server reports it.
+ * `contextTokens` is not a sum: the latest request's prompt and answer, so how full the context is.
+ */
+export type Usage = { tokens: number; cachedTokens: number; cost?: number; contextTokens?: number };
 
 export function addUsage(a: Usage | undefined, b: Usage): Usage {
   const cost =
     a?.cost == undefined && b.cost == undefined ? undefined : (a?.cost ?? 0) + (b.cost ?? 0);
+  const contextTokens = b.contextTokens ?? a?.contextTokens;
   return {
     tokens: (a?.tokens ?? 0) + b.tokens,
     cachedTokens: (a?.cachedTokens ?? 0) + b.cachedTokens,
     ...(cost != undefined && { cost }),
+    ...(contextTokens != undefined && { contextTokens }),
   };
 }
 
@@ -309,6 +330,8 @@ type RunArgs = Target & {
   tools: AgentTool[];
   /** The conversation so far, ending with the user's new message */
   history: ChatMessage[];
+  /** The user's own instructions, added after the fixed prompt so its start stays cacheable */
+  instructions?: string;
   signal: AbortSignal;
   onHistory: (history: ChatMessage[]) => void;
   /** What each request used */
@@ -498,6 +521,7 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
       signal,
       body: JSON.stringify({
         model: args.model,
+        ...(args.endpoint != undefined && endpointMaxTokens(args.endpoint)),
         ...(args.endpoint == undefined && {
           session_id: args.sessionId,
           // Claude caches only when asked; the other providers cache a repeated prefix on their own.
@@ -509,7 +533,13 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
         // OpenAI-compatible servers report usage at the end of a stream only when asked.
         ...(args.endpoint != undefined && { stream_options: { include_usage: true } }),
         messages: [
-          { role: "system", content: SYSTEM_PROMPT },
+          // One system message: some local servers' chat templates allow no second one.
+          {
+            role: "system",
+            content: args.instructions
+              ? `${SYSTEM_PROMPT}\n\nThe user's instructions:\n${args.instructions}`
+              : SYSTEM_PROMPT,
+          },
           ...latestImageOnly(answeredOnly(history), { vision: args.vision }).map(apiMessage),
         ],
         tools: toolParams,
@@ -532,6 +562,7 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
       const { prompt_tokens, completion_tokens, cost, prompt_tokens_details } = body.usage;
       args.onUsage?.({
         tokens: (prompt_tokens ?? 0) + (completion_tokens ?? 0),
+        contextTokens: (prompt_tokens ?? 0) + (completion_tokens ?? 0),
         cachedTokens: prompt_tokens_details?.cached_tokens ?? 0,
         ...(cost != undefined && { cost }),
       });
@@ -564,7 +595,12 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
     args.onHistory(history);
     if (toolCalls.length === 0) {
       return choice.finish_reason === "length"
-        ? { reason: "length", message: "The answer hit the length limit." }
+        ? {
+            reason: "length",
+            message: args.endpoint
+              ? `The answer hit the length limit of ${args.endpoint.maxTokens ?? DEFAULT_MAX_TOKENS} tokens. Raise "Max answer tokens" in the server's settings.`
+              : "The answer hit the length limit.",
+          }
         : undefined;
     }
 

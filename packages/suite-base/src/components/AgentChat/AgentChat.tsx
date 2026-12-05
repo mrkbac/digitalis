@@ -36,15 +36,16 @@ import { useAppConfigurationValue } from "@lichtblick/suite-base/hooks/useAppCon
 import { HISTORY_LIMIT } from "@lichtblick/suite-base/providers/CurrentLayoutProvider/layoutHistory";
 import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
 
+import { InstructionsIndicator, useAgentInstructions } from "./AgentSettings";
 import { ApprovalCard, useApprovedTools } from "./Approval";
 import { ChatHistory, ChatScroller, useMarkdownComponents } from "./ChatHistory";
 import { ChatMenu } from "./ChatMenu";
 import { Composer } from "./Composer";
-import { EndpointForm } from "./EndpointForm";
+import { EndpointEditor } from "./EndpointEditor";
 import { LoginForm } from "./LoginForm";
 import { ModelPicker } from "./ModelPicker";
 import { SavedChats } from "./SavedChats";
-import { useAgentStatus } from "./agentStatus";
+import { answerFinished, useAgentStatus } from "./agentStatus";
 import {
   addVersion,
   appendTurn,
@@ -60,38 +61,24 @@ import {
 } from "./chatStore";
 import { debugInfo } from "./debugInfo";
 import { Endpoint, isLocalEndpoint, parseEndpoints } from "./endpoints";
-import { defaultModel, listToolModels, ModelInfo } from "./models";
-import { addUsage, AuthError, getSpendable, runOpenRouter } from "./openrouter";
+import { addUsage, AuthError, ChatMessage, runOpenRouter } from "./openrouter";
 import { emptyQueue, interrupt, takeNext } from "./queue";
+import {
+  ENDPOINT_SETTING,
+  ENDPOINTS_SETTING,
+  KEY_SETTING,
+  NOTIFY_SETTING,
+  parsePrompts,
+  PROMPTS_SETTING,
+  ZDR_SETTING,
+} from "./settingKeys";
+import { useAgentModel } from "./useAgentModel";
 import { useAgentTools } from "./useAgentTools";
 
 const log = Logger.getLogger(__filename);
 
 const selectPlayerId = (ctx: MessagePipelineContext) => ctx.playerState.playerId;
 const selectSourceName = (ctx: MessagePipelineContext) => ctx.playerState.name;
-
-const MODEL_SETTING = "agent.model";
-const ZDR_SETTING = "agent.zeroDataRetentionOnly";
-/** The user's OpenRouter key, kept so a reload stays logged in; logging out deletes it. */
-const KEY_SETTING = "agent.openRouterKey";
-/** The user's own servers as JSON, their keys included, kept like the OpenRouter key */
-const ENDPOINTS_SETTING = "agent.endpoints";
-/** The id of the server in use; unset means OpenRouter */
-const ENDPOINT_SETTING = "agent.endpoint";
-/** Questions the user saved, as a JSON list of strings, offered in every new chat */
-const PROMPTS_SETTING = "agent.prompts";
-
-/** The saved questions; anything else in the setting is dropped. */
-function parsePrompts(json: string | undefined): string[] {
-  try {
-    const parsed = JSON.parse(json ?? "[]") as unknown;
-    return Array.isArray(parsed)
-      ? parsed.filter((prompt): prompt is string => typeof prompt === "string")
-      : [];
-  } catch {
-    return [];
-  }
-}
 
 const useStyles = makeStyles()((theme) => ({
   root: { height: "100%", minHeight: 0 },
@@ -118,10 +105,12 @@ export default function AgentChat(): ReactElement {
   const { t } = useTranslation("agentChat");
   const { classes } = useStyles();
   const [apiKey, setApiKey] = useAppConfigurationValue<string>(KEY_SETTING);
-  const [endpointsJson, setEndpointsJson] = useAppConfigurationValue<string>(ENDPOINTS_SETTING);
+  const [endpointsJson] = useAppConfigurationValue<string>(ENDPOINTS_SETTING);
   const endpoints = useMemo(() => parseEndpoints(endpointsJson), [endpointsJson]);
   const [promptsJson, setPromptsJson] = useAppConfigurationValue<string>(PROMPTS_SETTING);
   const prompts = useMemo(() => parsePrompts(promptsJson), [promptsJson]);
+  const instructions = useAgentInstructions();
+  const [notify = false] = useAppConfigurationValue<boolean>(NOTIFY_SETTING);
   const savePrompts = (next: string[]) => {
     void setPromptsJson(JSON.stringify(next));
   };
@@ -138,19 +127,8 @@ export default function AgentChat(): ReactElement {
   /** The server form, open on a server or on a new one ("new") */
   const [editing, setEditing] = useState<Endpoint | "new" | undefined>();
   const [logoutReason, setLogoutReason] = useState<string | undefined>();
-  const [savedModel, setSavedModel] = useAppConfigurationValue<string>(MODEL_SETTING);
-  const [allModels, setModels] = useState<ModelInfo[]>([]);
-  const models = useMemo(
-    () => (zdrOnly ? allModels.filter((m) => m.zdr) : allModels),
-    [allModels, zdrOnly],
-  );
-  /** US$ left for paid models; undefined until known (or when OpenRouter doesn't say) */
-  const [credit, setCredit] = useState<number | undefined>();
-  const canPay = credit == undefined || credit > 0;
-  // A saved paid model without credits would fail on the first question: start on a free one.
-  const model =
-    models.find((candidate) => candidate.id === savedModel && (candidate.free || canPay)) ??
-    defaultModel(models);
+  const { allModels, model, setModel, credit, checkCredit, modelsError, reloadModels } =
+    useAgentModel();
   const vision = endpoint ? endpoint.vision : (model?.vision ?? false);
   const layoutActions = useCurrentLayoutActions();
   const allTools = useAgentTools({ vision });
@@ -202,6 +180,8 @@ export default function AgentChat(): ReactElement {
   const [showChats, setShowChats] = useState(false);
   const sourceName = useMessagePipeline(selectSourceName);
   const [draft, setDraft] = useState("");
+  /** Images attached to the next question, as data URLs */
+  const [images, setImages] = useState<string[]>([]);
   const [error, setError] = useState<string | undefined>();
   /** The last run stopped at its round limit and can go on. */
   const [canContinue, setCanContinue] = useState(false);
@@ -236,41 +216,16 @@ export default function AgentChat(): ReactElement {
       inputRef.current?.focus();
     }
   }, [askedDraft]);
-
-  const [modelLoads, setModelLoads] = useState(0);
-  /** Why OpenRouter's model list didn't load; no matter while the user's own server is in use */
-  const [modelsError, setModelsError] = useState<string | undefined>();
+  // The focus shortcut: the sidebar opens on it, so wait a frame for the box to show.
+  const focusRequest = useAgentStatus((state) => state.focusRequest);
   useEffect(() => {
-    listToolModels()
-      .then((loaded) => {
-        setModels(loaded);
-        setModelsError(undefined);
-      })
-      .catch((err: unknown) => {
-        setModelsError(err instanceof Error ? err.message : String(err));
-      });
-  }, [modelLoads]);
-  const shownError = error ?? (endpoint == undefined ? modelsError : undefined);
-
-  const [creditChecks, setCreditChecks] = useState(0);
-  useEffect(() => {
-    if (apiKey == undefined) {
-      setCredit(undefined);
-      return;
+    if (focusRequest > 0) {
+      requestAnimationFrame(() => inputRef.current?.focus());
     }
-    let current = true;
-    getSpendable(apiKey)
-      .then((amount) => {
-        if (current) {
-          setCredit(amount);
-        }
-      })
-      // Not knowing the balance blocks nothing: a paid question then fails with its own message.
-      .catch(() => {});
-    return () => {
-      current = false;
-    };
-  }, [apiKey, creditChecks]);
+  }, [focusRequest]);
+
+  // OpenRouter's model list error is no matter while the user's own server is in use.
+  const shownError = error ?? (endpoint == undefined ? modelsError : undefined);
 
   // A chat is about one data source: its times and findings mean nothing for the next one.
   const playerId = useMessagePipeline(selectPlayerId);
@@ -322,7 +277,10 @@ export default function AgentChat(): ReactElement {
 
   const send = useCallback(
     /** Ask `text` as a new question, or as a new version of the question at `versionOf` */
-    async (text: string, versionOf?: number) => {
+    async (
+      text: string,
+      { attached = [], versionOf }: { attached?: string[]; versionOf?: number } = {},
+    ) => {
       // The user's own server, or OpenRouter once logged in with a model to use.
       const target =
         endpoint != undefined
@@ -343,6 +301,9 @@ export default function AgentChat(): ReactElement {
       setUndoTo(undefined);
       // Not what the user is typing meanwhile, when a queued question goes out.
       setDraft((typed) => (typed.trim() === text.trim() ? "" : typed));
+      if (attached.length > 0) {
+        setImages([]);
+      }
       setShowChats(false);
       if (chatId == undefined) {
         chatIdRef.current = randomUUID();
@@ -350,13 +311,26 @@ export default function AgentChat(): ReactElement {
         chatSource.current = sourceName;
       }
       const before = threadRef.current;
-      // A new version keeps the images the user attached to the question it replaces.
+      // Attached images follow the question as their own message, like the agent's screenshots.
+      // A new version keeps the images attached to the question it replaces.
       const replaced = versionOf == undefined ? undefined : shownTurns(before)[versionOf]?.turn;
-      const attached = replaced?.messages[1];
+      const kept = replaced?.messages[1];
+      const imageMessages: ChatMessage[] =
+        attached.length > 0
+          ? [
+              {
+                role: "user",
+                content: attached.map((url) => ({ type: "image_url", image_url: { url } })),
+                at: Date.now(),
+              },
+            ]
+          : kept?.role === "user" && Array.isArray(kept.content)
+            ? [kept]
+            : [];
       const turn = {
         messages: [
           { role: "user" as const, content: text.trim(), at: Date.now() },
-          ...(attached?.role === "user" && Array.isArray(attached.content) ? [attached] : []),
+          ...imageMessages,
         ],
       };
       changeThread(
@@ -372,12 +346,14 @@ export default function AgentChat(): ReactElement {
           changeThread(updateLastTurn(threadRef.current, change));
         }
       };
+      const startedAt = Date.now();
       try {
         const stopped = await runOpenRouter({
           ...(target.endpoint == undefined ? { ...target, sessionId: chatIdRef.current } : target),
           vision,
           tools,
           history: next,
+          instructions,
           signal: controller.signal,
           onHistory: (messages) => {
             answer((last) => ({
@@ -391,6 +367,7 @@ export default function AgentChat(): ReactElement {
         });
         // A Stop or a new data source ended it: the user knows, and a new chat shows no leftovers.
         if (!controller.signal.aborted) {
+          answerFinished({ startedAt, notify, title: t("answerReady"), body: text.trim() });
           setError(stopped?.message);
           setCanContinue(stopped?.reason === "rounds");
           // Only an answer that ended normally sends what was queued meanwhile.
@@ -403,6 +380,7 @@ export default function AgentChat(): ReactElement {
           changeThread(before);
           // Added to what the user typed meanwhile, which must not be lost.
           setDraft((typed) => (typed.trim() === "" ? text : `${text}\n${typed}`));
+          setImages((added) => [...attached, ...added]);
           setLogoutReason(err.message);
           void setApiKey(undefined);
         } else if (!controller.signal.aborted) {
@@ -411,19 +389,23 @@ export default function AgentChat(): ReactElement {
       } finally {
         setAbort(undefined);
         if (endpoint == undefined && model?.free === false) {
-          setCreditChecks((count) => count + 1);
+          checkCredit();
         }
       }
     },
     [
       apiKey,
       changeThread,
+      checkCredit,
       chatId,
       endpoint,
+      instructions,
       model,
+      notify,
       running,
       setApiKey,
       sourceName,
+      t,
       tools,
       vision,
       zdrOnly,
@@ -456,35 +438,12 @@ export default function AgentChat(): ReactElement {
     void setEndpointId(picked.id);
   };
   if (editing != undefined) {
-    const current = editing === "new" ? undefined : editing;
     return (
-      <EndpointForm
-        initial={current}
-        zdrOnly={zdrOnly}
-        onCancel={() => {
+      <EndpointEditor
+        editing={editing}
+        onClose={() => {
           setEditing(undefined);
         }}
-        onSave={(saved) => {
-          void setEndpointsJson(
-            JSON.stringify(
-              current
-                ? endpoints.map((e) => (e.id === saved.id ? saved : e))
-                : [...endpoints, saved],
-            ),
-          );
-          pickEndpoint(saved);
-          setEditing(undefined);
-        }}
-        onDelete={
-          current &&
-          (() => {
-            void setEndpointsJson(JSON.stringify(endpoints.filter((e) => e.id !== current.id)));
-            if (endpointId === current.id) {
-              void setEndpointId(undefined);
-            }
-            setEditing(undefined);
-          })
-        }
       />
     );
   }
@@ -511,6 +470,13 @@ export default function AgentChat(): ReactElement {
   ).length;
   const lastMessage = history.at(-1);
   const suggestions = [t("suggestionOverview"), t("suggestionFastest"), t("suggestionErrors")];
+  const lastQuestion = history.findLast(
+    (message): message is ChatMessage & { content: string } =>
+      message.role === "user" && typeof message.content === "string",
+  )?.content;
+  // How full the context is, from the latest question's last request.
+  const latestUsage = Object.entries(usage).sort(([a], [b]) => Number(b) - Number(a))[0]?.[1];
+  const contextTokens = latestUsage?.contextTokens;
 
   return (
     <Stack className={classes.root}>
@@ -521,7 +487,7 @@ export default function AgentChat(): ReactElement {
             value={model}
             credit={credit}
             onChange={(picked) => {
-              void setSavedModel(picked.id);
+              setModel(picked.id);
               void setEndpointId(undefined);
             }}
             endpoints={usableEndpoints}
@@ -565,6 +531,7 @@ export default function AgentChat(): ReactElement {
             </IconButton>
           </span>
         </Tooltip>
+        <InstructionsIndicator />
         <ChatMenu
           history={history}
           getDebugInfo={() =>
@@ -652,7 +619,7 @@ export default function AgentChat(): ReactElement {
             usage={usage}
             running={running}
             versions={shownTurns(thread)}
-            onAskAgain={(depth, text) => void send(text, depth)}
+            onAskAgain={(depth, text) => void send(text, { versionOf: depth })}
             onShowVersion={(depth, shown) => {
               if (thread != undefined) {
                 changeThread(showVersion(thread, depth, shown));
@@ -700,7 +667,7 @@ export default function AgentChat(): ReactElement {
                     color="inherit"
                     size="small"
                     onClick={() => {
-                      setModelLoads((count) => count + 1);
+                      reloadModels();
                     }}
                   >
                     {t("retry")}
@@ -728,7 +695,7 @@ export default function AgentChat(): ReactElement {
       <Composer
         draft={draft}
         onDraftChange={setDraft}
-        onSend={(text) => void send(text)}
+        onSend={(text) => void send(text, { attached: vision ? images : [] })}
         queued={queue.messages}
         onQueue={(text) => {
           setQueue((queued) => ({ ...queued, messages: [...queued.messages, text.trim()] }));
@@ -753,7 +720,22 @@ export default function AgentChat(): ReactElement {
         onSavePrompt={(prompt) => {
           savePrompts([...prompts, prompt]);
         }}
+        onDeletePrompt={(prompt) => {
+          savePrompts(prompts.filter((saved) => saved !== prompt));
+        }}
         inputRef={inputRef}
+        lastQuestion={lastQuestion}
+        images={vision ? images : []}
+        onImagesChange={vision ? setImages : undefined}
+        context={
+          contextTokens != undefined && endpoint == undefined && model != undefined
+            ? { used: contextTokens, limit: model.contextLength }
+            : undefined
+        }
+        onNewChat={() => {
+          startChat();
+          setShowChats(false);
+        }}
       />
     </Stack>
   );

@@ -25,7 +25,6 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import type { Element, Root, RootContent } from "hast";
 import { TFunction } from "i18next";
 import { useSnackbar } from "notistack";
 import {
@@ -681,13 +680,16 @@ export function splitBlocks(markdown: string): { blocks: string[]; open: boolean
   return { blocks, open: fence != undefined };
 }
 
+/** An HTML tree node as react-markdown hands it over; the tree's root has the same shape. */
+type HtmlNode = NonNullable<ExtraProps["node"]>;
+
 /** A rehype plugin wrapping each word in a span, so words fade in as they arrive. */
 function fadeWords(className: string) {
-  const split = (node: Root | Element) => {
-    if (node.type === "element" && (node.tagName === "pre" || node.tagName === "code")) {
+  const split = (node: HtmlNode) => {
+    if (node.tagName === "pre" || node.tagName === "code") {
       return;
     }
-    node.children = (node.children as RootContent[]).flatMap((child): RootContent[] => {
+    node.children = node.children.flatMap((child): HtmlNode["children"] => {
       if (child.type === "text") {
         return child.value.split(/(?<=\s)(?=\S)/).map((word) => ({
           type: "element",
@@ -700,9 +702,9 @@ function fadeWords(className: string) {
         split(child);
       }
       return [child];
-    }) as typeof node.children;
+    });
   };
-  return (tree: Root) => {
+  return (tree: HtmlNode) => {
     split(tree);
   };
 }

@@ -26,6 +26,7 @@ import { useTranslation } from "react-i18next";
 
 import { AppSetting } from "@lichtblick/suite-base/AppSetting";
 import OsContextSingleton from "@lichtblick/suite-base/OsContextSingleton";
+import { AgentSettings } from "@lichtblick/suite-base/components/AgentChat/AgentSettings";
 import { useStyles } from "@lichtblick/suite-base/components/AppSettingsDialog/AppSettingsDialog.style";
 import { APP_SETTINGS_ABOUT_ITEMS } from "@lichtblick/suite-base/components/AppSettingsDialog/constants";
 import { AppSettingsTab } from "@lichtblick/suite-base/components/AppSettingsDialog/types";
@@ -109,6 +110,7 @@ export function AppSettingsDialog(
           onChange={handleTabChange}
         >
           <Tab className={classes.tab} label={t("general")} value="general" />
+          <Tab className={classes.tab} label={t("agent")} value="agent" />
           <Tab className={classes.tab} label={t("extensions")} value="extensions" />
           <Tab className={classes.tab} label={t("advanced")} value="advanced" />
           <Tab className={classes.tab} label={t("about")} value="about" />
@@ -133,6 +135,12 @@ export function AppSettingsDialog(
               {isDesktopApp() && OsContextSingleton?.platform !== "darwin" && <OpenFoxgloveLinks />}
               {isDesktopApp() ? <RosPackagePath /> : <LocalResourceFolders />}
             </Stack>
+          </section>
+
+          <section
+            className={cx(classes.tabPanel, { [classes.tabPanelActive]: activeTab === "agent" })}
+          >
+            <AgentSettings />
           </section>
 
           <section
