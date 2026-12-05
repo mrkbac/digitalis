@@ -109,6 +109,12 @@ describe("describeTfTree", () => {
     expect(many).toContain("roots: r0, r1,");
     expect(many).toContain(" and 80 more");
     expect(many).toMatch(/^r7\n {2}c7 /m);
+    // A deep chain: the focused frame comes right after its nearest ancestors.
+    const chain = Array.from({ length: 300 }, (_, i): [string, string] => [`d${i}`, `d${i + 1}`]);
+    const deep = describeTfTree(snapshot([tf("/tf_static", 0, chain)]), { focus: "d250" });
+    expect(deep).toContain("…230 more ancestors above d230");
+    expect(deep).toMatch(/^ {40}d250 \| /m);
+
     // One huge diagnostic (a frame published under thousands of long-named parents) is clipped.
     const parents = Array.from({ length: 3000 }, (_, i): [string, string] => [
       `parent_${i}_${"x".repeat(20)}`,

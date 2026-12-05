@@ -44,6 +44,8 @@ const DEFAULT_MAX_FRAMES = 150;
 const MAX_PROBLEMS = 30;
 const MAX_NAMES = 20;
 const MAX_PROBLEM_CHARS = 300;
+/** Ancestors shown above a focused frame, so a deep chain can't push the frame itself out */
+const MAX_ANCESTORS = 20;
 /** Static messages folded into the tree at a time, so a long recording isn't held in memory */
 const STATIC_BATCH = 500;
 
@@ -153,10 +155,13 @@ export function describeTfTree(
         p = entries.get(p)?.parent;
       }
       const end = rows.findIndex((row, i) => i > at && row.depth <= rows[at]!.depth);
-      shown = [
-        ...rows.slice(0, at).filter((row) => ancestors.has(row.frame)),
-        ...rows.slice(at, end === -1 ? undefined : end),
-      ];
+      const above = rows.slice(0, at).filter((row) => ancestors.has(row.frame));
+      if (above.length > MAX_ANCESTORS) {
+        header.push(
+          `…${above.length - MAX_ANCESTORS} more ancestors above ${above.at(-MAX_ANCESTORS)!.frame}`,
+        );
+      }
+      shown = [...above.slice(-MAX_ANCESTORS), ...rows.slice(at, end === -1 ? undefined : end)];
     }
   }
   const hidden = Math.max(0, shown.length - maxFrames);
@@ -181,7 +186,8 @@ export function describeTfTree(
       shown.length > 0
         ? "Tree (xyz in m in the parent, rpy in degrees around the parent's fixed x, y, z):"
         : "",
-      ...shown.slice(0, maxFrames).map((row) => rowLine(row, offsets)),
+      // Indented from the first shown row, so a focus deep in a chain doesn't waste the output on spaces.
+      ...shown.slice(0, maxFrames).map((row) => rowLine(row, offsets, shown[0]!.depth)),
       hidden > 0 ? `…${hidden} more frames: pass frame to see one subtree` : "",
       `Offsets (transformOffsets variable): ${JSON.stringify(offsets.frames)}${offsets.showOriginal === true ? ", ignored: showOriginal is on" : ""}`,
     ]
@@ -190,9 +196,9 @@ export function describeTfTree(
   );
 }
 
-function rowLine(row: FrameRow, offsets: TransformOffsets): string {
+function rowLine(row: FrameRow, offsets: TransformOffsets, baseDepth: number): string {
   const { entry } = row;
-  const parts = [`${"  ".repeat(row.depth)}${row.frame}`];
+  const parts = [`${"  ".repeat(row.depth - baseDepth)}${row.frame}`];
   if (entry) {
     const rpy = quatToRosRpyDegrees([
       entry.rotation.x,
