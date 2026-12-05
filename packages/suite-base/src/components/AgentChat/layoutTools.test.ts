@@ -10,7 +10,11 @@ import { PANEL_TITLE_CONFIG_KEY } from "@lichtblick/suite-base/util/layout";
 
 import { useClipPanels } from "./ClipPanels";
 import { recordClip } from "./capturePanel";
+import { createHealthTool } from "./healthTool";
 import { createLayoutTools } from "./layoutTools";
+import { createTfTools } from "./tfTool";
+import { createAgentTools } from "./tools";
+import { createWatchTools } from "./watchTools";
 
 vi.mock("./capturePanel", () => ({ capturePanel: vi.fn(), recordClip: vi.fn() }));
 
@@ -75,6 +79,31 @@ function setup(layout: LayoutData = data) {
 }
 
 describe("layout tools", () => {
+  it("describes every parameter, so small models know what to pass", () => {
+    const getPipeline = () => ({}) as MessagePipelineContext;
+    const tools = [
+      ...setup().tools,
+      ...createAgentTools(getPipeline),
+      createHealthTool(getPipeline),
+      ...createTfTools(getPipeline, {} as CurrentLayoutActions),
+      ...createWatchTools(getPipeline, () => false),
+    ];
+    const undescribed = tools.flatMap((tool) =>
+      Object.entries(tool.inputSchema.properties)
+        .filter(([, schema]) => (schema as { description?: string }).description == undefined)
+        .map(([name]) => `${tool.name}.${name}`),
+    );
+    expect(undescribed).toEqual([]);
+  });
+
+  it("offers look_at_panel to every model, and says so when it can't see", async () => {
+    const { tools, run } = setup();
+    expect(tools.map((tool) => tool.name)).toContain("look_at_panel");
+    await expect(run("look_at_panel", { panel_id: "Plot!a" })).resolves.toMatch(
+      "This model can't see images",
+    );
+  });
+
   it("asks before every change, never before reading", () => {
     const { tools } = setup();
     const writes = tools.filter((tool) => tool.confirm).map((tool) => tool.name);

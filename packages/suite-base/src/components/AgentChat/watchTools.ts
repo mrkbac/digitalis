@@ -51,7 +51,7 @@ export function createWatchTools(
   getNotify: () => boolean,
 ): AgentTool[] {
   const add: AgentTool = {
-    name: "watch_add",
+    name: "add_watch",
     changes: true,
     description: [
       "Wake yourself when incoming data matches, to act then with any tool.",
@@ -62,15 +62,32 @@ export function createWatchTools(
     inputSchema: {
       type: "object",
       properties: {
-        path: { type: "string" },
-        op: { type: "string", enum: [...COMPARE_OPS] },
+        path: {
+          type: "string",
+          description:
+            'Message path to watch, e.g. "/battery.percentage" or "/diagnostics.status[:]{level==2}"',
+        },
+        op: {
+          type: "string",
+          enum: [...COMPARE_OPS],
+          description: "How to compare each value with value; omit to fire on any value",
+        },
         // One plain type: Gemini and some local servers reject a list of types.
         value: {
           type: "string",
           description: 'What op compares with: a number ("2.5"), true/false, or text',
         },
-        repeat: { type: "boolean" },
-        cooldown_s: { type: "number" },
+        repeat: {
+          type: "boolean",
+          description:
+            "false: fire once, then stop. true: keep firing, at most once per cooldown_s",
+        },
+        cooldown_s: {
+          type: "integer",
+          minimum: 1,
+          maximum: 86_400,
+          description: `With repeat: seconds between wakes, default ${DEFAULT_COOLDOWN_S}`,
+        },
         instruction: {
           type: "string",
           description:
@@ -110,8 +127,8 @@ export function createWatchTools(
   };
 
   const list: AgentTool = {
-    name: "watch_list",
-    description: "The watches set up with watch_add, with their matches and wakes so far.",
+    name: "list_watches",
+    description: "The watches set up with add_watch, with their matches and wakes so far.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     run: async () => {
       const { watches } = useWatches.getState();
@@ -128,12 +145,14 @@ export function createWatchTools(
   };
 
   const cancel: AgentTool = {
-    name: "watch_cancel",
+    name: "cancel_watch",
     changes: true,
     description: "Stop a watch.",
     inputSchema: {
       type: "object",
-      properties: { id: { type: "number" } },
+      properties: {
+        id: { type: "integer", minimum: 1, description: "The watch's number from list_watches" },
+      },
       required: ["id"],
       additionalProperties: false,
     },
@@ -150,7 +169,10 @@ export function createWatchTools(
       "Get the user's attention now, e.g. when a watch found a problem. Not for routine answers.",
     inputSchema: {
       type: "object",
-      properties: { title: { type: "string" }, message: { type: "string" } },
+      properties: {
+        title: { type: "string", description: "A few words, shown as the alert's heading" },
+        message: { type: "string", description: "One or two sentences: what happened and when" },
+      },
       required: ["title", "message"],
       additionalProperties: false,
     },

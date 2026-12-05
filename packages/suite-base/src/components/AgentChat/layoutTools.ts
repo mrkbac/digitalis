@@ -117,6 +117,10 @@ const IRREVERSIBLE_SETTING_ACTIONS = new Set([
 const COMPILE_WAIT_MS = 5_000;
 
 const POSITIONS: LayoutDropPosition[] = ["left", "right", "top", "bottom", "center"];
+const PANEL_ID_SCHEMA = {
+  type: "string",
+  description: "Panel id from get_layout, e.g. Plot!a1b2",
+} as const;
 /** Where a panel goes: shared by the tools that add or move one. */
 const placementSchema = {
   next_to: { type: "string", description: "Panel id to place it next to" },
@@ -473,6 +477,7 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
           globalVariables: compact(data.globalVariables),
           userScripts: scripts,
         }) ?? "",
+        "read one panel with get_panel_settings",
       );
     },
   };
@@ -564,7 +569,7 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
     inputSchema: {
       type: "object",
       properties: {
-        panel_type: { type: "string" },
+        panel_type: { type: "string", description: "A type from get_panel_types, e.g. Plot" },
         config: { type: "object", description: "Initial config, merged over the defaults" },
         ...titleSchema,
         ...placementSchema,
@@ -597,8 +602,8 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
     inputSchema: {
       type: "object",
       properties: {
-        panel_id: { type: "string" },
-        config: { type: "object" },
+        panel_id: PANEL_ID_SCHEMA,
+        config: { type: "object", description: "Top-level keys to replace, with whole values" },
       },
       required: ["panel_id", "config"],
       additionalProperties: false,
@@ -648,7 +653,7 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
     description: "Close a panel.",
     inputSchema: {
       type: "object",
-      properties: { panel_id: { type: "string" } },
+      properties: { panel_id: PANEL_ID_SCHEMA },
       required: ["panel_id"],
       additionalProperties: false,
     },
@@ -666,7 +671,7 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
       "Move a panel somewhere else in the layout, also into or out of a Tab panel's tabs. It keeps its config.",
     inputSchema: {
       type: "object",
-      properties: { panel_id: { type: "string" }, ...placementSchema },
+      properties: { panel_id: PANEL_ID_SCHEMA, ...placementSchema },
       required: ["panel_id"],
       additionalProperties: false,
     },
@@ -683,7 +688,9 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
     description: `Rearrange the panels of the top-level tree: a new tree with exactly its panel ids (from get_layout). A node is {"panels": [ids], "active"?: id} (panels stacked as tabs in one group) or {"direction": "row"|"column", "children": [nodes], "sizes"?: [percent]}. Panels inside a Tab panel aren't in this tree: arrange those by sending the Tab panel's tabs with update_panel_config, and move panels between trees with move_panel.`,
     inputSchema: {
       type: "object",
-      properties: { layout: { type: "object" } },
+      properties: {
+        layout: { type: "object", description: "The new tree's root node, in the format above" },
+      },
       required: ["layout"],
       additionalProperties: false,
     },
@@ -708,7 +715,12 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
       "Set global variables, which panels and message paths can use as $name. Other variables stay.",
     inputSchema: {
       type: "object",
-      properties: { variables: { type: "object" } },
+      properties: {
+        variables: {
+          type: "object",
+          description: 'Names without $ to values, e.g. {"robot": "r1"}',
+        },
+      },
       required: ["variables"],
       additionalProperties: false,
     },
@@ -750,7 +762,7 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
       type: "object",
       properties: {
         name: { type: "string", description: "Short name shown in the script editor" },
-        source_code: { type: "string" },
+        source_code: { type: "string", description: "The whole script, in the format above" },
         script_id: {
           type: "string",
           description:
@@ -837,7 +849,9 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
       "A panel type's guide: what it is for, its toolbar buttons, every setting with what it does, keyboard and mouse input. Use it to explain how to use a panel or where something is set.",
     inputSchema: {
       type: "object",
-      properties: { panel_type: { type: "string" } },
+      properties: {
+        panel_type: { type: "string", description: "A type from get_panel_types, e.g. Plot" },
+      },
       required: ["panel_type"],
       additionalProperties: false,
     },
@@ -866,7 +880,7 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
       if (schemas.length > 0) {
         lines.push(`## Schemas it reads\n${schemas.join(", ")}`);
       }
-      return capText(lines.join("\n"));
+      return capText(lines.join("\n"), "answer from the part shown");
     },
   };
 
@@ -876,7 +890,7 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
       "The settings a panel in the layout shows in its settings sidebar right now: each row's path (for show_setting and change_settings), its labels, current value, the kind of value it takes and help, and each row's buttons (for run_setting_action, e.g. adding a layer or series).",
     inputSchema: {
       type: "object",
-      properties: { panel_id: { type: "string" } },
+      properties: { panel_id: PANEL_ID_SCHEMA },
       required: ["panel_id"],
       additionalProperties: false,
     },
@@ -887,7 +901,10 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
         return `${panelTitle(id)} shows no settings yet; it draws them once it is on screen.`;
       }
       const lines = [`Settings of ${panelTitle(id)} (${id}):`, ...settingsTreeLines(tree.nodes)];
-      return capText(lines.join("\n"));
+      return capText(
+        lines.join("\n"),
+        "show_setting and change_settings take any row path you already know",
+      );
     },
   };
 
@@ -904,7 +921,9 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
   /** The rows a change added, so the model can go on with e.g. the new layer's path */
   const newRows = (before: readonly string[], after: Immutable<SettingsTree> | undefined) => {
     const added = after ? settingsTreeLines(after.nodes).filter((l) => !before.includes(l)) : [];
-    return added.length > 0 ? `\nNew or changed rows:\n${capText(added.join("\n"))}` : "";
+    return added.length > 0
+      ? `\nNew or changed rows:\n${capText(added.join("\n"), "get_panel_settings lists every row")}`
+      : "";
   };
 
   const changeSettings: AgentTool = {
@@ -914,9 +933,10 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
     inputSchema: {
       type: "object",
       properties: {
-        panel_id: { type: "string" },
+        panel_id: PANEL_ID_SCHEMA,
         changes: {
           type: "array",
+          description: "Changes to apply in order",
           items: {
             type: "object",
             properties: {
@@ -1029,7 +1049,7 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
     inputSchema: {
       type: "object",
       properties: {
-        panel_id: { type: "string" },
+        panel_id: PANEL_ID_SCHEMA,
         path: {
           type: "array",
           items: { type: "string" },
@@ -1070,7 +1090,7 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
     inputSchema: {
       type: "object",
       properties: {
-        panel_id: { type: "string" },
+        panel_id: PANEL_ID_SCHEMA,
         path: {
           type: "array",
           items: { type: "string" },
@@ -1101,17 +1121,21 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
       "See a panel as the user does: a screenshot of it, for what data alone doesn't show (a 3D scene, an image, how a plot looks). The user approves each screenshot.",
     inputSchema: {
       type: "object",
-      properties: { panel_id: { type: "string" } },
+      properties: { panel_id: PANEL_ID_SCHEMA },
       required: ["panel_id"],
       additionalProperties: false,
     },
     confirm: (input) => ({
       summary: `Take a screenshot of ${panelTitle(stringArg(input, "panel_id"))} for the model`,
       // The browser only asks to share the tab right after a click, so each one needs the card.
-      ask: true,
+      // A model that can't see gets no screenshot, so there's nothing to approve.
+      ...(deps.vision && { ask: true as const }),
     }),
     run: async (input) => {
       const id = panelArg(input, "panel_id");
+      if (!deps.vision) {
+        return "This model can't see images; read the panel's data with get_panel_settings, get_messages or get_message_at instead, or ask the user to switch to a model that takes images.";
+      }
       return { text: `Screenshot of ${panelTitle(id)} (${id})`, image: await capturePanel(id) };
     },
   };
@@ -1157,11 +1181,6 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
           },
           description:
             "Panels in the clip, in order: top to bottom, or left to right. A Tab panel's id records its shown tab.",
-        },
-        panel_ids: {
-          type: "array",
-          items: { type: "string" },
-          description: "Instead of panels: ids of layout panels, in order",
         },
         format: {
           type: "string",
@@ -1314,7 +1333,7 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
     runSettingAction,
     showSetting,
     recordClip,
-    // Last, so models with and without images share the tools before it.
-    ...(deps.vision ? [lookAtPanel] : []),
+    // Always listed, so switching models keeps the tool list (and the prompt cache) the same.
+    lookAtPanel,
   ];
 }

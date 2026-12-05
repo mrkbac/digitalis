@@ -146,11 +146,15 @@ function isCutItem(value: unknown): boolean {
   );
 }
 
-export function capText(text: string): string {
+/** Cut a result that's too long, with `hint` saying how this tool gets the rest. */
+export function capText(text: string, hint = "narrow the time range or the message path"): string {
   return text.length > MAX_RESULT_CHARS
-    ? `${text.slice(0, MAX_RESULT_CHARS)}\n…(cut at ${MAX_RESULT_CHARS} of ${text.length} chars: narrow the time range or the message path)`
+    ? `${text.slice(0, MAX_RESULT_CHARS)}\n…(cut at ${MAX_RESULT_CHARS} of ${text.length} chars: ${hint})`
     : text;
 }
+
+/** Description of every `time_s` parameter */
+export const TIME_S = "Seconds since recording start";
 
 export const round = (n: number): number => Math.round(n * 1000) / 1000;
 
@@ -401,7 +405,10 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
             : ""
         }`,
       );
-      return capText(lines.join("\n"));
+      return capText(
+        lines.join("\n"),
+        "get_schema and get_messages work for any topic you already know",
+      );
     },
   };
 
@@ -446,7 +453,7 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
           }
         }
       }
-      return capText(lines.join("\n"));
+      return capText(lines.join("\n"), "read a nested schema by its own name for the rest");
     },
   };
 
@@ -463,10 +470,18 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
     inputSchema: {
       type: "object",
       properties: {
-        path: { type: "string" },
+        path: {
+          type: "string",
+          description: 'Message path, e.g. "/odom.twist.twist.linear.x" or "/odom"',
+        },
         start_s: { type: "number", description: "Seconds since start; default 0" },
         end_s: { type: "number", description: "Seconds since start; default the end" },
-        limit: { type: "number", description: `Values returned, default ${DEFAULT_LIMIT}` },
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: MAX_LIMIT,
+          description: `Values returned, default ${DEFAULT_LIMIT}`,
+        },
       },
       required: ["path"],
       additionalProperties: false,
@@ -558,7 +573,10 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
       "The latest message on the path's topic at or before a time, with the path applied. Does not move the playhead.",
     inputSchema: {
       type: "object",
-      properties: { path: { type: "string" }, time_s: { type: "number" } },
+      properties: {
+        path: { type: "string", description: 'Message path, e.g. "/odom.pose.pose.position"' },
+        time_s: { type: "number", description: TIME_S },
+      },
       required: ["path", "time_s"],
       additionalProperties: false,
     },
@@ -576,6 +594,7 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
       const value = values.length === 1 ? values[0] : values;
       return capText(
         `t=${rel(event.receiveTime)} s: ${JSON.stringify(compact(value), undefined, 1)}`,
+        "use a field path instead of the whole message",
       );
     },
   };
@@ -583,10 +602,17 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
   const timing: AgentTool = {
     name: "get_topic_timing",
     description:
-      "Timing health of topics: message count, typical interval, the largest gaps between consecutive messages (with times), and how many gaps exceed 1.5x the typical interval. Reads timestamps only, so it is cheap even for images and point clouds. Use it for dropouts, gaps, stalls and rate questions.",
+      "Timing of 1 to 3 named topics: message count, typical interval, the largest gaps between consecutive messages (with times), and how many gaps exceed 1.5x the typical interval. Reads timestamps only, so it is cheap even for images and point clouds. Use it for dropouts, gaps, stalls and rate questions about specific topics; for the health of the whole recording use check_recording.",
     inputSchema: {
       type: "object",
-      properties: { topics: { type: "array", items: { type: "string" } } },
+      properties: {
+        topics: {
+          type: "array",
+          items: { type: "string" },
+          minItems: 1,
+          description: 'Topic names, e.g. ["/odom"]',
+        },
+      },
       required: ["topics"],
       additionalProperties: false,
     },
@@ -642,7 +668,7 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
           ].join("; "),
         );
       }
-      return capText(lines.join("\n"));
+      return capText(lines.join("\n"), "ask for fewer topics per call");
     },
   };
 
@@ -652,7 +678,7 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
     description: "Move the playhead so every panel shows that moment.",
     inputSchema: {
       type: "object",
-      properties: { time_s: { type: "number" } },
+      properties: { time_s: { type: "number", description: TIME_S } },
       required: ["time_s"],
       additionalProperties: false,
     },
@@ -673,7 +699,7 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
     description: "Start or pause playback.",
     inputSchema: {
       type: "object",
-      properties: { playing: { type: "boolean" } },
+      properties: { playing: { type: "boolean", description: "true plays, false pauses" } },
       required: ["playing"],
       additionalProperties: false,
     },
@@ -704,7 +730,10 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
       type: "object",
       properties: {
         paths: { type: "array", items: { type: "string" }, description: "Message paths to read" },
-        code: { type: "string" },
+        code: {
+          type: "string",
+          description: "Source defining process(value, path, t) and finish(), as described above",
+        },
         start_s: { type: "number", description: "Seconds since start; default 0" },
         end_s: { type: "number", description: "Seconds since start; default the end" },
       },
@@ -776,7 +805,10 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
         }
       }
       const result = await runInSandbox(code, items(), signal, ANALYSIS_TIMEOUT_MS);
-      return capText(`${read} messages read. Result: ${result}`);
+      return capText(
+        `${read} messages read. Result: ${result}`,
+        "return a smaller result from finish()",
+      );
     },
   };
 

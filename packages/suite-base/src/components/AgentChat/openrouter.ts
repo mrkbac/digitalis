@@ -361,6 +361,25 @@ export function latestImageOnly(
   );
 }
 
+/** Most of an older tool result kept in what the model sees */
+const OLD_RESULT_CHARS = 300;
+
+/**
+ * Tool results from before the latest question are mostly spent, yet every request resends them:
+ * keep their start only. The chat itself keeps them whole.
+ */
+export function trimOldToolResults(history: ChatMessage[]): ChatMessage[] {
+  const question = history.findLastIndex((m) => m.role === "user" && typeof m.content === "string");
+  return history.map((m, i) =>
+    i < question && m.role === "tool" && m.content.length > OLD_RESULT_CHARS
+      ? {
+          ...m,
+          content: `${m.content.slice(0, OLD_RESULT_CHARS)}…(older result trimmed; call the tool again if needed)`,
+        }
+      : m,
+  );
+}
+
 /** Where requests go: a user-added server with its own key, or OpenRouter with the user's key. */
 type Target =
   | {
@@ -786,7 +805,6 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
           provider: { require_parameters: true, ...(args.zdrOnly && { zdr: true }) },
           // On by default for small models, it cuts from the middle: tool calls and their results.
           plugins: [{ id: "context-compression", enabled: false }],
-          usage: { include: true },
         }),
         stream: true,
         // OpenAI-compatible servers report usage at the end of a stream only when asked.
@@ -799,7 +817,9 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
               ? `${SYSTEM_PROMPT}\n\nThe user's instructions:\n${args.instructions}`
               : SYSTEM_PROMPT,
           },
-          ...latestImageOnly(answeredOnly(history), { vision: args.vision }).map(apiMessage),
+          ...latestImageOnly(trimOldToolResults(answeredOnly(history)), {
+            vision: args.vision,
+          }).map(apiMessage),
         ],
         tools: toolParams,
         // The last round, or a model stuck repeating itself, answers with what it has.
