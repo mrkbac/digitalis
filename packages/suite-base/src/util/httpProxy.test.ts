@@ -10,18 +10,20 @@ import {
 const ORIGIN = "https://digitalis.marko.im";
 
 /** Plays the extension's content script on the far end of a worker channel port. */
-type Request = {
+type ProxyRequest = {
   url: string;
   method: string;
   headers: [string, string][];
   body?: string | ArrayBuffer;
 };
 
-function fakeExtension(respond: (request: Request, port: MessagePort) => void): MessageChannel {
+function fakeExtension(
+  respond: (request: ProxyRequest, port: MessagePort) => void,
+): MessageChannel {
   const channel = new MessageChannel();
-  channel.port2.onmessage = ({ data, ports }: MessageEvent<Request>) => {
+  channel.port2.onmessage = ({ data, ports }: MessageEvent<ProxyRequest>) => {
     const port = ports[0]!;
-    port.postMessage({ ev: "attached" });
+    port.postMessage({ ev: "attached", body: true });
     respond(data, port);
   };
   setHttpProxyChannel(channel.port1);
@@ -92,7 +94,7 @@ describe("proxiedFetch", () => {
   });
 
   it("forwards a text request body and streams the answer as it arrives", async () => {
-    let request: Request | undefined;
+    let request: ProxyRequest | undefined;
     let port: MessagePort | undefined;
     const channel = fakeExtension((req, p) => {
       request = req;
@@ -120,7 +122,7 @@ describe("proxiedFetch", () => {
   });
 
   it("forwards a binary request body as bytes", async () => {
-    let request: Request | undefined;
+    let request: ProxyRequest | undefined;
     const channel = fakeExtension((req, port) => {
       request = req;
       port.postMessage({ ev: "head", status: 204, statusText: "No Content", headers: [] });
@@ -130,6 +132,26 @@ describe("proxiedFetch", () => {
       body: new Uint8Array([1, 2, 3]),
     });
     expect([...new Uint8Array(request!.body as ArrayBuffer)]).toEqual([1, 2, 3]);
+    channel.port2.close();
+  });
+
+  it("refuses to send a body through an extension that would drop it", async () => {
+    const commands = vi.fn();
+    const channel = new MessageChannel();
+    channel.port2.onmessage = ({ ports }: MessageEvent) => {
+      const port = ports[0]!;
+      port.onmessage = ({ data }: MessageEvent<{ cmd: string }>) => {
+        commands(data.cmd);
+      };
+      port.postMessage({ ev: "attached" }); // 1.3: no body flag
+    };
+    setHttpProxyChannel(channel.port1);
+    await expect(
+      proxiedFetch("http://gpu-box:11434/v1/chat/completions", { method: "POST", body: "{}" }),
+    ).rejects.toThrow("Update the Digitalis proxy extension to version 1.4");
+    await vi.waitFor(() => {
+      expect(commands).toHaveBeenCalledWith("abort");
+    });
     channel.port2.close();
   });
 

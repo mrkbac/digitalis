@@ -15,7 +15,7 @@ const ATTACH_TIMEOUT_MS = 1000;
 const NULL_BODY_STATUS = new Set([101, 204, 205, 304]);
 
 type FromProxy =
-  | { ev: "attached" }
+  | { ev: "attached"; body?: boolean }
   | { ev: "head"; status: number; statusText: string; headers: [string, string][] }
   | { ev: "chunk"; data: ArrayBuffer }
   | { ev: "end" }
@@ -143,6 +143,15 @@ async function proxyFetch(url: string, init: RequestInit): Promise<Response> {
       switch (msg.ev) {
         case "attached":
           clearTimeout(attachTimeout);
+          if (requestBody != undefined && msg.body !== true) {
+            // Extension 1.3 and older would send the request without its body
+            port.postMessage({ cmd: "abort" });
+            fail(
+              new Error(
+                "Update the Digitalis proxy extension to version 1.4 or newer: this one can't send request bodies.",
+              ),
+            );
+          }
           break;
         case "head": {
           const stream =
