@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-// Draws every built-in panel's catalog thumbnail from one design language, so they read as a set.
+// Writes every built-in panel's catalog thumbnail (thumbnail.svg) from one design language, so they
+// read as a set.
 //
 //   node ci/panel-thumbnails.ts [PanelDir ...]
 //
@@ -14,7 +15,7 @@
 //   hues per thumbnail. Strokes are 2.5px with round caps. Gradients only where the panel has one.
 // - Add a new panel by adding a function to THUMBNAILS keyed by its folder under panels/.
 
-import { chromium } from "@playwright/test";
+import { writeFileSync } from "node:fs";
 import path from "node:path";
 
 const W = 280;
@@ -51,8 +52,8 @@ const vline = (x: number, y1 = 0, y2 = H, stroke = LINE) =>
   `<path d="M${x} ${y1}V${y2}" stroke="${stroke}" stroke-width="1"/>`;
 const dot = (cx: number, cy: number, r: number, fill: string) =>
   `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}"/>`;
-const stroke = (d: string, color: string, sw = 2.5, extra = "") =>
-  `<path d="${d}" fill="none" stroke="${color}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" ${extra}/>`;
+const stroke = (d: string, color: string, sw = 2.5, extra = "", cap = "round") =>
+  `<path d="${d}" fill="none" stroke="${color}" stroke-width="${sw}" stroke-linecap="${cap}" stroke-linejoin="round" ${extra}/>`;
 const poly = (pts: [number, number][]) => `M${pts.map(([x, y]) => `${x} ${y}`).join("L")}`;
 /** A smooth-ish series: x from x0 step dx, y values given. */
 const series = (x0: number, dx: number, ys: number[]) => poly(ys.map((y, i) => [x0 + i * dx, y]));
@@ -254,7 +255,8 @@ const THUMBNAILS: Record<string, () => string> = {
         arc(a0 + t * sweep, a0 + Math.min(value, t + 1.2 / n) * sweep),
         color,
         sw,
-        `stroke-linecap="${i === 0 ? "round" : "butt"}"`,
+        "",
+        i === 0 ? "round" : "butt",
       );
     });
     const [kx, ky] = pt(a0 + value * sweep);
@@ -817,18 +819,12 @@ function mix(a: string, b: string, t: number): string {
 
 const panelsDir = path.join(import.meta.dirname, "../packages/suite-base/src/panels");
 const only = process.argv.slice(2);
-const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: W, height: H } });
 for (const [dir, draw] of Object.entries(THUMBNAILS)) {
   if (only.length > 0 && !only.includes(dir)) {
     continue;
   }
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="${BG}"/>${draw()}</svg>`;
-  await page.setContent(`<body style="margin:0;background:${BG}">${svg}</body>`);
-  await page.screenshot({
-    path: path.join(panelsDir, dir, "thumbnail.png"),
-    clip: { x: 0, y: 0, width: W, height: H },
-  });
-  console.log(`${dir}/thumbnail.png`);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="${BG}"/>${draw()}</svg>\n`;
+  // One decimal is plenty at this size and keeps the files small.
+  writeFileSync(path.join(panelsDir, dir, "thumbnail.svg"), svg.replace(/(\d\.\d)\d+/g, "$1"));
+  console.log(`${dir}/thumbnail.svg`);
 }
-await browser.close();

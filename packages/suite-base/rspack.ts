@@ -226,7 +226,14 @@ export function makeConfig(
         },
         { test: /\.(md|template)$/, type: "asset/source" },
         {
+          // `import url from "./thumbnail.svg?url"`: a separate file, e.g. panel thumbnails.
           test: /\.svg$/,
+          resourceQuery: /url/,
+          type: "asset/resource",
+        },
+        {
+          test: /\.svg$/,
+          resourceQuery: { not: [/url/] },
           loader: localRequire.resolve("@svgr/webpack"),
           options: {
             svgo: {
@@ -235,13 +242,7 @@ export function makeConfig(
           },
         },
         {
-          // Panel thumbnails only show in the catalog, so keep them out of the startup bundle.
-          test: /[\\/]thumbnail\.png$/,
-          type: "asset/resource",
-        },
-        {
           test: /\.(png|jpg|gif)$/i,
-          exclude: /[\\/]thumbnail\.png$/,
           type: "asset",
           parser: {
             dataUrlCondition: {
