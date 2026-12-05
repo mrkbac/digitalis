@@ -34,6 +34,19 @@ function topic(perBucket: (i: number) => number, extra: Partial<TopicInspection>
 }
 
 describe("describeHealth", () => {
+  it("lists each topic's bytes and the total", () => {
+    const text = describeHealth(
+      new Map([
+        ["/a", topic(() => 10, { bytes: 4800 })],
+        ["/b", topic(() => 10, { bytes: 1024, estimatedBytes: true })],
+      ]),
+      start,
+      end,
+    );
+    expect(text).toContain("Messages take 5.7 KiB uncompressed (some sizes estimated");
+    expect(text).toContain("/a | 480 | 10 | 4.7 KiB | 10 Bytes");
+  });
+
   it("says so when nothing stands out", () => {
     const text = describeHealth(new Map([["/a", topic(() => 10)]]), start, end);
     expect(text).toContain("No timing problems found.");

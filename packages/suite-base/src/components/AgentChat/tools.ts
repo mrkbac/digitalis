@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { add, fromSec, subtract, Time, toSec } from "@foxglove/rostime";
+import { add, fromSec, subtract, Time, toDate, toSec } from "@foxglove/rostime";
 
+import { formatByteSize } from "@lichtblick/den/format";
 import { MessagePath, parseMessagePath } from "@lichtblick/message-path";
+import { Immutable } from "@lichtblick/suite";
 import { simpleGetMessagePathDataItems } from "@lichtblick/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
 import { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline";
+import { RecordingFileInfo } from "@lichtblick/suite-base/players/types";
 import { isTypedArray } from "@lichtblick/suite-base/types/isTypedArray";
 
 import { AnalysisItem, runInSandbox, transpileAnalysis } from "./sandbox";
@@ -131,6 +134,34 @@ export function capText(text: string): string {
 
 const round = (n: number) => Math.round(n * 1000) / 1000;
 
+/** A recording file's container facts, from its summary: one line, plus one for attachments */
+function describeFile(file: Immutable<RecordingFileInfo>): string[] {
+  const compressed = file.compression.reduce((sum, group) => sum + group.compressedBytes, 0);
+  const uncompressed = file.compression.reduce((sum, group) => sum + group.uncompressedBytes, 0);
+  const chunks = file.compression
+    .map((group) => `${group.format || "uncompressed"} ${formatByteSize(group.compressedBytes)}`)
+    .join(", ");
+  const facts = [
+    file.sizeBytes != undefined ? formatByteSize(file.sizeBytes) : "size unknown",
+    uncompressed > 0
+      ? `chunks ${chunks}, ${formatByteSize(uncompressed)} uncompressed (${round(uncompressed / Math.max(1, compressed))}x)`
+      : undefined,
+    `${file.channels.length} channels, ${file.schemaCount} schemas`,
+    `written by ${file.library || "unknown"}`,
+    file.footerIndexed === false
+      ? "index rebuilt (the file has none or it's incomplete)"
+      : undefined,
+  ];
+  const attachments = file.attachments.map(
+    (attachment) =>
+      `${attachment.name} (${attachment.mediaType}, ${formatByteSize(attachment.sizeBytes)})`,
+  );
+  return [
+    `File ${file.name ?? ""}${file.topicPrefix ? ` (topics under ${file.topicPrefix})` : ""}: ${facts.filter(Boolean).join("; ")}`,
+    ...(attachments.length > 0 ? [`Attachments: ${attachments.join(", ")}`] : []),
+  ];
+}
+
 export function numberArg(input: Record<string, unknown>, key: string): number | undefined {
   const value = input[key];
   if (value == undefined) {
@@ -241,13 +272,22 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
   const overview: AgentTool = {
     name: "get_overview",
     description:
-      "The open data source: duration, playhead, and every topic with its schema, message count and rate. Call it before reading data unless you already know the topics.",
+      "The open data source: its files (size, compression, writer, attachments), metadata, start time, duration, playhead, and every topic with its schema, message count and rate. Call it before reading data unless you already know the topics.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     run: async () => {
-      const { sortedTopics } = getPipeline();
+      const { sortedTopics, playerState, getMetadata } = getPipeline();
       const data = activeData();
       const duration = toSec(subtract(data.endTime, data.startTime));
       const lines = [
+        ...(playerState.name ? [`Source: ${playerState.name}`] : []),
+        ...(data.recordingFiles ?? []).flatMap(describeFile),
+        ...getMetadata().map(
+          ({ name, metadata }) =>
+            `Metadata ${name}: ${Object.entries(metadata)
+              .map(([key, value]) => `${key}=${value}`)
+              .join(", ")}`,
+        ),
+        `Start: ${toDate(data.startTime).toISOString()}`,
         `Duration: ${round(duration)} s`,
         `Playhead: ${rel(data.currentTime)} s (${data.isPlaying ? "playing" : "paused"})`,
         `Topics (${sortedTopics.length}): name | schema | messages | Hz`,
@@ -263,6 +303,7 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
           `${topic.name} | ${topic.schemaName ?? "?"} | ${stats?.numMessages ?? "?"} | ${hz ?? "?"}`,
         );
       }
+      lines.push("check_recording reads every message: bytes per topic and timing problems.");
       return capText(lines.join("\n"));
     },
   };

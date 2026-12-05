@@ -33,8 +33,25 @@ function pipeline(drop: number[] = []): () => MessagePipelineContext {
         currentTime: START,
         isPlaying: false,
         topicStats: new Map([["/odom", { numMessages: 10 }]]),
+        recordingFiles: [
+          {
+            name: "example.mcap",
+            sizeBytes: 2_000_000,
+            library: "mcap example",
+            footerIndexed: true,
+            channels: [{ id: 1, topic: "/odom", messageEncoding: "cdr", metadata: {} }],
+            schemaCount: 1,
+            compression: [
+              { format: "zstd", compressedBytes: 1_000_000, uncompressedBytes: 4_000_000 },
+            ],
+            attachments: [
+              { name: "notes.txt", mediaType: "text/plain", sizeBytes: 100, offset: 0 },
+            ],
+          },
+        ],
       },
     },
+    getMetadata: () => [{ name: "run", metadata: { robot: "example" } }],
     sortedTopics: [{ name: "/odom", schemaName: "Odom" }, { name: "/raw" }],
     datatypes: new Map([["Odom", { definitions: [{ name: "speed", type: "float64" }] }]]),
     getBatchIterator: (topic: string) =>
@@ -98,6 +115,12 @@ describe("get_overview", () => {
   it("lists topics with counts and rates", async () => {
     const result = await tool("get_overview").run({}, new AbortController().signal);
     expect(result).toContain("Duration: 10 s");
+    expect(result).toContain("Start: 1970-01-01T00:01:40.000Z");
+    expect(result).toContain(
+      "File example.mcap: 1.9 MiB; chunks zstd 976.6 KiB, 3.8 MiB uncompressed (4x); 1 channels, 1 schemas; written by mcap example",
+    );
+    expect(result).toContain("Attachments: notes.txt (text/plain, 100 Bytes)");
+    expect(result).toContain("Metadata run: robot=example");
     expect(result).toContain("/odom | Odom | 10 | 1");
   });
 });

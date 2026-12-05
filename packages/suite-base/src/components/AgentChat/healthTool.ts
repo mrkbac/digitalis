@@ -2,6 +2,7 @@
 
 import { subtract, Time, toSec } from "@foxglove/rostime";
 
+import { formatByteSize } from "@lichtblick/den/format";
 import { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline";
 import {
   BUCKET_COUNT,
@@ -38,7 +39,7 @@ export function describeHealth(
   for (const [name, topic] of results) {
     const timing = topic.timing;
     rates.push(
-      `${name} | ${topic.count} | ${timing?.medianHz != undefined ? round(timing.medianHz) : "-"}`,
+      `${name} | ${topic.count} | ${timing?.medianHz != undefined ? round(timing.medianHz) : "-"} | ${formatByteSize(topic.bytes)} | ${topic.count > 0 ? formatByteSize(topic.bytes / topic.count) : "-"}`,
     );
     if (topic.count === 0 || topic.first == undefined || topic.last == undefined) {
       findings.push(`${name}: no messages`);
@@ -99,13 +100,17 @@ export function describeHealth(
     }
   }
 
+  const all = [...results.values()];
+  const bytes = all.reduce((sum, topic) => sum + topic.bytes, 0);
+  const estimated = all.some((topic) => topic.estimatedBytes);
   return capText(
     [
       `Checked ${results.size} topics over ${round(durationS)} s.`,
       findings.length === 0 ? "No timing problems found." : `Findings (${findings.length}):`,
       ...findings,
       "",
-      "Topic | messages | median Hz",
+      `Messages take ${formatByteSize(bytes)} uncompressed${estimated ? " (some sizes estimated from decoded messages)" : ""}. Compressed size per topic doesn't exist: chunks mix topics.`,
+      "Topic | messages | median Hz | bytes | bytes per message",
       ...rates,
     ].join("\n"),
   );
@@ -129,7 +134,7 @@ export function createHealthTool(getPipeline: () => MessagePipelineContext): Age
   return {
     name: "check_recording",
     description:
-      "Check the whole recording's timing: topics with no messages, late starts or early ends, gaps, stretches at a lower rate, duplicate timestamps and jitter, with times. Use it for questions about data quality, dropouts or problems in general.",
+      "Read every message of the recording once: bytes per topic (uncompressed) and timing problems (topics with no messages, late starts or early ends, gaps, stretches at a lower rate, duplicate timestamps, jitter), with times. Use it for sizes per topic, data quality, dropouts or problems in general.",
     inputSchema: {
       type: "object",
       properties: {
