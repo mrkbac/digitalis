@@ -73,6 +73,18 @@ describe("watch conditions", () => {
     expect(() => watch({ path: "/a", compare: { op: ">", value: 2 } })).toThrow("/a.field");
   });
 
+  it("compares bigint fields exactly", () => {
+    watch({ compare: { op: ">", value: 9007199254740992 } });
+    watch({ compare: { op: "==", value: 9007199254740992 } });
+    const [greater, equal] = feed(event(1, { x: 9007199254740993n }), event(2, { x: Number.NaN }));
+    expect(greater!.pending?.count).toBe(1);
+    expect(equal!.pending).toBeUndefined();
+  });
+
+  it("refuses modifiers it would not apply", () => {
+    expect(() => watch({ path: "/a.x.@derivative" })).toThrow("modifiers");
+  });
+
   it("ignores messages from before the watch was set", () => {
     watch({ path: "/a", after: { sec: 105, nsec: 0 } });
     expect(feed(event(5, {}))[0]!.pending).toBeUndefined();

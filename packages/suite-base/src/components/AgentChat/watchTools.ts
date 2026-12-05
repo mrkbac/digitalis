@@ -45,6 +45,7 @@ export function createWatchTools(
 ): AgentTool[] {
   const add: AgentTool = {
     name: "watch_add",
+    changes: true,
     description: [
       "Wake yourself when incoming data matches, to act then with any tool.",
       'Fires on any value `path` yields: a topic (any message), or a filter ("/topic{field>2}"); `op` + `value` compare the values.',
@@ -117,6 +118,7 @@ export function createWatchTools(
 
   const cancel: AgentTool = {
     name: "watch_cancel",
+    changes: true,
     description: "Stop a watch.",
     inputSchema: {
       type: "object",
@@ -132,6 +134,7 @@ export function createWatchTools(
 
   const alert: AgentTool = {
     name: "alert_user",
+    changes: true,
     description:
       "Get the user's attention now, e.g. when a watch found a problem. Not for routine answers.",
     inputSchema: {

@@ -435,7 +435,9 @@ export default function AgentChat(): ReactElement {
     ],
   );
 
-  const canSend = endpoint != undefined || model != undefined;
+  // What send needs: the user's own server, or OpenRouter logged in with a model. A queued
+  // question or a watch's wake taken without it would be dropped.
+  const canSend = endpoint != undefined || (apiKey != undefined && model != undefined);
   // Once the agent is idle: a message sent now, or the queue, one question per turn.
   useEffect(() => {
     const next = running || !canSend ? undefined : takeNext(queue);

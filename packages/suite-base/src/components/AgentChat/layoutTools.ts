@@ -906,7 +906,7 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
       required: ["panel_id", "path"],
       additionalProperties: false,
     },
-    playback: true,
+    changes: true,
     run: async (input) => {
       const id = panelArg(input, "panel_id");
       const path = stringList(input, "path");

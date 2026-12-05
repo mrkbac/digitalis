@@ -68,20 +68,25 @@ export function describeWatch(watch: Pick<Watch, "path" | "compare">): string {
 }
 
 function compareTrue(value: unknown, { op, value: target }: Compare): boolean {
-  // Numbers as numbers, bigint fields included; anything else compared as it is.
-  const left = typeof value === "bigint" ? Number(value) : value;
+  // A bigint field against a number compares exactly: JS compares the two without rounding.
+  const numeric =
+    (typeof value === "number" || typeof value === "bigint") && typeof target === "number";
+  if (!numeric && typeof value !== typeof target) {
+    return false;
+  }
+  const [a, b] = [value, target] as [number | string, number | string];
+  // Neither less nor greater is exact across bigint and number, where === is always false.
+  const equal = numeric ? !Number.isNaN(Number(a)) && !(a < b) && !(a > b) : value === target;
   switch (op) {
     case "==":
-      return left === target;
+      return equal;
     case "!=":
-      return left !== target;
-    default: {
-      if (typeof left !== typeof target || (typeof left !== "number" && typeof left !== "string")) {
+      return !equal;
+    default:
+      if (typeof value === "boolean") {
         return false;
       }
-      const [a, b] = [left, target] as [number | string, number | string];
       return op === ">" ? a > b : op === ">=" ? a >= b : op === "<" ? a < b : a <= b;
-    }
   }
 }
 
@@ -172,6 +177,9 @@ export function addWatch(
   const parsed = parseMessagePath(input.path);
   if (!parsed) {
     throw new Error(`Not a valid message path: ${input.path}`);
+  }
+  if (parsed.modifier != undefined || (parsed.modifiersAfter?.length ?? 0) > 0) {
+    throw new Error(`Watches can't apply time-series modifiers like @derivative: ${input.path}`);
   }
   // A whole message never equals or exceeds a number: the watch would wait forever.
   if (input.compare && !parsed.messagePath.some((part) => part.type === "name")) {
