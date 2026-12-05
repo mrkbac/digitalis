@@ -1,0 +1,379 @@
+// SPDX-License-Identifier: MPL-2.0
+
+import { compare, fromSec, subtract, toSec } from "@foxglove/rostime";
+
+import { Immutable } from "@lichtblick/suite";
+import { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline";
+import { CurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
+import {
+  frameOffset,
+  parseTransformOffsets,
+  quatToRosRpyDegrees,
+  TRANSFORM_OFFSETS_VARIABLE,
+  TransformOffsets,
+  Vec3,
+  withFrameOffset,
+} from "@lichtblick/suite-base/panels/ThreeDeeRender/transforms/transformOffsets";
+import {
+  allUnattachedFrames,
+  useUnattachedFramesStore,
+} from "@lichtblick/suite-base/panels/ThreeDeeRender/transforms/unattachedFrames";
+import { resolveTopics } from "@lichtblick/suite-base/panels/TransformTree/settings";
+import { isTransformSchema } from "@lichtblick/suite-base/panels/TransformTree/transforms";
+import {
+  addTransformState,
+  ATTACHED_TOPIC,
+  buildRows,
+  EMPTY_TRANSFORM_STATE,
+  withAttachedFrames,
+} from "@lichtblick/suite-base/panels/TransformTree/tree";
+import {
+  FrameEntries,
+  FrameRow,
+  TransformTreeConfig,
+} from "@lichtblick/suite-base/panels/TransformTree/types";
+import { MessageEvent } from "@lichtblick/suite-base/players/types";
+import { getPanelTypeFromId } from "@lichtblick/suite-base/util/layout";
+
+import { AgentTool, capText, optionalString, stringArg, stringList } from "./tools";
+
+/** Dynamic transforms are read this far back from the playhead, enough for their rate and age. */
+const DYNAMIC_WINDOW_S = 10;
+const DEFAULT_MAX_FRAMES = 150;
+
+const round = (n: number) => Math.round(n * 1000) / 1000;
+const vec = (v: readonly number[]) => `[${v.map(round).join(", ")}]`;
+
+/** The transforms of one tf tree read, ready to describe. */
+export type TfSnapshot = {
+  entries: FrameEntries;
+  topics: readonly { name: string; isStatic: boolean }[];
+  malformedTopics: ReadonlySet<string>;
+  offsets: TransformOffsets;
+  /** Frames 3D panels draw but no transform connects */
+  unattached: readonly string[];
+  /** Playback time in seconds */
+  now: number;
+  /** Recording start in seconds, so times read like the timeline */
+  start: number;
+};
+
+/**
+ * The tf tree as the Transform Tree panel builds it, as text: problems first (roots, cycles,
+ * stale frames, frames with several parents, frames nothing connects), then the tree with each
+ * frame's transform, rate and the user's offsets. `focus` keeps one frame's ancestors and subtree.
+ */
+export function describeTfTree(
+  snapshot: TfSnapshot,
+  { focus, maxFrames = DEFAULT_MAX_FRAMES }: { focus?: string; maxFrames?: number } = {},
+): string {
+  const { topics, malformedTopics, offsets, now, start } = snapshot;
+  const entries = withAttachedFrames(snapshot.entries, offsets, now);
+  const staticTopics = new Set([
+    ...topics.filter((t) => t.isStatic).map((t) => t.name),
+    ATTACHED_TOPIC,
+  ]);
+  const rows = buildRows({
+    current: entries,
+    known: entries,
+    now,
+    collapsed: new Set(),
+    staticTopics,
+  });
+  const parents = new Set([...entries.values()].map((entry) => entry.parent));
+  const inTree = (frame: string) => entries.has(frame) || parents.has(frame);
+
+  const problems: string[] = [];
+  const roots = rows.filter((row) => row.entry == undefined).map((row) => row.frame);
+  if (roots.length > 1) {
+    problems.push(`${roots.length} separate trees, roots: ${roots.join(", ")}`);
+  }
+  // buildRows starts a cycle's frames at depth 0, though they have a parent.
+  for (const row of rows) {
+    if (row.depth === 0 && row.entry != undefined) {
+      const cycle = [row.frame];
+      for (let p = row.entry.parent; !cycle.includes(p); p = entries.get(p)?.parent ?? row.frame) {
+        cycle.push(p);
+      }
+      problems.push(`cycle: ${[...cycle, row.frame].join(" -> ")}`);
+    }
+  }
+  for (const row of rows) {
+    for (const warning of row.warnings) {
+      if (warning === "stale") {
+        const rate = row.rate != undefined ? `, usually ${round(row.rate)} Hz` : "";
+        problems.push(`${row.frame}: stale, last update ${round(row.age ?? 0)} s ago${rate}`);
+      } else if (warning === "multipleParents") {
+        problems.push(
+          `${row.frame}: published with several parents: ${row.entry?.parents.join(", ")}`,
+        );
+      }
+    }
+  }
+  const unattached = snapshot.unattached.filter((frame) => !inTree(frame));
+  if (unattached.length > 0) {
+    problems.push(
+      `not connected (3D panels draw data in these frames, no transform links them): ${unattached.join(", ")}`,
+    );
+  }
+  for (const topic of malformedTopics) {
+    problems.push(`${topic}: some transforms were malformed and skipped`);
+  }
+
+  let shown = rows;
+  const header: string[] = [];
+  if (focus != undefined) {
+    const at = rows.findIndex((row) => row.frame === focus);
+    if (at === -1) {
+      header.push(
+        unattached.includes(focus)
+          ? `${focus} is not in the tree: 3D panels draw it, but no transform links it. Attach it with set_frame_offset.`
+          : `${focus} is not in the tree and no 3D panel reported it.`,
+      );
+      shown = [];
+    } else {
+      const ancestors = new Set<string>();
+      for (let p = entries.get(focus)?.parent; p != undefined && !ancestors.has(p); ) {
+        ancestors.add(p);
+        p = entries.get(p)?.parent;
+      }
+      const end = rows.findIndex((row, i) => i > at && row.depth <= rows[at]!.depth);
+      shown = [
+        ...rows.slice(0, at).filter((row) => ancestors.has(row.frame)),
+        ...rows.slice(at, end === -1 ? undefined : end),
+      ];
+    }
+  }
+  const hidden = Math.max(0, shown.length - maxFrames);
+
+  return capText(
+    [
+      `Transform topics: ${topics.map((t) => `${t.name} (${t.isStatic ? "static" : "dynamic"})`).join(", ") || "none"}`,
+      `Frames: ${entries.size}, at [${round(now - start)} s](#t=${round(now - start)}).`,
+      problems.length === 0 ? "No problems found." : `Problems (${problems.length}):`,
+      ...problems,
+      "",
+      ...header,
+      shown.length > 0
+        ? "Tree (xyz in m in the parent, rpy in degrees around the parent's fixed x, y, z):"
+        : "",
+      ...shown.slice(0, maxFrames).map((row) => rowLine(row, offsets)),
+      hidden > 0 ? `…${hidden} more frames: pass frame to see one subtree` : "",
+      `Offsets (transformOffsets variable): ${JSON.stringify(offsets.frames)}${offsets.showOriginal === true ? ", ignored: showOriginal is on" : ""}`,
+    ]
+      .filter((line, i, all) => line !== "" || all[i - 1] !== "")
+      .join("\n"),
+  );
+}
+
+function rowLine(row: FrameRow, offsets: TransformOffsets): string {
+  const { entry } = row;
+  const parts = [`${"  ".repeat(row.depth)}${row.frame}`];
+  if (entry) {
+    const rpy = quatToRosRpyDegrees([
+      entry.rotation.x,
+      entry.rotation.y,
+      entry.rotation.z,
+      entry.rotation.w,
+    ]);
+    parts.push(
+      `xyz=${vec([entry.translation.x, entry.translation.y, entry.translation.z])} rpy=${vec(rpy)}`,
+    );
+    if (entry.topic === ATTACHED_TOPIC) {
+      parts.push("attached by the user");
+    } else if (row.isStatic) {
+      parts.push(`static, ${entry.topic}`);
+    } else {
+      const rate = row.rate != undefined ? `${round(row.rate)} Hz, ` : "";
+      parts.push(`${rate}${round(row.age ?? 0)} s ago, ${entry.topic}`);
+    }
+  }
+  const offset = frameOffset(offsets, row.frame);
+  if (offset) {
+    parts.push(`offset xyz=${vec(offset.xyz)} rpy=${vec(offset.rpy)}`);
+  }
+  if (row.warnings.length > 0) {
+    parts.push(`⚠ ${row.warnings.join(", ")}`);
+  }
+  return parts.join(" | ");
+}
+
+/** The first Transform Tree panel's config: which topics it shows and which are static. */
+function transformTreeConfig(actions: CurrentLayoutActions): TransformTreeConfig {
+  const configById = actions.getCurrentLayoutState().selectedLayout?.data?.configById ?? {};
+  const id = Object.keys(configById).find((key) => getPanelTypeFromId(key) === "TransformTree");
+  return (id != undefined ? configById[id] : undefined) ?? {};
+}
+
+function offsetsOf(actions: CurrentLayoutActions): TransformOffsets {
+  const variables = actions.getCurrentLayoutState().selectedLayout?.data?.globalVariables;
+  return parseTransformOffsets(variables?.[TRANSFORM_OFFSETS_VARIABLE]);
+}
+
+function vec3Arg(input: Record<string, unknown>, key: string): Vec3 | undefined {
+  const value = input[key];
+  if (value == undefined) {
+    return undefined;
+  }
+  if (!Array.isArray(value) || value.length !== 3 || !value.every((v) => Number.isFinite(v))) {
+    throw new Error(`${key} must be 3 numbers`);
+  }
+  return value as Vec3;
+}
+
+export function createTfTools(
+  getPipeline: () => MessagePipelineContext,
+  actions: CurrentLayoutActions,
+): AgentTool[] {
+  const getTfTree: AgentTool = {
+    name: "get_tf_tree",
+    description:
+      "The transform (tf) tree at the playhead, as the Transform Tree panel shows it: each frame under its parent with its transform, static or rate and age, problems first (several roots, cycles, stale frames, frames with several parents, frames 3D panels draw that no transform connects), and the user's offsets. Use it when data shows up in the wrong place or a frame is missing; fix with set_frame_offset.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        frame: {
+          type: "string",
+          description: "Show only this frame, its ancestors and subtree",
+        },
+        topics: {
+          type: "array",
+          items: { type: "string" },
+          description:
+            "Transform topics to read; default those the Transform Tree panel shows, else all",
+        },
+      },
+      additionalProperties: false,
+    },
+    run: async (input, signal) => {
+      const { playerState, sortedTopics, getBatchIterator } = getPipeline();
+      const data = playerState.activeData;
+      if (!data) {
+        throw new Error("No data source is open");
+      }
+      const tfTopics = sortedTopics
+        .filter((topic) => isTransformSchema(topic.schemaName))
+        .map((topic) => topic.name);
+      const resolved = resolveTopics(transformTreeConfig(actions), tfTopics).filter(
+        (topic) => topic.available,
+      );
+      const wanted = input.topics == undefined ? undefined : stringList(input, "topics");
+      const unknown = wanted?.filter((name) => !tfTopics.includes(name)) ?? [];
+      if (unknown.length > 0) {
+        throw new Error(
+          `Not transform topics: ${unknown.join(", ")}. Transform topics: ${tfTopics.join(", ")}`,
+        );
+      }
+      const topics = resolved.filter((topic) =>
+        wanted ? wanted.includes(topic.name) : topic.visible,
+      );
+
+      const now = data.currentTime;
+      const windowStart = subtract(now, fromSec(DYNAMIC_WINDOW_S));
+      const events: Immutable<MessageEvent>[] = [];
+      for (const topic of topics) {
+        // Static transforms are published once, often before the playhead: read all of them.
+        const iterator = getBatchIterator(
+          topic.name,
+          topic.isStatic
+            ? {}
+            : {
+                start: compare(windowStart, data.startTime) > 0 ? windowStart : data.startTime,
+                end: now,
+              },
+        );
+        if (!iterator) {
+          throw new Error("This data source can't read past messages");
+        }
+        try {
+          for await (const result of iterator) {
+            if (signal.aborted) {
+              break;
+            }
+            if (result.type === "message-event") {
+              events.push(result.msgEvent);
+            }
+          }
+        } finally {
+          await iterator.return?.();
+        }
+      }
+      events.sort((a, b) => compare(a.receiveTime, b.receiveTime));
+      const state = addTransformState(EMPTY_TRANSFORM_STATE, events);
+      return describeTfTree(
+        {
+          entries: state.entries,
+          topics,
+          malformedTopics: state.malformedTopics,
+          offsets: offsetsOf(actions),
+          unattached: allUnattachedFrames(useUnattachedFramesStore.getState()),
+          now: toSec(now),
+          start: toSec(data.startTime),
+        },
+        { focus: optionalString(input, "frame") },
+      );
+    },
+  };
+
+  const setFrameOffset: AgentTool = {
+    name: "set_frame_offset",
+    description:
+      "Attach a frame that no transform connects, or correct a frame's transform, for every 3D and Image panel; the user's other offsets stay. With parent (only for frames the recording gives no parent), xyz and rpy are the whole parent-to-frame transform. Without, they add to the recorded transform: xyz in m along the parent's axes, rpy in degrees around the frame's own x, then y, then z. Omitted values keep their current offset. clear removes the frame's offset and attachment.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        frame: { type: "string" },
+        parent: { type: "string" },
+        xyz: {
+          type: "array",
+          items: { type: "number" },
+          minItems: 3,
+          maxItems: 3,
+        },
+        rpy: {
+          type: "array",
+          items: { type: "number" },
+          minItems: 3,
+          maxItems: 3,
+        },
+        clear: { type: "boolean" },
+      },
+      required: ["frame"],
+      additionalProperties: false,
+    },
+    confirm: (input) => ({
+      summary:
+        input.clear === true
+          ? `Reset frame ${String(input.frame)}`
+          : `Adjust frame ${String(input.frame)}`,
+      detail: JSON.stringify(input, undefined, 2),
+    }),
+    run: async (input) => {
+      const frame = stringArg(input, "frame");
+      const parent = optionalString(input, "parent");
+      if (parent === frame) {
+        throw new Error("A frame can't be its own parent");
+      }
+      const xyz = vec3Arg(input, "xyz");
+      const rpy = vec3Arg(input, "rpy");
+      const offsets = offsetsOf(actions);
+      const previous = frameOffset(offsets, frame);
+      const next = withFrameOffset(
+        offsets,
+        frame,
+        input.clear === true
+          ? undefined
+          : {
+              xyz: xyz ?? previous?.xyz ?? [0, 0, 0],
+              rpy: rpy ?? previous?.rpy ?? [0, 0, 0],
+              parent: parent ?? previous?.parent,
+            },
+      );
+      actions.setGlobalVariables({ [TRANSFORM_OFFSETS_VARIABLE]: next });
+      const now = frameOffset(next, frame);
+      return now ? `Set ${frame}: ${JSON.stringify(now)}` : `Cleared ${frame}.`;
+    },
+  };
+
+  return [getTfTree, setFrameOffset];
+}
