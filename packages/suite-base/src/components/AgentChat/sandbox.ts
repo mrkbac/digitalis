@@ -7,6 +7,10 @@
  * The worker keeps a busy loop off the app's thread, and removing the iframe ends it.
  */
 
+import * as Comlink from "@foxglove/comlink";
+
+import type { TransformerWorkerApi } from "@lichtblick/suite-base/players/UserScriptPlayer/transformerWorker";
+
 /** In the worker: the model's code defines process(value, path, t) and, optionally, finish(). */
 const WORKER = `
   let fns;
@@ -39,6 +43,28 @@ const PAGE = `<!doctype html>
 </script>`;
 
 export type AnalysisItem = { path: string; t: number; value: unknown };
+
+let transpiler: Promise<Comlink.Remote<TransformerWorkerApi>> | undefined;
+
+/**
+ * The model's code as JavaScript: TypeScript types stripped, imports and exports refused, syntax
+ * errors named. Uses the user scripts' compiler worker, started on first use only.
+ * ponytail: the worker stays up for the session once started; close it if its memory matters.
+ */
+export async function transpileAnalysis(code: string): Promise<string> {
+  transpiler ??= import("@lichtblick/suite-base/players/UserScriptPlayer").then(
+    ({ default: UserScriptPlayer }) => {
+      const { port } = UserScriptPlayer.CreateTransformWorker();
+      port.start();
+      return Comlink.wrap<TransformerWorkerApi>(port);
+    },
+  );
+  const result = await (await transpiler).transpileAnalysis(code);
+  if ("error" in result) {
+    throw new Error(`The analysis code doesn't compile: ${result.error}`);
+  }
+  return result.js;
+}
 
 type Reply =
   | { type: "ready" | "ack" }

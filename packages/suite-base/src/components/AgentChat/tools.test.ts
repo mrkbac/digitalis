@@ -14,7 +14,7 @@ function event(seconds: number, speed: number): MessageEvent {
     topic: "/odom",
     schemaName: "Odom",
     receiveTime: { sec: START.sec + seconds, nsec: 0 },
-    message: { speed, cloud: new Uint8Array(1000) },
+    message: { speed, cloud: new Uint8Array(1000), points: [{ x: speed }] },
     sizeInBytes: 0,
   };
 }
@@ -74,6 +74,15 @@ describe("get_messages", () => {
     expect(result).toContain("max 9 at 7 s");
     expect(result).toContain("t=0 s: 0");
     expect(result).toContain("t=5 s: 2");
+  });
+
+  it("names the path that reads every item when a field path steps over an array", async () => {
+    await expect(
+      tool("get_messages").run({ path: "/odom.points.x" }, new AbortController().signal),
+    ).rejects.toThrow("/odom.points is an array, so pick its items: /odom.points[:].x");
+    expect(
+      await tool("get_messages").run({ path: "/odom.points[:].x" }, new AbortController().signal),
+    ).toContain("max 9 at 7 s");
   });
 
   it("rejects an invalid path", async () => {

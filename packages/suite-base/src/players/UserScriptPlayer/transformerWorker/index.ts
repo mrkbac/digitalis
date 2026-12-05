@@ -17,6 +17,7 @@ import * as Comlink from "@foxglove/comlink";
 
 import generateRosLib from "@lichtblick/suite-base/players/UserScriptPlayer/transformerWorker/generateRosLib";
 import transform from "@lichtblick/suite-base/players/UserScriptPlayer/transformerWorker/transform";
+import { transpileAnalysis } from "@lichtblick/suite-base/players/UserScriptPlayer/transformerWorker/transpileAnalysis";
 import { enforceFetchIsBlocked, inSharedWorker } from "@lichtblick/suite-base/util/workers";
 
 // Errors are queued until the main thread registers its handler with onError()
@@ -56,6 +57,7 @@ const api = {
   },
   transform: enforceFetchIsBlocked(transform),
   generateRosLib,
+  transpileAnalysis,
 };
 
 export type TransformerWorkerApi = typeof api;
