@@ -235,7 +235,13 @@ export function makeConfig(
           },
         },
         {
+          // Panel thumbnails only show in the catalog, so keep them out of the startup bundle.
+          test: /[\\/]thumbnail\.png$/,
+          type: "asset/resource",
+        },
+        {
           test: /\.(png|jpg|gif)$/i,
+          exclude: /[\\/]thumbnail\.png$/,
           type: "asset",
           parser: {
             dataUrlCondition: {
