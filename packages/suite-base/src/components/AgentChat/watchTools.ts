@@ -11,11 +11,7 @@ import {
   COMPARE_OPS,
   DEFAULT_COOLDOWN_S,
   describeWatch,
-  MAX_WAKES,
-  MIN_COOLDOWN_S,
-  updateWatch,
   useWatches,
-  WAKE_WINDOW_MS,
 } from "./watch";
 
 function compareArg(input: Record<string, unknown>): Compare | undefined {
@@ -50,16 +46,10 @@ export function createWatchTools(
   const add: AgentTool = {
     name: "watch_add",
     description: [
-      "Watch incoming data (live, or a recording as it plays) and get woken up when a condition comes true:",
-      "you then get a new message naming the watch, the time and the matching value, and can use every tool (screenshot, clip, set_playing, alert_user).",
-      "`path` is a message path: a bare topic fires on any message,",
-      'a filter fires when it matches ("/topic{field>2}", "/topic.items[:]{level==2}"),',
-      'and `op` + `value` compare the path\'s values ("/topic.field" with op ">" and value 2).',
-      'Pick `repeat`: false fires once and ends ("tell me when…"); true keeps watching ("every time…").',
-      `A repeating watch wakes you at most once per cooldown_s (default ${DEFAULT_COOLDOWN_S}, min ${MIN_COOLDOWN_S});`,
-      "matches meanwhile, or while you are busy, are counted and summarized in the next wake.",
-      `Wakes are limited to ${MAX_WAKES} per ${WAKE_WINDOW_MS / 60_000} minutes across all watches. Only messages after now count.`,
-      "On a recording, to find when a condition was true, use get_messages or run_analysis instead.",
+      "Wake yourself when incoming data matches, to act then with any tool.",
+      'Fires on any value `path` yields: a topic (any message), or a filter ("/topic{field>2}"); `op` + `value` compare the values.',
+      `repeat false fires once; true at most once per cooldown_s (default ${DEFAULT_COOLDOWN_S}), with matches in between summarized.`,
+      "For past data in a recording use get_messages instead.",
     ].join(" "),
     inputSchema: {
       type: "object",
@@ -71,8 +61,7 @@ export function createWatchTools(
         cooldown_s: { type: "number" },
         instruction: {
           type: "string",
-          description:
-            "What to do when it fires, in your own words, e.g. 'tell the user the speed'",
+          description: "What to do when it fires",
         },
       },
       required: ["path", "repeat", "instruction"],
@@ -125,29 +114,6 @@ export function createWatchTools(
     },
   };
 
-  const update: AgentTool = {
-    name: "watch_update",
-    description:
-      "Change a watch's cooldown_s (how often a repeating watch may wake you) or switch repeat.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        id: { type: "number" },
-        cooldown_s: { type: "number" },
-        repeat: { type: "boolean" },
-      },
-      required: ["id"],
-      additionalProperties: false,
-    },
-    run: async (input) => {
-      const watch = updateWatch(idArg(input), {
-        cooldownS: numberArg(input, "cooldown_s"),
-        repeat: typeof input.repeat === "boolean" ? input.repeat : undefined,
-      });
-      return `Watch #${watch.id}: ${watch.repeat ? `repeating, cooldown ${watch.cooldownS} s` : "once"}.`;
-    },
-  };
-
   const cancel: AgentTool = {
     name: "watch_cancel",
     description: "Stop a watch.",
@@ -166,7 +132,7 @@ export function createWatchTools(
   const alert: AgentTool = {
     name: "alert_user",
     description:
-      "Get the user's attention for something that needs it now (a watch fired on a problem): a browser notification when they're elsewhere, and the Agent tab marked. Your answer text still says the details. Don't use it for routine answers.",
+      "Get the user's attention now, e.g. when a watch found a problem. Not for routine answers.",
     inputSchema: {
       type: "object",
       properties: { title: { type: "string" }, message: { type: "string" } },
@@ -183,5 +149,5 @@ export function createWatchTools(
     },
   };
 
-  return [add, list, update, cancel, alert];
+  return [add, list, cancel, alert];
 }

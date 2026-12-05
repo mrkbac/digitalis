@@ -81,7 +81,7 @@ describe("watch conditions", () => {
     const text = takeWake(0);
     expect(text).toContain("matched 100 times");
     expect(text).toContain("min 1, max 100");
-    expect(text).toContain("watch_update");
+    expect(text).toContain("add it again");
     expect(useWatches.getState().watches[0]).toMatchObject({ fired: 1, pending: undefined });
   });
 });

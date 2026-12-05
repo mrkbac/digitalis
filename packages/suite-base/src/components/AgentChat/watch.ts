@@ -54,7 +54,7 @@ export type Watch = {
 };
 
 export const MAX_WATCHES = 10;
-export const MIN_COOLDOWN_S = 5;
+const MIN_COOLDOWN_S = 5;
 export const DEFAULT_COOLDOWN_S = 30;
 /** Wake turns cost money: at most this many in WAKE_WINDOW_MS, for all watches together. */
 export const MAX_WAKES = 10;
@@ -149,7 +149,7 @@ export function wakeText(due: readonly Watch[]): string {
       parts.push("This watch is done now.");
     } else if (batch.count > 1) {
       parts.push(
-        `It wakes you at most every ${watch.cooldownS} s; if that's too often or too slow for this, change cooldown_s with watch_update.`,
+        `It wakes you at most every ${watch.cooldownS} s; to change that, cancel it and add it again.`,
       );
     }
     return parts.join(" ");
@@ -186,27 +186,6 @@ export function addWatch(
   };
   useWatches.setState({ watches: [...watches, watch], nextId: nextId + 1 });
   return watch;
-}
-
-export function updateWatch(
-  id: number,
-  change: Partial<Pick<Watch, "repeat" | "cooldownS">>,
-): Watch {
-  let updated: Watch | undefined;
-  useWatches.setState((state) => ({
-    watches: state.watches.map((watch) => {
-      if (watch.id !== id) {
-        return watch;
-      }
-      const cooldownS = Math.max(MIN_COOLDOWN_S, change.cooldownS ?? watch.cooldownS);
-      updated = { ...watch, ...change, cooldownS };
-      return updated;
-    }),
-  }));
-  if (!updated) {
-    throw new Error(`No watch #${id}`);
-  }
-  return updated;
 }
 
 export function cancelWatch(id: number): boolean {
