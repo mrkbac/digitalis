@@ -3,6 +3,7 @@
 import type { Mock } from "vitest";
 
 import { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline";
+import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
 import { MessageEvent } from "@lichtblick/suite-base/players/types";
 
 import { compact, createAgentTools } from "./tools";
@@ -27,6 +28,7 @@ function pipeline(drop: number[] = []): () => MessagePipelineContext {
   const ctx = {
     seekPlayback: () => {},
     playerState: {
+      capabilities: [PLAYER_CAPABILITIES.playbackControl],
       name: "example.mcap",
       urlState: { sourceId: "mcap-local-file" },
       activeData: {
@@ -135,6 +137,8 @@ describe("get_overview on a live source", () => {
       ...ctx,
       seekPlayback: undefined,
       playerState: {
+        // A live connection with rolling history can seek, but it is still live.
+        capabilities: [PLAYER_CAPABILITIES.playbackControl, PLAYER_CAPABILITIES.liveHistory],
         name: "ws://localhost:8765",
         activeData: {
           ...ctx.playerState.activeData!,

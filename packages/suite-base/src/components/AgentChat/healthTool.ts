@@ -9,6 +9,7 @@ import {
   inspectSourceTopics,
   TopicInspection,
 } from "@lichtblick/suite-base/panels/DataSourceInfo/inspection";
+import { isRecordingSource, PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
 
 import { AgentTool, capText } from "./tools";
 
@@ -109,7 +110,7 @@ export function describeHealth(
       findings.length === 0 ? "No timing problems found." : `Findings (${findings.length}):`,
       ...findings,
       "",
-      `Messages take ${formatByteSize(bytes)} uncompressed${estimated ? " (some sizes estimated from decoded messages)" : ""}. Compressed size per topic doesn't exist: chunks mix topics.`,
+      `Messages take ${formatByteSize(bytes)} uncompressed${estimated ? " (some sizes estimated from decoded messages)" : ""}.`,
       "Topic | messages | median Hz | bytes | bytes per message",
       ...rates,
     ].join("\n"),
@@ -134,7 +135,7 @@ export function createHealthTool(getPipeline: () => MessagePipelineContext): Age
   return {
     name: "check_recording",
     description:
-      "Read every message of the recording once: bytes per topic (uncompressed) and timing problems (topics with no messages, late starts or early ends, gaps, stretches at a lower rate, duplicate timestamps, jitter), with times. Use it for sizes per topic, data quality, dropouts or problems in general.",
+      "Read every message of the recording once: bytes per topic (uncompressed) and timing problems (topics with no messages, late starts or early ends, gaps, stretches at a lower rate, duplicate timestamps, jitter), with times. Compressed sizes per topic don't exist: chunks mix topics. Use it for sizes per topic, data quality, dropouts or problems in general.",
     inputSchema: {
       type: "object",
       properties: {
@@ -147,12 +148,17 @@ export function createHealthTool(getPipeline: () => MessagePipelineContext): Age
       additionalProperties: false,
     },
     run: async (input, signal) => {
-      const { playerState, sortedTopics, getBatchIterator, getInspectionIterator, seekPlayback } =
-        getPipeline();
-      const live = seekPlayback == undefined;
+      const { playerState, sortedTopics, getBatchIterator, getInspectionIterator } = getPipeline();
+      const live = !isRecordingSource(playerState.capabilities);
       const data = playerState.activeData;
       if (!data) {
         throw new Error("No data source is open");
+      }
+      if (live && !playerState.capabilities.includes(PLAYER_CAPABILITIES.liveHistory)) {
+        throw new Error("This live source keeps no history, so there is nothing to check.");
+      }
+      if (live && data.liveStats?.historyMessages === 0) {
+        throw new Error("This live source has kept no messages yet.");
       }
       const names = Array.isArray(input.topics)
         ? input.topics.filter((name): name is string => typeof name === "string")
@@ -162,33 +168,26 @@ export function createHealthTool(getPipeline: () => MessagePipelineContext): Age
         throw new Error(`Unknown topics: ${unknown.join(", ")}`);
       }
       const results = new Map<string, TopicInspection>();
-      try {
-        await inspectSourceTopics({
-          // Live: read the history the player keeps, which is what the check covers.
-          pipeline: live
-            ? {
-                getBatchIterator: (topic, options) =>
-                  getBatchIterator(topic, { ...options, liveHistory: true }),
-              }
-            : { getBatchIterator, getInspectionIterator },
-          topics: sortedTopics,
-          names,
-          start: data.startTime,
-          end: data.endTime,
-          signal,
-          onProgress: () => {},
-          onResult: (found) => {
-            for (const [name, inspection] of found) {
-              results.set(name, inspection);
+      await inspectSourceTopics({
+        // Live: read the history the player keeps, which is what the check covers.
+        pipeline: live
+          ? {
+              getBatchIterator: (topic, options) =>
+                getBatchIterator(topic, { ...options, liveHistory: true }),
             }
-          },
-        });
-      } catch (err) {
-        if (live && !signal.aborted) {
-          throw new Error("This live source keeps no history to check yet.");
-        }
-        throw err;
-      }
+          : { getBatchIterator, getInspectionIterator },
+        topics: sortedTopics,
+        names,
+        start: data.startTime,
+        end: data.endTime,
+        signal,
+        onProgress: () => {},
+        onResult: (found) => {
+          for (const [name, inspection] of found) {
+            results.set(name, inspection);
+          }
+        },
+      });
       const text = describeHealth(results, data.startTime, data.endTime);
       return live
         ? `Live: this covers only the history kept so far, not the whole session.\n${text}`

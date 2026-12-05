@@ -7,6 +7,7 @@ import { MessagePath, parseMessagePath } from "@lichtblick/message-path";
 import { Immutable } from "@lichtblick/suite";
 import { simpleGetMessagePathDataItems } from "@lichtblick/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
 import { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline";
+import { isRecordingSource } from "@lichtblick/suite-base/players/constants";
 import { PlayerStateActiveData, RecordingFileInfo } from "@lichtblick/suite-base/players/types";
 import { isTypedArray } from "@lichtblick/suite-base/types/isTypedArray";
 
@@ -150,7 +151,11 @@ function describeSource({
 }): string[] {
   if (!live) {
     const where =
-      sourceId === REMOTE_SOURCE ? "remote" : sourceId === "mcap-local-file" ? "local" : sourceId;
+      sourceId === REMOTE_SOURCE
+        ? "remote"
+        : sourceId?.endsWith("local-file") === true
+          ? "local"
+          : sourceId;
     return [`Source: recording ${name ?? ""}${where ? ` (${where})` : ""}`];
   }
   const stats = data.liveStats;
@@ -312,14 +317,14 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
       "The open data source: its files (size, compression, writer, attachments), metadata, start time, duration, playhead, and every topic with its schema, message count and rate. Call it before reading data unless you already know the topics.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     run: async () => {
-      const { sortedTopics, playerState, getMetadata, seekPlayback } = getPipeline();
+      const { sortedTopics, playerState, getMetadata } = getPipeline();
       const data = activeData();
       const duration = toSec(subtract(data.endTime, data.startTime));
       const lines = [
         ...describeSource({
           name: playerState.name,
           sourceId: playerState.urlState?.sourceId,
-          live: seekPlayback == undefined,
+          live: !isRecordingSource(playerState.capabilities),
           data,
         }),
         ...(data.recordingFiles ?? []).flatMap(describeFile),
@@ -346,9 +351,11 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
         );
       }
       lines.push(
-        playerState.urlState?.sourceId === REMOTE_SOURCE
-          ? "check_recording reads every message: bytes per topic and timing problems. For this remote file that downloads all of it."
-          : "check_recording reads every message: bytes per topic and timing problems.",
+        `check_recording reads every message: bytes per topic and timing problems.${
+          playerState.urlState?.sourceId === REMOTE_SOURCE
+            ? " For this remote file that downloads all of it."
+            : ""
+        }`,
       );
       return capText(lines.join("\n"));
     },

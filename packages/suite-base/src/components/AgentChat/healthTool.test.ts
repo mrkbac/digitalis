@@ -7,6 +7,7 @@ import {
   BUCKET_COUNT,
   TopicInspection,
 } from "@lichtblick/suite-base/panels/DataSourceInfo/inspection";
+import { PLAYER_CAPABILITIES } from "@lichtblick/suite-base/players/constants";
 
 import { createHealthTool, describeHealth } from "./healthTool";
 
@@ -116,13 +117,26 @@ describe("check_recording on a live source", () => {
         : undefined,
     );
     const ctx = {
-      seekPlayback: undefined,
-      playerState: { activeData: { startTime: start, endTime: end } },
+      playerState: {
+        capabilities: [PLAYER_CAPABILITIES.playbackControl, PLAYER_CAPABILITIES.liveHistory],
+        activeData: { startTime: start, endTime: end },
+      },
       sortedTopics: [{ name: "/a" }],
       getBatchIterator,
     } as unknown as MessagePipelineContext;
     const text = await createHealthTool(() => ctx).run({}, new AbortController().signal);
     expect(text).toContain("Live: this covers only the history kept so far");
     expect(text).toContain("/a | 1 |");
+  });
+
+  it("says so when a live source keeps no history", async () => {
+    const ctx = {
+      playerState: { capabilities: [], activeData: { startTime: start, endTime: end } },
+      sortedTopics: [{ name: "/a" }],
+      getBatchIterator: () => undefined,
+    } as unknown as MessagePipelineContext;
+    await expect(createHealthTool(() => ctx).run({}, new AbortController().signal)).rejects.toThrow(
+      "keeps no history",
+    );
   });
 });
