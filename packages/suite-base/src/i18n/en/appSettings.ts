@@ -8,6 +8,7 @@
 export const appSettings = {
   about: "About",
   advanced: "Advanced",
+  agent: "Agent",
   askEachTime: "Ask each time",
   colorScheme: "Color scheme",
   compactPanels: "Compact panels",
