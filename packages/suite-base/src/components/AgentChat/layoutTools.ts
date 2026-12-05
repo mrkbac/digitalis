@@ -592,7 +592,8 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
     run: async (input, signal) => {
       const id = panelArg(input, "panel_id");
       const config = objectArg(input, "config") as PanelConfig;
-      if (isCompacted(config)) {
+      // Cuts show inside lists and objects; a top-level string like a title "…" is the user's own.
+      if (Object.values(config).some((value) => typeof value === "object" && isCompacted(value))) {
         throw new Error(
           "Not changed: the config holds values get_layout cut (…). Send whole values, or change them with change_settings.",
         );
