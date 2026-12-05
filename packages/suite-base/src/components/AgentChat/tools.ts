@@ -34,10 +34,10 @@ export type AgentTool = {
   };
   run: (input: Record<string, unknown>, signal: AbortSignal) => Promise<ToolOutput>;
   /**
-   * Moves playback or what the app shows: changes no data, so it doesn't ask, but it isn't
-   * read-only either.
+   * Changes the app's state without changing data (playback, what it shows, watches), so it
+   * doesn't ask, but it isn't read-only either: a read after it may return something new.
    */
-  playback?: true;
+  changes?: true;
   /**
    * Set on tools that change something: what the change is. Layout changes run at once, since
    * the chat's Undo takes back all of an answer's changes; `ask` ones (code, screen capture) the
@@ -598,7 +598,7 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
 
   const seek: AgentTool = {
     name: "seek",
-    playback: true,
+    changes: true,
     description: "Move the playhead so every panel shows that moment.",
     inputSchema: {
       type: "object",
@@ -619,7 +619,7 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
 
   const playback: AgentTool = {
     name: "set_playing",
-    playback: true,
+    changes: true,
     description: "Start or pause playback.",
     inputSchema: {
       type: "object",

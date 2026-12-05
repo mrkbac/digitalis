@@ -93,7 +93,7 @@ export function offerTools(
     }
   };
   for (const tool of tools) {
-    const readOnly = tool.confirm == undefined && tool.playback !== true;
+    const readOnly = tool.confirm == undefined && tool.changes !== true;
     modelContext
       .registerTool(
         {

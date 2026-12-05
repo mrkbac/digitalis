@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { enqueueSnackbar } from "notistack";
 import { useEffect } from "react";
 import { create } from "zustand";
 
@@ -59,14 +60,47 @@ export function answerFinished({
     return;
   }
   useAgentStatus.setState({ unread: true });
-  const allowed = "Notification" in window && Notification.permission === "granted";
-  if (notify && document.hidden && allowed) {
-    // A short preview: the system's notification center shows and keeps it.
-    const preview = body.length > 80 ? `${body.slice(0, 79)}…` : body;
-    const notification = new Notification(title, { body: preview, tag: "agent-answer" });
-    notification.onclick = () => {
-      window.focus();
-      notification.close();
-    };
+  if (notify && document.hidden) {
+    showNotification(title, body, "agent-answer");
+  }
+}
+
+/** A browser notification, if the user allowed them; clicking it brings the app back. */
+function showNotification(title: string, body: string, tag: string): void {
+  if (!("Notification" in window) || Notification.permission !== "granted") {
+    return;
+  }
+  // A short preview: the system's notification center shows and keeps it.
+  const preview = body.length > 80 ? `${body.slice(0, 79)}…` : body;
+  const notification = new Notification(title, { body: preview, tag });
+  notification.onclick = () => {
+    window.focus();
+    notification.close();
+  };
+}
+
+/**
+ * The agent asks for attention (a watch fired, say): mark the Agent tab unread unless the user is
+ * looking at it; a toast while the app shows another tab, and with `notify` (the "notify me"
+ * setting) a browser notification while the app itself is hidden.
+ */
+export function alertUser({
+  title,
+  body,
+  notify,
+}: {
+  title: string;
+  body: string;
+  notify: boolean;
+}): void {
+  const looking = useAgentStatus.getState().tabShown && !document.hidden;
+  if (looking) {
+    return;
+  }
+  useAgentStatus.setState({ unread: true });
+  if (!document.hidden) {
+    enqueueSnackbar(`${title}: ${body}`, { variant: "info" });
+  } else if (notify) {
+    showNotification(title, body, "agent-alert");
   }
 }

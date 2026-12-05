@@ -628,7 +628,7 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
           throw new Error("Tool arguments must be a JSON object");
         }
         const key = `${tool.name} ${canonicalJson(input)}`;
-        const changes = tool.confirm != undefined || tool.playback === true;
+        const changes = tool.confirm != undefined || tool.changes === true;
         if (!changes && seen.has(key)) {
           repeats++;
           throw new Error(
