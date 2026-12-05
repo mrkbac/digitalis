@@ -10,6 +10,7 @@ import {
   listChats,
   saveChat,
   SavedChat,
+  setSummary,
   shownMessages,
   shownTurns,
   showVersion,
@@ -92,6 +93,27 @@ function chat(change: Partial<SavedChat> = {}): SavedChat {
     ...change,
   };
 }
+
+describe("summaries", () => {
+  const summary = { text: "S", at: 1, tokensBefore: 100, tokensAfter: 10 };
+
+  it("shows the newest summary with the messages it replaces", () => {
+    let thread = appendTurn(undefined, turn("a", "A"));
+    thread = appendTurn(thread, turn("b", "B"));
+    thread = appendTurn(thread, turn("c"));
+    expect(shownMessages(thread).summary).toBeUndefined();
+    thread = setSummary(thread, 1, summary);
+    expect(shownMessages(thread).summary).toEqual({ ...summary, upTo: 4 });
+  });
+
+  it("drops a summary when a question it covers is edited, and keeps it for a later one", () => {
+    let thread = appendTurn(undefined, turn("a", "A"));
+    thread = appendTurn(thread, turn("b", "B"));
+    thread = setSummary(thread, 0, summary);
+    expect(shownMessages(addVersion(thread, 1, turn("b2"))).summary?.upTo).toBe(2);
+    expect(shownMessages(addVersion(thread, 0, turn("a2"))).summary).toBeUndefined();
+  });
+});
 
 describe("chatMatches", () => {
   it("finds the title and the questions and answers, ignoring case", () => {

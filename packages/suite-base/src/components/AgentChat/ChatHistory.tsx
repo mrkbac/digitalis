@@ -60,6 +60,8 @@ import { getAllPanelIds, showPanel } from "@digitalis/suite-base/util/tabLayout"
 import { fontMonospace } from "@digitalis/theme";
 
 import { Clip } from "./Clip";
+import { Summary } from "./compaction";
+import { formatContext } from "./models";
 import { ChatMessage, isQuestion, ToolCall, Usage } from "./openrouter";
 
 const fadeIn = keyframes({ from: { opacity: 0 }, to: { opacity: 1 } });
@@ -237,6 +239,32 @@ const useStyles = makeStyles()((theme) => ({
     color: theme.palette.text.secondary,
     fontSize: theme.typography.caption.fontSize,
     "& > span": { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+  },
+  summaryDivider: {
+    display: "flex",
+    alignItems: "center",
+    gap: theme.spacing(1),
+    width: "100%",
+    padding: theme.spacing(0.25, 0),
+    borderRadius: theme.shape.borderRadius,
+    color: theme.palette.text.secondary,
+    fontSize: theme.typography.caption.fontSize,
+    whiteSpace: "nowrap",
+    "&:hover": { color: theme.palette.text.primary },
+    "&::before, &::after": {
+      content: '""',
+      flex: 1,
+      minWidth: theme.spacing(1),
+      borderTop: `1px dashed ${theme.palette.text.disabled}`,
+    },
+  },
+  summaryText: {
+    padding: theme.spacing(1, 1.5),
+    borderRadius: theme.shape.borderRadius,
+    backgroundColor: theme.palette.action.hover,
+    fontSize: theme.typography.body2.fontSize,
+    "& > :first-of-type": { marginTop: 0 },
+    "& > :last-of-type": { marginBottom: 0 },
   },
   turn: {
     position: "relative",
@@ -986,10 +1014,54 @@ function turns(history: ChatMessage[]): { start: number; end: number }[] {
   }));
 }
 
+/**
+ * Where the agent's summary starts to stand in for the messages above it: they stay for the user,
+ * and the summary itself opens below.
+ */
+function SummaryDivider({
+  summary,
+  components,
+}: {
+  summary: Summary;
+  components: Components;
+}): ReactElement {
+  const { classes, cx } = useStyles();
+  const { t } = useTranslation("agentChat");
+  const [open, setOpen] = useState(false);
+  return (
+    <Stack gap={1}>
+      <Tooltip
+        title={`${t("summaryTokens", {
+          before: formatContext(summary.tokensBefore),
+          after: formatContext(summary.tokensAfter),
+        })}. ${t("summaryHelp")}`}
+        placement="top"
+      >
+        <ButtonBase
+          className={classes.summaryDivider}
+          aria-expanded={open}
+          onClick={() => {
+            setOpen(!open);
+          }}
+        >
+          {t("summaryDivider")}
+          <ChevronRightIcon className={cx(classes.summaryIcon, open && classes.summaryOpen)} />
+        </ButtonBase>
+      </Tooltip>
+      <Collapse in={open} unmountOnExit>
+        <div className={classes.summaryText}>
+          <MarkdownBlock markdown={summary.text} components={components} />
+        </div>
+      </Collapse>
+    </Stack>
+  );
+}
+
 export function ChatHistory({
   history,
   components,
   usage,
+  summary,
   running,
   versions,
   onAskAgain,
@@ -998,6 +1070,8 @@ export function ChatHistory({
   history: ChatMessage[];
   components: Components;
   usage: Record<number, Usage>;
+  /** The newest summary the agent works from instead of the messages before it */
+  summary?: Summary;
   /** The agent is answering the last question */
   running: boolean;
   /** By turn: how many versions it has and which one shows */
@@ -1126,6 +1200,15 @@ export function ChatHistory({
       </Stack>
     );
   });
+  if (summary != undefined) {
+    // Before the first turn it doesn't cover: after the last turn when it covers them all.
+    const at = turns(history).findIndex(({ start }) => start === summary.upTo);
+    rendered.splice(
+      at === -1 ? rendered.length : at,
+      0,
+      <SummaryDivider key={`summary-${summary.upTo}`} summary={summary} components={components} />,
+    );
+  }
   return [...rendered, zoomDialog];
 
   /** A question, which can be edited into a new version of it */

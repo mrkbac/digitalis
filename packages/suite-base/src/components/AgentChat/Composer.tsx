@@ -225,6 +225,7 @@ export function Composer({
   onImagesChange,
   context,
   onNewChat,
+  onCompact,
 }: {
   draft: string;
   onDraftChange: (draft: string) => void;
@@ -252,6 +253,8 @@ export function Composer({
   onImagesChange: Dispatch<SetStateAction<string[]>> | undefined;
   /** Tokens the chat fills of the model's context; unset when unknown */
   context: { used: number; limit: number } | undefined;
+  /** Summarize the chat so far for the model; unset when there is nothing new to */
+  onCompact?: () => void;
   onNewChat: () => void;
 }): ReactElement {
   const { t } = useTranslation("agentChat");
@@ -523,7 +526,12 @@ export function Composer({
             }}
           />
           {context && context.used > 0 && context.limit > 0 && (
-            <ContextMeter used={context.used} limit={context.limit} onNewChat={onNewChat} />
+            <ContextMeter
+              used={context.used}
+              limit={context.limit}
+              onNewChat={onNewChat}
+              onCompact={running ? undefined : onCompact}
+            />
           )}
           {dictation && (
             <Tooltip title={dictation.listening ? t("stopDictation") : t("dictate")}>

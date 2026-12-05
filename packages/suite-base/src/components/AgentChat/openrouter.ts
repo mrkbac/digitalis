@@ -1,5 +1,20 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import Logger from "@digitalis/log";
+
+import {
+  COMPACT_AT,
+  Compaction,
+  Summary,
+  contextLimitIn,
+  estimateTokens,
+  isContextOverflow,
+  KEEP_ROUNDS,
+  keepFrom,
+  summaryBlock,
+  summaryRequest,
+  usableContext,
+} from "./compaction";
 import {
   DEFAULT_MAX_TOKENS,
   Endpoint,
@@ -10,6 +25,8 @@ import {
   fetchEndpoint,
 } from "./endpoints";
 import { AgentTool, parseJsonText } from "./tools";
+
+const log = Logger.getLogger(__filename);
 
 export const API = "https://openrouter.ai/api/v1";
 export const CREDITS_URL = "https://openrouter.ai/settings/credits";
@@ -366,12 +383,21 @@ const OLD_RESULT_CHARS = 300;
 
 /**
  * Tool results from before the latest question are mostly spent, yet every request resends them:
- * keep their start only. The chat itself keeps them whole.
+ * keep their start only. The chat itself keeps them whole. When the context fills up, `from` moves
+ * the line into the current answer, so only its latest rounds stay whole; "all" trims every one.
  */
-export function trimOldToolResults(history: ChatMessage[]): ChatMessage[] {
-  const question = history.findLastIndex((m) => m.role === "user" && typeof m.content === "string");
+export function trimOldToolResults(
+  history: ChatMessage[],
+  from?: ChatMessage | "all",
+): ChatMessage[] {
+  const cut =
+    from === "all"
+      ? history.length
+      : from != undefined && history.includes(from)
+        ? history.indexOf(from)
+        : history.findLastIndex((m) => m.role === "user" && typeof m.content === "string");
   return history.map((m, i) =>
-    i < question && m.role === "tool" && m.content.length > OLD_RESULT_CHARS
+    i < cut && m.role === "tool" && m.content.length > OLD_RESULT_CHARS
       ? {
           ...m,
           content: `${m.content.slice(0, OLD_RESULT_CHARS)}…(older result trimmed; call the tool again if needed)`,
@@ -413,20 +439,182 @@ export function addUsage(a: Usage | undefined, b: Usage): Usage {
   };
 }
 
-type RunArgs = Target & {
+/** Who answers, and with what: all a request needs besides its messages */
+export type ModelArgs = Target & {
   model: string;
   /** Whether the model takes images */
   vision: boolean;
   tools: AgentTool[];
-  /** The conversation so far, ending with the user's new message */
-  history: ChatMessage[];
   /** The user's own instructions, added after the fixed prompt so its start stays cacheable */
   instructions?: string;
   signal: AbortSignal;
-  onHistory: (history: ChatMessage[]) => void;
   /** What each request used */
   onUsage?: (usage: Usage) => void;
 };
+
+type RunArgs = ModelArgs & {
+  /** The conversation so far, ending with the user's new message */
+  history: ChatMessage[];
+  onHistory: (history: ChatMessage[]) => void;
+  /** The model's context window in tokens, when known: requests are kept inside it */
+  contextLimit?: number;
+  /** The summary the model gets instead of the chat's first messages */
+  compaction?: Compaction;
+  /** Older questions were summarized to make room */
+  onCompaction?: (summary: Summary) => void;
+  /** A summary is being written, which takes a while */
+  onCompacting?: (phase: "summarizing" | "done") => void;
+};
+
+/** What the model is sent of the chat: older results trimmed, a summary instead of what it covers */
+function sentMessages(
+  args: Pick<ModelArgs, "vision">,
+  history: ChatMessage[],
+  { compaction, from }: { compaction?: Compaction; from?: ChatMessage | "all" },
+): ApiMessage[] {
+  const kept = compaction ? history.slice(compaction.upTo) : history;
+  const messages = latestImageOnly(trimOldToolResults(answeredOnly(kept), from), {
+    vision: args.vision,
+  }).map(apiMessage);
+  if (compaction == undefined) {
+    return messages;
+  }
+  const block = summaryBlock(compaction, history);
+  const [first, ...rest] = messages;
+  // Into the question it comes before: some chat templates refuse two user messages in a row.
+  return first?.role === "user" && typeof first.content === "string"
+    ? [{ ...first, content: `${block}\n\n${first.content}` }, ...rest]
+    : [{ role: "user", content: block }, ...messages];
+}
+
+/** A chat completions request body: the same start every time, so providers can cache it. */
+function requestBody(args: ModelArgs, messages: ApiMessage[]): Record<string, unknown> {
+  return {
+    model: args.model,
+    ...(args.endpoint != undefined && endpointMaxTokens(args.endpoint)),
+    ...(args.endpoint == undefined && {
+      session_id: args.sessionId,
+      // Claude caches only when asked; the other providers cache a repeated prefix on their own.
+      ...(args.model.startsWith("anthropic/") && { cache_control: { type: "ephemeral" } }),
+      // Only providers that take every field sent: otherwise one may drop the tools unsaid.
+      provider: { require_parameters: true, ...(args.zdrOnly && { zdr: true }) },
+      // On by default for small models, it cuts from the middle: tool calls and their results.
+      // The chat compacts itself instead, keeping what matters.
+      plugins: [{ id: "context-compression", enabled: false }],
+    }),
+    stream: true,
+    // OpenAI-compatible servers report usage at the end of a stream only when asked.
+    ...(args.endpoint != undefined && { stream_options: { include_usage: true } }),
+    messages: [
+      // One system message: some local servers' chat templates allow no second one.
+      {
+        role: "system",
+        content: args.instructions
+          ? `${SYSTEM_PROMPT}\n\nThe user's instructions:\n${args.instructions}`
+          : SYSTEM_PROMPT,
+      },
+      ...messages,
+    ],
+    tools: args.tools.map((tool) => ({
+      type: "function",
+      function: { name: tool.name, description: tool.description, parameters: tool.inputSchema },
+    })),
+  };
+}
+
+/** Roughly the tokens the chat would take in a request now */
+export function chatTokens(
+  args: ModelArgs,
+  history: ChatMessage[],
+  compaction: Compaction | undefined,
+): number {
+  return estimateTokens(requestBody(args, sentMessages(args, history, { compaction })));
+}
+
+/** A failed response's message; an AuthError when the OpenRouter key no longer works. */
+async function failureText(args: ModelArgs, response: Response): Promise<string> {
+  if (args.endpoint) {
+    return await endpointErrorText(args.endpoint, response);
+  }
+  if (response.status === 401) {
+    await throwFor(response);
+  }
+  return await errorText(response);
+}
+
+/** Paid for even when stopped; a stream stopped early may not have said what it used yet. */
+function reportUsage(
+  args: ModelArgs,
+  usage: ReplyBody["usage"],
+  { context }: { context: boolean },
+): void {
+  if (usage) {
+    const { prompt_tokens, completion_tokens, cost, prompt_tokens_details } = usage;
+    args.onUsage?.({
+      tokens: (prompt_tokens ?? 0) + (completion_tokens ?? 0),
+      ...(context && {
+        contextTokens: (prompt_tokens ?? 0) + (completion_tokens ?? 0),
+      }),
+      cachedTokens: prompt_tokens_details?.cached_tokens ?? 0,
+      ...(cost != undefined && { cost }),
+    });
+  }
+}
+
+/**
+ * Summarize `history` up to `upTo` (whole questions), with what an earlier summary covered. The
+ * request starts like the chat's own, so the provider's cache serves most of it. `trimAll` trims
+ * every tool result, for a chat already too long to send as it is. Undefined when stopped.
+ */
+export async function summarize(
+  args: ModelArgs,
+  history: ChatMessage[],
+  {
+    upTo,
+    compaction,
+    focus,
+    trimAll = false,
+  }: {
+    upTo: number;
+    compaction?: Compaction;
+    focus?: string;
+    trimAll?: boolean;
+  },
+): Promise<string | undefined> {
+  const messages = [
+    ...sentMessages(args, history.slice(0, upTo), {
+      compaction,
+      ...(trimAll && { from: "all" as const }),
+    }),
+    { role: "user" as const, content: summaryRequest(focus) },
+  ];
+  const response = await post(args, {
+    method: "POST",
+    signal: args.signal,
+    body: JSON.stringify({
+      ...requestBody(args, messages),
+      tool_choice: "none",
+    }),
+  });
+  if (!response.ok) {
+    const message = await failureText(args, response);
+    // A chat that already overflowed overflows the summary request too: send less.
+    if (!trimAll && isContextOverflow(message)) {
+      return await summarize(args, history, { upTo, compaction, focus, trimAll: true });
+    }
+    throw new Error(message);
+  }
+  const body = await readReply(response, () => {});
+  reportUsage(args, body.usage, { context: false });
+  if (args.signal.aborted) {
+    return undefined;
+  }
+  const text = body.reply?.content?.trim() ?? "";
+  if (text === "") {
+    throw new Error(body.error?.message ?? "The model wrote no summary");
+  }
+  return text;
+}
 
 /** A reply's message as servers send it: reasoning under either name, arguments maybe as an object */
 type RawReply = Omit<ChatMessage & { role: "assistant" }, "tool_calls"> & {
@@ -665,7 +853,7 @@ async function readReply(
 }
 
 /** One chat completions request, to OpenRouter or the user's own server. */
-async function post(args: RunArgs, init: RequestInit): Promise<Response> {
+async function post(args: ModelArgs, init: RequestInit): Promise<Response> {
   const headers = { "Content-Type": "application/json" };
   if (args.endpoint != undefined) {
     return await fetchEndpoint(args.endpoint, endpointUrl(args.endpoint, "/chat/completions"), {
@@ -778,10 +966,6 @@ export function looksLikeTextToolCall(content: string, tools: readonly AgentTool
 /** Run the model and its tool calls until it answers. Returns why it stopped when that isn't an answer. */
 export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined> {
   const { tools, signal } = args;
-  const toolParams = tools.map((tool) => ({
-    type: "function",
-    function: { name: tool.name, description: tool.description, parameters: tool.inputSchema },
-  }));
   let history = args.history;
   // Reads already answered in this run, by tool and arguments: some models call the same one
   // again and again. Cleared by every change, since a change can alter what a read returns.
@@ -789,48 +973,105 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
   let repeats = 0;
   const stopped: RunStop = { reason: "stopped", message: "Stopped." };
 
+  // Keeping the chat inside the model's context. `from`: the message from which this answer's
+  // tool results stay whole; it moves only when the context fills up, and then a long way at
+  // once, so the provider's cache misses once rather than every round.
+  let compaction = args.compaction;
+  let from: ChatMessage | "all" | undefined;
+  let limit = args.contextLimit;
+  const answerTokens = args.endpoint?.maxTokens ?? DEFAULT_MAX_TOKENS;
+  /** Measured tokens over estimated ones, from the last request: corrects for the tokenizer */
+  let scale = 1;
+  const sent = () => sentMessages(args, history, { compaction, from });
+  const estimate = () => estimateTokens(requestBody(args, sent())) * scale;
+  const full = () =>
+    limit != undefined && estimate() > COMPACT_AT * usableContext(limit, answerTokens);
+  /** Trim this answer's tool results before `cut`; a trimmed result can be read again. */
+  const trimFrom = (cut: ChatMessage | "all") => {
+    from = cut;
+    seen.clear();
+  };
+  /**
+   * Make room when the context is filling up: first trim this answer's older tool results, then
+   * summarize the questions before this one. After an overflow (`force`) it goes further each
+   * time: the latest round only, then every result. False when nothing is left to cut.
+   */
+  const makeRoom = async ({ force }: { force: boolean }): Promise<boolean> => {
+    const before = estimate();
+    const cut = keepFrom(history, force ? 1 : KEEP_ROUNDS);
+    if (cut != undefined && cut !== from && from !== "all" && (force || full())) {
+      trimFrom(cut);
+    }
+    // One result can be larger than the whole context: then the latest round goes too.
+    if (force && from !== "all" && (estimate() === before || full())) {
+      trimFrom("all");
+    }
+    const question = history.findLastIndex(isQuestion);
+    if (question <= (compaction?.upTo ?? 0) || !(force || full())) {
+      return estimate() < before;
+    }
+    args.onCompacting?.("summarizing");
+    try {
+      const text = await summarize(args, history, {
+        upTo: question,
+        compaction,
+        trimAll: force,
+      });
+      if (text == undefined) {
+        return false;
+      }
+      compaction = { text, upTo: question };
+      args.onCompaction?.({
+        ...compaction,
+        at: Date.now(),
+        tokensBefore: before,
+        tokensAfter: estimate(),
+      });
+      return true;
+    } finally {
+      args.onCompacting?.("done");
+    }
+  };
+
   const maxRounds = args.model.endsWith(":free") ? MAX_FREE_ROUNDS : MAX_ROUNDS;
   for (let round = 0; round < maxRounds; round++) {
+    if (full()) {
+      // Without the summary the request may still fit; if not, the overflow path tries again.
+      await makeRoom({ force: false }).catch((err: unknown) => {
+        if (!signal.aborted) {
+          log.warn("Could not compact the chat", err);
+        }
+      });
+    }
+    // args.signal: the same, but checking `signal` here would narrow it for the checks below.
+    if (args.signal.aborted) {
+      return stopped;
+    }
+    const estimated = estimateTokens(requestBody(args, sent()));
     const response = await post(args, {
       method: "POST",
       signal,
       body: JSON.stringify({
-        model: args.model,
-        ...(args.endpoint != undefined && endpointMaxTokens(args.endpoint)),
-        ...(args.endpoint == undefined && {
-          session_id: args.sessionId,
-          // Claude caches only when asked; the other providers cache a repeated prefix on their own.
-          ...(args.model.startsWith("anthropic/") && { cache_control: { type: "ephemeral" } }),
-          // Only providers that take every field sent: otherwise one may drop the tools unsaid.
-          provider: { require_parameters: true, ...(args.zdrOnly && { zdr: true }) },
-          // On by default for small models, it cuts from the middle: tool calls and their results.
-          plugins: [{ id: "context-compression", enabled: false }],
-        }),
-        stream: true,
-        // OpenAI-compatible servers report usage at the end of a stream only when asked.
-        ...(args.endpoint != undefined && { stream_options: { include_usage: true } }),
-        messages: [
-          // One system message: some local servers' chat templates allow no second one.
-          {
-            role: "system",
-            content: args.instructions
-              ? `${SYSTEM_PROMPT}\n\nThe user's instructions:\n${args.instructions}`
-              : SYSTEM_PROMPT,
-          },
-          ...latestImageOnly(trimOldToolResults(answeredOnly(history)), {
-            vision: args.vision,
-          }).map(apiMessage),
-        ],
-        tools: toolParams,
+        ...requestBody(args, sent()),
         // The last round, or a model stuck repeating itself, answers with what it has.
         ...((round === maxRounds - 1 || repeats >= MAX_REPEATS) && { tool_choice: "none" }),
       }),
     });
     if (!response.ok) {
-      if (args.endpoint) {
-        throw new Error(await endpointErrorText(args.endpoint, response));
+      const message = await failureText(args, response);
+      if (!isContextOverflow(message)) {
+        throw new Error(message);
       }
-      await throwFor(response);
+      // Too long for the model after all (its context unknown, or smaller than it said): make
+      // room and try once more.
+      limit = contextLimitIn(message) ?? limit;
+      if (!(await makeRoom({ force: true }))) {
+        throw new Error(
+          `${message}\n\nThe chat no longer fits this model's context. Start a new chat, or pick a model with a larger context.`,
+        );
+      }
+      round--;
+      continue;
     }
     const done = history;
     // A reply cut off by Stop or an error keeps what it said; calls cut off midway would never
@@ -849,15 +1090,10 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
       settle(partial);
       throw err;
     });
-    // Paid for even when stopped now; a stream stopped early may not have said what it used yet.
-    if (body.usage) {
-      const { prompt_tokens, completion_tokens, cost, prompt_tokens_details } = body.usage;
-      args.onUsage?.({
-        tokens: (prompt_tokens ?? 0) + (completion_tokens ?? 0),
-        contextTokens: (prompt_tokens ?? 0) + (completion_tokens ?? 0),
-        cachedTokens: prompt_tokens_details?.cached_tokens ?? 0,
-        ...(cost != undefined && { cost }),
-      });
+    reportUsage(args, body.usage, { context: true });
+    const prompt = body.usage?.prompt_tokens;
+    if (prompt != undefined && prompt > 0 && estimated > 0) {
+      scale = prompt / estimated;
     }
     if (signal.aborted) {
       settle(body.reply);
