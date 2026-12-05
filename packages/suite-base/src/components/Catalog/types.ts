@@ -96,6 +96,8 @@ export type CatalogBackend = {
   open: (recording: CatalogRecording, options?: { signal?: AbortSignal }) => Promise<void>;
   /** A recording's file, for catalogs of local files; lets the agent read it without opening it. */
   getFile?: (recording: CatalogRecording) => Promise<Blob | undefined>;
+  /** False when opening the recording needs a click to read it again (an expired permission). */
+  canRead?: (recording: CatalogRecording) => Promise<boolean>;
   /** Preview frames of one of a recording's image topics. */
   loadPreview: (recording: CatalogRecording, topic: string) => Promise<PreviewFrame[]>;
   /**

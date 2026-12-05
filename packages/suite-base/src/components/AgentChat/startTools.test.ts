@@ -8,7 +8,7 @@ import { RecentSource } from "@digitalis/suite-base/context/PlayerSelectionConte
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
 
 import { AnalysisItem } from "./sandbox";
-import { createStartTools, StartToolsDeps } from "./startTools";
+import { createStartTools, StartToolsDeps, toolsForSource } from "./startTools";
 
 const sandbox = vi.hoisted(() => ({ failOnMax: undefined as number | undefined }));
 
@@ -88,6 +88,7 @@ function setup({ recents = [] }: { recents?: RecentSource[] } = {}) {
     selectSource: vi.fn(),
     getTimeZone: () => "UTC",
     setOpening: vi.fn(),
+    offerReopen: vi.fn(),
     setProgress: vi.fn(),
   };
   const tools = new Map(createStartTools(deps).map((tool) => [tool.name, tool]));
@@ -104,8 +105,10 @@ describe("start tools", () => {
   const fast = Array.from({ length: 100 }, (_, i) => (i === 70 ? 9 : 2));
 
   let files: Record<string, Blob>;
+  let slowReadable = true;
   beforeEach(async () => {
     sandbox.failOnMax = undefined;
+    slowReadable = true;
     files = {
       "slow.mcap": await writeMcap(slow),
       "fast.mcap": await writeMcap(fast),
@@ -123,6 +126,7 @@ describe("start tools", () => {
           ],
           open: vi.fn(async () => {}),
           getFile: async (r) => files[r.name],
+          canRead: async (r) => r.name !== "slow.mcap" || slowReadable,
         },
       },
     });
@@ -245,6 +249,27 @@ describe("start tools", () => {
       activeData: { startTime: { sec: 0, nsec: 0 }, endTime: { sec: 1, nsec: 0 } },
     } as Partial<MessagePipelineContext["playerState"]>);
     expect(await opening).toContain('the source now open is "other.mcap"');
+  });
+
+  it("offers a Reopen button instead of opening a file it may no longer read", async () => {
+    slowReadable = false;
+    const { deps, run } = setup();
+    const id = /(r\d+): slow\.mcap/.exec((await run("find_recordings", {})) as string)![1]!;
+    expect(await run("open_source", { id })).toContain('A "Reopen" button is showing');
+    expect(deps.offerReopen).toHaveBeenCalledWith("slow.mcap", expect.any(Function));
+    expect(deps.setOpening).not.toHaveBeenCalled();
+    const catalog = useAgentCatalogs.getState().catalogs.drives!;
+    vi.mocked(deps.offerReopen).mock.calls[0]![1]();
+    expect(catalog.open).toHaveBeenCalled();
+  });
+
+  it("offers only the tools that work with nothing open", () => {
+    const tools = [{ name: "find_recordings" }, { name: "get_overview" }, { name: "get_messages" }];
+    expect(toolsForSource(tools, { sourceOpen: false }).map((t) => t.name)).toEqual([
+      "find_recordings",
+      "get_overview",
+    ]);
+    expect(toolsForSource(tools, { sourceOpen: true })).toHaveLength(3);
   });
 
   it("opens nothing once stopped", async () => {

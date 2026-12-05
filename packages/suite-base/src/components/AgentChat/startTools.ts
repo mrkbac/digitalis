@@ -33,6 +33,7 @@ import { RemoteFileReadable } from "@digitalis/suite-base/players/IterablePlayer
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import { abortable } from "@digitalis/suite-base/util/abortable";
 import { detectConnection, splitRecentTitle } from "@digitalis/suite-base/util/recentSources";
+import { canReadHandles } from "@digitalis/suite-base/util/reopenFiles";
 
 import type { ToolProgress } from "./agentStatus";
 import { AnalysisItem, runInSandbox, transpileAnalysis } from "./sandbox";
@@ -82,6 +83,8 @@ export type StartToolsDeps = {
   getTimeZone: () => string | undefined;
   /** Set while open_source waits for its source, so the chat goes on across the change. */
   setOpening: (state: { opening: boolean }) => void;
+  /** Offer a button that reopens a file whose read permission expired: asking needs a click. */
+  offerReopen: (title: string, reopen: () => void) => void;
   /** How far search_recordings is; undefined once it ends. */
   setProgress: (progress: ToolProgress | undefined) => void;
 };
@@ -368,9 +371,36 @@ async function analyzeReader({
 
 const cache = new Map<string, string>();
 
+/** The tools that work with nothing open: offering the rest only invites calls that fail. */
+const NO_SOURCE_TOOLS = new Set([
+  "find_recordings",
+  "search_recordings",
+  "open_source",
+  "get_overview",
+]);
+
+/** The tools to offer for a round: all of them once a source is open. */
+export function toolsForSource<T extends { name: string }>(
+  tools: readonly T[],
+  { sourceOpen }: { sourceOpen: boolean },
+): T[] {
+  return sourceOpen ? [...tools] : tools.filter((tool) => NO_SOURCE_TOOLS.has(tool.name));
+}
+
 export function createStartTools(deps: StartToolsDeps): AgentTool[] {
   const catalogs = () => Object.values(useAgentCatalogs.getState().catalogs);
   const entries = () => listEntries(catalogs(), deps.getRecents());
+  /** The entries a find_recordings query matches */
+  const match = (all: Entry[], query: string) => {
+    const matched = new Set(
+      filterRecordings(
+        all.map((entry) => ({ ...entry.recording, id: entry.id })),
+        query,
+        deps.getTimeZone(),
+      ).map((r) => r.id),
+    );
+    return all.filter((entry) => matched.has(entry.id));
+  };
 
   const find: AgentTool = {
     name: "find_recordings",
@@ -404,11 +434,7 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
     run: async (input) => {
       const all = entries();
       const query = optionalString(input, "query") ?? "";
-      const matched = filterRecordings(
-        all.map((entry) => ({ ...entry.recording, id: entry.id })),
-        query,
-        deps.getTimeZone(),
-      );
+      const matched = match(all, query).map((entry) => ({ ...entry.recording, id: entry.id }));
       const sort: CatalogSort = {
         key: (optionalString(input, "sort") as SortKey | undefined) ?? "start",
         desc: input.ascending !== true,
@@ -481,14 +507,7 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
         }
         targets = wanted.map((id) => byId.get(id)!);
       } else if (query != undefined) {
-        const matching = new Set(
-          filterRecordings(
-            all.map((entry) => ({ ...entry.recording, id: entry.id })),
-            query,
-            deps.getTimeZone(),
-          ).map((r) => r.id),
-        );
-        targets = all.filter((entry) => matching.has(entry.id));
+        targets = match(all, query);
       } else {
         throw new Error("Give ids or a query");
       }
@@ -508,9 +527,6 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
         }
         return { text, parsed };
       });
-      if (paths.length === 0) {
-        throw new Error("paths must list at least one message path");
-      }
       const source = stringArg(input, "code");
       const code = await transpileAnalysis(source, signal);
       const decompressHandlers = await loadDecompressHandlers();
@@ -693,8 +709,10 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
       const url = optionalString(input, "url");
       signal.throwIfAborted();
       const previousId = deps.getPipeline().playerState.playerId;
-      let start: () => void | Promise<void>;
+      let start: (signal?: AbortSignal) => void | Promise<void>;
       let expected: string;
+      // Reading a local file again may need the user's OK, which only a click can give.
+      let canRead = async () => true;
       if (id != undefined) {
         const entry = entries().find((candidate) => candidate.id === id);
         if (!entry) {
@@ -703,14 +721,17 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
         const { catalog, recent, recording } = entry;
         expected = recording.name;
         if (catalog) {
-          start = async () => {
+          start = async (stop) => {
             // A file read before the switch may finish after Stop: it then switches nothing.
-            await catalog.open(recording, { signal });
+            await catalog.open(recording, { signal: stop });
           };
+          canRead = async () => (await catalog.canRead?.(recording)) ?? true;
         } else if (recent) {
           start = () => {
             deps.selectRecent(recent.id);
           };
+          const { handles } = recent;
+          canRead = async () => handles == undefined || (await canReadHandles(handles));
         } else {
           throw new Error(`${id} can't be opened`);
         }
@@ -729,10 +750,14 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
       } else {
         throw new Error("Give an id or a url");
       }
+      if (!(await canRead())) {
+        deps.offerReopen(expected, () => void start());
+        return `Not opened: the browser needs the user's OK to read ${expected} again, which takes a click. A "Reopen" button is showing: tell the user to click it, and the recording opens.`;
+      }
       deps.setOpening({ opening: true });
       try {
         const waiting = waitForSource(previousId, expected, signal);
-        await start();
+        await start(signal);
         return await waiting;
       } finally {
         deps.setOpening({ opening: false });

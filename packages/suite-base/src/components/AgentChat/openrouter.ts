@@ -423,7 +423,8 @@ type RunArgs = Target & {
   model: string;
   /** Whether the model takes images */
   vision: boolean;
-  tools: AgentTool[];
+  /** The tools, or what to offer each round: what works can change mid-answer (a source opens). */
+  tools: AgentTool[] | (() => AgentTool[]);
   /** The conversation so far, ending with the user's new message */
   history: ChatMessage[];
   /** The user's own instructions, added after the fixed prompt so its start stays cacheable */
@@ -783,11 +784,7 @@ export function looksLikeTextToolCall(content: string, tools: readonly AgentTool
 
 /** Run the model and its tool calls until it answers. Returns why it stopped when that isn't an answer. */
 export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined> {
-  const { tools, signal } = args;
-  const toolParams = tools.map((tool) => ({
-    type: "function",
-    function: { name: tool.name, description: tool.description, parameters: tool.inputSchema },
-  }));
+  const { signal } = args;
   let history = args.history;
   // Reads already answered in this run, by tool and arguments: some models call the same one
   // again and again. Cleared by every change, since a change can alter what a read returns.
@@ -797,6 +794,11 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
 
   const maxRounds = args.model.endsWith(":free") ? MAX_FREE_ROUNDS : MAX_ROUNDS;
   for (let round = 0; round < maxRounds; round++) {
+    const tools = typeof args.tools === "function" ? args.tools() : args.tools;
+    const toolParams = tools.map((tool) => ({
+      type: "function",
+      function: { name: tool.name, description: tool.description, parameters: tool.inputSchema },
+    }));
     const response = await post(args, {
       method: "POST",
       signal,

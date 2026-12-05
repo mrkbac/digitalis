@@ -20,6 +20,7 @@ import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectio
 import { useUserScriptState } from "@digitalis/suite-base/context/UserScriptStateContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
+import { offerReopen } from "@digitalis/suite-base/util/reopenFiles";
 
 import { useAgentStatus } from "./agentStatus";
 import { createHealthTool } from "./healthTool";
@@ -72,6 +73,7 @@ export function useAgentTools({ vision }: { vision: boolean }): AgentTool[] {
         setOpening: ({ opening }) => {
           useAgentStatus.setState({ opening });
         },
+        offerReopen,
         setProgress: (toolProgress) => {
           useAgentStatus.setState({ toolProgress });
         },

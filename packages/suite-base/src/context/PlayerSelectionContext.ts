@@ -113,6 +113,8 @@ export type RecentSource = {
   label?: string;
   sourceId?: string;
   type?: "file" | "connection";
+  /** A file recent's files, to check whether the browser still lets the app read them */
+  handles?: readonly (FileSystemFileHandle | string)[];
   /** Epoch milliseconds of the last time this source was opened */
   lastOpened?: number;
   pinned?: boolean;

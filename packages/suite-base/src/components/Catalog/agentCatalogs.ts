@@ -15,6 +15,7 @@ export type AgentCatalog = {
   indexing: boolean;
   open: CatalogBackend["open"];
   getFile?: (recording: CatalogRecording) => Promise<Blob | undefined>;
+  canRead?: CatalogBackend["canRead"];
 };
 
 /**
@@ -28,7 +29,7 @@ export const useAgentCatalogs = create<{ catalogs: Record<string, AgentCatalog> 
 
 /** Offer a catalog the start page shows to the agent. */
 export function useRegisterAgentCatalog(backend: CatalogBackend): void {
-  const { id, name, recordings, progress, open, getFile } = backend;
+  const { id, name, recordings, progress, open, getFile, canRead } = backend;
   const indexing = progress != undefined;
   useEffect(() => {
     if (name == undefined || recordings.length === 0) {
@@ -36,7 +37,10 @@ export function useRegisterAgentCatalog(backend: CatalogBackend): void {
     }
     const key = id ?? name;
     useAgentCatalogs.setState((state) => ({
-      catalogs: { ...state.catalogs, [key]: { key, name, recordings, indexing, open, getFile } },
+      catalogs: {
+        ...state.catalogs,
+        [key]: { key, name, recordings, indexing, open, getFile, canRead },
+      },
     }));
-  }, [id, name, recordings, indexing, open, getFile]);
+  }, [id, name, recordings, indexing, open, getFile, canRead]);
 }

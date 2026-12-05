@@ -3,7 +3,7 @@
 
 import { renderHook } from "@testing-library/react";
 
-import { answerFinished, useAgentStatus, useAgentTabShown } from "./agentStatus";
+import { answerFinished, shouldResetChat, useAgentStatus, useAgentTabShown } from "./agentStatus";
 
 function setPage(state: "hidden" | "visible") {
   Object.defineProperty(document, "hidden", { configurable: true, get: () => state === "hidden" });
@@ -90,5 +90,21 @@ describe("answerFinished", () => {
     // Coming back to the tab with the Agent tab open reads it
     setPage("visible");
     expect(useAgentStatus.getState().unread).toBe(false);
+  });
+});
+
+describe("shouldResetChat", () => {
+  it("goes on with a source opened while nothing was open", () => {
+    expect(shouldResetChat({ previous: "", next: "b", opening: false })).toBe(false);
+  });
+  it("starts over once the source closes", () => {
+    expect(shouldResetChat({ previous: "a", next: "", opening: false })).toBe(true);
+  });
+  it("goes on across a source change the agent makes", () => {
+    expect(shouldResetChat({ previous: "a", next: "", opening: true })).toBe(false);
+    expect(shouldResetChat({ previous: "a", next: "b", opening: true })).toBe(false);
+  });
+  it("starts over when the user opens another source", () => {
+    expect(shouldResetChat({ previous: "a", next: "b", opening: false })).toBe(true);
   });
 });

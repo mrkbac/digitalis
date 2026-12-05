@@ -10,6 +10,7 @@ import {
   usePlayerSelection,
 } from "@digitalis/suite-base/context/PlayerSelectionContext";
 import { parseLiveRecordingName } from "@digitalis/suite-base/players/liveHistory/liveRecordings";
+import { canReadHandles } from "@digitalis/suite-base/util/reopenFiles";
 
 import {
   FolderFile,
@@ -280,6 +281,18 @@ export function useCatalogFolder(slot?: string): CatalogBackend {
     [files],
   );
 
+  const canRead = useCallback(
+    async (recording: CatalogRecording) => {
+      const { source } = recording;
+      const handle =
+        source.type === "local-file"
+          ? files.find((f) => f.path === source.path)?.handle
+          : undefined;
+      return handle == undefined || (await canReadHandles([handle]));
+    },
+    [files],
+  );
+
   const loadRecordingPreview = useCallback(
     async (recording: CatalogRecording, topic: string) => {
       const { source } = recording;
@@ -309,6 +322,7 @@ export function useCatalogFolder(slot?: string): CatalogBackend {
     rescan,
     open,
     getFile,
+    canRead,
     id: name == undefined ? undefined : `folder:${slot ?? "last"}:${name}`,
   };
 }

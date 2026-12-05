@@ -12,6 +12,23 @@ export type ToolProgress = {
   text: string;
 };
 
+/**
+ * Whether a change of data source starts a new chat. A chat is about one source, but one that
+ * found a recording goes on with it: one opened while nothing was open (from the start page), or
+ * one the agent opened itself.
+ */
+export function shouldResetChat({
+  previous,
+  next,
+  opening,
+}: {
+  previous: string;
+  next: string;
+  opening: boolean;
+}): boolean {
+  return previous !== next && previous !== "" && !opening;
+}
+
 /** Answers quicker than this were waited for: no notice needed. */
 const NOTICE_AFTER_MS = 10_000;
 

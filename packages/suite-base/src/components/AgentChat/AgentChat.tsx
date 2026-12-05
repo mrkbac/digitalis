@@ -34,6 +34,7 @@ import Stack from "@digitalis/suite-base/components/Stack";
 import { useCurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
 import { useAppConfigurationValue } from "@digitalis/suite-base/hooks/useAppConfigurationValue";
+import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import { HISTORY_LIMIT } from "@digitalis/suite-base/providers/CurrentLayoutProvider/layoutHistory";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
@@ -46,7 +47,7 @@ import { EndpointEditor } from "./EndpointEditor";
 import { LoginForm } from "./LoginForm";
 import { ModelPicker } from "./ModelPicker";
 import { SavedChats } from "./SavedChats";
-import { answerFinished, useAgentStatus } from "./agentStatus";
+import { answerFinished, shouldResetChat, useAgentStatus } from "./agentStatus";
 import {
   addVersion,
   appendTurn,
@@ -73,6 +74,7 @@ import {
   PROMPTS_SETTING,
   ZDR_SETTING,
 } from "./settingKeys";
+import { toolsForSource } from "./startTools";
 import { useAgentModel } from "./useAgentModel";
 import { useAgentTools, useCurrentPipeline } from "./useAgentTools";
 import {
@@ -218,6 +220,7 @@ export default function AgentChat(): ReactElement {
     layoutHistory.entries[layoutHistory.index]?.data !== undoTo &&
     layoutHistory.entries.some((entry) => entry.data === undoTo);
   const { tools, pending } = useApprovedTools(allTools, onApproved);
+  const toolsRef = useLatest(tools);
 
   // Every question with its versions. A ref too, so a running answer adds to the latest.
   const [thread, setThread] = useState<Thread | undefined>();
@@ -282,16 +285,15 @@ export default function AgentChat(): ReactElement {
   // OpenRouter's model list error is no matter while the user's own server is in use.
   const shownError = error ?? (endpoint == undefined ? modelsError : undefined);
 
-  // A chat is about one data source: its times and findings mean nothing for the next one. But a
-  // chat that found a recording goes on with it: one opened while nothing was open (from the start
-  // page), or one the agent opened itself, which it then looks into and sets up panels for.
+  // A chat is about one data source: its times and findings mean nothing for the next one.
   const playerId = useMessagePipeline(selectPlayerId);
   const [chatEpoch, setChatEpoch] = useState(0);
   const lastPlayerId = useRef(playerId);
   useEffect(() => {
     const previous = lastPlayerId.current;
     lastPlayerId.current = playerId;
-    if (previous !== playerId && previous !== "" && useAgentStatus.getState().opening !== true) {
+    const opening = useAgentStatus.getState().opening === true;
+    if (shouldResetChat({ previous, next: playerId, opening })) {
       setChatEpoch((epoch) => epoch + 1);
     }
   }, [playerId]);
@@ -425,7 +427,11 @@ export default function AgentChat(): ReactElement {
         const stopped = await runOpenRouter({
           ...(target.endpoint == undefined ? { ...target, sessionId: chatIdRef.current } : target),
           vision,
-          tools,
+          // Read each round: with nothing open only the start tools work, all once one opens.
+          tools: () =>
+            toolsForSource(toolsRef.current, {
+              sourceOpen: getPipeline().playerState.presence !== PlayerPresence.NOT_PRESENT,
+            }),
           history: next,
           instructions,
           signal: controller.signal,
@@ -479,8 +485,9 @@ export default function AgentChat(): ReactElement {
       running,
       setApiKey,
       sourceName,
+      getPipeline,
       t,
-      tools,
+      toolsRef,
       vision,
       zdrOnly,
     ],
