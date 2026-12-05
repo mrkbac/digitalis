@@ -16,7 +16,7 @@ describe("parseClipRequest", () => {
     expect(parseClipRequest({ panel_ids: ["Image!a", "Gauge!b"] }, LAYOUT)).toEqual({
       format: "16:9",
       arrangement: "horizontal",
-      panelIds: ["Image!a", "Gauge!b"],
+      panels: [{ panelId: "Image!a" }, { panelId: "Gauge!b" }],
     });
   });
 
@@ -31,9 +31,11 @@ describe("parseClipRequest", () => {
   it("takes a lone id, the old panel_id and 9x16", () => {
     expect(parseClipRequest({ panel_ids: "Image!a", format: "9x16" }, LAYOUT)).toMatchObject({
       format: "9:16",
-      panelIds: ["Image!a"],
+      panels: [{ panelId: "Image!a" }],
     });
-    expect(parseClipRequest({ panel_id: "Gauge!b" }, LAYOUT).panelIds).toEqual(["Gauge!b"]);
+    expect(parseClipRequest({ panel_id: "Gauge!b" }, LAYOUT).panels).toEqual([
+      { panelId: "Gauge!b" },
+    ]);
   });
 
   it("names the allowed formats for an unknown one", () => {
@@ -61,8 +63,40 @@ describe("parseClipRequest", () => {
     expect(() => parseClipRequest({ panel_ids: ["Image!a", "Image!a"] }, LAYOUT)).toThrow(
       "lists a panel twice",
     );
-    expect(() => parseClipRequest({ panel_ids: [] }, LAYOUT)).toThrow("panel_ids must be a list");
-    expect(() => parseClipRequest({}, LAYOUT)).toThrow("panel_ids must be a list");
+    expect(() => parseClipRequest({ panel_ids: [] }, LAYOUT)).toThrow("List the clip's panels");
+    expect(() => parseClipRequest({}, LAYOUT)).toThrow("List the clip's panels");
+  });
+
+  it("takes panels made just for the clip, mixed with layout panels in order", () => {
+    expect(
+      parseClipRequest(
+        {
+          panels: [
+            { paths: ["/camera"], panel_type: "Image", title: " Front " },
+            { panel_id: "Gauge!b" },
+            { paths: "/speed" },
+          ],
+          format: "9:16",
+        },
+        LAYOUT,
+      ).panels,
+    ).toEqual([
+      { paths: ["/camera"], panelType: "Image", title: "Front" },
+      { panelId: "Gauge!b" },
+      { paths: ["/speed"], panelType: undefined, title: undefined },
+    ]);
+  });
+
+  it("says how to list panels for a bad one, or for both lists", () => {
+    expect(() => parseClipRequest({ panels: [{ paths: [] }] }, LAYOUT)).toThrow(
+      '{"paths":[]} is not a panel.',
+    );
+    expect(() => parseClipRequest({ panels: [{ panel_id: "Map!x" }] }, LAYOUT)).toThrow(
+      "No panel Map!x in the layout",
+    );
+    expect(() =>
+      parseClipRequest({ panels: [{ panel_id: "Image!a" }], panel_ids: ["Gauge!b"] }, LAYOUT),
+    ).toThrow("Pass panels or panel_ids, not both.");
   });
 
   it("rejects more panels than the format fits, saying how many do", () => {
