@@ -17,6 +17,7 @@ export const keyboardShortcuts = {
   toggleLeftSidebar: "Toggle left sidebar",
   toggleRightSidebar: "Toggle right sidebar",
   togglePanelSettings: "Toggle panel settings",
+  focusAgent: "Ask the agent: focus its question box",
   showShortcuts: "Show keyboard shortcuts",
   toggleTheme: "Switch between light and dark theme",
   selectAllPanels: "Select all panels",
