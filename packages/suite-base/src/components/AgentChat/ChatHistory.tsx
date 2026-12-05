@@ -54,6 +54,7 @@ import clipboard from "@lichtblick/suite-base/util/clipboard";
 import { getAllPanelIds, showPanel } from "@lichtblick/suite-base/util/tabLayout";
 import { fontMonospace } from "@lichtblick/theme";
 
+import { Clip } from "./Clip";
 import { ChatMessage, ToolCall, Usage } from "./openrouter";
 
 const fadeIn = keyframes({ from: { opacity: 0 }, to: { opacity: 1 } });
@@ -515,6 +516,8 @@ function describeCall(call: ToolCall, t: TFunction<"agentChat">): string {
       return t("stepAnalysis", { paths: Array.isArray(args.paths) ? args.paths.join(", ") : "?" });
     case "look_at_panel":
       return t("stepLookAt");
+    case "record_clip":
+      return t("stepRecordClip");
     case "check_recording":
       return t("stepHealth");
     case "get_topic_timing":
@@ -1078,7 +1081,7 @@ export function ChatHistory({
           ];
         }
         if (typeof message.content !== "string") {
-          // Screenshots the agent took, shown so the user sees what the model saw.
+          // Screenshots the agent took, shown so the user sees what the model saw, and clips.
           return message.content.flatMap((part, j) =>
             part.type === "image_url"
               ? [
@@ -1089,7 +1092,9 @@ export function ChatHistory({
                     className={classes.screenshot}
                   />,
                 ]
-              : [],
+              : part.type === "video"
+                ? [<Clip key={`${i}-${j}`} video={part.video} />]
+                : [],
           );
         }
         return [
