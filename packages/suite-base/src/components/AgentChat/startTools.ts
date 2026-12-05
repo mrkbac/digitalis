@@ -647,12 +647,9 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
    */
   async function waitForSource(
     previousId: string | undefined,
-    selectionsBefore: number | undefined,
+    request: { superseded: () => boolean; started: () => boolean },
     signal: AbortSignal,
   ): Promise<string> {
-    // This request is one selection; any more since were someone else's (the user's).
-    const superseded = () =>
-      selectionsBefore != undefined && (deps.getSelectionCount?.() ?? 0) - selectionsBefore > 1;
     return await new Promise<string>((resolve) => {
       const finish = (text: string) => {
         clearTimeout(timer);
@@ -670,13 +667,10 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
       }, OPEN_TIMEOUT_MS);
       const check = (state: MessagePipelineContext) => {
         const { playerId, presence, name, alerts, activeData } = state.playerState;
-        if (playerId === previousId) {
+        if (request.superseded()) {
+          finish(supersededText(name));
+        } else if (!request.started() || playerId === previousId) {
           return;
-        }
-        if (superseded()) {
-          finish(
-            `Another source was opened or closed (by the user) while this one opened: what is open now${name != undefined ? `, "${name}",` : ""} may not be what you asked for. Check with the user before setting anything up.`,
-          );
         } else if (presence === PlayerPresence.ERROR) {
           finish(
             `It failed to open: ${alerts?.map((a) => a.message).join("; ") ?? "unknown error"}`,
@@ -698,6 +692,10 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
       }, OPEN_POLL_MS);
       check(deps.getPipeline());
     });
+  }
+
+  function supersededText(name: string | undefined): string {
+    return `Another source was opened or closed (by the user) while this one opened: what is open now${name != undefined ? `, "${name}",` : ""} may not be what you asked for. Check with the user before setting anything up.`;
   }
 
   const open: AgentTool = {
@@ -759,18 +757,41 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
       } else {
         throw new Error("Give an id or a url");
       }
+      // Every selection from here on that isn't ours is the user's, and wins over this request.
+      const selectionsBefore = deps.getSelectionCount?.();
+      let ours = 0;
+      const superseded = () =>
+        selectionsBefore != undefined &&
+        (deps.getSelectionCount?.() ?? 0) - selectionsBefore > ours;
       const readable = await canRead();
       signal.throwIfAborted();
+      if (superseded()) {
+        return supersededText(deps.getPipeline().playerState.name);
+      }
       if (!readable) {
         deps.offerReopen(expected, () => void start());
         return `Not opened: the browser needs the user's OK to read ${expected} again, which takes a click. A "Reopen" button is showing: tell the user to click it, and the recording opens.`;
       }
+      // Once the wait ends (superseded, timed out, stopped), a pending file read selects nothing.
+      const cancel = new AbortController();
+      const stop = AbortSignal.any([signal, cancel.signal]);
       deps.setOpening({ opening: true });
       try {
-        const waiting = waitForSource(previousId, deps.getSelectionCount?.(), signal);
-        await start(signal);
-        return await waiting;
+        const waiting = waitForSource(previousId, { superseded, started: () => ours > 0 }, stop);
+        void waiting.then(() => {
+          cancel.abort();
+        });
+        const started = Promise.resolve(start(stop)).then(() => {
+          // start() checks the signal right before it selects, and only a task (not a microtask)
+          // can abort it, so it selected exactly when the signal is still live here.
+          if (!stop.aborted) {
+            ours = 1;
+          }
+        });
+        // Don't wait for a file read the user's own selection made moot.
+        return await Promise.race([waiting, started.then(async () => await waiting)]);
       } finally {
+        cancel.abort();
         deps.setOpening({ opening: false });
       }
     },

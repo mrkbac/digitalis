@@ -314,6 +314,46 @@ describe("start tools", () => {
     expect(await opening).toContain("Another source was opened or closed (by the user)");
   });
 
+  it("lets a source the user opens while the file is read win, and then opens nothing", async () => {
+    const { run, emit, selectByUser } = setup();
+    const id = /(r\d+): slow\.mcap/.exec((await run("find_recordings", {})) as string)![1]!;
+    let finishRead: (() => void) | undefined;
+    let selected = false;
+    useAgentCatalogs.getState().catalogs.drives!.open = async (_recording, options) => {
+      await new Promise<void>((resolve) => {
+        finishRead = resolve;
+      });
+      selected = options?.signal?.aborted !== true;
+    };
+    const opening = run("open_source", { id });
+    await vi.waitFor(() => {
+      expect(finishRead).toBeDefined();
+    });
+    selectByUser();
+    emit({
+      playerId: "p2",
+      presence: PlayerPresence.PRESENT,
+      name: "other.mcap",
+      activeData: { startTime: { sec: 0, nsec: 0 }, endTime: { sec: 1, nsec: 0 } },
+    } as Partial<MessagePipelineContext["playerState"]>);
+    expect(await opening).toContain("Another source was opened or closed (by the user)");
+    finishRead!();
+    await Promise.resolve();
+    expect(selected).toBe(false);
+  });
+
+  it("opens nothing when the user opens a source while it checks the file can be read", async () => {
+    const { run, selectByUser } = setup();
+    const id = /(r\d+): slow\.mcap/.exec((await run("find_recordings", {})) as string)![1]!;
+    const catalog = useAgentCatalogs.getState().catalogs.drives!;
+    catalog.canRead = async () => {
+      selectByUser();
+      return true;
+    };
+    expect(await run("open_source", { id })).toContain("Another source was opened or closed");
+    expect(catalog.open).not.toHaveBeenCalled();
+  });
+
   it("offers a Reopen button instead of opening a file it may no longer read", async () => {
     slowReadable = false;
     const { deps, run } = setup();
