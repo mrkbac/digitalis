@@ -106,6 +106,13 @@ export const agentChat = {
   suggestMention: "Panels and topics",
   deletePrompt: "Delete saved question",
   contextUsed: "Context: {{used}} of {{limit}} tokens ({{percent}}%)",
+  compactNow: "Compact now",
+  compactNowHint: "Summarize the chat so far to free up context",
+  compacting: "Summarizing earlier messages to free up context…",
+  summaryDivider: "Earlier messages summarized",
+  summaryTokens: "Context {{before}} → {{after}} tokens",
+  summaryHelp:
+    "The agent now works from this summary instead of the messages above, which stay here for you. Type /compact to summarize again, optionally followed by what to keep.",
   send: "Send",
   stop: "Stop",
   queue: "Ask after this answer",

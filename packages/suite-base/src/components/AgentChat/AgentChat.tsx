@@ -54,6 +54,7 @@ import {
   chatTitle,
   saveChat,
   SavedChat,
+  setSummary,
   shownMessages,
   shownTurns,
   showVersion,
@@ -62,8 +63,17 @@ import {
   updateLastTurn,
 } from "./chatStore";
 import { debugInfo } from "./debugInfo";
-import { Endpoint, isLocalEndpoint, parseEndpoints } from "./endpoints";
-import { addUsage, AuthError, ChatMessage, isQuestion, runOpenRouter } from "./openrouter";
+import { detectContextTokens, Endpoint, isLocalEndpoint, parseEndpoints } from "./endpoints";
+import {
+  addUsage,
+  AuthError,
+  ChatMessage,
+  chatTokens,
+  isQuestion,
+  ModelArgs,
+  runOpenRouter,
+  summarize,
+} from "./openrouter";
 import { emptyQueue, interrupt, takeNext } from "./queue";
 import {
   ENDPOINT_SETTING,
@@ -178,8 +188,11 @@ export default function AgentChat(): ReactElement {
   const { allModels, model, setModel, credit, checkCredit, modelsError, reloadModels } =
     useAgentModel();
   const vision = endpoint ? endpoint.vision : (model?.vision ?? false);
-  // A server says its context only when the user set it in its settings.
-  const contextLimit = endpoint ? endpoint.contextTokens : model?.contextLength;
+  // What the user set for their server wins; else what the server says, once the model is loaded.
+  const [detectedContext, setDetectedContext] = useState<number | undefined>();
+  const contextLimit = endpoint
+    ? (endpoint.contextTokens ?? detectedContext)
+    : model?.contextLength;
   const layoutActions = useCurrentLayoutActions();
   const agentTools = useAgentTools({ vision });
   const { getPipeline } = useCurrentPipeline();
@@ -230,7 +243,7 @@ export default function AgentChat(): ReactElement {
     setThread(next);
   }, []);
   // The versions shown, with what each answer used by its question's index
-  const { messages: history, usage } = useMemo(() => shownMessages(thread), [thread]);
+  const { messages: history, usage, summary } = useMemo(() => shownMessages(thread), [thread]);
   /** Where this chat is saved; set with its first question */
   const [chatId, setChatId] = useState<string | undefined>();
   // Set together with chatId, so a delete finishing before the next render sees the chat open now.
@@ -252,6 +265,32 @@ export default function AgentChat(): ReactElement {
   }, [serverId]);
   const [abort, setAbort] = useState<AbortController | undefined>();
   const running = abort != undefined;
+  /** Earlier messages are being summarized to make room */
+  const [compacting, setCompacting] = useState(false);
+  // Asked again after every answer: a local server loads the model, with its context, on first use.
+  // Only servers on this machine: a remote one gets four probes after every answer for nothing.
+  const detectFor =
+    endpoint?.contextTokens == undefined && endpoint != undefined && isLocalEndpoint(endpoint)
+      ? endpoint
+      : undefined;
+  useEffect(() => {
+    setDetectedContext(undefined);
+  }, [detectFor]);
+  useEffect(() => {
+    if (detectFor == undefined || running) {
+      return;
+    }
+    const controller = new AbortController();
+    void detectContextTokens(detectFor, controller.signal).then((tokens) => {
+      if (!controller.signal.aborted) {
+        // A model unloaded meanwhile says nothing; it still runs with the context it had.
+        setDetectedContext((known) => tokens ?? known);
+      }
+    });
+    return () => {
+      controller.abort();
+    };
+  }, [detectFor, running]);
   /** Questions asked while the agent answers */
   const [queue, setQueue] = useState(emptyQueue);
   useEffect(() => {
@@ -351,20 +390,97 @@ export default function AgentChat(): ReactElement {
     });
   }, [chatId, thread, history, usage]);
 
+  // The user's own server, or OpenRouter once logged in with a model to use.
+  const target = useMemo(
+    () =>
+      endpoint != undefined
+        ? { endpoint, model: endpoint.model }
+        : apiKey != undefined && model != undefined
+          ? { apiKey, model: model.id, zdrOnly }
+          : undefined,
+    [apiKey, endpoint, model, zdrOnly],
+  );
+
+  /**
+   * Summarize the whole chat for the model to go on from, with what the user asks to keep: the
+   * context meter's Compact, or "/compact …". The chat shows every message still.
+   */
+  const compact = useCallback(
+    async (focus?: string) => {
+      const before = threadRef.current;
+      const shown = shownMessages(before);
+      const upTo = shown.messages.length;
+      if (target == undefined || running || before == undefined || shown.summary?.upTo === upTo) {
+        return;
+      }
+      const controller = new AbortController();
+      setAbort(controller);
+      setError(undefined);
+      setCanContinue(false);
+      setCompacting(true);
+      const chat = chatIdRef.current;
+      const args: ModelArgs = {
+        ...(target.endpoint == undefined ? { ...target, sessionId: chat } : target),
+        vision,
+        tools,
+        instructions,
+        signal: controller.signal,
+        onUsage: (used) => {
+          if (chatIdRef.current === chat && threadRef.current != undefined) {
+            changeThread(
+              updateLastTurn(threadRef.current, (last) => ({
+                ...last,
+                usage: addUsage(last.usage, used),
+              })),
+            );
+          }
+        },
+      };
+      const old = shown.summary;
+      try {
+        const text = await summarize(args, shown.messages, {
+          upTo,
+          compaction: old,
+          focus,
+        });
+        if (text != undefined && chatIdRef.current === chat && threadRef.current != undefined) {
+          changeThread(
+            setSummary(threadRef.current, shownTurns(threadRef.current).length - 1, {
+              text,
+              at: Date.now(),
+              tokensBefore: chatTokens(args, shown.messages, old),
+              tokensAfter: chatTokens(args, shown.messages, { text, upTo }),
+            }),
+          );
+        }
+      } catch (err) {
+        if (err instanceof AuthError) {
+          setLogoutReason(err.message);
+          void setApiKey(undefined);
+        } else if (!controller.signal.aborted) {
+          setError(err instanceof Error ? err.message : String(err));
+        }
+      } finally {
+        setAbort(undefined);
+        setCompacting(false);
+      }
+    },
+    [changeThread, instructions, running, setApiKey, target, tools, vision],
+  );
+
   const send = useCallback(
     /** Ask `text` as a new question, or as a new version of the question at `versionOf` */
     async (
       text: string,
       { attached = [], versionOf }: { attached?: string[]; versionOf?: number } = {},
     ) => {
-      // The user's own server, or OpenRouter once logged in with a model to use.
-      const target =
-        endpoint != undefined
-          ? { endpoint, model: endpoint.model }
-          : apiKey != undefined && model != undefined
-            ? { apiKey, model: model.id, zdrOnly }
-            : undefined;
       if (target == undefined || text.trim() === "" || running) {
+        return;
+      }
+      const command = /^\/compact(?:\s+([\s\S]*))?$/i.exec(text.trim());
+      if (command) {
+        setDraft((typed) => (typed.trim() === text.trim() ? "" : typed));
+        await compact(command[1]?.trim());
         return;
       }
       const controller = new AbortController();
@@ -414,7 +530,7 @@ export default function AgentChat(): ReactElement {
           ? appendTurn(before, turn)
           : addVersion(before, versionOf, turn),
       );
-      const next = shownMessages(threadRef.current).messages;
+      const { messages: next, summary: shownSummary } = shownMessages(threadRef.current);
       // The answer goes into the latest turn, also after a stop, but never into a chat opened since.
       const chat = chatIdRef.current;
       const answer = (change: Parameters<typeof updateLastTurn>[1]) => {
@@ -435,6 +551,18 @@ export default function AgentChat(): ReactElement {
           history: next,
           instructions,
           signal: controller.signal,
+          contextLimit,
+          compaction: shownSummary,
+          onCompaction: ({ upTo, ...made }) => {
+            if (chatIdRef.current === chat && threadRef.current != undefined) {
+              // Kept on the last turn it covers: the one before the question being answered.
+              const depth = next.slice(0, upTo).filter(isQuestion).length - 1;
+              changeThread(setSummary(threadRef.current, depth, made));
+            }
+          },
+          onCompacting: (phase) => {
+            setCompacting(phase === "summarizing");
+          },
           onHistory: (messages) => {
             answer((last) => ({
               ...last,
@@ -474,10 +602,11 @@ export default function AgentChat(): ReactElement {
       }
     },
     [
-      apiKey,
       changeThread,
       checkCredit,
       chatId,
+      compact,
+      contextLimit,
       endpoint,
       instructions,
       model,
@@ -487,9 +616,9 @@ export default function AgentChat(): ReactElement {
       sourceName,
       getPipeline,
       t,
+      target,
       toolsRef,
       vision,
-      zdrOnly,
     ],
   );
 
@@ -570,7 +699,9 @@ export default function AgentChat(): ReactElement {
   // How full the context is, from the latest question's last request.
   // Integer keys enumerate in ascending order.
   const latestUsage = Object.values(usage).at(-1);
-  const contextTokens = latestUsage?.contextTokens;
+  // Right after Compact, before a request has measured it: the summary's estimate.
+  const contextTokens =
+    summary?.upTo === history.length ? summary.tokensAfter : latestUsage?.contextTokens;
 
   return (
     <Stack className={classes.root}>
@@ -670,7 +801,8 @@ export default function AgentChat(): ReactElement {
         <ChatScroller
           className={classes.messages}
           busy={running}
-          pinKey={`${chatId ?? ""}:${questions}`}
+          // A new question, or a summary at the end, scrolls to show it.
+          pinKey={`${chatId ?? ""}:${questions}:${summary?.upTo ?? 0}`}
         >
           {history.length === 0 && (
             <Stack gap={1}>
@@ -708,6 +840,7 @@ export default function AgentChat(): ReactElement {
             history={history}
             components={components}
             usage={usage}
+            summary={summary}
             running={running}
             versions={shownTurns(thread)}
             onAskAgain={(depth, text) => void send(text, { versionOf: depth })}
@@ -723,10 +856,10 @@ export default function AgentChat(): ReactElement {
           />
           {pending && <ApprovalCard pending={pending} />}
           {/* Until the reply starts arriving; then the answer shows its own progress. */}
-          {running && !pending && awaitingReply && (
+          {running && !pending && (awaitingReply || compacting) && (
             <div className={classes.step} role="status">
               <CircularProgress size={12} color="inherit" className={classes.stepIcon} />
-              <span>{t("thinking")}</span>
+              <span>{compacting ? t("compacting") : t("thinking")}</span>
             </div>
           )}
           {!running && canUndo && (
@@ -825,6 +958,9 @@ export default function AgentChat(): ReactElement {
             : undefined
         }
         onNewChat={newChat}
+        onCompact={
+          history.length > 0 && summary?.upTo !== history.length ? () => void compact() : undefined
+        }
       />
     </Stack>
   );
