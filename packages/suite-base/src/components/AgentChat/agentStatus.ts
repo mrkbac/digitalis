@@ -10,6 +10,7 @@ const NOTICE_AFTER_MS = 10_000;
  * What the agent is doing, for the sidebar tab: it keeps working while another tab shows. `draft`
  * is text another part of the app puts in the chat's input, such as a panel's "Ask the agent".
  * `unread`: a long answer finished while the user couldn't see it.
+ * `focusRequest` counts the "focus the question box" shortcut presses: each one focuses it.
  */
 export const useAgentStatus = create<{
   status: "idle" | "working" | "waiting";
@@ -17,7 +18,8 @@ export const useAgentStatus = create<{
   unread: boolean;
   /** Whether the Agent tab is the open one in the right sidebar */
   tabShown: boolean;
-}>()(() => ({ status: "idle", unread: false, tabShown: false }));
+  focusRequest: number;
+}>()(() => ({ status: "idle", unread: false, tabShown: false, focusRequest: 0 }));
 
 /** Tell the store whether the Agent tab is open; seeing it, with the browser tab visible, reads it. */
 export function useAgentTabShown({ shown }: { shown: boolean }): void {
@@ -59,7 +61,9 @@ export function answerFinished({
   useAgentStatus.setState({ unread: true });
   const allowed = "Notification" in window && Notification.permission === "granted";
   if (notify && document.hidden && allowed) {
-    const notification = new Notification(title, { body, tag: "agent-answer" });
+    // A short preview: the system's notification center shows and keeps it.
+    const preview = body.length > 80 ? `${body.slice(0, 79)}…` : body;
+    const notification = new Notification(title, { body: preview, tag: "agent-answer" });
     notification.onclick = () => {
       window.focus();
       notification.close();

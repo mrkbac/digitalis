@@ -83,6 +83,10 @@ describe("answerFinished", () => {
       { title: "Answered", options: { body: "the question", tag: "agent-answer" } },
     ]);
 
+    // A long question shows as a short preview
+    answerFinished({ startedAt: LONG_AGO, notify: true, title: "Answered", body: "x".repeat(200) });
+    expect(notifications[1]?.options?.body).toBe(`${"x".repeat(79)}…`);
+
     // Coming back to the tab with the Agent tab open reads it
     setPage("visible");
     expect(useAgentStatus.getState().unread).toBe(false);

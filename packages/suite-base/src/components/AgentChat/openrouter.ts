@@ -50,7 +50,9 @@ export type ToolCall = {
 };
 export type ContentPart =
   | { type: "text"; text: string }
-  | { type: "image_url"; image_url: { url: string } };
+  | { type: "image_url"; image_url: { url: string } }
+  /** A clip the agent recorded, for the user: shown and saved with the chat, never sent */
+  | { type: "video"; video: Blob };
 export type ChatMessage =
   | { role: "system"; content: string }
   | { role: "user"; content: string | ContentPart[] }
@@ -65,6 +67,7 @@ Rounds: every reply that calls tools is one round, and each question has a limit
 Reading data:
 - Start with get_overview unless you already know the topics; read get_layout in the same round when the question is about the layout. Use get_schema, several at once, to learn fields before writing a message path.
 - Read only what you need: a field path such as "/odom.twist.twist.linear.x" rather than whole messages, and a narrow time range once you know where to look. get_messages reports count/min/max/mean over every message in the range, so a whole-recording question usually takes one call.
+- To show the user how something moves or looks over time (for sharing, too), record_clip records a GIF of a panel; you can't see it, so say what it shows from the data.
 - Data quality or "is anything wrong": check_recording. Gaps, dropouts, stalls or rates: get_topic_timing. Counts, durations, thresholds or combining topics: run_analysis, not reading samples.
 - Base every claim on data you read, and say so when the data can't answer the question. Don't claim intervals or periodicity you didn't measure.
 
@@ -225,17 +228,27 @@ export function answeredOnly(history: ChatMessage[]): ChatMessage[] {
 
 /**
  * Screenshots are large and only the newest one shows the panel as it is now: send that one, and
- * none to a model that can't take images (the user can switch models mid-chat).
+ * none to a model that can't take images (the user can switch models mid-chat). Images the user
+ * attached to a question (a message of images right after it) are kept for the newest such question
+ * only, so follow-ups about them work without resending every earlier one in each request. Clips
+ * are for the user only: never sent.
  */
 export function latestImageOnly(
   history: ChatMessage[],
   { vision }: { vision: boolean },
 ): ChatMessage[] {
-  // Index of the newest image part, in the message that holds it; one round can add several.
+  const attached = (i: number) => {
+    const before = history[i - 1];
+    return before?.role === "user" && typeof before.content === "string";
+  };
+  const lastAttached = history.findLastIndex(
+    (m, i) => m.role === "user" && Array.isArray(m.content) && attached(i),
+  );
+  // Index of the newest screenshot, in the message that holds it; one round can add several.
   let keep: [number, number] | undefined;
   if (vision) {
     history.forEach((m, i) => {
-      if (m.role === "user" && Array.isArray(m.content)) {
+      if (m.role === "user" && Array.isArray(m.content) && !attached(i)) {
         const part = m.content.findLastIndex((p) => p.type === "image_url");
         if (part !== -1) {
           keep = [i, part];
@@ -243,15 +256,24 @@ export function latestImageOnly(
       }
     });
   }
-  return history.map((m, i) =>
-    m.role === "user" && Array.isArray(m.content)
-      ? {
+  return (
+    history
+      .map((m, i) => {
+        if (m.role !== "user" || !Array.isArray(m.content)) {
+          return m;
+        }
+        const keepAllImages = vision && i === lastAttached;
+        return {
           ...m,
           content: m.content.filter(
-            (p, j) => p.type !== "image_url" || (keep?.[0] === i && keep[1] === j),
+            (p, j) =>
+              p.type !== "video" &&
+              (keepAllImages || p.type !== "image_url" || (keep?.[0] === i && keep[1] === j)),
           ),
-        }
-      : m,
+        };
+      })
+      // Attached images without vision, or a clip, leave nothing, and providers reject an empty message.
+      .filter((m) => m.role !== "user" || m.content.length > 0)
   );
 }
 
@@ -270,16 +292,21 @@ type Target =
       zdrOnly: boolean;
     };
 
-/** What an answer used, summed over its rounds. `cost` is in US dollars, when the server reports it. */
-export type Usage = { tokens: number; cachedTokens: number; cost?: number };
+/**
+ * What an answer used, summed over its rounds. `cost` is in US dollars, when the server reports it.
+ * `contextTokens` is not a sum: the latest request's prompt and answer, so how full the context is.
+ */
+export type Usage = { tokens: number; cachedTokens: number; cost?: number; contextTokens?: number };
 
 export function addUsage(a: Usage | undefined, b: Usage): Usage {
   const cost =
     a?.cost == undefined && b.cost == undefined ? undefined : (a?.cost ?? 0) + (b.cost ?? 0);
+  const contextTokens = b.contextTokens ?? a?.contextTokens;
   return {
     tokens: (a?.tokens ?? 0) + b.tokens,
     cachedTokens: (a?.cachedTokens ?? 0) + b.cachedTokens,
     ...(cost != undefined && { cost }),
+    ...(contextTokens != undefined && { contextTokens }),
   };
 }
 
@@ -290,7 +317,7 @@ type RunArgs = Target & {
   tools: AgentTool[];
   /** The conversation so far, ending with the user's new message */
   history: ChatMessage[];
-  /** The user's own instructions, sent after the fixed prompt so that one stays cacheable */
+  /** The user's own instructions, added after the fixed prompt so its start stays cacheable */
   instructions?: string;
   signal: AbortSignal;
   onHistory: (history: ChatMessage[]) => void;
@@ -343,10 +370,13 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
           usage: { include: true },
         }),
         messages: [
-          { role: "system", content: SYSTEM_PROMPT },
-          ...(args.instructions
-            ? [{ role: "system", content: `The user's instructions:\n${args.instructions}` }]
-            : []),
+          // One system message: some local servers' chat templates allow no second one.
+          {
+            role: "system",
+            content: args.instructions
+              ? `${SYSTEM_PROMPT}\n\nThe user's instructions:\n${args.instructions}`
+              : SYSTEM_PROMPT,
+          },
           ...latestImageOnly(answeredOnly(history), { vision: args.vision }),
         ],
         tools: toolParams,
@@ -375,6 +405,7 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
       const { prompt_tokens, completion_tokens, cost, prompt_tokens_details } = body.usage;
       args.onUsage?.({
         tokens: (prompt_tokens ?? 0) + (completion_tokens ?? 0),
+        contextTokens: (prompt_tokens ?? 0) + (completion_tokens ?? 0),
         cachedTokens: prompt_tokens_details?.cached_tokens ?? 0,
         ...(cost != undefined && { cost }),
       });
@@ -440,6 +471,9 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
         const output = await tool.run(input as Record<string, unknown>, signal);
         if (typeof output === "string") {
           content = output;
+        } else if ("video" in output) {
+          content = output.text;
+          images.push({ type: "video", video: output.video });
         } else {
           content = output.text;
           images.push(

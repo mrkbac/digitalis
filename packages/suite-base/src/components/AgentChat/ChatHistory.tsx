@@ -37,6 +37,7 @@ import clipboard from "@lichtblick/suite-base/util/clipboard";
 import { getAllPanelIds, showPanel } from "@lichtblick/suite-base/util/tabLayout";
 import { fontMonospace } from "@lichtblick/theme";
 
+import { Clip } from "./Clip";
 import { ChatMessage, ToolCall, Usage } from "./openrouter";
 
 const useStyles = makeStyles()((theme) => ({
@@ -295,6 +296,8 @@ function describeCall(call: ToolCall, t: TFunction<"agentChat">): string {
       });
     case "look_at_panel":
       return t("stepLookAt");
+    case "record_clip":
+      return t("stepRecordClip");
     case "check_recording":
       return t("stepHealth");
     case "get_topic_timing":
@@ -476,7 +479,7 @@ export function ChatHistory({
     switch (message.role) {
       case "user":
         if (typeof message.content !== "string") {
-          // Screenshots the agent took, shown so the user sees what the model saw.
+          // Screenshots the agent took, shown so the user sees what the model saw, and clips.
           return message.content.flatMap((part, j) =>
             part.type === "image_url"
               ? [
@@ -487,7 +490,9 @@ export function ChatHistory({
                     className={classes.screenshot}
                   />,
                 ]
-              : [],
+              : part.type === "video"
+                ? [<Clip key={`${i}-${j}`} video={part.video} />]
+                : [],
           );
         }
         return [
