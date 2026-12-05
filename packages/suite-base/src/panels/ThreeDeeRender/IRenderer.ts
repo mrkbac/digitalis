@@ -120,7 +120,7 @@ export type RendererConfig = {
   /** Coordinate frameId of the rendering frame */
   followTf: string | undefined;
   /** Fixed (world) frame; undefined uses the root of the display frame's tree */
-  fixedFrame?: string;
+  fixedFrame: string | undefined;
   /** Camera follow mode */
   followMode: FollowMode;
   scene: {

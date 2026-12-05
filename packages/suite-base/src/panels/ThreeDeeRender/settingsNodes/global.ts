@@ -45,8 +45,8 @@ export function frameSettingsNode(
   },
   frameOptions: SelectOption[],
   followTfError: string | undefined,
-  fixedFrameOptions: SelectOption[] = [],
-  fixedFrameError?: string,
+  fixedFrameOptions: SelectOption[],
+  fixedFrameError: string | undefined,
 ): DocumentedNode {
   return {
     label: t("threeDee:frame"),

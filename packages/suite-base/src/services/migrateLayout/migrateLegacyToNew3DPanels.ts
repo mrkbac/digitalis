@@ -45,6 +45,7 @@ type Legacy3DConfig = {
 function migrateLegacyToNew3DConfig(legacyConfig: Partial<Legacy3DConfig>): RendererConfig {
   return {
     followTf: legacyConfig.followTf,
+    fixedFrame: undefined,
     followMode:
       legacyConfig.followMode === "follow-orientation"
         ? "follow-pose"

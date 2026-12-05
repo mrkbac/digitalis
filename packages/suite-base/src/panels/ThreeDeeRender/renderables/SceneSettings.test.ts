@@ -113,6 +113,7 @@ function makeDefaultConfig(sceneOverrides: Partial<RendererConfig["scene"]> = {}
     cameraState: DEFAULT_CAMERA_STATE,
     followMode: "follow-pose",
     followTf: undefined,
+    fixedFrame: undefined,
     scene: sceneOverrides,
     transforms: {},
     topics: {},

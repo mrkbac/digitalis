@@ -2077,14 +2077,15 @@ export class Renderer extends EventEmitter<RendererEvents> {
 
     if (frame == undefined) {
       this.fixedFrameId = undefined;
+      this.settings.errors.remove(FIXED_FRAME_PATH, FIXED_FRAME_NOT_CONNECTED);
       return;
     }
     const root = frame.root();
     const chosenId = this.config.fixedFrame;
     const chosen = chosenId != undefined ? this.transformTree.frame(chosenId) : undefined;
-    let fixedFrameId = root.id;
-    if (chosenId == undefined || chosen?.root() === root) {
-      fixedFrameId = chosen?.id ?? root.id;
+    // A chosen frame outside the display frame's tree cannot anchor the scene: use the root
+    const fixedFrameId = chosen?.root() === root ? chosen.id : root.id;
+    if (chosenId == undefined || fixedFrameId === chosenId) {
       this.settings.errors.remove(FIXED_FRAME_PATH, FIXED_FRAME_NOT_CONNECTED);
     } else {
       this.settings.errors.add(
