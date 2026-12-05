@@ -14,7 +14,7 @@ function event(seconds: number, speed: number): MessageEvent {
     topic: "/odom",
     schemaName: "Odom",
     receiveTime: { sec: START.sec + seconds, nsec: 0 },
-    message: { speed, cloud: new Uint8Array(1000) },
+    message: { speed, cloud: new Uint8Array(1000), points: [{ x: speed }] },
     sizeInBytes: 0,
   };
 }
@@ -35,8 +35,8 @@ function pipeline(drop: number[] = []): () => MessagePipelineContext {
         topicStats: new Map([["/odom", { numMessages: 10 }]]),
       },
     },
-    sortedTopics: [{ name: "/odom", schemaName: "Odom" }],
-    datatypes: new Map(),
+    sortedTopics: [{ name: "/odom", schemaName: "Odom" }, { name: "/raw" }],
+    datatypes: new Map([["Odom", { definitions: [{ name: "speed", type: "float64" }] }]]),
     getBatchIterator: (topic: string) =>
       (async function* () {
         for (const msgEvent of events.filter((e) => e.topic === topic)) {
@@ -76,6 +76,15 @@ describe("get_messages", () => {
     expect(result).toContain("t=5 s: 2");
   });
 
+  it("names the path that reads every item when a field path steps over an array", async () => {
+    await expect(
+      tool("get_messages").run({ path: "/odom.points.x" }, new AbortController().signal),
+    ).rejects.toThrow("/odom.points is an array, so pick its items: /odom.points[:].x");
+    expect(
+      await tool("get_messages").run({ path: "/odom.points[:].x" }, new AbortController().signal),
+    ).toContain("max 9 at 7 s");
+  });
+
   it("rejects an invalid path", async () => {
     await expect(
       tool("get_messages").run({ path: "/odom.[" }, new AbortController().signal),
@@ -90,6 +99,17 @@ describe("get_overview", () => {
     const result = await tool("get_overview").run({}, new AbortController().signal);
     expect(result).toContain("Duration: 10 s");
     expect(result).toContain("/odom | Odom | 10 | 1");
+  });
+});
+
+describe("get_schema", () => {
+  it("takes a topic for its schema", async () => {
+    const run = async (name: string) =>
+      await tool("get_schema").run({ schema_name: name }, new AbortController().signal);
+    expect(await run("Odom")).toBe("Odom:\n  speed: float64");
+    expect(await run("/odom")).toBe("Topic /odom has schema Odom.\nOdom:\n  speed: float64");
+    await expect(run("/raw")).rejects.toThrow("Topic /raw has no schema");
+    await expect(run("/nope")).rejects.toThrow("Unknown schema: /nope");
   });
 });
 

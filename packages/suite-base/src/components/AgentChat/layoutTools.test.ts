@@ -121,6 +121,51 @@ describe("layout tools", () => {
     );
   });
 
+  it("takes a panel id without its type, when only one panel has that suffix", async () => {
+    const { actions, run, tools } = setup({
+      ...data,
+      configById: { ...data.configById, "Map!b": {} },
+      layout: {
+        direction: "row",
+        children: [{ panels: ["Plot!a", "3D!b"] }, { panels: ["Map!b"] }],
+      },
+    });
+    await run("close_panel", { panel_id: "a" });
+    expect(actions.closePanel).toHaveBeenCalledWith({ id: "Plot!a" });
+    expect(tools.find((t) => t.name === "close_panel")!.confirm!({ panel_id: "a" })).toEqual({
+      summary: "Close Plot",
+    });
+    await expect(run("close_panel", { panel_id: "b" })).rejects.toThrow("No panel b");
+  });
+
+  it("opens a new panel inside a Tab panel passed as panel_id", async () => {
+    const { actions, run } = setup({
+      ...data,
+      configById: { ...data.configById, "Tab!t": { activeTabIdx: 0, tabs: [{ title: "A" }] } },
+      layout: { direction: "row", children: [{ panels: ["Plot!a"] }, { panels: ["Tab!t"] }] },
+    });
+    await run("open_in_panel", {
+      paths: ["/a.x"],
+      panel_type: "Plot",
+      panel_id: "t",
+      tab_index: 0,
+    });
+    expect(actions.addPanel).toHaveBeenCalledWith(
+      expect.objectContaining({ tabId: "Tab!t", tabIndex: 0 }),
+    );
+  });
+
+  it("answers a field written with a slash with the path written with a dot", async () => {
+    const { actions, run } = setup();
+    await expect(run("open_in_panel", { paths: ["/a/x/y"] })).rejects.toThrow(
+      "not a slash: /a.x.y",
+    );
+    await expect(run("open_in_panel", { paths: ["/b/x"] })).rejects.toThrow(
+      "not a message path on a topic",
+    );
+    expect(actions.addPanel).not.toHaveBeenCalled();
+  });
+
   it("still changes a layout that already holds a panel twice", async () => {
     const { actions, run } = setup({
       ...data,

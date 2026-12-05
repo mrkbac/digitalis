@@ -31,6 +31,7 @@ import { PanelConfig, PlaybackConfig } from "@lichtblick/suite-base/types/panels
 import { getPanelIdForType, getPanelTypeFromId } from "@lichtblick/suite-base/util/layout";
 import { getPanelIds, insertPanel, replacePanel } from "@lichtblick/suite-base/util/layoutTree";
 import {
+  collapseLeftTabPanels,
   findActiveTabTree,
   findLayoutTree,
   getAllPanelIds,
@@ -193,13 +194,15 @@ function tabLocation(
   tabId: string,
   tabIndex: number | undefined,
 ): TreeLocation | undefined {
-  if (tabIndex == undefined) {
-    return findActiveTabTree(data, tabId)?.location;
+  const shown = tabIndex == undefined ? findActiveTabTree(data, tabId)?.location : undefined;
+  if (shown) {
+    return shown;
   }
+  // No tab given and none shown (a Tab panel without tabs): the panel goes into a new first tab.
   const outer = findLayoutTree(data, tabId)?.location.ancestors;
   return outer == undefined
     ? undefined
-    : { tabPanelId: tabId, tabIndex, ancestors: [...outer, tabId] };
+    : { tabPanelId: tabId, tabIndex: tabIndex ?? 0, ancestors: [...outer, tabId] };
 }
 
 /**
@@ -280,6 +283,16 @@ function groupPanels(
 }
 
 export default function (panelsState: Readonly<LayoutData>, action: PanelsActions): LayoutData {
+  const result = reduce(panelsState, action);
+  // Moving or closing panels collapses a Tab panel left with one tab; editing its tabs doesn't.
+  if (action.type !== "CLOSE_PANEL" && action.type !== "ADD_PANEL") {
+    return result;
+  }
+  const collapsed = collapseLeftTabPanels(panelsState, result);
+  return collapsed === result ? result : finish(collapsed);
+}
+
+function reduce(panelsState: Readonly<LayoutData>, action: PanelsActions): LayoutData {
   // start the newPanelsState as the current panels state so if there are no changes the identity
   // of the panels state object remains the same
   switch (action.type) {
