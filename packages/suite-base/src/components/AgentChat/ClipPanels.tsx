@@ -33,9 +33,11 @@ export function ClipPanels(): ReactNode {
   return createPortal(
     // A clip's panels start from their configs: a new clip gets a new layout.
     <MockCurrentLayoutProvider key={ids.join()} initialState={layout}>
+      {/* Not fixed: a fixed element is a stacking context of its own, which would keep the
+          panels under the clip's stage when it lifts them. */}
       <div
         style={{
-          position: "fixed",
+          position: "absolute",
           left: 0,
           top: 0,
           width: 640,
