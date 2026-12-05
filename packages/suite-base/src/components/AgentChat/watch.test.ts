@@ -81,6 +81,11 @@ describe("watch conditions", () => {
     expect(equal!.pending).toBeUndefined();
   });
 
+  it("never matches NaN, as field or target", () => {
+    watch({ compare: { op: "==", value: Number.NaN } });
+    expect(feed(event(1, { x: 1 }), event(2, { x: Number.NaN }))[0]!.pending).toBeUndefined();
+  });
+
   it("refuses modifiers it would not apply", () => {
     expect(() => watch({ path: "/a.x.@derivative" })).toThrow("modifiers");
   });

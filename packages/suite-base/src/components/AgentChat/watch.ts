@@ -75,8 +75,8 @@ function compareTrue(value: unknown, { op, value: target }: Compare): boolean {
     return false;
   }
   const [a, b] = [value, target] as [number | string, number | string];
-  // Neither less nor greater is exact across bigint and number, where === is always false.
-  const equal = numeric ? !Number.isNaN(Number(a)) && !(a < b) && !(a > b) : value === target;
+  // <= and >= are exact across bigint and number, where === is always false; NaN fails both.
+  const equal = numeric ? a <= b && a >= b : value === target;
   switch (op) {
     case "==":
       return equal;
