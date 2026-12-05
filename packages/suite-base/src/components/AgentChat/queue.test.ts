@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { emptyQueue, takeNext } from "./queue";
+import { emptyQueue, interrupt, takeNext } from "./queue";
 
 describe("takeNext", () => {
   it("sends the queue in order, one per turn, after a run that ended normally", () => {
@@ -21,5 +21,10 @@ describe("takeNext", () => {
     const next = takeNext({ messages: ["a"], now: "b", ended: false });
     expect(next?.text).toBe("b");
     expect(next?.rest).toEqual({ messages: ["a"], now: undefined, ended: false });
+  });
+
+  it("keeps an earlier interrupt that was not sent yet, at the front of the queue", () => {
+    const queue = interrupt(interrupt({ ...emptyQueue, messages: ["a"] }, "b"), "c");
+    expect(queue).toEqual({ messages: ["b", "a"], now: "c", ended: false });
   });
 });

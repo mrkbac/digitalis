@@ -62,7 +62,7 @@ import { debugInfo } from "./debugInfo";
 import { Endpoint, isLocalEndpoint, parseEndpoints } from "./endpoints";
 import { defaultModel, listToolModels, ModelInfo } from "./models";
 import { addUsage, AuthError, getSpendable, runOpenRouter } from "./openrouter";
-import { emptyQueue, takeNext } from "./queue";
+import { emptyQueue, interrupt, takeNext } from "./queue";
 import { useAgentTools } from "./useAgentTools";
 
 const log = Logger.getLogger(__filename);
@@ -401,7 +401,8 @@ export default function AgentChat(): ReactElement {
           // Back to the login, with the question kept for after it.
           // What it used is counted again when the question is asked after logging in.
           changeThread(before);
-          setDraft(text);
+          // Added to what the user typed meanwhile, which must not be lost.
+          setDraft((typed) => (typed.trim() === "" ? text : `${text}\n${typed}`));
           setLogoutReason(err.message);
           void setApiKey(undefined);
         } else if (!controller.signal.aborted) {
@@ -440,7 +441,7 @@ export default function AgentChat(): ReactElement {
   }, [canSend, queue, running, send]);
   /** Send `text` at once: stops a running answer, keeping what it said, then asks it */
   const sendNow = (text: string) => {
-    setQueue((queued) => ({ ...queued, now: text }));
+    setQueue((queued) => interrupt(queued, text));
     abort?.abort();
   };
   const components = useMarkdownComponents(
@@ -739,10 +740,7 @@ export default function AgentChat(): ReactElement {
             messages: queued.messages.filter((_, i) => i !== index),
           }));
         }}
-        onSendNow={(text) => {
-          setDraft("");
-          sendNow(text);
-        }}
+        onSendNow={sendNow}
         onStop={
           abort
             ? () => {

@@ -21,3 +21,9 @@ export function takeNext(queue: Queue): { text: string; rest: Queue } | undefine
     ? { text: first, rest: { ...queue, messages: rest } }
     : undefined;
 }
+
+/** Send `text` as soon as the agent stops; an earlier one not sent yet goes first in the queue */
+export function interrupt(queue: Queue, text: string): Queue {
+  const messages = queue.now == undefined ? queue.messages : [queue.now, ...queue.messages];
+  return { ...queue, messages, now: text };
+}

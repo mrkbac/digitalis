@@ -146,7 +146,12 @@ export function Composer({
               onSend(draft);
             } else if (text !== "") {
               // Cmd/Ctrl+Enter interrupts the answer for it; Enter asks it after.
-              (event.metaKey || event.ctrlKey ? onSendNow : onQueue)(draft);
+              if (event.metaKey || event.ctrlKey) {
+                onSendNow(draft);
+                onDraftChange("");
+              } else {
+                onQueue(draft);
+              }
             }
           } else if (event.key === "ArrowUp" && draft === "" && queued.length > 0) {
             event.preventDefault();
