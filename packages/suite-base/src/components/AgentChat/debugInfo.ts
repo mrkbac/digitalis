@@ -4,7 +4,7 @@ import { ChatMessage } from "./openrouter";
 
 /**
  * The chat as JSON for a bug report: every tool call with its input and result, the model and
- * the last error. Screenshots become a placeholder, so it pastes anywhere.
+ * the last error. Screenshots and clips become placeholders, so it pastes anywhere.
  */
 export function debugInfo(args: {
   /** Never the server's URL or key: this gets pasted into bug reports. */
@@ -19,7 +19,11 @@ export function debugInfo(args: {
       ? {
           ...message,
           content: message.content.map((part) =>
-            part.type === "image_url" ? { type: "text", text: "[screenshot]" } : part,
+            part.type === "image_url"
+              ? { type: "text", text: "[screenshot]" }
+              : part.type === "video"
+                ? { type: "text", text: "[clip]" }
+                : part,
           ),
         }
       : message,

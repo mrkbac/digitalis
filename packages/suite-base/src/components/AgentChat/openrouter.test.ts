@@ -427,6 +427,11 @@ describe("latestImageOnly", () => {
     ]);
   });
 
+  it("never sends clips, and drops a message that held only clips", () => {
+    const clip: ChatMessage = { role: "user", content: [{ type: "video", video: new Blob() }] };
+    expect(latestImageOnly([shot("a"), clip], { vision: true })).toEqual([shot("a")]);
+  });
+
   it("keeps the images attached to the newest question that has some, and the newest screenshot", () => {
     const question: ChatMessage = { role: "user", content: "What is this?" };
     const attachedImages: ChatMessage = {
