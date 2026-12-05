@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { emptyQueue, interrupt, takeNext } from "./queue";
+import { emptyQueue, interrupt, Queue, takeNext } from "./queue";
 
 describe("takeNext", () => {
   it("sends the queue in order, one per turn, after a run that ended normally", () => {
-    let queue = { ...emptyQueue, messages: ["a", "b"], ended: true };
+    let queue: Queue = { ...emptyQueue, messages: ["a", "b"], ended: true };
     const sent: string[] = [];
     for (let next = takeNext(queue); next != undefined; next = takeNext(queue)) {
       sent.push(next.text);
