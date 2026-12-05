@@ -10,6 +10,7 @@ import {
   getSpendable,
   runOpenRouter,
   ToolCall,
+  trimOldToolResults,
   Usage,
 } from "./openrouter";
 import { AgentTool } from "./tools";
@@ -355,7 +356,8 @@ describe("usage", () => {
         total = addUsage(total, used);
       },
     });
-    expect(bodies[0]).toMatchObject({ usage: { include: true } });
+    // OpenRouter always reports usage now; the old opt-in field is gone.
+    expect(bodies[0]).not.toHaveProperty("usage");
     // The context is the latest request's size, not a sum.
     expect(total).toEqual({ tokens: 2170, cachedTokens: 1000, cost: 0.0025, contextTokens: 1120 });
   });
@@ -717,5 +719,28 @@ describe("apiMessage", () => {
       role: "user",
       content: "q",
     });
+  });
+});
+
+describe("trimOldToolResults", () => {
+  const result = (content: string): ChatMessage => ({ role: "tool", tool_call_id: "c", content });
+
+  it("cuts long results from before the latest question, and keeps the current ones whole", () => {
+    const long = "x".repeat(1000);
+    const [old, question, current] = trimOldToolResults([
+      result(long),
+      { role: "user", content: "next question" },
+      result(long),
+    ]);
+    expect(old).toEqual(
+      result(`${"x".repeat(300)}…(older result trimmed; call the tool again if needed)`),
+    );
+    expect(question).toEqual({ role: "user", content: "next question" });
+    expect(current).toEqual(result(long));
+  });
+
+  it("leaves short results alone", () => {
+    const history: ChatMessage[] = [result("short"), { role: "user", content: "q" }];
+    expect(trimOldToolResults(history)).toEqual(history);
   });
 });

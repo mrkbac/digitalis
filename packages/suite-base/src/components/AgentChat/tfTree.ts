@@ -202,6 +202,7 @@ export function describeTfTree(
     ]
       .filter((line, i, all) => line !== "" || all[i - 1] !== "")
       .join("\n"),
+    "pass frame to see one subtree",
   );
 }
 

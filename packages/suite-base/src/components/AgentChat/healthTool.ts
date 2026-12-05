@@ -112,6 +112,7 @@ export function describeHealth(
       "Topic | messages | median Hz | bytes | bytes per message",
       ...rates,
     ].join("\n"),
+    "pass fewer topics",
   );
 }
 
