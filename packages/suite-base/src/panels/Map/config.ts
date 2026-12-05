@@ -9,6 +9,7 @@ import { produce } from "immer";
 
 import { parseMessagePath } from "@lichtblick/message-path";
 import { SettingsTreeAction, Topic } from "@lichtblick/suite";
+import { topicSelectField } from "@lichtblick/suite-base/components/SettingsTreeEditor/types";
 import { PLOTABLE_ROS_TYPES } from "@lichtblick/suite-base/panels/shared/constants";
 import type {
   DocumentedFields,
@@ -268,13 +269,13 @@ export function buildSettingsTree(
     .map((t) => ({ label: t.name, value: t.name }));
 
   const general: DocumentedFields = {
-    followTopic: {
+    followTopic: topicSelectField({
       label: "Follow topic",
       input: "select",
       value: config.followTopic,
       options: [{ label: "Off", value: "" }, ...followOptions],
       help: "Keeps this topic's latest position centered on the map.",
-    },
+    }),
     followMode: config.followTopic
       ? {
           label: "Follow mode",

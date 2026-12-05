@@ -10,6 +10,7 @@ import {
   SettingsTreeAction,
   SettingsTreeField,
   SettingsTreeFieldMessagePath,
+  SettingsTreeFieldSelectString,
   SettingsTreeFieldValue,
   SettingsTreeNode,
   SettingsTreeNodeActionDivider,
@@ -35,9 +36,15 @@ type MessagePathFieldExtras = {
 export type EditorSettingsTreeFieldMessagePath = SettingsTreeFieldMessagePath &
   MessagePathFieldExtras;
 
+/** A string select that also accepts typed values; set it with `topicSelectField`. */
+export type EditorSettingsTreeFieldCustomSelect = SettingsTreeFieldSelectString & {
+  allowCustomValue: true;
+};
+
 export type EditorSettingsTreeFieldValue =
   | Exclude<SettingsTreeFieldValue, { input: "messagepath" }>
   | EditorSettingsTreeFieldMessagePath
+  | EditorSettingsTreeFieldCustomSelect
   | Extract<Foxglove.SettingsTreeFieldValue, { input: "multiline-string" }>;
 
 export type EditorSettingsTreeField = EditorSettingsTreeFieldValue &
@@ -85,6 +92,16 @@ export function builtinMessagePathField<
   F extends BuiltinSettingsTreeFieldMessagePath & { input: "messagepath" },
 >(field: F): F {
   return field;
+}
+
+/**
+ * Built-in panels: a topic select the user can search and type any topic into, including one that
+ * isn't publishing yet. Use it for every field that picks a topic.
+ */
+export function topicSelectField<F extends SettingsTreeFieldSelectString>(
+  field: F,
+): F & { allowCustomValue: true } {
+  return { ...field, allowCustomValue: true };
 }
 
 export type NodeActionsMenuProps = {
