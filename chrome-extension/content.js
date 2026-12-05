@@ -146,6 +146,9 @@ function relayFetch(msg, pagePort) {
     method: msg.method,
     headers: msg.headers,
     credentials: msg.credentials,
+    // A request body is text or an ArrayBuffer; bytes cross the worker hop as base64
+    ...(typeof msg.body === "string" && { body: msg.body }),
+    ...(msg.body instanceof ArrayBuffer && { b64: new Uint8Array(msg.body).toBase64() }),
   });
 }
 

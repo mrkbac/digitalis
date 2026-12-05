@@ -57,6 +57,12 @@ function relayFetch(port) {
         method: typeof msg.method === "string" ? msg.method : "GET",
         headers: Array.isArray(msg.headers) ? msg.headers : [],
         credentials: msg.credentials === "include" ? "include" : "same-origin",
+        body:
+          typeof msg.body === "string"
+            ? msg.body
+            : typeof msg.b64 === "string"
+              ? Uint8Array.fromBase64(msg.b64)
+              : undefined,
         cache: "no-store",
         signal: controller.signal,
       });

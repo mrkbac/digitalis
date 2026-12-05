@@ -87,18 +87,31 @@ export async function proxiedFetch(url: string, init: RequestInit = {}): Promise
 async function proxyFetch(url: string, init: RequestInit): Promise<Response> {
   const { signal } = init;
   signal?.throwIfAborted();
+  // Request() fills in what fetch() would: the body's Content-Type, and bytes for a Blob or form
+  const normalized = new Request(url, {
+    method: init.method,
+    headers: init.headers,
+    body: init.body,
+  });
+  const requestBody =
+    typeof init.body === "string" || init.body == undefined
+      ? init.body
+      : await normalized.arrayBuffer();
   const { port1: port, port2 } = new MessageChannel();
   const request = {
     type: FETCH_TYPE,
     url,
-    method: init.method ?? "GET",
-    headers: [...new Headers(init.headers)],
+    method: normalized.method,
+    headers: [...normalized.headers],
     credentials: init.credentials,
+    body: requestBody,
   };
+  const transfer: Transferable[] =
+    requestBody instanceof ArrayBuffer ? [port2, requestBody] : [port2];
   if (workerChannel) {
-    workerChannel.postMessage(request, [port2]);
+    workerChannel.postMessage(request, transfer);
   } else {
-    window.postMessage(request, window.location.origin, [port2]);
+    window.postMessage(request, window.location.origin, transfer);
   }
 
   return await new Promise<Response>((resolve, reject) => {
