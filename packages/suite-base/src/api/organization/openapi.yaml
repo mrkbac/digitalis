@@ -4,14 +4,14 @@
 openapi: 3.1.0
 
 info:
-  title: Lichtblick Organization API
+  title: Organization API
   version: 1.0.0
-  summary: Organization-owned layouts, extensions and favorites for Lichtblick.
+  summary: Organization-owned layouts, extensions and favorites for the app.
   license:
     name: MPL-2.0
     identifier: MPL-2.0
   description: |
-    Source of truth for the API Lichtblick talks to when `API_URL` is configured. Paths
+    Source of truth for the API the app talks to when `API_URL` is configured. Paths
     are relative to `API_URL`.
     Client types are generated from this file.
 
@@ -25,16 +25,16 @@ info:
     ## Authentication
     Every request carries `Authorization: Bearer <access token>`. Cookies are never used.
 
-    Lichtblick gets the token in one of two ways, chosen by the server in the `401`
+    The app gets the token in one of two ways, chosen by the server in the `401`
     response of `GET /v1/me`:
-    - `oidc` is set: Lichtblick runs the OpenID Connect Authorization Code flow with PKCE
+    - `oidc` is set: the app runs the OpenID Connect Authorization Code flow with PKCE
       against `oidc.issuer`, using `oidc.clientId` and `oidc.scopes`. Logout uses the
-      issuer's `end_session_endpoint`. The redirect URI is the Lichtblick origin, which
+      issuer's `end_session_endpoint`. The redirect URI is the app origin, which
       must be registered with the identity provider.
-    - `oidc` is `null`: Lichtblick is embedded and waits for the host page to hand over
+    - `oidc` is `null`: the app is embedded and waits for the host page to hand over
       a token.
 
-    Without a token, or if `GET /v1/me` is unreachable, Lichtblick works local-only.
+    Without a token, or if `GET /v1/me` is unreachable, the app works local-only.
 
     ## Conventions
     - JSON fields are camelCase, path segments are kebab-case, collections are plural.
@@ -59,7 +59,7 @@ info:
     New features follow one pattern: a collection at
     `/v1/organizations/{organizationId}/<resource>` whose items extend
     `OrganizationResource`, plus `<resource>:read` and `<resource>:write` permissions.
-    Lichtblick shows a feature for an organization only if the user has
+    The app shows a feature for an organization only if the user has
     `<resource>:read` there.
 
 servers:
@@ -686,11 +686,11 @@ components:
       properties:
         issuer:
           $ref: "#/components/schemas/HttpsUrl"
-          description: OpenID Connect issuer. Lichtblick reads `<issuer>/.well-known/openid-configuration`.
+          description: OpenID Connect issuer. The app reads `<issuer>/.well-known/openid-configuration`.
         clientId:
           type: string
           minLength: 1
-          description: Public client id registered for Lichtblick (no client secret).
+          description: Public client id registered for the app (no client secret).
         scopes:
           type: array
           items:
@@ -793,7 +793,7 @@ components:
 
     LayoutData:
       type: object
-      description: The Lichtblick layout JSON. Stored and returned exactly as sent.
+      description: The layout JSON. Stored and returned exactly as sent.
       additionalProperties: true
 
     LayoutWrite:

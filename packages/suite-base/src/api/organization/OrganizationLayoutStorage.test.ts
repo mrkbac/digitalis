@@ -239,7 +239,7 @@ describe("OrganizationLayoutStorage", () => {
 });
 
 describe("fetchCurrentSession", () => {
-  it("cleans names and drops links and avatars Lichtblick must not open", async () => {
+  it("cleans names and drops links and avatars the app must not open", async () => {
     globalThis.fetch = async () =>
       json(200, {
         user: { id: "u", displayName: " A\u202Edmin\n", avatarUrl: "javascript:alert(1)" },

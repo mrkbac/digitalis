@@ -16,7 +16,7 @@ al., University of Toronto, CC BY 4.0, https://www.boreas.utias.utoronto.ca/) me
 every panel: native-rate LiDAR, full-resolution camera with calibration and projected boxes,
 radar image and point cloud, tracked 3D objects, the driven route, GPS and vehicle dynamics.
 
-It doubles as a conformance fixture: its topics use every schema and message encoding Lichtblick
+It doubles as a conformance fixture: its topics use every schema and message encoding the app
 reads (ci/boreas_mcap.py), its container every MCAP feature, and the converter writes what a
 reader must find to ci/boreas-showcase.expect.json, which boreasShowcase.test.ts checks.
 Every topic is generated lazily and merged in time order, so memory stays flat.
@@ -87,7 +87,7 @@ RADAR_ENCODER_SIZE = 5600
 ATTRIBUTION = (
     "Boreas: A Multi-Season Autonomous Driving Dataset, Keenan Burnett et al., "
     "University of Toronto. https://www.boreas.utias.utoronto.ca/ — CC BY 4.0. "
-    f"Adapted for Lichtblick from {SEQUENCE} (3D boxes annotated by the dataset authors): "
+    f"Adapted from {SEQUENCE} (3D boxes annotated by the dataset authors): "
     f"{SECONDS}-second excerpt; LiDAR at its native 10 Hz with all points and fields; camera at "
     "its native rate and resolution, H.265 encoded; radar as a Cartesian image and as a point "
     "cloud of the strongest returns; boxes as published at 5 Hz, linearly interpolated per track "
@@ -1510,7 +1510,7 @@ def main() -> None:
         lidar_summary = make_reader(stream).get_summary()
     assert lidar_summary
     (lidar_channel,) = lidar_summary.channels.values()
-    # Every encoding Lichtblick reads, each on a topic it suits.
+    # Every encoding the app reads, each on a topic it suits.
     scene = codecs.json_codec("foxglove.SceneUpdate", schemas["SceneUpdate"])
     tf = codecs.ros2idl(
         "tf2_msgs/msg/TFMessage", codecs.TF_MESSAGE_IDL, codecs.TF_MESSAGE
@@ -1643,7 +1643,7 @@ def main() -> None:
     counts: Counter[str] = Counter()
     with staged.open("wb") as output:
         writer = codecs.ContainerWriter(
-            output, "Lichtblick Boreas showcase converter", groups
+            output, "Boreas showcase converter", groups
         )
         writer.add_metadata(
             "attribution",

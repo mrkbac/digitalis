@@ -30,7 +30,7 @@ vi.mock("electron", async () => {
     }
   }
   return {
-    app: { getAppPath: () => "/app", name: "Lichtblick" },
+    app: { getAppPath: () => "/app", name: "TestApp" },
     BrowserWindow: MockBrowserWindow,
     Menu: { buildFromTemplate: vi.fn(() => ({})), getApplicationMenu: vi.fn() },
     MenuItem: vi.fn(),
@@ -52,7 +52,7 @@ vi.mock("@digitalis/theme", () => ({
     dark: { background: { default: "#000" }, appBar: { main: "#222" } },
   },
 }));
-vi.mock("../common/webpackDefines", () => ({ LICHTBLICK_PRODUCT_NAME: "Lichtblick" }));
+vi.mock("../common/webpackDefines", () => ({ LICHTBLICK_PRODUCT_NAME: "TestApp" }));
 vi.mock("./StudioAppUpdater", () => ({
   default: { Instance: () => ({ checkNow: vi.fn(), canCheckForUpdates: () => false }) },
 }));

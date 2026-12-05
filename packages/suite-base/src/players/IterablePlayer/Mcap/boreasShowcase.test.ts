@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // Conformance test: the Boreas showcase recording (ci/create-boreas-showcase.py) uses every
-// schema encoding, message encoding and MCAP container feature Lichtblick reads. It is read here
+// schema encoding, message encoding and MCAP container feature the app reads. It is read here
 // the way the app reads it, indexed and streaming, and compared with what the converter wrote
 // (ci/boreas-showcase.expect.json). A codec regression fails with the topic and encoding named.
 //

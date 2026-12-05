@@ -355,7 +355,7 @@ export class OrganizationLayoutStorage
     this.#layouts.delete(id);
   }
 
-  /** Throws if the layout data is not a valid Lichtblick layout. */
+  /** Throws if the layout data is not a valid layout. */
   #toRemote(layout: ApiLayout): RemoteLayout {
     return {
       id: layout.id as LayoutID,

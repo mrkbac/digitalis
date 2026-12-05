@@ -180,7 +180,7 @@ export const agentChat = {
   filterVision: "Sees images",
   filterVisionTooltip: "Models that can look at panel screenshots",
   noModelsMatch: "No model matches these filters",
-  browserAgentAsks: "An AI agent in your browser wants to change Lichtblick",
+  browserAgentAsks: "An AI agent in your browser wants to make changes here",
   deny: "Deny",
   undoChanges: "Undo these changes",
   groupServers: "Your servers",
