@@ -297,12 +297,17 @@ export default function AgentChat(): ReactElement {
 
   // Every chat is kept, so a new data source or a new chat loses nothing.
   useEffect(() => {
-    if (chatId == undefined || thread === savedThread.current) {
+    // The messages shown are the thread's own objects, which the store keeps only once.
+    const shown = shownMessages(thread);
+    // Not a streaming answer's every frame: only once its messages settle, which sets their time.
+    if (
+      chatId == undefined ||
+      thread === savedThread.current ||
+      shown.messages.at(-1)?.at == undefined
+    ) {
       return;
     }
     savedThread.current = thread;
-    // The messages shown are the thread's own objects, which the store keeps only once.
-    const shown = shownMessages(thread);
     saveChat({
       id: chatId,
       title: chatTitle(shown.messages),
@@ -359,9 +364,10 @@ export default function AgentChat(): ReactElement {
           : addVersion(before, versionOf, turn),
       );
       const next = shownMessages(threadRef.current).messages;
-      // The answer goes into the latest turn, unless the chat changed since (a new chat, a new source).
+      // The answer goes into the latest turn, also after a stop, but never into a chat opened since.
+      const chat = chatIdRef.current;
       const answer = (change: Parameters<typeof updateLastTurn>[1]) => {
-        if (!controller.signal.aborted && threadRef.current != undefined) {
+        if (chatIdRef.current === chat && threadRef.current != undefined) {
           changeThread(updateLastTurn(threadRef.current, change));
         }
       };

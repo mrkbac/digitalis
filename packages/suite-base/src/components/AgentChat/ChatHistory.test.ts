@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { endsInOpenFence, formatCost, isNearBottom, splitBlocks } from "./ChatHistory";
+import { formatCost, isNearBottom, splitBlocks } from "./ChatHistory";
 
 describe("formatCost", () => {
   it("shows tiny costs as a bound, not in exponent notation", () => {
@@ -36,17 +36,21 @@ describe("splitBlocks", () => {
       "",
       "Last.",
     ].join("\n");
-    expect(splitBlocks(markdown)).toEqual([
-      "First paragraph.",
-      "```py\na = 1\n\nb = 2\n```",
-      "1. Item\n\n   More about it",
-      "Last.",
-    ]);
+    expect(splitBlocks(markdown)).toEqual({
+      blocks: [
+        "First paragraph.",
+        "```py\na = 1\n\nb = 2\n```",
+        "1. Item\n\n   More about it",
+        "Last.",
+      ],
+      open: false,
+    });
   });
 
   it("keeps an unclosed fence in the last block", () => {
-    expect(splitBlocks("Text\n\n```\ncode\n\nmore")).toEqual(["Text", "```\ncode\n\nmore"]);
-    expect(endsInOpenFence("Text\n\n```\ncode\n\nmore")).toBe(true);
-    expect(endsInOpenFence("```\ncode\n```")).toBe(false);
+    expect(splitBlocks("Text\n\n```\ncode\n\nmore")).toEqual({
+      blocks: ["Text", "```\ncode\n\nmore"],
+      open: true,
+    });
   });
 });

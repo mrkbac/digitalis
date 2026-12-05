@@ -348,12 +348,10 @@ async function* streamEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<S
   let buffer = "";
   for (;;) {
     const { value, done } = await reader.read();
-    if (done) {
-      return;
-    }
-    buffer += decoder.decode(value, { stream: true });
+    buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
     const lines = buffer.split("\n");
-    buffer = lines.pop() ?? "";
+    // A last line without a newline still counts once the stream ends.
+    buffer = done ? "" : (lines.pop() ?? "");
     for (const line of lines) {
       // Comments (": OPENROUTER PROCESSING") and blank lines between events carry nothing.
       if (!line.startsWith("data:")) {
@@ -368,6 +366,9 @@ async function* streamEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<S
       } catch {
         // A garbled event: the rest of the reply still counts.
       }
+    }
+    if (done) {
+      return;
     }
   }
 }
@@ -424,17 +425,27 @@ async function readReply(
       }
       content += delta.content ?? "";
       for (const part of delta.tool_calls ?? []) {
-        const call = (calls[part.index ?? 0] ??= {
-          id: "",
+        // Without an index, a new id starts the next call.
+        const last = calls.length - 1;
+        const index =
+          part.index ??
+          (part.id != undefined && part.id !== calls[last]?.id ? last + 1 : Math.max(last, 0));
+        // An id from the start (some servers give none), so steps have keys while streaming
+        const call = (calls[index] ??= {
+          id: part.id ?? `call_${started}_${index}`,
           type: "function",
           function: { name: "", arguments: "" },
         });
-        call.id ||= part.id ?? "";
         call.function.name += part.function?.name ?? "";
         call.function.arguments += part.function?.arguments ?? "";
       }
       finish = choice.finish_reason ?? finish;
       frame ??= requestAnimationFrame(showPartial);
+    }
+  } catch (err) {
+    // Stopped: what arrived is shown, and what it used is counted.
+    if (!(err instanceof Error && err.name === "AbortError")) {
+      throw err;
     }
   } finally {
     // A frame left pending would show the partial reply over the whole one.
@@ -445,10 +456,6 @@ async function readReply(
   if (reasoning !== "") {
     reasoningMs ??= Date.now() - started;
   }
-  // Some servers give no ids; a result must still find its call.
-  calls.forEach((call, i) => {
-    call.id ||= `call_${started}_${i}`;
-  });
   return {
     choices: [{ message: message(), ...(finish != undefined && { finish_reason: finish }) }],
     usage,
@@ -520,7 +527,7 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
     const body = await readReply(response, (partial) => {
       args.onHistory([...done, partial]);
     });
-    // Paid for even when stopped now.
+    // Paid for even when stopped now; a stream stopped early may not have said what it used yet.
     if (body.usage) {
       const { prompt_tokens, completion_tokens, cost, prompt_tokens_details } = body.usage;
       args.onUsage?.({
@@ -530,6 +537,11 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
       });
     }
     if (signal.aborted) {
+      // What was said before the stop stays; calls cut off midway would never run.
+      const { tool_calls: _cut, ...said } = body.choices?.[0]?.message ?? { content: null };
+      if ((said.content ?? "") !== "" || ("reasoning" in said && said.reasoning != undefined)) {
+        args.onHistory([...history, { ...said, role: "assistant", at: Date.now() }]);
+      }
       return stopped;
     }
     const choice = body.choices?.[0];
