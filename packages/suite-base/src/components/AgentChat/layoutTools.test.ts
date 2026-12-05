@@ -63,6 +63,7 @@ function setup(layout: LayoutData = data) {
     getPipeline: () =>
       ({ sortedTopics: [{ name: "/a", schemaName: "S" }] }) as unknown as MessagePipelineContext,
     subscribePipeline: () => () => undefined,
+    layoutManager: { getLayout: async () => undefined },
     getScriptDiagnostics: () => undefined,
     vision: false,
     getSettingsTree: (id) => (id === "Plot!a" ? settingsTree : undefined),
@@ -363,7 +364,10 @@ function fakePanel() {
       },
       layers: {
         label: "Custom layers",
-        actions: [{ type: "action", id: "add-grid", label: "Add grid" }],
+        actions: [
+          { type: "action", id: "add-grid", label: "Add grid" },
+          { type: "action", id: "forget-saved", label: "Forget saved sources" },
+        ],
         children: Object.fromEntries(
           Object.entries(config().layers)
             .filter(([, layer]) => layer.layerId === "grid")
@@ -400,6 +404,7 @@ function fakePanel() {
     },
     getPipeline: () => ({ sortedTopics: [] }) as unknown as MessagePipelineContext,
     subscribePipeline: () => () => undefined,
+    layoutManager: { getLayout: async () => undefined },
     getScriptDiagnostics: () => undefined,
     vision: false,
     getSettingsTree: () => tree,
@@ -407,7 +412,7 @@ function fakePanel() {
   });
   const run = async (name: string, input: Record<string, unknown>) =>
     await tools.find((tool) => tool.name === name)!.run(input, new AbortController().signal);
-  return { run, config, actions };
+  return { run, config, actions, tools };
 }
 
 describe("changing panels through their settings", () => {
@@ -433,6 +438,16 @@ describe("changing panels through their settings", () => {
     });
     // Both changes land: each goes through the tree drawn after the one before.
     expect(config().layers.g1).toMatchObject({ size: 4, position: [1, 2, 0] });
+  });
+
+  it("asks before pressing buttons whose effect Undo can't take back", () => {
+    const { tools } = fakePanel();
+    const confirm = tools.find((tool) => tool.name === "run_setting_action")!.confirm!;
+    const press = (action: string) => confirm({ panel_id: "3D!c", path: ["layers"], action });
+    expect(press("add-grid").ask).toBeUndefined();
+    expect(press("forget-saved").ask).toBe(true);
+    // Named by its label, it is the same button.
+    expect(press("Forget saved sources").ask).toBe(true);
   });
 
   it("refuses values a row doesn't take, and changes nothing then", async () => {
@@ -523,6 +538,7 @@ describe("record_clip", () => {
           emit = undefined;
         };
       },
+      layoutManager: { getLayout: async () => undefined },
       getScriptDiagnostics: () => undefined,
       vision: false,
       getSettingsTree: () => undefined,
