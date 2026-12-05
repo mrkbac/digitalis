@@ -97,7 +97,10 @@ import watchThumbnail from "./Watch/thumbnail.svg?url";
 const visibleTopics = (topics: readonly string[]) =>
   Object.fromEntries(topics.map((topic) => [topic, { visible: true }]));
 
-export const getBuiltin: (t: TFunction<"panels">) => PanelInfo[] = (t) => [
+/** Built-in panels must ship a picker icon, a catalog thumbnail (ci/panel-thumbnails.ts) and docs. */
+type BuiltinPanelInfo = PanelInfo & Required<Pick<PanelInfo, "icon" | "thumbnail" | "docs">>;
+
+export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) => [
   {
     title: t("3D"),
     type: "3D",
