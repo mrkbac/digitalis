@@ -4,6 +4,14 @@ import { enqueueSnackbar } from "notistack";
 import { useEffect } from "react";
 import { create } from "zustand";
 
+export type ToolProgress = {
+  tool: string;
+  /** 0 to 1 */
+  fraction: number;
+  /** What it is at, e.g. "fast.mcap · 3 of 12 files" */
+  text: string;
+};
+
 /** Answers quicker than this were waited for: no notice needed. */
 const NOTICE_AFTER_MS = 10_000;
 
@@ -22,6 +30,8 @@ export const useAgentStatus = create<{
   focusRequest: number;
   /** The agent is opening a data source: the chat goes on with it instead of starting over. */
   opening?: boolean;
+  /** How far the running tool is, for tools that read for long (searching many recordings). */
+  toolProgress?: ToolProgress;
 }>()(() => ({ status: "idle", unread: false, tabShown: false, focusRequest: 0 }));
 
 /** Tell the store whether the Agent tab is open; seeing it, with the browser tab visible, reads it. */

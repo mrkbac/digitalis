@@ -55,6 +55,9 @@ export function useAgentTools({ vision }: { vision: boolean }): AgentTool[] {
         setOpening: ({ opening }) => {
           useAgentStatus.setState({ opening });
         },
+        setProgress: (toolProgress) => {
+          useAgentStatus.setState({ toolProgress });
+        },
       }),
       ...createAgentTools(getPipeline),
       createHealthTool(getPipeline),

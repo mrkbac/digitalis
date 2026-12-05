@@ -20,6 +20,7 @@ import {
   Collapse,
   Dialog,
   IconButton,
+  LinearProgress,
   Link,
   TextField,
   Tooltip,
@@ -60,6 +61,7 @@ import { getAllPanelIds, showPanel } from "@digitalis/suite-base/util/tabLayout"
 import { fontMonospace } from "@digitalis/theme";
 
 import { Clip } from "./Clip";
+import { useAgentStatus } from "./agentStatus";
 import { ChatMessage, isQuestion, ToolCall, Usage } from "./openrouter";
 
 const fadeIn = keyframes({ from: { opacity: 0 }, to: { opacity: 1 } });
@@ -228,6 +230,15 @@ const useStyles = makeStyles()((theme) => ({
       backgroundColor: theme.palette.background.paper,
       color: theme.palette.text.primary,
     },
+  },
+  progress: {
+    display: "flex",
+    flexDirection: "column",
+    gap: theme.spacing(0.25),
+    paddingLeft: theme.spacing(2.25),
+    color: theme.palette.text.secondary,
+    fontSize: theme.typography.caption.fontSize,
+    "& > span": { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
   },
   step: {
     display: "flex",
@@ -565,6 +576,16 @@ function describeCall(call: ToolCall, t: TFunction<"agentChat">): string {
       return t("stepRecordClip");
     case "check_recording":
       return t("stepHealth");
+    case "find_recordings":
+      return t("stepFindRecordings", {
+        query: typeof args.query === "string" && args.query !== "" ? args.query : "all",
+      });
+    case "search_recordings":
+      return t(args.mode === "full" ? "stepSearchFull" : "stepSearchSample", {
+        paths: Array.isArray(args.paths) ? args.paths.join(", ") : "?",
+      });
+    case "open_source":
+      return t("stepOpenSource", { name: typeof args.url === "string" ? args.url : text("id") });
     case "get_topic_timing":
       return t("stepTiming", { topics: Array.isArray(args.topics) ? args.topics.join(", ") : "?" });
     case "get_message_at":
@@ -596,12 +617,24 @@ function describeCall(call: ToolCall, t: TFunction<"agentChat">): string {
   }
 }
 
-/** One tool call as a quiet line: what it did and whether it worked, the arguments on hover. */
-function ToolStep({ call, result }: { call: ToolCall; result: string | undefined }): ReactElement {
+/** One tool call as a quiet line: what it did and whether it worked, the arguments on hover, and how far it is while it runs, for tools that say. */
+export function ToolStep({
+  call,
+  result,
+}: {
+  call: ToolCall;
+  result: string | undefined;
+}): ReactElement {
   const { t } = useTranslation("agentChat");
   const { classes } = useStyles();
   const failed = result?.startsWith("Error: ") === true;
-  return (
+  // Tools in a round run one at a time, so a running step of the reporting tool is the one.
+  const progress = useAgentStatus((state) =>
+    result == undefined && state.toolProgress?.tool === call.function.name
+      ? state.toolProgress
+      : undefined,
+  );
+  const step = (
     <Tooltip
       placement="left"
       title={
@@ -622,6 +655,24 @@ function ToolStep({ call, result }: { call: ToolCall; result: string | undefined
         <span>{describeCall(call, t)}</span>
       </div>
     </Tooltip>
+  );
+  if (!progress) {
+    return step;
+  }
+  return (
+    <>
+      {step}
+      <div className={classes.progress}>
+        <LinearProgress
+          variant="determinate"
+          value={progress.fraction * 100}
+          aria-label={progress.text}
+        />
+        <span>
+          {Math.floor(progress.fraction * 100)}% · {progress.text}
+        </span>
+      </div>
+    </>
   );
 }
 

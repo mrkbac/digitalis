@@ -33,6 +33,7 @@ import { RemoteFileReadable } from "@digitalis/suite-base/players/IterablePlayer
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import { detectConnection, splitRecentTitle } from "@digitalis/suite-base/util/recentSources";
 
+import type { ToolProgress } from "./agentStatus";
 import { AnalysisItem, runInSandbox, transpileAnalysis } from "./sandbox";
 import {
   AgentTool,
@@ -56,6 +57,8 @@ const MAX_SAMPLE_FILES = 200;
 const MAX_FULL_FILES = 20;
 const MAX_RESULT_CHARS_PER_FILE = 600;
 const OPEN_TIMEOUT_MS = 60_000;
+/** Progress updates at most this often: a fast file reads thousands of messages a second. */
+const PROGRESS_INTERVAL_MS = 100;
 /** Results of earlier searches, so a follow-up question reads nothing again. */
 const MAX_CACHED_RESULTS = 1000;
 
@@ -76,6 +79,8 @@ export type StartToolsDeps = {
   getTimeZone: () => string | undefined;
   /** Set while open_source waits for its source, so the chat goes on across the change. */
   setOpening: (state: { opening: boolean }) => void;
+  /** How far search_recordings is; undefined once it ends. */
+  setProgress: (progress: ToolProgress | undefined) => void;
 };
 
 /** Short ids that stay the same for the session, so the model can name a recording again. */
@@ -253,7 +258,10 @@ async function analyzeReader({
   sample,
   startSec,
   signal,
+  onFraction,
 }: {
+  /** How much of this file is read, 0 to 1 */
+  onFraction: (fraction: number) => void;
   reader: McapIndexedReader;
   paths: readonly { text: string; parsed: MessagePath }[];
   code: string;
@@ -291,13 +299,20 @@ async function analyzeReader({
         endingAt: chunk.messageEndTime,
       }))
     : [{}];
+  // A full read goes by time through the topics' chunks; a sample by stretch.
+  const fromNs = _.min(relevant.map((chunk) => chunk.messageStartTime)) ?? 0n;
+  const spanNs = Number((_.max(relevant.map((chunk) => chunk.messageEndTime)) ?? 0n) - fromNs);
   let read = 0;
   async function* items(): AsyncGenerator<AnalysisItem[]> {
     let batch: AnalysisItem[] = [];
     let batchBytes = 0;
-    for (const range of ranges) {
+    for (const [rangeIndex, range] of ranges.entries()) {
+      onFraction(rangeIndex / ranges.length);
       for await (const record of reader.readMessages({ topics, ...range })) {
         signal.throwIfAborted();
+        if (!sample && spanNs > 0) {
+          onFraction(Number(record.logTime - fromNs) / spanNs);
+        }
         const channel = deserializers.get(record.channelId);
         if (!channel) {
           continue;
@@ -483,60 +498,85 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
       const lines: string[] = [];
       let read = 0;
       let failed = 0;
-      for (const entry of targets) {
-        signal.throwIfAborted();
-        const key = [entry.id, String(sample), ...paths.map((p) => p.text), source].join("\u0000");
-        const cached = cache.get(key);
-        if (cached != undefined) {
-          lines.push(`${entry.id} ${entry.recording.name}: ${cached}`);
-          continue;
+      let lastReport = 0;
+      const report = (index: number, name: string, fraction: number) => {
+        const now = Date.now();
+        if (now - lastReport < PROGRESS_INTERVAL_MS) {
+          return;
         }
-        let close: (() => void) | undefined;
-        try {
-          const opened = await openReadable(entry);
-          if (typeof opened === "string") {
-            throw new Error(opened);
+        lastReport = now;
+        deps.setProgress({
+          tool: "search_recordings",
+          fraction: (index + Math.min(1, Math.max(0, fraction))) / targets.length,
+          text: `${name} · ${index + 1} of ${targets.length} files`,
+        });
+      };
+      try {
+        for (const [index, entry] of targets.entries()) {
+          signal.throwIfAborted();
+          // Each file shows at once, however soon after the last update.
+          lastReport = 0;
+          report(index, entry.recording.name, 0);
+          const key = [entry.id, String(sample), ...paths.map((p) => p.text), source].join(
+            "\u0000",
+          );
+          const cached = cache.get(key);
+          if (cached != undefined) {
+            lines.push(`${entry.id} ${entry.recording.name}: ${cached}`);
+            continue;
           }
-          close = opened.close;
-          const reader = await openCachedMcapReader({
-            readable: opened.readable,
-            decompressHandlers,
-            chunkCache: new ChunkCache(),
-          }).catch(() => {
-            throw new Error("it has no summary (index), so only opening it can read it");
-          });
-          const outcome = await analyzeReader({
-            reader,
-            paths,
-            code,
-            sample,
-            startSec: entry.recording.start ? toSec(entry.recording.start) : undefined,
-            signal,
-          });
-          read += outcome.read;
-          const result =
-            outcome.result.length > MAX_RESULT_CHARS_PER_FILE
-              ? `${outcome.result.slice(0, MAX_RESULT_CHARS_PER_FILE)}…(cut: return less from finish())`
-              : outcome.result;
-          if (cache.size >= MAX_CACHED_RESULTS) {
-            cache.delete(cache.keys().next().value!);
+          let close: (() => void) | undefined;
+          try {
+            const opened = await openReadable(entry);
+            if (typeof opened === "string") {
+              throw new Error(opened);
+            }
+            close = opened.close;
+            const reader = await openCachedMcapReader({
+              readable: opened.readable,
+              decompressHandlers,
+              chunkCache: new ChunkCache(),
+            }).catch(() => {
+              throw new Error("it has no summary (index), so only opening it can read it");
+            });
+            const outcome = await analyzeReader({
+              reader,
+              paths,
+              code,
+              sample,
+              startSec: entry.recording.start ? toSec(entry.recording.start) : undefined,
+              signal,
+              onFraction: (fraction) => {
+                report(index, entry.recording.name, fraction);
+              },
+            });
+            read += outcome.read;
+            const result =
+              outcome.result.length > MAX_RESULT_CHARS_PER_FILE
+                ? `${outcome.result.slice(0, MAX_RESULT_CHARS_PER_FILE)}…(cut: return less from finish())`
+                : outcome.result;
+            if (cache.size >= MAX_CACHED_RESULTS) {
+              cache.delete(cache.keys().next().value!);
+            }
+            cache.set(key, result);
+            lines.push(`${entry.id} ${entry.recording.name}: ${result}`);
+          } catch (error) {
+            if (signal.aborted) {
+              throw error;
+            }
+            failed++;
+            const message = error instanceof Error ? error.message : String(error);
+            // A code error fails every file alike: say it once and stop.
+            if (message.startsWith("The analysis code failed")) {
+              throw new Error(`${entry.recording.name}: ${message}`);
+            }
+            lines.push(`${entry.id} ${entry.recording.name}: skipped, ${message}`);
+          } finally {
+            close?.();
           }
-          cache.set(key, result);
-          lines.push(`${entry.id} ${entry.recording.name}: ${result}`);
-        } catch (error) {
-          if (signal.aborted) {
-            throw error;
-          }
-          failed++;
-          const message = error instanceof Error ? error.message : String(error);
-          // A code error fails every file alike: say it once and stop.
-          if (message.startsWith("The analysis code failed")) {
-            throw new Error(`${entry.recording.name}: ${message}`);
-          }
-          lines.push(`${entry.id} ${entry.recording.name}: skipped, ${message}`);
-        } finally {
-          close?.();
         }
+      } finally {
+        deps.setProgress(undefined);
       }
       return capText(
         [

@@ -88,6 +88,7 @@ function setup({ recents = [] }: { recents?: RecentSource[] } = {}) {
     selectSource: vi.fn(),
     getTimeZone: () => "UTC",
     setOpening: vi.fn(),
+    setProgress: vi.fn(),
   };
   const tools = new Map(createStartTools(deps).map((tool) => [tool.name, tool]));
   const run = async (name: string, input: Record<string, unknown>) =>
@@ -151,7 +152,7 @@ describe("start tools", () => {
   });
 
   it("samples a few chunks per file, or reads them all in full", async () => {
-    const { run } = setup();
+    const { deps, run } = setup();
     const sampled = (await run("search_recordings", {
       query: "topic:/odom",
       paths: ["/odom.speed"],
@@ -159,6 +160,12 @@ describe("start tools", () => {
     })) as string;
     // 24 of 100 one-message chunks per file.
     expect(sampled).toContain('slow.mcap: {"count":24,"max":1}');
+    expect(deps.setProgress).toHaveBeenCalledWith({
+      tool: "search_recordings",
+      fraction: 0.5,
+      text: "fast.mcap · 2 of 2 files",
+    });
+    expect(deps.setProgress).toHaveBeenLastCalledWith(undefined);
     const full = (await run("search_recordings", {
       query: "fast",
       paths: ["/odom.speed"],
