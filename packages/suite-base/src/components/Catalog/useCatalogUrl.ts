@@ -102,9 +102,9 @@ export function useCatalogUrl(url: string): CatalogBackend {
         setRevision((previous) => previous + 1);
       },
       open: async ({ source, layoutUrl, name }: CatalogRecording, options) => {
-        if (source.type !== "local-file" && options?.canSelect?.() !== false) {
+        if (source.type !== "local-file") {
           // The name titles the window and recents instead of the URL
-          launch({ ds: source.type, dsParams: { url: source.url, name }, layoutUrl });
+          launch({ ds: source.type, dsParams: { url: source.url, name }, layoutUrl }, options);
         }
       },
       loadPreview: async (recording, topic) => recording.previews?.[topic] ?? [],

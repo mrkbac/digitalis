@@ -316,8 +316,14 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
 
   // Launches from inside the app, e.g. a catalog entry with its layout, apply like a link.
   const appLaunchURL = useAppLaunch((state) => state.url);
+  // Each in-app launch's `canSelect`, by its URL: other launches (files, links) have none.
+  const launchGuards = useRef(new WeakMap<URL, () => boolean>());
   useEffect(() => {
     if (appLaunchURL) {
+      const { canSelect } = useAppLaunch.getState();
+      if (canSelect) {
+        launchGuards.current.set(appLaunchURL, canSelect);
+      }
       setLaunchedURL(appLaunchURL);
     }
   }, [appLaunchURL]);
@@ -493,6 +499,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
         dsParams: Record<string, string> | undefined;
         urls?: readonly string[];
         layoutUrl?: string;
+        canSelect?: () => boolean;
       }
     | undefined
   >(
@@ -524,6 +531,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
             dsParams: state.dsParams,
             urls: state.dsParamsArray?.urls,
             layoutUrl: state.layoutUrl,
+            canSelect: launchGuards.current.get(launchedURL),
           }
         : undefined,
     );
@@ -677,10 +685,15 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
     let shouldUpdate = false;
 
     // Apply any available data source args
-    const { ds, dsParams, urls } = unappliedSourceArgs;
+    const { ds, dsParams, urls, canSelect } = unappliedSourceArgs;
+    // False once the launch is moot (e.g. the user opened another source): nothing applies.
+    let selected = true;
     if (ds) {
       log.debug("Initialising source from url", unappliedSourceArgs);
-      const open = ({ installed }: { installed: boolean }) => {
+      const open = ({ installed }: { installed: boolean }): boolean => {
+        if (canSelect?.() === false) {
+          return false;
+        }
         selectSource(ds, {
           type: "connection",
           params: dsParams,
@@ -689,18 +702,19 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
           ...(installed && { keepLayout: true }),
         });
         selectEvent(dsParams?.eventId);
+        return true;
       };
       const layoutInstall = sharedLayoutInstall.current;
       sharedLayoutInstall.current = undefined;
       if (layoutInstall) {
         void layoutInstall.then(open);
       } else {
-        open({ installed: false });
+        selected = open({ installed: false });
       }
       shouldUpdate = true;
     }
     // Apply any available layout URL
-    if (unappliedSourceArgs.layoutUrl) {
+    if (unappliedSourceArgs.layoutUrl && selected) {
       fetchLayoutFromUrl(unappliedSourceArgs.layoutUrl).catch((error: unknown) => {
         log.error("Failed to fetch layout from URL", error);
       });

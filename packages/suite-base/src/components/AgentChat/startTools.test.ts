@@ -279,36 +279,28 @@ describe("start tools", () => {
     expect(text).toContain("bag.bag: skipped, only MCAP files");
   });
 
-  it("opens a catalog's URL recording itself, so its check and the switch are one step", async () => {
+  it("opens a catalog's recording through the catalog, with its layout and the selection check", async () => {
+    const example = recording("example.mcap", {
+      source: { type: "remote-file", url: "https://example.com/example.mcap" },
+      layoutUrl: "https://example.com/layout.json",
+    });
     const catalog = {
       key: "remote",
       name: "remote",
       indexing: false,
-      recordings: [
-        recording("example.mcap", {
-          source: { type: "remote-file", url: "https://example.com/example.mcap" },
-        }),
-      ],
+      recordings: [example],
       open: vi.fn(async () => {}),
-    } as const;
+    };
     useAgentCatalogs.setState({ catalogs: { remote: catalog } });
-    const { deps, run, emit } = setup();
+    const { run } = setup();
     const id = /(r\d+): example\.mcap/.exec((await run("find_recordings", {})) as string)![1]!;
-    const opening = run("open_source", { id });
+    void run("open_source", { id });
     await vi.waitFor(() => {
-      expect(deps.selectSource).toHaveBeenCalledWith("remote-file", {
-        type: "connection",
-        params: { url: "https://example.com/example.mcap", name: "example.mcap" },
-      });
+      expect(catalog.open).toHaveBeenCalledWith(
+        expect.objectContaining({ layoutUrl: "https://example.com/layout.json" }),
+        { canSelect: expect.any(Function) },
+      );
     });
-    expect(catalog.open).not.toHaveBeenCalled();
-    emit({
-      playerId: "p1",
-      presence: PlayerPresence.PRESENT,
-      name: "example.mcap",
-      activeData: { startTime: { sec: 0, nsec: 0 }, endTime: { sec: 1, nsec: 0 } },
-    } as Partial<MessagePipelineContext["playerState"]>);
-    expect(await opening).toContain("Opened example.mcap");
   });
 
   it("opens a URL and waits until the source is open", async () => {
