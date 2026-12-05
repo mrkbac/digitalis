@@ -31,6 +31,7 @@ import { pushAll } from "@lichtblick/den/collection";
 import Logger from "@lichtblick/log";
 import { AppSetting } from "@lichtblick/suite-base/AppSetting";
 import { useStyles } from "@lichtblick/suite-base/Workspace.style";
+import { ClipPanels } from "@lichtblick/suite-base/components/AgentChat/ClipPanels";
 import {
   useAgentStatus,
   useAgentTabShown,
@@ -812,6 +813,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
         )}
       </div>
       <WorkspaceDialogs />
+      <ClipPanels />
       {"modelContext" in document && (
         <Suspense fallback={undefined}>
           <LazyWebMcp />

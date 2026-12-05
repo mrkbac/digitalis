@@ -24,8 +24,9 @@ import panelsReducer, {
 } from "@lichtblick/suite-base/providers/CurrentLayoutProvider/reducers";
 
 /**
- * An alternative implementation of CurrentLayoutProvider, for use in tests, which performs actions
- * synchronously and doesn't require a LayoutManager.
+ * An alternative implementation of CurrentLayoutProvider, which performs actions synchronously,
+ * keeps the layout in memory only and doesn't require a LayoutManager: for tests, and for panels
+ * that must not enter the user's layout (the agent's clip panels).
  */
 /** One object, so useSyncExternalStore sees an unchanged snapshot. */
 const EMPTY_LAYOUT_HISTORY: HistorySnapshot = { entries: [], index: -1 };

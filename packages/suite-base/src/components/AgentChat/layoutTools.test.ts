@@ -1,3 +1,4 @@
+/** @vitest-environment jsdom */
 // SPDX-License-Identifier: MPL-2.0
 
 import { SettingsTree } from "@lichtblick/suite";
@@ -7,7 +8,11 @@ import { LayoutData } from "@lichtblick/suite-base/context/CurrentLayoutContext/
 import { PanelCatalog } from "@lichtblick/suite-base/context/PanelCatalogContext";
 import { PANEL_TITLE_CONFIG_KEY } from "@lichtblick/suite-base/util/layout";
 
+import { useClipPanels } from "./ClipPanels";
+import { recordClip } from "./capturePanel";
 import { createLayoutTools } from "./layoutTools";
+
+vi.mock("./capturePanel", () => ({ capturePanel: vi.fn(), recordClip: vi.fn() }));
 
 const data: LayoutData = {
   configById: { "Plot!a": { title: "Speed" }, "3D!b": {} },
@@ -57,6 +62,7 @@ function setup(layout: LayoutData = data) {
     panelCatalog,
     getPipeline: () =>
       ({ sortedTopics: [{ name: "/a", schemaName: "S" }] }) as unknown as MessagePipelineContext,
+    subscribePipeline: () => () => undefined,
     getScriptDiagnostics: () => undefined,
     vision: false,
     getSettingsTree: (id) => (id === "Plot!a" ? settingsTree : undefined),
@@ -341,6 +347,7 @@ function fakePanel() {
       }),
     },
     getPipeline: () => ({ sortedTopics: [] }) as unknown as MessagePipelineContext,
+    subscribePipeline: () => () => undefined,
     getScriptDiagnostics: () => undefined,
     vision: false,
     getSettingsTree: () => tree,
@@ -424,5 +431,117 @@ describe("changing panels through their settings", () => {
     const docs = (await run("get_panel_docs", { panel_type: "3D" })) as string;
     expect(docs).toContain("In this layout: 3D!c.");
     expect(docs).toContain("distance: number, layers: object");
+  });
+});
+
+describe("record_clip", () => {
+  it("records panels made just for the clip outside the layout and reports what each got", async () => {
+    const layout: LayoutData = {
+      ...data,
+      configById: { "Plot!a": { paths: [{ value: "/odom.speed" }] } },
+      layout: { panels: ["Plot!a"] },
+    };
+    const actions = {
+      getCurrentLayoutState: () => ({ selectedLayout: { id: "l", data: layout } }),
+      savePanelConfigs: vi.fn(),
+      addPanel: vi.fn(),
+    } as unknown as CurrentLayoutActions;
+    const setSubscriptions = vi.fn();
+    let emit: ((state: MessagePipelineContext) => void) | undefined;
+    const tools = createLayoutTools({
+      actions,
+      panelCatalog: {
+        getPanels: () => [],
+        getPanelByType: (type) => ({ type, title: type, module: vi.fn() }),
+      },
+      getPipeline: () =>
+        ({
+          sortedTopics: [
+            { name: "/odom", schemaName: "Odom" },
+            { name: "/camera", schemaName: "Image" },
+          ],
+          playerState: { activeData: { isPlaying: false } },
+          startPlayback: vi.fn(),
+          pausePlayback: vi.fn(),
+          setSubscriptions,
+        }) as unknown as MessagePipelineContext,
+      subscribePipeline: (fn) => {
+        emit = fn;
+        return () => {
+          emit = undefined;
+        };
+      },
+      getScriptDiagnostics: () => undefined,
+      vision: false,
+      getSettingsTree: () => undefined,
+      showSetting: vi.fn(),
+    });
+    // What ClipPanels draws: the clip's own panels in the page.
+    const unsubscribe = useClipPanels.subscribe(({ layout: clipLayout }) => {
+      for (const id of Object.keys(clipLayout?.configById ?? {})) {
+        const element = document.createElement("div");
+        element.dataset.panelId = id;
+        document.body.append(element);
+      }
+    });
+    let clipConfigs: Record<string, unknown> | undefined;
+    vi.mocked(recordClip).mockImplementation(async (_stage, { onStart }) => {
+      clipConfigs = useClipPanels.getState().layout?.configById;
+      onStart();
+      emit!({
+        playerState: {
+          activeData: {
+            messages: [
+              { topic: "/odom", message: { speed: 4.2 } },
+              { topic: "/odom", message: { speed: 4.5 } },
+            ],
+          },
+        },
+      } as unknown as MessagePipelineContext);
+      return new Blob();
+    });
+
+    const result = (await tools
+      .find((tool) => tool.name === "record_clip")!
+      .run(
+        {
+          panels: [
+            { paths: ["/camera"], panel_type: "Image", title: "Front" },
+            { panel_id: "Plot!a" },
+          ],
+          format: "9:16",
+        },
+        new AbortController().signal,
+      )) as { text: string };
+    unsubscribe();
+
+    // The clip's panel had a layout of its own, and the user's layout was never touched.
+    const [madeId] = Object.keys(clipConfigs ?? {});
+    expect(madeId).toMatch(/^Image!/);
+    expect(clipConfigs?.[madeId!]).toEqual({ [PANEL_TITLE_CONFIG_KEY]: "Front" });
+    expect(actions.addPanel).not.toHaveBeenCalled();
+    expect(actions.savePanelConfigs).not.toHaveBeenCalled();
+    expect(useClipPanels.getState().layout).toBeUndefined();
+    expect(vi.mocked(recordClip).mock.calls[0]![0]).toEqual({
+      format: "9:16",
+      arrangement: "vertical",
+      panelIds: [madeId, "Plot!a"],
+    });
+    // The panels' topics flowed while recording, and stopped after.
+    expect(setSubscriptions.mock.calls.map(([, subs]) => subs)).toEqual([
+      [
+        { topic: "/camera", preloadType: "partial" },
+        { topic: "/odom", preloadType: "partial" },
+      ],
+      [],
+    ]);
+    expect(result.text).toContain("The panels made for it are gone again.");
+    expect(result.text).toContain(
+      [
+        "What each panel got during the clip:",
+        "- Front (made for the clip): /camera: no messages during the clip, so it showed no new data",
+        "- Plot (Plot!a): /odom.speed: 2 messages, last 4.5",
+      ].join("\n"),
+    );
   });
 });
