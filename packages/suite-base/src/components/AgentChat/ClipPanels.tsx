@@ -25,10 +25,12 @@ export const useClipPanels = create<{ layout: Partial<LayoutData> | undefined }>
  */
 export function ClipPanels(): ReactNode {
   const layout = useClipPanels((state) => state.layout);
+  return layout ? <ClipPanelsLayout layout={layout} /> : undefined;
+}
+
+/** Split out so the workspace needs the panel catalog only while a clip has its own panels. */
+function ClipPanelsLayout({ layout }: { layout: Partial<LayoutData> }): ReactNode {
   const panelCatalog = usePanelCatalog();
-  if (!layout) {
-    return undefined;
-  }
   const ids = Object.keys(layout.configById ?? {});
   return createPortal(
     // A clip's panels start from their configs: a new clip gets a new layout.
