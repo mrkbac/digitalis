@@ -7,7 +7,7 @@ import CloseIcon from "@mui/icons-material/Close";
 import MicIcon from "@mui/icons-material/Mic";
 import MicNoneOutlinedIcon from "@mui/icons-material/MicNoneOutlined";
 import StopIcon from "@mui/icons-material/Stop";
-import { IconButton, InputBase, Tooltip } from "@mui/material";
+import { ButtonBase, IconButton, InputBase, Tooltip, Typography } from "@mui/material";
 import { useForkRef } from "@mui/material/utils";
 import { useSnackbar } from "notistack";
 import {
@@ -83,6 +83,16 @@ const useStyles = makeStyles()((theme) => ({
   },
   removeIcon: { fontSize: 12 },
   listening: { color: theme.palette.error.main },
+  queued: {
+    display: "flex",
+    alignItems: "center",
+    gap: theme.spacing(0.5),
+    padding: theme.spacing(0.25, 0.5, 0.25, 1),
+    marginBottom: theme.spacing(0.5),
+    borderRadius: theme.shape.borderRadius,
+    backgroundColor: theme.palette.action.hover,
+  },
+  queuedText: { flex: 1, minWidth: 0, justifyContent: "flex-start", textAlign: "start" },
 }));
 
 /** ↑ in an empty box brings back the last question; anything else keeps the box as it is. */
@@ -192,6 +202,10 @@ export function Composer({
   onDraftChange,
   onSend,
   onStop,
+  queued,
+  onQueue,
+  onRemoveQueued,
+  onSendNow,
   canSend,
   prompts,
   onSavePrompt,
@@ -208,6 +222,12 @@ export function Composer({
   onSend: (text: string) => void;
   /** Set while the agent answers: then the send button stops it */
   onStop: (() => void) | undefined;
+  /** Questions asked while the agent answers, sent after it */
+  queued: readonly string[];
+  onQueue: (text: string) => void;
+  onRemoveQueued: (index: number) => void;
+  /** Send at once, stopping a running answer */
+  onSendNow: (text: string) => void;
   /** A model or server is ready to answer */
   canSend: boolean;
   /** The saved questions, so a saved one offers no save button */
@@ -262,9 +282,25 @@ export function Composer({
     setCaret(target.selectionStart ?? target.value.length);
   };
 
-  const send = () => {
+  const running = onStop != undefined;
+  /** While the agent answers, a question waits for it, or with `now` interrupts it */
+  const send = ({ now = false } = {}) => {
     dictation?.cancel();
-    onSend(draft);
+    if (!running) {
+      onSend(draft);
+    } else if (text !== "") {
+      if (now) {
+        onSendNow(draft);
+        onDraftChange("");
+      } else {
+        onQueue(draft);
+      }
+    }
+  };
+  /** Back into the box, to edit it */
+  const pullBack = (index: number) => {
+    onDraftChange(queued[index] ?? "");
+    onRemoveQueued(index);
   };
 
   const attach = (files: Iterable<File>) => {
@@ -302,6 +338,46 @@ export function Composer({
           }}
         />
       )}
+      {queued.map((message, index) => (
+        <div key={index} className={classes.queued}>
+          <Tooltip title={t("editQueued")}>
+            <ButtonBase
+              className={classes.queuedText}
+              onClick={() => {
+                pullBack(index);
+              }}
+            >
+              <Typography variant="body2" noWrap>
+                {message}
+              </Typography>
+            </ButtonBase>
+          </Tooltip>
+          <Tooltip title={t("sendNow")}>
+            <IconButton
+              size="small"
+              aria-label={t("sendNow")}
+              disabled={!canSend}
+              onClick={() => {
+                onRemoveQueued(index);
+                onSendNow(message);
+              }}
+            >
+              <ArrowUpwardIcon fontSize="inherit" />
+            </IconButton>
+          </Tooltip>
+          <Tooltip title={t("removeQueued")}>
+            <IconButton
+              size="small"
+              aria-label={t("removeQueued")}
+              onClick={() => {
+                onRemoveQueued(index);
+              }}
+            >
+              <CloseIcon fontSize="inherit" />
+            </IconButton>
+          </Tooltip>
+        </div>
+      ))}
       <div
         className={cx(classes.box, { [classes.dragging]: dragging })}
         onDragOver={(event) => {
@@ -415,7 +491,11 @@ export function Composer({
               }
               if (event.key === "Enter" && !event.shiftKey) {
                 event.preventDefault();
-                send();
+                // Cmd/Ctrl+Enter interrupts the answer for it; Enter asks it after.
+                send({ now: event.metaKey || event.ctrlKey });
+              } else if (event.key === "ArrowUp" && draft === "" && queued.length > 0) {
+                event.preventDefault();
+                pullBack(queued.length - 1);
               } else if (event.key === "ArrowUp") {
                 const recalled = recall(draft, lastQuestion);
                 if (recalled != undefined) {
@@ -445,38 +525,40 @@ export function Composer({
               </IconButton>
             </Tooltip>
           )}
-          {onStop ? (
+          {running ? (
             <Tooltip title={t("stop")}>
               <IconButton size="small" aria-label={t("stop")} onClick={onStop}>
                 <StopIcon fontSize="small" />
               </IconButton>
             </Tooltip>
           ) : (
-            <>
-              {text !== "" && !prompts.includes(text) && items.length === 0 && (
-                <Tooltip title={t("savePrompt")}>
-                  <IconButton
-                    size="small"
-                    aria-label={t("savePrompt")}
-                    onClick={() => {
-                      onSavePrompt(text);
-                    }}
-                  >
-                    <BookmarkAddOutlinedIcon fontSize="small" />
-                  </IconButton>
-                </Tooltip>
-              )}
-              <IconButton
-                size="small"
-                color="primary"
-                aria-label={t("send")}
-                disabled={text === "" || !canSend}
-                onClick={send}
-              >
-                <ArrowUpwardIcon fontSize="small" />
-              </IconButton>
-            </>
+            text !== "" &&
+            !prompts.includes(text) &&
+            items.length === 0 && (
+              <Tooltip title={t("savePrompt")}>
+                <IconButton
+                  size="small"
+                  aria-label={t("savePrompt")}
+                  onClick={() => {
+                    onSavePrompt(text);
+                  }}
+                >
+                  <BookmarkAddOutlinedIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+            )
           )}
+          <IconButton
+            size="small"
+            color="primary"
+            aria-label={running ? t("queue") : t("send")}
+            disabled={text === "" || !canSend}
+            onClick={() => {
+              send();
+            }}
+          >
+            <ArrowUpwardIcon fontSize="small" />
+          </IconButton>
         </div>
       </div>
     </div>

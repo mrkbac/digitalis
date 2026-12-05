@@ -62,6 +62,7 @@ import {
 import { debugInfo } from "./debugInfo";
 import { Endpoint, isLocalEndpoint, parseEndpoints } from "./endpoints";
 import { addUsage, AuthError, ChatMessage, runOpenRouter } from "./openrouter";
+import { emptyQueue, interrupt, takeNext } from "./queue";
 import {
   ENDPOINT_SETTING,
   ENDPOINTS_SETTING,
@@ -193,6 +194,8 @@ export default function AgentChat(): ReactElement {
   }, [serverId]);
   const [abort, setAbort] = useState<AbortController | undefined>();
   const running = abort != undefined;
+  /** Questions asked while the agent answers */
+  const [queue, setQueue] = useState(emptyQueue);
   useEffect(() => {
     useAgentStatus.setState({ status: pending ? "waiting" : running ? "working" : "idle" });
   }, [pending, running]);
@@ -243,6 +246,7 @@ export default function AgentChat(): ReactElement {
       setError(undefined);
       setCanContinue(false);
       setUndoTo(undefined);
+      setQueue(emptyQueue);
     },
     [changeThread],
   );
@@ -289,13 +293,17 @@ export default function AgentChat(): ReactElement {
       }
       const controller = new AbortController();
       setAbort(controller);
+      setQueue((queued) => ({ ...queued, ended: false }));
       setError(undefined);
       setCanContinue(false);
       undoToRef.current = undefined;
       changesRef.current = 0;
       setUndoTo(undefined);
-      setDraft("");
-      setImages([]);
+      // Not what the user is typing meanwhile, when a queued question goes out.
+      setDraft((typed) => (typed.trim() === text.trim() ? "" : typed));
+      if (attached.length > 0) {
+        setImages([]);
+      }
       setShowChats(false);
       if (chatId == undefined) {
         chatIdRef.current = randomUUID();
@@ -362,14 +370,17 @@ export default function AgentChat(): ReactElement {
           answerFinished({ startedAt, notify, title: t("answerReady"), body: text.trim() });
           setError(stopped?.message);
           setCanContinue(stopped?.reason === "rounds");
+          // Only an answer that ended normally sends what was queued meanwhile.
+          setQueue((queued) => ({ ...queued, ended: stopped == undefined }));
         }
       } catch (err) {
         if (err instanceof AuthError) {
           // Back to the login, with the question kept for after it.
           // What it used is counted again when the question is asked after logging in.
           changeThread(before);
-          setDraft(text);
-          setImages(attached);
+          // Added to what the user typed meanwhile, which must not be lost.
+          setDraft((typed) => (typed.trim() === "" ? text : `${text}\n${typed}`));
+          setImages((added) => [...attached, ...added]);
           setLogoutReason(err.message);
           void setApiKey(undefined);
         } else if (!controller.signal.aborted) {
@@ -400,6 +411,21 @@ export default function AgentChat(): ReactElement {
       zdrOnly,
     ],
   );
+
+  const canSend = endpoint != undefined || model != undefined;
+  // Once the agent is idle: a message sent now, or the queue, one question per turn.
+  useEffect(() => {
+    const next = running || !canSend ? undefined : takeNext(queue);
+    if (next != undefined) {
+      setQueue(next.rest);
+      void send(next.text);
+    }
+  }, [canSend, queue, running, send]);
+  /** Send `text` at once: stops a running answer, keeping what it said, then asks it */
+  const sendNow = (text: string) => {
+    setQueue((queued) => interrupt(queued, text));
+    abort?.abort();
+  };
   const components = useMarkdownComponents(
     running
       ? undefined
@@ -670,6 +696,18 @@ export default function AgentChat(): ReactElement {
         draft={draft}
         onDraftChange={setDraft}
         onSend={(text) => void send(text, { attached: vision ? images : [] })}
+        queued={queue.messages}
+        onQueue={(text) => {
+          setQueue((queued) => ({ ...queued, messages: [...queued.messages, text.trim()] }));
+          setDraft("");
+        }}
+        onRemoveQueued={(index) => {
+          setQueue((queued) => ({
+            ...queued,
+            messages: queued.messages.filter((_, i) => i !== index),
+          }));
+        }}
+        onSendNow={sendNow}
         onStop={
           abort
             ? () => {
@@ -677,7 +715,7 @@ export default function AgentChat(): ReactElement {
               }
             : undefined
         }
-        canSend={endpoint != undefined || model != undefined}
+        canSend={canSend}
         prompts={prompts}
         onSavePrompt={(prompt) => {
           savePrompts([...prompts, prompt]);
