@@ -15,7 +15,15 @@ export type Endpoint = {
   model: string;
   /** Takes images, so it can look at panel screenshots */
   vision: boolean;
+  /** Most tokens one answer may use, thinking included; DEFAULT_MAX_TOKENS when unset */
+  maxTokens?: number;
 };
+
+/**
+ * Servers pick their own limit when a request names none, and some pick one far too low for an
+ * agent (mlx_lm.server: 512), so a thinking model stops before it answers.
+ */
+export const DEFAULT_MAX_TOKENS = 16384;
 
 /** Starting points for the form; any other OpenAI-compatible server works with "Other". */
 export const ENDPOINT_PRESETS = [
@@ -56,6 +64,24 @@ export function endpointUrl(endpoint: Pick<Endpoint, "baseUrl">, path: string): 
 export function endpointHeaders(endpoint: Pick<Endpoint, "apiKey">): Record<string, string> {
   const key = endpoint.apiKey?.trim();
   return key ? { Authorization: `Bearer ${key}` } : {};
+}
+
+/**
+ * The answer length limit for a request body. OpenAI's reasoning models refuse `max_tokens` and
+ * want `max_completion_tokens`, which Ollama ignores, so only OpenAI gets the new name.
+ */
+export function endpointMaxTokens(
+  endpoint: Pick<Endpoint, "baseUrl" | "maxTokens">,
+): { max_tokens: number } | { max_completion_tokens: number } {
+  const max = endpoint.maxTokens;
+  const limit = max != undefined && Number.isInteger(max) && max > 0 ? max : DEFAULT_MAX_TOKENS;
+  let host = "";
+  try {
+    host = new URL(trimSlash(endpoint.baseUrl)).hostname;
+  } catch {
+    // An unparsable URL fails on the request itself.
+  }
+  return host === "api.openai.com" ? { max_completion_tokens: limit } : { max_tokens: limit };
 }
 
 const LOCAL_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
