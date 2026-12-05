@@ -183,7 +183,6 @@ export function settingsTreeLines(
   });
 }
 
-/** Edit the open layout and its user scripts. Every edit is a step in the layout's undo history. */
 /** Waits until the panels are in the page: panels load their code before they first draw. */
 async function panelsOnScreen(ids: readonly string[], signal: AbortSignal): Promise<void> {
   const deadline = Date.now() + CLIP_PANELS_WAIT_MS;
@@ -200,6 +199,7 @@ async function panelsOnScreen(ids: readonly string[], signal: AbortSignal): Prom
   }
 }
 
+/** Edit the open layout and its user scripts. Every edit is a step in the layout's undo history. */
 export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
   const { actions, panelCatalog } = deps;
 
@@ -1102,12 +1102,12 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
         return "panelId" in panel
           ? {
               id: panel.panelId,
-              label: `${panelTitle(panel.panelId)} (${panel.panelId})`,
+              label: `${clipPanelTitle(panel)} (${panel.panelId})`,
               paths: configPaths(data.configById[panel.panelId], topicNames),
             }
           : {
               id: fresh!.id,
-              label: `${panel.title ?? typeTitle(fresh!.type)} (made for the clip)`,
+              label: `${clipPanelTitle({ ...panel, panelType: fresh!.type })} (made for the clip)`,
               paths: panel.paths,
             };
       });

@@ -795,6 +795,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
           setRightSidebarSize={sidebarActions.right.setSize}
         >
           {/* To ensure no stale player state remains, we unmount all panels when players change */}
+          {/* capturePanel.ts finds the layout area by this test id to lay out a clip's stage. */}
           <Stack key={playerId} data-testid="workspace-panels">
             <PanelLayout />
           </Stack>

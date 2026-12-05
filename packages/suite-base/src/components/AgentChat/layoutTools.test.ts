@@ -477,11 +477,13 @@ describe("record_clip", () => {
       showSetting: vi.fn(),
     });
     // What ClipPanels draws: the clip's own panels in the page.
+    const drawn: HTMLElement[] = [];
     const unsubscribe = useClipPanels.subscribe(({ layout: clipLayout }) => {
       for (const id of Object.keys(clipLayout?.configById ?? {})) {
         const element = document.createElement("div");
         element.dataset.panelId = id;
         document.body.append(element);
+        drawn.push(element);
       }
     });
     let clipConfigs: Record<string, unknown> | undefined;
@@ -514,6 +516,9 @@ describe("record_clip", () => {
         new AbortController().signal,
       )) as { text: string };
     unsubscribe();
+    drawn.forEach((element) => {
+      element.remove();
+    });
 
     // The clip's panel had a layout of its own, and the user's layout was never touched.
     const [madeId] = Object.keys(clipConfigs ?? {});
