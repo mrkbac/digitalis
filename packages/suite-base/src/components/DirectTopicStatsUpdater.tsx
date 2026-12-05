@@ -129,7 +129,6 @@ export function DirectTopicStatsUpdater({
 
   // Clear previous samples on player change.
   useEffect(() => {
-    void playerId;
     samplesByTopic.current = {};
   }, [playerId]);
 

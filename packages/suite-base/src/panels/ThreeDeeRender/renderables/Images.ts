@@ -12,7 +12,6 @@ import { assert } from "ts-essentials";
 
 import { selectCameraModel } from "@digitalis/den/image";
 import { CameraModelsMap } from "@digitalis/den/image/types";
-import Logger from "@digitalis/log";
 import { SettingsTreeAction } from "@digitalis/suite";
 import { ALL_SUPPORTED_IMAGE_SCHEMAS } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/ImageMode/schemas";
 import {
@@ -61,9 +60,6 @@ import {
 import { getTopicMatchPrefix, sortPrefixMatchesToFront } from "./Images/topicPrefixMatching";
 import { CAMERA_COLOR_MAX_DELTA, type PointCloudCameraFrame } from "./pointClouds/cameraColor";
 import { cameraInfosEqual, normalizeCameraInfo } from "./projections";
-
-const log = Logger.getLogger(__filename);
-void log;
 
 export type LayerSettingsImage = BaseSettings &
   Pick<ImageRenderableSettings, "renderMode" | "rgbTopic"> & {

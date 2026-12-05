@@ -45,11 +45,8 @@ const HEAP_CASE = "mcap full pass";
 
 const ROOT = path.join(import.meta.dirname, "..");
 /** Files that define the benchmark; the base build uses this checkout's copy */
-const BENCH_FILES = [
-  "benchmark/src/perf",
-  "benchmark/rspack.perf.config.ts",
-  "benchmark/package.json",
-];
+const BENCH_FILES = ["benchmark/src/perf", "benchmark/rspack.perf.config.ts"];
+const BENCH_PACKAGE = "benchmark/package.json";
 
 const unitOf = (metric: string) => /\(([^)]+)\)$/.exec(metric)?.[1] ?? "";
 const median = (values: number[]) => {
@@ -145,8 +142,43 @@ async function prepareBase(baseDir: string, sha: string): Promise<void> {
     fs.rmSync(path.join(baseDir, file), { recursive: true, force: true });
     fs.cpSync(path.join(ROOT, file), path.join(baseDir, file), { recursive: true });
   }
-  // Not frozen: the copied benchmark/package.json may need lockfile entries the base lacks
-  await run(baseDir, "pnpm", ["install", "--no-frozen-lockfile", "--prefer-offline"]);
+  // The base keeps its own dependency versions: copying this checkout's whole manifest would
+  // re-resolve the base lockfile into a mix of both trees, and the base would no longer build what
+  // licht ships. Only dependencies the head's cases newly need are added.
+  const added = addedBenchDependencies(baseDir);
+  await run(
+    baseDir,
+    "pnpm",
+    added
+      ? ["install", "--no-frozen-lockfile", "--prefer-offline"]
+      : ["install", "--frozen-lockfile", "--prefer-offline"],
+  );
+}
+
+type Manifest = Record<string, unknown> & {
+  dependencies?: Record<string, string>;
+  devDependencies?: Record<string, string>;
+};
+
+/** Adds the benchmark dependencies the base lacks to its manifest; returns whether there were any */
+function addedBenchDependencies(baseDir: string): boolean {
+  const read = (dir: string) =>
+    JSON.parse(fs.readFileSync(path.join(dir, BENCH_PACKAGE), "utf8")) as Manifest;
+  const head = read(ROOT);
+  const base = read(baseDir);
+  let added = false;
+  for (const field of ["dependencies", "devDependencies"] as const) {
+    for (const [name, version] of Object.entries(head[field] ?? {})) {
+      if (base.dependencies?.[name] == undefined && base.devDependencies?.[name] == undefined) {
+        (base[field] ??= {})[name] = version;
+        added = true;
+      }
+    }
+  }
+  if (added) {
+    fs.writeFileSync(path.join(baseDir, BENCH_PACKAGE), `${JSON.stringify(base, undefined, 2)}\n`);
+  }
+  return added;
 }
 
 async function build(dir: string): Promise<void> {
