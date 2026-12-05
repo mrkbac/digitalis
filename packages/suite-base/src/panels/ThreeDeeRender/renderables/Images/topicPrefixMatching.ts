@@ -17,6 +17,66 @@ export function getTopicMatchPrefix(topic: string): string | undefined {
 }
 
 /**
+ * The calibration topic for `imageTopic`, preferring the deepest shared namespace. A calibration
+ * matches when its namespace contains the image topic (`/cam/front/camera_info` for
+ * `/cam/front/image_raw/compressed`) or it sits in or below the image topic's namespace
+ * (`/cam/info/camera_info` for `/cam/image`). `/cam/rear/camera_info` and a root-level `/camera_info`
+ * don't match `/cam/front/image`.
+ */
+export function findCalibrationTopic(
+  imageTopic: string,
+  calibrationTopics: readonly string[],
+): string | undefined {
+  const imageNamespace = getTopicMatchPrefix(imageTopic);
+  let best: string | undefined;
+  let bestDepth = 0;
+  for (const topic of calibrationTopics) {
+    const namespace = getTopicMatchPrefix(topic);
+    const depth =
+      namespace != undefined && imageTopic.startsWith(namespace)
+        ? namespace.length
+        : imageNamespace != undefined && topic.startsWith(imageNamespace)
+          ? imageNamespace.length
+          : 0;
+    if (depth > bestDepth) {
+      best = topic;
+      bestDepth = depth;
+    }
+  }
+  return best;
+}
+
+/**
+ * The calibration topic to use after the image topic changes to `imageTopic`.
+ * - No image topic before: pick the matching calibration.
+ * - No calibration although the previous image had one: the user chose none, keep none.
+ * - No calibration because none matched (or none was advertised yet): pick the new image's match.
+ * - The previous calibration was the previous image's match: switch to the new image's, or none.
+ * - The previous calibration was picked by hand: keep it unless the new image has a match.
+ */
+export function nextCalibrationTopic({
+  imageTopic,
+  prevImageTopic,
+  prevCalibrationTopic,
+  calibrationTopics,
+}: {
+  imageTopic: string;
+  prevImageTopic: string | undefined;
+  prevCalibrationTopic: string | undefined;
+  calibrationTopics: readonly string[];
+}): string | undefined {
+  const match = findCalibrationTopic(imageTopic, calibrationTopics);
+  if (prevImageTopic == undefined) {
+    return match ?? prevCalibrationTopic;
+  }
+  const prevMatch = findCalibrationTopic(prevImageTopic, calibrationTopics);
+  if (prevCalibrationTopic == undefined) {
+    return prevMatch != undefined ? undefined : match;
+  }
+  return match ?? (prevCalibrationTopic === prevMatch ? undefined : prevCalibrationTopic);
+}
+
+/**
  * Sort the given `array` so items for which `key(item)` matches the prefix of the given `imageTopic` are at the beginning.
  */
 export function sortPrefixMatchesToFront<T>(
