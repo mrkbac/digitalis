@@ -729,9 +729,22 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
         const { catalog, recent, recording } = entry;
         expected = recording.name;
         if (catalog) {
-          start = async (canSelect) => {
-            await catalog.open(recording, { canSelect });
-          };
+          const { source } = recording;
+          // A URL needs no read: select it here, where the check and the switch are one step,
+          // rather than through a catalog that may switch later (e.g. through an app launch).
+          start =
+            source.type === "local-file"
+              ? async (canSelect) => {
+                  await catalog.open(recording, { canSelect });
+                }
+              : (canSelect) => {
+                  if (canSelect()) {
+                    deps.selectSource(source.type, {
+                      type: "connection",
+                      params: { url: source.url, name: recording.name },
+                    });
+                  }
+                };
           canRead = async () => (await catalog.canRead?.(recording)) ?? true;
         } else if (recent) {
           start = (canSelect) => {

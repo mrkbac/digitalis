@@ -279,6 +279,38 @@ describe("start tools", () => {
     expect(text).toContain("bag.bag: skipped, only MCAP files");
   });
 
+  it("opens a catalog's URL recording itself, so its check and the switch are one step", async () => {
+    const catalog = {
+      key: "remote",
+      name: "remote",
+      indexing: false,
+      recordings: [
+        recording("example.mcap", {
+          source: { type: "remote-file", url: "https://example.com/example.mcap" },
+        }),
+      ],
+      open: vi.fn(async () => {}),
+    } as const;
+    useAgentCatalogs.setState({ catalogs: { remote: catalog } });
+    const { deps, run, emit } = setup();
+    const id = /(r\d+): example\.mcap/.exec((await run("find_recordings", {})) as string)![1]!;
+    const opening = run("open_source", { id });
+    await vi.waitFor(() => {
+      expect(deps.selectSource).toHaveBeenCalledWith("remote-file", {
+        type: "connection",
+        params: { url: "https://example.com/example.mcap", name: "example.mcap" },
+      });
+    });
+    expect(catalog.open).not.toHaveBeenCalled();
+    emit({
+      playerId: "p1",
+      presence: PlayerPresence.PRESENT,
+      name: "example.mcap",
+      activeData: { startTime: { sec: 0, nsec: 0 }, endTime: { sec: 1, nsec: 0 } },
+    } as Partial<MessagePipelineContext["playerState"]>);
+    expect(await opening).toContain("Opened example.mcap");
+  });
+
   it("opens a URL and waits until the source is open", async () => {
     const { deps, run, emit } = setup();
     const opening = run("open_source", { url: "ws://localhost:8765" });
