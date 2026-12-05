@@ -93,6 +93,7 @@ export function useCatalogUrl(url: string): CatalogBackend {
 
   return useMemo(
     (): CatalogBackend => ({
+      id: url,
       name: catalog?.name ?? hostOf(url),
       recordings: catalog?.recordings ?? [],
       progress: catalog == undefined && error == undefined ? { done: 0, total: 1 } : undefined,

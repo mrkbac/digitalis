@@ -31,6 +31,7 @@ import { MessagePipelineContext } from "@digitalis/suite-base/components/Message
 import { DataSourceArgs, RecentSource } from "@digitalis/suite-base/context/PlayerSelectionContext";
 import { RemoteFileReadable } from "@digitalis/suite-base/players/IterablePlayer/Mcap/RemoteFileReadable";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
+import { abortable } from "@digitalis/suite-base/util/abortable";
 import { detectConnection, splitRecentTitle } from "@digitalis/suite-base/util/recentSources";
 
 import type { ToolProgress } from "./agentStatus";
@@ -57,6 +58,8 @@ const MAX_SAMPLE_FILES = 200;
 const MAX_FULL_FILES = 20;
 const MAX_RESULT_CHARS_PER_FILE = 600;
 const OPEN_TIMEOUT_MS = 60_000;
+/** How often open_source looks whether its source is open. */
+const OPEN_POLL_MS = 100;
 /** Progress updates at most this often: a fast file reads thousands of messages a second. */
 const PROGRESS_INTERVAL_MS = 100;
 /** Results of earlier searches, so a follow-up question reads nothing again. */
@@ -71,8 +74,8 @@ type Entry = {
 };
 
 export type StartToolsDeps = {
+  /** The current pipeline: it changes with every new data source, also during one answer. */
   getPipeline: () => MessagePipelineContext;
-  subscribePipeline: (fn: (state: MessagePipelineContext) => void) => () => void;
   getRecents: () => readonly RecentSource[];
   selectRecent: (id: string) => void;
   selectSource: (sourceId: string, args?: DataSourceArgs) => void;
@@ -94,36 +97,28 @@ function shortId(key: string): string {
   return id;
 }
 
-/** Catalog recordings first, then recents not in a catalog; a recent in a catalog joins its row. */
+/**
+ * Catalog recordings first, then recent sources. A recent stays its own row even when a catalog
+ * file has its name: recents keep only the name, which doesn't tell two folders' files apart.
+ */
 export function listEntries(
   catalogs: readonly AgentCatalog[],
   recents: readonly RecentSource[],
 ): Entry[] {
   const entries: Entry[] = [];
-  const byName = new Map<string, Entry>();
   const seen = new Set<string>();
   for (const catalog of catalogs) {
     for (const recording of catalog.recordings) {
       const source = recording.source;
-      const key = source.type === "local-file" ? `${catalog.name}/${source.path}` : source.url;
+      const key = source.type === "local-file" ? `${catalog.key}/${source.path}` : source.url;
       if (seen.has(key)) {
         continue;
       }
       seen.add(key);
-      const entry = { id: shortId(`catalog:${key}`), recording, catalog };
-      entries.push(entry);
-      if (!byName.has(recording.name)) {
-        byName.set(recording.name, entry);
-      }
+      entries.push({ id: shortId(`catalog:${key}`), recording, catalog });
     }
   }
   for (const recent of recents) {
-    // Local file recents keep the file name as title, as Start matches them.
-    const match = recent.type === "file" ? byName.get(recent.title) : undefined;
-    if (match) {
-      match.recent = recent;
-      continue;
-    }
     const url = recent.type === "connection" ? recent.title : undefined;
     const name = recent.name ?? splitRecentTitle(recent.title).primary;
     entries.push({
@@ -223,26 +218,50 @@ function catalogStatus(catalogs: readonly AgentCatalog[], recents: number): stri
   return lines.join("\n");
 }
 
-/** Reads a recording without opening it as the data source; undefined when it can't. */
+type Readable = {
+  readable: McapTypes.IReadable;
+  /** Changes when the file does, so a cached result of an older version isn't reused. */
+  revision: string;
+};
+
+/**
+ * Reads a recording without opening it as the data source, or says why it can't. `onClose` gets
+ * the reader's cleanup before it opens, so a stop or timeout while it opens closes it too.
+ */
 async function openReadable(
   entry: Entry,
-): Promise<{ readable: McapTypes.IReadable; close?: () => void } | string> {
+  signal: AbortSignal,
+  onClose: (close: () => void) => void,
+): Promise<Readable | string> {
   const { recording, catalog } = entry;
   if (!/\.mcap$/i.test(recording.name) && recording.source.type === "local-file") {
     return "only MCAP files can be read without opening them";
   }
   if (recording.source.type === "local-file") {
-    const file = await catalog?.getFile?.(recording);
-    return file ? { readable: new BlobReadable(file) } : "the file is no longer in its folder";
+    const file = await abortable(
+      catalog?.getFile?.(recording) ?? Promise.resolve(undefined),
+      signal,
+    );
+    return file
+      ? {
+          readable: new BlobReadable(file),
+          revision: `${file.size}:${file instanceof File ? file.lastModified : ""}`,
+        }
+      : "the file is no longer in its folder";
   }
   if (recording.source.type === "remote-file" && catalog != undefined) {
-    const remote = new RemoteFileReadable(recording.source.url);
-    await remote.open();
+    // No read-ahead: it would download well past the few chunks a sample reads.
+    const remote = new RemoteFileReadable(recording.source.url, {
+      readAheadEnabled: false,
+      signal,
+    });
+    onClose(() => {
+      remote.close();
+    });
+    await abortable(remote.open(), signal);
     return {
       readable: remote,
-      close: () => {
-        remote.close();
-      },
+      revision: `${await remote.size()}:${recording.end?.sec ?? ""}:${recording.messages ?? ""}`,
     };
   }
   return recording.source.type === "foxglove-websocket"
@@ -517,35 +536,45 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
           // Each file shows at once, however soon after the last update.
           lastReport = 0;
           report(index, entry.recording.name, 0);
-          const key = [entry.id, String(sample), ...paths.map((p) => p.text), source].join(
-            "\u0000",
-          );
-          const cached = cache.get(key);
-          if (cached != undefined) {
-            lines.push(`${entry.id} ${entry.recording.name}: ${cached}`);
-            continue;
-          }
+          // One deadline per file, from before it opens: a slow URL counts too.
+          const deadline = AbortSignal.any([signal, AbortSignal.timeout(ANALYSIS_TIMEOUT_MS)]);
           let close: (() => void) | undefined;
           try {
-            const opened = await openReadable(entry);
+            const opened = await openReadable(entry, deadline, (cleanup) => {
+              close = cleanup;
+            });
             if (typeof opened === "string") {
               throw new Error(opened);
             }
-            close = opened.close;
-            const reader = await openCachedMcapReader({
-              readable: opened.readable,
-              decompressHandlers,
-              chunkCache: new ChunkCache(),
-            }).catch(() => {
-              throw new Error("it has no summary (index), so only opening it can read it");
-            });
+            const key = [
+              entry.id,
+              opened.revision,
+              String(sample),
+              ...paths.map((p) => p.text),
+              source,
+            ].join("\u0000");
+            const cached = cache.get(key);
+            if (cached != undefined) {
+              lines.push(`${entry.id} ${entry.recording.name}: ${cached}`);
+              continue;
+            }
+            const reader = await abortable(
+              openCachedMcapReader({
+                readable: opened.readable,
+                decompressHandlers,
+                chunkCache: new ChunkCache(),
+              }).catch(() => {
+                throw new Error("it has no summary (index), so only opening it can read it");
+              }),
+              deadline,
+            );
             const outcome = await analyzeReader({
               reader,
               paths,
               code,
               sample,
               startSec: entry.recording.start ? toSec(entry.recording.start) : undefined,
-              signal,
+              signal: deadline,
               onFraction: (fraction) => {
                 report(index, entry.recording.name, fraction);
               },
@@ -565,11 +594,12 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
               throw error;
             }
             failed++;
-            const message = error instanceof Error ? error.message : String(error);
-            // A code error fails every file alike: say it once and stop.
-            if (message.startsWith("The analysis code failed")) {
-              throw new Error(`${entry.recording.name}: ${message}`);
-            }
+            // A file's own values can fail the code where others don't: each file says its own.
+            const message = deadline.aborted
+              ? `it took longer than ${ANALYSIS_TIMEOUT_MS / 1000} s`
+              : error instanceof Error
+                ? error.message
+                : String(error);
             lines.push(`${entry.id} ${entry.recording.name}: skipped, ${message}`);
           } finally {
             close?.();
@@ -588,14 +618,20 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
     },
   };
 
-  /** Resolves once a new source is open, or with why it isn't. */
-  async function waitForSource(previousId: string, signal: AbortSignal): Promise<string> {
+  /**
+   * Resolves once a new source is open, or with why it isn't. Polls: each source gets a new
+   * pipeline store, so a subscription to the current one would never see it.
+   */
+  async function waitForSource(
+    previousId: string | undefined,
+    expected: string,
+    signal: AbortSignal,
+  ): Promise<string> {
     return await new Promise<string>((resolve) => {
-      let unsubscribe = () => {};
       const finish = (text: string) => {
         clearTimeout(timer);
+        clearInterval(poll);
         signal.removeEventListener("abort", onAbort);
-        unsubscribe();
         resolve(text);
       };
       const onAbort = () => {
@@ -621,13 +657,20 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
             alerts && alerts.length > 0
               ? ` Alerts: ${alerts.map((a) => a.message).join("; ")}`
               : "";
+          // The user may have opened another source meanwhile: say so rather than set it up.
+          const other =
+            name != undefined && !name.includes(expected)
+              ? ` Note: the source now open is "${name}", not "${expected}"; the user may have opened it. Check with the user before setting it up.`
+              : "";
           finish(
-            `Opened ${name ?? "the source"}: ${formatDuration(length)}, ${state.sortedTopics.length} topics. The recording tools and layout tools now work on it.${issues}`,
+            `Opened ${name ?? "the source"}: ${formatDuration(length)}, ${state.sortedTopics.length} topics. The recording tools and layout tools now work on it.${issues}${other}`,
           );
         }
       };
       signal.addEventListener("abort", onAbort);
-      unsubscribe = deps.subscribePipeline(check);
+      const poll = setInterval(() => {
+        check(deps.getPipeline());
+      }, OPEN_POLL_MS);
       check(deps.getPipeline());
     });
   }
@@ -648,17 +691,21 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
     run: async (input, signal) => {
       const id = optionalString(input, "id");
       const url = optionalString(input, "url");
+      signal.throwIfAborted();
       const previousId = deps.getPipeline().playerState.playerId;
       let start: () => void | Promise<void>;
+      let expected: string;
       if (id != undefined) {
         const entry = entries().find((candidate) => candidate.id === id);
         if (!entry) {
           throw new Error(`Unknown id ${id}. Use ids from find_recordings.`);
         }
         const { catalog, recent, recording } = entry;
+        expected = recording.name;
         if (catalog) {
           start = async () => {
-            await catalog.open(recording);
+            // A file read before the switch may finish after Stop: it then switches nothing.
+            await catalog.open(recording, { signal });
           };
         } else if (recent) {
           start = () => {
@@ -672,6 +719,7 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
         if (!detected) {
           throw new Error(`Not a URL the app can open: ${url}`);
         }
+        expected = detected.url;
         start = () => {
           deps.selectSource(detected.sourceId, {
             type: "connection",
@@ -683,7 +731,7 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
       }
       deps.setOpening({ opening: true });
       try {
-        const waiting = waitForSource(previousId, signal);
+        const waiting = waitForSource(previousId, expected, signal);
         await start();
         return await waiting;
       } finally {

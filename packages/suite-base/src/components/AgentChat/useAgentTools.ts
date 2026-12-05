@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { useContext, useMemo } from "react";
+import { useCallback, useContext, useMemo } from "react";
 
 import { useLatest } from "@digitalis/hooks";
 import {
+  MessagePipelineContext,
   useMessagePipelineGetter,
   useMessagePipelineSubscribe,
 } from "@digitalis/suite-base/components/MessagePipeline";
@@ -27,10 +28,27 @@ import { createStartTools } from "./startTools";
 import { createTfTools } from "./tfTool";
 import { AgentTool, createAgentTools } from "./tools";
 
+/**
+ * The pipeline as it is now. Each data source gets a new pipeline store, and an answer keeps the
+ * tools it started with, so they must not hold on to the store of the source open back then.
+ */
+export function useCurrentPipeline(): {
+  getPipeline: () => MessagePipelineContext;
+  subscribePipeline: (fn: (state: MessagePipelineContext) => void) => () => void;
+} {
+  const getterRef = useLatest(useMessagePipelineGetter());
+  const subscribeRef = useLatest(useMessagePipelineSubscribe());
+  const getPipeline = useCallback(() => getterRef.current(), [getterRef]);
+  const subscribePipeline = useCallback(
+    (fn: (state: MessagePipelineContext) => void) => subscribeRef.current(fn),
+    [subscribeRef],
+  );
+  return useMemo(() => ({ getPipeline, subscribePipeline }), [getPipeline, subscribePipeline]);
+}
+
 /** Every tool the agent has, for the in-app chat and for browser agents (WebMCP). */
 export function useAgentTools({ vision }: { vision: boolean }): AgentTool[] {
-  const getPipeline = useMessagePipelineGetter();
-  const subscribePipeline = useMessagePipelineSubscribe();
+  const { getPipeline, subscribePipeline } = useCurrentPipeline();
   const layoutActions = useCurrentLayoutActions();
   const panelCatalog = usePanelCatalog();
   const layoutManager = useLayoutManager();
@@ -47,7 +65,6 @@ export function useAgentTools({ vision }: { vision: boolean }): AgentTool[] {
     () => [
       ...createStartTools({
         getPipeline,
-        subscribePipeline,
         getRecents: () => recentsRef.current,
         selectRecent,
         selectSource,

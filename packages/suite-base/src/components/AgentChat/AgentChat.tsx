@@ -29,7 +29,6 @@ import Logger from "@digitalis/log";
 import {
   MessagePipelineContext,
   useMessagePipeline,
-  useMessagePipelineGetter,
 } from "@digitalis/suite-base/components/MessagePipeline";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { useCurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
@@ -75,7 +74,7 @@ import {
   ZDR_SETTING,
 } from "./settingKeys";
 import { useAgentModel } from "./useAgentModel";
-import { useAgentTools } from "./useAgentTools";
+import { useAgentTools, useCurrentPipeline } from "./useAgentTools";
 import {
   cancelWatch,
   clearWatches,
@@ -181,7 +180,7 @@ export default function AgentChat(): ReactElement {
   const contextLimit = endpoint ? endpoint.contextTokens : model?.contextLength;
   const layoutActions = useCurrentLayoutActions();
   const agentTools = useAgentTools({ vision });
-  const getPipeline = useMessagePipelineGetter();
+  const { getPipeline } = useCurrentPipeline();
   const notifyRef = useLatest(notify);
   // Only the in-app chat can be woken by a watch, so browser agents (WebMCP) don't get these.
   const allTools = useMemo(

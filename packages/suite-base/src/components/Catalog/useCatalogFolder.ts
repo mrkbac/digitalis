@@ -5,7 +5,10 @@ import * as _ from "lodash-es";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useAsync, useMountedState } from "@digitalis/hooks";
-import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectionContext";
+import {
+  DataSourceArgs,
+  usePlayerSelection,
+} from "@digitalis/suite-base/context/PlayerSelectionContext";
 import { parseLiveRecordingName } from "@digitalis/suite-base/players/liveHistory/liveRecordings";
 
 import {
@@ -238,7 +241,7 @@ export function useCatalogFolder(slot?: string): CatalogBackend {
   );
 
   const open = useCallback(
-    async (recording: CatalogRecording) => {
+    async (recording: CatalogRecording, options?: { signal?: AbortSignal }) => {
       const { source } = recording;
       switch (source.type) {
         case "local-file": {
@@ -246,12 +249,13 @@ export function useCatalogFolder(slot?: string): CatalogBackend {
           if (!file) {
             return;
           }
-          selectSource(
-            "mcap-local-file",
-            file.handle
-              ? { type: "file", handles: [file.handle] }
-              : { type: "file", files: [await file.getFile()] },
-          );
+          const args: DataSourceArgs = file.handle
+            ? { type: "file", handles: [file.handle] }
+            : { type: "file", files: [await file.getFile()] };
+          if (options?.signal?.aborted === true) {
+            return;
+          }
+          selectSource("mcap-local-file", args);
           break;
         }
         case "remote-file":
@@ -305,5 +309,6 @@ export function useCatalogFolder(slot?: string): CatalogBackend {
     rescan,
     open,
     getFile,
+    id: name == undefined ? undefined : `folder:${slot ?? "last"}:${name}`,
   };
 }

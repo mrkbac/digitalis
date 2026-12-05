@@ -98,6 +98,8 @@ export function DataSourceDialog({
       container={container}
       disableEnforceFocus={container != undefined}
       disableScrollLock={container != undefined}
+      // Beside the sidebars it isn't modal: the agent next to it must stay reachable.
+      aria-modal={container == undefined}
       maxWidth="lg"
       slotProps={{
         backdrop: {

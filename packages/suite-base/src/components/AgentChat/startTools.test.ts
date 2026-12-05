@@ -10,6 +10,8 @@ import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import { AnalysisItem } from "./sandbox";
 import { createStartTools, StartToolsDeps } from "./startTools";
 
+const sandbox = vi.hoisted(() => ({ failOnMax: undefined as number | undefined }));
+
 // The sandbox needs a real browser: here it hands back what the code would have been fed.
 vi.mock("./sandbox", () => ({
   transpileAnalysis: async (code: string) => code,
@@ -21,6 +23,9 @@ vi.mock("./sandbox", () => ({
         count++;
         max = Math.max(max, item.value as number);
       }
+    }
+    if (max === sandbox.failOnMax) {
+      throw new Error("The analysis code failed: boom");
     }
     return JSON.stringify({ count, max });
   },
@@ -76,13 +81,8 @@ function setup({ recents = [] }: { recents?: RecentSource[] } = {}) {
     playerState: { playerId: "", presence: PlayerPresence.NOT_PRESENT },
     sortedTopics: [],
   } as unknown as MessagePipelineContext;
-  const listeners = new Set<(s: MessagePipelineContext) => void>();
   const deps: StartToolsDeps = {
     getPipeline: () => state,
-    subscribePipeline: (fn) => {
-      listeners.add(fn);
-      return () => listeners.delete(fn);
-    },
     getRecents: () => recents,
     selectRecent: vi.fn(),
     selectSource: vi.fn(),
@@ -95,9 +95,6 @@ function setup({ recents = [] }: { recents?: RecentSource[] } = {}) {
     await tools.get(name)!.run(input, new AbortController().signal);
   const emit = (next: Partial<MessagePipelineContext["playerState"]>) => {
     state = { ...state, playerState: { ...state.playerState, ...next } };
-    listeners.forEach((fn) => {
-      fn(state);
-    });
   };
   return { deps, run, emit };
 }
@@ -106,14 +103,17 @@ describe("start tools", () => {
   const slow = Array.from({ length: 100 }, () => 1);
   const fast = Array.from({ length: 100 }, (_, i) => (i === 70 ? 9 : 2));
 
+  let files: Record<string, Blob>;
   beforeEach(async () => {
-    const files: Record<string, Blob> = {
+    sandbox.failOnMax = undefined;
+    files = {
       "slow.mcap": await writeMcap(slow),
       "fast.mcap": await writeMcap(fast),
     };
     useAgentCatalogs.setState({
       catalogs: {
         drives: {
+          key: "drives",
           name: "drives",
           indexing: false,
           recordings: [
@@ -128,7 +128,7 @@ describe("start tools", () => {
     });
   });
 
-  it("finds recordings by their summaries and joins a recent to its catalog row", async () => {
+  it("finds recordings by their summaries, a recent apart from a catalog file of its name", async () => {
     const { run } = setup({
       recents: [
         { id: "x", title: "fast.mcap", type: "file", lastOpened: 0 },
@@ -145,8 +145,11 @@ describe("start tools", () => {
       with_topics: true,
     })) as string;
     expect(text).toContain('Catalog "drives": 3 recordings');
-    expect(text).toContain("2 of 4 recordings match");
-    expect(text).toMatch(/fast\.mcap · catalog "drives" .*last opened/);
+    expect(text).toContain("2 of 5 recordings match");
+    expect(text).toMatch(/fast\.mcap · catalog "drives"/);
+    const byName = (await run("find_recordings", { query: "fast" })) as string;
+    expect(byName).toContain("2 of 5 recordings match");
+    expect(byName).toMatch(/fast\.mcap · recent · .*last opened/);
     expect(text).toContain("  /odom (pkg/Odom, 100 msgs)");
     expect(text).not.toContain("localhost");
   });
@@ -175,6 +178,32 @@ describe("start tools", () => {
     expect(full).toContain('fast.mcap: {"count":100,"max":9}');
   });
 
+  it("reads a file again once it changed", async () => {
+    const { run } = setup();
+    const search = async () =>
+      (await run("search_recordings", {
+        query: "slow",
+        paths: ["/odom.speed"],
+        code: "…",
+      })) as string;
+    expect(await search()).toContain('"max":1}');
+    files["slow.mcap"] = await writeMcap(Array.from({ length: 120 }, () => 3));
+    expect(await search()).toContain('"max":3}');
+  });
+
+  it("keeps one file's code error to that file", async () => {
+    sandbox.failOnMax = 1;
+    const { run } = setup();
+    const text = (await run("search_recordings", {
+      query: "topic:/odom",
+      paths: ["/odom.speed"],
+      code: "…",
+      mode: "full",
+    })) as string;
+    expect(text).toContain("slow.mcap: skipped, The analysis code failed: boom");
+    expect(text).toContain('fast.mcap: {"count":100,"max":9}');
+  });
+
   it("skips files it can't read without opening them", async () => {
     const { run } = setup();
     const text = (await run("search_recordings", {
@@ -200,7 +229,30 @@ describe("start tools", () => {
       name: "ws://localhost:8765",
       activeData: { startTime: { sec: 0, nsec: 0 }, endTime: { sec: 90, nsec: 0 } },
     } as Partial<MessagePipelineContext["playerState"]>);
-    expect(await opening).toContain("Opened ws://localhost:8765: 1m 30s");
+    const result = await opening;
+    expect(result).toContain("Opened ws://localhost:8765: 1m 30s");
+    expect(result).not.toContain("Note:");
     expect(deps.setOpening).toHaveBeenLastCalledWith({ opening: false });
+  });
+
+  it("says when another source than the one asked for opened", async () => {
+    const { run, emit } = setup();
+    const opening = run("open_source", { url: "ws://localhost:8765" });
+    emit({
+      playerId: "p2",
+      presence: PlayerPresence.PRESENT,
+      name: "other.mcap",
+      activeData: { startTime: { sec: 0, nsec: 0 }, endTime: { sec: 1, nsec: 0 } },
+    } as Partial<MessagePipelineContext["playerState"]>);
+    expect(await opening).toContain('the source now open is "other.mcap"');
+  });
+
+  it("opens nothing once stopped", async () => {
+    const { deps } = setup();
+    const tool = createStartTools(deps).find((t) => t.name === "open_source")!;
+    const controller = new AbortController();
+    controller.abort();
+    await expect(tool.run({ url: "ws://localhost:8765" }, controller.signal)).rejects.toThrow();
+    expect(deps.selectSource).not.toHaveBeenCalled();
   });
 });
