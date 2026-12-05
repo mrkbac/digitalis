@@ -69,6 +69,7 @@ export const agentChat = {
   answeredAt: "Answered {{time}}",
   copyCode: "Copy code",
   jumpToLatest: "Jump to the latest",
+  showImage: "Show the image full size",
   stepOverview: "Read the recording overview",
   stepSchema: "Read the {{name}} schema",
   stepMessages: "Read {{path}}",

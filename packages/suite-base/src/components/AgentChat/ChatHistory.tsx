@@ -14,6 +14,7 @@ import {
   Chip,
   CircularProgress,
   Collapse,
+  Dialog,
   IconButton,
   Link,
   Tooltip,
@@ -216,21 +217,49 @@ const useStyles = makeStyles()((theme) => ({
     fontSize: theme.typography.caption.fontSize,
     "& > span": { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
   },
-  turn: { "&:hover [data-answer-actions], &:focus-within [data-answer-actions]": { opacity: 1 } },
+  turn: {
+    position: "relative",
+    "&:hover [data-answer-actions], &:focus-within [data-answer-actions]": {
+      opacity: 1,
+      pointerEvents: "auto",
+    },
+  },
+  // Under older answers the row takes no space: it floats over the answer's bottom edge on hover
+  // or keyboard focus. Invisible, it still takes focus, which shows it.
   actions: {
+    position: "absolute",
+    bottom: theme.spacing(-1.75),
+    // The right end, where an answer's last line usually leaves room
+    right: 0,
+    zIndex: 1,
     display: "flex",
     alignItems: "center",
     gap: theme.spacing(0.5),
-    marginTop: theme.spacing(-1),
-    marginLeft: theme.spacing(-0.75),
+    padding: theme.spacing(0, 0.75, 0, 0.25),
+    borderRadius: theme.shape.borderRadius,
+    backgroundColor: theme.palette.background.paper,
+    border: `1px solid ${theme.palette.divider}`,
+    boxShadow: theme.shadows[2],
     "& .MuiIconButton-root": { width: 28, height: 28 },
     color: theme.palette.text.secondary,
     opacity: 0,
+    pointerEvents: "none",
     transition: theme.transitions.create("opacity", {
       duration: theme.transitions.duration.shortest,
     }),
   },
-  actionsShown: { opacity: 1 },
+  // Under the last answer it stays in place and always shows.
+  actionsShown: {
+    position: "static",
+    marginTop: theme.spacing(-1),
+    marginLeft: theme.spacing(-0.75),
+    padding: 0,
+    border: "none",
+    boxShadow: "none",
+    backgroundColor: "transparent",
+    opacity: 1,
+    pointerEvents: "auto",
+  },
   actionIcon: { fontSize: 16 },
   usage: { fontSize: 11, cursor: "default", fontVariantNumeric: "tabular-nums" },
   stepIcon: { fontSize: 14, flex: "none" },
@@ -262,6 +291,22 @@ const useStyles = makeStyles()((theme) => ({
   },
   pillIcon: { fontSize: "1.1em" },
   ask: { margin: theme.spacing(0.25, 0.5, 0.25, 0) },
+  attachments: {
+    alignSelf: "flex-end",
+    display: "flex",
+    flexWrap: "wrap",
+    justifyContent: "flex-end",
+    gap: theme.spacing(0.5),
+    maxWidth: "85%",
+    marginTop: theme.spacing(-1),
+  },
+  thumbnail: {
+    borderRadius: theme.shape.borderRadius,
+    overflow: "hidden",
+    border: `1px solid ${theme.palette.divider}`,
+    "& img": { display: "block", height: 72, maxWidth: 96, objectFit: "cover" },
+  },
+  zoomed: { display: "block", maxWidth: "100%", maxHeight: "85vh" },
   screenshot: {
     maxWidth: "100%",
     maxHeight: 240,
@@ -890,14 +935,17 @@ export function ChatScroller({
   );
 }
 
+/** Whether a message is a question the user typed */
+function isQuestion(message: ChatMessage | undefined): boolean {
+  return message?.role === "user" && typeof message.content === "string";
+}
+
 /** Each question with the messages answering it, as index ranges; anything before the first too. */
 function turns(history: ChatMessage[]): { start: number; end: number }[] {
   if (history.length === 0) {
     return [];
   }
-  const starts = history.flatMap((message, i) =>
-    i > 0 && message.role === "user" && typeof message.content === "string" ? [i] : [],
-  );
+  const starts = history.flatMap((message, i) => (i > 0 && isQuestion(message) ? [i] : []));
   return [0, ...starts].map((start, k, all) => ({
     start,
     end: (all[k + 1] ?? history.length) - 1,
@@ -919,6 +967,8 @@ export function ChatHistory({
   const { classes, cx } = useStyles();
   const { t } = useTranslation("agentChat");
   const { enqueueSnackbar } = useSnackbar();
+  /** An image the user attached, shown full size */
+  const [zoomed, setZoomed] = useState<string | undefined>();
   const results = new Map<string, ToolResult>();
   for (const message of history) {
     if (message.role === "tool") {
@@ -931,7 +981,19 @@ export function ChatHistory({
       .then(() => enqueueSnackbar(t("copied"), { variant: "success" }))
       .catch(() => enqueueSnackbar(t("copyFailed"), { variant: "error" }));
   };
-  return turns(history).map(({ start, end }) => {
+  const zoomDialog = (
+    <Dialog
+      key="zoomed"
+      open={zoomed != undefined}
+      maxWidth="lg"
+      onClose={() => {
+        setZoomed(undefined);
+      }}
+    >
+      <img src={zoomed} alt="" className={classes.zoomed} />
+    </Dialog>
+  );
+  const rendered = turns(history).map(({ start, end }) => {
     const messages = history.slice(start, end + 1);
     const active = running && end === history.length - 1;
     // The answer's text, without tool steps: what a copy is for.
@@ -950,15 +1012,18 @@ export function ChatHistory({
       ...(usageText != undefined ? [usageText.full] : []),
     ].join(" · ");
     const [first, ...rest] = messages;
+    // Images the user attached come right after the question, and show with it.
+    const attached = rest[0]?.role === "user" && isQuestion(first) ? 1 : 0;
     return (
       <Stack key={start} gap={1.5} className={classes.turn}>
-        {first != undefined && renderMessage(first, start, { streaming: false })}
-        <WorkSummary messages={messages} results={results} active={active} />
-        {rest.flatMap((message, j) =>
-          renderMessage(message, start + 1 + j, {
-            streaming: active && start + 1 + j === history.length - 1,
-          }),
+        {[first, ...rest.slice(0, attached)].flatMap((message, j) =>
+          message == undefined ? [] : renderMessage(message, start + j, { streaming: false }),
         )}
+        <WorkSummary messages={messages} results={results} active={active} />
+        {rest.slice(attached).flatMap((message, j) => {
+          const i = start + 1 + attached + j;
+          return renderMessage(message, i, { streaming: active && i === history.length - 1 });
+        })}
         {!active && (answer !== "" || usageText != undefined) && (
           // The latest answer's actions always show; older ones on hover, so they stay out of the way.
           <div
@@ -990,6 +1055,7 @@ export function ChatHistory({
       </Stack>
     );
   });
+  return [...rendered, zoomDialog];
 
   function renderMessage(
     message: ChatMessage,
@@ -998,6 +1064,28 @@ export function ChatHistory({
   ): ReactElement[] {
     switch (message.role) {
       case "user":
+        if (typeof message.content !== "string" && isQuestion(history[i - 1])) {
+          return [
+            <div key={i} className={classes.attachments}>
+              {message.content.flatMap((part, j) =>
+                part.type === "image_url"
+                  ? [
+                      <ButtonBase
+                        key={j}
+                        className={classes.thumbnail}
+                        aria-label={t("showImage")}
+                        onClick={() => {
+                          setZoomed(part.image_url.url);
+                        }}
+                      >
+                        <img src={part.image_url.url} alt="" />
+                      </ButtonBase>,
+                    ]
+                  : [],
+              )}
+            </div>,
+          ];
+        }
         if (typeof message.content !== "string") {
           // Screenshots the agent took, shown so the user sees what the model saw.
           return message.content.flatMap((part, j) =>
