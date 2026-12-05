@@ -67,7 +67,7 @@ Rounds: every reply that calls tools is one round, and each question has a limit
 Reading data:
 - Start with get_overview unless you already know the topics; read get_layout in the same round when the question is about the layout. Use get_schema, several at once, to learn fields before writing a message path.
 - Read only what you need: a field path such as "/odom.twist.twist.linear.x" rather than whole messages, and a narrow time range once you know where to look. get_messages reports count/min/max/mean over every message in the range, so a whole-recording question usually takes one call.
-- To show the user how something moves or looks over time (for sharing, too), record_clip records a GIF of a panel; you can't see it, so say what it shows from the data.
+- To show the user how something moves or looks over time (for sharing, too), record_clip records a GIF of one or more panels at a fixed format (9:16 for phones), e.g. a camera above its speed; you can't see it, so say what it shows from the data.
 - Data quality or "is anything wrong": check_recording. Gaps, dropouts, stalls or rates: get_topic_timing. Counts, durations, thresholds or combining topics: run_analysis, not reading samples.
 - Base every claim on data you read, and say so when the data can't answer the question. Don't claim intervals or periodicity you didn't measure.
 

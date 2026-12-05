@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { CLIP_FORMATS, ClipRequest, clipSlots, fitRect } from "./clipLayout";
+
 /** Wide enough to read a plot, small enough to keep a chat's images light. */
 const MAX_WIDTH = 1024;
 
@@ -15,16 +17,11 @@ type CroppableTrack = MediaStreamTrack & { cropTo: (target: CropTarget) => Promi
  * never used. The browser asks the user to share each time, and it needs a recent click (the
  * approval card). The caller stops the stream's tracks.
  */
-async function capturePanelStream(panelId: string): Promise<MediaStream> {
-  const panel = document.querySelector(`[data-panel-id="${CSS.escape(panelId)}"]`);
-  const rect = panel?.getBoundingClientRect();
-  if (!panel || !rect || rect.width === 0 || rect.height === 0) {
-    throw new Error(`Panel ${panelId} isn't on screen`);
-  }
+async function captureElementStream(element: Element): Promise<MediaStream> {
   if (typeof CropTarget === "undefined") {
     throw new Error("This browser can't capture a single panel; Chrome and Edge can");
   }
-  const target = await CropTarget.fromElement(panel);
+  const target = await CropTarget.fromElement(element);
   const options = {
     video: { displaySurface: "browser" },
     audio: false,
@@ -53,6 +50,18 @@ async function capturePanelStream(panelId: string): Promise<MediaStream> {
   return stream;
 }
 
+/** A panel's element, when it is on screen: panels in a tab that isn't shown aren't. */
+function panelElement(panelId: string): HTMLElement {
+  const panel = document.querySelector<HTMLElement>(`[data-panel-id="${CSS.escape(panelId)}"]`);
+  const rect = panel?.getBoundingClientRect();
+  if (!panel || !rect || rect.width === 0 || rect.height === 0) {
+    throw new Error(
+      `Panel ${panelId} isn't on screen. If it is in a Tab panel, show its tab first: set the Tab panel's activeTabIdx with update_panel_config.`,
+    );
+  }
+  return panel;
+}
+
 function stopStream(stream: MediaStream): void {
   for (const track of stream.getTracks()) {
     track.stop();
@@ -61,7 +70,7 @@ function stopStream(stream: MediaStream): void {
 
 /** A JPEG data URL of what a panel shows right now. */
 export async function capturePanel(panelId: string): Promise<string> {
-  const stream = await capturePanelStream(panelId);
+  const stream = await captureElementStream(panelElement(panelId));
   try {
     const video = document.createElement("video");
     video.srcObject = stream;
@@ -85,24 +94,135 @@ export async function capturePanel(panelId: string): Promise<string> {
 const CLIP_TYPES = ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm"];
 
 /**
- * A short video of a panel: records from when the user shares the tab, calls `onStart` (to start
- * playback), and stops after `durationMs` or on abort. Small enough to share: about 4 Mbit/s.
+ * Lays the panels out at the clip's aspect ratio for as long as it records: each panel moves to a
+ * fixed slot of a stage over the layout and draws itself at that size, so a panel squeezed into a
+ * thin column still records as a full frame. The stage is as large as fits the layout area, but no
+ * larger than the clip in CSS pixels. Returns the stage and a function that puts everything back.
  */
-export async function recordPanel(
-  panelId: string,
+function stagePanels({ format, arrangement, panelIds }: ClipRequest): {
+  stage: HTMLElement;
+  unstage: () => void;
+} {
+  const panels = panelIds.map(panelElement);
+  for (const panel of panels) {
+    const outer = panel.parentElement?.closest<HTMLElement>("[data-panel-id]");
+    if (outer && panels.includes(outer)) {
+      throw new Error(
+        `${panel.dataset.panelId} is inside ${outer.dataset.panelId}; list one of them, not both`,
+      );
+    }
+  }
+  // The layout area: every panel on screen, which the stage covers so the moved panels' empty
+  // slots don't show.
+  const rects = Array.from(document.querySelectorAll("[data-panel-id]"), (el) =>
+    el.getBoundingClientRect(),
+  ).filter((rect) => rect.width > 0 && rect.height > 0);
+  const left = Math.min(...rects.map((rect) => rect.left));
+  const top = Math.min(...rects.map((rect) => rect.top));
+  const area = {
+    x: left,
+    y: top,
+    width: Math.max(...rects.map((rect) => rect.right)) - left,
+    height: Math.max(...rects.map((rect) => rect.bottom)) - top,
+  };
+  const size = CLIP_FORMATS[format];
+  const frame = fitRect(size, area, 1);
+
+  const backdrop = document.createElement("div");
+  backdrop.style.cssText = `position: fixed; left: ${area.x}px; top: ${area.y}px; width: ${area.width}px; height: ${area.height}px; background: #000; z-index: 9998;`;
+  const stage = document.createElement("div");
+  stage.style.cssText = `position: fixed; left: ${frame.x}px; top: ${frame.y}px; width: ${frame.width}px; height: ${frame.height}px; background: #000; z-index: 9999; pointer-events: none;`;
+  document.body.append(backdrop, stage);
+
+  const restyled = new Map<HTMLElement, string>();
+  const restyle = (element: HTMLElement, css: string) => {
+    if (!restyled.has(element)) {
+      restyled.set(element, element.style.cssText);
+    }
+    element.style.cssText += css;
+  };
+  const slots = clipSlots(panels.length, arrangement);
+  panels.forEach((panel, i) => {
+    const slot = slots[i]!;
+    // Whole pixels, so neighbors share an edge without a gap.
+    const x0 = Math.round(frame.x + slot.x * frame.width);
+    const y0 = Math.round(frame.y + slot.y * frame.height);
+    const x1 = Math.round(frame.x + (slot.x + slot.width) * frame.width);
+    const y1 = Math.round(frame.y + (slot.y + slot.height) * frame.height);
+    restyle(
+      panel,
+      `position: fixed; left: ${x0}px; top: ${y0}px; width: ${x1 - x0}px; height: ${y1 - y0}px; right: auto; bottom: auto; z-index: 10000;`,
+    );
+    // Ancestors with a z-index (panel roots have 1, app containers 0) would keep the panel
+    // under the stage, so they lose it while recording.
+    for (let outer = panel.parentElement; outer; outer = outer.parentElement) {
+      if (getComputedStyle(outer).zIndex !== "auto") {
+        restyle(outer, "z-index: auto;");
+      }
+    }
+  });
+  return {
+    stage,
+    unstage: () => {
+      backdrop.remove();
+      stage.remove();
+      for (const [element, css] of restyled) {
+        element.style.cssText = css;
+      }
+    },
+  };
+}
+
+/**
+ * A short video of panels at a fixed size: records from when the user shares the tab, calls
+ * `onStart` (to start playback), and stops after `durationMs` or on abort. The tab capture is
+ * drawn onto a canvas of the clip's size, so the video has that size exactly. Small enough to
+ * share: about 4 Mbit/s.
+ */
+export async function recordClip(
+  request: ClipRequest,
   { durationMs, onStart, signal }: { durationMs: number; onStart: () => void; signal: AbortSignal },
 ): Promise<Blob> {
   const mimeType = CLIP_TYPES.find((type) => MediaRecorder.isTypeSupported(type));
   if (mimeType == undefined) {
     throw new Error("This browser can't record video");
   }
-  const stream = await capturePanelStream(panelId);
+  const { stage, unstage } = stagePanels(request);
+  let frameRequest: number | undefined;
+  let stream: MediaStream | undefined;
   try {
+    stream = await captureElementStream(stage);
     // Stop can come while the user answers the share prompt.
     if (signal.aborted) {
       throw new Error("Recording stopped");
     }
-    const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 4_000_000 });
+    const video = document.createElement("video");
+    video.srcObject = stream;
+    video.muted = true;
+    await video.play();
+    const size = CLIP_FORMATS[request.format];
+    const canvas = document.createElement("canvas");
+    canvas.width = size.width;
+    canvas.height = size.height;
+    const context = canvas.getContext("2d")!;
+    const draw = () => {
+      // The stage has the clip's aspect ratio, so this only scales; it letterboxes if the
+      // capture's size is off by a pixel.
+      const { x, y, width, height } = fitRect(
+        video.videoWidth > 0 ? { width: video.videoWidth, height: video.videoHeight } : size,
+        { x: 0, y: 0, ...size },
+      );
+      context.fillStyle = "#000";
+      context.fillRect(0, 0, size.width, size.height);
+      context.drawImage(video, x, y, width, height);
+      frameRequest = requestAnimationFrame(draw);
+    };
+    draw();
+
+    const recorder = new MediaRecorder(canvas.captureStream(30), {
+      mimeType,
+      videoBitsPerSecond: 4_000_000,
+    });
     const chunks: Blob[] = [];
     recorder.ondataavailable = (event) => {
       chunks.push(event.data);
@@ -131,6 +251,12 @@ export async function recordPanel(
     }
     return new Blob(chunks, { type: mimeType.split(";")[0] });
   } finally {
-    stopStream(stream);
+    if (frameRequest != undefined) {
+      cancelAnimationFrame(frameRequest);
+    }
+    if (stream) {
+      stopStream(stream);
+    }
+    unstage();
   }
 }
