@@ -56,6 +56,13 @@ describe("findCalibrationTopic", () => {
     );
     expect(findCalibrationTopic("/cam/side/image", calibrations)).toBeUndefined();
   });
+
+  it("matches a calibration in or below the image topic's namespace", () => {
+    expect(findCalibrationTopic("/cam/image", ["/cam/info/camera_info"])).toBe(
+      "/cam/info/camera_info",
+    );
+    expect(findCalibrationTopic("/image", ["/camera_info"])).toBeUndefined();
+  });
 });
 
 describe("nextCalibrationTopic", () => {
@@ -75,6 +82,10 @@ describe("nextCalibrationTopic", () => {
     expect(next("/cam/front/image", undefined)).toBeUndefined();
   });
 
+  it("picks the match when the previous image had no calibration to choose", () => {
+    expect(next("/other/image", undefined)).toBe("/cam/rear/camera_info");
+  });
+
   it("follows the camera when the calibration was paired with the previous image", () => {
     expect(next("/cam/front/image", "/cam/front/camera_info")).toBe("/cam/rear/camera_info");
     expect(next("/cam/front/image", "/cam/front/camera_info", "/other/image")).toBeUndefined();
@@ -85,5 +96,13 @@ describe("nextCalibrationTopic", () => {
       "/cam/front/camera_info",
     );
     expect(next("/x/image", "/cam/front/camera_info")).toBe("/cam/rear/camera_info");
+    expect(
+      nextCalibrationTopic({
+        imageTopic: "/other/image",
+        prevImageTopic: "/cam/front/image",
+        prevCalibrationTopic: "/cam/camera_info",
+        calibrationTopics: ["/cam/camera_info", ...calibrationTopics],
+      }),
+    ).toBe("/cam/camera_info");
   });
 });

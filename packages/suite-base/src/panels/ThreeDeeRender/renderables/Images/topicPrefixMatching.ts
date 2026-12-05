@@ -17,25 +17,30 @@ export function getTopicMatchPrefix(topic: string): string | undefined {
 }
 
 /**
- * The calibration topic for `imageTopic`: the one whose namespace contains the image topic, preferring
- * the deepest namespace. `/cam/front/camera_info` matches `/cam/front/image_raw/compressed`, while
- * `/cam/rear/camera_info` and a root-level `/camera_info` don't.
+ * The calibration topic for `imageTopic`, preferring the deepest shared namespace. A calibration
+ * matches when its namespace contains the image topic (`/cam/front/camera_info` for
+ * `/cam/front/image_raw/compressed`) or it sits in or below the image topic's namespace
+ * (`/cam/info/camera_info` for `/cam/image`). `/cam/rear/camera_info` and a root-level `/camera_info`
+ * don't match `/cam/front/image`.
  */
 export function findCalibrationTopic(
   imageTopic: string,
   calibrationTopics: readonly string[],
 ): string | undefined {
+  const imageNamespace = getTopicMatchPrefix(imageTopic);
   let best: string | undefined;
-  let bestNamespaceLength = 0;
+  let bestDepth = 0;
   for (const topic of calibrationTopics) {
     const namespace = getTopicMatchPrefix(topic);
-    if (
-      namespace != undefined &&
-      namespace.length > bestNamespaceLength &&
-      imageTopic.startsWith(namespace)
-    ) {
+    const depth =
+      namespace != undefined && imageTopic.startsWith(namespace)
+        ? namespace.length
+        : imageNamespace != undefined && topic.startsWith(imageNamespace)
+          ? imageNamespace.length
+          : 0;
+    if (depth > bestDepth) {
       best = topic;
-      bestNamespaceLength = namespace.length;
+      bestDepth = depth;
     }
   }
   return best;
@@ -44,10 +49,10 @@ export function findCalibrationTopic(
 /**
  * The calibration topic to use after the image topic changes to `imageTopic`.
  * - No image topic before: pick the matching calibration.
- * - The user chose no calibration: keep none.
- * - The previous calibration was the previous camera's: switch to the new camera's, or none.
- * - The previous calibration was picked by hand for a non-matching image: keep it unless the new
- *   image has a match.
+ * - No calibration although the previous image had one: the user chose none, keep none.
+ * - No calibration because none matched (or none was advertised yet): pick the new image's match.
+ * - The previous calibration was the previous image's match: switch to the new image's, or none.
+ * - The previous calibration was picked by hand: keep it unless the new image has a match.
  */
 export function nextCalibrationTopic({
   imageTopic,
@@ -64,11 +69,11 @@ export function nextCalibrationTopic({
   if (prevImageTopic == undefined) {
     return match ?? prevCalibrationTopic;
   }
+  const prevMatch = findCalibrationTopic(prevImageTopic, calibrationTopics);
   if (prevCalibrationTopic == undefined) {
-    return undefined;
+    return prevMatch != undefined ? undefined : match;
   }
-  const prevWasPaired = findCalibrationTopic(prevImageTopic, [prevCalibrationTopic]) != undefined;
-  return match ?? (prevWasPaired ? undefined : prevCalibrationTopic);
+  return match ?? (prevCalibrationTopic === prevMatch ? undefined : prevCalibrationTopic);
 }
 
 /**

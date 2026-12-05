@@ -1136,6 +1136,10 @@ export class Renderer extends EventEmitter<RendererEvents> {
       this.#imageModeExtension,
       "Image mode extension should be defined when calling enable Image only mode",
     );
+    // Called on every image topic change without a calibration: don't clear again or stack validators
+    if (this.#imageOnlySubscriptionMode) {
+      return;
+    }
     this.clear({
       clearTransforms: true,
       clearImageModeExtension: false,
