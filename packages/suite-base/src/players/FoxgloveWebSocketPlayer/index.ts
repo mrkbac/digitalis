@@ -1795,6 +1795,14 @@ export default class FoxgloveWebSocketPlayer implements Player {
           profile: this.#profile,
           source: { url: this.#url, serverName: this.#serverName },
           onError,
+          onBehind: () => {
+            this.#alerts.addAlert("liveRecording:behind", {
+              severity: "warn",
+              message: "Recording to browser storage skipped messages",
+              tip: "The data arrives faster than it can be written, so the recording has gaps. The connection and its history in memory are unaffected. Subscribe to fewer or smaller topics for a complete recording.",
+            });
+            this.#emitState();
+          },
         });
       } catch (error) {
         this.#recorderUnavailable = true;
