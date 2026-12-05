@@ -8,6 +8,7 @@ import {
   clearWatches,
   MAX_WAKES,
   observe,
+  stopAgent,
   takeWake,
   useWatches,
   WAKE_WINDOW_MS,
@@ -120,6 +121,16 @@ describe("waking the agent", () => {
     expect(takeWake(now)).toBeUndefined();
     // The match waits, not lost.
     expect(useWatches.getState().watches[0]!.pending?.count).toBe(1);
+  });
+
+  it("ends every watch on Stop, so none wakes the stopped agent again", () => {
+    watch({ path: "/a", repeat: true });
+    feed(event(1, {}));
+    const controller = new AbortController();
+    stopAgent(controller);
+    expect(controller.signal.aborted).toBe(true);
+    expect(useWatches.getState().watches).toEqual([]);
+    expect(takeWake(Date.now())).toBeUndefined();
   });
 
   it("keeps a cooldown of at least a few seconds", () => {

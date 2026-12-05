@@ -75,7 +75,14 @@ import {
 } from "./settingKeys";
 import { useAgentModel } from "./useAgentModel";
 import { useAgentTools } from "./useAgentTools";
-import { cancelWatch, clearWatches, describeWatch, useWatchRunner, useWatches } from "./watch";
+import {
+  cancelWatch,
+  clearWatches,
+  describeWatch,
+  stopAgent,
+  useWatchRunner,
+  useWatches,
+} from "./watch";
 import { createWatchTools } from "./watchTools";
 
 const log = Logger.getLogger(__filename);
@@ -136,9 +143,13 @@ export default function AgentChat(): ReactElement {
   const layoutActions = useCurrentLayoutActions();
   const agentTools = useAgentTools({ vision });
   const getPipeline = useMessagePipelineGetter();
+  const notifyRef = useRef(notify);
+  useEffect(() => {
+    notifyRef.current = notify;
+  }, [notify]);
   // Only the in-app chat can be woken by a watch, so browser agents (WebMCP) don't get these.
   const allTools = useMemo(
-    () => [...agentTools, ...createWatchTools(getPipeline)],
+    () => [...agentTools, ...createWatchTools(getPipeline, () => notifyRef.current)],
     [agentTools, getPipeline],
   );
   const watches = useWatches((state) => state.watches);
@@ -757,7 +768,7 @@ export default function AgentChat(): ReactElement {
         onStop={
           abort
             ? () => {
-                abort.abort();
+                stopAgent(abort);
               }
             : undefined
         }

@@ -42,7 +42,11 @@ function idArg(input: Record<string, unknown>): number {
 }
 
 /** Tools to watch incoming data and wake the agent when a condition comes true, and to alert. */
-export function createWatchTools(getPipeline: () => MessagePipelineContext): AgentTool[] {
+export function createWatchTools(
+  getPipeline: () => MessagePipelineContext,
+  /** Whether the user turned on browser notifications for the agent */
+  getNotify: () => boolean,
+): AgentTool[] {
   const add: AgentTool = {
     name: "watch_add",
     description: [
@@ -76,13 +80,19 @@ export function createWatchTools(getPipeline: () => MessagePipelineContext): Age
     },
     run: async (input) => {
       const path = stringArg(input, "path");
+      // Without a source there's no time to start from, and the message replayed on subscribe
+      // would fire the watch at once.
+      const now = getPipeline().playerState.activeData?.currentTime;
+      if (now == undefined) {
+        throw new Error("No data source is open");
+      }
       const watch = addWatch({
         path,
         compare: compareArg(input),
         repeat: input.repeat === true,
         cooldownS: numberArg(input, "cooldown_s") ?? DEFAULT_COOLDOWN_S,
         instruction: stringArg(input, "instruction"),
-        after: getPipeline().playerState.activeData?.currentTime,
+        after: now,
       });
       const known = getPipeline().sortedTopics.some(
         (topic) => topic.name === watch.parsed.topicName,
@@ -164,7 +174,11 @@ export function createWatchTools(getPipeline: () => MessagePipelineContext): Age
       additionalProperties: false,
     },
     run: async (input) => {
-      alertUser({ title: stringArg(input, "title"), body: stringArg(input, "message") });
+      alertUser({
+        title: stringArg(input, "title"),
+        body: stringArg(input, "message"),
+        notify: getNotify(),
+      });
       return "The user was alerted.";
     },
   };

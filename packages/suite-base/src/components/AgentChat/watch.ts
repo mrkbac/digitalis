@@ -192,29 +192,42 @@ export function updateWatch(
   id: number,
   change: Partial<Pick<Watch, "repeat" | "cooldownS">>,
 ): Watch {
-  const watch = useWatches.getState().watches.find((candidate) => candidate.id === id);
-  if (!watch) {
+  let updated: Watch | undefined;
+  useWatches.setState((state) => ({
+    watches: state.watches.map((watch) => {
+      if (watch.id !== id) {
+        return watch;
+      }
+      const cooldownS = Math.max(MIN_COOLDOWN_S, change.cooldownS ?? watch.cooldownS);
+      updated = { ...watch, ...change, cooldownS };
+      return updated;
+    }),
+  }));
+  if (!updated) {
     throw new Error(`No watch #${id}`);
   }
-  const next = {
-    ...watch,
-    ...change,
-    cooldownS: Math.max(MIN_COOLDOWN_S, change.cooldownS ?? watch.cooldownS),
-  };
-  useWatches.setState((state) => ({
-    watches: state.watches.map((candidate) => (candidate.id === id ? next : candidate)),
-  }));
-  return next;
+  return updated;
 }
 
 export function cancelWatch(id: number): boolean {
-  const { watches } = useWatches.getState();
-  useWatches.setState({ watches: watches.filter((watch) => watch.id !== id) });
-  return watches.some((watch) => watch.id === id);
+  let found = false;
+  useWatches.setState((state) => ({
+    watches: state.watches.filter((watch) => {
+      found ||= watch.id === id;
+      return watch.id !== id;
+    }),
+  }));
+  return found;
 }
 
 export function clearWatches(): void {
   useWatches.setState({ watches: [] });
+}
+
+/** Stop pressed: the answer ends, and so do the watches, which would wake the agent again. */
+export function stopAgent(abort: AbortController): void {
+  abort.abort();
+  clearWatches();
 }
 
 /** Adds a frame's messages to the watches' batches; returns the same array when nothing matched. */
