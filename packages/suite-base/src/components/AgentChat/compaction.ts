@@ -13,6 +13,9 @@ export type Compaction = {
   upTo: number;
 };
 
+/** A compaction as the chat keeps and shows it: when, and how much it saved */
+export type Summary = Compaction & { at: number; tokensBefore: number; tokensAfter: number };
+
 /** Past this share of the usable context, old tool results go and then older questions are summarized. */
 export const COMPACT_AT = 0.7;
 /** Tool rounds of the current answer kept whole when older ones go */

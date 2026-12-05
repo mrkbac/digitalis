@@ -26,11 +26,8 @@ afterEach(() => {
 });
 
 async function request(endpoint: Endpoint | undefined) {
-  const calls: {
-    url: string;
-    headers: Record<string, string>;
-    body: Record<string, unknown>;
-  }[] = [];
+  const calls: { url: string; headers: Record<string, string>; body: Record<string, unknown> }[] =
+    [];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
     calls.push({
       url: url as string,

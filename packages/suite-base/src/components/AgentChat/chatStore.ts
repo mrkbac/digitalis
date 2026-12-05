@@ -4,6 +4,7 @@ import { pushAll } from "@digitalis/den/collection";
 import { createKeyValueStore } from "@digitalis/suite-base/util/idbKeyValueStore";
 
 import { chatMarkdown } from "./ChatMenu";
+import { Summary } from "./compaction";
 import { ChatMessage, isQuestion, Usage } from "./openrouter";
 
 /** A conversation kept in this browser, so it can be read again or continued later. */
@@ -28,14 +29,6 @@ export type SavedChat = {
   thread?: Thread;
 };
 
-/** A summary of the chat up to and including a turn, which the model got instead of it */
-export type TurnSummary = {
-  text: string;
-  at: number;
-  tokensBefore: number;
-  tokensAfter: number;
-};
-
 /**
  * A question and the messages answering it, with what they used. `summary` covers this turn and
  * all before it: editing one of them starts a version without it, as the summary is about the old.
@@ -43,20 +36,15 @@ export type TurnSummary = {
 export type Turn = {
   messages: ChatMessage[];
   usage?: Usage;
-  summary?: TurnSummary;
+  /** Of this turn and all before it: where it ends follows from the turn it is kept on */
+  summary?: Omit<Summary, "upTo">;
 };
-
-/** The newest summary shown, with how many messages it replaces from the start */
-export type ShownSummary = TurnSummary & { upTo: number };
 
 /**
  * The versions of a question (each edit or retry adds one), which one shows, and what was asked
  * after each.
  */
-export type Thread = {
-  versions: { turn: Turn; next?: Thread }[];
-  shown: number;
-};
+export type Thread = { versions: { turn: Turn; next?: Thread }[]; shown: number };
 
 /** The turns shown, first to last, with how many versions each has and which one shows */
 export function shownTurns(
@@ -77,11 +65,11 @@ export function shownTurns(
 export function shownMessages(thread: Thread | undefined): {
   messages: ChatMessage[];
   usage: Record<number, Usage>;
-  summary?: ShownSummary;
+  summary?: Summary;
 } {
   const messages: ChatMessage[] = [];
   const usage: Record<number, Usage> = {};
-  let summary: ShownSummary | undefined;
+  let summary: Summary | undefined;
   for (const { turn } of shownTurns(thread)) {
     if (turn.usage) {
       usage[messages.length] = turn.usage;
@@ -166,7 +154,7 @@ export function updateLastTurn(thread: Thread, change: (turn: Turn) => Turn): Th
 }
 
 /** `thread` with a summary of its first `depth + 1` turns shown, kept on the last of them */
-export function setSummary(thread: Thread, depth: number, summary: TurnSummary): Thread {
+export function setSummary(thread: Thread, depth: number, summary: Omit<Summary, "upTo">): Thread {
   return atDepth(thread, depth, (versions) => {
     const all = [...versions.versions];
     const version = all[versions.shown]!;

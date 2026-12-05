@@ -5,6 +5,7 @@ import Logger from "@digitalis/log";
 import {
   COMPACT_AT,
   Compaction,
+  Summary,
   contextLimitIn,
   estimateTokens,
   isContextOverflow,
@@ -50,10 +51,7 @@ const MAX_REPEATS = 3;
  * Why a run ended without an answer. "rounds": it can go on where it stopped. "format": the model
  * wrote a tool call as text.
  */
-export type RunStop = {
-  reason: "rounds" | "stopped" | "length" | "format";
-  message: string;
-};
+export type RunStop = { reason: "rounds" | "stopped" | "length" | "format"; message: string };
 
 /** The result of a call the user's Stop came before */
 const NOT_RUN = "Not run: the user pressed Stop.";
@@ -427,12 +425,7 @@ type Target =
  * What an answer used, summed over its rounds. `cost` is in US dollars, when the server reports it.
  * `contextTokens` is not a sum: the latest request's prompt and answer, so how full the context is.
  */
-export type Usage = {
-  tokens: number;
-  cachedTokens: number;
-  cost?: number;
-  contextTokens?: number;
-};
+export type Usage = { tokens: number; cachedTokens: number; cost?: number; contextTokens?: number };
 
 export function addUsage(a: Usage | undefined, b: Usage): Usage {
   const cost =
@@ -459,12 +452,6 @@ export type ModelArgs = Target & {
   onUsage?: (usage: Usage) => void;
 };
 
-/** A compaction as it happened, for the chat to keep and show */
-export type CompactionDone = Compaction & {
-  tokensBefore: number;
-  tokensAfter: number;
-};
-
 type RunArgs = ModelArgs & {
   /** The conversation so far, ending with the user's new message */
   history: ChatMessage[];
@@ -474,7 +461,7 @@ type RunArgs = ModelArgs & {
   /** The summary the model gets instead of the chat's first messages */
   compaction?: Compaction;
   /** Older questions were summarized to make room */
-  onCompaction?: (compaction: CompactionDone) => void;
+  onCompaction?: (summary: Summary) => void;
   /** A summary is being written, which takes a while */
   onCompacting?: (phase: "summarizing" | "done") => void;
 };
@@ -508,23 +495,16 @@ function requestBody(args: ModelArgs, messages: ApiMessage[]): Record<string, un
     ...(args.endpoint == undefined && {
       session_id: args.sessionId,
       // Claude caches only when asked; the other providers cache a repeated prefix on their own.
-      ...(args.model.startsWith("anthropic/") && {
-        cache_control: { type: "ephemeral" },
-      }),
+      ...(args.model.startsWith("anthropic/") && { cache_control: { type: "ephemeral" } }),
       // Only providers that take every field sent: otherwise one may drop the tools unsaid.
-      provider: {
-        require_parameters: true,
-        ...(args.zdrOnly && { zdr: true }),
-      },
+      provider: { require_parameters: true, ...(args.zdrOnly && { zdr: true }) },
       // On by default for small models, it cuts from the middle: tool calls and their results.
       // The chat compacts itself instead, keeping what matters.
       plugins: [{ id: "context-compression", enabled: false }],
     }),
     stream: true,
     // OpenAI-compatible servers report usage at the end of a stream only when asked.
-    ...(args.endpoint != undefined && {
-      stream_options: { include_usage: true },
-    }),
+    ...(args.endpoint != undefined && { stream_options: { include_usage: true } }),
     messages: [
       // One system message: some local servers' chat templates allow no second one.
       {
@@ -537,11 +517,7 @@ function requestBody(args: ModelArgs, messages: ApiMessage[]): Record<string, un
     ],
     tools: args.tools.map((tool) => ({
       type: "function",
-      function: {
-        name: tool.name,
-        description: tool.description,
-        parameters: tool.inputSchema,
-      },
+      function: { name: tool.name, description: tool.description, parameters: tool.inputSchema },
     })),
   };
 }
@@ -621,7 +597,12 @@ export async function summarize(
     }),
   });
   if (!response.ok) {
-    throw new Error(await failureText(args, response));
+    const message = await failureText(args, response);
+    // A chat that already overflowed overflows the summary request too: send less.
+    if (!trimAll && isContextOverflow(message)) {
+      return await summarize(args, history, { upTo, compaction, focus, trimAll: true });
+    }
+    throw new Error(message);
   }
   const body = await readReply(response, () => {});
   reportUsage(args, body.usage, { context: false });
@@ -710,10 +691,7 @@ type StreamChunk = Omit<ReplyBody, "choices"> & {
       tool_calls?: {
         index?: number;
         id?: string;
-        function?: {
-          name?: string;
-          arguments?: string | Record<string, unknown>;
-        };
+        function?: { name?: string; arguments?: string | Record<string, unknown> };
         extra_content?: unknown;
       }[];
     };
@@ -999,7 +977,7 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
   // tool results stay whole; it moves only when the context fills up, and then a long way at
   // once, so the provider's cache misses once rather than every round.
   let compaction = args.compaction;
-  let from: ChatMessage | undefined;
+  let from: ChatMessage | "all" | undefined;
   let limit = args.contextLimit;
   const answerTokens = args.endpoint?.maxTokens ?? DEFAULT_MAX_TOKENS;
   /** Measured tokens over estimated ones, from the last request: corrects for the tokenizer */
@@ -1008,17 +986,25 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
   const estimate = () => estimateTokens(requestBody(args, sent())) * scale;
   const full = () =>
     limit != undefined && estimate() > COMPACT_AT * usableContext(limit, answerTokens);
+  /** Trim this answer's tool results before `cut`; a trimmed result can be read again. */
+  const trimFrom = (cut: ChatMessage | "all") => {
+    from = cut;
+    seen.clear();
+  };
   /**
-   * Make room when the context is filling up (or overflowed: `force`): first trim this answer's
-   * older tool results, then summarize the questions before this one.
+   * Make room when the context is filling up: first trim this answer's older tool results, then
+   * summarize the questions before this one. After an overflow (`force`) it goes further each
+   * time: the latest round only, then every result. False when nothing is left to cut.
    */
   const makeRoom = async ({ force }: { force: boolean }): Promise<boolean> => {
     const before = estimate();
     const cut = keepFrom(history, force ? 1 : KEEP_ROUNDS);
-    if (cut != undefined && cut !== from && (force || full())) {
-      from = cut;
-      // A trimmed result can be read again: the repeat guard must not refuse that.
-      seen.clear();
+    if (cut != undefined && cut !== from && from !== "all" && (force || full())) {
+      trimFrom(cut);
+    }
+    // One result can be larger than the whole context: then the latest round goes too.
+    if (force && from !== "all" && (estimate() === before || full())) {
+      trimFrom("all");
     }
     const question = history.findLastIndex(isQuestion);
     if (question <= (compaction?.upTo ?? 0) || !(force || full())) {
@@ -1037,6 +1023,7 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
       compaction = { text, upTo: question };
       args.onCompaction?.({
         ...compaction,
+        at: Date.now(),
         tokensBefore: before,
         tokensAfter: estimate(),
       });
@@ -1045,7 +1032,6 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
       args.onCompacting?.("done");
     }
   };
-  let overflowed = false;
 
   const maxRounds = args.model.endsWith(":free") ? MAX_FREE_ROUNDS : MAX_ROUNDS;
   for (let round = 0; round < maxRounds; round++) {
@@ -1079,12 +1065,11 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
       // Too long for the model after all (its context unknown, or smaller than it said): make
       // room and try once more.
       limit = contextLimitIn(message) ?? limit;
-      if (overflowed || !(await makeRoom({ force: true }))) {
+      if (!(await makeRoom({ force: true }))) {
         throw new Error(
           `${message}\n\nThe chat no longer fits this model's context. Start a new chat, or pick a model with a larger context.`,
         );
       }
-      overflowed = true;
       round--;
       continue;
     }

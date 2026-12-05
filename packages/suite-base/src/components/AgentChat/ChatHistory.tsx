@@ -60,7 +60,7 @@ import { getAllPanelIds, showPanel } from "@digitalis/suite-base/util/tabLayout"
 import { fontMonospace } from "@digitalis/theme";
 
 import { Clip } from "./Clip";
-import { ShownSummary } from "./chatStore";
+import { Summary } from "./compaction";
 import { formatContext } from "./models";
 import { ChatMessage, isQuestion, ToolCall, Usage } from "./openrouter";
 
@@ -238,11 +238,7 @@ const useStyles = makeStyles()((theme) => ({
     minWidth: 0,
     color: theme.palette.text.secondary,
     fontSize: theme.typography.caption.fontSize,
-    "& > span": {
-      overflow: "hidden",
-      textOverflow: "ellipsis",
-      whiteSpace: "nowrap",
-    },
+    "& > span": { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
   },
   summaryDivider: {
     display: "flex",
@@ -686,10 +682,7 @@ function formatSeconds(ms: number): string {
  * block. A line indented under the one before (a list item's second paragraph) stays with it.
  * `open`: the markdown ends inside a code fence not closed yet.
  */
-export function splitBlocks(markdown: string): {
-  blocks: string[];
-  open: boolean;
-} {
+export function splitBlocks(markdown: string): { blocks: string[]; open: boolean } {
   const blocks: string[] = [];
   let current: string[] = [];
   let fence: string | undefined;
@@ -1029,7 +1022,7 @@ function SummaryDivider({
   summary,
   components,
 }: {
-  summary: ShownSummary;
+  summary: Summary;
   components: Components;
 }): ReactElement {
   const { classes, cx } = useStyles();
@@ -1078,7 +1071,7 @@ export function ChatHistory({
   components: Components;
   usage: Record<number, Usage>;
   /** The newest summary the agent works from instead of the messages before it */
-  summary?: ShownSummary;
+  summary?: Summary;
   /** The agent is answering the last question */
   running: boolean;
   /** By turn: how many versions it has and which one shows */

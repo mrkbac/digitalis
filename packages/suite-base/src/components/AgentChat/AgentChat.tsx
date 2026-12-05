@@ -266,7 +266,11 @@ export default function AgentChat(): ReactElement {
   /** Earlier messages are being summarized to make room */
   const [compacting, setCompacting] = useState(false);
   // Asked again after every answer: a local server loads the model, with its context, on first use.
-  const detectFor = endpoint?.contextTokens == undefined ? endpoint : undefined;
+  // Only servers on this machine: a remote one gets four probes after every answer for nothing.
+  const detectFor =
+    endpoint?.contextTokens == undefined && endpoint != undefined && isLocalEndpoint(endpoint)
+      ? endpoint
+      : undefined;
   useEffect(() => {
     setDetectedContext(undefined);
   }, [detectFor]);
@@ -414,10 +418,7 @@ export default function AgentChat(): ReactElement {
           }
         },
       };
-      const old = shown.summary && {
-        text: shown.summary.text,
-        upTo: shown.summary.upTo,
-      };
+      const old = shown.summary;
       try {
         const text = await summarize(args, shown.messages, {
           upTo,
@@ -529,21 +530,12 @@ export default function AgentChat(): ReactElement {
           instructions,
           signal: controller.signal,
           contextLimit,
-          ...(shownSummary && {
-            compaction: { text: shownSummary.text, upTo: shownSummary.upTo },
-          }),
-          onCompaction: ({ text: summaryText, upTo, tokensBefore, tokensAfter }) => {
+          compaction: shownSummary,
+          onCompaction: ({ upTo, ...made }) => {
             if (chatIdRef.current === chat && threadRef.current != undefined) {
               // Kept on the last turn it covers: the one before the question being answered.
               const depth = next.slice(0, upTo).filter(isQuestion).length - 1;
-              changeThread(
-                setSummary(threadRef.current, depth, {
-                  text: summaryText,
-                  at: Date.now(),
-                  tokensBefore,
-                  tokensAfter,
-                }),
-              );
+              changeThread(setSummary(threadRef.current, depth, made));
             }
           },
           onCompacting: (phase) => {

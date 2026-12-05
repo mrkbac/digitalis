@@ -214,15 +214,15 @@ function numberAt(body: unknown, ...path: (string | number)[]): number | undefin
   return typeof at === "number" && at > 0 ? at : undefined;
 }
 
+/** Which server's way of saying it answered last, by base URL: asked alone next time */
+const contextSources = new Map<string, number>();
+
 /**
  * The context the server runs the model with, when it says: LM Studio and Ollama for a loaded
  * model, llama.cpp always, vLLM in its model list. Not the model's trained maximum: Ollama and LM
  * Studio load far less by default, and Ollama cuts a longer prompt without an error. Each server
  * answers on its own path, so all are asked; the others fail quietly.
  */
-/** Which server's way of saying it answered last, by base URL: asked alone next time */
-const contextSources = new Map<string, number>();
-
 export async function detectContextTokens(
   endpoint: Pick<Endpoint, "baseUrl" | "apiKey" | "model">,
   signal?: AbortSignal,

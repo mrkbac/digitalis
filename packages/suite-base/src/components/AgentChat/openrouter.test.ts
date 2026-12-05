@@ -10,6 +10,7 @@ import {
   ChatMessage,
   getSpendable,
   runOpenRouter,
+  summarize,
   ToolCall,
   toolInput,
   trimOldToolResults,
@@ -695,11 +696,7 @@ describe("streaming", () => {
       streamed([{ choices: [{ delta: { content: "Done" }, finish_reason: "stop" }] }]),
     ];
     vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
-      bodies.push(
-        JSON.parse(init?.body as string) as {
-          messages: Record<string, unknown>[];
-        },
-      );
+      bodies.push(JSON.parse(init?.body as string) as { messages: Record<string, unknown>[] });
       return responses.shift()!;
     });
     await runOpenRouter({
@@ -746,11 +743,7 @@ describe("streaming", () => {
       reply({ role: "assistant", content: "Done", reasoning_content: "ok" }),
     ];
     vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
-      bodies.push(
-        JSON.parse(init?.body as string) as {
-          messages: Record<string, unknown>[];
-        },
-      );
+      bodies.push(JSON.parse(init?.body as string) as { messages: Record<string, unknown>[] });
       return responses.shift()!;
     });
     const history: ChatMessage[][] = [];
@@ -1108,10 +1101,80 @@ describe("compaction", () => {
     expect(compactions).toHaveLength(1);
   });
 
+  const overflowed = () =>
+    new Response(JSON.stringify({ error: { message: "prompt is too long" } }), { status: 400 });
+
+  it("recovers from every overflow in an answer, not just the first", async () => {
+    const big: AgentTool = { ...echo, name: "big", run: async () => "z".repeat(3000) };
+    const call = (i: number) =>
+      reply({
+        role: "assistant",
+        content: null,
+        tool_calls: [
+          { id: `c${i}`, type: "function", function: { name: "big", arguments: `{"i":${i}}` } },
+        ],
+      });
+    const { stopped, requests } = await runWith(
+      [
+        call(0),
+        call(1),
+        overflowed(),
+        call(2),
+        call(3),
+        overflowed(),
+        reply({ role: "assistant", content: "ok" }),
+      ],
+      { tools: [big], history: [{ role: "user", content: "q" }] },
+    );
+    expect(stopped).toBeUndefined();
+    expect(requests).toHaveLength(7);
+  });
+
+  it("trims even the latest result when that alone overflows", async () => {
+    const huge: AgentTool = { ...echo, name: "huge", run: async () => "z".repeat(90_000) };
+    const { stopped, requests } = await runWith(
+      [
+        reply({
+          role: "assistant",
+          content: null,
+          tool_calls: [{ id: "c0", type: "function", function: { name: "huge", arguments: "{}" } }],
+        }),
+        overflowed(),
+        reply({ role: "assistant", content: "ok" }),
+      ],
+      { tools: [huge], history: [{ role: "user", content: "q" }] },
+    );
+    expect(stopped).toBeUndefined();
+    const result = requests[2]!.messages.find((m) => m.role === "tool")!;
+    expect(result.content).toContain("trimmed");
+  });
+
+  it("summarizes on Compact with every result trimmed when the chat already overflows", async () => {
+    const bodies: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+      bodies.push(init?.body as string);
+      return bodies.length === 1 ? overflowed() : reply({ role: "assistant", content: "sum" });
+    });
+    const text = await summarize(
+      {
+        apiKey: "test",
+        model: "test",
+        vision: false,
+        zdrOnly: false,
+        tools: [echo],
+        signal: new AbortController().signal,
+      },
+      earlier,
+      // Up to the last question: the answer to "second" is still whole
+      { upTo: earlier.length - 1 },
+    );
+    expect(text).toBe("sum");
+    expect(bodies[0]).toContain("y".repeat(4000));
+    expect(bodies[1]).not.toContain("y".repeat(4000));
+  });
+
   it("says to start a new chat when there is nothing left to make room with", async () => {
-    const overflow = () =>
-      new Response(JSON.stringify({ error: { message: "prompt is too long" } }), { status: 400 });
-    vi.spyOn(globalThis, "fetch").mockImplementation(async () => overflow());
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => overflowed());
     await expect(
       runOpenRouter({
         apiKey: "test",
