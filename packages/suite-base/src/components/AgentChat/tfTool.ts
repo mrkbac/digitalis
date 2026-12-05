@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { compare, fromSec, subtract, toSec } from "@foxglove/rostime";
+import { compare, fromSec, subtract, Time, toSec } from "@foxglove/rostime";
 
 import { Immutable } from "@lichtblick/suite";
 import { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline";
@@ -40,9 +40,18 @@ import { AgentTool, capText, optionalString, stringArg, stringList } from "./too
 /** Dynamic transforms are read this far back from the playhead, enough for their rate and age. */
 const DYNAMIC_WINDOW_S = 10;
 const DEFAULT_MAX_FRAMES = 150;
+/** Problem lines and frame names per line, so a broken tree can't push the tree itself out */
+const MAX_PROBLEMS = 30;
+const MAX_NAMES = 20;
+/** Static messages folded into the tree at a time, so a long recording isn't held in memory */
+const STATIC_BATCH = 500;
 
 const round = (n: number) => Math.round(n * 1000) / 1000;
 const vec = (v: readonly number[]) => `[${v.map(round).join(", ")}]`;
+const names = (list: readonly string[]) =>
+  list.length > MAX_NAMES
+    ? `${list.slice(0, MAX_NAMES).join(", ")} and ${list.length - MAX_NAMES} more`
+    : list.join(", ");
 
 /** The transforms of one tf tree read, ready to describe. */
 export type TfSnapshot = {
@@ -86,16 +95,20 @@ export function describeTfTree(
   const problems: string[] = [];
   const roots = rows.filter((row) => row.entry == undefined).map((row) => row.frame);
   if (roots.length > 1) {
-    problems.push(`${roots.length} separate trees, roots: ${roots.join(", ")}`);
+    problems.push(`${roots.length} separate trees, roots: ${names(roots)}`);
   }
   // buildRows starts a cycle's frames at depth 0, though they have a parent.
   for (const row of rows) {
     if (row.depth === 0 && row.entry != undefined) {
-      const cycle = [row.frame];
-      for (let p = row.entry.parent; !cycle.includes(p); p = entries.get(p)?.parent ?? row.frame) {
-        cycle.push(p);
+      // The walk may enter the cycle from a frame outside it: report only the loop.
+      const path = [row.frame];
+      let p = row.entry.parent;
+      while (!path.includes(p)) {
+        path.push(p);
+        p = entries.get(p)?.parent ?? row.frame;
       }
-      problems.push(`cycle: ${[...cycle, row.frame].join(" -> ")}`);
+      const cycle = path.slice(path.indexOf(p));
+      problems.push(`cycle: ${[...cycle, p].join(" -> ")}`);
     }
   }
   for (const row of rows) {
@@ -113,13 +126,14 @@ export function describeTfTree(
   const unattached = snapshot.unattached.filter((frame) => !inTree(frame));
   if (unattached.length > 0) {
     problems.push(
-      `not connected (3D panels draw data in these frames, no transform links them): ${unattached.join(", ")}`,
+      `not connected (3D panels draw data in these frames, no transform links them): ${names(unattached)}`,
     );
   }
   for (const topic of malformedTopics) {
     problems.push(`${topic}: some transforms were malformed and skipped`);
   }
 
+  const dynamic = topics.some((t) => !t.isStatic);
   let shown = rows;
   const header: string[] = [];
   if (focus != undefined) {
@@ -128,7 +142,7 @@ export function describeTfTree(
       header.push(
         unattached.includes(focus)
           ? `${focus} is not in the tree: 3D panels draw it, but no transform links it. Attach it with set_frame_offset.`
-          : `${focus} is not in the tree and no 3D panel reported it.`,
+          : `${focus} is not in the tree and no 3D panel reported it${dynamic ? `, or it had no transform in the last ${DYNAMIC_WINDOW_S} s` : ""}.`,
       );
       shown = [];
     } else {
@@ -150,8 +164,12 @@ export function describeTfTree(
     [
       `Transform topics: ${topics.map((t) => `${t.name} (${t.isStatic ? "static" : "dynamic"})`).join(", ") || "none"}`,
       `Frames: ${entries.size}, at [${round(now - start)} s](#t=${round(now - start)}).`,
+      dynamic
+        ? `Dynamic topics read over the last ${DYNAMIC_WINDOW_S} s: frames not published in that time are missing.`
+        : "",
       problems.length === 0 ? "No problems found." : `Problems (${problems.length}):`,
-      ...problems,
+      ...problems.slice(0, MAX_PROBLEMS),
+      problems.length > MAX_PROBLEMS ? `…${problems.length - MAX_PROBLEMS} more problems` : "",
       "",
       ...header,
       shown.length > 0
@@ -270,36 +288,53 @@ export function createTfTools(
 
       const now = data.currentTime;
       const windowStart = subtract(now, fromSec(DYNAMIC_WINDOW_S));
-      const events: Immutable<MessageEvent>[] = [];
-      for (const topic of topics) {
-        // Static transforms are published once, often before the playhead: read all of them.
-        const iterator = getBatchIterator(
-          topic.name,
-          topic.isStatic
-            ? {}
-            : {
-                start: compare(windowStart, data.startTime) > 0 ? windowStart : data.startTime,
-                end: now,
-              },
-        );
+      const read = async (
+        name: string,
+        options: { start?: Time; end?: Time },
+        onEvents: (events: Immutable<MessageEvent>[]) => void,
+        batchSize = Infinity,
+      ) => {
+        const iterator = getBatchIterator(name, options);
         if (!iterator) {
           throw new Error("This data source can't read past messages");
         }
+        let batch: Immutable<MessageEvent>[] = [];
         try {
           for await (const result of iterator) {
-            if (signal.aborted) {
-              break;
-            }
+            signal.throwIfAborted();
             if (result.type === "message-event") {
-              events.push(result.msgEvent);
+              batch.push(result.msgEvent);
+              if (batch.length >= batchSize) {
+                onEvents(batch);
+                batch = [];
+              }
             }
           }
         } finally {
           await iterator.return?.();
         }
+        onEvents(batch);
+      };
+      // Like the Transform Tree panel: static transforms from the whole recording (they are
+      // published once, often before the playhead), with the dynamic ones near the playhead on top.
+      let state = EMPTY_TRANSFORM_STATE;
+      const addStatic = (events: Immutable<MessageEvent>[]) => {
+        state = addTransformState(state, events);
+      };
+      for (const topic of topics.filter((t) => t.isStatic)) {
+        await read(topic.name, {}, addStatic, STATIC_BATCH);
       }
-      events.sort((a, b) => compare(a.receiveTime, b.receiveTime));
-      const state = addTransformState(EMPTY_TRANSFORM_STATE, events);
+      const dynamicEvents: Immutable<MessageEvent>[] = [];
+      for (const topic of topics.filter((t) => !t.isStatic)) {
+        const start = compare(windowStart, data.startTime) > 0 ? windowStart : data.startTime;
+        await read(topic.name, { start, end: now }, (events) => {
+          for (const event of events) {
+            dynamicEvents.push(event);
+          }
+        });
+      }
+      dynamicEvents.sort((a, b) => compare(a.receiveTime, b.receiveTime));
+      state = addTransformState(state, dynamicEvents);
       return describeTfTree(
         {
           entries: state.entries,

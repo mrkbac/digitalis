@@ -74,12 +74,20 @@ describe("describeTfTree", () => {
       tf("/tf_static", 0, [
         ["a", "b"],
         ["b", "a"],
+        ["x1", "c"],
+        ["c", "x2"],
+        ["x2", "x1"],
+        ["x1", "0tail"],
       ]),
     ];
     const text = describeTfTree(snapshot(events, { unattached: ["camera", "base"] }));
     expect(text).toContain("base: stale, last update 8.9 s ago, usually 10 Hz");
     expect(text).toContain("2 separate trees, roots: map, odom");
     expect(text).toContain("cycle: a -> b -> a");
+    // 0tail hangs off the loop and is visited first: it isn't part of the cycle.
+    expect(text).toContain("cycle: x1 -> x2 -> c -> x1");
+    expect(text).not.toContain("0tail ->");
+    expect(text).toContain("Dynamic topics read over the last 10 s");
     // base is in the tree, so only camera is unconnected.
     expect(text).toContain("no transform links them): camera\n");
   });
@@ -95,6 +103,12 @@ describe("describeTfTree", () => {
     const focused = describeTfTree(snap, { focus: "f5" });
     expect(focused).toMatch(/^root\n {2}f5 .*\n {4}deep /m);
     expect(focused).not.toContain("f6 ");
+    // Many separate trees: the problem list is capped, the focused frame still shows.
+    const roots: [string, string][] = Array.from({ length: 100 }, (_, i) => [`r${i}`, `c${i}`]);
+    const many = describeTfTree(snapshot([tf("/tf_static", 0, roots)]), { focus: "c7" });
+    expect(many).toContain("roots: r0, r1,");
+    expect(many).toContain(" and 80 more");
+    expect(many).toMatch(/^r7\n {2}c7 /m);
     expect(describeTfTree({ ...snap, unattached: ["cam"] }, { focus: "cam" })).toContain(
       "cam is not in the tree: 3D panels draw it",
     );
@@ -189,6 +203,9 @@ describe("tf tools", () => {
       "    lidar | xyz=[1, 0, 0] rpy=[0, 0, 0] | static, /tf_static | offset xyz=[0.1, 0, 0]",
     );
     await expect(run(getTfTree, { topics: ["/points"] })).rejects.toThrow("Not transform topics");
+    const stopped = new AbortController();
+    stopped.abort();
+    await expect(getTfTree.run({}, stopped.signal)).rejects.toThrow();
   });
 
   it("attaches a frame without dropping the user's other offsets", async () => {
