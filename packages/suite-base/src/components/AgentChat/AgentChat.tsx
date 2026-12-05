@@ -344,7 +344,15 @@ export default function AgentChat(): ReactElement {
         chatSource.current = sourceName;
       }
       const before = threadRef.current;
-      const turn = { messages: [{ role: "user" as const, content: text.trim(), at: Date.now() }] };
+      // A new version keeps the images the user attached to the question it replaces.
+      const replaced = versionOf == undefined ? undefined : shownTurns(before)[versionOf]?.turn;
+      const attached = replaced?.messages[1];
+      const turn = {
+        messages: [
+          { role: "user" as const, content: text.trim(), at: Date.now() },
+          ...(attached?.role === "user" && Array.isArray(attached.content) ? [attached] : []),
+        ],
+      };
       changeThread(
         versionOf == undefined || before == undefined
           ? appendTurn(before, turn)
@@ -365,7 +373,10 @@ export default function AgentChat(): ReactElement {
           history: next,
           signal: controller.signal,
           onHistory: (messages) => {
-            answer((last) => ({ ...last, messages: messages.slice(next.length - 1) }));
+            answer((last) => ({
+              ...last,
+              messages: messages.slice(next.length - turn.messages.length),
+            }));
           },
           onUsage: (used) => {
             answer((last) => ({ ...last, usage: addUsage(last.usage, used) }));

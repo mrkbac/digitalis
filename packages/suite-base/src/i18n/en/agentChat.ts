@@ -73,6 +73,7 @@ export const agentChat = {
   previousVersion: "Previous version",
   nextVersion: "Next version",
   versionOf: "{{version}}/{{count}}",
+  showImage: "Show the image full size",
   stepOverview: "Read the recording overview",
   stepSchema: "Read the {{name}} schema",
   stepMessages: "Read {{path}}",
