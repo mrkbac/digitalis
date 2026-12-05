@@ -10,6 +10,7 @@
 import * as Comlink from "@foxglove/comlink";
 
 import type { TransformerWorkerApi } from "@lichtblick/suite-base/players/UserScriptPlayer/transformerWorker";
+import { abortable } from "@lichtblick/suite-base/util/abortable";
 
 /** In the worker: the model's code defines process(value, path, t) and, optionally, finish(). */
 const WORKER = `
@@ -64,19 +65,13 @@ export async function transpileAnalysis(code: string, signal: AbortSignal): Prom
       throw error;
     },
   );
+  // Before the work starts: abortable checks only once the compile was already sent.
   signal.throwIfAborted();
-  let onAbort = () => {};
-  const stopped = new Promise<never>((_resolve, reject) => {
-    onAbort = () => {
-      reject(new Error("Stopped, or the code took too long to compile"));
-    };
-    signal.addEventListener("abort", onAbort, { once: true });
-  });
-  const result = await Promise.race([
+  const result = await abortable(
     transpiler.then(async (api) => await api.transpileAnalysis(code)),
-    stopped,
-  ]).finally(() => {
-    signal.removeEventListener("abort", onAbort);
+    signal,
+  ).catch((error: unknown) => {
+    throw signal.aborted ? new Error("Stopped, or the code took too long to compile") : error;
   });
   if ("error" in result) {
     throw new Error(`The analysis code doesn't compile: ${result.error}`);

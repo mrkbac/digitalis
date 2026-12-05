@@ -32,10 +32,12 @@ import Stack from "@lichtblick/suite-base/components/Stack";
 import { useWorkspaceActions } from "@lichtblick/suite-base/context/Workspace/useWorkspaceActions";
 import { useAppConfigurationValue } from "@lichtblick/suite-base/hooks/useAppConfigurationValue";
 
-import { useAlwaysAllowed, useAlwaysAllowLabel } from "./Approval";
+import { ALWAYS_LABELS, alwaysAllowedTools } from "./Approval";
 import { EndpointEditor } from "./EndpointEditor";
 import { Endpoint, isLocalEndpoint, parseEndpoints } from "./endpoints";
+import { ACTIVITY_URL, CREDITS_URL } from "./openrouter";
 import {
+  ALWAYS_ALLOW_SETTING,
   ENDPOINT_SETTING,
   ENDPOINTS_SETTING,
   INSTRUCTIONS_SETTING,
@@ -47,8 +49,6 @@ import {
 } from "./settingKeys";
 import { useAgentModel } from "./useAgentModel";
 
-const CREDITS_URL = "https://openrouter.ai/settings/credits";
-const ACTIVITY_URL = "https://openrouter.ai/activity";
 /** The "Answer with" value for OpenRouter; servers use their id */
 const OPENROUTER = "openrouter";
 
@@ -402,8 +402,8 @@ function SavedQuestions(): ReactElement {
 function AlwaysAllowed(): ReactElement {
   const { t } = useTranslation("agentChat");
   const { classes } = useStyles();
-  const [allowed, setAllowed] = useAlwaysAllowed();
-  const label = useAlwaysAllowLabel();
+  const [json, setJson] = useAppConfigurationValue<string>(ALWAYS_ALLOW_SETTING);
+  const allowed = useMemo(() => alwaysAllowedTools(json), [json]);
   return (
     <Stack gap={1}>
       <FormLabel>{t("alwaysAllowed")}</FormLabel>
@@ -419,14 +419,15 @@ function AlwaysAllowed(): ReactElement {
                 <Button
                   size="small"
                   onClick={() => {
-                    setAllowed(allowed.filter((other) => other !== tool));
+                    const rest = allowed.filter((other) => other !== tool);
+                    void setJson(rest.length > 0 ? JSON.stringify(rest) : undefined);
                   }}
                 >
                   {t("revokeAlwaysAllow")}
                 </Button>
               }
             >
-              <ListItemText primary={label(tool)} />
+              <ListItemText primary={t(ALWAYS_LABELS[tool]!)} />
             </ListItem>
           ))}
         </List>

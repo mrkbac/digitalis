@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
 import Stack from "@lichtblick/suite-base/components/Stack";
-import { useAppConfigurationValue } from "@lichtblick/suite-base/hooks/useAppConfigurationValue";
+import { useAppConfiguration } from "@lichtblick/suite-base/context/AppConfigurationContext";
 import { fontMonospace } from "@lichtblick/theme";
 
 import { ALWAYS_ALLOW_SETTING, parseStringList } from "./settingKeys";
@@ -25,11 +25,21 @@ export type PendingApproval = {
 
 const DECLINED = "The user declined this change. Don't try it again; ask what they want instead.";
 
-/** The tools the user chose to always allow, with a setter; kept per browser */
-export function useAlwaysAllowed(): [string[], (tools: string[]) => void] {
-  const [json, setJson] = useAppConfigurationValue<string>(ALWAYS_ALLOW_SETTING);
-  const allowed = useMemo(() => parseStringList(json), [json]);
-  return [allowed, (tools) => void setJson(tools.length > 0 ? JSON.stringify(tools) : undefined)];
+/**
+ * The tools "Always allow" is offered for, with its label. Opt-in: other `ask` tools (a setting's
+ * action that can't be undone) ask every time, even if the stored setting names them.
+ */
+export const ALWAYS_LABELS: Partial<
+  Record<string, "alwaysAllowScripts" | "alwaysAllowScreenshots" | "alwaysAllowClips">
+> = {
+  write_user_script: "alwaysAllowScripts",
+  look_at_panel: "alwaysAllowScreenshots",
+  record_clip: "alwaysAllowClips",
+};
+
+/** The always-allowed tools, from the stored setting, limited to ALWAYS_LABELS */
+export function alwaysAllowedTools(json: string | undefined): string[] {
+  return parseStringList(json).filter((tool) => ALWAYS_LABELS[tool] != undefined);
 }
 
 /**
@@ -43,62 +53,57 @@ export function useApprovedTools(
   onApproved: () => void,
 ): { tools: AgentTool[]; pending: PendingApproval | undefined } {
   const [pending, setPending] = useState<PendingApproval | undefined>();
-  const [alwaysAllowed, setAlwaysAllowed] = useAlwaysAllowed();
-  // A ref, so a running answer sees a choice made during it without re-wrapping the tools.
-  const alwaysRef = useRef({ allowed: alwaysAllowed, set: setAlwaysAllowed });
-  useEffect(() => {
-    alwaysRef.current = { allowed: alwaysAllowed, set: setAlwaysAllowed };
-  });
+  const appConfiguration = useAppConfiguration();
 
-  const wrapped = useMemo(
-    () =>
-      tools.map((tool): AgentTool => {
-        const { confirm } = tool;
-        if (confirm == undefined) {
-          return tool;
-        }
-        return {
-          ...tool,
-          run: async (input, signal) => {
-            const request = confirm(input);
-            if (request.ask === true && !alwaysRef.current.allowed.includes(tool.name)) {
-              const decision = signal.aborted
-                ? "deny"
-                : await new Promise<Decision>((resolve) => {
-                    const onAbort = () => {
-                      resolve("deny");
-                    };
-                    signal.addEventListener("abort", onAbort, { once: true });
-                    setPending({
-                      tool: tool.name,
-                      summary: request.summary,
-                      detail: request.detail,
-                      decide: (choice) => {
-                        signal.removeEventListener("abort", onAbort);
-                        resolve(choice);
-                      },
-                    });
+  const wrapped = useMemo(() => {
+    // Read at each call, so a running answer sees a choice made during it.
+    const readAlwaysAllowed = () =>
+      alwaysAllowedTools(appConfiguration.get(ALWAYS_ALLOW_SETTING) as string | undefined);
+    return tools.map((tool): AgentTool => {
+      const { confirm } = tool;
+      if (confirm == undefined) {
+        return tool;
+      }
+      return {
+        ...tool,
+        run: async (input, signal) => {
+          const request = confirm(input);
+          if (request.ask === true && !readAlwaysAllowed().includes(tool.name)) {
+            const decision = signal.aborted
+              ? "deny"
+              : await new Promise<Decision>((resolve) => {
+                  const onAbort = () => {
+                    resolve("deny");
+                  };
+                  signal.addEventListener("abort", onAbort, { once: true });
+                  setPending({
+                    tool: tool.name,
+                    summary: request.summary,
+                    detail: request.detail,
+                    decide: (choice) => {
+                      signal.removeEventListener("abort", onAbort);
+                      resolve(choice);
+                    },
                   });
-              setPending(undefined);
-              // Allow clicked after Stop changes nothing: the user stopped the agent.
-              if (decision === "deny" || signal.aborted) {
-                return DECLINED;
-              }
-              const { allowed, set } = alwaysRef.current;
-              if (decision === "always" && !allowed.includes(tool.name)) {
-                alwaysRef.current.allowed = [...allowed, tool.name];
-                set(alwaysRef.current.allowed);
-              }
-            } else if (signal.aborted) {
+                });
+            setPending(undefined);
+            // Allow clicked after Stop changes nothing: the user stopped the agent.
+            if (decision === "deny" || signal.aborted) {
               return DECLINED;
             }
-            onApproved();
-            return await tool.run(input, signal);
-          },
-        };
-      }),
-    [onApproved, tools],
-  );
+            if (decision === "always") {
+              const next = JSON.stringify([...readAlwaysAllowed(), tool.name]);
+              void appConfiguration.set(ALWAYS_ALLOW_SETTING, next);
+            }
+          } else if (signal.aborted) {
+            return DECLINED;
+          }
+          onApproved();
+          return await tool.run(input, signal);
+        },
+      };
+    });
+  }, [appConfiguration, onApproved, tools]);
 
   return { tools: wrapped, pending };
 }
@@ -127,29 +132,19 @@ const useStyles = makeStyles()((theme) => ({
   },
 }));
 
-/** "Always allow …" for the tools that ask today; another tool falls back to its name. */
-const ALWAYS_LABELS: Partial<
-  Record<string, "alwaysAllowScripts" | "alwaysAllowScreenshots" | "alwaysAllowClips">
-> = {
-  write_user_script: "alwaysAllowScripts",
-  look_at_panel: "alwaysAllowScreenshots",
-  record_clip: "alwaysAllowClips",
-};
-
-/** The "Always allow …" label for a tool, on the card and in the settings */
-export function useAlwaysAllowLabel(): (tool: string) => string {
-  const { t } = useTranslation("agentChat");
-  return (tool) => {
-    const key = ALWAYS_LABELS[tool];
-    return key != undefined ? t(key) : t("alwaysAllowTool", { tool });
-  };
-}
-
 /** What the agent wants to change, with the choices to allow it */
 export function ApprovalCard({ pending }: { pending: PendingApproval }): ReactElement {
   const { t } = useTranslation("agentChat");
   const { classes } = useStyles();
-  const alwaysLabel = useAlwaysAllowLabel();
+  const alwaysLabel = ALWAYS_LABELS[pending.tool];
+  const allowRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    // Not while the user types a follow-up: their next Enter would allow what they haven't read.
+    const active = document.activeElement;
+    if (!(active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement)) {
+      allowRef.current?.focus();
+    }
+  }, []);
   return (
     <div className={classes.card} role="alertdialog" aria-label={pending.summary}>
       <Typography variant="body2" className={classes.summary}>
@@ -160,22 +155,24 @@ export function ApprovalCard({ pending }: { pending: PendingApproval }): ReactEl
         <Button
           size="small"
           variant="contained"
-          autoFocus
+          ref={allowRef}
           onClick={() => {
             pending.decide("allow");
           }}
         >
           {t("allow")}
         </Button>
-        <Button
-          size="small"
-          variant="outlined"
-          onClick={() => {
-            pending.decide("always");
-          }}
-        >
-          {alwaysLabel(pending.tool)}
-        </Button>
+        {alwaysLabel != undefined && (
+          <Button
+            size="small"
+            variant="outlined"
+            onClick={() => {
+              pending.decide("always");
+            }}
+          >
+            {t(alwaysLabel)}
+          </Button>
+        )}
         <Button
           size="small"
           color="inherit"

@@ -162,7 +162,6 @@ export const agentChat = {
   alwaysAllowScripts: "Always allow scripts",
   alwaysAllowScreenshots: "Always allow screenshots",
   alwaysAllowClips: "Always allow clips",
-  alwaysAllowTool: "Always allow {{tool}}",
   alwaysAllowed: "Always allowed",
   alwaysAllowedNone:
     'None. The agent asks before it runs a script, takes a screenshot or records a clip; choose "Always allow" on its card to stop asking.',

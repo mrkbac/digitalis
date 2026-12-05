@@ -2,42 +2,33 @@
 
 // SPDX-License-Identifier: MPL-2.0
 
-import { act, renderHook } from "@testing-library/react";
-import { useState } from "react";
-import type { Mock } from "vitest";
+import "@testing-library/jest-dom/vitest";
+import { act, render, renderHook, screen } from "@testing-library/react";
 
-import { useAppConfigurationValue } from "@lichtblick/suite-base/hooks/useAppConfigurationValue";
-
-import { useApprovedTools } from "./Approval";
+import { ApprovalCard, useApprovedTools } from "./Approval";
 import { ALWAYS_ALLOW_SETTING } from "./settingKeys";
 import { AgentTool, ToolOutput } from "./tools";
 
-vi.mock("@lichtblick/suite-base/hooks/useAppConfigurationValue", () => ({
-  useAppConfigurationValue: vi.fn(),
+/** App settings kept in a plain object */
+let config: Record<string, string | undefined> = {};
+const fakeConfiguration = {
+  get: (key: string) => config[key],
+  set: async (key: string, value: string | undefined) => {
+    config[key] = value;
+  },
+};
+vi.mock("@lichtblick/suite-base/context/AppConfigurationContext", () => ({
+  useAppConfiguration: () => fakeConfiguration,
 }));
-
-/** App settings kept in a plain object, so a change re-renders like the real hook */
-let config: Record<string, unknown> = {};
-function useFakeConfig(key: string) {
-  const [, rerender] = useState(0);
-  return [
-    config[key],
-    async (value: unknown) => {
-      config = { ...config, [key]: value };
-      rerender((n) => n + 1);
-    },
-  ];
-}
 
 beforeEach(() => {
   config = {};
-  (useAppConfigurationValue as Mock).mockImplementation(useFakeConfig);
 });
 
-function setup({ ask = true }: { ask?: boolean } = {}) {
+function setup({ ask = true, name = "change" }: { ask?: boolean; name?: string } = {}) {
   const run = vi.fn(async () => "changed");
   const tool: AgentTool = {
-    name: "change",
+    name,
     description: "",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     confirm: () => (ask ? { summary: "Change it", ask: true } : { summary: "Change it" }),
@@ -105,7 +96,7 @@ describe("useApprovedTools", () => {
     const onApproved = vi.fn();
     const run = vi.fn(async () => "changed");
     const tool: AgentTool = {
-      name: "change",
+      name: "write_user_script",
       description: "",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
       confirm: () => ({ summary: "Change it", ask: true }),
@@ -119,12 +110,12 @@ describe("useApprovedTools", () => {
     act(() => {
       first = runOnce();
     });
-    expect(hook.result.current.pending?.tool).toBe("change");
+    expect(hook.result.current.pending?.tool).toBe("write_user_script");
     await act(async () => {
       hook.result.current.pending!.decide("always");
     });
     await expect(first).resolves.toBe("changed");
-    expect(config[ALWAYS_ALLOW_SETTING]).toBe(JSON.stringify(["change"]));
+    expect(config[ALWAYS_ALLOW_SETTING]).toBe(JSON.stringify(["write_user_script"]));
 
     // No card: it runs at once, and Undo still gets its snapshot.
     await expect(runOnce()).resolves.toBe("changed");
@@ -133,7 +124,6 @@ describe("useApprovedTools", () => {
 
     // Revoked in the settings: the card is back.
     config = {};
-    hook.rerender();
     act(() => {
       void runOnce();
     });
@@ -141,14 +131,21 @@ describe("useApprovedTools", () => {
   });
 
   it("declines an always allowed tool when the chat is already stopped", async () => {
-    config[ALWAYS_ALLOW_SETTING] = JSON.stringify(["change"]);
-    const { hook, run } = setup();
+    config[ALWAYS_ALLOW_SETTING] = JSON.stringify(["write_user_script"]);
+    const { hook, run } = setup({ name: "write_user_script" });
     const controller = new AbortController();
     controller.abort();
     await expect(hook.result.current.tools[0]!.run({}, controller.signal)).resolves.toContain(
       "declined",
     );
     expect(run).not.toHaveBeenCalled();
+  });
+
+  it("asks every time for a tool not offered Always allow, whatever the setting says", () => {
+    config[ALWAYS_ALLOW_SETTING] = JSON.stringify(["change"]);
+    const { hook, start } = setup();
+    start(new AbortController().signal);
+    expect(hook.result.current.pending).toBeDefined();
   });
 
   it("runs layout changes at once, which Undo can take back", async () => {
@@ -167,5 +164,25 @@ describe("useApprovedTools", () => {
     );
     expect(hook.result.current.pending).toBeUndefined();
     expect(onApproved).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("ApprovalCard", () => {
+  /** Rendered once the Allow button's focus ripple has settled */
+  const renderCard = async (tool: string) => {
+    await act(async () => {
+      render(<ApprovalCard pending={{ tool, summary: "Change it", decide: vi.fn() }} />);
+    });
+  };
+
+  it("offers Always allow for a listed tool", async () => {
+    await renderCard("write_user_script");
+    expect(screen.getByRole("button", { name: "Always allow scripts" })).toBeInTheDocument();
+  });
+
+  it("offers no Always allow for another tool that asks", async () => {
+    await renderCard("run_setting_action");
+    expect(screen.getByRole("button", { name: "Allow" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /always/i })).not.toBeInTheDocument();
   });
 });
