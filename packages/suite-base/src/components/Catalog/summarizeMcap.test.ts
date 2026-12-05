@@ -136,6 +136,16 @@ describe("summarizeMcap", () => {
     });
   });
 
+  it("reports a cut-off file as having no summary, not as an error", async () => {
+    const file = await writeMcap([1n * SEC]);
+    const cutOff = new Blob([
+      (await file.arrayBuffer()).slice(0, file.size - 40),
+      new Uint8Array(8),
+    ]);
+    await expect(summarizeMcap(cutOff, NOW_MS)).resolves.toEqual({ noSummary: true });
+    await expect(summarizeMcap(new Blob([new Uint8Array(200)]), NOW_MS)).rejects.toThrow();
+  });
+
   it("makes a thumbnail from the middle frame of the first image topic", async () => {
     const buffer = new TempBuffer();
     const writer = new McapWriter({ writable: buffer, chunkSize: 1 });

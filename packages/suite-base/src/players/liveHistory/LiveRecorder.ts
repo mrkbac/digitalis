@@ -18,7 +18,10 @@ const POST_INTERVAL_MS = 500;
 /** How often the disk budget is enforced while recording. */
 const EVICT_INTERVAL_MS = 60_000;
 const MIB = 1024 * 1024;
-/** Recording stops if this much data is waiting for the worker: it can't keep up. */
+/**
+ * Past this much data waiting for the worker (it can't keep up, e.g. while it starts or with a very
+ * fast stream), new messages are skipped until half of it is written.
+ */
 const MAX_BACKLOG_BYTES = 256 * MIB;
 
 const budgetBytes = (): number => liveHistorySettings.getState().diskMiB * MIB;
@@ -28,6 +31,7 @@ const budgetBytes = (): number => liveHistorySettings.getState().diskMiB * MIB;
  * caller stops it when the connection ends. A file that grows past half the disk budget is closed
  * and recording continues in a new one, so the oldest part of a long session can be evicted.
  * Failures are reported once through `onError` and recording stops; the connection is unaffected.
+ * Skipping messages because the worker is behind is reported through `onBehind`, once per gap.
  */
 export class LiveRecorder {
   #name: string;
@@ -49,24 +53,30 @@ export class LiveRecorder {
   #postTimer?: ReturnType<typeof setTimeout>;
   #evictTimer?: ReturnType<typeof setInterval>;
   #failed = false;
+  /** Skipping messages until the backlog drains. */
+  #behind = false;
   /** Set once stop() begins, so a late batch result can't start a new file. */
   #stopped = false;
   #profile: string;
   #onError: (error: unknown) => void;
+  #onBehind: () => void;
 
   public constructor({
     profile,
     source,
     onError,
+    onBehind = () => {},
   }: {
     profile: string | undefined;
     source: { url: string; serverName?: string };
     onError: (error: unknown) => void;
+    onBehind?: () => void;
   }) {
     this.#profile = profile ?? "";
     this.#source = source;
     this.#name = this.#newName();
     this.#onError = onError;
+    this.#onBehind = onBehind;
   }
 
   #newName(): string {
@@ -83,6 +93,16 @@ export class LiveRecorder {
   public record(channel: RecorderChannel, receiveTime: Time, data: Uint8Array): void {
     if (this.#failed) {
       return;
+    }
+    if (this.#behind || this.#backlogBytes + data.byteLength > MAX_BACKLOG_BYTES) {
+      if (this.#backlogBytes > MAX_BACKLOG_BYTES / 2) {
+        if (!this.#behind) {
+          this.#behind = true;
+          this.#onBehind();
+        }
+        return;
+      }
+      this.#behind = false;
     }
     if (!this.#started) {
       const name = this.#name;
@@ -110,9 +130,6 @@ export class LiveRecorder {
     this.#backlogBytes += data.byteLength;
     if (!this.#stopped) {
       this.#postTimer ??= setTimeout(this.#post, POST_INTERVAL_MS);
-    }
-    if (this.#backlogBytes > MAX_BACKLOG_BYTES) {
-      this.#fail(new Error("Recording can't keep up with the incoming data"));
     }
   }
 

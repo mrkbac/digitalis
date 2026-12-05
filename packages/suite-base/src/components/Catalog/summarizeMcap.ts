@@ -6,6 +6,7 @@ import { fromNanoSec } from "@foxglove/rostime";
 import {
   BlobReadable,
   ChunkCache,
+  MCAP_MAGIC,
   type McapIndexedReader,
   openCachedMcapReader,
 } from "@lichtblick/mcap-core";
@@ -36,8 +37,10 @@ export async function summarizeMcap(
       chunkCache: new ChunkCache(),
     });
   } catch (err: unknown) {
-    // @lichtblick/mcap-core throws this when the file has no summary section.
-    if (err instanceof Error && err.message.includes("File is not indexed")) {
+    // An MCAP without a usable summary: written without one, or cut off (a live recording whose tab
+    // closed). It still opens: the player scans it from the start.
+    const head = new Uint8Array(await file.slice(0, MCAP_MAGIC.length).arrayBuffer());
+    if (MCAP_MAGIC.every((byte, i) => head[i] === byte)) {
       return { noSummary: true };
     }
     throw err;

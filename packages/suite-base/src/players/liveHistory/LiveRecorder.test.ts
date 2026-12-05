@@ -128,4 +128,36 @@ describe("LiveRecorder", () => {
     expect(evictLiveRecordings).toHaveBeenLastCalledWith(924 * MIB);
     await recorder.stop();
   });
+
+  it("skips messages while the worker is behind, then records again", async () => {
+    let finishAppend!: () => void;
+    remote.append.mockImplementationOnce(async (messages: unknown[]) => {
+      calls.push(`append ${messages.length}`);
+      await new Promise<void>((resolve) => {
+        finishAppend = resolve;
+      });
+      return fileSize;
+    });
+    const onError = vi.fn();
+    const onBehind = vi.fn();
+    const recorder = new LiveRecorder({
+      profile: "",
+      source: { url: "ws://localhost:8765" },
+      onError,
+      onBehind,
+    });
+    recorder.record(channel, { sec: 1, nsec: 0 }, new Uint8Array(200 * MIB));
+    await flush(); // handed to the worker, which is still writing it
+    recorder.record(channel, { sec: 2, nsec: 0 }, new Uint8Array(100 * MIB)); // skipped
+    recorder.record(channel, { sec: 3, nsec: 0 }, new Uint8Array(1)); // skipped
+    expect(onBehind).toHaveBeenCalledTimes(1);
+    finishAppend();
+    await flush();
+    recorder.record(channel, { sec: 4, nsec: 0 }, new Uint8Array(1));
+    await flush();
+    await recorder.stop();
+
+    expect(onError).not.toHaveBeenCalled();
+    expect(calls).toEqual(["start file", "channel 0", "append 1", "append 1", "stop"]);
+  });
 });
