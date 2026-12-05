@@ -28,6 +28,7 @@ import Logger from "@lichtblick/log";
 import {
   MessagePipelineContext,
   useMessagePipeline,
+  useMessagePipelineGetter,
 } from "@lichtblick/suite-base/components/MessagePipeline";
 import Stack from "@lichtblick/suite-base/components/Stack";
 import { useCurrentLayoutActions } from "@lichtblick/suite-base/context/CurrentLayoutContext";
@@ -74,6 +75,8 @@ import {
 } from "./settingKeys";
 import { useAgentModel } from "./useAgentModel";
 import { useAgentTools } from "./useAgentTools";
+import { cancelWatch, clearWatches, describeWatch, useWatchRunner, useWatches } from "./watch";
+import { createWatchTools } from "./watchTools";
 
 const log = Logger.getLogger(__filename);
 
@@ -131,7 +134,14 @@ export default function AgentChat(): ReactElement {
     useAgentModel();
   const vision = endpoint ? endpoint.vision : (model?.vision ?? false);
   const layoutActions = useCurrentLayoutActions();
-  const allTools = useAgentTools({ vision });
+  const agentTools = useAgentTools({ vision });
+  const getPipeline = useMessagePipelineGetter();
+  // Only the in-app chat can be woken by a watch, so browser agents (WebMCP) don't get these.
+  const allTools = useMemo(
+    () => [...agentTools, ...createWatchTools(getPipeline)],
+    [agentTools, getPipeline],
+  );
+  const watches = useWatches((state) => state.watches);
   // The layout before the agent's first change in the latest answer, to undo it all. Kept as data,
   // not a step number: the history drops its oldest steps, which shifts the numbers.
   const [undoTo, setUndoTo] = useState<LayoutData | undefined>();
@@ -247,6 +257,8 @@ export default function AgentChat(): ReactElement {
       setCanContinue(false);
       setUndoTo(undefined);
       setQueue(emptyQueue);
+      // Watches belong to the chat that set them up, and to its data source.
+      clearWatches();
     },
     [changeThread],
   );
@@ -421,6 +433,14 @@ export default function AgentChat(): ReactElement {
       void send(next.text);
     }
   }, [canSend, queue, running, send]);
+  // A watch that fired wakes the agent once it's idle, after anything the user queued.
+  const wake = useCallback(
+    (text: string) => {
+      void send(text);
+    },
+    [send],
+  );
+  useWatchRunner({ idle: !running && canSend && takeNext(queue) == undefined, onWake: wake });
   /** Send `text` at once: stops a running answer, keeping what it said, then asks it */
   const sendNow = (text: string) => {
     setQueue((queued) => interrupt(queued, text));
@@ -691,6 +711,32 @@ export default function AgentChat(): ReactElement {
             </Alert>
           )}
         </ChatScroller>
+      )}
+      {watches.length > 0 && (
+        <Stack direction="row" flexWrap="wrap" gap={0.5} paddingX={1.5} paddingTop={0.5}>
+          {watches.map((watch) => (
+            <Chip
+              key={watch.id}
+              size="small"
+              variant="outlined"
+              color={watch.pending ? "warning" : "default"}
+              className={classes.chip}
+              label={`#${watch.id} ${describeWatch(watch)}`}
+              title={[
+                watch.repeat
+                  ? t("watchRepeat", { seconds: watch.cooldownS, count: watch.fired })
+                  : t("watchOnce"),
+                watch.pending ? t("watchMatches", { count: watch.pending.count }) : "",
+                watch.instruction,
+              ]
+                .filter(Boolean)
+                .join("\n")}
+              onDelete={() => {
+                cancelWatch(watch.id);
+              }}
+            />
+          ))}
+        </Stack>
       )}
       <Composer
         draft={draft}

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { enqueueSnackbar } from "notistack";
 import { useEffect } from "react";
 import { create } from "zustand";
 
@@ -64,6 +65,28 @@ export function answerFinished({
     // A short preview: the system's notification center shows and keeps it.
     const preview = body.length > 80 ? `${body.slice(0, 79)}…` : body;
     const notification = new Notification(title, { body: preview, tag: "agent-answer" });
+    notification.onclick = () => {
+      window.focus();
+      notification.close();
+    };
+  }
+}
+
+/**
+ * The agent asks for attention (a watch fired, say): mark the Agent tab unread unless the user is
+ * looking at it; a toast while the app shows another tab, a browser notification (if allowed) while
+ * the app itself is hidden.
+ */
+export function alertUser({ title, body }: { title: string; body: string }): void {
+  const looking = useAgentStatus.getState().tabShown && !document.hidden;
+  if (looking) {
+    return;
+  }
+  useAgentStatus.setState({ unread: true });
+  if (!document.hidden) {
+    enqueueSnackbar(`${title}: ${body}`, { variant: "info" });
+  } else if ("Notification" in window && Notification.permission === "granted") {
+    const notification = new Notification(title, { body, tag: "agent-alert" });
     notification.onclick = () => {
       window.focus();
       notification.close();

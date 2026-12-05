@@ -117,6 +117,12 @@ export const agentChat = {
   suggestionFastest: "When was the robot moving fastest?",
   suggestionErrors: "Are there any errors or warnings?",
   thinking: "Thinking…",
+  watchOnce: "Watching: wakes the agent once, then ends",
+  watchRepeat_one: "Watching: wakes the agent at most every {{seconds}} s; woke it once",
+  watchRepeat_other:
+    "Watching: wakes the agent at most every {{seconds}} s; woke it {{count}} times",
+  watchMatches_one: "1 match waiting for the agent",
+  watchMatches_other: "{{count}} matches waiting for the agent",
   thought: "Thought",
   thoughtFor: "Thought for {{time}}",
   ranTools_one: "Ran {{count}} tool",
