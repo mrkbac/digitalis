@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import {
+  DEFAULT_MAX_TOKENS,
   Endpoint,
   endpointErrorText,
   endpointHeaders,
+  endpointMaxTokens,
   endpointUrl,
   fetchEndpoint,
 } from "./endpoints";
@@ -291,6 +293,8 @@ type RunArgs = Target & {
   tools: AgentTool[];
   /** The conversation so far, ending with the user's new message */
   history: ChatMessage[];
+  /** The user's own instructions, sent after the fixed prompt so that one stays cacheable */
+  instructions?: string;
   signal: AbortSignal;
   onHistory: (history: ChatMessage[]) => void;
   /** What each request used */
@@ -333,6 +337,7 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
       signal,
       body: JSON.stringify({
         model: args.model,
+        ...(args.endpoint != undefined && endpointMaxTokens(args.endpoint)),
         ...(args.endpoint == undefined && {
           session_id: args.sessionId,
           // Claude caches only when asked; the other providers cache a repeated prefix on their own.
@@ -342,6 +347,9 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
         }),
         messages: [
           { role: "system", content: SYSTEM_PROMPT },
+          ...(args.instructions
+            ? [{ role: "system", content: `The user's instructions:\n${args.instructions}` }]
+            : []),
           ...latestImageOnly(answeredOnly(history), { vision: args.vision }),
         ],
         tools: toolParams,
@@ -395,7 +403,12 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
     args.onHistory(history);
     if (toolCalls.length === 0) {
       return choice.finish_reason === "length"
-        ? { reason: "length", message: "The answer hit the length limit." }
+        ? {
+            reason: "length",
+            message: args.endpoint
+              ? `The answer hit the length limit of ${args.endpoint.maxTokens ?? DEFAULT_MAX_TOKENS} tokens. Raise "Max answer tokens" in the server's settings.`
+              : "The answer hit the length limit.",
+          }
         : undefined;
     }
 

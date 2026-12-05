@@ -23,6 +23,16 @@ export const useStyles = makeStyles()((theme) => ({
   badgeInvisible: {
     display: "none",
   },
+  // A status dot sits in the tab's corner, out of the flow: showing or hiding it moves nothing.
+  dot: {
+    position: "absolute",
+    top: 0,
+    right: -7,
+    width: 6,
+    height: 6,
+    minWidth: 6,
+    borderRadius: 3,
+  },
   anchorRight: {
     borderLeft: `1px solid ${theme.palette.divider}`,
   },
