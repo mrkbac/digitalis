@@ -245,6 +245,9 @@ describe("layout tools", () => {
       }),
     ).rejects.toThrow("cut");
     expect(actions.savePanelConfigs).toHaveBeenCalledTimes(1);
+    await expect(
+      run("update_panel_config", { panel_id: "Tab!t", config: { title: "abc…(523 chars)" } }),
+    ).rejects.toThrow("cut");
     // A title that only looks like a cut is the user's own.
     await run("update_panel_config", { panel_id: "Tab!t", config: { title: "…" } });
     expect(actions.savePanelConfigs).toHaveBeenCalledTimes(2);
