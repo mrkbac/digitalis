@@ -488,6 +488,8 @@ async function readReply(
   } catch (err) {
     // Stopped: what arrived is shown, and what it used is counted.
     if (!(err instanceof Error && err.name === "AbortError")) {
+      // Everything received, also since the last frame, for the caller to keep what was said.
+      onPartial(message());
       throw err;
     }
   } finally {
