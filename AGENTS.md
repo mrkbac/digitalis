@@ -98,11 +98,11 @@ Declare everything once; the panel and its guide page (ⓘ button, panel guide) 
 - **Keyboard and mouse:** `shortcuts.ts` with `KeyboardShortcut` declarations (keys and mouse gestures of one action together), registered in `panels/index.ts`. Bind key handling from them with `shortcutKeyHandlers` / `findShortcut`.
 - **`docs.ts`:** a one-sentence intro, schemas from the panel's constants, `buttons`, `settings`, and `sections` only for facts no declaration covers. Never name keys or gestures in prose.
 
-## Fork Workflow (mrkbac/lichtblick)
+## Fork Workflow (mrkbac/digitalis)
 
 - `licht` is the default branch, deployed to https://digitalis.marko.im. `develop` only mirrors upstream: never commit on it and never base new work on it.
 - New work: branch from `origin/licht`, named `feature/…` or `bugfix/…`, in its own worktree so other work isn't touched.
-- Every branch gets one PR into `licht`, ready for review (not draft): `gh pr create -R mrkbac/lichtblick --base licht`. Title = what the change does as a conventional commit (e.g. `feat(ws): support playbackControl`), not the latest commit subject.
+- Every branch gets one PR into `licht`, ready for review (not draft): `gh pr create -R mrkbac/digitalis --base licht`. Title = what the change does as a conventional commit (e.g. `feat(ws): support playbackControl`), not the latest commit subject.
 - Don't push features or fixes directly to `licht`. Tiny fork-only config tweaks (deploy config) may go direct.
 - No upstream PRs or merges unless the user asks.
 - Before merging: `pnpm typecheck` and `pnpm build:packages` (CI runs it; unlike `typecheck` it also checks test files), targeted Vitest tests, and `pnpm exec oxlint --report-unused-disable-directives --max-warnings 0 --no-error-on-unmatched-pattern <changed files>` (same flags as CI's `pnpm lint:ci`). Merge with `gh pr merge --merge` (merge commit) and delete the branch.
