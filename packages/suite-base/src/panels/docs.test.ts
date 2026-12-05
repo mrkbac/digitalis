@@ -34,7 +34,7 @@ describe("built-in panel docs", () => {
   it("documents every declared panel button in some panel's guide", async () => {
     const documented = new Set<string>();
     for (const [, info] of panels) {
-      for (const button of (await info.docs!()).default.buttons ?? []) {
+      for (const button of (await info.docs()).default.buttons ?? []) {
         documented.add(button.id);
       }
     }
