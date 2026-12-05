@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { layoutToDockview } from "./dockviewLayout";
+import { layoutToDockview, MIN_PANEL_SIZE_PX } from "./dockviewLayout";
 
 describe("layoutToDockview", () => {
   it("keeps only the first of a panel listed twice, which dockview can't load", () => {
@@ -22,5 +22,14 @@ describe("layoutToDockview", () => {
     });
     const ids = (json.grid.root.data as { data: { id: string } }[]).map((leaf) => leaf.data.id);
     expect(new Set(ids).size).toBe(3);
+  });
+
+  // Dockview's 100px group default stops proportional resizing once nested splits add up.
+  it("gives every panel the small minimum size", () => {
+    const json = layoutToDockview({ panels: ["Plot!a"] });
+    expect(json.panels["Plot!a"]).toMatchObject({
+      minimumWidth: MIN_PANEL_SIZE_PX,
+      minimumHeight: MIN_PANEL_SIZE_PX,
+    });
   });
 });

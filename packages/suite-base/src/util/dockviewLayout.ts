@@ -11,6 +11,13 @@ export const PANEL_COMPONENT = "panel";
 // Dockview scales a deserialized grid to its container, so any reference size works.
 const REFERENCE_SIZE = 1000;
 
+/**
+ * Smallest panel width and height. Dockview's default of 100px adds up across nested splits (five
+ * panels side by side need 500px), and once a resize hits that, dockview stops scaling the layout
+ * proportionally and takes all the space from the last panel until the layout overflows.
+ */
+export const MIN_PANEL_SIZE_PX = 32;
+
 type GridNode = SerializedDockview["grid"]["root"];
 /** A group's state in the grid (dockview does not export the type itself). */
 type GroupPanelViewState = Exclude<GridNode["data"], GridNode[]>;
@@ -44,7 +51,13 @@ export function layoutToDockview(
       const views = node.panels.filter((id) => !seen.has(id));
       for (const id of views) {
         seen.add(id);
-        panels[id] = { id, contentComponent: PANEL_COMPONENT, title: titleOf(id) };
+        panels[id] = {
+          id,
+          contentComponent: PANEL_COMPONENT,
+          title: titleOf(id),
+          minimumWidth: MIN_PANEL_SIZE_PX,
+          minimumHeight: MIN_PANEL_SIZE_PX,
+        };
       }
       return {
         type: "leaf",
