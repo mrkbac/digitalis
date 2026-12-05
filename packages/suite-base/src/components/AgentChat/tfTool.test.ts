@@ -89,7 +89,7 @@ describe("describeTfTree", () => {
     expect(text).not.toContain("0tail ->");
     expect(text).toContain("Dynamic topics read over the last 10 s");
     // base is in the tree, so only camera is unconnected.
-    expect(text).toContain("no transform links them): camera\n");
+    expect(text).toContain("link them to nothing): camera\n");
   });
 
   it("keeps big trees small and focuses on one frame", () => {
@@ -109,6 +109,17 @@ describe("describeTfTree", () => {
     expect(many).toContain("roots: r0, r1,");
     expect(many).toContain(" and 80 more");
     expect(many).toMatch(/^r7\n {2}c7 /m);
+    // One huge diagnostic (a frame published under thousands of long-named parents) is clipped.
+    const parents = Array.from({ length: 3000 }, (_, i): [string, string] => [
+      `parent_${i}_${"x".repeat(20)}`,
+      "child",
+    ]);
+    const huge = describeTfTree(
+      snapshot(parents.map(([parent]) => tf("/tf_static", 0, [[parent, "child"]]))),
+      { focus: "child" },
+    );
+    expect(huge).toMatch(/^ {2}child \| /m);
+
     expect(describeTfTree({ ...snap, unattached: ["cam"] }, { focus: "cam" })).toContain(
       "cam is not in the tree: 3D panels draw it",
     );
@@ -206,12 +217,25 @@ describe("tf tools", () => {
     const stopped = new AbortController();
     stopped.abort();
     await expect(getTfTree.run({}, stopped.signal)).rejects.toThrow();
+    // A stop while an iterator waits, which then ends with no further message: no later topic is read.
+    const stopping = new AbortController();
+    getBatchIterator.mockImplementationOnce(() =>
+      (async function* () {
+        stopping.abort();
+        yield* [];
+      })(),
+    );
+    getBatchIterator.mockClear();
+    await expect(
+      getTfTree.run({ topics: ["/tf_static", "/tf"] }, stopping.signal),
+    ).rejects.toThrow();
+    expect(getBatchIterator).toHaveBeenCalledTimes(1);
   });
 
   it("attaches a frame without dropping the user's other offsets", async () => {
     const { actions, getTfTree, setFrameOffset, run } = setup();
     useUnattachedFramesStore.getState().report("3D!a", ["cam"]);
-    expect(await run(getTfTree, {})).toContain("no transform links them): cam");
+    expect(await run(getTfTree, {})).toContain("link them to nothing): cam");
 
     await run(setFrameOffset, { frame: "cam", parent: "base", xyz: [0, 0, 1] });
     expect(actions.setGlobalVariables).toHaveBeenCalledWith({
@@ -230,7 +254,7 @@ describe("tf tools", () => {
     await run(setFrameOffset, { frame: "cam", rpy: [0, 0, 90] });
     expect(await run(getTfTree, {})).toContain("offset xyz=[0, 0, 1] rpy=[0, 0, 90]");
     await run(setFrameOffset, { frame: "cam", clear: true });
-    expect(await run(getTfTree, {})).toContain("no transform links them): cam");
+    expect(await run(getTfTree, {})).toContain("link them to nothing): cam");
     useUnattachedFramesStore.getState().report("3D!a", undefined);
   });
 });

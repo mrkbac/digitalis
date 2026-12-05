@@ -43,6 +43,7 @@ const DEFAULT_MAX_FRAMES = 150;
 /** Problem lines and frame names per line, so a broken tree can't push the tree itself out */
 const MAX_PROBLEMS = 30;
 const MAX_NAMES = 20;
+const MAX_PROBLEM_CHARS = 300;
 /** Static messages folded into the tree at a time, so a long recording isn't held in memory */
 const STATIC_BATCH = 500;
 
@@ -118,7 +119,7 @@ export function describeTfTree(
         problems.push(`${row.frame}: stale, last update ${round(row.age ?? 0)} s ago${rate}`);
       } else if (warning === "multipleParents") {
         problems.push(
-          `${row.frame}: published with several parents: ${row.entry?.parents.join(", ")}`,
+          `${row.frame}: published with several parents: ${names(row.entry?.parents ?? [])}`,
         );
       }
     }
@@ -126,7 +127,7 @@ export function describeTfTree(
   const unattached = snapshot.unattached.filter((frame) => !inTree(frame));
   if (unattached.length > 0) {
     problems.push(
-      `not connected (3D panels draw data in these frames, no transform links them): ${names(unattached)}`,
+      `not connected (3D panels draw data in these frames, but their transforms link them to nothing): ${names(unattached)}`,
     );
   }
   for (const topic of malformedTopics) {
@@ -141,7 +142,7 @@ export function describeTfTree(
     if (at === -1) {
       header.push(
         unattached.includes(focus)
-          ? `${focus} is not in the tree: 3D panels draw it, but no transform links it. Attach it with set_frame_offset.`
+          ? `${focus} is not in the tree: 3D panels draw it, but their transforms link it to nothing. Attach it with set_frame_offset.`
           : `${focus} is not in the tree and no 3D panel reported it${dynamic ? `, or it had no transform in the last ${DYNAMIC_WINDOW_S} s` : ""}.`,
       );
       shown = [];
@@ -168,7 +169,12 @@ export function describeTfTree(
         ? `Dynamic topics read over the last ${DYNAMIC_WINDOW_S} s: frames not published in that time are missing.`
         : "",
       problems.length === 0 ? "No problems found." : `Problems (${problems.length}):`,
-      ...problems.slice(0, MAX_PROBLEMS),
+      // Clipped, so long frame names or cycles can't push the tree out of the result.
+      ...problems
+        .slice(0, MAX_PROBLEMS)
+        .map((line) =>
+          line.length > MAX_PROBLEM_CHARS ? `${line.slice(0, MAX_PROBLEM_CHARS)}…` : line,
+        ),
       problems.length > MAX_PROBLEMS ? `…${problems.length - MAX_PROBLEMS} more problems` : "",
       "",
       ...header,
@@ -294,6 +300,7 @@ export function createTfTools(
         onEvents: (events: Immutable<MessageEvent>[]) => void,
         batchSize = Infinity,
       ) => {
+        signal.throwIfAborted();
         const iterator = getBatchIterator(name, options);
         if (!iterator) {
           throw new Error("This data source can't read past messages");
@@ -313,6 +320,8 @@ export function createTfTools(
         } finally {
           await iterator.return?.();
         }
+        // A stop while the iterator was waiting ends it without another message.
+        signal.throwIfAborted();
         onEvents(batch);
       };
       // Like the Transform Tree panel: static transforms from the whole recording (they are
