@@ -1,16 +1,33 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import AccountBalanceWalletOutlinedIcon from "@mui/icons-material/AccountBalanceWalletOutlined";
+import BugReportOutlinedIcon from "@mui/icons-material/BugReportOutlined";
+import ContentCopyIcon from "@mui/icons-material/ContentCopy";
+import DnsOutlinedIcon from "@mui/icons-material/DnsOutlined";
+import LogoutIcon from "@mui/icons-material/Logout";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
-import { Divider, IconButton, ListItemText, Menu, MenuItem, Tooltip } from "@mui/material";
+import ReceiptLongOutlinedIcon from "@mui/icons-material/ReceiptLongOutlined";
+import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
+import {
+  Divider,
+  IconButton,
+  ListItemIcon,
+  ListItemText,
+  Menu,
+  MenuItem,
+  Tooltip,
+} from "@mui/material";
 import { useSnackbar } from "notistack";
 import { ReactElement, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useWorkspaceActions } from "@lichtblick/suite-base/context/Workspace/useWorkspaceActions";
 import clipboard from "@lichtblick/suite-base/util/clipboard";
 
 import { ChatMessage } from "./openrouter";
 
 const ACTIVITY_URL = "https://openrouter.ai/activity";
+const CREDITS_URL = "https://openrouter.ai/settings/credits";
 
 /** The conversation as Markdown, questions and answers only, to paste into notes or a ticket. */
 export function chatMarkdown(history: readonly ChatMessage[]): string {
@@ -29,24 +46,28 @@ export function chatMarkdown(history: readonly ChatMessage[]): string {
 
 /**
  * Things needed now and then, kept out of the header: copying the chat, adding a server, and for
- * OpenRouter its usage and logging out.
+ * OpenRouter the credit left, usage and logging out. One line each; what an item does shows on hover.
  */
 export function ChatMenu({
   history,
   getDebugInfo,
   running,
+  credit,
   onAddServer,
   onLogout,
 }: {
   history: readonly ChatMessage[];
   getDebugInfo: () => string;
   running: boolean;
+  /** US$ left on OpenRouter, when known */
+  credit?: number;
   onAddServer: () => void;
   /** Undefined while the user's own server is in use: then there's no OpenRouter usage or login */
   onLogout?: () => void;
 }): ReactElement {
   const { t } = useTranslation("agentChat");
   const { enqueueSnackbar } = useSnackbar();
+  const { dialogActions } = useWorkspaceActions();
   const [anchor, setAnchor] = useState<HTMLElement | undefined>();
   const close = () => {
     setAnchor(undefined);
@@ -75,42 +96,99 @@ export function ChatMenu({
           <MoreVertIcon fontSize="small" />
         </IconButton>
       </Tooltip>
-      <Menu anchorEl={anchor} open={anchor != undefined} onClose={close}>
-        <MenuItem
-          disabled={empty}
-          onClick={() => {
-            copy(chatMarkdown(history));
-          }}
-        >
-          <ListItemText primary={t("copyChat")} secondary={t("copyChatHint")} />
-        </MenuItem>
-        <MenuItem
-          disabled={empty}
-          onClick={() => {
-            copy(getDebugInfo());
-          }}
-        >
-          <ListItemText primary={t("copyDebugInfo")} secondary={t("copyDebugInfoHint")} />
-        </MenuItem>
-        {onLogout && (
+      <Menu
+        anchorEl={anchor}
+        open={anchor != undefined}
+        onClose={close}
+        slotProps={{ list: { dense: true } }}
+      >
+        <Tooltip title={t("copyChatHint")} placement="left">
           <MenuItem
-            component="a"
-            href={ACTIVITY_URL}
-            target="_blank"
-            rel="noopener"
-            onClick={close}
+            disabled={empty}
+            onClick={() => {
+              copy(chatMarkdown(history));
+            }}
           >
-            <ListItemText primary={t("usage")} secondary={t("usageHint")} />
+            <ListItemIcon>
+              <ContentCopyIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText>{t("copyChat")}</ListItemText>
           </MenuItem>
+        </Tooltip>
+        <Tooltip title={t("copyDebugInfoHint")} placement="left">
+          <MenuItem
+            disabled={empty}
+            onClick={() => {
+              copy(getDebugInfo());
+            }}
+          >
+            <ListItemIcon>
+              <BugReportOutlinedIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText>{t("copyDebugInfo")}</ListItemText>
+          </MenuItem>
+        </Tooltip>
+        <Divider />
+        {onLogout && (
+          <Tooltip title={t("creditTooltip")} placement="left">
+            <MenuItem
+              component="a"
+              href={CREDITS_URL}
+              target="_blank"
+              rel="noopener"
+              onClick={close}
+            >
+              <ListItemIcon>
+                <AccountBalanceWalletOutlinedIcon fontSize="small" />
+              </ListItemIcon>
+              <ListItemText>
+                {credit == undefined
+                  ? t("credits")
+                  : t("creditLeft", { amount: credit.toFixed(2) })}
+              </ListItemText>
+            </MenuItem>
+          </Tooltip>
         )}
+        {onLogout && (
+          <Tooltip title={t("usageHint")} placement="left">
+            <MenuItem
+              component="a"
+              href={ACTIVITY_URL}
+              target="_blank"
+              rel="noopener"
+              onClick={close}
+            >
+              <ListItemIcon>
+                <ReceiptLongOutlinedIcon fontSize="small" />
+              </ListItemIcon>
+              <ListItemText>{t("usage")}</ListItemText>
+            </MenuItem>
+          </Tooltip>
+        )}
+        <Tooltip title={t("addServerHint")} placement="left">
+          <MenuItem
+            disabled={running}
+            onClick={() => {
+              close();
+              onAddServer();
+            }}
+          >
+            <ListItemIcon>
+              <DnsOutlinedIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText>{t("addServerTitle")}</ListItemText>
+          </MenuItem>
+        </Tooltip>
         <MenuItem
-          disabled={running}
           onClick={() => {
             close();
-            onAddServer();
+            dialogActions.preferences.open("agent");
           }}
         >
-          <ListItemText primary={t("addServerTitle")} secondary={t("addServerHint")} />
+          <ListItemIcon>
+            <SettingsOutlinedIcon fontSize="small" />
+          </ListItemIcon>
+          <ListItemText>{t("agentSettings")}</ListItemText>
         </MenuItem>
         {onLogout && <Divider />}
         {onLogout && (
@@ -121,7 +199,10 @@ export function ChatMenu({
               onLogout();
             }}
           >
-            <ListItemText primary={t("logout")} />
+            <ListItemIcon>
+              <LogoutIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText>{t("logout")}</ListItemText>
           </MenuItem>
         )}
       </Menu>

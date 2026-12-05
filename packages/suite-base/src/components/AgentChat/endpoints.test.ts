@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import {
+  DEFAULT_MAX_TOKENS,
   Endpoint,
   endpointErrorText,
   isLocalEndpoint,
@@ -66,7 +67,21 @@ describe("requests per endpoint", () => {
     expect(url).toBe("http://localhost:11434/v1/chat/completions");
     expect(headers.Authorization).toBeUndefined();
     expect(body.model).toBe("llama3.1");
-    expect(Object.keys(body).sort()).toEqual(["messages", "model", "tools"]);
+    expect(Object.keys(body).sort()).toEqual(["max_tokens", "messages", "model", "tools"]);
+    expect(body.max_tokens).toBe(DEFAULT_MAX_TOKENS);
+  });
+
+  it("sends the server's own answer limit, under OpenAI's newer name for OpenAI", async () => {
+    expect((await request({ ...ollama, maxTokens: 4096 })).body.max_tokens).toBe(4096);
+    const { body } = await request({ ...ollama, baseUrl: "https://api.openai.com/v1" });
+    expect(body.max_completion_tokens).toBe(DEFAULT_MAX_TOKENS);
+    expect(body.max_tokens).toBeUndefined();
+  });
+
+  it("sends OpenRouter no answer limit, so the model's own maximum applies", async () => {
+    const { body } = await request(undefined);
+    expect(body.max_tokens).toBeUndefined();
+    expect(body.max_completion_tokens).toBeUndefined();
   });
 
   it("sends a server its own key, never the OpenRouter one", async () => {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import {
+  addUsage,
   answeredOnly,
   latestImageOnly,
   AuthError,
@@ -8,6 +9,7 @@ import {
   getSpendable,
   runOpenRouter,
   ToolCall,
+  Usage,
 } from "./openrouter";
 import { AgentTool } from "./tools";
 
@@ -22,7 +24,7 @@ function reply(message: unknown, status = 200): Response {
   return new Response(JSON.stringify({ choices: [{ message }] }), { status });
 }
 
-async function run(responses: Response[]) {
+async function run(responses: Response[], instructions?: string) {
   const requests: { messages: ChatMessage[] }[] = [];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
     requests.push(JSON.parse(init?.body as string) as { messages: ChatMessage[] });
@@ -36,6 +38,7 @@ async function run(responses: Response[]) {
     zdrOnly: false,
     tools: [echo],
     history: [{ role: "user", content: "hi" }],
+    instructions,
     signal: new AbortController().signal,
     onHistory: (h) => history.push(h),
   });
@@ -47,6 +50,17 @@ afterEach(() => {
 });
 
 describe("runOpenRouter", () => {
+  it("adds the user's instructions after the fixed system prompt, in the one system message", async () => {
+    const plain = await run([reply({ role: "assistant", content: "ok" })]);
+    const custom = await run([reply({ role: "assistant", content: "ok" })], "Answer briefly");
+    const fixed = plain.requests[0]!.messages[0]!;
+    expect(custom.requests[0]!.messages.map(({ role }) => role)).toEqual(["system", "user"]);
+    expect(custom.requests[0]!.messages[0]).toEqual({
+      role: "system",
+      content: `${fixed.content as string}\n\nThe user's instructions:\nAnswer briefly`,
+    });
+  });
+
   it("lets the last round only answer, and offers to go on", async () => {
     const call = (i: number) => ({
       role: "assistant",
@@ -285,6 +299,70 @@ describe("caching", () => {
   });
 });
 
+describe("usage", () => {
+  it("reports what each request used, and sums them per answer", async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const responses = [
+      {
+        choices: [
+          {
+            message: {
+              role: "assistant",
+              content: null,
+              tool_calls: [
+                { id: "a", type: "function", function: { name: "echo", arguments: "{}" } },
+              ],
+            },
+          },
+        ],
+        usage: {
+          prompt_tokens: 1000,
+          completion_tokens: 50,
+          cost: 0.002,
+          prompt_tokens_details: { cached_tokens: 0 },
+        },
+      },
+      {
+        choices: [{ message: { role: "assistant", content: "done" } }],
+        usage: {
+          prompt_tokens: 1100,
+          completion_tokens: 20,
+          cost: 0.0005,
+          prompt_tokens_details: { cached_tokens: 1000 },
+        },
+      },
+    ];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+      bodies.push(JSON.parse(init?.body as string) as Record<string, unknown>);
+      return new Response(JSON.stringify(responses.shift()));
+    });
+    let total: Usage | undefined;
+    await runOpenRouter({
+      apiKey: "test",
+      model: "openai/gpt-6",
+      vision: false,
+      zdrOnly: false,
+      tools: [echo],
+      history: [{ role: "user", content: "hi" }],
+      signal: new AbortController().signal,
+      onHistory: () => {},
+      onUsage: (used) => {
+        total = addUsage(total, used);
+      },
+    });
+    expect(bodies[0]).toMatchObject({ usage: { include: true } });
+    // The context is the latest request's size, not a sum.
+    expect(total).toEqual({ tokens: 2170, cachedTokens: 1000, cost: 0.0025, contextTokens: 1120 });
+  });
+
+  it("has no cost when the server reports none", () => {
+    expect(addUsage(undefined, { tokens: 5, cachedTokens: 0 })).toEqual({
+      tokens: 5,
+      cachedTokens: 0,
+    });
+  });
+});
+
 describe("zero data retention", () => {
   it("asks OpenRouter for providers that keep no data, and explains its refusal", async () => {
     const bodies: Record<string, unknown>[] = [];
@@ -347,6 +425,35 @@ describe("latestImageOnly", () => {
         ],
       },
     ]);
+  });
+
+  it("never sends clips, and drops a message that held only clips", () => {
+    const clip: ChatMessage = { role: "user", content: [{ type: "video", video: new Blob() }] };
+    expect(latestImageOnly([shot("a"), clip], { vision: true })).toEqual([shot("a")]);
+  });
+
+  it("keeps the images attached to the newest question that has some, and the newest screenshot", () => {
+    const question: ChatMessage = { role: "user", content: "What is this?" };
+    const attachedImages: ChatMessage = {
+      role: "user",
+      content: [
+        { type: "image_url", image_url: { url: "a" } },
+        { type: "image_url", image_url: { url: "b" } },
+      ],
+    };
+    expect(
+      latestImageOnly([question, attachedImages, shot("old"), shot("new")], { vision: true }),
+    ).toEqual([question, attachedImages, textOnly, shot("new")]);
+    expect(latestImageOnly([question, attachedImages], { vision: false })).toEqual([question]);
+    // A later question's images replace the earlier ones in what is sent.
+    const later: ChatMessage = { role: "user", content: "And this one?" };
+    const laterImages: ChatMessage = {
+      role: "user",
+      content: [{ type: "image_url", image_url: { url: "c" } }],
+    };
+    expect(
+      latestImageOnly([question, attachedImages, later, laterImages], { vision: true }),
+    ).toEqual([question, later, laterImages]);
   });
 
   it("sends no screenshots to a model without vision", () => {

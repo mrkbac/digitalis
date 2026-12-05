@@ -9,8 +9,11 @@ import { isTypedArray } from "@lichtblick/suite-base/types/isTypedArray";
 
 import { AnalysisItem, runInSandbox, transpileAnalysis } from "./sandbox";
 
-/** Text for the model, or text with an image (a data URL) for models that can see. */
-export type ToolOutput = string | { text: string; image: string };
+/**
+ * Text for the model, or text with an image (a data URL) for models that can see, or text with a
+ * video for the user only: the chat shows it, the model never gets it.
+ */
+export type ToolOutput = string | { text: string; image: string } | { text: string; video: Blob };
 
 /**
  * The agent's tools, free of any model provider: a name, a JSON schema and a function that returns
@@ -128,7 +131,7 @@ export function capText(text: string): string {
 
 const round = (n: number) => Math.round(n * 1000) / 1000;
 
-function numberArg(input: Record<string, unknown>, key: string): number | undefined {
+export function numberArg(input: Record<string, unknown>, key: string): number | undefined {
   const value = input[key];
   if (value == undefined) {
     return undefined;
