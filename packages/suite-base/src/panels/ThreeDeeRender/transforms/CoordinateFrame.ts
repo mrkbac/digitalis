@@ -555,6 +555,13 @@ export class CoordinateFrame<ID extends AnyFrameId = UserFrameId> {
   ): Pose | undefined {
     // perf-sensitive: function params instead of options object to avoid allocations
 
+    // Same frame at the same time is the identity: no need to reach the root frame, so a pose in
+    // the render frame shows even when the render frame has no transform to the fixed frame
+    if (srcFrame === this && srcTime === dstTime) {
+      copyPose(out, input);
+      return out;
+    }
+
     // Transform from the source frame to the root frame
     if (rootFrame.applyLocal(out, input, srcFrame, srcTime, maxDelta) == undefined) {
       return undefined;
