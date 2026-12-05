@@ -65,6 +65,8 @@ export async function transpileAnalysis(code: string, signal: AbortSignal): Prom
       throw error;
     },
   );
+  // Before the work starts: abortable checks only once the compile was already sent.
+  signal.throwIfAborted();
   const result = await abortable(
     transpiler.then(async (api) => await api.transpileAnalysis(code)),
     signal,
