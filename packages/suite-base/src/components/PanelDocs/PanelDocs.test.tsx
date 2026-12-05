@@ -7,6 +7,7 @@ import type { Mock } from "vitest";
 import "@testing-library/jest-dom/vitest";
 
 import {
+  DEMO_STEP_MS,
   PanelDocs,
   schemaDisplayNames,
 } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
@@ -15,7 +16,16 @@ import {
   usePanelGuideStore,
 } from "@digitalis/suite-base/components/PanelDocs/PanelGuide";
 import PanelCatalogContext, { PanelInfo } from "@digitalis/suite-base/context/PanelCatalogContext";
+import type { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+
+// The demo's panel setup, reduced to the config it would give the panel.
+vi.mock("@digitalis/suite-base/stories/PanelSetup", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  default: (props: { fixture: Fixture }) => (
+    <pre data-testid="demo-config">{JSON.stringify(props.fixture.savedProps)}</pre>
+  ),
+}));
 
 function panel(type: string, docs: PanelDocs, extra: Partial<PanelInfo> = {}): PanelInfo {
   return {
@@ -98,6 +108,8 @@ describe("schemaDisplayNames", () => {
 
 describe("PanelGuide", () => {
   beforeEach(() => {
+    // jsdom has no layout
+    Element.prototype.scrollIntoView = vi.fn();
     usePanelGuideStore.setState({ open: false, panelType: undefined });
   });
 
@@ -173,5 +185,43 @@ describe("PanelGuide", () => {
     expect(screen.queryByRole("button", { name: "Broken" })).not.toBeInTheDocument();
     expect(console.error).toHaveBeenCalled();
     (console.error as Mock).mockClear();
+  });
+
+  it("shows a live demo that each task with a demo config can switch", async () => {
+    const demoPanel = panel("Chart", {
+      intro: "Draws lines.",
+      demo: async () => ({
+        default: { caption: "Sample data.", fixture: {}, config: { mode: "time", width: 1 } },
+      }),
+      tasks: [
+        { title: "Read the docs", steps: ["Scroll."] },
+        { title: "See frequencies", steps: ["Set **Display**."], demo: { mode: "fft" } },
+      ],
+    });
+    renderGuide([{ ...demoPanel, module: async () => ({ default: (() => <div />) as never }) }]);
+    act(() => {
+      usePanelGuideStore.getState().show("Chart");
+    });
+
+    const demoConfig = async () =>
+      JSON.parse((await screen.findByTestId("demo-config")).textContent);
+    expect(await demoConfig()).toEqual({ "Chart!demo": { mode: "time", width: 1 } });
+    expect(screen.getByText("Sample data.")).toBeInTheDocument();
+    // Only the task with a demo config offers one.
+    expect(screen.getAllByRole("button", { name: "Show me" })).toHaveLength(1);
+
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    fireEvent.click(screen.getByRole("button", { name: "Show me" }));
+    expect(await demoConfig()).toEqual({ "Chart!demo": { mode: "fft", width: 1 } });
+    // Walks the steps, then stays on the result.
+    expect(screen.getByText("See frequencies: step 1 of 1")).toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(DEMO_STEP_MS);
+    });
+    expect(screen.getByText("Showing: See frequencies")).toBeInTheDocument();
+    vi.useRealTimers();
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+    expect(await demoConfig()).toEqual({ "Chart!demo": { mode: "time", width: 1 } });
   });
 });

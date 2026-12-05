@@ -16,11 +16,20 @@
 
 import { useTheme } from "@mui/material";
 import { TFunction } from "i18next";
-import { ComponentProps, ReactNode, useLayoutEffect, useMemo, useState } from "react";
+import {
+  ComponentProps,
+  ReactNode,
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 
 import { useShallowMemo } from "@digitalis/hooks";
 import {
+  Immutable,
   MessageEvent,
   ParameterValue,
   RegisterMessageConverterArgs,
@@ -28,6 +37,7 @@ import {
 } from "@digitalis/suite";
 import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
 import SettingsTreeEditor from "@digitalis/suite-base/components/SettingsTreeEditor";
+import { SettingsHighlightContext } from "@digitalis/suite-base/components/SettingsTreeEditor/settingsHighlight";
 import AppConfigurationContext from "@digitalis/suite-base/context/AppConfigurationContext";
 import { useCurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { PanelsActions } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
@@ -66,6 +76,15 @@ import { LayoutNode } from "@digitalis/suite-base/types/layouts";
 import { SavedProps, UserScripts } from "@digitalis/suite-base/types/panels";
 
 function noop() {}
+
+/**
+ * Picks the settings row to highlight (and open the tree at) from the panel's current tree. A
+ * context, not a prop: changing it re-renders only the settings, not the mock player, which would
+ * send its messages again.
+ */
+export const PanelSetupHighlightContext = createContext<
+  ((nodes: Immutable<SettingsTree["nodes"]>) => readonly string[] | undefined) | undefined
+>(undefined);
 
 type Frame = {
   [topic: string]: MessageEvent[];
@@ -155,12 +174,18 @@ function PanelWrapper({
     }
     return trees[0] ?? EmptyTree;
   });
+  const highlightPath = useContext(PanelSetupHighlightContext)?.(settings.nodes);
 
   return (
     <>
       {includeSettings && (
-        <div style={{ overflow: "auto", width: settingsWidth }}>
-          <SettingsTreeEditor variant="panel" settings={settings} />
+        <div style={{ overflow: "auto", width: settingsWidth, flexShrink: 0 }}>
+          <SettingsHighlightContext.Provider value={highlightPath}>
+            <SettingsTreeEditor
+              variant="panel"
+              settings={highlightPath ? { ...settings, focusedPath: highlightPath } : settings}
+            />
+          </SettingsHighlightContext.Provider>
         </div>
       )}
       {children}

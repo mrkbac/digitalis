@@ -36,4 +36,8 @@ export const panelToolbar = {
   supportedSchemas: "Supported schemas",
   tabTitle: "Tab title",
   tasks: "How to",
+  showMe: "Show me",
+  demoShowing: "Showing: {{task}}",
+  demoStep: "{{task}}: step {{step}} of {{count}}",
+  demoReset: "Reset",
 };

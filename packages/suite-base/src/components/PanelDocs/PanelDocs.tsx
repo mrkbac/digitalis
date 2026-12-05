@@ -2,6 +2,7 @@
 
 import CloseIcon from "@mui/icons-material/Close";
 import {
+  Button,
   Chip,
   Dialog,
   IconButton,
@@ -13,21 +14,25 @@ import {
   Typography,
 } from "@mui/material";
 import { TFunction } from "i18next";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
 import { useAsync } from "@digitalis/hooks";
 import Log from "@digitalis/log";
+import type { Immutable, SettingsTreeNodes } from "@digitalis/suite";
 import { PanelButton, PanelButtonPreview } from "@digitalis/suite-base/components/PanelButton";
 import { PanelInfo, usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import type { DocumentedNodes } from "@digitalis/suite-base/panels/shared/documentedSettings";
+import type { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
 import { shortcutRows } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { customTypography } from "@digitalis/theme";
 
 import { usePanelGuideStore } from "./PanelGuide";
 
 const log = Log.getLogger(__filename);
+
+type Nodes = Immutable<SettingsTreeNodes>;
 
 /** One fact the panel's declarations can't tell: [term, explanation]. */
 export type PanelDocsItem = readonly [term: string, text: string];
@@ -45,7 +50,102 @@ export type PanelDocsSection = {
 export type PanelDocsTask = {
   /** Starts with a verb, e.g. "Plot one value against another". */
   title: string;
+  /** One short sentence: why or when you'd do it. */
+  intro?: string;
   steps: readonly string[];
+  /**
+   * Config the demo switches to on "Show me", merged over the demo's config. Only for tasks whose
+   * result is visible in the demo.
+   */
+  demo?: Record<string, unknown>;
+};
+
+/** The task a demo shows: its title and config. */
+export type DemoTask = {
+  title: string;
+  config: Record<string, unknown>;
+  steps: readonly string[];
+  /** The step being shown; past the last step the demo just shows the result. */
+  step: number;
+};
+
+/** How long each step of a task stays highlighted in the demo. */
+export const DEMO_STEP_MS = 1800;
+
+/** The **bold** UI labels of a step, with menu paths ("Settings › X Axis") split up. */
+function stepLabels(step: string): string[] {
+  return [...step.matchAll(/\*\*([^*]+)\*\*/g)]
+    .flatMap((match) => match[1]!.split(" › "))
+    .filter((label) => label !== "Settings");
+}
+
+type FoundRow = { path: string[]; node: string[] };
+
+/** The first row (node, field, or a node's action) labeled `label`, depth first. */
+function findRow(nodes: Nodes, label: string, path: readonly string[] = []): FoundRow | undefined {
+  for (const [key, node] of Object.entries(nodes)) {
+    if (node == undefined) {
+      continue;
+    }
+    const nodePath = [...path, key];
+    if (
+      node.label === label ||
+      node.actions?.some((action) => action.type === "action" && action.label === label) === true
+    ) {
+      return { path: nodePath, node: nodePath };
+    }
+    for (const [fieldKey, field] of Object.entries(node.fields ?? {})) {
+      if (field?.label === label) {
+        return { path: [...nodePath, fieldKey], node: nodePath };
+      }
+    }
+    const found = findRow(node.children ?? {}, label, nodePath);
+    if (found) {
+      return found;
+    }
+  }
+  return undefined;
+}
+
+function childrenAt(nodes: Nodes, path: readonly string[]): Nodes {
+  let current: Nodes = nodes;
+  for (const key of path) {
+    current = current[key]?.children ?? {};
+  }
+  return current;
+}
+
+/**
+ * The settings row each step names, found by its bold labels in the panel's live settings tree:
+ * first under the node the previous label found (e.g. **Value** under **X Axis**), else anywhere.
+ * Labels that aren't rows (option values, other panels) are skipped.
+ */
+export function stepSettingsPaths(
+  nodes: Nodes,
+  steps: readonly string[],
+): (string[] | undefined)[] {
+  let context: string[] = [];
+  return steps.map((step) => {
+    let found: string[] | undefined;
+    for (const label of stepLabels(step)) {
+      const row =
+        (context.length > 0 ? findRow(childrenAt(nodes, context), label, context) : undefined) ??
+        findRow(nodes, label);
+      if (row) {
+        found = row.path;
+        context = row.node;
+      }
+    }
+    return found;
+  });
+}
+
+/** One live panel at the top of the guide page, on synthetic data. */
+export type PanelDemo = {
+  /** What the sample data is, so the reader knows what to look for. */
+  caption: string;
+  fixture: Fixture;
+  config: Record<string, unknown>;
 };
 
 /**
@@ -66,6 +166,8 @@ export type PanelDocs = {
   buttons?: readonly PanelButton[];
   /** The panel's settings tree for its default config, built by the panel's own builder. */
   settings?: () => DocumentedNodes;
+  /** A live demo of the panel; its own chunk, loaded only when the page is shown. */
+  demo?: () => Promise<{ default: PanelDemo }>;
   /** What users come to do with the panel, shown first. */
   tasks?: readonly PanelDocsTask[];
   /** Short facts no declaration covers, e.g. what a message path accepts. */
@@ -126,8 +228,12 @@ export type Row = {
   keys?: string[];
   /** Sub-heading the row sits under, e.g. a settings node's path. */
   group?: string;
+  /** A task's purpose, above its steps. */
+  intro?: string;
   /** A task's steps, drawn as a numbered list; `text` holds them as one line. */
   steps?: readonly string[];
+  /** A task's config for the demo's "Show me". */
+  demo?: Record<string, unknown>;
 };
 export type Section = { title: string; rows: Row[] };
 
@@ -155,8 +261,12 @@ export function docSections(
       title: t("tasks"),
       rows: docs.tasks.map((task) => ({
         term: task.title,
-        text: task.steps.map((step, index) => `${index + 1}. ${step}`).join(" "),
+        text: [task.intro, ...task.steps.map((step, index) => `${index + 1}. ${step}`)]
+          .filter(Boolean)
+          .join(" "),
+        intro: task.intro,
         steps: task.steps,
+        demo: task.demo,
       })),
     });
   }
@@ -248,8 +358,12 @@ const useStyles = makeStyles()((theme) => ({
   chips: { display: "flex", flexWrap: "wrap", gap: theme.spacing(0.5) },
   chip: { fontFamily: customTypography.fontMonospace },
   term: { fontWeight: 600 },
-  taskTitle: { fontWeight: 600, alignSelf: "start" },
-  steps: { margin: theme.spacing(0, 0, 1), paddingLeft: theme.spacing(2.5) },
+  taskTitle: { alignSelf: "start" },
+  activeStep: { color: theme.palette.primary.main },
+  task: { marginBottom: theme.spacing(1) },
+  showMe: { minWidth: 0, padding: theme.spacing(0, 0.5), marginLeft: theme.spacing(-0.5) },
+  demoAnchor: { scrollMarginTop: 56 },
+  steps: { margin: 0, paddingLeft: theme.spacing(2.5) },
   code: { fontFamily: customTypography.fontMonospace, fontSize: "0.9em" },
   kbd: {
     fontFamily: customTypography.fontMonospace,
@@ -261,6 +375,9 @@ const useStyles = makeStyles()((theme) => ({
     borderRadius: theme.shape.borderRadius,
   },
 }));
+
+// Loads the panel setup (mock player and layout) only for pages that have a demo.
+const PanelDemoView = lazy(async () => await import("./PanelDemoView"));
 
 const sectionId = (index: number) => `panel-guide-section-${index}`;
 
@@ -306,6 +423,21 @@ function PanelDocsView(props: { entry: LoadedDocs; words: string[] }): React.JSX
   const { classes } = useStyles();
   const { t } = useTranslation("panelToolbar");
   const { info, schemas, sections } = entry;
+  const demoRef = useRef<HTMLDivElement>(null);
+  // The task the demo shows, if any.
+  const [shown, setShown] = useState<DemoTask>();
+  // Walks the shown task's steps, then stays on its result.
+  useEffect(() => {
+    if (shown == undefined || shown.step >= shown.steps.length) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      setShown({ ...shown, step: shown.step + 1 });
+    }, DEMO_STEP_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [shown]);
   const titles = [...sections.map((section) => section.title)];
   if (schemas.length > 0) {
     titles.push(t("supportedSchemas"));
@@ -318,6 +450,20 @@ function PanelDocsView(props: { entry: LoadedDocs; words: string[] }): React.JSX
       <Typography variant="body1" className={classes.intro}>
         {entry.docs.intro}
       </Typography>
+      {entry.docs.demo != undefined && (
+        <div ref={demoRef} className={classes.demoAnchor}>
+          <Suspense fallback={undefined}>
+            <PanelDemoView
+              info={info}
+              load={entry.docs.demo}
+              shown={shown}
+              onReset={() => {
+                setShown(undefined);
+              }}
+            />
+          </Suspense>
+        </div>
+      )}
       {titles.length > 2 && (
         <nav className={classes.jump} aria-label={t("panelGuideSections")}>
           {titles.map((title, index) => (
@@ -337,7 +483,7 @@ function PanelDocsView(props: { entry: LoadedDocs; words: string[] }): React.JSX
         {sections.map((section, sectionIndex) => (
           <Fragment key={section.title}>
             <SectionTitle title={section.title} id={sectionId(sectionIndex)} />
-            {section.rows.map(({ term, text, button, keys, group, steps }, index) => (
+            {section.rows.map(({ term, text, button, keys, group, steps, demo, intro }, index) => (
               // Merged settings nodes can repeat a label (e.g. two "Scale" fields).
               <Fragment key={`${index}:${term}`}>
                 {group != undefined && group !== section.rows[index - 1]?.group && (
@@ -360,21 +506,48 @@ function PanelDocsView(props: { entry: LoadedDocs; words: string[] }): React.JSX
                     ))}
                   </span>
                 ) : (
-                  <Typography
-                    variant="body2"
-                    className={steps != undefined ? classes.taskTitle : classes.term}
-                  >
-                    {term}
-                  </Typography>
+                  <span className={steps != undefined ? classes.taskTitle : undefined}>
+                    <Typography variant="body2" className={classes.term}>
+                      {term}
+                    </Typography>
+                    {demo != undefined && entry.docs.demo != undefined && (
+                      <Button
+                        size="small"
+                        className={classes.showMe}
+                        onClick={() => {
+                          setShown({ title: term, config: demo, steps: steps ?? [], step: 0 });
+                          demoRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                        }}
+                      >
+                        {t("showMe")}
+                      </Button>
+                    )}
+                  </span>
                 )}
                 {steps != undefined ? (
-                  <ol className={classes.steps}>
-                    {steps.map((step) => (
-                      <Typography key={step} component="li" variant="body2">
-                        <InlineMarkup text={step} />
+                  <div className={classes.task}>
+                    {intro != undefined && (
+                      <Typography variant="body2" color="text.secondary">
+                        <InlineMarkup text={intro} />
                       </Typography>
-                    ))}
-                  </ol>
+                    )}
+                    <ol className={classes.steps}>
+                      {steps.map((step, stepIndex) => (
+                        <Typography
+                          key={step}
+                          component="li"
+                          variant="body2"
+                          className={
+                            shown?.title === term && shown.step === stepIndex
+                              ? classes.activeStep
+                              : undefined
+                          }
+                        >
+                          <InlineMarkup text={step} />
+                        </Typography>
+                      ))}
+                    </ol>
+                  </div>
                 ) : (
                   <Typography variant="body2" color="text.secondary">
                     <InlineMarkup text={text} />
