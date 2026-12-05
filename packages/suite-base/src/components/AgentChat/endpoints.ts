@@ -203,3 +203,74 @@ export async function listEndpointModels(
     .flatMap((m) => (typeof m.id === "string" ? [m.id] : []))
     .sort((a, b) => a.localeCompare(b));
 }
+
+/** A number at `path` in `body`, when there is one */
+function numberAt(body: unknown, ...path: (string | number)[]): number | undefined {
+  let at = body;
+  for (const key of path) {
+    at =
+      at != undefined && typeof at === "object" ? (at as Record<string, unknown>)[key] : undefined;
+  }
+  return typeof at === "number" && at > 0 ? at : undefined;
+}
+
+/**
+ * The context the server runs the model with, when it says: LM Studio and Ollama for a loaded
+ * model, llama.cpp always, vLLM in its model list. Not the model's trained maximum: Ollama and LM
+ * Studio load far less by default, and Ollama cuts a longer prompt without an error. Each server
+ * answers on its own path, so all are asked; the others fail quietly.
+ */
+/** Which server's way of saying it answered last, by base URL: asked alone next time */
+const contextSources = new Map<string, number>();
+
+export async function detectContextTokens(
+  endpoint: Pick<Endpoint, "baseUrl" | "apiKey" | "model">,
+  signal?: AbortSignal,
+): Promise<number | undefined> {
+  const root = trimSlash(endpoint.baseUrl).replace(/\/v1$/, "");
+  const get = async (url: string): Promise<unknown> => {
+    try {
+      const response = await fetch(url, {
+        headers: endpointHeaders(endpoint),
+        signal,
+      });
+      return response.ok ? ((await response.json()) as unknown) : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  type Listed = { id?: string; name?: string; model?: string };
+  const probes: [url: string, read: (body: unknown) => number | undefined][] = [
+    [
+      `${root}/api/v0/models/${encodeURIComponent(endpoint.model)}`,
+      (body) => numberAt(body, "loaded_context_length"),
+    ],
+    [`${root}/props`, (body) => numberAt(body, "default_generation_settings", "n_ctx")],
+    [
+      `${root}/api/ps`,
+      (body) =>
+        numberAt(
+          (body as { models?: Listed[] } | undefined)?.models?.find(
+            (m) => m.name === endpoint.model || m.model === endpoint.model,
+          ),
+          "context_length",
+        ),
+    ],
+    [
+      endpointUrl(endpoint, "/models"),
+      (body) =>
+        numberAt(
+          (body as { data?: Listed[] } | undefined)?.data?.find((m) => m.id === endpoint.model),
+          "max_model_len",
+        ),
+    ],
+  ];
+  const known = contextSources.get(endpoint.baseUrl);
+  const asked = known == undefined ? probes : [probes[known]!];
+  const found = await Promise.all(asked.map(async ([url, read]) => read(await get(url))));
+  const index = found.findIndex((tokens) => tokens != undefined);
+  if (index !== -1 && known == undefined) {
+    contextSources.set(endpoint.baseUrl, index);
+  }
+  return found[index];
+}

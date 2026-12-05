@@ -3,6 +3,7 @@
 
 import {
   DEFAULT_MAX_TOKENS,
+  detectContextTokens,
   Endpoint,
   endpointErrorText,
   isLocalEndpoint,
@@ -25,8 +26,11 @@ afterEach(() => {
 });
 
 async function request(endpoint: Endpoint | undefined) {
-  const calls: { url: string; headers: Record<string, string>; body: Record<string, unknown> }[] =
-    [];
+  const calls: {
+    url: string;
+    headers: Record<string, string>;
+    body: Record<string, unknown>;
+  }[] = [];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
     calls.push({
       url: url as string,
@@ -178,6 +182,46 @@ describe("listEndpointModels", () => {
     );
     expect(await listEndpointModels(ollama)).toEqual(["llama3.1", "qwen3"]);
     expect(vi.mocked(fetch).mock.calls[0]![0]).toBe("http://localhost:11434/v1/models");
+  });
+});
+
+describe("detectContextTokens", () => {
+  /** A server that answers only `path`, with `body` */
+  function server(path: string, body: unknown) {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) =>
+      url === path
+        ? new Response(JSON.stringify(body))
+        : new Response("not found", { status: 404 }),
+    );
+  }
+
+  it("reads the context a loaded Ollama model runs with", async () => {
+    server("http://localhost:11434/api/ps", {
+      models: [{ name: "llama3.1", context_length: 8192 }],
+    });
+    expect(await detectContextTokens(ollama)).toBe(8192);
+  });
+
+  it("reads LM Studio's, llama.cpp's and vLLM's", async () => {
+    const at = (baseUrl: string) => ({ ...ollama, baseUrl });
+    server("http://localhost:1234/api/v0/models/llama3.1", {
+      max_context_length: 131072,
+      loaded_context_length: 4096,
+    });
+    expect(await detectContextTokens(at("http://localhost:1234/v1"))).toBe(4096);
+    server("http://localhost:8080/props", {
+      default_generation_settings: { n_ctx: 16384 },
+    });
+    expect(await detectContextTokens(at("http://localhost:8080/v1"))).toBe(16384);
+    server("http://localhost:8000/v1/models", {
+      data: [{ id: "llama3.1", max_model_len: 32768 }],
+    });
+    expect(await detectContextTokens(at("http://localhost:8000/v1"))).toBe(32768);
+  });
+
+  it("is unknown when no server says, or one is down", async () => {
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("Failed to fetch"));
+    expect(await detectContextTokens(ollama)).toBeUndefined();
   });
 });
 

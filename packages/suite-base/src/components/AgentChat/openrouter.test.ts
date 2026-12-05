@@ -695,7 +695,11 @@ describe("streaming", () => {
       streamed([{ choices: [{ delta: { content: "Done" }, finish_reason: "stop" }] }]),
     ];
     vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
-      bodies.push(JSON.parse(init?.body as string) as { messages: Record<string, unknown>[] });
+      bodies.push(
+        JSON.parse(init?.body as string) as {
+          messages: Record<string, unknown>[];
+        },
+      );
       return responses.shift()!;
     });
     await runOpenRouter({
@@ -742,7 +746,11 @@ describe("streaming", () => {
       reply({ role: "assistant", content: "Done", reasoning_content: "ok" }),
     ];
     vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
-      bodies.push(JSON.parse(init?.body as string) as { messages: Record<string, unknown>[] });
+      bodies.push(
+        JSON.parse(init?.body as string) as {
+          messages: Record<string, unknown>[];
+        },
+      );
       return responses.shift()!;
     });
     const history: ChatMessage[][] = [];
@@ -983,5 +991,174 @@ describe("trimOldToolResults", () => {
   it("leaves short results alone", () => {
     const history: ChatMessage[] = [result("short"), { role: "user", content: "q" }];
     expect(trimOldToolResults(history)).toEqual(history);
+  });
+});
+
+describe("compaction", () => {
+  const tool = (id: string, content: string): ChatMessage[] => [
+    {
+      role: "assistant",
+      content: null,
+      tool_calls: [{ id, type: "function", function: { name: "echo", arguments: "{}" } }],
+    },
+    { role: "tool", tool_call_id: id, content },
+  ];
+  // Two answered questions, each with a long result, then a new question
+  const earlier: ChatMessage[] = [
+    { role: "user", content: "first" },
+    ...tool("a", "x".repeat(4000)),
+    { role: "assistant", content: "first answer" },
+    { role: "user", content: "second" },
+    ...tool("b", "y".repeat(4000)),
+    { role: "assistant", content: "second answer" },
+    { role: "user", content: "third" },
+  ];
+
+  async function runWith(
+    responses: Response[],
+    args: Partial<Parameters<typeof runOpenRouter>[0]>,
+  ) {
+    const requests: {
+      messages: { role: string; content: string }[];
+      tool_choice?: string;
+    }[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+      requests.push(JSON.parse(init?.body as string) as (typeof requests)[number]);
+      return responses.shift()!;
+    });
+    const compactions: unknown[] = [];
+    const stopped = await runOpenRouter({
+      apiKey: "test",
+      model: "test",
+      vision: false,
+      zdrOnly: false,
+      tools: [echo],
+      history: earlier,
+      signal: new AbortController().signal,
+      onHistory: () => {},
+      onCompaction: (done) => compactions.push(done),
+      ...args,
+    });
+    return { stopped, requests, compactions };
+  }
+
+  it("summarizes the earlier questions before a request that would fill the context", async () => {
+    const { requests, compactions } = await runWith(
+      [
+        reply({ role: "assistant", content: "Earlier: speed peaks at 2 m/s." }),
+        reply({ role: "assistant", content: "third answer" }),
+      ],
+      // Less than the system prompt and tools take: always full
+      { contextLimit: 2500 },
+    );
+    // The summary request: the chat so far, then the ask, and no tool calls
+    expect(requests[0]!.tool_choice).toBe("none");
+    expect(requests[0]!.messages.at(-1)!.content).toContain("Write a summary");
+    expect(requests[0]!.messages.some((m) => m.content === "third")).toBe(false);
+    // The answer gets the summary in place of the earlier messages
+    const answer = requests[1]!.messages;
+    expect(answer.map((m) => m.role)).toEqual(["system", "user"]);
+    expect(answer[1]!.content).toContain("Earlier: speed peaks at 2 m/s.");
+    expect(answer[1]!.content).toMatch(/- first\n- second[\s\S]*third$/);
+    expect(compactions).toEqual([
+      expect.objectContaining({
+        text: "Earlier: speed peaks at 2 m/s.",
+        upTo: 8,
+      }),
+    ]);
+  });
+
+  it("goes on from an earlier summary without sending what it covers", async () => {
+    const { requests } = await runWith([reply({ role: "assistant", content: "ok" })], {
+      compaction: { text: "Summary so far", upTo: 8 },
+    });
+    expect(requests).toHaveLength(1);
+    expect(requests[0]!.messages.map((m) => m.role)).toEqual(["system", "user"]);
+    expect(requests[0]!.messages[1]!.content).toContain("Summary so far");
+  });
+
+  it("sends the chat as it is while it fits", async () => {
+    const { requests, compactions } = await runWith([reply({ role: "assistant", content: "ok" })], {
+      contextLimit: 1_000_000,
+    });
+    expect(requests).toHaveLength(1);
+    expect(compactions).toEqual([]);
+  });
+
+  it("makes room and tries once more when the server says the context overflowed", async () => {
+    const overflow = new Response(
+      JSON.stringify({
+        error: {
+          message: "This model's maximum context length is 4000 tokens.",
+        },
+      }),
+      { status: 400 },
+    );
+    const { stopped, requests, compactions } = await runWith(
+      [
+        overflow,
+        reply({ role: "assistant", content: "summary" }),
+        reply({ role: "assistant", content: "third answer" }),
+      ],
+      {},
+    );
+    expect(stopped).toBeUndefined();
+    expect(requests).toHaveLength(3);
+    expect(requests[2]!.messages[1]!.content).toContain("summary");
+    expect(compactions).toHaveLength(1);
+  });
+
+  it("says to start a new chat when there is nothing left to make room with", async () => {
+    const overflow = () =>
+      new Response(JSON.stringify({ error: { message: "prompt is too long" } }), { status: 400 });
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => overflow());
+    await expect(
+      runOpenRouter({
+        apiKey: "test",
+        model: "test",
+        vision: false,
+        zdrOnly: false,
+        tools: [echo],
+        history: [{ role: "user", content: "q" }],
+        signal: new AbortController().signal,
+        onHistory: () => {},
+      }),
+    ).rejects.toThrow(/Start a new chat/);
+  });
+
+  it("trims the current answer's older results once the context fills, and lets them be read again", async () => {
+    const big: AgentTool = {
+      ...echo,
+      name: "big",
+      run: async () => "z".repeat(3000),
+    };
+    // The last call reads what the first did, once that was trimmed.
+    const call = (i: number) =>
+      reply({
+        role: "assistant",
+        content: null,
+        tool_calls: [
+          {
+            id: `c${i}`,
+            type: "function",
+            function: { name: "big", arguments: JSON.stringify({ i: i % 5 }) },
+          },
+        ],
+      });
+    const { requests } = await runWith(
+      [
+        ...Array.from({ length: 6 }, (_, i) => call(i)),
+        reply({ role: "assistant", content: "ok" }),
+      ],
+      {
+        tools: [big],
+        history: [{ role: "user", content: "q" }],
+        contextLimit: 9000,
+      },
+    );
+    const last = requests.at(-1)!.messages.filter((m) => m.role === "tool");
+    expect(last).toHaveLength(6);
+    expect(last.slice(0, 3).every((m) => m.content.includes("trimmed"))).toBe(true);
+    expect(last.slice(3).every((m) => m.content === "z".repeat(3000))).toBe(true);
   });
 });
