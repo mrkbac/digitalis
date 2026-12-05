@@ -2,20 +2,25 @@
 
 import { add, fromSec } from "@foxglove/rostime";
 import CheckIcon from "@mui/icons-material/Check";
+import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
+import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import ErrorOutlineOutlinedIcon from "@mui/icons-material/ErrorOutlineOutlined";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
+import ReplayIcon from "@mui/icons-material/Replay";
 import SpaceDashboardOutlinedIcon from "@mui/icons-material/SpaceDashboardOutlined";
 import {
   alpha,
   ButtonBase,
   Chip,
   CircularProgress,
+  Button,
   Collapse,
   IconButton,
   Link,
+  TextField,
   Tooltip,
   Typography,
 } from "@mui/material";
@@ -69,6 +74,29 @@ const useStyles = makeStyles()((theme) => ({
     fontSize: theme.typography.body2.fontSize,
     whiteSpace: "pre-wrap",
     overflowWrap: "anywhere",
+  },
+  question: {
+    display: "flex",
+    justifyContent: "flex-end",
+    alignItems: "flex-start",
+    gap: theme.spacing(0.25),
+    "& > button": {
+      width: 28,
+      height: 28,
+      opacity: 0,
+      color: theme.palette.text.secondary,
+      transition: theme.transitions.create("opacity", {
+        duration: theme.transitions.duration.shortest,
+      }),
+    },
+    "&:hover > button, &:focus-within > button": { opacity: 1 },
+  },
+  editor: { alignSelf: "flex-end", width: "85%", gap: theme.spacing(0.5) },
+  versions: {
+    display: "flex",
+    alignItems: "center",
+    fontSize: 11,
+    fontVariantNumeric: "tabular-nums",
   },
   answer: {
     fontSize: theme.typography.body2.fontSize,
@@ -909,16 +937,26 @@ export function ChatHistory({
   components,
   usage,
   running,
+  versions,
+  onAskAgain,
+  onShowVersion,
 }: {
   history: ChatMessage[];
   components: Components;
   usage: Record<number, Usage>;
   /** The agent is answering the last question */
   running: boolean;
+  /** By turn: how many versions it has and which one shows */
+  versions: readonly { count: number; shown: number }[];
+  /** Ask the question of a turn again, edited or not, as a new version of it */
+  onAskAgain: (turn: number, text: string) => void;
+  onShowVersion: (turn: number, version: number) => void;
 }): ReactElement[] {
   const { classes, cx } = useStyles();
   const { t } = useTranslation("agentChat");
   const { enqueueSnackbar } = useSnackbar();
+  /** The question being edited, by its turn */
+  const [edit, setEdit] = useState<{ turn: number; text: string } | undefined>();
   const results = new Map<string, ToolResult>();
   for (const message of history) {
     if (message.role === "tool") {
@@ -931,8 +969,10 @@ export function ChatHistory({
       .then(() => enqueueSnackbar(t("copied"), { variant: "success" }))
       .catch(() => enqueueSnackbar(t("copyFailed"), { variant: "error" }));
   };
-  return turns(history).map(({ start, end }) => {
+  return turns(history).map(({ start, end }, k) => {
     const messages = history.slice(start, end + 1);
+    const question = messages[0]?.role === "user" ? messages[0].content : undefined;
+    const version = versions[k];
     const active = running && end === history.length - 1;
     // The answer's text, without tool steps: what a copy is for.
     const texts = messages.filter(
@@ -952,14 +992,16 @@ export function ChatHistory({
     const [first, ...rest] = messages;
     return (
       <Stack key={start} gap={1.5} className={classes.turn}>
-        {first != undefined && renderMessage(first, start, { streaming: false })}
+        {typeof question === "string"
+          ? renderQuestion(k, question, first?.at)
+          : first != undefined && renderMessage(first, start, { streaming: false })}
         <WorkSummary messages={messages} results={results} active={active} />
         {rest.flatMap((message, j) =>
           renderMessage(message, start + 1 + j, {
             streaming: active && start + 1 + j === history.length - 1,
           }),
         )}
-        {!active && (answer !== "" || usageText != undefined) && (
+        {!active && (answer !== "" || typeof question === "string") && (
           // The latest answer's actions always show; older ones on hover, so they stay out of the way.
           <div
             data-answer-actions
@@ -978,6 +1020,47 @@ export function ChatHistory({
                 </IconButton>
               </Tooltip>
             )}
+            {typeof question === "string" && (
+              <Tooltip title={t("retry")}>
+                <span>
+                  <IconButton
+                    size="small"
+                    aria-label={t("retry")}
+                    disabled={running}
+                    onClick={() => {
+                      onAskAgain(k, question);
+                    }}
+                  >
+                    <ReplayIcon className={classes.actionIcon} />
+                  </IconButton>
+                </span>
+              </Tooltip>
+            )}
+            {version != undefined && version.count > 1 && (
+              <div className={classes.versions}>
+                <IconButton
+                  size="small"
+                  aria-label={t("previousVersion")}
+                  disabled={running || version.shown === 0}
+                  onClick={() => {
+                    onShowVersion(k, version.shown - 1);
+                  }}
+                >
+                  <ChevronLeftIcon className={classes.actionIcon} />
+                </IconButton>
+                {t("versionOf", { version: version.shown + 1, count: version.count })}
+                <IconButton
+                  size="small"
+                  aria-label={t("nextVersion")}
+                  disabled={running || version.shown === version.count - 1}
+                  onClick={() => {
+                    onShowVersion(k, version.shown + 1);
+                  }}
+                >
+                  <ChevronRightIcon className={classes.actionIcon} />
+                </IconButton>
+              </div>
+            )}
             {usageText != undefined && (
               <Tooltip title={hint}>
                 <Typography variant="caption" className={classes.usage}>
@@ -990,6 +1073,90 @@ export function ChatHistory({
       </Stack>
     );
   });
+
+  /** A question, which can be edited into a new version of it */
+  function renderQuestion(turn: number, text: string, at: number | undefined): ReactElement {
+    if (edit?.turn === turn) {
+      const save = () => {
+        if (edit.text.trim() !== "") {
+          setEdit(undefined);
+          onAskAgain(turn, edit.text);
+        }
+      };
+      return (
+        <Stack key="question" className={classes.editor}>
+          <TextField
+            multiline
+            autoFocus
+            size="small"
+            maxRows={12}
+            value={edit.text}
+            aria-label={t("editQuestion")}
+            onChange={(event) => {
+              setEdit({ turn, text: event.target.value });
+            }}
+            onFocus={(event) => {
+              // The cursor at the end, where an edit usually goes
+              const end = event.target.value.length;
+              event.target.setSelectionRange(end, end);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                save();
+              } else if (event.key === "Escape") {
+                event.stopPropagation();
+                setEdit(undefined);
+              }
+            }}
+          />
+          <Stack direction="row" justifyContent="flex-end" gap={0.5}>
+            <Button
+              size="small"
+              color="inherit"
+              onClick={() => {
+                setEdit(undefined);
+              }}
+            >
+              {t("cancel")}
+            </Button>
+            <Button
+              size="small"
+              variant="contained"
+              disabled={running || edit.text.trim() === ""}
+              onClick={save}
+            >
+              {t("send")}
+            </Button>
+          </Stack>
+        </Stack>
+      );
+    }
+    return (
+      <div key="question" className={classes.question}>
+        {!running && (
+          <Tooltip title={t("editQuestion")}>
+            <IconButton
+              size="small"
+              aria-label={t("editQuestion")}
+              onClick={() => {
+                setEdit({ turn, text });
+              }}
+            >
+              <EditOutlinedIcon className={classes.actionIcon} />
+            </IconButton>
+          </Tooltip>
+        )}
+        <Tooltip
+          placement="left"
+          enterDelay={400}
+          title={at == undefined ? "" : t("sentAt", { time: formatTime(at) })}
+        >
+          <div className={classes.user}>{text}</div>
+        </Tooltip>
+      </div>
+    );
+  }
 
   function renderMessage(
     message: ChatMessage,

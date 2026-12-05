@@ -45,11 +45,23 @@ import { LoginForm } from "./LoginForm";
 import { ModelPicker } from "./ModelPicker";
 import { SavedChats } from "./SavedChats";
 import { useAgentStatus } from "./agentStatus";
-import { chatTitle, saveChat, SavedChat } from "./chatStore";
+import {
+  addVersion,
+  appendTurn,
+  chatTitle,
+  saveChat,
+  SavedChat,
+  shownMessages,
+  shownTurns,
+  showVersion,
+  Thread,
+  threadFrom,
+  updateLastTurn,
+} from "./chatStore";
 import { debugInfo } from "./debugInfo";
 import { Endpoint, isLocalEndpoint, parseEndpoints } from "./endpoints";
 import { defaultModel, listToolModels, ModelInfo } from "./models";
-import { addUsage, AuthError, ChatMessage, getSpendable, runOpenRouter, Usage } from "./openrouter";
+import { addUsage, AuthError, getSpendable, runOpenRouter } from "./openrouter";
 import { useAgentTools } from "./useAgentTools";
 
 const log = Logger.getLogger(__filename);
@@ -173,7 +185,15 @@ export default function AgentChat(): ReactElement {
     layoutHistory.entries.some((entry) => entry.data === undoTo);
   const { tools, pending } = useApprovedTools(allTools, onApproved);
 
-  const [history, setHistory] = useState<ChatMessage[]>([]);
+  // Every question with its versions. A ref too, so a running answer adds to the latest.
+  const [thread, setThread] = useState<Thread | undefined>();
+  const threadRef = useRef(thread);
+  const changeThread = useCallback((next: Thread | undefined) => {
+    threadRef.current = next;
+    setThread(next);
+  }, []);
+  // The versions shown, with what each answer used by its question's index
+  const { messages: history, usage } = useMemo(() => shownMessages(thread), [thread]);
   /** Where this chat is saved; set with its first question */
   const [chatId, setChatId] = useState<string | undefined>();
   // Set together with chatId, so a delete finishing before the next render sees the chat open now.
@@ -253,50 +273,52 @@ export default function AgentChat(): ReactElement {
   const playerId = useMessagePipeline(selectPlayerId);
   // Stop a running chat when the sidebar closes or the source changes.
   useEffect(() => () => abort?.abort(), [abort, playerId]);
-  // The history as last saved or opened: opening a chat must not save it again, which would move
+  // The chat as last saved or opened: opening a chat must not save it again, which would move
   // it to the top and bring it back if it was just deleted.
-  const savedHistory = useRef<ChatMessage[]>([]);
+  const savedThread = useRef<Thread | undefined>(undefined);
   // The data source a chat is about: kept from when it started, also when it's opened later.
   const chatSource = useRef<string | undefined>(undefined);
-  // What each answer used, by its question's index. A ref too, so saving reads the latest.
-  const [usage, setUsage] = useState<Record<number, Usage>>({});
-  const usageRef = useRef(usage);
-  const startChat = useCallback((chat?: SavedChat) => {
-    usageRef.current = chat?.usage ?? {};
-    setUsage(usageRef.current);
-    savedHistory.current = chat?.messages ?? [];
-    chatSource.current = chat?.source;
-    setHistory(savedHistory.current);
-    chatIdRef.current = chat?.id;
-    setChatId(chat?.id);
-    setError(undefined);
-    setCanContinue(false);
-    setUndoTo(undefined);
-  }, []);
+  const startChat = useCallback(
+    (chat?: SavedChat) => {
+      savedThread.current = chat && (chat.thread ?? threadFrom(chat.messages, chat.usage));
+      chatSource.current = chat?.source;
+      changeThread(savedThread.current);
+      chatIdRef.current = chat?.id;
+      setChatId(chat?.id);
+      setError(undefined);
+      setCanContinue(false);
+      setUndoTo(undefined);
+    },
+    [changeThread],
+  );
   useEffect(() => {
     startChat();
   }, [startChat, playerId]);
 
   // Every chat is kept, so a new data source or a new chat loses nothing.
   useEffect(() => {
-    if (chatId == undefined || history === savedHistory.current) {
+    if (chatId == undefined || thread === savedThread.current) {
       return;
     }
-    savedHistory.current = history;
+    savedThread.current = thread;
+    // The messages shown are the thread's own objects, which the store keeps only once.
+    const shown = shownMessages(thread);
     saveChat({
       id: chatId,
-      title: chatTitle(history),
+      title: chatTitle(shown.messages),
       source: chatSource.current,
       updatedAt: Date.now(),
-      messages: history,
-      usage: usageRef.current,
+      messages: shown.messages,
+      usage: shown.usage,
+      thread,
     }).catch((err: unknown) => {
       log.warn("Could not save the chat", err);
     });
-  }, [chatId, history]);
+  }, [chatId, thread]);
 
   const send = useCallback(
-    async (text: string) => {
+    /** Ask `text` as a new question, or as a new version of the question at `versionOf` */
+    async (text: string, versionOf?: number) => {
       // The user's own server, or OpenRouter once logged in with a model to use.
       const target =
         endpoint != undefined
@@ -321,12 +343,20 @@ export default function AgentChat(): ReactElement {
         setChatId(chatIdRef.current);
         chatSource.current = sourceName;
       }
-      const next: ChatMessage[] = [
-        ...history,
-        { role: "user", content: text.trim(), at: Date.now() },
-      ];
-      const usageBefore = usageRef.current;
-      setHistory(next);
+      const before = threadRef.current;
+      const turn = { messages: [{ role: "user" as const, content: text.trim(), at: Date.now() }] };
+      changeThread(
+        versionOf == undefined || before == undefined
+          ? appendTurn(before, turn)
+          : addVersion(before, versionOf, turn),
+      );
+      const next = shownMessages(threadRef.current).messages;
+      // The answer goes into the latest turn, unless the chat changed since (a new chat, a new source).
+      const answer = (change: Parameters<typeof updateLastTurn>[1]) => {
+        if (!controller.signal.aborted && threadRef.current != undefined) {
+          changeThread(updateLastTurn(threadRef.current, change));
+        }
+      };
       try {
         const stopped = await runOpenRouter({
           ...(target.endpoint == undefined ? { ...target, sessionId: chatIdRef.current } : target),
@@ -334,14 +364,11 @@ export default function AgentChat(): ReactElement {
           tools,
           history: next,
           signal: controller.signal,
-          onHistory: setHistory,
+          onHistory: (messages) => {
+            answer((last) => ({ ...last, messages: messages.slice(next.length - 1) }));
+          },
           onUsage: (used) => {
-            const question = next.length - 1;
-            usageRef.current = {
-              ...usageRef.current,
-              [question]: addUsage(usageRef.current[question], used),
-            };
-            setUsage(usageRef.current);
+            answer((last) => ({ ...last, usage: addUsage(last.usage, used) }));
           },
         });
         // A Stop or a new data source ended it: the user knows, and a new chat shows no leftovers.
@@ -352,10 +379,8 @@ export default function AgentChat(): ReactElement {
       } catch (err) {
         if (err instanceof AuthError) {
           // Back to the login, with the question kept for after it.
-          setHistory(history);
           // What it used is counted again when the question is asked after logging in.
-          usageRef.current = usageBefore;
-          setUsage(usageBefore);
+          changeThread(before);
           setDraft(text);
           setLogoutReason(err.message);
           void setApiKey(undefined);
@@ -371,9 +396,9 @@ export default function AgentChat(): ReactElement {
     },
     [
       apiKey,
+      changeThread,
       chatId,
       endpoint,
-      history,
       model,
       running,
       setApiKey,
@@ -585,7 +610,23 @@ export default function AgentChat(): ReactElement {
               ))}
             </Stack>
           )}
-          <ChatHistory history={history} components={components} usage={usage} running={running} />
+          <ChatHistory
+            history={history}
+            components={components}
+            usage={usage}
+            running={running}
+            versions={shownTurns(thread)}
+            onAskAgain={(depth, text) => void send(text, depth)}
+            onShowVersion={(depth, shown) => {
+              if (thread != undefined) {
+                changeThread(showVersion(thread, depth, shown));
+                // The error and changes belong to the version shown before.
+                setError(undefined);
+                setCanContinue(false);
+                setUndoTo(undefined);
+              }
+            }}
+          />
           {pending && <ApprovalCard pending={pending} />}
           {/* Until the reply starts arriving; then the answer shows its own progress. */}
           {running && !pending && lastMessage?.role === "user" && (
