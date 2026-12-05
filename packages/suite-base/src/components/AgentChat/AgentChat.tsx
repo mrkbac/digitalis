@@ -298,28 +298,23 @@ export default function AgentChat(): ReactElement {
   // Every chat is kept, so a new data source or a new chat loses nothing.
   useEffect(() => {
     // The messages shown are the thread's own objects, which the store keeps only once.
-    const shown = shownMessages(thread);
     // Not a streaming answer's every frame: only once its messages settle, which sets their time.
-    if (
-      chatId == undefined ||
-      thread === savedThread.current ||
-      shown.messages.at(-1)?.at == undefined
-    ) {
+    if (chatId == undefined || thread === savedThread.current || history.at(-1)?.at == undefined) {
       return;
     }
     savedThread.current = thread;
     saveChat({
       id: chatId,
-      title: chatTitle(shown.messages),
+      title: chatTitle(history),
       source: chatSource.current,
       updatedAt: Date.now(),
-      messages: shown.messages,
-      usage: shown.usage,
+      messages: history,
+      usage,
       thread,
     }).catch((err: unknown) => {
       log.warn("Could not save the chat", err);
     });
-  }, [chatId, thread]);
+  }, [chatId, thread, history, usage]);
 
   const send = useCallback(
     /** Ask `text` as a new question, or as a new version of the question at `versionOf` */

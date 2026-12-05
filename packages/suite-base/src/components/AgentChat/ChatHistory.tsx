@@ -1132,7 +1132,8 @@ export function ChatHistory({
   function renderQuestion(turn: number, text: string, at: number | undefined): ReactElement {
     if (edit?.turn === turn) {
       const save = () => {
-        if (edit.text.trim() !== "") {
+        // Kept open while an answer runs, so Enter doesn't drop the edit.
+        if (!running && edit.text.trim() !== "") {
           setEdit(undefined);
           onAskAgain(turn, edit.text);
         }
