@@ -241,8 +241,9 @@ export function mapLayoutTrees<T extends TreeData>(
 }
 
 /**
- * Remove panels from every layout tree. A tab whose last panel left goes with it; tabs that were
- * already empty stay, since they show the panel picker until filled or closed.
+ * Remove panels from every layout tree. A tab whose last panel left goes with it, unless it is the
+ * Tab panel's last tab; tabs that were already empty stay, since they show the panel picker until
+ * filled or closed.
  */
 export function removePanelsFromTrees<T extends TreeData>(data: T, panelIds: readonly string[]): T {
   const removed = mapLayoutTrees(data, (tree) => removePanels(tree, panelIds));
@@ -253,9 +254,12 @@ export function removePanelsFromTrees<T extends TreeData>(data: T, panelIds: rea
     }
     const before = getTabs(data.configById[id]);
     const all = getTabs(config);
-    const tabs = all.filter(
+    const kept = all.filter(
       (tab, i) => getPanelIds(tab.layout).length > 0 || getPanelIds(before[i]?.layout).length === 0,
     );
+    // A Tab panel keeps one tab, empty, rather than none, which would show nothing.
+    const tabs =
+      kept.length > 0 || all.length === 0 ? kept : [all[getActiveTabIndex(config)] ?? all[0]!];
     if (tabs.length !== all.length) {
       const shown = all[getActiveTabIndex(config)];
       const active = Math.max(0, shown ? tabs.indexOf(shown) : 0);

@@ -350,7 +350,7 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
       let read = 0;
       let matched = 0;
       let stats: Stats | undefined;
-      let arraysChecked = false;
+      let sawValue = false;
       try {
         for await (const result of iterator) {
           if (signal.aborted) {
@@ -362,9 +362,13 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
           read++;
           const t = rel(result.msgEvent.receiveTime);
           const values = simpleGetMessagePathDataItems(result.msgEvent, parsed);
-          if (!arraysChecked && values.every((value) => value == undefined)) {
-            arraysChecked = true;
-            checkArrayStep(result.msgEvent.message, parsed);
+          // Until a message has a value: the first may just lack an optional field.
+          if (!sawValue) {
+            if (values.every((value) => value == undefined)) {
+              checkArrayStep(result.msgEvent.message, parsed);
+            } else {
+              sawValue = true;
+            }
           }
           if (values.length === 0) {
             continue;
@@ -565,13 +569,13 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
         throw new Error("paths must list at least one message path");
       }
       const parsed = paths.map(parsePath);
+      const deadline = AbortSignal.any([signal, AbortSignal.timeout(ANALYSIS_TIMEOUT_MS)]);
       // Before reading any data, so code that doesn't compile fails at once.
-      const code = await transpileAnalysis(stringArg(input, "code"));
+      const code = await transpileAnalysis(stringArg(input, "code"), deadline);
       const data = activeData();
       const startS = Math.max(0, numberArg(input, "start_s") ?? 0);
       const endS = numberArg(input, "end_s") ?? toSec(subtract(data.endTime, data.startTime));
       let read = 0;
-      const deadline = AbortSignal.any([signal, AbortSignal.timeout(ANALYSIS_TIMEOUT_MS)]);
       async function* items(): AsyncGenerator<AnalysisItem[]> {
         for (const [i, path] of parsed.entries()) {
           const iterator = getPipeline().getBatchIterator(path.topicName, {

@@ -442,8 +442,9 @@ describe("layout reducers", () => {
         type: "ADD_PANEL",
         payload: { id: "D!1", tabId: "Tab!t" },
       });
-      // With no tab to go into, the panel lands in the root next to the Tab panel.
-      expect(getPanelIds(result.layout)).toEqual(["D!1", "Tab!t"]);
+      // With no tab to go into, the panel goes into a new first tab.
+      expect(result.layout).toEqual({ panels: ["Tab!t"] });
+      expect(getTabs(result.configById["Tab!t"])[0]?.layout).toEqual({ panels: ["D!1"] });
     });
 
     it("stacking onto a panel that fills a tab adds a tab to that Tab panel", () => {
@@ -486,6 +487,25 @@ describe("layout reducers", () => {
       const both = panelsReducer(result, { type: "CLOSE_PANEL", payload: { id: "C!1" } });
       expect(getPanelIds(both.layout)).toEqual(["Tab!t", "A!1"]);
       expect(getTabs(both.configById["Tab!t"]).map((tab) => tab.title)).toEqual(["two"]);
+    });
+
+    it("keeps the last tab, empty, when the last panel of a one-tab Tab panel leaves", () => {
+      const oneTab: LayoutData = {
+        ...emptyLayout,
+        layout: { direction: "row", children: [{ panels: ["Tab!t"] }, { panels: ["A!1"] }] },
+        configById: {
+          "Tab!t": { activeTabIdx: 0, tabs: [{ title: "one", layout: { panels: ["B!1"] } }] },
+        },
+      };
+      const closed = panelsReducer(oneTab, { type: "CLOSE_PANEL", payload: { id: "B!1" } });
+      expect(getPanelIds(closed.layout)).toEqual(["Tab!t", "A!1"]);
+      expect(getTabs(closed.configById["Tab!t"])).toEqual([{ title: "one" }]);
+      const moved = panelsReducer(oneTab, {
+        type: "ADD_PANEL",
+        payload: { id: "B!1", position: "right", targetPanelId: "A!1" },
+      });
+      expect(getPanelIds(moved.layout)).toEqual(["Tab!t", "A!1", "B!1"]);
+      expect(getTabs(moved.configById["Tab!t"])).toEqual([{ title: "one" }]);
     });
 
     it("keeps a tab that was empty already, e.g. one just added with +", () => {

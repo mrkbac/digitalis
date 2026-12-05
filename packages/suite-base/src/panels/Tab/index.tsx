@@ -290,7 +290,7 @@ type Props = { config: TabPanelConfig; saveConfig: SaveConfig<TabPanelConfig> };
 
 /**
  * Tabs that each hold a whole panel layout, which can be split like the root layout. It is created
- * by stacking panels onto each other, and replaced by its last tab when only one is left.
+ * by stacking panels onto each other. It keeps any number of tabs; closing its last tab closes it.
  */
 function TabPanel({ config, saveConfig }: Props): React.JSX.Element {
   const { classes, cx } = useStyles();

@@ -193,13 +193,15 @@ function tabLocation(
   tabId: string,
   tabIndex: number | undefined,
 ): TreeLocation | undefined {
-  if (tabIndex == undefined) {
-    return findActiveTabTree(data, tabId)?.location;
+  const shown = tabIndex == undefined ? findActiveTabTree(data, tabId)?.location : undefined;
+  if (shown) {
+    return shown;
   }
+  // No tab given and none shown (a Tab panel without tabs): the panel goes into a new first tab.
   const outer = findLayoutTree(data, tabId)?.location.ancestors;
   return outer == undefined
     ? undefined
-    : { tabPanelId: tabId, tabIndex, ancestors: [...outer, tabId] };
+    : { tabPanelId: tabId, tabIndex: tabIndex ?? 0, ancestors: [...outer, tabId] };
 }
 
 /**

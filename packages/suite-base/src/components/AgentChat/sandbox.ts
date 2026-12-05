@@ -51,15 +51,33 @@ let transpiler: Promise<Comlink.Remote<TransformerWorkerApi>> | undefined;
  * errors named. Uses the user scripts' compiler worker, started on first use only.
  * ponytail: the worker stays up for the session once started; close it if its memory matters.
  */
-export async function transpileAnalysis(code: string): Promise<string> {
+export async function transpileAnalysis(code: string, signal: AbortSignal): Promise<string> {
   transpiler ??= import("@lichtblick/suite-base/players/UserScriptPlayer").then(
     ({ default: UserScriptPlayer }) => {
       const { port } = UserScriptPlayer.CreateTransformWorker();
       port.start();
       return Comlink.wrap<TransformerWorkerApi>(port);
     },
+    (error: unknown) => {
+      // A failed load is tried again on the next run.
+      transpiler = undefined;
+      throw error;
+    },
   );
-  const result = await (await transpiler).transpileAnalysis(code);
+  signal.throwIfAborted();
+  let onAbort = () => {};
+  const stopped = new Promise<never>((_resolve, reject) => {
+    onAbort = () => {
+      reject(new Error("Stopped, or the code took too long to compile"));
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+  const result = await Promise.race([
+    transpiler.then(async (api) => await api.transpileAnalysis(code)),
+    stopped,
+  ]).finally(() => {
+    signal.removeEventListener("abort", onAbort);
+  });
   if ("error" in result) {
     throw new Error(`The analysis code doesn't compile: ${result.error}`);
   }

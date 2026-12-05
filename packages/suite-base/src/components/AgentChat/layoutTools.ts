@@ -371,11 +371,13 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
       const input = openInInput(written);
       const paths = stringList(input, "paths").join(", ");
       const target = optionalString(input, "panel_id");
+      const tab = optionalString(input, "tab_id");
+      const into = tab == undefined ? "" : ` in ${panelTitle(tab)}`;
       return {
         summary:
           target != undefined
             ? `Show ${paths} in ${panelTitle(target)}`
-            : `Open ${paths} in a new ${typeTitle(optionalString(input, "panel_type"))}`,
+            : `Open ${paths} in a new ${typeTitle(optionalString(input, "panel_type"))}${into}`,
       };
     },
     run: async (written) => {
