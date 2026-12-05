@@ -259,6 +259,21 @@ export function stringList(input: Record<string, unknown>, key: string): string[
   return value;
 }
 
+/**
+ * A value models were asked to send as text, read as JSON ("2.5", "true", "[1,0,0]"); the value as
+ * it is when it isn't text or isn't JSON.
+ */
+export function parseJsonText(value: unknown): unknown {
+  if (typeof value !== "string") {
+    return value;
+  }
+  try {
+    return JSON.parse(value) as unknown;
+  } catch {
+    return value;
+  }
+}
+
 export function optionalString(input: Record<string, unknown>, key: string): string | undefined {
   return input[key] == undefined ? undefined : stringArg(input, key);
 }

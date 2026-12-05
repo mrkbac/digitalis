@@ -177,6 +177,8 @@ export default function AgentChat(): ReactElement {
   const { allModels, model, setModel, credit, checkCredit, modelsError, reloadModels } =
     useAgentModel();
   const vision = endpoint ? endpoint.vision : (model?.vision ?? false);
+  // A server says its context only when the user set it in its settings.
+  const contextLimit = endpoint ? endpoint.contextTokens : model?.contextLength;
   const layoutActions = useCurrentLayoutActions();
   const agentTools = useAgentTools({ vision });
   const getPipeline = useMessagePipelineGetter();
@@ -792,15 +794,9 @@ export default function AgentChat(): ReactElement {
         images={vision ? images : []}
         onImagesChange={vision ? setImages : undefined}
         context={
-          contextTokens == undefined
-            ? undefined
-            : endpoint != undefined
-              ? endpoint.contextTokens != undefined
-                ? { used: contextTokens, limit: endpoint.contextTokens }
-                : undefined
-              : model != undefined
-                ? { used: contextTokens, limit: model.contextLength }
-                : undefined
+          contextTokens != undefined && contextLimit != undefined
+            ? { used: contextTokens, limit: contextLimit }
+            : undefined
         }
         onNewChat={newChat}
       />

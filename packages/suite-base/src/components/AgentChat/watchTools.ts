@@ -3,7 +3,14 @@
 import { MessagePipelineContext } from "@lichtblick/suite-base/components/MessagePipeline";
 
 import { alertUser } from "./agentStatus";
-import { AgentTool, numberArg, optionalString, requiredNumber, stringArg } from "./tools";
+import {
+  AgentTool,
+  numberArg,
+  optionalString,
+  parseJsonText,
+  requiredNumber,
+  stringArg,
+} from "./tools";
 import {
   addWatch,
   cancelWatch,
@@ -27,18 +34,14 @@ function compareArg(input: Record<string, unknown>): Compare | undefined {
 
 /** The schema asks for text; numbers and true/false in it compare as such. */
 function compareValue(value: unknown): Compare["value"] {
-  if (typeof value === "number" || typeof value === "boolean") {
-    return value;
+  const parsed = parseJsonText(value);
+  if (typeof parsed === "number" || typeof parsed === "boolean" || typeof parsed === "string") {
+    return parsed;
   }
   if (typeof value !== "string") {
     throw new Error("value must be set when op is set");
   }
-  const text = value.trim();
-  if (text === "true" || text === "false") {
-    return text === "true";
-  }
-  const number = Number(text);
-  return text !== "" && Number.isFinite(number) ? number : value;
+  return value;
 }
 
 /** Tools to watch incoming data and wake the agent when a condition comes true, and to alert. */

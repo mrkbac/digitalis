@@ -332,6 +332,12 @@ describe("looksLikeTextToolCall", () => {
     expect(looksLikeTextToolCall('<tool_call>{"name": "echo"}</tool_call>', [echo])).toBe(true);
     expect(looksLikeTextToolCall('{"name": "echo", "arguments": {}}', [echo])).toBe(true);
     expect(looksLikeTextToolCall("I used echo to check.", [echo])).toBe(false);
+    // An answer that shows JSON naming a tool is still an answer.
+    expect(
+      looksLikeTextToolCall('The call was:\n```json\n{"name": "echo", "arguments": {}}\n```', [
+        echo,
+      ]),
+    ).toBe(false);
     expect(looksLikeTextToolCall('<tool_call>{"name": "other"}</tool_call>', [echo])).toBe(false);
   });
 });
