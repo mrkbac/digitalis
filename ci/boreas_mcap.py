@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 """Message codecs and an MCAP record writer for the Boreas showcase (ci/create-boreas-showcase.py).
 
-Every schema and message encoding the app reads gets a codec here. The writer gives each topic
+Every schema and message encoding Digitalis reads gets a codec here. The writer gives each topic
 group its own chunk stream, so the file also covers container features a stock writer never
 produces: mixed chunk compression, overlapping chunks, out-of-order and empty chunks, chunks
 without message indexes or CRCs, and messages outside chunks.

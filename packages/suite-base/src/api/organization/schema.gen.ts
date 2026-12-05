@@ -254,9 +254,9 @@ export interface components {
       oidc: components["schemas"]["OidcConfiguration"] | null;
     };
     OidcConfiguration: {
-      /** @description OpenID Connect issuer. The app reads `<issuer>/.well-known/openid-configuration`. */
+      /** @description OpenID Connect issuer. Digitalis reads `<issuer>/.well-known/openid-configuration`. */
       issuer: components["schemas"]["HttpsUrl"];
-      /** @description Public client id registered for the app (no client secret). */
+      /** @description Public client id registered for Digitalis (no client secret). */
       clientId: string;
       /** @description Scopes to request, e.g. `openid`, `profile`, `offline_access`. */
       scopes: string[];
@@ -306,7 +306,7 @@ export interface components {
       createdBy: components["schemas"]["UserReference"];
       updatedBy: components["schemas"]["UserReference"];
     };
-    /** @description The layout JSON. Stored and returned exactly as sent. */
+    /** @description The Digitalis layout JSON. Stored and returned exactly as sent. */
     LayoutData: {
       [key: string]: unknown;
     };

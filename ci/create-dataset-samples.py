@@ -7,7 +7,7 @@
 # ]
 # ///
 # SPDX-License-Identifier: MPL-2.0
-"""Generate the additional example recordings from local publisher files."""
+"""Generate the additional Digitalis example recordings from local publisher files."""
 
 import argparse
 import io
@@ -192,7 +192,7 @@ class Recording:
                 compression=CompressionType.ZSTD,
                 enable_crcs=True,
             )
-            w.start(library="dataset samples")
+            w.start(library="Digitalis dataset samples")
             if credit:
                 w.add_metadata("Attribution", {"license": credit})
                 w.add_attachment(0, 0, "Attribution.txt", "text/plain", credit.encode())
@@ -1098,7 +1098,7 @@ def main() -> None:
     name, url, license_slug = CREDITS[args.dataset]
     license_url = f"https://creativecommons.org/licenses/{license_slug}/4.0/"
     out = args.output / (args.dataset + ".mcap")
-    rec.write(out, f"{name}\n{url}\n{license_url}\n\nAdapted as a sample recording. {changes}")
+    rec.write(out, f"{name}\n{url}\n{license_url}\n\nAdapted for Digitalis. {changes}")
     with out.open("rb") as stream:
         reader = make_reader(stream, validate_crcs=True)
         summary = reader.get_summary()

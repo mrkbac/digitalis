@@ -1,6 +1,6 @@
 # AGENTS.md
 
-This file helps AI coding agents work effectively in this monorepo.
+This file helps AI coding agents work effectively in the Digitalis monorepo.
 
 ## Quick Start
 
@@ -59,7 +59,7 @@ E2E tests: `pnpm test:e2e:web`
 
 ## UI Consistency
 
-- Keep new and updated UI consistent with the app's existing design language. Reuse existing components, MUI controls, `tss-react/mui` styles, and theme tokens for typography, colors, spacing, borders, and icons.
+- Keep new and updated UI consistent with Digitalis' existing design language. Reuse existing components, MUI controls, `tss-react/mui` styles, and theme tokens for typography, colors, spacing, borders, and icons.
 - Match the alignment, sizing, and information density of neighboring panels. Do not introduce separate branding or a bespoke visual style unless the user explicitly requests it.
 - Preserve existing UI terminology and the selected interface language; use the project's localization patterns for new text.
 
@@ -85,7 +85,7 @@ E2E tests: `pnpm test:e2e:web`
 
 ## Product Goal
 
-- Every panel must be good enough that people open the app just for that one panel. Don't settle for "works"; aim for best-in-class.
+- Every panel must be good enough that people open Digitalis just for that one panel. Don't settle for "works"; aim for best-in-class.
 - Panels never hardcode topic names. A sensible default (e.g. `/tf`, `/tf_static`, or auto-detecting by schema) is fine, but users must be able to change which topics a panel reads in its settings, and any behavior tied to a topic (e.g. "static") must be a per-topic setting, not a name check.
 - For inspiration, look at how Foxglove does it and at [pymcap-cli](https://github.com/mrkbac/pymcap-cli) (recording inspection/stats ideas). Borrow ideas, not code or branding.
 

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // Browser side of OpenID Connect login: Authorization Code flow with PKCE, token refresh and
-// logout. The app has no login screens of its own; the identity provider named by the
+// logout. Digitalis has no login screens of its own; the identity provider named by the
 // organization API does that.
 
 import Logger from "@digitalis/log";

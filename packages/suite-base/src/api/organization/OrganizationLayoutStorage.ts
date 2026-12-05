@@ -355,7 +355,7 @@ export class OrganizationLayoutStorage
     this.#layouts.delete(id);
   }
 
-  /** Throws if the layout data is not a valid layout. */
+  /** Throws if the layout data is not a valid Digitalis layout. */
   #toRemote(layout: ApiLayout): RemoteLayout {
     return {
       id: layout.id as LayoutID,

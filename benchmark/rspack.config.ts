@@ -74,7 +74,7 @@ export default (env: unknown, argv: RspackArgv): Configuration => {
   <html>
     <head>
       <meta charset="utf-8">
-      <title>Benchmark</title>
+      <title>Digitalis Benchmark</title>
       <script>
         global = globalThis;
       </script>

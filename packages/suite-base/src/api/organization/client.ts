@@ -92,7 +92,7 @@ export function cleanText(value: string, maxLength: number): string {
 
 const NAME_LENGTH = 200;
 
-/** The session with displayable names and only links the app is willing to open. */
+/** The session with displayable names and only links Digitalis is willing to open. */
 function cleanSession(session: Schemas["CurrentSession"]): Schemas["CurrentSession"] {
   const { avatarUrl, ...user } = session.user;
   return {

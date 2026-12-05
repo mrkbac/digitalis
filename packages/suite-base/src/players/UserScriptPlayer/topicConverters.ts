@@ -13,7 +13,7 @@ import { ProcessMessages, ScriptRegistration } from "./types";
 
 /**
  * A Foxglove `type: "topic"` message converter registered by an extension. Topic converters are a
- * Foxglove extension API; we run them like user scripts (see UserScriptPlayer).
+ * Foxglove extension API; Digitalis runs them like user scripts (see UserScriptPlayer).
  */
 export type InstalledTopicConverter = {
   extensionId: string;

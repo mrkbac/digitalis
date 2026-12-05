@@ -1,3 +1,3 @@
-# Extension API
+# Digitalis Extension API
 
-This package contains type definitions for writing extensions.
+This package contains type definitions for writing Digitalis extensions.

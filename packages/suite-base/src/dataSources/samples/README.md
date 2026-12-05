@@ -1,4 +1,4 @@
-# Sample recordings
+# Digitalis sample recordings
 
 Open **Explore sample data** from the start screen or app menu. It lists the recordings of a catalog on R2, `catalog.json` in the `lichtblick-samples` bucket (`SAMPLES_CATALOG_URL`). Each recording streams from R2 and opens with its own layout. Each MCAP contains attribution and a description of the adaptations.
 

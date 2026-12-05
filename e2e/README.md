@@ -1,4 +1,4 @@
-# End-to-End (E2E) Testing
+# End-to-End (E2E) Testing for Digitalis
 
 This directory contains all end-to-end (E2E) tests using [Playwright](https://playwright.dev/). They run against the web app.
 

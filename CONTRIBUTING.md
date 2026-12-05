@@ -1,8 +1,8 @@
 # Contributing Guidelines
 
-Welcome, and thank you for your interest in contributing! We value your contributions and want to make the contributing experience enjoyable and rewarding for you.
+Welcome, and thank you for your interest in contributing to Digitalis! We value your contributions and want to make the contributing experience enjoyable and rewarding for you.
 
-This is an integrated visualization and diagnosis tool for robotics, built primarily with **TypeScript** and **React**. It is available as a desktop app (Electron) and a web app.
+Digitalis is an integrated visualization and diagnosis tool for robotics, built primarily with **TypeScript** and **React**. It is available as a desktop app (Electron) and a web app.
 
 ## Table of Contents
 
@@ -120,7 +120,7 @@ pnpm dlx electron@22.1.0 .webpack
 
 ## Project Structure
 
-The project is organized as a **monorepo** managed with pnpm workspaces:
+Digitalis is organized as a **monorepo** managed with pnpm workspaces:
 
 ```
 lichtblick/
@@ -536,14 +536,14 @@ export * from "./myComponent";
 
 ## License
 
-This project is licensed under the [Mozilla Public License v2.0](LICENSE). All contributions must comply with this license.
+Digitalis is licensed under the [Mozilla Public License v2.0](LICENSE). All contributions must comply with this license.
 
 ---
 
 ## Credits
 
-This project is a fork of [Lichtblick](https://github.com/lichtblick-suite/lichtblick), which began as a fork of [Foxglove Studio](https://github.com/foxglove/studio), an open-source project developed by [Foxglove](https://foxglove.dev/).
+Digitalis is a fork of [Lichtblick](https://github.com/lichtblick-suite/lichtblick), which began as a fork of [Foxglove Studio](https://github.com/foxglove/studio), an open-source project developed by [Foxglove](https://foxglove.dev/).
 
 ---
 
-_Thank you for contributing! Your efforts help build better tools for the robotics community._
+_Thank you for contributing to Digitalis! Your efforts help build better tools for the robotics community._
