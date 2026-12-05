@@ -93,6 +93,7 @@ export const agentChat = {
   stepMessages: "Read {{path}}",
   stepAnalysis: "Ran an analysis of {{paths}}",
   stepLookAt: "Took a screenshot of a panel",
+  stepRecordClip: "Recorded a GIF of a panel",
   stepHealth: "Checked the recording for problems",
   stepTiming: "Checked the timing of {{topics}}",
   stepMessageAt: "Read {{path}} at {{time}} s",

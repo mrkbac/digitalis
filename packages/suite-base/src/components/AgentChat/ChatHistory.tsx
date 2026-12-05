@@ -296,6 +296,8 @@ function describeCall(call: ToolCall, t: TFunction<"agentChat">): string {
       });
     case "look_at_panel":
       return t("stepLookAt");
+    case "record_clip":
+      return t("stepRecordClip");
     case "check_recording":
       return t("stepHealth");
     case "get_topic_timing":
