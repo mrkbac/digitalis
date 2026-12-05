@@ -25,7 +25,7 @@ function reply(message: unknown, status = 200): Response {
   return new Response(JSON.stringify({ choices: [{ message }] }), { status });
 }
 
-async function run(responses: Response[]) {
+async function run(responses: Response[], instructions?: string) {
   const requests: { messages: ChatMessage[] }[] = [];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
     requests.push(JSON.parse(init?.body as string) as { messages: ChatMessage[] });
@@ -39,6 +39,7 @@ async function run(responses: Response[]) {
     zdrOnly: false,
     tools: [echo],
     history: [{ role: "user", content: "hi" }],
+    instructions,
     signal: new AbortController().signal,
     onHistory: (h) => history.push(h),
   });
@@ -50,6 +51,17 @@ afterEach(() => {
 });
 
 describe("runOpenRouter", () => {
+  it("adds the user's instructions after the fixed system prompt, in the one system message", async () => {
+    const plain = await run([reply({ role: "assistant", content: "ok" })]);
+    const custom = await run([reply({ role: "assistant", content: "ok" })], "Answer briefly");
+    const fixed = plain.requests[0]!.messages[0]!;
+    expect(custom.requests[0]!.messages.map(({ role }) => role)).toEqual(["system", "user"]);
+    expect(custom.requests[0]!.messages[0]).toEqual({
+      role: "system",
+      content: `${fixed.content as string}\n\nThe user's instructions:\nAnswer briefly`,
+    });
+  });
+
   it("lets the last round only answer, and offers to go on", async () => {
     const call = (i: number) => ({
       role: "assistant",
@@ -344,7 +356,8 @@ describe("usage", () => {
       },
     });
     expect(bodies[0]).toMatchObject({ usage: { include: true } });
-    expect(total).toEqual({ tokens: 2170, cachedTokens: 1000, cost: 0.0025 });
+    // The context is the latest request's size, not a sum.
+    expect(total).toEqual({ tokens: 2170, cachedTokens: 1000, cost: 0.0025, contextTokens: 1120 });
   });
 
   it("has no cost when the server reports none", () => {
@@ -417,6 +430,30 @@ describe("latestImageOnly", () => {
         ],
       },
     ]);
+  });
+
+  it("keeps the images attached to the newest question that has some, and the newest screenshot", () => {
+    const question: ChatMessage = { role: "user", content: "What is this?" };
+    const attachedImages: ChatMessage = {
+      role: "user",
+      content: [
+        { type: "image_url", image_url: { url: "a" } },
+        { type: "image_url", image_url: { url: "b" } },
+      ],
+    };
+    expect(
+      latestImageOnly([question, attachedImages, shot("old"), shot("new")], { vision: true }),
+    ).toEqual([question, attachedImages, textOnly, shot("new")]);
+    expect(latestImageOnly([question, attachedImages], { vision: false })).toEqual([question]);
+    // A later question's images replace the earlier ones in what is sent.
+    const later: ChatMessage = { role: "user", content: "And this one?" };
+    const laterImages: ChatMessage = {
+      role: "user",
+      content: [{ type: "image_url", image_url: { url: "c" } }],
+    };
+    expect(
+      latestImageOnly([question, attachedImages, later, laterImages], { vision: true }),
+    ).toEqual([question, later, laterImages]);
   });
 
   it("sends no screenshots to a model without vision", () => {
@@ -509,7 +546,7 @@ describe("streaming", () => {
     });
     expect(final[2]).toMatchObject({ role: "tool", tool_call_id: "c1", content: 'echo {"a":1}' });
     expect(final[3]).toMatchObject({ role: "assistant", content: "Hello" });
-    expect(used).toEqual([{ tokens: 15, cachedTokens: 0, cost: 0.001 }]);
+    expect(used).toEqual([{ tokens: 15, cachedTokens: 0, contextTokens: 15, cost: 0.001 }]);
   });
 
   it("starts a new call for a new id when the server sends no index, and reads a last line without a newline", async () => {
@@ -541,7 +578,7 @@ describe("streaming", () => {
     });
     const final = history.at(-1)!;
     expect(final[1]).toMatchObject({ tool_calls: [{ id: "a" }, { id: "b" }] });
-    expect(used).toEqual([{ tokens: 2, cachedTokens: 0 }]);
+    expect(used).toEqual([{ tokens: 2, cachedTokens: 0, contextTokens: 2 }]);
   });
 
   it("keeps what was said before a stop", async () => {

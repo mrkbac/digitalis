@@ -10,6 +10,7 @@ export const workspace = {
   agent: "Agent",
   agentWorking: "working",
   agentWaiting: "waiting for your approval",
+  agentAnswered: "new answer",
   layoutHistory: "History",
   panel: "Panel",
   performance: "Performance",

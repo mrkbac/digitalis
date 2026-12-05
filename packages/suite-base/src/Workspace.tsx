@@ -31,7 +31,10 @@ import { pushAll } from "@lichtblick/den/collection";
 import Logger from "@lichtblick/log";
 import { AppSetting } from "@lichtblick/suite-base/AppSetting";
 import { useStyles } from "@lichtblick/suite-base/Workspace.style";
-import { useAgentStatus } from "@lichtblick/suite-base/components/AgentChat/agentStatus";
+import {
+  useAgentStatus,
+  useAgentTabShown,
+} from "@lichtblick/suite-base/components/AgentChat/agentStatus";
 import { AlertsList } from "@lichtblick/suite-base/components/AlertList/AlertsList";
 import { AppBar } from "@lichtblick/suite-base/components/AppBar";
 import { AttachmentList } from "@lichtblick/suite-base/components/Attachments/AttachmentList";
@@ -365,6 +368,8 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
   }, [PanelSettingsSidebar, alertCount, highestSeverity, hasAttachments]);
 
   const agentStatus = useAgentStatus((state) => state.status);
+  const agentUnread = useAgentStatus((state) => state.unread);
+  useAgentTabShown({ shown: rightSidebarOpen && rightSidebarItem === "agent" });
   // A panel's "Ask the agent" left a question to finish: show the agent.
   const agentAsked = useAgentStatus((state) => state.draft != undefined);
   useEffect(() => {
@@ -389,11 +394,13 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
           component: AgentChat,
           keepMounted: true,
           badge:
-            agentStatus === "idle"
-              ? undefined
-              : agentStatus === "waiting"
-                ? { color: "warning", label: t("workspace:agentWaiting") }
-                : { color: "primary", label: t("workspace:agentWorking") },
+            agentStatus === "waiting"
+              ? { color: "warning", label: t("workspace:agentWaiting") }
+              : agentStatus === "working"
+                ? { color: "primary", label: t("workspace:agentWorking") }
+                : agentUnread
+                  ? { color: "info", label: t("workspace:agentAnswered") }
+                  : undefined,
         },
       ],
     ]);
@@ -410,7 +417,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
       });
     }
     return items;
-  }, [agentStatus, enableDebugMode, showEventsTab]);
+  }, [agentStatus, agentUnread, enableDebugMode, showEventsTab]);
 
   const toggleColorScheme = useToggleColorScheme();
   const keyDownHandlers = useMemo(
@@ -422,6 +429,10 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
         },
         "app.toggleRightSidebar": () => {
           sidebarActions.right.setOpen((oldValue) => !oldValue);
+        },
+        "app.focusAgent": () => {
+          sidebarActions.right.selectItem("agent");
+          useAgentStatus.setState((state) => ({ focusRequest: state.focusRequest + 1 }));
         },
         "app.togglePanelSettings": () => {
           sidebarActions.left.selectItem(
