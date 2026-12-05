@@ -31,6 +31,28 @@ vi.mock("./sandbox", () => ({
   },
 }));
 
+/** Remote recordings, by URL, served from memory. */
+const served = vi.hoisted(() => new Map<string, Blob>());
+vi.mock("@digitalis/suite-base/players/IterablePlayer/Mcap/RemoteFileReadable", async () => {
+  const { BlobReadable } = await import("@digitalis/mcap-core");
+  return {
+    RemoteFileReadable: class {
+      #inner: InstanceType<typeof BlobReadable>;
+      public constructor(url: string) {
+        this.#inner = new BlobReadable(served.get(url)!);
+      }
+      public async open() {}
+      public close() {}
+      public async size() {
+        return await this.#inner.size();
+      }
+      public async read(offset: bigint, size: bigint) {
+        return await this.#inner.read(offset, size);
+      }
+    },
+  };
+});
+
 const SEC = 1_000_000_000n;
 const T0 = 1_780_000_000n * SEC;
 
@@ -77,6 +99,7 @@ function recording(name: string, extra: Partial<CatalogRecording> = {}): Catalog
 }
 
 function setup({ recents = [] }: { recents?: RecentSource[] } = {}) {
+  let selections = 0;
   let state = {
     playerState: { playerId: "", presence: PlayerPresence.NOT_PRESENT },
     sortedTopics: [],
@@ -84,8 +107,13 @@ function setup({ recents = [] }: { recents?: RecentSource[] } = {}) {
   const deps: StartToolsDeps = {
     getPipeline: () => state,
     getRecents: () => recents,
-    selectRecent: vi.fn(),
-    selectSource: vi.fn(),
+    selectRecent: vi.fn(() => {
+      selections++;
+    }),
+    selectSource: vi.fn(() => {
+      selections++;
+    }),
+    getSelectionCount: () => selections,
     getTimeZone: () => "UTC",
     setOpening: vi.fn(),
     offerReopen: vi.fn(),
@@ -97,7 +125,10 @@ function setup({ recents = [] }: { recents?: RecentSource[] } = {}) {
   const emit = (next: Partial<MessagePipelineContext["playerState"]>) => {
     state = { ...state, playerState: { ...state.playerState, ...next } };
   };
-  return { deps, run, emit };
+  const selectByUser = () => {
+    selections++;
+  };
+  return { deps, run, emit, selectByUser };
 }
 
 describe("start tools", () => {
@@ -125,7 +156,7 @@ describe("start tools", () => {
             recording("bag.bag", { topics: [] }),
           ],
           open: vi.fn(async () => {}),
-          getFile: async (r) => files[r.name],
+          getFile: async (r) => new File([files[r.name]!], r.name, { lastModified: 1 }),
           canRead: async (r) => r.name !== "slow.mcap" || slowReadable,
         },
       },
@@ -195,6 +226,36 @@ describe("start tools", () => {
     expect(await search()).toContain('"max":3}');
   });
 
+  it("reads a remote file every time: a URL can serve a new file of the same size", async () => {
+    served.set("https://example.com/example.mcap", await writeMcap([1, 1]));
+    useAgentCatalogs.setState({
+      catalogs: {
+        remote: {
+          key: "remote",
+          name: "remote",
+          indexing: false,
+          recordings: [
+            recording("example.mcap", {
+              source: { type: "remote-file", url: "https://example.com/example.mcap" },
+            }),
+          ],
+          open: vi.fn(async () => {}),
+        },
+      },
+    });
+    const { run } = setup();
+    const search = async () =>
+      (await run("search_recordings", {
+        query: "example",
+        paths: ["/odom.speed"],
+        code: "…",
+        mode: "full",
+      })) as string;
+    expect(await search()).toContain('example.mcap: {"count":2,"max":1}');
+    served.set("https://example.com/example.mcap", await writeMcap([1, 2]));
+    expect(await search()).toContain('example.mcap: {"count":2,"max":2}');
+  });
+
   it("keeps one file's code error to that file", async () => {
     sandbox.failOnMax = 1;
     const { run } = setup();
@@ -235,20 +296,22 @@ describe("start tools", () => {
     } as Partial<MessagePipelineContext["playerState"]>);
     const result = await opening;
     expect(result).toContain("Opened ws://localhost:8765: 1m 30s");
-    expect(result).not.toContain("Note:");
+    expect(result).not.toContain("Another source");
     expect(deps.setOpening).toHaveBeenLastCalledWith({ opening: false });
   });
 
-  it("says when another source than the one asked for opened", async () => {
-    const { run, emit } = setup();
+  it("says when the user selected another source while it opened", async () => {
+    const { run, emit, selectByUser } = setup();
     const opening = run("open_source", { url: "ws://localhost:8765" });
+    await Promise.resolve();
+    selectByUser();
     emit({
       playerId: "p2",
       presence: PlayerPresence.PRESENT,
       name: "other.mcap",
       activeData: { startTime: { sec: 0, nsec: 0 }, endTime: { sec: 1, nsec: 0 } },
     } as Partial<MessagePipelineContext["playerState"]>);
-    expect(await opening).toContain('the source now open is "other.mcap"');
+    expect(await opening).toContain("Another source was opened or closed (by the user)");
   });
 
   it("offers a Reopen button instead of opening a file it may no longer read", async () => {

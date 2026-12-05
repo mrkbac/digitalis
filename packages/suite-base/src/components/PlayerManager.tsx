@@ -742,10 +742,13 @@ export default function PlayerManager(
     return _.sortBy(sources, (source) => (source.pinned === true ? 0 : 1));
   }, [recents, currentRecentId]);
 
+  const getSelectionCount = useCallback(() => selectionSeq.current, []);
+
   const value = useMemo(
     (): PlayerSelection => ({
       selectSource,
       closeSource,
+      getSelectionCount,
       selectRecent,
       removeRecent,
       togglePinRecent,
@@ -761,6 +764,7 @@ export default function PlayerManager(
     [
       selectSource,
       closeSource,
+      getSelectionCount,
       selectRecent,
       removeRecent,
       togglePinRecent,

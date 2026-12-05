@@ -153,6 +153,11 @@ export interface PlayerSelection {
   selectSource: (sourceId: string, args?: DataSourceArgs) => void;
   /** Close the current data source (disconnects live connections) */
   closeSource: () => void;
+  /**
+   * How many times a source was selected or closed so far. Lets a caller tell whether the source
+   * that opened is the one it asked for, or whether another selection came after it.
+   */
+  getSelectionCount?: () => number;
   selectRecent: (recentId: string) => void;
   removeRecent: (recentId: string) => void;
   togglePinRecent: (recentId: string) => void;

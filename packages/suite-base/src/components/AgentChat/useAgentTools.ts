@@ -58,7 +58,7 @@ export function useAgentTools({ vision }: { vision: boolean }): AgentTool[] {
   const { openPanelSettings } = useWorkspaceActions();
   const scriptStates = useUserScriptState((store) => store.state.scriptStates);
   const scriptStatesRef = useLatest(scriptStates);
-  const { recentSources, selectRecent, selectSource } = usePlayerSelection();
+  const { recentSources, selectRecent, selectSource, getSelectionCount } = usePlayerSelection();
   const recentsRef = useLatest(recentSources);
   const { timeZone } = useAppTimeFormat();
   const timeZoneRef = useLatest(timeZone);
@@ -69,6 +69,7 @@ export function useAgentTools({ vision }: { vision: boolean }): AgentTool[] {
         getRecents: () => recentsRef.current,
         selectRecent,
         selectSource,
+        getSelectionCount,
         getTimeZone: () => timeZoneRef.current,
         setOpening: ({ opening }) => {
           useAgentStatus.setState({ opening });
@@ -108,6 +109,7 @@ export function useAgentTools({ vision }: { vision: boolean }): AgentTool[] {
       scriptStatesRef,
       selectRecent,
       selectSource,
+      getSelectionCount,
       setSelectedPanelIds,
       subscribePipeline,
       timeZoneRef,

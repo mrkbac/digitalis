@@ -80,6 +80,8 @@ export type StartToolsDeps = {
   getRecents: () => readonly RecentSource[];
   selectRecent: (id: string) => void;
   selectSource: (sourceId: string, args?: DataSourceArgs) => void;
+  /** Selections so far (PlayerSelection's), to notice one made after this tool's own. */
+  getSelectionCount?: () => number;
   getTimeZone: () => string | undefined;
   /** Set while open_source waits for its source, so the chat goes on across the change. */
   setOpening: (state: { opening: boolean }) => void;
@@ -223,8 +225,11 @@ function catalogStatus(catalogs: readonly AgentCatalog[], recents: number): stri
 
 type Readable = {
   readable: McapTypes.IReadable;
-  /** Changes when the file does, so a cached result of an older version isn't reused. */
-  revision: string;
+  /**
+   * Changes when the file does, so a cached result of an older version isn't reused. Undefined
+   * when nothing tells versions apart (a URL may serve a new file of the same size): no caching.
+   */
+  revision?: string;
 };
 
 /**
@@ -248,7 +253,7 @@ async function openReadable(
     return file
       ? {
           readable: new BlobReadable(file),
-          revision: `${file.size}:${file instanceof File ? file.lastModified : ""}`,
+          revision: file instanceof File ? `${file.size}:${file.lastModified}` : undefined,
         }
       : "the file is no longer in its folder";
   }
@@ -262,10 +267,7 @@ async function openReadable(
       remote.close();
     });
     await abortable(remote.open(), signal);
-    return {
-      readable: remote,
-      revision: `${await remote.size()}:${recording.end?.sec ?? ""}:${recording.messages ?? ""}`,
-    };
+    return { readable: remote };
   }
   return recording.source.type === "foxglove-websocket"
     ? "a live connection has no file to read"
@@ -562,14 +564,17 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
             if (typeof opened === "string") {
               throw new Error(opened);
             }
-            const key = [
-              entry.id,
-              opened.revision,
-              String(sample),
-              ...paths.map((p) => p.text),
-              source,
-            ].join("\u0000");
-            const cached = cache.get(key);
+            const key =
+              opened.revision == undefined
+                ? undefined
+                : [
+                    entry.id,
+                    opened.revision,
+                    String(sample),
+                    ...paths.map((p) => p.text),
+                    source,
+                  ].join("\u0000");
+            const cached = key == undefined ? undefined : cache.get(key);
             if (cached != undefined) {
               lines.push(`${entry.id} ${entry.recording.name}: ${cached}`);
               continue;
@@ -600,10 +605,12 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
               outcome.result.length > MAX_RESULT_CHARS_PER_FILE
                 ? `${outcome.result.slice(0, MAX_RESULT_CHARS_PER_FILE)}…(cut: return less from finish())`
                 : outcome.result;
-            if (cache.size >= MAX_CACHED_RESULTS) {
-              cache.delete(cache.keys().next().value!);
+            if (key != undefined) {
+              if (cache.size >= MAX_CACHED_RESULTS) {
+                cache.delete(cache.keys().next().value!);
+              }
+              cache.set(key, result);
             }
-            cache.set(key, result);
             lines.push(`${entry.id} ${entry.recording.name}: ${result}`);
           } catch (error) {
             if (signal.aborted) {
@@ -640,9 +647,12 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
    */
   async function waitForSource(
     previousId: string | undefined,
-    expected: string,
+    selectionsBefore: number | undefined,
     signal: AbortSignal,
   ): Promise<string> {
+    // This request is one selection; any more since were someone else's (the user's).
+    const superseded = () =>
+      selectionsBefore != undefined && (deps.getSelectionCount?.() ?? 0) - selectionsBefore > 1;
     return await new Promise<string>((resolve) => {
       const finish = (text: string) => {
         clearTimeout(timer);
@@ -663,7 +673,11 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
         if (playerId === previousId) {
           return;
         }
-        if (presence === PlayerPresence.ERROR) {
+        if (superseded()) {
+          finish(
+            `Another source was opened or closed (by the user) while this one opened: what is open now${name != undefined ? `, "${name}",` : ""} may not be what you asked for. Check with the user before setting anything up.`,
+          );
+        } else if (presence === PlayerPresence.ERROR) {
           finish(
             `It failed to open: ${alerts?.map((a) => a.message).join("; ") ?? "unknown error"}`,
           );
@@ -673,13 +687,8 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
             alerts && alerts.length > 0
               ? ` Alerts: ${alerts.map((a) => a.message).join("; ")}`
               : "";
-          // The user may have opened another source meanwhile: say so rather than set it up.
-          const other =
-            name != undefined && !name.includes(expected)
-              ? ` Note: the source now open is "${name}", not "${expected}"; the user may have opened it. Check with the user before setting it up.`
-              : "";
           finish(
-            `Opened ${name ?? "the source"}: ${formatDuration(length)}, ${state.sortedTopics.length} topics. The recording tools and layout tools now work on it.${issues}${other}`,
+            `Opened ${name ?? "the source"}: ${formatDuration(length)}, ${state.sortedTopics.length} topics. The recording tools and layout tools now work on it.${issues}`,
           );
         }
       };
@@ -756,7 +765,7 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
       }
       deps.setOpening({ opening: true });
       try {
-        const waiting = waitForSource(previousId, expected, signal);
+        const waiting = waitForSource(previousId, deps.getSelectionCount?.(), signal);
         await start(signal);
         return await waiting;
       } finally {
