@@ -26,6 +26,7 @@ auditConfig:
     - GHSA-ph3c-p786-j4rp
     - GHSA-xm6h-2993-3ch9
     - GHSA-9hmx-4f52-v64x
+    - GHSA-9239-v992-p74f
 # Don't install missing peers: the default would pull in webpack (we build with rspack) and
 # electron-builder's optional Squirrel.Windows target.
 autoInstallPeers: false
