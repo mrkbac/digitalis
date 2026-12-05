@@ -2,8 +2,10 @@
 
 import { add, fromSec } from "@foxglove/rostime";
 import CheckIcon from "@mui/icons-material/Check";
+import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import ErrorOutlineOutlinedIcon from "@mui/icons-material/ErrorOutlineOutlined";
+import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
 import SpaceDashboardOutlinedIcon from "@mui/icons-material/SpaceDashboardOutlined";
 import {
@@ -11,6 +13,8 @@ import {
   ButtonBase,
   Chip,
   CircularProgress,
+  Collapse,
+  Dialog,
   IconButton,
   Link,
   Tooltip,
@@ -18,10 +22,23 @@ import {
 } from "@mui/material";
 import { TFunction } from "i18next";
 import { useSnackbar } from "notistack";
-import { ReactElement, useMemo } from "react";
+import {
+  ComponentProps,
+  createContext,
+  memo,
+  ReactElement,
+  ReactNode,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
-import Markdown, { Components } from "react-markdown";
+import Markdown, { Components, ExtraProps } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { keyframes } from "tss-react";
 import { makeStyles } from "tss-react/mui";
 
 import {
@@ -39,6 +56,9 @@ import { fontMonospace } from "@lichtblick/theme";
 
 import { Clip } from "./Clip";
 import { ChatMessage, ToolCall, Usage } from "./openrouter";
+
+const fadeIn = keyframes({ from: { opacity: 0 }, to: { opacity: 1 } });
+const blink = keyframes({ "50%": { opacity: 0 } });
 
 const useStyles = makeStyles()((theme) => ({
   user: {
@@ -72,7 +92,6 @@ const useStyles = makeStyles()((theme) => ({
       borderRadius: 3,
       backgroundColor: theme.palette.action.hover,
     },
-    "& pre": { overflowX: "auto", fontSize: theme.typography.caption.fontSize },
     "& pre code": { padding: 0, backgroundColor: "transparent" },
     // Tables scroll on their own in a narrow sidebar instead of widening it.
     "& table": {
@@ -89,7 +108,106 @@ const useStyles = makeStyles()((theme) => ({
       whiteSpace: "nowrap",
     },
   },
+  // Words fade in as they arrive; a caret marks where the answer is still being written.
+  word: {
+    animation: `${fadeIn} 150ms ease-out`,
+    "@media (prefers-reduced-motion: reduce)": { animation: "none" },
+  },
+  streaming: {
+    "& > :last-child::after": {
+      content: '""',
+      display: "inline-block",
+      width: "0.45em",
+      height: "1em",
+      marginLeft: 2,
+      verticalAlign: "text-bottom",
+      backgroundColor: "currentColor",
+      opacity: 0.7,
+      animation: `${blink} 1s steps(1) infinite`,
+      "@media (prefers-reduced-motion: reduce)": { animation: "none" },
+    },
+  },
+  codeBlock: {
+    margin: theme.spacing(0.75, 0),
+    border: `1px solid ${theme.palette.divider}`,
+    borderRadius: theme.shape.borderRadius,
+    overflow: "hidden",
+    "& pre": {
+      margin: 0,
+      padding: theme.spacing(0.75, 1),
+      maxHeight: 300,
+      overflow: "auto",
+      fontSize: theme.typography.caption.fontSize,
+    },
+  },
+  codeHeader: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    padding: theme.spacing(0, 0.25, 0, 1),
+    backgroundColor: theme.palette.action.hover,
+    borderBottom: `1px solid ${theme.palette.divider}`,
+    color: theme.palette.text.secondary,
+    fontFamily: fontMonospace,
+    fontSize: 11,
+  },
+  summary: {
+    alignSelf: "flex-start",
+    maxWidth: "100%",
+    gap: theme.spacing(0.5),
+    padding: theme.spacing(0.25, 0.75, 0.25, 0.25),
+    marginLeft: theme.spacing(-0.25),
+    borderRadius: theme.shape.borderRadius,
+    color: theme.palette.text.secondary,
+    fontSize: theme.typography.caption.fontSize,
+    "&:hover": { color: theme.palette.text.primary, backgroundColor: theme.palette.action.hover },
+    "& > span": { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+  },
+  summaryIcon: {
+    fontSize: 16,
+    flex: "none",
+    transition: theme.transitions.create("transform", {
+      duration: theme.transitions.duration.shortest,
+    }),
+  },
+  summaryOpen: { transform: "rotate(90deg)" },
+  work: {
+    gap: theme.spacing(0.5),
+    margin: theme.spacing(0.5, 0, 0, 0.75),
+    paddingLeft: theme.spacing(1.25),
+    borderLeft: `1px solid ${theme.palette.divider}`,
+  },
+  reasoning: {
+    color: theme.palette.text.secondary,
+    fontSize: theme.typography.caption.fontSize,
+    whiteSpace: "pre-wrap",
+    overflowWrap: "anywhere",
+    maxHeight: 200,
+    overflowY: "auto",
+  },
   steps: { gap: theme.spacing(0.25) },
+  scrollerRoot: {
+    position: "relative",
+    flex: 1,
+    minHeight: 0,
+    display: "flex",
+    flexDirection: "column",
+  },
+  jump: {
+    position: "absolute",
+    bottom: theme.spacing(1),
+    left: "50%",
+    transform: "translateX(-50%)",
+    width: 32,
+    height: 32,
+    backgroundColor: theme.palette.background.paper,
+    border: `1px solid ${theme.palette.divider}`,
+    boxShadow: theme.shadows[2],
+    "&:hover": {
+      backgroundColor: theme.palette.background.paper,
+      color: theme.palette.text.primary,
+    },
+  },
   step: {
     display: "flex",
     alignItems: "center",
@@ -100,22 +218,49 @@ const useStyles = makeStyles()((theme) => ({
     "& > span": { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
   },
   turn: {
-    "&:hover [data-answer-actions], &:focus-within [data-answer-actions]": { opacity: 1 },
+    position: "relative",
+    "&:hover [data-answer-actions], &:focus-within [data-answer-actions]": {
+      opacity: 1,
+      pointerEvents: "auto",
+    },
   },
+  // Under older answers the row takes no space: it floats over the answer's bottom edge on hover
+  // or keyboard focus. Invisible, it still takes focus, which shows it.
   actions: {
+    position: "absolute",
+    bottom: theme.spacing(-1.75),
+    // The right end, where an answer's last line usually leaves room
+    right: 0,
+    zIndex: 1,
     display: "flex",
     alignItems: "center",
     gap: theme.spacing(0.5),
-    marginTop: theme.spacing(-1),
-    marginLeft: theme.spacing(-0.75),
+    padding: theme.spacing(0, 0.75, 0, 0.25),
+    borderRadius: theme.shape.borderRadius,
+    backgroundColor: theme.palette.background.paper,
+    border: `1px solid ${theme.palette.divider}`,
+    boxShadow: theme.shadows[2],
+    "& .MuiIconButton-root": { width: 28, height: 28 },
     color: theme.palette.text.secondary,
     opacity: 0,
+    pointerEvents: "none",
     transition: theme.transitions.create("opacity", {
       duration: theme.transitions.duration.shortest,
     }),
   },
-  actionsShown: { opacity: 1 },
-  actionIcon: { fontSize: 14 },
+  // Under the last answer it stays in place and always shows.
+  actionsShown: {
+    position: "static",
+    marginTop: theme.spacing(-1),
+    marginLeft: theme.spacing(-0.75),
+    padding: 0,
+    border: "none",
+    boxShadow: "none",
+    backgroundColor: "transparent",
+    opacity: 1,
+    pointerEvents: "auto",
+  },
+  actionIcon: { fontSize: 16 },
   usage: { fontSize: 11, cursor: "default", fontVariantNumeric: "tabular-nums" },
   stepIcon: { fontSize: 14, flex: "none" },
   // Times and panels in answers: small pills that read as "click to go there".
@@ -146,6 +291,22 @@ const useStyles = makeStyles()((theme) => ({
   },
   pillIcon: { fontSize: "1.1em" },
   ask: { margin: theme.spacing(0.25, 0.5, 0.25, 0) },
+  attachments: {
+    alignSelf: "flex-end",
+    display: "flex",
+    flexWrap: "wrap",
+    justifyContent: "flex-end",
+    gap: theme.spacing(0.5),
+    maxWidth: "85%",
+    marginTop: theme.spacing(-1),
+  },
+  thumbnail: {
+    borderRadius: theme.shape.borderRadius,
+    overflow: "hidden",
+    border: `1px solid ${theme.palette.divider}`,
+    "& img": { display: "block", height: 72, maxWidth: 96, objectFit: "cover" },
+  },
+  zoomed: { display: "block", maxWidth: "100%", maxHeight: "85vh" },
   screenshot: {
     maxWidth: "100%",
     maxHeight: 240,
@@ -155,6 +316,66 @@ const useStyles = makeStyles()((theme) => ({
   },
   toolInput: { margin: 0, whiteSpace: "pre-wrap", maxHeight: 300, overflow: "auto" },
 }));
+
+/** Set inside an answer whose last code fence is still being written: nothing to copy yet. */
+const OpenFence = createContext(false);
+
+/** A fenced code block: its language and a copy button over the code, which scrolls on its own. */
+function CodeBlock({ node, children }: ComponentProps<"pre"> & ExtraProps): ReactElement {
+  const { classes } = useStyles();
+  const { t } = useTranslation("agentChat");
+  const { enqueueSnackbar } = useSnackbar();
+  const open = useContext(OpenFence);
+  const ref = useRef<HTMLPreElement>(null);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      setCopied(false);
+    }, 2000);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [copied]);
+  const code = node?.children[0];
+  const classNames = code?.type === "element" ? code.properties.className : undefined;
+  const language = Array.isArray(classNames)
+    ? classNames.find((name) => String(name).startsWith("language-"))
+    : undefined;
+  return (
+    <div className={classes.codeBlock}>
+      <div className={classes.codeHeader}>
+        <span>{language == undefined ? "" : String(language).slice(9)}</span>
+        <Tooltip title={copied ? t("copied") : t("copyCode")}>
+          <span>
+            <IconButton
+              size="small"
+              aria-label={t("copyCode")}
+              disabled={open}
+              onClick={() => {
+                clipboard
+                  .copy(ref.current?.textContent ?? "")
+                  .then(() => {
+                    setCopied(true);
+                  })
+                  .catch(() => enqueueSnackbar(t("copyFailed"), { variant: "error" }));
+              }}
+            >
+              {copied ? (
+                <CheckIcon className={classes.actionIcon} />
+              ) : (
+                <ContentCopyIcon className={classes.actionIcon} />
+              )}
+            </IconButton>
+          </span>
+        </Tooltip>
+      </div>
+      <pre ref={ref}>{children}</pre>
+    </div>
+  );
+}
 
 /**
  * Links in the agent's answers act in the app: "#t=12.3" seeks the player there, "#panel=<id>" shows
@@ -172,6 +393,7 @@ export function useMarkdownComponents(onAsk: ((text: string) => void) | undefine
   );
   return useMemo(
     () => ({
+      pre: CodeBlock,
       a: ({ href, children }) => {
         if (href === "#ask") {
           return (
@@ -291,9 +513,7 @@ function describeCall(call: ToolCall, t: TFunction<"agentChat">): string {
     case "get_messages":
       return t("stepMessages", { path: text("path") });
     case "run_analysis":
-      return t("stepAnalysis", {
-        paths: Array.isArray(args.paths) ? args.paths.join(", ") : "?",
-      });
+      return t("stepAnalysis", { paths: Array.isArray(args.paths) ? args.paths.join(", ") : "?" });
     case "look_at_panel":
       return t("stepLookAt");
     case "record_clip":
@@ -301,9 +521,7 @@ function describeCall(call: ToolCall, t: TFunction<"agentChat">): string {
     case "check_recording":
       return t("stepHealth");
     case "get_topic_timing":
-      return t("stepTiming", {
-        topics: Array.isArray(args.topics) ? args.topics.join(", ") : "?",
-      });
+      return t("stepTiming", { topics: Array.isArray(args.topics) ? args.topics.join(", ") : "?" });
     case "get_message_at":
       return t("stepMessageAt", { path: text("path"), time });
     case "seek":
@@ -364,6 +582,142 @@ function ToolStep({ call, result }: { call: ToolCall; result: string | undefined
 
 const compact = new Intl.NumberFormat(undefined, { notation: "compact" });
 
+/** US$, two significant digits under a cent; a cost too small for that reads "<$0.0001". */
+export function formatCost(cost: number): string {
+  if (cost < 0.0001) {
+    return "<$0.0001";
+  }
+  return `$${cost < 0.01 ? cost.toPrecision(2) : cost.toFixed(2)}`;
+}
+
+/** A message's time: the clock time today, with the date on other days. */
+export function formatTime(at: number, now = Date.now()): string {
+  const date = new Date(at);
+  return date.toDateString() === new Date(now).toDateString()
+    ? date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })
+    : date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+}
+
+/** Seconds, to one decimal under ten: "2.1 s", "14 s" */
+function formatSeconds(ms: number): string {
+  const seconds = ms / 1000;
+  return `${seconds < 10 ? seconds.toFixed(1) : Math.round(seconds)} s`;
+}
+
+/**
+ * Markdown cut at blank lines outside code fences, so a streaming answer re-renders only its last
+ * block. A line indented under the one before (a list item's second paragraph) stays with it.
+ * `open`: the markdown ends inside a code fence not closed yet.
+ */
+export function splitBlocks(markdown: string): { blocks: string[]; open: boolean } {
+  const blocks: string[] = [];
+  let current: string[] = [];
+  let fence: string | undefined;
+  let blank = false;
+  for (const line of markdown.split("\n")) {
+    const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+    if (
+      fence == undefined &&
+      blank &&
+      line.trim() !== "" &&
+      !/^\s/.test(line) &&
+      current.length > 0
+    ) {
+      blocks.push(current.join("\n").trimEnd());
+      current = [];
+    }
+    if (marker != undefined && (fence == undefined || marker.startsWith(fence))) {
+      fence = fence == undefined ? marker : undefined;
+    }
+    blank = line.trim() === "";
+    current.push(line);
+  }
+  if (current.length > 0) {
+    blocks.push(current.join("\n").trimEnd());
+  }
+  return { blocks, open: fence != undefined };
+}
+
+/** An HTML tree node as react-markdown hands it over; the tree's root has the same shape. */
+type HtmlNode = NonNullable<ExtraProps["node"]>;
+
+/** A rehype plugin wrapping each word in a span, so words fade in as they arrive. */
+function fadeWords(className: string) {
+  const split = (node: HtmlNode) => {
+    if (node.tagName === "pre" || node.tagName === "code") {
+      return;
+    }
+    node.children = node.children.flatMap((child): HtmlNode["children"] => {
+      if (child.type === "text") {
+        return child.value.split(/(?<=\s)(?=\S)/).map((word) => ({
+          type: "element",
+          tagName: "span",
+          properties: { className: [className] },
+          children: [{ type: "text", value: word }],
+        }));
+      }
+      if (child.type === "element") {
+        split(child);
+      }
+      return [child];
+    });
+  };
+  return (tree: HtmlNode) => {
+    split(tree);
+  };
+}
+
+const MarkdownBlock = memo(function MarkdownBlock({
+  markdown,
+  components,
+  wordClass,
+}: {
+  markdown: string;
+  components: Components;
+  /** Set on the block still being written */
+  wordClass?: string;
+}): ReactElement {
+  return (
+    <Markdown
+      remarkPlugins={[remarkGfm]}
+      rehypePlugins={wordClass == undefined ? [] : [[fadeWords, wordClass]]}
+      components={components}
+      // An image URL is a request the model chooses: injected text could leak data.
+      disallowedElements={["img"]}
+      unwrapDisallowed
+    >
+      {markdown}
+    </Markdown>
+  );
+});
+
+/** An answer's text. While it streams, finished blocks stay as they are and new words fade in. */
+function AnswerText({
+  content,
+  components,
+  streaming,
+}: {
+  content: string;
+  components: Components;
+  streaming: boolean;
+}): ReactElement {
+  const { classes, cx } = useStyles();
+  const { blocks, open } = useMemo(() => splitBlocks(content), [content]);
+  return (
+    <div className={cx(classes.answer, streaming && classes.streaming)}>
+      {blocks.map((block, i) =>
+        streaming && i === blocks.length - 1 ? (
+          <OpenFence.Provider key={i} value={open}>
+            <MarkdownBlock markdown={block} components={components} wordClass={classes.word} />
+          </OpenFence.Provider>
+        ) : (
+          <MarkdownBlock key={i} markdown={block} components={components} />
+        ),
+      )}
+    </div>
+  );
+}
+
 /**
  * What an answer used: `short` is the cost ("$0.0042", "free"), or the tokens when the server
  * reports no cost; `full` adds the exact tokens and cached tokens, for the hover.
@@ -377,7 +731,7 @@ export function formatUsage(
       ? undefined
       : usage.cost === 0
         ? t("answerFree")
-        : `$${usage.cost < 0.01 ? usage.cost.toPrecision(2) : usage.cost.toFixed(2)}`;
+        : formatCost(usage.cost);
   const tokens = [t("answerTokens", { tokens: usage.tokens.toLocaleString() })];
   if (usage.cachedTokens > 0) {
     tokens.push(t("answerCached", { cached: usage.cachedTokens.toLocaleString() }));
@@ -388,14 +742,204 @@ export function formatUsage(
   };
 }
 
+type ToolResult = ChatMessage & { role: "tool" };
+
+/** A turn's thinking and tool calls as one row: open while the agent works, a summary once done. */
+function WorkSummary({
+  messages,
+  results,
+  active,
+}: {
+  messages: ChatMessage[];
+  results: Map<string, ToolResult>;
+  /** The agent is working on this turn now */
+  active: boolean;
+}): ReactElement | ReactNode {
+  const { classes, cx } = useStyles();
+  const { t } = useTranslation("agentChat");
+  const [toggled, setToggled] = useState<boolean | undefined>();
+  const rounds = messages.flatMap((message) =>
+    message.role === "assistant" &&
+    ((message.tool_calls?.length ?? 0) > 0 || (message.reasoning ?? "") !== "")
+      ? [message]
+      : [],
+  );
+  if (rounds.length === 0) {
+    return undefined;
+  }
+  const calls = rounds.flatMap((round) => round.tool_calls ?? []);
+  const open = toggled ?? active;
+  let label: string;
+  if (active) {
+    const running = calls.find((call) => !results.has(call.id));
+    label = running ? describeCall(running, t) : t("thinking");
+  } else {
+    const parts: string[] = [];
+    const thoughtRounds = rounds.filter((round) => (round.reasoning ?? "") !== "");
+    if (thoughtRounds.length > 0) {
+      const ms = thoughtRounds.reduce((sum, round) => sum + (round.reasoningMs ?? 0), 0);
+      parts.push(ms > 0 ? t("thoughtFor", { time: formatSeconds(ms) }) : t("thought"));
+    }
+    if (calls.length > 0) {
+      // From each round's reply to its last result: the time the tools took.
+      const ms = rounds.reduce((sum, round) => {
+        const ends = (round.tool_calls ?? []).map((call) => results.get(call.id)?.at);
+        const end = ends.at(-1);
+        return round.at != undefined && end != undefined ? sum + end - round.at : sum;
+      }, 0);
+      parts.push(
+        t("ranTools", { count: calls.length }) + (ms >= 100 ? ` · ${formatSeconds(ms)}` : ""),
+      );
+    }
+    label = parts.join(" · ");
+  }
+  return (
+    <div>
+      <ButtonBase
+        className={classes.summary}
+        aria-expanded={open}
+        onClick={() => {
+          setToggled(!open);
+        }}
+      >
+        {active ? (
+          <CircularProgress size={12} color="inherit" className={classes.stepIcon} />
+        ) : (
+          <ChevronRightIcon className={cx(classes.summaryIcon, open && classes.summaryOpen)} />
+        )}
+        <span>{label}</span>
+      </ButtonBase>
+      <Collapse in={open} unmountOnExit>
+        <Stack className={classes.work}>
+          {rounds.map((round, i) => (
+            <Stack key={i} className={classes.steps}>
+              {(round.reasoning ?? "") !== "" && (
+                <div className={classes.reasoning}>{round.reasoning}</div>
+              )}
+              {(round.tool_calls ?? []).map((call) => (
+                <ToolStep key={call.id} call={call} result={results.get(call.id)?.content} />
+              ))}
+            </Stack>
+          ))}
+        </Stack>
+      </Collapse>
+    </div>
+  );
+}
+
+/** How far from the bottom (px) still counts as reading the latest */
+const FOLLOW_SLACK = 60;
+
+/** Whether the chat is scrolled to (about) its end, so new text should keep it there */
+export function isNearBottom({
+  scrollHeight,
+  scrollTop,
+  clientHeight,
+}: {
+  scrollHeight: number;
+  scrollTop: number;
+  clientHeight: number;
+}): boolean {
+  return scrollHeight - scrollTop - clientHeight <= FOLLOW_SLACK;
+}
+
+/**
+ * The scrolling chat. It follows a growing answer while the user is at the end, stops when they
+ * scroll up to read, and offers a button back to the latest. A new `pinKey` (a question sent, a
+ * chat opened) goes to the end.
+ */
+export function ChatScroller({
+  className,
+  pinKey,
+  busy,
+  children,
+}: {
+  className: string;
+  pinKey: string;
+  busy: boolean;
+  children: ReactNode;
+}): ReactElement {
+  const { classes } = useStyles();
+  const { t } = useTranslation("agentChat");
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const follow = useRef(true);
+  const [behind, setBehind] = useState(false);
+  useLayoutEffect(() => {
+    follow.current = true;
+    setBehind(false);
+    const scroller = scrollRef.current;
+    scroller?.scrollTo({ top: scroller.scrollHeight });
+  }, [pinKey]);
+  useEffect(() => {
+    const scroller = scrollRef.current;
+    const content = contentRef.current;
+    if (!scroller || !content) {
+      return;
+    }
+    const observer = new ResizeObserver(() => {
+      if (follow.current) {
+        scroller.scrollTo({ top: scroller.scrollHeight });
+      }
+    });
+    observer.observe(content);
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
+  return (
+    <div className={classes.scrollerRoot}>
+      <div
+        ref={scrollRef}
+        className={className}
+        role="log"
+        aria-live="polite"
+        aria-busy={busy}
+        onScroll={(event) => {
+          const near = isNearBottom(event.currentTarget);
+          follow.current = near;
+          setBehind(!near);
+        }}
+      >
+        <Stack ref={contentRef} gap={1.5}>
+          {children}
+        </Stack>
+      </div>
+      {behind && (
+        <Tooltip title={t("jumpToLatest")}>
+          <IconButton
+            size="small"
+            aria-label={t("jumpToLatest")}
+            className={classes.jump}
+            onClick={() => {
+              follow.current = true;
+              const scroller = scrollRef.current;
+              const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+              scroller?.scrollTo({
+                top: scroller.scrollHeight,
+                behavior: reduce ? "auto" : "smooth",
+              });
+            }}
+          >
+            <KeyboardArrowDownIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
+      )}
+    </div>
+  );
+}
+
+/** Whether a message is a question the user typed */
+function isQuestion(message: ChatMessage | undefined): boolean {
+  return message?.role === "user" && typeof message.content === "string";
+}
+
 /** Each question with the messages answering it, as index ranges; anything before the first too. */
 function turns(history: ChatMessage[]): { start: number; end: number }[] {
   if (history.length === 0) {
     return [];
   }
-  const starts = history.flatMap((message, i) =>
-    i > 0 && message.role === "user" && typeof message.content === "string" ? [i] : [],
-  );
+  const starts = history.flatMap((message, i) => (i > 0 && isQuestion(message) ? [i] : []));
   return [0, ...starts].map((start, k, all) => ({
     start,
     end: (all[k + 1] ?? history.length) - 1,
@@ -406,18 +950,23 @@ export function ChatHistory({
   history,
   components,
   usage,
+  running,
 }: {
   history: ChatMessage[];
   components: Components;
   usage: Record<number, Usage>;
+  /** The agent is answering the last question */
+  running: boolean;
 }): ReactElement[] {
   const { classes, cx } = useStyles();
   const { t } = useTranslation("agentChat");
   const { enqueueSnackbar } = useSnackbar();
-  const results = new Map<string, string>();
+  /** An image the user attached, shown full size */
+  const [zoomed, setZoomed] = useState<string | undefined>();
+  const results = new Map<string, ToolResult>();
   for (const message of history) {
     if (message.role === "tool") {
-      results.set(message.tool_call_id, message.content);
+      results.set(message.tool_call_id, message);
     }
   }
   const copy = (text: string) => {
@@ -426,24 +975,50 @@ export function ChatHistory({
       .then(() => enqueueSnackbar(t("copied"), { variant: "success" }))
       .catch(() => enqueueSnackbar(t("copyFailed"), { variant: "error" }));
   };
-  return turns(history).map(({ start, end }) => {
+  const zoomDialog = (
+    <Dialog
+      key="zoomed"
+      open={zoomed != undefined}
+      maxWidth="lg"
+      onClose={() => {
+        setZoomed(undefined);
+      }}
+    >
+      <img src={zoomed} alt="" className={classes.zoomed} />
+    </Dialog>
+  );
+  const rendered = turns(history).map(({ start, end }) => {
     const messages = history.slice(start, end + 1);
+    const active = running && end === history.length - 1;
     // The answer's text, without tool steps: what a copy is for.
-    const answer = messages
-      .flatMap((message) =>
+    const texts = messages.filter(
+      (message): message is ChatMessage & { role: "assistant"; content: string } =>
         message.role === "assistant" &&
         message.content != undefined &&
-        message.content.trim() !== ""
-          ? [message.content.trim()]
-          : [],
-      )
-      .join("\n\n");
+        message.content.trim() !== "",
+    );
+    const answer = texts.map((message) => message.content.trim()).join("\n\n");
+    const answeredAt = texts.at(-1)?.at;
     const used = usage[start];
     const usageText = used == undefined ? undefined : formatUsage(used, t);
+    const hint = [
+      ...(answeredAt != undefined ? [t("answeredAt", { time: formatTime(answeredAt) })] : []),
+      ...(usageText != undefined ? [usageText.full] : []),
+    ].join(" · ");
+    const [first, ...rest] = messages;
+    // Images the user attached come right after the question, and show with it.
+    const attached = rest[0]?.role === "user" && isQuestion(first) ? 1 : 0;
     return (
       <Stack key={start} gap={1.5} className={classes.turn}>
-        {messages.flatMap((message, j) => renderMessage(message, start + j))}
-        {(answer !== "" || usageText != undefined) && (
+        {[first, ...rest.slice(0, attached)].flatMap((message, j) =>
+          message == undefined ? [] : renderMessage(message, start + j, { streaming: false }),
+        )}
+        <WorkSummary messages={messages} results={results} active={active} />
+        {rest.slice(attached).flatMap((message, j) => {
+          const i = start + 1 + attached + j;
+          return renderMessage(message, i, { streaming: active && i === history.length - 1 });
+        })}
+        {!active && (answer !== "" || usageText != undefined) && (
           // The latest answer's actions always show; older ones on hover, so they stay out of the way.
           <div
             data-answer-actions
@@ -463,7 +1038,7 @@ export function ChatHistory({
               </Tooltip>
             )}
             {usageText != undefined && (
-              <Tooltip title={usageText.full}>
+              <Tooltip title={hint}>
                 <Typography variant="caption" className={classes.usage}>
                   {usageText.short}
                 </Typography>
@@ -474,10 +1049,37 @@ export function ChatHistory({
       </Stack>
     );
   });
+  return [...rendered, zoomDialog];
 
-  function renderMessage(message: ChatMessage, i: number): ReactElement[] {
+  function renderMessage(
+    message: ChatMessage,
+    i: number,
+    { streaming }: { streaming: boolean },
+  ): ReactElement[] {
     switch (message.role) {
       case "user":
+        if (typeof message.content !== "string" && isQuestion(history[i - 1])) {
+          return [
+            <div key={i} className={classes.attachments}>
+              {message.content.flatMap((part, j) =>
+                part.type === "image_url"
+                  ? [
+                      <ButtonBase
+                        key={j}
+                        className={classes.thumbnail}
+                        aria-label={t("showImage")}
+                        onClick={() => {
+                          setZoomed(part.image_url.url);
+                        }}
+                      >
+                        <img src={part.image_url.url} alt="" />
+                      </ButtonBase>,
+                    ]
+                  : [],
+              )}
+            </div>,
+          ];
+        }
         if (typeof message.content !== "string") {
           // Screenshots the agent took, shown so the user sees what the model saw, and clips.
           return message.content.flatMap((part, j) =>
@@ -496,37 +1098,26 @@ export function ChatHistory({
           );
         }
         return [
-          <div key={i} className={classes.user}>
-            {message.content}
-          </div>,
+          <Tooltip
+            key={i}
+            placement="left"
+            enterDelay={400}
+            title={message.at == undefined ? "" : t("sentAt", { time: formatTime(message.at) })}
+          >
+            <div className={classes.user}>{message.content}</div>
+          </Tooltip>,
         ];
       case "assistant":
-        return [
-          ...(message.content != undefined && message.content.trim() !== ""
-            ? [
-                <div key={i} className={classes.answer}>
-                  <Markdown
-                    remarkPlugins={[remarkGfm]}
-                    components={components}
-                    // An image URL is a request the model chooses: injected text could leak data.
-                    disallowedElements={["img"]}
-                    unwrapDisallowed
-                  >
-                    {message.content}
-                  </Markdown>
-                </div>,
-              ]
-            : []),
-          ...(message.tool_calls != undefined && message.tool_calls.length > 0
-            ? [
-                <Stack key={`${i}-steps`} className={classes.steps}>
-                  {message.tool_calls.map((call) => (
-                    <ToolStep key={call.id} call={call} result={results.get(call.id)} />
-                  ))}
-                </Stack>,
-              ]
-            : []),
-        ];
+        return message.content != undefined && message.content.trim() !== ""
+          ? [
+              <AnswerText
+                key={i}
+                content={message.content}
+                components={components}
+                streaming={streaming && message.tool_calls == undefined}
+              />,
+            ]
+          : [];
       default:
         return [];
     }

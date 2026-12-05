@@ -53,11 +53,32 @@ export type ContentPart =
   | { type: "image_url"; image_url: { url: string } }
   /** A clip the agent recorded, for the user: shown and saved with the chat, never sent */
   | { type: "video"; video: Blob };
-export type ChatMessage =
+export type ChatMessage = (
   | { role: "system"; content: string }
   | { role: "user"; content: string | ContentPart[] }
-  | { role: "assistant"; content: string | null; tool_calls?: ToolCall[] }
-  | { role: "tool"; tool_call_id: string; content: string };
+  | {
+      role: "assistant";
+      content: string | null;
+      tool_calls?: ToolCall[];
+      /** What a reasoning model thought before answering, and for how long (ms) */
+      reasoning?: string;
+      reasoningMs?: number;
+    }
+  | { role: "tool"; tool_call_id: string; content: string }
+) & {
+  /** When it was sent or arrived (ms since epoch), for the chat to show; never sent to a model */
+  at?: number;
+};
+
+/** A message as the API takes it: without what only the chat shows. */
+export function apiMessage(message: ChatMessage): ChatMessage {
+  const { at: _at, ...rest } = message;
+  if (rest.role !== "assistant") {
+    return rest;
+  }
+  const { reasoning: _reasoning, reasoningMs: _reasoningMs, ...api } = rest;
+  return api;
+}
 
 // Stays the same for every request, so providers can cache it with the tools: nothing volatile here.
 const SYSTEM_PROMPT = `You are the assistant inside a robotics data visualization app. The user has a recording or live robot connection open. You answer questions about its data, and when asked, you build and change the panel layout and write user scripts. You work through tools.
@@ -325,6 +346,153 @@ type RunArgs = Target & {
   onUsage?: (usage: Usage) => void;
 };
 
+type ReplyBody = {
+  choices?: { message: ChatMessage & { role: "assistant" }; finish_reason?: string }[];
+  error?: { message?: string };
+  usage?: {
+    prompt_tokens?: number;
+    completion_tokens?: number;
+    cost?: number;
+    prompt_tokens_details?: { cached_tokens?: number };
+  };
+};
+
+type StreamChunk = Omit<ReplyBody, "choices"> & {
+  choices?: {
+    delta?: {
+      content?: string | null;
+      reasoning?: string | null;
+      tool_calls?: {
+        index?: number;
+        id?: string;
+        function?: { name?: string; arguments?: string };
+      }[];
+    };
+    finish_reason?: string | null;
+  }[];
+};
+
+/** The JSON of each server-sent event, until the stream ends or says [DONE]. */
+async function* streamEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<StreamChunk> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    // A last line without a newline still counts once the stream ends.
+    buffer = done ? "" : (lines.pop() ?? "");
+    for (const line of lines) {
+      // Comments (": OPENROUTER PROCESSING") and blank lines between events carry nothing.
+      if (!line.startsWith("data:")) {
+        continue;
+      }
+      const data = line.slice(5).trim();
+      if (data === "[DONE]") {
+        return;
+      }
+      try {
+        yield JSON.parse(data) as StreamChunk;
+      } catch {
+        // A garbled event: the rest of the reply still counts.
+      }
+    }
+    if (done) {
+      return;
+    }
+  }
+}
+
+/**
+ * A reply as it streams in, shown through `onPartial` at most once per frame, and returned whole.
+ * A server that ignores `stream` answers with plain JSON, which is read as it is.
+ */
+async function readReply(
+  response: Response,
+  onPartial: (message: ChatMessage & { role: "assistant" }) => void,
+): Promise<ReplyBody> {
+  if (
+    response.body == undefined ||
+    response.headers.get("content-type")?.includes("text/event-stream") !== true
+  ) {
+    return (await response.json()) as ReplyBody;
+  }
+  const started = Date.now();
+  let content = "";
+  let reasoning = "";
+  let reasoningMs: number | undefined;
+  const calls: ToolCall[] = [];
+  let finish: string | undefined;
+  let usage: ReplyBody["usage"];
+  const message = (): ChatMessage & { role: "assistant" } => ({
+    role: "assistant",
+    content: content === "" ? null : content,
+    ...(calls.length > 0 && {
+      tool_calls: calls.map((call) => ({ ...call, function: { ...call.function } })),
+    }),
+    ...(reasoning !== "" && { reasoning, ...(reasoningMs != undefined && { reasoningMs }) }),
+  });
+  let frame: number | undefined;
+  const showPartial = () => {
+    frame = undefined;
+    onPartial(message());
+  };
+  try {
+    for await (const chunk of streamEvents(response.body)) {
+      if (chunk.error) {
+        throw new Error(chunk.error.message ?? "The model's provider failed mid-answer");
+      }
+      usage = chunk.usage ?? usage;
+      const choice = chunk.choices?.[0];
+      if (!choice) {
+        continue;
+      }
+      const delta = choice.delta ?? {};
+      reasoning += delta.reasoning ?? "";
+      if ((delta.content ?? "") !== "" || delta.tool_calls != undefined) {
+        // Thinking ends with the first word of the answer or the first call.
+        reasoningMs ??= reasoning === "" ? undefined : Date.now() - started;
+      }
+      content += delta.content ?? "";
+      for (const part of delta.tool_calls ?? []) {
+        // Without an index, a new id starts the next call.
+        const last = calls.length - 1;
+        const index =
+          part.index ??
+          (part.id != undefined && part.id !== calls[last]?.id ? last + 1 : Math.max(last, 0));
+        // An id from the start (some servers give none), so steps have keys while streaming
+        const call = (calls[index] ??= {
+          id: part.id ?? `call_${started}_${index}`,
+          type: "function",
+          function: { name: "", arguments: "" },
+        });
+        call.function.name += part.function?.name ?? "";
+        call.function.arguments += part.function?.arguments ?? "";
+      }
+      finish = choice.finish_reason ?? finish;
+      frame ??= requestAnimationFrame(showPartial);
+    }
+  } catch (err) {
+    // Stopped: what arrived is shown, and what it used is counted.
+    if (!(err instanceof Error && err.name === "AbortError")) {
+      throw err;
+    }
+  } finally {
+    // A frame left pending would show the partial reply over the whole one.
+    if (frame != undefined) {
+      cancelAnimationFrame(frame);
+    }
+  }
+  if (reasoning !== "") {
+    reasoningMs ??= Date.now() - started;
+  }
+  return {
+    choices: [{ message: message(), ...(finish != undefined && { finish_reason: finish }) }],
+    usage,
+  };
+}
+
 /** One chat completions request, to OpenRouter or the user's own server. */
 async function post(args: RunArgs, init: RequestInit): Promise<Response> {
   const headers = { "Content-Type": "application/json" };
@@ -369,6 +537,9 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
           ...(args.zdrOnly && { provider: { zdr: true } }),
           usage: { include: true },
         }),
+        stream: true,
+        // OpenAI-compatible servers report usage at the end of a stream only when asked.
+        ...(args.endpoint != undefined && { stream_options: { include_usage: true } }),
         messages: [
           // One system message: some local servers' chat templates allow no second one.
           {
@@ -377,7 +548,7 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
               ? `${SYSTEM_PROMPT}\n\nThe user's instructions:\n${args.instructions}`
               : SYSTEM_PROMPT,
           },
-          ...latestImageOnly(answeredOnly(history), { vision: args.vision }),
+          ...latestImageOnly(answeredOnly(history), { vision: args.vision }).map(apiMessage),
         ],
         tools: toolParams,
         // The last round, or a model stuck repeating itself, answers with what it has.
@@ -390,17 +561,11 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
       }
       await throwFor(response);
     }
-    const body = (await response.json()) as {
-      choices?: { message: ChatMessage & { role: "assistant" }; finish_reason?: string }[];
-      error?: { message?: string };
-      usage?: {
-        prompt_tokens?: number;
-        completion_tokens?: number;
-        cost?: number;
-        prompt_tokens_details?: { cached_tokens?: number };
-      };
-    };
-    // Paid for even when stopped now.
+    const done = history;
+    const body = await readReply(response, (partial) => {
+      args.onHistory([...done, partial]);
+    });
+    // Paid for even when stopped now; a stream stopped early may not have said what it used yet.
     if (body.usage) {
       const { prompt_tokens, completion_tokens, cost, prompt_tokens_details } = body.usage;
       args.onUsage?.({
@@ -411,6 +576,11 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
       });
     }
     if (signal.aborted) {
+      // What was said before the stop stays; calls cut off midway would never run.
+      const { tool_calls: _cut, ...said } = body.choices?.[0]?.message ?? { content: null };
+      if ((said.content ?? "") !== "" || ("reasoning" in said && said.reasoning != undefined)) {
+        args.onHistory([...history, { ...said, role: "assistant", at: Date.now() }]);
+      }
       return stopped;
     }
     const choice = body.choices?.[0];
@@ -418,7 +588,7 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
       // Providers behind OpenRouter can fail inside a 200.
       throw new Error(body.error?.message ?? "The model returned no answer");
     }
-    const { content: answer, tool_calls: calls } = choice.message;
+    const { content: answer, tool_calls: calls, reasoning, reasoningMs } = choice.message;
     const toolCalls = calls ?? [];
     history = [
       ...history,
@@ -426,6 +596,8 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
         role: "assistant",
         content: answer,
         ...(toolCalls.length > 0 && { tool_calls: toolCalls }),
+        ...(reasoning != undefined && reasoning !== "" && { reasoning, reasoningMs }),
+        at: Date.now(),
       },
     ];
     args.onHistory(history);
@@ -490,11 +662,11 @@ export async function runOpenRouter(args: RunArgs): Promise<RunStop | undefined>
       if (signal.aborted) {
         return stopped;
       }
-      history = [...history, { role: "tool", tool_call_id: call.id, content }];
+      history = [...history, { role: "tool", tool_call_id: call.id, content, at: Date.now() }];
       args.onHistory(history);
     }
     if (images.length > 0) {
-      history = [...history, { role: "user", content: images }];
+      history = [...history, { role: "user", content: images, at: Date.now() }];
       args.onHistory(history);
     }
   }

@@ -67,7 +67,14 @@ describe("requests per endpoint", () => {
     expect(url).toBe("http://localhost:11434/v1/chat/completions");
     expect(headers.Authorization).toBeUndefined();
     expect(body.model).toBe("llama3.1");
-    expect(Object.keys(body).sort()).toEqual(["max_tokens", "messages", "model", "tools"]);
+    expect(Object.keys(body).sort()).toEqual([
+      "max_tokens",
+      "messages",
+      "model",
+      "stream",
+      "stream_options",
+      "tools",
+    ]);
     expect(body.max_tokens).toBe(DEFAULT_MAX_TOKENS);
   });
 

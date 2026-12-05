@@ -38,7 +38,7 @@ import { randomUUID } from "@lichtblick/suite-base/util/randomUUID";
 
 import { InstructionsIndicator, useAgentInstructions } from "./AgentSettings";
 import { ApprovalCard, useApprovedTools } from "./Approval";
-import { ChatHistory, useMarkdownComponents } from "./ChatHistory";
+import { ChatHistory, ChatScroller, useMarkdownComponents } from "./ChatHistory";
 import { ChatMenu } from "./ChatMenu";
 import { Composer } from "./Composer";
 import { EndpointEditor } from "./EndpointEditor";
@@ -187,7 +187,8 @@ export default function AgentChat(): ReactElement {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     if (askedDraft != undefined) {
-      setDraft(askedDraft);
+      // Added to what the user typed already, which a panel's menu must not throw away.
+      setDraft((typed) => (typed.trim() === "" ? askedDraft : `${typed.trimEnd()}\n${askedDraft}`));
       useAgentStatus.setState({ draft: undefined });
       inputRef.current?.focus();
     }
@@ -233,7 +234,12 @@ export default function AgentChat(): ReactElement {
 
   // Every chat is kept, so a new data source or a new chat loses nothing.
   useEffect(() => {
-    if (chatId == undefined || history === savedHistory.current) {
+    // Not a streaming answer's every frame: only once its messages settle, which sets their time.
+    if (
+      chatId == undefined ||
+      history === savedHistory.current ||
+      history.at(-1)?.at == undefined
+    ) {
       return;
     }
     savedHistory.current = history;
@@ -248,11 +254,6 @@ export default function AgentChat(): ReactElement {
       log.warn("Could not save the chat", err);
     });
   }, [chatId, history]);
-
-  const scrollRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
-  }, [history, running]);
 
   const send = useCallback(
     async (text: string, attached: string[] = []) => {
@@ -284,7 +285,7 @@ export default function AgentChat(): ReactElement {
       // Attached images follow the question as their own message, like the agent's screenshots.
       const next: ChatMessage[] = [
         ...history,
-        { role: "user", content: text.trim() },
+        { role: "user", content: text.trim(), at: Date.now() },
         ...(attached.length > 0
           ? [
               {
@@ -293,10 +294,13 @@ export default function AgentChat(): ReactElement {
                   type: "image_url" as const,
                   image_url: { url },
                 })),
+                at: Date.now(),
               },
             ]
           : []),
       ];
+      const usageBefore = usageRef.current;
+      const chat = chatIdRef.current;
       setHistory(next);
       const startedAt = Date.now();
       try {
@@ -307,7 +311,12 @@ export default function AgentChat(): ReactElement {
           history: next,
           instructions,
           signal: controller.signal,
-          onHistory: setHistory,
+          onHistory: (messages) => {
+            // Also after a stop, but never into a chat opened since.
+            if (chatIdRef.current === chat) {
+              setHistory(messages);
+            }
+          },
           onUsage: (used) => {
             const question = history.length;
             usageRef.current = {
@@ -327,6 +336,9 @@ export default function AgentChat(): ReactElement {
         if (err instanceof AuthError) {
           // Back to the login, with the question kept for after it.
           setHistory(history);
+          // What it used is counted again when the question is asked after logging in.
+          usageRef.current = usageBefore;
+          setUsage(usageBefore);
           setDraft(text);
           setImages(attached);
           setLogoutReason(err.message);
@@ -398,6 +410,10 @@ export default function AgentChat(): ReactElement {
     );
   }
 
+  const questions = history.filter(
+    (m) => m.role === "user" && typeof m.content === "string",
+  ).length;
+  const lastMessage = history.at(-1);
   const suggestions = [t("suggestionOverview"), t("suggestionFastest"), t("suggestionErrors")];
   const lastQuestion = history.findLast(
     (message): message is ChatMessage & { content: string } =>
@@ -505,7 +521,11 @@ export default function AgentChat(): ReactElement {
           />
         </Stack>
       ) : (
-        <Stack ref={scrollRef} className={classes.messages} gap={1.5}>
+        <ChatScroller
+          className={classes.messages}
+          busy={running}
+          pinKey={`${chatId ?? ""}:${questions}`}
+        >
           {history.length === 0 && (
             <Stack gap={1}>
               <Typography variant="body2" color="text.secondary">
@@ -538,9 +558,10 @@ export default function AgentChat(): ReactElement {
               ))}
             </Stack>
           )}
-          <ChatHistory history={history} components={components} usage={usage} />
+          <ChatHistory history={history} components={components} usage={usage} running={running} />
           {pending && <ApprovalCard pending={pending} />}
-          {running && !pending && (
+          {/* Until the reply starts arriving; then the answer shows its own progress. */}
+          {running && !pending && lastMessage?.role === "user" && (
             <div className={classes.step} role="status">
               <CircularProgress size={12} color="inherit" className={classes.stepIcon} />
               <span>{t("thinking")}</span>
@@ -598,7 +619,7 @@ export default function AgentChat(): ReactElement {
               {shownError}
             </Alert>
           )}
-        </Stack>
+        </ChatScroller>
       )}
       <Composer
         draft={draft}
