@@ -51,6 +51,25 @@ describe("MemoryIterableSource", () => {
     expect(seen).toEqual([2, 3]);
   });
 
+  it("builds a lazy message only when it's read", async () => {
+    const load = vi.fn(() => ({ big: true }));
+    const lazy = new MemoryIterableSource({
+      topics: [{ name: "/img", schemaName: "Schema" }],
+      messages: [
+        { topic: "/img", schemaName: "Schema", receiveTime: fromSec(1), sizeInBytes: 10, load },
+        { topic: "/img", schemaName: "Schema", receiveTime: fromSec(2), sizeInBytes: 10, load },
+      ],
+    });
+    await lazy.initialize();
+    expect(load).not.toHaveBeenCalled();
+    const events = await lazy.getBackfillMessages({
+      topics: new Map([["/img", { topic: "/img" }]]),
+      time: fromSec(5),
+    });
+    expect(events.map((e) => e.message)).toEqual([{ big: true }]);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
   it("backfills each topic's latest message at or before the time, in time order", async () => {
     const events = await source().getBackfillMessages({
       topics: new Map([

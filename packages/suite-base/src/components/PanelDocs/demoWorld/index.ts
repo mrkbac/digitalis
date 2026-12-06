@@ -12,13 +12,20 @@
  * - 30 s: GPS is lost under the dock's roof.
  */
 
-import { fromSec, type Time } from "@foxglove/rostime";
+import { fromSec } from "@foxglove/rostime";
 import { PointsAnnotationType } from "@foxglove/schemas";
 
 import type { ParameterValue } from "@digitalis/suite";
-import type { PanelDemo } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
-import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
-import type { MessageEvent, TopicStats } from "@digitalis/suite-base/players/types";
+import type {
+  DemoConnection,
+  DemoData,
+} from "@digitalis/suite-base/components/PanelDocs/demoPlayer";
+import type {
+  LazyMessageEvent,
+  MemoryRecording,
+} from "@digitalis/suite-base/players/IterablePlayer/MemoryIterableSource";
+import { estimateObjectSize } from "@digitalis/suite-base/players/messageMemoryEstimation";
+import type { MessageEvent } from "@digitalis/suite-base/players/types";
 import type { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 import { basicDatatypes } from "@digitalis/suite-base/util/basicDatatypes";
 
@@ -38,8 +45,6 @@ import {
   type CameraMount,
 } from "./scene";
 import { WORLD } from "./topics";
-
-type Fixture = PanelDemo["fixture"];
 
 const REAR_CAMERA_DIES = 25;
 const LIDAR_GAPS: [number, number][] = [
@@ -476,35 +481,20 @@ const GENERATORS: Record<string, Generator> = {
   },
 };
 
-/** Topics too big to put in every demo; a demo asks for the ones it shows. */
-const HEAVY = new Set<string>([...WORLD.cameras, WORLD.lidar, WORLD.microphone]);
+const CAMERA_FRAME_BYTES = CAMERA_WIDTH * CAMERA_HEIGHT * 3;
 
-const cache = new Map<string, MessageEvent[]>();
-
-const event = (topic: string, t: number, index: number): MessageEvent => ({
-  topic,
-  schemaName: GENERATORS[topic]!.schemaName,
-  receiveTime: fromSec(t),
-  sizeInBytes: 0,
-  message: GENERATORS[topic]!.message(t, index),
-});
-
-/**
- * A topic's messages up to `until`. Heavy topics give only the last one, as the mock player can't
- * seek and building them all is slow.
- */
-// ponytail: send heavy topics' whole series once demos play a recording.
-export function worldMessages(topic: string, until = DURATION_SEC): MessageEvent[] {
-  const times = GENERATORS[topic]!.times().filter((t) => t <= until);
-  if (HEAVY.has(topic)) {
-    return times.length > 0 ? [event(topic, times[times.length - 1]!, times.length - 1)] : [];
-  }
-  let events = cache.get(topic);
-  if (!events) {
-    events = GENERATORS[topic]!.times().map((t, index) => event(topic, t, index));
-    cache.set(topic, events);
-  }
-  return events.slice(0, times.length);
+/** A topic's whole series. Camera frames take ~10 ms each to render, so they're built when read. */
+function series(topic: string): (MessageEvent | LazyMessageEvent)[] {
+  const { schemaName, times, message } = GENERATORS[topic]!;
+  const camera = (WORLD.cameras as readonly string[]).includes(topic);
+  return times().map((t, index) => {
+    const base = { topic, schemaName, receiveTime: fromSec(t) };
+    if (camera) {
+      return { ...base, sizeInBytes: CAMERA_FRAME_BYTES, load: () => message(t, index) };
+    }
+    const msg = message(t, index);
+    return { ...base, sizeInBytes: estimateObjectSize(msg), message: msg };
+  });
 }
 
 // --- Connection-level parts: datatypes, nodes, parameters, services ---
@@ -569,66 +559,36 @@ async function callService(service: string, request: unknown): Promise<unknown> 
   return { success: true, message: on ? "Lights on" : "Lights off" };
 }
 
-const time = (t: number): Time => fromSec(t);
+let recording: MemoryRecording | undefined;
 
-function topicStats(): Map<string, TopicStats> {
-  return new Map(
-    Object.entries(GENERATORS).map(([topic, generator]) => {
-      const times = generator.times();
-      return [
-        topic,
-        {
-          numMessages: times.length,
-          firstMessageTime: time(times[0] ?? 0),
-          lastMessageTime: time(times[times.length - 1] ?? 0),
-        },
-      ];
-    }),
-  );
+/** The world as a 40 s recording, built once per page. */
+export function worldRecording(): MemoryRecording {
+  recording ??= {
+    datatypes,
+    topics: Object.entries(GENERATORS).map(([name, { schemaName }]) => ({ name, schemaName })),
+    messages: Object.keys(GENERATORS).flatMap(series),
+    start: fromSec(0),
+    end: fromSec(DURATION_SEC),
+  };
+  return recording;
 }
 
+/** The demo robot as a live connection: its parameters, a service, and its ROS graph. */
+export const WORLD_CONNECTION: DemoConnection = {
+  parameters,
+  callService,
+  publishedTopics: graph(0),
+  subscribedTopics: graph(1),
+};
+
 /**
- * The world as a demo fixture: every topic listed and every light topic's messages in the frame.
- * `show` adds heavy topics (cameras, lidar, audio) the demo needs, `hide` leaves topics out, and
- * `until` cuts the data at that second, so latest-value panels show that moment.
+ * A demo's data: the world's recording, open at `at` seconds (its end by default), or with `live`,
+ * the robot's connection, for panels that talk to one.
  */
-export function worldFixture({
-  show = [],
-  hide = [],
-  until = DURATION_SEC,
-}: {
-  show?: readonly string[];
-  hide?: readonly string[];
-  until?: number;
-} = {}): Fixture {
-  const inFrame = Object.keys(GENERATORS).filter(
-    (topic) => (!HEAVY.has(topic) || show.includes(topic)) && !hide.includes(topic),
-  );
+export function world({ at = DURATION_SEC, live = false } = {}): DemoData {
   return {
-    datatypes,
-    topics: Object.entries(GENERATORS)
-      .filter(([name]) => !hide.includes(name))
-      .map(([name, { schemaName }]) => ({ name, schemaName })),
-    frame: Object.fromEntries(inFrame.map((topic) => [topic, worldMessages(topic, until)])),
-    capabilities: [
-      PLAYER_CAPABILITIES.advertise,
-      PLAYER_CAPABILITIES.callServices,
-      PLAYER_CAPABILITIES.getParameters,
-      PLAYER_CAPABILITIES.setParameters,
-    ],
-    activeData: {
-      startTime: time(0),
-      endTime: time(DURATION_SEC),
-      currentTime: time(until),
-      isPlaying: false,
-      topicStats: topicStats(),
-      parameters,
-      publishedTopics: graph(0),
-      subscribedTopics: graph(1),
-    },
-    callService,
-    setParameter: () => {},
-    publish: () => {},
-    setPublishers: () => {},
+    ...worldRecording(),
+    currentTime: fromSec(at),
+    ...(live && { connection: WORLD_CONNECTION }),
   };
 }

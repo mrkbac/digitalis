@@ -14,10 +14,21 @@ import {
   MessageIteratorArgs,
 } from "./IIterableSource";
 
+/** A message built when the player reads it, for data too big to hold (e.g. generated images). */
+export type LazyMessageEvent = Omit<MessageEvent, "message"> & { load: () => unknown };
+
+export function loadMessage(event: MessageEvent | LazyMessageEvent): MessageEvent {
+  if (!("load" in event)) {
+    return event;
+  }
+  const { load, ...rest } = event;
+  return { ...rest, message: load() };
+}
+
 export type MemoryRecording = {
   topics: readonly Topic[];
   /** Any order: the source sorts them by receive time. */
-  messages: readonly MessageEvent[];
+  messages: readonly (MessageEvent | LazyMessageEvent)[];
   datatypes?: RosDatatypes;
   /** Defaults to the first message's receive time. */
   start?: Time;
@@ -32,7 +43,7 @@ export type MemoryRecording = {
 export class MemoryIterableSource implements IDeserializedIterableSource {
   public readonly sourceType = "deserialized";
   #recording: MemoryRecording;
-  #messages: MessageEvent[];
+  #messages: (MessageEvent | LazyMessageEvent)[];
 
   public constructor(recording: MemoryRecording) {
     this.#recording = recording;
@@ -86,7 +97,7 @@ export class MemoryIterableSource implements IDeserializedIterableSource {
         return;
       }
       if (args.topics.has(msgEvent.topic)) {
-        yield { type: "message-event", msgEvent };
+        yield { type: "message-event", msgEvent: loadMessage(msgEvent) };
       }
     }
   }
@@ -94,7 +105,7 @@ export class MemoryIterableSource implements IDeserializedIterableSource {
   public async getBackfillMessages(
     args: Immutable<GetBackfillMessagesArgs>,
   ): Promise<MessageEvent[]> {
-    const latest = new Map<string, MessageEvent>();
+    const latest = new Map<string, MessageEvent | LazyMessageEvent>();
     for (const msgEvent of this.#messages) {
       if (compare(msgEvent.receiveTime, args.time) > 0) {
         break;
@@ -103,6 +114,8 @@ export class MemoryIterableSource implements IDeserializedIterableSource {
         latest.set(msgEvent.topic, msgEvent);
       }
     }
-    return [...latest.values()].sort((a, b) => compare(a.receiveTime, b.receiveTime));
+    return [...latest.values()]
+      .sort((a, b) => compare(a.receiveTime, b.receiveTime))
+      .map(loadMessage);
   }
 }
