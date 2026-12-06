@@ -203,38 +203,50 @@ export default function PlaybackControls({
     playUntil: playUntilInCut,
   });
 
-  const keyDownHandlers = useMemo(
-    () =>
-      shortcutKeyHandlers(PLAYBACK_SHORTCUTS, {
-        "playback.playPause": togglePlayPause,
-        "playback.stepBackward": seekBackwardAction,
-        "playback.stepForward": seekForwardAction,
-        "playback.seekStart": () => {
-          const { start } = getPlayableRange();
-          if (start) {
-            seek(start);
-            postBroadcast({ type: "seek", time: start });
-          }
+  const keyDownHandlers = useMemo(() => {
+    const handlers = shortcutKeyHandlers(PLAYBACK_SHORTCUTS, {
+      "playback.playPause": togglePlayPause,
+      "playback.stepBackward": seekBackwardAction,
+      "playback.stepForward": seekForwardAction,
+      "playback.seekStart": () => {
+        const { start } = getPlayableRange();
+        if (start) {
+          seek(start);
+          postBroadcast({ type: "seek", time: start });
+        }
+      },
+      "playback.seekEnd": () => {
+        const { end } = getPlayableRange();
+        if (end) {
+          seek(end);
+          postBroadcast({ type: "seek", time: end });
+        }
+      },
+      ...trimKeyHandlers,
+    });
+    if (keyboardScope === "page") {
+      return handlers;
+    }
+    // A key this workspace handled stops here, so the page's own playback bar doesn't also act on it.
+    return Object.fromEntries(
+      Object.entries(handlers).map(([key, handler]) => [
+        key,
+        (event: KeyboardEvent) => {
+          event.stopPropagation();
+          return handler(event);
         },
-        "playback.seekEnd": () => {
-          const { end } = getPlayableRange();
-          if (end) {
-            seek(end);
-            postBroadcast({ type: "seek", time: end });
-          }
-        },
-        ...trimKeyHandlers,
-      }),
-    [
-      getPlayableRange,
-      postBroadcast,
-      seek,
-      seekBackwardAction,
-      seekForwardAction,
-      togglePlayPause,
-      trimKeyHandlers,
-    ],
-  );
+      ]),
+    );
+  }, [
+    getPlayableRange,
+    keyboardScope,
+    postBroadcast,
+    seek,
+    seekBackwardAction,
+    seekForwardAction,
+    togglePlayPause,
+    trimKeyHandlers,
+  ]);
 
   const disableControls = presence === PlayerPresence.ERROR;
 
