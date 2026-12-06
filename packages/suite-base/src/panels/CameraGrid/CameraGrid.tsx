@@ -46,6 +46,8 @@ const DEFAULT_ASPECT = 4 / 3;
 /** Zoom per +/- key press, and pan per arrow key press in CSS pixels. */
 const KEY_ZOOM_FACTOR = 1.25;
 const KEY_PAN_PX = 40;
+/** Pointer travel before a press pans instead of being a click, so click jitter keeps the default view. */
+const DRAG_THRESHOLD_PX = 3;
 const KEY_PAN_DIRECTIONS: Record<string, [number, number] | undefined> = {
   ArrowLeft: [-1, 0],
   ArrowRight: [1, 0],
@@ -211,7 +213,7 @@ export function Tile({
     };
   }, [renderer, tile.topic]);
 
-  const dragRef = useRef<{ x: number; y: number } | undefined>(undefined);
+  const dragRef = useRef<{ x: number; y: number; moved: boolean } | undefined>(undefined);
 
   // Double-click or Enter first resets a zoomed tile, then maximizes it.
   const resetOrMaximize = () => {
@@ -267,13 +269,16 @@ export function Tile({
         onPress(tile.topic);
         if (event.button === 0) {
           event.currentTarget.setPointerCapture(event.pointerId);
-          dragRef.current = { x: event.clientX, y: event.clientY };
+          dragRef.current = { x: event.clientX, y: event.clientY, moved: false };
         }
       }}
       onPointerMove={(event) => {
         const drag = dragRef.current;
-        if (drag) {
-          renderer.panBy(tile.topic, event.clientX - drag.x, event.clientY - drag.y);
+        const dx = event.clientX - (drag?.x ?? 0);
+        const dy = event.clientY - (drag?.y ?? 0);
+        if (drag && (drag.moved || Math.hypot(dx, dy) >= DRAG_THRESHOLD_PX)) {
+          drag.moved = true;
+          renderer.panBy(tile.topic, dx, dy);
           drag.x = event.clientX;
           drag.y = event.clientY;
         }
