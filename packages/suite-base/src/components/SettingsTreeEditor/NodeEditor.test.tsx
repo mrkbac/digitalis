@@ -199,7 +199,7 @@ describe("topic name tree", () => {
 
 describe("NodeEditor childNodes filtering", () => {
   const nodes = BasicBuilder.strings({ count: 3 }) as [string, string, string];
-  const scrollIntoViewMock = vi.fn();
+  const scrollToMock = vi.fn();
 
   const tree: Immutable<SettingsTreeNode> = {
     enableVisibilityFilter: true,
@@ -225,7 +225,12 @@ describe("NodeEditor childNodes filtering", () => {
       ...overrides,
     };
 
-    const ui: React.ReactElement = <NodeEditor {...props} />;
+    // The settings tree's scroll container, which a focused row scrolls (and nothing else)
+    const ui: React.ReactElement = (
+      <div style={{ overflowY: "auto" }}>
+        <NodeEditor {...props} />
+      </div>
+    );
 
     return {
       ...render(ui),
@@ -235,7 +240,7 @@ describe("NodeEditor childNodes filtering", () => {
   };
 
   beforeAll(() => {
-    window.HTMLElement.prototype.scrollIntoView = scrollIntoViewMock;
+    window.HTMLElement.prototype.scrollTo = scrollToMock;
   });
 
   it("all nodes should be visible at start", async () => {
@@ -363,13 +368,13 @@ describe("NodeEditor childNodes filtering", () => {
     });
   });
 
-  it("should call scrollIntoView when node is focused", async () => {
+  it("scrolls its settings container when node is focused", async () => {
     const path = BasicBuilder.strings({ count: 3 }) as [string, string, string];
     const label = BasicBuilder.string();
 
     await renderComponent({ path, settings: { label, visible: true }, focusedPath: path });
 
-    expect(scrollIntoViewMock).toHaveBeenCalled();
+    expect(scrollToMock).toHaveBeenCalled();
   });
 
   it("calls actionHandler to edit label", async () => {

@@ -6,15 +6,10 @@ import type { PanelDemo } from "@digitalis/suite-base/components/PanelDocs/Panel
 import type { MessageEvent } from "@digitalis/suite-base/players/types";
 import type { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 
+import { DEMO_SPEED, DEMO_TOPIC as TOPIC } from "./docs";
 import type { PlotConfig } from "./utils/config";
 
-const TOPIC = "/odom";
 const SCHEMA = "nav_msgs/Odometry";
-
-/** Paths into the demo data, for the tasks' configs. */
-export const DEMO_SPEED = `${TOPIC}.twist.twist.linear.x`;
-export const DEMO_X = `${TOPIC}.pose.pose.position.x`;
-export const DEMO_Y = `${TOPIC}.pose.pose.position.y`;
 
 const float = (name: string) => ({ name, type: "float64", isArray: false });
 const complex = (name: string, type: string) => ({ name, type, isArray: false, isComplex: true });

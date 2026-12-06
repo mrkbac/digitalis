@@ -80,7 +80,11 @@ import { FieldEditor } from "./FieldEditor";
 import { NodeActionsMenu } from "./NodeActionsMenu";
 import { VisibilityToggle } from "./VisibilityToggle";
 import { icons } from "./icons";
-import { useHighlightStyles, useIsHighlighted } from "./settingsHighlight";
+import {
+  scrollSettingsRowIntoView,
+  useHighlightStyles,
+  useIsHighlighted,
+} from "./settingsHighlight";
 import { buildTopicNameTree, TopicNameTreeEntry } from "./topicNameTree";
 import { filterTreeNodes, prepareSettingsNodes } from "./utils";
 
@@ -455,9 +459,8 @@ function NodeEditorComponent(props: Readonly<NodeEditorProps>): React.JSX.Elemen
       );
     }
 
-    if (isFocused) {
-      // Centered, so the sticky search field above the tree doesn't cover the row.
-      rootRef.current?.scrollIntoView({ block: "center" });
+    if (isFocused && rootRef.current) {
+      scrollSettingsRowIntoView(rootRef.current, "auto");
     }
   }, [focusedPath, isFocused, props.path, setState]);
 

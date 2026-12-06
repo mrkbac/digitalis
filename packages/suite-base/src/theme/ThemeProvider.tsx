@@ -19,7 +19,8 @@ export const ThemeDocumentContext = createContext<Document | undefined>(undefine
 
 // Make sure mui styles are loaded first so that our makeStyles customizations
 // take precedence.
-const muiCache = createCache({ key: "mui", prepend: true });
+/** Exported for pre-rendering, which collects the styles a page used. */
+export const muiCache = createCache({ key: "mui", prepend: true });
 
 export default function ThemeProvider({
   children,

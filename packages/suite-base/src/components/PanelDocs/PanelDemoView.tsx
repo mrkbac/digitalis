@@ -17,7 +17,6 @@ import { stepSettingsPaths, type DemoTask, type PanelDemo } from "./PanelDocs";
 const useStyles = makeStyles()((theme) => ({
   figure: { margin: 0 },
   frame: {
-    height: 280,
     display: "flex",
     overflow: "hidden",
     border: `1px solid ${theme.palette.divider}`,
@@ -51,9 +50,10 @@ export default function PanelDemoView(props: {
   info: PanelInfo;
   load: () => Promise<{ default: PanelDemo }>;
   shown: DemoTask | undefined;
+  height: number;
   onReset: () => void;
 }): React.JSX.Element {
-  const { info, load, shown, onReset } = props;
+  const { info, load, shown, height, onReset } = props;
   const { classes } = useStyles();
   const { t } = useTranslation("panelToolbar");
   const loaded = useAsync(async () => {
@@ -81,11 +81,11 @@ export default function PanelDemoView(props: {
   );
 
   if (!loaded.value || !fixture) {
-    return <div className={classes.frame} />;
+    return <div className={classes.frame} style={{ height }} />;
   }
   return (
     <figure className={classes.figure}>
-      <div className={classes.frame}>
+      <div className={classes.frame} style={{ height }}>
         <PanelSetupHighlightContext.Provider value={highlight}>
           {/* Keyed: a new task's config needs a fresh mock player. */}
           <DemoPanel

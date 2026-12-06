@@ -166,7 +166,7 @@ export type PanelDocs = {
   buttons?: readonly PanelButton[];
   /** The panel's settings tree for its default config, built by the panel's own builder. */
   settings?: () => DocumentedNodes;
-  /** A live demo of the panel; its own chunk, loaded only when the page is shown. */
+  /** A live demo of the panel; import it lazily so its data loads only when the demo is shown. */
   demo?: () => Promise<{ default: PanelDemo }>;
   /** What users come to do with the panel, shown first. */
   tasks?: readonly PanelDocsTask[];
@@ -303,7 +303,7 @@ export function docSections(
   return { schemas, sections };
 }
 
-type LoadedDocs = {
+export type LoadedDocs = {
   info: PanelInfo;
   docs: PanelDocs;
   schemas: string[];
@@ -363,6 +363,27 @@ const useStyles = makeStyles()((theme) => ({
   task: { marginBottom: theme.spacing(1) },
   showMe: { minWidth: 0, padding: theme.spacing(0, 0.5), marginLeft: theme.spacing(-0.5) },
   demoAnchor: { scrollMarginTop: 56 },
+  // Text and demo side by side; the demo stays in view while the tasks scroll.
+  wide: {
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1.5fr)",
+    gridTemplateAreas: `"head demo" "body demo"`,
+    gridTemplateRows: "auto 1fr",
+    columnGap: theme.spacing(4),
+    alignItems: "start",
+    [theme.breakpoints.down("lg")]: {
+      gridTemplateColumns: "minmax(0, 1fr)",
+      gridTemplateAreas: `"head" "demo" "body"`,
+    },
+  },
+  head: { gridArea: "head" },
+  body: { gridArea: "body" },
+  demoAside: {
+    gridArea: "demo",
+    position: "sticky",
+    top: theme.spacing(2),
+    [theme.breakpoints.down("lg")]: { position: "static" },
+  },
   steps: { margin: 0, paddingLeft: theme.spacing(2.5) },
   code: { fontFamily: customTypography.fontMonospace, fontSize: "0.9em" },
   kbd: {
@@ -418,8 +439,13 @@ function SectionTitle(props: { title: string; id: string }): React.JSX.Element {
   );
 }
 
-function PanelDocsView(props: { entry: LoadedDocs; words: string[] }): React.JSX.Element {
-  const { entry, words } = props;
+export function PanelDocsView(props: {
+  entry: LoadedDocs;
+  words: string[];
+  /** Wide pages put the demo in a sticky column beside the text. */
+  wide?: boolean;
+}): React.JSX.Element {
+  const { entry, words, wide = false } = props;
   const { classes } = useStyles();
   const { t } = useTranslation("panelToolbar");
   const { info, schemas, sections } = entry;
@@ -442,28 +468,35 @@ function PanelDocsView(props: { entry: LoadedDocs; words: string[] }): React.JSX
   if (schemas.length > 0) {
     titles.push(t("supportedSchemas"));
   }
-  return (
-    <>
+  const demoHeight = wide ? 460 : 280;
+  const demoView = entry.docs.demo != undefined && (
+    <div ref={demoRef} className={wide ? classes.demoAside : classes.demoAnchor}>
+      {/* The caption's height too, so nothing moves when the demo loads. */}
+      <Suspense fallback={<div style={{ height: demoHeight + 30 }} />}>
+        <PanelDemoView
+          info={info}
+          load={entry.docs.demo}
+          shown={shown}
+          height={demoHeight}
+          onReset={() => {
+            setShown(undefined);
+          }}
+        />
+      </Suspense>
+    </div>
+  );
+  const head = (
+    <div className={classes.head}>
       <Typography variant="h4" component="h2" id="panel-guide-title">
         {info.title}
       </Typography>
       <Typography variant="body1" className={classes.intro}>
         {entry.docs.intro}
       </Typography>
-      {entry.docs.demo != undefined && (
-        <div ref={demoRef} className={classes.demoAnchor}>
-          <Suspense fallback={undefined}>
-            <PanelDemoView
-              info={info}
-              load={entry.docs.demo}
-              shown={shown}
-              onReset={() => {
-                setShown(undefined);
-              }}
-            />
-          </Suspense>
-        </div>
-      )}
+    </div>
+  );
+  const body = (
+    <div className={classes.body}>
       {titles.length > 2 && (
         <nav className={classes.jump} aria-label={t("panelGuideSections")}>
           {titles.map((title, index) => (
@@ -534,7 +567,7 @@ function PanelDocsView(props: { entry: LoadedDocs; words: string[] }): React.JSX
                     <ol className={classes.steps}>
                       {steps.map((step, stepIndex) => (
                         <Typography
-                          key={step}
+                          key={stepIndex}
                           component="li"
                           variant="body2"
                           className={
@@ -578,7 +611,123 @@ function PanelDocsView(props: { entry: LoadedDocs; words: string[] }): React.JSX
           </>
         )}
       </div>
-    </>
+    </div>
+  );
+  return (
+    <div className={wide && demoView !== false ? classes.wide : undefined}>
+      {head}
+      {demoView}
+      {body}
+    </div>
+  );
+}
+
+/** Loads every panel's docs, so search also finds panels by schema. */
+export async function loadPanelDocs(
+  panels: readonly PanelInfo[],
+  { t, tButtons, tShortcuts }: DocsTranslations,
+): Promise<LoadedDocs[]> {
+  const withDocs = panels.filter((info) => info.docs != undefined);
+  // One panel's broken docs (e.g. a stale chunk after a deploy) must not hide the others.
+  const results = await Promise.allSettled(
+    withDocs.map(async (info): Promise<LoadedDocs> => {
+      const docs = (await info.docs!()).default;
+      const { schemas, sections } = docSections(info, docs, { t, tButtons, tShortcuts });
+      const haystack = [
+        info.title,
+        docs.intro,
+        ...schemas,
+        ...sections.flatMap((section) => [
+          section.title,
+          ...section.rows.flatMap((row) => [row.term, row.text]),
+        ]),
+      ]
+        .join("\n")
+        .toLowerCase();
+      return { info, docs, schemas, sections, haystack };
+    }),
+  );
+  return results.flatMap((result, index) => {
+    if (result.status === "fulfilled") {
+      return [result.value];
+    }
+    log.error(`Failed to load docs for ${withDocs[index]?.type}`, result.reason);
+    return [];
+  });
+}
+
+/** The search words and the listed (not hidden) panels they match. */
+export function useGuideSearch(entries: readonly LoadedDocs[]): {
+  query: string;
+  setQuery: (query: string) => void;
+  words: string[];
+  visible: LoadedDocs[];
+} {
+  const [query, setQuery] = useState("");
+  const words = useMemo(() => query.toLowerCase().split(/\s+/).filter(Boolean), [query]);
+  const visible = useMemo(
+    () =>
+      entries.filter(
+        (entry) =>
+          entry.info.hidden !== true && words.every((word) => entry.haystack.includes(word)),
+      ),
+    [entries, words],
+  );
+  return { query, setQuery, words, visible };
+}
+
+export function GuideSearchField(props: {
+  query: string;
+  setQuery: (query: string) => void;
+  className?: string;
+  autoFocus?: boolean;
+}): React.JSX.Element {
+  const { t } = useTranslation("panelToolbar");
+  return (
+    <TextField
+      className={props.className}
+      autoFocus={props.autoFocus}
+      size="small"
+      type="search"
+      placeholder={t("searchPanelGuide")}
+      value={props.query}
+      onChange={(event) => {
+        props.setQuery(event.target.value);
+      }}
+      slotProps={{ htmlInput: { "aria-label": t("searchPanelGuide"), spellCheck: false } }}
+    />
+  );
+}
+
+/** The panels to pick from; with `linkTo`, each is a link (pre-rendered pages). */
+export function GuideList(props: {
+  visible: readonly LoadedDocs[];
+  selected: LoadedDocs | undefined;
+  onSelect: (entry: LoadedDocs, event: React.MouseEvent) => void;
+  linkTo?: (entry: LoadedDocs) => string;
+  showEmpty: boolean;
+}): React.JSX.Element {
+  const { classes } = useStyles();
+  const { t } = useTranslation("panelToolbar");
+  const { visible, selected, onSelect, linkTo, showEmpty } = props;
+  return (
+    <List dense className={classes.list}>
+      {visible.map((entry) => (
+        <ListItemButton
+          key={entry.info.type}
+          selected={entry === selected}
+          {...(linkTo ? { component: "a", href: linkTo(entry) } : {})}
+          onClick={(event: React.MouseEvent) => {
+            onSelect(entry, event);
+          }}
+        >
+          <ListItemText primary={entry.info.title} />
+        </ListItemButton>
+      ))}
+      {showEmpty && visible.length === 0 && (
+        <ListItemText className={classes.search} secondary={t("noPanelsFound")} />
+      )}
+    </List>
   );
 }
 
@@ -591,46 +740,13 @@ export function PanelGuideDialog(): React.JSX.Element {
   const show = usePanelGuideStore((state) => state.show);
   const selectedType = usePanelGuideStore((state) => state.panelType);
   const panelCatalog = usePanelCatalog();
-  const [query, setQuery] = useState("");
 
-  // Load every panel's docs up front, so search also finds panels by schema.
-  const loaded = useAsync(async () => {
-    const panels = panelCatalog.getPanels().filter((info) => info.docs != undefined);
-    // One panel's broken docs (e.g. a stale chunk after a deploy) must not hide the others.
-    const results = await Promise.allSettled(
-      panels.map(async (info): Promise<LoadedDocs> => {
-        const docs = (await info.docs!()).default;
-        const { schemas, sections } = docSections(info, docs, { t, tButtons, tShortcuts });
-        const haystack = [
-          info.title,
-          docs.intro,
-          ...schemas,
-          ...sections.flatMap((section) => [
-            section.title,
-            ...section.rows.flatMap((row) => [row.term, row.text]),
-          ]),
-        ]
-          .join("\n")
-          .toLowerCase();
-        return { info, docs, schemas, sections, haystack };
-      }),
-    );
-    return results.flatMap((result, index) => {
-      if (result.status === "fulfilled") {
-        return [result.value];
-      }
-      log.error(`Failed to load docs for ${panels[index]?.type}`, result.reason);
-      return [];
-    });
-  }, [panelCatalog, t, tButtons, tShortcuts]);
-
+  const loaded = useAsync(
+    async () => await loadPanelDocs(panelCatalog.getPanels(), { t, tButtons, tShortcuts }),
+    [panelCatalog, t, tButtons, tShortcuts],
+  );
   const entries = useMemo(() => loaded.value ?? [], [loaded.value]);
-  const words = useMemo(() => query.toLowerCase().split(/\s+/).filter(Boolean), [query]);
-  const visible = useMemo(() => {
-    return entries.filter(
-      (entry) => entry.info.hidden !== true && words.every((word) => entry.haystack.includes(word)),
-    );
-  }, [entries, words]);
+  const { query, setQuery, words, visible } = useGuideSearch(entries);
 
   // A hidden alias (e.g. a legacy panel type) is selectable but not listed.
   const selected =
@@ -647,34 +763,15 @@ export function PanelGuideDialog(): React.JSX.Element {
       aria-labelledby="panel-guide-title"
     >
       <nav className={classes.nav} aria-label={t("panelGuide")}>
-        <TextField
-          className={classes.search}
-          autoFocus
-          size="small"
-          type="search"
-          placeholder={t("searchPanelGuide")}
-          value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
+        <GuideSearchField className={classes.search} autoFocus query={query} setQuery={setQuery} />
+        <GuideList
+          visible={visible}
+          selected={selected}
+          showEmpty={loaded.value != undefined}
+          onSelect={(entry) => {
+            show(entry.info.type);
           }}
-          slotProps={{ htmlInput: { "aria-label": t("searchPanelGuide"), spellCheck: false } }}
         />
-        <List dense className={classes.list}>
-          {visible.map((entry) => (
-            <ListItemButton
-              key={entry.info.type}
-              selected={entry === selected}
-              onClick={() => {
-                show(entry.info.type);
-              }}
-            >
-              <ListItemText primary={entry.info.title} />
-            </ListItemButton>
-          ))}
-          {loaded.value && visible.length === 0 && (
-            <ListItemText className={classes.search} secondary={t("noPanelsFound")} />
-          )}
-        </List>
       </nav>
       {/* Keyed so switching panels starts at the top. */}
       <main key={selected?.info.type} className={classes.main}>

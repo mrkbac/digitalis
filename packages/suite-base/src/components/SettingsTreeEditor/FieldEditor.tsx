@@ -37,7 +37,11 @@ import Stack from "@digitalis/suite-base/components/Stack";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
 import { ColorGradientInput, ColorPickerInput, NumberInput, VecInput } from "./inputs";
-import { useHighlightStyles, useIsHighlighted } from "./settingsHighlight";
+import {
+  scrollSettingsRowIntoView,
+  useHighlightStyles,
+  useIsHighlighted,
+} from "./settingsHighlight";
 
 /** Used to allow both undefined and empty string in select inputs. */
 const UNDEFINED_SENTINEL_VALUE = randomUUID();
@@ -535,7 +539,9 @@ function FieldEditorComponent(props: Readonly<FieldEditorProps>): React.JSX.Elem
   const labelRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (highlighted) {
-      labelRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+      if (labelRef.current) {
+        scrollSettingsRowIntoView(labelRef.current, "smooth");
+      }
     }
   }, [highlighted]);
 

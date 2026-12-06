@@ -97,7 +97,7 @@ Declare everything once; the panel and its guide page (ⓘ button, panel guide) 
 - **Buttons:** `buttons.ts` with `PanelButton` declarations, title and help in `i18n/en/panelButtons.ts`; draw them with `PanelIconButton` (or `usePanelButtonTitle` for custom elements).
 - **Keyboard and mouse:** `shortcuts.ts` with `KeyboardShortcut` declarations (keys and mouse gestures of one action together), registered in `panels/index.ts`. Bind key handling from them with `shortcutKeyHandlers` / `findShortcut`.
 - **`docs.ts`:** a one-sentence intro, schemas from the panel's constants, `buttons`, `settings`, `tasks` for what users come to do, an optional `demo` (synthetic data) whose tasks the guide plays step by step, and `sections` only for facts no declaration covers. Plot is the reference. Never name keys or gestures in prose.
-- **Static docs:** `pnpm docs:build` (part of `web:build:prod`) pre-renders every guide page to `/docs/*.html` and `/llms.txt`; each page links back to the live guide (`?guide=<panel type>`).
+- **Static docs:** `pnpm docs:build` (part of `web:build:prod`) pre-renders the guide (`PanelGuideSite`, the same React page) to `/docs/<panel>` and `/llms.txt`; the browser hydrates it, so the live demo and search work there too.
 
 ### Writing docs and help text
 

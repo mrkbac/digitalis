@@ -83,13 +83,11 @@ export default defineConfig({
         ],
         restoreMocks: true,
       }),
-      // Pre-renders the panel guide (`pnpm docs:build`), see staticDocs.build.ts
+      // Pre-renders the panel guide (`pnpm docs:build`), see staticDocs.build.tsx
       project("docs", {
         root: "packages/suite-base",
-        include: ["src/**/*.build.ts"],
-        // Some panel icons style themselves with tss-react, which needs a DOM
-        environment: "jsdom",
-        setupFiles: [suiteBaseSetup],
+        include: ["src/**/*.build.tsx"],
+        setupFiles: [path.join(suiteBaseSrc, "components/PanelDocs/staticDocs.setup.ts")],
       }),
       project("suite-web", {
         root: "packages/suite-web",

@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: MPL-2.0
+
+import type { LoadedDocs } from "./PanelDocs";
+
+/** Every page as Markdown in one file, for LLMs (llms.txt convention). */
+export function llmsText(
+  entries: readonly LoadedDocs[],
+  productName: string,
+  appUrl: string,
+): string {
+  const lines = [
+    `# ${productName} panel guide`,
+    "",
+    `> What each panel of ${productName} (${appUrl}) does, how to use it, its settings and the schemas it reads.`,
+  ];
+  for (const { info, docs, schemas, sections } of entries) {
+    lines.push("", `## ${info.title}`, "", docs.intro);
+    for (const section of sections) {
+      lines.push("", `### ${section.title}`);
+      for (const row of section.rows) {
+        const group = row.group != undefined ? `${row.group} › ` : "";
+        lines.push(`- ${group}${row.term}: ${row.text}`);
+      }
+    }
+    if (schemas.length > 0) {
+      lines.push("", `Schemas: ${schemas.join(", ")}`);
+    }
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+/**
+ * Fills the docs page shell the web build writes (`docs/_shell.html`, with the scripts that
+ * hydrate the page) with one pre-rendered page.
+ */
+export function fillShell(
+  shell: string,
+  page: { title: string; description: string; styles: string; app: string },
+): string {
+  const escape = (text: string) =>
+    text.replace(
+      /[&<>"]/g,
+      (char) => `&${{ "&": "amp", "<": "lt", ">": "gt", '"': "quot" }[char]};`,
+    );
+  return shell
+    .replace("%TITLE%", escape(page.title))
+    .replace("%DESCRIPTION%", escape(page.description))
+    .replace("<!--STYLES-->", () => page.styles)
+    .replace("<!--APP-->", () => page.app);
+}

@@ -18,6 +18,7 @@ export const panelToolbar = {
   buttons: "Buttons",
   noPanelsFound: "No panels found",
   panelGuide: "Panel guide",
+  openApp: "Open {{appName}}",
   panelGuideSections: "Sections",
   panelInfo: "About this panel",
   panelSettings: "Panel settings",

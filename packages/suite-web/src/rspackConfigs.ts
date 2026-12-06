@@ -105,10 +105,49 @@ const startupBudgetPlugin: RspackPluginInstance = {
   },
 };
 
+/**
+ * The page `pnpm docs:build` fills with each pre-rendered guide page: the docs entry's scripts,
+ * and placeholders for the page's title, description, styles and markup.
+ */
+function docsShell(productName: string) {
+  return new rspack.HtmlRspackPlugin({
+    filename: "docs/_shell.html",
+    chunks: ["docs"],
+    minify: false,
+    templateContent: `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>%TITLE%</title>
+    <meta name="description" content="%DESCRIPTION%">
+    <meta name="application-name" content="${productName}">
+    <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32x32.png">
+    <script>
+      global = globalThis;
+      // Pages are pre-rendered dark: wait for the light theme instead of flashing (at most 3 s).
+      if (!matchMedia("(prefers-color-scheme: dark)").matches) {
+        document.documentElement.style.visibility = "hidden";
+        setTimeout(() => { document.documentElement.style.visibility = ""; }, 3000);
+      }
+    </script>
+    <style>body { margin: 0; background: ${palette.dark.background?.default}; }</style>
+    <!--STYLES-->
+  </head>
+  <body>
+    <div id="root"><!--APP--></div>
+  </body>
+</html>
+`,
+  });
+}
+
 export type ConfigParams = {
   /** Directory to find `entrypoint` and `tsconfig.json`. */
   contextPath: string;
   entrypoint: string;
+  /** The panel guide's pages (`/docs/*`), pre-rendered by `pnpm docs:build` and hydrated by this. */
+  docsEntrypoint?: string;
   outputPath: string;
   /** Source map (`devtool`) setting to use for production builds */
   prodSourceMap: Configuration["devtool"];
@@ -216,6 +255,8 @@ export const mainConfig =
               navigateFallbackDenylist: [
                 /\/openrouter-callback(\.html)?(\?|$)/,
                 /\/chrome-extension-privacy(\.html)?(\?|$)/,
+                // the panel guide's pre-rendered pages
+                /\/docs(\/|$)/,
               ],
               // their fetch listeners run before workbox's (see SW_IMPORT_SCRIPTS)
               importScripts: SW_IMPORT_SCRIPTS,
@@ -311,7 +352,10 @@ export const mainConfig =
 
       target: "web",
       context: params.contextPath,
-      entry: params.entrypoint,
+      entry: {
+        main: params.entrypoint,
+        ...(params.docsEntrypoint != undefined && { docs: params.docsEntrypoint }),
+      },
       devtool: isDev ? "eval-cheap-module-source-map" : params.prodSourceMap,
       devServer,
 
@@ -367,7 +411,9 @@ export const mainConfig =
             })),
           ],
         }),
+        ...(params.docsEntrypoint != undefined ? [docsShell(params.product.name)] : []),
         new rspack.HtmlRspackPlugin({
+          chunks: ["main"],
           // Minifying would strip the default layout placeholder comment below
           minify: false,
           templateContent: `

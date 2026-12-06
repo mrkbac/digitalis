@@ -18,6 +18,7 @@ const params: ConfigParams = {
   outputPath: path.resolve(import.meta.dirname, "../../web/.webpack"),
   contextPath: path.resolve(import.meta.dirname, "src"),
   entrypoint: "./entrypoint.tsx",
+  docsEntrypoint: "./docsEntrypoint.tsx",
   prodSourceMap: "hidden-source-map",
   product: productInfo(packageJson),
   // Fork-only: show commit + build time in the version string (Settings > About, start dialog).

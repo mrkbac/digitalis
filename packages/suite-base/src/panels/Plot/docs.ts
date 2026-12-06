@@ -6,7 +6,6 @@ import { DELTA_OVERLAY_BUTTONS } from "@digitalis/suite-base/panels/shared/delta
 
 import { PLOT_BUTTONS } from "./buttons";
 import { DEFAULT_PLOT_CONFIG } from "./constants";
-import { DEMO_SPEED, DEMO_X, DEMO_Y } from "./demo";
 import { buildSettingsTree } from "./utils/buildSettingsTree";
 import type { PlotConfig, PlotPath } from "./utils/config";
 
@@ -16,7 +15,12 @@ const series = (value: string, extra: Partial<PlotPath> = {}): PlotPath => ({
   timestampMethod: "receiveTime",
   ...extra,
 });
-const demoConfig = (config: Partial<PlotConfig>) => config;
+
+// Paths into the demo data (demo.ts), kept here so the docs chunk doesn't pull in the demo.
+export const DEMO_TOPIC = "/odom";
+export const DEMO_SPEED = `${DEMO_TOPIC}.twist.twist.linear.x`;
+const DEMO_X = `${DEMO_TOPIC}.pose.pose.position.x`;
+const DEMO_Y = `${DEMO_TOPIC}.pose.pose.position.y`;
 
 const docs: PanelDocs = {
   intro:
@@ -42,11 +46,11 @@ const docs: PanelDocs = {
         "Set **Value** to **Path (accumulated)**.",
         "Enter the X path in **Message path**.",
       ],
-      demo: demoConfig({
+      demo: {
         xAxisVal: "custom",
         xAxisPath: { value: DEMO_X, enabled: true },
         paths: [series(DEMO_Y)],
-      }),
+      } satisfies Partial<PlotConfig>,
     },
     {
       title: "Mark a limit",
@@ -56,9 +60,9 @@ const docs: PanelDocs = {
         "Set **Value** to the limit.",
         "Set **Shade** to color the area past it.",
       ],
-      demo: demoConfig({
+      demo: {
         paths: [series(DEMO_SPEED), series("1.8", { referenceLineShade: "above" })],
-      }),
+      } satisfies Partial<PlotConfig>,
     },
     {
       title: "Smooth a noisy signal",
@@ -67,15 +71,15 @@ const docs: PanelDocs = {
         "Open the series in **Settings › Series**.",
         "Set **Moving average (samples)** to 5.",
       ],
-      demo: demoConfig({
+      demo: {
         paths: [series(DEMO_SPEED, { smoothing: 5, label: "Smoothed" }), series(DEMO_SPEED)],
-      }),
+      } satisfies Partial<PlotConfig>,
     },
     {
       title: "See a signal's frequencies",
       intro: "Find vibrations: each peak is a frequency in the signal.",
       steps: ["Open **Settings › General**.", "Set **Display** to **Frequency spectrum (FFT)**."],
-      demo: demoConfig({ plotMode: "fft" }),
+      demo: { plotMode: "fft" } satisfies Partial<PlotConfig>,
     },
   ],
   sections: [
