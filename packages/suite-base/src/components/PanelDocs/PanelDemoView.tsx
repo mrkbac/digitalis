@@ -143,7 +143,7 @@ export default function PanelDemoView(props: {
           <PanelSetupHighlightContext.Provider value={highlight}>
             {/* Keyed: a new task's config needs a fresh mock player. */}
             <DemoPanel
-              key={`${shown?.run ?? 0}:${includeSettings}`}
+              key={shown?.run ?? 0}
               Panel={loaded.value.Panel}
               childId={childId}
               fixture={fixture}
