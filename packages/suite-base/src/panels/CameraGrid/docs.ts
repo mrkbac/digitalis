@@ -12,13 +12,40 @@ const docs: PanelDocs = {
   intro: "Shows many camera topics side by side in one grid, with optional annotations.",
   schemas: [...IMAGE_SCHEMAS, ...ALL_SUPPORTED_ANNOTATION_SCHEMAS],
   openInSchemas: IMAGE_SCHEMAS,
-  // One example camera, so the per-camera fields are listed too.
-  settings: () =>
+  // One example camera with an annotation topic, so the per-camera fields are listed too.
+  settings: (config) =>
     buildSettingsTree(
-      { ...DEFAULT_CONFIG, tiles: [makeTile("Camera")] },
+      {
+        ...DEFAULT_CONFIG,
+        tiles: [makeTile("Camera")],
+        ...config,
+      },
       [],
-      [],
+      ["Annotation topic"],
       sharedI18nObject.getFixedT(null, "cameraGrid"),
     ),
+  tasks: [
+    {
+      title: "Show every camera at once",
+      intro: "Fill the grid with all compressed camera topics.",
+      steps: ["Open **Settings › Cameras**.", "Click **Show all**."],
+    },
+    {
+      title: "Turn a camera that is mounted upside down",
+      steps: ["Open the camera in **Settings › Cameras**.", "Set **Rotation** to `180°`."],
+    },
+    {
+      title: "Draw detections on a camera",
+      intro: "Annotation topics next to the camera's topic show by default.",
+      steps: [
+        "Open the camera in **Settings › Cameras**.",
+        "Turn on other topics under **Annotations**.",
+      ],
+    },
+    {
+      title: "Compare the same spot in every camera",
+      steps: ["Turn on **Link zoom**.", "Zoom into one camera; the others follow."],
+    },
+  ],
 };
 export default docs;

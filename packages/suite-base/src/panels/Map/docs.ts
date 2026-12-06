@@ -3,8 +3,11 @@
 import type { PanelDocs } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
 
 import { MAP_BUTTONS } from "./buttons";
-import { buildSettingsTree, normalizeConfig } from "./config";
+import { buildSettingsTree, normalizeConfig, type Config } from "./config";
 import { MAP_SCHEMAS } from "./support";
+
+// The demo's GPS topic (demo.ts), kept here so the docs chunk doesn't pull in the demo.
+export const DEMO_TOPIC = "/gps/fix";
 
 // A topic and layers chosen so the guide lists the per-topic, custom-source, and elevation fields.
 const topic = { name: "Each topic", schemaName: "sensor_msgs/NavSatFix" };
@@ -15,7 +18,7 @@ const docs: PanelDocs = {
     "Shows GPS tracks and GeoJSON on a map, with terrain, custom tile layers, and measuring tools.",
   schemas: MAP_SCHEMAS,
   buttons: Object.values(MAP_BUTTONS),
-  settings: () =>
+  settings: (config) =>
     buildSettingsTree(
       {
         ...normalizeConfig(undefined),
@@ -40,11 +43,61 @@ const docs: PanelDocs = {
             label: "Elevation",
           },
         ],
+        ...config,
       },
       [topic],
       [],
       new Map(),
     ),
+  demo: async () => await import("./demo"),
+  tasks: [
+    {
+      title: "Follow a GPS track",
+      intro: "Keep the latest fix in view while playing.",
+      steps: [
+        "Open **Settings › General**.",
+        "Set **Follow topic** to the GPS topic.",
+        "Set **Follow mode** to **Centered, heading up** to turn the map with it.",
+      ],
+      demo: {
+        followTopic: DEMO_TOPIC,
+        followMode: "heading",
+      } satisfies Partial<Config>,
+    },
+    {
+      title: "Color a track by speed",
+      intro: "See at a glance where the robot slowed down.",
+      steps: [
+        "Open the GPS topic in **Settings › Topics**.",
+        "Set **Color by** to **Speed**.",
+        "Or pick **Message path value** to color by any numeric field.",
+      ],
+      demo: {
+        topicStyles: { [DEMO_TOPIC]: { colorBy: "speed" } },
+      } satisfies Partial<Config>,
+    },
+    {
+      title: "Switch to satellite imagery",
+      steps: [
+        "Open the base map in **Settings › Map layers**.",
+        "Set **Source** to **Esri (raster)**.",
+        "Set **Style** to **Satellite imagery**.",
+      ],
+    },
+    {
+      title: "Show terrain in 3D",
+      intro: "Raise the map by elevation, then measure heights and slopes on it.",
+      steps: [
+        "Click **Add layer** in **Settings › Map layers**.",
+        "Set **Source** to **Mapterhorn elevation**.",
+        "Turn on **3D terrain**.",
+      ],
+    },
+    {
+      title: "Measure a distance",
+      steps: ["Click **Measure distance and area**.", "Place points along the path on the map."],
+    },
+  ],
   sections: [
     {
       title: "Measuring",

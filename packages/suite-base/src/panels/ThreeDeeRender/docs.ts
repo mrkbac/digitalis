@@ -48,6 +48,52 @@ const docs: PanelDocs = {
   ].flatMap((set) => [...set]),
   buttons: Object.values(THREE_DEE_BUTTONS),
   settings: threeDeeGuideSettings,
+  tasks: [
+    {
+      title: "Follow the robot",
+      intro: "Keep the camera on the robot while it drives.",
+      steps: [
+        "Open **Settings › Frame**.",
+        "Set **Display frame** to the robot's frame, e.g. `base_link`.",
+        "Set **Follow mode** to **Pose** to turn with the robot.",
+      ],
+    },
+    {
+      title: "Color a point cloud by a field",
+      intro: "See intensity, height, or any other field at a glance.",
+      steps: [
+        "Open the point cloud in **Settings › Topics**.",
+        "Set **Color mode** to **Color map**.",
+        "Set **Color by** to a field, e.g. `intensity`.",
+      ],
+    },
+    {
+      title: "Build up a map from scans",
+      intro: "Keep past scans in place to see the area the robot passed.",
+      steps: [
+        "Open the point cloud or laser scan in **Settings › Topics**.",
+        "Set **Decay time** to how many seconds to keep, e.g. `30`.",
+      ],
+    },
+    {
+      title: "Load a robot model from a URDF file",
+      intro: "Robot description topics show on their own. Add a file for anything else.",
+      steps: [
+        "Click **Add URDF** in **Settings › Custom layers**.",
+        "Set **Source** to **URL**.",
+        "Enter the file's address in **URL**.",
+      ],
+    },
+    {
+      title: "Measure a distance",
+      intro: "Check how far apart two things are in the scene.",
+      steps: [
+        "Click **Measure**.",
+        "Pick the **Distance** tool.",
+        "Place two points in the scene.",
+      ],
+    },
+  ],
   sections: [
     {
       title: "Measuring",
