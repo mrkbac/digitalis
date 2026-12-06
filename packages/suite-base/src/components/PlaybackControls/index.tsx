@@ -232,8 +232,12 @@ export default function PlaybackControls({
       Object.entries(handlers).map(([key, handler]) => [
         key,
         (event: KeyboardEvent) => {
-          event.stopPropagation();
-          return handler(event);
+          const handled = handler(event);
+          // Not handled (e.g. other modifiers): the page may still use the key.
+          if (handled) {
+            event.stopPropagation();
+          }
+          return handled;
         },
       ]),
     );

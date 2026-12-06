@@ -48,8 +48,6 @@ const useStyles = makeStyles()((theme) => ({
     // size their toolbars and padding for it.
     boxSizing: "border-box",
     "& *, & *::before, & *::after": { boxSizing: "inherit" },
-    // The playback bar (after the hidden key listener) keeps its height.
-    "& > :last-child:not(:first-of-type)": { flexShrink: 0 },
   },
   main: {
     display: "flex",

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { compare, Time } from "@foxglove/rostime";
+import { compare, Time, toNanoSec } from "@foxglove/rostime";
+import * as _ from "lodash-es";
 
 import { Immutable } from "@digitalis/suite";
 import { MessageEvent, Topic, TopicStats } from "@digitalis/suite-base/players/types";
@@ -119,18 +120,13 @@ export class MemoryIterableSource implements IDeserializedIterableSource {
     for (const topic of args.topics.keys()) {
       const list = this.#byTopic.get(topic) ?? [];
       // The first message after `time`; the one before it is the topic's latest.
-      let low = 0;
-      let high = list.length;
-      while (low < high) {
-        const mid = (low + high) >> 1;
-        if (compare(list[mid]!.receiveTime, args.time) <= 0) {
-          low = mid + 1;
-        } else {
-          high = mid;
-        }
-      }
-      if (low > 0) {
-        latest.push(list[low - 1]!);
+      const after = _.sortedLastIndexBy<{ receiveTime: Time }>(
+        list,
+        { receiveTime: args.time },
+        (event) => toNanoSec(event.receiveTime),
+      );
+      if (after > 0) {
+        latest.push(list[after - 1]!);
       }
     }
     return latest.sort((a, b) => compare(a.receiveTime, b.receiveTime)).map(loadMessage);
