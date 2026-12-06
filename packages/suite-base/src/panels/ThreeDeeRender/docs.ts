@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import type { PanelDocs } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
+import { WORLD } from "@digitalis/suite-base/components/PanelDocs/demoWorld/topics";
 import { COMPRESSED_VIDEO_DATATYPES } from "@digitalis/suite-base/util/foxgloveSchemas";
 
 import { THREE_DEE_BUTTONS } from "./buttons";
@@ -10,7 +11,7 @@ import { threeDeeGuideSettings } from "./settingsNodes/guide";
 import type { LayerSettingsPointExtension } from "./settingsNodes/topics";
 
 // The demo's point cloud topic (demo.ts), kept here so the docs chunk doesn't pull in the demo.
-export const DEMO_POINTS_TOPIC = "/lidar/points";
+export const DEMO_POINTS_TOPIC = WORLD.lidar;
 
 const docs: PanelDocs = {
   intro: "Renders robots, point clouds, markers, maps, images, and transforms in one 3D scene.",

@@ -87,7 +87,12 @@ export const CAMERA_MOUNTS: Record<string, CameraMount> = {
 
 // --- Messages, one generator per topic ---
 
-type Generator = { schemaName: string; times: () => number[]; message: (t: number) => unknown };
+/** `message` gets the time and its index in `times()`. */
+type Generator = {
+  schemaName: string;
+  times: () => number[];
+  message: (t: number, index: number) => unknown;
+};
 
 function transforms(t: number) {
   const pose = poseAt(t);
@@ -295,8 +300,8 @@ const LOG = { DEBUG: 1, INFO: 2, WARN: 4, ERROR: 8 };
 
 function logLines(): [sec: number, level: number, name: string, msg: string][] {
   const lines: [number, number, string, string][] = [];
-  for (let t = 0; t < DURATION_SEC; t += 0.5) {
-    lines.push([t + 0.05, LOG.INFO, "/camera_driver", `Published frame ${t * 2}, 1.0 fps`]);
+  for (let t = 0; t < DURATION_SEC; t++) {
+    lines.push([t + 0.05, LOG.INFO, "/camera_driver", `Published frame ${t}, 1.0 fps`]);
   }
   for (let t = 0; t < DURATION_SEC; t += 5) {
     lines.push([
@@ -331,6 +336,8 @@ function logLines(): [sec: number, level: number, name: string, msg: string][] {
   );
   return lines.sort((a, b) => a[0] - b[0]);
 }
+
+const LOG_LINES = logLines();
 
 const SAMPLE_RATE = 16000;
 
@@ -450,9 +457,9 @@ const GENERATORS: Record<string, Generator> = {
   },
   [WORLD.rosout]: {
     schemaName: "rosgraph_msgs/Log",
-    times: () => logLines().map(([t]) => t),
-    message: (t) => {
-      const [, level, name, msg] = logLines().find(([sec]) => sec === t)!;
+    times: () => LOG_LINES.map(([t]) => t),
+    message: (t, index) => {
+      const [, level, name, msg] = LOG_LINES[index]!;
       return { header: header(t), level, name, msg, file: "", function: "", line: 0, topics: [] };
     },
   },
@@ -474,12 +481,12 @@ const HEAVY = new Set<string>([...WORLD.cameras, WORLD.lidar, WORLD.microphone])
 
 const cache = new Map<string, MessageEvent[]>();
 
-const event = (topic: string, t: number): MessageEvent => ({
+const event = (topic: string, t: number, index: number): MessageEvent => ({
   topic,
   schemaName: GENERATORS[topic]!.schemaName,
   receiveTime: fromSec(t),
   sizeInBytes: 0,
-  message: GENERATORS[topic]!.message(t),
+  message: GENERATORS[topic]!.message(t, index),
 });
 
 /**
@@ -490,11 +497,11 @@ const event = (topic: string, t: number): MessageEvent => ({
 export function worldMessages(topic: string, until = DURATION_SEC): MessageEvent[] {
   const times = GENERATORS[topic]!.times().filter((t) => t <= until);
   if (HEAVY.has(topic)) {
-    return times.length > 0 ? [event(topic, times[times.length - 1]!)] : [];
+    return times.length > 0 ? [event(topic, times[times.length - 1]!, times.length - 1)] : [];
   }
   let events = cache.get(topic);
   if (!events) {
-    events = GENERATORS[topic]!.times().map((t) => event(topic, t));
+    events = GENERATORS[topic]!.times().map((t, index) => event(topic, t, index));
     cache.set(topic, events);
   }
   return events.slice(0, times.length);

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import type { PanelDocs } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
+import { WORLD } from "@digitalis/suite-base/components/PanelDocs/demoWorld/topics";
 import { sharedI18nObject } from "@digitalis/suite-base/i18n";
 import { DELTA_OVERLAY_BUTTONS } from "@digitalis/suite-base/panels/shared/deltaOverlayButtons";
 
@@ -17,7 +18,7 @@ const series = (value: string, extra: Partial<PlotPath> = {}): PlotPath => ({
 });
 
 // Paths into the demo data (demo.ts), kept here so the docs chunk doesn't pull in the demo.
-export const DEMO_TOPIC = "/odom";
+export const DEMO_TOPIC = WORLD.odom;
 export const DEMO_SPEED = `${DEMO_TOPIC}.twist.twist.linear.x`;
 const DEMO_X = `${DEMO_TOPIC}.pose.pose.position.x`;
 const DEMO_Y = `${DEMO_TOPIC}.pose.pose.position.y`;

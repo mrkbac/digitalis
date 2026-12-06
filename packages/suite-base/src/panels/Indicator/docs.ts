@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import type { PanelDocs } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
+import { WORLD } from "@digitalis/suite-base/components/PanelDocs/demoWorld/topics";
 
 import { INDICATOR_BUTTONS } from "./buttons";
 import { DEFAULT_CONFIG } from "./constants";
@@ -8,7 +9,7 @@ import { buildSettingsTree } from "./settings";
 import type { IndicatorConfig, IndicatorRule } from "./types";
 
 // Path into the demo data (demo.ts), kept here so the docs chunk doesn't pull in the demo.
-export const DEMO_PATH = "/battery.percentage";
+export const DEMO_PATH = `${WORLD.battery}.percentage`;
 
 /** Low charge first: the first matching rule wins. */
 export const DEMO_RULES: IndicatorRule[] = [
