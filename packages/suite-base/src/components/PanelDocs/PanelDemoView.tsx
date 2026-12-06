@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { Button, Typography } from "@mui/material";
-import { memo, useMemo } from "react";
+import { memo, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
@@ -23,6 +23,7 @@ const useStyles = makeStyles()((theme) => ({
     borderRadius: theme.shape.borderRadius,
   },
   caption: { display: "flex", alignItems: "center", gap: theme.spacing(1), minHeight: 30 },
+  settingsToggle: { marginLeft: "auto" },
 }));
 
 /**
@@ -33,10 +34,11 @@ const DemoPanel = memo(function DemoPanel(props: {
   Panel: PanelComponent;
   childId: string;
   fixture: Fixture;
+  includeSettings: boolean;
 }): React.JSX.Element {
-  const { Panel, childId, fixture } = props;
+  const { Panel, childId, fixture, includeSettings } = props;
   return (
-    <PanelSetup fixture={fixture} includeSettings settingsWidth={280}>
+    <PanelSetup fixture={fixture} includeSettings={includeSettings} settingsWidth={280}>
       <Panel childId={childId} />
     </PanelSetup>
   );
@@ -56,6 +58,8 @@ export default function PanelDemoView(props: {
   const { info, load, shown, height, onReset } = props;
   const { classes } = useStyles();
   const { t } = useTranslation("panelToolbar");
+  // Hidden, the panel gets the whole frame to play with.
+  const [includeSettings, setIncludeSettings] = useState(true);
   const loaded = useAsync(async () => {
     const [demo, panel] = await Promise.all([load(), info.module()]);
     return { demo: demo.default, Panel: panel.default };
@@ -89,10 +93,11 @@ export default function PanelDemoView(props: {
         <PanelSetupHighlightContext.Provider value={highlight}>
           {/* Keyed: a new task's config needs a fresh mock player. */}
           <DemoPanel
-            key={shown?.title ?? ""}
+            key={`${shown?.title ?? ""}:${includeSettings}`}
             Panel={loaded.value.Panel}
             childId={childId}
             fixture={fixture}
+            includeSettings={includeSettings}
           />
         </PanelSetupHighlightContext.Provider>
       </div>
@@ -109,6 +114,15 @@ export default function PanelDemoView(props: {
             {t("demoReset")}
           </Button>
         )}
+        <Button
+          size="small"
+          className={classes.settingsToggle}
+          onClick={() => {
+            setIncludeSettings(!includeSettings);
+          }}
+        >
+          {includeSettings ? t("demoHideSettings") : t("demoShowSettings")}
+        </Button>
       </figcaption>
     </figure>
   );

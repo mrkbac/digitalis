@@ -1,14 +1,19 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import createCache from "@emotion/cache";
+import BrightnessAutoIcon from "@mui/icons-material/BrightnessAuto";
+import DarkModeIcon from "@mui/icons-material/DarkMode";
+import LightModeIcon from "@mui/icons-material/LightMode";
 import MenuIcon from "@mui/icons-material/Menu";
-import { IconButton, Link, Typography } from "@mui/material";
-import { useEffect, useLayoutEffect, useState } from "react";
+import OpenInBrowserIcon from "@mui/icons-material/OpenInBrowser";
+import { Link, Typography, useMediaQuery, useTheme } from "@mui/material";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { TssCacheProvider } from "tss-react";
 import { makeStyles } from "tss-react/mui";
 
 import { AppBarContainer } from "@digitalis/suite-base/components/AppBar/AppBarContainer";
+import { AppBarIconButton } from "@digitalis/suite-base/components/AppBar/AppBarIconButton";
 import CssBaseline from "@digitalis/suite-base/components/CssBaseline";
 import { LichtblickLogo } from "@digitalis/suite-base/components/LichtblickLogo";
 import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
@@ -20,9 +25,12 @@ import {
   loadPanelDocs,
   GuideList,
   GuideSearchField,
+  GuideSearchResults,
   PanelDocsView,
+  searchHits,
   useGuideSearch,
   type LoadedDocs,
+  type RowRef,
 } from "./PanelDocs";
 
 /** A page name from the panel's title: `Raw Messages` → `raw-messages`, `3D` → `3d`. */
@@ -66,38 +74,38 @@ export async function loadSiteEntries(): Promise<LoadedDocs[]> {
 /** Exported for pre-rendering, which collects the styles a page used. */
 export const tssCache = createCache({ key: "tss" });
 
+type ColorScheme = "system" | "light" | "dark";
+const COLOR_SCHEMES: readonly ColorScheme[] = ["system", "light", "dark"];
+/** Read by the page shell's inline script too (docsShell in rspackConfigs.ts). */
+const COLOR_SCHEME_KEY = "panelGuide.colorScheme";
+
 const useStyles = makeStyles()((theme) => ({
   page: { height: "100vh", display: "flex", flexDirection: "column" },
+  // Laid out like the app's bar: start, a centered middle, end.
   bar: {
-    display: "flex",
+    display: "grid",
+    gridTemplateColumns: "1fr auto 1fr",
     alignItems: "center",
-    gap: theme.spacing(2),
-    padding: theme.spacing(0, 1.5),
     height: "100%",
+    padding: theme.spacing(0, 0.5),
   },
+  start: { display: "flex", alignItems: "center", minWidth: 0 },
+  end: { display: "flex", alignItems: "center", justifyContent: "flex-end" },
   brand: {
     display: "flex",
     alignItems: "center",
     gap: theme.spacing(1),
+    padding: theme.spacing(0.25, 0.75),
+    borderRadius: 8,
     color: "inherit",
     fontSize: "1.75rem",
-    width: 260 - 12,
-    flexShrink: 0,
-    [theme.breakpoints.down("md")]: { width: "auto" },
-  },
-  // Narrow windows hide the panel list behind this button.
-  menu: { color: "inherit", [theme.breakpoints.up("md")]: { display: "none" } },
-  search: {
-    width: 420,
-    minWidth: 0,
-    flexShrink: 1,
-    "& .MuiInputBase-root": { backgroundColor: theme.palette.background.paper },
-  },
-  openApp: {
-    marginLeft: "auto",
-    color: "inherit",
     whiteSpace: "nowrap",
-    [theme.breakpoints.down("sm")]: { display: "none" },
+    "&:hover": { backgroundColor: "rgba(255, 255, 255, 0.08)" },
+  },
+  brandText: { [theme.breakpoints.down("sm")]: { display: "none" } },
+  search: {
+    width: "min(560px, 45vw)",
+    "& .MuiInputBase-root": { backgroundColor: theme.palette.background.paper },
   },
   layout: { flex: 1, display: "flex", minHeight: 0, position: "relative" },
   nav: {
@@ -116,8 +124,10 @@ const useStyles = makeStyles()((theme) => ({
       boxShadow: theme.shadows[8],
     },
   },
+  // Wide windows show the list unless hidden; narrow ones show it over the page when opened.
+  navHidden: { [theme.breakpoints.up("md")]: { display: "none" } },
   navOpen: { [theme.breakpoints.down("md")]: { display: "block" } },
-  main: { flex: 1, minWidth: 0, overflowY: "auto", padding: theme.spacing(3, 4, 8) },
+  main: { flex: 1, minWidth: 0, overflowY: "auto", padding: theme.spacing(2, 4, 8) },
   cards: {
     display: "grid",
     gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))",
@@ -134,20 +144,37 @@ const useStyles = makeStyles()((theme) => ({
   },
 }));
 
-function GuideSite(props: GuideSiteProps): React.JSX.Element {
-  const { entries } = props;
+function GuideSite(
+  props: GuideSiteProps & { scheme: ColorScheme; onScheme: (scheme: ColorScheme) => void },
+): React.JSX.Element {
+  const { entries, scheme, onScheme } = props;
   const { classes, cx } = useStyles();
   const { t } = useTranslation("panelToolbar");
   const [slug, setSlug] = useState(props.slug);
-  const [navOpen, setNavOpen] = useState(false);
+  const theme = useTheme();
+  const wideWindow = useMediaQuery(theme.breakpoints.up("md"));
+  const [listHidden, setListHidden] = useState(false);
+  const [listOpen, setListOpen] = useState(false);
+  const [focus, setFocus] = useState<RowRef>();
   const { query, setQuery, words, visible } = useGuideSearch(entries);
+  const hits = useMemo(() => searchHits(visible, words), [visible, words]);
   const selected = entries.find((entry) => panelSlug(entry.info.title) === slug);
   const href = (entry: LoadedDocs) => `./${panelSlug(entry.info.title)}`;
 
   // Every page is pre-rendered; switching panels in place just skips the reload.
+  const open = (entry: LoadedDocs, at: RowRef | undefined) => {
+    if (entry !== selected) {
+      window.history.pushState(undefined, "", href(entry));
+    }
+    setSlug(panelSlug(entry.info.title));
+    setFocus(at);
+    setQuery("");
+    setListOpen(false);
+  };
   useEffect(() => {
     const onPopState = () => {
       setSlug(slugFromPath(window.location.pathname));
+      setFocus(undefined);
     };
     window.addEventListener("popstate", onPopState);
     return () => {
@@ -158,43 +185,70 @@ function GuideSite(props: GuideSiteProps): React.JSX.Element {
     document.title = guidePageTitle(selected?.info.title);
   }, [selected]);
 
+  const schemeIndex = COLOR_SCHEMES.indexOf(scheme);
+  const SchemeIcon = { system: BrightnessAutoIcon, light: LightModeIcon, dark: DarkModeIcon }[
+    scheme
+  ];
+  const schemeName = {
+    system: t("colorSchemeSystem"),
+    light: t("colorSchemeLight"),
+    dark: t("colorSchemeDark"),
+  }[scheme];
+
   return (
     <div className={classes.page}>
       <AppBarContainer>
         <div className={classes.bar}>
-          <IconButton
-            className={classes.menu}
-            aria-label={t("panelGuide")}
-            aria-expanded={navOpen}
-            onClick={() => {
-              setNavOpen(!navOpen);
-            }}
-          >
-            <MenuIcon />
-          </IconButton>
-          <Link href="../" target="_self" underline="none" className={classes.brand}>
-            <LichtblickLogo fontSize="inherit" color="inherit" />
-            <Typography variant="subtitle1" component="span">
-              {t("panelGuide")}
-            </Typography>
-          </Link>
-          <GuideSearchField
-            className={classes.search}
-            query={query}
-            setQuery={(text) => {
-              setQuery(text);
-              // Narrow windows: show the matches
-              setNavOpen(true);
-            }}
-          />
-          <Link href="../" target="_self" className={classes.openApp} variant="body2">
-            {t("openApp")}
-          </Link>
+          <div className={classes.start}>
+            <AppBarIconButton
+              title={t("togglePanelList")}
+              aria-label={t("togglePanelList")}
+              onClick={() => {
+                if (wideWindow) {
+                  setListHidden(!listHidden);
+                } else {
+                  setListOpen(!listOpen);
+                }
+              }}
+            >
+              <MenuIcon />
+            </AppBarIconButton>
+            <Link href="./" target="_self" underline="none" className={classes.brand}>
+              <LichtblickLogo fontSize="inherit" color="inherit" />
+              <Typography variant="subtitle1" component="span" className={classes.brandText}>
+                {t("panelGuide")}
+              </Typography>
+            </Link>
+          </div>
+          <GuideSearchField className={classes.search} query={query} setQuery={setQuery} />
+          <div className={classes.end}>
+            <AppBarIconButton
+              title={t("colorScheme", { scheme: schemeName })}
+              aria-label={t("colorScheme", { scheme: schemeName })}
+              onClick={() => {
+                onScheme(COLOR_SCHEMES[(schemeIndex + 1) % COLOR_SCHEMES.length]!);
+              }}
+            >
+              <SchemeIcon />
+            </AppBarIconButton>
+            <AppBarIconButton
+              title={t("openApp")}
+              aria-label={t("openApp")}
+              onClick={() => {
+                window.location.assign("../");
+              }}
+            >
+              <OpenInBrowserIcon />
+            </AppBarIconButton>
+          </div>
         </div>
       </AppBarContainer>
       <div className={classes.layout}>
         <nav
-          className={cx(classes.nav, { [classes.navOpen]: navOpen })}
+          className={cx(classes.nav, {
+            [classes.navHidden]: listHidden,
+            [classes.navOpen]: listOpen,
+          })}
           aria-label={t("panelGuide")}
         >
           <GuideList
@@ -207,16 +261,21 @@ function GuideSite(props: GuideSiteProps): React.JSX.Element {
                 return;
               }
               event.preventDefault();
-              window.history.pushState(undefined, "", href(entry));
-              setSlug(panelSlug(entry.info.title));
-              setNavOpen(false);
+              open(entry, undefined);
             }}
           />
         </nav>
         {/* Keyed so switching panels starts at the top. */}
         <main key={slug} className={classes.main}>
-          {selected ? (
-            <PanelDocsView entry={selected} words={words} wide />
+          {words.length > 0 ? (
+            <GuideSearchResults
+              hits={hits}
+              onOpen={(hit) => {
+                open(hit.entry, hit.at);
+              }}
+            />
+          ) : selected ? (
+            <PanelDocsView entry={selected} words={words} focus={focus} wide />
           ) : (
             <>
               <Typography variant="h4" component="h1">
@@ -248,14 +307,19 @@ function GuideSite(props: GuideSiteProps): React.JSX.Element {
 
 /**
  * The panel guide as a page of its own (`/docs/<panel>`): pre-rendered in dark, then hydrated in
- * the system's color scheme.
+ * the chosen color scheme (the system's by default).
  */
 export function PanelGuideSite(props: GuideSiteProps): React.JSX.Element {
-  const [isDark, setDark] = useState(true);
+  const [scheme, setScheme] = useState<ColorScheme>("system");
+  const [systemDark, setSystemDark] = useState(true);
   useLayoutEffect(() => {
+    const stored = localStorage.getItem(COLOR_SCHEME_KEY);
+    if (stored === "light" || stored === "dark") {
+      setScheme(stored);
+    }
     const query = window.matchMedia("(prefers-color-scheme: dark)");
     const update = () => {
-      setDark(query.matches);
+      setSystemDark(query.matches);
     };
     update();
     // The page hid itself until it has the right scheme (see the docs page shell).
@@ -265,11 +329,23 @@ export function PanelGuideSite(props: GuideSiteProps): React.JSX.Element {
       query.removeEventListener("change", update);
     };
   }, []);
+  const isDark = scheme === "system" ? systemDark : scheme === "dark";
   return (
     <TssCacheProvider value={tssCache}>
       <ThemeProvider isDark={isDark}>
         <CssBaseline>
-          <GuideSite {...props} />
+          <GuideSite
+            {...props}
+            scheme={scheme}
+            onScheme={(next) => {
+              setScheme(next);
+              if (next === "system") {
+                localStorage.removeItem(COLOR_SCHEME_KEY);
+              } else {
+                localStorage.setItem(COLOR_SCHEME_KEY, next);
+              }
+            }}
+          />
         </CssBaseline>
       </ThemeProvider>
     </TssCacheProvider>

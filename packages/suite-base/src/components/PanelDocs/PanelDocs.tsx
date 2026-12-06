@@ -22,6 +22,7 @@ import { useAsync } from "@digitalis/hooks";
 import Log from "@digitalis/log";
 import type { Immutable, SettingsTreeNodes } from "@digitalis/suite";
 import { PanelButton, PanelButtonPreview } from "@digitalis/suite-base/components/PanelButton";
+import { useHighlightStyles } from "@digitalis/suite-base/components/SettingsTreeEditor/settingsHighlight";
 import { PanelInfo, usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import type { DocumentedNodes } from "@digitalis/suite-base/panels/shared/documentedSettings";
 import type { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
@@ -343,8 +344,16 @@ const useStyles = makeStyles()((theme) => ({
   groupTitle: { gridColumn: "2 / -1", marginTop: theme.spacing(1.5), fontWeight: 600 },
   fullRow: { gridColumn: "1 / -1" },
   // Stays visible while scrolling, so long pages (e.g. 3D settings) stay navigable.
+  rowAnchor: { scrollMarginTop: 64 },
+  hit: { display: "block", borderRadius: theme.shape.borderRadius },
+  mark: {
+    backgroundColor: "transparent",
+    color: theme.palette.primary.main,
+    fontWeight: 600,
+  },
   jump: {
     position: "sticky",
+    // Flush with the scroll container's top (its padding)
     top: theme.spacing(-2),
     zIndex: 1,
     display: "flex",
@@ -355,6 +364,8 @@ const useStyles = makeStyles()((theme) => ({
     backgroundImage: "inherit",
   },
 
+  // On the page (not the dialog's paper), match the page's background.
+  jumpPage: { backgroundColor: theme.palette.background.default, backgroundImage: "none" },
   chips: { display: "flex", flexWrap: "wrap", gap: theme.spacing(0.5) },
   chip: { fontFamily: customTypography.fontMonospace },
   term: { fontWeight: 600 },
@@ -402,6 +413,123 @@ const PanelDemoView = lazy(async () => await import("./PanelDemoView"));
 
 const sectionId = (index: number) => `panel-guide-section-${index}`;
 
+/** A row of a guide page: its section and its place in it. */
+export type RowRef = { section: number; row: number };
+const rowId = ({ section, row }: RowRef) => `panel-guide-row-${section}-${row}`;
+
+/** A page or row that matches the search, with the text around the first match. */
+export type SearchHit = {
+  entry: LoadedDocs;
+  /** The row; undefined for the page itself (its title or intro). */
+  at: RowRef | undefined;
+  /** Where the row is, e.g. `Settings › Legend › Position`; empty for the page. */
+  place: string;
+  before: string;
+  match: string;
+  after: string;
+};
+
+const SNIPPET_CHARS = 60;
+
+/** `text` around the first search word in it, or undefined unless `label` + `text` hold every word. */
+function snippet(
+  label: string,
+  markup: string,
+  words: readonly string[],
+): Pick<SearchHit, "before" | "match" | "after"> | undefined {
+  const text = markup.replace(/\*\*|`/g, "");
+  const lower = text.toLowerCase();
+  if (!words.every((word) => `${label}\n${lower}`.toLowerCase().includes(word))) {
+    return undefined;
+  }
+  const found = words.map((word) => lower.indexOf(word)).filter((index) => index >= 0);
+  // Matched only by the label: show the text's start
+  const start = found.length > 0 ? Math.min(...found) : 0;
+  const length = words.find((word) => lower.startsWith(word, start))?.length ?? 0;
+  // Cut at spaces, so the snippet starts and ends with whole words.
+  let from = Math.max(0, start - SNIPPET_CHARS);
+  if (from > 0) {
+    const space = text.indexOf(" ", from);
+    from = space >= 0 && space < start ? space + 1 : from;
+  }
+  let to = Math.min(text.length, start + length + SNIPPET_CHARS);
+  if (to < text.length) {
+    const space = text.lastIndexOf(" ", to);
+    to = space > start + length ? space : to;
+  }
+  return {
+    before: `${from > 0 ? "…" : ""}${text.slice(from, start)}`,
+    match: text.slice(start, start + length),
+    after: `${text.slice(start + length, to)}${to < text.length ? "…" : ""}`,
+  };
+}
+
+/** The pages and rows holding every search word, in page order. */
+export function searchHits(entries: readonly LoadedDocs[], words: readonly string[]): SearchHit[] {
+  if (words.length === 0) {
+    return [];
+  }
+  return entries.flatMap((entry) => {
+    const page = snippet(entry.info.title, entry.docs.intro, words);
+    const rows = entry.sections.flatMap((section, sectionIndex) =>
+      section.rows.flatMap((row, rowIndex): SearchHit[] => {
+        const found = snippet(row.term, row.text, words);
+        return found
+          ? [
+              {
+                entry,
+                at: { section: sectionIndex, row: rowIndex },
+                place: [section.title, row.group, row.term].filter(Boolean).join(" › "),
+                ...found,
+              },
+            ]
+          : [];
+      }),
+    );
+    return page ? [{ entry, at: undefined, place: "", ...page }, ...rows] : rows;
+  });
+}
+
+/** Search hits across every panel's page; picking one opens its panel at that row. */
+export function GuideSearchResults(props: {
+  hits: readonly SearchHit[];
+  onOpen: (hit: SearchHit) => void;
+}): React.JSX.Element {
+  const { classes } = useStyles();
+  const { t } = useTranslation("panelToolbar");
+  const { hits, onOpen } = props;
+  return (
+    <>
+      <Typography variant="overline" color="text.secondary" component="h2">
+        {t("searchResults", { count: hits.length })}
+      </Typography>
+      <List dense disablePadding>
+        {hits.map((hit) => (
+          <ListItemButton
+            key={`${hit.entry.info.type}:${hit.at?.section}:${hit.at?.row}`}
+            className={classes.hit}
+            onClick={() => {
+              onOpen(hit);
+            }}
+          >
+            <Typography variant="body2" className={classes.term}>
+              {hit.entry.info.title}
+              <Typography component="span" variant="body2" color="text.secondary">
+                {hit.place && ` · ${hit.place}`}
+              </Typography>
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              {hit.before}
+              <mark className={classes.mark}>{hit.match}</mark>
+              {hit.after}
+            </Typography>
+          </ListItemButton>
+        ))}
+      </List>
+    </>
+  );
+}
+
 /** Draws `**label**` bold and `` `path` `` as code; everything else as plain text. */
 function InlineMarkup(props: { text: string }): React.JSX.Element {
   const { classes } = useStyles();
@@ -444,9 +572,19 @@ export function PanelDocsView(props: {
   words: string[];
   /** Wide pages put the demo in a sticky column beside the text. */
   wide?: boolean;
+  /** A row to scroll to and mark, e.g. a search hit. */
+  focus?: RowRef;
 }): React.JSX.Element {
-  const { entry, words, wide = false } = props;
-  const { classes } = useStyles();
+  const { entry, words, wide = false, focus } = props;
+  const { classes, cx } = useStyles();
+  const { classes: highlight } = useHighlightStyles();
+  useEffect(() => {
+    if (focus) {
+      document
+        .getElementById(rowId(focus))
+        ?.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+  }, [focus]);
   const { t } = useTranslation("panelToolbar");
   const { info, schemas, sections } = entry;
   const demoRef = useRef<HTMLDivElement>(null);
@@ -498,7 +636,10 @@ export function PanelDocsView(props: {
   const body = (
     <div className={classes.body}>
       {titles.length > 2 && (
-        <nav className={classes.jump} aria-label={t("panelGuideSections")}>
+        <nav
+          className={cx(classes.jump, wide && classes.jumpPage)}
+          aria-label={t("panelGuideSections")}
+        >
           {titles.map((title, index) => (
             <Chip
               key={title}
@@ -516,78 +657,92 @@ export function PanelDocsView(props: {
         {sections.map((section, sectionIndex) => (
           <Fragment key={section.title}>
             <SectionTitle title={section.title} id={sectionId(sectionIndex)} />
-            {section.rows.map(({ term, text, button, keys, group, steps, demo, intro }, index) => (
-              // Merged settings nodes can repeat a label (e.g. two "Scale" fields).
-              <Fragment key={`${index}:${term}`}>
-                {group != undefined && group !== section.rows[index - 1]?.group && (
-                  <Typography
-                    variant="body2"
-                    color="primary"
-                    component="h4"
-                    className={classes.groupTitle}
-                  >
-                    {group}
-                  </Typography>
-                )}
-                <span>{button && <PanelButtonPreview button={button} />}</span>
-                {keys != undefined ? (
-                  <span>
-                    {keys.map((key) => (
-                      <kbd key={key} className={classes.kbd}>
-                        {key}
-                      </kbd>
-                    ))}
-                  </span>
-                ) : (
-                  <span className={steps != undefined ? classes.taskTitle : undefined}>
-                    <Typography variant="body2" className={classes.term}>
-                      {term}
+            {section.rows.map(({ term, text, button, keys, group, steps, demo, intro }, index) => {
+              const hit =
+                focus?.section === sectionIndex && focus.row === index
+                  ? highlight.highlighted
+                  : undefined;
+              return (
+                // Merged settings nodes can repeat a label (e.g. two "Scale" fields).
+                <Fragment key={`${index}:${term}`}>
+                  {group != undefined && group !== section.rows[index - 1]?.group && (
+                    <Typography
+                      variant="body2"
+                      color="primary"
+                      component="h4"
+                      className={classes.groupTitle}
+                    >
+                      {group}
                     </Typography>
-                    {demo != undefined && entry.docs.demo != undefined && (
-                      <Button
-                        size="small"
-                        className={classes.showMe}
-                        onClick={() => {
-                          setShown({ title: term, config: demo, steps: steps ?? [], step: 0 });
-                          demoRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-                        }}
-                      >
-                        {t("showMe")}
-                      </Button>
-                    )}
+                  )}
+                  <span
+                    id={rowId({ section: sectionIndex, row: index })}
+                    className={classes.rowAnchor}
+                  >
+                    {button && <PanelButtonPreview button={button} />}
                   </span>
-                )}
-                {steps != undefined ? (
-                  <div className={classes.task}>
-                    {intro != undefined && (
-                      <Typography variant="body2" color="text.secondary">
-                        <InlineMarkup text={intro} />
-                      </Typography>
-                    )}
-                    <ol className={classes.steps}>
-                      {steps.map((step, stepIndex) => (
-                        <Typography
-                          key={stepIndex}
-                          component="li"
-                          variant="body2"
-                          className={
-                            shown?.title === term && shown.step === stepIndex
-                              ? classes.activeStep
-                              : undefined
-                          }
-                        >
-                          <InlineMarkup text={step} />
-                        </Typography>
+                  {keys != undefined ? (
+                    <span className={hit}>
+                      {keys.map((key) => (
+                        <kbd key={key} className={classes.kbd}>
+                          {key}
+                        </kbd>
                       ))}
-                    </ol>
-                  </div>
-                ) : (
-                  <Typography variant="body2" color="text.secondary">
-                    <InlineMarkup text={text} />
-                  </Typography>
-                )}
-              </Fragment>
-            ))}
+                    </span>
+                  ) : (
+                    <span className={cx(steps != undefined && classes.taskTitle, hit)}>
+                      <Typography variant="body2" className={classes.term}>
+                        {term}
+                      </Typography>
+                      {demo != undefined && entry.docs.demo != undefined && (
+                        <Button
+                          size="small"
+                          className={classes.showMe}
+                          onClick={() => {
+                            setShown({ title: term, config: demo, steps: steps ?? [], step: 0 });
+                            demoRef.current?.scrollIntoView({
+                              behavior: "smooth",
+                              block: "nearest",
+                            });
+                          }}
+                        >
+                          {t("showMe")}
+                        </Button>
+                      )}
+                    </span>
+                  )}
+                  {steps != undefined ? (
+                    <div className={cx(classes.task, hit)}>
+                      {intro != undefined && (
+                        <Typography variant="body2" color="text.secondary">
+                          <InlineMarkup text={intro} />
+                        </Typography>
+                      )}
+                      <ol className={classes.steps}>
+                        {steps.map((step, stepIndex) => (
+                          <Typography
+                            key={stepIndex}
+                            component="li"
+                            variant="body2"
+                            className={
+                              shown?.title === term && shown.step === stepIndex
+                                ? classes.activeStep
+                                : undefined
+                            }
+                          >
+                            <InlineMarkup text={step} />
+                          </Typography>
+                        ))}
+                      </ol>
+                    </div>
+                  ) : (
+                    <Typography variant="body2" color="text.secondary" className={hit}>
+                      <InlineMarkup text={text} />
+                    </Typography>
+                  )}
+                </Fragment>
+              );
+            })}
           </Fragment>
         ))}
         {schemas.length > 0 && (
@@ -747,6 +902,8 @@ export function PanelGuideDialog(): React.JSX.Element {
   );
   const entries = useMemo(() => loaded.value ?? [], [loaded.value]);
   const { query, setQuery, words, visible } = useGuideSearch(entries);
+  const hits = useMemo(() => searchHits(visible, words), [visible, words]);
+  const [focus, setFocus] = useState<RowRef>();
 
   // A hidden alias (e.g. a legacy panel type) is selectable but not listed.
   const selected =
@@ -770,6 +927,8 @@ export function PanelGuideDialog(): React.JSX.Element {
           showEmpty={loaded.value != undefined}
           onSelect={(entry) => {
             show(entry.info.type);
+            setFocus(undefined);
+            setQuery("");
           }}
         />
       </nav>
@@ -780,7 +939,20 @@ export function PanelGuideDialog(): React.JSX.Element {
         </IconButton>
         {loaded.loading && <LinearProgress />}
         {loaded.error && <Typography color="error">{loaded.error.message}</Typography>}
-        {selected && <PanelDocsView key={selected.info.type} entry={selected} words={words} />}
+        {words.length > 0 ? (
+          <GuideSearchResults
+            hits={hits}
+            onOpen={(hit) => {
+              show(hit.entry.info.type);
+              setFocus(hit.at);
+              setQuery("");
+            }}
+          />
+        ) : (
+          selected && (
+            <PanelDocsView key={selected.info.type} entry={selected} words={words} focus={focus} />
+          )
+        )}
       </main>
     </Dialog>
   );
