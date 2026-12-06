@@ -6,15 +6,24 @@ import { buildSettingsTree, defaultConfig } from "./settings";
 
 const docs: PanelDocs = {
   intro: "Set a numeric layout variable with a slider.",
-  settings: () => buildSettingsTree(defaultConfig),
-  sections: [
+  settings: (config) => buildSettingsTree({ ...defaultConfig, ...config }),
+  tasks: [
     {
-      title: "Tips",
-      items: [
-        [
-          "Using it",
-          "Reference the variable in message paths, e.g. /topic.items[$globalVariable].",
-        ],
+      title: "Step through an array with a slider",
+      intro: "Pick which element other panels show.",
+      steps: [
+        "Set **Variable name**, e.g. `index`.",
+        "Set **Min**, **Max** and **Step** to the index range.",
+        "Use `$index` in another panel's path, e.g. `/scan.ranges[$index]`.",
+      ],
+    },
+    {
+      title: "Switch a filter live",
+      intro: "Pick which array items match without editing paths.",
+      steps: [
+        "Set **Variable name**, e.g. `level`.",
+        "Use it in a filter, e.g. `/diagnostics.status[:]{level==$level}`.",
+        "Move the slider to change which items match.",
       ],
     },
   ],

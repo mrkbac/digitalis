@@ -5,20 +5,70 @@ import type { PanelDocs } from "@digitalis/suite-base/components/PanelDocs/Panel
 import { INDICATOR_BUTTONS } from "./buttons";
 import { DEFAULT_CONFIG } from "./constants";
 import { buildSettingsTree } from "./settings";
+import type { IndicatorConfig, IndicatorRule } from "./types";
+
+// Path into the demo data (demo.ts), kept here so the docs chunk doesn't pull in the demo.
+export const DEMO_PATH = "/battery.percentage";
+
+/** Low charge first: the first matching rule wins. */
+export const DEMO_RULES: IndicatorRule[] = [
+  { operator: "<", rawValue: "0.2", color: "#eb5757", label: "Low" },
+  { operator: "<", rawValue: "0.5", color: "#f2c94c", label: "Half" },
+];
 
 const docs: PanelDocs = {
   intro: "Shows a colored light and label chosen by rules on one value, with optional alerts.",
   buttons: Object.values(INDICATOR_BUTTONS),
-  // The example rule has an alert, so its alert fields and test action are listed too.
-  settings: () =>
+  // Without a config, the example rule gets an alert, so its alert fields are listed too.
+  settings: (config) =>
     buildSettingsTree(
-      {
-        ...DEFAULT_CONFIG,
-        rules: DEFAULT_CONFIG.rules.map((rule) => ({ ...rule, alertSound: "beep" as const })),
-      },
+      config
+        ? { ...DEFAULT_CONFIG, ...config }
+        : {
+            ...DEFAULT_CONFIG,
+            rules: DEFAULT_CONFIG.rules.map((rule) => ({ ...rule, alertSound: "beep" as const })),
+          },
       undefined,
       "default",
     ),
+  demo: async () => await import("./demo"),
+  tasks: [
+    {
+      title: "Show a status as a colored light",
+      intro: "Turn a value into a light that reads at a glance.",
+      steps: [
+        "Set **Message path** to the value, e.g. `/battery.percentage`.",
+        "In the first rule, set **Comparison** and **Compare with**, e.g. less than `0.2`.",
+        "Set **Color** and **Label** for when it matches.",
+        "Under **Otherwise**, set the color and label for all other values.",
+      ],
+    },
+    {
+      title: "Show several levels",
+      intro: "Rules are checked top to bottom; the first match wins.",
+      steps: [
+        "Open **Settings › Rules (first matching rule wins)**.",
+        "Click **Add rule** for each level.",
+        "Put the strictest rule first, e.g. `< 0.2` above `< 0.5`.",
+      ],
+      demo: { rules: DEMO_RULES } satisfies Partial<IndicatorConfig>,
+    },
+    {
+      title: "Color the whole panel",
+      intro: "Make a status visible from across the room.",
+      steps: ["Set **Style** to **Background**."],
+      demo: { style: "background" } satisfies Partial<IndicatorConfig>,
+    },
+    {
+      title: "Get an alert when a rule matches",
+      intro: "Hear or see a change without watching the panel.",
+      steps: [
+        "Set **Alert sound** on the rule.",
+        "Turn on **Notify** for a browser notification.",
+        "Click **Send test alert** to try it.",
+      ],
+    },
+  ],
   sections: [
     {
       title: "Alerts",

@@ -3,18 +3,62 @@
 import type { PanelDocs } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
 import { RAW_MESSAGES_BUTTONS } from "@digitalis/suite-base/panels/RawMessagesCommon/buttons";
 import { buildSettingsTree } from "@digitalis/suite-base/panels/RawMessagesCommon/settings";
+import type { RawMessagesVirtualPanelConfig } from "@digitalis/suite-base/panels/RawMessagesCommon/types";
 import { RAW_MESSAGES_VIRTUAL_DEFAULT_CONFIG } from "@digitalis/suite-base/panels/RawMessagesVirtual/constants";
+
+// Topics of the demo data (demo.ts), kept here so the docs chunk doesn't pull in the demo.
+export const DEMO_ODOM = "/odom";
+export const DEMO_DIAGNOSTICS = "/diagnostics";
 
 const docs: PanelDocs = {
   intro: "Inspects the latest message on a topic or message path as an expandable tree.",
   buttons: Object.values(RAW_MESSAGES_BUTTONS),
-  settings: () => buildSettingsTree(RAW_MESSAGES_VIRTUAL_DEFAULT_CONFIG.fontSize),
-  sections: [
+  settings: (config) =>
+    buildSettingsTree({ ...RAW_MESSAGES_VIRTUAL_DEFAULT_CONFIG, ...config }.fontSize),
+  demo: async () => await import("./demo"),
+  tasks: [
     {
-      title: "Data",
-      items: [
-        ["Message path", "Any topic or path, e.g. /odom.pose.pose or /points.fields[0]."],
-        ["Filters", "Narrow arrays with filters such as /diagnostics.status[:]{level==2}."],
+      title: "Inspect a message",
+      intro: "See every field of the latest message.",
+      steps: [
+        "Type a topic or path in the panel toolbar, e.g. `/odom.pose.pose`.",
+        "Click **Expand all** to open every field.",
+        "Click **Search fields and values** to find a field by name or value.",
+      ],
+      demo: { expansion: "all" } satisfies Partial<RawMessagesVirtualPanelConfig>,
+    },
+    {
+      title: "Show only matching array items",
+      intro: "Narrow a long array to the items you care about.",
+      steps: [
+        "Add a filter to the path, e.g. `/diagnostics.status[:]{level==2}`.",
+        "Or click **Filter on this value** next to a value.",
+      ],
+      demo: {
+        topicPath: `${DEMO_DIAGNOSTICS}.status[:]{level==2}`,
+        expansion: "all",
+      } satisfies Partial<RawMessagesVirtualPanelConfig>,
+    },
+    {
+      title: "See what changed",
+      intro: "Compare with the previous message, or with another path.",
+      steps: [
+        "Click **Toggle diff**.",
+        "Pick `previous message`, or `custom` and a second path.",
+        "Turn on `Show full message` to see unchanged fields too.",
+      ],
+      demo: {
+        diffEnabled: true,
+        diffMethod: "previous message",
+        expansion: "all",
+      } satisfies Partial<RawMessagesVirtualPanelConfig>,
+    },
+    {
+      title: "Chart a value",
+      intro: "Open a field in a chart next to this panel.",
+      steps: [
+        "Click **Plot this value on a line chart** next to a number.",
+        "Or click **View state transitions for this value** for a state field.",
       ],
     },
   ],

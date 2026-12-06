@@ -28,7 +28,7 @@ const docs: PanelDocs = {
   buttons: [...Object.values(PLOT_BUTTONS), ...Object.values(DELTA_OVERLAY_BUTTONS)],
   settings: (config) =>
     buildSettingsTree(
-      { ...DEFAULT_PLOT_CONFIG, ...config } as PlotConfig,
+      { ...DEFAULT_PLOT_CONFIG, ...config },
       sharedI18nObject.getFixedT(null, "plot"),
     ),
   demo: async () => await import("./demo"),

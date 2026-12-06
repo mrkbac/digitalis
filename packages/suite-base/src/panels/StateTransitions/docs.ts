@@ -6,25 +6,70 @@ import { DELTA_OVERLAY_BUTTONS } from "@digitalis/suite-base/panels/shared/delta
 
 import { STATE_TRANSITIONS_BUTTONS } from "./buttons";
 import { buildSettingsTree, defaultConfig } from "./settings";
+import type { StateTransitionConfig, StateTransitionPath } from "./types";
+
+// Paths into the demo data (demo.ts), kept here so the docs chunk doesn't pull in the demo.
+export const DEMO_TOPIC = "/robot/state";
+export const DEMO_MODE = `${DEMO_TOPIC}.mode`;
+const DEMO_BATTERY = `${DEMO_TOPIC}.battery`;
+
+const series = (value: string, extra: Partial<StateTransitionPath> = {}): StateTransitionPath => ({
+  value,
+  timestampMethod: "receiveTime",
+  ...extra,
+});
 
 const docs: PanelDocs = {
-  intro:
-    "Shows how discrete values, like states or modes, change over time, as colored bars or as a step line with one lane per state.",
+  intro: "Shows how states or modes change over time, as colored bars or one lane per state.",
   buttons: [...Object.values(STATE_TRANSITIONS_BUTTONS), ...Object.values(DELTA_OVERLAY_BUTTONS)],
-  settings: () =>
-    buildSettingsTree(defaultConfig, [], sharedI18nObject.getFixedT(null, "stateTransitions")),
-  sections: [
+  settings: (config) => {
+    const merged = { ...defaultConfig, ...config };
+    return buildSettingsTree(
+      merged,
+      merged.paths.map((path) => ({ path, isArray: false })),
+      sharedI18nObject.getFixedT(null, "stateTransitions"),
+    );
+  },
+  demo: async () => await import("./demo"),
+  tasks: [
     {
-      title: "Data",
-      items: [
-        [
-          "Message path",
-          "One value per message, e.g. /robot_state.mode; each distinct value gets a color.",
+      title: "Show how a state changes",
+      intro: "Each distinct value gets its own color.",
+      steps: [
+        "Open **Settings › Series**.",
+        "Set **Message path** to a state field, e.g. `/robot/state.mode`.",
+        "Click **Add series** to show more states below it.",
+      ],
+    },
+    {
+      title: "Give each state its own lane",
+      intro: "A step line shows the order of states and how long each lasted.",
+      steps: ["Set **Display** to **Step**."],
+      demo: {
+        paths: [series(DEMO_MODE, { display: "step" })],
+      } satisfies Partial<StateTransitionConfig>,
+    },
+    {
+      title: "Find when a condition holds",
+      intro: "The series shows when the condition is true, and the toolbar counts matches.",
+      steps: [
+        "Set **Message path** to a value, e.g. `/robot/state.battery`.",
+        'Set **Condition**, e.g. `< 0.3` or `== "ERROR"`.',
+        "Click **Next match** to jump to each time it became true.",
+      ],
+      demo: {
+        paths: [
+          series(DEMO_BATTERY, { condition: "< 0.3", label: "Battery low" }),
+          series(DEMO_MODE),
         ],
-        [
-          "Match count",
-          "With a condition set, the toolbar shows how many matches the playhead has passed, out of all matches.",
-        ],
+      } satisfies Partial<StateTransitionConfig>,
+    },
+    {
+      title: "Measure how long a state lasted",
+      intro: "See the time between two changes.",
+      steps: [
+        "Click **Measure delta** in the toolbar.",
+        "Place the **P1** and **P2** markers at two changes on the chart.",
       ],
     },
   ],

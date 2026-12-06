@@ -32,8 +32,8 @@ import { customTypography } from "@digitalis/theme";
 
 import Table from "./Table";
 
-type Config = { topicPath: string };
-type Props = { config: Config; saveConfig: SaveConfig<Config> };
+export type TableConfig = { topicPath: string };
+type Props = { config: TableConfig; saveConfig: SaveConfig<TableConfig> };
 
 const identity = (message: MessageEvent) => message;
 
