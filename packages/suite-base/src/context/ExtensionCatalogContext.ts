@@ -5,7 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { createContext } from "react";
+import { Context, createContext } from "react";
 import { StoreApi } from "zustand";
 import { useStoreWithEqualityFn } from "zustand/traditional";
 
@@ -92,9 +92,9 @@ export type ContributionPoints = {
   dataLoaders: InstalledDataLoader[];
 };
 
-export const ExtensionCatalogContext = createContext<undefined | StoreApi<ExtensionCatalog>>(
-  undefined,
-);
+// Annotated: TS 7.1 refuses to infer a declaration type for this self-referential store type (TS5088).
+export const ExtensionCatalogContext: Context<undefined | StoreApi<ExtensionCatalog>> =
+  createContext<undefined | StoreApi<ExtensionCatalog>>(undefined);
 
 export function useExtensionCatalog<T>(selector: (registry: ExtensionCatalog) => T): T {
   const context = useGuaranteedContext(ExtensionCatalogContext);
