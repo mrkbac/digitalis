@@ -5,7 +5,6 @@ import { makeStyles } from "tss-react/mui";
 
 export const useStyles = makeStyles()((theme) => ({
   root: {
-    boxSizing: "content-box",
     backgroundColor: theme.palette.background.paper,
   },
   badgeRoot: {
