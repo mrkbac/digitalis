@@ -78,7 +78,7 @@ jobs:
           ${{ matrix.config.command }}
           exit $failed
 
-  # Compares speed, memory, bytes read and startup bundle size with the PR's merge base
+  # Compares speed, memory, bytes read and startup bundle size with the licht tip the PR merges into
   # (ci/perf-budget.ts). Required on licht, so the job id stays `perf-budget`. It waits for the
   # cheap checks so a broken push doesn't hold a runner, and doesn't run on licht pushes (they
   # could only report). Its table is in the job summary.
@@ -99,9 +99,10 @@ jobs:
 
       - uses: ./.github/actions/setup
 
+      # The checkout is GitHub's test merge of the PR into licht, so its first parent is the licht
+      # tip it was built on. The event's base.sha goes stale while licht moves.
       - name: Run perf budget
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
         # Exit code 3 means over budget (and nothing worse), which a deliberate trade-off may accept
@@ -110,7 +111,7 @@ jobs:
         # re-running the job after changing the label applies it. The annotations say which way it went.
         run: |
           set +e
-          node --expose-gc ci/perf-budget.ts --base "$(git merge-base HEAD "$BASE")"
+          node --expose-gc ci/perf-budget.ts --base "$(git rev-parse HEAD^1)"
           code=$?
           if [ "$code" -eq 3 ]; then
             if ! labels=$(gh pr view "$PR" -R "$GITHUB_REPOSITORY" --json labels --jq '.labels[].name'); then
