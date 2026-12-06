@@ -14,7 +14,6 @@ import type {
   DocumentedNode,
 } from "@digitalis/suite-base/panels/shared/documentedSettings";
 
-import { colorModeSettingsFields, type ColorModeSettings } from "./colorMode";
 import { POINTCLOUD_DATATYPES as LICHTBLICK_POINTCLOUD_DATATYPES } from "../foxglove";
 import type { LayerSettingsCameraInfo } from "../renderables/Cameras";
 import type { LayerSettingsFoxgloveGrid } from "../renderables/FoxgloveGrid";
@@ -45,6 +44,7 @@ import {
   SELECTED_ID_VARIABLE,
 } from "../settings";
 import { topicIsConvertibleToSchema } from "../topicIsConvertibleToSchema";
+import { colorModeSettingsFields, type ColorModeSettings } from "./colorMode";
 
 const PRIMARY = { r: 124 / 255, g: 107 / 255, b: 1, a: 1 };
 

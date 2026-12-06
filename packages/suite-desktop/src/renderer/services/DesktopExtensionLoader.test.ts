@@ -6,8 +6,8 @@ import type { Mocked } from "vitest";
 
 import { ExtensionInfo } from "@digitalis/suite-base";
 
-import { DesktopExtensionLoader } from "./DesktopExtensionLoader";
 import { Desktop, DesktopExtension, LoadedExtension } from "../../common/types";
+import { DesktopExtensionLoader } from "./DesktopExtensionLoader";
 
 vi.mock("@digitalis/log", () => ({
   default: {

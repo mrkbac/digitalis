@@ -7,12 +7,12 @@
 
 import { RosNode } from "@foxglove/ros1";
 
-import OsContextSingleton from "@digitalis/suite-base/OsContextSingleton";
 import {
   IDataSourceFactory,
   DataSourceFactoryInitializeArgs,
 } from "@digitalis/suite-base/context/PlayerSelectionContext";
 import { loadRos1Player } from "@digitalis/suite-base/dataSources/playerModules";
+import OsContextSingleton from "@digitalis/suite-base/OsContextSingleton";
 import { Player } from "@digitalis/suite-base/players/types";
 
 class Ros1SocketDataSourceFactory implements IDataSourceFactory {

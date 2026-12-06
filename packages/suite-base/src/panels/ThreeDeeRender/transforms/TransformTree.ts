@@ -12,9 +12,9 @@ import {
   MAX_DURATION,
   TransformVisibility,
 } from "./CoordinateFrame";
-import { Transform } from "./Transform";
 import { Pose } from "./geometry";
 import { Duration, Time } from "./time";
+import { Transform } from "./Transform";
 
 /**
  * How far back each frame of a live (not complete) tree keeps transforms, relative to its newest

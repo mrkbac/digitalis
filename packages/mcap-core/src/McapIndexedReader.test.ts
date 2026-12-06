@@ -5,11 +5,11 @@ import { crc32 } from "@foxglove/crc";
 
 import { ChunkBuilder } from "./ChunkBuilder.ts";
 import type { ChunkMessageIndex } from "./ChunkCursor.ts";
+import { MCAP_MAGIC, Opcode } from "./constants.ts";
 import { McapIndexedReader, type ChunkDataCache } from "./McapIndexedReader.ts";
 import { McapRecordBuilder } from "./McapRecordBuilder.ts";
 import { McapWriter } from "./McapWriter.ts";
 import { TempBuffer } from "./TempBuffer.ts";
-import { MCAP_MAGIC, Opcode } from "./constants.ts";
 import {
   record,
   uint64LE,

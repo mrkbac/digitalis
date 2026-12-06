@@ -35,9 +35,9 @@ import {
 import clipboard from "@digitalis/suite-base/util/clipboard";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 
-import { useStyles } from "./TransformTree.style";
 import { TRANSFORM_TREE_BUTTONS } from "./buttons";
 import { TRANSFORM_TREE_SHORTCUTS } from "./shortcuts";
+import { useStyles } from "./TransformTree.style";
 
 const PRECISION_METERS = 3;
 const PRECISION_DEGREES = 3;

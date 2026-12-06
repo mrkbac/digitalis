@@ -5,8 +5,8 @@ import { compare, subtract, Time, toSec } from "@foxglove/rostime";
 
 import { isVideoKeyframe } from "@digitalis/den/video";
 import { Immutable, MessageEvent } from "@digitalis/suite";
-import type { PartialMessage } from "@digitalis/suite-base/panels/ThreeDeeRender/SceneExtension";
 import { normalizeCompressedVideo } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/imageNormalizers";
+import type { PartialMessage } from "@digitalis/suite-base/panels/ThreeDeeRender/SceneExtension";
 import { BlockCache } from "@digitalis/suite-base/players/types";
 
 import * as foxglove from "../../panels/ThreeDeeRender/foxglove";

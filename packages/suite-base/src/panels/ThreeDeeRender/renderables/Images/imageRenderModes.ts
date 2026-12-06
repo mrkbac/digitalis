@@ -8,9 +8,9 @@ import type { RawImage } from "@foxglove/schemas";
 
 import type { ICameraModel } from "@digitalis/suite";
 
-import { DepthColorSettings, MIN_PROJECTION_DISTANCE } from "./imageRenderModeSettings";
 import type { Image as RosImage } from "../../ros";
 import { getColorConverter } from "../colorMode";
+import { DepthColorSettings, MIN_PROJECTION_DISTANCE } from "./imageRenderModeSettings";
 
 /**
  * Without a max projection distance, rays flatter than this angle to the plane stop where a ray at

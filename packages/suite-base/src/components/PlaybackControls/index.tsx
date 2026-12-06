@@ -35,23 +35,23 @@ import {
   useTrimStore,
 } from "@digitalis/suite-base/components/ExportRecordingDialog/trimStore";
 import HoverableIconButton from "@digitalis/suite-base/components/HoverableIconButton";
-import KeyListener from "@digitalis/suite-base/components/KeyListener";
 import { PLAYBACK_SHORTCUTS } from "@digitalis/suite-base/components/KeyboardShortcuts/appShortcuts";
+import KeyListener from "@digitalis/suite-base/components/KeyListener";
 import {
   MessagePipelineContext,
   useMessagePipeline,
 } from "@digitalis/suite-base/components/MessagePipeline";
 import { selectPlayerPresence } from "@digitalis/suite-base/components/MessagePipeline/selectors";
-import SyncInstanceToggle from "@digitalis/suite-base/components/PlaybackControls/SwitchSyncInstances/SyncInstanceToggle";
 import { useStyles } from "@digitalis/suite-base/components/PlaybackControls/index.style";
+import SyncInstanceToggle from "@digitalis/suite-base/components/PlaybackControls/SwitchSyncInstances/SyncInstanceToggle";
 import { useDirectionalSeek } from "@digitalis/suite-base/components/PlaybackControls/useDirectionalSeek";
 import PlaybackSpeedControls from "@digitalis/suite-base/components/PlaybackSpeedControls";
 import Stack from "@digitalis/suite-base/components/Stack";
+import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import {
   WorkspaceContextStore,
   useWorkspaceStore,
 } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
-import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import { Player, PlayerPresence } from "@digitalis/suite-base/players/types";
 import BroadcastManager from "@digitalis/suite-base/util/broadcast/BroadcastManager";
@@ -61,8 +61,8 @@ import { DataSourceInfoButton } from "./DataSourceInfoButton";
 import { LiveHistoryControls } from "./LiveHistoryControls";
 import PlaybackTimeDisplay from "./PlaybackTimeDisplay";
 import { RepeatAdapter } from "./RepeatAdapter";
-import { ScrubPreviewMenu } from "./ScrubPreviewMenu";
 import Scrubber from "./Scrubber";
+import { ScrubPreviewMenu } from "./ScrubPreviewMenu";
 import { TrimBar, useTrimKeyHandlers } from "./TrimRange";
 
 // Only loads when an export is started: the export code stays out of the startup bundle

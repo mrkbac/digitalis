@@ -17,10 +17,10 @@ import {
 } from "@digitalis/suite-base/types/Messages";
 import { mightActuallyBePartial } from "@digitalis/suite-base/util/mightActuallyBePartial";
 
-import type { Annotation, PathKey, PointsAnnotation } from "./types";
 import { IMAGE_ANNOTATIONS_DATATYPES } from "../../../foxglove";
 import { normalizeTime } from "../../../normalizeMessages";
 import { IMAGE_MARKER_ARRAY_DATATYPES, IMAGE_MARKER_DATATYPES } from "../../../ros";
+import type { Annotation, PathKey, PointsAnnotation } from "./types";
 
 /** For backwards compatibility with previously published type definitions, older studio versions, and webviz */
 const LEGACY_ANNOTATION_SCHEMAS = new Set([

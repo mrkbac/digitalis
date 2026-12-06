@@ -3,8 +3,8 @@
 
 import SampleBoreasDataSourceFactory from "@digitalis/suite-base/dataSources/SampleBoreasDataSourceFactory";
 import { IterablePlayer } from "@digitalis/suite-base/players/IterablePlayer";
-import { WorkerSerializedIterableSource } from "@digitalis/suite-base/players/IterablePlayer/WorkerIterableSource";
 import { expandVideoSeekBackfill } from "@digitalis/suite-base/players/IterablePlayer/videoSeekBackfill";
+import { WorkerSerializedIterableSource } from "@digitalis/suite-base/players/IterablePlayer/WorkerIterableSource";
 
 vi.mock("@digitalis/suite-base/players/IterablePlayer", () => ({
   IterablePlayer: vi.fn(),

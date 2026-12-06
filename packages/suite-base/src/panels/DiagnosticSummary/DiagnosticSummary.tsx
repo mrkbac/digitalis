@@ -25,18 +25,18 @@ import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { DiagnosticInfo } from "@digitalis/suite-base/panels/DiagnosticStatus/types";
-import DiagnosticNodeRow from "@digitalis/suite-base/panels/DiagnosticSummary/DiagnosticNodeRow";
-import { useStyles } from "@digitalis/suite-base/panels/DiagnosticSummary/DiagnosticSummary.style";
 import {
   KNOWN_LEVELS,
   LEVEL_NAMES,
   MESSAGE_COLORS,
 } from "@digitalis/suite-base/panels/DiagnosticSummary/constants";
-import { getConfiguredTopics } from "@digitalis/suite-base/panels/DiagnosticSummary/hooks/useDiagnosticTopics";
+import DiagnosticNodeRow from "@digitalis/suite-base/panels/DiagnosticSummary/DiagnosticNodeRow";
+import { useStyles } from "@digitalis/suite-base/panels/DiagnosticSummary/DiagnosticSummary.style";
 import {
   useDiagnosticsPanelData,
   useDiagnosticsPanelSettings,
 } from "@digitalis/suite-base/panels/DiagnosticSummary/hooks/useDiagnosticsPanelData";
+import { getConfiguredTopics } from "@digitalis/suite-base/panels/DiagnosticSummary/hooks/useDiagnosticTopics";
 import { DiagnosticSummaryProps } from "@digitalis/suite-base/panels/DiagnosticSummary/types";
 import toggle from "@digitalis/suite-base/util/toggle";
 

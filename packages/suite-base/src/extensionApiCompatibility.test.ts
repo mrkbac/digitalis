@@ -6,11 +6,12 @@
 // API, so extensions built for either app keep working. To follow a new release, bump the
 // `@lichtblick/suite-upstream` / `@foxglove/extension` devDependencies and fix what this reports.
 
-import type * as Foxglove from "@foxglove/extension";
-import type * as Lichtblick from "@lichtblick/suite-upstream";
 import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
+
+import type * as Foxglove from "@foxglove/extension";
+import type * as Lichtblick from "@lichtblick/suite-upstream";
 import { expectTypeOf } from "vitest";
 
 import type { PanelExtensionContext, RenderState } from "@digitalis/suite";

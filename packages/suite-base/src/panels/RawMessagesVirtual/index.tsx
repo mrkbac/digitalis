@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import Panel from "@digitalis/suite-base/components/Panel";
-import RawMessagesVirtual from "@digitalis/suite-base/panels/RawMessagesVirtual/RawMessagesVirtual";
 import { RAW_MESSAGES_VIRTUAL_DEFAULT_CONFIG } from "@digitalis/suite-base/panels/RawMessagesVirtual/constants";
+import RawMessagesVirtual from "@digitalis/suite-base/panels/RawMessagesVirtual/RawMessagesVirtual";
 
 export default Panel(
   Object.assign(RawMessagesVirtual, {

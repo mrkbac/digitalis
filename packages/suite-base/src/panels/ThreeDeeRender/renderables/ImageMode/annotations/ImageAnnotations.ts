@@ -19,15 +19,15 @@ import {
   ImageMarkerArray as RosImageMarkerArray,
 } from "@digitalis/suite-base/types/Messages";
 
-import { RenderableTopicAnnotations } from "./RenderableTopicAnnotations";
-import { ALL_SUPPORTED_ANNOTATION_SCHEMAS } from "./normalizeAnnotations";
-import { Annotation } from "./types";
 import { AnyRendererSubscription, ImageModeConfig } from "../../../IRenderer";
 import { SettingsTreeEntry } from "../../../SettingsManager";
 import { imageAnnotationsRootNode } from "../../../settingsNodes/imageMode";
 import { topicIsConvertibleToSchema } from "../../../topicIsConvertibleToSchema";
 import { sortPrefixMatchesToFront } from "../../Images/topicPrefixMatching";
 import { MessageHandler, MessageRenderState } from "../MessageHandler";
+import { ALL_SUPPORTED_ANNOTATION_SCHEMAS } from "./normalizeAnnotations";
+import { RenderableTopicAnnotations } from "./RenderableTopicAnnotations";
+import { Annotation } from "./types";
 
 const MISSING_SYNCHRONIZED_ANNOTATION = "MISSING_SYNCHRONIZED_ANNOTATION";
 

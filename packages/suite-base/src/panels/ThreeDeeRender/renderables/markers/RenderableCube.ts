@@ -7,11 +7,11 @@
 
 import * as THREE from "three";
 
-import { RenderableMarker } from "./RenderableMarker";
-import { makeStandardMaterial } from "./materials";
-import type { Renderer } from "../../Renderer";
 import { rgbToThreeColor } from "../../color";
+import type { Renderer } from "../../Renderer";
 import { Marker } from "../../ros";
+import { makeStandardMaterial } from "./materials";
+import { RenderableMarker } from "./RenderableMarker";
 
 export class RenderableCube extends RenderableMarker {
   public readonly mesh: THREE.Mesh<THREE.BoxGeometry, THREE.MeshStandardMaterial>;

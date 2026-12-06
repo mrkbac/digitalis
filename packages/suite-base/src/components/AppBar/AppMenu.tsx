@@ -16,8 +16,8 @@ import { LAYOUT_SHORTCUTS } from "@digitalis/suite-base/components/CommandPalett
 import { useShowCompareDialog } from "@digitalis/suite-base/components/Compare/compareDialogStore";
 import { useExportSource } from "@digitalis/suite-base/components/ExportRecordingDialog/exportSource";
 import { useTrimStore } from "@digitalis/suite-base/components/ExportRecordingDialog/trimStore";
-import { useKeyboardShortcutsStore } from "@digitalis/suite-base/components/KeyboardShortcuts/KeyboardShortcuts";
 import { APP_SHORTCUTS } from "@digitalis/suite-base/components/KeyboardShortcuts/appShortcuts";
+import { useKeyboardShortcutsStore } from "@digitalis/suite-base/components/KeyboardShortcuts/KeyboardShortcuts";
 import { useLiveRecordingsDialog } from "@digitalis/suite-base/components/LiveRecordingsDialog";
 import { usePanelGuideStore } from "@digitalis/suite-base/components/PanelDocs/PanelGuide";
 import { RecentSourceLabel } from "@digitalis/suite-base/components/RecentSourceLabel";

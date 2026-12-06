@@ -30,7 +30,6 @@ import React, {
 import { makeStyles } from "tss-react/mui";
 
 import { useMountedState } from "@digitalis/hooks";
-import { usePublishPanelTimeRange } from "@digitalis/suite-base/PanelAPI";
 import ChartComponent from "@digitalis/suite-base/components/Chart/index";
 import { RpcElement, RpcScales } from "@digitalis/suite-base/components/Chart/types";
 import KeyListener from "@digitalis/suite-base/components/KeyListener";
@@ -42,6 +41,7 @@ import {
   useSetHoverValue,
   useTimelineInteractionState,
 } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
+import { usePublishPanelTimeRange } from "@digitalis/suite-base/PanelAPI";
 import { Bounds } from "@digitalis/suite-base/types/Bounds";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 import { fontMonospace } from "@digitalis/theme";
@@ -50,8 +50,8 @@ import HoverBar from "./HoverBar";
 import TimeBasedChartTooltipContent, {
   TimeBasedChartTooltipData,
 } from "./TimeBasedChartTooltipContent";
-import { VerticalBarWrapper } from "./VerticalBarWrapper";
 import useDownsample from "./useDownsampler";
+import { VerticalBarWrapper } from "./VerticalBarWrapper";
 
 const useStyles = makeStyles()((theme) => ({
   root: {

@@ -5,7 +5,6 @@
 
 import { render, screen, fireEvent } from "@testing-library/react";
 import type { Mock } from "vitest";
-
 import "@testing-library/jest-dom/vitest";
 
 import { useAppConfigurationValue } from "@digitalis/suite-base/hooks";

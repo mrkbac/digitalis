@@ -15,8 +15,8 @@ import {
   sampleMessageJson,
 } from "@digitalis/suite-base/components/MessageEditor/messageJson";
 import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
-import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 
 import { buildSettingsTree } from "./settings";
 import { Config } from "./types";

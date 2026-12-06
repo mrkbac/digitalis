@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { ChunkCursor, ChunkMessageIndex } from "./ChunkCursor.ts";
+import { Opcode } from "./constants.ts";
 import McapByteReader from "./McapByteReader.ts";
 import { McapIndexedReader } from "./McapIndexedReader.ts";
 import { McapRecordBuilder } from "./McapRecordBuilder.ts";
 import { McapWriter } from "./McapWriter.ts";
-import { TempBuffer } from "./TempBuffer.ts";
-import { Opcode } from "./constants.ts";
 import { parseRecord } from "./parse.ts";
+import { TempBuffer } from "./TempBuffer.ts";
 import { collect, record, uint32LE } from "./testUtils.ts";
 
 const view = (bytes: Uint8Array) => new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);

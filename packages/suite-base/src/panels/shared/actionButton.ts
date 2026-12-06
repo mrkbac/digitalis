@@ -7,23 +7,24 @@ import { makeStyles } from "tss-react/mui";
 
 import type { DocumentedFields } from "@digitalis/suite-base/panels/shared/documentedSettings";
 
-export const useActionButtonStyles = makeStyles<{ buttonColor?: string }>()(
-  (theme, { buttonColor }) => {
-    const augmented = buttonColor
-      ? theme.palette.augmentColor({ color: { main: buttonColor } })
-      : undefined;
-    // Classes are used by the importing panels.
-    /* eslint-disable tss-unused-classes/unused-classes */
-    return {
-      wrapper: { display: "contents" },
-      button: {
-        backgroundColor: augmented?.main,
-        color: augmented?.contrastText,
-        "&:hover": { backgroundColor: augmented?.dark },
-      },
-    };
-  },
-);
+export const useActionButtonStyles = makeStyles<{ buttonColor?: string }>()((
+  theme,
+  { buttonColor },
+) => {
+  const augmented = buttonColor
+    ? theme.palette.augmentColor({ color: { main: buttonColor } })
+    : undefined;
+  // Classes are used by the importing panels.
+  /* eslint-disable tss-unused-classes/unused-classes */
+  return {
+    wrapper: { display: "contents" },
+    button: {
+      backgroundColor: augmented?.main,
+      color: augmented?.contrastText,
+      "&:hover": { backgroundColor: augmented?.dark },
+    },
+  };
+});
 
 export function formatTime(date: Date): string {
   return date.toLocaleTimeString(undefined, { hour12: false });

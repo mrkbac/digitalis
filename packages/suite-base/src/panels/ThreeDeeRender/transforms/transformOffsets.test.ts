@@ -5,7 +5,6 @@ import * as THREE from "three";
 
 import { CoordinateFrame } from "./CoordinateFrame";
 import { Transform } from "./Transform";
-import { TransformTree } from "./TransformTree";
 import {
   applyOffset,
   formatStaticTransformPublisher,
@@ -23,6 +22,7 @@ import {
   Vec3,
   withFrameOffset,
 } from "./transformOffsets";
+import { TransformTree } from "./TransformTree";
 
 const recordedPos: Vec3 = [1, 2, 0.5];
 const recordedRot = rpyDegreesToQuat([0, 60, 90]);

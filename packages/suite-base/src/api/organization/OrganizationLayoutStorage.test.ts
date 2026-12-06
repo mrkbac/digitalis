@@ -5,8 +5,8 @@ import { LayoutID } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { ISO8601Timestamp } from "@digitalis/suite-base/services/ILayoutStorage";
 import LayoutBuilder from "@digitalis/suite-base/testing/builders/LayoutBuilder";
 
-import { OrganizationLayoutStorage } from "./OrganizationLayoutStorage";
 import { Schemas, cleanText, createOrganizationApiClient, fetchCurrentSession } from "./client";
+import { OrganizationLayoutStorage } from "./OrganizationLayoutStorage";
 
 const me = { id: "user-1", displayName: "Me" };
 

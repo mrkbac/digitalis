@@ -6,8 +6,8 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { useEffect, useState } from "react";
-import { fireEvent, screen, waitFor } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
+import { fireEvent, screen, waitFor } from "storybook/test";
 
 import MultiProvider from "@digitalis/suite-base/components/MultiProvider";
 import Panel from "@digitalis/suite-base/components/Panel";

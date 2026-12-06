@@ -4,12 +4,12 @@
 import { useCallback } from "react";
 
 import { ChartDatasets } from "@digitalis/suite-base/components/TimeBasedChart/types";
-import { createLabel } from "@digitalis/suite-base/panels/StateTransitions/messagesToDataset";
 import { getValueAtTime } from "@digitalis/suite-base/panels/shared/getValueAtTime";
 import { DeltaMarkerSeriesValue } from "@digitalis/suite-base/panels/shared/types";
 import useDeltaMarkerState, {
   UseDeltaMarkerStateResult,
 } from "@digitalis/suite-base/panels/shared/useDeltaMarkerState";
+import { createLabel } from "@digitalis/suite-base/panels/StateTransitions/messagesToDataset";
 
 export type UseStateTransitionsDeltaModeProps = {
   datasets: ChartDatasets;

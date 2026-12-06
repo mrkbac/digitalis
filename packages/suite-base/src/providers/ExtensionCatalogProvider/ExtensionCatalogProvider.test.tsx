@@ -5,13 +5,13 @@
 // This Source Code Form is subject to the terms of the Mozilla Public
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
+
 import { BasicBuilder } from "@lichtblick/test-builders";
 import { act, render, renderHook, waitFor } from "@testing-library/react";
 import { useEffect } from "react";
 import type { Mock } from "vitest";
 
 import { ExtensionPanelRegistration, PanelSettings } from "@digitalis/suite";
-import { useConfigById } from "@digitalis/suite-base/PanelAPI";
 import Panel from "@digitalis/suite-base/components/Panel";
 import {
   ContributionPoints,
@@ -20,6 +20,7 @@ import {
   InstallExtensionsResult,
   useExtensionCatalog,
 } from "@digitalis/suite-base/context/ExtensionCatalogContext";
+import { useConfigById } from "@digitalis/suite-base/PanelAPI";
 import { TopicAliasFunctions } from "@digitalis/suite-base/players/TopicAliasingPlayer/StateProcessorFactory";
 import { IExtensionLoader } from "@digitalis/suite-base/services/extension/IExtensionLoader";
 import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";

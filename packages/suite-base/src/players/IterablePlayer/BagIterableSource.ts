@@ -14,9 +14,9 @@ import decompressLZ4 from "@foxglove/wasm-lz4";
 
 import { MessageEvent, PlayerAlert, TopicStats } from "@digitalis/suite-base/players/types";
 import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
+import { getBagChunksOverlapCount } from "@digitalis/suite-base/util/bags";
 import BrowserHttpReader from "@digitalis/suite-base/util/BrowserHttpReader";
 import CachedFilelike from "@digitalis/suite-base/util/CachedFilelike";
-import { getBagChunksOverlapCount } from "@digitalis/suite-base/util/bags";
 
 import {
   GetBackfillMessagesArgs,

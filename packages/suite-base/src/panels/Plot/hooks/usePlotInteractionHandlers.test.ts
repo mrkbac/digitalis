@@ -15,8 +15,8 @@ import {
   useClearHoverValue,
   useSetHoverValue,
 } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
-import { PlotCoordinator } from "@digitalis/suite-base/panels/Plot/PlotCoordinator";
 import { DEFAULT_PLOT_CONFIG } from "@digitalis/suite-base/panels/Plot/constants";
+import { PlotCoordinator } from "@digitalis/suite-base/panels/Plot/PlotCoordinator";
 import {
   TooltipStateSetter,
   UsePlotInteractionHandlersProps,

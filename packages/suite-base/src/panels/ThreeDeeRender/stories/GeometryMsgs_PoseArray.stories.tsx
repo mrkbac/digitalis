@@ -12,10 +12,10 @@ import { MessageEvent } from "@digitalis/suite";
 import { Topic } from "@digitalis/suite-base/players/types";
 import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 
-import { QUAT_IDENTITY, rad2deg } from "./common";
-import useDelayedFixture from "./useDelayedFixture";
 import ThreeDeePanel from "../index";
 import { PoseArray, TransformStamped } from "../ros";
+import { QUAT_IDENTITY, rad2deg } from "./common";
+import useDelayedFixture from "./useDelayedFixture";
 
 export default {
   title: "panels/ThreeDeeRender",

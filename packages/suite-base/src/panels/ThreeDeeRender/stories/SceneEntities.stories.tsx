@@ -20,8 +20,8 @@ import { Topic } from "@digitalis/suite-base/players/types";
 import PanelSetup, { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
 import { useReadySignal } from "@digitalis/suite-base/stories/ReadySignalContext";
 
-import { makeColor, QUAT_IDENTITY, rad2deg } from "./common";
 import ThreeDeePanel from "../index";
+import { makeColor, QUAT_IDENTITY, rad2deg } from "./common";
 
 export default {
   title: "panels/ThreeDeeRender/SceneEntities",

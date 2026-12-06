@@ -5,6 +5,12 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import { writeFile } from "fs/promises";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
+import path from "path";
+
 import {
   type Compilation,
   type Configuration,
@@ -13,19 +19,14 @@ import {
   rspack,
 } from "@rspack/core";
 import { ReactRefreshRspackPlugin } from "@rspack/plugin-react-refresh";
-import { writeFile } from "fs/promises";
-import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
-import { gzipSync } from "node:zlib";
-import path from "path";
 import { generateSW } from "workbox-build";
 
-import type { RspackArgv } from "@digitalis/suite-base/RspackArgv.ts";
 import {
   isOverlayRuntimeError,
   makeConfig,
   type ProductInfo,
 } from "@digitalis/suite-base/rspack.ts";
+import type { RspackArgv } from "@digitalis/suite-base/RspackArgv.ts";
 import * as palette from "@digitalis/theme/src/palette.ts";
 
 import { ASSET_LIST_FILE, type AssetList, HASHED_FILE, RUNTIME_CACHE_NAME } from "./assetCache.ts";

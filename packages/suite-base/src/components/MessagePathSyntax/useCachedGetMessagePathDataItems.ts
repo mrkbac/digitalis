@@ -29,10 +29,10 @@ import {
   MessagePathModifier,
 } from "@digitalis/message-path";
 import { Immutable } from "@digitalis/suite";
-import * as PanelAPI from "@digitalis/suite-base/PanelAPI";
 import useGlobalVariables, {
   GlobalVariables,
 } from "@digitalis/suite-base/hooks/useGlobalVariables";
+import * as PanelAPI from "@digitalis/suite-base/PanelAPI";
 import { MessageEvent, Topic } from "@digitalis/suite-base/players/types";
 import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 import {

@@ -31,11 +31,11 @@ import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
 import { getAllPanelIds } from "@digitalis/suite-base/util/tabLayout";
 
 import { DockPanelContext, PanelVisibleContext } from "./DockPanelContext";
+import { WindowBounds } from "./monitorSetup";
 import { useMonitorSetup } from "./MonitorSetupContext";
 import { PanelHostContext } from "./PanelHostContext";
 import { PanelWindowWorkspace } from "./PanelWindowWorkspace";
 import Stack from "./Stack";
-import { WindowBounds } from "./monitorSetup";
 
 type DocumentPiP = {
   requestWindow: (options: { width: number; height: number }) => Promise<Window>;

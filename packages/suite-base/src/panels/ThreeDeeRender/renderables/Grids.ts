@@ -11,17 +11,17 @@ import * as _ from "lodash-es";
 import Logger from "@digitalis/log";
 import { SettingsTreeAction } from "@digitalis/suite";
 
-import { BaseUserData, Renderable } from "../Renderable";
-import type { Renderer } from "../Renderer";
-import { SceneExtension } from "../SceneExtension";
-import { SettingsTreeEntry } from "../SettingsManager";
 import { stringToRgba } from "../color";
 import { vec3TupleApproxEquals } from "../math";
+import { BaseUserData, Renderable } from "../Renderable";
+import type { Renderer } from "../Renderer";
 import { Marker, MarkerType, Vector3 } from "../ros";
+import { SceneExtension } from "../SceneExtension";
 import { CustomLayerSettings } from "../settings";
-import { normalizeMarker } from "./Markers";
+import { SettingsTreeEntry } from "../SettingsManager";
 import { GRID_DEFAULTS, GRID_LAYER_ID, gridSettingsNode } from "../settingsNodes/layers";
 import { makePose, xyzrpyToPose } from "../transforms";
+import { normalizeMarker } from "./Markers";
 import { RenderableLineList } from "./markers/RenderableLineList";
 
 const log = Logger.getLogger(__filename);

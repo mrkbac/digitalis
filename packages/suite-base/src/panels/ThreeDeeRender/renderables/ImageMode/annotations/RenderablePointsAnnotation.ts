@@ -10,15 +10,15 @@ import * as THREE from "three/webgpu";
 import { ICameraModel } from "@digitalis/suite";
 import { RosObject, RosValue } from "@digitalis/suite-base/players/types";
 
+import { SRGBToLinear } from "../../../color";
+import { BaseUserData, Renderable } from "../../../Renderable";
+import { PointSprites } from "../../PointSprites";
 import {
   ANNOTATION_RENDER_ORDER,
   annotationRenderOrderMaterialProps,
 } from "./annotationRenderOrder";
 import { getAnnotationAtPath } from "./normalizeAnnotations";
 import { PointsAnnotation as NormalizedPointsAnnotation } from "./types";
-import { BaseUserData, Renderable } from "../../../Renderable";
-import { SRGBToLinear } from "../../../color";
-import { PointSprites } from "../../PointSprites";
 
 const tempVec3 = new THREE.Vector3();
 

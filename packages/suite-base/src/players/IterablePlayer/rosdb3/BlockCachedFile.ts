@@ -24,7 +24,7 @@ export class BlockCachedFile {
 
   public readInto(out: Uint8Array, offset: number): number {
     const end = Math.min(offset + out.byteLength, this.size);
-    for (let pos = offset; pos < end; ) {
+    for (let pos = offset; pos < end;) {
       const index = Math.floor(pos / BLOCK_SIZE);
       const block = this.#block(index);
       const from = pos - index * BLOCK_SIZE;

@@ -23,9 +23,9 @@ import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButto
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks";
 import { NormalizedLogMessage } from "@digitalis/suite-base/panels/Log/types";
 
+import { LOG_BUTTONS } from "./buttons";
 import { useStyles } from "./LogList.style";
 import LogMessage from "./LogMessage";
-import { LOG_BUTTONS } from "./buttons";
 import { lastIndexAtOrBefore } from "./timeIndex";
 
 export type LogListApi = {

@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { Transform } from "./Transform";
 import { Time } from "./time";
+import { Transform } from "./Transform";
 
 // [time, receiveTime, x, y, z, qx, qy, qz, qw] per sample
 const STRIDE = 9;

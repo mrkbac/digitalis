@@ -55,11 +55,11 @@ import {
 } from "@digitalis/suite-base/components/HighlightChars";
 import { ContextInternal as MessagePipelineContextInternal } from "@digitalis/suite-base/components/MessagePipeline";
 import { DraggedMessagePath } from "@digitalis/suite-base/components/PanelExtensionAdapter";
-import { useStyles } from "@digitalis/suite-base/components/SettingsTreeEditor/NodeEditor.style";
 import {
   SETTINGS_CHILD_DRAG_TYPE,
   SETTINGS_NODE_DRAG_TYPE,
 } from "@digitalis/suite-base/components/SettingsTreeEditor/constants";
+import { useStyles } from "@digitalis/suite-base/components/SettingsTreeEditor/NodeEditor.style";
 import {
   ChildReorderContext,
   DragItem,
@@ -77,12 +77,12 @@ import Stack from "@digitalis/suite-base/components/Stack";
 import { useMessagePathDrag } from "@digitalis/suite-base/services/messagePathDragging";
 
 import { FieldEditor } from "./FieldEditor";
-import { NodeActionsMenu } from "./NodeActionsMenu";
-import { VisibilityToggle } from "./VisibilityToggle";
 import { icons } from "./icons";
+import { NodeActionsMenu } from "./NodeActionsMenu";
 import { useHighlightStyles, useIsHighlighted } from "./settingsHighlight";
 import { buildTopicNameTree, TopicNameTreeEntry } from "./topicNameTree";
 import { filterTreeNodes, prepareSettingsNodes } from "./utils";
+import { VisibilityToggle } from "./VisibilityToggle";
 
 function ExpansionArrow({ expanded }: Readonly<{ expanded: boolean }>): React.JSX.Element {
   const { classes } = useStyles();

@@ -14,6 +14,10 @@ import { LineSegments2 } from "three/examples/jsm/lines/webgpu/LineSegments2.js"
 import { ICameraModel } from "@digitalis/suite";
 import { RosObject, RosValue } from "@digitalis/suite-base/players/types";
 
+import { SRGBToLinear } from "../../../color";
+import { LineMaterialWithAlphaVertex } from "../../../LineMaterialWithAlphaVertex";
+import { BaseUserData, Renderable } from "../../../Renderable";
+import { setLineColors, setLinePositions } from "../../../setLinePositions";
 import {
   ANNOTATION_RENDER_ORDER,
   annotationRenderOrderMaterialProps,
@@ -23,10 +27,6 @@ import {
   PointsAnnotation as NormalizedPointsAnnotation,
   CircleAnnotation as NormalizedCircleAnnotation,
 } from "./types";
-import { LineMaterialWithAlphaVertex } from "../../../LineMaterialWithAlphaVertex";
-import { BaseUserData, Renderable } from "../../../Renderable";
-import { SRGBToLinear } from "../../../color";
-import { setLineColors, setLinePositions } from "../../../setLinePositions";
 
 const tempVec3 = new THREE.Vector3();
 

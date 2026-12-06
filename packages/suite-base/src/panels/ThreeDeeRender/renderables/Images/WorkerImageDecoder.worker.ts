@@ -8,12 +8,12 @@
 import * as Comlink from "@foxglove/comlink";
 import type { RawImage } from "@foxglove/schemas";
 
-import type { CompressedImageTypes } from "./ImageTypes";
+import type { Image as RosImage } from "../../ros";
 import { decodeCompressedDepth } from "./decodeCompressedDepth";
 import { decodeRawImage, RawImageOptions } from "./decodeImage";
-import { DecodedDepth, DepthDecodeOptions } from "./imageRenderModeSettings";
 import { colorizeDepth, decodeDepthImage, defaultDepthScale } from "./imageRenderModes";
-import type { Image as RosImage } from "../../ros";
+import { DecodedDepth, DepthDecodeOptions } from "./imageRenderModeSettings";
+import type { CompressedImageTypes } from "./ImageTypes";
 
 async function decode(
   input: RosImage | RawImage | CompressedImageTypes,

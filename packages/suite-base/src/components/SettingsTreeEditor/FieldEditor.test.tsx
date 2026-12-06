@@ -7,7 +7,6 @@ import { BasicBuilder } from "@lichtblick/test-builders";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Mock } from "vitest";
-
 import "@testing-library/jest-dom/vitest";
 
 import { FieldEditor } from "@digitalis/suite-base/components/SettingsTreeEditor/FieldEditor";

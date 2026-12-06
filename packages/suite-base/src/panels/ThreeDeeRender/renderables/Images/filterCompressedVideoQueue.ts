@@ -8,8 +8,8 @@
 import { canonicalVideoCodec, VideoCodec } from "@digitalis/den/video";
 import { MessageEvent } from "@digitalis/suite";
 
-import { CompressedVideo } from "./ImageTypes";
 import { isCompressedVideoKeyframe } from "./decodeImage";
+import { CompressedVideo } from "./ImageTypes";
 
 /**
  * Filters the per-frame queue for the `CompressedVideo` subscription.

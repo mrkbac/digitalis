@@ -8,6 +8,13 @@ import { PlayerAlert, Topic, TopicStats } from "@digitalis/suite-base/players/ty
 import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 
 import {
+  GetBackfillMessagesArgs,
+  IIterableSource,
+  Initialization,
+  IteratorResult,
+  MessageIteratorArgs,
+} from "../IIterableSource";
+import {
   TimeFormat,
   cellToNs,
   detectDelimiter,
@@ -19,13 +26,6 @@ import {
   splitRow,
   toFieldNames,
 } from "./csv";
-import {
-  GetBackfillMessagesArgs,
-  IIterableSource,
-  Initialization,
-  IteratorResult,
-  MessageIteratorArgs,
-} from "../IIterableSource";
 
 // One seek point per this many rows: a 10M row file keeps ~10k index entries
 const ROWS_PER_INDEX = 1024;

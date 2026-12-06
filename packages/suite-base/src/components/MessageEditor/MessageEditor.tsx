@@ -26,8 +26,8 @@ import { usePrompt } from "@digitalis/suite-base/hooks/usePrompt";
 import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 import { customTypography } from "@digitalis/theme";
 
-import { MessageForm, canShowForm } from "./MessageForm";
 import { MESSAGE_EDITOR_BUTTONS } from "./buttons";
+import { MessageForm, canShowForm } from "./MessageForm";
 import { ParsedMessage, sampleMessageJson, stringifyMessage } from "./messageJson";
 
 export type MessageEditorMode = "form" | "json";

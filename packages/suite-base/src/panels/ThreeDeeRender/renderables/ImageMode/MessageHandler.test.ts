@@ -18,7 +18,6 @@ import { DeepPartial } from "ts-essentials";
 
 import { MessageEvent } from "@digitalis/suite";
 import { HUDItemManager } from "@digitalis/suite-base/panels/ThreeDeeRender/HUDItemManager";
-import { SYNC_BYTES_PER_TOPIC } from "@digitalis/suite-base/panels/ThreeDeeRender/TimestampSynchronizer";
 import {
   MessageHandler,
   MessageRenderState,
@@ -29,6 +28,7 @@ import {
   WAITING_FOR_SYNC_EMPTY_HUD_ITEM,
   WAITING_FOR_SYNC_NOTICE_HUD_ITEM,
 } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/ImageMode/MessageHandler";
+import { SYNC_BYTES_PER_TOPIC } from "@digitalis/suite-base/panels/ThreeDeeRender/TimestampSynchronizer";
 
 import { PartialMessageEvent } from "../../SceneExtension";
 

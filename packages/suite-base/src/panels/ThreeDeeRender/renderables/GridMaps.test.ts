@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { decodeGridMapLayer } from "./GridMaps";
 import { Float32MultiArray } from "../ros";
 import { resolveGridMapLayers } from "../settingsNodes/topics";
+import { decodeGridMapLayer } from "./GridMaps";
 
 const sizeX = 3; // matrix rows, along -x
 const sizeY = 2; // matrix columns, along -y

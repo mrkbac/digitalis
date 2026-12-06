@@ -5,9 +5,10 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { ipcRenderer } from "electron";
 import { promises as fs } from "fs";
 import path from "path";
+
+import { ipcRenderer } from "electron";
 
 import Logger from "@digitalis/log";
 

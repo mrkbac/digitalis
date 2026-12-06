@@ -4,9 +4,9 @@
 import { unwrap } from "@digitalis/den/monads";
 import { parseMessagePath } from "@digitalis/message-path";
 
+import { computeHistogram } from "../utils/analysis";
 import { SeriesConfigKey, SeriesItem } from "./IDatasetsBuilder";
 import { DataItem, TimestampDatasetsBuilderImpl } from "./TimestampDatasetsBuilderImpl";
-import { computeHistogram } from "../utils/analysis";
 
 vi.mock("../utils/analysis", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../utils/analysis")>();

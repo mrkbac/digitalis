@@ -7,17 +7,17 @@
 
 import type { PointCloud } from "@foxglove/schemas";
 import { vec3 } from "gl-matrix";
-import { screen, userEvent } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
+import { screen, userEvent } from "storybook/test";
 
 import { MessageEvent } from "@digitalis/suite";
 import { Topic } from "@digitalis/suite-base/players/types";
 import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 
-import { QUAT_IDENTITY, rad2deg, VEC3_ZERO } from "./common";
-import useDelayedFixture from "./useDelayedFixture";
 import ThreeDeePanel from "../index";
 import { TransformStamped } from "../ros";
+import { QUAT_IDENTITY, rad2deg, VEC3_ZERO } from "./common";
+import useDelayedFixture from "./useDelayedFixture";
 
 export default {
   title: "panels/ThreeDeeRender",

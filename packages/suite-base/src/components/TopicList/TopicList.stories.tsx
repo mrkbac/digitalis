@@ -6,8 +6,8 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { ros2humble } from "@foxglove/rosmsg-msgs-common";
-import { fireEvent, userEvent, waitFor, within } from "storybook/test";
 import { Meta, StoryObj } from "storybook-react-rsbuild";
+import { fireEvent, userEvent, waitFor, within } from "storybook/test";
 
 import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";

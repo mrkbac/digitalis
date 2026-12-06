@@ -109,7 +109,7 @@ function explainLeg(
     return `<${from.displayName()}> and <${to.displayName()}> are in separate trees (roots <${from.root().displayName()}> and <${to.root().displayName()}>) that no transform connects`;
   }
   for (const start of [from, to]) {
-    for (let frame = start; frame !== ancestor; ) {
+    for (let frame = start; frame !== ancestor;) {
       const parent = frame.parent()!;
       if (!frame.findClosestTransforms(tempLower, tempUpper, time, maxDelta)) {
         return `no transform from <${frame.displayName()}> to <${parent.displayName()}> near the ${timeLabel}`;

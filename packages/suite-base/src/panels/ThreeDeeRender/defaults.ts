@@ -4,9 +4,9 @@
 // Defaults that code outside the 3D panel (layout migrations) needs. Keep this file free of
 // `three` and other heavy imports: importing it must not pull the renderer into the entry chunk.
 
+import type { CameraState } from "./camera";
 import type { RendererConfig } from "./IRenderer";
 import type { MeshUpAxis } from "./ModelCache";
-import type { CameraState } from "./camera";
 
 export const DEFAULT_CAMERA_STATE: CameraState = {
   distance: 20,

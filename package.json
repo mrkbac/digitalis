@@ -1,23 +1,17 @@
 {
   "name": "lichtblick",
   "version": "1.30.0",
-  "license": "MPL-2.0",
   "private": true,
-  "productName": "Digitalis",
   "description": "Robotics data visualization and diagnosis",
-  "productDescription": "Digitalis",
-  "packageManager": "pnpm@10.34.9",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/mrkbac/digitalis.git"
-  },
+  "homepage": "https://digitalis.marko.im/",
+  "license": "MPL-2.0",
   "author": {
     "name": "Lichtblick",
     "email": "lichtblick@bmwgroup.com"
   },
-  "homepage": "https://digitalis.marko.im/",
-  "engines": {
-    "node": ">=26"
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mrkbac/digitalis.git"
   },
   "scripts": {
     "clean": "node -e \"const fs = require('node:fs'); for (const p of fs.globSync(['.webpack', '*/.webpack', 'packages/*/.webpack', 'dist', 'packages/*/dist', 'packages/*/tsconfig.tsbuildinfo', 'storybook-screenshots', 'storybook-static', 'coverage'])) fs.rmSync(p, { recursive: true, force: true })\"",
@@ -31,11 +25,11 @@
     "web:serve": "rspack serve --mode development --config packages/suite-web/rspack.config.ts",
     "benchmark:serve": "rspack serve --mode development --config benchmark/rspack.config.ts",
     "benchmark:build:prod": "rspack build --mode production --config benchmark/rspack.config.ts",
-    "gen:organization-api": "openapi-typescript packages/suite-base/src/api/organization/openapi.yaml -o packages/suite-base/src/api/organization/schema.gen.ts && biome format --write packages/suite-base/src/api/organization/schema.gen.ts",
-    "gen:grammar": "(echo '// @ts-nocheck' && pnpm -C packages/message-path exec nearleyc src/grammar.ne) > packages/message-path/src/grammar.gen.ts && biome format --write packages/message-path/src/grammar.gen.ts",
+    "gen:organization-api": "openapi-typescript packages/suite-base/src/api/organization/openapi.yaml -o packages/suite-base/src/api/organization/schema.gen.ts && oxfmt packages/suite-base/src/api/organization/schema.gen.ts",
+    "gen:grammar": "(echo '// @ts-nocheck' && pnpm -C packages/message-path exec nearleyc src/grammar.ne) > packages/message-path/src/grammar.gen.ts && oxfmt packages/message-path/src/grammar.gen.ts",
     "license-check": "vitest run --project ci && node ci/license-check.ts",
-    "format": "biome format --write .",
-    "format:ci": "biome format --max-diagnostics=none .",
+    "format": "oxfmt",
+    "format:ci": "oxfmt --check",
     "lint": "OXLINT_TSGOLINT_PATH=./node_modules/.bin/tsgolint oxlint --report-unused-disable-directives --fix",
     "lint:ci": "OXLINT_TSGOLINT_PATH=./node_modules/.bin/tsgolint oxlint --report-unused-disable-directives --max-warnings 0",
     "lint:knip": "knip",
@@ -60,7 +54,6 @@
     "typecheck": "tsrs --build --builders 1 tsconfig.json benchmark/tsconfig.json benchmark/src/tsconfig.json"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.10",
     "@digitalis/den": "workspace:*",
     "@lichtblick/tsconfig": "1.1.2",
     "@mui/material": "9.6.0",
@@ -83,6 +76,7 @@
     "jsdom": "31.0.1",
     "knip": "6.52.0",
     "openapi-typescript": "7.13.0",
+    "oxfmt": "0.81.0",
     "oxlint": "1.96.0",
     "oxlint-tsgolint": "7.0.2009",
     "react": "19.3.1",
@@ -95,5 +89,11 @@
     "vite": "8.4.1",
     "vitest": "5.1.2",
     "ws": "8.23.1"
-  }
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "packageManager": "pnpm@10.34.9",
+  "productDescription": "Digitalis",
+  "productName": "Digitalis"
 }

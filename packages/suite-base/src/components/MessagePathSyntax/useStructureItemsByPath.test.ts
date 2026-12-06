@@ -7,10 +7,10 @@ import { BasicBuilder } from "@lichtblick/test-builders";
 import { renderHook } from "@testing-library/react";
 import type { Mock } from "vitest";
 
-import * as PanelAPI from "@digitalis/suite-base/PanelAPI";
 import * as MessagePathSyntax from "@digitalis/suite-base/components/MessagePathSyntax/messagePathsForDatatype";
 import * as StructureAllItems from "@digitalis/suite-base/components/MessagePathSyntax/structureAllItemsByPath";
 import { useStructuredItemsByPath } from "@digitalis/suite-base/components/MessagePathSyntax/useStructureItemsByPath";
+import * as PanelAPI from "@digitalis/suite-base/PanelAPI";
 
 import { useStructureItemsByPathStore } from "./useStructureItemsByPathStore";
 

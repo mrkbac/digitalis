@@ -24,7 +24,6 @@ import { useTranslation } from "react-i18next";
 
 import { useDeepMemo } from "@digitalis/hooks";
 import { SettingsTreeAction, Time } from "@digitalis/suite";
-import { useDataSourceInfo } from "@digitalis/suite-base/PanelAPI";
 import {
   useMessagePipeline,
   useMessagePipelineBatchedWhenHidden,
@@ -46,18 +45,19 @@ import {
   useTimelineInteractionState,
 } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
+import { useDataSourceInfo } from "@digitalis/suite-base/PanelAPI";
 import { FilterTagInput } from "@digitalis/suite-base/panels/Log/FilterTagInput";
 import formatMessage from "@digitalis/suite-base/panels/Log/formatMessages";
 import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
 import clipboard from "@digitalis/suite-base/util/clipboard";
 
-import LogList, { LogListApi, LogListProps } from "./LogList";
-import { SeverityTimeline } from "./SeverityTimeline";
 import { LOG_BUTTONS } from "./buttons";
 import { SUPPORTED_DATATYPES } from "./conversion";
 import filterMessages, { compileSearch } from "./filterMessages";
+import LogList, { LogListApi, LogListProps } from "./LogList";
 import { buildSettingsTree, defaultConfig, isTopicVisible } from "./settings";
+import { SeverityTimeline } from "./SeverityTimeline";
 import { findLevel, lastIndexAtOrBefore, nearestIndex } from "./timeIndex";
 import { Config, LogLevel, NormalizedLogMessage } from "./types";
 import { useLogMessages } from "./useLogMessages";

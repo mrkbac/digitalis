@@ -16,6 +16,8 @@ import type { Bounds1D } from "@digitalis/suite-base/components/TimeBasedChart/t
 import { PlayerState } from "@digitalis/suite-base/players/types";
 import { getTimestampForMessage } from "@digitalis/suite-base/util/time";
 
+import { resolveChartDatum } from "../utils/datum";
+import { getSeriesTimestamp } from "../utils/seriesTimestamp";
 import {
   CsvDataset,
   EarlierRange,
@@ -32,8 +34,6 @@ import type {
   UpdateDataAction,
 } from "./TimestampDatasetsBuilderImpl";
 import { buildCurrentSeriesActions, buildFullSeriesActions, mergeAppends } from "./utils";
-import { resolveChartDatum } from "../utils/datum";
-import { getSeriesTimestamp } from "../utils/seriesTimestamp";
 
 // If the datasets builder is garbage collected we also need to cleanup the worker
 // This registry ensures the worker is cleaned up when the builder is garbage collected

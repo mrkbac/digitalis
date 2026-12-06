@@ -6,8 +6,8 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { PropsWithChildren, useState } from "react";
-import { screen, userEvent } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
+import { screen, userEvent } from "storybook/test";
 
 import { SidebarItem } from "@digitalis/suite-base/components/Sidebars/types";
 import Stack from "@digitalis/suite-base/components/Stack";

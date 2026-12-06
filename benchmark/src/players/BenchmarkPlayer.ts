@@ -10,10 +10,10 @@ import { toRFC3339String } from "@foxglove/rostime";
 import { filterMap } from "@digitalis/den/collection";
 import Log from "@digitalis/log";
 import { MessageEvent } from "@digitalis/suite";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import { BlockLoader } from "@digitalis/suite-base/players/IterablePlayer/BlockLoader";
 import { IDeserializedIterableSource } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
 import PlayerAlertManager from "@digitalis/suite-base/players/PlayerAlertManager";
-import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import {
   Player,
   PlayerPresence,

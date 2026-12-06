@@ -25,15 +25,14 @@ if (typeof window !== "undefined") {
   Object.defineProperty(window, "matchMedia", {
     configurable: true,
     writable: true,
-    value: vi.fn(
-      (query: string): MediaQueryList =>
-        Object.assign(new EventTarget(), {
-          matches: false,
-          media: query,
-          onchange: null,
-          addListener: noOp,
-          removeListener: noOp,
-        }),
+    value: vi.fn((query: string): MediaQueryList =>
+      Object.assign(new EventTarget(), {
+        matches: false,
+        media: query,
+        onchange: null,
+        addListener: noOp,
+        removeListener: noOp,
+      }),
     ),
   });
   if (typeof window.URL.createObjectURL === "undefined") {

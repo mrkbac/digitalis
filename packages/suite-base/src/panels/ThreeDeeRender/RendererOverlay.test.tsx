@@ -4,7 +4,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import "@testing-library/jest-dom";
-
 import { act, fireEvent, render, waitFor } from "@testing-library/react";
 
 import { PanelContextMenuItem } from "@digitalis/suite-base/components/PanelContextMenu";

@@ -10,11 +10,11 @@ import { Label, LabelPool } from "@foxglove/three-text/webgpu";
 import { ICameraModel } from "@digitalis/suite";
 import { RosObject, RosValue } from "@digitalis/suite-base/players/types";
 
+import { SRGBToLinear, getLuminance } from "../../../color";
+import { BaseUserData, Renderable } from "../../../Renderable";
 import { ANNOTATION_RENDER_ORDER } from "./annotationRenderOrder";
 import { getAnnotationAtPath } from "./normalizeAnnotations";
 import { TextAnnotation as NormalizedTextAnnotation } from "./types";
-import { BaseUserData, Renderable } from "../../../Renderable";
-import { SRGBToLinear, getLuminance } from "../../../color";
 
 /**
  * Handles rendering of 2D text annotations.

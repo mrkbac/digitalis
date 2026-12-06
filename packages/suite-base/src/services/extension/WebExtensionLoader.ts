@@ -3,8 +3,8 @@
 
 import { DBSchema, openDB } from "idb";
 
-import { InstallExtensionProps } from "@digitalis/suite-base/services/extension/IExtensionLoader";
 import { IdbExtensionLoader } from "@digitalis/suite-base/services/extension/IdbExtensionLoader";
+import { InstallExtensionProps } from "@digitalis/suite-base/services/extension/IExtensionLoader";
 import validatePackageInfo from "@digitalis/suite-base/services/extension/utils/validatePackageInfo";
 import { ExtensionInfo } from "@digitalis/suite-base/types/Extensions";
 

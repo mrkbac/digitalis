@@ -7,10 +7,11 @@
 
 import { execFile } from "child_process";
 import crypto from "crypto";
-import { Arch, log, type AfterPackContext } from "electron-builder";
 import fs from "fs/promises";
 import path from "path";
 import { promisify } from "util";
+
+import { Arch, log, type AfterPackContext } from "electron-builder";
 
 const run = promisify(execFile);
 

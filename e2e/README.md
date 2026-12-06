@@ -112,11 +112,11 @@ Reusable UI abstractions live in `e2e/page-objects/`. They encapsulate common in
 
 ### Available POMs
 
-| POM                | Purpose                         | Key Methods                                                                                                            |
-| ------------------ | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `Sidebar`          | Left/right sidebar tabs         | `openLayoutsTab()`                                                                                                     |
-| `PlayerControls`   | Playback controls               | `play()`, `getTimestampText()`, `getPlayButton()`, `getSlider()`, `getTimestampInput()`                                |
-| `LayoutManager`    | Layout CRUD                     | `getCreateNewLayoutButton()`, `selectPanel()`                                                                          |
+| POM              | Purpose                 | Key Methods                                                                             |
+| ---------------- | ----------------------- | --------------------------------------------------------------------------------------- |
+| `Sidebar`        | Left/right sidebar tabs | `openLayoutsTab()`                                                                      |
+| `PlayerControls` | Playback controls       | `play()`, `getTimestampText()`, `getPlayButton()`, `getSlider()`, `getTimestampInput()` |
+| `LayoutManager`  | Layout CRUD             | `getCreateNewLayoutButton()`, `selectPanel()`                                           |
 
 ### Usage Example
 

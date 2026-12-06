@@ -1,7 +1,7 @@
 {
   "name": "@digitalis/suite-web",
-  "license": "MPL-2.0",
   "private": true,
+  "license": "MPL-2.0",
   "main": "./src/index.tsx",
   "dependencies": {
     "@ai-ecoverse/wasm-tailscale": "1.104.1-13",

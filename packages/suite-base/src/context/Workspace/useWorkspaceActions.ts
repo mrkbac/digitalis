@@ -16,6 +16,7 @@ import {
   usePlayerSelection,
 } from "@digitalis/suite-base/context/PlayerSelectionContext";
 
+import { useOpenFile } from "./useOpenFile";
 import {
   LeftSidebarItemKey,
   LeftSidebarItemKeys,
@@ -24,7 +25,6 @@ import {
   WorkspaceContext,
   WorkspaceContextStore,
 } from "./WorkspaceContext";
-import { useOpenFile } from "./useOpenFile";
 
 export type WorkspaceActions = {
   dialogActions: {

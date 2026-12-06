@@ -14,7 +14,6 @@ import type {
 } from "@digitalis/suite-base/panels/shared/documentedSettings";
 import { topicListNode, TopicQuickFilter } from "@digitalis/suite-base/panels/shared/topicList";
 
-import type { RendererConfig } from "../IRenderer";
 import { isTransformPreloadEnabled } from "../constants";
 import {
   DEFAULT_CAMERA_STATE,
@@ -25,6 +24,7 @@ import {
   POINTCLOUD_DATATYPES as FOXGLOVE_POINTCLOUD_DATATYPES,
   SCENE_UPDATE_DATATYPES,
 } from "../foxglove";
+import type { RendererConfig } from "../IRenderer";
 import { ALL_SUPPORTED_IMAGE_SCHEMAS } from "../renderables/ImageMode/schemas";
 import {
   MARKER_ARRAY_DATATYPES,

@@ -1,21 +1,21 @@
 {
   "name": "@digitalis/message-path",
-  "license": "MPL-2.0",
   "private": true,
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/mrkbac/digitalis.git"
-  },
+  "homepage": "https://github.com/lichtblick-suite",
+  "license": "MPL-2.0",
   "author": {
     "name": "Lichtblick",
     "email": "lichtblick@bmwgroup.com"
   },
-  "homepage": "https://github.com/lichtblick-suite",
-  "main": "./src/index.ts",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mrkbac/digitalis.git"
+  },
   "files": [
     "dist",
     "src"
   ],
+  "main": "./src/index.ts",
   "dependencies": {
     "nearley": "2.20.1"
   },

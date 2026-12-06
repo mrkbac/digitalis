@@ -28,9 +28,9 @@ import { makeStyles } from "tss-react/mui";
 import clipboard from "@digitalis/suite-base/util/clipboard";
 import { fontMonospace } from "@digitalis/theme";
 
-import type { Renderer } from "./Renderer";
-import { measureKindLabel, MeasureKind, MeasurementInfo } from "./renderables/MeasurementTool";
 import type { ProfileSeries } from "./renderables/measure/geometry";
+import { measureKindLabel, MeasureKind, MeasurementInfo } from "./renderables/MeasurementTool";
+import type { Renderer } from "./Renderer";
 
 const KIND_ICONS: Record<MeasureKind, React.JSX.Element> = {
   point: <PlaceOutlinedIcon fontSize="small" />,

@@ -150,9 +150,11 @@ export function docSections(
     });
   }
   // One section; each settings node's path is a sub-heading.
-  const settings = settingsRows(docs.settings?.() ?? {}).map(
-    (row): Row => ({ term: row.label, text: row.help, group: row.path || undefined }),
-  );
+  const settings = settingsRows(docs.settings?.() ?? {}).map((row): Row => ({
+    term: row.label,
+    text: row.help,
+    group: row.path || undefined,
+  }));
   if (settings.length > 0) {
     sections.push({ title: t("settings"), rows: settings });
   }

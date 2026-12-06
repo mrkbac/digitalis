@@ -5,18 +5,18 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { screen, userEvent, waitFor } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
+import { screen, userEvent, waitFor } from "storybook/test";
 
 import { MessageEvent } from "@digitalis/suite";
 import { LayerSettingsOccupancyGrid } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/OccupancyGrids";
 import { Topic } from "@digitalis/suite-base/players/types";
 import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 
-import { QUAT_IDENTITY, rad2deg } from "./common";
-import useDelayedFixture from "./useDelayedFixture";
 import ThreeDeePanel from "../index";
 import { OccupancyGrid, TransformStamped } from "../ros";
+import { QUAT_IDENTITY, rad2deg } from "./common";
+import useDelayedFixture from "./useDelayedFixture";
 
 export default {
   title: "panels/ThreeDeeRender",

@@ -7,8 +7,8 @@
 
 import { useState } from "react";
 
-import { useStyles } from "@digitalis/suite-base/panels/Gauge/Gauge.style";
 import { buildConicGradient } from "@digitalis/suite-base/panels/Gauge/buildConicGradient";
+import { useStyles } from "@digitalis/suite-base/panels/Gauge/Gauge.style";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
 import { formatReading, toNumber, validLimits } from "./limits";

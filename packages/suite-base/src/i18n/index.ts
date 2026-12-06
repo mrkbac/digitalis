@@ -8,8 +8,8 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 
-import * as en from "./en";
 import { APP_CONFIG } from "../constants/config";
+import * as en from "./en";
 
 export const translations = { en };
 

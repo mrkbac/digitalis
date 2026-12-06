@@ -12,8 +12,8 @@ import { BasicBuilder } from "@lichtblick/test-builders";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import MaybeCollapsedValue from "./MaybeCollapsedValue";
 import { COLLAPSE_TEXT_OVER_LENGTH } from "./constants";
+import MaybeCollapsedValue from "./MaybeCollapsedValue";
 
 describe("MaybeCollapsedValue", () => {
   describe("when text is short (below collapse threshold)", () => {

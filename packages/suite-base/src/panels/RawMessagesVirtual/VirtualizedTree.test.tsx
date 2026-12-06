@@ -15,8 +15,8 @@ import type { Mock } from "vitest";
 
 import KeyListener from "@digitalis/suite-base/components/KeyListener";
 import { TreeNode } from "@digitalis/suite-base/panels/RawMessagesCommon/types";
-import { VirtualizedTree } from "@digitalis/suite-base/panels/RawMessagesVirtual/VirtualizedTree";
 import { RAW_MESSAGES_SHORTCUTS } from "@digitalis/suite-base/panels/RawMessagesVirtual/shortcuts";
+import { VirtualizedTree } from "@digitalis/suite-base/panels/RawMessagesVirtual/VirtualizedTree";
 
 vi.mock("@tanstack/react-virtual", () => ({
   useVirtualizer: vi.fn(() => ({

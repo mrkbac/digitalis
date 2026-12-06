@@ -32,10 +32,10 @@ import { useStore } from "zustand";
 
 import { filterMap } from "@digitalis/den/collection";
 import { AppSetting } from "@digitalis/suite-base/AppSetting";
-import OsContextSingleton from "@digitalis/suite-base/OsContextSingleton";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks";
 import { useAppConfigurationValue } from "@digitalis/suite-base/hooks/useAppConfigurationValue";
+import OsContextSingleton from "@digitalis/suite-base/OsContextSingleton";
 import {
   formatLiveHistoryMemory,
   formatLiveHistoryWindow,

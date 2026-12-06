@@ -13,8 +13,8 @@ import {
   SceneUpdate,
 } from "@foxglove/schemas";
 import { colord } from "colord";
-import { screen, userEvent, within } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
+import { screen, userEvent, within } from "storybook/test";
 
 import { MessageEvent } from "@digitalis/suite";
 import { ImageModeConfig } from "@digitalis/suite-base/panels/ThreeDeeRender/IRenderer";

@@ -14,15 +14,15 @@ import HoverableIconButton from "@digitalis/suite-base/components/HoverableIconB
 import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { openSiblingPlotPanel } from "@digitalis/suite-base/panels/Plot/utils/openSiblingPlotPanel";
-import HighlightedValue from "@digitalis/suite-base/panels/RawMessagesCommon/HighlightedValue";
 import { RAW_MESSAGES_BUTTONS } from "@digitalis/suite-base/panels/RawMessagesCommon/buttons";
 import { copyMessageReplacer } from "@digitalis/suite-base/panels/RawMessagesCommon/copyMessageReplacer";
+import HighlightedValue from "@digitalis/suite-base/panels/RawMessagesCommon/HighlightedValue";
 import { useStylesValue } from "@digitalis/suite-base/panels/RawMessagesCommon/index.style";
 import { PropsValue, ValueActionItem } from "@digitalis/suite-base/panels/RawMessagesCommon/types";
-import { TRANSITIONABLE_ROS_TYPES } from "@digitalis/suite-base/panels/StateTransitions/constants";
-import { openSiblingStateTransitionsPanel } from "@digitalis/suite-base/panels/StateTransitions/openSiblingStateTransitionsPanel";
 import { PLOTABLE_ROS_TYPES } from "@digitalis/suite-base/panels/shared/constants";
 import { useSeriesDrag } from "@digitalis/suite-base/panels/shared/useSeriesDrag";
+import { TRANSITIONABLE_ROS_TYPES } from "@digitalis/suite-base/panels/StateTransitions/constants";
+import { openSiblingStateTransitionsPanel } from "@digitalis/suite-base/panels/StateTransitions/openSiblingStateTransitionsPanel";
 import clipboard from "@digitalis/suite-base/util/clipboard";
 import { getValueColor } from "@digitalis/suite-base/util/globalConstants";
 

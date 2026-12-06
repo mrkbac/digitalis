@@ -38,8 +38,8 @@ import { useLayoutFavorites } from "@digitalis/suite-base/hooks/useLayoutFavorit
 import { layoutIsFavorite } from "@digitalis/suite-base/services/ILayoutManager";
 import { Layout, layoutIsShared } from "@digitalis/suite-base/services/ILayoutStorage";
 
-import { StyledListItem, StyledMenuItem } from "./LayoutRow.style";
 import { ADD_TO_FAVORITES_LABEL, OFFLINE_LABEL, REMOVE_FROM_FAVORITES_LABEL } from "./constants";
+import { StyledListItem, StyledMenuItem } from "./LayoutRow.style";
 import { LayoutActionMenuItem } from "./types";
 
 export default React.memo(function LayoutRow({

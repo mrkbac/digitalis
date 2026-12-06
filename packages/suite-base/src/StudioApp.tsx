@@ -7,12 +7,12 @@
 
 import { Fragment, Suspense, useEffect, useMemo } from "react";
 
-import { IdbLayoutStorage } from "@digitalis/suite-base/IdbLayoutStorage";
 import {
   OrganizationProvider,
   useOrganizationSession,
 } from "@digitalis/suite-base/context/OrganizationContext";
 import { useSharedRootContext } from "@digitalis/suite-base/context/SharedRootContext";
+import { IdbLayoutStorage } from "@digitalis/suite-base/IdbLayoutStorage";
 import AlertsContextProvider from "@digitalis/suite-base/providers/AlertsContextProvider";
 import EventsProvider from "@digitalis/suite-base/providers/EventsProvider";
 import LayoutManagerProvider from "@digitalis/suite-base/providers/LayoutManagerProvider";
@@ -20,7 +20,6 @@ import { StudioLogsSettingsProvider } from "@digitalis/suite-base/providers/Stud
 import TimelineInteractionStateProvider from "@digitalis/suite-base/providers/TimelineInteractionStateProvider";
 import UserProfileLocalStorageProvider from "@digitalis/suite-base/providers/UserProfileLocalStorageProvider";
 
-import Workspace from "./Workspace";
 import DocumentTitleAdapter from "./components/DocumentTitleAdapter";
 import MultiProvider from "./components/MultiProvider";
 import PlayerManager from "./components/PlayerManager";
@@ -32,6 +31,7 @@ import ExtensionCatalogProvider from "./providers/ExtensionCatalogProvider/Exten
 import ExtensionMarketplaceProvider from "./providers/ExtensionMarketplaceProvider";
 import PanelCatalogProvider from "./providers/PanelCatalogProvider";
 import { LaunchPreference } from "./screens/LaunchPreference";
+import Workspace from "./Workspace";
 
 // Suppress context menu for the entire app except on inputs & textareas.
 function contextMenuHandler(event: MouseEvent) {

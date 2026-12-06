@@ -7,12 +7,12 @@
 
 import { SettingsTreeAction } from "@digitalis/suite";
 
-import { PublishClickType } from "./PublishClickTool";
+import { DEFAULT_PUBLISH_SETTINGS } from "../defaults";
 import type { Renderer } from "../Renderer";
 import { SceneExtension } from "../SceneExtension";
 import { SettingsTreeEntry } from "../SettingsManager";
-import { DEFAULT_PUBLISH_SETTINGS } from "../defaults";
 import { publishSettingsNode } from "../settingsNodes/global";
+import { PublishClickType } from "./PublishClickTool";
 
 export { DEFAULT_PUBLISH_SETTINGS };
 

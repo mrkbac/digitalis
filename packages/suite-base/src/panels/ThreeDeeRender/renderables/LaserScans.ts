@@ -30,19 +30,19 @@ import {
 import type { MessageEvent, RosObject, RosValue } from "@digitalis/suite-base/players/types";
 import { emptyPose } from "@digitalis/suite-base/util/Pose";
 
-import { getColorConverter } from "./colorMode";
 import type { DynamicBufferGeometry } from "../DynamicBufferGeometry";
+import { LASERSCAN_DATATYPES as FOXGLOVE_LASERSCAN_DATATYPES } from "../foxglove";
 import type { AnyRendererSubscription } from "../IRenderer";
+import { normalizeFloat32Array, normalizeTime, normalizePose } from "../normalizeMessages";
 import { BaseUserData, ChildUserData, Renderable } from "../Renderable";
 import type { Renderer } from "../Renderer";
+import { LASERSCAN_DATATYPES as ROS_LASERSCAN_DATATYPES, LaserScan as RosLaserScan } from "../ros";
 import { PartialMessage, PartialMessageEvent, SceneExtension } from "../SceneExtension";
 import { SettingsTreeEntry, SettingsTreeNodeWithActionHandler } from "../SettingsManager";
-import { LASERSCAN_DATATYPES as FOXGLOVE_LASERSCAN_DATATYPES } from "../foxglove";
-import { normalizeFloat32Array, normalizeTime, normalizePose } from "../normalizeMessages";
-import { LASERSCAN_DATATYPES as ROS_LASERSCAN_DATATYPES, LaserScan as RosLaserScan } from "../ros";
 import { laserScanSettingsNode } from "../settingsNodes/topics";
 import { topicIsConvertibleToSchema } from "../topicIsConvertibleToSchema";
 import { Pose } from "../transforms";
+import { getColorConverter } from "./colorMode";
 import { DecayPointRing, type RingStyle } from "./pointClouds/DecayPointRing";
 import { MISSING_TRANSFORM } from "./transforms";
 

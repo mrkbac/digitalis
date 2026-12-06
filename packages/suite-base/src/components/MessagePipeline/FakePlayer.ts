@@ -15,9 +15,9 @@
 //   You may not use this file except in compliance with the License.
 
 import { Metadata, ParameterValue } from "@digitalis/suite";
-import { IteratorResult } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
-import { freezeMetadata } from "@digitalis/suite-base/players/IterablePlayer/freezeMetadata";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import { freezeMetadata } from "@digitalis/suite-base/players/IterablePlayer/freezeMetadata";
+import { IteratorResult } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
 import {
   BatchIteratorOptions,
   PlayerStateActiveData,

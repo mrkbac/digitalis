@@ -7,16 +7,16 @@
 
 import { fromSec } from "@foxglove/rostime";
 import type { FrameTransforms } from "@foxglove/schemas";
-import { screen, userEvent } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
+import { screen, userEvent } from "storybook/test";
 
 import { MessageEvent } from "@digitalis/suite";
 import { Topic } from "@digitalis/suite-base/players/types";
 import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 
+import ThreeDeePanel from "../index";
 import { makePass, QUAT_IDENTITY, rad2deg, TEST_COLORS } from "./common";
 import useDelayedFixture from "./useDelayedFixture";
-import ThreeDeePanel from "../index";
 
 export default {
   title: "panels/ThreeDeeRender",

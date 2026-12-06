@@ -7,17 +7,17 @@
 
 import { CompressedImage, RawImage } from "@foxglove/schemas";
 import { useEffect, useState } from "react";
-import { userEvent, screen } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
+import { userEvent, screen } from "storybook/test";
 
 import { MessageEvent } from "@digitalis/suite";
 import { Topic } from "@digitalis/suite-base/players/types";
 import PanelSetup, { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
 import { useReadySignal } from "@digitalis/suite-base/stories/ReadySignalContext";
 
-import { PNG_TEST_IMAGE, rad2deg, SENSOR_FRAME_ID } from "./common";
 import ThreeDeePanel from "../index";
 import { CameraInfo, CompressedImage as RosCompressedImage, Image } from "../ros";
+import { PNG_TEST_IMAGE, rad2deg, SENSOR_FRAME_ID } from "./common";
 
 export default {
   title: "panels/ThreeDeeRender/Images",

@@ -7,11 +7,12 @@
 
 /// <reference types="node" />
 
-import { type Configuration, type RuleSetRule, rspack } from "@rspack/core";
 import fs from "node:fs";
 import { createRequire as _nodeCreateRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath as _nodeFileURLToPath, pathToFileURL as _nodePathToFileURL } from "node:url";
+
+import { type Configuration, type RuleSetRule, rspack } from "@rspack/core";
 
 import type { RspackArgv } from "./RspackArgv.ts";
 

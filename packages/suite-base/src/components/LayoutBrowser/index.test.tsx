@@ -16,8 +16,8 @@ import {
   useCurrentLayoutActions,
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
-import { useWorkspaceStore } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import { useWorkspaceStore } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
 import { useConfirm } from "@digitalis/suite-base/hooks/useConfirm";
 import { useLayoutNavigation } from "@digitalis/suite-base/hooks/useLayoutNavigation";
 import { usePrompt } from "@digitalis/suite-base/hooks/usePrompt";
@@ -26,8 +26,8 @@ import { Layout } from "@digitalis/suite-base/services/ILayoutStorage";
 import MockLayoutManager from "@digitalis/suite-base/services/LayoutManager/MockLayoutManager";
 import LayoutBuilder from "@digitalis/suite-base/testing/builders/LayoutBuilder";
 
-import LayoutSection from "./LayoutSection";
 import LayoutBrowser from "./index";
+import LayoutSection from "./LayoutSection";
 
 vi.mock("notistack", () => ({
   useSnackbar: vi.fn().mockReturnValue({ enqueueSnackbar: vi.fn() }),

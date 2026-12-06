@@ -8,9 +8,9 @@ import { setupVitestCanvasMock } from "vitest-canvas-mock";
 
 import { SettingsTreeAction } from "@digitalis/suite";
 import { Asset } from "@digitalis/suite-base/components/PanelExtensionAdapter";
-import { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
 import { DEFAULT_CAMERA_STATE } from "@digitalis/suite-base/panels/ThreeDeeRender/camera";
 import { DEFAULT_PUBLISH_SETTINGS } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/PublishSettings";
+import { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
 
 import { RendererConfig } from "../IRenderer";
 import { Grids } from "./Grids";

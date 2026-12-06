@@ -6,8 +6,8 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { useEffect, useState } from "react";
-import { userEvent } from "storybook/test";
 import { StoryContext, StoryObj } from "storybook-react-rsbuild";
+import { userEvent } from "storybook/test";
 
 import {
   NavSatFixMsg,

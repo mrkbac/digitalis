@@ -9,8 +9,8 @@ import { CameraModelsMap } from "@digitalis/den/image/types";
 import { useCrash } from "@digitalis/hooks";
 import { Time } from "@digitalis/suite";
 import { BuiltinPanelExtensionContext } from "@digitalis/suite-base/components/PanelExtensionAdapter";
-import { FollowMode, TestOptions } from "@digitalis/suite-base/panels/ThreeDeeRender/IRenderer";
 import { CameraState } from "@digitalis/suite-base/panels/ThreeDeeRender/camera";
+import { FollowMode, TestOptions } from "@digitalis/suite-base/panels/ThreeDeeRender/IRenderer";
 
 export type InterfaceMode = "3d" | "image";
 

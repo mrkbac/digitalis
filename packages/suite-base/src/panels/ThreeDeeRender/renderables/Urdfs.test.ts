@@ -6,11 +6,11 @@ import * as THREE from "three";
 import * as urdf from "@digitalis/den/urdf";
 import { UrdfRobot } from "@digitalis/den/urdf";
 
-import { createRenderable, jointPositions, Urdfs } from "./Urdfs";
 import { LoadedModel } from "../ModelCache";
 import type { Renderer } from "../Renderer";
 import { TransformTree } from "../transforms";
 import { MESH_FETCH_FAILED, RenderableMeshResource } from "./markers/RenderableMeshResource";
+import { createRenderable, jointPositions, Urdfs } from "./Urdfs";
 
 vi.mock("three/examples/jsm/libs/draco/draco_decoder.wasm", () => ({ default: "" }));
 

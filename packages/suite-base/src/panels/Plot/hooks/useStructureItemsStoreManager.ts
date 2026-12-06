@@ -3,10 +3,10 @@
 
 import { useEffect, useMemo } from "react";
 
-import * as PanelAPI from "@digitalis/suite-base/PanelAPI";
 import { messagePathStructures } from "@digitalis/suite-base/components/MessagePathSyntax/messagePathsForDatatype";
 import { structureAllItemsByPath } from "@digitalis/suite-base/components/MessagePathSyntax/structureAllItemsByPath";
 import { useStructureItemsByPathStore } from "@digitalis/suite-base/components/MessagePathSyntax/useStructureItemsByPathStore";
+import * as PanelAPI from "@digitalis/suite-base/PanelAPI";
 
 /**
  * Precomputes and caches all structure items by message path, based on the current data source (topics and datatypes).

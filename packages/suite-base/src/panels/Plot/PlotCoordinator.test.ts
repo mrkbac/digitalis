@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
+
 import { BasicBuilder } from "@lichtblick/test-builders";
 import type { Theme } from "@mui/material";
 import { EventEmitter } from "eventemitter3";
@@ -19,14 +20,14 @@ import { PlotCoordinatorBuilder } from "@digitalis/suite-base/testing/builders/P
 import RosTimeBuilder from "@digitalis/suite-base/testing/builders/RosTimeBuilder";
 import { Bounds } from "@digitalis/suite-base/types/Bounds";
 
-import { OffscreenCanvasRenderer } from "./OffscreenCanvasRenderer";
-import { PlotCoordinator } from "./PlotCoordinator";
 import {
   IDatasetsBuilder,
   MessageRangeOptions,
   SeriesConfigKey,
   SeriesItem,
 } from "./builders/IDatasetsBuilder";
+import { OffscreenCanvasRenderer } from "./OffscreenCanvasRenderer";
+import { PlotCoordinator } from "./PlotCoordinator";
 import { pathToSubscribePayload } from "./utils/subscription";
 
 vi.mock("./OffscreenCanvasRenderer");

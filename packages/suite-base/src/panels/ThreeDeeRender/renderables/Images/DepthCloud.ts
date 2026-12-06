@@ -19,9 +19,9 @@ import * as THREE from "three/webgpu";
 
 import type { ICameraModel } from "@digitalis/suite";
 
-import type { DecodedDepth, DepthDistanceType } from "./imageRenderModeSettings";
-import { computeDepthRays } from "./imageRenderModes";
 import { RasterPoints } from "../pointClouds/RasterPoints";
+import { computeDepthRays } from "./imageRenderModes";
+import type { DecodedDepth, DepthDistanceType } from "./imageRenderModeSettings";
 
 /**
  * A depth image drawn as a point cloud by the point raster. Each pixel's ray is computed once per

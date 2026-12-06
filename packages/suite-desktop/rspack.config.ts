@@ -5,17 +5,18 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { type Configuration, rspack } from "@rspack/core";
-import { ReactRefreshRspackPlugin } from "@rspack/plugin-react-refresh";
 import path from "node:path";
 
-import { resolveConfigs, type RspackArgv } from "@digitalis/suite-base/RspackArgv.ts";
+import { type Configuration, rspack } from "@rspack/core";
+import { ReactRefreshRspackPlugin } from "@rspack/plugin-react-refresh";
+
 import {
   isOverlayRuntimeError,
   makeConfig,
   productInfo,
   swcRule,
 } from "@digitalis/suite-base/rspack.ts";
+import { resolveConfigs, type RspackArgv } from "@digitalis/suite-base/RspackArgv.ts";
 import * as palette from "@digitalis/theme/src/palette.ts";
 
 import packageJson from "../../package.json" with { type: "json" };

@@ -116,7 +116,7 @@ export function rewriteChunk(job: ChunkJob, deps: RewriteChunkDeps): ChunkResult
   let messageStartTime: bigint | undefined;
   let messageEndTime = 0n;
 
-  for (let offset = 0; offset + RECORD_PREFIX <= records.byteLength; ) {
+  for (let offset = 0; offset + RECORD_PREFIX <= records.byteLength;) {
     const opcode = view.getUint8(offset);
     const recordLength = RECORD_PREFIX + Number(view.getBigUint64(offset + 1, true));
     const start = offset;
@@ -234,7 +234,7 @@ function countIndexedMessages(
 ): Map<number, { total: number; inRange: number }> {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const counts = new Map<number, { total: number; inRange: number }>();
-  for (let offset = 0; offset + RECORD_PREFIX <= bytes.byteLength; ) {
+  for (let offset = 0; offset + RECORD_PREFIX <= bytes.byteLength;) {
     const opcode = view.getUint8(offset);
     const recordLength = RECORD_PREFIX + Number(view.getBigUint64(offset + 1, true));
     if (opcode === Opcode.MESSAGE_INDEX) {
@@ -614,7 +614,7 @@ export async function readMessageTimes(
   const perChannel = new Map<number, bigint[]>();
   for (const bytes of indexBytes) {
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    for (let offset = 0; offset + RECORD_PREFIX <= bytes.byteLength; ) {
+    for (let offset = 0; offset + RECORD_PREFIX <= bytes.byteLength;) {
       const opcode = view.getUint8(offset);
       const recordLength = RECORD_PREFIX + Number(view.getBigUint64(offset + 1, true));
       if (opcode === Opcode.MESSAGE_INDEX) {

@@ -8,8 +8,8 @@ import type { Mock } from "vitest";
 import { DataSourceFactoryInitializeArgs } from "@digitalis/suite-base/context/PlayerSelectionContext";
 import { sourceURLState } from "@digitalis/suite-base/hooks/useStateToURLSynchronization";
 import { IterablePlayer } from "@digitalis/suite-base/players/IterablePlayer";
-import { WorkerSerializedIterableSource } from "@digitalis/suite-base/players/IterablePlayer/WorkerIterableSource";
 import { expandVideoSeekBackfill } from "@digitalis/suite-base/players/IterablePlayer/videoSeekBackfill";
+import { WorkerSerializedIterableSource } from "@digitalis/suite-base/players/IterablePlayer/WorkerIterableSource";
 import { parseAppURLState } from "@digitalis/suite-base/util/appURLState";
 import { buildShareLink } from "@digitalis/suite-base/util/shareLink";
 

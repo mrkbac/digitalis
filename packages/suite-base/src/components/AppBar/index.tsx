@@ -14,8 +14,8 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import { AppSetting } from "@digitalis/suite-base/AppSetting";
 import { isSafeUrl } from "@digitalis/suite-base/api/organization/client";
+import { AppSetting } from "@digitalis/suite-base/AppSetting";
 import { LichtblickLogo } from "@digitalis/suite-base/components/LichtblickLogo";
 import { MemoryUseIndicator } from "@digitalis/suite-base/components/MemoryUseIndicator";
 import Stack from "@digitalis/suite-base/components/Stack";
@@ -25,11 +25,11 @@ import {
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { useOrganization } from "@digitalis/suite-base/context/OrganizationContext";
 import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import {
   WorkspaceContextStore,
   useWorkspaceStore,
 } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
-import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import { useAppConfigurationValue } from "@digitalis/suite-base/hooks";
 import { parseColor } from "@digitalis/suite-base/util/parseColor";
 import { customTypography } from "@digitalis/theme";

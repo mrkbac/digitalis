@@ -62,15 +62,18 @@ import Stack from "@digitalis/suite-base/components/Stack";
 import { ContextMenu } from "@digitalis/suite-base/components/TopicList/ContextMenu";
 import { isRecordingSource, PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import { Topic } from "@digitalis/suite-base/players/types";
+import { formatDuration } from "@digitalis/suite-base/util/formatTime";
 import {
   LIVE_RATE_WINDOW_MS,
   LiveRate,
   LiveTopicRates,
 } from "@digitalis/suite-base/util/LiveTopicRates";
-import { formatDuration } from "@digitalis/suite-base/util/formatTime";
 import { toError } from "@digitalis/suite-base/util/toError";
 
+import { SOURCE_INFO_BUTTONS } from "./buttons";
 import { CompareView } from "./CompareView";
+import { useStyles } from "./index.style";
+import { aggregateBuckets, BUCKET_COUNT, inspectSourceTopics, TopicInspection } from "./inspection";
 import {
   ActivityChart,
   ContainerDetails,
@@ -78,9 +81,6 @@ import {
   QosTable,
   SchemaFields,
 } from "./InspectionViews";
-import { SOURCE_INFO_BUTTONS } from "./buttons";
-import { useStyles } from "./index.style";
-import { aggregateBuckets, BUCKET_COUNT, inspectSourceTopics, TopicInspection } from "./inspection";
 import { conflictingPolicies, parseQosProfiles, QOS_LABELS } from "./qos";
 import { namespaceTotals, topicTreeRows } from "./topicTree";
 

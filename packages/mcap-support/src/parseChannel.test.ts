@@ -5,8 +5,9 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Encoder as CborEncoder } from "cbor-x/encode";
 import fs from "fs";
+
+import { Encoder as CborEncoder } from "cbor-x/encode";
 import { Packr } from "msgpackr";
 import { FileDescriptorSet, IFileDescriptorSet } from "protobufjs/ext/descriptor";
 

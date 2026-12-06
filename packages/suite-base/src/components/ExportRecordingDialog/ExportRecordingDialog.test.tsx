@@ -9,8 +9,8 @@
 
 import { render, waitFor } from "@testing-library/react";
 
-import { ExportRecordingDialog } from "./ExportRecordingDialog";
 import { ExportReadable } from "./exportRecording";
+import { ExportRecordingDialog } from "./ExportRecordingDialog";
 
 function pendingReadable(): ExportReadable & { close: () => void } {
   return {

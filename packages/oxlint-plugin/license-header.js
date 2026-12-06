@@ -18,6 +18,8 @@ module.exports = {
         "There is an error with the file header. Please check if the header exists or if there is a mistake in it.",
       prefixLinesError:
         "There are lines before the header that are not allowed. Please move them below the header.",
+      blankLineError:
+        "Leave a blank line after the header comments, so sorting the first import can't carry them along.",
     },
   },
 
@@ -27,6 +29,10 @@ module.exports = {
     const EXPECTED_HEADER = `// SPDX-License-Identifier: ${LICENSE_TYPE}`;
 
     const HEADER_REGEX = /(?:\/\/ SPDX-FileCopyrightText: .+\n)?\/\/ SPDX-License-Identifier: (.+)/;
+    // Line comments and blank lines from the header down to the first code line (e.g. an upstream
+    // notice). Directives end the run: they belong to the line after them.
+    const LEADING_COMMENTS_REGEX =
+      /^(?:\n[ \t]*(?:\/\/(?![ \t]*(?:(?:eslint|oxlint)-|@ts-|(?:prettier|oxfmt)-ignore))[^\n]*)?)*/;
 
     return {
       Program: (node) => {
@@ -85,6 +91,25 @@ module.exports = {
               );
             },
           });
+          return;
+        }
+        if (match) {
+          const commentsEnd =
+            headerEndIndex +
+            (fullText.slice(headerEndIndex).match(LEADING_COMMENTS_REGEX)?.[0].length ?? 0);
+          const leading = fullText.slice(headerEndIndex, commentsEnd);
+          // When the file starts with imports, the line above the first one must be blank: the
+          // formatter sorts imports and would carry the header comments along with the first one.
+          if (
+            /^(?:[ \t]*\/\/[^\n]*\n)*import\b/.test(fullText.slice(commentsEnd)) &&
+            !/\n[ \t]*\n$/.test(leading)
+          ) {
+            context.report({
+              node,
+              messageId: "blankLineError",
+              fix: (fixer) => fixer.insertTextAfterRange([0, commentsEnd], "\n"),
+            });
+          }
         }
       },
     };

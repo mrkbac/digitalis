@@ -6,8 +6,8 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { useCallback } from "react";
-import { userEvent } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
+import { userEvent } from "storybook/test";
 
 import Panel from "@digitalis/suite-base/components/Panel";
 import {

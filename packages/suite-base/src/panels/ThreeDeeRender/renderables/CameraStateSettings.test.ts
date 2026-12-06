@@ -12,12 +12,12 @@ import type { Mock } from "vitest";
 import { setupVitestCanvasMock } from "vitest-canvas-mock";
 
 import { Asset } from "@digitalis/suite-base/components/PanelExtensionAdapter";
-import { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
 import {
   DEFAULT_CAMERA_STATE,
   DEFAULT_ORBIT_CONTROLS_CONFIG,
 } from "@digitalis/suite-base/panels/ThreeDeeRender/camera";
 import { DEFAULT_PUBLISH_SETTINGS } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/PublishSettings";
+import { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
 
 import { RendererConfig } from "../IRenderer";
 import { CameraStateSettings } from "./CameraStateSettings";

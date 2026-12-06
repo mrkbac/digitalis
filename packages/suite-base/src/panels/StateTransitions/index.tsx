@@ -42,8 +42,11 @@ import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
 import Stack from "@digitalis/suite-base/components/Stack";
 import TimeBasedChart from "@digitalis/suite-base/components/TimeBasedChart";
-import { PathLegend } from "@digitalis/suite-base/panels/StateTransitions/PathLegend";
-import { useStateTransitionsStyles } from "@digitalis/suite-base/panels/StateTransitions/StateTransitions.style";
+import { computeDeltaDisplay } from "@digitalis/suite-base/panels/shared/deltaMarkers";
+import { DeltaOverlay } from "@digitalis/suite-base/panels/shared/DeltaOverlay";
+import { createMeasureModeEscapeHandler } from "@digitalis/suite-base/panels/shared/measureModeEscapeHandler";
+import { addPathsDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
+import useAppendOnlyKey from "@digitalis/suite-base/panels/shared/useAppendOnlyKey";
 import { parseCondition } from "@digitalis/suite-base/panels/StateTransitions/condition";
 import {
   EMPTY_ITEMS_BY_PATH,
@@ -60,12 +63,9 @@ import { usePanelSettings } from "@digitalis/suite-base/panels/StateTransitions/
 import useStateTransitionsData from "@digitalis/suite-base/panels/StateTransitions/hooks/useStateTransitionsData";
 import useStateTransitionsDeltaMode from "@digitalis/suite-base/panels/StateTransitions/hooks/useStateTransitionsDeltaMode";
 import useStateTransitionsTime from "@digitalis/suite-base/panels/StateTransitions/hooks/useStateTransitionsTime";
+import { PathLegend } from "@digitalis/suite-base/panels/StateTransitions/PathLegend";
 import { STATE_TRANSITIONS_SHORTCUTS } from "@digitalis/suite-base/panels/StateTransitions/shortcuts";
-import { DeltaOverlay } from "@digitalis/suite-base/panels/shared/DeltaOverlay";
-import { computeDeltaDisplay } from "@digitalis/suite-base/panels/shared/deltaMarkers";
-import { createMeasureModeEscapeHandler } from "@digitalis/suite-base/panels/shared/measureModeEscapeHandler";
-import { addPathsDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
-import useAppendOnlyKey from "@digitalis/suite-base/panels/shared/useAppendOnlyKey";
+import { useStateTransitionsStyles } from "@digitalis/suite-base/panels/StateTransitions/StateTransitions.style";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import { shortcutKeyHandlers } from "@digitalis/suite-base/util/keyboardShortcuts";
 

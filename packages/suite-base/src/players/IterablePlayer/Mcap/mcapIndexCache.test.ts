@@ -12,8 +12,8 @@ import {
 } from "@digitalis/mcap-core";
 import { loadDecompressHandlers } from "@digitalis/mcap-support";
 
-import { McapIterableSource } from "./McapIterableSource";
 import { MAX_CACHE_BYTES, scanWithIndexCache } from "./mcapIndexCache";
+import { McapIterableSource } from "./McapIterableSource";
 import { recoveryAlert } from "./recoveryAlerts";
 
 /** Footer-less recording with one message per chunk; `count` messages at 1s, 2s, … */

@@ -6,7 +6,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { pushAll } from "@digitalis/den/collection";
 import { useShallowMemo } from "@digitalis/hooks";
-import { useMessageHistory } from "@digitalis/suite-base/PanelAPI";
 import {
   MessagePipelineContext,
   useMessagePipeline,
@@ -17,6 +16,7 @@ import {
 } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import { useSubscribeMessageRange } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import { LiveHistoryRead } from "@digitalis/suite-base/components/PanelExtensionAdapter/LiveHistoryRead";
+import { useMessageHistory } from "@digitalis/suite-base/PanelAPI";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
 
 import { clearLogStrings, normalizeLogEvent } from "./conversion";

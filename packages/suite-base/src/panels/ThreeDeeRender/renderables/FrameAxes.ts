@@ -14,20 +14,20 @@ import { Line2 } from "three/examples/jsm/lines/webgpu/Line2.js";
 import { Line2NodeMaterial } from "three/webgpu";
 
 import { SettingsTreeAction, SettingsTreeNodeAction } from "@digitalis/suite";
-import { DEFAULT_LABEL_SCALE_FACTOR } from "@digitalis/suite-base/panels/ThreeDeeRender/defaults";
 import type {
   DocumentedFields,
   DocumentedNodes,
 } from "@digitalis/suite-base/panels/shared/documentedSettings";
+import { DEFAULT_LABEL_SCALE_FACTOR } from "@digitalis/suite-base/panels/ThreeDeeRender/defaults";
 import type { RosValue } from "@digitalis/suite-base/players/types";
 import clipboard from "@digitalis/suite-base/util/clipboard";
 
+import { getLuminance, stringToRgb } from "../color";
 import { BaseUserData, Renderable } from "../Renderable";
 import type { Renderer } from "../Renderer";
 import { SceneExtension } from "../SceneExtension";
-import { SettingsTreeEntry } from "../SettingsManager";
-import { getLuminance, stringToRgb } from "../color";
 import { AXIS_LENGTH, BaseSettings, PRECISION_DISTANCE } from "../settings";
+import { SettingsTreeEntry } from "../SettingsManager";
 import {
   DEFAULT_ADJUST_STEP,
   DEFAULT_AXIS_SCALE,
@@ -51,7 +51,6 @@ import {
   Transform,
   TransformTree,
 } from "../transforms";
-import { Axis } from "./Axis";
 import {
   ADJUST_STEPS,
   applyOffset,
@@ -76,6 +75,7 @@ import {
   withFrameOffset,
 } from "../transforms/transformOffsets";
 import { useUnattachedFramesStore } from "../transforms/unattachedFrames";
+import { Axis } from "./Axis";
 import { makeLinePickingMaterial } from "./markers/materials";
 
 export type LayerSettingsTransform = BaseSettings & {

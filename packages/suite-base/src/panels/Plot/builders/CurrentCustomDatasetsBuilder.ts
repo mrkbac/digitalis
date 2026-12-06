@@ -14,6 +14,7 @@ import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/
 import type { Bounds1D } from "@digitalis/suite-base/components/TimeBasedChart/types";
 import { PlayerState } from "@digitalis/suite-base/players/types";
 
+import { getChartValue, isChartValue, resolveChartDatum } from "../utils/datum";
 import {
   CsvDataset,
   GetViewportDatasetsResult,
@@ -24,7 +25,6 @@ import {
 } from "./IDatasetsBuilder";
 import { CurrentFrameSeriesItem } from "./types";
 import { buildViewportDatasets, lastMatchingTopic, setSeries } from "./utils";
-import { getChartValue, isChartValue, resolveChartDatum } from "../utils/datum";
 
 /**
  * CurrentCustomDatasetsBuilder builds datasets from a custom x-axis message path and

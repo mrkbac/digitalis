@@ -8,8 +8,8 @@
 import { StoryObj } from "storybook-react-rsbuild";
 
 import DiagnosticStatusPanel from "@digitalis/suite-base/panels/DiagnosticStatus";
-import { makeDiagnosticMessage } from "@digitalis/suite-base/panels/DiagnosticSummary/DiagnosticSummary.stories";
 import { LEVELS } from "@digitalis/suite-base/panels/DiagnosticSummary/constants";
+import { makeDiagnosticMessage } from "@digitalis/suite-base/panels/DiagnosticSummary/DiagnosticSummary.stories";
 import PanelSetup, { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
 
 export default {

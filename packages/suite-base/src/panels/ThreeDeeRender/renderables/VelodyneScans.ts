@@ -28,17 +28,17 @@ import {
 } from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/topics";
 import { VelodyneScan } from "@digitalis/suite-base/types/Messages";
 
-import { autoSelectColorSettings } from "./colorMode";
-import { keepDecayingTopics } from "./pointExtensionUtils";
 import type { AnyRendererSubscription } from "../IRenderer";
+import { normalizeTime } from "../normalizeMessages";
 import type { Renderer } from "../Renderer";
+import { VELODYNE_SCAN_DATATYPES } from "../ros";
 import { SceneExtension } from "../SceneExtension";
 import { SettingsTreeEntry, SettingsTreeNodeWithActionHandler } from "../SettingsManager";
-import { normalizeTime } from "../normalizeMessages";
-import { VELODYNE_SCAN_DATATYPES } from "../ros";
 import { pointCloudSettingsNode } from "../settingsNodes/topics";
 import { topicIsConvertibleToSchema } from "../topicIsConvertibleToSchema";
 import { makePose } from "../transforms";
+import { autoSelectColorSettings } from "./colorMode";
+import { keepDecayingTopics } from "./pointExtensionUtils";
 
 type LayerSettingsVelodyneScans = LayerSettingsPointExtension & {
   stixelsEnabled: boolean;

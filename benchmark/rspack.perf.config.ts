@@ -4,13 +4,14 @@
 // Bundles the perf budget cases (src/perf/cases.ts) for Node the way the app ships: the app's
 // loaders, aliases and ES2022 SWC target, production mode. Run by ci/perf-budget.ts.
 
-import type { Configuration } from "@rspack/core";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
+import type { Configuration } from "@rspack/core";
+
 import packageJson from "../package.json" with { type: "json" };
-import type { RspackArgv } from "../packages/suite-base/RspackArgv.ts";
 import { makeConfig, productInfo } from "../packages/suite-base/rspack.ts";
+import type { RspackArgv } from "../packages/suite-base/RspackArgv.ts";
 
 export default (env: unknown, argv: RspackArgv): Configuration => {
   const appConfig = makeConfig(env, argv, {

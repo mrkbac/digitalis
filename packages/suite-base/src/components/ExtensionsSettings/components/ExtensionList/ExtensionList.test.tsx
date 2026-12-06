@@ -6,7 +6,6 @@
 import { BasicBuilder } from "@lichtblick/test-builders";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { Mock } from "vitest";
-
 import "@testing-library/jest-dom/vitest";
 
 import { Immutable } from "@digitalis/suite";

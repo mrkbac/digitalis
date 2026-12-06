@@ -48,16 +48,10 @@ import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { localResourceFolders } from "@digitalis/suite-base/util/localResourceFolders";
 
+import { CameraState, DEFAULT_CAMERA_STATE } from "./camera";
 import type { ImageModeConfig, RendererConfig, RendererSubscription } from "./IRenderer";
 import { reportPersistentErrors, type Path } from "./LayerErrors";
 import type { PickedRenderable } from "./Picker";
-import { NO_FRAME_SELECTED, Renderer } from "./Renderer";
-import { RendererContext, useRendererEvent, useRendererProperty } from "./RendererContext";
-import { RendererOverlay } from "./RendererOverlay";
-import { onlyLastByTopicMessage } from "./SceneExtension";
-import type { SharedMap } from "./SharedMap";
-import { useStyles } from "./ThreeDeeRender.style";
-import { CameraState, DEFAULT_CAMERA_STATE } from "./camera";
 import {
   PublishRos1Datatypes,
   PublishRos2Datatypes,
@@ -66,14 +60,20 @@ import {
   makePoseMessage,
 } from "./publish";
 import type { LayerSettingsTransform } from "./renderables/FrameAxes";
-import { PublishClickEventMap, PublishClickType } from "./renderables/PublishClickTool";
-import { DEFAULT_PUBLISH_SETTINGS } from "./renderables/PublishSettings";
 import {
   DecayHistoryIngest,
   isDecayHistoryIngest,
   pointDecayTime,
 } from "./renderables/pointExtensionUtils";
+import { PublishClickEventMap, PublishClickType } from "./renderables/PublishClickTool";
+import { DEFAULT_PUBLISH_SETTINGS } from "./renderables/PublishSettings";
+import { NO_FRAME_SELECTED, Renderer } from "./Renderer";
+import { RendererContext, useRendererEvent, useRendererProperty } from "./RendererContext";
+import { RendererOverlay } from "./RendererOverlay";
+import { onlyLastByTopicMessage } from "./SceneExtension";
+import type { SharedMap } from "./SharedMap";
 import { THREE_DEE_SHORTCUTS } from "./shortcuts";
+import { useStyles } from "./ThreeDeeRender.style";
 import { readTransformRange, readTransformsBefore, TransformTopic } from "./transformHistoryReads";
 import { TransformTree } from "./transforms";
 import { Shared3DPanelState, ThreeDeeRenderProps } from "./types";

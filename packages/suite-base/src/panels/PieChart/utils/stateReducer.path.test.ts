@@ -10,8 +10,8 @@ import { parseMessagePath } from "@digitalis/message-path";
 import MessageEventBuilder from "@digitalis/suite-base/testing/builders/MessageEventBuilder";
 import PieChartBuilder from "@digitalis/suite-base/testing/builders/PieChartBuilder";
 
-import { stateReducer } from "./stateReducer";
 import type { PieChartAction } from "../types";
+import { stateReducer } from "./stateReducer";
 
 vi.mock("@digitalis/message-path", () => ({
   parseMessagePath: vi.fn(),

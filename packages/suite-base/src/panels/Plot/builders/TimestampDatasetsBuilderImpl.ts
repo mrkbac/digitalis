@@ -15,6 +15,10 @@ import {
 import type { Bounds1D } from "@digitalis/suite-base/components/TimeBasedChart/types";
 import { lowerBound, upperBound } from "@digitalis/suite-base/util/sortedSearch";
 
+import { Dataset } from "../types";
+import { AnalysisColumns, computeHistogram, computeSpectrum } from "../utils/analysis";
+import { Datum, OriginalValue } from "../utils/datum";
+import { DataItem, PointColumns } from "./columns";
 import {
   CsvDataset,
   PlotAnalysis,
@@ -23,11 +27,7 @@ import {
   Viewport,
 } from "./IDatasetsBuilder";
 import type { GetViewportDatasetsResult } from "./IDatasetsBuilder";
-import { DataItem, PointColumns } from "./columns";
 import { buildDatasetStyle, isDerivedSeries } from "./utils";
-import { Dataset } from "../types";
-import { AnalysisColumns, computeHistogram, computeSpectrum } from "../utils/analysis";
-import { Datum, OriginalValue } from "../utils/datum";
 
 const EMPTY_PATHS: ReadonlySet<string> = new Set();
 

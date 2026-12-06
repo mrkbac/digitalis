@@ -9,10 +9,10 @@ import { toNanoSec } from "@foxglove/rostime";
 import { SceneEntity, TextPrimitive } from "@foxglove/schemas";
 import { Label, LabelPool } from "@foxglove/three-text/webgpu";
 
-import { RenderablePrimitive } from "./RenderablePrimitive";
-import type { Renderer } from "../../Renderer";
 import { getLuminance, makeRgba, SRGBToLinear, stringToRgba } from "../../color";
+import type { Renderer } from "../../Renderer";
 import { LayerSettingsEntity } from "../../settings";
+import { RenderablePrimitive } from "./RenderablePrimitive";
 
 const tempRgba = makeRgba();
 

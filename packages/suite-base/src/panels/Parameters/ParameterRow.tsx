@@ -13,8 +13,8 @@ import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { customTypography } from "@digitalis/theme";
 
-import { ParameterEditor } from "./ParameterEditor";
 import { PARAMETERS_BUTTONS } from "./buttons";
+import { ParameterEditor } from "./ParameterEditor";
 import { PARAMETERS_SHORTCUT } from "./shortcuts";
 import { DiffStatus, formatValue, parameterType, Row } from "./utils";
 

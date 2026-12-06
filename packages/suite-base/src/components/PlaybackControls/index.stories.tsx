@@ -15,8 +15,8 @@
 //   You may not use this file except in compliance with the License.
 
 import { useEffect, useLayoutEffect } from "react";
-import { action } from "storybook/actions";
 import { StoryObj } from "storybook-react-rsbuild";
+import { action } from "storybook/actions";
 
 import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
 import AppConfigurationContext, {

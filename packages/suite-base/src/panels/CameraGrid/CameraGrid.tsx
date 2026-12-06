@@ -28,8 +28,8 @@ import { addTopicsDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { fontMonospace } from "@digitalis/theme";
 
-import { GridRenderer } from "./GridRenderer";
 import { annotationTopicNames, tileAnnotationTopics } from "./annotations";
+import { GridRenderer } from "./GridRenderer";
 import { autoColumns, imageKind, imageTopicNames } from "./layout";
 import { addAllTopics, buildSettingsTree, settingsReducer } from "./settings";
 import { CAMERA_GRID_SHORTCUTS } from "./shortcuts";

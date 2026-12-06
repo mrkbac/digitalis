@@ -27,8 +27,8 @@ import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
 import { PANEL_TOOLBAR_HEIGHT } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import { measureTextWidth } from "@digitalis/suite-base/util/measureTextWidth";
 
-import Graph, { GraphMutation, LABEL_MAX_WIDTH } from "./Graph";
 import { TOPIC_GRAPH_BUTTONS } from "./buttons";
+import Graph, { GraphMutation, LABEL_MAX_WIDTH } from "./Graph";
 
 const useStyles = makeStyles()((theme) => ({
   root: {

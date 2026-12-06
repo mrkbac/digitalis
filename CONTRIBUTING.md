@@ -26,11 +26,11 @@ Digitalis is an integrated visualization and diagnosis tool for robotics, built 
 
 Before contributing, ensure you have the following installed:
 
-| Tool                                             | Version                | Notes                                                |
-| ------------------------------------------------ | ---------------------- | ---------------------------------------------------- |
-| [Node.js](https://nodejs.org/)                   | >= 26                  | Matches `engines` in package.json                    |
-| [pnpm](https://pnpm.io/) | 10 | `npm install --global pnpm`; it switches to the version pinned in `package.json` |
-| [Git](https://git-scm.com/)                      | Latest                 | Required for version control                         |
+| Tool                           | Version | Notes                                                                            |
+| ------------------------------ | ------- | -------------------------------------------------------------------------------- |
+| [Node.js](https://nodejs.org/) | >= 26   | Matches `engines` in package.json                                                |
+| [pnpm](https://pnpm.io/)       | 10      | `npm install --global pnpm`; it switches to the version pinned in `package.json` |
+| [Git](https://git-scm.com/)    | Latest  | Required for version control                                                     |
 
 ---
 
@@ -223,7 +223,7 @@ panels/
 Before pushing, ensure your changes pass all checks:
 
 ```sh
-pnpm format                 # Formatting (Biome)
+pnpm format                 # Formatting (oxfmt)
 pnpm lint                   # Linting (oxlint)
 pnpm test                   # Unit tests (Vitest)
 pnpm typecheck              # TypeScript type checking
@@ -283,7 +283,7 @@ Code quality is enforced through automated tooling. All checks run in CI and mus
 
 ### Formatting
 
-- **Biome** is used for code formatting with a `lineWidth` of **100** characters (see `biome.json`).
+- **oxfmt** formats code with a `printWidth` of **100** characters and also sorts imports and `package.json` keys (see `.oxfmtrc.json`).
 - Run `pnpm format` to auto-format locally; `pnpm format:ci` checks formatting in CI.
 
 ### Linting
@@ -390,16 +390,16 @@ pnpm test:e2e:web:debug         # Web E2E with debug mode
 
 The following checks run automatically on every PR:
 
-| Check           | Description                                                                                     |
-| --------------- | ----------------------------------------------------------------------------------------------- |
-| **npm audit**   | Security vulnerability scan                                                                     |
-| **lint**        | License check, dedup check, TypeScript type checking, oxlint, unused exports, dependency checks |
-| **packages**    | Build all internal packages                                                                     |
-| **web**         | Production web build                                                                            |
-| **desktop**     | Production desktop build                                                                        |
-| **benchmark**   | Production benchmark build                                                                      |
-| **test**        | Full unit test suite                                                                            |
-| **e2e-web**     | Web E2E tests                                                                                   |
+| Check         | Description                                                                                     |
+| ------------- | ----------------------------------------------------------------------------------------------- |
+| **npm audit** | Security vulnerability scan                                                                     |
+| **lint**      | License check, dedup check, TypeScript type checking, oxlint, unused exports, dependency checks |
+| **packages**  | Build all internal packages                                                                     |
+| **web**       | Production web build                                                                            |
+| **desktop**   | Production desktop build                                                                        |
+| **benchmark** | Production benchmark build                                                                      |
+| **test**      | Full unit test suite                                                                            |
+| **e2e-web**   | Web E2E tests                                                                                   |
 
 > All CI checks must pass before a PR can be merged.
 

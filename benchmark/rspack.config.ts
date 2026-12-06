@@ -5,13 +5,14 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { type Configuration, type RspackPluginInstance, rspack } from "@rspack/core";
-import { ReactRefreshRspackPlugin } from "@rspack/plugin-react-refresh";
 import path from "node:path";
 
+import { type Configuration, type RspackPluginInstance, rspack } from "@rspack/core";
+import { ReactRefreshRspackPlugin } from "@rspack/plugin-react-refresh";
+
 import packageJson from "../package.json" with { type: "json" };
-import type { RspackArgv } from "../packages/suite-base/RspackArgv.ts";
 import { makeConfig, productInfo } from "../packages/suite-base/rspack.ts";
+import type { RspackArgv } from "../packages/suite-base/RspackArgv.ts";
 
 const devServer: Configuration["devServer"] = {
   // Everything is served from memory; never serve stale files from disk

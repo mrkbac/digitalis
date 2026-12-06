@@ -3,14 +3,15 @@
 
 import { existsSync } from "fs";
 import { mkdir, readdir, readFile, rm, writeFile } from "fs/promises";
-import JSZip from "jszip";
 import { dirname, join as pathJoin, resolve } from "path";
+
+import JSZip from "jszip";
 
 import Logger from "@digitalis/log";
 
-import { ExtensionPackageJson, PackageName } from "./types";
 import { resolveInside } from "../common/resolveInside";
 import { DesktopExtension, LoadedExtension } from "../common/types";
+import { ExtensionPackageJson, PackageName } from "./types";
 
 // Package names and versions become one folder name; anything else could leave the extensions folder.
 const SAFE_NAME = /^[\w.~-]+$/;

@@ -38,6 +38,7 @@ import {
 import { CatalogRecording } from "@digitalis/suite-base/components/Catalog/types";
 import { useCatalogFolder } from "@digitalis/suite-base/components/Catalog/useCatalogFolder";
 import DontShowThisAgainCheckbox from "@digitalis/suite-base/components/DataSourceDialog/DontShowThisAgainCheckbox";
+import { useStyles } from "@digitalis/suite-base/components/DataSourceDialog/index.style";
 import {
   OpenUrlInput,
   START_ADDRESS_INPUT_ID,
@@ -47,7 +48,6 @@ import {
   SavedCatalogs,
   useSavedCatalogs,
 } from "@digitalis/suite-base/components/DataSourceDialog/SavedCatalogs";
-import { useStyles } from "@digitalis/suite-base/components/DataSourceDialog/index.style";
 import { LiveRecordingsList } from "@digitalis/suite-base/components/LiveRecordingsList";
 import { usePanelGuideStore } from "@digitalis/suite-base/components/PanelDocs/PanelGuide";
 import { RecentSourceLabel } from "@digitalis/suite-base/components/RecentSourceLabel";
@@ -173,14 +173,12 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
     if (query.trim() === "") {
       return byKind;
     }
-    const asRecordings = byKind.map(
-      (recent): CatalogRecording => ({
-        ...catalogMatch(recent, catalogByName),
-        id: recent.id,
-        name: recent.name ?? splitRecentTitle(recent.title).primary,
-        source: { type: "remote-file", url: recent.title },
-      }),
-    );
+    const asRecordings = byKind.map((recent): CatalogRecording => ({
+      ...catalogMatch(recent, catalogByName),
+      id: recent.id,
+      name: recent.name ?? splitRecentTitle(recent.title).primary,
+      source: { type: "remote-file", url: recent.title },
+    }));
     const matches = new Set(filterRecordings(asRecordings, query, timeZone).map((r) => r.id));
     return byKind.filter((recent) => matches.has(recent.id));
   }, [recentSources, kind, query, catalogByName, view, timeZone]);

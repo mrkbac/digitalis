@@ -6,12 +6,12 @@ Open **Explore sample data** from the start screen or app menu. It lists the rec
 
 Nothing in this repository lists the samples. To add, replace or remove one, upload its MCAP, preview image and layout to the bucket and edit `catalog.json` there. The format is described in `components/Catalog/catalogUrl.ts`; relative URLs resolve against the catalog. Give a changed recording or layout a new file name (`grandtour-v2.mcap`), so browsers don't reuse a cached copy. Any other catalog opens the same way, with `?catalog=<url>` or by entering its `.json` URL on the start screen.
 
-| Sample | Source and asset license | Preset |
-| --- | --- | --- |
-| DROID | [DROID, Alexander Khazatsky et al.](https://droid-dataset.github.io/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Two exterior views and a wrist camera, end-effector path, joint motion, gripper commands, task annotations and calibration |
-| GrandTour | [ETH Zurich Robotic Systems Lab](https://grand-tour.leggedrobotics.com/), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | HDR and ZED cameras, stereo depth, Livox LiDAR, RTK GNSS, ANYmal and DLIO odometry, Leica prism, inertial and joint telemetry |
-| CitrusFarm | [Hanzhe Teng et al., UC Riverside](https://registry.opendata.aws/citrus-farm/), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | Stereo RGB, depth, thermal, red-green-NIR, monochrome, Velodyne, wheel odometry, IMU, RTK and published ground truth |
-| Boreas | [Keenan Burnett et al., University of Toronto](https://www.boreas.utias.utoronto.ca/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | The existing streamed showcase. The preview is a frame from the repository's demo animation. |
+| Sample     | Source and asset license                                                                                                                         | Preset                                                                                                                        |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| DROID      | [DROID, Alexander Khazatsky et al.](https://droid-dataset.github.io/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)                 | Two exterior views and a wrist camera, end-effector path, joint motion, gripper commands, task annotations and calibration    |
+| GrandTour  | [ETH Zurich Robotic Systems Lab](https://grand-tour.leggedrobotics.com/), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)        | HDR and ZED cameras, stereo depth, Livox LiDAR, RTK GNSS, ANYmal and DLIO odometry, Leica prism, inertial and joint telemetry |
+| CitrusFarm | [Hanzhe Teng et al., UC Riverside](https://registry.opendata.aws/citrus-farm/), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)  | Stereo RGB, depth, thermal, red-green-NIR, monochrome, Velodyne, wheel odometry, IMU, RTK and published ground truth          |
+| Boreas     | [Keenan Burnett et al., University of Toronto](https://www.boreas.utias.utoronto.ca/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | The existing streamed showcase. The preview is a frame from the repository's demo animation.                                  |
 
 The data and previews retain the licenses in the table. GrandTour's publisher specifies CC BY-SA 4.0 for the dataset on the project site. The Hugging Face card lists MIT.
 

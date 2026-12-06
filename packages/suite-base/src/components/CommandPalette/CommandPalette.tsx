@@ -20,8 +20,8 @@ import { create } from "zustand";
 
 import Logger from "@digitalis/log";
 import { HighlightChars } from "@digitalis/suite-base/components/HighlightChars";
-import KeyListener from "@digitalis/suite-base/components/KeyListener";
 import { APP_SHORTCUTS } from "@digitalis/suite-base/components/KeyboardShortcuts/appShortcuts";
+import KeyListener from "@digitalis/suite-base/components/KeyListener";
 import { shortcutKeyHandlers } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { customTypography } from "@digitalis/theme";
 

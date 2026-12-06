@@ -12,7 +12,6 @@ import { makeStyles } from "tss-react/mui";
 
 import { useShallowMemo } from "@digitalis/hooks";
 import { SettingsTreeAction } from "@digitalis/suite";
-import { useDataSourceInfo } from "@digitalis/suite-base/PanelAPI";
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
 import {
   MessagePipelineContext,
@@ -24,6 +23,7 @@ import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
 import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
 import Stack from "@digitalis/suite-base/components/Stack";
+import { useDataSourceInfo } from "@digitalis/suite-base/PanelAPI";
 import { replaceDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
 import {
   useDefaultPanelTitle,
@@ -33,11 +33,11 @@ import { SaveConfig } from "@digitalis/suite-base/types/panels";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
 import { AudioPlayer } from "./AudioPlayer";
-import { Waveform } from "./Waveform";
 import { AUDIO_BUTTONS } from "./buttons";
 import { AUDIO_SCHEMAS, extractAudioChunk, FORMAT_LABELS } from "./decode";
 import { buildSettingsTree, settingsUpdate } from "./settings";
 import { AudioConfig } from "./types";
+import { Waveform } from "./Waveform";
 
 const fadeIn = keyframes`from { opacity: 0; } to { opacity: 1; }`;
 

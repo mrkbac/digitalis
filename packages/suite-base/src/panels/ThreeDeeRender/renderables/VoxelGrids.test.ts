@@ -4,6 +4,12 @@
 import { NumericType, VoxelGrid } from "@foxglove/schemas";
 import * as THREE from "three/webgpu";
 
+import type { Renderer } from "../Renderer";
+import {
+  LayerSettingsVoxelGrid,
+  packedVoxelGridSettingsNode,
+  VOXEL_GRID_DEFAULTS,
+} from "../settingsNodes/voxelGrids";
 import {
   BitVoxelGrid,
   decodeBitVoxelGrid,
@@ -11,12 +17,6 @@ import {
   VoxelBuffer,
   VoxelGridRenderable,
 } from "./VoxelGrids";
-import type { Renderer } from "../Renderer";
-import {
-  LayerSettingsVoxelGrid,
-  packedVoxelGridSettingsNode,
-  VOXEL_GRID_DEFAULTS,
-} from "../settingsNodes/voxelGrids";
 
 const settings = (overrides: Partial<LayerSettingsVoxelGrid>): LayerSettingsVoxelGrid => ({
   ...VOXEL_GRID_DEFAULTS,

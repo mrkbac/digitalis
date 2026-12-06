@@ -7,8 +7,8 @@ import { BasicBuilder } from "@lichtblick/test-builders";
 import { createTheme, Theme } from "@mui/material/styles";
 import { renderHook } from "@testing-library/react";
 
-import useRenderer from "./useRenderer";
 import { OffscreenCanvasRenderer } from "../OffscreenCanvasRenderer";
+import useRenderer from "./useRenderer";
 
 vi.mock("../OffscreenCanvasRenderer", () => {
   return {

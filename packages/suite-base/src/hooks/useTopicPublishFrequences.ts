@@ -20,8 +20,8 @@ import {
   selectTopicStatsOrEmpty,
 } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import { isRecordingSource } from "@digitalis/suite-base/players/constants";
-import { LiveTopicRates } from "@digitalis/suite-base/util/LiveTopicRates";
 import { calculateStaticItemFrequency } from "@digitalis/suite-base/util/calculateStaticItemFrequency";
+import { LiveTopicRates } from "@digitalis/suite-base/util/LiveTopicRates";
 
 /** How often live rates are re-evaluated when no messages arrive, so a stopped publisher drops to 0. */
 const LIVE_TICK_MS = 500;

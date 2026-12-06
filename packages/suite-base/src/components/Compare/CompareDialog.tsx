@@ -27,9 +27,9 @@ import {
   IDataSourceFactory,
   usePlayerSelection,
 } from "@digitalis/suite-base/context/PlayerSelectionContext";
-import { useWorkspaceStore } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
 import { FILE_ACCEPT_TYPE } from "@digitalis/suite-base/context/Workspace/constants";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import { useWorkspaceStore } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
 import {
   CompareDraft,
   Recording,

@@ -13,11 +13,11 @@ import { Immutable, RenderState, SettingsTreeAction } from "@digitalis/suite";
 import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
-import { useStyles } from "@digitalis/suite-base/panels/Indicator/Indicator.style";
 import {
   DEFAULT_CONFIG,
   DEFAULT_FALLBACK_COLOR,
 } from "@digitalis/suite-base/panels/Indicator/constants";
+import { useStyles } from "@digitalis/suite-base/panels/Indicator/Indicator.style";
 import {
   initialState,
   stateReducer,

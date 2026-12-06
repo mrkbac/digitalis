@@ -6,9 +6,8 @@ import { Time, fromNanoSec, toNanoSec } from "@foxglove/rostime";
 import { VideoPlayer, canonicalVideoCodec, isVideoKeyframe } from "@digitalis/den/video";
 import Logger from "@digitalis/log";
 import { Immutable, MessageEvent } from "@digitalis/suite";
-import type { PartialMessage } from "@digitalis/suite-base/panels/ThreeDeeRender/SceneExtension";
+import { imageFileName, orientedImageToPng } from "@digitalis/suite-base/panels/shared/imageExport";
 import { normalizeAnnotations } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/ImageMode/annotations/normalizeAnnotations";
-import { WorkerImageDecoder } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/WorkerImageDecoder";
 import { isCompressedDepthFormat } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/decodeCompressedDepth";
 import {
   decodeCompressedImageToBitmap,
@@ -22,7 +21,8 @@ import {
   normalizeRosImage,
 } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/imageNormalizers";
 import { PreparedVideoFrameStatus } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/types";
-import { imageFileName, orientedImageToPng } from "@digitalis/suite-base/panels/shared/imageExport";
+import { WorkerImageDecoder } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/WorkerImageDecoder";
+import type { PartialMessage } from "@digitalis/suite-base/panels/ThreeDeeRender/SceneExtension";
 import { formatTimeRaw } from "@digitalis/suite-base/util/time";
 import { toError } from "@digitalis/suite-base/util/toError";
 

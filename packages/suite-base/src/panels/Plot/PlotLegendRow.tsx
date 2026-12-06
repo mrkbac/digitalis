@@ -23,9 +23,9 @@ import { getLineColor } from "@digitalis/suite-base/util/plotColors";
 import { stampToTime } from "@digitalis/suite-base/util/time";
 import { customTypography } from "@digitalis/theme";
 
+import { PLOT_BUTTONS } from "./buttons";
 import { PlotPathEditor } from "./PlotPathEditor";
 import { formatStat } from "./RangeStats";
-import { PLOT_BUTTONS } from "./buttons";
 import { PlotPath, plotPathDisplayName } from "./utils/config";
 
 const {

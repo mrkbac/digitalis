@@ -7,9 +7,9 @@ import type { Mock } from "vitest";
 
 import { RingBuffer } from "@digitalis/den/collection";
 import { MessageEvent, SubscribeMessageRangeArgs } from "@digitalis/suite";
-import { useMessageHistory } from "@digitalis/suite-base/PanelAPI";
 import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import { useSubscribeMessageRange } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import { useMessageHistory } from "@digitalis/suite-base/PanelAPI";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
 
 import { normalizeLogEvent } from "./conversion";

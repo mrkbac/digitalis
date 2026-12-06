@@ -17,8 +17,8 @@
 import { useTheme } from "@mui/material";
 import { StoryObj } from "storybook-react-rsbuild";
 
-import { InteractionContextMenu } from "./InteractionContextMenu";
 import type { Renderable } from "../Renderable";
+import { InteractionContextMenu } from "./InteractionContextMenu";
 
 const sharedProps = {
   selectObject: () => {},

@@ -17,7 +17,6 @@ import { useTranslation } from "react-i18next";
 
 import { useDeepMemo } from "@digitalis/hooks";
 import { SettingsTreeAction } from "@digitalis/suite";
-import { useDataSourceInfo, useMessageReducer } from "@digitalis/suite-base/PanelAPI";
 import { PanelVisibleContext } from "@digitalis/suite-base/components/DockPanelContext";
 import MessagePathInput from "@digitalis/suite-base/components/MessagePathSyntax/MessagePathInput";
 import { messagePathStructures } from "@digitalis/suite-base/components/MessagePathSyntax/messagePathsForDatatype";
@@ -30,6 +29,7 @@ import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButto
 import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
 import useGlobalVariables from "@digitalis/suite-base/hooks/useGlobalVariables";
+import { useDataSourceInfo, useMessageReducer } from "@digitalis/suite-base/PanelAPI";
 import { openSiblingPlotPanel } from "@digitalis/suite-base/panels/Plot/utils/openSiblingPlotPanel";
 import { MessageEvent } from "@digitalis/suite-base/players/types";
 import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
@@ -37,9 +37,6 @@ import { SaveConfig } from "@digitalis/suite-base/types/panels";
 import clipboard from "@digitalis/suite-base/util/clipboard";
 import { enumValuesByDatatypeAndField } from "@digitalis/suite-base/util/enums";
 
-import { useStyles } from "./Watch.style";
-import { Painters, RowAction, WatchRowView, isCompositionEnter } from "./WatchRowView";
-import { Playback, WatchStore, createPlaybackClock } from "./WatchStore";
 import { WATCH_BUTTONS } from "./buttons";
 import { childPaths, compileRows, pathsForEnter, subscriptionsFor } from "./compile";
 import { DEFAULT_CONFIG, WatchConfig, migrateConfig, newRow, parsePastedPaths } from "./config";
@@ -52,6 +49,9 @@ import {
   replaceRowPaths,
   settingsReducer,
 } from "./settings";
+import { useStyles } from "./Watch.style";
+import { Painters, RowAction, WatchRowView, isCompositionEnter } from "./WatchRowView";
+import { Playback, WatchStore, createPlaybackClock } from "./WatchStore";
 
 const AGE_TICK_MS = 250;
 

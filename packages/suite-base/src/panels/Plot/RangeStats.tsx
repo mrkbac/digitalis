@@ -9,8 +9,8 @@ import { Immutable } from "@digitalis/suite";
 import { DeltaMarker } from "@digitalis/suite-base/panels/shared/types";
 import { customTypography } from "@digitalis/theme";
 
-import type { PlotCoordinator } from "./PlotCoordinator";
 import { CsvDataset } from "./builders/IDatasetsBuilder";
+import type { PlotCoordinator } from "./PlotCoordinator";
 
 export type RangeStat = {
   configIndex: number;

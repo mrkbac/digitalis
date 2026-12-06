@@ -13,9 +13,9 @@ import { Topic } from "@digitalis/suite-base/players/types";
 import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 import { eulerToQuaternion } from "@digitalis/suite-base/util/geometry";
 
+import ThreeDeePanel from "../index";
 import { QUAT_IDENTITY, rad2deg } from "./common";
 import useDelayedFixture from "./useDelayedFixture";
-import ThreeDeePanel from "../index";
 
 const VEC3_ZERO = { x: 0, y: 0, z: 0 };
 

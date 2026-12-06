@@ -18,14 +18,14 @@ import { setupVitestCanvasMock } from "vitest-canvas-mock";
 import { CameraModelsMap } from "@digitalis/den/image/types";
 import { MessageEvent } from "@digitalis/suite";
 import { Asset, DraggedMessagePath } from "@digitalis/suite-base/components/PanelExtensionAdapter";
-import {
-  Renderer,
-  stopThreeAnimationLoop,
-} from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
 import { DEFAULT_CAMERA_STATE } from "@digitalis/suite-base/panels/ThreeDeeRender/camera";
 import { HOVER_PICK_THROTTLE_MS } from "@digitalis/suite-base/panels/ThreeDeeRender/constants";
 import { CameraStateSettings } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/CameraStateSettings";
 import { DEFAULT_PUBLISH_SETTINGS } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/PublishSettings";
+import {
+  Renderer,
+  stopThreeAnimationLoop,
+} from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
 import { TFMessage, TransformStamped } from "@digitalis/suite-base/panels/ThreeDeeRender/ros";
 import {
   AddTransformResult,

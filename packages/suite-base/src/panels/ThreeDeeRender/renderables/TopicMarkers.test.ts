@@ -7,16 +7,16 @@ import * as THREE from "three";
 import type { Mock } from "vitest";
 import { setupVitestCanvasMock } from "vitest-canvas-mock";
 
-import { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
 import { DEFAULT_CAMERA_STATE } from "@digitalis/suite-base/panels/ThreeDeeRender/camera";
 import { DEFAULT_PUBLISH_SETTINGS } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/PublishSettings";
+import { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
 
-import { FrameAxes } from "./FrameAxes";
-import { TopicMarkers } from "./TopicMarkers";
 import { RendererConfig } from "../IRenderer";
 import { Marker, MarkerAction, MarkerType } from "../ros";
 import { makePose, Transform } from "../transforms";
 import { updatePose } from "../updatePose";
+import { FrameAxes } from "./FrameAxes";
+import { TopicMarkers } from "./TopicMarkers";
 
 vi.mock("three/examples/jsm/libs/draco/draco_decoder.wasm", () => ({ default: "" }));
 vi.mock(

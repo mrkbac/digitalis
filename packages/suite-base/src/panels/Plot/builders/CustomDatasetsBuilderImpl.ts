@@ -15,6 +15,9 @@ import {
 } from "@digitalis/suite-base/components/TimeBasedChart/downsample";
 import { Bounds1D } from "@digitalis/suite-base/components/TimeBasedChart/types";
 
+import { Dataset } from "../types";
+import { OriginalValue } from "../utils/datum";
+import { DataItem, PointColumns } from "./columns";
 import {
   CsvDataset,
   GetViewportDatasetsResult,
@@ -22,10 +25,7 @@ import {
   SeriesItem,
   Viewport,
 } from "./IDatasetsBuilder";
-import { DataItem, PointColumns } from "./columns";
 import { buildDatasetStyle } from "./utils";
-import { Dataset } from "../types";
-import { OriginalValue } from "../utils/datum";
 
 export type ValueItem = {
   /** Set when the series has its own x path; otherwise x comes from the panel's x-axis path. */

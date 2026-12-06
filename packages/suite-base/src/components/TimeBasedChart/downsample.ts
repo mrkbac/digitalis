@@ -257,7 +257,7 @@ export function downsamplePathColumns(
         : (x < xMin ? 1 : 0) | (x > xMax ? 2 : 0) | (y < yMin ? 4 : 0) | (y > yMax ? 8 : 0);
   }
 
-  for (let distance = 1; ; ) {
+  for (let distance = 1; ;) {
     const indices: number[] = [];
     let lastPx = Number.NaN;
     let lastPy = Number.NaN;

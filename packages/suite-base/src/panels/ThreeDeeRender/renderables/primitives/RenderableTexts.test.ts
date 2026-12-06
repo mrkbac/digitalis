@@ -4,9 +4,9 @@
 import { SceneEntity } from "@foxglove/schemas";
 import * as THREE from "three";
 
-import { RenderableTexts } from "./RenderableTexts";
 import type { Renderer } from "../../Renderer";
 import { LayerSettingsEntity } from "../../settings";
+import { RenderableTexts } from "./RenderableTexts";
 
 const settings: LayerSettingsEntity = {
   visible: true,

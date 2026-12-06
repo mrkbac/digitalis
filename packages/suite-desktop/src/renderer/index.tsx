@@ -21,8 +21,8 @@ import {
   IAppConfiguration,
 } from "@digitalis/suite-base";
 
-import Root from "./Root";
 import { Desktop } from "../common/types";
+import Root from "./Root";
 
 const desktopBridge = (global as unknown as { desktopBridge: Desktop }).desktopBridge;
 

@@ -8,18 +8,18 @@ import type { Mock } from "vitest";
 import { setupVitestCanvasMock } from "vitest-canvas-mock";
 
 import { MessageEvent, SettingsTreeAction } from "@digitalis/suite";
-import { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
 import { DEFAULT_CAMERA_STATE } from "@digitalis/suite-base/panels/ThreeDeeRender/camera";
 import { DEFAULT_PUBLISH_SETTINGS } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/PublishSettings";
+import { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
 
 import { RendererConfig } from "../IRenderer";
+import { FOXGLOVE_GRID_DEFAULTS, foxgloveGridSettingsNode } from "../settingsNodes/topics";
 import {
   FoxgloveGrid,
   LayerSettingsFoxgloveGrid,
   NO_ELEVATION,
   fillElevation,
 } from "./FoxgloveGrid";
-import { FOXGLOVE_GRID_DEFAULTS, foxgloveGridSettingsNode } from "../settingsNodes/topics";
 import { getReader } from "./pointClouds/fieldReaders";
 
 vi.mock("three/examples/jsm/libs/draco/draco_decoder.wasm", () => ({ default: "" }));

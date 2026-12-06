@@ -16,7 +16,6 @@ import {
 } from "@digitalis/suite-base/hooks/useServiceWorkerUpdate";
 import waitForFonts from "@digitalis/suite-base/util/waitForFonts";
 
-import { CompatibilityBanner } from "./CompatibilityBanner";
 import {
   ASSET_LIST_FILE,
   type AssetList,
@@ -25,6 +24,7 @@ import {
   RUNTIME_CACHE_NAME,
 } from "./assetCache";
 import { canRenderApp } from "./canRenderApp";
+import { CompatibilityBanner } from "./CompatibilityBanner";
 
 const log = Logger.getLogger(__filename);
 

@@ -10,12 +10,12 @@
     // Loaded as `?raw` source into the user script editor, so their exports are the public API
     "packages/suite-base/src/players/UserScriptPlayer/transformerWorker/typescript/userUtils/*.ts": [
       "exports",
-      "types"
-    ]
+      "types",
+    ],
   },
   "rules": {
     // Enums mirror message and protocol constants, so unused members are expected
-    "enumMembers": "off"
+    "enumMembers": "off",
   },
   "workspaces": {
     ".": {
@@ -26,14 +26,14 @@
         "lint-test.ts",
         "vitest.config.mts",
         "e2e/**/*.spec.ts",
-        "e2e/tests/*/web-{setup,teardown}.ts"
+        "e2e/tests/*/web-{setup,teardown}.ts",
       ],
       "storybook": {
         "config": ".storybook/main.ts",
-        "entry": [".storybook/preview.tsx", "packages/**/*.stories.tsx"]
+        "entry": [".storybook/preview.tsx", "packages/**/*.stories.tsx"],
       },
       // The root config only holds `projects`; their setup files are entries in each workspace
-      "vitest": false
+      "vitest": false,
     },
     "benchmark": {
       "entry": [
@@ -42,10 +42,10 @@
         // Bundled and run by ci/perf-budget.ts
         "rspack.perf.config.ts",
         "src/perf/{cases,wasmStub}.ts",
-        "**/*.test.{ts,tsx}"
+        "**/*.test.{ts,tsx}",
       ],
       // Rspack configs build on suite-base's makeConfig, which owns the loaders
-      "rspack": false
+      "rspack": false,
     },
     "packages/suite-base": {
       "entry": [
@@ -54,7 +54,7 @@
         // Injected by rspack.ts (resolve.fallback)
         "src/util/shims/url.ts",
         // Monaco's TypeScript modules, aliased in rspack.ts
-        "src/panels/UserScriptEditor/monacoTypescript{,Libs}.ts"
+        "src/panels/UserScriptEditor/monacoTypescript{,Libs}.ts",
       ],
       // Named as strings in rspack.ts (loaders and the Buffer polyfill)
       "ignoreDependencies": [
@@ -64,31 +64,31 @@
         "events",
         "@svgr/webpack",
         "css-loader",
-        "style-loader"
-      ]
+        "style-loader",
+      ],
     },
     "packages/suite-desktop": {
       "entry": [
         // Bundled by rspack.config.ts
         "src/entry/*.{ts,tsx}",
-        "src/test/setup.ts"
+        "src/test/setup.ts",
       ],
       // Rspack configs build on suite-base's makeConfig, which owns the loaders
-      "rspack": false
+      "rspack": false,
     },
     "packages/suite-web": {
       "entry": [
         // Bundled by rspack.config.ts
         "src/entrypoint.tsx",
         // Loaded into the generated service worker by workbox importScripts (rspackConfigs.ts)
-        "public/view-link-redirect.js"
+        "public/view-link-redirect.js",
       ],
       // Rspack configs build on suite-base's makeConfig, which owns the loaders
-      "rspack": false
+      "rspack": false,
     },
     "packages/oxlint-plugin": {
       // JSDoc-only `import("estree")` types, provided by oxlint
-      "ignoreDependencies": ["estree"]
-    }
-  }
+      "ignoreDependencies": ["estree"],
+    },
+  },
 }

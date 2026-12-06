@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import Panel from "@digitalis/suite-base/components/Panel";
-import DiagnosticStatusPanel from "@digitalis/suite-base/panels/DiagnosticStatus/DiagnosticStatusPanel";
 import { DEFAULT_CONFIG } from "@digitalis/suite-base/panels/DiagnosticStatus/constants";
+import DiagnosticStatusPanel from "@digitalis/suite-base/panels/DiagnosticStatus/DiagnosticStatusPanel";
 
 // Diagnostic - Detail
 export default Panel(

@@ -9,12 +9,12 @@ import { t } from "i18next";
 import type { UrdfJoint } from "@digitalis/den/urdf";
 import type { SettingsTreeNodeAction } from "@digitalis/suite";
 import { topicSelectField } from "@digitalis/suite-base/components/SettingsTreeEditor/types";
+import type { MapLayer, SourceKind, SourceParams } from "@digitalis/suite-base/panels/Map/layers";
 import {
   layerStackActions,
   layerStackChildren,
   MAP_SOURCE_KINDS,
 } from "@digitalis/suite-base/panels/Map/layerSettings";
-import type { MapLayer, SourceKind, SourceParams } from "@digitalis/suite-base/panels/Map/layers";
 import type {
   DocumentedField,
   DocumentedFields,

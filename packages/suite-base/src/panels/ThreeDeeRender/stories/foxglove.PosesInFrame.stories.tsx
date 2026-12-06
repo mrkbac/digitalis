@@ -7,16 +7,16 @@
 
 import { FrameTransform, PosesInFrame } from "@foxglove/schemas";
 import { quat } from "gl-matrix";
-import { userEvent, screen } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
+import { userEvent, screen } from "storybook/test";
 
 import { MessageEvent } from "@digitalis/suite";
 import { Topic } from "@digitalis/suite-base/players/types";
 import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 
+import ThreeDeePanel from "../index";
 import { QUAT_IDENTITY, rad2deg } from "./common";
 import useDelayedFixture from "./useDelayedFixture";
-import ThreeDeePanel from "../index";
 
 export default {
   title: "panels/ThreeDeeRender",

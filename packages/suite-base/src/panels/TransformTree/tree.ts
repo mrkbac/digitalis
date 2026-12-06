@@ -246,7 +246,7 @@ export function measureBetween(
   const poseInRoot = (frame: string) => {
     const chain: Pose[] = [];
     const seen = new Set<string>();
-    for (let entry = entries.get(frame); entry && !seen.has(entry.child); ) {
+    for (let entry = entries.get(frame); entry && !seen.has(entry.child);) {
       seen.add(entry.child);
       chain.unshift(transformOf(entry));
       entry = entries.get(entry.parent);

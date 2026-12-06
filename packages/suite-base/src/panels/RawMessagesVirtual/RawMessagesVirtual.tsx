@@ -1,29 +1,29 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
+
 import { InputBase, Typography } from "@mui/material";
 import * as _ from "lodash-es";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { useDataSourceInfo } from "@digitalis/suite-base/PanelAPI";
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
 import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import { selectIsPlaying } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
 import Stack from "@digitalis/suite-base/components/Stack";
-import DiffStats from "@digitalis/suite-base/panels/RawMessagesCommon/DiffStats";
-import MaybeCollapsedValue from "@digitalis/suite-base/panels/RawMessagesCommon/MaybeCollapsedValue";
-import Metadata from "@digitalis/suite-base/panels/RawMessagesCommon/Metadata";
-import ObjectSummary from "@digitalis/suite-base/panels/RawMessagesCommon/ObjectSummary";
-import { StepButtons } from "@digitalis/suite-base/panels/RawMessagesCommon/StepButtons";
-import { Toolbar } from "@digitalis/suite-base/panels/RawMessagesCommon/Toolbar";
-import Value from "@digitalis/suite-base/panels/RawMessagesCommon/Value";
+import { useDataSourceInfo } from "@digitalis/suite-base/PanelAPI";
 import { CUSTOM_METHOD } from "@digitalis/suite-base/panels/RawMessagesCommon/constants";
+import DiffStats from "@digitalis/suite-base/panels/RawMessagesCommon/DiffStats";
 import getDiff from "@digitalis/suite-base/panels/RawMessagesCommon/getDiff";
 import {
   useStylesRawMessagesVirtual,
   useStylesToolbar,
 } from "@digitalis/suite-base/panels/RawMessagesCommon/index.style";
+import MaybeCollapsedValue from "@digitalis/suite-base/panels/RawMessagesCommon/MaybeCollapsedValue";
+import Metadata from "@digitalis/suite-base/panels/RawMessagesCommon/Metadata";
+import ObjectSummary from "@digitalis/suite-base/panels/RawMessagesCommon/ObjectSummary";
 import { buildSettingsTree } from "@digitalis/suite-base/panels/RawMessagesCommon/settings";
+import { StepButtons } from "@digitalis/suite-base/panels/RawMessagesCommon/StepButtons";
+import { Toolbar } from "@digitalis/suite-base/panels/RawMessagesCommon/Toolbar";
 import {
   diffLabels,
   DiffObject,
@@ -40,8 +40,9 @@ import {
   isSingleElemArray,
   handleStepKeyDown,
 } from "@digitalis/suite-base/panels/RawMessagesCommon/utils";
-import { VirtualizedTree } from "@digitalis/suite-base/panels/RawMessagesVirtual/VirtualizedTree";
+import Value from "@digitalis/suite-base/panels/RawMessagesCommon/Value";
 import { RAW_MESSAGES_SHORTCUTS } from "@digitalis/suite-base/panels/RawMessagesVirtual/shortcuts";
+import { VirtualizedTree } from "@digitalis/suite-base/panels/RawMessagesVirtual/VirtualizedTree";
 import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 

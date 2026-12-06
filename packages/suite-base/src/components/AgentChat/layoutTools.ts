@@ -41,7 +41,6 @@ import {
   isContainerPanel,
 } from "@digitalis/suite-base/util/tabLayout";
 
-import { useClipPanels } from "./ClipPanels";
 import { capturePanel, recordClip as recordClipVideo } from "./capturePanel";
 import {
   CLIP_ARRANGEMENTS,
@@ -53,6 +52,7 @@ import {
   maxPanels,
   parseClipRequest,
 } from "./clipLayout";
+import { useClipPanels } from "./ClipPanels";
 import { clipReport, configPaths, tallyMessages } from "./clipReport";
 import {
   checkConfigChange,

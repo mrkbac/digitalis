@@ -26,9 +26,9 @@ import { replaceDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
 import { usePathPanel } from "@digitalis/suite-base/panels/shared/usePathPanel";
 import { createMuiTheme, fontSansSerif } from "@digitalis/theme";
 
-import { useStyles } from "./PieChart.style";
 import { DEFAULT_CONFIG } from "./constants";
 import { isNumericArrayPath } from "./isNumericArrayPath";
+import { useStyles } from "./PieChart.style";
 import { buildSettingsTree } from "./settings";
 import type { PieChartConfig, PieChartDatum, PieChartState } from "./types";
 import { useChartData } from "./useChartData";
@@ -145,18 +145,14 @@ export function PieChart({ context }: PieChartProps): React.JSX.Element {
     ...(context.initialState as Partial<PieChartConfig>),
   }));
 
-  const [state, dispatch] = useReducer(
-    stateReducer,
-    config,
-    ({ path }): PieChartState => ({
-      path,
-      parsedPath: parseMessagePath(path),
-      latestMessage: undefined,
-      latestMatchingQueriedData: undefined,
-      pathParseError: undefined,
-      error: undefined,
-    }),
-  );
+  const [state, dispatch] = useReducer(stateReducer, config, ({ path }): PieChartState => ({
+    path,
+    parsedPath: parseMessagePath(path),
+    latestMessage: undefined,
+    latestMatchingQueriedData: undefined,
+    pathParseError: undefined,
+    error: undefined,
+  }));
 
   // The tree has no node actions; every field lives under "general"
   const settingsActionHandler = useCallback((action: SettingsTreeAction) => {

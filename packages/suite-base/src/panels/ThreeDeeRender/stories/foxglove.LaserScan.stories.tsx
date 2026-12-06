@@ -7,8 +7,8 @@
 
 import { fromSec } from "@foxglove/rostime";
 import { FrameTransform, LaserScan, PointCloud } from "@foxglove/schemas";
-import { screen, userEvent } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
+import { screen, userEvent } from "storybook/test";
 import * as THREE from "three";
 
 import { MessageEvent } from "@digitalis/suite";
@@ -17,9 +17,9 @@ import { Topic } from "@digitalis/suite-base/players/types";
 import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 import { emptyPose } from "@digitalis/suite-base/util/Pose";
 
+import ThreeDeePanel from "../index";
 import { QUAT_IDENTITY, rad2deg } from "./common";
 import useDelayedFixture from "./useDelayedFixture";
-import ThreeDeePanel from "../index";
 
 export default {
   title: "panels/ThreeDeeRender/foxglove.LaserScan",

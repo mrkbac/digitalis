@@ -204,14 +204,14 @@ describe.skipIf(file == undefined)("Boreas showcase recording", () => {
     async function* records(): AsyncGenerator<McapTypes.TypedMcapRecord> {
       const size = await readable.size();
       parseMagic(view(await readable.read(0n, 8n)));
-      for (let offset = 8n; ; ) {
+      for (let offset = 8n; ;) {
         const length = 9n + view(await readable.read(offset + 1n, 8n)).uint64();
         const record = parseRecord(view(await readable.read(offset, length)), true)!;
         offset += length;
         yield record;
         if (record.type === "Chunk") {
           const chunk = view(decompressChunk(decompressHandlers, record));
-          for (let inner; (inner = parseRecord(chunk, true)); ) {
+          for (let inner; (inner = parseRecord(chunk, true));) {
             yield inner;
           }
           if (chunk.bytesRemaining() !== 0) {

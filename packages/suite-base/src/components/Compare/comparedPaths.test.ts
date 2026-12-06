@@ -3,7 +3,6 @@
 import { defaultCompareSides } from "@digitalis/suite-base/util/compareSides";
 
 import { CompareSideInfo } from "./CompareContext";
-import { compareSupport } from "./compareView";
 import {
   collapsePaths,
   configuredFocus,
@@ -12,24 +11,23 @@ import {
   sidePath,
   unsidePath,
 } from "./comparedPaths";
+import { compareSupport } from "./compareView";
 import { SideView } from "./sideView";
 
 type Path = { value: string; label?: string; enabled: boolean; color?: string };
 
-const SIDES = ["/a", "/b"].map(
-  (prefix, index): CompareSideInfo => ({
-    prefix,
-    name: prefix,
-    start: { sec: 0, nsec: 0 },
-    end: { sec: 1, nsec: 0 },
-    sharedStart: { sec: 0, nsec: 0 },
-    offsetSec: 0,
-    index,
-    label: index === 0 ? "A" : "B",
-    color: index === 0 ? "blue" : "orange",
-    view: new SideView(prefix, ["/a", "/b"]),
-  }),
-);
+const SIDES = ["/a", "/b"].map((prefix, index): CompareSideInfo => ({
+  prefix,
+  name: prefix,
+  start: { sec: 0, nsec: 0 },
+  end: { sec: 1, nsec: 0 },
+  sharedStart: { sec: 0, nsec: 0 },
+  offsetSec: 0,
+  index,
+  label: index === 0 ? "A" : "B",
+  color: index === 0 ? "blue" : "orange",
+  view: new SideView(prefix, ["/a", "/b"]),
+}));
 const PREFIXES = ["/a", "/b"];
 const style = (_path: Path, side: CompareSideInfo) => ({ color: side.color });
 const isTopicPath = (path: Path) => Number.isNaN(Number(path.value));

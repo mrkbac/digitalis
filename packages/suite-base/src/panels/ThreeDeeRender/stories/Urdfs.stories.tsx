@@ -11,8 +11,8 @@ import { MessageEvent } from "@digitalis/suite";
 import { Topic } from "@digitalis/suite-base/players/types";
 import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 
-import { makeColor, STL_CUBE_MESH_RESOURCE } from "./common";
 import ThreeDeePanel from "../index";
+import { makeColor, STL_CUBE_MESH_RESOURCE } from "./common";
 
 const RED = makeColorAttribute("#f44336");
 const GREEN = makeColorAttribute("#4caf50");

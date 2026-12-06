@@ -26,23 +26,27 @@ import {
 } from "@digitalis/suite-base/panels/ThreeDeeRender/HUDItemManager";
 import { ImageModeConfig } from "@digitalis/suite-base/panels/ThreeDeeRender/IRenderer";
 import {
-  AnyImage,
-  CompressedVideo,
-  getTimestampFromImage,
-} from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/ImageTypes";
-import {
   normalizeCompressedImage,
   normalizeCompressedVideo,
   normalizeRawImage,
   normalizeRosCompressedImage,
   normalizeRosImage,
 } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/imageNormalizers";
+import {
+  AnyImage,
+  CompressedVideo,
+  getTimestampFromImage,
+} from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/ImageTypes";
 import { normalizeCameraInfo } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/projections";
 import {
   ImageMarker as RosImageMarker,
   ImageMarkerArray as RosImageMarkerArray,
 } from "@digitalis/suite-base/types/Messages";
 
+import { CompressedImage as RosCompressedImage, Image as RosImage, CameraInfo } from "../../ros";
+import { PartialMessageEvent } from "../../SceneExtension";
+import { t3D } from "../../t3D";
+import { SYNC_BYTES_PER_TOPIC, SYNC_WINDOW_NS } from "../../TimestampSynchronizer";
 import { normalizeAnnotations } from "./annotations/normalizeAnnotations";
 import { Annotation } from "./annotations/types";
 import {
@@ -54,10 +58,6 @@ import {
   WAITING_FOR_SYNC_NOTICE_HUD_ID,
   WAITING_FOR_SYNC_EMPTY_HUD_ID,
 } from "./constants";
-import { PartialMessageEvent } from "../../SceneExtension";
-import { SYNC_BYTES_PER_TOPIC, SYNC_WINDOW_NS } from "../../TimestampSynchronizer";
-import { CompressedImage as RosCompressedImage, Image as RosImage, CameraInfo } from "../../ros";
-import { t3D } from "../../t3D";
 
 type NormalizedAnnotations = {
   // required for setting the original message on the renderable

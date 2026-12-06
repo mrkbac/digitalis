@@ -9,16 +9,16 @@ import * as THREE from "three";
 import { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
 import { Line2 } from "three/examples/jsm/lines/webgpu/Line2.js";
 
-import { RenderableMarker } from "./RenderableMarker";
+import type { Renderer } from "../../Renderer";
+import { Marker } from "../../ros";
+import { setLinePositions } from "../../setLinePositions";
 import {
   makeLineMaterial,
   makeLinePrepassMaterial,
   makeLinePickingMaterial,
   markerHasTransparency,
 } from "./materials";
-import type { Renderer } from "../../Renderer";
-import { Marker } from "../../ros";
-import { setLinePositions } from "../../setLinePositions";
+import { RenderableMarker } from "./RenderableMarker";
 
 const tempTuple4: THREE.Vector4Tuple = [0, 0, 0, 0];
 

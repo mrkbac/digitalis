@@ -7,11 +7,11 @@ import { MessagePathStructureItem } from "@digitalis/message-path";
 import { MessagePathDataItem } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
 import { enumValuesByDatatypeAndField } from "@digitalis/suite-base/util/enums";
 
-import ObjectSummary from "./ObjectSummary";
-import Value from "./Value";
 import { getStructureItemForPath, getValueActionForValue } from "./getValueActionForValue";
+import ObjectSummary from "./ObjectSummary";
 import { UseValueRendererProps, ValueAction, ValueRendererFunction } from "./types";
 import { getConstantNameByKeyPath, getValueLabels } from "./utils";
+import Value from "./Value";
 
 function HoverArea({
   className,

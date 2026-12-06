@@ -8,8 +8,8 @@ import { render, screen } from "@testing-library/react";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import { MeasurePanel } from "./MeasurePanel";
-import type { Renderer } from "./Renderer";
 import type { MeasurementInfo } from "./renderables/MeasurementTool";
+import type { Renderer } from "./Renderer";
 
 function renderPanel({ unavailable }: { unavailable: boolean }) {
   const info: MeasurementInfo = {

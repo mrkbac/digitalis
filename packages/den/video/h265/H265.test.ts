@@ -5,10 +5,10 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { H265 } from "./H265";
-import { DEFAULT_HEVC_CODEC } from "./constants";
-import { H265NaluType, H265SliceType } from "./types";
 import H265FrameBuilder from "../../testing/builders/H265FrameBuilder";
+import { DEFAULT_HEVC_CODEC } from "./constants";
+import { H265 } from "./H265";
+import { H265NaluType, H265SliceType } from "./types";
 
 describe("H265", () => {
   it("should detect IRAP I slices as keyframes", () => {

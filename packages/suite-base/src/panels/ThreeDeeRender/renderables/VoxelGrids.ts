@@ -9,19 +9,9 @@ import * as THREE from "three/webgpu";
 import { SettingsTreeAction } from "@digitalis/suite";
 import type { RosValue } from "@digitalis/suite-base/players/types";
 
-import { autoSelectColorSettings, getColorConverter } from "./colorMode";
-import type { AnyRendererSubscription } from "../IRenderer";
-import { BaseUserData, Renderable } from "../Renderable";
-import type { Renderer } from "../Renderer";
-import {
-  PartialMessage,
-  PartialMessageEvent,
-  SceneExtension,
-  onlyLastByTopicMessage,
-} from "../SceneExtension";
-import { SettingsTreeEntry } from "../SettingsManager";
 import { SRGBToLinear, makeRgba, rgbaToLinear, stringToRgba } from "../color";
 import { VOXEL_GRID_DATATYPES as PACKED_VOXEL_GRID_DATATYPES } from "../foxglove";
+import type { AnyRendererSubscription } from "../IRenderer";
 import {
   normalizeByteArray,
   normalizeHeader,
@@ -29,12 +19,21 @@ import {
   normalizeTime,
   normalizeVector3,
 } from "../normalizeMessages";
+import { BaseUserData, Renderable } from "../Renderable";
+import type { Renderer } from "../Renderer";
 import {
   ColorRGBA,
   Header,
   Vector3,
   VOXEL_GRID_DATATYPES as BIT_VOXEL_GRID_DATATYPES,
 } from "../ros";
+import {
+  PartialMessage,
+  PartialMessageEvent,
+  SceneExtension,
+  onlyLastByTopicMessage,
+} from "../SceneExtension";
+import { SettingsTreeEntry } from "../SettingsManager";
 import { bestColorByField, NEEDS_MIN_MAX } from "../settingsNodes/colorMode";
 import {
   bitVoxelGridSettingsNode,
@@ -43,6 +42,7 @@ import {
   VOXEL_GRID_DEFAULTS,
 } from "../settingsNodes/voxelGrids";
 import { topicIsConvertibleToSchema } from "../topicIsConvertibleToSchema";
+import { autoSelectColorSettings, getColorConverter } from "./colorMode";
 import { normalizePackedElementField, numericTypeWidth } from "./FoxgloveGrid";
 import { FieldReader, getReader } from "./pointClouds/fieldReaders";
 

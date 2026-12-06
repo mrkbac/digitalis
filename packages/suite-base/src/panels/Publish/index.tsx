@@ -22,7 +22,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useDebounce } from "use-debounce";
 
 import { Immutable } from "@digitalis/suite";
-import { useDataSourceInfo } from "@digitalis/suite-base/PanelAPI";
 import { MessageEditor } from "@digitalis/suite-base/components/MessageEditor/MessageEditor";
 import { parseMessageJson } from "@digitalis/suite-base/components/MessageEditor/messageJson";
 import {
@@ -37,6 +36,7 @@ import Stack from "@digitalis/suite-base/components/Stack";
 import useCallbackWithToast from "@digitalis/suite-base/hooks/useCallbackWithToast";
 import { useConfirm } from "@digitalis/suite-base/hooks/useConfirm";
 import usePublisher from "@digitalis/suite-base/hooks/usePublisher";
+import { useDataSourceInfo } from "@digitalis/suite-base/PanelAPI";
 import {
   formatTime,
   useActionButtonStyles,

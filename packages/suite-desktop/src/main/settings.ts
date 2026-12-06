@@ -5,9 +5,10 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { app } from "electron";
 import fs from "fs";
 import path from "path";
+
+import { app } from "electron";
 
 import { AppSetting } from "@digitalis/suite-base/src/AppSetting";
 

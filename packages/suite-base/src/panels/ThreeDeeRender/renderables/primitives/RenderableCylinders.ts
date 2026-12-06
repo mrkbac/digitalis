@@ -10,11 +10,11 @@ import { CylinderPrimitive, SceneEntity } from "@foxglove/schemas";
 import { attribute, mat4, mix, positionGeometry, positionLocal, vec3, vec4 } from "three/tsl";
 import * as THREE from "three/webgpu";
 
-import { RenderablePrimitive } from "./RenderablePrimitive";
-import type { Renderer } from "../../Renderer";
 import { DARK_OUTLINE, LIGHT_OUTLINE, makeRgba, rgbToThreeColor, stringToRgba } from "../../color";
+import type { Renderer } from "../../Renderer";
 import { LayerSettingsEntity } from "../../settings";
 import { MeshStandardMaterialWithInstanceOpacity } from "../materials/MeshStandardMaterialWithInstanceOpacity";
+import { RenderablePrimitive } from "./RenderablePrimitive";
 
 const tempColor = new THREE.Color();
 const tempVec3 = new THREE.Vector3();

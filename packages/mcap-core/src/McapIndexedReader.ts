@@ -5,8 +5,8 @@ import { crc32, crc32Final, crc32Init, crc32Update } from "@foxglove/crc";
 import { Heap } from "heap-js";
 
 import { ChunkCursor, type ChunkMessageIndexCache } from "./ChunkCursor.ts";
-import McapByteReader from "./McapByteReader.ts";
 import { MCAP_MAGIC } from "./constants.ts";
+import McapByteReader from "./McapByteReader.ts";
 import { parseMagic, parseRecord } from "./parse.ts";
 import type {
   AttachmentIndex,
@@ -612,7 +612,7 @@ export class McapIndexedReader<TReadOptions = unknown> {
     for (;;) {
       // Add the chunks whose first message (last, for a reverse read) may come before the heap's
       // next one. Ties join too: the heap orders them by file offset.
-      for (let first = chunkCursors.peek(); nextChunk < chunksInRange.length; ) {
+      for (let first = chunkCursors.peek(); nextChunk < chunksInRange.length;) {
         const chunkIndex = chunksInRange[nextChunk]!;
         if (
           first &&

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import fs from "fs";
+
 import type { Mocked } from "vitest";
 
 import { isFileToOpen } from "./fileUtils";

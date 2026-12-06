@@ -31,11 +31,11 @@ import {
 import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
 import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
 import { useOrganization } from "@digitalis/suite-base/context/OrganizationContext";
+import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import {
   WorkspaceStoreSelectors,
   useWorkspaceStore,
 } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
-import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import useCallbackWithToast from "@digitalis/suite-base/hooks/useCallbackWithToast";
 import { useLayoutActions } from "@digitalis/suite-base/hooks/useLayoutActions";
 import { useLayoutFavorites } from "@digitalis/suite-base/hooks/useLayoutFavorites";
@@ -51,8 +51,8 @@ import {
 } from "@digitalis/suite-base/services/ILayoutStorage";
 import { toError } from "@digitalis/suite-base/util/toError";
 
-import LayoutSection from "./LayoutSection";
 import { useStyles } from "./index.style";
+import LayoutSection from "./LayoutSection";
 import { useShareLayoutDialog } from "./useShareLayoutDialog";
 
 const log = Logger.getLogger(__filename);

@@ -4,6 +4,7 @@
 // This Source Code Form is subject to the terms of the Mozilla Public
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
+
 import { ros1 } from "@foxglove/rosmsg-msgs-common";
 import { Time, compare, fromMicros, isTimeInRangeInclusive } from "@foxglove/rostime";
 import { DataSectionMessage, MessageType, ULog } from "@foxglove/ulog";
@@ -14,7 +15,6 @@ import { MessageEvent, ParameterValue } from "@digitalis/suite";
 import { Topic, TopicStats, PlayerAlert } from "@digitalis/suite-base/players/types";
 import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 
-import { messageDefinitionToRos, logLevelToRosout } from "./support";
 import {
   IIterableSource,
   IteratorResult,
@@ -22,6 +22,7 @@ import {
   MessageIteratorArgs,
   GetBackfillMessagesArgs,
 } from "../IIterableSource";
+import { messageDefinitionToRos, logLevelToRosout } from "./support";
 
 type UlogOptions = { type: "file"; file: File };
 

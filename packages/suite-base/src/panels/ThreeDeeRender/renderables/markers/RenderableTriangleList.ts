@@ -7,12 +7,12 @@
 
 import * as THREE from "three";
 
-import { RenderableMarker } from "./RenderableMarker";
-import { markerHasTransparency, makeStandardVertexColorMaterial } from "./materials";
+import { rgbaToLinear } from "../../color";
 import { DynamicBufferGeometry } from "../../DynamicBufferGeometry";
 import type { Renderer } from "../../Renderer";
-import { rgbaToLinear } from "../../color";
 import { Marker, Vector3 } from "../../ros";
+import { markerHasTransparency, makeStandardVertexColorMaterial } from "./materials";
+import { RenderableMarker } from "./RenderableMarker";
 
 const NOT_DIVISIBLE_ERR = "NOT_DIVISIBLE";
 const EMPTY_ERR = "EMPTY";

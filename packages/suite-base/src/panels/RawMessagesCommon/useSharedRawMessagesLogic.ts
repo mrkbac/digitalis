@@ -7,7 +7,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import Logger from "@digitalis/log";
 import { parseMessagePath, MessagePath, MessagePathStructureItem } from "@digitalis/message-path";
-import { useDataSourceInfo } from "@digitalis/suite-base/PanelAPI";
 import {
   messagePathStructures,
   traverseStructure,
@@ -30,6 +29,7 @@ import {
   selectTopicStats,
 } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
+import { useDataSourceInfo } from "@digitalis/suite-base/PanelAPI";
 import { Topic } from "@digitalis/suite-base/players/types";
 
 import { PREV_MSG_METHOD } from "./constants";

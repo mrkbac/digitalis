@@ -12,8 +12,8 @@ import {
   useMessagePipeline,
   useMessagePipelineBatchedWhenHidden,
 } from "@digitalis/suite-base/components/MessagePipeline";
-import { subtractTimes } from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/typescript/userUtils/time";
 import { PlayerStateActiveData } from "@digitalis/suite-base/players/types";
+import { subtractTimes } from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/typescript/userUtils/time";
 
 import useStateTransitionsTime from "./useStateTransitionsTime";
 

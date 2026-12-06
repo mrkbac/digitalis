@@ -13,6 +13,7 @@ import Log from "@digitalis/log";
 import { Immutable, MessageEvent, Time } from "@digitalis/suite";
 import { openHttpProxyChannel } from "@digitalis/suite-base/util/httpProxy";
 
+import { abortSignalTransferHandler } from "./abortSignalTransferHandler";
 import type {
   GetBackfillMessagesArgs,
   IMessageCursor,
@@ -24,9 +25,8 @@ import type {
   ISerializedIterableSource,
   Initialization,
 } from "./IIterableSource";
-import type { WorkerIterableSourceWorker } from "./WorkerIterableSourceWorker";
-import { abortSignalTransferHandler } from "./abortSignalTransferHandler";
 import { unpackBatch } from "./packedBatch";
+import type { WorkerIterableSourceWorker } from "./WorkerIterableSourceWorker";
 
 const log = Log.getLogger(__filename);
 

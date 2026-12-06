@@ -13,23 +13,13 @@ import { SettingsTreeAction } from "@digitalis/suite";
 import { AXIS_LENGTH } from "@digitalis/suite-base/panels/ThreeDeeRender/settings";
 import type { RosValue } from "@digitalis/suite-base/players/types";
 
-import { Axis } from "./Axis";
-import type { AnyRendererSubscription } from "../IRenderer";
-import { BaseUserData, Renderable } from "../Renderable";
-import type { Renderer } from "../Renderer";
-import {
-  onlyLastByTopicMessage,
-  PartialMessage,
-  PartialMessageEvent,
-  SceneExtension,
-} from "../SceneExtension";
-import { SettingsTreeEntry } from "../SettingsManager";
 import { makeRgba, stringToRgba } from "../color";
 import {
   ODOMETRY_DATATYPES as FOXGLOVE_ODOMETRY_DATATYPES,
   POINT3_IN_FRAME_DATATYPES,
   POSE_IN_FRAME_DATATYPES,
 } from "../foxglove";
+import type { AnyRendererSubscription } from "../IRenderer";
 import {
   normalizeHeader,
   normalizeMatrix6,
@@ -37,6 +27,8 @@ import {
   normalizeTime,
   normalizeVector3,
 } from "../normalizeMessages";
+import { BaseUserData, Renderable } from "../Renderable";
+import type { Renderer } from "../Renderer";
 import {
   Marker,
   PoseWithCovarianceStamped,
@@ -51,10 +43,18 @@ import {
   Point,
   POINT_STAMPED_DATATYPES,
 } from "../ros";
+import {
+  onlyLastByTopicMessage,
+  PartialMessage,
+  PartialMessageEvent,
+  SceneExtension,
+} from "../SceneExtension";
 import { BaseSettings } from "../settings";
+import { SettingsTreeEntry } from "../SettingsManager";
 import { POSE_DEFAULTS, poseSettingsNode } from "../settingsNodes/topics";
 import { topicIsConvertibleToSchema } from "../topicIsConvertibleToSchema";
 import { makePose } from "../transforms";
+import { Axis } from "./Axis";
 import { normalizeMarker } from "./Markers";
 import { RenderableArrow } from "./markers/RenderableArrow";
 import { RenderableSphere } from "./markers/RenderableSphere";

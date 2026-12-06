@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { LiveRecorder } from "./LiveRecorder";
 import { liveHistorySettings } from "./liveHistorySettings";
+import { LiveRecorder } from "./LiveRecorder";
 import { evictLiveRecordings } from "./liveRecordings";
 
 const calls: string[] = [];

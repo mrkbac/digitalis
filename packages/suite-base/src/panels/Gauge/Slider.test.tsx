@@ -4,8 +4,8 @@
 import { createTheme } from "@mui/material";
 import { render, screen } from "@testing-library/react";
 
-import { Slider } from "./Slider";
 import { DEFAULT_CONFIG } from "./constants";
+import { Slider } from "./Slider";
 
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 

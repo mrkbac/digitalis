@@ -5,9 +5,10 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import path from "path";
+
 import { colord } from "colord";
 import { NativeImage, nativeImage } from "electron";
-import path from "path";
 
 const ROTATION_DEGREES = 270;
 

@@ -13,14 +13,14 @@ import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButto
 import { useSeriesDrag } from "@digitalis/suite-base/panels/shared/useSeriesDrag";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 
-import { useStyles } from "./Watch.style";
-import { HISTORY_SIZE, WatchStore, historyValues } from "./WatchStore";
-import { WatchTree } from "./WatchTree";
 import { WATCH_BUTTONS } from "./buttons";
 import { Schema, pathsForEnter } from "./compile";
 import { WatchRow } from "./config";
 import { EnumNames, autoDecimals, formatAge, formatValue, isExpandable } from "./format";
 import { WATCH_SHORTCUTS } from "./shortcuts";
+import { useStyles } from "./Watch.style";
+import { HISTORY_SIZE, WatchStore, historyValues } from "./WatchStore";
+import { WatchTree } from "./WatchTree";
 
 export const DRAG_TYPE = "application/x-lichtblick-watch-row";
 const FLASH_MS = 600;

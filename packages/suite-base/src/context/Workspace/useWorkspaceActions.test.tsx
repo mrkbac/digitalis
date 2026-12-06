@@ -6,8 +6,8 @@ import { act, renderHook } from "@testing-library/react";
 import { ReactNode } from "react";
 import { StoreApi, createStore } from "zustand";
 
-import { WorkspaceContext, WorkspaceContextStore } from "./WorkspaceContext";
 import { useWorkspaceActions } from "./useWorkspaceActions";
+import { WorkspaceContext, WorkspaceContextStore } from "./WorkspaceContext";
 
 vi.mock("@digitalis/suite-base/context/PlayerSelectionContext", () => ({
   usePlayerSelection: vi.fn().mockReturnValue({ availableSources: [] }),

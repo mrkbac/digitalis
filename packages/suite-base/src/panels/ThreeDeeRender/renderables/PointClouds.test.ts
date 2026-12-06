@@ -3,16 +3,16 @@
 
 import { DynamicBufferGeometry } from "@digitalis/suite-base/panels/ThreeDeeRender/DynamicBufferGeometry";
 import { LayerErrors } from "@digitalis/suite-base/panels/ThreeDeeRender/LayerErrors";
-import type { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
 import { MISSING_TRANSFORM } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/transforms";
+import type { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
 import { PointCloud2, PointFieldType } from "@digitalis/suite-base/panels/ThreeDeeRender/ros";
 import { ColorModeSettings } from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/colorMode";
 import { DEFAULT_POINT_SETTINGS } from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/topics";
 import { TransformTree } from "@digitalis/suite-base/panels/ThreeDeeRender/transforms";
 import { updatePose } from "@digitalis/suite-base/panels/ThreeDeeRender/updatePose";
 
-import { createStixelMaterial, PointCloudHistoryRenderable, PointClouds } from "./PointClouds";
 import { getColorConverter } from "./colorMode";
+import { createStixelMaterial, PointCloudHistoryRenderable, PointClouds } from "./PointClouds";
 import { DecayPointRing } from "./pointClouds/DecayPointRing";
 import { DECAY_LIMITED } from "./pointExtensionUtils";
 import { normalizeCameraInfo } from "./projections";

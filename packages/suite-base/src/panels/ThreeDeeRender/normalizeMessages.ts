@@ -10,7 +10,6 @@ import { FrameTransform, FrameTransforms, NumericType } from "@foxglove/schemas"
 
 import { stampToTime } from "@digitalis/suite-base/util/time";
 
-import type { PartialMessage } from "./SceneExtension";
 import {
   ColorRGBA,
   Header,
@@ -22,6 +21,7 @@ import {
   TransformStamped,
   Vector3,
 } from "./ros";
+import type { PartialMessage } from "./SceneExtension";
 import type { Pose } from "./transforms";
 
 // Legacy foxglove.Transform type -- see https://github.com/foxglove/schemas/pull/46

@@ -25,12 +25,8 @@ import * as THREE from "three";
 
 import { SettingsTreeAction } from "@digitalis/suite";
 
-import { TopicEntities } from "./TopicEntities";
-import type { AnyRendererSubscription } from "../IRenderer";
-import type { Renderer } from "../Renderer";
-import { PartialMessage, PartialMessageEvent, SceneExtension } from "../SceneExtension";
-import { SettingsTreeEntry, SettingsTreeNodeWithActionHandler } from "../SettingsManager";
 import { SCENE_UPDATE_DATATYPES } from "../foxglove";
+import type { AnyRendererSubscription } from "../IRenderer";
 import {
   normalizeColorRGBA,
   normalizeColorRGBAs,
@@ -39,11 +35,15 @@ import {
   normalizeVector3,
   normalizeByteArray,
 } from "../normalizeMessages";
+import type { Renderer } from "../Renderer";
+import { PartialMessage, PartialMessageEvent, SceneExtension } from "../SceneExtension";
 import { LayerSettingsEntity } from "../settings";
+import { SettingsTreeEntry, SettingsTreeNodeWithActionHandler } from "../SettingsManager";
 import { SCENE_ENTITY_DEFAULTS, sceneEntitySettingsNode } from "../settingsNodes/topics";
 import { topicIsConvertibleToSchema } from "../topicIsConvertibleToSchema";
 import { makePose } from "../transforms";
 import { PrimitivePool } from "./primitives/PrimitivePool";
+import { TopicEntities } from "./TopicEntities";
 
 const SCENE_ENTITIES_DEFAULT_SETTINGS = SCENE_ENTITY_DEFAULTS;
 

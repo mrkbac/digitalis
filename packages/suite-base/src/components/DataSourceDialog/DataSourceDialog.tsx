@@ -13,11 +13,11 @@ import { makeStyles } from "tss-react/mui";
 import { useMountedState } from "@digitalis/hooks";
 import { APP_BAR_HEIGHT } from "@digitalis/suite-base/components/AppBar/constants";
 import Stack from "@digitalis/suite-base/components/Stack";
+import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import {
   WorkspaceContextStore,
   useWorkspaceStore,
 } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
-import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import { SAMPLES_CATALOG_URL } from "@digitalis/suite-base/dataSources/constants";
 import { useSourcePick } from "@digitalis/suite-base/util/sourcePick";
 

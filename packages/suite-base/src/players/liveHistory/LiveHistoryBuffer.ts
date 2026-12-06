@@ -97,13 +97,7 @@ export class LiveHistoryBuffer {
   #completeFromNs?: bigint;
   #capLimited = false;
 
-  public constructor({
-    windowNs,
-    maxBytes,
-  }: {
-    windowNs: bigint;
-    maxBytes: number;
-  }) {
+  public constructor({ windowNs, maxBytes }: { windowNs: bigint; maxBytes: number }) {
     this.#windowNs = windowNs;
     this.#maxBytes = maxBytes;
   }

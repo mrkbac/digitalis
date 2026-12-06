@@ -13,6 +13,10 @@ import type {
   DocumentedNodes,
 } from "@digitalis/suite-base/panels/shared/documentedSettings";
 
+import { DEFAULT_FOLLOW_MODE } from "../constants";
+import { DEFAULT_CAMERA_STATE, DEFAULT_MESH_UP_AXIS, DEFAULT_PUBLISH_SETTINGS } from "../defaults";
+import type { RendererConfig } from "../IRenderer";
+import { POINTCLOUD_DATATYPES } from "../ros";
 import {
   customLayersRootNode,
   defaultIsStaticTransformTopic,
@@ -59,10 +63,6 @@ import {
   sceneEntitySettingsNode,
 } from "./topics";
 import { bitVoxelGridSettingsNode, packedVoxelGridSettingsNode } from "./voxelGrids";
-import type { RendererConfig } from "../IRenderer";
-import { DEFAULT_FOLLOW_MODE } from "../constants";
-import { DEFAULT_CAMERA_STATE, DEFAULT_MESH_UP_AXIS, DEFAULT_PUBLISH_SETTINGS } from "../defaults";
-import { POINTCLOUD_DATATYPES } from "../ros";
 
 /** One node with the fields of all `variants`, labeled `label`. */
 function merged(label: string, ...variants: DocumentedNode[]): DocumentedNode {

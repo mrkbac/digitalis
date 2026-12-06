@@ -21,16 +21,14 @@ import {
 } from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/topics";
 import { toError } from "@digitalis/suite-base/util/toError";
 
-import type { AnyRendererSubscription } from "../IRenderer";
-import type { Renderer } from "../Renderer";
-import { PartialMessageEvent, SceneExtension, onlyLastByTopicMessage } from "../SceneExtension";
-import { SettingsTreeEntry } from "../SettingsManager";
 import {
   CAMERA_CALIBRATION_DATATYPES,
   COMPRESSED_IMAGE_DATATYPES,
   COMPRESSED_VIDEO_DATATYPES,
   RAW_IMAGE_DATATYPES,
 } from "../foxglove";
+import type { AnyRendererSubscription } from "../IRenderer";
+import type { Renderer } from "../Renderer";
 import {
   CAMERA_INFO_DATATYPES,
   CameraInfo,
@@ -39,16 +37,11 @@ import {
   CompressedImage as RosCompressedImage,
   Image as RosImage,
 } from "../ros";
+import { PartialMessageEvent, SceneExtension, onlyLastByTopicMessage } from "../SceneExtension";
 import { BaseSettings } from "../settings";
+import { SettingsTreeEntry } from "../SettingsManager";
 import { topicIsConvertibleToSchema } from "../topicIsConvertibleToSchema";
 import { makePose, AnyFrameId } from "../transforms";
-import {
-  IMAGE_RENDERABLE_DEFAULT_SETTINGS,
-  ImageRenderable,
-  ImageRenderableSettings,
-  ImageUserData,
-} from "./Images/ImageRenderable";
-import { ALL_CAMERA_INFO_SCHEMAS, AnyImage, CompressedVideo } from "./Images/ImageTypes";
 import { filterCompressedVideoQueue } from "./Images/filterCompressedVideoQueue";
 import {
   normalizeCompressedImage,
@@ -57,6 +50,13 @@ import {
   normalizeRosCompressedImage,
   normalizeRosImage,
 } from "./Images/imageNormalizers";
+import {
+  IMAGE_RENDERABLE_DEFAULT_SETTINGS,
+  ImageRenderable,
+  ImageRenderableSettings,
+  ImageUserData,
+} from "./Images/ImageRenderable";
+import { ALL_CAMERA_INFO_SCHEMAS, AnyImage, CompressedVideo } from "./Images/ImageTypes";
 import { getTopicMatchPrefix, sortPrefixMatchesToFront } from "./Images/topicPrefixMatching";
 import { CAMERA_COLOR_MAX_DELTA, type PointCloudCameraFrame } from "./pointClouds/cameraColor";
 import { cameraInfosEqual, normalizeCameraInfo } from "./projections";

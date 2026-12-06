@@ -16,6 +16,7 @@
 
 import ts from "typescript/lib/typescript";
 
+import { Topic } from "@digitalis/suite-base/players/types";
 import stressTestDatatypes from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/fixtures/example-datatypes";
 import generateRosLib, {
   generateTypeDefs,
@@ -24,7 +25,6 @@ import generateRosLib, {
 } from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/generateRosLib";
 import { compile } from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/transform";
 import { ScriptData } from "@digitalis/suite-base/players/UserScriptPlayer/types";
-import { Topic } from "@digitalis/suite-base/players/types";
 
 const baseNodeData: ScriptData = {
   name: "/studio_script/main",

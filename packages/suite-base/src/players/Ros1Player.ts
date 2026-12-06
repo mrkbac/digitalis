@@ -16,12 +16,12 @@ import { debouncePromise } from "@digitalis/den/async";
 import Logger from "@digitalis/log";
 import { ParameterValue } from "@digitalis/suite";
 import OsContextSingleton from "@digitalis/suite-base/OsContextSingleton";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import {
   LIVE_QUEUE_MAX_BYTES,
   LiveMessageQueue,
 } from "@digitalis/suite-base/players/LiveMessageQueue";
 import PlayerAlertManager from "@digitalis/suite-base/players/PlayerAlertManager";
-import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import {
   AdvertiseOptions,
   MessageEvent,

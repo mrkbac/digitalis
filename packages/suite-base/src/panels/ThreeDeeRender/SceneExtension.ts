@@ -17,9 +17,9 @@ import type { MessageEvent } from "@digitalis/suite-base/players/types";
 import type { AnyRendererSubscription, RendererConfig } from "./IRenderer";
 import { Path } from "./LayerErrors";
 import { Renderable } from "./Renderable";
+import { missingTransformMessage, MISSING_TRANSFORM } from "./renderables/transforms";
 import type { Renderer } from "./Renderer";
 import type { SettingsTreeEntry } from "./SettingsManager";
-import { missingTransformMessage, MISSING_TRANSFORM } from "./renderables/transforms";
 import { AnyFrameId } from "./transforms";
 import { updatePose } from "./updatePose";
 

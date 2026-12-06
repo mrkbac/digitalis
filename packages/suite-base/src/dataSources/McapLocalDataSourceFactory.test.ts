@@ -6,8 +6,8 @@ import { BasicBuilder } from "@lichtblick/test-builders";
 import { DataSourceFactoryInitializeArgs } from "@digitalis/suite-base/context/PlayerSelectionContext";
 import { FILE_ACCEPT_TYPE } from "@digitalis/suite-base/context/Workspace/constants";
 import { IterablePlayer } from "@digitalis/suite-base/players/IterablePlayer";
-import { WorkerSerializedIterableSource } from "@digitalis/suite-base/players/IterablePlayer/WorkerIterableSource";
 import { expandVideoSeekBackfill } from "@digitalis/suite-base/players/IterablePlayer/videoSeekBackfill";
+import { WorkerSerializedIterableSource } from "@digitalis/suite-base/players/IterablePlayer/WorkerIterableSource";
 
 import McapLocalDataSourceFactory from "./McapLocalDataSourceFactory";
 

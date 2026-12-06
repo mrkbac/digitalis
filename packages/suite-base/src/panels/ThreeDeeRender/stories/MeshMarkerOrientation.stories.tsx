@@ -11,6 +11,9 @@ import { MessageEvent } from "@digitalis/suite";
 import { Topic } from "@digitalis/suite-base/players/types";
 import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 
+import { DEFAULT_CAMERA_STATE } from "../camera";
+import ThreeDeePanel from "../index";
+import { Marker } from "../ros";
 import {
   COLLADA_AXES_MESH_RESOURCE,
   GLTF_AXES_MESH_RESOURCE,
@@ -18,9 +21,6 @@ import {
   STL_AXES_MESH_RESOURCE,
 } from "./common";
 import useDelayedFixture from "./useDelayedFixture";
-import { DEFAULT_CAMERA_STATE } from "../camera";
-import ThreeDeePanel from "../index";
-import { Marker } from "../ros";
 
 export default {
   title: "panels/ThreeDeeRender",

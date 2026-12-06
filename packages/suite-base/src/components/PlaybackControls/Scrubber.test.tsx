@@ -6,9 +6,9 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { PropsWithChildren, useEffect } from "react";
 
-import { usePublishPanelTimeRange } from "@digitalis/suite-base/PanelAPI";
 import Panel from "@digitalis/suite-base/components/Panel";
 import { PanelTimeRange } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
+import { usePublishPanelTimeRange } from "@digitalis/suite-base/PanelAPI";
 import EventsProvider from "@digitalis/suite-base/providers/EventsProvider";
 import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";

@@ -39,15 +39,10 @@ import { HISTORY_LIMIT } from "@digitalis/suite-base/providers/CurrentLayoutProv
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
 import { InstructionsIndicator, useAgentInstructions } from "./AgentSettings";
+import { answerFinished, shouldResetChat, useAgentStatus } from "./agentStatus";
 import { ApprovalCard, useApprovedTools } from "./Approval";
 import { ChatHistory, ChatScroller, useMarkdownComponents } from "./ChatHistory";
 import { ChatMenu } from "./ChatMenu";
-import { Composer } from "./Composer";
-import { EndpointEditor } from "./EndpointEditor";
-import { LoginForm } from "./LoginForm";
-import { ModelPicker } from "./ModelPicker";
-import { SavedChats } from "./SavedChats";
-import { answerFinished, shouldResetChat, useAgentStatus } from "./agentStatus";
 import {
   addVersion,
   appendTurn,
@@ -62,8 +57,12 @@ import {
   threadFrom,
   updateLastTurn,
 } from "./chatStore";
+import { Composer } from "./Composer";
 import { debugInfo } from "./debugInfo";
+import { EndpointEditor } from "./EndpointEditor";
 import { detectContextTokens, Endpoint, isLocalEndpoint, parseEndpoints } from "./endpoints";
+import { LoginForm } from "./LoginForm";
+import { ModelPicker } from "./ModelPicker";
 import {
   addUsage,
   AuthError,
@@ -75,6 +74,7 @@ import {
   summarize,
 } from "./openrouter";
 import { emptyQueue, interrupt, takeNext } from "./queue";
+import { SavedChats } from "./SavedChats";
 import {
   ENDPOINT_SETTING,
   ENDPOINTS_SETTING,

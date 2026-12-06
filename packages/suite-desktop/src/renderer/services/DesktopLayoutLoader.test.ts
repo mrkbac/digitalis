@@ -7,8 +7,8 @@
 
 import type { Mocked } from "vitest";
 
-import { DesktopLayoutLoader } from "./DesktopLayoutLoader";
 import { Desktop } from "../../common/types";
+import { DesktopLayoutLoader } from "./DesktopLayoutLoader";
 
 describe("DesktopLayoutLoader", () => {
   const mockBridge = {

@@ -9,16 +9,16 @@ import * as THREE from "three";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
 import { LineSegments2 } from "three/examples/jsm/lines/webgpu/LineSegments2.js";
 
-import { RenderableMarker } from "./RenderableMarker";
+import type { Renderer } from "../../Renderer";
+import { Marker } from "../../ros";
+import { setLinePositions } from "../../setLinePositions";
 import {
   makeLineMaterial,
   makeLinePrepassMaterial,
   makeLinePickingMaterial,
   markerHasTransparency,
 } from "./materials";
-import type { Renderer } from "../../Renderer";
-import { Marker } from "../../ros";
-import { setLinePositions } from "../../setLinePositions";
+import { RenderableMarker } from "./RenderableMarker";
 
 export class RenderableLineList extends RenderableMarker {
   #geometry: LineSegmentsGeometry;

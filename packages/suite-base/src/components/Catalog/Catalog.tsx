@@ -33,17 +33,9 @@ import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
 import { formatDurationCompact } from "@digitalis/suite-base/util/formatTime";
 import { formatTimeAgo } from "@digitalis/suite-base/util/recentSources";
 
+import { useRegisterAgentCatalog } from "./agentCatalogs";
 import { AnimatedThumbnail } from "./AnimatedThumbnail";
 import { CatalogEvents, formatCatalogTime } from "./CatalogEvents";
-import { QuickFilters } from "./QuickFilters";
-import { RecordingDetails } from "./RecordingDetails";
-import {
-  RecordingThumbnail,
-  THUMB_WIDTH,
-  formatStart,
-  recordingCaption,
-} from "./RecordingThumbnail";
-import { useRegisterAgentCatalog } from "./agentCatalogs";
 import {
   CatalogSection,
   GROUP_SECTIONS,
@@ -52,6 +44,14 @@ import {
   timelineRange,
   TimelineClock,
 } from "./catalogViews";
+import { QuickFilters } from "./QuickFilters";
+import { RecordingDetails } from "./RecordingDetails";
+import {
+  RecordingThumbnail,
+  THUMB_WIDTH,
+  formatStart,
+  recordingCaption,
+} from "./RecordingThumbnail";
 import {
   CatalogSort,
   DEFAULT_CATALOG_SORT,

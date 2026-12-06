@@ -13,11 +13,12 @@
 //   This source code is licensed under the Apache License, Version 2.0,
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
+
 import { EventEmitter } from "eventemitter3";
 
 import Log from "@digitalis/log";
-import { globalRequestQueue } from "@digitalis/suite-base/util/RequestQueue";
 import { proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
+import { globalRequestQueue } from "@digitalis/suite-base/util/RequestQueue";
 import { toError } from "@digitalis/suite-base/util/toError";
 
 const log = Log.getLogger(__filename);

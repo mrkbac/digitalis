@@ -9,9 +9,9 @@ import { CompressedImage, RawImage } from "@foxglove/schemas";
 
 import { PartialMessage } from "@digitalis/suite-base/panels/ThreeDeeRender/SceneExtension";
 
-import { CompressedVideo } from "./ImageTypes";
 import { normalizeByteArray, normalizeHeader, normalizeTime } from "../../normalizeMessages";
 import { Image as RosImage, CompressedImage as RosCompressedImage } from "../../ros";
+import { CompressedVideo } from "./ImageTypes";
 
 function normalizeImageData(data: Int8Array): Int8Array;
 function normalizeImageData(data: PartialMessage<Uint8Array> | undefined): Uint8Array;

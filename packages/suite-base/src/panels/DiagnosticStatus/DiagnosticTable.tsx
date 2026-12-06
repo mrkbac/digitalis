@@ -22,20 +22,20 @@ import { useTranslation } from "react-i18next";
 
 import CopyButton from "@digitalis/suite-base/components/CopyButton";
 import { PanelIconButton, usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
+import { MIN_SPLIT_FRACTION } from "@digitalis/suite-base/panels/DiagnosticStatus/constants";
 import {
   useStyles,
   VALUE_FLASH_MS,
 } from "@digitalis/suite-base/panels/DiagnosticStatus/DiagnosticTable.style";
-import { MIN_SPLIT_FRACTION } from "@digitalis/suite-base/panels/DiagnosticStatus/constants";
 import {
   DiagnosticInfo,
   FormattedKeyValue,
 } from "@digitalis/suite-base/panels/DiagnosticStatus/types";
 import { getFormattedKeyValues } from "@digitalis/suite-base/panels/DiagnosticStatus/utils/getFormattedKeyValues";
 import { isFloatOrInteger } from "@digitalis/suite-base/panels/DiagnosticStatus/utils/isFloaterOrInteger";
+import { MESSAGE_COLORS } from "@digitalis/suite-base/panels/DiagnosticSummary/constants";
 import { useLevelSince } from "@digitalis/suite-base/panels/DiagnosticSummary/DiagnosticNodeRow";
 import DiagnosticTimeline from "@digitalis/suite-base/panels/DiagnosticSummary/DiagnosticTimeline";
-import { MESSAGE_COLORS } from "@digitalis/suite-base/panels/DiagnosticSummary/constants";
 import { TimelineRange } from "@digitalis/suite-base/panels/DiagnosticSummary/hooks/useDiagnosticsPanelData";
 import { HistoryById } from "@digitalis/suite-base/panels/DiagnosticSummary/utils/history";
 import { openSiblingPlotPanel } from "@digitalis/suite-base/panels/Plot/utils/openSiblingPlotPanel";

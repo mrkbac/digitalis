@@ -8,8 +8,8 @@
 import { MessageEvent } from "@digitalis/suite";
 import H265FrameBuilder from "@digitalis/suite-base/testing/builders/H265FrameBuilder";
 
-import { CompressedVideo } from "./ImageTypes";
 import { filterCompressedVideoQueue } from "./filterCompressedVideoQueue";
+import { CompressedVideo } from "./ImageTypes";
 
 function videoMessageEvent(
   topic: string,

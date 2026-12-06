@@ -14,19 +14,19 @@ import {
   ChildUserData,
   Renderable,
 } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderable";
-import type { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
 import {
   MISSING_TRANSFORM,
   missingTransformMessage,
 } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/transforms";
+import type { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
 import { MAX_DURATION } from "@digitalis/suite-base/panels/ThreeDeeRender/transforms";
 import { updatePose } from "@digitalis/suite-base/panels/ThreeDeeRender/updatePose";
 import type { MessageEvent } from "@digitalis/suite-base/players/types";
 
+import type { LayerSettingsPointExtension } from "../settingsNodes/topics";
 import { colorHasTransparency } from "./colorMode";
 import type { DecayPointRing, RingStyle } from "./pointClouds/DecayPointRing";
 import { RasterPoints } from "./pointClouds/RasterPoints";
-import type { LayerSettingsPointExtension } from "../settingsNodes/topics";
 
 /**
  * Creates a THREE.Points object for a point cloud and scan messages

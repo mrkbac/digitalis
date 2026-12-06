@@ -26,10 +26,10 @@ import {
   VelodyneDataSourceFactory,
 } from "@digitalis/suite-base";
 
+import { CLIFlags, Desktop, Storage } from "../common/types";
 import { DesktopAppBar } from "./DesktopAppBar";
 import { DesktopExtensionLoader } from "./services/DesktopExtensionLoader";
 import { DesktopLayoutLoader } from "./services/DesktopLayoutLoader";
-import { CLIFlags, Desktop, Storage } from "../common/types";
 
 const desktopBridge = (global as unknown as { desktopBridge: Desktop }).desktopBridge;
 const storageBridge = (global as unknown as { storageBridge?: Storage }).storageBridge;

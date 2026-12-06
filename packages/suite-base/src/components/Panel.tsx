@@ -26,7 +26,6 @@ import { Transition } from "react-transition-group";
 
 import { useLatest, useMountedState, useShallowMemo } from "@digitalis/hooks";
 import { Time } from "@digitalis/suite";
-import { useConfigById } from "@digitalis/suite-base/PanelAPI";
 import { useCompare } from "@digitalis/suite-base/components/Compare/CompareContext";
 import { ComparedPanel } from "@digitalis/suite-base/components/Compare/ComparedPanel";
 import {
@@ -35,8 +34,9 @@ import {
   compareSupport,
 } from "@digitalis/suite-base/components/Compare/compareView";
 import { DockPanelContext } from "@digitalis/suite-base/components/DockPanelContext";
-import KeyListener from "@digitalis/suite-base/components/KeyListener";
+import { loadPanelLogsHeight, savePanelLogsHeight } from "@digitalis/suite-base/components/helpers";
 import { APP_SHORTCUTS } from "@digitalis/suite-base/components/KeyboardShortcuts/appShortcuts";
+import KeyListener from "@digitalis/suite-base/components/KeyListener";
 import { useMessagePipelineGetter } from "@digitalis/suite-base/components/MessagePipeline";
 import { useStyles } from "@digitalis/suite-base/components/Panel.style";
 import PanelContext from "@digitalis/suite-base/components/PanelContext";
@@ -46,7 +46,6 @@ import PanelLogs from "@digitalis/suite-base/components/PanelLogs";
 import { PanelOverlay, PanelOverlayProps } from "@digitalis/suite-base/components/PanelOverlay";
 import { PanelRoot } from "@digitalis/suite-base/components/PanelRoot";
 import { PanelPlayerState } from "@digitalis/suite-base/components/PlayerStatus/PanelPlayerState";
-import { loadPanelLogsHeight, savePanelLogsHeight } from "@digitalis/suite-base/components/helpers";
 import {
   PanelContextType,
   PanelLog,
@@ -66,6 +65,7 @@ import {
 } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
 import { usePanelDragHandle } from "@digitalis/suite-base/hooks/usePanelDragHandle";
+import { useConfigById } from "@digitalis/suite-base/PanelAPI";
 import { useMessagePathDrop } from "@digitalis/suite-base/services/messagePathDragging";
 import {
   clearPanelDrop,

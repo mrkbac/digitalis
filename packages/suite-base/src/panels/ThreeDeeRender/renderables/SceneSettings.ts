@@ -9,10 +9,10 @@ import * as _ from "lodash-es";
 
 import { SettingsTreeAction } from "@digitalis/suite";
 
+import { DEFAULT_LABEL_SCALE_FACTOR } from "../defaults";
 import type { Renderer } from "../Renderer";
 import { SceneExtension } from "../SceneExtension";
 import { SettingsTreeEntry } from "../SettingsManager";
-import { DEFAULT_LABEL_SCALE_FACTOR } from "../defaults";
 import { sceneSettingsNode } from "../settingsNodes/global";
 
 export class SceneSettings extends SceneExtension {

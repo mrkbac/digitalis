@@ -9,10 +9,10 @@
 
 import { mat4, quat, vec3, vec4 } from "gl-matrix";
 
-import { Transform } from "./Transform";
-import { TransformHistory } from "./TransformHistory";
 import { Pose, mat4Identity } from "./geometry";
 import { Duration, interpolate, percentOf, Time } from "./time";
+import { Transform } from "./Transform";
+import { TransformHistory } from "./TransformHistory";
 
 type TimeAndTransform = [time: Time, transform: Transform];
 

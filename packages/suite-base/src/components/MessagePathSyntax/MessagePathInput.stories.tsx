@@ -16,25 +16,23 @@
 
 import { Stack } from "@mui/material";
 import { useState } from "react";
-import { fireEvent, screen, userEvent, waitFor, within } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
+import { fireEvent, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { Topic } from "@digitalis/suite-base/players/types";
 import PanelSetup, { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
 import { basicDatatypes } from "@digitalis/suite-base/util/basicDatatypes";
 
-import MessagePathInput from "./MessagePathInput";
 import { MessagePathInputStoryFixture } from "./fixture";
+import MessagePathInput from "./MessagePathInput";
 
 let manyTopics: Topic[] = [];
 for (let i = 0; i < 10; i++) {
   manyTopics = manyTopics.concat(
-    Array.from(basicDatatypes.keys()).map(
-      (schemaName): Topic => ({
-        name: `/${schemaName.toLowerCase()}/${i}`,
-        schemaName,
-      }),
-    ),
+    Array.from(basicDatatypes.keys()).map((schemaName): Topic => ({
+      name: `/${schemaName.toLowerCase()}/${i}`,
+      schemaName,
+    })),
   );
 }
 

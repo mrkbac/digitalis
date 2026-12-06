@@ -1,20 +1,17 @@
 {
   "name": "@digitalis/suite-base",
-  "description": "Core components of Digitalis",
   "private": true,
-  "productName": "Digitalis",
-  "productDescription": "Digitalis",
+  "description": "Core components of Digitalis",
+  "homepage": "https://github.com/lichtblick-suite",
   "license": "MPL-2.0",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/lichtblick-suite/lichtblick/tree/main/packages/suite-base"
-  },
   "author": {
     "name": "Lichtblick",
     "email": "lichtblick@bmwgroup.com"
   },
-  "homepage": "https://github.com/lichtblick-suite",
-  "main": "./src/index.ts",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/lichtblick-suite/lichtblick/tree/main/packages/suite-base"
+  },
   "sideEffects": [
     "*.css",
     "*.worker.ts",
@@ -46,6 +43,14 @@
     "./src/util/parseColor.ts",
     "./src/util/sendNotification.ts"
   ],
+  "main": "./src/index.ts",
+  "dependencies": {
+    "3d-tiles-renderer": "0.5.4",
+    "events": "3.3.0",
+    "geotiff": "3.0.5",
+    "maplibre-gl": "6.21.0",
+    "pmtiles": "4.5.0"
+  },
   "devDependencies": {
     "@atlaskit/pragmatic-drag-and-drop": "4.0.0",
     "@digitalis/den": "workspace:*",
@@ -158,11 +163,6 @@
     "yaml": "2.9.1",
     "zustand": "5.1.0"
   },
-  "dependencies": {
-    "3d-tiles-renderer": "0.5.4",
-    "events": "3.3.0",
-    "geotiff": "3.0.5",
-    "maplibre-gl": "6.21.0",
-    "pmtiles": "4.5.0"
-  }
+  "productDescription": "Digitalis",
+  "productName": "Digitalis"
 }

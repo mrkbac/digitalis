@@ -10,7 +10,11 @@ import { SceneEntity, SceneEntityDeletion, SceneEntityDeletionType } from "@foxg
 import * as THREE from "three";
 
 import { BaseUserData, Renderable } from "../Renderable";
+import type { Renderer } from "../Renderer";
+import { LayerSettingsEntity } from "../settings";
+import { updatePose } from "../updatePose";
 import { MarkerBatches, setPickOnly } from "./markers/MarkerBatches";
+import { ALL_PRIMITIVE_TYPES, PrimitiveType } from "./primitives/constants";
 import { PrimitivePool } from "./primitives/PrimitivePool";
 import { RenderableArrows } from "./primitives/RenderableArrows";
 import { RenderableCubes, RenderableSpheres } from "./primitives/RenderableCubes";
@@ -20,11 +24,7 @@ import { RenderableModels } from "./primitives/RenderableModels";
 import type { RenderablePrimitive } from "./primitives/RenderablePrimitive";
 import { RenderableTexts } from "./primitives/RenderableTexts";
 import { RenderableTriangles } from "./primitives/RenderableTriangles";
-import { ALL_PRIMITIVE_TYPES, PrimitiveType } from "./primitives/constants";
 import { missingTransformMessage, MISSING_TRANSFORM } from "./transforms";
-import type { Renderer } from "../Renderer";
-import { LayerSettingsEntity } from "../settings";
-import { updatePose } from "../updatePose";
 
 const INVALID_DELETION_TYPE = "INVALID_DELETION_TYPE";
 

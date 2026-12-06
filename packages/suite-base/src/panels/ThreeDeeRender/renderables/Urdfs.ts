@@ -25,33 +25,17 @@ import {
 } from "@digitalis/den/urdf";
 import Logger from "@digitalis/log";
 import { SettingsTreeAction } from "@digitalis/suite";
-import { makeRgba, stringToRgba } from "@digitalis/suite-base/panels/ThreeDeeRender/color";
 import type { DocumentedNodes } from "@digitalis/suite-base/panels/shared/documentedSettings";
+import { makeRgba, stringToRgba } from "@digitalis/suite-base/panels/ThreeDeeRender/color";
 import { eulerToQuaternion } from "@digitalis/suite-base/util/geometry";
 import { isValidUrl } from "@digitalis/suite-base/util/isValidURL";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 import { toError } from "@digitalis/suite-base/util/toError";
 
-import { BaseUserData, Renderable } from "../Renderable";
-import { Axis } from "./Axis";
-import { setFrameOffsets } from "./FrameAxes";
-import { RenderableCube } from "./markers/RenderableCube";
-import { RenderableCylinder } from "./markers/RenderableCylinder";
-import { RenderableMarker } from "./markers/RenderableMarker";
-import { MESH_FETCH_FAILED, RenderableMeshResource } from "./markers/RenderableMeshResource";
-import { RenderableSphere } from "./markers/RenderableSphere";
-import { missingTransformMessage, MISSING_TRANSFORM } from "./transforms";
-import { forwardKinematics, LinkPose } from "./urdfKinematics";
-import type { AnyRendererSubscription } from "../IRenderer";
-import type { Renderer } from "../Renderer";
-import {
-  PartialMessage,
-  PartialMessageEvent,
-  SceneExtension,
-  onlyLastByTopicMessage,
-} from "../SceneExtension";
-import { SettingsTreeEntry } from "../SettingsManager";
 import { JOINT_STATES_DATATYPES } from "../foxglove";
+import type { AnyRendererSubscription } from "../IRenderer";
+import { BaseUserData, Renderable } from "../Renderable";
+import type { Renderer } from "../Renderer";
 import {
   ColorRGBA,
   JointState,
@@ -62,7 +46,14 @@ import {
   Vector3,
   URDF_TOPIC_SCHEMAS,
 } from "../ros";
+import {
+  PartialMessage,
+  PartialMessageEvent,
+  SceneExtension,
+  onlyLastByTopicMessage,
+} from "../SceneExtension";
 import { BaseSettings, CustomLayerSettings } from "../settings";
+import { SettingsTreeEntry } from "../SettingsManager";
 import {
   CUSTOM_URDF_DEFAULTS,
   customUrdfSettingsNode,
@@ -77,7 +68,16 @@ import {
   urdfSettingsNode,
 } from "../settingsNodes/layers";
 import { CoordinateFrame, Pose, makePose, TransformTree } from "../transforms";
+import { Axis } from "./Axis";
+import { setFrameOffsets } from "./FrameAxes";
 import { normalizeMarker } from "./Markers";
+import { RenderableCube } from "./markers/RenderableCube";
+import { RenderableCylinder } from "./markers/RenderableCylinder";
+import { RenderableMarker } from "./markers/RenderableMarker";
+import { MESH_FETCH_FAILED, RenderableMeshResource } from "./markers/RenderableMeshResource";
+import { RenderableSphere } from "./markers/RenderableSphere";
+import { missingTransformMessage, MISSING_TRANSFORM } from "./transforms";
+import { forwardKinematics, LinkPose } from "./urdfKinematics";
 
 const log = Logger.getLogger(__filename);
 

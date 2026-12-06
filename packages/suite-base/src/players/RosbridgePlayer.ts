@@ -27,6 +27,7 @@ import { filterMap } from "@digitalis/den/collection";
 import Log from "@digitalis/log";
 import { createRos2CdrDeserializer } from "@digitalis/mcap-support";
 import { ParameterValue } from "@digitalis/suite";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import ExtensionProxySocket, {
   needsExtensionProxy,
 } from "@digitalis/suite-base/players/FoxgloveWebSocketPlayer/ExtensionProxySocket";
@@ -39,7 +40,6 @@ import {
   LiveMessageQueue,
 } from "@digitalis/suite-base/players/LiveMessageQueue";
 import PlayerAlertManager from "@digitalis/suite-base/players/PlayerAlertManager";
-import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import {
   RosapiTypeDef,
   rosapiTypeDefsToDatatypes,
@@ -181,13 +181,7 @@ export default class RosbridgePlayer implements Player {
   readonly #sourceId: string;
   #rosVersion: 1 | 2 | undefined;
 
-  public constructor({
-    url,
-    sourceId,
-  }: {
-    url: string;
-    sourceId: string;
-  }) {
+  public constructor({ url, sourceId }: { url: string; sourceId: string }) {
     this.#presence = PlayerPresence.INITIALIZING;
     this.#url = url;
     this.#start = fromMillis(Date.now());

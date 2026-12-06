@@ -13,6 +13,7 @@
 //   This source code is licensed under the Apache License, Version 2.0,
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
+
 import { Filelike } from "@foxglove/rosbag";
 import * as _ from "lodash-es";
 
@@ -20,9 +21,9 @@ import Logger from "@digitalis/log";
 import { toError } from "@digitalis/suite-base/util/toError";
 
 import type { FileReader, FileStream, ILogger, ReadOptions } from "./CachedFilelike.types";
-import VirtualLRUBuffer from "./VirtualLRUBuffer";
 import { getNewConnection } from "./getNewConnection";
 import { Range } from "./ranges";
+import VirtualLRUBuffer from "./VirtualLRUBuffer";
 
 // CachedFilelike is a streamed Filelike backed by a VirtualLRUBuffer.
 // It serves requested byte ranges from an in-memory LRU cache through one main streaming fetch (plus

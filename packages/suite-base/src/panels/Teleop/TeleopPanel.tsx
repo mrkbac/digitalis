@@ -4,6 +4,7 @@
 // This Source Code Form is subject to the terms of the Mozilla Public
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
+
 import { MessageDefinition } from "@foxglove/message-definition";
 import { ros1 } from "@foxglove/rosmsg-msgs-common";
 import { Button, Slider, Typography } from "@mui/material";
@@ -15,9 +16,7 @@ import { SettingsTreeAction, Time, Topic } from "@digitalis/suite";
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
 import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
 import Stack from "@digitalis/suite-base/components/Stack";
-import DirectionalPad from "@digitalis/suite-base/panels/Teleop/DirectionalPad";
-import FaceButtons from "@digitalis/suite-base/panels/Teleop/FaceButtons";
-import Joystick from "@digitalis/suite-base/panels/Teleop/Joystick";
+import { replaceDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
 import {
   applySettingsAction,
   buildSettingsTreeTeleop,
@@ -28,6 +27,9 @@ import {
   DEFAULT_GAMEPAD_DEADZONE,
   DEFAULT_PUBLISH_RATE,
 } from "@digitalis/suite-base/panels/Teleop/constants";
+import DirectionalPad from "@digitalis/suite-base/panels/Teleop/DirectionalPad";
+import FaceButtons from "@digitalis/suite-base/panels/Teleop/FaceButtons";
+import Joystick from "@digitalis/suite-base/panels/Teleop/Joystick";
 import { TELEOP_SHORTCUTS } from "@digitalis/suite-base/panels/Teleop/shortcuts";
 import {
   combinePads,
@@ -53,7 +55,6 @@ import {
   TeleopPanelProps,
   TeleopVector,
 } from "@digitalis/suite-base/panels/Teleop/types";
-import { replaceDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { ros2CommonDatatypes } from "@digitalis/suite-base/util/ros2CommonDatatypes";

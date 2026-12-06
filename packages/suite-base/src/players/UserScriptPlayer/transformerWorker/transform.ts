@@ -17,6 +17,7 @@
 import ts from "typescript/lib/typescript";
 
 import { filterMap } from "@digitalis/den/collection";
+import { Topic } from "@digitalis/suite-base/players/types";
 import {
   DIAGNOSTIC_SEVERITY,
   SOURCES,
@@ -39,7 +40,6 @@ import {
   ScriptData,
   ScriptDataTransformer,
 } from "@digitalis/suite-base/players/UserScriptPlayer/types";
-import { Topic } from "@digitalis/suite-base/players/types";
 import { DEFAULT_STUDIO_SCRIPT_PREFIX } from "@digitalis/suite-base/util/constants";
 import { toError } from "@digitalis/suite-base/util/toError";
 

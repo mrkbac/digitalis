@@ -5,9 +5,9 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import { DEFAULT_HEVC_CODEC } from "./constants";
 import { H265 } from "./H265";
 import { SPS } from "./SPS";
-import { DEFAULT_HEVC_CODEC } from "./constants";
 
 describe("SPS", () => {
   // A hand-authored, valid HEVC (H.265) Main-profile SPS NAL unit (2-byte NAL header + RBSP

@@ -1,16 +1,16 @@
 {
   "name": "@digitalis/theme",
-  "description": "Digitalis @mui/material theme",
   "private": true,
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/mrkbac/digitalis.git"
-  },
+  "description": "Digitalis @mui/material theme",
+  "homepage": "https://github.com/lichtblick-suite",
   "author": {
     "name": "Lichtblick",
     "email": "lichtblick@bmwgroup.com"
   },
-  "homepage": "https://github.com/lichtblick-suite",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mrkbac/digitalis.git"
+  },
   "main": "./src/index.ts",
   "devDependencies": {
     "@emotion/react": "11.14.0",
