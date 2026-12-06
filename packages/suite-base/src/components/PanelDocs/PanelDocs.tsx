@@ -583,6 +583,10 @@ export function PanelDocsView(props: {
   const { entry, words, wide = false, focus } = props;
   const { classes, cx } = useStyles();
   const { classes: highlight } = useHighlightStyles();
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => {
+    setHydrated(true);
+  }, []);
   useEffect(() => {
     if (focus) {
       document
@@ -612,19 +616,25 @@ export function PanelDocsView(props: {
     titles.push(t("supportedSchemas"));
   }
   const demoHeight = wide ? 460 : 280;
+  const demoPlaceholder = <div style={{ height: demoHeight + 30 }} />;
   const demoView = entry.docs.demo != undefined && (
     <div ref={demoRef} className={wide ? classes.demoAside : classes.demoAnchor}>
       {/* The caption's height too, so nothing moves when the demo loads. */}
-      <Suspense fallback={<div style={{ height: demoHeight + 30 }} />}>
-        <PanelDemoView
-          info={info}
-          load={entry.docs.demo}
-          shown={shown}
-          height={demoHeight}
-          onReset={() => {
-            setShown(undefined);
-          }}
-        />
+      {/* Mounted after hydration: a pre-rendered page has only the placeholder, the demo runs live. */}
+      <Suspense fallback={demoPlaceholder}>
+        {hydrated ? (
+          <PanelDemoView
+            info={info}
+            load={entry.docs.demo}
+            shown={shown}
+            height={demoHeight}
+            onReset={() => {
+              setShown(undefined);
+            }}
+          />
+        ) : (
+          demoPlaceholder
+        )}
       </Suspense>
     </div>
   );
@@ -689,7 +699,13 @@ export function PanelDocsView(props: {
                   {keys != undefined ? (
                     <span className={hit}>
                       {keys.map((key) => (
-                        <kbd key={key} className={classes.kbd}>
+                        // Key names depend on the platform (⌥ or Alt), which a pre-rendered page
+                        // can't know: keep the server's text while hydrating, then remount.
+                        <kbd
+                          key={`${key}:${hydrated}`}
+                          className={classes.kbd}
+                          suppressHydrationWarning
+                        >
                           {key}
                         </kbd>
                       ))}

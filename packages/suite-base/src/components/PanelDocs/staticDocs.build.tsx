@@ -30,9 +30,6 @@ muiCache.compat = true;
 tssCache.compat = true;
 
 it("renders the static panel guide", async () => {
-  // ThemeProvider compares against the page's document while rendering. Set after the imports:
-  // emotion has already chosen its server mode, which keeps the styles' text.
-  globalThis.document = {} as Document;
   await initI18n();
   const entries = await loadSiteEntries();
   const out = process.env.DOCS_OUT;
@@ -84,6 +81,8 @@ it("renders the static panel guide", async () => {
     for (const [file, content] of Object.entries(files)) {
       fs.writeFileSync(`${out}/${file}`, content);
     }
+    // Only a template for the pages above; don't deploy it.
+    fs.rmSync(`${out}/docs/_shell.html`);
   }
   expect(files["docs/plot.html"]).toContain("Plot one value against another");
   expect(files["docs/plot.html"]).toMatch(/<style data-emotion="mui [^"]+">\S/);

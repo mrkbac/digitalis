@@ -258,7 +258,7 @@ export const mainConfig =
                 /\/openrouter-callback(\.html)?(\?|$)/,
                 /\/chrome-extension-privacy(\.html)?(\?|$)/,
                 // the panel guide's pre-rendered pages
-                /\/docs(\/|$)/,
+                /^\/docs(\/|\?|$)/,
               ],
               // their fetch listeners run before workbox's (see SW_IMPORT_SCRIPTS)
               importScripts: SW_IMPORT_SCRIPTS,

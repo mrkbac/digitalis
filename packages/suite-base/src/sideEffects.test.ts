@@ -26,7 +26,11 @@ function* sourceFiles(dir: string): Generator<string> {
       if (entry.name !== "test" && entry.name !== "stories") {
         yield* sourceFiles(full);
       }
-    } else if (/\.tsx?$/.test(entry.name) && !/\.(test|stories|d|worker)\.tsx?$/.test(entry.name)) {
+    } else if (
+      /\.tsx?$/.test(entry.name) &&
+      // .build: vitest-run scripts (pnpm docs:build), never bundled
+      !/\.(test|stories|d|worker|build)\.tsx?$/.test(entry.name)
+    ) {
       yield full;
     }
   }
