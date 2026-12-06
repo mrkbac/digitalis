@@ -2,11 +2,18 @@
 
 import type { PanelDemo } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
 import { world } from "@digitalis/suite-base/components/PanelDocs/demoWorld";
+import { WORLD } from "@digitalis/suite-base/components/PanelDocs/demoWorld/topics";
 
 import { DEMO_CAMERAS } from "./docs";
 import { makeTile, type CameraGridConfig } from "./types";
 
-const config: Partial<CameraGridConfig> = { tiles: DEMO_CAMERAS.map(makeTile) };
+// Picked per tile: the automatic match would give every /cam/* camera the front one's detections.
+const config: Partial<CameraGridConfig> = {
+  tiles: DEMO_CAMERAS.map((topic) => ({
+    ...makeTile(topic),
+    annotationTopics: topic === WORLD.frontCamera ? [WORLD.detections] : [],
+  })),
+};
 
 const demo: PanelDemo = {
   caption:

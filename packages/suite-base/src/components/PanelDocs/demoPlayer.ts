@@ -75,6 +75,9 @@ class DemoConnectionPlayer implements Player {
   #startTime = fromMillis(Date.now());
   #totalBytes = 0;
   #closed = false;
+  /** The listener is rendering a state; changes meanwhile go out in one state after it. */
+  #emitting = false;
+  #changed = false;
 
   public constructor(data: DemoData, connection: DemoConnection) {
     this.#connection = connection;
@@ -152,9 +155,25 @@ class DemoConnectionPlayer implements Player {
   }
 
   #emit(): void {
-    if (this.#closed || !this.#listener) {
+    const listener = this.#listener;
+    if (this.#closed || !listener) {
       return;
     }
+    if (this.#emitting) {
+      this.#changed = true;
+      return;
+    }
+    this.#emitting = true;
+    void listener(this.#state()).finally(() => {
+      this.#emitting = false;
+      if (this.#changed) {
+        this.#changed = false;
+        this.#emit();
+      }
+    });
+  }
+
+  #state(): PlayerState {
     const messages = this.#pending;
     this.#pending = [];
     this.#totalBytes += messages.reduce((sum, event) => sum + event.sizeInBytes, 0);
@@ -167,7 +186,7 @@ class DemoConnectionPlayer implements Player {
     if (connection.callService) {
       capabilities.push(PLAYER_CAPABILITIES.callServices);
     }
-    void this.#listener({
+    return {
       playerId: "demo-connection",
       name: "Sample robot",
       presence: PlayerPresence.PRESENT,
@@ -190,7 +209,7 @@ class DemoConnectionPlayer implements Player {
         publishedTopics: connection.publishedTopics && toMutable(connection.publishedTopics),
         subscribedTopics: connection.subscribedTopics && toMutable(connection.subscribedTopics),
       },
-    });
+    };
   }
 }
 
