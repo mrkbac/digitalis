@@ -11,8 +11,8 @@ const config: Partial<RendererConfig> = {
 };
 
 const demo: PanelDemo = {
-  caption: "The demo robot's front camera on its dock, with the crates its detector found.",
-  data: world(),
+  caption: "The demo robot's front camera at the end of a row, with the path it is about to drive.",
+  data: world({ at: 6 }),
   config,
 };
 export default demo;

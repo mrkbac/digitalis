@@ -66,7 +66,7 @@ const docs: PanelDocs = {
         "Set **Shade** to color the area past it.",
       ],
       demo: {
-        paths: [series(DEMO_SPEED), series("1.8", { referenceLineShade: "above" })],
+        paths: [series(DEMO_SPEED), series("1.2", { referenceLineShade: "above" })],
       } satisfies Partial<PlotConfig>,
     },
     {

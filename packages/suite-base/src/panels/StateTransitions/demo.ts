@@ -11,7 +11,7 @@ const config: Partial<StateTransitionConfig> = {
 };
 
 const demo: PanelDemo = {
-  caption: "The demo robot's mode and battery while it waits, drives a lap, docks and charges.",
+  caption: "The demo robot's mode while it leaves an orchard row, turns and enters the next.",
   data: world(),
   config,
 };

@@ -10,7 +10,7 @@ const config: PublishConfig = {
   topicName: WORLD.say,
   datatype: "std_msgs/String",
   advancedView: true,
-  value: JSON.stringify({ data: "Docking now" }, undefined, 2),
+  value: JSON.stringify({ data: "Entering the next row" }, undefined, 2),
 };
 
 const demo: PanelDemo = {

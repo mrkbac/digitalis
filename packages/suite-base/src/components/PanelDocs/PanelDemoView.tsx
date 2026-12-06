@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { Button, Typography } from "@mui/material";
+import { Button, Link, Typography } from "@mui/material";
 import { useCallback, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
@@ -28,9 +28,13 @@ const useStyles = makeStyles()((theme) => ({
   },
   caption: {
     display: "flex",
+    flexWrap: "wrap",
     alignItems: "center",
     gap: theme.spacing(1),
     minHeight: 30,
+  },
+  credit: {
+    marginLeft: "auto",
   },
 }));
 
@@ -83,7 +87,7 @@ export default function PanelDemoView(props: {
     () => (demo ? demoLayout(demo, childId, taskConfig) : undefined),
     [demo, childId, taskConfig],
   );
-  const createPlayer = useCallback(() => createDemoPlayer(demo?.data ?? {}), [demo]);
+  const createPlayer = useCallback(async () => await createDemoPlayer(demo?.data ?? {}), [demo]);
 
   const steps = shown?.steps;
   const step = shown?.step ?? 0;
@@ -144,6 +148,18 @@ export default function PanelDemoView(props: {
           <Button size="small" onClick={onReset}>
             {t("demoReset")}
           </Button>
+        )}
+        {demo.data.credit && (
+          <Link
+            className={classes.credit}
+            href={demo.data.credit.url}
+            target="_blank"
+            rel="noopener"
+            variant="caption"
+            color="text.secondary"
+          >
+            {demo.data.credit.text}
+          </Link>
         )}
       </figcaption>
     </figure>

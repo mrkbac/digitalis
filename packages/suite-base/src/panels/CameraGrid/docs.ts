@@ -11,7 +11,7 @@ import { DEFAULT_CONFIG, makeTile, type CameraGridConfig } from "./types";
 
 // The demo's cameras (demo.ts), kept here so the docs chunk doesn't pull in the demo.
 export const DEMO_CAMERAS: readonly string[] = WORLD.cameras;
-export const DEMO_UPSIDE_DOWN = WORLD.rearCamera;
+export const DEMO_UPSIDE_DOWN = WORLD.thermalCamera;
 
 const docs: PanelDocs = {
   intro: "Shows many camera topics side by side in one grid, with optional annotations.",
@@ -46,12 +46,12 @@ const docs: PanelDocs = {
         tiles: DEMO_CAMERAS.map((topic) => ({
           ...makeTile(topic),
           rotation: topic === DEMO_UPSIDE_DOWN ? 180 : 0,
-          annotationTopics: topic === WORLD.frontCamera ? [WORLD.detections] : [],
+          annotationTopics: topic === WORLD.frontCamera ? [WORLD.annotations] : [],
         })),
       } satisfies Partial<CameraGridConfig>,
     },
     {
-      title: "Draw detections on a camera",
+      title: "Draw annotations on a camera",
       intro: "Annotation topics next to the camera's topic show by default.",
       steps: [
         "Open the camera in **Settings › Cameras**.",

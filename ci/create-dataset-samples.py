@@ -140,6 +140,8 @@ class Recording:
         fps: int,
         width: int,
         preview: Path | None = None,
+        codec: str = "h265",
+        crf: int = 25,
     ) -> tuple[int, int]:
         if len(frames) < fps:
             raise ValueError(f"{topic}: only {len(frames)} frames")
@@ -148,14 +150,17 @@ class Recording:
         if preview:
             ImageOps.fit(example.convert("RGB"), (320, 180)).save(preview, quality=86)
 
-        encoder = av.CodecContext.create("libx265", "w")
+        x26 = "x264" if codec == "h264" else "x265"
+        encoder = av.CodecContext.create(f"lib{x26}", "w")
         encoder.width, encoder.height = size
         encoder.pix_fmt = "yuv420p"
         encoder.framerate = fps
         encoder.options = {
             "preset": "fast",
-            "crf": "25",
-            "x265-params": f"keyint={fps}:min-keyint={fps}:bframes=0:repeat-headers=1:pools=2:log-level=error",
+            "crf": str(crf),
+            # Every keyframe carries its parameter sets, so playback can start at any of them
+            f"{x26}-params": f"keyint={fps}:min-keyint={fps}:bframes=0:repeat-headers=1"
+            + (":pools=2:log-level=error" if codec == "h265" else ""),
         }
         timestamps = [t for t, _ in frames]
 
@@ -169,7 +174,7 @@ class Recording:
                         timestamp=stamp(t),
                         frame_id=frame,
                         data=bytes(packet),
-                        format="h265",
+                        format=codec,
                     ),
                 )
 

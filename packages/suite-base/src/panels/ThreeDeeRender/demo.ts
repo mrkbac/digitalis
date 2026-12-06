@@ -13,9 +13,6 @@ const pointSettings: Partial<LayerSettingsPointExtension> = {
   colorMode: "colormap",
   colorMap: "turbo",
   colorField: "intensity",
-  // Fixed range: the floor (12) stays blue instead of the color map's darkest end.
-  minValue: 0,
-  maxValue: 100,
 };
 
 const config: Partial<RendererConfig> = {
@@ -37,8 +34,7 @@ const config: Partial<RendererConfig> = {
 };
 
 const demo: PanelDemo = {
-  caption:
-    "The demo robot's last lidar sweep on its dock: the yard's walls, the painted lane and five crates.",
+  caption: "The demo robot's lidar between two orchard rows, colored by intensity.",
   data: world(),
   config,
 };

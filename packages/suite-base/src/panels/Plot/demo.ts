@@ -14,7 +14,7 @@ const config: Partial<PlotConfig> = {
 };
 
 const demo: PanelDemo = {
-  caption: "The demo robot's speed while it drives a lap of the yard and docks.",
+  caption: "The demo robot's speed while it leaves an orchard row, turns and enters the next.",
   data: world(),
   config,
 };

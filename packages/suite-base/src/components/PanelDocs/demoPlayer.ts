@@ -1,15 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { compare, fromMillis, Time } from "@foxglove/rostime";
+import { fromMillis, Time } from "@foxglove/rostime";
 
 import { Immutable, ParameterValue } from "@digitalis/suite";
-import { IterablePlayer } from "@digitalis/suite-base/players/IterablePlayer";
-import {
-  LazyMessageEvent,
-  loadMessage,
-  MemoryIterableSource,
-  MemoryRecording,
-} from "@digitalis/suite-base/players/IterablePlayer/MemoryIterableSource";
+import { loadIterablePlayer } from "@digitalis/suite-base/dataSources/playerModules";
+import { createMcapSourceWorker } from "@digitalis/suite-base/players/IterablePlayer/Mcap/createMcapSourceWorker";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import {
   AdvertiseOptions,
@@ -33,32 +28,40 @@ export type DemoConnection = {
   subscribedTopics?: ReadonlyMap<string, ReadonlySet<string>>;
 };
 
-/** A demo's sample data: a small recording, or with `connection`, a live robot. */
-export type DemoData = Partial<MemoryRecording> & {
+/** A demo's sample data: a recording at `url`, or a live robot. */
+export type DemoData = {
+  /** An MCAP file, opened like a remote file and fetched only when the demo is shown. */
+  url?: string;
   /** Where the demo opens; the recording's start when unset. */
   currentTime?: Time;
+  /** The recording's source, credited under the demo. */
+  credit?: { text: string; url: string };
+  /** For a live robot: its topics and their datatypes. */
+  topics?: Topic[];
+  datatypes?: RosDatatypes;
   connection?: DemoConnection;
 };
 
 /**
- * The player for a demo: the real recording player on `data`, so the demo plays, seeks and scans
- * like a file; or for a connection, a small live player that keeps parameters, answers services and
- * sends published messages back on their topic, so other panels show them.
+ * The player for a demo: the real file player on `data.url`, so the demo plays, seeks and scans
+ * like a file; otherwise a small live player that keeps parameters, answers services and sends
+ * published messages back on their topic, so other panels show them.
  */
-export function createDemoPlayer(data: DemoData): Player {
-  if (data.connection) {
-    return new DemoConnectionPlayer(data, data.connection);
+export async function createDemoPlayer(data: DemoData): Promise<Player> {
+  if (data.url == undefined) {
+    return new DemoConnectionPlayer(data, data.connection ?? {});
   }
+  const { IterablePlayer, WorkerSerializedIterableSource, expandVideoSeekBackfill } =
+    await loadIterablePlayer();
   return new IterablePlayer({
-    source: new MemoryIterableSource({
-      topics: data.topics ?? [],
-      messages: data.messages ?? [],
-      datatypes: data.datatypes,
-      start: data.start,
-      end: data.end,
+    source: new WorkerSerializedIterableSource({
+      initWorker: createMcapSourceWorker,
+      initArgs: { url: data.url },
     }),
     name: "Sample data",
     sourceId: "demo",
+    // A video frame needs its keyframe after a backward seek.
+    expandBackfill: expandVideoSeekBackfill,
   });
 }
 
@@ -70,7 +73,7 @@ class DemoConnectionPlayer implements Player {
   #datatypes: RosDatatypes;
   #parameters: Map<string, ParameterValue>;
   /** The last message on each topic, sent to panels that subscribe later. */
-  #latest = new Map<string, MessageEvent | LazyMessageEvent>();
+  #latest = new Map<string, MessageEvent>();
   #subscribed = new Set<string>();
   #pending: MessageEvent[] = [];
   #publishers: AdvertiseOptions[] = [];
@@ -86,12 +89,6 @@ class DemoConnectionPlayer implements Player {
     this.#topics = [...(data.topics ?? [])];
     this.#datatypes = new Map(data.datatypes);
     this.#parameters = new Map(connection.parameters);
-    for (const event of data.messages ?? []) {
-      const latest = this.#latest.get(event.topic);
-      if (!latest || compare(event.receiveTime, latest.receiveTime) >= 0) {
-        this.#latest.set(event.topic, event);
-      }
-    }
   }
 
   public setListener(listener: (state: PlayerState) => Promise<void>): void {
@@ -109,7 +106,7 @@ class DemoConnectionPlayer implements Player {
       const latest = this.#latest.get(topic);
       if (!this.#subscribed.has(topic) && latest) {
         // On the live clock, after what was already sent; the payload keeps its own stamps.
-        this.#pending.push({ ...loadMessage(latest), receiveTime: fromMillis(Date.now()) });
+        this.#pending.push({ ...latest, receiveTime: fromMillis(Date.now()) });
       }
     }
     this.#subscribed = topics;

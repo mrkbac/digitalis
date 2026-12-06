@@ -8,12 +8,12 @@ const config: NotesConfig = {
   text: [
     "# Test run 12",
     "",
-    "Drive **one lap** of the yard's lane, then dock.",
+    "Drive **row 3**, then turn into row 4.",
     "",
     "- [x] Check battery",
-    "- [x] Clear the lane",
-    "- [ ] Find out why the rear camera drops",
-    "- [ ] Dock and stop the recording",
+    "- [x] Clear the row end",
+    "- [ ] Find out why the multispectral camera stops",
+    "- [ ] Charge before the next run",
   ].join("\n"),
 };
 
