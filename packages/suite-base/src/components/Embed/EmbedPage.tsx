@@ -102,7 +102,7 @@ function Driver(props: {
       return;
     }
     try {
-      localStorage.setItem(storageKey, JSON.stringify(layout));
+      localStorage.setItem(storageKey, JSON.stringify(layout) ?? "");
     } catch {
       // Storage is blocked: the layout lasts until the page closes.
     }
