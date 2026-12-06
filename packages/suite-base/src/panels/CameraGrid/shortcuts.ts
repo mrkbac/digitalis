@@ -5,7 +5,12 @@ import { KeyboardShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 /** Escape is bound by the panel's onKeyDown, the other keys by the focused tile's; gestures are display only. */
 export const CAMERA_GRID_SHORTCUTS = [
   { id: "cameraGrid.restore", titleKey: "restoreCameraGrid", keys: [{ key: "Escape" }] },
-  { id: "cameraGrid.zoom", titleKey: "cameraGridZoom", keys: [], mouse: [{ action: "scroll" }] },
+  {
+    id: "cameraGrid.zoom",
+    titleKey: "cameraGridZoom",
+    keys: [],
+    mouse: [{ action: "scroll" }, { action: "pinch" }],
+  },
   { id: "cameraGrid.zoomIn", titleKey: "cameraGridZoomIn", keys: [{ key: "+" }, { key: "=" }] },
   { id: "cameraGrid.zoomOut", titleKey: "cameraGridZoomOut", keys: [{ key: "-" }] },
   {
@@ -17,7 +22,7 @@ export const CAMERA_GRID_SHORTCUTS = [
       shift: false,
       alt: false,
     })),
-    mouse: [{ action: "drag" }],
+    mouse: [{ action: "drag" }, { action: "two-finger-scroll" }],
   },
   {
     id: "cameraGrid.resetOrMaximize",

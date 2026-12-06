@@ -10,16 +10,20 @@ import {
 const ORIGIN = "https://digitalis.marko.im";
 
 /** Plays the extension's content script on the far end of a worker channel port. */
+type ProxyRequest = {
+  url: string;
+  method: string;
+  headers: [string, string][];
+  body?: string | ArrayBuffer;
+};
+
 function fakeExtension(
-  respond: (request: { url: string; headers: [string, string][] }, port: MessagePort) => void,
+  respond: (request: ProxyRequest, port: MessagePort) => void,
 ): MessageChannel {
   const channel = new MessageChannel();
-  channel.port2.onmessage = ({
-    data,
-    ports,
-  }: MessageEvent<{ url: string; headers: [string, string][] }>) => {
+  channel.port2.onmessage = ({ data, ports }: MessageEvent<ProxyRequest>) => {
     const port = ports[0]!;
-    port.postMessage({ ev: "attached" });
+    port.postMessage({ ev: "attached", body: true });
     respond(data, port);
   };
   setHttpProxyChannel(channel.port1);
@@ -86,6 +90,91 @@ describe("proxiedFetch", () => {
     expect(response.status).toBe(206);
     expect(response.headers.get("content-range")).toBe("bytes 0-3/10");
     expect([...new Uint8Array(await response.arrayBuffer())]).toEqual([1, 2, 3, 4]);
+    channel.port2.close();
+  });
+
+  it("forwards a text request body and streams the answer as it arrives", async () => {
+    let request: ProxyRequest | undefined;
+    let port: MessagePort | undefined;
+    const channel = fakeExtension((req, p) => {
+      request = req;
+      port = p;
+      p.postMessage({ ev: "head", status: 200, statusText: "OK", headers: [] });
+      const chunk = new TextEncoder().encode("data: 1\n\n").buffer;
+      p.postMessage({ ev: "chunk", data: chunk }, [chunk]);
+    });
+    const response = await proxiedFetch("http://gpu-box:11434/v1/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: '{"stream":true}',
+    });
+    expect(request).toMatchObject({
+      method: "POST",
+      headers: [["content-type", "application/json"]],
+      body: '{"stream":true}',
+    });
+    const reader = response.body!.getReader();
+    // The first event is readable before the server ends the stream
+    expect(new TextDecoder().decode((await reader.read()).value)).toBe("data: 1\n\n");
+    port!.postMessage({ ev: "end" });
+    expect((await reader.read()).done).toBe(true);
+    channel.port2.close();
+  });
+
+  it("forwards a binary request body as bytes", async () => {
+    let request: ProxyRequest | undefined;
+    const channel = fakeExtension((req, port) => {
+      request = req;
+      port.postMessage({ ev: "head", status: 204, statusText: "No Content", headers: [] });
+    });
+    await proxiedFetch("http://robot.example/upload", {
+      method: "PUT",
+      body: new Uint8Array([1, 2, 3]),
+    });
+    expect([...new Uint8Array(request!.body as ArrayBuffer)]).toEqual([1, 2, 3]);
+    channel.port2.close();
+  });
+
+  it("refuses to send a body through an extension that would drop it", async () => {
+    const commands = vi.fn();
+    const channel = new MessageChannel();
+    channel.port2.onmessage = ({ ports }: MessageEvent) => {
+      const port = ports[0]!;
+      port.onmessage = ({ data }: MessageEvent<{ cmd: string }>) => {
+        commands(data.cmd);
+      };
+      port.postMessage({ ev: "attached" }); // 1.3: no body flag
+    };
+    setHttpProxyChannel(channel.port1);
+    await expect(
+      proxiedFetch("http://gpu-box:11434/v1/chat/completions", { method: "POST", body: "{}" }),
+    ).rejects.toThrow("Update the Digitalis proxy extension to version 1.4");
+    await vi.waitFor(() => {
+      expect(commands).toHaveBeenCalledWith("abort");
+    });
+    channel.port2.close();
+  });
+
+  it("tells the extension to stop when the request is aborted", async () => {
+    const aborted = vi.fn();
+    const channel = fakeExtension((_request, port) => {
+      port.onmessage = ({ data }: MessageEvent<{ cmd: string }>) => {
+        aborted(data.cmd);
+      };
+      port.postMessage({ ev: "head", status: 200, statusText: "OK", headers: [] });
+    });
+    const controller = new AbortController();
+    const response = await proxiedFetch("http://gpu-box:11434/v1/chat/completions", {
+      method: "POST",
+      body: "{}",
+      signal: controller.signal,
+    });
+    const read = response.text();
+    controller.abort();
+    await expect(read).rejects.toThrow();
+    await vi.waitFor(() => {
+      expect(aborted).toHaveBeenCalledWith("abort");
+    });
     channel.port2.close();
   });
 

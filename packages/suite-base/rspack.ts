@@ -226,7 +226,14 @@ export function makeConfig(
         },
         { test: /\.(md|template)$/, type: "asset/source" },
         {
+          // `import url from "./thumbnail.svg?url"`: a separate file, e.g. panel thumbnails.
           test: /\.svg$/,
+          resourceQuery: /url/,
+          type: "asset/resource",
+        },
+        {
+          test: /\.svg$/,
+          resourceQuery: { not: [/url/] },
           loader: localRequire.resolve("@svgr/webpack"),
           options: {
             svgo: {
@@ -275,7 +282,7 @@ export function makeConfig(
         LICHTBLICK_PRODUCT_NAME: JSON.stringify(product.name),
         LICHTBLICK_REPOSITORY_URL: JSON.stringify(product.repositoryUrl),
         // licht deploys talk to its organization server unless API_URL says otherwise.
-        API_URL: JSON.stringify(process.env.API_URL ?? "https://licht-server.marko.im"),
+        API_URL: JSON.stringify(process.env.API_URL ?? "https://digitalis-server.marko.im"),
       }),
     ],
     optimization: {
