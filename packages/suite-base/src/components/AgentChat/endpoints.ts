@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { PROXY_ORIGINS } from "@digitalis/suite-base/players/wsProxyOrigins";
+import { needsHttpProxy, proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
+
 /**
  * A server the user added that speaks the OpenAI chat completions API: OpenAI itself, Ollama,
  * LM Studio, vLLM, llama.cpp and the like. Unlike OpenRouter it tells us nothing about its models,
@@ -116,17 +119,25 @@ export function unreachableMessage(endpoint: Pick<Endpoint, "name" | "baseUrl">)
     return `"${endpoint.baseUrl}" isn't a valid URL. It looks like http://localhost:11434/v1.`;
   }
   const local = LOCAL_HOSTS.includes(url.hostname);
+  // Relayed by the proxy extension, so the server sees the extension's origin, not this page's
+  const proxied = needsHttpProxy(url.href);
+  const from = proxied ? "chrome-extension://*" : origin;
   const parts = [
-    `Couldn't reach ${endpoint.name} at ${url.origin}. Check that the server is running and allows requests from ${origin} (CORS).`,
+    `Couldn't reach ${endpoint.name} at ${url.origin}. Check that the server is running and allows requests from ${from} (CORS).`,
   ];
+  if (proxied) {
+    parts.push("The Digitalis proxy extension sends it, so that is the origin the server sees.");
+  }
   if (url.port === "11434") {
-    parts.push(`For Ollama, start it with OLLAMA_ORIGINS=${origin} set.`);
+    parts.push(`For Ollama, start it with OLLAMA_ORIGINS=${from} set.`);
   } else if (url.port === "1234") {
     parts.push('For LM Studio, turn on "Enable CORS" in its server settings.');
   }
-  if (window.location.protocol === "https:" && url.protocol === "http:" && !local) {
+  if (!proxied && window.location.protocol === "https:" && url.protocol === "http:" && !local) {
     parts.push(
-      "This page is HTTPS, so the browser blocks plain-HTTP servers other than localhost: serve it over HTTPS.",
+      PROXY_ORIGINS.has(origin)
+        ? "This page is HTTPS, so the browser blocks plain-HTTP servers other than localhost: install the Digitalis proxy extension and reload the page, or serve it over HTTPS."
+        : "This page is HTTPS, so the browser blocks plain-HTTP servers other than localhost: serve it over HTTPS.",
     );
   } else if (local) {
     parts.push("If the browser asks to access devices on your local network, allow it.");
@@ -134,14 +145,17 @@ export function unreachableMessage(endpoint: Pick<Endpoint, "name" | "baseUrl">)
   return parts.join(" ");
 }
 
-/** fetch() that turns a network failure into unreachableMessage. An abort stays an abort. */
+/**
+ * fetch() that turns a network failure into unreachableMessage. An abort stays an abort. A plain
+ * http:// server on another machine goes through the proxy extension, which an https page needs.
+ */
 export async function fetchEndpoint(
   endpoint: Pick<Endpoint, "name" | "baseUrl">,
   url: string,
   init?: RequestInit,
 ): Promise<Response> {
   try {
-    return await fetch(url, init);
+    return await proxiedFetch(url, init);
   } catch (err) {
     if (err instanceof TypeError) {
       throw new Error(unreachableMessage(endpoint));
@@ -230,7 +244,7 @@ export async function detectContextTokens(
   const root = trimSlash(endpoint.baseUrl).replace(/\/v1$/, "");
   const get = async (url: string): Promise<unknown> => {
     try {
-      const response = await fetch(url, {
+      const response = await proxiedFetch(url, {
         headers: endpointHeaders(endpoint),
         signal,
       });

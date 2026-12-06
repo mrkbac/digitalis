@@ -23,6 +23,10 @@ import {
 } from "@digitalis/suite-base/components/PanelContextMenu";
 import { BuiltinPanelExtensionContext } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import { useElementSize } from "@digitalis/suite-base/hooks/useElementSize";
+import {
+  makeTrackpadScrollDetector,
+  wheelZoomRatio,
+} from "@digitalis/suite-base/panels/ThreeDeeRender/camera";
 import { copyPng, downloadPng } from "@digitalis/suite-base/panels/shared/imageExport";
 import { addTopicsDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
@@ -42,16 +46,14 @@ const DEFAULT_ASPECT = 4 / 3;
 /** Zoom per +/- key press, and pan per arrow key press in CSS pixels. */
 const KEY_ZOOM_FACTOR = 1.25;
 const KEY_PAN_PX = 40;
+/** Pointer travel before a press pans instead of being a click, so click jitter keeps the default view. */
+const DRAG_THRESHOLD_PX = 3;
 const KEY_PAN_DIRECTIONS: Record<string, [number, number] | undefined> = {
   ArrowLeft: [-1, 0],
   ArrowRight: [1, 0],
   ArrowUp: [0, -1],
   ArrowDown: [0, 1],
 };
-
-/** Wheel zoom per pixel of scroll (and per line, for mice that scroll by lines). */
-const ZOOM_PER_PIXEL = 0.002;
-const ZOOM_PER_LINE = 0.05;
 
 const useStyles = makeStyles()((theme) => ({
   root: {
@@ -194,11 +196,16 @@ export function Tile({
     if (!element) {
       return;
     }
+    // Same as the Image panel: two-finger trackpad scroll pans; pinch (Ctrl+wheel) and mouse
+    // wheels zoom at the cursor.
+    const isTrackpadPan = makeTrackpadScrollDetector();
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
-      const perUnit =
-        event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? ZOOM_PER_PIXEL : ZOOM_PER_LINE;
-      renderer.zoomAt(tile.topic, Math.exp(-event.deltaY * perUnit), event.offsetX, event.offsetY);
+      if (isTrackpadPan(event)) {
+        renderer.panBy(tile.topic, -event.deltaX, -event.deltaY);
+      } else {
+        renderer.zoomAt(tile.topic, wheelZoomRatio(event), event.offsetX, event.offsetY);
+      }
     };
     element.addEventListener("wheel", onWheel, { passive: false });
     return () => {
@@ -206,7 +213,7 @@ export function Tile({
     };
   }, [renderer, tile.topic]);
 
-  const dragRef = useRef<{ x: number; y: number } | undefined>(undefined);
+  const dragRef = useRef<{ x: number; y: number; moved: boolean } | undefined>(undefined);
 
   // Double-click or Enter first resets a zoomed tile, then maximizes it.
   const resetOrMaximize = () => {
@@ -236,15 +243,15 @@ export function Tile({
           case "cameraGrid.zoomIn":
             renderer.zoomAt(tile.topic, KEY_ZOOM_FACTOR, centerX, centerY);
             break;
-          // Unzoomed, minus and arrows do nothing here: leave them to the playback shortcuts
+          // In the default view, minus and arrows do nothing here: leave them to the playback shortcuts
           case "cameraGrid.zoomOut":
-            if (!renderer.isZoomed(tile.topic)) {
+            if (!renderer.hasModifiedView(tile.topic)) {
               return;
             }
             renderer.zoomAt(tile.topic, 1 / KEY_ZOOM_FACTOR, centerX, centerY);
             break;
           case "cameraGrid.pan": {
-            if (!renderer.isZoomed(tile.topic)) {
+            if (!renderer.hasModifiedView(tile.topic)) {
               return;
             }
             // Arrows move the view, so the image moves the other way
@@ -260,15 +267,18 @@ export function Tile({
       }}
       onPointerDown={(event) => {
         onPress(tile.topic);
-        if (event.button === 0 && renderer.isZoomed(tile.topic)) {
+        if (event.button === 0) {
           event.currentTarget.setPointerCapture(event.pointerId);
-          dragRef.current = { x: event.clientX, y: event.clientY };
+          dragRef.current = { x: event.clientX, y: event.clientY, moved: false };
         }
       }}
       onPointerMove={(event) => {
         const drag = dragRef.current;
-        if (drag) {
-          renderer.panBy(tile.topic, event.clientX - drag.x, event.clientY - drag.y);
+        const dx = event.clientX - (drag?.x ?? 0);
+        const dy = event.clientY - (drag?.y ?? 0);
+        if (drag && (drag.moved || Math.hypot(dx, dy) >= DRAG_THRESHOLD_PX)) {
+          drag.moved = true;
+          renderer.panBy(tile.topic, dx, dy);
           drag.x = event.clientX;
           drag.y = event.clientY;
         }

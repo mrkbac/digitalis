@@ -21,7 +21,7 @@
   },
   "scripts": {
     "clean": "node -e \"const fs = require('node:fs'); for (const p of fs.globSync(['.webpack', '*/.webpack', 'packages/*/.webpack', 'dist', 'packages/*/dist', 'packages/*/tsconfig.tsbuildinfo', 'storybook-screenshots', 'storybook-static', 'coverage'])) fs.rmSync(p, { recursive: true, force: true })\"",
-    "build:packages": "node ./node_modules/typescript7/bin/tsc --build --builders 1 --verbose packages/*/tsconfig.json packages/*/src/*/tsconfig.json",
+    "build:packages": "tsrs --build --builders 1 --verbose packages/*/tsconfig.json packages/*/src/*/tsconfig.json",
     "desktop:build:dev": "rspack build --mode development --config packages/suite-desktop/rspack.config.ts",
     "desktop:build:prod": "rspack build --mode production --config packages/suite-desktop/rspack.config.ts",
     "desktop:serve": "rspack serve --mode development --config packages/suite-desktop/rspack.config.ts",
@@ -37,8 +37,8 @@
     "license-check": "vitest run --project ci && node ci/license-check.ts",
     "format": "biome format --write .",
     "format:ci": "biome format --max-diagnostics=none .",
-    "lint": "oxlint --report-unused-disable-directives --fix",
-    "lint:ci": "oxlint --report-unused-disable-directives --max-warnings 0",
+    "lint": "OXLINT_TSGOLINT_PATH=./node_modules/.bin/tsgolint oxlint --report-unused-disable-directives --fix",
+    "lint:ci": "OXLINT_TSGOLINT_PATH=./node_modules/.bin/tsgolint oxlint --report-unused-disable-directives --max-warnings 0",
     "lint:knip": "knip",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
@@ -50,6 +50,7 @@
     "test:e2e:web:smoke": "playwright test --config=e2e/tests/web/playwright.config.ts --grep @smoke",
     "test:e2e:summary": "node e2e/ci-helpers/generate-test-summary.ts",
     "perf:budget": "node --expose-gc ci/perf-budget.ts",
+    "panel-thumbnails": "node ci/panel-thumbnails.ts",
     "package:win": "pnpm package --win",
     "package:darwin": "pnpm package --mac",
     "package:linux": "pnpm package --linux",
@@ -57,7 +58,7 @@
     "package:e2e": "pnpm install && pnpm clean && pnpm desktop:build:prod && pnpm package",
     "storybook": "storybook dev --port 9009 --config-dir .storybook",
     "storybook:build": "storybook build --config-dir .storybook --stats-json",
-    "typecheck": "node ./node_modules/typescript7/bin/tsc --build --builders 1 tsconfig.json benchmark/tsconfig.json benchmark/src/tsconfig.json"
+    "typecheck": "tsrs --build --builders 1 tsconfig.json benchmark/tsconfig.json benchmark/src/tsconfig.json"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
@@ -90,8 +91,8 @@
     "storybook": "10.6.8",
     "storybook-react-rsbuild": "3.6.4",
     "tslib": "2.9.1",
+    "tsrs": "7.1.0-beta.tsrs9",
     "typescript": "6.0.3",
-    "typescript7": "npm:typescript@7.0.2",
     "vite": "8.4.1",
     "vitest": "5.1.2",
     "ws": "8.23.1"

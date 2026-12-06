@@ -3,7 +3,10 @@
 
 // Stands in for @foxglove/wasm-lz4 and @foxglove/wasm-bz2 in the perf bundle: under Node their
 // Emscripten loaders look for the WASM relative to the working directory. The bench file is zstd.
-const unavailable = Object.assign(
+// Annotated: TS 7.1 refuses to infer a declaration type for this self-referential value (TS5088).
+type Unavailable = (() => never) & { isLoaded: Promise<void>; init: () => Promise<Unavailable> };
+
+const unavailable: Unavailable = Object.assign(
   () => {
     throw new Error("lz4/bz2 are not available in the perf bench");
   },

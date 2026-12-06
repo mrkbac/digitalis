@@ -15,7 +15,7 @@ const ATTACH_TIMEOUT_MS = 1000;
 const NULL_BODY_STATUS = new Set([101, 204, 205, 304]);
 
 type FromProxy =
-  | { ev: "attached" }
+  | { ev: "attached"; body?: boolean }
   | { ev: "head"; status: number; statusText: string; headers: [string, string][] }
   | { ev: "chunk"; data: ArrayBuffer }
   | { ev: "end" }
@@ -87,18 +87,31 @@ export async function proxiedFetch(url: string, init: RequestInit = {}): Promise
 async function proxyFetch(url: string, init: RequestInit): Promise<Response> {
   const { signal } = init;
   signal?.throwIfAborted();
+  // Request() fills in what fetch() would: the body's Content-Type, and bytes for a Blob or form
+  const normalized = new Request(url, {
+    method: init.method,
+    headers: init.headers,
+    body: init.body,
+  });
+  const requestBody =
+    typeof init.body === "string" || init.body == undefined
+      ? init.body
+      : await normalized.arrayBuffer();
   const { port1: port, port2 } = new MessageChannel();
   const request = {
     type: FETCH_TYPE,
     url,
-    method: init.method ?? "GET",
-    headers: [...new Headers(init.headers)],
+    method: normalized.method,
+    headers: [...normalized.headers],
     credentials: init.credentials,
+    body: requestBody,
   };
+  const transfer: Transferable[] =
+    requestBody instanceof ArrayBuffer ? [port2, requestBody] : [port2];
   if (workerChannel) {
-    workerChannel.postMessage(request, [port2]);
+    workerChannel.postMessage(request, transfer);
   } else {
-    window.postMessage(request, window.location.origin, [port2]);
+    window.postMessage(request, window.location.origin, transfer);
   }
 
   return await new Promise<Response>((resolve, reject) => {
@@ -130,6 +143,15 @@ async function proxyFetch(url: string, init: RequestInit): Promise<Response> {
       switch (msg.ev) {
         case "attached":
           clearTimeout(attachTimeout);
+          if (requestBody != undefined && msg.body !== true) {
+            // Extension 1.3 and older would send the request without its body
+            port.postMessage({ cmd: "abort" });
+            fail(
+              new Error(
+                "Update the Digitalis proxy extension to version 1.4 or newer: this one can't send request bodies.",
+              ),
+            );
+          }
           break;
         case "head": {
           const stream =

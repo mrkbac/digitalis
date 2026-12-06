@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { MAX_IMAGE_ZOOM, MIN_IMAGE_ZOOM } from "@digitalis/suite-base/panels/ThreeDeeRender/camera";
+
 import { TileConfig } from "./types";
 
 /**
@@ -7,7 +9,7 @@ import { TileConfig } from "./types";
  * shows the same region on tiles with different resolutions, which is what "Link zoom" relies on.
  */
 export type View = {
-  /** Multiplier on top of the tile's fit/fill scale, >= 1. */
+  /** Multiplier on top of the tile's fit/fill scale, in [MIN_IMAGE_ZOOM, MAX_IMAGE_ZOOM]. */
   zoom: number;
   /** Displayed-image point (0..1) shown at the center of the tile. */
   centerX: number;
@@ -15,8 +17,6 @@ export type View = {
 };
 
 export const DEFAULT_VIEW: Readonly<View> = { zoom: 1, centerX: 0.5, centerY: 0.5 };
-
-export const MAX_ZOOM = 50;
 
 /** Image pixel -> canvas pixel transform, in the argument order of `ctx.setTransform`. */
 export type Matrix = { a: number; b: number; c: number; d: number; e: number; f: number };
@@ -81,12 +81,7 @@ export function computeTransform(
   geometry.scale = scale;
 }
 
-const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
-
-/**
- * Zooms by `factor`, keeping the image point under canvas pixel (`x`, `y`) in place. Zooming back
- * to 1 recenters, so a fully zoomed-out tile always looks like it did before.
- */
+/** Zooms by `factor`, keeping the image point under canvas pixel (`x`, `y`) in place, like the Image panel. */
 export function zoomAt(
   view: Readonly<View>,
   factor: number,
@@ -94,10 +89,7 @@ export function zoomAt(
   y: number,
   geometry: Readonly<Geometry>,
 ): View {
-  const zoom = Math.min(MAX_ZOOM, Math.max(1, view.zoom * factor));
-  if (zoom === 1) {
-    return { ...DEFAULT_VIEW };
-  }
+  const zoom = Math.min(MAX_IMAGE_ZOOM, Math.max(MIN_IMAGE_ZOOM, view.zoom * factor));
   const { canvasWidth, canvasHeight, displayWidth, displayHeight, scale } = geometry;
   const newScale = (scale / view.zoom) * zoom;
   const offsetX = x - canvasWidth / 2;
@@ -106,25 +98,22 @@ export function zoomAt(
   const pointY = view.centerY + offsetY / (scale * displayHeight);
   return {
     zoom,
-    centerX: clamp01(pointX - offsetX / (newScale * displayWidth)),
-    centerY: clamp01(pointY - offsetY / (newScale * displayHeight)),
+    centerX: pointX - offsetX / (newScale * displayWidth),
+    centerY: pointY - offsetY / (newScale * displayHeight),
   };
 }
 
-/** Moves the image by (`dx`, `dy`) canvas pixels; only a zoomed-in view can be panned. */
+/** Moves the image by (`dx`, `dy`) canvas pixels at any zoom, like the Image panel. */
 export function panBy(
   view: Readonly<View>,
   dx: number,
   dy: number,
   geometry: Readonly<Geometry>,
-): Readonly<View> {
-  if (view.zoom <= 1) {
-    return view;
-  }
+): View {
   return {
     zoom: view.zoom,
-    centerX: clamp01(view.centerX - dx / (geometry.scale * geometry.displayWidth)),
-    centerY: clamp01(view.centerY - dy / (geometry.scale * geometry.displayHeight)),
+    centerX: view.centerX - dx / (geometry.scale * geometry.displayWidth),
+    centerY: view.centerY - dy / (geometry.scale * geometry.displayHeight),
   };
 }
 

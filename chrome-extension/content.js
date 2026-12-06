@@ -113,7 +113,8 @@ function relayFetch(msg, pagePort) {
     pagePort.close();
   };
 
-  pagePort.postMessage({ ev: "attached" });
+  // body: this version relays request bodies (1.3 dropped them)
+  pagePort.postMessage({ ev: "attached", body: true });
   worker.onMessage.addListener((m) => {
     if (m.ev === "chunk") {
       const data = Uint8Array.fromBase64(m.b64).buffer;
@@ -146,6 +147,9 @@ function relayFetch(msg, pagePort) {
     method: msg.method,
     headers: msg.headers,
     credentials: msg.credentials,
+    // A request body is text or an ArrayBuffer; bytes cross the worker hop as base64
+    ...(typeof msg.body === "string" && { body: msg.body }),
+    ...(msg.body instanceof ArrayBuffer && { b64: new Uint8Array(msg.body).toBase64() }),
   });
 }
 
