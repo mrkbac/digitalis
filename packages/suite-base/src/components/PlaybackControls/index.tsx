@@ -83,6 +83,11 @@ type PlaybackControlsProps = Readonly<{
   playUntil?: Player["playUntil"];
   isPlaying: boolean;
   getTimeInfo: () => { startTime?: Time; endTime?: Time; currentTime?: Time };
+  /**
+   * Where the playback shortcuts listen: the whole page (default), or only the element that holds
+   * these controls, for a workspace that shares the page with another (a guide demo in the app).
+   */
+  keyboardScope?: "page" | "parent";
 }>;
 
 export default function PlaybackControls({
@@ -92,6 +97,7 @@ export default function PlaybackControls({
   playUntil,
   isPlaying,
   getTimeInfo,
+  keyboardScope = "page",
 }: PlaybackControlsProps): React.JSX.Element {
   const presence = useMessagePipeline(selectPlayerPresence);
   const hasLiveHistory = useMessagePipeline(selectHasLiveHistory);
@@ -240,7 +246,7 @@ export default function PlaybackControls({
         seek={seek}
         repeatEnabled={repeat && !hasLiveHistory}
       />
-      <KeyListener global keyDownHandlers={keyDownHandlers} />
+      <KeyListener global={keyboardScope === "page"} keyDownHandlers={keyDownHandlers} />
       <div className={classes.root}>
         <div className={classes.scrubberWrapper}>
           <Scrubber onSeek={seekInCut} />

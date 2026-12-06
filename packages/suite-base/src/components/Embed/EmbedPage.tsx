@@ -269,6 +269,7 @@ export function EmbedPage(): React.JSX.Element {
             layout={layout}
             settingsOpen={settingsOpen}
             startTime={playback.startTime}
+            keyboardScope="page"
           >
             <Driver
               run={run}

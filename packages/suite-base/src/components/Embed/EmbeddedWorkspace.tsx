@@ -42,6 +42,10 @@ const useStyles = makeStyles()((theme) => ({
     width: "100%",
     height: "100%",
     overflow: "hidden",
+    // Focusable, so a click anywhere in it lets its playback shortcuts work.
+    outline: "none",
+    // The playback bar (after the hidden key listener) keeps its height.
+    "& > :last-child:not(:first-of-type)": { flexShrink: 0 },
   },
   main: {
     display: "flex",
@@ -97,7 +101,11 @@ function useSeekOnReady(time: Time | undefined): void {
   }, [presence, seek, time]);
 }
 
-function Content(props: { settingsWidth: number; startTime: Time | undefined }): React.JSX.Element {
+function Content(props: {
+  settingsWidth: number;
+  startTime: Time | undefined;
+  keyboardScope: "page" | "workspace";
+}): React.JSX.Element {
   useSeekOnReady(props.startTime);
   const { classes } = useStyles();
   const { t } = useTranslation("panelSettings");
@@ -114,7 +122,7 @@ function Content(props: { settingsWidth: number; startTime: Time | undefined }):
     [getMessagePipeline],
   );
   return (
-    <div className={classes.root}>
+    <div className={classes.root} tabIndex={-1}>
       <div className={classes.main}>
         {settingsOpen && (
           // The divider marks where the settings end and the panels begin.
@@ -139,16 +147,16 @@ function Content(props: { settingsWidth: number; startTime: Time | undefined }):
         </div>
       </div>
       {play && pause && seek && (
-        <div style={{ flexShrink: 0 }}>
-          <PlaybackControls
-            play={play}
-            pause={pause}
-            seek={seek}
-            playUntil={playUntil}
-            isPlaying={isPlaying}
-            getTimeInfo={getTimeInfo}
-          />
-        </div>
+        // A direct child, so with a workspace scope its shortcuts listen on the whole workspace.
+        <PlaybackControls
+          play={play}
+          pause={pause}
+          seek={seek}
+          playUntil={playUntil}
+          isPlaying={isPlaying}
+          getTimeInfo={getTimeInfo}
+          keyboardScope={props.keyboardScope === "page" ? "page" : "parent"}
+        />
       )}
     </div>
   );
@@ -164,6 +172,11 @@ export type EmbeddedWorkspaceProps = {
   settingsWidth?: number;
   /** Where playback starts; the recording's start when unset. */
   startTime?: Time;
+  /**
+   * Where the playback shortcuts listen: only inside the workspace (default), since it may share
+   * the page with the app's own playback bar, or the whole page when it is the page (/embed).
+   */
+  keyboardScope?: "page" | "workspace";
   /** Rendered inside the workspace, for code that drives it (e.g. the /embed page's commands). */
   children?: React.ReactNode;
 };
@@ -179,6 +192,7 @@ export default function EmbeddedWorkspace(props: EmbeddedWorkspaceProps): React.
     settingsOpen = true,
     settingsWidth = 280,
     startTime,
+    keyboardScope = "workspace",
     children,
   } = props;
   const [player, setPlayer] = useState<Player>();
@@ -219,7 +233,11 @@ export default function EmbeddedWorkspace(props: EmbeddedWorkspaceProps): React.
                     <ExtensionCatalogProvider loaders={[]}>
                       <PanelCatalogProvider>
                         <MessagePipelineProvider player={player}>
-                          <Content settingsWidth={settingsWidth} startTime={startTime} />
+                          <Content
+                            settingsWidth={settingsWidth}
+                            startTime={startTime}
+                            keyboardScope={keyboardScope}
+                          />
                           {children}
                         </MessagePipelineProvider>
                       </PanelCatalogProvider>
