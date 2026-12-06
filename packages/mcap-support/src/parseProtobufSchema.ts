@@ -7,6 +7,7 @@
 
 // Importing `protobufjs/ext/descriptor` installs `Root.fromDescriptor` at runtime and brings its
 // type augmentation (shipped with protobufjs v8) into scope.
+
 import protobufjs from "protobufjs";
 import "protobufjs/ext/descriptor";
 

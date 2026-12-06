@@ -20,8 +20,36 @@ ruleTester.run("license-header", plugin.rules["license-header"], {
     { code: `${upstreamHeader}\n\nexport {};\n` },
     { code: `/** @vitest-environment jsdom */\n${header}\n\nexport {};\n` },
     { code: `/** @vitest-environment jsdom */\n${upstreamHeader}\n\nexport {};\n` },
+    { code: `${header}\n// Upstream notice.\n\nimport "a";\n` },
+    { code: `${header}\n` },
+    { code: header },
+    { code: `${header}\n\n// Upstream notice.\n\nimport "a";\n` },
+    // A comment on the first declaration stays attached to it.
+    { code: `${header}\n// Pure.\nexport const a = 1;\n` },
+    { code: `${header}\n\n// @ts-expect-error untyped\nimport "a";\n` },
   ],
   invalid: [
+    {
+      code: `${header}\nimport "a";\n`,
+      errors: [{ messageId: "blankLineError" }],
+      output: `${header}\n\nimport "a";\n`,
+    },
+    {
+      code: `${upstreamHeader}\n// Upstream notice.\nimport "a";\n`,
+      errors: [{ messageId: "blankLineError" }],
+      output: `${upstreamHeader}\n// Upstream notice.\n\nimport "a";\n`,
+    },
+    {
+      code: `${header}\n\n// Upstream notice.\nimport "a";\n`,
+      errors: [{ messageId: "blankLineError" }],
+      output: `${header}\n\n// Upstream notice.\n\nimport "a";\n`,
+    },
+    {
+      // The directive stays on the line it applies to.
+      code: `${header}\n// eslint-disable-next-line no-x\nimport "a";\n`,
+      errors: [{ messageId: "blankLineError" }],
+      output: `${header}\n\n// eslint-disable-next-line no-x\nimport "a";\n`,
+    },
     {
       code: "/** @vitest-environment jsdom */\n",
       errors: [{ messageId: "wrongHeaderError" }],
