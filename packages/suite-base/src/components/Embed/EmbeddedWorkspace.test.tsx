@@ -52,7 +52,7 @@ describe("EmbeddedWorkspace", () => {
     render(
       <ThemeProvider isDark={false}>
         <EmbeddedWorkspace
-          createPlayer={() => undefined}
+          createPlayer={async () => undefined}
           layout={{ configById: {}, layout: undefined }}
         >
           <Writer />
