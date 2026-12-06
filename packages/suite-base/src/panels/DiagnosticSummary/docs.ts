@@ -41,9 +41,10 @@ const docs: PanelDocs = {
       title: "See when a check went bad",
       intro: "Each check's timeline shows its level over the whole recording.",
       steps: [
-        "Turn on **Show history** in **Settings › General**.",
+        "Check that **Show history** is on in **Settings › General** (it is by default).",
         "Click the timeline where its color changes to seek there.",
       ],
+      // The default already; set so Show me works and survives the reader turning it off.
       demo: { showHistory: true } satisfies Partial<DiagnosticSummaryConfig>,
     },
     {
