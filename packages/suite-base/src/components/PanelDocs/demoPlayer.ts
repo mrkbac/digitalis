@@ -21,6 +21,7 @@ import {
   SubscribePayload,
   Topic,
 } from "@digitalis/suite-base/players/types";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 
 /** A pretend robot connection, for panels that talk to one (parameters, publishing, services). */
 export type DemoConnection = {
@@ -65,7 +66,8 @@ class DemoConnectionPlayer implements Player {
   #listener?: (state: PlayerState) => Promise<void>;
   #connection: DemoConnection;
   #topics: Topic[];
-  #datatypes: MemoryRecording["datatypes"];
+  /** Copied once: panels memoize on the map, so a new one each state would rerun their effects. */
+  #datatypes: RosDatatypes;
   #parameters: Map<string, ParameterValue>;
   /** The last message on each topic, sent to panels that subscribe later. */
   #latest = new Map<string, MessageEvent | LazyMessageEvent>();
@@ -82,7 +84,7 @@ class DemoConnectionPlayer implements Player {
   public constructor(data: DemoData, connection: DemoConnection) {
     this.#connection = connection;
     this.#topics = [...(data.topics ?? [])];
-    this.#datatypes = data.datatypes;
+    this.#datatypes = new Map(data.datatypes);
     this.#parameters = new Map(connection.parameters);
     for (const event of data.messages ?? []) {
       this.#latest.set(event.topic, event);
@@ -113,15 +115,20 @@ class DemoConnectionPlayer implements Player {
   public setPublishers(publishers: AdvertiseOptions[]): void {
     this.#publishers = publishers;
     for (const { topic, schemaName } of publishers) {
-      if (!this.#topics.some((existing) => existing.name === topic)) {
-        this.#topics.push({ name: topic, schemaName });
+      const existing = this.#topics.find((t) => t.name === topic);
+      if (existing?.schemaName !== schemaName) {
+        // A publisher that changed its schema replaces the topic's entry.
+        this.#topics = [
+          ...this.#topics.filter((t) => t.name !== topic),
+          { name: topic, schemaName },
+        ];
       }
     }
     this.#emit();
   }
 
   public setParameter(key: string, value: ParameterValue): void {
-    this.#parameters.set(key, value);
+    this.#parameters = new Map(this.#parameters).set(key, value);
     this.#emit();
   }
 
@@ -202,10 +209,10 @@ class DemoConnectionPlayer implements Player {
         isPlaying: true,
         speed: 1,
         lastSeekTime: 0,
-        topics: [...this.#topics],
+        topics: this.#topics,
         topicStats: new Map(),
-        datatypes: new Map(this.#datatypes),
-        parameters: connection.parameters ? new Map(this.#parameters) : undefined,
+        datatypes: this.#datatypes,
+        parameters: connection.parameters ? this.#parameters : undefined,
         publishedTopics: connection.publishedTopics && toMutable(connection.publishedTopics),
         subscribedTopics: connection.subscribedTopics && toMutable(connection.subscribedTopics),
       },

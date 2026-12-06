@@ -37,7 +37,9 @@ import {
   DRIVE_START,
   DURATION_SEC,
   LANE_RADIUS,
+  LIDAR_BEAMS,
   LIDAR_MOUNT,
+  LIDAR_RINGS,
   crateBoxes,
   lidarSweep,
   poseAt,
@@ -481,16 +483,24 @@ const GENERATORS: Record<string, Generator> = {
   },
 };
 
-const CAMERA_FRAME_BYTES = CAMERA_WIDTH * CAMERA_HEIGHT * 3;
+/**
+ * Topics built when read, with their message size: a camera frame takes ~10 ms to render and a
+ * lidar sweep casts ~6000 rays, so a demo that doesn't show them never builds them.
+ */
+const LAZY_SIZES = new Map<string, number>([
+  ...WORLD.cameras.map((topic): [string, number] => [topic, CAMERA_WIDTH * CAMERA_HEIGHT * 3]),
+  // At most one 16-byte point per ray.
+  [WORLD.lidar, LIDAR_RINGS * LIDAR_BEAMS * 16],
+]);
 
-/** A topic's whole series. Camera frames take ~10 ms each to render, so they're built when read. */
+/** A topic's whole series. */
 function series(topic: string): (MessageEvent | LazyMessageEvent)[] {
   const { schemaName, times, message } = GENERATORS[topic]!;
-  const camera = (WORLD.cameras as readonly string[]).includes(topic);
+  const lazySize = LAZY_SIZES.get(topic);
   return times().map((t, index) => {
     const base = { topic, schemaName, receiveTime: fromSec(t) };
-    if (camera) {
-      return { ...base, sizeInBytes: CAMERA_FRAME_BYTES, load: () => message(t, index) };
+    if (lazySize != undefined) {
+      return { ...base, sizeInBytes: lazySize, load: () => message(t, index) };
     }
     const msg = message(t, index);
     return { ...base, sizeInBytes: estimateObjectSize(msg), message: msg };

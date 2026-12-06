@@ -17,14 +17,16 @@ import {
 import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import {
   LayoutData,
+  useCurrentLayoutActions,
   useCurrentLayoutSelector,
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import { migratePanelsState } from "@digitalis/suite-base/services/migrateLayout";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 import { validateLayoutData } from "@digitalis/suite-base/util/layout";
 
-const EMPTY_LAYOUT: EmbeddedLayout = { configById: {}, layout: undefined };
+const EMPTY_LAYOUT: EmbeddedLayout = { configById: {}, layout: undefined, globalVariables: {} };
 
 /** A layout file as the app imports one: checked, older formats converted. Throws if invalid. */
 function importLayout(data: unknown): LayoutData {
@@ -56,57 +58,41 @@ export function pickLayout(
   return { key, layout: stored ?? given ?? EMPTY_LAYOUT };
 }
 
-type Controls = {
-  layout: () => LayoutData | undefined;
+type Playback = {
   seek: (time: Time) => void;
   play: () => void;
   pause: () => void;
   playUntil: (time: Time) => void;
 };
 
+/** What the page reaches inside the workspace of one source (`run`). */
+type Controls = {
+  run: number;
+  layout: () => LayoutData | undefined;
+  setLayout: (layout: EmbeddedLayout) => void;
+  setSettings: (state: "open" | "closed") => void;
+  /** Set once the player can play; the host's playback commands wait for it. */
+  playback?: Playback;
+};
+
 /** Inside the workspace: carries out the host's commands and stores the layout as it changes. */
 function Driver(props: {
+  run: number;
   controls: React.RefObject<Controls | undefined>;
-  storageKey: string | undefined;
+  /** Playback commands that came before the player could play. */
+  pending: React.RefObject<((playback: Playback) => void)[]>;
+  storageKey: React.RefObject<string | undefined>;
   autoplay: boolean;
 }): React.JSX.Element {
-  const { controls, storageKey, autoplay } = props;
+  const { run, controls, pending, storageKey, autoplay } = props;
   const seek = useMessagePipeline((ctx) => ctx.seekPlayback);
   const play = useMessagePipeline((ctx) => ctx.startPlayback);
   const pause = useMessagePipeline((ctx) => ctx.pausePlayback);
   const playUntil = useMessagePipeline((ctx) => ctx.playUntil);
   const present = useMessagePipeline((ctx) => ctx.playerState.presence === PlayerPresence.PRESENT);
   const layout = useCurrentLayoutSelector((state) => state.selectedLayout?.data);
-
-  useEffect(() => {
-    controls.current = {
-      layout: () => layout,
-      seek: (time) => {
-        seek?.(time);
-      },
-      play: () => {
-        play?.();
-      },
-      pause: () => {
-        pause?.();
-      },
-      // Players that can't stop at a time get there by seeking.
-      playUntil: (time) => {
-        (playUntil ?? seek)?.(time);
-      },
-    };
-  });
-
-  useEffect(() => {
-    if (storageKey == undefined || !layout) {
-      return;
-    }
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(layout) ?? "");
-    } catch {
-      // Storage is blocked: the layout lasts until the page closes.
-    }
-  }, [layout, storageKey]);
+  const layoutActions = useCurrentLayoutActions();
+  const { sidebarActions } = useWorkspaceActions();
 
   const played = useRef(false);
   useEffect(() => {
@@ -116,15 +102,60 @@ function Driver(props: {
     }
   }, [autoplay, present, play]);
 
+  useEffect(() => {
+    const playback =
+      present && seek && play && pause
+        ? // Players that can't stop at a time get there by seeking.
+          { seek, play, pause, playUntil: playUntil ?? seek }
+        : undefined;
+    controls.current = {
+      run,
+      layout: () => layoutActions.getCurrentLayoutState().selectedLayout?.data,
+      // Replaces the open layout in place, so the player and its position stay.
+      setLayout: (next) => {
+        layoutActions.savePanelConfigs({
+          configs: Object.entries(next.configById).map(([id, config]) => ({
+            id,
+            config,
+            override: true,
+          })),
+        });
+        layoutActions.changePanelLayout({ layout: next.layout, trimConfigById: true });
+        layoutActions.overwriteGlobalVariables(next.globalVariables ?? {});
+      },
+      setSettings: (state) => {
+        sidebarActions.left.setOpen(state === "open");
+      },
+      playback,
+    };
+    if (playback) {
+      for (const command of pending.current.splice(0)) {
+        command(playback);
+      }
+    }
+  });
+
+  useEffect(() => {
+    const key = storageKey.current;
+    if (key == undefined || !layout) {
+      return;
+    }
+    try {
+      localStorage.setItem(key, JSON.stringify(layout) ?? "");
+    } catch {
+      // Storage is blocked: the layout lasts until the page closes.
+    }
+  }, [layout, storageKey]);
+
   return <></>;
 }
 
 type Shown = {
-  /** Bumped to start the workspace over (another source or layout). */
+  /** Bumped to open another source: the workspace starts over with a new player. */
   run: number;
   source?: EmbedDataSource;
+  /** The layout the next workspace opens with. */
   layout: EmbeddedLayout;
-  storageKey?: string;
   settingsOpen: boolean;
 };
 
@@ -132,43 +163,81 @@ type Shown = {
  * The page other sites embed in an iframe: one workspace, driven by the host through the embed
  * SDK's messages (see embedProtocol.ts). It follows the host's color scheme (the iframe's
  * `prefers-color-scheme`) and stores nothing but the layouts hosts select by storage key.
+ *
+ * Seek, play, pause and play-until wait until the player can play, then run in order, so a host
+ * may send them as soon as the viewer is ready.
  */
 export function EmbedPage(): React.JSX.Element {
   const isDark = useMediaQuery("(prefers-color-scheme: dark)", { noSsr: true });
   const [shown, setShown] = useState<Shown>({ run: 0, layout: EMPTY_LAYOUT, settingsOpen: false });
   const controls = useRef<Controls>(undefined);
+  const pending = useRef<((playback: Playback) => void)[]>([]);
+  const storageKey = useRef<string>(undefined);
   const channel = useRef<EmbedChannel>(undefined);
 
   useEffect(() => {
-    const restart = (change: Partial<Shown>) => {
-      setShown((prev) => ({
-        ...prev,
-        // A new source keeps the layout as the user changed it.
-        layout: controls.current?.layout() ?? prev.layout,
-        ...change,
-        run: prev.run + 1,
-      }));
+    let run = 0;
+    /** The current source's workspace, once it is mounted. */
+    const live = () => (controls.current?.run === run ? controls.current : undefined);
+    const whenPlayable = (command: (playback: Playback) => void) => {
+      const playback = live()?.playback;
+      if (playback) {
+        command(playback);
+      } else {
+        pending.current.push(command);
+      }
     };
     const embed = new EmbedChannel(window.parent, {
       setDataSource: (source) => {
-        restart({ source });
+        // A new source keeps the layout as the user changed it.
+        const layout = live()?.layout();
+        run += 1;
+        const next = run;
+        setShown((prev) => ({ ...prev, run: next, source, layout: layout ?? prev.layout }));
       },
       selectLayout: (params, origin) => {
         try {
           const { key, layout } = pickLayout(params, origin);
-          restart({ layout, storageKey: key });
+          storageKey.current = key;
+          const workspace = live();
+          if (workspace) {
+            workspace.setLayout(layout);
+          } else {
+            setShown((prev) => ({ ...prev, layout }));
+          }
         } catch (error) {
           embed.error(error instanceof Error ? error.message : String(error));
         }
       },
       setSidebars: (sidebars) => {
-        restart({ settingsOpen: sidebars.left === "open" });
+        if (sidebars.left == undefined) {
+          return;
+        }
+        live()?.setSettings(sidebars.left);
+        const open = sidebars.left === "open";
+        setShown((prev) => ({ ...prev, settingsOpen: open }));
       },
       getLayout: () => controls.current?.layout(),
-      seek: (time) => controls.current?.seek(time),
-      play: () => controls.current?.play(),
-      pause: () => controls.current?.pause(),
-      playUntil: (time) => controls.current?.playUntil(time),
+      seek: (time) => {
+        whenPlayable((playback) => {
+          playback.seek(time);
+        });
+      },
+      play: () => {
+        whenPlayable((playback) => {
+          playback.play();
+        });
+      },
+      pause: () => {
+        whenPlayable((playback) => {
+          playback.pause();
+        });
+      },
+      playUntil: (time) => {
+        whenPlayable((playback) => {
+          playback.playUntil(time);
+        });
+      },
     });
     channel.current = embed;
     window.addEventListener("message", embed.handle);
@@ -178,7 +247,7 @@ export function EmbedPage(): React.JSX.Element {
     };
   }, []);
 
-  const { run, source, layout, storageKey, settingsOpen } = shown;
+  const { run, source, layout, settingsOpen } = shown;
   const playback = source ? playbackOf(source) : { autoplay: false };
   return (
     <ThemeProvider isDark={isDark}>
@@ -201,7 +270,13 @@ export function EmbedPage(): React.JSX.Element {
             settingsOpen={settingsOpen}
             startTime={playback.startTime}
           >
-            <Driver controls={controls} storageKey={storageKey} autoplay={playback.autoplay} />
+            <Driver
+              run={run}
+              controls={controls}
+              pending={pending}
+              storageKey={storageKey}
+              autoplay={playback.autoplay}
+            />
           </EmbeddedWorkspace>
         </div>
       </CssBaseline>

@@ -155,6 +155,18 @@ describe("EmbedChannel with the embed SDK", () => {
     expect(errors).toEqual(['Files of type ".txt" are not supported']);
   });
 
+  it("reports keybinding overrides as unsupported", async () => {
+    const { viewer, start } = connect();
+    const errors: string[] = [];
+    viewer.addEventListener("error", (event) => errors.push(event.detail));
+    await start();
+
+    viewer.setKeybindings([]);
+    await settle();
+
+    expect(errors).toEqual(["Keybinding overrides are not supported"]);
+  });
+
   it("ignores messages from other windows and origins", async () => {
     const { channel, page, host, start } = connect();
     await start();

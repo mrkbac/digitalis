@@ -44,10 +44,20 @@ export class MemoryIterableSource implements IDeserializedIterableSource {
   public readonly sourceType = "deserialized";
   #recording: MemoryRecording;
   #messages: (MessageEvent | LazyMessageEvent)[];
+  /** Each topic's messages in time order, so backfill finds the latest by binary search. */
+  #byTopic = new Map<string, (MessageEvent | LazyMessageEvent)[]>();
 
   public constructor(recording: MemoryRecording) {
     this.#recording = recording;
     this.#messages = [...recording.messages].sort((a, b) => compare(a.receiveTime, b.receiveTime));
+    for (const event of this.#messages) {
+      const list = this.#byTopic.get(event.topic);
+      if (list) {
+        list.push(event);
+      } else {
+        this.#byTopic.set(event.topic, [event]);
+      }
+    }
   }
 
   public async initialize(): Promise<Initialization> {
@@ -105,17 +115,24 @@ export class MemoryIterableSource implements IDeserializedIterableSource {
   public async getBackfillMessages(
     args: Immutable<GetBackfillMessagesArgs>,
   ): Promise<MessageEvent[]> {
-    const latest = new Map<string, MessageEvent | LazyMessageEvent>();
-    for (const msgEvent of this.#messages) {
-      if (compare(msgEvent.receiveTime, args.time) > 0) {
-        break;
+    const latest: (MessageEvent | LazyMessageEvent)[] = [];
+    for (const topic of args.topics.keys()) {
+      const list = this.#byTopic.get(topic) ?? [];
+      // The first message after `time`; the one before it is the topic's latest.
+      let low = 0;
+      let high = list.length;
+      while (low < high) {
+        const mid = (low + high) >> 1;
+        if (compare(list[mid]!.receiveTime, args.time) <= 0) {
+          low = mid + 1;
+        } else {
+          high = mid;
+        }
       }
-      if (args.topics.has(msgEvent.topic)) {
-        latest.set(msgEvent.topic, msgEvent);
+      if (low > 0) {
+        latest.push(list[low - 1]!);
       }
     }
-    return [...latest.values()]
-      .sort((a, b) => compare(a.receiveTime, b.receiveTime))
-      .map(loadMessage);
+    return latest.sort((a, b) => compare(a.receiveTime, b.receiveTime)).map(loadMessage);
   }
 }

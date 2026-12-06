@@ -35,7 +35,7 @@ import {
   useSetHoverValue,
 } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
-import BroadcastManager from "@digitalis/suite-base/util/broadcast/BroadcastManager";
+import { usePostBroadcast } from "@digitalis/suite-base/util/broadcast/useBroadcast";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
 import { EventsOverlay } from "./EventsOverlay";
@@ -84,6 +84,7 @@ export default function Scrubber(props: Props): React.JSX.Element {
   const { classes, cx } = useStyles();
 
   const [hoverComponentId] = useState<string>(() => randomUUID());
+  const postBroadcast = usePostBroadcast();
 
   const startTime = useMessagePipeline(selectStartTime);
   const currentTime = useMessagePipeline(selectCurrentTime);
@@ -118,12 +119,12 @@ export default function Scrubber(props: Props): React.JSX.Element {
         ),
       );
       onSeek(timeToSeek);
-      BroadcastManager.getInstance().postMessage({
+      postBroadcast({
         type: "seek",
         time: timeToSeek,
       });
     },
-    [onSeek, latestEndTime, latestStartTime],
+    [onSeek, latestEndTime, latestStartTime, postBroadcast],
   );
 
   const onHoverOver = useCallback(

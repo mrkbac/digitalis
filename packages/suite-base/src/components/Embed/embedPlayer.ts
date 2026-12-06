@@ -42,7 +42,7 @@ export async function createEmbedPlayer(source: EmbedDataSource): Promise<Player
       if (!factory) {
         throw new Error(`Files of type "${extension}" are not supported`);
       }
-      return await factory.initialize({ file: files[0], files });
+      return await factory.initialize({ files });
     }
     case "remote-file":
       return await new RemoteDataSourceFactory().initialize({ urls: source.urls });

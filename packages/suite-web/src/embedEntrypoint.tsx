@@ -12,4 +12,8 @@ async function main(): Promise<void> {
   createRoot(document.getElementById("root")!).render(<EmbedPage />);
 }
 
-void main();
+main().catch((error: unknown) => {
+  // E.g. a chunk failed to download. Nothing above loaded, so say it without the app's UI.
+  console.error(error);
+  document.getElementById("root")!.textContent = "The viewer failed to load. Reload to try again.";
+});

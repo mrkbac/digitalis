@@ -8,8 +8,10 @@ import type { TransformTreeConfig } from "./types";
 const config: Partial<TransformTreeConfig> = {};
 
 const demo: PanelDemo = {
-  caption: "The demo robot's transforms, with a stale rear camera and a doubled IMU.",
-  data: world(),
+  caption:
+    "The demo robot's transforms. Press play: the IMU gets a second parent at 0.5 s and the rear camera goes stale at 25 s.",
+  // From the start: the panel builds its tree from the transforms it sees play, not a seek's.
+  data: world({ at: 0 }),
   config,
 };
 export default demo;

@@ -12,7 +12,7 @@ import {
 } from "@digitalis/suite-base/components/PlaybackControls/sharedHelpers";
 import { useAppConfigurationValue } from "@digitalis/suite-base/hooks";
 import { Player } from "@digitalis/suite-base/players/types";
-import BroadcastManager from "@digitalis/suite-base/util/broadcast/BroadcastManager";
+import { usePostBroadcast } from "@digitalis/suite-base/util/broadcast/useBroadcast";
 
 type UseDirectionalSeek = {
   seekForwardAction: (ev?: KeyboardEvent) => void;
@@ -31,6 +31,7 @@ export function useDirectionalSeek({
   playUntil,
 }: UseDirectionalSeekProps): UseDirectionalSeek {
   const [defaultStepSize] = useAppConfigurationValue<number>(AppSetting.DEFAULT_STEP_SIZE);
+  const postBroadcast = usePostBroadcast();
 
   const seekForwardAction = useCallback(
     (ev?: KeyboardEvent) => {
@@ -55,20 +56,20 @@ export function useDirectionalSeek({
       if (playUntil) {
         playUntil(targetTime);
 
-        BroadcastManager.getInstance().postMessage({
+        postBroadcast({
           type: "playUntil",
           time: targetTime,
         });
       } else {
         seek(targetTime);
 
-        BroadcastManager.getInstance().postMessage({
+        postBroadcast({
           type: "seek",
           time: targetTime,
         });
       }
     },
-    [getTimeInfo, playUntil, seek, defaultStepSize],
+    [getTimeInfo, playUntil, seek, defaultStepSize, postBroadcast],
   );
 
   const seekBackwardAction = useCallback(
@@ -82,12 +83,12 @@ export function useDirectionalSeek({
       );
       seek(targetTime);
 
-      BroadcastManager.getInstance().postMessage({
+      postBroadcast({
         type: "seek",
         time: targetTime,
       });
     },
-    [defaultStepSize, getTimeInfo, seek],
+    [defaultStepSize, getTimeInfo, seek, postBroadcast],
   );
 
   return { seekForwardAction, seekBackwardAction };

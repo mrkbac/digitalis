@@ -5,7 +5,7 @@ import { world } from "@digitalis/suite-base/components/PanelDocs/demoWorld";
 
 const demo: PanelDemo = {
   caption:
-    "The demo robot's microphone: the three beeps of its docking alarm. Nothing plays here, so the waveform stays empty.",
+    "The demo robot's microphone: the three beeps of its docking alarm at 30 s. Seek before 30 s and press play to play it.",
   data: world(),
   config: {},
 };

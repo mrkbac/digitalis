@@ -4,7 +4,7 @@ import type { PanelDemo } from "@digitalis/suite-base/components/PanelDocs/Panel
 import { world } from "@digitalis/suite-base/components/PanelDocs/demoWorld";
 
 const demo: PanelDemo = {
-  caption: "Live numbers of this page: nothing plays here, so the playback rows stay empty.",
+  caption: "Live numbers of this page: press play to fill in the playback rows.",
   data: world(),
   config: {},
 };

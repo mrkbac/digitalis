@@ -70,7 +70,11 @@ export default function PanelDemoView(props: {
   const { info, load, shown, height, onReset, onReady, hasSettings } = props;
   const { classes } = useStyles();
   const { t } = useTranslation("panelToolbar");
-  const loaded = useAsync(async () => (await load()).default, [load]);
+  // The panel's own module too, so a task's steps don't run while the panel is still loading.
+  const loaded = useAsync(async () => {
+    const [demoModule] = await Promise.all([load(), info.module()]);
+    return demoModule.default;
+  }, [load, info]);
 
   const childId = `${info.type}!demo`;
   const taskConfig = shown?.config;

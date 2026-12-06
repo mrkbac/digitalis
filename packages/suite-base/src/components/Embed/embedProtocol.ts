@@ -39,6 +39,7 @@ export type EmbedCommand =
   | { type: "select-layout"; payload: EmbedLayoutParams }
   | { type: "set-layout"; payload: unknown }
   | { type: "get-layout" }
+  | { type: "set-keybinding-config" }
   | { type: "seek-playback"; payload: Time }
   | { type: "start-playback" }
   | { type: "pause-playback" }
@@ -142,7 +143,10 @@ export class EmbedChannel {
           this.#origin,
         );
         break;
-      // ponytail: keybinding config and other commands are ignored; add them when a host needs one.
+      case "set-keybinding-config":
+        this.error("Keybinding overrides are not supported");
+        break;
+      // ponytail: other (experimental) commands are ignored; add them when a host needs one.
     }
   };
 

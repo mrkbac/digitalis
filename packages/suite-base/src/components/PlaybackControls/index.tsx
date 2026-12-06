@@ -54,7 +54,7 @@ import {
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import { Player, PlayerPresence } from "@digitalis/suite-base/players/types";
-import BroadcastManager from "@digitalis/suite-base/util/broadcast/BroadcastManager";
+import { usePostBroadcast } from "@digitalis/suite-base/util/broadcast/useBroadcast";
 import { shortcutKeyHandlers } from "@digitalis/suite-base/util/keyboardShortcuts";
 
 import { DataSourceInfoButton } from "./DataSourceInfoButton";
@@ -159,6 +159,7 @@ export default function PlaybackControls({
   const {
     playbackControlActions: { setRepeat },
   } = useWorkspaceActions();
+  const postBroadcast = usePostBroadcast();
 
   const toggleRepeat = useCallback(() => {
     setRepeat((old) => !old);
@@ -170,7 +171,7 @@ export default function PlaybackControls({
     if (isPlaying) {
       pause();
 
-      BroadcastManager.getInstance().postMessage({
+      postBroadcast({
         type: "pause",
         time: current!,
       });
@@ -183,12 +184,12 @@ export default function PlaybackControls({
       }
       play();
 
-      BroadcastManager.getInstance().postMessage({
+      postBroadcast({
         type: "play",
         time: playFrom!,
       });
     }
-  }, [isPlaying, pause, getPlayableRange, play, seek, hasLiveHistory]);
+  }, [isPlaying, pause, getPlayableRange, play, seek, hasLiveHistory, postBroadcast]);
 
   const { seekForwardAction, seekBackwardAction } = useDirectionalSeek({
     seek: seekInCut,
@@ -206,20 +207,21 @@ export default function PlaybackControls({
           const { start } = getPlayableRange();
           if (start) {
             seek(start);
-            BroadcastManager.getInstance().postMessage({ type: "seek", time: start });
+            postBroadcast({ type: "seek", time: start });
           }
         },
         "playback.seekEnd": () => {
           const { end } = getPlayableRange();
           if (end) {
             seek(end);
-            BroadcastManager.getInstance().postMessage({ type: "seek", time: end });
+            postBroadcast({ type: "seek", time: end });
           }
         },
         ...trimKeyHandlers,
       }),
     [
       getPlayableRange,
+      postBroadcast,
       seek,
       seekBackwardAction,
       seekForwardAction,
