@@ -52,6 +52,7 @@
         "src/test/{globals,setup,setupTestFramework}.ts",
         // The vitest "docs" project: pre-renders the panel guide (pnpm docs:build)
         "src/**/*.build.tsx",
+        "src/components/PanelDocs/staticDocs.setup.ts",
         "src/test/mocks/{MockSvg.tsx,fileMock.ts}",
         // Injected by rspack.ts (resolve.fallback)
         "src/util/shims/url.ts",

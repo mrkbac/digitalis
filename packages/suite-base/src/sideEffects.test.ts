@@ -29,7 +29,7 @@ function* sourceFiles(dir: string): Generator<string> {
     } else if (
       /\.tsx?$/.test(entry.name) &&
       // .build: vitest-run scripts (pnpm docs:build), never bundled
-      !/\.(test|stories|d|worker|build)\.tsx?$/.test(entry.name)
+      !/\.(test|stories|d|worker|build|setup)\.tsx?$/.test(entry.name)
     ) {
       yield full;
     }

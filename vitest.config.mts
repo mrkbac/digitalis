@@ -2,11 +2,9 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { Plugin, type UserConfig } from "vite";
+import { Plugin } from "vite";
 import { defineConfig, defineProject } from "vitest/config";
 import type { InlineConfig } from "vitest/node";
-
-import rootPackage from "./package.json" with { type: "json" };
 
 const root = import.meta.dirname;
 const suiteBaseSrc = path.join(root, "packages/suite-base/src");
@@ -44,11 +42,10 @@ const suiteBaseAlias = [
   { find: /^@digitalis\/suite-base\/(?:src\/)?(.*)$/, replacement: `${suiteBaseSrc}/$1` },
 ];
 
-const project = (name: string, test: InlineConfig, config: UserConfig = {}) =>
+const project = (name: string, test: InlineConfig) =>
   defineProject({
     plugins: [testAssets()],
     resolve: { alias: suiteBaseAlias },
-    ...config,
     test: {
       name,
       globals: true,
@@ -87,12 +84,12 @@ export default defineConfig({
         restoreMocks: true,
       }),
       // Pre-renders the panel guide (`pnpm docs:build`), see staticDocs.build.tsx
-      project(
-        "docs",
-        { root: "packages/suite-base", include: ["src/**/*.build.tsx"] },
-        // Pages must match what the browser hydrates them with: the real name, not the tests' one
-        { define: { LICHTBLICK_PRODUCT_NAME: JSON.stringify(rootPackage.productName) } },
-      ),
+      project("docs", {
+        root: "packages/suite-base",
+        include: ["src/**/*.build.tsx"],
+        // After the test globals, which set the tests' product name
+        setupFiles: [path.join(suiteBaseSrc, "components/PanelDocs/staticDocs.setup.ts")],
+      }),
       project("suite-web", {
         root: "packages/suite-web",
         include: ["src/**/*.test.{ts,tsx}"],

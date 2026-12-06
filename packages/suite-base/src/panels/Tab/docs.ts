@@ -14,7 +14,7 @@ const docs: PanelDocs = {
       steps: [
         "Click **New tab**.",
         "Pick a panel from the list shown in the tab.",
-        "Rename the tab, e.g. to `Sensors`.",
+        "Rename the tab, e.g. to `Sensors`; **Keyboard and mouse** below lists how.",
       ],
     },
     {

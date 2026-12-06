@@ -85,5 +85,7 @@ it("renders the static panel guide", async () => {
     fs.rmSync(`${out}/docs/_shell.html`);
   }
   expect(files["docs/plot.html"]).toContain("Plot one value against another");
+  // The browser hydrates with the real product name; the tests' one would mismatch on every page.
+  expect(files["docs/plot.html"]).not.toContain("TestApp");
   expect(files["docs/plot.html"]).toMatch(/<style data-emotion="mui [^"]+">\S/);
 });

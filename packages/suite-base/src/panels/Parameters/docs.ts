@@ -41,7 +41,7 @@ const docs: PanelDocs = {
       steps: [
         "Compare with the snapshot as above.",
         "Check the parameters to roll back, or click **Select all**.",
-        "Click **Restore**.",
+        "Click **Restore**; its label counts the checked parameters, e.g. `Restore 3`.",
       ],
     },
   ],
