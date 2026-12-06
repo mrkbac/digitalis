@@ -7,15 +7,37 @@ import { buildSettingsTree, defaultConfig } from "./settings";
 
 const docs: PanelDocs = {
   intro: "Keep Markdown notes and checklists in the layout.",
-  settings: () => buildSettingsTree(defaultConfig, sharedI18nObject.getFixedT(null, "notes")),
+  settings: (config) =>
+    buildSettingsTree({ ...defaultConfig, ...config }, sharedI18nObject.getFixedT(null, "notes")),
+  tasks: [
+    {
+      title: "Keep a checklist",
+      intro: "Track steps of a test run next to the data.",
+      steps: [
+        "Type `- [ ] Check battery` on a new line.",
+        "Add one line per step.",
+        "Click a checkbox to tick it off.",
+      ],
+    },
+    {
+      title: "Format a note",
+      intro: "Markdown is highlighted as you type.",
+      steps: [
+        "Start a line with `# ` for a heading.",
+        "Wrap words in `**` for bold.",
+        "Write `[docs](https://example.com)` for a link.",
+      ],
+    },
+    {
+      title: "Make the text larger",
+      intro: "Read notes from across the room.",
+      steps: ["Set **Font size** to e.g. `20`."],
+    },
+  ],
   sections: [
     {
       title: "Editing",
-      items: [
-        ["Markdown", "Markdown is highlighted as you type and headings are shown larger."],
-        ["Tasks", "Write - [ ] Task to add a checkbox you can tick off."],
-        ["Saving", "Notes are saved with the layout as you type."],
-      ],
+      items: [["Saving", "Notes are saved with the layout as you type."]],
     },
   ],
 };

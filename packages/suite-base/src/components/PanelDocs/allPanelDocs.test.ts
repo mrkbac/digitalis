@@ -14,11 +14,12 @@ describe("every panel's guide", () => {
     (info) => info.docs != undefined && info.hidden !== true,
   );
 
+  // Named by type: titles are translated, and i18n isn't set up while the tests are collected.
   beforeAll(async () => {
     await initI18n();
   });
 
-  it.each(panels.map((info) => [info.title, info] as const))(
+  it.each(panels.map((info) => [info.type, info] as const))(
     "%s: settings steps name rows that exist",
     async (_title, info) => {
       const docs: PanelDocs = (await info.docs!()).default;
@@ -35,7 +36,7 @@ describe("every panel's guide", () => {
     },
   );
 
-  it.each(panels.map((info) => [info.title, info] as const))(
+  it.each(panels.map((info) => [info.type, info] as const))(
     "%s: task titles start with a verb, steps are short",
     async (_title, info) => {
       const docs: PanelDocs = (await info.docs!()).default;

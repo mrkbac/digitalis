@@ -10,23 +10,50 @@ import { buildSettingsTree, DEFAULT_STACK_CONFIG } from "./settings";
 const docs: PanelDocs = {
   intro: "Stack any number of panels in a scrolling list, row or grid.",
   buttons: Object.values(STACK_BUTTONS),
-  settings: () =>
+  // Grid, so the docs list Columns too
+  settings: (config) =>
     buildSettingsTree(
-      { ...DEFAULT_STACK_CONFIG, arrangement: "grid" },
+      {
+        ...DEFAULT_STACK_CONFIG,
+        arrangement: "grid",
+        ...config,
+      },
       sharedI18nObject.getFixedT(null, "stack"),
     ),
+  tasks: [
+    {
+      title: "Stack panels in a scrolling list",
+      intro: "Fit more panels than the screen holds, e.g. a dozen plots.",
+      steps: [
+        "Click **Add panel**.",
+        "Pick a panel from the list.",
+        "Repeat for each panel you want.",
+      ],
+    },
+    {
+      title: "Lay panels out in a grid",
+      intro: "Compare many small panels side by side.",
+      steps: [
+        "Open **Settings › General**.",
+        "Set **Arrangement** to **Grid**.",
+        "Set **Columns** to e.g. `3`.",
+      ],
+    },
+    {
+      title: "Split an item",
+      intro: "Put two panels in one stack item, like in a layout.",
+      steps: [
+        "Drag a panel from the layout onto an item's edge.",
+        "Drop it on the side it should go.",
+      ],
+    },
+  ],
   sections: [
     {
       title: "Items",
       items: [
-        ["Adding", "Drag a panel over the stack and drop it on the bar that appears at the end."],
-        ["Splitting", "Drop a panel onto an item's edge to split that item like a layout."],
-        ["Sizing", "Drag the edge of an item to resize it; in a grid this sets the row height."],
-        ["Title bars", "Hidden title bars still show while you point at a panel."],
-        [
-          "Scrolling",
-          "The rail at the side has a bar per item. Scroll over it, drag along it, or pick an item's bar to jump to it.",
-        ],
+        ["Scrolling", "The rail at the side has a bar per item. Pick a bar to jump to it."],
+        ["Sizing", "Drag an item's edge to resize it; in a grid this sets the row height."],
         ["Pausing", "Items scrolled out of view pause where the panel supports it."],
       ],
     },
