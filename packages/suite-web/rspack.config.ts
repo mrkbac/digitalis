@@ -5,12 +5,13 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import type { Configuration } from "@rspack/core";
 import path from "path";
 
+import type { RspackArgv } from "@digitalis/suite-base/RspackArgv.ts";
 import { productInfo } from "@digitalis/suite-base/rspack.ts";
 
 import packageJson from "../../package.json" with { type: "json" };
-import type { RspackArgv } from "@digitalis/suite-base/RspackArgv.ts";
 import { type ConfigParams, docsConfig, mainConfig } from "./src/rspackConfigs.ts";
 
 const docsEntrypoint = "./docsEntrypoint.tsx";
@@ -30,7 +31,7 @@ const params: ConfigParams = {
 
 // Builds give the panel guide its own compiler, so it shares no chunks with the app's startup.
 // The dev server keeps it in the app's (it serves one compiler, without split chunks).
-export default (env: unknown, argv: RspackArgv) =>
+export default (env: unknown, argv: RspackArgv): Configuration | Configuration[] =>
   argv.env?.RSPACK_SERVE === true
     ? mainConfig(params)(env, argv)
     : [
