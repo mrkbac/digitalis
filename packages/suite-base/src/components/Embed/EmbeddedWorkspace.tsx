@@ -44,6 +44,10 @@ const useStyles = makeStyles()((theme) => ({
     overflow: "hidden",
     // Focusable, so a click anywhere in it lets its playback shortcuts work.
     outline: "none",
+    // The app's box model (GlobalCss), which pages without the app's global styles lack: panels
+    // size their toolbars and padding for it.
+    boxSizing: "border-box",
+    "& *, & *::before, & *::after": { boxSizing: "inherit" },
     // The playback bar (after the hidden key listener) keeps its height.
     "& > :last-child:not(:first-of-type)": { flexShrink: 0 },
   },
