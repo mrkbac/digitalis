@@ -19,7 +19,7 @@ describe("CameraGrid tile", () => {
       zoomAt: vi.fn(),
       panBy: vi.fn(),
       resetView: vi.fn(() => false),
-      isZoomed: vi.fn(() => false),
+      hasModifiedView: vi.fn(() => false),
     };
     const onToggleMaximize = vi.fn();
     render(
@@ -41,13 +41,13 @@ describe("CameraGrid tile", () => {
     fireEvent.keyDown(tile, { key: "Enter" });
     expect(onToggleMaximize).toHaveBeenCalledWith("/camera");
 
-    // Not zoomed: arrows and minus are playback shortcuts, so they bubble on
+    // Default view: arrows and minus are playback shortcuts, so they bubble on
     expect(fireEvent.keyDown(tile, { key: "ArrowRight" })).toBe(true);
     expect(fireEvent.keyDown(tile, { key: "-" })).toBe(true);
     expect(renderer.panBy).not.toHaveBeenCalled();
 
     fireEvent.keyDown(tile, { key: "+" });
-    renderer.isZoomed.mockReturnValue(true);
+    renderer.hasModifiedView.mockReturnValue(true);
     fireEvent.keyDown(tile, { key: "-" });
     expect(renderer.zoomAt.mock.calls.map(([, factor]) => factor)).toEqual([1.25, 0.8]);
 
@@ -61,5 +61,61 @@ describe("CameraGrid tile", () => {
     // Unbound keys (e.g. Escape for the panel) bubble on
     const escape = fireEvent.keyDown(tile, { key: "Escape" });
     expect(escape).toBe(true);
+  });
+
+  function renderTile() {
+    const renderer = {
+      attach: vi.fn(),
+      detach: vi.fn(),
+      setTileConfig: vi.fn(),
+      zoomAt: vi.fn(),
+      panBy: vi.fn(),
+      resetView: vi.fn(() => false),
+      hasModifiedView: vi.fn(() => false),
+    };
+    render(
+      <ThemeProvider isDark>
+        <Tile
+          tile={makeTile("/camera")}
+          renderer={renderer as unknown as GridRenderer}
+          showLabels
+          showTimestamps={false}
+          maximized={false}
+          onToggleMaximize={vi.fn()}
+          onPress={vi.fn()}
+        />
+      </ThemeProvider>,
+    );
+    return { renderer, tile: screen.getByRole("button", { name: "/camera" }) };
+  }
+
+  it("keeps the view on a click with jitter and pans once the pointer really moves", () => {
+    const { renderer, tile } = renderTile();
+    tile.setPointerCapture = vi.fn();
+
+    fireEvent.pointerDown(tile, { button: 0, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(tile, { clientX: 11, clientY: 11 });
+    fireEvent.pointerUp(tile);
+    expect(renderer.panBy).not.toHaveBeenCalled();
+
+    fireEvent.pointerDown(tile, { button: 0, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(tile, { clientX: 15, clientY: 10 });
+    fireEvent.pointerMove(tile, { clientX: 16, clientY: 10 });
+    expect(renderer.panBy.mock.calls).toEqual([
+      ["/camera", 5, 0],
+      ["/camera", 1, 0],
+    ]);
+  });
+
+  it("pans on a trackpad swipe and zooms on a mouse wheel or pinch, like the Image panel", () => {
+    const { renderer, tile } = renderTile();
+
+    fireEvent.wheel(tile, { deltaY: 10 });
+    fireEvent.wheel(tile, { deltaY: -5, ctrlKey: true });
+    expect(renderer.zoomAt.mock.calls.map(([, ratio]) => ratio)).toEqual([0.9, 1.05]);
+
+    fireEvent.wheel(tile, { deltaX: 4, deltaY: 2 });
+    expect(renderer.panBy).toHaveBeenCalledWith("/camera", -4, -2);
+    expect(renderer.zoomAt).toHaveBeenCalledTimes(2);
   });
 });

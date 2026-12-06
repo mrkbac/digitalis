@@ -73,6 +73,18 @@ export function isTrackpadScroll(
   return wheelDeltaY != undefined && event.deltaY !== 0 && wheelDeltaY === -3 * event.deltaY;
 }
 
+/** Zoom range of the 2D image views (Image panel, Camera Grid), relative to the fitted image. */
+export const MIN_IMAGE_ZOOM = 0.5;
+export const MAX_IMAGE_ZOOM = 50;
+
+/**
+ * Zoom ratio for one mouse-wheel or pinch event in the 2D image views. Deltas are clamped because
+ * they vary wildly across operating systems, browsers, and input devices.
+ */
+export function wheelZoomRatio(event: Pick<WheelEvent, "deltaY">): number {
+  return 1 - 0.01 * THREE.MathUtils.clamp(event.deltaY, -30, 30);
+}
+
 /** Wheel events further apart than this start a new gesture. */
 const TRACKPAD_GESTURE_GAP_MS = 200;
 
