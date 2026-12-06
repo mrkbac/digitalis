@@ -396,6 +396,8 @@ const useStyles = makeStyles()((theme) => ({
     gridArea: "demo",
     position: "sticky",
     top: theme.spacing(2),
+    // Sticky makes a stacking context: above the page's bars, so the panel's fullscreen covers them.
+    zIndex: theme.zIndex.appBar + 1,
     [theme.breakpoints.down("lg")]: { position: "static" },
   },
   steps: { margin: 0, paddingLeft: theme.spacing(2.5) },

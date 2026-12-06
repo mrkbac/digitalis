@@ -39,8 +39,6 @@ export const panelToolbar = {
   colorSchemeSystem: "system",
   colorSchemeLight: "light",
   colorSchemeDark: "dark",
-  demoShowSettings: "Show settings",
-  demoHideSettings: "Hide settings",
   splitDown: "Split down",
   splitRight: "Split right",
   supportedSchemas: "Supported schemas",

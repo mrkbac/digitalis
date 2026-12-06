@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { Button, Typography } from "@mui/material";
-import { memo, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
 import { useAsync } from "@digitalis/hooks";
+import {
+  EmbeddedPanelContext,
+  type EmbeddedPanel,
+} from "@digitalis/suite-base/components/PanelToolbar/EmbeddedPanelContext";
 import type { PanelComponent, PanelInfo } from "@digitalis/suite-base/context/PanelCatalogContext";
 import PanelSetup, {
   type Fixture,
@@ -22,8 +26,12 @@ const useStyles = makeStyles()((theme) => ({
     border: `1px solid ${theme.palette.divider}`,
     borderRadius: theme.shape.borderRadius,
   },
-  caption: { display: "flex", alignItems: "center", gap: theme.spacing(1), minHeight: 30 },
-  settingsToggle: { marginLeft: "auto" },
+  caption: {
+    display: "flex",
+    alignItems: "center",
+    gap: theme.spacing(1),
+    minHeight: 30,
+  },
 }));
 
 /**
@@ -58,8 +66,23 @@ export default function PanelDemoView(props: {
   const { info, load, shown, height, onReset } = props;
   const { classes } = useStyles();
   const { t } = useTranslation("panelToolbar");
-  // Hidden, the panel gets the whole frame to play with.
+  // The panel's settings button hides them, giving the panel the whole frame.
   const [includeSettings, setIncludeSettings] = useState(true);
+  const embedded = useMemo(
+    (): EmbeddedPanel => ({
+      toggleSettings: () => {
+        setIncludeSettings((value) => !value);
+      },
+    }),
+    [],
+  );
+  // A task's steps point at its settings rows: show them.
+  const shownTitle = shown?.title;
+  useEffect(() => {
+    if (shownTitle != undefined) {
+      setIncludeSettings(true);
+    }
+  }, [shownTitle]);
   const loaded = useAsync(async () => {
     const [demo, panel] = await Promise.all([load(), info.module()]);
     return { demo: demo.default, Panel: panel.default };
@@ -70,7 +93,10 @@ export default function PanelDemoView(props: {
   const fixture = useMemo((): Fixture | undefined => {
     const demo = loaded.value?.demo;
     return (
-      demo && { ...demo.fixture, savedProps: { [childId]: { ...demo.config, ...taskConfig } } }
+      demo && {
+        ...demo.fixture,
+        savedProps: { [childId]: { ...demo.config, ...taskConfig } },
+      }
     );
   }, [loaded.value, childId, taskConfig]);
 
@@ -90,23 +116,29 @@ export default function PanelDemoView(props: {
   return (
     <figure className={classes.figure}>
       <div className={classes.frame} style={{ height }}>
-        <PanelSetupHighlightContext.Provider value={highlight}>
-          {/* Keyed: a new task's config needs a fresh mock player. */}
-          <DemoPanel
-            key={`${shown?.title ?? ""}:${includeSettings}`}
-            Panel={loaded.value.Panel}
-            childId={childId}
-            fixture={fixture}
-            includeSettings={includeSettings}
-          />
-        </PanelSetupHighlightContext.Provider>
+        <EmbeddedPanelContext.Provider value={embedded}>
+          <PanelSetupHighlightContext.Provider value={highlight}>
+            {/* Keyed: a new task's config needs a fresh mock player. */}
+            <DemoPanel
+              key={`${shown?.title ?? ""}:${includeSettings}`}
+              Panel={loaded.value.Panel}
+              childId={childId}
+              fixture={fixture}
+              includeSettings={includeSettings}
+            />
+          </PanelSetupHighlightContext.Provider>
+        </EmbeddedPanelContext.Provider>
       </div>
       <figcaption className={classes.caption}>
         <Typography variant="caption" color="text.secondary">
           {shown == undefined
             ? loaded.value.demo.caption
             : step < shown.steps.length
-              ? t("demoStep", { task: shown.title, step: step + 1, count: shown.steps.length })
+              ? t("demoStep", {
+                  task: shown.title,
+                  step: step + 1,
+                  count: shown.steps.length,
+                })
               : t("demoShowing", { task: shown.title })}
         </Typography>
         {shown && (
@@ -114,15 +146,6 @@ export default function PanelDemoView(props: {
             {t("demoReset")}
           </Button>
         )}
-        <Button
-          size="small"
-          className={classes.settingsToggle}
-          onClick={() => {
-            setIncludeSettings(!includeSettings);
-          }}
-        >
-          {includeSettings ? t("demoHideSettings") : t("demoShowSettings")}
-        </Button>
       </figcaption>
     </figure>
   );

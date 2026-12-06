@@ -25,6 +25,7 @@ import {
 } from "@digitalis/suite-base/context/PanelStateContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 
+import { EmbeddedPanelContext } from "./EmbeddedPanelContext";
 import { PanelActionsDropdown } from "./PanelActionsDropdown";
 
 function PanelToolbarControlsComponent(
@@ -47,6 +48,7 @@ function PanelToolbarControlsComponent(
     }
   };
   const panelCatalog = useContext(PanelCatalogContext);
+  const embedded = useContext(EmbeddedPanelContext);
   const { setSelectedPanelIds } = useSelectedPanels();
   const { openPanelSettings } = useWorkspaceActions();
   const { t } = useTranslation("panelToolbar");
@@ -98,11 +100,14 @@ function PanelToolbarControlsComponent(
         </ToolbarIconButton>
       </Badge>
       {showSettingsButton && (
-        <ToolbarIconButton title={t("panelSettings")} onClick={openSettings}>
+        <ToolbarIconButton
+          title={t("panelSettings")}
+          onClick={embedded ? embedded.toggleSettings : openSettings}
+        >
           <SettingsIcon />
         </ToolbarIconButton>
       )}
-      <PanelActionsDropdown isUnknownPanel={isUnknownPanel} />
+      {!embedded && <PanelActionsDropdown isUnknownPanel={isUnknownPanel} />}
     </Stack>
   );
 }
