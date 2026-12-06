@@ -10,7 +10,7 @@ import {
 } from "@digitalis/suite-base/components/PanelDocs/PanelGuideSite";
 import { initI18n } from "@digitalis/suite-base/i18n";
 
-/** Hydrates a pre-rendered panel guide page (see staticDocs.build.tsx). */
+/** Hydrates a pre-rendered panel guide page (see staticDocs.build.tsx); entrypoint.tsx loads it. */
 async function main(): Promise<void> {
   await initI18n();
   const entries = await loadSiteEntries();

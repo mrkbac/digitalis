@@ -7,4 +7,10 @@
 
 import { main } from "./index";
 
-void main();
+// The panel guide's pre-rendered pages load this entry too, so the guide and the app share every
+// chunk: a visit to one caches most of the other.
+if (window.location.pathname.startsWith("/docs")) {
+  void import("./docsEntrypoint");
+} else {
+  void main();
+}
