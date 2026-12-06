@@ -178,6 +178,42 @@ const devServer: DevServer = {
   },
 };
 
+/**
+ * The panel guide's pages, in a compiler of their own: in the app's compilation, split chunks
+ * shared with the guide would cut the app's startup into more, smaller files. Runs after `main`,
+ * whose `output.clean` would otherwise remove the guide's files. Asset names are content hashed,
+ * so files both compilers emit (fonts, shared code) are identical.
+ */
+export const docsConfig =
+  (params: ConfigParams & { docsEntrypoint: string }) =>
+  (env: unknown, argv: RspackArgv): Configuration => {
+    const isDev = argv.mode === "development";
+    const appConfig = makeConfig(env, argv, {
+      version: params.version,
+      product: params.product,
+    });
+    return {
+      ...appConfig,
+      name: "docs",
+      dependencies: ["main"],
+      target: "web",
+      context: params.contextPath,
+      entry: { docs: params.docsEntrypoint },
+      devtool: isDev ? "eval-cheap-module-source-map" : params.prodSourceMap,
+      output: {
+        publicPath: "auto",
+        filename: isDev ? "[name].js" : "[name].[contenthash].js",
+        path: params.outputPath,
+        clean: false,
+      },
+      plugins: [
+        new rspack.DefinePlugin({ TAILSCALE_WASM_ASSET: JSON.stringify(tailscaleAsset) }),
+        ...(appConfig.plugins ?? []),
+        docsShell(params.product.name),
+      ],
+    };
+  };
+
 export const mainConfig =
   (params: ConfigParams) =>
   (env: unknown, argv: RspackArgv): Configuration => {

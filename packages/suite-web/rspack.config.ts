@@ -10,7 +10,10 @@ import path from "path";
 import { productInfo } from "@digitalis/suite-base/rspack.ts";
 
 import packageJson from "../../package.json" with { type: "json" };
-import { type ConfigParams, mainConfig } from "./src/rspackConfigs.ts";
+import type { RspackArgv } from "@digitalis/suite-base/RspackArgv.ts";
+import { type ConfigParams, docsConfig, mainConfig } from "./src/rspackConfigs.ts";
+
+const docsEntrypoint = "./docsEntrypoint.tsx";
 
 const params: ConfigParams = {
   // Still web/.webpack because Cloudflare Pages and perf-budget (which builds the base commit)
@@ -18,11 +21,19 @@ const params: ConfigParams = {
   outputPath: path.resolve(import.meta.dirname, "../../web/.webpack"),
   contextPath: path.resolve(import.meta.dirname, "src"),
   entrypoint: "./entrypoint.tsx",
-  docsEntrypoint: "./docsEntrypoint.tsx",
+  docsEntrypoint,
   prodSourceMap: "hidden-source-map",
   product: productInfo(packageJson),
   // Fork-only: show commit + build time in the version string (Settings > About, start dialog).
   version: `${packageJson.version} (${process.env.CF_PAGES_COMMIT_SHA?.slice(0, 7) ?? "local"}, built ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC)`,
 };
 
-export default mainConfig(params);
+// Builds give the panel guide its own compiler, so it shares no chunks with the app's startup.
+// The dev server keeps it in the app's (it serves one compiler, without split chunks).
+export default (env: unknown, argv: RspackArgv) =>
+  argv.env?.RSPACK_SERVE === true
+    ? mainConfig(params)(env, argv)
+    : [
+        mainConfig({ ...params, docsEntrypoint: undefined })(env, argv),
+        docsConfig({ ...params, docsEntrypoint })(env, argv),
+      ];
