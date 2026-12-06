@@ -22,6 +22,7 @@ pnpm install
 - Coverage: `pnpm test:coverage`
 - Type check (from contributing guide): `pnpm typecheck`
 - Build internal packages: `pnpm build:packages`
+- Local pre-flight check: `pnpm preflight` runs the projects of both commands above through tsrs (a Rust port of the TypeScript compiler, same diagnostics) in ~4 s at ~1.2 GB. CI keeps running the `tsc` versions.
 
 Desktop app development (run in separate terminals):
 
@@ -105,12 +106,12 @@ Declare everything once; the panel and its guide page (ⓘ button, panel guide) 
 - Every branch gets one PR into `licht`, ready for review (not draft): `gh pr create -R mrkbac/digitalis --base licht`. Title = what the change does as a conventional commit (e.g. `feat(ws): support playbackControl`), not the latest commit subject.
 - Don't push features or fixes directly to `licht`. Tiny fork-only config tweaks (deploy config) may go direct.
 - No upstream PRs or merges unless the user asks.
-- Before merging: `pnpm typecheck` and `pnpm build:packages` (CI runs it; unlike `typecheck` it also checks test files), targeted Vitest tests, and `pnpm exec oxlint --report-unused-disable-directives --max-warnings 0 --no-error-on-unmatched-pattern <changed files>` (same flags as CI's `pnpm lint:ci`). Merge with `gh pr merge --merge` (merge commit) and delete the branch.
+- Before merging: `pnpm preflight` (covers `typecheck` and `build:packages`, which CI runs; unlike `typecheck`, `build:packages` also checks test files), targeted Vitest tests, and `pnpm exec oxlint --report-unused-disable-directives --max-warnings 0 --no-error-on-unmatched-pattern <changed files>` (same flags as CI's `pnpm lint:ci`). Merge with `gh pr merge --merge` (merge commit) and delete the branch.
 - Every pushed branch gets a Cloudflare Pages preview at `<branch>.lichtblick-2pl.pages.dev` (`/` in the branch name becomes `-`, e.g. `feature-foo`); merging into `licht` deploys digitalis.marko.im.
 
 ### Parallel Sessions
 
-Several agent sessions often run at once on one machine and share its RAM. `typecheck` and `build:packages` build one project at a time (`--builders 1`, ~4 GB peak instead of ~10 GB), and Vitest runs at most 4 workers (~2.5 GB instead of 6+ GB).
+Several agent sessions often run at once on one machine and share its RAM. Type-check locally with `pnpm preflight` (tsrs, ~1.2 GB peak); the `tsc` scripts `typecheck` and `build:packages` peak at 3–6 GB even with `--builders 1`. Vitest runs at most 4 workers (~2.5 GB instead of 6+ GB).
 
 - Tests: targeted paths only (`pnpm exec vitest run <paths>`), never watch mode.
 - E2E: leave it to CI (PRs run `@smoke`). Locally run only the spec you changed, with `--workers=1` (each Playwright worker is a browser, ~1 GB; the web smoke run peaks at ~7.6 GB with default workers).

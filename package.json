@@ -55,6 +55,7 @@
     "package:linux": "pnpm package --linux",
     "package": "electron-builder build --config packages/suite-desktop/electronBuilderConfig.js --publish never",
     "package:e2e": "pnpm install && pnpm clean && pnpm desktop:build:prod && pnpm package",
+    "preflight": "tsrs --build --builders 1 tsconfig.json benchmark/tsconfig.json benchmark/src/tsconfig.json packages/*/tsconfig.json packages/*/src/*/tsconfig.json",
     "storybook": "storybook dev --port 9009 --config-dir .storybook",
     "storybook:build": "storybook build --config-dir .storybook --stats-json",
     "typecheck": "node ./node_modules/typescript7/bin/tsc --build --builders 1 tsconfig.json benchmark/tsconfig.json benchmark/src/tsconfig.json"
@@ -90,6 +91,7 @@
     "storybook": "10.6.8",
     "storybook-react-rsbuild": "3.6.4",
     "tslib": "2.9.1",
+    "tsrs": "7.1.0-beta.tsrs9",
     "typescript": "6.0.3",
     "typescript7": "npm:typescript@7.0.2",
     "vite": "8.4.1",
