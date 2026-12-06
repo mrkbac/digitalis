@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import type { PanelDemo } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
-import { diagnosticsFixture } from "@digitalis/suite-base/panels/DiagnosticSummary/demo";
+import { worldFixture } from "@digitalis/suite-base/components/PanelDocs/demoWorld";
 import { DEMO_BATTERY } from "@digitalis/suite-base/panels/DiagnosticSummary/docs";
 
 import type { DiagnosticStatusConfig } from "./types";
@@ -12,8 +12,8 @@ const config: Partial<DiagnosticStatusConfig> = {
 };
 
 const demo: PanelDemo = {
-  caption: "Sample data: 20 s of a robot's diagnostics, with a few checks going bad.",
-  fixture: diagnosticsFixture,
+  caption: "The demo robot's battery check over its 40 s drive: low near the end, then charging.",
+  fixture: worldFixture(),
   config,
 };
 export default demo;
