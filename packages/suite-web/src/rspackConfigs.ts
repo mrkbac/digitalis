@@ -255,6 +255,9 @@ export const mainConfig =
                 /\/chrome-extension-privacy(\.html)?(\?|$)/,
                 // the panel guide's pre-rendered pages
                 /^\/docs(\/|\?|$)/,
+                // the embed page: the server's response lets other sites frame it, the cached
+                // index.html doesn't
+                /^\/embed(\/|\?|$)/,
               ],
               // their fetch listeners run before workbox's (see SW_IMPORT_SCRIPTS)
               importScripts: SW_IMPORT_SCRIPTS,

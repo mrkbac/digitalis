@@ -37,6 +37,7 @@ export type EmbedCommand =
     }
   | { type: "set-data-source"; payload: EmbedDataSource }
   | { type: "select-layout"; payload: EmbedLayoutParams }
+  | { type: "set-layout"; payload: unknown }
   | { type: "get-layout" }
   | { type: "seek-playback"; payload: Time }
   | { type: "start-playback" }
@@ -133,6 +134,13 @@ export class EmbedChannel {
         break;
       case "play-until":
         handlers.playUntil(command.payload.time);
+        break;
+      // Older SDKs' setLayoutData: the layout replaces whatever is open.
+      case "set-layout":
+        handlers.selectLayout(
+          { storageKey: "default", opaqueLayout: command.payload, force: true },
+          this.#origin,
+        );
         break;
       // ponytail: keybinding config and other commands are ignored; add them when a host needs one.
     }

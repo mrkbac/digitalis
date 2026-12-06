@@ -50,7 +50,7 @@ export function pickLayout(
     throw new Error("Typed layouts are not supported; pass an exported layout as opaqueLayout");
   }
   // Per host origin: a page can't read the layouts another site's embed stored.
-  const key = `embed.layout:${origin}:${params.storageKey}`;
+  const key = `embed.layout:${JSON.stringify([origin, params.storageKey])}`;
   const stored = params.force === true ? undefined : readStored(key);
   const given = params.opaqueLayout == undefined ? undefined : importLayout(params.opaqueLayout);
   return { key, layout: stored ?? given ?? EMPTY_LAYOUT };

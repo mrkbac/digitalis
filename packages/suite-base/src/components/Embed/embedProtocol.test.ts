@@ -9,6 +9,8 @@ import { FoxgloveViewer } from "@foxglove/embed";
 import { EmbedChannel, EmbedCommand, EmbedHandlers } from "./embedProtocol";
 
 const PAGE_ORIGIN = "https://embed.example";
+/** The SDK's page; not this test's own origin, so the page must lock onto it. */
+const HOST_ORIGIN = "https://host.example";
 
 function handlers(): EmbedHandlers {
   return {
@@ -57,7 +59,7 @@ function connect(
   // What the SDK posts to the iframe arrives at the page as a message from its parent.
   frame.postMessage = ((data: unknown) => {
     setTimeout(() => {
-      channel.handle(message(data, window.location.origin, host));
+      channel.handle(message(data, HOST_ORIGIN, host));
     }, 0);
   }) as Window["postMessage"];
   const ready = new Promise<void>((resolve) => {
@@ -99,7 +101,7 @@ describe("EmbedChannel with the embed SDK", () => {
     });
     expect(page.selectLayout).toHaveBeenCalledWith(
       { storageKey: "main", opaqueLayout: layout },
-      window.location.origin,
+      HOST_ORIGIN,
     );
     expect(page.setSidebars).toHaveBeenCalledWith({ left: "open" });
   });
@@ -131,7 +133,7 @@ describe("EmbedChannel with the embed SDK", () => {
     });
     expect(page.selectLayout).toHaveBeenCalledWith(
       { storageKey: "main", opaqueLayout: { configById: {} }, force: true },
-      window.location.origin,
+      HOST_ORIGIN,
     );
   });
 
@@ -158,9 +160,25 @@ describe("EmbedChannel with the embed SDK", () => {
     await start();
 
     const play = { type: "start-playback" };
-    channel.handle(message(play, "https://other.example", host));
-    channel.handle(message(play, window.location.origin, window));
-
+    // Another origin in the parent window (e.g. after it navigated), and the right origin from
+    // another window.
+    channel.handle(message(play, window.location.origin, host));
+    channel.handle(message(play, HOST_ORIGIN, window));
     expect(page.play).not.toHaveBeenCalled();
+
+    channel.handle(message(play, HOST_ORIGIN, host));
+    expect(page.play).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens an older SDK's set-layout as a forced layout", async () => {
+    const { channel, page, host, start } = connect();
+    await start();
+
+    channel.handle(message({ type: "set-layout", payload: { configById: {} } }, HOST_ORIGIN, host));
+
+    expect(page.selectLayout).toHaveBeenCalledWith(
+      { storageKey: "default", opaqueLayout: { configById: {} }, force: true },
+      HOST_ORIGIN,
+    );
   });
 });

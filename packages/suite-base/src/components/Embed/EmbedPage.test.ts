@@ -26,7 +26,10 @@ describe("pickLayout", () => {
 
   it("opens the stored layout unless the host forces its own", () => {
     const stored = { ...FILE, configById: { "Map!c": {} }, layout: { panels: ["Map!c"] } };
-    localStorage.setItem(`embed.layout:${HOST}:main`, JSON.stringify(stored) ?? "");
+    localStorage.setItem(
+      `embed.layout:${JSON.stringify([HOST, "main"])}`,
+      JSON.stringify(stored) ?? "",
+    );
 
     expect(pickLayout({ storageKey: "main", opaqueLayout: SPLIT }, HOST).layout.configById).toEqual(
       stored.configById,
