@@ -165,8 +165,11 @@ export type PanelDocs = {
   openInSchemas?: Iterable<string>;
   /** The panel's declared buttons, in the order it draws them. */
   buttons?: readonly PanelButton[];
-  /** The panel's settings tree for its default config, built by the panel's own builder. */
-  settings?: () => DocumentedNodes;
+  /**
+   * The panel's settings tree, built by the panel's own builder: for its default config, or with
+   * `config` merged over it (how a demo task sets the panel up, so tests can check its steps).
+   */
+  settings?: (config?: Readonly<Record<string, unknown>>) => DocumentedNodes;
   /** A live demo of the panel; import it lazily so its data loads only when the demo is shown. */
   demo?: () => Promise<{ default: PanelDemo }>;
   /** What users come to do with the panel, shown first. */

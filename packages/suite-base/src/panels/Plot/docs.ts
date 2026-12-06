@@ -26,7 +26,11 @@ const docs: PanelDocs = {
   intro:
     "Plots numeric values from any message path over time, against an index, or against another path.",
   buttons: [...Object.values(PLOT_BUTTONS), ...Object.values(DELTA_OVERLAY_BUTTONS)],
-  settings: () => buildSettingsTree(DEFAULT_PLOT_CONFIG, sharedI18nObject.getFixedT(null, "plot")),
+  settings: (config) =>
+    buildSettingsTree(
+      { ...DEFAULT_PLOT_CONFIG, ...config } as PlotConfig,
+      sharedI18nObject.getFixedT(null, "plot"),
+    ),
   demo: async () => await import("./demo"),
   tasks: [
     {
