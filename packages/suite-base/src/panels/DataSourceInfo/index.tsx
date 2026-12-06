@@ -11,6 +11,7 @@ import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import KeyboardArrowRightIcon from "@mui/icons-material/KeyboardArrowRight";
 import SearchIcon from "@mui/icons-material/Search";
+import WarningIcon from "@mui/icons-material/Warning";
 import {
   Alert,
   Button,
@@ -870,9 +871,14 @@ export function RecordingInspector(): React.JSX.Element {
                                     : "Offered QoS"
                                 }
                               >
-                                {qosConflicts !== ""
-                                  ? `⚠ Mixed QoS: ${qosConflicts}`
-                                  : `${qos[0].reliability} · ${qos[0].durability} · ${qos[0].history}`}
+                                {qosConflicts !== "" ? (
+                                  <>
+                                    <WarningIcon className={classes.qosIcon} />
+                                    Mixed QoS: {qosConflicts}
+                                  </>
+                                ) : (
+                                  `${qos[0].reliability} · ${qos[0].durability} · ${qos[0].history}`
+                                )}
                                 {qos.length > 1 ? ` · ${qos.length} publishers` : ""}
                               </span>
                             )}
