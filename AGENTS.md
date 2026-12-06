@@ -96,7 +96,8 @@ Declare everything once; the panel and its guide page (ⓘ button, panel guide) 
 - **Settings:** a pure builder returning `DocumentedNodes` (`panels/shared/documentedSettings.ts`), used by the panel and by `docs.ts` with the default config. Every field needs `help`; `usePanelSettingsTreeUpdate` rejects trees without it.
 - **Buttons:** `buttons.ts` with `PanelButton` declarations, title and help in `i18n/en/panelButtons.ts`; draw them with `PanelIconButton` (or `usePanelButtonTitle` for custom elements).
 - **Keyboard and mouse:** `shortcuts.ts` with `KeyboardShortcut` declarations (keys and mouse gestures of one action together), registered in `panels/index.ts`. Bind key handling from them with `shortcutKeyHandlers` / `findShortcut`.
-- **`docs.ts`:** a one-sentence intro, schemas from the panel's constants, `buttons`, `settings`, `tasks` for what users come to do (Plot is the reference), and `sections` only for facts no declaration covers. Never name keys or gestures in prose.
+- **`docs.ts`:** a one-sentence intro, schemas from the panel's constants, `buttons`, `settings`, `tasks` for what users come to do, an optional `demo` (synthetic data) whose tasks the guide plays step by step, and `sections` only for facts no declaration covers. Plot is the reference. Never name keys or gestures in prose.
+- **Static docs:** `pnpm docs:build` (part of `web:build:prod`) pre-renders every guide page to `/docs/*.html` and `/llms.txt`; each page links back to the live guide (`?guide=<panel type>`).
 
 ### Writing docs and help text
 
