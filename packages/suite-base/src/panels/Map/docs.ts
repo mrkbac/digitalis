@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import type { PanelDocs } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
+import { WORLD } from "@digitalis/suite-base/components/PanelDocs/demoWorld/topics";
 
 import { MAP_BUTTONS } from "./buttons";
 import { buildSettingsTree, normalizeConfig, type Config } from "./config";
 import { MAP_SCHEMAS } from "./support";
 
 // The demo's GPS topic (demo.ts), kept here so the docs chunk doesn't pull in the demo.
-export const DEMO_TOPIC = "/gps/fix";
+export const DEMO_TOPIC = WORLD.gps;
 
 // A topic and layers chosen so the guide lists the per-topic, custom-source, and elevation fields.
 const topic = { name: "Each topic", schemaName: "sensor_msgs/NavSatFix" };

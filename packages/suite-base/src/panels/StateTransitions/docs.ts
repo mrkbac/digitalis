@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import type { PanelDocs } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
+import { WORLD } from "@digitalis/suite-base/components/PanelDocs/demoWorld/topics";
 import { sharedI18nObject } from "@digitalis/suite-base/i18n";
 import { DELTA_OVERLAY_BUTTONS } from "@digitalis/suite-base/panels/shared/deltaOverlayButtons";
 
@@ -9,7 +10,7 @@ import { buildSettingsTree, defaultConfig } from "./settings";
 import type { StateTransitionConfig, StateTransitionPath } from "./types";
 
 // Paths into the demo data (demo.ts), kept here so the docs chunk doesn't pull in the demo.
-export const DEMO_TOPIC = "/robot/state";
+export const DEMO_TOPIC = WORLD.state;
 export const DEMO_MODE = `${DEMO_TOPIC}.mode`;
 const DEMO_BATTERY = `${DEMO_TOPIC}.battery`;
 

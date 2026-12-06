@@ -213,12 +213,6 @@ const HORIZON: Rgb = [0.84, 0.89, 0.94];
 export type CameraMount = { yaw: number; height: number; forward: number };
 export const CAMERA_WIDTH = 320;
 export const CAMERA_HEIGHT = 240;
-const SUBSAMPLES: [number, number][] = [
-  [0.25, 0.25],
-  [0.75, 0.25],
-  [0.25, 0.75],
-  [0.75, 0.75],
-];
 const FOCAL = CAMERA_WIDTH / 2 / Math.tan((75 * Math.PI) / 360);
 
 /** The world point a camera pixel looks along, as origin and unit direction. */
@@ -257,14 +251,7 @@ export function renderCamera(
   };
   for (let py = 0; py < CAMERA_HEIGHT; py++) {
     for (let px = 0; px < CAMERA_WIDTH; px++) {
-      // 2 × 2 samples per pixel, so tile seams don't shimmer in the distance.
-      const color: Rgb = [0, 0, 0];
-      for (const [dx, dy] of SUBSAMPLES) {
-        const s = sample(px + dx, py + dy);
-        color[0] += s[0] / 4;
-        color[1] += s[1] / 4;
-        color[2] += s[2] / 4;
-      }
+      const color = sample(px + 0.5, py + 0.5);
       const row = upsideDown ? CAMERA_HEIGHT - 1 - py : py;
       const col = upsideDown ? CAMERA_WIDTH - 1 - px : px;
       const i = (row * CAMERA_WIDTH + col) * 3;

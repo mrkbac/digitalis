@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import type { PanelDocs } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
+import { WORLD } from "@digitalis/suite-base/components/PanelDocs/demoWorld/topics";
 
 import { TABLE_BUTTONS } from "./buttons";
 
 // Paths into the demo data (demo.ts), kept here so the docs chunk doesn't pull in the demo.
-export const DEMO_TOPIC = "/diagnostics";
+export const DEMO_TOPIC = WORLD.diagnostics;
 export const DEMO_PATH = `${DEMO_TOPIC}.status`;
 
 const docs: PanelDocs = {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import type { PanelDocs } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
+import { WORLD } from "@digitalis/suite-base/components/PanelDocs/demoWorld/topics";
 import { sharedI18nObject } from "@digitalis/suite-base/i18n";
 import type {
   DocumentedFields,
@@ -12,8 +13,8 @@ import { ColorModeConfig, GaugeConfig } from "./types";
 import { buildSettingsTree } from "./useSettingsTree";
 
 // Paths into the demo data (demo.ts), kept here so the docs chunk doesn't pull in the demo.
-export const DEMO_BATTERY = "/battery.percentage";
-export const DEMO_ROLL = "/imu/tilt.roll";
+export const DEMO_BATTERY = `${WORLD.battery}.percentage`;
+export const DEMO_ROLL = `${WORLD.tilt}.roll`;
 
 /** Fields of the config plus the ones shown only in other display and color modes. */
 function allFields(config: Partial<GaugeConfig> = {}): DocumentedNodes {
