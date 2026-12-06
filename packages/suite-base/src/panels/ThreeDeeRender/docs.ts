@@ -7,6 +7,10 @@ import { THREE_DEE_BUTTONS } from "./buttons";
 import * as foxglove from "./foxglove";
 import * as ros from "./ros";
 import { threeDeeGuideSettings } from "./settingsNodes/guide";
+import type { LayerSettingsPointExtension } from "./settingsNodes/topics";
+
+// The demo's point cloud topic (demo.ts), kept here so the docs chunk doesn't pull in the demo.
+export const DEMO_POINTS_TOPIC = "/lidar/points";
 
 const docs: PanelDocs = {
   intro: "Renders robots, point clouds, markers, maps, images, and transforms in one 3D scene.",
@@ -48,6 +52,7 @@ const docs: PanelDocs = {
   ].flatMap((set) => [...set]),
   buttons: Object.values(THREE_DEE_BUTTONS),
   settings: threeDeeGuideSettings,
+  demo: async () => await import("./demo"),
   tasks: [
     {
       title: "Follow the robot",
@@ -66,6 +71,17 @@ const docs: PanelDocs = {
         "Set **Color mode** to **Color map**.",
         "Set **Color by** to a field, e.g. `intensity`.",
       ],
+      demo: {
+        topics: {
+          [DEMO_POINTS_TOPIC]: {
+            visible: true,
+            pointSize: 3,
+            colorMode: "colormap",
+            colorMap: "turbo",
+            colorField: "intensity",
+          } satisfies Partial<LayerSettingsPointExtension>,
+        },
+      },
     },
     {
       title: "Build up a map from scans",

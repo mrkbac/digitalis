@@ -6,6 +6,18 @@ import { DELTA_OVERLAY_BUTTONS } from "@digitalis/suite-base/panels/shared/delta
 
 import { STATE_TRANSITIONS_BUTTONS } from "./buttons";
 import { buildSettingsTree, defaultConfig } from "./settings";
+import type { StateTransitionConfig, StateTransitionPath } from "./types";
+
+// Paths into the demo data (demo.ts), kept here so the docs chunk doesn't pull in the demo.
+export const DEMO_TOPIC = "/robot/state";
+export const DEMO_MODE = `${DEMO_TOPIC}.mode`;
+const DEMO_BATTERY = `${DEMO_TOPIC}.battery`;
+
+const series = (value: string, extra: Partial<StateTransitionPath> = {}): StateTransitionPath => ({
+  value,
+  timestampMethod: "receiveTime",
+  ...extra,
+});
 
 const docs: PanelDocs = {
   intro: "Shows how states or modes change over time, as colored bars or one lane per state.",
@@ -18,6 +30,7 @@ const docs: PanelDocs = {
       sharedI18nObject.getFixedT(null, "stateTransitions"),
     );
   },
+  demo: async () => await import("./demo"),
   tasks: [
     {
       title: "Show how a state changes",
@@ -32,6 +45,9 @@ const docs: PanelDocs = {
       title: "Give each state its own lane",
       intro: "A step line shows the order of states and how long each lasted.",
       steps: ["Set **Display** to **Step**."],
+      demo: {
+        paths: [series(DEMO_MODE, { display: "step" })],
+      } satisfies Partial<StateTransitionConfig>,
     },
     {
       title: "Find when a condition holds",
@@ -41,6 +57,12 @@ const docs: PanelDocs = {
         'Set **Condition**, e.g. `< 0.3` or `== "ERROR"`.',
         "Click **Next match** to jump to each time it became true.",
       ],
+      demo: {
+        paths: [
+          series(DEMO_BATTERY, { condition: "< 0.3", label: "Battery low" }),
+          series(DEMO_MODE),
+        ],
+      } satisfies Partial<StateTransitionConfig>,
     },
     {
       title: "Measure how long a state lasted",
