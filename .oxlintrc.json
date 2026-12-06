@@ -248,16 +248,6 @@
         "additionalHooks": "^(useAsync|useAsyncFn|useAsyncRetry|useCallbackWithToast)$"
       }
     ],
-    "import-js/order": [
-      "error",
-      {
-        "alphabetize": {
-          "order": "asc"
-        },
-        "newlines-between": "always",
-        "groups": [["builtin", "external"], ["internal"], ["parent", "sibling", "index"]]
-      }
-    ],
     "import-js/no-useless-path-segments": "error",
     "@digitalis/license-header": "error",
     "@digitalis/heavy-imports": "error",
@@ -607,7 +597,6 @@
       "rules": {
         "typescript/strict-boolean-expressions": "off",
         "@digitalis/no-getters-setters": "off",
-        "import-js/order": "off",
         "typescript/no-unnecessary-condition": "off"
       }
     },
