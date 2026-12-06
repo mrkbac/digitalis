@@ -26,6 +26,7 @@ import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/use
 import { PlayerPresence, type Player } from "@digitalis/suite-base/players/types";
 import AlertsContextProvider from "@digitalis/suite-base/providers/AlertsContextProvider";
 import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
+import EventsProvider from "@digitalis/suite-base/providers/EventsProvider";
 import ExtensionCatalogProvider from "@digitalis/suite-base/providers/ExtensionCatalogProvider/ExtensionCatalogProvider";
 import PanelCatalogProvider from "@digitalis/suite-base/providers/PanelCatalogProvider";
 import { PanelStateContextProvider } from "@digitalis/suite-base/providers/PanelStateContextProvider";
@@ -195,13 +196,15 @@ export default function EmbeddedWorkspace(props: EmbeddedWorkspaceProps): React.
             <MockCurrentLayoutProvider initialState={initialLayout}>
               <PanelStateContextProvider>
                 <AlertsContextProvider>
-                  <ExtensionCatalogProvider loaders={[]}>
-                    <PanelCatalogProvider>
-                      <MessagePipelineProvider player={player}>
-                        <Content settingsWidth={settingsWidth} startTime={startTime} />
-                      </MessagePipelineProvider>
-                    </PanelCatalogProvider>
-                  </ExtensionCatalogProvider>
+                  <EventsProvider>
+                    <ExtensionCatalogProvider loaders={[]}>
+                      <PanelCatalogProvider>
+                        <MessagePipelineProvider player={player}>
+                          <Content settingsWidth={settingsWidth} startTime={startTime} />
+                        </MessagePipelineProvider>
+                      </PanelCatalogProvider>
+                    </ExtensionCatalogProvider>
+                  </EventsProvider>
                 </AlertsContextProvider>
               </PanelStateContextProvider>
             </MockCurrentLayoutProvider>
