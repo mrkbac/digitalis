@@ -33,8 +33,7 @@ export const catalog = {
   changeFolder: "Change folder…",
   closeDetails: "Close details",
   duration: "Duration",
-  emptyDescription:
-    "Pick or drop a folder to index every MCAP file in it. Only a few chunks of each file are read, and results are cached, so reopening the folder is fast.",
+  emptyDescription: "Pick or drop a folder to index every MCAP file in it.",
   emptyTitle: "Browse a folder of recordings",
   error: "Error",
   filterCamera: "Camera",

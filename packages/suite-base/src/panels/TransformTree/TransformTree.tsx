@@ -149,7 +149,7 @@ function displayedTransform(
   };
 }
 
-/** ⚠ whose tooltip lists the problems */
+/** Warning icon whose tooltip lists the problems */
 function WarningIcon({ text }: { text: string }): React.JSX.Element {
   const { classes } = useStyles();
   return (
