@@ -7,6 +7,7 @@ import { PARAMETERS_BUTTONS } from "./buttons";
 const docs: PanelDocs = {
   intro: "Lists the data source's parameters and lets you edit, snapshot and compare them.",
   buttons: Object.values(PARAMETERS_BUTTONS),
+  demo: async () => await import("./demo"),
   tasks: [
     {
       title: "Change a parameter",

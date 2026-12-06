@@ -5,11 +5,13 @@ import type { PanelDocs } from "@digitalis/suite-base/components/PanelDocs/Panel
 
 import { CALL_SERVICE_BUTTONS } from "./buttons";
 import { buildSettingsTree, defaultConfig } from "./settings";
+import type { Config } from "./types";
 
 const docs: PanelDocs = {
   intro: "Calls a service with a request you edit and shows the response.",
   buttons: [...Object.values(MESSAGE_EDITOR_BUTTONS), ...Object.values(CALL_SERVICE_BUTTONS)],
   settings: (config) => buildSettingsTree({ ...defaultConfig, ...config }, []),
+  demo: async () => await import("./demo"),
   tasks: [
     {
       title: "Call a service",
@@ -36,6 +38,7 @@ const docs: PanelDocs = {
       title: "Label the call button",
       intro: "Name the button after what it does.",
       steps: ["Set **Title** to e.g. `Reset odometry`.", "Set **Color** to make it stand out."],
+      demo: { buttonText: "Reset odometry", buttonColor: "#2e7d32" } satisfies Partial<Config>,
     },
     {
       title: "Save a request for later",

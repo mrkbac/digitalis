@@ -26,6 +26,7 @@ const docs: PanelDocs = {
     "Drives a robot by publishing velocity or gamepad commands from on-screen sticks, keyboard, or a gamepad.",
   buttons: Object.values(TELEOP_BUTTONS),
   settings: allSettings,
+  demo: async () => await import("./demo"),
   tasks: [
     {
       title: "Drive the robot",

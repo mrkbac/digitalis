@@ -8,6 +8,7 @@ const docs: PanelDocs = {
   intro:
     "Inspect the open recording or live source: topics, timing, files, channels, schemas and metadata.",
   buttons: Object.values(SOURCE_INFO_BUTTONS),
+  demo: async () => await import("./demo"),
   tasks: [
     {
       title: "Find gaps in a recording",

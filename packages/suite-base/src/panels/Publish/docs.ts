@@ -5,11 +5,13 @@ import type { PanelDocs } from "@digitalis/suite-base/components/PanelDocs/Panel
 
 import { PUBLISH_BUTTONS } from "./buttons";
 import { buildSettingsTree, defaultConfig } from "./settingsTree";
+import type { PublishConfig } from "./types";
 
 const docs: PanelDocs = {
   intro: "Publishes a message on a topic, once or repeatedly, on data sources that support it.",
   buttons: [...Object.values(MESSAGE_EDITOR_BUTTONS), ...Object.values(PUBLISH_BUTTONS)],
   settings: (config) => buildSettingsTree({ ...defaultConfig, ...config }, [], []),
+  demo: async () => await import("./demo"),
   tasks: [
     {
       title: "Publish a message",
@@ -39,6 +41,11 @@ const docs: PanelDocs = {
         "Set **Title** to e.g. `Start mission`.",
         "Set **Color** to make it stand out.",
       ],
+      demo: {
+        advancedView: false,
+        buttonText: "Start mission",
+        buttonColor: "#2e7d32",
+      } satisfies Partial<PublishConfig>,
     },
     {
       title: "Save a message for later",

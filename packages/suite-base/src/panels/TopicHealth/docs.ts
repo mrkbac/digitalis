@@ -11,6 +11,7 @@ const docs: PanelDocs = {
     "Check every topic's rate against what you expect and spot slow or stale topics at a glance.",
   buttons: Object.values(TOPIC_HEALTH_BUTTONS),
   settings: (config) => buildSettingsTree({ ...DEFAULT_CONFIG, ...config }),
+  demo: async () => await import("./demo"),
   tasks: [
     {
       title: "Find slow or stale topics",

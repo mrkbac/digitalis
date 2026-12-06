@@ -7,6 +7,7 @@ import { buildSettingsTree, defaultConfig } from "./settings";
 const docs: PanelDocs = {
   intro: "Set a numeric layout variable with a slider.",
   settings: (config) => buildSettingsTree({ ...defaultConfig, ...config }),
+  demo: async () => await import("./demo"),
   tasks: [
     {
       title: "Step through an array with a slider",

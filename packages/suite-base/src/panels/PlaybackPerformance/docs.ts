@@ -4,6 +4,7 @@ import type { PanelDocs } from "@digitalis/suite-base/components/PanelDocs/Panel
 
 const docs: PanelDocs = {
   intro: "See where playback time and memory go, with sparklines over the last ten seconds.",
+  demo: async () => await import("./demo"),
   tasks: [
     {
       title: "Find out why playback lags",

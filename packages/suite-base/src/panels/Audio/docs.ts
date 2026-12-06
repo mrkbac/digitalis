@@ -8,6 +8,9 @@ import { AUDIO_SCHEMAS } from "./decode";
 import { buildSettingsTree } from "./settings";
 import { DEFAULT_CONFIG } from "./types";
 
+// The demo's topic (demo.ts), kept here so the docs chunk doesn't pull in the demo.
+export const DEMO_TOPIC = "/microphone";
+
 const docs: PanelDocs = {
   intro: "Plays an audio topic in sync with playback and draws its waveform.",
   schemas: AUDIO_SCHEMAS,
@@ -19,6 +22,7 @@ const docs: PanelDocs = {
       [],
       sharedI18nObject.getFixedT(null, "audio"),
     ),
+  demo: async () => await import("./demo"),
   tasks: [
     {
       title: "Listen along with playback",

@@ -4,11 +4,13 @@ import type { PanelDocs } from "@digitalis/suite-base/components/PanelDocs/Panel
 import { sharedI18nObject } from "@digitalis/suite-base/i18n";
 
 import { buildSettingsTree, defaultConfig } from "./settings";
+import type { NotesConfig } from "./types";
 
 const docs: PanelDocs = {
   intro: "Keep Markdown notes and checklists in the layout.",
   settings: (config) =>
     buildSettingsTree({ ...defaultConfig, ...config }, sharedI18nObject.getFixedT(null, "notes")),
+  demo: async () => await import("./demo"),
   tasks: [
     {
       title: "Keep a checklist",
@@ -32,6 +34,7 @@ const docs: PanelDocs = {
       title: "Make the text larger",
       intro: "Read notes from across the room.",
       steps: ["Set **Font size** to e.g. `20`."],
+      demo: { fontSize: 20 } satisfies Partial<NotesConfig>,
     },
   ],
   sections: [
