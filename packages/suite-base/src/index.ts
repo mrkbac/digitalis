@@ -50,10 +50,7 @@ export { AppBar, type AppBarProps } from "./components/AppBar";
 export { useWorkspaceActions } from "./context/Workspace/useWorkspaceActions";
 export { WebExtensionLoader } from "./services/extension/WebExtensionLoader";
 export { LOCAL_STORAGE_APP_CONFIGURATION } from "./constants/browserStorageKeys";
-// Loaded from this module's chunk, so they reuse its code instead of splitting it (the app's
-// startup would load more, smaller files).
-export const loadPanelGuide = async (): Promise<
-  typeof import("./components/PanelDocs/PanelGuideSite")
-> => await import("./components/PanelDocs/PanelGuideSite");
+// Loaded from this module's chunk: the embed page needs nearly all of it, and reusing it doesn't
+// split it into more files for the app's startup.
 export const loadEmbedPage = async (): Promise<typeof import("./components/Embed/EmbedPage")> =>
   await import("./components/Embed/EmbedPage");
