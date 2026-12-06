@@ -2,7 +2,7 @@
 
 import { Time } from "@foxglove/rostime";
 import CloseIcon from "@mui/icons-material/Close";
-import { IconButton, Typography } from "@mui/material";
+import { GlobalStyles, IconButton, Typography } from "@mui/material";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
@@ -39,6 +39,16 @@ import WorkspaceContextProvider, {
   makeWorkspaceContextInitialState,
 } from "@digitalis/suite-base/providers/WorkspaceContextProvider";
 
+const WORKSPACE_CLASS = "digitalis-embedded-workspace";
+/**
+ * Zero specificity like the app's `*` rule, so MUI's own box-sizing (e.g. its content-box inputs)
+ * still wins. A global rule: nested selectors would gain the root's class specificity.
+ */
+const INHERIT_BOX_SIZING = {
+  [`:where(.${WORKSPACE_CLASS}) *, :where(.${WORKSPACE_CLASS}) *::before, :where(.${WORKSPACE_CLASS}) *::after`]:
+    { boxSizing: "inherit" as const },
+};
+
 const useStyles = makeStyles()((theme) => ({
   root: {
     display: "flex",
@@ -51,7 +61,6 @@ const useStyles = makeStyles()((theme) => ({
     // The app's box model (GlobalCss), which pages without the app's global styles lack: panels
     // size their toolbars and padding for it.
     boxSizing: "border-box",
-    "& *, & *::before, & *::after": { boxSizing: "inherit" },
   },
   main: {
     display: "flex",
@@ -113,7 +122,7 @@ function Content(props: {
   keyboardScope: "page" | "workspace";
 }): React.JSX.Element {
   useSeekOnReady(props.startTime);
-  const { classes } = useStyles();
+  const { classes, cx } = useStyles();
   const { t } = useTranslation("panelSettings");
   const settingsOpen = useWorkspaceStore(WorkspaceStoreSelectors.selectPanelSettingsOpen);
   const { sidebarActions } = useWorkspaceActions();
@@ -128,7 +137,8 @@ function Content(props: {
     [getMessagePipeline],
   );
   return (
-    <div className={classes.root} tabIndex={-1}>
+    <div className={cx(classes.root, WORKSPACE_CLASS)} tabIndex={-1}>
+      <GlobalStyles styles={INHERIT_BOX_SIZING} />
       <div className={classes.main}>
         {settingsOpen && (
           // The divider marks where the settings end and the panels begin.
