@@ -242,8 +242,8 @@ export default function EmbeddedWorkspace(props: EmbeddedWorkspaceProps): React.
                               startTime={startTime}
                               keyboardScope={keyboardScope}
                             />
+                            {children}
                           </TrimStoreContext.Provider>
-                          {children}
                         </MessagePipelineProvider>
                       </PanelCatalogProvider>
                     </ExtensionCatalogProvider>
