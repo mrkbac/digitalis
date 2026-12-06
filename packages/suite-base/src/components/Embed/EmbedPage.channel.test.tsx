@@ -67,4 +67,40 @@ describe("EmbedPage", () => {
     expect(errors.filter((message) => !message.includes("flushSync"))).toEqual([]);
     (console.error as Mock).mockClear();
   });
+
+  it("swaps in a layout that keeps a tab and adds a panel, with every config and its speed", async () => {
+    const posted = vi.spyOn(window, "postMessage").mockImplementation(() => {});
+    render(<EmbedPage />);
+    const tab = { activeTabIdx: 0, tabs: [{ title: "A", layout: "RawMessages!a" }] };
+    const select = (layout: Record<string, unknown>) => {
+      fromHost({
+        type: "select-layout",
+        payload: { storageKey: "main", force: true, opaqueLayout: { ...HOST_LAYOUT, ...layout } },
+      });
+    };
+    fromHost({ type: "origin-ack" });
+    fromHost({ type: "handshake-ack", payload: {} });
+    select({ configById: { "Tab!t": tab, "RawMessages!a": {} }, layout: "Tab!t" });
+    select({
+      configById: { "Tab!t": tab, "RawMessages!a": {}, "Plot!b": { paths: [] } },
+      layout: { direction: "row", first: "Tab!t", second: "Plot!b" },
+      playbackConfig: { speed: 2 },
+    });
+
+    await waitFor(() => {
+      posted.mockClear();
+      fromHost({ type: "get-layout" });
+      expect(posted).toHaveBeenCalledWith(
+        {
+          type: "foxglove-layout-data",
+          payload: expect.objectContaining({
+            configById: expect.objectContaining({ "Plot!b": { paths: [] } }),
+            playbackConfig: { speed: 2 },
+          }),
+        },
+        HOST,
+      );
+    });
+    (console.error as Mock).mockClear();
+  });
 });

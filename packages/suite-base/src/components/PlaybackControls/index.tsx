@@ -32,7 +32,7 @@ import { useTranslation } from "react-i18next";
 import { useExportSource } from "@digitalis/suite-base/components/ExportRecordingDialog/exportSource";
 import {
   clampTimeToCut,
-  useTrimStore,
+  useTrimStoreApi,
 } from "@digitalis/suite-base/components/ExportRecordingDialog/trimStore";
 import HoverableIconButton from "@digitalis/suite-base/components/HoverableIconButton";
 import KeyListener from "@digitalis/suite-base/components/KeyListener";
@@ -106,6 +106,7 @@ export default function PlaybackControls({
   const { classes } = useStyles();
   const repeat = useWorkspaceStore(selectPlaybackRepeat);
   const exportSource = useExportSource();
+  const useTrimStore = useTrimStoreApi();
   const cutActive = useTrimStore((state) => state.start != undefined);
   const editingCut = useTrimStore((state) => state.editing);
   const startEditingCut = useTrimStore((state) => state.startEditing);
@@ -123,18 +124,18 @@ export default function PlaybackControls({
   // While a cut is set, seeking outside it lands on its nearest edge.
   const seekInCut = useCallback(
     (time: Time) => {
-      seek(clampTimeToCut(time));
+      seek(clampTimeToCut(time, useTrimStore.getState()));
     },
-    [seek],
+    [seek, useTrimStore],
   );
   const playUntilInCut = useMemo(
     () =>
       playUntil
         ? (time: Time) => {
-            playUntil(clampTimeToCut(time));
+            playUntil(clampTimeToCut(time, useTrimStore.getState()));
           }
         : undefined,
-    [playUntil],
+    [playUntil, useTrimStore],
   );
   /** Start and end of what can be played: the cut, or the whole recording. */
   const getPlayableRange = useCallback((): {
@@ -149,7 +150,7 @@ export default function PlaybackControls({
       end: cut.end != undefined ? fromNanoSec(cut.end) : endTime,
       current: currentTime,
     };
-  }, [getTimeInfo]);
+  }, [getTimeInfo, useTrimStore]);
 
   const toggleCutEditing = useCallback(() => {
     if (editingCut) {

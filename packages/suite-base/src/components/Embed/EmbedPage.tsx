@@ -2,6 +2,7 @@
 
 import { Time } from "@foxglove/rostime";
 import { useMediaQuery } from "@mui/material";
+import * as _ from "lodash-es";
 import { useEffect, useRef, useState } from "react";
 
 import CssBaseline from "@digitalis/suite-base/components/CssBaseline";
@@ -17,11 +18,13 @@ import {
 import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import {
   LayoutData,
+  LayoutState,
   useCurrentLayoutActions,
   useCurrentLayoutSelector,
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
+import { defaultPlaybackConfig } from "@digitalis/suite-base/providers/CurrentLayoutProvider/reducers";
 import { migratePanelsState } from "@digitalis/suite-base/services/migrateLayout";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 import { validateLayoutData } from "@digitalis/suite-base/util/layout";
@@ -75,6 +78,8 @@ type Controls = {
   playback?: Playback;
 };
 
+const selectLayoutData = (state: LayoutState) => state.selectedLayout?.data;
+
 /** Inside the workspace: carries out the host's commands and stores the layout as it changes. */
 function Driver(props: {
   run: number;
@@ -90,7 +95,7 @@ function Driver(props: {
   const pause = useMessagePipeline((ctx) => ctx.pausePlayback);
   const playUntil = useMessagePipeline((ctx) => ctx.playUntil);
   const present = useMessagePipeline((ctx) => ctx.playerState.presence === PlayerPresence.PRESENT);
-  const layout = useCurrentLayoutSelector((state) => state.selectedLayout?.data);
+  const layout = useCurrentLayoutSelector(selectLayoutData);
   const layoutActions = useCurrentLayoutActions();
   const { sidebarActions } = useWorkspaceActions();
 
@@ -113,6 +118,8 @@ function Driver(props: {
       layout: () => layoutActions.getCurrentLayoutState().selectedLayout?.data,
       // Replaces the open layout in place, so the player and its position stay.
       setLayout: (next) => {
+        // The tree first and trimmed last: saving configs trims against the tree in the store.
+        layoutActions.changePanelLayout({ layout: next.layout, trimConfigById: false });
         layoutActions.savePanelConfigs({
           configs: Object.entries(next.configById).map(([id, config]) => ({
             id,
@@ -122,6 +129,13 @@ function Driver(props: {
         });
         layoutActions.changePanelLayout({ layout: next.layout, trimConfigById: true });
         layoutActions.overwriteGlobalVariables(next.globalVariables ?? {});
+        // Both merge: unset what the new layout lacks.
+        const previous = layoutActions.getCurrentLayoutState().selectedLayout?.data?.userNodes;
+        layoutActions.setUserScripts({
+          ..._.mapValues(previous, () => undefined),
+          ...next.userNodes,
+        });
+        layoutActions.setPlaybackConfig({ ...defaultPlaybackConfig, ...next.playbackConfig });
       },
       setSettings: (state) => {
         sidebarActions.left.setOpen(state === "open");
@@ -191,6 +205,8 @@ export function EmbedPage(): React.JSX.Element {
       setDataSource: (source) => {
         // A new source keeps the layout as the user changed it.
         const layout = live()?.layout();
+        // Commands queued for the old source don't carry over.
+        pending.current.length = 0;
         run += 1;
         const next = run;
         setShown((prev) => ({ ...prev, run: next, source, layout: layout ?? prev.layout }));

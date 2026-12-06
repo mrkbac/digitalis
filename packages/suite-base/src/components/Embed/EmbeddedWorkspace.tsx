@@ -8,6 +8,10 @@ import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
 import {
+  TrimStoreContext,
+  makeTrimStore,
+} from "@digitalis/suite-base/components/ExportRecordingDialog/trimStore";
+import {
   MessagePipelineProvider,
   useMessagePipeline,
   useMessagePipelineGetter,
@@ -84,7 +88,7 @@ const appConfiguration = {
 };
 
 export type EmbeddedLayout = Pick<LayoutData, "configById" | "layout"> &
-  Partial<Pick<LayoutData, "globalVariables">>;
+  Partial<Pick<LayoutData, "globalVariables" | "userNodes" | "playbackConfig">>;
 
 function toLayoutData(layout: EmbeddedLayout): Partial<LayoutData> {
   return { ...layout, globalVariables: layout.globalVariables ?? {} };
@@ -213,6 +217,7 @@ export default function EmbeddedWorkspace(props: EmbeddedWorkspaceProps): React.
     };
   }, []);
   const [initialLayout] = useState(() => toLayoutData(layout));
+  const [trimStore] = useState(makeTrimStore);
   const [workspaceState] = useState(() => {
     const initial = makeWorkspaceContextInitialState();
     return {
@@ -235,11 +240,13 @@ export default function EmbeddedWorkspace(props: EmbeddedWorkspaceProps): React.
                     <ExtensionCatalogProvider loaders={[]}>
                       <PanelCatalogProvider>
                         <MessagePipelineProvider player={player}>
-                          <Content
-                            settingsWidth={settingsWidth}
-                            startTime={startTime}
-                            keyboardScope={keyboardScope}
-                          />
+                          <TrimStoreContext.Provider value={trimStore}>
+                            <Content
+                              settingsWidth={settingsWidth}
+                              startTime={startTime}
+                              keyboardScope={keyboardScope}
+                            />
+                          </TrimStoreContext.Provider>
                           {children}
                         </MessagePipelineProvider>
                       </PanelCatalogProvider>

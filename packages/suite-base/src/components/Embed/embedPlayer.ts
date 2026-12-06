@@ -42,6 +42,9 @@ export async function createEmbedPlayer(source: EmbedDataSource): Promise<Player
       if (!factory) {
         throw new Error(`Files of type "${extension}" are not supported`);
       }
+      if (files.length > 1 && factory.supportsMultiFile !== true) {
+        throw new Error(`Only one "${extension}" file can be opened at a time`);
+      }
       return await factory.initialize({ files });
     }
     case "remote-file":

@@ -18,7 +18,10 @@ import { makeStyles } from "tss-react/mui";
 
 import { useLatest } from "@digitalis/hooks";
 import { CompareTimelineOverlay } from "@digitalis/suite-base/components/Compare/CompareTimelineOverlay";
-import { clampTimeToCut } from "@digitalis/suite-base/components/ExportRecordingDialog/trimStore";
+import {
+  clampTimeToCut,
+  useTrimStoreApi,
+} from "@digitalis/suite-base/components/ExportRecordingDialog/trimStore";
 import {
   MessagePipelineContext,
   useMessagePipeline,
@@ -104,6 +107,7 @@ export default function Scrubber(props: Props): React.JSX.Element {
   const latestHoverInfo = useLatest(hoverInfo);
   const thumbnail = useScrubPreview(hoverInfo?.stamp);
 
+  const trim = useTrimStoreApi();
   const latestStartTime = useLatest(startTime);
   const latestEndTime = useLatest(endTime);
 
@@ -117,6 +121,7 @@ export default function Scrubber(props: Props): React.JSX.Element {
           latestStartTime.current,
           fromSec(fraction * toSec(subtractTimes(latestEndTime.current, latestStartTime.current))),
         ),
+        trim.getState(),
       );
       onSeek(timeToSeek);
       postBroadcast({
@@ -124,7 +129,7 @@ export default function Scrubber(props: Props): React.JSX.Element {
         time: timeToSeek,
       });
     },
-    [onSeek, latestEndTime, latestStartTime, postBroadcast],
+    [onSeek, latestEndTime, latestStartTime, postBroadcast, trim],
   );
 
   const onHoverOver = useCallback(

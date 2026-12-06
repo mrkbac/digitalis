@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { fromMillis, Time } from "@foxglove/rostime";
+import { compare, fromMillis, Time } from "@foxglove/rostime";
 
 import { Immutable, ParameterValue } from "@digitalis/suite";
 import { IterablePlayer } from "@digitalis/suite-base/players/IterablePlayer";
@@ -87,7 +87,10 @@ class DemoConnectionPlayer implements Player {
     this.#datatypes = new Map(data.datatypes);
     this.#parameters = new Map(connection.parameters);
     for (const event of data.messages ?? []) {
-      this.#latest.set(event.topic, event);
+      const latest = this.#latest.get(event.topic);
+      if (!latest || compare(event.receiveTime, latest.receiveTime) >= 0) {
+        this.#latest.set(event.topic, event);
+      }
     }
   }
 
@@ -105,7 +108,8 @@ class DemoConnectionPlayer implements Player {
     for (const topic of topics) {
       const latest = this.#latest.get(topic);
       if (!this.#subscribed.has(topic) && latest) {
-        this.#pending.push(loadMessage(latest));
+        // On the live clock, after what was already sent; the payload keeps its own stamps.
+        this.#pending.push({ ...loadMessage(latest), receiveTime: fromMillis(Date.now()) });
       }
     }
     this.#subscribed = topics;
