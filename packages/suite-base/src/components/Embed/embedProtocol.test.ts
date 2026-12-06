@@ -29,10 +29,17 @@ function message(data: unknown, origin: string, source: Window): MessageEvent<Em
 }
 
 /** The SDK in this window, wired to a channel as if the channel ran in the SDK's iframe. */
-function connect(options: Partial<ConstructorParameters<typeof FoxgloveViewer>[0]> = {}) {
+function connect(
+  options: Omit<ConstructorParameters<typeof FoxgloveViewer>[0], "parent" | "orgSlug"> = {},
+) {
   const parent = document.createElement("div");
   document.body.appendChild(parent);
-  const viewer = new FoxgloveViewer({ parent, src: `${PAGE_ORIGIN}/embed`, ...options });
+  const viewer = new FoxgloveViewer({
+    parent,
+    orgSlug: undefined,
+    src: `${PAGE_ORIGIN}/embed`,
+    ...options,
+  });
   const frame = parent.querySelector("iframe")!.contentWindow!;
   // postMessage delivers in a later task, in both directions.
   const host = {
