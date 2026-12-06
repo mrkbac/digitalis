@@ -11,6 +11,8 @@ import { main } from "./index";
 // chunk: a visit to one caches most of the other.
 if (window.location.pathname.startsWith("/docs")) {
   void import("./docsEntrypoint");
+} else if (window.location.pathname === "/embed") {
+  void import("./embedEntrypoint");
 } else {
   void main();
 }

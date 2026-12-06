@@ -156,7 +156,7 @@ function Content(props: { settingsWidth: number; startTime: Time | undefined }):
 
 export type EmbeddedWorkspaceProps = {
   /** Called once per mount; the embed closes the player when it unmounts. */
-  createPlayer: () => Player;
+  createPlayer: () => Player | Promise<Player | undefined>;
   /** The starting layout; key the embed to start over with another. */
   layout: EmbeddedLayout;
   /** Whether the panel settings start open. */
@@ -164,6 +164,8 @@ export type EmbeddedWorkspaceProps = {
   settingsWidth?: number;
   /** Where playback starts; the recording's start when unset. */
   startTime?: Time;
+  /** Rendered inside the workspace, for code that drives it (e.g. the /embed page's commands). */
+  children?: React.ReactNode;
 };
 
 /**
@@ -171,11 +173,28 @@ export type EmbeddedWorkspaceProps = {
  * player and an in-memory layout, so nothing touches the user's layout, sidebars or settings.
  */
 export default function EmbeddedWorkspace(props: EmbeddedWorkspaceProps): React.JSX.Element {
-  const { createPlayer, layout, settingsOpen = true, settingsWidth = 280, startTime } = props;
+  const {
+    createPlayer,
+    layout,
+    settingsOpen = true,
+    settingsWidth = 280,
+    startTime,
+    children,
+  } = props;
   const [player, setPlayer] = useState<Player>();
   const createPlayerRef = useRef(createPlayer);
   useEffect(() => {
-    setPlayer(createPlayerRef.current());
+    let mounted = true;
+    void Promise.resolve(createPlayerRef.current()).then((created) => {
+      if (mounted) {
+        setPlayer(created);
+      } else {
+        created?.close();
+      }
+    });
+    return () => {
+      mounted = false;
+    };
   }, []);
   const [initialLayout] = useState(() => toLayoutData(layout));
   const [workspaceState] = useState(() => {
@@ -201,6 +220,7 @@ export default function EmbeddedWorkspace(props: EmbeddedWorkspaceProps): React.
                       <PanelCatalogProvider>
                         <MessagePipelineProvider player={player}>
                           <Content settingsWidth={settingsWidth} startTime={startTime} />
+                          {children}
                         </MessagePipelineProvider>
                       </PanelCatalogProvider>
                     </ExtensionCatalogProvider>
