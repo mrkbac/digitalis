@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import type { PanelDocs } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
+import { WORLD } from "@digitalis/suite-base/components/PanelDocs/demoWorld/topics";
 import type { RendererConfig } from "@digitalis/suite-base/panels/ThreeDeeRender/IRenderer";
 import { IMAGE_BUTTONS } from "@digitalis/suite-base/panels/ThreeDeeRender/buttons";
 import { ALL_SUPPORTED_ANNOTATION_SCHEMAS } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/ImageMode/annotations/normalizeAnnotations";
@@ -11,8 +12,8 @@ import {
 import { imageGuideSettings } from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/guide";
 
 // Topics of the demo data (demo.ts), kept here so the docs chunk doesn't pull in the demo.
-export const DEMO_IMAGE_TOPIC = "/camera/image_raw";
-export const DEMO_DETECTIONS_TOPIC = "/camera/detections";
+export const DEMO_IMAGE_TOPIC = WORLD.frontCamera;
+export const DEMO_DETECTIONS_TOPIC = WORLD.detections;
 
 const docs: PanelDocs = {
   intro:

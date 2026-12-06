@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import type { PanelDocs } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
+import { WORLD } from "@digitalis/suite-base/components/PanelDocs/demoWorld/topics";
 import { sharedI18nObject } from "@digitalis/suite-base/i18n";
 
 import { DIAGNOSTIC_SUMMARY_BUTTONS } from "./buttons";
@@ -10,7 +11,7 @@ import { buildSettingsTree } from "./utils/buildSettingsTree";
 import { getDiagnosticId } from "./utils/util";
 
 // Names in the demo data (demo.ts), kept here so the docs chunk doesn't pull in the demo.
-export const DEMO_TOPIC = "/diagnostics";
+export const DEMO_TOPIC = WORLD.diagnostics;
 export const DEMO_BATTERY = { hardwareId: "power", name: "Battery" };
 
 const docs: PanelDocs = {

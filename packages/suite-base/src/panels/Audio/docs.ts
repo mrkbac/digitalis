@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import type { PanelDocs } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
+import { WORLD } from "@digitalis/suite-base/components/PanelDocs/demoWorld/topics";
 import { sharedI18nObject } from "@digitalis/suite-base/i18n";
 
 import { AUDIO_BUTTONS } from "./buttons";
@@ -9,7 +10,7 @@ import { buildSettingsTree } from "./settings";
 import { DEFAULT_CONFIG } from "./types";
 
 // The demo's topic (demo.ts), kept here so the docs chunk doesn't pull in the demo.
-export const DEMO_TOPIC = "/microphone";
+export const DEMO_TOPIC = WORLD.microphone;
 
 const docs: PanelDocs = {
   intro: "Plays an audio topic in sync with playback and draws its waveform.",

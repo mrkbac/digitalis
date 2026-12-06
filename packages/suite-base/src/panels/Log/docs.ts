@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import type { PanelDocs } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
+import { WORLD } from "@digitalis/suite-base/components/PanelDocs/demoWorld/topics";
 import { sharedI18nObject } from "@digitalis/suite-base/i18n";
 
 import { LOG_BUTTONS } from "./buttons";
@@ -9,7 +10,7 @@ import { buildSettingsTree, defaultConfig } from "./settings";
 import { Config, LogLevel } from "./types";
 
 // Names in the demo data (demo.ts), kept here so the docs chunk doesn't pull in the demo.
-export const DEMO_TOPIC = "/rosout";
+export const DEMO_TOPIC = WORLD.rosout;
 export const DEMO_NOISY_NODE = "/camera_driver";
 
 const docs: PanelDocs = {
