@@ -23,6 +23,38 @@ import {
 import { fillShell, llmsText } from "./staticDocs";
 import rootPackage from "../../../../../package.json";
 
+const FONT_CSS = ["inter.css", "plex-mono.css"].map(
+  (name) => new URL(`../../styles/assets/${name}`, import.meta.url),
+);
+/** Fonts the first paint needs; the others load when used. */
+const PRELOAD_FONTS = ["Inter-Regular", "Inter-SemiBold", "PlexMono"];
+
+/**
+ * The app's @font-face rules, pointing at the web build's font files, plus preloads: without
+ * them the page paints in a fallback font until its script runs, then reflows. The script later
+ * injects the same rules with the same URLs, so nothing loads twice.
+ */
+function fontFaces(out: string): string {
+  const built = fs.readdirSync(out).filter((file) => file.endsWith(".woff2"));
+  const url = (name: string) => {
+    const file = built.find((candidate) => candidate.startsWith(`${name}.`));
+    if (file == undefined) {
+      throw new Error(`No built font for ${name} in ${out}`);
+    }
+    return `../${file}`;
+  };
+  const css = FONT_CSS.map((file) => fs.readFileSync(file, "utf8"))
+    .join("\n")
+    .replace(
+      /url\("@digitalis\/suite-base\/styles\/assets\/([\w-]+)\.woff2"\)/g,
+      (_, name: string) => `url("${url(name)}")`,
+    );
+  const preloads = PRELOAD_FONTS.map(
+    (name) => `<link rel="preload" href="${url(name)}" as="font" type="font/woff2" crossorigin>`,
+  ).join("");
+  return `${preloads}<style>${css}</style>`;
+}
+
 const TEST_SHELL = "<title>%TITLE%</title>%DESCRIPTION%<!--STYLES--><main><!--APP--></main>";
 
 // Keep the styles' text, not just their names, so each page can ship the CSS it used.
@@ -34,6 +66,7 @@ it("renders the static panel guide", async () => {
   const entries = await loadSiteEntries();
   const out = process.env.DOCS_OUT;
   const shell = out != undefined ? fs.readFileSync(`${out}/docs/_shell.html`, "utf8") : TEST_SHELL;
+  const fonts = out != undefined ? fontFaces(out) : "";
   const product = rootPackage.productName;
 
   const render = (
@@ -56,7 +89,12 @@ it("renders the static panel guide", async () => {
             .join("")}</style>`,
       )
       .join("");
-    return fillShell(shell, { title: guidePageTitle(panelTitle), description, styles, app });
+    return fillShell(shell, {
+      title: guidePageTitle(panelTitle),
+      description,
+      styles: fonts + styles,
+      app,
+    });
   };
 
   const files: Record<string, string> = {

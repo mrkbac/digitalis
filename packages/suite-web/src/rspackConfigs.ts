@@ -125,16 +125,8 @@ function docsShell(productName: string) {
     <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32x32.png">
     <script>
       global = globalThis;
-      // Pages are pre-rendered dark: wait for the light theme instead of flashing (at most 3 s).
-      // The key is PanelGuideSite's COLOR_SCHEME_KEY.
-      let scheme = null;
-      try { scheme = localStorage.getItem("panelGuide.colorScheme"); } catch {}
-      if (scheme ? scheme === "light" : !matchMedia("(prefers-color-scheme: dark)").matches) {
-        document.documentElement.style.visibility = "hidden";
-        setTimeout(() => { document.documentElement.style.visibility = ""; }, 3000);
-      }
     </script>
-    <style>body { margin: 0; background: ${palette.dark.background?.default}; }</style>
+    <style>body { margin: 0; background: ${palette.light.background?.default}; }</style>
     <!--STYLES-->
   </head>
   <body>

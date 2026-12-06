@@ -254,7 +254,12 @@ export function makeConfig(
           options: { sourceMap: isDev },
         },
         // Separate files, not inlined: base64 fonts inflated the entry chunk by ~0.9 MB.
-        { test: /\.woff2?$/, type: "asset/resource" },
+        // Named, so the pre-rendered docs can declare them in their <head> (staticDocs.build.tsx).
+        {
+          test: /\.woff2?$/,
+          type: "asset/resource",
+          generator: { filename: "[name].[contenthash:16][ext]" },
+        },
         { test: /\.(glb|bag|ttf|bin)$/, type: "asset/resource" },
       ],
     },

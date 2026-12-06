@@ -307,12 +307,12 @@ function GuideSite(
 }
 
 /**
- * The panel guide as a page of its own (`/docs/<panel>`): pre-rendered in dark, then hydrated in
- * the chosen color scheme (the system's by default).
+ * The panel guide as a page of its own (`/docs/<panel>`): pre-rendered in light, so it shows at
+ * once, then hydrated in the chosen color scheme (the system's by default).
  */
 export function PanelGuideSite(props: GuideSiteProps): React.JSX.Element {
   const [scheme, setScheme] = useState<ColorScheme>("system");
-  const [systemDark, setSystemDark] = useState(true);
+  const [systemDark, setSystemDark] = useState(false);
   useLayoutEffect(() => {
     try {
       const stored = localStorage.getItem(COLOR_SCHEME_KEY);
@@ -327,8 +327,6 @@ export function PanelGuideSite(props: GuideSiteProps): React.JSX.Element {
       setSystemDark(query.matches);
     };
     update();
-    // The page hid itself until it has the right scheme (see the docs page shell).
-    document.documentElement.style.visibility = "";
     query.addEventListener("change", update);
     return () => {
       query.removeEventListener("change", update);
