@@ -5,7 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { alpha } from "@mui/material";
+import { alpha, GlobalStyles, Theme } from "@mui/material";
 import { PropsWithChildren } from "react";
 import { makeStyles } from "tss-react/mui";
 
@@ -148,8 +148,44 @@ const useStyles = makeStyles()(({ palette, shape, typography }) => ({
   },
 }));
 
+/**
+ * Page-wide element styles. Global rather than on the root, since menus and dialogs render
+ * outside it; every page (app, panel guide, /embed, panel windows) gets them from here.
+ */
+const pageStyles = (theme: Theme) => ({
+  "html, body": {
+    boxSizing: "border-box" as const,
+    margin: 0,
+    padding: 0,
+    // https://github.com/necolas/normalize.css/blob/master/normalize.css#L12
+    lineHeight: 1.15,
+  },
+  // Zero specificity, so components' own box-sizing (e.g. MUI's content-box inputs) wins.
+  "*, *:before, *:after": {
+    boxSizing: "inherit" as const,
+  },
+  // Thin, themed scrollbars everywhere, including menus and dialogs outside the root.
+  "::-webkit-scrollbar": { width: 6, height: 6 },
+  "::-webkit-scrollbar-corner, ::-webkit-scrollbar-track": { background: "transparent" },
+  "::-webkit-scrollbar-thumb": { background: theme.palette.action.focus, borderRadius: 3 },
+  body: {
+    background: theme.palette.background.default,
+    color: theme.palette.text.primary,
+    font: "inherit",
+    fontFamily: theme.typography.body2.fontFamily,
+    fontFeatureSettings: theme.typography.body2.fontFeatureSettings,
+    fontSize: theme.typography.body2.fontSize,
+    fontWeight: theme.typography.body2.fontWeight,
+  },
+});
+
 export default function CssBaseline(props: PropsWithChildren): React.JSX.Element {
   const { classes } = useStyles();
 
-  return <div className={classes.root}>{props.children}</div>;
+  return (
+    <div className={classes.root}>
+      <GlobalStyles styles={pageStyles} />
+      {props.children}
+    </div>
+  );
 }
