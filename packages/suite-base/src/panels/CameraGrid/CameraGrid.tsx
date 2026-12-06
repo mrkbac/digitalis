@@ -23,6 +23,7 @@ import {
 } from "@digitalis/suite-base/components/PanelContextMenu";
 import { BuiltinPanelExtensionContext } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import { useElementSize } from "@digitalis/suite-base/hooks/useElementSize";
+import { makeTrackpadScrollDetector } from "@digitalis/suite-base/panels/ThreeDeeRender/camera";
 import { copyPng, downloadPng } from "@digitalis/suite-base/panels/shared/imageExport";
 import { addTopicsDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
@@ -48,10 +49,6 @@ const KEY_PAN_DIRECTIONS: Record<string, [number, number] | undefined> = {
   ArrowUp: [0, -1],
   ArrowDown: [0, 1],
 };
-
-/** Wheel zoom per pixel of scroll (and per line, for mice that scroll by lines). */
-const ZOOM_PER_PIXEL = 0.002;
-const ZOOM_PER_LINE = 0.05;
 
 const useStyles = makeStyles()((theme) => ({
   root: {
@@ -194,11 +191,17 @@ export function Tile({
     if (!element) {
       return;
     }
+    // Same as the Image panel: two-finger trackpad scroll pans; pinch (Ctrl+wheel) and mouse
+    // wheels zoom at the cursor.
+    const isTrackpadPan = makeTrackpadScrollDetector();
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
-      const perUnit =
-        event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? ZOOM_PER_PIXEL : ZOOM_PER_LINE;
-      renderer.zoomAt(tile.topic, Math.exp(-event.deltaY * perUnit), event.offsetX, event.offsetY);
+      if (isTrackpadPan(event)) {
+        renderer.panBy(tile.topic, -event.deltaX, -event.deltaY);
+      } else {
+        const ratio = 1 - 0.01 * Math.min(Math.max(event.deltaY, -30), 30);
+        renderer.zoomAt(tile.topic, ratio, event.offsetX, event.offsetY);
+      }
     };
     element.addEventListener("wheel", onWheel, { passive: false });
     return () => {
