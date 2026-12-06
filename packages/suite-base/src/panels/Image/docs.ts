@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import type { PanelDocs } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
-import type { RendererConfig } from "@digitalis/suite-base/panels/ThreeDeeRender/IRenderer";
 import { IMAGE_BUTTONS } from "@digitalis/suite-base/panels/ThreeDeeRender/buttons";
 import { ALL_SUPPORTED_ANNOTATION_SCHEMAS } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/ImageMode/annotations/normalizeAnnotations";
 import {
@@ -9,10 +8,6 @@ import {
   ALL_SUPPORTED_IMAGE_SCHEMAS,
 } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/ImageMode/schemas";
 import { imageGuideSettings } from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/guide";
-
-// Topics of the demo data (demo.ts), kept here so the docs chunk doesn't pull in the demo.
-export const DEMO_IMAGE_TOPIC = "/camera/image_raw";
-export const DEMO_DETECTIONS_TOPIC = "/camera/detections";
 
 const docs: PanelDocs = {
   intro:
@@ -26,26 +21,16 @@ const docs: PanelDocs = {
   openInSchemas: ALL_SUPPORTED_IMAGE_SCHEMAS,
   buttons: Object.values(IMAGE_BUTTONS),
   settings: imageGuideSettings,
-  demo: async () => await import("./demo"),
   tasks: [
     {
       title: "Draw detections on an image",
       intro: "Check what a detector saw, box by box.",
       steps: ["Open **Settings › Image annotations**.", "Turn on the detections topic."],
-      demo: {
-        imageMode: {
-          imageTopic: DEMO_IMAGE_TOPIC,
-          annotations: { [DEMO_DETECTIONS_TOPIC]: { visible: true } },
-        },
-      } satisfies Partial<RendererConfig>,
     },
     {
       title: "Turn a camera that is mounted upside down",
       intro: "Show the image the right way up without touching the data.",
       steps: ["Open **Settings › General**.", "Set **Rotation** to `180°`."],
-      demo: {
-        imageMode: { imageTopic: DEMO_IMAGE_TOPIC, rotation: 180 },
-      } satisfies Partial<RendererConfig>,
     },
     {
       title: "Color a depth image",

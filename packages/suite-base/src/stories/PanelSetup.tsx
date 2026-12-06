@@ -175,11 +175,20 @@ function PanelWrapper({
     return trees[0] ?? EmptyTree;
   });
   const highlightPath = useContext(PanelSetupHighlightContext)?.(settings.nodes);
+  const { palette } = useTheme();
 
   return (
     <>
       {includeSettings && (
-        <div style={{ overflow: "auto", width: settingsWidth, flexShrink: 0 }}>
+        // The divider marks where the settings end and the panel begins.
+        <div
+          style={{
+            overflow: "auto",
+            width: settingsWidth,
+            flexShrink: 0,
+            borderRight: `1px solid ${palette.divider}`,
+          }}
+        >
           <SettingsHighlightContext.Provider value={highlightPath}>
             <SettingsTreeEditor
               variant="panel"

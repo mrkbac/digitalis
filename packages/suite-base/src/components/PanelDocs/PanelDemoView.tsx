@@ -65,14 +65,16 @@ export default function PanelDemoView(props: {
   shown: DemoTask | undefined;
   height: number;
   onReset: () => void;
+  /** Whether the panel has settings worth showing; without, the panel gets the whole frame. */
+  hasSettings: boolean;
   /** Called once the demo panel is shown, so a task's steps don't run ahead of it. */
   onReady: () => void;
 }): React.JSX.Element {
-  const { info, load, shown, height, onReset, onReady } = props;
+  const { info, load, shown, height, onReset, onReady, hasSettings } = props;
   const { classes } = useStyles();
   const { t } = useTranslation("panelToolbar");
   // The panel's settings button hides them, giving the panel the whole frame.
-  const [includeSettings, setIncludeSettings] = useState(true);
+  const [includeSettings, setIncludeSettings] = useState(hasSettings);
   const embedded = useMemo(
     (): EmbeddedPanel => ({
       toggleSettings: () => {
@@ -84,10 +86,10 @@ export default function PanelDemoView(props: {
   // A task's steps point at its settings rows: show them.
   const shownTitle = shown?.title;
   useEffect(() => {
-    if (shownTitle != undefined) {
+    if (shownTitle != undefined && hasSettings) {
       setIncludeSettings(true);
     }
-  }, [shownTitle]);
+  }, [shownTitle, hasSettings]);
   const loaded = useAsync(async () => {
     const [demo, panel] = await Promise.all([load(), info.module()]);
     return { demo: demo.default, Panel: panel.default };

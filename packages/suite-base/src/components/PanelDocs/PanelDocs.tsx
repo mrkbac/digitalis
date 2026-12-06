@@ -644,6 +644,7 @@ export function PanelDocsView(props: {
             onReady={() => {
               setDemoReady(true);
             }}
+            hasSettings={entry.docs.settings != undefined}
           />
         ) : (
           demoPlaceholder

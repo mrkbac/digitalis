@@ -3,11 +3,8 @@
 import type { PanelDocs } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
 
 import { MAP_BUTTONS } from "./buttons";
-import { buildSettingsTree, normalizeConfig, type Config } from "./config";
+import { buildSettingsTree, normalizeConfig } from "./config";
 import { MAP_SCHEMAS } from "./support";
-
-// The demo's GPS topic (demo.ts), kept here so the docs chunk doesn't pull in the demo.
-export const DEMO_TOPIC = "/gps/fix";
 
 // A topic and layers chosen so the guide lists the per-topic, custom-source, and elevation fields.
 const topic = { name: "Each topic", schemaName: "sensor_msgs/NavSatFix" };
@@ -49,7 +46,6 @@ const docs: PanelDocs = {
       [],
       new Map(),
     ),
-  demo: async () => await import("./demo"),
   tasks: [
     {
       title: "Follow a GPS track",
@@ -59,10 +55,6 @@ const docs: PanelDocs = {
         "Set **Follow topic** to the GPS topic.",
         "Set **Follow mode** to **Centered, heading up** to turn the map with it.",
       ],
-      demo: {
-        followTopic: DEMO_TOPIC,
-        followMode: "heading",
-      } satisfies Partial<Config>,
     },
     {
       title: "Color a track by speed",
@@ -72,9 +64,6 @@ const docs: PanelDocs = {
         "Set **Color by** to **Speed**.",
         "Or pick **Message path value** to color by any numeric field.",
       ],
-      demo: {
-        topicStyles: { [DEMO_TOPIC]: { colorBy: "speed" } },
-      } satisfies Partial<Config>,
     },
     {
       title: "Switch to satellite imagery",
