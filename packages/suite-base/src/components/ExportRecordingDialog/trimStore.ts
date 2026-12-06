@@ -6,7 +6,7 @@
 
 import { Time, fromNanoSec, toNanoSec } from "@foxglove/rostime";
 import { createContext, useContext } from "react";
-import { create } from "zustand";
+import { create, StoreApi, UseBoundStore } from "zustand";
 
 /**
  * The cut (trim range) shared by the timeline, playback and the export dialog.
@@ -29,7 +29,10 @@ export type TrimState = {
   closeExport: () => void;
 };
 
-const createTrimStore = () =>
+export type TrimStore = UseBoundStore<StoreApi<TrimState>>;
+
+/** A workspace of its own (e.g. a guide demo) gets its own cut, so it never changes the app's. */
+export const createTrimStore = (): TrimStore =>
   create<TrimState>()((set) => ({
     editing: false,
     exportOpen: false,
@@ -57,15 +60,8 @@ const createTrimStore = () =>
     },
   }));
 
-export type TrimStore = ReturnType<typeof createTrimStore>;
-
 /** The app's cut. */
 export const useTrimStore: TrimStore = createTrimStore();
-
-/** A workspace of its own (e.g. a guide demo) gets its own cut, so it never changes the app's. */
-export function makeTrimStore(): TrimStore {
-  return createTrimStore();
-}
 
 export const TrimStoreContext = createContext<TrimStore>(useTrimStore);
 

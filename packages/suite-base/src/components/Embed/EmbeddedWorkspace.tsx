@@ -9,7 +9,7 @@ import { makeStyles } from "tss-react/mui";
 
 import {
   TrimStoreContext,
-  makeTrimStore,
+  createTrimStore,
 } from "@digitalis/suite-base/components/ExportRecordingDialog/trimStore";
 import {
   MessagePipelineProvider,
@@ -217,7 +217,7 @@ export default function EmbeddedWorkspace(props: EmbeddedWorkspaceProps): React.
     };
   }, []);
   const [initialLayout] = useState(() => toLayoutData(layout));
-  const [trimStore] = useState(makeTrimStore);
+  const [trimStore] = useState(createTrimStore);
   const [workspaceState] = useState(() => {
     const initial = makeWorkspaceContextInitialState();
     return {
