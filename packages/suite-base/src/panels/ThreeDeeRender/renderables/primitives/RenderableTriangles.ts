@@ -11,10 +11,10 @@ import * as THREE from "three";
 
 import { DynamicBufferGeometry } from "@digitalis/suite-base/panels/ThreeDeeRender/DynamicBufferGeometry";
 
-import { RenderablePrimitive } from "./RenderablePrimitive";
-import type { Renderer } from "../../Renderer";
 import { makeRgb, makeRgba, rgbToThreeColor, SRGBToLinearRGBLUT, stringToRgba } from "../../color";
+import type { Renderer } from "../../Renderer";
 import { LayerSettingsEntity } from "../../settings";
+import { RenderablePrimitive } from "./RenderablePrimitive";
 
 const tempRgba = makeRgba();
 const tempRgb = makeRgb();

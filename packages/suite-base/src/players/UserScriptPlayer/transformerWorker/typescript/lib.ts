@@ -14,6 +14,7 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
+import lib_es5_dts from "typescript/lib/lib.es5.d.ts?raw";
 import lib_es2015_collection from "typescript/lib/lib.es2015.collection.d.ts?raw";
 import lib_es2015_core from "typescript/lib/lib.es2015.core.d.ts?raw";
 import lib_es2015_dts from "typescript/lib/lib.es2015.d.ts?raw";
@@ -62,7 +63,6 @@ import lib_es2022_intl from "typescript/lib/lib.es2022.intl.d.ts?raw";
 import lib_es2022_object from "typescript/lib/lib.es2022.object.d.ts?raw";
 import lib_es2022_regexp from "typescript/lib/lib.es2022.regexp.d.ts?raw";
 import lib_es2022_string from "typescript/lib/lib.es2022.string.d.ts?raw";
-import lib_es5_dts from "typescript/lib/lib.es5.d.ts?raw";
 
 export const lib_filename = "lib.d.ts";
 

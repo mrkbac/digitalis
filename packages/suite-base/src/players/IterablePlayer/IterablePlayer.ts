@@ -22,10 +22,10 @@ import { debouncePromise } from "@digitalis/den/async";
 import { filterMap } from "@digitalis/den/collection";
 import Log from "@digitalis/log";
 import { Immutable, Metadata, ParameterValue } from "@digitalis/suite";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import { DeserializingIterableSource } from "@digitalis/suite-base/players/IterablePlayer/DeserializingIterableSource";
 import { freezeMetadata } from "@digitalis/suite-base/players/IterablePlayer/freezeMetadata";
 import PlayerAlertManager from "@digitalis/suite-base/players/PlayerAlertManager";
-import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import { applySamplingGuardToSubscriptions } from "@digitalis/suite-base/players/samplingGuard";
 import { sameTopicSelection } from "@digitalis/suite-base/players/subscriptionEquality";
 import {

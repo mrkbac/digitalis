@@ -6,7 +6,6 @@ import { useCallback, useMemo, useRef } from "react";
 import { filterMap } from "@digitalis/den/collection";
 import { useLatest, useShallowMemo } from "@digitalis/hooks";
 import { parseMessagePath } from "@digitalis/message-path";
-import { useMessageReducer } from "@digitalis/suite-base/PanelAPI/useMessageReducer";
 import {
   fillInGlobalVariablesInPath,
   useCachedGetMessagePathDataItems,
@@ -14,6 +13,7 @@ import {
 import useGlobalVariables, {
   GlobalVariables,
 } from "@digitalis/suite-base/hooks/useGlobalVariables";
+import { useMessageReducer } from "@digitalis/suite-base/PanelAPI/useMessageReducer";
 import { subscribePayloadFromMessagePath } from "@digitalis/suite-base/players/subscribePayloadFromMessagePath";
 import { MessageEvent } from "@digitalis/suite-base/players/types";
 

@@ -12,7 +12,6 @@ import { useTranslation } from "react-i18next";
 
 import { useLatest } from "@digitalis/hooks";
 import { SettingsTree } from "@digitalis/suite";
-import { useConfigById } from "@digitalis/suite-base/PanelAPI";
 import { PanelSideScope } from "@digitalis/suite-base/components/Compare/ComparedPanel";
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
 import { useMessagePipelineGetter } from "@digitalis/suite-base/components/MessagePipeline";
@@ -41,6 +40,7 @@ import {
   PanelStateStore,
   usePanelStateStore,
 } from "@digitalis/suite-base/context/PanelStateContext";
+import { useConfigById } from "@digitalis/suite-base/PanelAPI";
 import { getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 import {
   getAllPanelIds,

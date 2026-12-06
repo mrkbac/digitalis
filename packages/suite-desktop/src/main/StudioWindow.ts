@@ -7,6 +7,8 @@
 
 /// <reference types="../typings/i18next" />
 
+import path from "path";
+
 import {
   BrowserWindow,
   BrowserWindowConstructorOptions,
@@ -19,19 +21,18 @@ import {
   shell,
   systemPreferences,
 } from "electron";
-import path from "path";
 
 import Logger from "@digitalis/log";
 import { APP_BAR_HEIGHT } from "@digitalis/suite-base/src/components/AppBar/constants";
 import { sharedI18nObject as i18n } from "@digitalis/suite-base/src/i18n";
 import { palette } from "@digitalis/theme";
 
-import StudioAppUpdater from "./StudioAppUpdater";
-import getDevModeIcon from "./getDevModeIcon";
-import { simulateUserClick } from "./simulateUserClick";
 import { encodeRendererArg } from "../common/rendererArgs";
 import { ForwardedMenuEvent } from "../common/types";
 import { LICHTBLICK_PRODUCT_NAME } from "../common/webpackDefines";
+import getDevModeIcon from "./getDevModeIcon";
+import { simulateUserClick } from "./simulateUserClick";
+import StudioAppUpdater from "./StudioAppUpdater";
 
 declare const MAIN_WINDOW_WEBPACK_ENTRY: string;
 

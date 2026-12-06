@@ -11,9 +11,9 @@ import { Topic } from "@digitalis/suite-base/players/types";
 import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 import { VelodyneScan } from "@digitalis/suite-base/types/Messages";
 
+import ThreeDeePanel from "../index";
 import { rad2deg } from "./common";
 import useDelayedFixture from "./useDelayedFixture";
-import ThreeDeePanel from "../index";
 
 export default {
   title: "panels/ThreeDeeRender",

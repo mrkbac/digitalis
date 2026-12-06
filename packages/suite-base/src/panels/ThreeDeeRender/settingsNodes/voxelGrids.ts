@@ -11,8 +11,8 @@ import type {
   DocumentedNode,
 } from "@digitalis/suite-base/panels/shared/documentedSettings";
 
-import { colorModeSettingsFields, type ColorModeSettings } from "./colorMode";
 import { type BaseSettings, rgbaToCssString } from "../settings";
+import { colorModeSettingsFields, type ColorModeSettings } from "./colorMode";
 
 /** How bit-packed (ROS) voxel grids are colored. */
 export type BitVoxelColorMode = "type" | "gradient" | "rainbow";

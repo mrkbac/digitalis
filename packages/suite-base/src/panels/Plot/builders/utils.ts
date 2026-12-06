@@ -5,6 +5,7 @@ import { pushAll } from "@digitalis/den/collection";
 import { STREAM_MODIFIERS } from "@digitalis/message-path";
 import { Immutable, MessageEvent } from "@digitalis/suite";
 
+import { Dataset } from "../types";
 import {
   GetViewportDatasetsResult,
   MessageRangeOptions,
@@ -12,7 +13,6 @@ import {
   SeriesItem,
 } from "./IDatasetsBuilder";
 import { CurrentFrameSeriesItem } from "./types";
-import { Dataset } from "../types";
 
 /**
  * Series item type shared by builders that work only with the current frame (no accumulation).

@@ -17,6 +17,7 @@ import { Bounds1D } from "@digitalis/suite-base/components/TimeBasedChart/types"
 import { PlayerState } from "@digitalis/suite-base/players/types";
 import { extendBounds1D, unionBounds1D } from "@digitalis/suite-base/types/Bounds";
 
+import { resolveChartDatum } from "../utils/datum";
 import {
   CustomDatasetsBuilderImpl,
   UpdateDataAction,
@@ -33,7 +34,6 @@ import {
   Viewport,
 } from "./IDatasetsBuilder";
 import { buildCurrentSeriesActions, buildFullSeriesActions, mergeAppends } from "./utils";
-import { resolveChartDatum } from "../utils/datum";
 
 type CustomDatasetsSeriesItem = {
   config: Immutable<SeriesItem>;

@@ -2,6 +2,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+
 import { Plugin } from "vite";
 import { defineConfig, defineProject } from "vitest/config";
 import type { InlineConfig } from "vitest/node";

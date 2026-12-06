@@ -15,10 +15,10 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
-import { DecayPointRing } from "./DecayPointRing";
 import { DEFAULT_POINT_SETTINGS } from "../../settingsNodes/topics";
 import { makePose, Transform, TransformTree } from "../../transforms";
 import { DECAY_HISTORY_LIMITS, pointStyle } from "../pointExtensionUtils";
+import { DecayPointRing } from "./DecayPointRing";
 
 type Ring = Pick<
   DecayPointRing,

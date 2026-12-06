@@ -16,8 +16,8 @@
 
 import * as _ from "lodash-es";
 import React, { useState, useCallback, ComponentProps, useEffect } from "react";
-import { fireEvent } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
+import { fireEvent } from "storybook/test";
 
 import { useReadySignal } from "@digitalis/suite-base/stories/ReadySignalContext";
 

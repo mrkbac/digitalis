@@ -3,9 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import * as PanelAPI from "@digitalis/suite-base/PanelAPI";
 import MessagePathInput from "@digitalis/suite-base/components/MessagePathSyntax/MessagePathInput";
 import { messagePathStructures } from "@digitalis/suite-base/components/MessagePathSyntax/messagePathsForDatatype";
+import * as PanelAPI from "@digitalis/suite-base/PanelAPI";
 import { PLOTABLE_ROS_TYPES } from "@digitalis/suite-base/panels/shared/constants";
 
 import { resolvePlotPaths } from "./utils/plottableFields";

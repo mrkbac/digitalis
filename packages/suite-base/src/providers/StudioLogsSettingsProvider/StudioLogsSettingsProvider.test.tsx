@@ -16,8 +16,8 @@ import {
 } from "@digitalis/suite-base/context/StudioLogsSettingsContext";
 import { useLocalStorage } from "@digitalis/suite-base/hooks/useLocalStorage";
 
-import { StudioLogsSettingsProvider } from "./StudioLogsSettingsProvider";
 import { createStudioLogsSettingsStore } from "./store";
+import { StudioLogsSettingsProvider } from "./StudioLogsSettingsProvider";
 
 vi.mock("@digitalis/suite-base/hooks/useLocalStorage", () => ({
   useLocalStorage: vi.fn(),

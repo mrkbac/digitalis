@@ -1637,12 +1637,10 @@ describe("PanelExtensionAdapter", () => {
     };
     const message = (value: number): MessageEvent =>
       MessageEventBuilder.messageEvent({ topic: "x", message: value, schemaName: "foo" });
-    const fixtures = [1, 2, 3].map(
-      (value): Fixture => ({
-        topics: [{ name: "x", schemaName: "foo" }],
-        frame: { x: [message(value)] },
-      }),
-    );
+    const fixtures = [1, 2, 3].map((value): Fixture => ({
+      topics: [{ name: "x", schemaName: "foo" }],
+      frame: { x: [message(value)] },
+    }));
     const config = {};
     const saveConfig = () => {};
     const renderAdapter = (initPanel: ReturnType<typeof makeInitPanel>, fixture: Fixture) => (

@@ -16,9 +16,9 @@ import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 import { basicDatatypes } from "@digitalis/suite-base/util/basicDatatypes";
 import { Quaternion } from "@digitalis/suite-base/util/geometry";
 
+import { BenchmarkStats } from "../BenchmarkStats";
 import { BenchmarkPlayerBase } from "./BenchmarkPlayerBase";
 import { now } from "./time";
-import { BenchmarkStats } from "../BenchmarkStats";
 
 const log = Log.getLogger(__filename);
 

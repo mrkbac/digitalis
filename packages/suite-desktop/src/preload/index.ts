@@ -5,17 +5,15 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { PreloaderSockets } from "@foxglove/electron-socket/preloader";
-import { contextBridge, ipcRenderer } from "electron";
 import os from "os";
 import { join as pathJoin } from "path";
+
+import { PreloaderSockets } from "@foxglove/electron-socket/preloader";
+import { contextBridge, ipcRenderer } from "electron";
 
 import Logger from "@digitalis/log";
 import { NetworkInterface, OsContext } from "@digitalis/suite-base/src/OsContext";
 
-import { ExtensionsHandler } from "./ExtensionHandler";
-import LocalFileStorage from "./LocalFileStorage";
-import { fetchLayouts } from "./layouts";
 import { decodeRendererArg } from "../common/rendererArgs";
 import {
   CLIFlags,
@@ -26,6 +24,9 @@ import {
   Storage,
 } from "../common/types";
 import { LICHTBLICK_PRODUCT_NAME, LICHTBLICK_PRODUCT_VERSION } from "../common/webpackDefines";
+import { ExtensionsHandler } from "./ExtensionHandler";
+import { fetchLayouts } from "./layouts";
+import LocalFileStorage from "./LocalFileStorage";
 
 const deepLinks = decodeRendererArg("deepLinks", window.process.argv) ?? [];
 

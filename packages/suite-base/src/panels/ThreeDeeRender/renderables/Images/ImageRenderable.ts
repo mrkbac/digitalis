@@ -35,17 +35,17 @@ import {
 } from "@digitalis/den/video";
 import Logger from "@digitalis/log";
 import { ICameraModel } from "@digitalis/suite";
+import { stringToRgba } from "@digitalis/suite-base/panels/ThreeDeeRender/color";
 import type { ImageOverlayStyle } from "@digitalis/suite-base/panels/ThreeDeeRender/IRenderer";
 import { BaseUserData, Renderable } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderable";
-import type { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
-import { stringToRgba } from "@digitalis/suite-base/panels/ThreeDeeRender/color";
+import { colorHasTransparency } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/colorMode";
 import {
   clampBrightness,
   clampContrast,
 } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/ImageMode/utils";
 import { WorkerImageDecoder } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/WorkerImageDecoder";
-import { colorHasTransparency } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/colorMode";
 import { projectPixel } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/projections";
+import type { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
 import { ColorModeSettings } from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/colorMode";
 import {
   INITIAL_BRIGHTNESS,
@@ -54,8 +54,12 @@ import {
 import { RosValue } from "@digitalis/suite-base/players/types";
 import { toError } from "@digitalis/suite-base/util/toError";
 
-import { DepthCloud } from "./DepthCloud";
-import { AnyImage, CompressedVideo } from "./ImageTypes";
+import { CameraInfo } from "../../ros";
+import {
+  DEFAULT_PLANAR_PROJECTION_FACTOR,
+  DEFAULT_PROJECTION_DISTANCE,
+} from "../../settingsNodes/topics";
+import { DECODE_IMAGE_ERR_KEY, IMAGE_TOPIC_PATH } from "../ImageMode/constants";
 import { isCompressedDepthFormat } from "./decodeCompressedDepth";
 import {
   decodeCompressedImageToBitmap,
@@ -65,20 +69,16 @@ import {
   paintVideoBitmap,
   prepareVideoFrame,
 } from "./decodeImage";
+import { DepthCloud } from "./DepthCloud";
+import { planeProjectionMaxDistance } from "./imageRenderModes";
 import {
   DEFAULT_DEPTH_POINT_SIZE,
   depthColorSettings,
   DepthDistanceType,
   ImageRenderMode,
 } from "./imageRenderModeSettings";
-import { planeProjectionMaxDistance } from "./imageRenderModes";
+import { AnyImage, CompressedVideo } from "./ImageTypes";
 import { PreparedVideoFrame, PreparedVideoFrameStatus } from "./types";
-import { CameraInfo } from "../../ros";
-import {
-  DEFAULT_PLANAR_PROJECTION_FACTOR,
-  DEFAULT_PROJECTION_DISTANCE,
-} from "../../settingsNodes/topics";
-import { DECODE_IMAGE_ERR_KEY, IMAGE_TOPIC_PATH } from "../ImageMode/constants";
 
 const log = Logger.getLogger(__filename);
 export interface ImageRenderableSettings extends Partial<ColorModeSettings> {

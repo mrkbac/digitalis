@@ -69,134 +69,140 @@ async function coloredPixels(canvas: import("@playwright/test").Locator) {
   }, screenshot.toString("base64"));
 }
 
-test("loads local URDF meshes, materials and textures and reloads when folder grants change", {
-  tag: "@smoke",
-}, async ({ page }) => {
-  test.setTimeout(60_000);
-  // Given
-  await page.addInitScript(
-    ({ objText, gltfText, robotText, binary }) => {
-      window.showDirectoryPicker = async () => {
-        // Real browser file handles exercise directory access and Blob/image decoding together.
-        const root = await navigator.storage.getDirectory();
-        const folder = await root.getDirectoryHandle("local-model-assets", { create: true });
-        const files: Record<string, string | Uint8Array> = {
-          "package.xml": "<package><name>local_robot</name></package>",
-          "urdf/robot.urdf": robotText,
-          "meshes/red.obj": objText,
-          "meshes/green.gltf": gltfText,
-          "data/positions.bin": new Uint8Array(new Float32Array(binary).buffer),
-          "materials/paint.mtl": "newmtl paint\nKd 1 1 1\nmap_Kd ../textures/red.png\n",
-          "textures/red.png": Uint8Array.from(
-            atob(
-              "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC",
+test(
+  "loads local URDF meshes, materials and textures and reloads when folder grants change",
+  {
+    tag: "@smoke",
+  },
+  async ({ page }) => {
+    test.setTimeout(60_000);
+    // Given
+    await page.addInitScript(
+      ({ objText, gltfText, robotText, binary }) => {
+        window.showDirectoryPicker = async () => {
+          // Real browser file handles exercise directory access and Blob/image decoding together.
+          const root = await navigator.storage.getDirectory();
+          const folder = await root.getDirectoryHandle("local-model-assets", { create: true });
+          const files: Record<string, string | Uint8Array> = {
+            "package.xml": "<package><name>local_robot</name></package>",
+            "urdf/robot.urdf": robotText,
+            "meshes/red.obj": objText,
+            "meshes/green.gltf": gltfText,
+            "data/positions.bin": new Uint8Array(new Float32Array(binary).buffer),
+            "materials/paint.mtl": "newmtl paint\nKd 1 1 1\nmap_Kd ../textures/red.png\n",
+            "textures/red.png": Uint8Array.from(
+              atob(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC",
+              ),
+              (c) => c.charCodeAt(0),
             ),
-            (c) => c.charCodeAt(0),
-          ),
-          "textures/green.png": Uint8Array.from(
-            atob(
-              "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNg+M8AAAICAQB7CYF4AAAAAElFTkSuQmCC",
+            "textures/green.png": Uint8Array.from(
+              atob(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNg+M8AAAICAQB7CYF4AAAAAElFTkSuQmCC",
+              ),
+              (c) => c.charCodeAt(0),
             ),
-            (c) => c.charCodeAt(0),
-          ),
-        };
-        for (const [path, contents] of Object.entries(files)) {
-          const parts = path.split("/");
-          let directory = folder;
-          for (const part of parts.slice(0, -1)) {
-            directory = await directory.getDirectoryHandle(part, { create: true });
+          };
+          for (const [path, contents] of Object.entries(files)) {
+            const parts = path.split("/");
+            let directory = folder;
+            for (const part of parts.slice(0, -1)) {
+              directory = await directory.getDirectoryHandle(part, { create: true });
+            }
+            const handle = await directory.getFileHandle(parts.at(-1)!, { create: true });
+            const writer = await handle.createWritable();
+            await writer.write(typeof contents === "string" ? contents : new Uint8Array(contents));
+            await writer.close();
           }
-          const handle = await directory.getFileHandle(parts.at(-1)!, { create: true });
-          const writer = await handle.createWritable();
-          await writer.write(typeof contents === "string" ? contents : new Uint8Array(contents));
-          await writer.close();
-        }
-        return folder;
-      };
-    },
-    { objText: obj, gltfText: gltf, robotText: robot, binary: [...positions, ...uvs] },
-  );
-  await page.goto("/");
-  await page.getByTestId("DataSourceDialog").waitFor();
-  await page.keyboard.press("Escape");
-  await expect(page.getByTestId("DataSourceDialog")).toBeHidden();
-  const layout = {
-    configById: {
-      "3D!local-assets": {
-        cameraState: {
-          distance: 7,
-          perspective: true,
-          phi: 20,
-          thetaOffset: 0,
-          targetOffset: [0, 0, 0],
-        },
-        followTf: "base_link",
-        followMode: "follow-pose",
-        scene: { meshUpAxis: "z_up" },
-        topics: {},
-        transforms: {},
-        layers: {
-          robot: {
-            layerId: "foxglove.Urdf",
-            instanceId: "robot",
-            label: "Local robot",
-            visible: true,
-            sourceType: "url",
-            url: "package://local_robot/urdf/robot.urdf",
+          return folder;
+        };
+      },
+      { objText: obj, gltfText: gltf, robotText: robot, binary: [...positions, ...uvs] },
+    );
+    await page.goto("/");
+    await page.getByTestId("DataSourceDialog").waitFor();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("DataSourceDialog")).toBeHidden();
+    const layout = {
+      configById: {
+        "3D!local-assets": {
+          cameraState: {
+            distance: 7,
+            perspective: true,
+            phi: 20,
+            thetaOffset: 0,
+            targetOffset: [0, 0, 0],
+          },
+          followTf: "base_link",
+          followMode: "follow-pose",
+          scene: { meshUpAxis: "z_up" },
+          topics: {},
+          transforms: {},
+          layers: {
+            robot: {
+              layerId: "foxglove.Urdf",
+              instanceId: "robot",
+              label: "Local robot",
+              visible: true,
+              sourceType: "url",
+              url: "package://local_robot/urdf/robot.urdf",
+            },
           },
         },
       },
-    },
-    layout: "3D!local-assets",
-    globalVariables: {},
-    playbackConfig: { speed: 1 },
-  };
-  await page.locator("[data-puppeteer-file-upload]").setInputFiles({
-    name: "local-assets.json",
-    mimeType: "application/json",
-    buffer: Buffer.from(JSON.stringify(layout)),
-  });
-  const canvas = page.getByTestId("panel-mouseenter-container 3D!local-assets").locator("canvas");
-  await expect(canvas).toBeVisible();
-  // When
-  await page.locator("#app-menu-button").click();
-  await page.getByTestId("menu-item-settings").click();
-  await page.getByRole("button", { name: "Select resource folder" }).click();
-  await expect(page.getByText("local-model-assets — 1 ROS package", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Done", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Settings", exact: true })).toBeHidden();
-  // Then: software WebGL on CI can take longer than the default five-second assertion budget.
-  await expect
-    .poll(async () => (await coloredPixels(canvas)).red, { timeout: 15_000 })
-    .toBeGreaterThan(100);
-  await expect
-    .poll(async () => (await coloredPixels(canvas)).green, { timeout: 15_000 })
-    .toBeGreaterThan(100);
-  // When
-  await page.locator("#app-menu-button").click();
-  await page.getByTestId("menu-item-settings").click();
-  await page.getByRole("button", { name: "Remove folder" }).click();
-  await page.getByRole("button", { name: "Done", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Settings", exact: true })).toBeHidden();
-  // Then
-  await expect
-    .poll(async () => (await coloredPixels(canvas)).red, { timeout: 15_000 })
-    .toBeLessThan(100);
-  await expect
-    .poll(async () => (await coloredPixels(canvas)).green, { timeout: 15_000 })
-    .toBeLessThan(100);
-  // When
-  await page.locator("#app-menu-button").click();
-  await page.getByTestId("menu-item-settings").click();
-  await page.getByRole("button", { name: "Select resource folder" }).click();
-  await expect(page.getByRole("button", { name: "Remove folder" })).toBeVisible();
-  await page.getByRole("button", { name: "Done", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Settings", exact: true })).toBeHidden();
-  // Then
-  await expect
-    .poll(async () => (await coloredPixels(canvas)).red, { timeout: 15_000 })
-    .toBeGreaterThan(100);
-  await expect
-    .poll(async () => (await coloredPixels(canvas)).green, { timeout: 15_000 })
-    .toBeGreaterThan(100);
-});
+      layout: "3D!local-assets",
+      globalVariables: {},
+      playbackConfig: { speed: 1 },
+    };
+    await page.locator("[data-puppeteer-file-upload]").setInputFiles({
+      name: "local-assets.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(layout)),
+    });
+    const canvas = page.getByTestId("panel-mouseenter-container 3D!local-assets").locator("canvas");
+    await expect(canvas).toBeVisible();
+    // When
+    await page.locator("#app-menu-button").click();
+    await page.getByTestId("menu-item-settings").click();
+    await page.getByRole("button", { name: "Select resource folder" }).click();
+    await expect(
+      page.getByText("local-model-assets — 1 ROS package", { exact: true }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Done", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "Settings", exact: true })).toBeHidden();
+    // Then: software WebGL on CI can take longer than the default five-second assertion budget.
+    await expect
+      .poll(async () => (await coloredPixels(canvas)).red, { timeout: 15_000 })
+      .toBeGreaterThan(100);
+    await expect
+      .poll(async () => (await coloredPixels(canvas)).green, { timeout: 15_000 })
+      .toBeGreaterThan(100);
+    // When
+    await page.locator("#app-menu-button").click();
+    await page.getByTestId("menu-item-settings").click();
+    await page.getByRole("button", { name: "Remove folder" }).click();
+    await page.getByRole("button", { name: "Done", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "Settings", exact: true })).toBeHidden();
+    // Then
+    await expect
+      .poll(async () => (await coloredPixels(canvas)).red, { timeout: 15_000 })
+      .toBeLessThan(100);
+    await expect
+      .poll(async () => (await coloredPixels(canvas)).green, { timeout: 15_000 })
+      .toBeLessThan(100);
+    // When
+    await page.locator("#app-menu-button").click();
+    await page.getByTestId("menu-item-settings").click();
+    await page.getByRole("button", { name: "Select resource folder" }).click();
+    await expect(page.getByRole("button", { name: "Remove folder" })).toBeVisible();
+    await page.getByRole("button", { name: "Done", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "Settings", exact: true })).toBeHidden();
+    // Then
+    await expect
+      .poll(async () => (await coloredPixels(canvas)).red, { timeout: 15_000 })
+      .toBeGreaterThan(100);
+    await expect
+      .poll(async () => (await coloredPixels(canvas)).green, { timeout: 15_000 })
+      .toBeGreaterThan(100);
+  },
+);

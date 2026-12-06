@@ -12,8 +12,8 @@ import type {
   DocumentedNode,
 } from "@digitalis/suite-base/panels/shared/documentedSettings";
 
-import { colorModeSettingsFields, type ColorModeSettings } from "./colorMode";
 import type { ImageModeConfig, ImageOverlaySettings, ImageOverlayStyle } from "../IRenderer";
+import { colorModeSettingsFields, type ColorModeSettings } from "./colorMode";
 
 export const MIN_BRIGHTNESS = 0;
 export const MAX_BRIGHTNESS = 100;

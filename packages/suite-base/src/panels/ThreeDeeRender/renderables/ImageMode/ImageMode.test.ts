@@ -7,12 +7,12 @@ import { HUDItemManager } from "@digitalis/suite-base/panels/ThreeDeeRender/HUDI
 import type { ImageModeConfig } from "@digitalis/suite-base/panels/ThreeDeeRender/IRenderer";
 import type { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
 
-import { ImageMode } from "./ImageMode";
 import type {
   ImageRenderable,
   ImageRenderableSettings,
   ImageUserData,
 } from "../Images/ImageRenderable";
+import { ImageMode } from "./ImageMode";
 
 /** Records what ImageMode does with an overlay without decoding or touching the GPU */
 class FakeRenderable extends THREE.Object3D {

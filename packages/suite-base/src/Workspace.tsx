@@ -30,12 +30,11 @@ import {
 import { pushAll } from "@digitalis/den/collection";
 import Logger from "@digitalis/log";
 import { AppSetting } from "@digitalis/suite-base/AppSetting";
-import { useStyles } from "@digitalis/suite-base/Workspace.style";
-import { ClipPanels } from "@digitalis/suite-base/components/AgentChat/ClipPanels";
 import {
   useAgentStatus,
   useAgentTabShown,
 } from "@digitalis/suite-base/components/AgentChat/agentStatus";
+import { ClipPanels } from "@digitalis/suite-base/components/AgentChat/ClipPanels";
 import { AlertsList } from "@digitalis/suite-base/components/AlertList/AlertsList";
 import { AppBar } from "@digitalis/suite-base/components/AppBar";
 import { AttachmentList } from "@digitalis/suite-base/components/Attachments/AttachmentList";
@@ -50,9 +49,9 @@ import {
 import type { StartHandle } from "@digitalis/suite-base/components/DataSourceDialog/Start";
 import DocumentDropListener from "@digitalis/suite-base/components/DocumentDropListener";
 import { EventsList } from "@digitalis/suite-base/components/EventsList";
-import KeyListener from "@digitalis/suite-base/components/KeyListener";
-import { KeyboardShortcuts } from "@digitalis/suite-base/components/KeyboardShortcuts/KeyboardShortcuts";
 import { APP_SHORTCUTS } from "@digitalis/suite-base/components/KeyboardShortcuts/appShortcuts";
+import { KeyboardShortcuts } from "@digitalis/suite-base/components/KeyboardShortcuts/KeyboardShortcuts";
+import KeyListener from "@digitalis/suite-base/components/KeyListener";
 import LayoutBrowser from "@digitalis/suite-base/components/LayoutBrowser";
 import LayoutHistoryList from "@digitalis/suite-base/components/LayoutHistoryList/LayoutHistoryList";
 import { LiveRecordingsDialog } from "@digitalis/suite-base/components/LiveRecordingsDialog";
@@ -121,6 +120,7 @@ import { shortcutKeyHandlers } from "@digitalis/suite-base/util/keyboardShortcut
 import { basename, extname } from "@digitalis/suite-base/util/path";
 import { pwaProtocolUrl } from "@digitalis/suite-base/util/pwaProtocolUrl";
 import { decodeSharedLayout, sharedLayoutFromHash } from "@digitalis/suite-base/util/shareLink";
+import { useStyles } from "@digitalis/suite-base/Workspace.style";
 
 import { useWorkspaceActions } from "./context/Workspace/useWorkspaceActions";
 import { severityToBadgeColor } from "./utils";

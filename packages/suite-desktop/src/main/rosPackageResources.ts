@@ -5,17 +5,18 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { protocol, net } from "electron";
 import { promises as fs } from "fs";
 import path from "path";
 import { pathToFileURL } from "url";
+
+import { protocol, net } from "electron";
 
 import { pushAll } from "@digitalis/den/collection";
 import Logger from "@digitalis/log";
 import { AppSetting } from "@digitalis/suite-base/src/AppSetting";
 
-import { readAppSetting } from "./settings";
 import { resolveInside } from "../common/resolveInside";
+import { readAppSetting } from "./settings";
 
 const log = Logger.getLogger(__filename);
 

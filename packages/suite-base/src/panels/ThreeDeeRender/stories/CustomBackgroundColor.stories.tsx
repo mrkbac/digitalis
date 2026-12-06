@@ -9,8 +9,8 @@ import { StoryObj } from "storybook-react-rsbuild";
 
 import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 
-import useDelayedFixture from "./useDelayedFixture";
 import ThreeDeePanel from "../index";
+import useDelayedFixture from "./useDelayedFixture";
 
 export default {
   title: "panels/ThreeDeeRender",

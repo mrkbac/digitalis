@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import type { EventEmitter } from "events";
+
 import type { Mock } from "vitest";
 
 const { mockNativeTheme, mockWindows } = await vi.hoisted(async () => {

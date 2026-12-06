@@ -21,8 +21,8 @@ import { useTranslation } from "react-i18next";
 
 import { useLatest } from "@digitalis/hooks";
 import HoverableIconButton from "@digitalis/suite-base/components/HoverableIconButton";
-import KeyListener from "@digitalis/suite-base/components/KeyListener";
 import { PLAYBACK_SHORTCUTS } from "@digitalis/suite-base/components/KeyboardShortcuts/appShortcuts";
+import KeyListener from "@digitalis/suite-base/components/KeyListener";
 import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import { useStyles } from "@digitalis/suite-base/components/PlaybackSpeedControls.style";
 import Stack from "@digitalis/suite-base/components/Stack";

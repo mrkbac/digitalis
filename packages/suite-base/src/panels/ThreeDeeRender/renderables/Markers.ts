@@ -10,11 +10,7 @@ import * as _ from "lodash-es";
 
 import { SettingsTreeAction } from "@digitalis/suite";
 
-import { LayerSettingsMarker, TopicMarkers } from "./TopicMarkers";
 import type { AnyRendererSubscription } from "../IRenderer";
-import type { Renderer } from "../Renderer";
-import { PartialMessage, PartialMessageEvent, SceneExtension } from "../SceneExtension";
-import { SettingsTreeEntry, SettingsTreeNodeWithActionHandler } from "../SettingsManager";
 import {
   normalizeColorRGBA,
   normalizeColorRGBAs,
@@ -24,10 +20,14 @@ import {
   normalizeVector3,
   normalizeVector3s,
 } from "../normalizeMessages";
+import type { Renderer } from "../Renderer";
 import { Marker, MarkerArray, MARKER_ARRAY_DATATYPES, MARKER_DATATYPES } from "../ros";
+import { PartialMessage, PartialMessageEvent, SceneExtension } from "../SceneExtension";
+import { SettingsTreeEntry, SettingsTreeNodeWithActionHandler } from "../SettingsManager";
 import { MARKER_DEFAULTS, markerSettingsNode } from "../settingsNodes/topics";
 import { topicIsConvertibleToSchema } from "../topicIsConvertibleToSchema";
 import { makePose } from "../transforms";
+import { LayerSettingsMarker, TopicMarkers } from "./TopicMarkers";
 
 const DEFAULT_SETTINGS = MARKER_DEFAULTS;
 
@@ -55,12 +55,10 @@ export class Markers extends SceneExtension<TopicMarkers> {
     const configTopics = this.renderer.config.topics;
     const entries: SettingsTreeEntry[] = [];
     for (const topic of this.renderer.topics ?? []) {
-      if (
-        !(
-          topicIsConvertibleToSchema(topic, MARKER_ARRAY_DATATYPES) ||
-          topicIsConvertibleToSchema(topic, MARKER_DATATYPES)
-        )
-      ) {
+      if (!(
+        topicIsConvertibleToSchema(topic, MARKER_ARRAY_DATATYPES) ||
+        topicIsConvertibleToSchema(topic, MARKER_DATATYPES)
+      )) {
         continue;
       }
       const config = (configTopics[topic.name] ?? {}) as Partial<LayerSettingsMarker>;

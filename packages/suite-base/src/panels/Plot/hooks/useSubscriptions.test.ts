@@ -19,8 +19,8 @@ import {
 import GlobalVariableBuilder from "@digitalis/suite-base/testing/builders/GlobalVariableBuilder";
 import PlotBuilder from "@digitalis/suite-base/testing/builders/PlotBuilder";
 
-import useSubscriptions from "./useSubscriptions";
 import { pathToSubscribePayload } from "../utils/subscription";
+import useSubscriptions from "./useSubscriptions";
 
 vi.mock("@digitalis/suite-base/components/MessagePipeline", () => ({
   useMessagePipeline: vi.fn(),

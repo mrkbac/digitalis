@@ -5,11 +5,11 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { RenderableMarker } from "./RenderableMarker";
-import { markerHasTransparency } from "./materials";
 import type { Renderer } from "../../Renderer";
 import { Marker } from "../../ros";
 import { PointSprites } from "../PointSprites";
+import { markerHasTransparency } from "./materials";
+import { RenderableMarker } from "./RenderableMarker";
 
 /** POINTS marker: squares of scale.x meters facing the camera */
 export class RenderablePoints extends RenderableMarker {

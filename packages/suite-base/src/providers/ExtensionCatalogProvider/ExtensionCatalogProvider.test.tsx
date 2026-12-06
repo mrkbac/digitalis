@@ -12,7 +12,6 @@ import { useEffect } from "react";
 import type { Mock } from "vitest";
 
 import { ExtensionPanelRegistration, PanelSettings } from "@digitalis/suite";
-import { useConfigById } from "@digitalis/suite-base/PanelAPI";
 import Panel from "@digitalis/suite-base/components/Panel";
 import {
   ContributionPoints,
@@ -21,6 +20,7 @@ import {
   InstallExtensionsResult,
   useExtensionCatalog,
 } from "@digitalis/suite-base/context/ExtensionCatalogContext";
+import { useConfigById } from "@digitalis/suite-base/PanelAPI";
 import { TopicAliasFunctions } from "@digitalis/suite-base/players/TopicAliasingPlayer/StateProcessorFactory";
 import { IExtensionLoader } from "@digitalis/suite-base/services/extension/IExtensionLoader";
 import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";

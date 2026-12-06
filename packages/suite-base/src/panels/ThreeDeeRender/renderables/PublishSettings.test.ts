@@ -3,9 +3,9 @@
 
 import { produce } from "immer";
 
-import { DEFAULT_PUBLISH_SETTINGS, PublishSettings } from "./PublishSettings";
 import type { RendererConfig } from "../IRenderer";
 import type { Renderer } from "../Renderer";
+import { DEFAULT_PUBLISH_SETTINGS, PublishSettings } from "./PublishSettings";
 
 function setup() {
   const renderer = {

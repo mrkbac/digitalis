@@ -7,8 +7,8 @@
 
 import { ImageAnnotations, PointsAnnotationType } from "@foxglove/schemas";
 import { useEffect, useState } from "react";
-import { screen, userEvent } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
+import { screen, userEvent } from "storybook/test";
 
 import { MessageEvent } from "@digitalis/suite";
 import { ImageModeConfig } from "@digitalis/suite-base/panels/ThreeDeeRender/IRenderer";

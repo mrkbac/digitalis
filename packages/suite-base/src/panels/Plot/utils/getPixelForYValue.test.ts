@@ -3,8 +3,8 @@
 
 import { BasicBuilder } from "@lichtblick/test-builders";
 
-import { getPixelForYValue } from "./getPixelForYValue";
 import type { YScale } from "../types";
+import { getPixelForYValue } from "./getPixelForYValue";
 
 describe("getPixelForYValue", () => {
   const scale: YScale = { top: 0, bottom: 100, min: 0, max: 50 };

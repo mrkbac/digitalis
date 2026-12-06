@@ -21,11 +21,11 @@ import type { MessageEvent as SuiteMessageEvent, Metadata, ParameterValue } from
 import { Immutable } from "@digitalis/suite";
 import { Asset } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import {
   GetBackfillMessagesArgs,
   IteratorResult,
 } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
-import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 import { Range } from "@digitalis/suite-base/util/ranges";
 import { NotificationSeverity } from "@digitalis/suite-base/util/sendNotification";

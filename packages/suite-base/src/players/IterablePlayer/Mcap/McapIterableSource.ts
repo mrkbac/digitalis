@@ -22,17 +22,6 @@ import { loadDecompressHandlers } from "@digitalis/mcap-support";
 import { MessageEvent } from "@digitalis/suite-base/players/types";
 import { toError } from "@digitalis/suite-base/util/toError";
 
-import { leaseDecompressPool } from "./DecompressPool";
-import { CheckChunk, McapIndexedIterableSource, RecoverReader } from "./McapIndexedIterableSource";
-import { McapUnindexedIterableSource } from "./McapUnindexedIterableSource";
-import { RemoteFileReadable, type RemoteFileReadableOptions } from "./RemoteFileReadable";
-import { scanWithIndexCache } from "./mcapIndexCache";
-import {
-  READER_BASE_BYTES,
-  estimateAddedWeightBytes,
-  estimateReaderWeightBytes,
-} from "./readerWeight";
-import { conflictAlerts, liveRecoveryAlerts, recoveryAlert } from "./recoveryAlerts";
 import {
   IteratorResult,
   Initialization,
@@ -41,6 +30,17 @@ import {
   ISerializedIterableSource,
 } from "../IIterableSource";
 import { HydratedSourcePool, SourceHydrator } from "../shared/HydratedSourcePool";
+import { leaseDecompressPool } from "./DecompressPool";
+import { scanWithIndexCache } from "./mcapIndexCache";
+import { CheckChunk, McapIndexedIterableSource, RecoverReader } from "./McapIndexedIterableSource";
+import { McapUnindexedIterableSource } from "./McapUnindexedIterableSource";
+import {
+  READER_BASE_BYTES,
+  estimateAddedWeightBytes,
+  estimateReaderWeightBytes,
+} from "./readerWeight";
+import { conflictAlerts, liveRecoveryAlerts, recoveryAlert } from "./recoveryAlerts";
+import { RemoteFileReadable, type RemoteFileReadableOptions } from "./RemoteFileReadable";
 
 export type McapSource =
   // `handle`: follow the file while it is still being written (see McapIterableSource)

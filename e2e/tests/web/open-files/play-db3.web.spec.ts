@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { expect, Page, TestInfo, test } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
+
+import { expect, Page, TestInfo, test } from "@playwright/test";
 
 import { PlayerControls } from "../../../page-objects";
 

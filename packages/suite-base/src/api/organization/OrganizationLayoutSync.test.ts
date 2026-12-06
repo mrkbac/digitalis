@@ -6,12 +6,12 @@
 
 import { Layout } from "@digitalis/suite-base/services/ILayoutStorage";
 import LayoutManager from "@digitalis/suite-base/services/LayoutManager/LayoutManager";
-import MockLayoutStorage from "@digitalis/suite-base/services/MockLayoutStorage";
 import { migrateLayout } from "@digitalis/suite-base/services/migrateLayout";
+import MockLayoutStorage from "@digitalis/suite-base/services/MockLayoutStorage";
 import LayoutBuilder from "@digitalis/suite-base/testing/builders/LayoutBuilder";
 
-import { OrganizationLayoutStorage } from "./OrganizationLayoutStorage";
 import { Schemas, createOrganizationApiClient } from "./client";
+import { OrganizationLayoutStorage } from "./OrganizationLayoutStorage";
 
 const me = { id: "user-1", displayName: "Me" };
 const session: Schemas["CurrentSession"] = {

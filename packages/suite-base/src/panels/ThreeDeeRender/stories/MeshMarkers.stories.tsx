@@ -11,11 +11,11 @@ import { MessageEvent } from "@digitalis/suite";
 import { Topic } from "@digitalis/suite-base/players/types";
 import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 
-import { makeColor, OBJ_CUBE_MESH_RESOURCE, QUAT_IDENTITY, STL_CUBE_MESH_RESOURCE } from "./common";
-import useDelayedFixture from "./useDelayedFixture";
 import { DEFAULT_CAMERA_STATE } from "../camera";
 import ThreeDeePanel from "../index";
 import { Marker, TransformStamped } from "../ros";
+import { makeColor, OBJ_CUBE_MESH_RESOURCE, QUAT_IDENTITY, STL_CUBE_MESH_RESOURCE } from "./common";
+import useDelayedFixture from "./useDelayedFixture";
 
 export default {
   title: "panels/ThreeDeeRender",

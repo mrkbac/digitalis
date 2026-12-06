@@ -24,12 +24,12 @@ import Stack from "@digitalis/suite-base/components/Stack";
 import CurrentLayoutContext, {
   ICurrentLayout,
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import {
   WorkspaceContext,
   WorkspaceContextStore,
   useWorkspaceStore,
 } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
-import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import { getAllPanelIds } from "@digitalis/suite-base/util/tabLayout";
 
 type Props = PropsWithChildren<{ target: Window; title: string; rootId?: string }>;

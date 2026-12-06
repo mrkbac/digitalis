@@ -16,8 +16,8 @@
 
 import Panel from "@digitalis/suite-base/components/Panel";
 
-import Plot from "./Plot";
 import { DEFAULT_PLOT_CONFIG } from "./constants";
+import Plot from "./Plot";
 
 export default Panel(
   Object.assign(Plot, {

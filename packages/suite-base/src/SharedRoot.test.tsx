@@ -14,8 +14,8 @@ import { useAppParameters } from "@digitalis/suite-base/context/AppParametersCon
 import { IDataSourceFactory } from "@digitalis/suite-base/context/PlayerSelectionContext";
 import { makeMockAppConfiguration } from "@digitalis/suite-base/util/makeMockAppConfiguration";
 
-import { SharedRoot } from "./SharedRoot";
 import { useSharedRootContext } from "./context/SharedRootContext";
+import { SharedRoot } from "./SharedRoot";
 
 vi.mock("./components/ColorSchemeThemeProvider", () => ({
   ColorSchemeThemeProvider: ({ children }: React.PropsWithChildren) => <>{children}</>,

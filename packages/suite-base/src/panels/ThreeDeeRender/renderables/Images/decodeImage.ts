@@ -35,12 +35,12 @@ import {
 } from "@digitalis/den/video";
 import { ColorModeSettings } from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/colorMode";
 
-import { CompressedImageTypes, CompressedVideo } from "./ImageTypes";
-import { PreparedVideoFrame, PreparedVideoFrameStatus, PrepareVideoFrameContext } from "./types";
 import { makeRgba, rgbaGradient, stringToRgba } from "../../color";
 import { Image as RosImage } from "../../ros";
 import { IMAGE_DEFAULT_COLOR_MODE_SETTINGS } from "../../settingsNodes/imageMode";
 import { getColorConverter } from "../colorMode";
+import { CompressedImageTypes, CompressedVideo } from "./ImageTypes";
+import { PreparedVideoFrame, PreparedVideoFrameStatus, PrepareVideoFrameContext } from "./types";
 
 // Codec normalization (`VideoCodec`, `canonicalVideoCodec`, `isVideoKeyframe`) lives in
 // `@digitalis/den/video` so both the renderer and the player-side seek backfill share a single

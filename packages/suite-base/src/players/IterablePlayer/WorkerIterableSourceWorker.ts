@@ -9,6 +9,7 @@ import * as Comlink from "@foxglove/comlink";
 
 import { Immutable, MessageEvent } from "@digitalis/suite";
 
+import { abortSignalTransferHandler } from "./abortSignalTransferHandler";
 import { ComlinkTransferIteratorCursor } from "./ComlinkTransferIteratorCursor";
 import type {
   GetBackfillMessagesArgs,
@@ -17,7 +18,6 @@ import type {
   MessageIteratorArgs,
 } from "./IIterableSource";
 import { IteratorCursor } from "./IteratorCursor";
-import { abortSignalTransferHandler } from "./abortSignalTransferHandler";
 
 /**
  * Worker-side half of WorkerIterableSource. Serialized (Uint8Array) message buffers are

@@ -13,11 +13,6 @@ import { useTranslation } from "react-i18next";
 
 import { useDeepMemo } from "@digitalis/hooks";
 import { SettingsTreeAction } from "@digitalis/suite";
-import {
-  useBlocksSubscriptions,
-  useDataSourceInfo,
-  useMessageReducer,
-} from "@digitalis/suite-base/PanelAPI";
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
 import { useMessagePipelineBatchedWhenHidden } from "@digitalis/suite-base/components/MessagePipeline";
 import {
@@ -30,6 +25,11 @@ import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { PanelLogLevel } from "@digitalis/suite-base/components/types";
 import useGlobalVariables from "@digitalis/suite-base/hooks/useGlobalVariables";
+import {
+  useBlocksSubscriptions,
+  useDataSourceInfo,
+  useMessageReducer,
+} from "@digitalis/suite-base/PanelAPI";
 import {
   FROM_COLOR,
   FrameMeasureCard,
@@ -64,9 +64,8 @@ import { SaveConfig } from "@digitalis/suite-base/types/panels";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 
 import { AttachFrame } from "./AttachFrame";
-import { OffsetEditor, RotationConventionInfo } from "./OffsetEditor";
-import { useStyles } from "./TransformTree.style";
 import { TRANSFORM_TREE_BUTTONS } from "./buttons";
+import { OffsetEditor, RotationConventionInfo } from "./OffsetEditor";
 import {
   buildSettingsTree,
   DEFAULT_ROTATION_CONVENTION,
@@ -75,6 +74,7 @@ import {
 } from "./settings";
 import { TRANSFORM_TREE_SHORTCUTS } from "./shortcuts";
 import { isTransformSchema } from "./transforms";
+import { useStyles } from "./TransformTree.style";
 import {
   addTransformState,
   ATTACHED_TOPIC,

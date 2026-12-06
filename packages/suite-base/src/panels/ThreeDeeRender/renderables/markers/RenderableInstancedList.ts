@@ -7,13 +7,13 @@
 
 import * as THREE from "three";
 
-import { createGeometry as createCubeGeometry } from "./RenderableCube";
-import { RenderableMarker } from "./RenderableMarker";
-import { createGeometry as createSphereGeometry } from "./RenderableSphere";
-import { markerHasTransparency, makeStandardInstancedMaterial } from "./materials";
 import { DynamicInstancedMesh } from "../../DynamicInstancedMesh";
 import type { Renderer } from "../../Renderer";
 import { Marker, MarkerType } from "../../ros";
+import { markerHasTransparency, makeStandardInstancedMaterial } from "./materials";
+import { createGeometry as createCubeGeometry } from "./RenderableCube";
+import { RenderableMarker } from "./RenderableMarker";
+import { createGeometry as createSphereGeometry } from "./RenderableSphere";
 
 /** CUBE_LIST and SPHERE_LIST markers; the pool keys renderables by type, so the shape never changes */
 export class RenderableInstancedList extends RenderableMarker {

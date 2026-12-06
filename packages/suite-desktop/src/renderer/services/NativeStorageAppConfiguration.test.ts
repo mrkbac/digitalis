@@ -7,8 +7,8 @@
 
 import type { Mock } from "vitest";
 
-import NativeStorageAppConfiguration from "./NativeStorageAppConfiguration";
 import { Storage } from "../../common/types";
+import NativeStorageAppConfiguration from "./NativeStorageAppConfiguration";
 
 type MockStorage = {
   [K in keyof Storage]: Mock<Storage[K]>;

@@ -9,14 +9,14 @@ import { TFunction } from "i18next";
 import memoizeWeak from "memoize-weak";
 
 import { SettingsTreeNodeActionItem } from "@digitalis/suite";
-import { parseCondition } from "@digitalis/suite-base/panels/StateTransitions/condition";
-import { DEFAULT_STATE_TRANSITION_PATH } from "@digitalis/suite-base/panels/StateTransitions/constants";
 import { PLOTABLE_ROS_TYPES } from "@digitalis/suite-base/panels/shared/constants";
 import type {
   DocumentedField,
   DocumentedNode,
   DocumentedNodes,
 } from "@digitalis/suite-base/panels/shared/documentedSettings";
+import { parseCondition } from "@digitalis/suite-base/panels/StateTransitions/condition";
+import { DEFAULT_STATE_TRANSITION_PATH } from "@digitalis/suite-base/panels/StateTransitions/constants";
 
 import { stateTransitionPathDisplayName } from "./shared";
 import {

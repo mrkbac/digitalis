@@ -13,8 +13,8 @@ import { MessageEvent } from "@digitalis/suite";
 import { Player, PlayerPresence, Topic, TopicStats } from "@digitalis/suite-base/players/types";
 import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 
-import { BenchmarkPlayerBase } from "./BenchmarkPlayerBase";
 import { BenchmarkStats } from "../BenchmarkStats";
+import { BenchmarkPlayerBase } from "./BenchmarkPlayerBase";
 
 const log = Log.getLogger(__filename);
 

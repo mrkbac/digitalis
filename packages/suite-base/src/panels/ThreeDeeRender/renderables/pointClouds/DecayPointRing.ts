@@ -5,14 +5,14 @@ import * as THREE from "three/webgpu";
 
 import type { RosValue } from "@digitalis/suite-base/players/types";
 
-import { MAX_SET_POINTS } from "./PointRaster";
-import { POSE_FLOATS, PointColorEncoding, PointShape, RasterPoints } from "./RasterPoints";
-import { applyCameraFallback, convertPointColorEncoding } from "./cameraColor";
+import { sameBytes } from "../../math";
 import { BaseUserData, Renderable } from "../../Renderable";
 import type { Renderer } from "../../Renderer";
-import { sameBytes } from "../../math";
 import { makePose, Pose } from "../../transforms";
 import type { HistoryLimits } from "../pointExtensionUtils";
+import { applyCameraFallback, convertPointColorEncoding } from "./cameraColor";
+import { MAX_SET_POINTS } from "./PointRaster";
+import { POSE_FLOATS, PointColorEncoding, PointShape, RasterPoints } from "./RasterPoints";
 
 /** One accumulated scan: a contiguous range of the ring's buffers */
 type RingScan = {

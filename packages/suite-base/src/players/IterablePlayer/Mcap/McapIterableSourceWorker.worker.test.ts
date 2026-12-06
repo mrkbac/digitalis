@@ -4,8 +4,8 @@
 import * as Comlink from "@foxglove/comlink";
 import { BasicBuilder } from "@lichtblick/test-builders";
 
-import { WorkerIterableSourceWorker } from "@digitalis/suite-base/players/IterablePlayer/WorkerIterableSourceWorker";
 import { MultiIterableSource } from "@digitalis/suite-base/players/IterablePlayer/shared/MultiIterableSource";
+import { WorkerIterableSourceWorker } from "@digitalis/suite-base/players/IterablePlayer/WorkerIterableSourceWorker";
 
 import { McapIterableSource } from "./McapIterableSource";
 import { initialize } from "./McapIterableSourceWorker.worker";

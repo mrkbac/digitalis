@@ -21,13 +21,13 @@ import {
   SubscribePayload,
 } from "@digitalis/suite-base/players/types";
 
+import { GetBackfillMessagesArgs, IteratorResult } from "../IterablePlayer/IIterableSource";
 import type { AliasingStateProcessor } from "./AliasingStateProcessor";
 import {
   StateFactoryInput,
   StateProcessorFactory,
   TopicAliasFunctions,
 } from "./StateProcessorFactory";
-import { GetBackfillMessagesArgs, IteratorResult } from "../IterablePlayer/IIterableSource";
 
 export type { TopicAliasFunctions };
 

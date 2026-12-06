@@ -15,8 +15,8 @@ import { StoreApi } from "zustand";
 
 import { useGuaranteedContext } from "@digitalis/hooks";
 import { Immutable } from "@digitalis/suite";
-import KeyListener from "@digitalis/suite-base/components/KeyListener";
 import { APP_SHORTCUTS } from "@digitalis/suite-base/components/KeyboardShortcuts/appShortcuts";
+import KeyListener from "@digitalis/suite-base/components/KeyListener";
 import {
   ContextInternal,
   MessagePipelineContext,
@@ -115,15 +115,13 @@ export function CompareProvider({ children }: { children: React.ReactNode }): Re
     if (!compareSides || compareSides.length < 2) {
       return undefined;
     }
-    const sides = compareSides.map(
-      (side, index): CompareSideInfo => ({
-        ...side,
-        index,
-        label: sideLabel(index),
-        color: SIDE_COLORS[index % SIDE_COLORS.length]!,
-        view: views.get(side.prefix)!,
-      }),
-    );
+    const sides = compareSides.map((side, index): CompareSideInfo => ({
+      ...side,
+      index,
+      label: sideLabel(index),
+      color: SIDE_COLORS[index % SIDE_COLORS.length]!,
+      view: views.get(side.prefix)!,
+    }));
     const activeSide = (sides.find((side) => side.prefix === chosenSide) ?? sides[0]!).prefix;
     return { sides, activeSide, setActiveSide, rootStore, requestOffset };
   }, [chosenSide, compareSides, requestOffset, rootStore, views]);

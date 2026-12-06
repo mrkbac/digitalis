@@ -8,8 +8,8 @@ import userEvent from "@testing-library/user-event";
 import type { Mock } from "vitest";
 import "@testing-library/jest-dom/vitest";
 
-import { useWorkspaceStore } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import { useWorkspaceStore } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
 import { useOtherTabCount } from "@digitalis/suite-base/util/broadcast/useOtherTabCount";
 
 import SyncInstanceToggle from "./SyncInstanceToggle";

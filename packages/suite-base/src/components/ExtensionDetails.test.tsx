@@ -4,7 +4,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import "@testing-library/jest-dom/vitest";
-
 import { BasicBuilder } from "@lichtblick/test-builders";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { useSnackbar } from "notistack";

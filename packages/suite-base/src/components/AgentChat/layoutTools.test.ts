@@ -8,8 +8,8 @@ import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/a
 import { PanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import { PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
 
-import { useClipPanels } from "./ClipPanels";
 import { recordClip } from "./capturePanel";
+import { useClipPanels } from "./ClipPanels";
 import { createHealthTool } from "./healthTool";
 import { createLayoutTools } from "./layoutTools";
 import { createTfTools } from "./tfTool";

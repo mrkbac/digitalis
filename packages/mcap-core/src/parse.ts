@@ -3,8 +3,8 @@
 
 import { crc32 } from "@foxglove/crc";
 
-import McapByteReader from "./McapByteReader.ts";
 import { MCAP_MAGIC, Opcode } from "./constants.ts";
+import McapByteReader from "./McapByteReader.ts";
 import type { McapMagic, TypedMcapRecord } from "./types.ts";
 
 /**

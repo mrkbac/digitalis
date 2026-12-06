@@ -35,8 +35,8 @@ import {
   TopicStats,
 } from "@digitalis/suite-base/players/types";
 import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
-import type { ReadOptions } from "@digitalis/suite-base/util/CachedFilelike.types";
 import { abortable } from "@digitalis/suite-base/util/abortable";
+import type { ReadOptions } from "@digitalis/suite-base/util/CachedFilelike.types";
 import { toError } from "@digitalis/suite-base/util/toError";
 
 const DURATION_YEAR_SEC = 365 * 24 * 60 * 60;
@@ -212,7 +212,7 @@ export class McapUnindexedIterableSource implements ISerializedIterableSource {
       // channel ids that a later valid definition should get
       const definitions: McapTypes.TypedMcapRecord[] = [];
       try {
-        for (let at = 0; at < records.byteLength; ) {
+        for (let at = 0; at < records.byteLength;) {
           const end = recordEnd(view, at);
           const opcode = records[at];
           if (opcode === Opcode.MESSAGE) {

@@ -4,6 +4,10 @@
 import { produce } from "immer";
 
 import { SettingsTreeAction, Topic } from "@digitalis/suite";
+import type {
+  DocumentedFields,
+  DocumentedNodes,
+} from "@digitalis/suite-base/panels/shared/documentedSettings";
 import {
   AXIS_LABELS,
   BUTTON_LABELS,
@@ -22,10 +26,6 @@ import {
   TeleopConfig,
   TwistField,
 } from "@digitalis/suite-base/panels/Teleop/types";
-import type {
-  DocumentedFields,
-  DocumentedNodes,
-} from "@digitalis/suite-base/panels/shared/documentedSettings";
 
 const SCHEMA_PATTERN: Record<OutputType, RegExp> = {
   Twist: /(^|\/)Twist(Stamped)?$/,

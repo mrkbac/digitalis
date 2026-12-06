@@ -17,11 +17,11 @@ import { assert } from "ts-essentials";
 import { LineMaterialWithAlphaVertex } from "@digitalis/suite-base/panels/ThreeDeeRender/LineMaterialWithAlphaVertex";
 import { makeLinePickingMaterial } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/markers/materials";
 
-import { LinePart, RenderablePrimitive } from "./RenderablePrimitive";
-import type { Renderer } from "../../Renderer";
 import { makeRgba, rgbToThreeColor, SRGBToLinear, stringToRgba } from "../../color";
+import type { Renderer } from "../../Renderer";
 import { setLineColors, setLinePositions } from "../../setLinePositions";
 import { LayerSettingsEntity } from "../../settings";
+import { LinePart, RenderablePrimitive } from "./RenderablePrimitive";
 
 const tempRgba = makeRgba();
 

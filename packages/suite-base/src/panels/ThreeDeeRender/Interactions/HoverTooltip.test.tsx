@@ -4,7 +4,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import "@testing-library/jest-dom/vitest";
-
 import { act, fireEvent, render, waitFor } from "@testing-library/react";
 
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";

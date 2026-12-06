@@ -2,6 +2,7 @@
 
 import * as THREE from "three";
 
+import { Transform, TransformTree } from "../../transforms";
 import {
   angleAt,
   formatArea,
@@ -12,7 +13,6 @@ import {
   profileSeries,
   summarize,
 } from "./geometry";
-import { Transform, TransformTree } from "../../transforms";
 
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 

@@ -12,9 +12,9 @@ import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButto
 import { useSeriesDrag } from "@digitalis/suite-base/panels/shared/useSeriesDrag";
 import { isTypedArray } from "@digitalis/suite-base/types/isTypedArray";
 
-import { useStyles } from "./Watch.style";
 import { WATCH_BUTTONS } from "./buttons";
 import { formatValue, isExpandable } from "./format";
+import { useStyles } from "./Watch.style";
 
 const MAX_CHILDREN = 200;
 const INDENT_PX = 14;

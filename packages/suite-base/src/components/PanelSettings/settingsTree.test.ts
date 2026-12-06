@@ -40,12 +40,10 @@ describe("buildSettingsTree", () => {
     const extensionSettings = {
       myPanelType: {
         schema1: {
-          settings: vi.fn(
-            (_config): SettingsTreeNode => ({
-              label: BasicBuilder.string(),
-              children: {},
-            }),
-          ),
+          settings: vi.fn((_config): SettingsTreeNode => ({
+            label: BasicBuilder.string(),
+            children: {},
+          })),
           handler: vi.fn(),
         },
       },

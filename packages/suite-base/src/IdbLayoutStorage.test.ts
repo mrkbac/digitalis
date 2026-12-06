@@ -9,8 +9,8 @@
 
 import { IDBFactory } from "fake-indexeddb";
 
-import { IdbLayoutStorage } from "@digitalis/suite-base/IdbLayoutStorage";
 import { LayoutID } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { IdbLayoutStorage } from "@digitalis/suite-base/IdbLayoutStorage";
 import {
   ISO8601Timestamp,
   Layout,

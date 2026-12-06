@@ -29,8 +29,8 @@ import {
   pauseFrameForPromises,
 } from "@digitalis/suite-base/components/MessagePipeline/pauseFrameForPromise";
 import { BuiltinPanelExtensionContext } from "@digitalis/suite-base/components/PanelExtensionAdapter";
-import { freezeMetadata } from "@digitalis/suite-base/players/IterablePlayer/freezeMetadata";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import { freezeMetadata } from "@digitalis/suite-base/players/IterablePlayer/freezeMetadata";
 import {
   AdvertiseOptions,
   MessageEvent,

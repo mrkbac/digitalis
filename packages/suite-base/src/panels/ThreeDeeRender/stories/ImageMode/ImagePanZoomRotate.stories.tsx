@@ -6,8 +6,8 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { ImageAnnotations, SceneUpdate } from "@foxglove/schemas";
-import { fireEvent } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
+import { fireEvent } from "storybook/test";
 import * as THREE from "three";
 
 import { MessageEvent } from "@digitalis/suite";

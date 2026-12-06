@@ -12,7 +12,6 @@ import { useTranslation } from "react-i18next";
 
 import { MessagePath } from "@digitalis/message-path";
 import { Immutable } from "@digitalis/suite";
-import * as PanelAPI from "@digitalis/suite-base/PanelAPI";
 import { CompareSideInfo } from "@digitalis/suite-base/components/Compare/CompareContext";
 import {
   configuredFocus,
@@ -36,9 +35,9 @@ import Stack from "@digitalis/suite-base/components/Stack";
 import TimeBasedChartTooltipContent from "@digitalis/suite-base/components/TimeBasedChart/TimeBasedChartTooltipContent";
 import useGlobalVariables from "@digitalis/suite-base/hooks/useGlobalVariables";
 import usePreventWheelDefault from "@digitalis/suite-base/hooks/usePreventWheelDefault";
-import { DeltaMarkerBars } from "@digitalis/suite-base/panels/Plot/DeltaMarkerBars";
-import { VerticalBars } from "@digitalis/suite-base/panels/Plot/VerticalBars";
+import * as PanelAPI from "@digitalis/suite-base/PanelAPI";
 import { PLOT_BUTTONS } from "@digitalis/suite-base/panels/Plot/buttons";
+import { DeltaMarkerBars } from "@digitalis/suite-base/panels/Plot/DeltaMarkerBars";
 import useDeltaMeasureMode from "@digitalis/suite-base/panels/Plot/hooks/useDeltaMeasureMode";
 import usePanning from "@digitalis/suite-base/panels/Plot/hooks/usePanning";
 import usePlotInteractionHandlers from "@digitalis/suite-base/panels/Plot/hooks/usePlotInteractionHandlers";
@@ -54,6 +53,7 @@ import {
   getPlotMode,
   isReferenceLinePlotPathType,
 } from "@digitalis/suite-base/panels/Plot/utils/config";
+import { VerticalBars } from "@digitalis/suite-base/panels/Plot/VerticalBars";
 import { createMeasureModeEscapeHandler } from "@digitalis/suite-base/panels/shared/measureModeEscapeHandler";
 import { addPathsDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
 import useAppendOnlyKey from "@digitalis/suite-base/panels/shared/useAppendOnlyKey";
@@ -63,15 +63,15 @@ import { getLineColor } from "@digitalis/suite-base/util/plotColors";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
 import { BoxZoomOverlay } from "./BoxZoomOverlay";
-import { useStyles } from "./Plot.style";
-import { PlotCoordinator } from "./PlotCoordinator";
-import { PlotLegend, sameValues } from "./PlotLegend";
-import { RangeStatsTable, useRangeStats } from "./RangeStats";
 import useGlobalSync from "./hooks/useGlobalSync";
 import usePlotDataHandling from "./hooks/usePlotDataHandling";
 import usePlotPanelSettings from "./hooks/usePlotPanelSettings";
 import useRenderer from "./hooks/useRenderer";
 import useSubscriptions from "./hooks/useSubscriptions";
+import { useStyles } from "./Plot.style";
+import { PlotCoordinator } from "./PlotCoordinator";
+import { PlotLegend, sameValues } from "./PlotLegend";
+import { RangeStatsTable, useRangeStats } from "./RangeStats";
 import { plottableFields } from "./utils/plottableFields";
 
 /** The user's axis label, or the fallback when there is none */

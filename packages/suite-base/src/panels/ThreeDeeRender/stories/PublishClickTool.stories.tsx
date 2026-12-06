@@ -5,8 +5,8 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { userEvent, screen } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
+import { userEvent, screen } from "storybook/test";
 
 import { MessageEvent } from "@digitalis/suite";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
@@ -14,11 +14,11 @@ import { Topic } from "@digitalis/suite-base/players/types";
 import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 import delay from "@digitalis/suite-base/util/delay";
 
-import { QUAT_IDENTITY, rad2deg } from "./common";
-import useDelayedFixture from "./useDelayedFixture";
 import ThreeDeePanel from "../index";
 import { PublishClickType } from "../renderables/PublishClickTool";
 import { TransformStamped } from "../ros";
+import { QUAT_IDENTITY, rad2deg } from "./common";
+import useDelayedFixture from "./useDelayedFixture";
 
 export default {
   title: "panels/ThreeDeeRender/PublishClickTool",

@@ -202,23 +202,21 @@ describe("CachedFilelike", () => {
     it("bounds speculative fetch length with readAheadBufferBytes", async () => {
       // GIVEN: a large remote-like file with a small cache budget and a much smaller read-ahead cap.
       const readAheadBufferBytes = 2 * 1024 * 1024;
-      const fetch = vi.fn(
-        (_offset: number, length: number): FileStream => ({
-          on: (
-            type: "data" | "error" | "end",
-            callback: ((_: Uint8Array) => void) & ((_: Error) => void) & (() => void),
-          ) => {
-            if (type === "data") {
-              setTimeout(() => {
-                callback(new Uint8Array(length));
-              }, 0);
-            }
-          },
-          destroy() {
-            // no-op
-          },
-        }),
-      );
+      const fetch = vi.fn((_offset: number, length: number): FileStream => ({
+        on: (
+          type: "data" | "error" | "end",
+          callback: ((_: Uint8Array) => void) & ((_: Error) => void) & (() => void),
+        ) => {
+          if (type === "data") {
+            setTimeout(() => {
+              callback(new Uint8Array(length));
+            }, 0);
+          }
+        },
+        destroy() {
+          // no-op
+        },
+      }));
       const fileReader: FileReader = {
         open: async () => ({ size: 100 * 1024 * 1024 }),
         fetch,
@@ -240,23 +238,21 @@ describe("CachedFilelike", () => {
     it("resolves a later overlapping read instead of hanging when a small read-ahead buffer trails cached bytes", async () => {
       // GIVEN: a file where an earlier 2 MiB speculative fetch is still in flight when a later
       // 4 MiB read arrives, matching the production hang scenario exposed by a 2 MiB buffer.
-      const fetch = vi.fn(
-        (_offset: number, length: number): FileStream => ({
-          on: (
-            type: "data" | "error" | "end",
-            callback: ((_: Uint8Array) => void) & ((_: Error) => void) & (() => void),
-          ) => {
-            if (type === "data") {
-              setTimeout(() => {
-                callback(new Uint8Array(length));
-              }, 25);
-            }
-          },
-          destroy() {
-            // no-op
-          },
-        }),
-      );
+      const fetch = vi.fn((_offset: number, length: number): FileStream => ({
+        on: (
+          type: "data" | "error" | "end",
+          callback: ((_: Uint8Array) => void) & ((_: Error) => void) & (() => void),
+        ) => {
+          if (type === "data") {
+            setTimeout(() => {
+              callback(new Uint8Array(length));
+            }, 25);
+          }
+        },
+        destroy() {
+          // no-op
+        },
+      }));
       const fileReader: FileReader = {
         open: async () => ({ size: 8 * MEBIBYTE }),
         fetch,
@@ -427,28 +423,26 @@ describe("CachedFilelike", () => {
 
     it("rejects instead of hanging when a cached connection ends before the requested range is fully downloaded", async () => {
       // GIVEN: a cached read whose underlying stream ends early twice in a row.
-      const fetch = vi.fn(
-        (_offset: number, length: number): FileStream => ({
-          on: (
-            type: "data" | "error" | "end",
-            callback: ((_: Uint8Array) => void) & ((_: Error) => void) & (() => void),
-          ) => {
-            if (type === "data" && length > 1) {
-              setTimeout(() => {
-                callback(new Uint8Array(length - 1));
-              }, 0);
-            }
-            if (type === "end") {
-              setTimeout(() => {
-                callback();
-              }, 1);
-            }
-          },
-          destroy() {
-            // no-op
-          },
-        }),
-      );
+      const fetch = vi.fn((_offset: number, length: number): FileStream => ({
+        on: (
+          type: "data" | "error" | "end",
+          callback: ((_: Uint8Array) => void) & ((_: Error) => void) & (() => void),
+        ) => {
+          if (type === "data" && length > 1) {
+            setTimeout(() => {
+              callback(new Uint8Array(length - 1));
+            }, 0);
+          }
+          if (type === "end") {
+            setTimeout(() => {
+              callback();
+            }, 1);
+          }
+        },
+        destroy() {
+          // no-op
+        },
+      }));
       const fileReader: FileReader = {
         open: async () => ({ size: 100 }),
         fetch,

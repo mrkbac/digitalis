@@ -7,11 +7,11 @@
 
 import { filterMap } from "@digitalis/den/collection";
 import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
-import type { RendererConfig } from "@digitalis/suite-base/panels/ThreeDeeRender/IRenderer";
 import {
   DEFAULT_CAMERA_STATE,
   DEFAULT_PUBLISH_SETTINGS,
 } from "@digitalis/suite-base/panels/ThreeDeeRender/defaults";
+import type { RendererConfig } from "@digitalis/suite-base/panels/ThreeDeeRender/IRenderer";
 import { getPanelIdForType, getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 import { getPanelIds } from "@digitalis/suite-base/util/layoutTree";
 

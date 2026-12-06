@@ -3,7 +3,6 @@
 
 import { PinholeCameraModel } from "@digitalis/den/image";
 
-import { depthColorSettings } from "./imageRenderModeSettings";
 import {
   colorizeDepth,
   computeDepthRays,
@@ -11,6 +10,7 @@ import {
   defaultDepthScale,
   planeProjectionMaxDistance,
 } from "./imageRenderModes";
+import { depthColorSettings } from "./imageRenderModeSettings";
 
 // fx = fy = 100, cx = 1.5, cy = 0.5: a 4x2 image whose principal point is its center
 function pinhole(width = 4, height = 2): PinholeCameraModel {

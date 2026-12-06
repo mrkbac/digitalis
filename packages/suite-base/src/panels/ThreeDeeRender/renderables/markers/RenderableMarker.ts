@@ -10,9 +10,9 @@ import * as THREE from "three";
 
 import { RosValue } from "@digitalis/suite-base/players/types";
 
+import { makeRgba, rgbToThreeColor, stringToRgba } from "../../color";
 import { BaseUserData, Renderable } from "../../Renderable";
 import type { Renderer } from "../../Renderer";
-import { makeRgba, rgbToThreeColor, stringToRgba } from "../../color";
 import { Marker } from "../../ros";
 import type { LayerSettingsMarker } from "../TopicMarkers";
 

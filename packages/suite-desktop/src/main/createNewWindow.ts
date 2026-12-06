@@ -3,12 +3,12 @@
 
 import Logger from "@digitalis/log";
 
-import StudioWindow from "./StudioWindow";
 import { getDeepLinks, toLichtblickDeepLink } from "./deepLinks";
 import { isFileToOpen } from "./fileUtils";
 import { getFilesToOpen } from "./getFilesToOpen";
 import injectFilesToOpen from "./injectFilesToOpen";
 import { opensFoxgloveLinks } from "./settings";
+import StudioWindow from "./StudioWindow";
 
 const log = Logger.getLogger(__filename);
 

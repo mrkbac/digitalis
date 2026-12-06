@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import Panel from "@digitalis/suite-base/components/Panel";
-import DiagnosticSummary from "@digitalis/suite-base/panels/DiagnosticSummary/DiagnosticSummary";
 import { DEFAULT_CONFIG } from "@digitalis/suite-base/panels/DiagnosticSummary/constants";
+import DiagnosticSummary from "@digitalis/suite-base/panels/DiagnosticSummary/DiagnosticSummary";
 
 export default Panel(
   Object.assign(DiagnosticSummary, {

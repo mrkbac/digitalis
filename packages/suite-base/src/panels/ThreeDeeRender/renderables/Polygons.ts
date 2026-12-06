@@ -10,20 +10,20 @@ import { toNanoSec } from "@foxglove/rostime";
 import { SettingsTreeAction } from "@digitalis/suite";
 import type { RosValue } from "@digitalis/suite-base/players/types";
 
+import { makeRgba, stringToRgba } from "../color";
 import type { AnyRendererSubscription } from "../IRenderer";
+import { normalizeHeader, normalizeVector3s } from "../normalizeMessages";
 import { BaseUserData, Renderable } from "../Renderable";
 import type { Renderer } from "../Renderer";
+import { Marker, MarkerType, Polygon, PolygonStamped, POLYGON_STAMPED_DATATYPES } from "../ros";
 import {
   PartialMessage,
   PartialMessageEvent,
   SceneExtension,
   onlyLastByTopicMessage,
 } from "../SceneExtension";
-import { SettingsTreeEntry } from "../SettingsManager";
-import { makeRgba, stringToRgba } from "../color";
-import { normalizeHeader, normalizeVector3s } from "../normalizeMessages";
-import { Marker, MarkerType, Polygon, PolygonStamped, POLYGON_STAMPED_DATATYPES } from "../ros";
 import { BaseSettings } from "../settings";
+import { SettingsTreeEntry } from "../SettingsManager";
 import { POLYGON_DEFAULTS, polygonSettingsNode } from "../settingsNodes/topics";
 import { topicIsConvertibleToSchema } from "../topicIsConvertibleToSchema";
 import { makePose } from "../transforms";

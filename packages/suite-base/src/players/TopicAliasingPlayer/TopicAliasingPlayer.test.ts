@@ -11,9 +11,9 @@ import type { Mock } from "vitest";
 import FakePlayer from "@digitalis/suite-base/components/MessagePipeline/FakePlayer";
 import { PlayerAlert, PlayerState, Topic } from "@digitalis/suite-base/players/types";
 
+import { mockMessage, mockPlayerState } from "./mocks";
 import { TopicAliasFunctions } from "./StateProcessorFactory";
 import { TopicAliasingPlayer } from "./TopicAliasingPlayer";
-import { mockMessage, mockPlayerState } from "./mocks";
 
 describe("TopicAliasingPlayer", () => {
   it("maps subscriptions", async () => {

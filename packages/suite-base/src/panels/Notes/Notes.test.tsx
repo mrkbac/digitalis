@@ -8,9 +8,9 @@ import type { editor, IKeyboardEvent } from "monaco-editor/editor/editor.api.js"
 
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
+import type { EditorDidMount } from "../UserScriptEditor/MonacoEditor";
 import { Notes, SAVE_DEBOUNCE_MS } from "./Notes";
 import { NotesConfig } from "./types";
-import type { EditorDidMount } from "../UserScriptEditor/MonacoEditor";
 
 vi.mock("monaco-editor/languages/definitions/markdown/register.js", () => ({}));
 vi.mock("../UserScriptEditor/theme", () => ({ themes: [] }));

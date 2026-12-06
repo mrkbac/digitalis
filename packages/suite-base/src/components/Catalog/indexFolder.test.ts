@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import "fake-indexeddb/auto";
-
 import { FolderFile, indexFiles, listInputFiles } from "./indexFolder";
 import { summarizeMcap } from "./summarizeMcap";
 

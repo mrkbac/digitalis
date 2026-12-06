@@ -4,9 +4,9 @@ import { LabelNodeMaterial, type LabelPool } from "@foxglove/three-text/webgpu";
 import * as THREE from "three";
 import { attribute, context, highpModelViewMatrix, mat4, vec4 } from "three/tsl";
 
+import { getLuminance, SRGBToLinear } from "../../color";
 import { cellKey, isFinitePosition, setPickOnly } from "./MarkerBatches";
 import { RenderableTextViewFacing } from "./RenderableTextViewFacing";
-import { getLuminance, SRGBToLinear } from "../../color";
 
 const GLYPH_ATTRIBUTES = [
   "instanceBoxPosition",

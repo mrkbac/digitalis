@@ -7,17 +7,17 @@
 
 import * as THREE from "three";
 
+import { BaseUserData, Renderable } from "../Renderable";
+import type { Renderer } from "../Renderer";
+import { Marker, MarkerAction, MarkerType } from "../ros";
+import { BaseSettings } from "../settings";
+import { makePose, Pose } from "../transforms";
 import { MarkerBatches, isBatchable, unbatch } from "./markers/MarkerBatches";
 import { RenderableMarker, getMarkerId } from "./markers/RenderableMarker";
 import { RenderableMeshResource } from "./markers/RenderableMeshResource";
 import { RenderableTextViewFacing } from "./markers/RenderableTextViewFacing";
 import { TextMarkerBatches } from "./markers/TextMarkerBatches";
 import { missingTransformMessage, MISSING_TRANSFORM } from "./transforms";
-import { BaseUserData, Renderable } from "../Renderable";
-import type { Renderer } from "../Renderer";
-import { Marker, MarkerAction, MarkerType } from "../ros";
-import { BaseSettings } from "../settings";
-import { makePose, Pose } from "../transforms";
 
 const IDENTITY_POSE: Pose = makePose();
 const tempPosition = new THREE.Vector3();

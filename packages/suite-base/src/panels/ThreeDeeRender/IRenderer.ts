@@ -12,12 +12,12 @@ import { LineBasicNodeMaterial, type Node } from "three/webgpu";
 import type { Immutable, MessageEvent, ParameterValue, VariableValue } from "@digitalis/suite";
 import type { ColorModeSettings } from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/colorMode";
 
+import type { CameraState } from "./camera";
 import type { MeshUpAxis } from "./ModelCache";
 import type { PickedRenderable } from "./Picker";
-import type { Renderer } from "./Renderer";
-import type { CameraState } from "./camera";
 import type { LayerSettingsTransform } from "./renderables/FrameAxes";
 import type { PublishClickType } from "./renderables/PublishClickTool";
+import type { Renderer } from "./Renderer";
 import type { BaseSettings, CustomLayerSettings } from "./settings";
 import type { AdjustStep, RotationConvention } from "./transforms/transformOffsets";
 

@@ -20,13 +20,13 @@ import { showHideAllValue, topicListNode } from "@digitalis/suite-base/panels/sh
 import { lineColors } from "@digitalis/suite-base/util/plotColors";
 
 import type { Units } from "./geo";
+import { MapLayer, SourceParams } from "./layers";
 import {
   applyLayerStackAction,
   layerStackActions,
   layerStackChildren,
   MAP_SOURCE_KINDS,
 } from "./layerSettings";
-import { MapLayer, SourceParams } from "./layers";
 import { isGeoJSONSchema } from "./support";
 
 export type HistoryStyle = "points" | "line" | "both" | "none";

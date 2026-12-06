@@ -12,8 +12,8 @@ import { CustomDatasetsBuilder } from "@digitalis/suite-base/panels/Plot/builder
 import { TimestampDatasetsBuilder } from "@digitalis/suite-base/panels/Plot/builders/TimestampDatasetsBuilder";
 import PlotBuilder from "@digitalis/suite-base/testing/builders/PlotBuilder";
 
-import usePlotDataHandling from "./usePlotDataHandling";
 import { IndexDatasetsBuilder } from "../builders/IndexDatasetsBuilder";
+import usePlotDataHandling from "./usePlotDataHandling";
 
 vi.mock("@digitalis/message-path", () => ({
   parseMessagePath: vi.fn(),

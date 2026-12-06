@@ -6,8 +6,8 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { useEffect } from "react";
-import { screen, userEvent } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
+import { screen, userEvent } from "storybook/test";
 
 import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
 import { useEvents } from "@digitalis/suite-base/context/EventsContext";

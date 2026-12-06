@@ -28,6 +28,7 @@ import { parseChannel } from "@digitalis/mcap-support";
 import { ParameterValue } from "@digitalis/suite";
 import { Asset } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import type { IteratorResult } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
 import {
   type LiveConnectionBackend,
@@ -35,23 +36,22 @@ import {
   STABLE_CONNECTION_MS,
 } from "@digitalis/suite-base/players/LiveConnectionBackend";
 import {
-  LIVE_QUEUE_MAX_BYTES,
-  LiveMessageQueue,
-} from "@digitalis/suite-base/players/LiveMessageQueue";
-import PlayerAlertManager from "@digitalis/suite-base/players/PlayerAlertManager";
-import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
-import {
   HeapUsage,
   heapLimitBytes,
   LiveHistoryBuffer,
 } from "@digitalis/suite-base/players/liveHistory/LiveHistoryBuffer";
-import { LiveRecorder } from "@digitalis/suite-base/players/liveHistory/LiveRecorder";
 import {
   formatLiveHistoryMemory,
   liveHistorySettings,
 } from "@digitalis/suite-base/players/liveHistory/liveHistorySettings";
+import { LiveRecorder } from "@digitalis/suite-base/players/liveHistory/LiveRecorder";
 import { supportsLiveRecording } from "@digitalis/suite-base/players/liveHistory/liveRecordings";
+import {
+  LIVE_QUEUE_MAX_BYTES,
+  LiveMessageQueue,
+} from "@digitalis/suite-base/players/LiveMessageQueue";
 import { MessageSizeEstimator } from "@digitalis/suite-base/players/messageMemoryEstimation";
+import PlayerAlertManager from "@digitalis/suite-base/players/PlayerAlertManager";
 import {
   BatchIteratorOptions,
   AdvertiseOptions,
@@ -71,8 +71,6 @@ import { ros2CommonDatatypes } from "@digitalis/suite-base/util/ros2CommonDataty
 import rosDatatypesToMessageDefinition from "@digitalis/suite-base/util/rosDatatypesToMessageDefinition";
 import { toError } from "@digitalis/suite-base/util/toError";
 
-import { isMixedContentWs, PROXY_MISSING_REASON } from "./ExtensionProxySocket";
-import { JsonMessageWriter } from "./JsonMessageWriter";
 import {
   FALLBACK_PUBLICATION_ENCODING,
   GET_ALL_PARAMS_PERIOD_MS,
@@ -83,7 +81,9 @@ import {
   SUPPORTED_SERVICE_ENCODINGS,
   ZERO_TIME,
 } from "./constants";
+import { isMixedContentWs, PROXY_MISSING_REASON } from "./ExtensionProxySocket";
 import { dataTypeToFullName, statusLevelToAlertSeverity } from "./helpers";
+import { JsonMessageWriter } from "./JsonMessageWriter";
 import { FoxgloveClient } from "./protocol/client";
 import {
   ChannelId,

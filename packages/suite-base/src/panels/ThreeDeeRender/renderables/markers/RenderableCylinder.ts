@@ -7,12 +7,12 @@
 
 import * as THREE from "three";
 
-import { RenderableMarker } from "./RenderableMarker";
-import { makeStandardMaterial } from "./materials";
-import type { Renderer } from "../../Renderer";
 import { rgbToThreeColor } from "../../color";
 import { GEOMETRY_SEGMENTS } from "../../constants";
+import type { Renderer } from "../../Renderer";
 import { Marker } from "../../ros";
+import { makeStandardMaterial } from "./materials";
+import { RenderableMarker } from "./RenderableMarker";
 
 export class RenderableCylinder extends RenderableMarker {
   public readonly mesh: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshStandardMaterial>;

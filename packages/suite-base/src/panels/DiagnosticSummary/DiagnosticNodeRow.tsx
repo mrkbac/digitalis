@@ -10,12 +10,12 @@ import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
 import PublishPointIcon from "@digitalis/suite-base/components/PublishPointIcon";
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks";
 import { DiagnosticInfo } from "@digitalis/suite-base/panels/DiagnosticStatus/types";
-import { useStyles } from "@digitalis/suite-base/panels/DiagnosticSummary/DiagnosticSummary.style";
-import DiagnosticTimeline from "@digitalis/suite-base/panels/DiagnosticSummary/DiagnosticTimeline";
 import {
   LEVEL_NAMES,
   MESSAGE_COLORS,
 } from "@digitalis/suite-base/panels/DiagnosticSummary/constants";
+import { useStyles } from "@digitalis/suite-base/panels/DiagnosticSummary/DiagnosticSummary.style";
+import DiagnosticTimeline from "@digitalis/suite-base/panels/DiagnosticSummary/DiagnosticTimeline";
 import { TimelineRange } from "@digitalis/suite-base/panels/DiagnosticSummary/hooks/useDiagnosticsPanelData";
 import {
   CheckHistory,

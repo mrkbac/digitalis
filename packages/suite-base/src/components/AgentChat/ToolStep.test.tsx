@@ -5,8 +5,8 @@
 import "@testing-library/jest-dom/vitest";
 import { act, render, screen } from "@testing-library/react";
 
-import { ToolStep } from "./ChatHistory";
 import { useAgentStatus } from "./agentStatus";
+import { ToolStep } from "./ChatHistory";
 
 const call = {
   id: "c1",

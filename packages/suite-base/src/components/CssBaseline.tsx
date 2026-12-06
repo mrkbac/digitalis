@@ -13,6 +13,7 @@ import {
   JUNCTION_ACTIVE_CLASS,
   SASH_DRAG_ATTRIBUTE,
 } from "@digitalis/suite-base/components/sashIntersection";
+
 import "@digitalis/suite-base/styles/assets/inter.css";
 import "@digitalis/suite-base/styles/assets/plex-mono.css";
 import { customTypography } from "@digitalis/theme";

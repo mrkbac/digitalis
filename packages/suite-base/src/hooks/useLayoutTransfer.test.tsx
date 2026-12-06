@@ -12,8 +12,8 @@ import LayoutBuilder from "@digitalis/suite-base/testing/builders/LayoutBuilder"
 import { downloadTextFile } from "@digitalis/suite-base/util/download";
 import * as filePicker from "@digitalis/suite-base/util/showOpenFilePicker";
 
-import { useLayoutTransfer } from "./useLayoutTransfer";
 import { useLayoutManager } from "../context/LayoutManagerContext";
+import { useLayoutTransfer } from "./useLayoutTransfer";
 
 const mockEnqueueSnackbar = vi.fn();
 

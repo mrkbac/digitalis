@@ -16,8 +16,8 @@ import MockLayoutManager from "@digitalis/suite-base/services/LayoutManager/Mock
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import { MonitorSetupButtons } from "./AppBar/MonitorSetupButtons";
-import { MonitorSetupProvider, useMonitorSetup } from "./MonitorSetupContext";
 import { ManagedScreen, WindowBounds } from "./monitorSetup";
+import { MonitorSetupProvider, useMonitorSetup } from "./MonitorSetupContext";
 
 const layouts = new MockLayoutManager();
 function renderThemed(element: ReactElement) {

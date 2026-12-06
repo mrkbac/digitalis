@@ -7,14 +7,14 @@ import { render, screen } from "@testing-library/react";
 import type { Mock } from "vitest";
 import "@testing-library/jest-dom/vitest";
 
-import { IdbLayoutStorage } from "@digitalis/suite-base/IdbLayoutStorage";
 import { SharedRootContext } from "@digitalis/suite-base/context/SharedRootContext";
+import { IdbLayoutStorage } from "@digitalis/suite-base/IdbLayoutStorage";
 import UserProfileLocalStorageProvider from "@digitalis/suite-base/providers/UserProfileLocalStorageProvider";
 
-import { StudioApp } from "./StudioApp";
 import StudioToastProvider from "./components/StudioToastProvider";
 import CurrentLayoutProvider from "./providers/CurrentLayoutProvider";
 import LayoutManagerProvider from "./providers/LayoutManagerProvider";
+import { StudioApp } from "./StudioApp";
 
 let mockOrganizationState: { status: string } = { status: "disabled" };
 

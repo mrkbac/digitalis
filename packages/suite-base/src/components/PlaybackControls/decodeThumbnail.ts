@@ -2,8 +2,6 @@
 
 import { VideoPlayer } from "@digitalis/den/video";
 import { Immutable, MessageEvent } from "@digitalis/suite";
-import type { PartialMessage } from "@digitalis/suite-base/panels/ThreeDeeRender/SceneExtension";
-import { WorkerImageDecoder } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/WorkerImageDecoder";
 import { isCompressedDepthFormat } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/decodeCompressedDepth";
 import {
   decodeCompressedImageToBitmap,
@@ -15,14 +13,16 @@ import {
   normalizeRawImage,
   normalizeRosImage,
 } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/imageNormalizers";
+import { WorkerImageDecoder } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/WorkerImageDecoder";
+import type { PartialMessage } from "@digitalis/suite-base/panels/ThreeDeeRender/SceneExtension";
 
+import * as foxglove from "../../panels/ThreeDeeRender/foxglove";
 import {
   COMPRESSED_IMAGE_SCHEMAS,
   RAW_IMAGE_SCHEMAS,
   THUMBNAIL_WIDTH,
   VIDEO_SCHEMAS,
 } from "./scrubPreview";
-import * as foxglove from "../../panels/ThreeDeeRender/foxglove";
 
 /**
  * Decode an image message into a thumbnail. Imported with import() by useScrubPreview: the 3D

@@ -25,7 +25,6 @@ import { lazy, MouseEvent, Suspense, SyntheticEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { AppSetting } from "@digitalis/suite-base/AppSetting";
-import OsContextSingleton from "@digitalis/suite-base/OsContextSingleton";
 import { AgentSettings } from "@digitalis/suite-base/components/AgentChat/AgentSettings";
 import { useStyles } from "@digitalis/suite-base/components/AppSettingsDialog/AppSettingsDialog.style";
 import { APP_SETTINGS_ABOUT_ITEMS } from "@digitalis/suite-base/components/AppSettingsDialog/constants";
@@ -39,6 +38,7 @@ import {
   WorkspaceContextStore,
 } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
 import { useAppConfigurationValue } from "@digitalis/suite-base/hooks/useAppConfigurationValue";
+import OsContextSingleton from "@digitalis/suite-base/OsContextSingleton";
 import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
 
 import { LocalResourceFolders } from "./LocalResourceFolders";

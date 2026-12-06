@@ -17,7 +17,6 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "r
 
 import { formatByteSize } from "@digitalis/den/format";
 import { MessageEvent, SettingsTreeAction } from "@digitalis/suite";
-import { useMessageReducer } from "@digitalis/suite-base/PanelAPI";
 import { PanelVisibleContext } from "@digitalis/suite-base/components/DockPanelContext";
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
 import {
@@ -37,6 +36,7 @@ import Panel from "@digitalis/suite-base/components/Panel";
 import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
 import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
+import { useMessageReducer } from "@digitalis/suite-base/PanelAPI";
 import {
   InspectionState,
   TopicInspection,

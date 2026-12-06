@@ -7,6 +7,11 @@ import { LineSegments2 } from "three/examples/jsm/lines/webgpu/LineSegments2.js"
 
 import { LineMaterialWithAlphaVertex } from "@digitalis/suite-base/panels/ThreeDeeRender/LineMaterialWithAlphaVertex";
 
+import { rgbToThreeColor } from "../../color";
+import { LAYER_DEFAULT, LAYER_PICK_ONLY, LAYER_SELECTED } from "../../layers";
+import { ColorRGBA } from "../../ros";
+import { setLineColors, setLinePositions } from "../../setLinePositions";
+import { makeLineMaterial, makeLinePrepassMaterial } from "./materials";
 import { RenderableArrow } from "./RenderableArrow";
 import { RenderableCube } from "./RenderableCube";
 import { RenderableCylinder } from "./RenderableCylinder";
@@ -15,11 +20,6 @@ import { RenderableLineStrip } from "./RenderableLineStrip";
 import type { RenderableMarker } from "./RenderableMarker";
 import { RenderableSphere } from "./RenderableSphere";
 import { RenderableTextViewFacing } from "./RenderableTextViewFacing";
-import { makeLineMaterial, makeLinePrepassMaterial } from "./materials";
-import { rgbToThreeColor } from "../../color";
-import { LAYER_DEFAULT, LAYER_PICK_ONLY, LAYER_SELECTED } from "../../layers";
-import { ColorRGBA } from "../../ros";
-import { setLineColors, setLinePositions } from "../../setLinePositions";
 
 /** A marker drawn as one mesh (and maybe an outline) that a batch can draw instead */
 type LineMarker = RenderableLineList | RenderableLineStrip;

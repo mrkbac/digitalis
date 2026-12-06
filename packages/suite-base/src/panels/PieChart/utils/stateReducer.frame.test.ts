@@ -8,8 +8,8 @@ import { parseMessagePath } from "@digitalis/message-path";
 import MessageEventBuilder from "@digitalis/suite-base/testing/builders/MessageEventBuilder";
 import PieChartBuilder from "@digitalis/suite-base/testing/builders/PieChartBuilder";
 
-import { stateReducer } from "./stateReducer";
 import type { PieChartAction } from "../types";
+import { stateReducer } from "./stateReducer";
 
 describe("stateReducer frame", () => {
   it("returns early when pathParseError is set", () => {

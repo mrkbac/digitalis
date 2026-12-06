@@ -15,11 +15,11 @@ import { formatByteSize } from "@digitalis/den/format";
 import { TempBuffer } from "@digitalis/mcap-core";
 import { Immutable } from "@digitalis/suite";
 import { useCompare } from "@digitalis/suite-base/components/Compare/CompareContext";
-import { CompareSidesEditor } from "@digitalis/suite-base/components/Compare/CompareSidesEditor";
 import {
   compareSourceFor,
   useShowCompareDialog,
 } from "@digitalis/suite-base/components/Compare/compareDialogStore";
+import { CompareSidesEditor } from "@digitalis/suite-base/components/Compare/CompareSidesEditor";
 import CopyButton from "@digitalis/suite-base/components/CopyButton";
 import {
   MessagePipelineContext,

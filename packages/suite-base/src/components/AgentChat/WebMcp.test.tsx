@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { ModelContext, offerTools, toContent } from "./WebMcp";
 import { AgentTool } from "./tools";
+import { ModelContext, offerTools, toContent } from "./WebMcp";
 
 type Registered = Parameters<ModelContext["registerTool"]>[0];
 

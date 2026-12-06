@@ -6,8 +6,8 @@
 import { autoUpdater } from "electron-updater";
 import type { Mock } from "vitest";
 
-import StudioAppUpdater from "./StudioAppUpdater"; // ajuste o caminho se necessário
 import { getAppSetting } from "./settings";
+import StudioAppUpdater from "./StudioAppUpdater"; // ajuste o caminho se necessário
 
 vi.mock("electron-updater", () => ({
   autoUpdater: {

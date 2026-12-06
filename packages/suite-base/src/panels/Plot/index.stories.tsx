@@ -16,8 +16,8 @@
 
 import { produce } from "immer";
 import { useEffect, useState } from "react";
-import { fireEvent, screen, userEvent } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
+import { fireEvent, screen, userEvent } from "storybook/test";
 import { makeStyles } from "tss-react/mui";
 
 import PanelSetup, { Fixture, triggerWheel } from "@digitalis/suite-base/stories/PanelSetup";

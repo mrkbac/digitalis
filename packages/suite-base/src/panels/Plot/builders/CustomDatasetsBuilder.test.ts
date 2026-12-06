@@ -18,10 +18,10 @@ import {
   PlayerStateActiveData,
 } from "@digitalis/suite-base/players/types";
 
+import { PlotPath } from "../utils/config";
 import { CustomDatasetsBuilder, readXYItems } from "./CustomDatasetsBuilder";
 import { CustomDatasetsBuilderImpl } from "./CustomDatasetsBuilderImpl";
 import { EarlierRange, SeriesConfigKey, SeriesItem } from "./IDatasetsBuilder";
-import { PlotPath } from "../utils/config";
 
 Object.defineProperty(global, "Worker", {
   writable: true,

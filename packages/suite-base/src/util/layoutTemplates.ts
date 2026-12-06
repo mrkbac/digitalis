@@ -17,8 +17,8 @@ import { isSupportedSchema as isMapSchema } from "@digitalis/suite-base/panels/M
 import * as foxglove from "@digitalis/suite-base/panels/ThreeDeeRender/foxglove";
 import * as ros from "@digitalis/suite-base/panels/ThreeDeeRender/ros";
 import { newRow } from "@digitalis/suite-base/panels/Watch/config";
-import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 import { LayoutNode } from "@digitalis/suite-base/types/layouts";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 import { getPanelIdForType } from "@digitalis/suite-base/util/layout";
 
 /** The part of a data source topic that templates look at. */

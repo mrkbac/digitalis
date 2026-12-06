@@ -1,26 +1,24 @@
 {
   "name": "@digitalis/mcap-support",
-  "description": "Common schema and message parsing logic for use with MCAP and related protocols",
-  "license": "MPL-2.0",
   "private": true,
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/mrkbac/digitalis.git"
-  },
+  "description": "Common schema and message parsing logic for use with MCAP and related protocols",
+  "homepage": "https://github.com/lichtblick-suite",
+  "license": "MPL-2.0",
   "author": {
     "name": "Lichtblick",
     "email": "lichtblick@bmwgroup.com"
   },
-  "homepage": "https://github.com/lichtblick-suite",
-  "main": "./src/index.ts",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mrkbac/digitalis.git"
+  },
   "files": [
     "dist",
     "src"
   ],
-  "devDependencies": {
-    "@foxglove/cdr": "3.5.1"
-  },
+  "main": "./src/index.ts",
   "dependencies": {
+    "@digitalis/mcap-core": "workspace:*",
     "@foxglove/message-definition": "0.5.0",
     "@foxglove/omgidl-parser": "1.2.2",
     "@foxglove/omgidl-serialization": "1.2.5",
@@ -32,11 +30,13 @@
     "@foxglove/wasm-bz2": "0.3.0",
     "@foxglove/wasm-lz4": "1.1.1",
     "@foxglove/wasm-zstd": "1.0.1",
-    "@digitalis/mcap-core": "workspace:*",
     "cbor-x": "1.6.9",
     "flatbuffers": "25.9.23",
     "flatbuffers_reflection": "1.3.0",
     "msgpackr": "2.1.4",
     "protobufjs": "8.8.1"
+  },
+  "devDependencies": {
+    "@foxglove/cdr": "3.5.1"
   }
 }

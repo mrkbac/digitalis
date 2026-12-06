@@ -16,9 +16,7 @@ import { SettingsTreeAction, Time, Topic } from "@digitalis/suite";
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
 import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
 import Stack from "@digitalis/suite-base/components/Stack";
-import DirectionalPad from "@digitalis/suite-base/panels/Teleop/DirectionalPad";
-import FaceButtons from "@digitalis/suite-base/panels/Teleop/FaceButtons";
-import Joystick from "@digitalis/suite-base/panels/Teleop/Joystick";
+import { replaceDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
 import {
   applySettingsAction,
   buildSettingsTreeTeleop,
@@ -29,6 +27,9 @@ import {
   DEFAULT_GAMEPAD_DEADZONE,
   DEFAULT_PUBLISH_RATE,
 } from "@digitalis/suite-base/panels/Teleop/constants";
+import DirectionalPad from "@digitalis/suite-base/panels/Teleop/DirectionalPad";
+import FaceButtons from "@digitalis/suite-base/panels/Teleop/FaceButtons";
+import Joystick from "@digitalis/suite-base/panels/Teleop/Joystick";
 import { TELEOP_SHORTCUTS } from "@digitalis/suite-base/panels/Teleop/shortcuts";
 import {
   combinePads,
@@ -54,7 +55,6 @@ import {
   TeleopPanelProps,
   TeleopVector,
 } from "@digitalis/suite-base/panels/Teleop/types";
-import { replaceDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { ros2CommonDatatypes } from "@digitalis/suite-base/util/ros2CommonDatatypes";

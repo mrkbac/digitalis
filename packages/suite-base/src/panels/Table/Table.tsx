@@ -31,8 +31,8 @@ import EmptyState from "@digitalis/suite-base/components/EmptyState";
 import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
 import Stack from "@digitalis/suite-base/components/Stack";
 
-import TableCell from "./TableCell";
 import { TABLE_BUTTONS } from "./buttons";
+import TableCell from "./TableCell";
 import { CellValue, MergedColumnsType, TableFeatures, tableFeatureSet } from "./types";
 
 type TypedArray =

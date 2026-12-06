@@ -13,10 +13,10 @@ import { MessageEvent } from "@digitalis/suite";
 import { Topic } from "@digitalis/suite-base/players/types";
 import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 
-import { makePass, QUAT_IDENTITY, rad2deg, TEST_COLORS } from "./common";
-import useDelayedFixture from "./useDelayedFixture";
 import ThreeDeePanel from "../index";
 import { LegacyFrameTransform } from "../normalizeMessages";
+import { makePass, QUAT_IDENTITY, rad2deg, TEST_COLORS } from "./common";
+import useDelayedFixture from "./useDelayedFixture";
 
 const VEC3_ZERO = { x: 0, y: 0, z: 0 };
 

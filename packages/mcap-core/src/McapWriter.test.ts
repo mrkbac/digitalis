@@ -3,12 +3,12 @@
 
 import { crc32 } from "@foxglove/crc";
 
+import { Opcode } from "./constants.ts";
 import McapByteReader from "./McapByteReader.ts";
 import { McapIndexedReader } from "./McapIndexedReader.ts";
 import { McapWriter } from "./McapWriter.ts";
-import { TempBuffer } from "./TempBuffer.ts";
-import { Opcode } from "./constants.ts";
 import { parseMagic, parseRecord } from "./parse.ts";
+import { TempBuffer } from "./TempBuffer.ts";
 import { collect, keyValues, record, string, uint16LE, uint32LE, uint64LE } from "./testUtils.ts";
 import type { TypedMcapRecord } from "./types.ts";
 import { LIBRARY_IDENTIFIER, VERSION } from "./version.ts";
@@ -22,10 +22,10 @@ function readAsMcapStream(data: Uint8Array) {
   const reader = bytes(data);
   parseMagic(reader);
   const records: TypedMcapRecord[] = [];
-  for (let rec; (rec = parseRecord(reader, true)); ) {
+  for (let rec; (rec = parseRecord(reader, true));) {
     if (rec.type === "Chunk") {
       const chunk = bytes(rec.records);
-      for (let inner; (inner = parseRecord(chunk, true)); ) {
+      for (let inner; (inner = parseRecord(chunk, true));) {
         records.push(inner);
       }
       if (chunk.bytesRemaining() !== 0) {

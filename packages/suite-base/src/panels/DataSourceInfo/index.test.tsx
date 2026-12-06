@@ -15,8 +15,8 @@ import {
   useMessagePipeline,
 } from "@digitalis/suite-base/components/MessagePipeline";
 import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
-import { IteratorResult } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import { IteratorResult } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
 
 import { RecordingInspector } from "./index";
 

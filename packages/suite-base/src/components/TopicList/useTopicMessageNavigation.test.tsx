@@ -9,8 +9,8 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import type { Mock } from "vitest";
 
 import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
-import { IteratorResult } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import { IteratorResult } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
 import RosTimeBuilder from "@digitalis/suite-base/testing/builders/RosTimeBuilder";
 
 import { useTopicMessageNavigation } from "./useTopicMessageNavigation";

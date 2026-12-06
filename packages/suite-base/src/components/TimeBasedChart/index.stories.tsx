@@ -16,8 +16,8 @@
 
 import { produce } from "immer";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { fireEvent } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
+import { fireEvent } from "storybook/test";
 
 import { useAsync } from "@digitalis/hooks";
 import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";

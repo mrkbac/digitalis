@@ -5,8 +5,8 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 
 import { useSelectedPanels } from "@digitalis/suite-base/context/CurrentLayoutContext";
-import { useWorkspaceStore } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import { useWorkspaceStore } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
 import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
 import WorkspaceContextProvider from "@digitalis/suite-base/providers/WorkspaceContextProvider";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";

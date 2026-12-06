@@ -34,20 +34,26 @@ import {
   DraggedMessagePath,
   MessagePathDropStatus,
 } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import type { DocumentedNodes } from "@digitalis/suite-base/panels/shared/documentedSettings";
+import { showHideAllValue } from "@digitalis/suite-base/panels/shared/topicList";
+import { DEFAULT_MESH_UP_AXIS } from "@digitalis/suite-base/panels/ThreeDeeRender/defaults";
 import {
   HUDItemManager,
   HUDItem,
 } from "@digitalis/suite-base/panels/ThreeDeeRender/HUDItemManager";
 import { LayerErrors, Path } from "@digitalis/suite-base/panels/ThreeDeeRender/LayerErrors";
-import { DEFAULT_MESH_UP_AXIS } from "@digitalis/suite-base/panels/ThreeDeeRender/defaults";
 import { ICameraHandler } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/ICameraHandler";
-import type { DocumentedNodes } from "@digitalis/suite-base/panels/shared/documentedSettings";
-import { showHideAllValue } from "@digitalis/suite-base/panels/shared/topicList";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 import { toError } from "@digitalis/suite-base/util/toError";
 import { palette, fontMonospace } from "@digitalis/theme";
 
+import { CameraState } from "./camera";
+import { DARK_OUTLINE, LIGHT_OUTLINE, stringToRgb } from "./color";
+import { HOVER_PICK_THROTTLE_MS } from "./constants";
 import { DynamicBufferGeometry } from "./DynamicBufferGeometry";
+import { FRAME_TRANSFORMS_DATATYPES, FRAME_TRANSFORM_DATATYPES } from "./foxglove";
+import { getGpuDevice } from "./gpuDevice";
+import { Input } from "./Input";
 import {
   InstancedLineMaterial,
   RendererConfig,
@@ -55,37 +61,24 @@ import {
   RendererSubscription,
   TestOptions,
 } from "./IRenderer";
-import { Input } from "./Input";
-import { ModelCache } from "./ModelCache";
-import { PickableLabelPool } from "./PickableLabelPool";
-import { PickedRenderable, PickResult, Picker } from "./Picker";
-import type { Renderable } from "./Renderable";
-import { SceneExtension } from "./SceneExtension";
-import { SCENE_EXTENSIONS } from "./SceneExtensionConfig";
-import { ScreenOverlay } from "./ScreenOverlay";
-import { SettingsManager, SettingsTreeEntry } from "./SettingsManager";
-import { SharedGeometry } from "./SharedGeometry";
-import type { SharedMap } from "./SharedMap";
-import { TimestampSynchronizer } from "./TimestampSynchronizer";
-import { CameraState } from "./camera";
-import { DARK_OUTLINE, LIGHT_OUTLINE, stringToRgb } from "./color";
-import { HOVER_PICK_THROTTLE_MS } from "./constants";
-import { FRAME_TRANSFORMS_DATATYPES, FRAME_TRANSFORM_DATATYPES } from "./foxglove";
-import { getGpuDevice } from "./gpuDevice";
 import { LAYER_DEFAULT, LAYER_PICK_ONLY, LAYER_SELECTED } from "./layers";
+import { ModelCache } from "./ModelCache";
 import {
   normalizeFrameTransform,
   normalizeFrameTransforms,
   normalizeTFMessage,
   normalizeTransformStamped,
 } from "./normalizeMessages";
+import { PickableLabelPool } from "./PickableLabelPool";
+import { PickedRenderable, PickResult, Picker } from "./Picker";
+import type { Renderable } from "./Renderable";
 import { CameraStateSettings } from "./renderables/CameraStateSettings";
 import { ImageMode } from "./renderables/ImageMode/ImageMode";
+import { MarkerPool } from "./renderables/markers/MarkerPool";
 import { MeasurementTool } from "./renderables/MeasurementTool";
+import { MAX_POINT_SETS, PointRaster } from "./renderables/pointClouds/PointRaster";
 import { PublishClickTool } from "./renderables/PublishClickTool";
 import { Urdfs } from "./renderables/Urdfs";
-import { MarkerPool } from "./renderables/markers/MarkerPool";
-import { MAX_POINT_SETS, PointRaster } from "./renderables/pointClouds/PointRaster";
 import {
   Header,
   MarkerArray,
@@ -96,13 +89,20 @@ import {
   TransformStamped,
   Vector3,
 } from "./ros";
+import { SceneExtension } from "./SceneExtension";
+import { SCENE_EXTENSIONS } from "./SceneExtensionConfig";
+import { ScreenOverlay } from "./ScreenOverlay";
 import { SelectEntry } from "./settings";
+import { SettingsManager, SettingsTreeEntry } from "./SettingsManager";
 import {
   buildTopicQuickFilters,
   customLayersRootNode,
   defaultIsStaticTransformTopic,
   topicsRootNode,
 } from "./settingsNodes/global";
+import { SharedGeometry } from "./SharedGeometry";
+import type { SharedMap } from "./SharedMap";
+import { TimestampSynchronizer } from "./TimestampSynchronizer";
 import { topicIsConvertibleToSchema } from "./topicIsConvertibleToSchema";
 import {
   AddTransformResult,

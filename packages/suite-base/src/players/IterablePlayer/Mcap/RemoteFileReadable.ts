@@ -9,10 +9,10 @@ import { Semaphore } from "async-mutex";
 import * as _ from "lodash-es";
 
 import { McapTypes } from "@digitalis/mcap-core";
+import { abortable } from "@digitalis/suite-base/util/abortable";
 import BrowserHttpReader from "@digitalis/suite-base/util/BrowserHttpReader";
 import CachedFilelike from "@digitalis/suite-base/util/CachedFilelike";
 import type { ReadOptions } from "@digitalis/suite-base/util/CachedFilelike.types";
-import { abortable } from "@digitalis/suite-base/util/abortable";
 import { proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
 
 import { BatchingReadable } from "./BatchingReadable";

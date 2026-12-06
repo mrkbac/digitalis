@@ -20,14 +20,14 @@ import { PlotCoordinatorBuilder } from "@digitalis/suite-base/testing/builders/P
 import RosTimeBuilder from "@digitalis/suite-base/testing/builders/RosTimeBuilder";
 import { Bounds } from "@digitalis/suite-base/types/Bounds";
 
-import { OffscreenCanvasRenderer } from "./OffscreenCanvasRenderer";
-import { PlotCoordinator } from "./PlotCoordinator";
 import {
   IDatasetsBuilder,
   MessageRangeOptions,
   SeriesConfigKey,
   SeriesItem,
 } from "./builders/IDatasetsBuilder";
+import { OffscreenCanvasRenderer } from "./OffscreenCanvasRenderer";
+import { PlotCoordinator } from "./PlotCoordinator";
 import { pathToSubscribePayload } from "./utils/subscription";
 
 vi.mock("./OffscreenCanvasRenderer");

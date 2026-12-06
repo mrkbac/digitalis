@@ -23,9 +23,9 @@ import useLogStyles from "@digitalis/suite-base/panels/Log/useLogStyles";
 import { TimeDisplayMethod } from "@digitalis/suite-base/types/panels";
 import { customTypography } from "@digitalis/theme";
 
+import { LOG_BUTTONS } from "./buttons";
 import LevelToString from "./LevelToString";
 import Stamp from "./Stamp";
-import { LOG_BUTTONS } from "./buttons";
 import { NormalizedLogMessage } from "./types";
 
 const useStyles = makeStyles()((theme) => ({

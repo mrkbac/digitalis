@@ -6,7 +6,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { isThreeDeeShortcut } from "@digitalis/suite-base/panels/ThreeDeeRender/shortcuts";
 
-import { useStyles } from "./HoverTooltip.style";
 import {
   HOVER_TOOLTIP_DWELL_MS,
   HOVER_TOOLTIP_GRACE_PERIOD_MS,
@@ -16,6 +15,7 @@ import {
   HOVER_TOOLTIP_OFFSET_PX,
 } from "./constants";
 import { clampTooltipAxis } from "./helpers";
+import { useStyles } from "./HoverTooltip.style";
 import type { HoverEntityInfo, HoverTooltipProperties, TooltipMode } from "./types";
 
 /**

@@ -10,11 +10,11 @@ import Logger from "@digitalis/log";
 import { MessagePathStructureItem } from "@digitalis/message-path";
 import { useToggleColorScheme } from "@digitalis/suite-base/components/ColorSchemeThemeProvider";
 import { useShowCompareDialog } from "@digitalis/suite-base/components/Compare/compareDialogStore";
-import { useKeyboardShortcutsStore } from "@digitalis/suite-base/components/KeyboardShortcuts/KeyboardShortcuts";
 import {
   APP_SHORTCUTS,
   PLAYBACK_SHORTCUTS,
 } from "@digitalis/suite-base/components/KeyboardShortcuts/appShortcuts";
+import { useKeyboardShortcutsStore } from "@digitalis/suite-base/components/KeyboardShortcuts/KeyboardShortcuts";
 import { useLayoutTemplateCommands } from "@digitalis/suite-base/components/LayoutTemplates";
 import { useStructureItemsByPathStore } from "@digitalis/suite-base/components/MessagePathSyntax/useStructureItemsByPathStore";
 import {
@@ -44,17 +44,17 @@ import { AddPanelPayload } from "@digitalis/suite-base/context/CurrentLayoutCont
 import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
 import { PanelInfo, usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import {
   WorkspaceContextStore,
   useWorkspaceStore,
 } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
-import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import useAddPanel from "@digitalis/suite-base/hooks/useAddPanel";
 import { useLayoutTransfer } from "@digitalis/suite-base/hooks/useLayoutTransfer";
 import { useShareLink } from "@digitalis/suite-base/hooks/useShareLink";
 import { DEFAULT_PLOT_PATH } from "@digitalis/suite-base/panels/Plot/constants";
-import { newRow } from "@digitalis/suite-base/panels/Watch/config";
 import { PLOTABLE_ROS_TYPES } from "@digitalis/suite-base/panels/shared/constants";
+import { newRow } from "@digitalis/suite-base/panels/Watch/config";
 import { PlayerPresence, Topic } from "@digitalis/suite-base/players/types";
 import { PanelConfig } from "@digitalis/suite-base/types/panels";
 import clipboard from "@digitalis/suite-base/util/clipboard";
@@ -519,18 +519,16 @@ export function useAppCommands(): {
         },
       ];
       const panelCommands = (idPrefix: string, onPick: (id: string) => void) => () =>
-        panelIds.map(
-          (id): Command => ({
-            id: `${idPrefix}.${id}`,
-            ...panelLabel(id),
-            // Renamed panels stay findable by their type, e.g. "plot".
-            keywords: [panelLabel(id).detail ?? "", getPanelTypeFromId(id)],
-            run: () => {
-              onPick(id);
-            },
-            actions: () => panelActions(`${idPrefix}.${id}`, id),
-          }),
-        );
+        panelIds.map((id): Command => ({
+          id: `${idPrefix}.${id}`,
+          ...panelLabel(id),
+          // Renamed panels stay findable by their type, e.g. "plot".
+          keywords: [panelLabel(id).detail ?? "", getPanelTypeFromId(id)],
+          run: () => {
+            onPick(id);
+          },
+          actions: () => panelActions(`${idPrefix}.${id}`, id),
+        }));
       const catalogCommand = (info: PanelInfo) =>
         addPanelCommand(`panel.add.${info.type}`, info.type, info.config, {
           title: info.title,

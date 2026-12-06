@@ -24,8 +24,8 @@ import { Topic } from "@digitalis/suite-base/players/types";
 import { useMessagePathDrag } from "@digitalis/suite-base/services/messagePathDragging";
 import { shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
 
-import { TopicStatsChip } from "./TopicStatsChip";
 import { TOPIC_LIST_SHORTCUTS } from "./shortcuts";
+import { TopicStatsChip } from "./TopicStatsChip";
 import { useTopicListStyles } from "./useTopicListStyles";
 import { useTopicMessageNavigation } from "./useTopicMessageNavigation";
 

@@ -15,7 +15,6 @@ import { MessageEvent, ParameterValue } from "@digitalis/suite";
 import { Topic, TopicStats, PlayerAlert } from "@digitalis/suite-base/players/types";
 import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 
-import { messageDefinitionToRos, logLevelToRosout } from "./support";
 import {
   IIterableSource,
   IteratorResult,
@@ -23,6 +22,7 @@ import {
   MessageIteratorArgs,
   GetBackfillMessagesArgs,
 } from "../IIterableSource";
+import { messageDefinitionToRos, logLevelToRosout } from "./support";
 
 type UlogOptions = { type: "file"; file: File };
 

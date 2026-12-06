@@ -17,8 +17,8 @@
 import { EventEmitter } from "eventemitter3";
 
 import Log from "@digitalis/log";
-import { globalRequestQueue } from "@digitalis/suite-base/util/RequestQueue";
 import { proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
+import { globalRequestQueue } from "@digitalis/suite-base/util/RequestQueue";
 import { toError } from "@digitalis/suite-base/util/toError";
 
 const log = Log.getLogger(__filename);

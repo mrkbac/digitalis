@@ -5,8 +5,10 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { SPS } from "./SPS";
+import { Bitstream } from "../Bitstream";
+import { annexBBoxSize, findNextStartCode, findNextStartCodeEnd } from "../utils";
 import { DEFAULT_HEVC_CODEC, H265_RANDOM_ACCESS_TYPES } from "./constants";
+import { SPS } from "./SPS";
 import {
   H265FrameInfo,
   H265FrameType,
@@ -14,8 +16,6 @@ import {
   H265ParserContext,
   H265SliceType,
 } from "./types";
-import { Bitstream } from "../Bitstream";
-import { annexBBoxSize, findNextStartCode, findNextStartCodeEnd } from "../utils";
 
 type H265PpsInfo = {
   ppsId: number;

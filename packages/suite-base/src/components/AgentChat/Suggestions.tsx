@@ -113,16 +113,14 @@ export function useSuggestions(
       : [];
     return [
       ...panels,
-      ...topics.map(
-        (topic): Suggestion => ({
-          key: `topic:${topic.name}`,
-          kind: "topic",
-          label: topic.name,
-          detail: topic.schemaName,
-          // A ROS-style "/name" reads as a topic on its own; anything else needs saying.
-          insert: topic.name.startsWith("/") ? topic.name : `topic "${topic.name}"`,
-        }),
-      ),
+      ...topics.map((topic): Suggestion => ({
+        key: `topic:${topic.name}`,
+        kind: "topic",
+        label: topic.name,
+        detail: topic.schemaName,
+        // A ROS-style "/name" reads as a topic on its own; anything else needs saying.
+        insert: topic.name.startsWith("/") ? topic.name : `topic "${topic.name}"`,
+      })),
     ];
   }, [layout, panelCatalog, topics]);
 
@@ -137,9 +135,12 @@ export function useSuggestions(
     return [];
   }
   return filterSuggestions(
-    prompts.map(
-      (prompt): Suggestion => ({ key: prompt, kind: "prompt", label: prompt, insert: prompt }),
-    ),
+    prompts.map((prompt): Suggestion => ({
+      key: prompt,
+      kind: "prompt",
+      label: prompt,
+      insert: prompt,
+    })),
     query.query,
   );
 }

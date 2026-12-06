@@ -81,8 +81,8 @@ import { assertNever } from "@digitalis/suite-base/util/assertNever";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 import { toError } from "@digitalis/suite-base/util/toError";
 
-import { PanelConfigVersionError } from "./PanelConfigVersionError";
 import { HiddenFrames } from "./hiddenFrames";
+import { PanelConfigVersionError } from "./PanelConfigVersionError";
 import { ExtensionRenderState, RenderStateConfig, initRenderStateBuilder } from "./renderState";
 import {
   BuiltinPanelExtensionContext,

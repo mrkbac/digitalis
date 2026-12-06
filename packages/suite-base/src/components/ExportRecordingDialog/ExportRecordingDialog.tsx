@@ -52,7 +52,6 @@ import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipe
 import { selectCurrentTime } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import { toError } from "@digitalis/suite-base/util/toError";
 
-import { useStyles } from "./ExportRecordingDialog.style";
 import {
   ExportReadable,
   ExportSource,
@@ -65,6 +64,7 @@ import {
   openExportOutput,
   toExportTopics,
 } from "./exportRecording";
+import { useStyles } from "./ExportRecordingDialog.style";
 import { parseTimeInput } from "./parseTimeInput";
 import { useTrimStore } from "./trimStore";
 

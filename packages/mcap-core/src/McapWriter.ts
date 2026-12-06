@@ -4,9 +4,9 @@
 import { crc32Init, crc32Update, crc32Final, crc32 } from "@foxglove/crc";
 
 import { ChunkBuilder } from "./ChunkBuilder.ts";
+import { Opcode } from "./constants.ts";
 import type { IWritable } from "./IWritable.ts";
 import { McapRecordBuilder } from "./McapRecordBuilder.ts";
-import { Opcode } from "./constants.ts";
 import type {
   Schema,
   Channel,

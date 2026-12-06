@@ -39,8 +39,8 @@ import {
 } from "three/tsl";
 import * as THREE from "three/webgpu";
 
-import type { PointSource, RasterPoints } from "./RasterPoints";
 import { pickOutput, pickPixel } from "../../Picker";
+import type { PointSource, RasterPoints } from "./RasterPoints";
 
 /** Point sets drawn at once; a set's index lives in the top bits of each pixel's point id */
 export const MAX_POINT_SETS = 64;

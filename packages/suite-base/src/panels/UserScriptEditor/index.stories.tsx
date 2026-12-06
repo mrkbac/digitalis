@@ -15,8 +15,8 @@
 //   You may not use this file except in compliance with the License.
 
 import { useCallback, useEffect } from "react";
-import { fireEvent, screen } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
+import { fireEvent, screen } from "storybook/test";
 
 import { useCurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import NodePlayground from "@digitalis/suite-base/panels/UserScriptEditor";

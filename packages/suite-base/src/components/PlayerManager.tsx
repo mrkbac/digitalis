@@ -64,8 +64,8 @@ import {
   TopicAliasFunctions,
   TopicAliasingPlayer,
 } from "@digitalis/suite-base/players/TopicAliasingPlayer/TopicAliasingPlayer";
-import UserScriptPlayer from "@digitalis/suite-base/players/UserScriptPlayer";
 import { Player } from "@digitalis/suite-base/players/types";
+import UserScriptPlayer from "@digitalis/suite-base/players/UserScriptPlayer";
 import { UserScripts } from "@digitalis/suite-base/types/panels";
 import { updateAppURLState } from "@digitalis/suite-base/util/appURLState";
 import {
@@ -724,20 +724,18 @@ export default function PlayerManager(
 
   // Make a RecentSources array for the PlayerSelectionContext
   const recentSources = useMemo(() => {
-    const sources = recents.map(
-      (item): RecentSource => ({
-        id: item.id,
-        title: item.title,
-        name: item.type === "connection" ? item.extra?.name : undefined,
-        label: item.label,
-        sourceId: item.sourceId,
-        type: item.type,
-        handles: item.type === "file" ? item.handles : undefined,
-        lastOpened: item.lastOpened,
-        pinned: item.pinned,
-        current: item.id === currentRecentId,
-      }),
-    );
+    const sources = recents.map((item): RecentSource => ({
+      id: item.id,
+      title: item.title,
+      name: item.type === "connection" ? item.extra?.name : undefined,
+      label: item.label,
+      sourceId: item.sourceId,
+      type: item.type,
+      handles: item.type === "file" ? item.handles : undefined,
+      lastOpened: item.lastOpened,
+      pinned: item.pinned,
+      current: item.id === currentRecentId,
+    }));
     // Stable sort: pinned first, otherwise keep most-recent-first order
     return _.sortBy(sources, (source) => (source.pinned === true ? 0 : 1));
   }, [recents, currentRecentId]);

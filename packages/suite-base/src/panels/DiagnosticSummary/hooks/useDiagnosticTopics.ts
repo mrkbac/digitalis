@@ -3,8 +3,8 @@
 
 import { useEffect, useMemo } from "react";
 
-import { useDataSourceInfo } from "@digitalis/suite-base/PanelAPI";
 import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
+import { useDataSourceInfo } from "@digitalis/suite-base/PanelAPI";
 import { ALLOWED_DATATYPES } from "@digitalis/suite-base/panels/DiagnosticSummary/constants";
 import { addTopicsDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
 

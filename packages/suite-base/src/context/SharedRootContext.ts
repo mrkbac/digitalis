@@ -11,8 +11,8 @@ import { AppBarProps } from "@digitalis/suite-base/components/AppBar";
 import { IAppConfiguration } from "@digitalis/suite-base/context/AppConfigurationContext";
 import { AppParametersInput } from "@digitalis/suite-base/context/AppParametersContext";
 import { IDataSourceFactory } from "@digitalis/suite-base/context/PlayerSelectionContext";
-import { LayoutLoader } from "@digitalis/suite-base/services/ILayoutLoader";
 import { IExtensionLoader } from "@digitalis/suite-base/services/extension/IExtensionLoader";
+import { LayoutLoader } from "@digitalis/suite-base/services/ILayoutLoader";
 
 interface ISharedRootContext {
   deepLinks: readonly string[];

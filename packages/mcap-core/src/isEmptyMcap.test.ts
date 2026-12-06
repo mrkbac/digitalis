@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { isEmptyMcap } from "./isEmptyMcap.ts";
 import { McapWriter } from "./McapWriter.ts";
 import { TempBuffer } from "./TempBuffer.ts";
-import { isEmptyMcap } from "./isEmptyMcap.ts";
 
 describe("isEmptyMcap", () => {
   async function mcap(messages: number, finished = messages > 0): Promise<Blob> {

@@ -18,8 +18,8 @@ import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
 import { replaceDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
 import { Topic } from "@digitalis/suite-base/players/types";
 import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
-import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 
 import { buildSettingsTree } from "./settingsTree";
 import { PublishConfig } from "./types";

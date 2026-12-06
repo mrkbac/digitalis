@@ -17,13 +17,19 @@ import Logger from "@digitalis/log";
 import { ICameraModel, Immutable, MessageEvent, SettingsTreeAction, Topic } from "@digitalis/suite";
 import { PanelContextMenuItem } from "@digitalis/suite-base/components/PanelContextMenu";
 import { DraggedMessagePath } from "@digitalis/suite-base/components/PanelExtensionAdapter";
-import { Path } from "@digitalis/suite-base/panels/ThreeDeeRender/LayerErrors";
+import {
+  copyPng,
+  downloadPng,
+  imageFileName,
+  orientedImageToPng,
+} from "@digitalis/suite-base/panels/shared/imageExport";
 import { makeTrackpadScrollDetector } from "@digitalis/suite-base/panels/ThreeDeeRender/camera";
 import {
   COMPRESSED_VIDEO_DATATYPES,
   COMPRESSED_IMAGE_DATATYPES,
   RAW_IMAGE_DATATYPES,
 } from "@digitalis/suite-base/panels/ThreeDeeRender/foxglove";
+import { Path } from "@digitalis/suite-base/panels/ThreeDeeRender/LayerErrors";
 import {
   CALIBRATION_TOPIC_PATH,
   CALIBRATION_TOPIC_UNAVAILABLE,
@@ -49,6 +55,8 @@ import {
   ConfigWithDefaults,
   ImageModeEventMap,
 } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/ImageMode/types";
+import { isCompressedDepthFormat } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/decodeCompressedDepth";
+import { filterCompressedVideoQueue } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/filterCompressedVideoQueue";
 import {
   IMAGE_RENDERABLE_DEFAULT_SETTINGS,
   ImageRenderable,
@@ -60,8 +68,6 @@ import {
   CompressedVideo,
   getFrameIdFromImage,
 } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/ImageTypes";
-import { isCompressedDepthFormat } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/decodeCompressedDepth";
-import { filterCompressedVideoQueue } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/filterCompressedVideoQueue";
 import {
   cameraInfosEqual,
   normalizeCameraInfo,
@@ -69,26 +75,17 @@ import {
 import { DEFAULT_IMAGE_CONFIG } from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/imageMode";
 import { t3D } from "@digitalis/suite-base/panels/ThreeDeeRender/t3D";
 import { makePose, AnyFrameId } from "@digitalis/suite-base/panels/ThreeDeeRender/transforms";
-import {
-  copyPng,
-  downloadPng,
-  imageFileName,
-  orientedImageToPng,
-} from "@digitalis/suite-base/panels/shared/imageExport";
 import { toError } from "@digitalis/suite-base/util/toError";
 
-import { ImageModeCamera } from "./ImageModeCamera";
-import { MessageHandler, MessageRenderState } from "./MessageHandler";
-import { ImageAnnotations } from "./annotations/ImageAnnotations";
 import type { AnyRendererSubscription, ImageModeConfig, RendererConfig } from "../../IRenderer";
 import type { Renderer } from "../../Renderer";
-import { PartialMessageEvent, SceneExtension, onlyLastByTopicMessage } from "../../SceneExtension";
-import { SettingsTreeEntry } from "../../SettingsManager";
 import {
   IMAGE_DATATYPES as ROS_IMAGE_DATATYPES,
   COMPRESSED_IMAGE_DATATYPES as ROS_COMPRESSED_IMAGE_DATATYPES,
   CameraInfo,
 } from "../../ros";
+import { PartialMessageEvent, SceneExtension, onlyLastByTopicMessage } from "../../SceneExtension";
+import { SettingsTreeEntry } from "../../SettingsManager";
 import {
   DEFAULT_IMAGE_OVERLAY_STYLE,
   imageModeSettingsNode,
@@ -98,6 +95,9 @@ import {
 import { topicIsConvertibleToSchema } from "../../topicIsConvertibleToSchema";
 import { ICameraHandler } from "../ICameraHandler";
 import { nextCalibrationTopic, sortPrefixMatchesToFront } from "../Images/topicPrefixMatching";
+import { ImageAnnotations } from "./annotations/ImageAnnotations";
+import { ImageModeCamera } from "./ImageModeCamera";
+import { MessageHandler, MessageRenderState } from "./MessageHandler";
 
 const log = Logger.getLogger(__filename);
 

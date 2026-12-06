@@ -9,7 +9,7 @@ import { CompressedImage, RawImage } from "@foxglove/schemas";
 
 import { PartialMessage } from "@digitalis/suite-base/panels/ThreeDeeRender/SceneExtension";
 
-import { CompressedVideo } from "./ImageTypes";
+import { Image as RosImage, CompressedImage as RosCompressedImage } from "../../ros";
 import {
   normalizeCompressedImage,
   normalizeCompressedVideo,
@@ -17,7 +17,7 @@ import {
   normalizeRosCompressedImage,
   normalizeRosImage,
 } from "./imageNormalizers";
-import { Image as RosImage, CompressedImage as RosCompressedImage } from "../../ros";
+import { CompressedVideo } from "./ImageTypes";
 
 describe("imageNormalizers", () => {
   const mockTime = { sec: 123, nsec: 456000000 };

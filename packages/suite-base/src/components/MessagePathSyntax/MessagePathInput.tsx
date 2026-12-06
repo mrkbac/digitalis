@@ -30,7 +30,6 @@ import {
   PrimitiveType,
   STREAM_MODIFIERS,
 } from "@digitalis/message-path";
-import * as PanelAPI from "@digitalis/suite-base/PanelAPI";
 import { Autocomplete } from "@digitalis/suite-base/components/Autocomplete/Autocomplete";
 import { IAutocomplete } from "@digitalis/suite-base/components/Autocomplete/types";
 import { useStyles } from "@digitalis/suite-base/components/MessagePathSyntax/MessagePathInput.style";
@@ -42,6 +41,7 @@ import { useStructuredItemsByPath } from "@digitalis/suite-base/components/Messa
 import useGlobalVariables, {
   GlobalVariables,
 } from "@digitalis/suite-base/hooks/useGlobalVariables";
+import * as PanelAPI from "@digitalis/suite-base/PanelAPI";
 
 import {
   traverseStructure,

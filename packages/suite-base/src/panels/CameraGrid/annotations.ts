@@ -4,10 +4,10 @@
 import { toNanoSec } from "@foxglove/rostime";
 
 import { Immutable, Topic } from "@digitalis/suite";
-import { SYNC_WINDOW_NS } from "@digitalis/suite-base/panels/ThreeDeeRender/TimestampSynchronizer";
 import { ALL_SUPPORTED_ANNOTATION_SCHEMAS } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/ImageMode/annotations/normalizeAnnotations";
 import { Annotation } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/ImageMode/annotations/types";
 import { getTopicMatchPrefix } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/topicPrefixMatching";
+import { SYNC_WINDOW_NS } from "@digitalis/suite-base/panels/ThreeDeeRender/TimestampSynchronizer";
 import { Color, Point2D } from "@digitalis/suite-base/types/Messages";
 
 import { Matrix } from "./view";

@@ -11,17 +11,8 @@ import * as THREE from "three/webgpu";
 import { SettingsTreeAction } from "@digitalis/suite";
 import type { RosValue } from "@digitalis/suite-base/players/types";
 
-import type { AnyRendererSubscription } from "../IRenderer";
-import { BaseUserData, Renderable } from "../Renderable";
-import type { Renderer } from "../Renderer";
-import {
-  PartialMessage,
-  PartialMessageEvent,
-  SceneExtension,
-  onlyLastByTopicMessage,
-} from "../SceneExtension";
-import { SettingsTreeEntry } from "../SettingsManager";
 import { SRGBToLinear, stringToRgba } from "../color";
+import type { AnyRendererSubscription } from "../IRenderer";
 import { sameBytes } from "../math";
 import {
   normalizeHeader,
@@ -29,8 +20,17 @@ import {
   normalizeInt8Array,
   normalizeTime,
 } from "../normalizeMessages";
+import { BaseUserData, Renderable } from "../Renderable";
+import type { Renderer } from "../Renderer";
 import { ColorRGBA, OccupancyGrid, OCCUPANCY_GRID_DATATYPES } from "../ros";
+import {
+  PartialMessage,
+  PartialMessageEvent,
+  SceneExtension,
+  onlyLastByTopicMessage,
+} from "../SceneExtension";
 import { BaseSettings } from "../settings";
+import { SettingsTreeEntry } from "../SettingsManager";
 import { OCCUPANCY_GRID_DEFAULTS, occupancyGridSettingsNode } from "../settingsNodes/topics";
 import { topicIsConvertibleToSchema } from "../topicIsConvertibleToSchema";
 

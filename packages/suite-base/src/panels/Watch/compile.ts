@@ -16,9 +16,9 @@ import { pathToSubscribePayload } from "@digitalis/suite-base/panels/Plot/utils/
 import { SubscribePayload } from "@digitalis/suite-base/players/types";
 import { enumValuesByDatatypeAndField } from "@digitalis/suite-base/util/enums";
 
-import { CompiledRow } from "./WatchStore";
 import { WatchRow } from "./config";
 import { EnumNames } from "./format";
+import { CompiledRow } from "./WatchStore";
 
 type EnumValues = ReturnType<typeof enumValuesByDatatypeAndField>;
 

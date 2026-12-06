@@ -5,10 +5,10 @@ import { crc32 } from "@foxglove/crc";
 import * as _ from "lodash-es";
 
 import type { ChunkCache } from "./ChunkCache.ts";
+import { MCAP_MAGIC, Opcode, isKnownOpcode } from "./constants.ts";
 import McapByteReader from "./McapByteReader.ts";
 import type { McapIndexedReader } from "./McapIndexedReader.ts";
 import { McapRecordBuilder } from "./McapRecordBuilder.ts";
-import { MCAP_MAGIC, Opcode, isKnownOpcode } from "./constants.ts";
 import { openCachedMcapReader } from "./openCachedMcapReader.ts";
 import { parseRecord } from "./parse.ts";
 import type * as McapTypes from "./types.ts";
@@ -717,7 +717,7 @@ export async function checkChunk(
       return undefined;
     }
     const indexes = reader(indexBytes);
-    for (let record; (record = parseRecord(indexes, true)); ) {
+    for (let record; (record = parseRecord(indexes, true));) {
       if (record.type !== "MessageIndex") {
         continue;
       }
@@ -782,7 +782,7 @@ function walkChunk(
   const schemas: McapTypes.Schema[] = [];
   const channels: McapTypes.Channel[] = [];
   const view = new DataView(records.buffer, records.byteOffset, records.byteLength);
-  for (let offset = 0; offset < records.byteLength; ) {
+  for (let offset = 0; offset < records.byteLength;) {
     if (offset + 9 > records.byteLength) {
       throw new Error("Chunk ends in the middle of a record");
     }

@@ -24,8 +24,8 @@ import {
   TREE_NODE_INDENTATION,
 } from "@digitalis/suite-base/panels/RawMessagesVirtual/constants";
 
-import { useStyles } from "./VirtualizedTree.style";
 import { flattenTreeData, searchTreeData } from "./flattenTreeData";
+import { useStyles } from "./VirtualizedTree.style";
 
 /** Whether a leaf value differs from the value at the same path in the previous message. */
 function hasChanged(node: TreeNode, previousData: unknown): boolean {

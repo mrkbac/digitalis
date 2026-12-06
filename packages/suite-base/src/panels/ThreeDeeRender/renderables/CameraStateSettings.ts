@@ -20,16 +20,16 @@ import {
   makePose,
 } from "@digitalis/suite-base/panels/ThreeDeeRender/transforms";
 
-import type { FollowMode } from "../IRenderer";
-import type { Renderer } from "../Renderer";
-import { SceneExtension } from "../SceneExtension";
-import { SettingsTreeEntry } from "../SettingsManager";
 import {
   CameraState,
   DEFAULT_CAMERA_STATE,
   DEFAULT_ORBIT_CONTROLS_CONFIG,
   makeTrackpadScrollDetector,
 } from "../camera";
+import type { FollowMode } from "../IRenderer";
+import type { Renderer } from "../Renderer";
+import { SceneExtension } from "../SceneExtension";
+import { SettingsTreeEntry } from "../SettingsManager";
 import { frameSettingsNode, viewSettingsNode } from "../settingsNodes/global";
 
 /** Number fields of the camera settings node, see `viewSettingsNode` */

@@ -26,9 +26,9 @@ import { PropsMetadata } from "@digitalis/suite-base/panels/RawMessagesCommon/ty
 import { getMessageDocumentationLink } from "@digitalis/suite-base/panels/RawMessagesCommon/utils";
 import { formatTimeRaw } from "@digitalis/suite-base/util/time";
 
-import { StepButtons } from "./StepButtons";
 import { RAW_MESSAGES_BUTTONS } from "./buttons";
 import { copyMessageReplacer } from "./copyMessageReplacer";
+import { StepButtons } from "./StepButtons";
 
 export default function Metadata({
   data,

@@ -5,8 +5,8 @@
 
 import { BasicBuilder } from "@lichtblick/test-builders";
 import { fireEvent, render, screen } from "@testing-library/react";
-
 import "@testing-library/jest-dom/vitest";
+
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import Table from "./Table";

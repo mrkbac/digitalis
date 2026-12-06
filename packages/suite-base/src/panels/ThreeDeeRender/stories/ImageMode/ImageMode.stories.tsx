@@ -15,8 +15,8 @@ import {
 } from "@foxglove/schemas";
 import { colord } from "colord";
 import { useCallback, useMemo, useState } from "react";
-import { fireEvent, screen, userEvent, waitFor } from "storybook/test";
 import { Meta, StoryObj } from "storybook-react-rsbuild";
+import { fireEvent, screen, userEvent, waitFor } from "storybook/test";
 
 import { useAsync } from "@digitalis/hooks";
 import { MessageEvent } from "@digitalis/suite";

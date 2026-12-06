@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import * as path from "path";
+
 import type { MockedClass, MockedFunction } from "vitest";
 
 // Mock all dependencies before any imports
@@ -37,15 +38,15 @@ vi.mock("./StudioWindow", () => {
   };
 });
 
-// Import after mocks
-// eslint-disable-next-line import/first
-import StudioWindow from "./StudioWindow";
 // eslint-disable-next-line import/first
 import { createNewWindow } from "./createNewWindow";
 // eslint-disable-next-line import/first
 import { isFileToOpen } from "./fileUtils";
 // eslint-disable-next-line import/first
 import injectFilesToOpen from "./injectFilesToOpen";
+// Import after mocks
+// eslint-disable-next-line import/first
+import StudioWindow from "./StudioWindow";
 
 const mockIsFileToOpen = isFileToOpen as MockedFunction<typeof isFileToOpen>;
 const mockInjectFilesToOpen = injectFilesToOpen as MockedFunction<typeof injectFilesToOpen>;

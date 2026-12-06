@@ -11,7 +11,6 @@ import * as THREE from "three";
 import Logger from "@digitalis/log";
 import { MessageEvent, SettingsTreeAction, Time } from "@digitalis/suite";
 import { loadGeoTiff } from "@digitalis/suite-base/panels/Map/geotiff";
-import { applyLayerStackAction } from "@digitalis/suite-base/panels/Map/layerSettings";
 import {
   ImageOverlay,
   MapLayer,
@@ -20,6 +19,7 @@ import {
   fetchVectorStyle,
   resolveSource,
 } from "@digitalis/suite-base/panels/Map/layers";
+import { applyLayerStackAction } from "@digitalis/suite-base/panels/Map/layerSettings";
 import {
   forgetSavedSources,
   loadSavedSources,
@@ -28,20 +28,20 @@ import {
 
 import type { AnyRendererSubscription } from "../IRenderer";
 import { createBundledDracoLoader } from "../ModelCache";
+import { normalizeTime } from "../normalizeMessages";
 import { BaseUserData, Renderable } from "../Renderable";
 import type { Renderer } from "../Renderer";
-import { SceneExtension, onlyLastByTopicMessage } from "../SceneExtension";
-import { SettingsTreeEntry } from "../SettingsManager";
-import type { MapAnchor } from "../SharedMap";
-import { normalizeTime } from "../normalizeMessages";
 import { LOCATION_SCHEMAS } from "../ros";
+import { SceneExtension, onlyLastByTopicMessage } from "../SceneExtension";
 import { CustomLayerSettings } from "../settings";
+import { SettingsTreeEntry } from "../SettingsManager";
 import {
   MAP_DEFAULTS,
   MAP_LAYER_ID,
   MAP_LAYER_SOURCE_KINDS,
   mapSettingsNode,
 } from "../settingsNodes/layers";
+import type { MapAnchor } from "../SharedMap";
 import { topicIsConvertibleToSchema } from "../topicIsConvertibleToSchema";
 import { makePose } from "../transforms";
 

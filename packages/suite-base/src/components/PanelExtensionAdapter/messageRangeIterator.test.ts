@@ -12,9 +12,9 @@ import { MessageEvent } from "@digitalis/suite";
 import MessageEventBuilder from "@digitalis/suite-base/testing/builders/MessageEventBuilder";
 import PlayerBuilder from "@digitalis/suite-base/testing/builders/PlayerBuilder";
 
+import { IteratorResult } from "../../players/IterablePlayer/IIterableSource";
 import * as messageProcessing from "./messageProcessing";
 import { BATCH_INTERVAL_MS, createMessageRangeIterator } from "./messageRangeIterator";
-import { IteratorResult } from "../../players/IterablePlayer/IIterableSource";
 
 // Mock the message processing module
 vi.mock("./messageProcessing", () => ({

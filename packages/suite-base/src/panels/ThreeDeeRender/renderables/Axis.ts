@@ -7,8 +7,8 @@
 
 import * as THREE from "three";
 
-import type { Renderer } from "../Renderer";
 import { GEOMETRY_SEGMENTS } from "../constants";
+import type { Renderer } from "../Renderer";
 import { ColorRGBA } from "../ros";
 import { AXIS_LENGTH } from "../settings";
 

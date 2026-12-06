@@ -17,8 +17,8 @@
 import StorageIcon from "@mui/icons-material/Storage";
 import { useTheme } from "@mui/material";
 import { PropsWithChildren } from "react";
-import { fireEvent, screen } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
+import { fireEvent, screen } from "storybook/test";
 
 import MockPanelContextProvider from "@digitalis/suite-base/components/MockPanelContextProvider";
 import ToolbarIconButton from "@digitalis/suite-base/components/PanelToolbar/ToolbarIconButton";

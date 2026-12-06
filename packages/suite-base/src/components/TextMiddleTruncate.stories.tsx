@@ -14,8 +14,8 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { fireEvent, screen } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
+import { fireEvent, screen } from "storybook/test";
 
 import TextMiddleTruncate from "./TextMiddleTruncate";
 

@@ -13,7 +13,6 @@ import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Immutable } from "@digitalis/suite";
-import { useConfigById } from "@digitalis/suite-base/PanelAPI";
 import { FieldEditor } from "@digitalis/suite-base/components/SettingsTreeEditor/FieldEditor";
 import { useStyles } from "@digitalis/suite-base/components/SettingsTreeEditor/SettingsTreeEditor.style";
 import {
@@ -26,6 +25,7 @@ import Stack from "@digitalis/suite-base/components/Stack";
 import { useSelectedPanels } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import { usePanelStateStore } from "@digitalis/suite-base/context/PanelStateContext";
+import { useConfigById } from "@digitalis/suite-base/PanelAPI";
 import { PANEL_TITLE_CONFIG_KEY, getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 
 import { NodeEditor } from "./NodeEditor";

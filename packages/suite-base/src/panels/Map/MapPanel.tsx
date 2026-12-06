@@ -49,7 +49,6 @@ import { formatTimeRaw, isAbsoluteTime } from "@digitalis/suite-base/util/time";
 import { toError } from "@digitalis/suite-base/util/toError";
 
 import { AutoHideAttributionControl } from "./AutoHideAttributionControl";
-import { MapToolbar } from "./MapToolbar";
 import { sampleAt, speedUnitLabel, speedValues, valueRange } from "./colorBy";
 import {
   applySettingsAction,
@@ -93,6 +92,7 @@ import {
   validateSourceUrl,
 } from "./layers";
 import { transformRequest } from "./maplibre";
+import { MapToolbar } from "./MapToolbar";
 import { forgetSavedSources, loadSavedSources, rememberSource } from "./savedSources";
 import {
   fixLabel,

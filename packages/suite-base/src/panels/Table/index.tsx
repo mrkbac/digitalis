@@ -18,7 +18,6 @@ import React, { useEffect } from "react";
 import { makeStyles } from "tss-react/mui";
 
 import { parseMessagePath, MessagePath } from "@digitalis/message-path";
-import { useMessageHistory } from "@digitalis/suite-base/PanelAPI";
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
 import MessagePathInput from "@digitalis/suite-base/components/MessagePathSyntax/MessagePathInput";
 import { useCachedGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
@@ -26,6 +25,7 @@ import Panel from "@digitalis/suite-base/components/Panel";
 import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
 import Stack from "@digitalis/suite-base/components/Stack";
+import { useMessageHistory } from "@digitalis/suite-base/PanelAPI";
 import { MessageEvent } from "@digitalis/suite-base/players/types";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
 import { customTypography } from "@digitalis/theme";

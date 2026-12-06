@@ -1,29 +1,29 @@
 {
   "name": "@digitalis/hooks",
-  "license": "MPL-2.0",
   "private": true,
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/mrkbac/digitalis.git"
-  },
+  "homepage": "https://github.com/lichtblick-suite",
+  "license": "MPL-2.0",
   "author": {
     "name": "Lichtblick",
     "email": "lichtblick@bmwgroup.com"
   },
-  "homepage": "https://github.com/lichtblick-suite",
-  "main": "./src/index.ts",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mrkbac/digitalis.git"
+  },
   "files": [
     "dist",
     "src"
   ],
+  "main": "./src/index.ts",
+  "dependencies": {
+    "@digitalis/log": "workspace:*",
+    "lodash-es": "4.18.1"
+  },
   "devDependencies": {
     "@testing-library/react": "16.3.3",
     "@types/lodash-es": "^4",
     "react": "19.3.1"
-  },
-  "dependencies": {
-    "@digitalis/log": "workspace:*",
-    "lodash-es": "4.18.1"
   },
   "peerDependencies": {
     "react": "^18.3.1 || ^19.0.0"

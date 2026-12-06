@@ -12,12 +12,12 @@ import type {
 } from "@digitalis/suite-base/components/Chart/worker/ChartViewport";
 import { PanelContextMenuItem } from "@digitalis/suite-base/components/PanelContextMenu";
 import { TimeBasedChartTooltipData } from "@digitalis/suite-base/components/TimeBasedChart/TimeBasedChartTooltipContent";
-import { OffscreenCanvasRenderer } from "@digitalis/suite-base/panels/Plot/OffscreenCanvasRenderer";
-import type { PlotCoordinator } from "@digitalis/suite-base/panels/Plot/PlotCoordinator";
 import { CurrentCustomDatasetsBuilder } from "@digitalis/suite-base/panels/Plot/builders/CurrentCustomDatasetsBuilder";
 import { CustomDatasetsBuilder } from "@digitalis/suite-base/panels/Plot/builders/CustomDatasetsBuilder";
 import { IndexDatasetsBuilder } from "@digitalis/suite-base/panels/Plot/builders/IndexDatasetsBuilder";
 import { TimestampDatasetsBuilder } from "@digitalis/suite-base/panels/Plot/builders/TimestampDatasetsBuilder";
+import { OffscreenCanvasRenderer } from "@digitalis/suite-base/panels/Plot/OffscreenCanvasRenderer";
+import type { PlotCoordinator } from "@digitalis/suite-base/panels/Plot/PlotCoordinator";
 import { PlotConfig, PlotPath, PlotXAxisVal } from "@digitalis/suite-base/panels/Plot/utils/config";
 import { DeltaMarker } from "@digitalis/suite-base/panels/shared/types";
 import { Bounds1D } from "@digitalis/suite-base/types/Bounds";

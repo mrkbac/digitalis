@@ -45,8 +45,8 @@ import { getPanelIdForType, getPanelTypeFromId } from "@digitalis/suite-base/uti
 import { getPanelIds } from "@digitalis/suite-base/util/layoutTree";
 import { STACK_PANEL_TYPE, TabConfig, getTabs } from "@digitalis/suite-base/util/tabLayout";
 
-import { ScrollRail, STACK_ITEM_ATTRIBUTE } from "./ScrollRail";
 import { STACK_BUTTONS } from "./buttons";
+import { ScrollRail, STACK_ITEM_ATTRIBUTE } from "./ScrollRail";
 import {
   ARRANGEMENTS,
   Arrangement,

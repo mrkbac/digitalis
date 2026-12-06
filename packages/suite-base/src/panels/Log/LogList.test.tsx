@@ -19,8 +19,8 @@ import { NormalizedLogMessage } from "@digitalis/suite-base/panels/Log/types";
 import TimelineInteractionStateProvider from "@digitalis/suite-base/providers/TimelineInteractionStateProvider";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
-import LogList, { LogListApi, LogListProps } from "./LogList";
 import { PlayheadLogList } from "./index";
+import LogList, { LogListApi, LogListProps } from "./LogList";
 
 function createMockLogMessage(
   index: number,

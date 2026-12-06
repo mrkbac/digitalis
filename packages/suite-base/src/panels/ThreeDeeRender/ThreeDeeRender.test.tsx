@@ -27,10 +27,10 @@ import RenderStateBuilder from "@digitalis/suite-base/testing/builders/RenderSta
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
 import { localResourceFolders } from "@digitalis/suite-base/util/localResourceFolders";
 
+import { DEFAULT_CAMERA_STATE } from "./camera";
 import { RendererConfig } from "./IRenderer";
 import { Renderer } from "./Renderer";
 import { ThreeDeeRender } from "./ThreeDeeRender";
-import { DEFAULT_CAMERA_STATE } from "./camera";
 import type { InterfaceMode, ThreeDeeRenderProps } from "./types";
 
 // three.js modules

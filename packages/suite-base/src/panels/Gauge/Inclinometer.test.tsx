@@ -8,8 +8,8 @@
 import { createTheme } from "@mui/material";
 import { render, screen } from "@testing-library/react";
 
-import { Inclinometer } from "./Inclinometer";
 import { DEFAULT_CONFIG } from "./constants";
+import { Inclinometer } from "./Inclinometer";
 
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 

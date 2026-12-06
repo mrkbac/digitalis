@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { CompressedImage } from "@foxglove/schemas";
 import { deflateSync } from "node:zlib";
+
+import { CompressedImage } from "@foxglove/schemas";
 
 import { decodeCompressedDepth, decodeRvl, isCompressedDepthFormat } from "./decodeCompressedDepth";
 
@@ -78,7 +79,7 @@ function encodeRvl(input: number[]): Uint8Array {
     } while (value !== 0);
   };
   let previous = 0;
-  for (let i = 0; i < input.length; ) {
+  for (let i = 0; i < input.length;) {
     let zeros = 0;
     while (i < input.length && input[i] === 0) {
       zeros++;

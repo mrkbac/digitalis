@@ -17,7 +17,6 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import { useDataSourceInfo } from "@digitalis/suite-base/PanelAPI";
 import { MessageEditor } from "@digitalis/suite-base/components/MessageEditor/MessageEditor";
 import {
   isEditedMessage,
@@ -33,6 +32,7 @@ import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { useConfirm } from "@digitalis/suite-base/hooks/useConfirm";
+import { useDataSourceInfo } from "@digitalis/suite-base/PanelAPI";
 import {
   formatTime,
   useActionButtonStyles,

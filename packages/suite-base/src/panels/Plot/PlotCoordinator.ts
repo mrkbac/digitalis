@@ -25,7 +25,6 @@ import { MessageEvent, PlayerState, Topic } from "@digitalis/suite-base/players/
 import { Bounds } from "@digitalis/suite-base/types/Bounds";
 import { getContrastColor, getLineColor } from "@digitalis/suite-base/util/plotColors";
 
-import { OffscreenCanvasRenderer } from "./OffscreenCanvasRenderer";
 import {
   CsvDataset,
   EarlierRange,
@@ -37,6 +36,7 @@ import {
 } from "./builders/IDatasetsBuilder";
 import { isDerivedSeries } from "./builders/utils";
 import { DEFAULT_SLIDING_WINDOW_SECONDS } from "./constants";
+import { OffscreenCanvasRenderer } from "./OffscreenCanvasRenderer";
 import {
   ConfigBounds,
   Dataset,

@@ -47,8 +47,8 @@ import { SaveConfig, UserScripts } from "@digitalis/suite-base/types/panels";
 import { parseColor } from "@digitalis/suite-base/util/parseColor";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
-import Config from "./Config";
 import { USER_SCRIPTS_BUTTONS } from "./buttons";
+import Config from "./Config";
 import { Script } from "./script";
 import { buildSettingsTree, defaultConfig } from "./settings";
 

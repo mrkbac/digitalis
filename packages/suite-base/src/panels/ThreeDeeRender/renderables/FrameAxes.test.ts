@@ -13,13 +13,12 @@ import { setupVitestCanvasMock } from "vitest-canvas-mock";
 
 import { SettingsTreeAction } from "@digitalis/suite";
 import { Asset } from "@digitalis/suite-base/components/PanelExtensionAdapter";
-import { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
 import { DEFAULT_CAMERA_STATE } from "@digitalis/suite-base/panels/ThreeDeeRender/camera";
 import { DEFAULT_PUBLISH_SETTINGS } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/PublishSettings";
+import { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
 
 import { RendererConfig } from "../IRenderer";
 import { Transform, TransformTree } from "../transforms";
-import { FrameAxes, setFrameOffsets } from "./FrameAxes";
 import {
   rpyDegreesToQuat,
   TRANSFORM_OFFSETS_VARIABLE,
@@ -27,6 +26,7 @@ import {
   Vec3,
 } from "../transforms/transformOffsets";
 import { allUnattachedFrames, useUnattachedFramesStore } from "../transforms/unattachedFrames";
+import { FrameAxes, setFrameOffsets } from "./FrameAxes";
 
 vi.mock("three/examples/jsm/libs/draco/draco_decoder.wasm", () => ({ default: "" }));
 

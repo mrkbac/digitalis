@@ -6,16 +6,16 @@
 import { BasicBuilder } from "@lichtblick/test-builders";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { Mock } from "vitest";
-
 import "@testing-library/jest-dom/vitest";
+
 import { LayoutID } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import * as LayoutManagerContext from "@digitalis/suite-base/context/LayoutManagerContext";
 import * as useConfirmModule from "@digitalis/suite-base/hooks/useConfirm";
 import { LayoutFavorites } from "@digitalis/suite-base/services/ILayoutManager";
 import LayoutBuilder from "@digitalis/suite-base/testing/builders/LayoutBuilder";
 
-import LayoutRow from "./LayoutRow";
 import { ADD_TO_FAVORITES_LABEL, REMOVE_FROM_FAVORITES_LABEL } from "./constants";
+import LayoutRow from "./LayoutRow";
 
 // Mocks
 vi.mock("@digitalis/suite-base/context/LayoutManagerContext", () => ({

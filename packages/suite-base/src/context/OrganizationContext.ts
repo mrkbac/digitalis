@@ -5,7 +5,6 @@ import * as _ from "lodash-es";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 
 import Logger from "@digitalis/log";
-import { OrganizationLayoutStorage } from "@digitalis/suite-base/api/organization/OrganizationLayoutStorage";
 import {
   OrganizationApiClient,
   Schemas,
@@ -13,6 +12,7 @@ import {
   fetchCurrentSession,
 } from "@digitalis/suite-base/api/organization/client";
 import { getAccessToken, logout, startLogin } from "@digitalis/suite-base/api/organization/oidc";
+import { OrganizationLayoutStorage } from "@digitalis/suite-base/api/organization/OrganizationLayoutStorage";
 import { toError } from "@digitalis/suite-base/util/toError";
 
 const log = Logger.getLogger(__filename);

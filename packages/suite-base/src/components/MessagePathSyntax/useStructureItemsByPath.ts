@@ -4,9 +4,9 @@
 import { useMemo } from "react";
 
 import { MessagePathStructureItem } from "@digitalis/message-path";
-import * as PanelAPI from "@digitalis/suite-base/PanelAPI";
 import { messagePathStructures } from "@digitalis/suite-base/components/MessagePathSyntax/messagePathsForDatatype";
 import { structureAllItemsByPath } from "@digitalis/suite-base/components/MessagePathSyntax/structureAllItemsByPath";
+import * as PanelAPI from "@digitalis/suite-base/PanelAPI";
 
 import { useStructureItemsByPathStore } from "./useStructureItemsByPathStore";
 

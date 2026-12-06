@@ -11,11 +11,11 @@ import { StoreApi, createStore } from "zustand";
 import { persist } from "zustand/middleware";
 
 import { SESSION_STORAGE_LICHTBLICK_WORKSPACE } from "@digitalis/suite-base/constants/browserStorageKeys";
+import { migrateV0WorkspaceState } from "@digitalis/suite-base/context/Workspace/migrations";
 import {
   WorkspaceContext,
   WorkspaceContextStore,
 } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
-import { migrateV0WorkspaceState } from "@digitalis/suite-base/context/Workspace/migrations";
 
 /**
  * Creates the default initial state for the workspace store.

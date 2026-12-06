@@ -14,12 +14,12 @@ import Stack from "@digitalis/suite-base/components/Stack";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 
+import MonacoEditor, { EditorDidMount, EditorWillMount } from "../UserScriptEditor/MonacoEditor";
+import { themes } from "../UserScriptEditor/theme";
 import { headingDecorations } from "./headingDecorations";
 import { NOTES_SHORTCUTS } from "./shortcuts";
 import { NotesConfig } from "./types";
 import { useNotesSettings } from "./useNotesSettings";
-import MonacoEditor, { EditorDidMount, EditorWillMount } from "../UserScriptEditor/MonacoEditor";
-import { themes } from "../UserScriptEditor/theme";
 
 /** Each save writes the layout, so batch keystrokes. */
 export const SAVE_DEBOUNCE_MS = 500;

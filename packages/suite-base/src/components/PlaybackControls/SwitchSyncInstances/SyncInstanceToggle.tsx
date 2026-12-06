@@ -8,8 +8,8 @@ import { useTranslation } from "react-i18next";
 
 import HoverableIconButton from "@digitalis/suite-base/components/HoverableIconButton";
 import Stack from "@digitalis/suite-base/components/Stack";
-import { useWorkspaceStore } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import { useWorkspaceStore } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
 import { useOtherTabCount } from "@digitalis/suite-base/util/broadcast/useOtherTabCount";
 
 const SyncInstanceToggle = (): React.JSX.Element => {

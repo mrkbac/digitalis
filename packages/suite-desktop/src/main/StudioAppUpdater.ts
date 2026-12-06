@@ -11,8 +11,8 @@ import { autoUpdater, UpdateInfo } from "electron-updater";
 import Logger from "@digitalis/log";
 import { AppSetting } from "@digitalis/suite-base/src/AppSetting";
 
-import { getAppSetting } from "./settings";
 import { LICHTBLICK_PRODUCT_NAME } from "../common/webpackDefines";
+import { getAppSetting } from "./settings";
 
 const log = Logger.getLogger(__filename);
 

@@ -6,11 +6,11 @@ import { TFunction } from "i18next";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useDataSourceInfo } from "@digitalis/suite-base/PanelAPI";
 import { Command } from "@digitalis/suite-base/components/CommandPalette/commands";
 import { useCurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
 import useCallbackWithToast from "@digitalis/suite-base/hooks/useCallbackWithToast";
+import { useDataSourceInfo } from "@digitalis/suite-base/PanelAPI";
 import {
   LAYOUT_TEMPLATES,
   LayoutTemplate,
@@ -69,18 +69,16 @@ export function useLayoutTemplateCommands(): Command[] {
   const { previews, create } = useLayoutTemplates();
   return useMemo(
     () =>
-      previews.map(
-        (preview): Command => ({
-          id: `layout.template.${preview.template.id}`,
-          title: t("fromTemplateCommand", { name: t(preview.template.id) }),
-          group: tPalette("groupLayout"),
-          detail: topicSummary(preview.result, t),
-          keywords: ["create", "starter"],
-          run: async () => {
-            await create(preview);
-          },
-        }),
-      ),
+      previews.map((preview): Command => ({
+        id: `layout.template.${preview.template.id}`,
+        title: t("fromTemplateCommand", { name: t(preview.template.id) }),
+        group: tPalette("groupLayout"),
+        detail: topicSummary(preview.result, t),
+        keywords: ["create", "starter"],
+        run: async () => {
+          await create(preview);
+        },
+      })),
     [create, previews, t, tPalette],
   );
 }

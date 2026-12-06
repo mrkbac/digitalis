@@ -10,8 +10,8 @@ import { makeStyles } from "tss-react/mui";
 
 import Stack from "@digitalis/suite-base/components/Stack";
 
-import { PreviewPlayer } from "./PreviewPlayer";
 import { PreviewFrame } from "./preview";
+import { PreviewPlayer } from "./PreviewPlayer";
 import { CatalogRecording } from "./types";
 
 const useStyles = makeStyles()((theme) => ({

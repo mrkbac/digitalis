@@ -60,8 +60,8 @@ import clipboard from "@digitalis/suite-base/util/clipboard";
 import { getAllPanelIds, showPanel } from "@digitalis/suite-base/util/tabLayout";
 import { fontMonospace } from "@digitalis/theme";
 
-import { Clip } from "./Clip";
 import { useAgentStatus } from "./agentStatus";
+import { Clip } from "./Clip";
 import { Summary } from "./compaction";
 import { formatContext } from "./models";
 import { ChatMessage, isQuestion, ToolCall, Usage } from "./openrouter";

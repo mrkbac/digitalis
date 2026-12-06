@@ -630,7 +630,7 @@ export class McapIndexedIterableSource implements ISerializedIterableSource {
     const messages: McapTypes.Message[] = [];
     // Again for the topics still missing if a read dropped a corrupt chunk meanwhile: it may have
     // been the latest chunk of a topic that has an earlier one. Drops are bounded, so this ends.
-    for (let missing = topics, chunkIndexes; missing.size > 0; ) {
+    for (let missing = topics, chunkIndexes; missing.size > 0;) {
       chunkIndexes = this.#reader.chunkIndexes;
       const found = await this.#latestInChunks(missing, start, end, messages, abort);
       missing = new Set([...missing].filter((topic) => !found.has(topic)));

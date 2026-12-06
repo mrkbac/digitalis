@@ -10,8 +10,8 @@ import { ParameterValue } from "@digitalis/suite";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 
-import { ParameterEditor } from "./ParameterEditor";
 import Parameters, { ParametersConfig } from "./index";
+import { ParameterEditor } from "./ParameterEditor";
 import { parametersToYaml } from "./utils";
 
 // jsdom has no layout, so render every row

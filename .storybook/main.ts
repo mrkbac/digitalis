@@ -8,9 +8,8 @@
 import { mergeRsbuildConfig } from "@rsbuild/core";
 import type { StorybookConfig } from "storybook-react-rsbuild";
 
-import { makeConfig, productInfo } from "../packages/suite-base/rspack.ts";
-
 import packageJson from "../package.json" with { type: "json" };
+import { makeConfig, productInfo } from "../packages/suite-base/rspack.ts";
 
 const storybookConfig: StorybookConfig = {
   stories: ["../packages/*/src/**/*.stories.tsx"],

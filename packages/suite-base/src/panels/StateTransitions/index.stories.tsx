@@ -16,8 +16,8 @@
 
 import { produce } from "immer";
 import { useCallback } from "react";
-import { fireEvent, screen, userEvent } from "storybook/test";
 import { StoryObj } from "storybook-react-rsbuild";
+import { fireEvent, screen, userEvent } from "storybook/test";
 
 import Stack from "@digitalis/suite-base/components/Stack";
 import { BlockCache } from "@digitalis/suite-base/players/types";

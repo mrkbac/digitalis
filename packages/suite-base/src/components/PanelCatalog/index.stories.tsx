@@ -6,8 +6,8 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { useTheme } from "@mui/material";
-import { userEvent } from "storybook/test";
 import { Meta, StoryObj } from "storybook-react-rsbuild";
+import { userEvent } from "storybook/test";
 
 import Panel from "@digitalis/suite-base/components/Panel";
 import { PanelCatalog as PanelCatalogComponent } from "@digitalis/suite-base/components/PanelCatalog";

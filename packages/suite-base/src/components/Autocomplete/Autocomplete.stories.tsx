@@ -14,8 +14,8 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { fireEvent, within } from "storybook/test";
 import { Meta, StoryObj } from "storybook-react-rsbuild";
+import { fireEvent, within } from "storybook/test";
 
 import Stack from "@digitalis/suite-base/components/Stack";
 

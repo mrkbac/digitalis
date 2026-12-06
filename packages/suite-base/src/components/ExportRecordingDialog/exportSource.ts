@@ -66,9 +66,8 @@ export function useExportSource(): ExportSource | undefined {
         // Its own reader: the player's cache and prefetching stay untouched by the export.
         // No read-ahead: opening reads only the summary and indexes, never the whole file.
         // Loaded on demand: the HTTP reader stays out of the startup bundle.
-        const { RemoteFileReadable } = await import(
-          "@digitalis/suite-base/players/IterablePlayer/Mcap/RemoteFileReadable"
-        );
+        const { RemoteFileReadable } =
+          await import("@digitalis/suite-base/players/IterablePlayer/Mcap/RemoteFileReadable");
         signal.throwIfAborted();
         const readable = new RemoteFileReadable(url, {
           credentials,

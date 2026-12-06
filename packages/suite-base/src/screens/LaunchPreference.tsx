@@ -10,10 +10,10 @@ import { PropsWithChildren } from "react";
 import { useSessionStorageValue } from "@digitalis/hooks";
 import { LaunchPreferenceValue } from "@digitalis/suite-base/types/LaunchPreferenceValue";
 
-import { LaunchPreferenceScreen } from "./LaunchPreferenceScreen";
-import { LaunchingInDesktopScreen } from "./LaunchingInDesktopScreen";
 import { AppSetting } from "../AppSetting";
 import { useAppConfigurationValue } from "../hooks";
+import { LaunchingInDesktopScreen } from "./LaunchingInDesktopScreen";
+import { LaunchPreferenceScreen } from "./LaunchPreferenceScreen";
 
 export function LaunchPreference(props: PropsWithChildren): React.JSX.Element {
   const [globalLaunchPreference] = useAppConfigurationValue<string>(AppSetting.LAUNCH_PREFERENCE);

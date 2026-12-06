@@ -7,8 +7,8 @@ import { useLatest } from "@digitalis/hooks";
 import { DEFAULT_MARKER_COLOR } from "@digitalis/suite-base/panels/Plot/constants";
 import { getPixelForXValue } from "@digitalis/suite-base/panels/Plot/utils/getPixelForXValue";
 import { getPixelForYValue } from "@digitalis/suite-base/panels/Plot/utils/getPixelForYValue";
-import { DeltaOverlay } from "@digitalis/suite-base/panels/shared/DeltaOverlay";
 import { computeDeltaDisplay } from "@digitalis/suite-base/panels/shared/deltaMarkers";
+import { DeltaOverlay } from "@digitalis/suite-base/panels/shared/DeltaOverlay";
 import { DeltaMarker } from "@digitalis/suite-base/panels/shared/types";
 
 import { useDeltaMarkerBarsStyles } from "./DeltaMarkerBars.style";

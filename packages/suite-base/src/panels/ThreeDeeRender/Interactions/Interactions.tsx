@@ -23,11 +23,11 @@ import ExpandingToolbar, {
 } from "@digitalis/suite-base/components/ExpandingToolbar";
 import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
 
+import { THREE_DEE_BUTTONS } from "../buttons";
+import { Pose } from "../transforms";
 import ObjectDetails from "./ObjectDetails";
 import TopicLink from "./TopicLink";
 import { InteractionData } from "./types";
-import { THREE_DEE_BUTTONS } from "../buttons";
-import { Pose } from "../transforms";
 
 export type SelectionObject = {
   object: {

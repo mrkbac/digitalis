@@ -1,9 +1,10 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { compare } from "@foxglove/rostime";
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
+
+import { compare } from "@foxglove/rostime";
 
 import { MessageEvent } from "@digitalis/suite";
 import { TopicSelection } from "@digitalis/suite-base/players/types";
@@ -666,7 +667,7 @@ describe("SharedRangeReads", () => {
       const a = shared.read("a", {});
       const b = shared.read("b", {});
       const take = async (iterator: AsyncIterableIterator<Readonly<IteratorResult>>, n: number) => {
-        for (let i = 0; i < n; ) {
+        for (let i = 0; i < n;) {
           const next = await iterator.next();
           if (next.done !== true && next.value.type === "message-event") {
             i++;

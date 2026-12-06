@@ -11,9 +11,9 @@ import {
   IteratorResult,
   MessageIteratorArgs,
 } from "../IIterableSource";
+import type { McapIterableSource } from "../Mcap/McapIterableSource";
 import { ComparedSource, compareLabel, prefixTopic } from "./ComparedSource";
 import { MultiIterableSource } from "./MultiIterableSource";
-import type { McapIterableSource } from "../Mcap/McapIterableSource";
 
 // A recording with one message per second on /imu, starting at `startSec`
 class FakeSource implements IIterableSource<Uint8Array> {

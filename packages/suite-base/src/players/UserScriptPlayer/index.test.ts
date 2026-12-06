@@ -20,7 +20,6 @@ import type { Mock } from "vitest";
 
 import FakePlayer from "@digitalis/suite-base/components/MessagePipeline/FakePlayer";
 import { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
-import MockUserScriptPlayerWorker from "@digitalis/suite-base/players/UserScriptPlayer/MockUserScriptPlayerWorker";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import {
   AdvertiseOptions,
@@ -29,13 +28,14 @@ import {
   PlayerStateActiveData,
   Topic,
 } from "@digitalis/suite-base/players/types";
+import MockUserScriptPlayerWorker from "@digitalis/suite-base/players/UserScriptPlayer/MockUserScriptPlayerWorker";
 import { mockTopicSelection } from "@digitalis/suite-base/test/mocks/mockTopicSelection";
 import GlobalVariableBuilder from "@digitalis/suite-base/testing/builders/GlobalVariableBuilder";
 import MessageEventBuilder from "@digitalis/suite-base/testing/builders/MessageEventBuilder";
 import PlayerBuilder from "@digitalis/suite-base/testing/builders/PlayerBuilder";
 import RosTimeBuilder from "@digitalis/suite-base/testing/builders/RosTimeBuilder";
-import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 import { UserScript } from "@digitalis/suite-base/types/panels";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 import { basicDatatypes } from "@digitalis/suite-base/util/basicDatatypes";
 import { DEFAULT_STUDIO_SCRIPT_PREFIX } from "@digitalis/suite-base/util/constants";
 import delay from "@digitalis/suite-base/util/delay";

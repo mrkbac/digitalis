@@ -14,15 +14,11 @@ import { ICameraModel, SettingsTreeAction } from "@digitalis/suite";
 import type { RosValue } from "@digitalis/suite-base/players/types";
 import { toError } from "@digitalis/suite-base/util/toError";
 
-import { RenderableLineList } from "./markers/RenderableLineList";
-import { cameraInfosEqual, normalizeCameraInfo, projectPixel } from "./projections";
+import { makeRgba, stringToRgba } from "../color";
+import { CAMERA_CALIBRATION_DATATYPES } from "../foxglove";
 import type { AnyRendererSubscription } from "../IRenderer";
 import { BaseUserData, Renderable } from "../Renderable";
 import type { Renderer } from "../Renderer";
-import { PartialMessageEvent, SceneExtension, onlyLastByTopicMessage } from "../SceneExtension";
-import { SettingsTreeEntry } from "../SettingsManager";
-import { makeRgba, stringToRgba } from "../color";
-import { CAMERA_CALIBRATION_DATATYPES } from "../foxglove";
 import {
   CameraInfo,
   CAMERA_INFO_DATATYPES as ROS_CAMERA_INFO_DATATYPES,
@@ -31,11 +27,15 @@ import {
   MarkerType,
   Vector3,
 } from "../ros";
+import { PartialMessageEvent, SceneExtension, onlyLastByTopicMessage } from "../SceneExtension";
 import { BaseSettings } from "../settings";
+import { SettingsTreeEntry } from "../SettingsManager";
 import { CAMERA_INFO_DEFAULTS, cameraInfoSettingsNode } from "../settingsNodes/topics";
 import { topicIsConvertibleToSchema } from "../topicIsConvertibleToSchema";
 import { makePose } from "../transforms";
 import { normalizeMarker } from "./Markers";
+import { RenderableLineList } from "./markers/RenderableLineList";
+import { cameraInfosEqual, normalizeCameraInfo, projectPixel } from "./projections";
 
 export type LayerSettingsCameraInfo = BaseSettings & {
   distance: number;
@@ -98,12 +98,10 @@ export class Cameras extends SceneExtension<CameraInfoRenderable> {
     const handler = this.handleSettingsAction;
     const entries: SettingsTreeEntry[] = [];
     for (const topic of this.renderer.topics ?? []) {
-      if (
-        !(
-          topicIsConvertibleToSchema(topic, ROS_CAMERA_INFO_DATATYPES) ||
-          topicIsConvertibleToSchema(topic, CAMERA_CALIBRATION_DATATYPES)
-        )
-      ) {
+      if (!(
+        topicIsConvertibleToSchema(topic, ROS_CAMERA_INFO_DATATYPES) ||
+        topicIsConvertibleToSchema(topic, CAMERA_CALIBRATION_DATATYPES)
+      )) {
         continue;
       }
       const config = (configTopics[topic.name] ?? {}) as Partial<LayerSettingsCameraInfo>;

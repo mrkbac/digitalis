@@ -6,10 +6,10 @@
 import { renderHook } from "@testing-library/react";
 import type { Mock } from "vitest";
 
-import * as PanelAPI from "@digitalis/suite-base/PanelAPI";
 import * as MessagePathSyntax from "@digitalis/suite-base/components/MessagePathSyntax/messagePathsForDatatype";
 import * as StructureAllItems from "@digitalis/suite-base/components/MessagePathSyntax/structureAllItemsByPath";
 import { useStructureItemsByPathStore } from "@digitalis/suite-base/components/MessagePathSyntax/useStructureItemsByPathStore";
+import * as PanelAPI from "@digitalis/suite-base/PanelAPI";
 
 import { useStructureItemsStoreManager } from "./useStructureItemsStoreManager";
 

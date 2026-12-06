@@ -11,8 +11,11 @@ import Logger from "@digitalis/log";
 import { AppSetting } from "@digitalis/suite-base/src/AppSetting";
 import { initI18n } from "@digitalis/suite-base/src/i18n";
 
-import StudioAppUpdater from "./StudioAppUpdater";
-import StudioWindow from "./StudioWindow";
+import {
+  LICHTBLICK_PRODUCT_HOMEPAGE,
+  LICHTBLICK_PRODUCT_NAME,
+  LICHTBLICK_PRODUCT_VERSION,
+} from "../common/webpackDefines";
 import { createNewWindow } from "./createNewWindow";
 import {
   FOXGLOVE_SCHEME,
@@ -30,11 +33,8 @@ import {
   registerRosPackageProtocolSchemes,
 } from "./rosPackageResources";
 import { getAppSetting, opensFoxgloveLinks } from "./settings";
-import {
-  LICHTBLICK_PRODUCT_HOMEPAGE,
-  LICHTBLICK_PRODUCT_NAME,
-  LICHTBLICK_PRODUCT_VERSION,
-} from "../common/webpackDefines";
+import StudioAppUpdater from "./StudioAppUpdater";
+import StudioWindow from "./StudioWindow";
 
 const log = Logger.getLogger(__filename);
 

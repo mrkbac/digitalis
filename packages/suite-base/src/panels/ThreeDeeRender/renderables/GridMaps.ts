@@ -33,20 +33,19 @@ import * as THREE from "three/webgpu";
 import { SettingsTreeAction } from "@digitalis/suite";
 import type { RosValue } from "@digitalis/suite-base/players/types";
 
-import { colorHasTransparency, getColorConverter } from "./colorMode";
 import type { AnyRendererSubscription } from "../IRenderer";
+import { normalizeFloat32Array, normalizeHeader, normalizePose } from "../normalizeMessages";
 import { BaseUserData, Renderable } from "../Renderable";
 import type { Renderer } from "../Renderer";
+import { ColorRGBA, Float32MultiArray, GRID_MAP_DATATYPES, GridMap } from "../ros";
 import {
   PartialMessage,
   PartialMessageEvent,
   SceneExtension,
   onlyLastByTopicMessage,
 } from "../SceneExtension";
-import { SettingsTreeEntry } from "../SettingsManager";
-import { normalizeFloat32Array, normalizeHeader, normalizePose } from "../normalizeMessages";
-import { ColorRGBA, Float32MultiArray, GRID_MAP_DATATYPES, GridMap } from "../ros";
 import { BaseSettings } from "../settings";
+import { SettingsTreeEntry } from "../SettingsManager";
 import type { ColorModeSettings } from "../settingsNodes/colorMode";
 import {
   GRID_MAP_DEFAULTS,
@@ -54,6 +53,7 @@ import {
   resolveGridMapLayers,
 } from "../settingsNodes/topics";
 import { topicIsConvertibleToSchema } from "../topicIsConvertibleToSchema";
+import { colorHasTransparency, getColorConverter } from "./colorMode";
 
 export type LayerSettingsGridMap = BaseSettings &
   ColorModeSettings & {

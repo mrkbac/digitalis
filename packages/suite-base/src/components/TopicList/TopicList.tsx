@@ -27,7 +27,6 @@ import { useDebounce } from "use-debounce";
 
 import { filterMap } from "@digitalis/den/collection";
 import { useLatest, useSessionStorageValue } from "@digitalis/hooks";
-import { useDataSourceInfo } from "@digitalis/suite-base/PanelAPI";
 import { DirectTopicStatsUpdater } from "@digitalis/suite-base/components/DirectTopicStatsUpdater";
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
 import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
@@ -36,14 +35,15 @@ import { DraggedMessagePath } from "@digitalis/suite-base/components/PanelExtens
 import SearchBar from "@digitalis/suite-base/components/SearchBar/SearchBar";
 import { SKELETON_ITEMS } from "@digitalis/suite-base/components/TopicList/constants";
 import { getDraggedMessagePath } from "@digitalis/suite-base/components/TopicList/getDraggedMessagePath";
+import { useDataSourceInfo } from "@digitalis/suite-base/PanelAPI";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import { MessagePathSelectionProvider } from "@digitalis/suite-base/services/messagePathDragging/MessagePathSelectionProvider";
 
+import { groupTopicListItems, TopicListRow } from "./groupTopicListItems";
 import { MessagePathRow } from "./MessagePathRow";
 import { SelectedTopicKeys } from "./SelectedTopicKeys";
 import { useStyles } from "./TopicList.style";
 import { TopicRow } from "./TopicRow";
-import { groupTopicListItems, TopicListRow } from "./groupTopicListItems";
 import { useMultiSelection } from "./useMultiSelection";
 import { useOpenMessagePathsInPanel, usePrefetchOpenInSchemas } from "./useOpenMessagePathsInPanel";
 import { useTopicListSearch } from "./useTopicListSearch";

@@ -6,10 +6,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 
 import { FROM_COLOR, FrameMeasureCard, TO_COLOR } from "./FrameMeasureCard";
-import type { Renderer } from "./Renderer";
-import { useRendererEvent } from "./RendererContext";
 import type { FrameAxes } from "./renderables/FrameAxes";
 import { frameTransform } from "./renderables/measure/geometry";
+import type { Renderer } from "./Renderer";
+import { useRendererEvent } from "./RendererContext";
 import { isThreeDeeShortcut } from "./shortcuts";
 import {
   clearFrames,

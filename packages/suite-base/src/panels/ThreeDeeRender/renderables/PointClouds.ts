@@ -39,12 +39,8 @@ import {
 } from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/topics";
 import type { MessageEvent, RosObject, RosValue } from "@digitalis/suite-base/players/types";
 
-import type { AnyRendererSubscription } from "../IRenderer";
-import { BaseUserData, ChildUserData, Renderable } from "../Renderable";
-import type { Renderer } from "../Renderer";
-import { PartialMessage, PartialMessageEvent, SceneExtension } from "../SceneExtension";
-import { SettingsTreeEntry, SettingsTreeNodeWithActionHandler } from "../SettingsManager";
 import { POINTCLOUD_DATATYPES as FOXGLOVE_POINTCLOUD_DATATYPES } from "../foxglove";
+import type { AnyRendererSubscription } from "../IRenderer";
 import { sameBytes } from "../math";
 import {
   normalizeByteArray,
@@ -53,28 +49,32 @@ import {
   normalizePose,
   numericTypeToPointFieldType,
 } from "../normalizeMessages";
+import { BaseUserData, ChildUserData, Renderable } from "../Renderable";
+import type { Renderer } from "../Renderer";
 import {
   PointCloud2,
   POINTCLOUD_DATATYPES as ROS_POINTCLOUD_DATATYPES,
   PointField,
   PointFieldType,
 } from "../ros";
+import { PartialMessage, PartialMessageEvent, SceneExtension } from "../SceneExtension";
+import { SettingsTreeEntry, SettingsTreeNodeWithActionHandler } from "../SettingsManager";
 import { topicIsConvertibleToSchema } from "../topicIsConvertibleToSchema";
 import { makePose, Pose } from "../transforms";
-import { ALL_SUPPORTED_IMAGE_SCHEMAS } from "./ImageMode/schemas";
-import { Images } from "./Images";
 import {
   autoSelectColorSettings,
   ColorConverter,
   colorHasTransparency,
   getColorConverter,
 } from "./colorMode";
-import { DecayPointRing, type RingScanInfo } from "./pointClouds/DecayPointRing";
+import { ALL_SUPPORTED_IMAGE_SCHEMAS } from "./ImageMode/schemas";
+import { Images } from "./Images";
 import {
   applyCameraFallback,
   paintPointColors,
   type PointCloudCameraFrame,
 } from "./pointClouds/cameraColor";
+import { DecayPointRing, type RingScanInfo } from "./pointClouds/DecayPointRing";
 import { FieldReader, getReader, isSupportedField } from "./pointClouds/fieldReaders";
 import { MISSING_TRANSFORM } from "./transforms";
 

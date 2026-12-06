@@ -11,6 +11,7 @@ import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipe
 import { selectSeekPlayback } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import { DEFAULT_SECONDS_UNTIL_STALE } from "@digitalis/suite-base/panels/DiagnosticSummary/constants";
 import { useDiagnosticHistory } from "@digitalis/suite-base/panels/DiagnosticSummary/hooks/useDiagnosticHistory";
+import useDiagnostics from "@digitalis/suite-base/panels/DiagnosticSummary/hooks/useDiagnostics";
 import {
   DiagnosticTopics,
   DiagnosticTopicsConfig,
@@ -18,7 +19,6 @@ import {
   useDiagnosticTopics,
   useDiagnosticTopicsDrop,
 } from "@digitalis/suite-base/panels/DiagnosticSummary/hooks/useDiagnosticTopics";
-import useDiagnostics from "@digitalis/suite-base/panels/DiagnosticSummary/hooks/useDiagnostics";
 import usePlaybackTimes from "@digitalis/suite-base/panels/DiagnosticSummary/hooks/usePlaybackTimes";
 import { DiagnosticsById } from "@digitalis/suite-base/panels/DiagnosticSummary/types";
 import { getDiagnosticsWithStales } from "@digitalis/suite-base/panels/DiagnosticSummary/utils/getDiagnosticsWithStales";

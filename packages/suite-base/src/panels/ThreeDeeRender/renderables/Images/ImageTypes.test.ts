@@ -8,13 +8,13 @@
 import { Time } from "@foxglove/rostime";
 import { CompressedImage, RawImage } from "@foxglove/schemas";
 
+import { Image as RosImage, CompressedImage as RosCompressedImage } from "../../ros";
 import {
   AnyImage,
   CompressedVideo,
   getFrameIdFromImage,
   getTimestampFromImage,
 } from "./ImageTypes";
-import { Image as RosImage, CompressedImage as RosCompressedImage } from "../../ros";
 
 describe("ImageTypes utility functions", () => {
   const mockTime: Time = { sec: 123, nsec: 456000000 };

@@ -12,6 +12,7 @@ import type { Mock } from "vitest";
 
 import { SettingsTreeAction } from "@digitalis/suite";
 import MockPanelContextProvider from "@digitalis/suite-base/components/MockPanelContextProvider";
+import { PLOTABLE_ROS_TYPES } from "@digitalis/suite-base/panels/shared/constants";
 import { DEFAULT_STATE_TRANSITION_PATH } from "@digitalis/suite-base/panels/StateTransitions/constants";
 import { usePanelSettings } from "@digitalis/suite-base/panels/StateTransitions/hooks/usePanelSettings";
 import {
@@ -27,7 +28,6 @@ import {
   StateTransitionConfig,
   StateTransitionPath,
 } from "@digitalis/suite-base/panels/StateTransitions/types";
-import { PLOTABLE_ROS_TYPES } from "@digitalis/suite-base/panels/shared/constants";
 import { PanelStateContextProvider } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
 import { TimestampMethod } from "@digitalis/suite-base/util/time";

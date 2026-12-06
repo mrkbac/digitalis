@@ -12,9 +12,9 @@ import { Topic } from "@digitalis/suite-base/players/types";
 import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 import delay from "@digitalis/suite-base/util/delay";
 
-import { makeColor, QUAT_IDENTITY, rad2deg, TEST_COLORS } from "./common";
 import ThreeDeePanel from "../index";
 import { Marker, TransformStamped } from "../ros";
+import { makeColor, QUAT_IDENTITY, rad2deg, TEST_COLORS } from "./common";
 
 export default {
   title: "panels/ThreeDeeRender",

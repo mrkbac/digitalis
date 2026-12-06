@@ -6,8 +6,8 @@ import { produce } from "immer";
 import * as _ from "lodash-es";
 
 import { SettingsTreeAction } from "@digitalis/suite";
-import type { RotationConvention } from "@digitalis/suite-base/panels/ThreeDeeRender/transforms/transformOffsets";
 import type { DocumentedNodes } from "@digitalis/suite-base/panels/shared/documentedSettings";
+import type { RotationConvention } from "@digitalis/suite-base/panels/ThreeDeeRender/transforms/transformOffsets";
 
 import { defaultIsStatic } from "./transforms";
 import { TransformTreeConfig } from "./types";

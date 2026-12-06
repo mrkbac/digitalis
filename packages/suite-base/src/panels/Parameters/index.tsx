@@ -55,8 +55,8 @@ import { downloadTextFile } from "@digitalis/suite-base/util/download";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { toError } from "@digitalis/suite-base/util/toError";
 
-import { ParameterRow } from "./ParameterRow";
 import { PARAMETERS_BUTTONS } from "./buttons";
+import { ParameterRow } from "./ParameterRow";
 import { PARAMETERS_SHORTCUT } from "./shortcuts";
 import {
   allGroupKeys,

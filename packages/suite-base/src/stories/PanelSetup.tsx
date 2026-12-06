@@ -45,7 +45,6 @@ import {
 } from "@digitalis/suite-base/context/UserScriptStateContext";
 import { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
 import * as panels from "@digitalis/suite-base/panels";
-import { Diagnostic, UserScriptLog } from "@digitalis/suite-base/players/UserScriptPlayer/types";
 import {
   AdvertiseOptions,
   PlayerPresence,
@@ -54,6 +53,7 @@ import {
   PublishPayload,
   Topic,
 } from "@digitalis/suite-base/players/types";
+import { Diagnostic, UserScriptLog } from "@digitalis/suite-base/players/UserScriptPlayer/types";
 import AlertsContextProvider from "@digitalis/suite-base/providers/AlertsContextProvider";
 import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
 import ExtensionCatalogProvider from "@digitalis/suite-base/providers/ExtensionCatalogProvider/ExtensionCatalogProvider";
@@ -61,9 +61,9 @@ import { PanelStateContextProvider } from "@digitalis/suite-base/providers/Panel
 import TimelineInteractionStateProvider from "@digitalis/suite-base/providers/TimelineInteractionStateProvider";
 import WorkspaceContextProvider from "@digitalis/suite-base/providers/WorkspaceContextProvider";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
-import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 import { LayoutNode } from "@digitalis/suite-base/types/layouts";
 import { SavedProps, UserScripts } from "@digitalis/suite-base/types/panels";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 
 function noop() {}
 
