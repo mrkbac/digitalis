@@ -7,19 +7,91 @@ import { DELTA_OVERLAY_BUTTONS } from "@digitalis/suite-base/panels/shared/delta
 import { PLOT_BUTTONS } from "./buttons";
 import { DEFAULT_PLOT_CONFIG } from "./constants";
 import { buildSettingsTree } from "./utils/buildSettingsTree";
+import type { PlotConfig, PlotPath } from "./utils/config";
+
+const series = (value: string, extra: Partial<PlotPath> = {}): PlotPath => ({
+  value,
+  enabled: true,
+  timestampMethod: "receiveTime",
+  ...extra,
+});
+
+// Paths into the demo data (demo.ts), kept here so the docs chunk doesn't pull in the demo.
+export const DEMO_TOPIC = "/odom";
+export const DEMO_SPEED = `${DEMO_TOPIC}.twist.twist.linear.x`;
+const DEMO_X = `${DEMO_TOPIC}.pose.pose.position.x`;
+const DEMO_Y = `${DEMO_TOPIC}.pose.pose.position.y`;
 
 const docs: PanelDocs = {
   intro:
     "Plots numeric values from any message path over time, against an index, or against another path.",
   buttons: [...Object.values(PLOT_BUTTONS), ...Object.values(DELTA_OVERLAY_BUTTONS)],
-  settings: () => buildSettingsTree(DEFAULT_PLOT_CONFIG, sharedI18nObject.getFixedT(null, "plot")),
+  settings: (config) =>
+    buildSettingsTree(
+      { ...DEFAULT_PLOT_CONFIG, ...config },
+      sharedI18nObject.getFixedT(null, "plot"),
+    ),
+  demo: async () => await import("./demo"),
+  tasks: [
+    {
+      title: "Plot a value over time",
+      intro: "Each series is one line, with time on the X axis.",
+      steps: [
+        "Click **Add series** in the legend.",
+        "Type a path, e.g. `/odom.pose.pose.position.x`.",
+        "Or drop a number from **Raw Messages** onto the plot.",
+      ],
+    },
+    {
+      title: "Plot one value against another",
+      intro: "Draw a robot's path, or any value as a function of another.",
+      steps: [
+        "Open **Settings › X Axis**.",
+        "Set **Value** to **Path (accumulated)**.",
+        "Enter the X path in **Message path**.",
+      ],
+      demo: {
+        xAxisVal: "custom",
+        xAxisPath: { value: DEMO_X, enabled: true },
+        paths: [series(DEMO_Y)],
+      } satisfies Partial<PlotConfig>,
+    },
+    {
+      title: "Mark a limit",
+      intro: "See at a glance where a signal crosses a threshold.",
+      steps: [
+        "In **Settings › Series**, click **Add reference line**.",
+        "Set **Value** to the limit.",
+        "Set **Shade** to color the area past it.",
+      ],
+      demo: {
+        paths: [series(DEMO_SPEED), series("1.8", { referenceLineShade: "above" })],
+      } satisfies Partial<PlotConfig>,
+    },
+    {
+      title: "Smooth a noisy signal",
+      intro: "Average out sensor noise so the trend shows. The smoothed line lags a little.",
+      steps: [
+        "Open the series in **Settings › Series**.",
+        "Set **Moving average (samples)** to 5.",
+      ],
+      demo: {
+        paths: [series(DEMO_SPEED, { smoothing: 5, label: "Smoothed" }), series(DEMO_SPEED)],
+      } satisfies Partial<PlotConfig>,
+    },
+    {
+      title: "See a signal's frequencies",
+      intro: "Find vibrations: each peak is a frequency in the signal.",
+      steps: ["Open **Settings › General**.", "Set **Display** to **Frequency spectrum (FFT)**."],
+      demo: { plotMode: "fft" } satisfies Partial<PlotConfig>,
+    },
+  ],
   sections: [
     {
       title: "Data",
       items: [
-        ["Message path", "Any numeric field, e.g. /odom.pose.pose.position.x."],
-        ["Reference line", "A fixed value drawn as a horizontal or vertical line."],
-        ["Timestamp", "Receive time, header stamp, or a custom field of the same message."],
+        ["Message path", "A topic and the field to plot: `/odom.twist.twist.linear.x`."],
+        ["Math", "Add a modifier to change values, e.g. `.@mul(3.6)` turns m/s into km/h."],
       ],
     },
   ],

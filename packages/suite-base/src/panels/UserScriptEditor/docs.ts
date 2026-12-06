@@ -8,23 +8,49 @@ import { buildSettingsTree, defaultConfig } from "./settings";
 const docs: PanelDocs = {
   intro: "Write TypeScript scripts that transform input topics into new output topics.",
   buttons: Object.values(USER_SCRIPTS_BUTTONS),
-  settings: () => buildSettingsTree(defaultConfig),
+  settings: (config) => buildSettingsTree({ ...defaultConfig, ...config }),
+  tasks: [
+    {
+      title: "Compute a new topic",
+      intro: "Derive a value once, then show it in any panel, e.g. a Plot.",
+      steps: [
+        "Click **New script**.",
+        'Set `inputs` to the topics to read, e.g. `["/odom"]`.',
+        "Set `output` to a new topic, e.g. `/studio_script/speed`.",
+        'Change the `Input<"/input/topic">` type to your topic, e.g. `Input<"/odom">`.',
+        "Change the `Output` type to what you return, e.g. `{ speed: number }`.",
+        "Return the new message, e.g. `return { speed: event.message.twist.twist.linear.x };`.",
+        "Click **Save** to run it.",
+      ],
+    },
+    {
+      title: "Start from an example",
+      intro: "Templates show markers, multiple inputs and GPS output.",
+      steps: ["Click **Templates**.", "Select one to create a new script from it."],
+    },
+    {
+      title: "Debug a script",
+      intro: "See what your script receives and returns.",
+      steps: [
+        "Add `log(event.message)` to the script.",
+        "Click **Save**.",
+        "Open **Logs** below the editor.",
+        "Check **Alerts** for compile errors.",
+      ],
+    },
+  ],
   sections: [
     {
       title: "Scripts",
       items: [
-        ["Utilities", "Import them by relative path, e.g. ./pointClouds.ts."],
-        [
-          "Inputs / output",
-          "Export inputs (topics to read) and output, e.g. /studio_script/my_topic, usable in any panel.",
-        ],
+        ["Utilities", "Import them by relative path, e.g. `./pointClouds.ts`."],
+        ["One output", "A script can read many topics but publishes on one."],
       ],
     },
     {
       title: "Editor",
       items: [
-        ["Save", "Runs the new code; leaving the panel saves too."],
-        ["Alerts / Logs", "Compile errors, and output from log() calls in your script."],
+        ["Saving", "Leaving the panel saves too."],
         ["Go to definition", "Opens library types read-only."],
       ],
     },

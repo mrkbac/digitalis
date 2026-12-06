@@ -79,7 +79,7 @@ function merged(label: string, ...variants: DocumentedNode[]): DocumentedNode {
 
 const COLOR_MODES = ["flat", "gradient", "colormap"] as const;
 
-const config: RendererConfig = {
+const DEFAULT_CONFIG: RendererConfig = {
   cameraState: DEFAULT_CAMERA_STATE,
   followTf: undefined,
   fixedFrame: undefined,
@@ -205,8 +205,11 @@ function layerNodes(): DocumentedNodes {
   };
 }
 
-/** The 3D panel's settings for the panel guide. */
-export function threeDeeGuideSettings(): DocumentedNodes {
+/** The 3D panel's settings for the panel guide, with `override` merged over its config. */
+export function threeDeeGuideSettings(
+  override?: Readonly<Record<string, unknown>>,
+): DocumentedNodes {
+  const config: RendererConfig = { ...DEFAULT_CONFIG, ...override };
   const frameNode = {
     label: t("threeDee:frame"),
     fields: frameFields(
@@ -244,19 +247,31 @@ export function threeDeeGuideSettings(): DocumentedNodes {
       },
     },
     topics: { ...topicsRootNode(), children: topicNodes() },
-    layers: { ...customLayersRootNode(0, []), children: layerNodes() },
+    layers: {
+      // The actions the Grids, Urdfs and Maps extensions register on the live panel.
+      ...customLayersRootNode(
+        0,
+        [t("threeDee:addGrid"), t("threeDee:addURDF"), t("threeDee:addMap")].map((label) => ({
+          type: "action",
+          id: label,
+          label,
+        })),
+      ),
+      children: layerNodes(),
+    },
     publish: publishSettingsNode({ ...config.publish, type: "pose_estimate" }),
   };
 }
 
-/** The Image panel's settings for the panel guide. */
-export function imageGuideSettings(): DocumentedNodes {
+/** The Image panel's settings for the panel guide, with `override`'s image settings merged in. */
+export function imageGuideSettings(override?: Readonly<Record<string, unknown>>): DocumentedNodes {
+  const imageMode = (override as Partial<RendererConfig> | undefined)?.imageMode;
   return {
     imageMode: merged(
       "General",
       ...(["gradient", "colormap"] as const).map((colorMode) =>
         imageModeSettingsNode(
-          { ...DEFAULT_IMAGE_CONFIG, colorMode },
+          { ...DEFAULT_IMAGE_CONFIG, ...imageMode, colorMode },
           { imageTopics: [], calibrationTopics: [], errors: {}, showColorMode: true },
         ),
       ),

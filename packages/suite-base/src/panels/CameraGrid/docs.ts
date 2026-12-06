@@ -6,19 +6,61 @@ import { ALL_SUPPORTED_ANNOTATION_SCHEMAS } from "@digitalis/suite-base/panels/T
 
 import { IMAGE_SCHEMAS } from "./layout";
 import { buildSettingsTree } from "./settings";
-import { DEFAULT_CONFIG, makeTile } from "./types";
+import { DEFAULT_CONFIG, makeTile, type CameraGridConfig } from "./types";
+
+// The demo's cameras (demo.ts), kept here so the docs chunk doesn't pull in the demo.
+export const DEMO_CAMERAS = ["/cam/front", "/cam/left", "/cam/right", "/cam/rear"];
+export const DEMO_UPSIDE_DOWN = "/cam/rear";
 
 const docs: PanelDocs = {
   intro: "Shows many camera topics side by side in one grid, with optional annotations.",
   schemas: [...IMAGE_SCHEMAS, ...ALL_SUPPORTED_ANNOTATION_SCHEMAS],
   openInSchemas: IMAGE_SCHEMAS,
-  // One example camera, so the per-camera fields are listed too.
-  settings: () =>
+  // One example camera with an annotation topic, so the per-camera fields are listed too.
+  settings: (config) =>
     buildSettingsTree(
-      { ...DEFAULT_CONFIG, tiles: [makeTile("Camera")] },
+      {
+        ...DEFAULT_CONFIG,
+        tiles: [makeTile("Camera")],
+        ...config,
+      },
       [],
-      [],
+      ["Annotation topic"],
       sharedI18nObject.getFixedT(null, "cameraGrid"),
     ),
+  demo: async () => await import("./demo"),
+  tasks: [
+    {
+      title: "Show every camera at once",
+      intro: "Fill the grid with all compressed camera topics.",
+      steps: ["Open **Settings › Cameras**.", "Click **Show all**."],
+    },
+    {
+      title: "Turn a camera that is mounted upside down",
+      steps: [
+        `In **Settings › Cameras**, open the camera, e.g. **${DEMO_UPSIDE_DOWN}**.`,
+        "Set **Rotation** to `180°`.",
+      ],
+      demo: {
+        tiles: DEMO_CAMERAS.map((topic) => ({
+          ...makeTile(topic),
+          rotation: topic === DEMO_UPSIDE_DOWN ? 180 : 0,
+        })),
+      } satisfies Partial<CameraGridConfig>,
+    },
+    {
+      title: "Draw detections on a camera",
+      intro: "Annotation topics next to the camera's topic show by default.",
+      steps: [
+        "Open the camera in **Settings › Cameras**.",
+        "Turn on other topics under **Annotations**.",
+      ],
+    },
+    {
+      title: "Compare the same spot in every camera",
+      steps: ["Turn on **Link zoom**.", "Zoom into one camera; the others follow."],
+      demo: { linkZoom: true } satisfies Partial<CameraGridConfig>,
+    },
+  ],
 };
 export default docs;

@@ -7,6 +7,10 @@ import { THREE_DEE_BUTTONS } from "./buttons";
 import * as foxglove from "./foxglove";
 import * as ros from "./ros";
 import { threeDeeGuideSettings } from "./settingsNodes/guide";
+import type { LayerSettingsPointExtension } from "./settingsNodes/topics";
+
+// The demo's point cloud topic (demo.ts), kept here so the docs chunk doesn't pull in the demo.
+export const DEMO_POINTS_TOPIC = "/lidar/points";
 
 const docs: PanelDocs = {
   intro: "Renders robots, point clouds, markers, maps, images, and transforms in one 3D scene.",
@@ -48,6 +52,64 @@ const docs: PanelDocs = {
   ].flatMap((set) => [...set]),
   buttons: Object.values(THREE_DEE_BUTTONS),
   settings: threeDeeGuideSettings,
+  demo: async () => await import("./demo"),
+  tasks: [
+    {
+      title: "Follow the robot",
+      intro: "Keep the camera on the robot while it drives.",
+      steps: [
+        "Open **Settings › Frame**.",
+        "Set **Display frame** to the robot's frame, e.g. `base_link`.",
+        "Set **Follow mode** to **Pose** to turn with the robot.",
+      ],
+    },
+    {
+      title: "Color a point cloud by a field",
+      intro: "See intensity, height, or any other field at a glance.",
+      steps: [
+        "Open the point cloud in **Settings › Topics**.",
+        "Set **Color mode** to **Color map**.",
+        "Set **Color by** to a field, e.g. `intensity`.",
+      ],
+      demo: {
+        topics: {
+          [DEMO_POINTS_TOPIC]: {
+            visible: true,
+            pointSize: 3,
+            colorMode: "colormap",
+            colorMap: "turbo",
+            colorField: "intensity",
+          } satisfies Partial<LayerSettingsPointExtension>,
+        },
+      },
+    },
+    {
+      title: "Build up a map from scans",
+      intro: "Keep past scans in place to see the area the robot passed.",
+      steps: [
+        "Open the point cloud or laser scan in **Settings › Topics**.",
+        "Set **Decay time** to how many seconds to keep, e.g. `30`.",
+      ],
+    },
+    {
+      title: "Load a robot model from a URDF file",
+      intro: "Robot description topics show on their own. Add a file for anything else.",
+      steps: [
+        "Click **Add URDF** in **Settings › Custom layers**.",
+        "Set **Source** to **URL**.",
+        "Enter the file's address in **URL**.",
+      ],
+    },
+    {
+      title: "Measure a distance",
+      intro: "Check how far apart two things are in the scene.",
+      steps: [
+        "Click **Measure**.",
+        "Pick the **Distance** tool.",
+        "Place two points in the scene.",
+      ],
+    },
+  ],
   sections: [
     {
       title: "Measuring",

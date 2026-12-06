@@ -58,3 +58,26 @@ export function useIsHighlighted(path: readonly string[]): boolean {
     highlighted.every((key, index) => key === path[index])
   );
 }
+
+/**
+ * Centers `element` in the settings tree's own scroll container. Unlike `scrollIntoView` it
+ * leaves outer scroll containers alone, e.g. the panel guide page around a demo's settings.
+ * Centered, so the sticky search field above the tree doesn't cover the row.
+ * ponytail: only the nearest scroll container moves; a row hidden inside nested scrollers stays
+ * hidden. Walk every scrolling ancestor if settings ever nest scroll areas.
+ */
+export function scrollSettingsRowIntoView(element: HTMLElement, behavior: ScrollBehavior): void {
+  let container = element.parentElement;
+  while (container && !/auto|scroll/.test(getComputedStyle(container).overflowY)) {
+    container = container.parentElement;
+  }
+  if (!container) {
+    return;
+  }
+  const row = element.getBoundingClientRect();
+  const box = container.getBoundingClientRect();
+  container.scrollTo({
+    top: container.scrollTop + row.top - box.top - (box.height - row.height) / 2,
+    behavior,
+  });
+}

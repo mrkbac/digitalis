@@ -45,6 +45,7 @@ import { MessagePathDropConfig } from "@digitalis/suite-base/components/PanelExt
 import PanelLogs from "@digitalis/suite-base/components/PanelLogs";
 import { PanelOverlay, PanelOverlayProps } from "@digitalis/suite-base/components/PanelOverlay";
 import { PanelRoot } from "@digitalis/suite-base/components/PanelRoot";
+import { EmbeddedPanelContext } from "@digitalis/suite-base/components/PanelToolbar/EmbeddedPanelContext";
 import { PanelPlayerState } from "@digitalis/suite-base/components/PlayerStatus/PanelPlayerState";
 import { loadPanelLogsHeight, savePanelLogsHeight } from "@digitalis/suite-base/components/helpers";
 import {
@@ -200,6 +201,7 @@ export default function Panel<
 
     // There may be a parent panel (when a panel is in a tab).
     const parentPanelContext = useContext(PanelContext);
+    const embedded = useContext(EmbeddedPanelContext);
 
     const type = PanelComponent.panelType;
     const needsPlayer =
@@ -255,7 +257,8 @@ export default function Panel<
     const openSiblingPanel = useCallback<OpenSiblingPanel>(
       async ({ panelType, siblingConfigCreator, updateIfExists }) => {
         const panelsState = getCurrentLayoutState().selectedLayout?.data;
-        if (!panelsState) {
+        // An embedded panel (e.g. a guide demo) has no layout to add a sibling to.
+        if (!panelsState || embedded) {
           return;
         }
 
@@ -302,7 +305,15 @@ export default function Panel<
           targetPanelId: childId,
         });
       },
-      [addPanel, childId, getCurrentLayoutState, isMounted, panelCatalog, savePanelConfigs],
+      [
+        addPanel,
+        childId,
+        embedded,
+        getCurrentLayoutState,
+        isMounted,
+        panelCatalog,
+        savePanelConfigs,
+      ],
     );
 
     const replacePanel = useCallback(

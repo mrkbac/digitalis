@@ -17,9 +17,13 @@ import { createMuiTheme } from "@digitalis/theme";
 /** Carries document ownership across built-in panels with separate React roots. */
 export const ThemeDocumentContext = createContext<Document | undefined>(undefined);
 
+// No document while the panel guide is pre-rendered (staticDocs.build.tsx); effects don't run there.
+const pageDocument = typeof document === "undefined" ? undefined : document;
+
 // Make sure mui styles are loaded first so that our makeStyles customizations
 // take precedence.
-const muiCache = createCache({ key: "mui", prepend: true });
+/** Exported for pre-rendering, which collects the styles a page used. */
+export const muiCache = createCache({ key: "mui", prepend: true });
 
 export default function ThemeProvider({
   children,
@@ -30,12 +34,12 @@ export default function ThemeProvider({
   ownerDocument?: Document;
 }>): React.ReactElement | null {
   const inheritedDocument = useContext(ThemeDocumentContext);
-  const ownerDocument = explicitDocument ?? inheritedDocument ?? document;
+  const ownerDocument = explicitDocument ?? inheritedDocument ?? pageDocument;
   // Nested panel themes style their subtree; the outer theme owns document/PWA chrome.
   const ownsDocument = inheritedDocument !== ownerDocument;
   const windowCaches = useMemo(
     () =>
-      ownerDocument === document
+      ownerDocument == undefined || ownerDocument === pageDocument
         ? undefined
         : {
             mui: createCache({ key: "mui", prepend: true, container: ownerDocument.head }),
@@ -44,7 +48,7 @@ export default function ThemeProvider({
     [ownerDocument],
   );
   useEffect(() => {
-    if (!ownsDocument) {
+    if (!ownsDocument || ownerDocument == undefined) {
       return;
     }
     // Trick CodeEditor into sync with our theme
@@ -57,7 +61,7 @@ export default function ThemeProvider({
   const muiTheme = useMemo(() => createMuiTheme(isDark ? "dark" : "light"), [isDark]);
 
   useLayoutEffect(() => {
-    if (!ownsDocument) {
+    if (!ownsDocument || ownerDocument == undefined) {
       return;
     }
     // Match the app bar, which the installed PWA draws in the title bar next to the browser's

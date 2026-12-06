@@ -70,7 +70,7 @@ const useStyles = makeStyles()(({ palette, shape, typography }) => ({
         borderRadius: 3,
       },
     },
-    "p:not([class^='Mui')": {
+    "p:not([class^=Mui])": {
       margin: "1em 0",
 
       "&:last-child": {

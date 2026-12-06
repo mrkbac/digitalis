@@ -83,6 +83,13 @@ export default defineConfig({
         ],
         restoreMocks: true,
       }),
+      // Pre-renders the panel guide (`pnpm docs:build`), see staticDocs.build.tsx
+      project("docs", {
+        root: "packages/suite-base",
+        include: ["src/**/*.build.tsx"],
+        // After the test globals, which set the tests' product name
+        setupFiles: [path.join(suiteBaseSrc, "components/PanelDocs/staticDocs.setup.ts")],
+      }),
       project("suite-web", {
         root: "packages/suite-web",
         include: ["src/**/*.test.{ts,tsx}"],
