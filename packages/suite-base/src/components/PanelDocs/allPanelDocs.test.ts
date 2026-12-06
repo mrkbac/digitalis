@@ -11,7 +11,7 @@ const namesSettingsRow = (step: string) =>
 
 describe("every panel's guide", () => {
   const panels = getBuiltin(sharedI18nObject.getFixedT(null, "panels")).filter(
-    (info) => info.docs != undefined && info.hidden !== true,
+    (info) => info.hidden !== true,
   );
 
   // Named by type: titles are translated, and i18n isn't set up while the tests are collected.
@@ -22,7 +22,7 @@ describe("every panel's guide", () => {
   it.each(panels.map((info) => [info.type, info] as const))(
     "%s: settings steps name rows that exist",
     async (_title, info) => {
-      const docs: PanelDocs = (await info.docs!()).default;
+      const docs: PanelDocs = (await info.docs()).default;
       const demo = docs.demo ? (await docs.demo()).default : undefined;
       const unresolved = (docs.tasks ?? []).flatMap((task) => {
         // A demo task's steps are checked against the settings as its demo sets them up.
@@ -39,7 +39,7 @@ describe("every panel's guide", () => {
   it.each(panels.map((info) => [info.type, info] as const))(
     "%s: task titles start with a verb, steps are short",
     async (_title, info) => {
-      const docs: PanelDocs = (await info.docs!()).default;
+      const docs: PanelDocs = (await info.docs()).default;
       for (const task of docs.tasks ?? []) {
         expect(task.title).toMatch(/^[A-Z][a-z]+ /);
         for (const step of task.steps) {

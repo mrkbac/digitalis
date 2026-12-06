@@ -175,12 +175,13 @@ function GuideSite(
     const onPopState = () => {
       setSlug(slugFromPath(window.location.pathname));
       setFocus(undefined);
+      setQuery("");
     };
     window.addEventListener("popstate", onPopState);
     return () => {
       window.removeEventListener("popstate", onPopState);
     };
-  }, []);
+  }, [setQuery]);
   useEffect(() => {
     document.title = guidePageTitle(selected?.info.title);
   }, [selected]);
@@ -313,9 +314,13 @@ export function PanelGuideSite(props: GuideSiteProps): React.JSX.Element {
   const [scheme, setScheme] = useState<ColorScheme>("system");
   const [systemDark, setSystemDark] = useState(true);
   useLayoutEffect(() => {
-    const stored = localStorage.getItem(COLOR_SCHEME_KEY);
-    if (stored === "light" || stored === "dark") {
-      setScheme(stored);
+    try {
+      const stored = localStorage.getItem(COLOR_SCHEME_KEY);
+      if (stored === "light" || stored === "dark") {
+        setScheme(stored);
+      }
+    } catch {
+      // Storage is blocked: follow the system.
     }
     const query = window.matchMedia("(prefers-color-scheme: dark)");
     const update = () => {
@@ -339,10 +344,14 @@ export function PanelGuideSite(props: GuideSiteProps): React.JSX.Element {
             scheme={scheme}
             onScheme={(next) => {
               setScheme(next);
-              if (next === "system") {
-                localStorage.removeItem(COLOR_SCHEME_KEY);
-              } else {
-                localStorage.setItem(COLOR_SCHEME_KEY, next);
+              try {
+                if (next === "system") {
+                  localStorage.removeItem(COLOR_SCHEME_KEY);
+                } else {
+                  localStorage.setItem(COLOR_SCHEME_KEY, next);
+                }
+              } catch {
+                // Storage is blocked: the choice lasts until the page closes.
               }
             }}
           />

@@ -5,6 +5,7 @@ import { hydrateRoot } from "react-dom/client";
 import {
   PanelGuideSite,
   loadSiteEntries,
+  panelSlug,
   slugFromPath,
 } from "@digitalis/suite-base/components/PanelDocs/PanelGuideSite";
 import { initI18n } from "@digitalis/suite-base/i18n";
@@ -13,10 +14,13 @@ import { initI18n } from "@digitalis/suite-base/i18n";
 async function main(): Promise<void> {
   await initI18n();
   const entries = await loadSiteEntries();
-  hydrateRoot(
-    document.getElementById("root")!,
-    <PanelGuideSite entries={entries} slug={slugFromPath(window.location.pathname)} />,
-  );
+  const slug = slugFromPath(window.location.pathname);
+  if (slug != undefined && !entries.some((entry) => panelSlug(entry.info.title) === slug)) {
+    // This panel's docs didn't load (e.g. a stale chunk after a deploy): keep the pre-rendered
+    // page as it is rather than replacing it with the overview.
+    return;
+  }
+  hydrateRoot(document.getElementById("root")!, <PanelGuideSite entries={entries} slug={slug} />);
 }
 
 void main();

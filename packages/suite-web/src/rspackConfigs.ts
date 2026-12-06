@@ -127,7 +127,8 @@ function docsShell(productName: string) {
       global = globalThis;
       // Pages are pre-rendered dark: wait for the light theme instead of flashing (at most 3 s).
       // The key is PanelGuideSite's COLOR_SCHEME_KEY.
-      const scheme = localStorage.getItem("panelGuide.colorScheme");
+      let scheme = null;
+      try { scheme = localStorage.getItem("panelGuide.colorScheme"); } catch {}
       if (scheme ? scheme === "light" : !matchMedia("(prefers-color-scheme: dark)").matches) {
         document.documentElement.style.visibility = "hidden";
         setTimeout(() => { document.documentElement.style.visibility = ""; }, 3000);

@@ -42,9 +42,12 @@ export function fillShell(
       /[&<>"]/g,
       (char) => `&${{ "&": "amp", "<": "lt", ">": "gt", '"': "quot" }[char]};`,
     );
-  return shell
-    .replace("%TITLE%", escape(page.title))
-    .replace("%DESCRIPTION%", escape(page.description))
-    .replace("<!--STYLES-->", () => page.styles)
-    .replace("<!--APP-->", () => page.app);
+  return (
+    shell
+      // Callbacks: a replacement string would expand `$&` and the like.
+      .replace("%TITLE%", () => escape(page.title))
+      .replace("%DESCRIPTION%", () => escape(page.description))
+      .replace("<!--STYLES-->", () => page.styles)
+      .replace("<!--APP-->", () => page.app)
+  );
 }

@@ -68,6 +68,8 @@ export type DemoTask = {
   steps: readonly string[];
   /** The step being shown; past the last step the demo just shows the result. */
   step: number;
+  /** Counts Show me clicks, so showing the same task again resets its config. */
+  run: number;
 };
 
 /** How long each step of a task stays highlighted in the demo. */
@@ -491,7 +493,14 @@ export function searchHits(entries: readonly LoadedDocs[], words: readonly strin
           : [];
       }),
     );
-    return page ? [{ entry, at: undefined, place: "", ...page }, ...rows] : rows;
+    // The panel matches as a whole (e.g. a schema, or words spread over rows): list its page,
+    // as the panel list does.
+    const whole =
+      page ??
+      (rows.length === 0 && words.every((word) => entry.haystack.includes(word))
+        ? { before: entry.docs.intro, match: "", after: "" }
+        : undefined);
+    return whole ? [{ entry, at: undefined, place: "", ...whole }, ...rows] : rows;
   });
 }
 
@@ -599,9 +608,10 @@ export function PanelDocsView(props: {
   const demoRef = useRef<HTMLDivElement>(null);
   // The task the demo shows, if any.
   const [shown, setShown] = useState<DemoTask>();
-  // Walks the shown task's steps, then stays on its result.
+  const [demoReady, setDemoReady] = useState(false);
+  // Walks the shown task's steps once the demo is up, then stays on its result.
   useEffect(() => {
-    if (shown == undefined || shown.step >= shown.steps.length) {
+    if (!demoReady || shown == undefined || shown.step >= shown.steps.length) {
       return;
     }
     const timer = setTimeout(() => {
@@ -610,7 +620,7 @@ export function PanelDocsView(props: {
     return () => {
       clearTimeout(timer);
     };
-  }, [shown]);
+  }, [shown, demoReady]);
   const titles = [...sections.map((section) => section.title)];
   if (schemas.length > 0) {
     titles.push(t("supportedSchemas"));
@@ -630,6 +640,9 @@ export function PanelDocsView(props: {
             height={demoHeight}
             onReset={() => {
               setShown(undefined);
+            }}
+            onReady={() => {
+              setDemoReady(true);
             }}
           />
         ) : (
@@ -720,7 +733,13 @@ export function PanelDocsView(props: {
                           size="small"
                           className={classes.showMe}
                           onClick={() => {
-                            setShown({ title: term, config: demo, steps: steps ?? [], step: 0 });
+                            setShown({
+                              title: term,
+                              config: demo,
+                              steps: steps ?? [],
+                              step: 0,
+                              run: (shown?.run ?? 0) + 1,
+                            });
                             demoRef.current?.scrollIntoView({
                               behavior: "smooth",
                               block: "nearest",

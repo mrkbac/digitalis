@@ -26,6 +26,9 @@ const useStyles = makeStyles()((theme) => ({
     border: `1px solid ${theme.palette.divider}`,
     borderRadius: theme.shape.borderRadius,
   },
+  failed: {
+    padding: theme.spacing(2),
+  },
   caption: {
     display: "flex",
     alignItems: "center",
@@ -62,8 +65,10 @@ export default function PanelDemoView(props: {
   shown: DemoTask | undefined;
   height: number;
   onReset: () => void;
+  /** Called once the demo panel is shown, so a task's steps don't run ahead of it. */
+  onReady: () => void;
 }): React.JSX.Element {
-  const { info, load, shown, height, onReset } = props;
+  const { info, load, shown, height, onReset, onReady } = props;
   const { classes } = useStyles();
   const { t } = useTranslation("panelToolbar");
   // The panel's settings button hides them, giving the panel the whole frame.
@@ -110,6 +115,22 @@ export default function PanelDemoView(props: {
     [steps, step],
   );
 
+  const ready = loaded.value != undefined;
+  useEffect(() => {
+    if (ready) {
+      onReady();
+    }
+  }, [ready, onReady]);
+
+  if (loaded.error) {
+    return (
+      <div className={classes.frame} style={{ height }}>
+        <Typography variant="body2" color="error" className={classes.failed}>
+          {t("demoFailed")}
+        </Typography>
+      </div>
+    );
+  }
   if (!loaded.value || !fixture) {
     return <div className={classes.frame} style={{ height }} />;
   }
@@ -120,7 +141,7 @@ export default function PanelDemoView(props: {
           <PanelSetupHighlightContext.Provider value={highlight}>
             {/* Keyed: a new task's config needs a fresh mock player. */}
             <DemoPanel
-              key={`${shown?.title ?? ""}:${includeSettings}`}
+              key={`${shown?.run ?? 0}:${includeSettings}`}
               Panel={loaded.value.Panel}
               childId={childId}
               fixture={fixture}

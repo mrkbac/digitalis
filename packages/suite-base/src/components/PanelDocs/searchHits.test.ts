@@ -59,6 +59,14 @@ describe("searchHits", () => {
     expect(hit?.after).toMatch(/ more…$/);
   });
 
+  it("lists the page when the panel matches only as a whole, e.g. by schema", () => {
+    const withSchema = { ...entry, schemas: ["foo_msgs/Bar"], haystack: "plot\nfoo_msgs/bar" };
+    const hits = searchHits([withSchema], ["foo_msgs/bar"]);
+    expect(hits.map((hit) => [hit.at, hit.before])).toEqual([
+      [undefined, "Plots numeric values over time."],
+    ]);
+  });
+
   it("returns nothing for no words", () => {
     expect(searchHits([entry], [])).toEqual([]);
   });

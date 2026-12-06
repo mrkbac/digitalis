@@ -48,4 +48,5 @@ export const panelToolbar = {
   demoShowing: "Showing: {{task}}",
   demoStep: "{{task}}: step {{step}} of {{count}}",
   demoReset: "Reset",
+  demoFailed: "The demo didn't load. Reload the page to try again.",
 };
