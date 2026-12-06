@@ -38,6 +38,7 @@ import TimelineInteractionStateProvider from "@digitalis/suite-base/providers/Ti
 import WorkspaceContextProvider, {
   makeWorkspaceContextInitialState,
 } from "@digitalis/suite-base/providers/WorkspaceContextProvider";
+import { makeMockAppConfiguration } from "@digitalis/suite-base/util/makeMockAppConfiguration";
 
 const useStyles = makeStyles()((theme) => ({
   root: {
@@ -74,14 +75,6 @@ const useStyles = makeStyles()((theme) => ({
     minWidth: 0,
   },
 }));
-
-/** Nothing is stored: an embed never changes the user's app settings. */
-const appConfiguration = {
-  get: () => undefined,
-  set: async () => {},
-  addChangeListener: () => {},
-  removeChangeListener: () => {},
-};
 
 export type EmbeddedLayout = Pick<LayoutData, "configById" | "layout"> &
   Partial<Pick<LayoutData, "globalVariables" | "userNodes" | "playbackConfig">>;
@@ -214,6 +207,9 @@ export default function EmbeddedWorkspace(props: EmbeddedWorkspaceProps): React.
   }, []);
   const [initialLayout] = useState(() => toLayoutData(layout));
   const [trimStore] = useState(createTrimStore);
+  // In memory only: an embed never changes the user's stored app settings, but its own controls
+  // (e.g. the timeline preview menu) must still see each other's changes.
+  const [appConfiguration] = useState(() => makeMockAppConfiguration());
   const [workspaceState] = useState(() => {
     const initial = makeWorkspaceContextInitialState();
     return {
