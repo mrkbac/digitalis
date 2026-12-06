@@ -64,6 +64,7 @@ import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 import { LayoutNode } from "@digitalis/suite-base/types/layouts";
 import { SavedProps, UserScripts } from "@digitalis/suite-base/types/panels";
+import { makeMockAppConfiguration } from "@digitalis/suite-base/util/makeMockAppConfiguration";
 
 function noop() {}
 
@@ -188,14 +189,7 @@ function UnconnectedPanelSetup(props: UnconnectedProps): React.JSX.Element | nul
     () => props.panelCatalog ?? makeMockPanelCatalog(t),
     [props.panelCatalog, t],
   );
-  const [mockAppConfiguration] = useState(() => ({
-    get() {
-      return undefined;
-    },
-    async set() {},
-    addChangeListener() {},
-    removeChangeListener() {},
-  }));
+  const [mockAppConfiguration] = useState(() => makeMockAppConfiguration());
 
   const actions = useCurrentLayoutActions();
   const { setUserScriptDiagnostics, addUserScriptLogs, setUserScriptRosLib } =

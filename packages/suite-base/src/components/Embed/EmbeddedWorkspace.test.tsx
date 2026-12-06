@@ -2,11 +2,12 @@
 
 // SPDX-License-Identifier: MPL-2.0
 
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import type { Mock } from "vitest";
 import "@testing-library/jest-dom/vitest";
 
 import { createDemoPlayer } from "@digitalis/suite-base/components/PanelDocs/demoPlayer";
+import { useAppConfigurationValue } from "@digitalis/suite-base/hooks";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import EmbeddedWorkspace from "./EmbeddedWorkspace";
@@ -34,6 +35,36 @@ describe("EmbeddedWorkspace", () => {
     // The test setup's ResizeObserver calls back synchronously, inside a render.
     const errors = (console.error as Mock).mock.calls.map((call) => String(call[0]));
     expect(errors.filter((message) => !message.includes("flushSync"))).toEqual([]);
+    (console.error as Mock).mockClear();
+  });
+
+  it("lets its controls see each other's setting changes", async () => {
+    // e.g. the timeline preview menu and the scrubber each read the preview topic setting.
+    let setSetting: ((value?: string) => Promise<void>) | undefined;
+    function Writer() {
+      setSetting = useAppConfigurationValue<string>("test.key")[1];
+      return null;
+    }
+    function Reader() {
+      const [value] = useAppConfigurationValue<string>("test.key");
+      return <span data-testid="reader">{value ?? "unset"}</span>;
+    }
+    render(
+      <ThemeProvider isDark={false}>
+        <EmbeddedWorkspace
+          createPlayer={() => undefined}
+          layout={{ configById: {}, layout: undefined }}
+        >
+          <Writer />
+          <Reader />
+        </EmbeddedWorkspace>
+      </ThemeProvider>,
+    );
+    expect(screen.getByTestId("reader").textContent).toBe("unset");
+    await act(async () => {
+      await setSetting!("off");
+    });
+    expect(screen.getByTestId("reader").textContent).toBe("off");
     (console.error as Mock).mockClear();
   });
 });
