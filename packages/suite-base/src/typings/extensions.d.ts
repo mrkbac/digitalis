@@ -20,6 +20,11 @@ declare module "*.svg" {
   export default IconComponent;
 }
 
+declare module "*.svg?url" {
+  const url: string;
+  export default url;
+}
+
 declare module "*.png" {
   const Path: string;
   export default Path;

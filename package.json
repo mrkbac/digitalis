@@ -49,6 +49,7 @@
     "test:e2e:web:smoke": "playwright test --config=e2e/tests/web/playwright.config.ts --grep @smoke",
     "test:e2e:summary": "node e2e/ci-helpers/generate-test-summary.ts",
     "perf:budget": "node --expose-gc ci/perf-budget.ts",
+    "panel-thumbnails": "node ci/panel-thumbnails.ts",
     "package:win": "pnpm package --win",
     "package:darwin": "pnpm package --mac",
     "package:linux": "pnpm package --linux",

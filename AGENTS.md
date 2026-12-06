@@ -124,7 +124,7 @@ CodeRabbit reviews every push to a non-draft PR into `licht`, capped at 10 revie
 
 This repo is public. Nothing public (PRs, issues, comments, commit messages, code, tests, fixtures, images/screenshots/thumbnails) may contain company or customer names, machine names, recording/file names, topic names or topic structures, message values or schemas from real data, internal hostnames, IP addresses, URLs, or internal tooling details. Use generic placeholders (`ws://localhost:8765`, `example.mcap`). Scan the diff and PR text before pushing or opening a PR.
 
-Panel thumbnails (`thumbnail.png`, 280x200) must be abstract like the stock ones: black background, text drawn as gray/colored bars, no readable topics or values, never a screenshot of real data.
+Panel thumbnails (`thumbnail.svg`, 280x200) are drawn by `ci/panel-thumbnails.ts` (`pnpm panel-thumbnails`), which holds the shared design language: black background, text drawn as gray/colored bars, no readable topics or values, never a screenshot of real data. Add new panels there instead of hand-making an image.
 
 ## Reference Docs
 

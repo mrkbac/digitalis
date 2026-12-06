@@ -226,7 +226,14 @@ export function makeConfig(
         },
         { test: /\.(md|template)$/, type: "asset/source" },
         {
+          // `import url from "./thumbnail.svg?url"`: a separate file, e.g. panel thumbnails.
           test: /\.svg$/,
+          resourceQuery: /url/,
+          type: "asset/resource",
+        },
+        {
+          test: /\.svg$/,
+          resourceQuery: { not: [/url/] },
           loader: localRequire.resolve("@svgr/webpack"),
           options: {
             svgo: {
