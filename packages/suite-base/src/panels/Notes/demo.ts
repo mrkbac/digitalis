@@ -8,17 +8,17 @@ const config: NotesConfig = {
   text: [
     "# Test run 12",
     "",
-    "Drive the **north loop** twice, then dock.",
+    "Drive **one lap** of the yard's lane, then dock.",
     "",
     "- [x] Check battery",
-    "- [x] Clear the test area",
-    "- [ ] Record the second loop",
+    "- [x] Clear the lane",
+    "- [ ] Find out why the rear camera drops",
     "- [ ] Dock and stop the recording",
   ].join("\n"),
 };
 
 const demo: PanelDemo = {
-  caption: "Sample note: a checklist for a test run.",
+  caption: "A note for the demo robot's test run: a checklist.",
   fixture: {},
   config,
 };

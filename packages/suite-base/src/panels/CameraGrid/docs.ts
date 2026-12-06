@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import type { PanelDocs } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
+import { WORLD } from "@digitalis/suite-base/components/PanelDocs/demoWorld/topics";
 import { sharedI18nObject } from "@digitalis/suite-base/i18n";
 import { ALL_SUPPORTED_ANNOTATION_SCHEMAS } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/ImageMode/annotations/normalizeAnnotations";
 
@@ -9,8 +10,8 @@ import { buildSettingsTree } from "./settings";
 import { DEFAULT_CONFIG, makeTile, type CameraGridConfig } from "./types";
 
 // The demo's cameras (demo.ts), kept here so the docs chunk doesn't pull in the demo.
-export const DEMO_CAMERAS = ["/cam/front", "/cam/left", "/cam/right", "/cam/rear"];
-export const DEMO_UPSIDE_DOWN = "/cam/rear";
+export const DEMO_CAMERAS: readonly string[] = WORLD.cameras;
+export const DEMO_UPSIDE_DOWN = WORLD.rearCamera;
 
 const docs: PanelDocs = {
   intro: "Shows many camera topics side by side in one grid, with optional annotations.",
