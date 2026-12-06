@@ -84,12 +84,12 @@ export default function PanelDemoView(props: {
     [],
   );
   // A task's steps point at its settings rows: show them.
-  const shownTitle = shown?.title;
+  const shownRun = shown?.run;
   useEffect(() => {
-    if (shownTitle != undefined && hasSettings) {
+    if (shownRun != undefined && hasSettings) {
       setIncludeSettings(true);
     }
-  }, [shownTitle, hasSettings]);
+  }, [shownRun, hasSettings]);
   const loaded = useAsync(async () => {
     const [demo, panel] = await Promise.all([load(), info.module()]);
     return { demo: demo.default, Panel: panel.default };

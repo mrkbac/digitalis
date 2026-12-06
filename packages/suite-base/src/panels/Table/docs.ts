@@ -23,8 +23,11 @@ const docs: PanelDocs = {
     },
     {
       title: "Sort by a column",
-      intro: "Bring the largest or most severe entries to the top.",
-      steps: ["Click a column header to sort by it.", "Click it again to reverse the order."],
+      intro: "Bring the largest or most severe entries to the top of the page.",
+      steps: [
+        "Click a column header to sort the rows on this page by it.",
+        "Click it again to reverse the order.",
+      ],
     },
     {
       title: "Open nested values",

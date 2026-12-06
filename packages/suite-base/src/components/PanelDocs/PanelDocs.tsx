@@ -110,17 +110,25 @@ function findRow(nodes: Nodes, label: string, path: readonly string[] = []): Fou
   return undefined;
 }
 
-function childrenAt(nodes: Nodes, path: readonly string[]): Nodes {
+/** A field of the node at `path` labeled `label`, else the first row under it. */
+function findInNode(nodes: Nodes, path: readonly string[], label: string): FoundRow | undefined {
+  let node: Nodes[string];
   let current: Nodes = nodes;
   for (const key of path) {
-    current = current[key]?.children ?? {};
+    node = current[key];
+    current = node?.children ?? {};
   }
-  return current;
+  for (const [fieldKey, field] of Object.entries(node?.fields ?? {})) {
+    if (field?.label === label) {
+      return { path: [...path, fieldKey], node: [...path] };
+    }
+  }
+  return findRow(current, label, path);
 }
 
 /**
  * The settings row each step names, found by its bold labels in the panel's live settings tree:
- * first under the node the previous label found (e.g. **Value** under **X Axis**), else anywhere.
+ * first in the node the previous label found (e.g. **Value** under **X Axis**), else anywhere.
  * Labels that aren't rows (option values, other panels) are skipped.
  */
 export function stepSettingsPaths(
@@ -132,7 +140,7 @@ export function stepSettingsPaths(
     let found: string[] | undefined;
     for (const label of stepLabels(step)) {
       const row =
-        (context.length > 0 ? findRow(childrenAt(nodes, context), label, context) : undefined) ??
+        (context.length > 0 ? findInNode(nodes, context, label) : undefined) ??
         findRow(nodes, label);
       if (row) {
         found = row.path;

@@ -17,6 +17,8 @@ const docs: PanelDocs = {
         "Click **New script**.",
         'Set `inputs` to the topics to read, e.g. `["/odom"]`.',
         "Set `output` to a new topic, e.g. `/studio_script/speed`.",
+        'Change the `Input<"/input/topic">` type to your topic, e.g. `Input<"/odom">`.',
+        "Change the `Output` type to what you return, e.g. `{ speed: number }`.",
         "Return the new message, e.g. `return { speed: event.message.twist.twist.linear.x };`.",
         "Click **Save** to run it.",
       ],

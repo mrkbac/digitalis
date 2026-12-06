@@ -37,7 +37,10 @@ const docs: PanelDocs = {
     },
     {
       title: "Turn a camera that is mounted upside down",
-      steps: ["Open the camera in **Settings › Cameras**.", "Set **Rotation** to `180°`."],
+      steps: [
+        `In **Settings › Cameras**, open the camera, e.g. **${DEMO_UPSIDE_DOWN}**.`,
+        "Set **Rotation** to `180°`.",
+      ],
       demo: {
         tiles: DEMO_CAMERAS.map((topic) => ({
           ...makeTile(topic),

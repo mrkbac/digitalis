@@ -310,7 +310,8 @@ function UnconnectedPanelSetup(props: UnconnectedProps): React.JSX.Element | nul
     }
     dTypes = dummyDatatypes;
   }
-  const allData = Object.values(frame).flat();
+  // Memoized: a new array would make the mock player deliver the same messages again.
+  const allData = useMemo(() => Object.values(frame).flat(), [frame]);
 
   const inner = (
     <div
