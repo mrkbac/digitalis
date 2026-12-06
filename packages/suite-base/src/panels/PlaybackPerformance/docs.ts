@@ -4,6 +4,27 @@ import type { PanelDocs } from "@digitalis/suite-base/components/PanelDocs/Panel
 
 const docs: PanelDocs = {
   intro: "See where playback time and memory go, with sparklines over the last ten seconds.",
+  tasks: [
+    {
+      title: "Find out why playback lags",
+      intro: "Tell a slow data source from a busy main thread.",
+      steps: [
+        "Play the recording.",
+        "Compare **Playback speed** with the speed you picked.",
+        "Check **Event loop latency** for a blocked main thread.",
+        "Check **Source throughput** for a slow file or network.",
+      ],
+    },
+    {
+      title: "Find what uses memory",
+      intro: "See whether panels or preloaded data fill the memory.",
+      steps: [
+        "Check **JS heap used** under **Memory**.",
+        "Check **Player memory** for preloaded or buffered messages.",
+        "Check **Messages at playhead** for the heaviest topics.",
+      ],
+    },
+  ],
   sections: [
     {
       title: "Data loading",
