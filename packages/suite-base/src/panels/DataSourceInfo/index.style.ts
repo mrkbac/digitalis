@@ -344,6 +344,7 @@ export const useStyles = makeStyles()((theme) => ({
     "& thead th": { fontWeight: 600 },
   },
   qosWarning: { color: theme.palette.warning.main },
+  qosIcon: { fontSize: 11, marginRight: 2, verticalAlign: "-0.15em" },
   qosDiffers: { "& td": { color: theme.palette.warning.main, fontWeight: 600 } },
   namespace: {
     background: alpha(theme.palette.text.primary, 0.025),

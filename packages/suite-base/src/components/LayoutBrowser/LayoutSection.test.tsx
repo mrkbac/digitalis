@@ -70,7 +70,7 @@ describe("LayoutSection", () => {
   it("renders empty text when items array is empty", () => {
     // GIVEN
     //Hardcoded empty text on actual component
-    const emptyText = "Add a new layout to get started with TestApp!";
+    const emptyText = "No layouts yet";
 
     // WHEN
     render(<LayoutSection {...defaultProps} items={[]} emptyText={emptyText} />);
@@ -81,7 +81,7 @@ describe("LayoutSection", () => {
 
   it("does not render empty text when items are present", () => {
     // GIVEN
-    const emptyText = "Add a new layout to get started with TestApp!";
+    const emptyText = "No layouts yet";
 
     // WHEN
     render(<LayoutSection {...defaultProps} items={sampleLayouts} emptyText={emptyText} />);
