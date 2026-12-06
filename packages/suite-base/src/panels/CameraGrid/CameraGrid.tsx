@@ -23,7 +23,10 @@ import {
 } from "@digitalis/suite-base/components/PanelContextMenu";
 import { BuiltinPanelExtensionContext } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import { useElementSize } from "@digitalis/suite-base/hooks/useElementSize";
-import { makeTrackpadScrollDetector } from "@digitalis/suite-base/panels/ThreeDeeRender/camera";
+import {
+  makeTrackpadScrollDetector,
+  wheelZoomRatio,
+} from "@digitalis/suite-base/panels/ThreeDeeRender/camera";
 import { copyPng, downloadPng } from "@digitalis/suite-base/panels/shared/imageExport";
 import { addTopicsDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
@@ -199,8 +202,7 @@ export function Tile({
       if (isTrackpadPan(event)) {
         renderer.panBy(tile.topic, -event.deltaX, -event.deltaY);
       } else {
-        const ratio = 1 - 0.01 * Math.min(Math.max(event.deltaY, -30), 30);
-        renderer.zoomAt(tile.topic, ratio, event.offsetX, event.offsetY);
+        renderer.zoomAt(tile.topic, wheelZoomRatio(event), event.offsetX, event.offsetY);
       }
     };
     element.addEventListener("wheel", onWheel, { passive: false });
@@ -239,15 +241,15 @@ export function Tile({
           case "cameraGrid.zoomIn":
             renderer.zoomAt(tile.topic, KEY_ZOOM_FACTOR, centerX, centerY);
             break;
-          // Unzoomed, minus and arrows do nothing here: leave them to the playback shortcuts
+          // In the default view, minus and arrows do nothing here: leave them to the playback shortcuts
           case "cameraGrid.zoomOut":
-            if (!renderer.isZoomed(tile.topic)) {
+            if (!renderer.hasModifiedView(tile.topic)) {
               return;
             }
             renderer.zoomAt(tile.topic, 1 / KEY_ZOOM_FACTOR, centerX, centerY);
             break;
           case "cameraGrid.pan": {
-            if (!renderer.isZoomed(tile.topic)) {
+            if (!renderer.hasModifiedView(tile.topic)) {
               return;
             }
             // Arrows move the view, so the image moves the other way
@@ -263,7 +265,7 @@ export function Tile({
       }}
       onPointerDown={(event) => {
         onPress(tile.topic);
-        if (event.button === 0 && renderer.isZoomed(tile.topic)) {
+        if (event.button === 0) {
           event.currentTarget.setPointerCapture(event.pointerId);
           dragRef.current = { x: event.clientX, y: event.clientY };
         }

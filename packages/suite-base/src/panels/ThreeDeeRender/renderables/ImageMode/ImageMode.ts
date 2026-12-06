@@ -18,7 +18,10 @@ import { ICameraModel, Immutable, MessageEvent, SettingsTreeAction, Topic } from
 import { PanelContextMenuItem } from "@digitalis/suite-base/components/PanelContextMenu";
 import { DraggedMessagePath } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import { Path } from "@digitalis/suite-base/panels/ThreeDeeRender/LayerErrors";
-import { makeTrackpadScrollDetector } from "@digitalis/suite-base/panels/ThreeDeeRender/camera";
+import {
+  makeTrackpadScrollDetector,
+  wheelZoomRatio,
+} from "@digitalis/suite-base/panels/ThreeDeeRender/camera";
 import {
   COMPRESSED_VIDEO_DATATYPES,
   COMPRESSED_IMAGE_DATATYPES,
@@ -212,11 +215,7 @@ export class ImageMode
           tempPanOffset.sub(tempWheelDelta.set(event.deltaX, event.deltaY)),
         );
       } else {
-        this.#camera.updateZoomFromWheel(
-          // Clamp wheel deltas which can vary wildly across different operating systems, browsers, and input devices.
-          1 - 0.01 * THREE.MathUtils.clamp(event.deltaY, -30, 30),
-          cursorCoords,
-        );
+        this.#camera.updateZoomFromWheel(wheelZoomRatio(event), cursorCoords);
       }
       this.#updateAnnotationsScale();
       this.#hasModifiedView = true;

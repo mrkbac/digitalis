@@ -291,8 +291,9 @@ export class GridRenderer {
     return true;
   }
 
-  public isZoomed(topic: string): boolean {
-    return this.#view(topic).zoom > 1;
+  /** Whether the tile is zoomed or panned away from the default view. */
+  public hasModifiedView(topic: string): boolean {
+    return !isDefaultView(this.#view(topic));
   }
 
   /** The tile's current image as a full-resolution PNG in its orientation, without annotations. */

@@ -8,14 +8,12 @@
 import * as THREE from "three";
 
 import { ICameraModel } from "@digitalis/suite";
+import { MAX_IMAGE_ZOOM, MIN_IMAGE_ZOOM } from "@digitalis/suite-base/panels/ThreeDeeRender/camera";
 
 const DEFAULT_CAMERA_STATE = {
   near: 0.001,
   far: 1000,
 };
-
-const MIN_USER_ZOOM = 0.5;
-const MAX_USER_ZOOM = 50;
 
 export class ImageModeCamera extends THREE.PerspectiveCamera {
   #model?: ICameraModel;
@@ -88,7 +86,7 @@ export class ImageModeCamera extends THREE.PerspectiveCamera {
   }
 
   public updateZoomFromWheel(ratio: number, cursorCoords: THREE.Vector2): void {
-    const newZoom = THREE.MathUtils.clamp(this.#userZoom * ratio, MIN_USER_ZOOM, MAX_USER_ZOOM);
+    const newZoom = THREE.MathUtils.clamp(this.#userZoom * ratio, MIN_IMAGE_ZOOM, MAX_IMAGE_ZOOM);
     const finalRatio = newZoom / this.#userZoom;
     const halfWidth = this.#canvasSize.width / 2;
     const halfHeight = this.#canvasSize.height / 2;

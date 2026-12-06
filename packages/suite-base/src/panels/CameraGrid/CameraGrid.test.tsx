@@ -19,7 +19,7 @@ describe("CameraGrid tile", () => {
       zoomAt: vi.fn(),
       panBy: vi.fn(),
       resetView: vi.fn(() => false),
-      isZoomed: vi.fn(() => false),
+      hasModifiedView: vi.fn(() => false),
     };
     const onToggleMaximize = vi.fn();
     render(
@@ -41,13 +41,13 @@ describe("CameraGrid tile", () => {
     fireEvent.keyDown(tile, { key: "Enter" });
     expect(onToggleMaximize).toHaveBeenCalledWith("/camera");
 
-    // Not zoomed: arrows and minus are playback shortcuts, so they bubble on
+    // Default view: arrows and minus are playback shortcuts, so they bubble on
     expect(fireEvent.keyDown(tile, { key: "ArrowRight" })).toBe(true);
     expect(fireEvent.keyDown(tile, { key: "-" })).toBe(true);
     expect(renderer.panBy).not.toHaveBeenCalled();
 
     fireEvent.keyDown(tile, { key: "+" });
-    renderer.isZoomed.mockReturnValue(true);
+    renderer.hasModifiedView.mockReturnValue(true);
     fireEvent.keyDown(tile, { key: "-" });
     expect(renderer.zoomAt.mock.calls.map(([, factor]) => factor)).toEqual([1.25, 0.8]);
 

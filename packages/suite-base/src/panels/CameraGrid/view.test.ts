@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { MAX_IMAGE_ZOOM, MIN_IMAGE_ZOOM } from "@digitalis/suite-base/panels/ThreeDeeRender/camera";
+
 import { makeTile } from "./types";
 import {
   DEFAULT_VIEW,
   Geometry,
-  MAX_ZOOM,
   Matrix,
   View,
   computeTransform,
@@ -117,10 +118,10 @@ describe("zoomAt", () => {
     expect(y).toBeCloseTo(30);
   });
 
-  it("recenters when zoomed back out to 1 and clamps the zoom", () => {
+  it("zooms out past the fitted size, clamped to the Image panel's range", () => {
     const zoomed = { zoom: 2, centerX: 0.3, centerY: 0.8 };
-    expect(zoomAt(zoomed, 0.1, 10, 10, geometryAt(zoomed))).toEqual(DEFAULT_VIEW);
-    expect(zoomAt(zoomed, 1000, 50, 50, geometryAt(zoomed)).zoom).toBe(MAX_ZOOM);
+    expect(zoomAt(zoomed, 0.1, 10, 10, geometryAt(zoomed)).zoom).toBe(MIN_IMAGE_ZOOM);
+    expect(zoomAt(zoomed, 1000, 50, 50, geometryAt(zoomed)).zoom).toBe(MAX_IMAGE_ZOOM);
   });
 });
 
@@ -135,13 +136,9 @@ describe("panBy", () => {
     });
   });
 
-  it("does not pan an unzoomed view or past the image edge", () => {
+  it("pans an unzoomed view too", () => {
     const { geometry } = transform([100, 100], [100, 100]);
-    expect(panBy(DEFAULT_VIEW, 10, 10, geometry)).toBe(DEFAULT_VIEW);
-    expect(panBy({ zoom: 2, centerX: 0.5, centerY: 0.5 }, -1000, 1000, geometry)).toMatchObject({
-      centerX: 1,
-      centerY: 0,
-    });
+    expect(panBy(DEFAULT_VIEW, 10, 10, geometry)).toEqual({ zoom: 1, centerX: 0.4, centerY: 0.4 });
   });
 
   it("detects the default view", () => {
