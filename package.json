@@ -21,7 +21,7 @@
   },
   "scripts": {
     "clean": "node -e \"const fs = require('node:fs'); for (const p of fs.globSync(['.webpack', '*/.webpack', 'packages/*/.webpack', 'dist', 'packages/*/dist', 'packages/*/tsconfig.tsbuildinfo', 'storybook-screenshots', 'storybook-static', 'coverage'])) fs.rmSync(p, { recursive: true, force: true })\"",
-    "build:packages": "node ./node_modules/typescript7/bin/tsc --build --builders 1 --verbose packages/*/tsconfig.json packages/*/src/*/tsconfig.json",
+    "build:packages": "tsrs --build --builders 1 --verbose packages/*/tsconfig.json packages/*/src/*/tsconfig.json",
     "desktop:build:dev": "rspack build --mode development --config packages/suite-desktop/rspack.config.ts",
     "desktop:build:prod": "rspack build --mode production --config packages/suite-desktop/rspack.config.ts",
     "desktop:serve": "rspack serve --mode development --config packages/suite-desktop/rspack.config.ts",
@@ -36,8 +36,8 @@
     "license-check": "vitest run --project ci && node ci/license-check.ts",
     "format": "biome format --write .",
     "format:ci": "biome format --max-diagnostics=none .",
-    "lint": "oxlint --report-unused-disable-directives --fix",
-    "lint:ci": "oxlint --report-unused-disable-directives --max-warnings 0",
+    "lint": "OXLINT_TSGOLINT_PATH=./node_modules/.bin/tsgolint oxlint --report-unused-disable-directives --fix",
+    "lint:ci": "OXLINT_TSGOLINT_PATH=./node_modules/.bin/tsgolint oxlint --report-unused-disable-directives --max-warnings 0",
     "lint:knip": "knip",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
@@ -55,10 +55,9 @@
     "package:linux": "pnpm package --linux",
     "package": "electron-builder build --config packages/suite-desktop/electronBuilderConfig.js --publish never",
     "package:e2e": "pnpm install && pnpm clean && pnpm desktop:build:prod && pnpm package",
-    "preflight": "tsrs --build --builders 1 tsconfig.json benchmark/tsconfig.json benchmark/src/tsconfig.json packages/*/tsconfig.json packages/*/src/*/tsconfig.json",
     "storybook": "storybook dev --port 9009 --config-dir .storybook",
     "storybook:build": "storybook build --config-dir .storybook --stats-json",
-    "typecheck": "node ./node_modules/typescript7/bin/tsc --build --builders 1 tsconfig.json benchmark/tsconfig.json benchmark/src/tsconfig.json"
+    "typecheck": "tsrs --build --builders 1 tsconfig.json benchmark/tsconfig.json benchmark/src/tsconfig.json"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
@@ -93,7 +92,6 @@
     "tslib": "2.9.1",
     "tsrs": "7.1.0-beta.tsrs9",
     "typescript": "6.0.3",
-    "typescript7": "npm:typescript@7.0.2",
     "vite": "8.4.1",
     "vitest": "5.1.2",
     "ws": "8.23.1"
