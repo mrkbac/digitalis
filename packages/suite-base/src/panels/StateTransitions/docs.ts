@@ -55,12 +55,12 @@ const docs: PanelDocs = {
       intro: "The series shows when the condition is true, and the toolbar counts matches.",
       steps: [
         "Set **Message path** to a value, e.g. `/robot/state.battery`.",
-        'Set **Condition**, e.g. `< 0.3` or `== "ERROR"`.',
+        'Set **Condition**, e.g. `< 0.2` or `== "ERROR"`.',
         "Click **Next match** to jump to each time it became true.",
       ],
       demo: {
         paths: [
-          series(DEMO_BATTERY, { condition: "< 0.3", label: "Battery low" }),
+          series(DEMO_BATTERY, { condition: "< 0.2", label: "Battery low" }),
           series(DEMO_MODE),
         ],
       } satisfies Partial<StateTransitionConfig>,

@@ -12,7 +12,8 @@ const config: Partial<DiagnosticStatusConfig> = {
 };
 
 const demo: PanelDemo = {
-  caption: "The demo robot's battery check over its 40 s drive: low near the end, then charging.",
+  caption:
+    "The demo robot's battery check: low charge from 12 s, late in its turn between two rows.",
   data: world(),
   config,
 };

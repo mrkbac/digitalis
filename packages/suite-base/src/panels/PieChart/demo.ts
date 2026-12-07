@@ -10,8 +10,8 @@ const config: Partial<PieChartConfig> = { path: DEMO_PATH, title: "Power use" };
 
 const demo: PanelDemo = {
   caption:
-    "The demo robot's power use in watts on its dock: drive motors, computer, sensors and lights.",
-  data: world(),
+    "The demo robot's power use in watts while it turns: drive motors, computer, sensors and lights.",
+  data: world({ at: 8 }),
   config,
 };
 export default demo;

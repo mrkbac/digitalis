@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
-import { PlayerState } from "@digitalis/suite-base/players/types";
+import { Player, PlayerState } from "@digitalis/suite-base/players/types";
 
 import { createDemoPlayer } from "./demoPlayer";
 
-function listen(player: ReturnType<typeof createDemoPlayer>): PlayerState[] {
+function listen(player: Player): PlayerState[] {
   const states: PlayerState[] = [];
   player.setListener(async (state) => {
     states.push(state);
@@ -20,7 +20,7 @@ const settle = async () => {
 
 describe("createDemoPlayer with a connection", () => {
   it("keeps parameters that panels set", async () => {
-    const player = createDemoPlayer({ connection: { parameters: new Map([["/speed", 1]]) } });
+    const player = await createDemoPlayer({ connection: { parameters: new Map([["/speed", 1]]) } });
     const states = listen(player);
     expect(states.at(-1)?.capabilities).toContain(PLAYER_CAPABILITIES.setParameters);
 
@@ -30,7 +30,7 @@ describe("createDemoPlayer with a connection", () => {
   });
 
   it("sends published messages back to panels subscribed to the topic", async () => {
-    const player = createDemoPlayer({ connection: {} });
+    const player = await createDemoPlayer({ connection: {} });
     const states = listen(player);
     player.setPublishers?.([{ topic: "/chatter", schemaName: "std_msgs/String" }]);
     player.setSubscriptions([{ topic: "/chatter" }]);
@@ -48,7 +48,7 @@ describe("createDemoPlayer with a connection", () => {
   });
 
   it("sends a topic's last message to a panel that subscribes later", async () => {
-    const player = createDemoPlayer({ connection: {} });
+    const player = await createDemoPlayer({ connection: {} });
     const states = listen(player);
     player.publish({ topic: "/chatter", msg: { data: "first" } });
     await settle();
@@ -60,7 +60,7 @@ describe("createDemoPlayer with a connection", () => {
   });
 
   it("waits for the listener before sending the next state", async () => {
-    const player = createDemoPlayer({ connection: {} });
+    const player = await createDemoPlayer({ connection: {} });
     let rendering = false;
     let overlapped = false;
     let calls = 0;

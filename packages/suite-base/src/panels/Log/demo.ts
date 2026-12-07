@@ -10,7 +10,7 @@ const config: Partial<Config> = { searchTerms: [], minLogLevel: 1 };
 
 const demo: PanelDemo = {
   caption:
-    "The demo robot's 40 s of logs: lidar timeouts, a lost rear camera, a low battery and docking.",
+    "The demo robot's 18 s of logs: a camera timeout, a turn between rows and a low battery.",
   // Before its first warning, so Next warning finds one.
   data: world({ at: 5 }),
   config,

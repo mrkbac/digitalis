@@ -5,11 +5,11 @@ import { world } from "@digitalis/suite-base/components/PanelDocs/demoWorld";
 
 import type { Config } from "./config";
 
-const config: Partial<Config> = {};
+// Framed on the track: it spans only a few meters.
+const config: Partial<Config> = { center: { lat: 33.96374, lon: -117.34669 }, zoomLevel: 20 };
 
 const demo: PanelDemo = {
-  caption:
-    "The demo robot's GPS track: one lap of the yard's lane, until it loses the fix at its dock.",
+  caption: "The demo robot's GPS track: out of one orchard row and into the next.",
   data: world(),
   config,
 };

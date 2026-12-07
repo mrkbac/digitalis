@@ -11,14 +11,14 @@ import { makeTile, type CameraGridConfig } from "./types";
 const config: Partial<CameraGridConfig> = {
   tiles: DEMO_CAMERAS.map((topic) => ({
     ...makeTile(topic),
-    annotationTopics: topic === WORLD.frontCamera ? [WORLD.detections] : [],
+    annotationTopics: topic === WORLD.frontCamera ? [WORLD.annotations] : [],
   })),
 };
 
 const demo: PanelDemo = {
   caption:
-    "The demo robot's four cameras on its dock. The rear one is mounted upside down and stopped at 25 s.",
-  data: world(),
+    "The demo robot's four cameras, turning at the end of an orchard row. The thermal one is mounted upside down.",
+  data: world({ at: 8 }),
   config,
 };
 

@@ -9,7 +9,7 @@ const config: Partial<DiagnosticSummaryConfig> = {};
 
 const demo: PanelDemo = {
   caption:
-    "The demo robot's diagnostics after its drive: a hot motor, a dead rear camera and no GPS fix.",
+    "The demo robot's diagnostics after its turn: a hot motor, a stopped camera and a low battery.",
   data: world(),
   config,
 };

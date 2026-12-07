@@ -14,7 +14,7 @@ const config: Partial<WatchConfig> = {
 };
 
 const demo: PanelDemo = {
-  caption: "The demo robot's speed and position after its lap of the yard.",
+  caption: "The demo robot's speed and position in the next orchard row.",
   data: world(),
   config,
 };

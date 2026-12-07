@@ -4,7 +4,7 @@ import type { PanelDemo } from "@digitalis/suite-base/components/PanelDocs/Panel
 import { world } from "@digitalis/suite-base/components/PanelDocs/demoWorld";
 
 const demo: PanelDemo = {
-  caption: "The demo robot's 40 s recording: its topics and message counts.",
+  caption: "The demo robot's 18 s recording: its topics and message counts.",
   data: world(),
   config: {},
 };

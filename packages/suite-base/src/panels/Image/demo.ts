@@ -4,15 +4,18 @@ import type { PanelDemo } from "@digitalis/suite-base/components/PanelDocs/Panel
 import { world } from "@digitalis/suite-base/components/PanelDocs/demoWorld";
 import type { RendererConfig } from "@digitalis/suite-base/panels/ThreeDeeRender/IRenderer";
 
-import { DEMO_IMAGE_TOPIC } from "./docs";
+import { DEMO_ANNOTATIONS_TOPIC, DEMO_IMAGE_TOPIC } from "./docs";
 
 const config: Partial<RendererConfig> = {
-  imageMode: { imageTopic: DEMO_IMAGE_TOPIC },
+  imageMode: {
+    imageTopic: DEMO_IMAGE_TOPIC,
+    annotations: { [DEMO_ANNOTATIONS_TOPIC]: { visible: true } },
+  },
 };
 
 const demo: PanelDemo = {
-  caption: "The demo robot's front camera on its dock, with the crates its detector found.",
-  data: world(),
+  caption: "The demo robot's front camera at the end of a row, with the path it is about to drive.",
+  data: world({ at: 6 }),
   config,
 };
 export default demo;

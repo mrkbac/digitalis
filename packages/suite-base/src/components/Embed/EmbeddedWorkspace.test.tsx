@@ -6,8 +6,10 @@ import { act, render, screen } from "@testing-library/react";
 import type { Mock } from "vitest";
 import "@testing-library/jest-dom/vitest";
 
-import { createDemoPlayer } from "@digitalis/suite-base/components/PanelDocs/demoPlayer";
+import FakePlayer from "@digitalis/suite-base/components/MessagePipeline/FakePlayer";
 import { useAppConfigurationValue } from "@digitalis/suite-base/hooks";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import EmbeddedWorkspace from "./EmbeddedWorkspace";
@@ -15,17 +17,34 @@ import EmbeddedWorkspace from "./EmbeddedWorkspace";
 // The docs pages render this outside the app, so it must bring every context its parts need.
 describe("EmbeddedWorkspace", () => {
   it("shows a recording with its playback bar, with no app around it", async () => {
+    // Like a file player: initializing, then a 10 s recording.
+    const player = new FakePlayer();
+    player.setCapabilities([PLAYER_CAPABILITIES.playbackControl]);
+    const recording = {
+      messages: [],
+      totalBytesReceived: 0,
+      currentTime: { sec: 0, nsec: 0 },
+      startTime: { sec: 0, nsec: 0 },
+      endTime: { sec: 10, nsec: 0 },
+      isPlaying: false,
+      speed: 1,
+      lastSeekTime: 0,
+      topics: [],
+      topicStats: new Map(),
+      datatypes: new Map(),
+    };
+    const setListener = player.setListener.bind(player);
+    player.setListener = (listener) => {
+      setListener(listener);
+      setTimeout(async () => {
+        await player.emit({ presence: PlayerPresence.INITIALIZING });
+        await player.emit({ activeData: recording });
+      });
+    };
     render(
       <ThemeProvider isDark={false}>
         <EmbeddedWorkspace
-          createPlayer={() =>
-            createDemoPlayer({
-              topics: [],
-              messages: [],
-              start: { sec: 0, nsec: 0 },
-              end: { sec: 10, nsec: 0 },
-            })
-          }
+          createPlayer={() => player}
           layout={{ configById: {}, layout: undefined }}
         />
       </ThemeProvider>,

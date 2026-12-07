@@ -11,8 +11,7 @@ const config: VariableSliderConfig = {
 };
 
 const demo: PanelDemo = {
-  caption:
-    "A slider for the variable `index`, e.g. to step through the demo robot's 360 lidar beams.",
+  caption: "A slider for the variable `index`, e.g. to step through an array in another panel.",
   data: world(),
   globalVariables: { index: 90 },
   config,

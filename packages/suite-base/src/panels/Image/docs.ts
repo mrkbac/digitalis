@@ -13,7 +13,7 @@ import { imageGuideSettings } from "@digitalis/suite-base/panels/ThreeDeeRender/
 
 // Topics of the demo data (demo.ts), kept here so the docs chunk doesn't pull in the demo.
 export const DEMO_IMAGE_TOPIC = WORLD.frontCamera;
-export const DEMO_DETECTIONS_TOPIC = WORLD.detections;
+export const DEMO_ANNOTATIONS_TOPIC = WORLD.annotations;
 
 const docs: PanelDocs = {
   intro:
@@ -30,13 +30,13 @@ const docs: PanelDocs = {
   demo: async () => await import("./demo"),
   tasks: [
     {
-      title: "Draw detections on an image",
-      intro: "Check what a detector saw, box by box.",
-      steps: ["Open **Settings › Image annotations**.", "Turn on the detections topic."],
+      title: "Draw annotations on an image",
+      intro: "Check what a detector or planner drew on the camera.",
+      steps: ["Open **Settings › Image annotations**.", "Turn on the annotations topic."],
       demo: {
         imageMode: {
           imageTopic: DEMO_IMAGE_TOPIC,
-          annotations: { [DEMO_DETECTIONS_TOPIC]: { visible: true } },
+          annotations: { [DEMO_ANNOTATIONS_TOPIC]: { visible: true } },
         },
       } satisfies Partial<RendererConfig>,
     },
@@ -45,7 +45,7 @@ const docs: PanelDocs = {
       intro: "Show the image the right way up without touching the data.",
       steps: ["Open **Settings › General**.", "Set **Rotation** to `180°`."],
       demo: {
-        imageMode: { imageTopic: DEMO_IMAGE_TOPIC, rotation: 180 },
+        imageMode: { imageTopic: WORLD.thermalCamera, rotation: 180 },
       } satisfies Partial<RendererConfig>,
     },
     {

@@ -9,7 +9,7 @@ import { DEMO_ODOM } from "./docs";
 const config: Partial<RawMessagesVirtualPanelConfig> = { topicPath: DEMO_ODOM };
 
 const demo: PanelDemo = {
-  caption: "The demo robot's latest odometry message, parked on its dock.",
+  caption: "The demo robot's latest odometry message, driving into the next row.",
   data: world(),
   config,
 };

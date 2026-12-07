@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { Button, Typography } from "@mui/material";
-import { useCallback, useEffect, useMemo } from "react";
+import { Button, Link, Typography } from "@mui/material";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
@@ -28,9 +28,13 @@ const useStyles = makeStyles()((theme) => ({
   },
   caption: {
     display: "flex",
+    flexWrap: "wrap",
     alignItems: "center",
     gap: theme.spacing(1),
     minHeight: 30,
+  },
+  credit: {
+    marginLeft: "auto",
   },
 }));
 
@@ -84,7 +88,16 @@ export default function PanelDemoView(props: {
     () => (demo ? demoLayout(demo, childId, taskConfig) : undefined),
     [demo, childId, taskConfig],
   );
-  const createPlayer = useCallback(() => createDemoPlayer(demo?.data ?? {}), [demo]);
+  // The file player loads on demand; if that fails, the demo says so instead of staying empty.
+  const [playerFailed, setPlayerFailed] = useState(false);
+  const createPlayer = useCallback(async () => {
+    try {
+      return await createDemoPlayer(demo?.data ?? {});
+    } catch {
+      setPlayerFailed(true);
+      return undefined;
+    }
+  }, [demo]);
 
   const steps = shown?.steps;
   const step = shown?.step ?? 0;
@@ -103,7 +116,7 @@ export default function PanelDemoView(props: {
     }
   }, [ready, onReady]);
 
-  if (loaded.error) {
+  if (loaded.error || playerFailed) {
     return (
       <div className={classes.frame} style={{ height }}>
         <Typography variant="body2" color="error" className={classes.failed}>
@@ -145,6 +158,18 @@ export default function PanelDemoView(props: {
           <Button size="small" onClick={onReset}>
             {t("demoReset")}
           </Button>
+        )}
+        {demo.data.credit && (
+          <Link
+            className={classes.credit}
+            href={demo.data.credit.url}
+            target="_blank"
+            rel="noopener"
+            variant="caption"
+            color="text.secondary"
+          >
+            {demo.data.credit.text}
+          </Link>
         )}
       </figcaption>
     </figure>
