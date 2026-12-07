@@ -1,10 +1,14 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { useTheme } from "@mui/material";
-import type { editor } from "monaco-editor/editor/editor.api.js";
-import "monaco-editor/languages/definitions/markdown/register.js";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { alpha, useTheme } from "@mui/material";
+import { TaskItem, TaskList } from "@tiptap/extension-list";
+import { TableKit } from "@tiptap/extension-table";
+import { Placeholder } from "@tiptap/extensions";
+import { Markdown } from "@tiptap/markdown";
+import { EditorContent, useEditor } from "@tiptap/react";
+import { StarterKit } from "@tiptap/starter-kit";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 import { useDebouncedCallback } from "use-debounce";
@@ -13,49 +17,134 @@ import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
+import { fontMonospace } from "@digitalis/theme";
 
-import { headingDecorations } from "./headingDecorations";
 import { NOTES_SHORTCUTS } from "./shortcuts";
 import { NotesConfig } from "./types";
 import { useNotesSettings } from "./useNotesSettings";
-import MonacoEditor, { EditorDidMount, EditorWillMount } from "../UserScriptEditor/MonacoEditor";
-import { themes } from "../UserScriptEditor/theme";
 
 /** Each save writes the layout, so batch keystrokes. */
 export const SAVE_DEBOUNCE_MS = 500;
 
-const useStyles = makeStyles()(({ palette, spacing }) => ({
-  editor: {
-    flex: "auto",
-    minHeight: 0,
-    padding: spacing(0, 1.5),
-    backgroundColor: palette.background.paper,
-    // Headings read as document text, not as syntax-highlighted source.
-    "& .notes-heading": { fontWeight: 600, color: palette.text.primary },
-    "& .notes-heading-1": { fontSize: "2em" },
-    "& .notes-heading-2": { fontSize: "1.6em" },
-    "& .notes-heading-3": { fontSize: "1.35em" },
-    "& .notes-heading-4": { fontSize: "1.15em" },
-    "& .monaco-editor, & .monaco-editor-background, & .margin": {
+const useStyles = makeStyles<{ fontSize: number }>()(
+  ({ palette, spacing, typography, shape }, { fontSize }) => ({
+    editor: {
+      flex: "auto",
+      minHeight: 0,
+      overflowY: "auto",
       backgroundColor: palette.background.paper,
+      "& .ProseMirror": {
+        minHeight: "100%",
+        padding: spacing(1, 1.5),
+        outline: "none",
+        fontFamily: typography.body2.fontFamily,
+        fontSize,
+        lineHeight: 1.5,
+        color: palette.text.primary,
+        overflowWrap: "anywhere",
+        "& > :first-of-type": { marginTop: 0 },
+        "& p": { margin: spacing(0.5, 0) },
+        "& h1, & h2, & h3, & h4, & h5, & h6": {
+          margin: spacing(1.5, 0, 0.5),
+          fontWeight: 600,
+          lineHeight: 1.25,
+        },
+        "& h1": { fontSize: "2em" },
+        "& h2": { fontSize: "1.6em" },
+        "& h3": { fontSize: "1.35em" },
+        "& h4": { fontSize: "1.15em" },
+        "& h5, & h6": { fontSize: "1em" },
+        "& ul, & ol": { margin: spacing(0.5, 0), paddingLeft: "1.5em" },
+        "& li > p": { margin: 0 },
+        "& ul[data-type=taskList]": {
+          listStyle: "none",
+          paddingLeft: "0.25em",
+        },
+        "& ul[data-type=taskList] li": {
+          display: "flex",
+          alignItems: "flex-start",
+          gap: "0.5em",
+        },
+        "& ul[data-type=taskList] li > label": {
+          flex: "none",
+          userSelect: "none",
+        },
+        "& ul[data-type=taskList] li > label input": {
+          margin: 0,
+          height: "1.5em",
+          accentColor: palette.primary.main,
+          cursor: "pointer",
+        },
+        "& ul[data-type=taskList] li > div": { flex: "auto", minWidth: 0 },
+        "& ul[data-type=taskList] li[data-checked=true] > div": {
+          color: palette.text.secondary,
+          textDecoration: "line-through",
+        },
+        "& a": { color: palette.primary.main },
+        "& code": {
+          fontFamily: fontMonospace,
+          fontSize: "0.9em",
+          padding: "0.1em 0.3em",
+          borderRadius: shape.borderRadius,
+          backgroundColor: palette.action.hover,
+        },
+        "& pre": {
+          margin: spacing(1, 0),
+          padding: spacing(1),
+          borderRadius: shape.borderRadius,
+          backgroundColor: palette.action.hover,
+          overflowX: "auto",
+          "& code": { padding: 0, backgroundColor: "transparent" },
+        },
+        "& blockquote": {
+          margin: spacing(1, 0),
+          paddingLeft: spacing(1.5),
+          borderLeft: `3px solid ${palette.divider}`,
+          color: palette.text.secondary,
+        },
+        "& hr": {
+          border: "none",
+          borderTop: `1px solid ${palette.divider}`,
+          margin: spacing(2, 0),
+        },
+        "& table": {
+          borderCollapse: "collapse",
+          margin: spacing(1, 0),
+          tableLayout: "fixed",
+        },
+        "& th, & td": {
+          border: `1px solid ${palette.divider}`,
+          padding: spacing(0.5, 1),
+          verticalAlign: "top",
+          "& > p": { margin: 0 },
+        },
+        "& th": { fontWeight: 600, backgroundColor: palette.action.hover },
+        "& .selectedCell": {
+          backgroundColor: alpha(palette.primary.main, 0.15),
+        },
+        "& p.is-editor-empty:first-of-type::before": {
+          content: "attr(data-placeholder)",
+          float: "left",
+          height: 0,
+          pointerEvents: "none",
+          color: palette.text.disabled,
+        },
+      },
     },
-  },
-}));
+  }),
+);
 
 type Props = { config: NotesConfig; saveConfig: SaveConfig<NotesConfig> };
 
-/** Layout notes edited directly as styled Markdown, with autosave. */
+/** Layout notes edited as formatted text and stored as Markdown, with autosave. */
 export function Notes({ config, saveConfig }: Props): React.JSX.Element {
   const { t } = useTranslation("notes");
-  const { classes } = useStyles();
   const theme = useTheme();
-  const editorRef = useRef<editor.IStandaloneCodeEditor>(undefined);
-  const decorationsRef = useRef<editor.IEditorDecorationsCollection>(undefined);
-  const textRef = useRef(config.text);
   const fontSize =
     config.fontSize ??
     Number.parseFloat(String(theme.typography.body2.fontSize)) * theme.typography.htmlFontSize;
-  const fontSizeRef = useRef(fontSize);
+  const { classes } = useStyles({ fontSize });
+  const textRef = useRef(config.text);
 
   useNotesSettings(config, saveConfig);
 
@@ -71,9 +160,63 @@ export function Notes({ config, saveConfig }: Props): React.JSX.Element {
     [save],
   );
 
-  const updateHeadings = useCallback(() => {
-    decorationsRef.current?.set(headingDecorations(textRef.current, fontSizeRef.current));
-  }, []);
+  const editor = useEditor({
+    extensions: [
+      // Underline has no Markdown syntax, so it would not survive a save.
+      StarterKit.configure({
+        underline: false,
+        link: { openOnClick: false, autolink: true },
+      }),
+      TaskList,
+      TaskItem.configure({ nested: true }),
+      TableKit,
+      Placeholder.configure({ placeholder: t("placeholder") }),
+      Markdown,
+    ],
+    content: config.text,
+    contentType: "markdown",
+    // Only user edits reach onUpdate, so a note is never rewritten just by opening it.
+    onUpdate: ({ editor: instance }) => {
+      // The trailing empty paragraph that keeps the end of the note clickable is not content.
+      const text = instance.getMarkdown().trimEnd();
+      if (text === textRef.current) {
+        return;
+      }
+      textRef.current = text;
+      save(text);
+    },
+    onBlur: () => save.flush(),
+    editorProps: {
+      attributes: {
+        "aria-label": t("edit"),
+        "aria-multiline": "true",
+        role: "textbox",
+      },
+      handleKeyDown: (view, event) => {
+        // Esc during IME composition dismisses the candidates; it must not leave the editor.
+        if (event.isComposing || findShortcut(NOTES_SHORTCUTS, event)?.id !== "notes.finish") {
+          return false;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        save.flush();
+        view.dom.blur();
+        return true;
+      },
+      handleDOMEvents: {
+        // Links open on Mod+click so a plain click can place the cursor inside them.
+        click: (_view, event) => {
+          const link = (event.target as HTMLElement | null)?.closest("a");
+          if (!link || !(event.metaKey || event.ctrlKey)) {
+            return false;
+          }
+          event.preventDefault();
+          window.open(link.href, "_blank", "noopener,noreferrer");
+          return true;
+        },
+      },
+    },
+  });
 
   useEffect(() => {
     const isSaveEcho = config.text === lastSavedRef.current;
@@ -81,145 +224,21 @@ export function Notes({ config, saveConfig }: Props): React.JSX.Element {
     if (isSaveEcho) {
       return;
     }
-    if (textRef.current !== config.text) {
-      save.cancel();
+    if (textRef.current === config.text) {
+      return;
     }
+    save.cancel();
     textRef.current = config.text;
-    const model = editorRef.current?.getModel();
-    if (model && model.getValue() !== config.text) {
-      model.setValue(config.text);
-    }
-    updateHeadings();
-  }, [config.text, save, updateHeadings]);
-
-  useEffect(() => {
-    fontSizeRef.current = fontSize;
-    updateHeadings();
-  }, [fontSize, updateHeadings]);
-
-  const willMount = useCallback<EditorWillMount>((monaco) => {
-    for (const editorTheme of themes) {
-      monaco.editor.defineTheme(editorTheme.name, editorTheme.theme);
-    }
-  }, []);
-
-  const didMount = useCallback<EditorDidMount>(
-    (instance, monaco) => {
-      editorRef.current = instance;
-      // Fill the editor's own model: a swapped-in fresh model keeps version 1, so Monaco
-      // never re-checks emptiness and the placeholder stays drawn over the text.
-      const model = instance.getModel()!;
-      model.setValue(textRef.current);
-      const { insertSpaces, tabSize } = model.getOptions();
-      model.detectIndentation(insertSpaces, tabSize);
-      decorationsRef.current = instance.createDecorationsCollection();
-      updateHeadings();
-      const blur = instance.onDidBlurEditorText(() => save.flush());
-      const keys = instance.onKeyDown((event) => {
-        // Esc during IME composition dismisses the candidates; it must not leave the editor.
-        if (event.browserEvent.isComposing) {
-          return;
-        }
-        if (findShortcut(NOTES_SHORTCUTS, event.browserEvent)?.id === "notes.finish") {
-          event.preventDefault();
-          event.stopPropagation();
-          save.flush();
-          instance.getDomNode()?.querySelector<HTMLElement>('[role="textbox"]')?.blur();
-        }
-      });
-      const mouse = instance.onMouseDown((event) => {
-        const position = event.target.position;
-        if (!event.event.leftButton || !position) {
-          return;
-        }
-        const line = model.getLineContent(position.lineNumber);
-        const task = /^(\s*(?:[-*+]|\d+[.)])[\t ]+)(\[[ xX]\])/.exec(line);
-        if (
-          !task ||
-          position.column <= task[1]!.length ||
-          position.column > task[0].length ||
-          monaco.editor
-            .tokenize(model.getValue(), "markdown")
-            [position.lineNumber - 1]?.some((token) => token.type === "keyword.md") !== true
-        ) {
-          return;
-        }
-        const column = task[1]!.length + 2;
-        instance.pushUndoStop();
-        instance.executeEdits("notes.toggleTask", [
-          {
-            range: new monaco.Range(position.lineNumber, column, position.lineNumber, column + 1),
-            text: task[2] === "[ ]" ? "x" : " ",
-          },
-        ]);
-        instance.pushUndoStop();
-      });
-      instance.onDidDispose(() => {
-        blur.dispose();
-        keys.dispose();
-        mouse.dispose();
-        editorRef.current = undefined;
-        decorationsRef.current = undefined;
-      });
-    },
-    [save, updateHeadings],
-  );
-
-  const onChange = useCallback(
-    (text: string) => {
-      if (text === textRef.current) {
-        return;
-      }
-      textRef.current = text;
-      updateHeadings();
-      save(text);
-    },
-    [save, updateHeadings],
-  );
-
-  const options = useMemo<editor.IStandaloneEditorConstructionOptions>(
-    () => ({
-      automaticLayout: true,
-      ariaLabel: t("edit"),
-      placeholder: t("placeholder"),
-      fontFamily: theme.typography.body2.fontFamily,
-      fontSize,
-      lineHeight: 1.5,
-      allowVariableFonts: true,
-      allowVariableLineHeights: true,
-      // shortcut: Monaco wraps using the base font size; enable wrapping when it measures heading fonts.
-      wordWrap: "off",
-      minimap: { enabled: false },
-      lineNumbers: "off",
-      glyphMargin: false,
-      folding: false,
-      lineDecorationsWidth: 0,
-      lineNumbersMinChars: 0,
-      renderLineHighlight: "none",
-      overviewRulerLanes: 0,
-      hideCursorInOverviewRuler: true,
-      scrollBeyondLastLine: false,
-      padding: { top: 8, bottom: 8 },
-      quickSuggestions: false,
-      wordBasedSuggestions: "off",
-      tabFocusMode: true,
-    }),
-    [fontSize, t, theme.typography.body2.fontFamily],
-  );
+    editor.commands.setContent(config.text, {
+      contentType: "markdown",
+      emitUpdate: false,
+    });
+  }, [config.text, editor, save]);
 
   return (
     <Stack fullHeight>
       <PanelToolbar />
-      <div className={classes.editor}>
-        <MonacoEditor
-          language="markdown"
-          theme={theme.palette.mode === "dark" ? "vs-studio-dark" : "vs-studio-light"}
-          options={options}
-          editorWillMount={willMount}
-          editorDidMount={didMount}
-          onChange={onChange}
-        />
-      </div>
+      <EditorContent editor={editor} className={classes.editor} />
     </Stack>
   );
 }

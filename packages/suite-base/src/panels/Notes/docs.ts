@@ -23,11 +23,11 @@ const docs: PanelDocs = {
     },
     {
       title: "Format a note",
-      intro: "Markdown is highlighted as you type.",
+      intro: "Markdown shortcuts turn into formatting as you type.",
       steps: [
         "Start a line with `# ` for a heading.",
-        "Wrap words in `**` for bold.",
-        "Write `[docs](https://example.com)` for a link.",
+        "Wrap words in `**` for bold, or select them and press **Cmd/Ctrl+B**.",
+        "Paste a URL to add a link; **Cmd/Ctrl+click** opens it.",
       ],
     },
     {
@@ -40,7 +40,13 @@ const docs: PanelDocs = {
   sections: [
     {
       title: "Editing",
-      items: [["Saving", "Notes are saved with the layout as you type."]],
+      items: [
+        ["Saving", "Notes are saved with the layout as Markdown as you type."],
+        [
+          "Existing notes",
+          "Opening a note never changes it; it is only rewritten once you edit it.",
+        ],
+      ],
     },
   ],
 };
