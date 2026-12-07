@@ -194,6 +194,37 @@ describe("FieldEditor", () => {
         payload: { path: props.path, input: "select", value: undefined },
       });
     });
+
+    it("keeps the open list's scroll position when the tree rebuilds its options", async () => {
+      const selected = { ...field, value: "/camera/image/compressed" };
+      const { user, props, rerender } = await renderComponent({ field: selected });
+      await user.click(screen.getByRole("combobox"));
+      const listbox = screen.getByRole("listbox");
+      // jsdom has no layout: fake an overflowing list scrolled 100px past the selected (first) topic.
+      Object.defineProperty(listbox, "scrollHeight", { value: 1000 });
+      Object.defineProperty(listbox, "clientHeight", { value: 200 });
+      listbox.scrollTop = 100;
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        // height 0 matches jsdom's offsetHeight, so MUI sees an unscaled list
+        return {
+          top: this.getAttribute("aria-selected") === "true" ? -100 : 0,
+          height: 0,
+        } as DOMRect;
+      });
+
+      // Same options, new objects: what every settings tree update produces.
+      rerender(
+        <FieldEditor
+          actionHandler={props.actionHandler}
+          path={props.path}
+          field={{ ...selected, options: options.map((option) => ({ ...option })) }}
+        />,
+      );
+
+      expect(listbox.scrollTop).toBe(100);
+    });
   });
 
   describe("ToggleButtonGroup - toggle input type", () => {
