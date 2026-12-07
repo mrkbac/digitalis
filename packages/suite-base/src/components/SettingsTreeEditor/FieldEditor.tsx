@@ -11,8 +11,6 @@ import WarningIcon from "@mui/icons-material/Warning";
 import {
   Autocomplete,
   MenuItem,
-  MenuList,
-  MenuListProps,
   Select,
   Slider,
   TextField,
@@ -21,7 +19,7 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import React, { useCallback, useEffect, useRef } from "react";
+import React, { useCallback, useEffect, useMemo, useRef } from "react";
 
 import { Immutable, SettingsTreeFieldVec2, SettingsTreeFieldVec3 } from "@digitalis/suite";
 import MessagePathInput from "@digitalis/suite-base/components/MessagePathSyntax/MessagePathInput";
@@ -63,7 +61,12 @@ function CustomValueSelect({
   path: readonly string[];
 }): React.JSX.Element {
   const { classes } = useStyles();
-  const selectedOption = field.options.find((option) => option.value === field.value);
+  const foundOption = field.options.find((option) => option.value === field.value);
+  const selectedOption = useMemo(
+    () => foundOption,
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- options are rebuilt on every tree update; a new `value` object makes MUI scroll the open list back to it
+    [foundOption?.value, foundOption?.label, foundOption?.disabled],
+  );
 
   const commit = (value: string | undefined) => {
     if (value !== field.value) {
@@ -94,14 +97,8 @@ function CustomValueSelect({
       isOptionEqualToValue={(option, value) =>
         typeof value !== "string" && option.value === value.value
       }
-      renderOption={({ key, ...props }, option, { selected }) => (
-        <MenuItem key={key} selected={selected} {...props}>
-          {option.label}
-        </MenuItem>
-      )}
       slotProps={{
         clearIndicator: { size: "small", className: classes.clearIndicator },
-        listbox: { dense: true, component: MenuList } as Partial<MenuListProps>,
       }}
       clearIcon={<CancelIcon fontSize="small" />}
       renderInput={(params) => <TextField {...params} variant="filled" size="small" />}
@@ -151,17 +148,11 @@ function FieldInput({
           value={field.value}
           disabled={field.disabled}
           readOnly={field.readonly}
-          renderOption={({ key, ...props }, option, { selected }) => (
-            <MenuItem key={key} selected={selected} {...props}>
-              {option}
-            </MenuItem>
-          )}
           slotProps={{
             clearIndicator: {
               size: "small",
               className: classes.clearIndicator,
             },
-            listbox: { dense: true, component: MenuList } as Partial<MenuListProps>,
           }}
           clearIcon={<CancelIcon fontSize="small" />}
           renderInput={(params) => (
