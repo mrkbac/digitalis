@@ -60,7 +60,8 @@ export default function PanelDemoView(props: {
   info: PanelInfo;
   load: () => Promise<{ default: PanelDemo }>;
   shown: DemoTask | undefined;
-  height: number;
+  /** A CSS length. */
+  height: string;
   onReset: () => void;
   /** Whether the panel has settings worth showing; without, the panel gets the whole frame. */
   hasSettings: boolean;

@@ -412,7 +412,9 @@ const useStyles = makeStyles()((theme) => ({
     top: theme.spacing(2),
     // Sticky makes a stacking context: above the page's bars, so the panel's fullscreen covers them.
     zIndex: theme.zIndex.appBar + 1,
-    [theme.breakpoints.down("lg")]: { position: "static" },
+    // The window less the site bar, this aside's top offset, the caption, and the page's bottom.
+    "--demo-height": "max(540px, calc(100dvh - 130px))",
+    [theme.breakpoints.down("lg")]: { position: "static", "--demo-height": "540px" },
   },
   steps: { margin: 0, paddingLeft: theme.spacing(2.5) },
   code: { fontFamily: customTypography.fontMonospace, fontSize: "0.9em" },
@@ -637,9 +639,9 @@ export function PanelDocsView(props: {
   if (schemas.length > 0) {
     titles.push(t("supportedSchemas"));
   }
-  // The panel's height plus the playback bar's (78 px).
-  const demoHeight = wide ? 540 : 360;
-  const demoPlaceholder = <div style={{ height: demoHeight + 30 }} />;
+  // The panel's height plus the playback bar's (78 px). Beside the text it fills the window.
+  const demoHeight = wide ? "var(--demo-height, 540px)" : "360px";
+  const demoPlaceholder = <div style={{ height: `calc(${demoHeight} + 30px)` }} />;
   const demoView = entry.docs.demo != undefined && (
     <div ref={demoRef} className={wide ? classes.demoAside : classes.demoAnchor}>
       {/* The caption's height too, so nothing moves when the demo loads. */}
