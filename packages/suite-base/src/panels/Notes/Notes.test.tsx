@@ -282,6 +282,17 @@ describe("Notes", () => {
       expect(saveConfig).toHaveBeenLastCalledWith({ text: "- [ ] Check battery" });
     });
 
+    it("inserts a table without a blank line above it", async () => {
+      const { saveConfig } = setup();
+      await slash("table");
+      act(() => {
+        fireEvent.keyDown(textbox(), { key: "Enter" });
+      });
+      expect(textbox().querySelector("table")).toBeInTheDocument();
+      flushTimers();
+      expect(saveConfig.mock.lastCall?.[0].text).toMatch(/^\|/);
+    });
+
     it("closes on Escape without leaving the editor", async () => {
       setup();
       await slash("");

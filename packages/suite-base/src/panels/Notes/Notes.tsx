@@ -116,6 +116,7 @@ const useStyles = makeStyles<{ fontSize: number }>()(
           borderCollapse: "collapse",
           margin: spacing(1, 0),
           tableLayout: "fixed",
+          width: "100%",
         },
         "& th, & td": {
           border: `1px solid ${palette.divider}`,
@@ -188,8 +189,9 @@ export function Notes({ config, saveConfig }: Props): React.JSX.Element {
     contentType: "markdown",
     // Only user edits reach onUpdate, so a note is never rewritten just by opening it.
     onUpdate: ({ editor: instance }) => {
-      // The trailing empty paragraph that keeps the end of the note clickable is not content.
-      const text = instance.getMarkdown().trimEnd();
+      // Empty paragraphs around blocks (the one that keeps the end clickable, or the one left
+      // above a table inserted on the first line) are not content.
+      const text = instance.getMarkdown().replace(/^\n+/, "").trimEnd();
       if (text === textRef.current) {
         return;
       }
