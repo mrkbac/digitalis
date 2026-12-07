@@ -5,5 +5,5 @@ export const notes = {
   fontSize: "Font size",
   fontSizeHelp: "Text size in px; empty uses the theme default.",
   general: "General",
-  placeholder: "# Title\n\n- [ ] Task\n- Notes, **bold**, [links](https://example.com)",
+  placeholder: "Write a note. Type # for a heading, - for a list, [ ] for a task.",
 };

@@ -32,9 +32,12 @@ const useStyles = makeStyles<{ fontSize: number }>()(
       flex: "auto",
       minHeight: 0,
       overflowY: "auto",
+      // The editable area fills the panel, so a click anywhere below the text focuses it.
+      display: "flex",
+      flexDirection: "column",
       backgroundColor: palette.background.paper,
       "& .ProseMirror": {
-        minHeight: "100%",
+        flex: "1 0 auto",
         padding: spacing(1, 1.5),
         outline: "none",
         fontFamily: typography.body2.fontFamily,
