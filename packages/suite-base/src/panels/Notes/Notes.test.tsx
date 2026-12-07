@@ -19,7 +19,6 @@ vi.mock("./useNotesSettings", () => ({ useNotesSettings: vi.fn() }));
 
 const mocks = vi.hoisted(() => ({
   decorate: vi.fn(),
-  dispose: vi.fn(),
   blur: vi.fn(),
   executeEdits: vi.fn(),
   pushUndoStop: vi.fn(),
@@ -53,15 +52,15 @@ vi.mock("../UserScriptEditor/MonacoEditor", async () => {
               .reduce((sum, line) => sum + line.length + 1, 0) +
             column -
             1,
+          getOptions: () => ({ insertSpaces: true, tabSize: 4 }),
+          detectIndentation: () => {},
           setValue: (next: string) => {
             text = next;
             setValue(next);
             current.current.onChange(next);
           },
-          dispose: mocks.dispose,
         };
         const instance = {
-          setModel: () => {},
           getModel: () => model,
           createDecorationsCollection: () => ({ set: mocks.decorate }),
           onDidBlurEditorText: (fn: () => void) => {
@@ -97,11 +96,6 @@ vi.mock("../UserScriptEditor/MonacoEditor", async () => {
             },
             editor: {
               tokenize: mocks.tokenize,
-              createModel: (initial: string) => {
-                text = initial;
-                setValue(initial);
-                return model;
-              },
             },
           } as unknown as Parameters<EditorDidMount>[1],
         );
@@ -200,12 +194,11 @@ describe("Notes", () => {
     expect(screen.getByRole("textbox")).toBeInTheDocument();
   });
 
-  it("flushes pending text and disposes the model on unmount", () => {
+  it("flushes pending text on unmount", () => {
     const { saveConfig, unmount } = setup();
     type("draft");
     unmount();
     expect(saveConfig).toHaveBeenCalledWith({ text: "draft" });
-    expect(mocks.dispose).toHaveBeenCalled();
   });
 
   it("syncs external changes without scheduling a save", () => {

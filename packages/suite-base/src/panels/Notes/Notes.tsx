@@ -106,8 +106,12 @@ export function Notes({ config, saveConfig }: Props): React.JSX.Element {
   const didMount = useCallback<EditorDidMount>(
     (instance, monaco) => {
       editorRef.current = instance;
-      const model = monaco.editor.createModel(textRef.current, "markdown");
-      instance.setModel(model);
+      // Fill the editor's own model: a swapped-in fresh model keeps version 1, so Monaco
+      // never re-checks emptiness and the placeholder stays drawn over the text.
+      const model = instance.getModel()!;
+      model.setValue(textRef.current);
+      const { insertSpaces, tabSize } = model.getOptions();
+      model.detectIndentation(insertSpaces, tabSize);
       decorationsRef.current = instance.createDecorationsCollection();
       updateHeadings();
       const blur = instance.onDidBlurEditorText(() => save.flush());
@@ -154,7 +158,6 @@ export function Notes({ config, saveConfig }: Props): React.JSX.Element {
         blur.dispose();
         keys.dispose();
         mouse.dispose();
-        model.dispose();
         editorRef.current = undefined;
         decorationsRef.current = undefined;
       });
