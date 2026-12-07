@@ -4,10 +4,13 @@ import type { PanelDemo } from "@digitalis/suite-base/components/PanelDocs/Panel
 import { world } from "@digitalis/suite-base/components/PanelDocs/demoWorld";
 import type { RendererConfig } from "@digitalis/suite-base/panels/ThreeDeeRender/IRenderer";
 
-import { DEMO_IMAGE_TOPIC } from "./docs";
+import { DEMO_ANNOTATIONS_TOPIC, DEMO_IMAGE_TOPIC } from "./docs";
 
 const config: Partial<RendererConfig> = {
-  imageMode: { imageTopic: DEMO_IMAGE_TOPIC },
+  imageMode: {
+    imageTopic: DEMO_IMAGE_TOPIC,
+    annotations: { [DEMO_ANNOTATIONS_TOPIC]: { visible: true } },
+  },
 };
 
 const demo: PanelDemo = {

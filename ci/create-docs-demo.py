@@ -27,6 +27,7 @@ import argparse
 import importlib.util
 import io
 import math
+import shutil
 import tempfile
 from pathlib import Path
 from subprocess import run
@@ -36,6 +37,7 @@ import numpy as np
 from foxglove_schemas_protobuf.CameraCalibration_pb2 import CameraCalibration
 from foxglove_schemas_protobuf.Color_pb2 import Color
 from foxglove_schemas_protobuf.CompressedImage_pb2 import CompressedImage
+from foxglove_schemas_protobuf.CompressedVideo_pb2 import CompressedVideo
 from foxglove_schemas_protobuf.FrameTransforms_pb2 import FrameTransforms
 from foxglove_schemas_protobuf.ImageAnnotations_pb2 import ImageAnnotations
 from foxglove_schemas_protobuf.Point2_pb2 import Point2
@@ -184,6 +186,11 @@ def main() -> None:
     parser.add_argument("--cloudini-converter", type=Path, required=True)
     parser.add_argument("--output", type=Path, default=Path("docs-demo-v1.mcap"))
     args = parser.parse_args()
+    # A bare name is looked up on PATH; checked before the slow camera work.
+    found = shutil.which(args.cloudini_converter)
+    if found is None:
+        parser.error(f"cloudini converter not found: {args.cloudini_converter}")
+    converter = Path(found).resolve()
 
     rec = Recording()
     with args.source.open("rb") as stream:
@@ -208,7 +215,12 @@ def main() -> None:
             topic = channel.topic
             if topic in CAMERAS:
                 # Whole stream: the clip starts mid-GOP, so decoding starts at the file's start.
-                video[topic].append((msg.log_time, msg.data))
+                payload = (
+                    (CompressedImage if topic == "/camera/thermal" else CompressedVideo)
+                    .FromString(msg.data)
+                    .data
+                )
+                video[topic].append((msg.log_time, payload))
                 continue
             t = window(msg.log_time, start)
             if t is None:
@@ -257,9 +269,7 @@ def main() -> None:
     for source_topic, (topic, frame, width, fps) in CAMERAS.items():
         packets = video[source_topic]
         if source_topic == "/camera/thermal":
-            frames = [
-                (t, Image.open(io.BytesIO(compressed_png(data)))) for t, data in packets
-            ]
+            frames = [(t, Image.open(io.BytesIO(data))) for t, data in packets]
         else:
             frames = decode_video(packets, "hevc")
         source_fps = round((len(frames) - 1) * NSEC / (frames[-1][0] - frames[0][0]))
@@ -320,7 +330,7 @@ def main() -> None:
     )
 
     generated(rec, clip_start, odom, tilt, front_times, front_size, k)
-    thin_clouds(rec, args.source, start, args.cloudini_converter.resolve())
+    thin_clouds(rec, args.source, start, converter)
     rec.write(
         args.output,
         "CitrusFarm, Hanzhe Teng et al., UC Riverside\n"
@@ -331,10 +341,6 @@ def main() -> None:
         "diagnostics, log, audio and image annotation topics generated from the robot's motion.",
     )
     print(args.output, args.output.stat().st_size, "bytes")
-
-
-def compressed_png(data: bytes) -> bytes:
-    return CompressedImage.FromString(data).data
 
 
 def generated(rec, clip_start, odom, tilt, front_times, front_size, k) -> None:

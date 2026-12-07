@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { Button, Link, Typography } from "@mui/material";
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
@@ -87,7 +87,16 @@ export default function PanelDemoView(props: {
     () => (demo ? demoLayout(demo, childId, taskConfig) : undefined),
     [demo, childId, taskConfig],
   );
-  const createPlayer = useCallback(async () => await createDemoPlayer(demo?.data ?? {}), [demo]);
+  // The file player loads on demand; if that fails, the demo says so instead of staying empty.
+  const [playerFailed, setPlayerFailed] = useState(false);
+  const createPlayer = useCallback(async () => {
+    try {
+      return await createDemoPlayer(demo?.data ?? {});
+    } catch {
+      setPlayerFailed(true);
+      return undefined;
+    }
+  }, [demo]);
 
   const steps = shown?.steps;
   const step = shown?.step ?? 0;
@@ -106,7 +115,7 @@ export default function PanelDemoView(props: {
     }
   }, [ready, onReady]);
 
-  if (loaded.error) {
+  if (loaded.error || playerFailed) {
     return (
       <div className={classes.frame} style={{ height }}>
         <Typography variant="body2" color="error" className={classes.failed}>

@@ -7,7 +7,10 @@ import { WORLD } from "@digitalis/suite-base/components/PanelDocs/demoWorld/topi
 import type { TopicHealthConfig } from "./health";
 
 const config: Partial<TopicHealthConfig> = {
-  topics: { [WORLD.lidar]: { expectedHz: 5 }, [WORLD.multispectralCamera]: { expectedHz: 5 } },
+  topics: {
+    [WORLD.lidar]: { expectedHz: 5 },
+    [WORLD.multispectralCamera]: { expectedHz: 5, deepStats: true },
+  },
 };
 
 const demo: PanelDemo = {
