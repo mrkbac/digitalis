@@ -110,6 +110,8 @@ export function Notes({ config, saveConfig }: Props): React.JSX.Element {
       // never re-checks emptiness and the placeholder stays drawn over the text.
       const model = instance.getModel()!;
       model.setValue(textRef.current);
+      const { insertSpaces, tabSize } = model.getOptions();
+      model.detectIndentation(insertSpaces, tabSize);
       decorationsRef.current = instance.createDecorationsCollection();
       updateHeadings();
       const blur = instance.onDidBlurEditorText(() => save.flush());

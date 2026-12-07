@@ -52,6 +52,8 @@ vi.mock("../UserScriptEditor/MonacoEditor", async () => {
               .reduce((sum, line) => sum + line.length + 1, 0) +
             column -
             1,
+          getOptions: () => ({ insertSpaces: true, tabSize: 4 }),
+          detectIndentation: () => {},
           setValue: (next: string) => {
             text = next;
             setValue(next);
