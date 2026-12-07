@@ -17,8 +17,8 @@ with it:
 
 - 2 s: the robot leaves the row and starts its turn; the reversing beeper sounds.
 - 10 s: the multispectral camera stops (error diagnostics, a log timeout, a stale topic).
+- ~11 s: the battery drops below 20 % (it drains faster while turning).
 - 13 s: it enters the next row.
-- ~14 s: the battery drops below 20 %.
 
     uv run ci/create-docs-demo.py citrusfarm-v1.mcap --cloudini-converter cloudini_rosbag_converter
 """
@@ -35,6 +35,7 @@ import av
 import numpy as np
 from foxglove_schemas_protobuf.CameraCalibration_pb2 import CameraCalibration
 from foxglove_schemas_protobuf.Color_pb2 import Color
+from foxglove_schemas_protobuf.CompressedImage_pb2 import CompressedImage
 from foxglove_schemas_protobuf.FrameTransforms_pb2 import FrameTransforms
 from foxglove_schemas_protobuf.ImageAnnotations_pb2 import ImageAnnotations
 from foxglove_schemas_protobuf.Point2_pb2 import Point2
@@ -102,6 +103,11 @@ def quat_yaw(q) -> float:
     return math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
 
 
+def copied_schema(schema, channel) -> Schema:
+    """The schema of a message copied unchanged from the source."""
+    return Schema(schema.name, schema.encoding, schema.data, channel.message_encoding)
+
+
 def window(log_time: int, start: int) -> float | None:
     """Seconds into the clip, or None outside it."""
     t = (log_time - start) / NSEC - CLIP_FROM
@@ -135,12 +141,7 @@ def thin_clouds(rec: Recording, source: Path, start: int, converter: Path) -> No
                     cut.raw(
                         msg.log_time,
                         channel.topic,
-                        Schema(
-                            schema.name,
-                            schema.encoding,
-                            schema.data,
-                            channel.message_encoding,
-                        ),
+                        copied_schema(schema, channel),
                         msg.data,
                     )
         cut.write(compressed)
@@ -186,13 +187,11 @@ def main() -> None:
 
     rec = Recording()
     with args.source.open("rb") as stream:
-        reader = make_reader(stream, decoder_factories=[Ros1Decoder()])
+        ros1 = Ros1Decoder()  # caches one decoder per schema
+        reader = make_reader(stream, decoder_factories=[ros1])
         summary = reader.get_summary()
         start = summary.statistics.message_start_time
         clip_start = start + CLIP_FROM * NSEC
-        {
-            cid: summary.schemas[ch.schema_id] for cid, ch in summary.channels.items()
-        }
         video: dict[str, list[tuple[int, bytes]]] = {topic: [] for topic in CAMERAS}
         calibration = None
         odom: list[tuple[float, float, float, float, float, float]] = []
@@ -222,16 +221,11 @@ def main() -> None:
                     rec.raw(
                         msg.log_time,
                         "/imu",
-                        Schema(
-                            schema.name,
-                            schema.encoding,
-                            schema.data,
-                            channel.message_encoding,
-                        ),
+                        copied_schema(schema, channel),
                         msg.data,
                     )
                 if imu_index % 20 == 0:
-                    imu = Ros1Decoder().decoder_for("ros1", schema)(msg.data)
+                    imu = ros1.decoder_for("ros1", schema)(msg.data)
                     q = imu.orientation
                     roll = math.atan2(
                         2 * (q.w * q.x + q.y * q.z), 1 - 2 * (q.x**2 + q.y**2)
@@ -242,16 +236,11 @@ def main() -> None:
                 rec.raw(
                     msg.log_time,
                     COPY[topic],
-                    Schema(
-                        schema.name,
-                        schema.encoding,
-                        schema.data,
-                        channel.message_encoding,
-                    ),
+                    copied_schema(schema, channel),
                     msg.data,
                 )
                 if topic == "/jackal_velocity_controller/odom":
-                    o = Ros1Decoder().decoder_for("ros1", schema)(msg.data)
+                    o = ros1.decoder_for("ros1", schema)(msg.data)
                     p = o.pose.pose
                     odom.append(
                         (
@@ -273,7 +262,7 @@ def main() -> None:
             ]
         else:
             frames = decode_video(packets, "hevc")
-        source_fps = round(len(frames) / 60)
+        source_fps = round((len(frames) - 1) * NSEC / (frames[-1][0] - frames[0][0]))
         until = CAMERA_DIES if topic == DIES else CLIP_SEC
         frames = [
             (t, image.rotate(180) if topic == UPSIDE_DOWN else image)
@@ -345,8 +334,6 @@ def main() -> None:
 
 
 def compressed_png(data: bytes) -> bytes:
-    from foxglove_schemas_protobuf.CompressedImage_pb2 import CompressedImage
-
     return CompressedImage.FromString(data).data
 
 

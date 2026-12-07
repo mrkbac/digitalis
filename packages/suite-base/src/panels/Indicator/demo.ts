@@ -15,7 +15,7 @@ const config: Partial<IndicatorConfig> = {
 };
 
 const demo: PanelDemo = {
-  caption: "The demo robot's battery, low after turning between two rows.",
+  caption: "The demo robot's battery, low by the end of its turn between two rows.",
   data: world(),
   config,
 };

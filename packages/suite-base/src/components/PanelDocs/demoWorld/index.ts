@@ -9,8 +9,8 @@
  *
  * - 2 s: the robot starts its turn; the turning alarm beeps.
  * - 10 s: the multispectral camera stops (error diagnostics, log timeouts, a stale topic).
+ * - 11 s: the battery drops below 20 %.
  * - 13 s: it enters the next row.
- * - 14 s: the battery drops below 20 %.
  */
 
 import { add, fromSec, Time } from "@foxglove/rostime";
