@@ -183,7 +183,8 @@ def main() -> None:
     parser.add_argument(
         "source", type=Path, help="citrusfarm-v1.mcap from the sample catalog"
     )
-    parser.add_argument("--cloudini-converter", type=Path, required=True)
+    # A string, not a Path: Path drops "./", which tells shutil.which not to search PATH.
+    parser.add_argument("--cloudini-converter", required=True)
     parser.add_argument("--output", type=Path, default=Path("docs-demo-v1.mcap"))
     args = parser.parse_args()
     # A bare name is looked up on PATH; checked before the slow camera work.
