@@ -63,6 +63,7 @@ describe("Notes", () => {
     // jsdom has no layout; ProseMirror measures ranges to scroll the selection into view.
     Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
     Range.prototype.getBoundingClientRect = () => new DOMRect();
+    Element.prototype.scrollIntoView = () => {};
   });
   beforeEach(() => {
     vi.useFakeTimers();
@@ -227,5 +228,89 @@ describe("Notes", () => {
       fireEvent.click(link, { metaKey: true });
     });
     expect(open).toHaveBeenCalledWith("https://example.com/", "_blank", "noopener,noreferrer");
+  });
+
+  describe("slash menu", () => {
+    /** Types `/query`; the plugin resolves its items asynchronously. */
+    async function slash(query: string) {
+      textbox().focus();
+      await act(async () => {
+        editor().chain().focus("end").insertContent(`/${query}`).run();
+      });
+    }
+
+    it("lists the blocks and inserts the chosen one with the keyboard", async () => {
+      const { saveConfig } = setup();
+      await slash("");
+      expect(screen.getAllByRole("option").length).toBeGreaterThan(5);
+      expect(screen.getByRole("option", { name: "Text" })).toHaveAttribute("aria-selected", "true");
+
+      // When the user filters, moves down and confirms.
+      await act(async () => {
+        editor().commands.insertContent("head");
+      });
+      act(() => {
+        fireEvent.keyDown(textbox(), { key: "ArrowDown" });
+      });
+      expect(screen.getByRole("option", { name: "Heading 2" })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+      act(() => {
+        fireEvent.keyDown(textbox(), { key: "Enter" });
+      });
+      act(() => {
+        editor().commands.insertContent("Title");
+      });
+
+      // Then the command text is replaced by the block.
+      expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+      flushTimers();
+      expect(saveConfig).toHaveBeenLastCalledWith({ text: "## Title" });
+    });
+
+    it("inserts a block on click", async () => {
+      const { saveConfig } = setup();
+      await slash("task");
+      act(() => {
+        fireEvent.click(screen.getByRole("option", { name: "Task list" }));
+      });
+      act(() => {
+        editor().commands.insertContent("Check battery");
+      });
+      flushTimers();
+      expect(saveConfig).toHaveBeenLastCalledWith({ text: "- [ ] Check battery" });
+    });
+
+    it("closes on Escape without leaving the editor", async () => {
+      setup();
+      await slash("");
+      expect(screen.getByRole("listbox")).toBeInTheDocument();
+      act(() => {
+        fireEvent.keyDown(textbox(), { key: "Escape" });
+      });
+      expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+      expect(textbox()).toHaveFocus();
+    });
+
+    it("says when nothing matches", async () => {
+      setup();
+      await slash("zzz");
+      expect(screen.getByText("No matching block")).toBeInTheDocument();
+    });
+  });
+
+  it("formats selected text from the selection toolbar", async () => {
+    const { saveConfig } = setup({ text: "make this bold" });
+    textbox().focus();
+    act(() => {
+      editor().commands.setTextSelection({ from: 11, to: 15 });
+    });
+    const bold = await screen.findByRole("button", { name: "Bold" });
+    act(() => {
+      fireEvent.click(bold);
+    });
+    flushTimers();
+    expect(saveConfig).toHaveBeenLastCalledWith({ text: "make this **bold**" });
   });
 });

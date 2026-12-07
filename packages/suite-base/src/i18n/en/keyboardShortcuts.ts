@@ -159,6 +159,7 @@ export const keyboardShortcuts = {
   finishNote: "Leave notes editor",
   notesToggleTask: "Tick or untick a task's checkbox",
   notesOpenLink: "Open a link in a new tab",
+  notesSlashMenu: "Insert a heading, list, task, table or other block",
   pieChartShowSlice: "Show a slice's name and percentage",
   pieChartDropPath: "Chart a numeric array field dropped from the topic list",
   parametersClearFilter: "Clear the filter",

@@ -9,6 +9,7 @@ export const NOTES_SHORTCUTS = [
     titleKey: "finishNote",
     keys: [{ key: "Escape" }, { key: "Enter", mod: true }],
   },
+  { id: "notes.slashMenu", titleKey: "notesSlashMenu", keys: [{ key: "/" }] },
   {
     id: "notes.toggleTask",
     titleKey: "notesToggleTask",

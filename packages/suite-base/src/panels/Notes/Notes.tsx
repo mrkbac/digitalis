@@ -19,7 +19,9 @@ import { SaveConfig } from "@digitalis/suite-base/types/panels";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { fontMonospace } from "@digitalis/theme";
 
+import { FormatMenu, SlashMenu, useSlashMenu } from "./NotesMenus";
 import { NOTES_SHORTCUTS } from "./shortcuts";
+import { filterSlashCommands, SlashCommands } from "./slashCommands";
 import { NotesConfig } from "./types";
 import { useNotesSettings } from "./useNotesSettings";
 
@@ -163,6 +165,8 @@ export function Notes({ config, saveConfig }: Props): React.JSX.Element {
     [save],
   );
 
+  const slash = useSlashMenu();
+
   const editor = useEditor({
     extensions: [
       // Underline has no Markdown syntax, so it would not survive a save.
@@ -174,6 +178,10 @@ export function Notes({ config, saveConfig }: Props): React.JSX.Element {
       TaskItem.configure({ nested: true }),
       TableKit,
       Placeholder.configure({ placeholder: t("placeholder") }),
+      SlashCommands.configure({
+        items: ({ query }) => filterSlashCommands(query, (command) => t(command.titleKey)),
+        render: slash.render,
+      }),
       Markdown,
     ],
     content: config.text,
@@ -196,8 +204,13 @@ export function Notes({ config, saveConfig }: Props): React.JSX.Element {
         role: "textbox",
       },
       handleKeyDown: (view, event) => {
-        // Esc during IME composition dismisses the candidates; it must not leave the editor.
-        if (event.isComposing || findShortcut(NOTES_SHORTCUTS, event)?.id !== "notes.finish") {
+        // Esc during IME composition dismisses the candidates, and with the `/` menu open it
+        // closes the menu; neither may leave the editor.
+        if (
+          event.isComposing ||
+          slash.isOpen() ||
+          findShortcut(NOTES_SHORTCUTS, event)?.id !== "notes.finish"
+        ) {
           return false;
         }
         event.preventDefault();
@@ -242,6 +255,8 @@ export function Notes({ config, saveConfig }: Props): React.JSX.Element {
     <Stack fullHeight>
       <PanelToolbar />
       <EditorContent editor={editor} className={classes.editor} />
+      <SlashMenu state={slash.state} />
+      <FormatMenu editor={editor} />
     </Stack>
   );
 }
