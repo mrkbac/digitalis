@@ -23,4 +23,12 @@ export const notes = {
   formatStrike: "Strikethrough",
   formatCode: "Inline code",
   formatting: "Formatting",
+  tableActions: "Table rows and columns",
+  tableRowAbove: "Insert row above",
+  tableRowBelow: "Insert row below",
+  tableColumnLeft: "Insert column left",
+  tableColumnRight: "Insert column right",
+  tableDeleteRow: "Delete row",
+  tableDeleteColumn: "Delete column",
+  tableDeleteTable: "Delete table",
 };

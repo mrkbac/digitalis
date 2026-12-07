@@ -67,7 +67,9 @@
         "events",
         "@svgr/webpack",
         "css-loader",
-        "style-loader"
+        "style-loader",
+        // Loaded by `@tiptap/react/menus`; @tiptap/react lists it only as optional
+        "@tiptap/extension-bubble-menu"
       ]
     },
     "packages/suite-desktop": {

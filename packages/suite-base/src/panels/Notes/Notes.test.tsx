@@ -118,6 +118,54 @@ describe("Notes", () => {
     expect(saveConfig).toHaveBeenCalledWith({ text: `${text} more` });
   });
 
+  it("keeps images through an edit", () => {
+    const text = "Before\n\n![plot](https://example.com/plot.png)\n\nAfter";
+    const { saveConfig } = setup({ text });
+    act(() => {
+      editor().chain().focus("end").insertContent(" more").run();
+    });
+    flushTimers();
+    expect(saveConfig).toHaveBeenCalledWith({ text: `${text} more` });
+  });
+
+  it("does not save when focusing a note adds the trailing paragraph", () => {
+    const { saveConfig } = setup({ text: "# Title\n" });
+    act(() => {
+      editor().commands.focus("end");
+    });
+    flushTimers();
+    expect(saveConfig).not.toHaveBeenCalled();
+  });
+
+  it("starts a new undo history when the note is replaced externally", () => {
+    const { saveConfig, update } = setup({ text: "old" });
+    act(() => {
+      editor().chain().focus("end").insertContent(" edit").run();
+    });
+    flushTimers();
+    update({ text: "external" });
+    act(() => {
+      editor().commands.undo();
+    });
+    flushTimers();
+    expect(textbox()).toHaveTextContent("external");
+    expect(saveConfig).toHaveBeenCalledTimes(1);
+  });
+
+  it("copies the selection as Markdown", () => {
+    setup({ text: "# Title\n\nSome **bold** text\n\n- [x] done" });
+    const { view } = editor();
+    const copy = (from: number, to: number) =>
+      view.someProp("clipboardTextSerializer", (serialize) =>
+        serialize(view.state.doc.slice(from, to), view),
+      );
+    expect(copy(0, view.state.doc.content.size)).toBe(
+      "# Title\n\nSome **bold** text\n\n- [x] done",
+    );
+    // Part of one paragraph: "**bold**".
+    expect(copy(13, 17)).toBe("**bold**");
+  });
+
   it("toggles a task's checkbox as an edit", () => {
     const { saveConfig } = setup({ text: "- [ ] parent\n  - [x] child" });
     const boxes = screen.getAllByRole<HTMLInputElement>("checkbox");
@@ -323,5 +371,23 @@ describe("Notes", () => {
     });
     flushTimers();
     expect(saveConfig).toHaveBeenLastCalledWith({ text: "make this **bold**" });
+  });
+
+  it("adds a table row from the table menu", async () => {
+    const { saveConfig } = setup({ text: "| A | B |\n| - | - |\n| 1 | 2 |" });
+    textbox().focus();
+    act(() => {
+      editor().commands.setTextSelection(4);
+    });
+    const button = await screen.findByRole("button", { name: "Table rows and columns" });
+    act(() => {
+      fireEvent.click(button);
+    });
+    act(() => {
+      fireEvent.click(screen.getByRole("menuitem", { name: "Insert row below" }));
+    });
+    flushTimers();
+    const rows = (saveConfig.mock.lastCall?.[0].text as string).split("\n");
+    expect(rows).toHaveLength(4);
   });
 });

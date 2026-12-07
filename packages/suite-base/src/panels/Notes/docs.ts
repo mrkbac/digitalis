@@ -16,9 +16,9 @@ const docs: PanelDocs = {
       title: "Keep a checklist",
       intro: "Track steps of a test run next to the data.",
       steps: [
-        "Type `/task` and press **Enter**, then `Check battery`.",
+        "Type `/task`, pick **Task list**, then write `Check battery`.",
         "Add one line per step.",
-        "Click a checkbox to tick it off.",
+        "Tick a step off when it is done.",
       ],
     },
     {
@@ -26,9 +26,9 @@ const docs: PanelDocs = {
       intro: "Markdown shortcuts turn into formatting as you type.",
       steps: [
         "Start a line with `# ` for a heading.",
-        "Select words and pick **Bold** in the toolbar above them, or wrap them in `**`.",
+        "Select words and pick **Bold** in the toolbar above them.",
         "Type `/` for more blocks: lists, quotes, code, tables and dividers.",
-        "Paste a URL to add a link; **Cmd/Ctrl+click** opens it.",
+        "Paste a URL to add a link.",
       ],
     },
     {

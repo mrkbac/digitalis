@@ -4,10 +4,13 @@ import Code from "@mui/icons-material/Code";
 import FormatBold from "@mui/icons-material/FormatBold";
 import FormatItalic from "@mui/icons-material/FormatItalic";
 import StrikethroughS from "@mui/icons-material/StrikethroughS";
+import TableChart from "@mui/icons-material/TableChart";
 import {
   IconButton,
   ListItemIcon,
+  Divider,
   ListItemText,
+  Menu,
   MenuItem,
   MenuList,
   Paper,
@@ -15,7 +18,7 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import { Editor, isTextSelection } from "@tiptap/core";
+import { ChainedCommands, Editor, isTextSelection } from "@tiptap/core";
 import { useEditorState } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import type { SuggestionOptions } from "@tiptap/suggestion";
@@ -220,5 +223,89 @@ export function FormatMenu({ editor }: { editor: Editor }): React.JSX.Element {
         ))}
       </Paper>
     </BubbleMenu>
+  );
+}
+
+const TABLE_ACTIONS = [
+  [
+    { titleKey: "tableRowAbove", run: (chain: ChainedCommands) => chain.addRowBefore() },
+    { titleKey: "tableRowBelow", run: (chain: ChainedCommands) => chain.addRowAfter() },
+    { titleKey: "tableColumnLeft", run: (chain: ChainedCommands) => chain.addColumnBefore() },
+    { titleKey: "tableColumnRight", run: (chain: ChainedCommands) => chain.addColumnAfter() },
+  ],
+  [
+    { titleKey: "tableDeleteRow", run: (chain: ChainedCommands) => chain.deleteRow() },
+    { titleKey: "tableDeleteColumn", run: (chain: ChainedCommands) => chain.deleteColumn() },
+    { titleKey: "tableDeleteTable", run: (chain: ChainedCommands) => chain.deleteTable() },
+  ],
+] as const;
+
+/** The table around the cursor, to pin the table button to its corner. */
+function cursorTable(editor: Editor): HTMLTableElement | null {
+  const { node } = editor.view.domAtPos(editor.state.selection.from);
+  return (node instanceof Element ? node : node.parentElement)?.closest("table") ?? null;
+}
+
+/** A button on the cursor's table that adds and deletes rows and columns. */
+export function TableMenu({ editor }: { editor: Editor }): React.JSX.Element {
+  const { t } = useTranslation("notes");
+  const { classes } = useStyles();
+  const [position, setPosition] = useState<{ top: number; left: number }>();
+  return (
+    <>
+      <BubbleMenu
+        editor={editor}
+        pluginKey="notesTableMenu"
+        // Below the table: above it would cover the panel toolbar when the table comes first.
+        options={{ placement: "bottom-end", offset: 4 }}
+        style={{ zIndex: 1300 }}
+        shouldShow={({ editor: instance, view }) => view.hasFocus() && instance.isActive("table")}
+        getReferencedVirtualElement={() => cursorTable(editor)}
+      >
+        <Paper elevation={6} className={classes.toolbar}>
+          <Tooltip title={t("tableActions")}>
+            <IconButton
+              size="small"
+              aria-label={t("tableActions")}
+              aria-haspopup="menu"
+              onMouseDown={(event) => {
+                event.preventDefault();
+              }}
+              onClick={(event) => {
+                const rect = event.currentTarget.getBoundingClientRect();
+                setPosition({ top: rect.bottom, left: rect.left });
+              }}
+            >
+              <TableChart fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        </Paper>
+      </BubbleMenu>
+      {/* Anchored at a position: the button hides once the menu takes focus from the editor. */}
+      <Menu
+        open={position != undefined}
+        anchorReference="anchorPosition"
+        anchorPosition={position}
+        onClose={() => {
+          setPosition(undefined);
+        }}
+      >
+        {TABLE_ACTIONS.flatMap((group, index) => [
+          ...(index > 0 ? [<Divider key={`divider${index}`} />] : []),
+          ...group.map(({ titleKey, run }) => (
+            <MenuItem
+              key={titleKey}
+              dense
+              onClick={() => {
+                setPosition(undefined);
+                run(editor.chain().focus()).run();
+              }}
+            >
+              {t(titleKey)}
+            </MenuItem>
+          )),
+        ])}
+      </Menu>
+    </>
   );
 }

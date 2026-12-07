@@ -2,10 +2,14 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { alpha, useTheme } from "@mui/material";
+import { Editor, Extension, JSONContent } from "@tiptap/core";
+import { Image } from "@tiptap/extension-image";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { TableKit } from "@tiptap/extension-table";
 import { Placeholder } from "@tiptap/extensions";
 import { Markdown } from "@tiptap/markdown";
+import { Node as ProseMirrorNode } from "@tiptap/pm/model";
+import { EditorState, Plugin } from "@tiptap/pm/state";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { StarterKit } from "@tiptap/starter-kit";
 import { useEffect, useRef } from "react";
@@ -19,7 +23,7 @@ import { SaveConfig } from "@digitalis/suite-base/types/panels";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { fontMonospace } from "@digitalis/theme";
 
-import { FormatMenu, SlashMenu, useSlashMenu } from "./NotesMenus";
+import { FormatMenu, SlashMenu, TableMenu, useSlashMenu } from "./NotesMenus";
 import { NOTES_SHORTCUTS } from "./shortcuts";
 import { filterSlashCommands, SlashCommands } from "./slashCommands";
 import { NotesConfig } from "./types";
@@ -27,6 +31,40 @@ import { useNotesSettings } from "./useNotesSettings";
 
 /** Each save writes the layout, so batch keystrokes. */
 export const SAVE_DEBOUNCE_MS = 500;
+
+/**
+ * The note as stored Markdown. Empty paragraphs around blocks (the one that keeps the end
+ * clickable, or the one left above a table inserted on the first line) are not content.
+ */
+function noteMarkdown(editor: Editor, doc: ProseMirrorNode = editor.state.doc): string {
+  const markdown = editor.markdown?.serialize(doc.toJSON() as JSONContent) ?? "";
+  return markdown.replace(/^\n+/, "").trimEnd();
+}
+
+/** Copies selections as Markdown, so pasting into a chat or ticket keeps the formatting. */
+const MarkdownClipboard = Extension.create({
+  name: "markdownClipboard",
+  addProseMirrorPlugins() {
+    const { editor } = this;
+    return [
+      new Plugin({
+        props: {
+          clipboardTextSerializer: (slice) => {
+            const content = slice.content.toJSON() as object[] | null;
+            const blocks =
+              slice.content.firstChild?.isInline === true
+                ? [{ type: "paragraph", content }]
+                : (content ?? []);
+            return (
+              editor.markdown?.serialize({ type: "doc", content: blocks }).trim() ??
+              slice.content.textBetween(0, slice.content.size, "\n\n")
+            );
+          },
+        },
+      }),
+    ];
+  },
+});
 
 const useStyles = makeStyles<{ fontSize: number }>()(
   ({ palette, spacing, typography, shape }, { fontSize }) => ({
@@ -65,23 +103,23 @@ const useStyles = makeStyles<{ fontSize: number }>()(
           listStyle: "none",
           paddingLeft: "0.25em",
         },
-        "& ul[data-type=taskList] li": {
+        "& ul[data-type=taskList] > li": {
           display: "flex",
           alignItems: "flex-start",
           gap: "0.5em",
         },
-        "& ul[data-type=taskList] li > label": {
+        "& ul[data-type=taskList] > li > label": {
           flex: "none",
           userSelect: "none",
         },
-        "& ul[data-type=taskList] li > label input": {
+        "& ul[data-type=taskList] > li > label input": {
           margin: 0,
           height: "1.5em",
           accentColor: palette.primary.main,
           cursor: "pointer",
         },
-        "& ul[data-type=taskList] li > div": { flex: "auto", minWidth: 0 },
-        "& ul[data-type=taskList] li[data-checked=true] > div": {
+        "& ul[data-type=taskList] > li > div": { flex: "auto", minWidth: 0 },
+        "& ul[data-type=taskList] > li[data-checked=true] > div": {
           color: palette.text.secondary,
           textDecoration: "line-through",
         },
@@ -178,21 +216,22 @@ export function Notes({ config, saveConfig }: Props): React.JSX.Element {
       TaskList,
       TaskItem.configure({ nested: true }),
       TableKit,
+      Image.configure({ inline: true }),
       Placeholder.configure({ placeholder: t("placeholder") }),
       SlashCommands.configure({
         items: ({ query }) => filterSlashCommands(query, (command) => t(command.titleKey)),
         render: slash.render,
       }),
       Markdown,
+      MarkdownClipboard,
     ],
     content: config.text,
     contentType: "markdown",
-    // Only user edits reach onUpdate, so a note is never rewritten just by opening it.
-    onUpdate: ({ editor: instance }) => {
-      // Empty paragraphs around blocks (the one that keeps the end clickable, or the one left
-      // above a table inserted on the first line) are not content.
-      const text = instance.getMarkdown().replace(/^\n+/, "").trimEnd();
-      if (text === textRef.current) {
+    // A note is only saved when a transaction changes its Markdown, so opening or focusing it
+    // (which adds the trailing paragraph) never rewrites it.
+    onUpdate: ({ editor: instance, transaction }) => {
+      const text = noteMarkdown(instance);
+      if (text === noteMarkdown(instance, transaction.before)) {
         return;
       }
       textRef.current = text;
@@ -251,6 +290,11 @@ export function Notes({ config, saveConfig }: Props): React.JSX.Element {
       contentType: "markdown",
       emitUpdate: false,
     });
+    // A replaced note starts a new undo history; undo must not bring back the old one.
+    const { state } = editor;
+    editor.view.updateState(
+      EditorState.create({ doc: state.doc, plugins: state.plugins, selection: state.selection }),
+    );
   }, [config.text, editor, save]);
 
   return (
@@ -259,6 +303,7 @@ export function Notes({ config, saveConfig }: Props): React.JSX.Element {
       <EditorContent editor={editor} className={classes.editor} />
       <SlashMenu state={slash.state} />
       <FormatMenu editor={editor} />
+      <TableMenu editor={editor} />
     </Stack>
   );
 }
