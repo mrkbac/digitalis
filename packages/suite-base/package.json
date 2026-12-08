@@ -165,6 +165,7 @@
     "@tiptap/extension-bubble-menu": "3.35.2",
     "@tiptap/extension-image": "3.35.2",
     "@tiptap/extension-list": "3.35.2",
+    "@tiptap/extension-paragraph": "3.35.2",
     "@tiptap/extension-table": "3.35.2",
     "@tiptap/extensions": "3.35.2",
     "@tiptap/markdown": "3.35.2",

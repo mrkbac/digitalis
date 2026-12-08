@@ -136,6 +136,31 @@ describe("Notes", () => {
     expect(saveConfig).toHaveBeenCalledWith({ text: `${text} more` });
   });
 
+  it("keeps text that looks like a block as text through a save and reload", () => {
+    const text = ["\\# not a heading", "\\---", "1\\. not a list", "\\- not a bullet"].join("\n\n");
+    const { saveConfig, unmount } = setup({ text });
+    act(() => {
+      editor().chain().focus("end").insertContent(" more").run();
+    });
+    flushTimers();
+    expect(saveConfig).toHaveBeenCalledWith({ text: `${text} more` });
+    unmount();
+    // Reloading the saved note gives the same paragraphs, not blocks.
+    setup({ text: `${text} more` });
+    expect(textbox().querySelectorAll("p")).toHaveLength(4);
+    expect(textbox().querySelector("h1, hr, ol, ul, blockquote")).toBeNull();
+  });
+
+  it("still saves real headings and rules as blocks", () => {
+    const text = "# Title\n\n---\n\nText";
+    const { saveConfig } = setup({ text });
+    act(() => {
+      editor().chain().focus("end").insertContent(" more").run();
+    });
+    flushTimers();
+    expect(saveConfig).toHaveBeenCalledWith({ text: `${text} more` });
+  });
+
   it("does not save when focusing a note adds the trailing paragraph", () => {
     const { saveConfig } = setup({ text: "# Title\n" });
     act(() => {

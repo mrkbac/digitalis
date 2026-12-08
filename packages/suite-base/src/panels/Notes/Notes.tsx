@@ -6,6 +6,7 @@ import { alpha, useTheme } from "@mui/material";
 import { Editor, Extension, JSONContent } from "@tiptap/core";
 import { Image } from "@tiptap/extension-image";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
+import { Paragraph } from "@tiptap/extension-paragraph";
 import { TableKit } from "@tiptap/extension-table";
 import { Placeholder } from "@tiptap/extensions";
 import { Markdown } from "@tiptap/markdown";
@@ -50,6 +51,23 @@ function noteMarkdown(editor: Editor, doc: ProseMirrorNode = editor.state.doc): 
   const markdown = editor.markdown?.serialize(doc.toJSON() as JSONContent) ?? "";
   return markdown.replace(/^\n+/, "").trimEnd();
 }
+
+/**
+ * Paragraph lines that start like a block (`# `, `- `, `1. `, `---`) are escaped, so text loaded
+ * from `\# literal` stays text when the note is saved and reloaded. (`>` is already written as
+ * `&gt;`.)
+ */
+function escapeBlockStarts(markdown: string): string {
+  return markdown
+    .replace(/^( {0,3})(#{1,6}(?=[ \t]|$)|[-+](?=[ \t]|$)|[-=]+[ \t]*$)/gm, "$1\\$2")
+    .replace(/^( {0,3}\d{1,9})([.)])(?=[ \t]|$)/gm, "$1\\$2");
+}
+
+const LiteralParagraph = Paragraph.extend({
+  renderMarkdown(node, helpers, context) {
+    return escapeBlockStarts(this.parent?.(node, helpers, context) ?? "");
+  },
+});
 
 /** Copies selections as Markdown, so pasting into a chat or ticket keeps the formatting. */
 const MarkdownClipboard = Extension.create({
@@ -242,8 +260,10 @@ export function Notes({ config, saveConfig }: Props): React.JSX.Element {
       // Underline has no Markdown syntax, so it would not survive a save.
       StarterKit.configure({
         underline: false,
+        paragraph: false,
         link: { openOnClick: false, autolink: true },
       }),
+      LiteralParagraph,
       TaskList,
       TaskItem.configure({ nested: true }),
       TableKit,
