@@ -2,6 +2,22 @@
 
 Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reached the `licht` branch, in Europe/Berlin time.
 
+## 2026-12-07
+
+- Explore an 18-second orchard U-turn in the panel guides. Scrub the same real recording across camera, lidar, GPS, and odometry views to compare what each sensor saw. [#738](https://github.com/mrkbac/digitalis/pull/738)
+- Topic dropdowns keep their scroll position during playback, so you can select a topic further down the list while messages arrive. [#741](https://github.com/mrkbac/digitalis/pull/741)
+- Switch the timeline preview camera or turn previews off in an embedded workspace. Changes apply immediately and last for that session. [#737](https://github.com/mrkbac/digitalis/pull/737)
+
+## 2026-12-06
+
+- Embed Digitalis in another site using the embed SDK and the new `/embed` page. The host can open local or remote recordings, connect to live sources, choose a layout, and control playback. [#735](https://github.com/mrkbac/digitalis/pull/735)
+- Follow step-by-step guides for every built-in panel in the app or on the documentation site. Interactive demos let you try the controls, including publishing messages to a simulated robot. [#727](https://github.com/mrkbac/digitalis/pull/727) [#735](https://github.com/mrkbac/digitalis/pull/735)
+- Ask the Agent on the start page to find a recording in the catalogs you opened this session and your recent sources, inspect it, and open it with panels set up in the same conversation. [#718](https://github.com/mrkbac/digitalis/pull/718)
+- Connect the HTTPS Agent sidebar to an OpenAI-compatible server running over plain HTTP on another machine through the Digitalis Chrome proxy. [#726](https://github.com/mrkbac/digitalis/pull/726)
+- Pan Camera Grid tiles with two fingers and pinch or scroll the mouse wheel to zoom around the cursor, from 0.5× to 50×. [#732](https://github.com/mrkbac/digitalis/pull/732)
+- The panel picker uses sharp SVG previews for every built-in panel. The thumbnail assets shrank from **138 KB to 78 KB** before compression and now load separately from startup JavaScript. [#728](https://github.com/mrkbac/digitalis/pull/728)
+- The fork’s GitHub repository is now named Digitalis. Existing repository links redirect to the new name. [#724](https://github.com/mrkbac/digitalis/pull/724)
+
 ## 2026-12-05
 
 - Ask the agent to watch incoming messages for a threshold or state change and alert you when it happens. Watches start with the next message and can be canceled. [#703](https://github.com/mrkbac/lichtblick/pull/703)
@@ -19,6 +35,7 @@ Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reach
 - Save recurring questions as shortcuts, set instructions for every answer, and find earlier conversations by searching their text or pinning them. [#680](https://github.com/mrkbac/lichtblick/pull/680) [#686](https://github.com/mrkbac/lichtblick/pull/686) [#683](https://github.com/mrkbac/lichtblick/pull/683)
 - See the cost of OpenRouter answers when the server reports it, including token usage across tool calls. [#679](https://github.com/mrkbac/lichtblick/pull/679)
 - Choose **Always allow** separately for agent scripts, screenshots, and clips in this browser. [#712](https://github.com/mrkbac/lichtblick/pull/712)
+- Long Agent conversations can continue as the model’s context fills. Older tool results and chat history are compacted to make room for the next answer. [#719](https://github.com/mrkbac/digitalis/pull/719)
 
 ## 2026-12-04
 
