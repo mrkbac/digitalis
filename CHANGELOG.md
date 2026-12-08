@@ -12,7 +12,7 @@ Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reach
 
 - Embed Digitalis in another site using the embed SDK and the new `/embed` page. The host can open local or remote recordings, connect to live sources, choose a layout, and control playback. [#735](https://github.com/mrkbac/digitalis/pull/735)
 - Follow step-by-step guides for every built-in panel in the app or on the documentation site. Interactive demos let you try the controls, including publishing messages to a simulated robot. [#727](https://github.com/mrkbac/digitalis/pull/727) [#735](https://github.com/mrkbac/digitalis/pull/735)
-- Ask the Agent on the start page to find a recording across your catalogs and recent sources, inspect it, and open it with panels set up in the same conversation. [#718](https://github.com/mrkbac/digitalis/pull/718)
+- Ask the Agent on the start page to find a recording in the catalogs you opened this session and your recent sources, inspect it, and open it with panels set up in the same conversation. [#718](https://github.com/mrkbac/digitalis/pull/718)
 - Connect the HTTPS Agent sidebar to an OpenAI-compatible server running over plain HTTP on another machine through the Digitalis Chrome proxy. [#726](https://github.com/mrkbac/digitalis/pull/726)
 - Pan Camera Grid tiles with two fingers and pinch or scroll the mouse wheel to zoom around the cursor, from 0.5× to 50×. [#732](https://github.com/mrkbac/digitalis/pull/732)
 - The panel picker uses sharp SVG previews for every built-in panel. The thumbnail assets shrank from **138 KB to 78 KB** before compression and now load separately from startup JavaScript. [#728](https://github.com/mrkbac/digitalis/pull/728)
