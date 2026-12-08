@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { subtract } from "@foxglove/rostime";
 import { alpha, useTheme } from "@mui/material";
 import { Editor, Extension, JSONContent } from "@tiptap/core";
 import { Image } from "@tiptap/extension-image";
@@ -17,15 +18,24 @@ import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 import { useDebouncedCallback } from "use-debounce";
 
+import { useMessagePipelineGetter } from "@digitalis/suite-base/components/MessagePipeline";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
 import Stack from "@digitalis/suite-base/components/Stack";
+import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
+import { formatDuration } from "@digitalis/suite-base/util/formatTime";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { fontMonospace } from "@digitalis/theme";
 
 import { FormatMenu, SlashMenu, TableMenu, useSlashMenu } from "./NotesMenus";
 import { NOTES_SHORTCUTS } from "./shortcuts";
-import { filterSlashCommands, SlashCommands } from "./slashCommands";
+import {
+  filterSlashCommands,
+  SLASH_COMMANDS,
+  SlashCommands,
+  timeSlashCommand,
+} from "./slashCommands";
+import { parseTimeLinkHref, resolveTimeLink, timeLinkHref } from "./timeLinks";
 import { NotesConfig } from "./types";
 import { useNotesSettings } from "./useNotesSettings";
 
@@ -124,6 +134,7 @@ const useStyles = makeStyles<{ fontSize: number }>()(
           textDecoration: "line-through",
         },
         "& a": { color: palette.primary.main },
+        "& a[href^='#t=']": { fontFamily: fontMonospace, textDecoration: "none" },
         "& code": {
           fontFamily: fontMonospace,
           fontSize: "0.9em",
@@ -205,6 +216,26 @@ export function Notes({ config, saveConfig }: Props): React.JSX.Element {
   );
 
   const slash = useSlashMenu();
+  const getMessagePipeline = useMessagePipelineGetter();
+  const { formatTime } = useAppTimeFormat();
+
+  /** A link to the current playback time, labelled with its offset from the start. */
+  const currentTimeLink = (): JSONContent | undefined => {
+    const { currentTime, startTime } = getMessagePipeline().playerState.activeData ?? {};
+    if (!currentTime || !startTime) {
+      return undefined;
+    }
+    return {
+      type: "text",
+      text: formatDuration(subtract(currentTime, startTime)),
+      marks: [
+        {
+          type: "link",
+          attrs: { href: timeLinkHref(currentTime, startTime), title: formatTime(currentTime) },
+        },
+      ],
+    };
+  };
 
   const editor = useEditor({
     extensions: [
@@ -219,7 +250,13 @@ export function Notes({ config, saveConfig }: Props): React.JSX.Element {
       Image.configure({ inline: true }),
       Placeholder.configure({ placeholder: t("placeholder") }),
       SlashCommands.configure({
-        items: ({ query }) => filterSlashCommands(query, (command) => t(command.titleKey)),
+        items: ({ query }) => {
+          const timeLink = currentTimeLink();
+          const commands = timeLink
+            ? [...SLASH_COMMANDS, timeSlashCommand(timeLink)]
+            : SLASH_COMMANDS;
+          return filterSlashCommands(query, (command) => t(command.titleKey), commands);
+        },
         render: slash.render,
       }),
       Markdown,
@@ -261,9 +298,20 @@ export function Notes({ config, saveConfig }: Props): React.JSX.Element {
         return true;
       },
       handleDOMEvents: {
-        // Links open on Mod+click so a plain click can place the cursor inside them.
+        // Time links seek on click; other links open on Mod+click so a plain click can place
+        // the cursor inside them.
         click: (_view, event) => {
           const link = (event.target as HTMLElement | null)?.closest("a");
+          const timeLink = parseTimeLinkHref(link?.getAttribute("href"));
+          if (timeLink) {
+            const { seekPlayback, playerState } = getMessagePipeline();
+            const { startTime, endTime } = playerState.activeData ?? {};
+            if (seekPlayback && startTime && endTime) {
+              event.preventDefault();
+              seekPlayback(resolveTimeLink(timeLink, startTime, endTime));
+            }
+            return false;
+          }
           if (!link || !(event.metaKey || event.ctrlKey)) {
             return false;
           }

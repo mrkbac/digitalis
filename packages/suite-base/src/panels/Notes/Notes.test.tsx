@@ -6,6 +6,7 @@ import "@testing-library/jest-dom";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { Editor } from "@tiptap/core";
 
+import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import { Notes, SAVE_DEBOUNCE_MS } from "./Notes";
@@ -15,12 +16,19 @@ vi.mock("@digitalis/suite-base/components/PanelToolbar", () => ({
   default: () => <div />,
 }));
 vi.mock("./useNotesSettings", () => ({ useNotesSettings: vi.fn() }));
+vi.mock("@digitalis/suite-base/hooks/useAppTimeFormat", () => ({
+  useAppTimeFormat: () => ({ formatTime: () => "clock time" }),
+}));
 
-function setup(config: NotesConfig = { text: "" }) {
+type Playback = Omit<React.ComponentProps<typeof MockMessagePipelineProvider>, "children">;
+
+function setup(config: NotesConfig = { text: "" }, playback: Playback = { noActiveData: true }) {
   const saveConfig = vi.fn();
   const view = (next: NotesConfig) => (
     <ThemeProvider isDark={false}>
-      <Notes config={next} saveConfig={saveConfig} />
+      <MockMessagePipelineProvider {...playback}>
+        <Notes config={next} saveConfig={saveConfig} />
+      </MockMessagePipelineProvider>
     </ThemeProvider>
   );
   const result = render(view(config));
@@ -352,6 +360,27 @@ describe("Notes", () => {
       expect(textbox()).toHaveFocus();
     });
 
+    it("offers the current time only while there is playback", async () => {
+      setup();
+      await slash("time");
+      expect(screen.queryByRole("option", { name: "Current time" })).not.toBeInTheDocument();
+    });
+
+    it("inserts a link to the current time with its absolute time and offset", async () => {
+      const { saveConfig } = setup(
+        { text: "" },
+        { startTime: { sec: 100, nsec: 0 }, currentTime: { sec: 112, nsec: 500_000_000 } },
+      );
+      await slash("time");
+      act(() => {
+        fireEvent.click(screen.getByRole("option", { name: "Current time" }));
+      });
+      flushTimers();
+      expect(saveConfig.mock.lastCall?.[0].text).toMatch(
+        /^\[0:00:12\.500\]\(#t=112\.500000000&o=12\.500000000 "clock time"\)$/,
+      );
+    });
+
     it("says when nothing matches", async () => {
       setup();
       await slash("zzz");
@@ -389,5 +418,29 @@ describe("Notes", () => {
     flushTimers();
     const rows = (saveConfig.mock.lastCall?.[0].text as string).split("\n");
     expect(rows).toHaveLength(4);
+  });
+});
+
+describe("time links", () => {
+  const link = "[later](#t=112.000000000&o=12.000000000)";
+
+  it.each([
+    { name: "the absolute time inside this recording", start: 100, end: 200, want: 112 },
+    { name: "the offset in another recording", start: 1000, end: 2000, want: 1012 },
+  ])("seek on click to $name", ({ start, end, want }) => {
+    const seekPlayback = vi.fn();
+    setup(
+      { text: link },
+      {
+        seekPlayback,
+        startTime: { sec: start, nsec: 0 },
+        currentTime: { sec: start, nsec: 0 },
+        endTime: { sec: end, nsec: 0 },
+      },
+    );
+    act(() => {
+      fireEvent.click(screen.getByText("later"));
+    });
+    expect(seekPlayback).toHaveBeenCalledWith({ sec: want, nsec: 0 });
   });
 });

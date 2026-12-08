@@ -17,6 +17,7 @@ export const notes = {
   slashCodeBlock: "Code block",
   slashTable: "Table",
   slashDivider: "Divider",
+  slashTime: "Current time",
   slashNoMatch: "No matching block",
   formatBold: "Bold",
   formatItalic: "Italic",

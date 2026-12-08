@@ -7,9 +7,10 @@ import FormatListNumbered from "@mui/icons-material/FormatListNumbered";
 import FormatQuote from "@mui/icons-material/FormatQuote";
 import HorizontalRule from "@mui/icons-material/HorizontalRule";
 import Notes from "@mui/icons-material/Notes";
+import Schedule from "@mui/icons-material/Schedule";
 import TableChart from "@mui/icons-material/TableChart";
 import Title from "@mui/icons-material/Title";
-import { ChainedCommands, Extension } from "@tiptap/core";
+import { ChainedCommands, Extension, JSONContent } from "@tiptap/core";
 import { PluginKey } from "@tiptap/pm/state";
 import { Suggestion, SuggestionOptions } from "@tiptap/suggestion";
 
@@ -93,16 +94,28 @@ export const SLASH_COMMANDS: readonly SlashCommand[] = [
   },
 ];
 
+/** Inserts a link to the current playback time; offered only while there is one. */
+export function timeSlashCommand(link: JSONContent): SlashCommand {
+  return {
+    id: "time",
+    titleKey: "slashTime",
+    keywords: ["timestamp", "now", "playback", "seek"],
+    Icon: Schedule,
+    run: (chain) => chain.insertContent([link, { type: "text", text: " " }]),
+  };
+}
+
 /** Commands whose title or keywords start with a word of the query, case-insensitive. */
 export function filterSlashCommands(
   query: string,
   title: (command: SlashCommand) => string,
+  commands: readonly SlashCommand[] = SLASH_COMMANDS,
 ): SlashCommand[] {
   const needle = query.trim().toLowerCase();
   if (needle === "") {
-    return [...SLASH_COMMANDS];
+    return [...commands];
   }
-  return SLASH_COMMANDS.filter((command) =>
+  return commands.filter((command) =>
     [title(command), ...command.keywords].some((text) =>
       text
         .toLowerCase()

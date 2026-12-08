@@ -32,6 +32,15 @@ const docs: PanelDocs = {
       ],
     },
     {
+      title: "Mark a moment",
+      intro: "Point to the exact time something happened in the recording.",
+      steps: [
+        "Seek to the moment, then type `/time` and pick **Current time**.",
+        "Write what happened next to the link.",
+        "Click the link later to jump back there.",
+      ],
+    },
+    {
       title: "Make the text larger",
       intro: "Read notes from across the room.",
       steps: ["Set **Font size** to e.g. `20`."],
@@ -46,6 +55,10 @@ const docs: PanelDocs = {
         [
           "Existing notes",
           "Opening a note never changes it; it is only rewritten once you edit it.",
+        ],
+        [
+          "Time links",
+          "A time link stores the absolute time and the offset from the recording start. It jumps to the absolute time when that is in the open recording, otherwise to the same offset from its start.",
         ],
       ],
     },
