@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { Dialog, Menu, MenuItem } from "@mui/material";
+import { Dialog, Menu, MenuItem, Popper } from "@mui/material";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createDockview } from "dockview-react";
 import { createContext, useContext, useEffect, useState } from "react";
@@ -618,6 +618,31 @@ it.each(["default", "explicit", "anchored"] as const)(
     }
   },
 );
+
+it("opens poppers with a virtual anchor in the panel window", async () => {
+  // Given a popper anchored to a rect rather than an element, like the Notes `/` menu
+  const { child } = childWindow();
+  vi.spyOn(window, "open").mockReturnValue(child);
+  const view = render(
+    <PanelWindow title="Monitor">
+      <Content />
+      <Popper open anchorEl={{ getBoundingClientRect: () => new DOMRect() }}>
+        <span>Window popper</span>
+      </Popper>
+    </PanelWindow>,
+  );
+  try {
+    // When the panel is popped out
+    fireEvent.click(screen.getByText("Pop out"));
+    // Then the popper renders in the panel window, not the main one
+    await waitFor(() => {
+      expect(within(child.document.body).getByText("Window popper")).toBeDefined();
+    });
+    expect(within(document.body).queryByText("Window popper")).toBeNull();
+  } finally {
+    view.unmount();
+  }
+});
 
 it("applies restored bounds through a captured PiP callback after reopening as a pop-out", async () => {
   const pip = childWindow();

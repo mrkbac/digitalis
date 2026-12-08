@@ -4,128 +4,31 @@
 
 import "@testing-library/jest-dom";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import type { editor, IKeyboardEvent } from "monaco-editor/editor/editor.api.js";
+import type { Editor } from "@tiptap/core";
 
+import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import { Notes, SAVE_DEBOUNCE_MS } from "./Notes";
 import { NotesConfig } from "./types";
-import type { EditorDidMount } from "../UserScriptEditor/MonacoEditor";
 
-vi.mock("monaco-editor/languages/definitions/markdown/register.js", () => ({}));
-vi.mock("../UserScriptEditor/theme", () => ({ themes: [] }));
-vi.mock("@digitalis/suite-base/components/PanelToolbar", () => ({ default: () => <div /> }));
+vi.mock("@digitalis/suite-base/components/PanelToolbar", () => ({
+  default: () => <div />,
+}));
 vi.mock("./useNotesSettings", () => ({ useNotesSettings: vi.fn() }));
-
-const mocks = vi.hoisted(() => ({
-  decorate: vi.fn(),
-  blur: vi.fn(),
-  executeEdits: vi.fn(),
-  pushUndoStop: vi.fn(),
-  tokenize: vi.fn(() => [[{ offset: 0, type: "keyword.md" }]]),
-  keyDown: undefined as ((event: IKeyboardEvent) => void) | undefined,
-  mouseDown: undefined as ((event: editor.IEditorMouseEvent) => void) | undefined,
+vi.mock("@digitalis/suite-base/hooks/useAppTimeFormat", () => ({
+  useAppTimeFormat: () => ({ formatTime: () => "clock time" }),
 }));
 
-vi.mock("../UserScriptEditor/MonacoEditor", async () => {
-  const React = await import("react");
-  return {
-    default: function MockEditor(props: {
-      editorDidMount: EditorDidMount;
-      options: editor.IStandaloneEditorConstructionOptions;
-      onChange: (text: string) => void;
-    }) {
-      const [value, setValue] = React.useState("");
-      const blur = React.useRef<() => void>(() => {});
-      const current = React.useRef(props);
-      current.current = props;
-      React.useEffect(() => {
-        let text = "";
-        let dispose = () => {};
-        const model = {
-          getValue: () => text,
-          getLineContent: (line: number) => text.split("\n")[line - 1],
-          getOffsetAt: ({ lineNumber, column }: { lineNumber: number; column: number }) =>
-            text
-              .split("\n")
-              .slice(0, lineNumber - 1)
-              .reduce((sum, line) => sum + line.length + 1, 0) +
-            column -
-            1,
-          getOptions: () => ({ insertSpaces: true, tabSize: 4 }),
-          detectIndentation: () => {},
-          setValue: (next: string) => {
-            text = next;
-            setValue(next);
-            current.current.onChange(next);
-          },
-        };
-        const instance = {
-          getModel: () => model,
-          createDecorationsCollection: () => ({ set: mocks.decorate }),
-          onDidBlurEditorText: (fn: () => void) => {
-            blur.current = fn;
-            return { dispose: () => {} };
-          },
-          onKeyDown: (fn: (event: IKeyboardEvent) => void) => {
-            mocks.keyDown = fn;
-            return { dispose: () => {} };
-          },
-          onMouseDown: (fn: (event: editor.IEditorMouseEvent) => void) => {
-            mocks.mouseDown = fn;
-            return { dispose: () => {} };
-          },
-          getDomNode: () => ({ querySelector: () => ({ blur: mocks.blur }) }),
-          executeEdits: mocks.executeEdits,
-          pushUndoStop: mocks.pushUndoStop,
-          onDidDispose: (fn: () => void) => {
-            dispose = fn;
-          },
-        };
-        current.current.editorDidMount(
-          instance as unknown as editor.IStandaloneCodeEditor,
-          {
-            KeyCode: { Escape: 9, Enter: 3 },
-            Range: class {
-              public constructor(
-                public startLineNumber: number,
-                public startColumn: number,
-                public endLineNumber: number,
-                public endColumn: number,
-              ) {}
-            },
-            editor: {
-              tokenize: mocks.tokenize,
-            },
-          } as unknown as Parameters<EditorDidMount>[1],
-        );
-        return () => {
-          dispose();
-        };
-      }, []);
-      return (
-        <textarea
-          aria-label={props.options.ariaLabel}
-          placeholder={props.options.placeholder}
-          value={value}
-          onChange={(event) => {
-            setValue(event.target.value);
-            props.onChange(event.target.value);
-          }}
-          onBlur={() => {
-            blur.current();
-          }}
-        />
-      );
-    },
-  };
-});
+type Playback = Omit<React.ComponentProps<typeof MockMessagePipelineProvider>, "children">;
 
-function setup(config: NotesConfig = { text: "" }) {
+function setup(config: NotesConfig = { text: "" }, playback: Playback = { noActiveData: true }) {
   const saveConfig = vi.fn();
   const view = (next: NotesConfig) => (
     <ThemeProvider isDark={false}>
-      <Notes config={next} saveConfig={saveConfig} />
+      <MockMessagePipelineProvider {...playback}>
+        <Notes config={next} saveConfig={saveConfig} />
+      </MockMessagePipelineProvider>
     </ThemeProvider>
   );
   const result = render(view(config));
@@ -138,15 +41,40 @@ function setup(config: NotesConfig = { text: "" }) {
   };
 }
 
-function type(text: string) {
-  fireEvent.change(screen.getByRole("textbox"), { target: { value: text } });
+function textbox(): HTMLElement {
+  return screen.getByRole("textbox");
+}
+
+/** Tiptap puts its editor on the editable element. */
+function editor(): Editor {
+  return (textbox() as HTMLElement & { editor: Editor }).editor;
+}
+
+/** Replaces the whole note the way a user edit does (fires onUpdate). */
+function type(markdown: string) {
+  act(() => {
+    editor().commands.setContent(markdown, {
+      contentType: "markdown",
+      emitUpdate: true,
+    });
+  });
+}
+
+function flushTimers() {
+  act(() => {
+    vi.advanceTimersByTime(SAVE_DEBOUNCE_MS);
+  });
 }
 
 describe("Notes", () => {
+  beforeAll(() => {
+    // jsdom has no layout; ProseMirror measures ranges to scroll the selection into view.
+    Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+    Range.prototype.getBoundingClientRect = () => new DOMRect();
+    Element.prototype.scrollIntoView = () => {};
+  });
   beforeEach(() => {
     vi.useFakeTimers();
-    vi.clearAllMocks();
-    mocks.tokenize.mockReturnValue([[{ offset: 0, type: "keyword.md" }]]);
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -154,23 +82,17 @@ describe("Notes", () => {
 
   it("is immediately editable, including an empty note", () => {
     setup();
-    expect(screen.getByRole("textbox")).toHaveAttribute("placeholder");
+    expect(textbox()).toHaveAttribute("contenteditable", "true");
+    expect(textbox().querySelector("[data-placeholder]")).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
-    type("# Hello");
-    expect(screen.getByRole("textbox")).toHaveValue("# Hello");
-    expect(mocks.decorate).toHaveBeenLastCalledWith(
-      expect.arrayContaining([
-        expect.objectContaining({ options: expect.objectContaining({ fontWeight: "600" }) }),
-      ]),
-    );
   });
 
-  it("loads existing Markdown without saving it again", () => {
-    const { saveConfig } = setup({ text: "# Hello\n\n- [x] done" });
-    expect(screen.getByRole("textbox")).toHaveValue("# Hello\n\n- [x] done");
-    act(() => {
-      vi.advanceTimersByTime(SAVE_DEBOUNCE_MS);
-    });
+  it("renders Markdown as formatted text without saving it again", () => {
+    const { saveConfig } = setup({ text: "# Hello\n\n- [x] done\n- [ ] todo" });
+    expect(screen.getByRole("heading", { level: 1, name: "Hello" })).toBeInTheDocument();
+    const boxes = screen.getAllByRole<HTMLInputElement>("checkbox");
+    expect(boxes.map((box) => box.checked)).toEqual([true, false]);
+    flushTimers();
     expect(saveConfig).not.toHaveBeenCalled();
   });
 
@@ -179,19 +101,124 @@ describe("Notes", () => {
     type("a");
     type("ab");
     expect(saveConfig).not.toHaveBeenCalled();
-    act(() => {
-      vi.advanceTimersByTime(SAVE_DEBOUNCE_MS);
-    });
+    flushTimers();
     expect(saveConfig).toHaveBeenCalledTimes(1);
     expect(saveConfig).toHaveBeenCalledWith({ text: "ab" });
   });
 
-  it("flushes pending text on blur and stays editable", () => {
+  it("keeps common Markdown intact through an edit", () => {
+    const text = [
+      "# Title",
+      "",
+      "Some **bold**, *italic*, `code` and [a link](https://example.com).",
+      "",
+      "- [x] done",
+      "- [ ] todo",
+      "",
+      "1. first",
+      "2. second",
+    ].join("\n");
+    const { saveConfig } = setup({ text });
+    act(() => {
+      editor().chain().focus("end").insertContent(" more").run();
+    });
+    flushTimers();
+    expect(saveConfig).toHaveBeenCalledWith({ text: `${text} more` });
+  });
+
+  it("keeps images through an edit", () => {
+    const text = "Before\n\n![plot](https://example.com/plot.png)\n\nAfter";
+    const { saveConfig } = setup({ text });
+    act(() => {
+      editor().chain().focus("end").insertContent(" more").run();
+    });
+    flushTimers();
+    expect(saveConfig).toHaveBeenCalledWith({ text: `${text} more` });
+  });
+
+  it("keeps text that looks like a block as text through a save and reload", () => {
+    const text = ["\\# not a heading", "\\---", "1\\. not a list", "\\- not a bullet"].join("\n\n");
+    const { saveConfig, unmount } = setup({ text });
+    act(() => {
+      editor().chain().focus("end").insertContent(" more").run();
+    });
+    flushTimers();
+    expect(saveConfig).toHaveBeenCalledWith({ text: `${text} more` });
+    unmount();
+    // Reloading the saved note gives the same paragraphs, not blocks.
+    setup({ text: `${text} more` });
+    expect(textbox().querySelectorAll("p")).toHaveLength(4);
+    expect(textbox().querySelector("h1, hr, ol, ul, blockquote")).toBeNull();
+  });
+
+  it("still saves real headings and rules as blocks", () => {
+    const text = "# Title\n\n---\n\nText";
+    const { saveConfig } = setup({ text });
+    act(() => {
+      editor().chain().focus("end").insertContent(" more").run();
+    });
+    flushTimers();
+    expect(saveConfig).toHaveBeenCalledWith({ text: `${text} more` });
+  });
+
+  it("does not save when focusing a note adds the trailing paragraph", () => {
+    const { saveConfig } = setup({ text: "# Title\n" });
+    act(() => {
+      editor().commands.focus("end");
+    });
+    flushTimers();
+    expect(saveConfig).not.toHaveBeenCalled();
+  });
+
+  it("starts a new undo history when the note is replaced externally", () => {
+    const { saveConfig, update } = setup({ text: "old" });
+    act(() => {
+      editor().chain().focus("end").insertContent(" edit").run();
+    });
+    flushTimers();
+    update({ text: "external" });
+    act(() => {
+      editor().commands.undo();
+    });
+    flushTimers();
+    expect(textbox()).toHaveTextContent("external");
+    expect(saveConfig).toHaveBeenCalledTimes(1);
+  });
+
+  it("copies the selection as Markdown", () => {
+    setup({ text: "# Title\n\nSome **bold** text\n\n- [x] done" });
+    const { view } = editor();
+    const copy = (from: number, to: number) =>
+      view.someProp("clipboardTextSerializer", (serialize) =>
+        serialize(view.state.doc.slice(from, to), view),
+      );
+    expect(copy(0, view.state.doc.content.size)).toBe(
+      "# Title\n\nSome **bold** text\n\n- [x] done",
+    );
+    // Part of one paragraph: "**bold**".
+    expect(copy(13, 17)).toBe("**bold**");
+  });
+
+  it("toggles a task's checkbox as an edit", () => {
+    const { saveConfig } = setup({ text: "- [ ] parent\n  - [x] child" });
+    const boxes = screen.getAllByRole<HTMLInputElement>("checkbox");
+    act(() => {
+      fireEvent.click(boxes[1]!);
+    });
+    flushTimers();
+    expect(saveConfig).toHaveBeenCalledWith({
+      text: "- [ ] parent\n  - [ ] child",
+    });
+  });
+
+  it("flushes pending text on blur", () => {
     const { saveConfig } = setup();
     type("draft");
-    fireEvent.blur(screen.getByRole("textbox"));
+    act(() => {
+      fireEvent.focus(textbox());
+      fireEvent.blur(textbox());
+    });
     expect(saveConfig).toHaveBeenCalledWith({ text: "draft" });
-    expect(screen.getByRole("textbox")).toBeInTheDocument();
   });
 
   it("flushes pending text on unmount", () => {
@@ -204,10 +231,8 @@ describe("Notes", () => {
   it("syncs external changes without scheduling a save", () => {
     const { saveConfig, update } = setup({ text: "old" });
     update({ text: "# New" });
-    expect(screen.getByRole("textbox")).toHaveValue("# New");
-    act(() => {
-      vi.advanceTimersByTime(SAVE_DEBOUNCE_MS);
-    });
+    expect(screen.getByRole("heading", { name: "New" })).toBeInTheDocument();
+    flushTimers();
     expect(saveConfig).not.toHaveBeenCalled();
   });
 
@@ -215,10 +240,8 @@ describe("Notes", () => {
     const { saveConfig, update } = setup({ text: "old" });
     type("draft");
     update({ text: "external" });
-    act(() => {
-      vi.advanceTimersByTime(SAVE_DEBOUNCE_MS);
-    });
-    expect(screen.getByRole("textbox")).toHaveValue("external");
+    flushTimers();
+    expect(textbox()).toHaveTextContent("external");
     expect(saveConfig).not.toHaveBeenCalled();
   });
 
@@ -226,108 +249,223 @@ describe("Notes", () => {
     // Given a save whose prop update has not arrived yet.
     const { saveConfig, update } = setup();
     type("saved");
-    act(() => {
-      vi.advanceTimersByTime(SAVE_DEBOUNCE_MS);
-    });
+    flushTimers();
 
     // When the user keeps typing before the saved value arrives.
     type("saved and newer");
     update({ text: "saved" });
 
     // Then the editor and pending save retain the newer text.
-    expect(screen.getByRole("textbox")).toHaveValue("saved and newer");
-    act(() => {
-      vi.advanceTimersByTime(SAVE_DEBOUNCE_MS);
-    });
+    expect(textbox()).toHaveTextContent("saved and newer");
+    flushTimers();
     expect(saveConfig).toHaveBeenLastCalledWith({ text: "saved and newer" });
     update({ text: "external" });
-    expect(screen.getByRole("textbox")).toHaveValue("external");
+    expect(textbox()).toHaveTextContent("external");
     type("another draft");
     update({ text: "saved and newer" });
-    expect(screen.getByRole("textbox")).toHaveValue("saved and newer");
+    expect(textbox()).toHaveTextContent("saved and newer");
   });
 
   it.each([
     { name: "Escape", key: "Escape" },
     { name: "Cmd+Enter", key: "Enter", metaKey: true },
     { name: "Ctrl+Enter", key: "Enter", ctrlKey: true },
-  ])("saves and blurs on $name", ({ name: _name, ...key }) => {
-    // Given pending typing in the editor.
+  ])("saves and leaves the editor on $name", ({ name: _name, ...key }) => {
+    // Given pending typing in a focused editor.
     const { saveConfig } = setup();
     type("draft");
-    const preventDefault = vi.fn();
-    const stopPropagation = vi.fn();
+    textbox().focus();
+    const outer = vi.fn();
+    document.addEventListener("keydown", outer);
     // When the leave-editor shortcut is pressed.
     act(() => {
-      mocks.keyDown!({
-        browserEvent: { metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, ...key },
-        preventDefault,
-        stopPropagation,
-      } as unknown as IKeyboardEvent);
+      fireEvent.keyDown(textbox(), key);
     });
-    // Then it saves and releases focus, without removing the editor.
+    document.removeEventListener("keydown", outer);
+    // Then it saves and releases focus without the key reaching other handlers.
     expect(saveConfig).toHaveBeenCalledWith({ text: "draft" });
-    expect(mocks.blur).toHaveBeenCalledOnce();
-    expect(preventDefault).toHaveBeenCalledOnce();
-    expect(stopPropagation).toHaveBeenCalledOnce();
-    expect(screen.getByRole("textbox")).toBeInTheDocument();
+    expect(textbox()).not.toHaveFocus();
+    expect(outer).not.toHaveBeenCalled();
   });
 
-  it("keeps ordinary Enter as an editing key", () => {
+  it("keeps Escape for IME composition", () => {
     setup();
+    textbox().focus();
     act(() => {
-      mocks.keyDown!({
-        browserEvent: { key: "Enter", metaKey: false, ctrlKey: false },
-      } as unknown as IKeyboardEvent);
+      fireEvent.keyDown(textbox(), { key: "Escape", isComposing: true });
     });
-    expect(mocks.blur).not.toHaveBeenCalled();
+    expect(textbox()).toHaveFocus();
   });
 
-  it("toggles only the clicked nested task and gives it an undo boundary", () => {
-    // Given nested tasks.
-    setup({ text: "- [ ] parent\n  - [x] child" });
-    mocks.tokenize.mockReturnValue([
-      [{ offset: 0, type: "keyword.md" }],
-      [{ offset: 0, type: "keyword.md" }],
-    ]);
-    // When the child's marker is clicked.
+  it("opens links only on Cmd/Ctrl+click", () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    setup({ text: "[docs](https://example.com/)" });
+    const link = screen.getByRole("link", { name: "docs" });
     act(() => {
-      mocks.mouseDown!({
-        event: { leftButton: true },
-        target: { position: { lineNumber: 2, column: 6 } },
-      } as editor.IEditorMouseEvent);
+      fireEvent.click(link);
     });
-    // Then only its check character changes, as an undoable edit.
-    expect(mocks.executeEdits).toHaveBeenCalledWith("notes.toggleTask", [
-      { range: { startLineNumber: 2, endLineNumber: 2, startColumn: 6, endColumn: 7 }, text: " " },
-    ]);
-    expect(mocks.pushUndoStop).toHaveBeenCalledTimes(2);
+    expect(open).not.toHaveBeenCalled();
+    act(() => {
+      fireEvent.click(link, { metaKey: true });
+    });
+    expect(open).toHaveBeenCalledWith("https://example.com/", "_blank", "noopener,noreferrer");
   });
+
+  describe("slash menu", () => {
+    /** Types `/query`; the plugin resolves its items asynchronously. */
+    async function slash(query: string) {
+      textbox().focus();
+      await act(async () => {
+        editor().chain().focus("end").insertContent(`/${query}`).run();
+      });
+    }
+
+    it("lists the blocks and inserts the chosen one with the keyboard", async () => {
+      const { saveConfig } = setup();
+      await slash("");
+      expect(screen.getAllByRole("option").length).toBeGreaterThan(5);
+      expect(screen.getByRole("option", { name: "Text" })).toHaveAttribute("aria-selected", "true");
+
+      // When the user filters, moves down and confirms.
+      await act(async () => {
+        editor().commands.insertContent("head");
+      });
+      act(() => {
+        fireEvent.keyDown(textbox(), { key: "ArrowDown" });
+      });
+      expect(screen.getByRole("option", { name: "Heading 2" })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+      act(() => {
+        fireEvent.keyDown(textbox(), { key: "Enter" });
+      });
+      act(() => {
+        editor().commands.insertContent("Title");
+      });
+
+      // Then the command text is replaced by the block.
+      expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+      flushTimers();
+      expect(saveConfig).toHaveBeenLastCalledWith({ text: "## Title" });
+    });
+
+    it("inserts a block on click", async () => {
+      const { saveConfig } = setup();
+      await slash("task");
+      act(() => {
+        fireEvent.click(screen.getByRole("option", { name: "Task list" }));
+      });
+      act(() => {
+        editor().commands.insertContent("Check battery");
+      });
+      flushTimers();
+      expect(saveConfig).toHaveBeenLastCalledWith({ text: "- [ ] Check battery" });
+    });
+
+    it("inserts a table without a blank line above it", async () => {
+      const { saveConfig } = setup();
+      await slash("table");
+      act(() => {
+        fireEvent.keyDown(textbox(), { key: "Enter" });
+      });
+      expect(textbox().querySelector("table")).toBeInTheDocument();
+      flushTimers();
+      expect(saveConfig.mock.lastCall?.[0].text).toMatch(/^\|/);
+    });
+
+    it("closes on Escape without leaving the editor", async () => {
+      setup();
+      await slash("");
+      expect(screen.getByRole("listbox")).toBeInTheDocument();
+      act(() => {
+        fireEvent.keyDown(textbox(), { key: "Escape" });
+      });
+      expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+      expect(textbox()).toHaveFocus();
+    });
+
+    it("offers the current time only while there is playback", async () => {
+      setup();
+      await slash("time");
+      expect(screen.queryByRole("option", { name: "Current time" })).not.toBeInTheDocument();
+    });
+
+    it("inserts a link to the current time with its absolute time and offset", async () => {
+      const { saveConfig } = setup(
+        { text: "" },
+        { startTime: { sec: 100, nsec: 0 }, currentTime: { sec: 112, nsec: 500_000_000 } },
+      );
+      await slash("time");
+      act(() => {
+        fireEvent.click(screen.getByRole("option", { name: "Current time" }));
+      });
+      flushTimers();
+      expect(saveConfig.mock.lastCall?.[0].text).toMatch(
+        /^\[0:00:12\.500\]\(#t=112\.500000000&o=12\.500000000 "clock time"\)$/,
+      );
+    });
+
+    it("says when nothing matches", async () => {
+      setup();
+      await slash("zzz");
+      expect(screen.getByText("No matching block")).toBeInTheDocument();
+    });
+  });
+
+  it("formats selected text from the selection toolbar", async () => {
+    const { saveConfig } = setup({ text: "make this bold" });
+    textbox().focus();
+    act(() => {
+      editor().commands.setTextSelection({ from: 11, to: 15 });
+    });
+    const bold = await screen.findByRole("button", { name: "Bold" });
+    act(() => {
+      fireEvent.click(bold);
+    });
+    flushTimers();
+    expect(saveConfig).toHaveBeenLastCalledWith({ text: "make this **bold**" });
+  });
+
+  it("adds a table row from the table menu", async () => {
+    const { saveConfig } = setup({ text: "| A | B |\n| - | - |\n| 1 | 2 |" });
+    textbox().focus();
+    act(() => {
+      editor().commands.setTextSelection(4);
+    });
+    const button = await screen.findByRole("button", { name: "Table rows and columns" });
+    act(() => {
+      fireEvent.click(button);
+    });
+    act(() => {
+      fireEvent.click(screen.getByRole("menuitem", { name: "Insert row below" }));
+    });
+    flushTimers();
+    const rows = (saveConfig.mock.lastCall?.[0].text as string).split("\n");
+    expect(rows).toHaveLength(4);
+  });
+});
+
+describe("time links", () => {
+  const link = "[later](#t=112.000000000&o=12.000000000)";
 
   it.each([
-    { name: "list marker", column: 1, token: "keyword.md", leftButton: true },
-    { name: "task text", column: 8, token: "keyword.md", leftButton: true },
-    { name: "code", column: 4, token: "variable.source.md", leftButton: true },
-    { name: "right click", column: 4, token: "keyword.md", leftButton: false },
-  ])("ignores clicks on $name", ({ name: _name, column, token, leftButton }) => {
-    setup({ text: "- [ ] task" });
-    mocks.tokenize.mockReturnValue([[{ offset: 0, type: token }]]);
-    act(() => {
-      mocks.mouseDown!({
-        event: { leftButton },
-        target: { position: { lineNumber: 1, column } },
-      } as editor.IEditorMouseEvent);
-    });
-    expect(mocks.executeEdits).not.toHaveBeenCalled();
-  });
-
-  it("updates heading sizes when the font setting changes", () => {
-    const { update } = setup({ text: "# Title", fontSize: 12 });
-    update({ text: "# Title", fontSize: 20 });
-    expect(mocks.decorate).toHaveBeenLastCalledWith(
-      expect.arrayContaining([
-        expect.objectContaining({ options: expect.objectContaining({ fontSize: "40px" }) }),
-      ]),
+    { name: "the absolute time inside this recording", start: 100, end: 200, want: 112 },
+    { name: "the offset in another recording", start: 1000, end: 2000, want: 1012 },
+  ])("seek on click to $name", ({ start, end, want }) => {
+    const seekPlayback = vi.fn();
+    setup(
+      { text: link },
+      {
+        seekPlayback,
+        startTime: { sec: start, nsec: 0 },
+        currentTime: { sec: start, nsec: 0 },
+        endTime: { sec: end, nsec: 0 },
+      },
     );
+    act(() => {
+      fireEvent.click(screen.getByText("later"));
+    });
+    expect(seekPlayback).toHaveBeenCalledWith({ sec: want, nsec: 0 });
   });
 });

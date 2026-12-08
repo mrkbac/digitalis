@@ -138,6 +138,14 @@ function PanelWindowStyles({ target, children }: PropsWithChildren<{ target: Win
             container: target.document.body,
           },
         },
+        // Poppers (tooltips, the Notes `/` menu) portal to the global document by default.
+        MuiPopper: {
+          ...outerTheme.components?.MuiPopper,
+          defaultProps: {
+            ...outerTheme.components?.MuiPopper?.defaultProps,
+            container: target.document.body,
+          },
+        },
       },
     }),
     [outerTheme, target],
