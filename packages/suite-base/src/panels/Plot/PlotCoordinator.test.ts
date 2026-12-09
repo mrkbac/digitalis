@@ -476,7 +476,13 @@ describe("PlotCoordinator", () => {
     it("fills in a legend value once the other topic's values are read, after an empty frame", () => {
       // GIVEN /a.data.@sub(/b.data): its legend value needs /b's values, which are not read yet
       const base = PlayerBuilder.activeData();
-      const message = { topic: "/a", schemaName: "", receiveTime: base.currentTime, message: {} };
+      const message = {
+        topic: "/a",
+        schemaName: "",
+        receiveTime: base.currentTime,
+        sizeInBytes: 0,
+        message: {},
+      };
       plotCoordinator["series"] = [
         { parsed: { topicName: "/a" }, configIndex: 0, timestampMethod: "receiveTime" },
       ] as unknown as SeriesItem[];
@@ -499,35 +505,44 @@ describe("PlotCoordinator", () => {
       expect(plotCoordinator["currentValuesByConfigIndex"]).toEqual([3]);
     });
 
-    it("fills in a header-stamped legend value from the newest stamp, not the last message", () => {
-      // GIVEN /a.data.@sub(/b.data) timed by header stamp, with stamps arriving as 7 then 6
-      const base = PlayerBuilder.activeData();
-      const message = (stamp: number) => ({
-        topic: "/a",
-        schemaName: "",
-        receiveTime: base.currentTime,
-        message: { header: { stamp: { sec: stamp, nsec: 0 } } },
-      });
-      plotCoordinator["series"] = [
-        { parsed: { topicName: "/a" }, configIndex: 0, timestampMethod: "headerStamp" },
-      ] as unknown as SeriesItem[];
-      plotCoordinator["argTopicsByTopic"] = new Map([["/a", new Set(["/b"])]]);
-      let bRead = false;
-      (simpleGetMessagePathDataItems as Mock).mockImplementation(
-        (event: { message: { header: { stamp: { sec: number } } } }) =>
-          bRead ? [event.message.header.stamp.sec] : [],
-      );
-      plotCoordinator.handlePlayerState(
-        PlayerBuilder.playerState({ activeData: { ...base, messages: [message(7), message(6)] } }),
-      );
+    it.each([
+      { pairs: [7, 6], expected: 7 },
+      { pairs: [6], expected: 6 },
+    ])(
+      "fills in a header-stamped legend value from the newest stamp that pairs: $pairs",
+      ({ pairs, expected }) => {
+        // GIVEN /a.data.@sub(/b.data) timed by header stamp, with stamps arriving as 7 then 6
+        const base = PlayerBuilder.activeData();
+        const message = (stamp: number) => ({
+          topic: "/a",
+          schemaName: "",
+          receiveTime: base.currentTime,
+          sizeInBytes: 0,
+          message: { header: { stamp: { sec: stamp, nsec: 0 } } },
+        });
+        plotCoordinator["series"] = [
+          { parsed: { topicName: "/a" }, configIndex: 0, timestampMethod: "headerStamp" },
+        ] as unknown as SeriesItem[];
+        plotCoordinator["argTopicsByTopic"] = new Map([["/a", new Set(["/b"])]]);
+        let bRead = false;
+        (simpleGetMessagePathDataItems as Mock).mockImplementation(
+          ({ message: { header } }: { message: { header: { stamp: { sec: number } } } }) =>
+            bRead && pairs.includes(header.stamp.sec) ? [header.stamp.sec] : [],
+        );
+        plotCoordinator.handlePlayerState(
+          PlayerBuilder.playerState({
+            activeData: { ...base, messages: [message(7), message(6)] },
+          }),
+        );
 
-      // WHEN /b is read to the end
-      bRead = true;
-      plotCoordinator["onArgTopicRead"]("/b");
+        // WHEN /b is read to the end
+        bRead = true;
+        plotCoordinator["onArgTopicRead"]("/b");
 
-      // THEN the legend shows the newest stamp
-      expect(plotCoordinator["currentValuesByConfigIndex"]).toEqual([7]);
-    });
+        // THEN the legend shows the newest stamp that pairs with /b
+        expect(plotCoordinator["currentValuesByConfigIndex"]).toEqual([expected]);
+      },
+    );
 
     it("shows the plotted value of a moving-average series in the legend, not the raw one", async () => {
       // Given a raw series and a moving-average series on a timestamp plot
@@ -929,6 +944,80 @@ describe("PlotCoordinator", () => {
         expect(plotCoordinator["argTopicsRead"]).toEqual(new Set(["/a", "/b"]));
       });
       expect([valueAt("/a"), valueAt("/b")]).toEqual([undefined, undefined]);
+    });
+
+    it("reads a topic changed while waiting for another topic in full, also when empty", async () => {
+      // GIVEN /a.data.@sub(/b.data), both read, with /a's values kept for other series
+      const topicArgs = new TopicArgIndex();
+      topicArgs.setArgs([
+        { topicName: "/a", path: ["data"] },
+        { topicName: "/b", path: ["data"] },
+      ]);
+      (datasetsBuilder as { topicArgs?: TopicArgIndex }).topicArgs = topicArgs;
+      datasetsBuilder.handleMessageRange = vi.fn();
+      const mode = new Map<string, "values" | "empty" | "gated">([
+        ["/a", "values"],
+        ["/b", "values"],
+      ]);
+      let openGate = () => {};
+      const gate = new Promise<void>((resolve) => {
+        openGate = resolve;
+      });
+      mockSubscribeMessageRange.mockImplementation(
+        ({
+          topic,
+          onNewRangeIterator,
+        }: {
+          topic: string;
+          onNewRangeIterator: (iter: AsyncIterable<unknown>) => Promise<void>;
+        }) => {
+          const current = mode.get(topic);
+          void onNewRangeIterator(
+            (async function* () {
+              if (current === "gated") {
+                await gate;
+              }
+              if (current !== "empty") {
+                yield [{ topic, receiveTime: { sec: 1, nsec: 0 }, message: { data: 1 } }];
+              }
+            })(),
+          );
+          return vi.fn();
+        },
+      );
+      plotCoordinator["argTopicsByTopic"] = new Map([["/a", new Set(["/b"])]]);
+      plotCoordinator["seriesKeysByTopic"] = new Map([
+        ["/a", new Set(["0" as SeriesConfigKey])],
+        ["/b", new Set<SeriesConfigKey>()],
+      ]);
+      const topicA = { name: "/a", schemaName: "" };
+      const topicB = { name: "/b", schemaName: "" };
+      const frame = (topics: Topic[]) => {
+        plotCoordinator.handlePlayerState(
+          PlayerBuilder.playerState({ activeData: PlayerBuilder.activeData({ topics }) }),
+        );
+      };
+      const valueOfA = () =>
+        topicArgs.resolverAt({ sec: 9, nsec: 0 })({ topicName: "/a", path: ["data"] });
+      frame([topicA, topicB]);
+      await vi.waitFor(() => {
+        expect(plotCoordinator["argTopicsRead"]).toEqual(new Set(["/a", "/b"]));
+      });
+      expect(valueOfA()).toBe(1);
+
+      // WHEN /b is read again, and /a changes to no messages while that read is pending
+      mode.set("/b", "gated");
+      mode.set("/a", "empty");
+      const newB = { name: "/b", schemaName: "" };
+      frame([topicA, newB]);
+      frame([{ name: "/a", schemaName: "" }, newB]);
+      openGate();
+
+      // THEN /a is read in full once /b is read, and its old values are gone
+      await vi.waitFor(() => {
+        expect(plotCoordinator["argTopicsRead"]).toEqual(new Set(["/a", "/b"]));
+      });
+      expect(valueOfA()).toBeUndefined();
     });
 
     describe("adding and removing series on a plotted topic", () => {
