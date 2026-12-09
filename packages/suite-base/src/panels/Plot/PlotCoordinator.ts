@@ -160,10 +160,13 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
   /** Topics read to the end, so their modifier argument values are complete */
   private readonly argTopicsRead = new Set<string>();
   /**
-   * The last message of each topic whose series use other topics' values, to fill in legend values
-   * once those are read
+   * The newest message (by the series' time) of each series using other topics' values, to fill in
+   * its legend value once those are read
    */
-  private readonly lastMessageByTopic = new Map<string, Immutable<MessageEvent>>();
+  private readonly legendMessageByConfigIndex = new Map<
+    number,
+    { event: Immutable<MessageEvent>; time: Immutable<Time> | undefined }
+  >();
 
   public constructor(
     renderer: OffscreenCanvasRenderer,
@@ -245,7 +248,7 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
       this.derivedGeneration += 1;
       this.currentValuesByConfigIndex = [];
       this.currentValueTimesByConfigIndex = [];
-      this.lastMessageByTopic.clear();
+      this.legendMessageByConfigIndex.clear();
       // The first player state is no seek: there is no held range yet
       if (!Number.isNaN(this.lastSeekTime)) {
         this.updateAction.resetHeldYRange = true;
@@ -257,11 +260,7 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
     // First, so other topics' values from this frame are in for the legend values
     const handlePlayerStateResult = this.datasetsBuilder.handlePlayerState(state);
 
-    for (const msgEvent of messages) {
-      if (this.argTopicsByTopic.has(msgEvent.topic)) {
-        this.lastMessageByTopic.set(msgEvent.topic, msgEvent);
-      }
-    }
+    this.keepLegendMessages(messages);
     this.updateCurrentValues(this.series, messages);
     this.emit("currentValuesChanged", this.currentValuesByConfigIndex);
 
@@ -285,6 +284,28 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
 
     if (handlePlayerStateResult.datasetsChanged) {
       this.queueDispatchDownsample();
+    }
+  }
+
+  /** Keep the newest message of each series using other topics' values */
+  private keepLegendMessages(messages: Immutable<MessageEvent[]>): void {
+    for (const { configIndex, parsed, timestampMethod, timestampParsed } of this.series) {
+      if (!this.argTopicsByTopic.has(parsed.topicName)) {
+        continue;
+      }
+      for (const event of messages) {
+        if (event.topic !== parsed.topicName) {
+          continue;
+        }
+        const time =
+          timestampMethod === "receiveTime"
+            ? undefined
+            : getSeriesTimestamp(event, timestampMethod, timestampParsed);
+        const kept = this.legendMessageByConfigIndex.get(configIndex)?.time;
+        if (!kept || !time || compareTime(time, kept) >= 0) {
+          this.legendMessageByConfigIndex.set(configIndex, { event, time });
+        }
+      }
     }
   }
 
@@ -1164,10 +1185,12 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
     }
     this.subscribeTopicRanges(this.seriesKeysByTopic);
     // Paused, no frame comes to fill in legend values that were blank without these values
-    this.updateCurrentValues(
-      this.series.filter(({ parsed }) => dependents.has(parsed.topicName)),
-      filterMap([...dependents], (seriesTopic) => this.lastMessageByTopic.get(seriesTopic)),
-    );
+    for (const seriesItem of this.series) {
+      const kept = this.legendMessageByConfigIndex.get(seriesItem.configIndex);
+      if (kept && dependents.has(seriesItem.parsed.topicName)) {
+        this.updateCurrentValues([seriesItem], [kept.event]);
+      }
+    }
     this.emit("currentValuesChanged", this.currentValuesByConfigIndex);
   }
 

@@ -499,6 +499,36 @@ describe("PlotCoordinator", () => {
       expect(plotCoordinator["currentValuesByConfigIndex"]).toEqual([3]);
     });
 
+    it("fills in a header-stamped legend value from the newest stamp, not the last message", () => {
+      // GIVEN /a.data.@sub(/b.data) timed by header stamp, with stamps arriving as 7 then 6
+      const base = PlayerBuilder.activeData();
+      const message = (stamp: number) => ({
+        topic: "/a",
+        schemaName: "",
+        receiveTime: base.currentTime,
+        message: { header: { stamp: { sec: stamp, nsec: 0 } } },
+      });
+      plotCoordinator["series"] = [
+        { parsed: { topicName: "/a" }, configIndex: 0, timestampMethod: "headerStamp" },
+      ] as unknown as SeriesItem[];
+      plotCoordinator["argTopicsByTopic"] = new Map([["/a", new Set(["/b"])]]);
+      let bRead = false;
+      (simpleGetMessagePathDataItems as Mock).mockImplementation(
+        (event: { message: { header: { stamp: { sec: number } } } }) =>
+          bRead ? [event.message.header.stamp.sec] : [],
+      );
+      plotCoordinator.handlePlayerState(
+        PlayerBuilder.playerState({ activeData: { ...base, messages: [message(7), message(6)] } }),
+      );
+
+      // WHEN /b is read to the end
+      bRead = true;
+      plotCoordinator["onArgTopicRead"]("/b");
+
+      // THEN the legend shows the newest stamp
+      expect(plotCoordinator["currentValuesByConfigIndex"]).toEqual([7]);
+    });
+
     it("shows the plotted value of a moving-average series in the legend, not the raw one", async () => {
       // Given a raw series and a moving-average series on a timestamp plot
       const state = PlayerBuilder.playerState({
