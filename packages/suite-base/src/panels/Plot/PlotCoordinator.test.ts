@@ -751,6 +751,56 @@ describe("PlotCoordinator", () => {
       expect(prependMessageRange).toHaveBeenCalledWith(first);
     });
 
+    it("reads a series' topic after the topics its modifier arguments come from", async () => {
+      // GIVEN /a.data.@sub(/b.data): /b is read through a gate the test opens
+      let openGate = () => {};
+      const gate = new Promise<void>((resolve) => {
+        openGate = resolve;
+      });
+      const handleMessageRange = vi.fn();
+      datasetsBuilder.handleMessageRange = handleMessageRange;
+      mockSubscribeMessageRange.mockImplementation(
+        ({
+          topic,
+          onNewRangeIterator,
+        }: {
+          topic: string;
+          onNewRangeIterator: (iter: AsyncIterable<unknown>) => Promise<void>;
+        }) => {
+          void onNewRangeIterator(
+            (async function* () {
+              yield [{ topic, receiveTime: { sec: 1, nsec: 0 } }];
+              if (topic === "/b") {
+                await gate;
+              }
+            })(),
+          );
+          return vi.fn();
+        },
+      );
+      plotCoordinator["argTopicsByTopic"] = new Map([["/a", new Set(["/b"])]]);
+      plotCoordinator["seriesKeysByTopic"] = new Map([
+        ["/a", new Set(["0" as SeriesConfigKey])],
+        ["/b", new Set<SeriesConfigKey>()],
+      ]);
+
+      // WHEN /b is still being read
+      plotCoordinator.handlePlayerState(
+        PlayerBuilder.playerState({ activeData: PlayerBuilder.activeData() }),
+      );
+      await vi.waitFor(() => {
+        expect(handleMessageRange).toHaveBeenCalledTimes(1);
+      });
+
+      // THEN /a waits, and is read once /b is read to the end
+      const topics = () => mockSubscribeMessageRange.mock.calls.map(([args]) => args.topic);
+      expect(topics()).toEqual(["/b"]);
+      openGate();
+      await vi.waitFor(() => {
+        expect(topics()).toEqual(["/b", "/a"]);
+      });
+    });
+
     describe("adding and removing series on a plotted topic", () => {
       const keyA = "0:receiveTime:/foo.a" as SeriesConfigKey;
       const keyB = "1:receiveTime:/foo.b" as SeriesConfigKey;

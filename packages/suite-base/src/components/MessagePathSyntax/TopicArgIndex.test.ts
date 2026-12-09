@@ -1,0 +1,51 @@
+// SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
+// SPDX-License-Identifier: MPL-2.0
+
+import { MessageEvent } from "@digitalis/suite";
+
+import { TopicArgIndex } from "./TopicArgIndex";
+
+const arg = { topicName: "/req", path: ["data"] };
+const at = (sec: number, data: unknown, topic = "/req"): MessageEvent => ({
+  topic,
+  schemaName: "",
+  receiveTime: { sec, nsec: 0 },
+  message: { data },
+  sizeInBytes: 0,
+});
+
+describe("TopicArgIndex", () => {
+  it("pairs with the value received last at or before the message", () => {
+    const index = new TopicArgIndex();
+    expect(index.setArgs([arg])).toEqual(new Set(["/req"]));
+    // read from the playhead first, then an earlier window
+    index.add([at(10, 3), at(20, 4), at(5, 9, "/other")]);
+    index.add([at(2, 1), at(4, 2)]);
+
+    const valueAt = (sec: number) => index.resolverAt({ sec, nsec: 0 })(arg);
+    expect(valueAt(1)).toBeUndefined();
+    expect(valueAt(2)).toBe(1);
+    expect(valueAt(9)).toBe(2);
+    expect(valueAt(10)).toBe(3);
+    expect(valueAt(99)).toBe(4);
+  });
+
+  it("drops non-numeric values and keeps tracked fields on setArgs", () => {
+    const index = new TopicArgIndex();
+    index.setArgs([arg]);
+    index.add([at(1, 7), at(2, "text")]);
+    expect(index.resolverAt({ sec: 3, nsec: 0 })(arg)).toBeUndefined();
+    expect(index.setArgs([arg, { topicName: "/req", path: ["x"] }])).toEqual(new Set(["/req"]));
+    expect(index.setArgs([arg])).toEqual(new Set());
+    expect(index.resolverAt({ sec: 1, nsec: 0 })(arg)).toBe(7);
+  });
+
+  it("keeps the last value before the trim time", () => {
+    const index = new TopicArgIndex();
+    index.setArgs([arg]);
+    index.add([at(1, 1), at(2, 2), at(3, 3)]);
+    index.trimBefore({ sec: 2.5, nsec: 0 });
+    expect(index.resolverAt({ sec: 2.5, nsec: 0 })(arg)).toBe(2);
+    expect(index.resolverAt({ sec: 1, nsec: 0 })(arg)).toBeUndefined();
+  });
+});

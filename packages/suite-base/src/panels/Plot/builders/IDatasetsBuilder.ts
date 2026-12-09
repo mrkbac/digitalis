@@ -9,6 +9,7 @@ import { Opaque } from "ts-essentials";
 
 import { MessagePath } from "@digitalis/message-path";
 import type { Immutable, Time, MessageEvent } from "@digitalis/suite";
+import type { TopicArgIndex } from "@digitalis/suite-base/components/MessagePathSyntax/TopicArgIndex";
 import type { Bounds1D } from "@digitalis/suite-base/components/TimeBasedChart/types";
 import type { PlayerState } from "@digitalis/suite-base/players/types";
 
@@ -169,6 +170,12 @@ interface IDatasetsBuilder {
    * The returned object must keep its identity while the path is unchanged.
    */
   getXPath?(): Immutable<MessagePath> | undefined;
+
+  /**
+   * Optional: fields of other topics that the series' modifiers read (`.@sub(/other.data)`). The
+   * coordinator reads those topics too and holds back the series that use them until they are read.
+   */
+  readonly topicArgs?: TopicArgIndex;
 
   getViewportDatasets(viewport: Immutable<Viewport>): Promise<GetViewportDatasetsResult>;
 

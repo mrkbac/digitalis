@@ -27,6 +27,7 @@ vi.mock("@digitalis/suite-base/components/MessagePipeline", () => ({
 }));
 
 vi.mock("@digitalis/message-path", () => ({
+  topicArgsOf: () => [],
   parseMessagePath: vi.fn(),
 }));
 

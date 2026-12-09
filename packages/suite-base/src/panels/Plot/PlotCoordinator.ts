@@ -12,7 +12,7 @@ import * as _ from "lodash-es";
 import { debouncePromise } from "@digitalis/den/async";
 import { filterMap } from "@digitalis/den/collection";
 import Logger from "@digitalis/log";
-import { MessagePath, parseMessagePath } from "@digitalis/message-path";
+import { MessagePath, parseMessagePath, topicArgsOf } from "@digitalis/message-path";
 import { Immutable, Time } from "@digitalis/suite";
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
 import { stringifyMessagePath } from "@digitalis/suite-base/components/MessagePathSyntax/stringifyRosPath";
@@ -153,6 +153,10 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
   private rangeXPath: Immutable<MessagePath> | undefined;
   /** Tracks activeData.topics reference to detect when topics change (e.g. user script update).*/
   private lastTopicsRef: readonly Topic[] | undefined;
+  /** Topics whose fields the series on a topic read as modifier arguments */
+  private argTopicsByTopic = new Map<string, Set<string>>();
+  /** Topics read to the end, so their modifier argument values are complete */
+  private readonly argTopicsRead = new Set<string>();
 
   public constructor(
     renderer: OffscreenCanvasRenderer,
@@ -241,6 +245,9 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
       this.lastSeekTime = lastSeekTime;
     }
 
+    // First, so other topics' values from this frame are in for the legend values
+    const handlePlayerStateResult = this.datasetsBuilder.handlePlayerState(state);
+
     for (const seriesItem of this.series) {
       if (this.showsDerivedValue(seriesItem)) {
         // the legend shows the plotted value, which comes from the datasets builder
@@ -255,7 +262,11 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
         if (msgEvent.topic !== seriesItem.parsed.topicName) {
           continue;
         }
-        const items = simpleGetMessagePathDataItems(msgEvent, seriesItem.parsed);
+        const items = simpleGetMessagePathDataItems(
+          msgEvent,
+          seriesItem.parsed,
+          this.datasetsBuilder.topicArgs,
+        );
         if (items.length > 0) {
           this.currentValuesByConfigIndex[seriesItem.configIndex] = items[items.length - 1];
           break;
@@ -265,7 +276,6 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
 
     this.emit("currentValuesChanged", this.currentValuesByConfigIndex);
 
-    const handlePlayerStateResult = this.datasetsBuilder.handlePlayerState(state);
     // after the builder has this frame's data
     this.queueDerivedValues();
 
@@ -349,7 +359,7 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
       if (!time || (latest && compareTime(time, latest) < 0)) {
         continue;
       }
-      const items = simpleGetMessagePathDataItems(msgEvent, parsed);
+      const items = simpleGetMessagePathDataItems(msgEvent, parsed, this.datasetsBuilder.topicArgs);
       if (items.length > 0) {
         this.currentValuesByConfigIndex[configIndex] = items[items.length - 1];
         this.currentValueTimesByConfigIndex[configIndex] = time;
@@ -612,6 +622,35 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
     const xTopic = this.datasetsBuilder.getXPath?.()?.topicName;
     if (xTopic && !newSeriesKeysByTopic.has(xTopic)) {
       newSeriesKeysByTopic.set(xTopic, new Set<SeriesConfigKey>());
+    }
+
+    // Read the topics that modifier arguments come from (`.@sub(/other.data)`) as well
+    this.argTopicsByTopic = new Map();
+    const topicArgs = this.datasetsBuilder.topicArgs;
+    if (topicArgs) {
+      const newFieldTopics = topicArgs.setArgs(
+        newSeries.flatMap(({ parsed }) => topicArgsOf(parsed)),
+      );
+      for (const topic of newFieldTopics) {
+        // Read again for the new fields, and hold the series using them until then
+        this.argTopicsRead.delete(topic);
+        const primary = this.rangeSubscriptionCancels.get(topic)?.[0];
+        if (primary) {
+          primary.active = false;
+        }
+      }
+      for (const { parsed } of newSeries) {
+        for (const { topicName } of topicArgsOf(parsed)) {
+          if (!newSeriesKeysByTopic.has(topicName)) {
+            newSeriesKeysByTopic.set(topicName, new Set<SeriesConfigKey>());
+          }
+          if (topicName !== parsed.topicName) {
+            const argTopics = this.argTopicsByTopic.get(parsed.topicName) ?? new Set<string>();
+            argTopics.add(topicName);
+            this.argTopicsByTopic.set(parsed.topicName, argTopics);
+          }
+        }
+      }
     }
 
     this.seriesKeysByTopic = newSeriesKeysByTopic;
@@ -972,6 +1011,7 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
       cancel();
     }
     this.rangeSubscriptionCancels.delete(topic);
+    this.argTopicsRead.delete(topic);
   }
 
   /**
@@ -1015,6 +1055,12 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
     }
 
     for (const [topic, currentKeys] of seriesKeysByTopic) {
+      // Series reading other topics' values wait until those are read: paired before, they would
+      // miss values and not be read again
+      const argTopics = this.argTopicsByTopic.get(topic);
+      if (argTopics && [...argTopics].some((argTopic) => !this.argTopicsRead.has(argTopic))) {
+        continue;
+      }
       const entries: RangeSubscription[] = [];
       const known = new Set<SeriesConfigKey>();
       for (const [index, entry] of (this.rangeSubscriptionCancels.get(topic) ?? []).entries()) {
@@ -1050,6 +1096,23 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
     }
   }
 
+  /** `topic` was read to the end: (re)start the reads of series using its values as arguments */
+  private onArgTopicRead(topic: string): void {
+    this.argTopicsRead.add(topic);
+    let waiting = false;
+    for (const [seriesTopic, argTopics] of this.argTopicsByTopic) {
+      if (argTopics.has(topic)) {
+        waiting = true;
+        for (const entry of this.rangeSubscriptionCancels.get(seriesTopic) ?? []) {
+          entry.active = false;
+        }
+      }
+    }
+    if (waiting) {
+      this.subscribeTopicRanges(this.seriesKeysByTopic);
+    }
+  }
+
   /** Read `topic` for `seriesKeys` (the primary read also feeds the x-axis) */
   private startTopicRange(
     topic: string,
@@ -1061,6 +1124,9 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
     // synchronously before the async callback runs, causing every frame to cancel and
     // recreate all subscriptions.
     const entry: RangeSubscription = { cancel: () => {}, seriesKeys, active: false };
+    if (readsXAxis) {
+      this.argTopicsRead.delete(topic);
+    }
 
     let cancelled = false;
     const cancel = this.subscribeMessageRange({
@@ -1077,7 +1143,7 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
             this.queueDispatchDownsample();
           },
         );
-        await earlier.read(
+        const readAll = await earlier.read(
           batchIterator,
           () => cancelled || this.isDestroyed(),
           (batch, into) => {
@@ -1094,6 +1160,9 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
             this.queueDispatchDownsample();
           },
         );
+        if (readAll && readsXAxis && !cancelled && !this.isDestroyed()) {
+          this.onArgTopicRead(topic);
+        }
       },
     });
     entry.cancel = () => {

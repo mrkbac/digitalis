@@ -452,6 +452,29 @@ const grammar: Grammar = {
       postprocess: (d, _loc, reject) =>
         /^[0-9-]/.test(d[0][0]) ? reject : { value: d[0], repr: d[0].join(".") },
     },
+    { name: "modifierArg$ebnf$1", symbols: ["slashID"] },
+    {
+      name: "modifierArg$ebnf$1",
+      symbols: ["modifierArg$ebnf$1", "slashID"],
+      postprocess: (d) => d[0].concat([d[1]]),
+    },
+    { name: "modifierArg$ebnf$2$subexpression$1", symbols: [{ literal: "." }, "id"] },
+    { name: "modifierArg$ebnf$2", symbols: ["modifierArg$ebnf$2$subexpression$1"] },
+    { name: "modifierArg$ebnf$2$subexpression$2", symbols: [{ literal: "." }, "id"] },
+    {
+      name: "modifierArg$ebnf$2",
+      symbols: ["modifierArg$ebnf$2", "modifierArg$ebnf$2$subexpression$2"],
+      postprocess: (d) => d[0].concat([d[1]]),
+    },
+    {
+      name: "modifierArg",
+      symbols: ["modifierArg$ebnf$1", "modifierArg$ebnf$2"],
+      postprocess: (d) => {
+        const topicName = d[0].join("");
+        const path = d[1].map((x) => x[1]);
+        return { value: { topicName, path }, repr: [topicName, ...path].join(".") };
+      },
+    },
     { name: "_$ebnf$1", symbols: [] },
     {
       name: "_$ebnf$1",

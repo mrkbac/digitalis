@@ -181,11 +181,20 @@ modifierArgs -> "(" _ modifierArg (_ "," _ modifierArg):* _ ")"
     }
   %}
 
-# A number, a variable, or a field path relative to the modified value.
+# A number, a variable, a field path relative to the modified value, or a field of another topic
+# like `/other/topic.data`.
 modifierArg -> integer {% (d) => ({ value: Number(d[0].value), repr: d[0].repr }) %}
              | decimal {% id %}
              | variable {% id %}
              | simplePath
                 {% (d, _loc, reject) => /^[0-9-]/.test(d[0][0]) ? reject : { value: d[0], repr: d[0].join(".") } %}
+             | slashID:+ ("." id):+
+                {%
+                  (d) => {
+                    const topicName = d[0].join("");
+                    const path = d[1].map((x) => x[1]);
+                    return { value: { topicName, path }, repr: [topicName, ...path].join(".") };
+                  }
+                %}
 
 _ -> " ":* {% () => null %}

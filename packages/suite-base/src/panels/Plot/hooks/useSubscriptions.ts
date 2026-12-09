@@ -3,8 +3,8 @@
 
 import { useCallback, useEffect } from "react";
 
-import { filterMap } from "@digitalis/den/collection";
-import { parseMessagePath } from "@digitalis/message-path";
+import { filterMap, pushAll } from "@digitalis/den/collection";
+import { parseMessagePath, topicArgsOf } from "@digitalis/message-path";
 import { fillInGlobalVariablesInPath } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
 import {
   MessagePipelineContext,
@@ -15,7 +15,7 @@ import {
   PlotConfig,
   isReferenceLinePlotPathType,
 } from "@digitalis/suite-base/panels/Plot/utils/config";
-import { SubscriptionPreloadType } from "@digitalis/suite-base/players/types";
+import { SubscribePayload, SubscriptionPreloadType } from "@digitalis/suite-base/players/types";
 
 import { pathToSubscribePayload } from "../utils/subscription";
 
@@ -40,6 +40,8 @@ const useSubscriptions = (config: PlotConfig, subscriberId: string): void => {
     const preloadType: SubscriptionPreloadType =
       xAxisVal === "index" || xAxisVal === "currentCustom" ? "partial" : "full";
 
+    // Fields of other topics used as modifier arguments, e.g. `/b.data` in `.@sub(/b.data)`
+    const argSubscriptions: SubscribePayload[] = [];
     const subscriptions = filterMap(paths, (item) => {
       if (isReferenceLinePlotPathType(item)) {
         return;
@@ -50,11 +52,27 @@ const useSubscriptions = (config: PlotConfig, subscriberId: string): void => {
         return;
       }
 
+      for (const { topicName, path } of topicArgsOf(parsedPath)) {
+        const argSub = pathToSubscribePayload(
+          {
+            topicName,
+            topicNameRepr: topicName,
+            messagePath: path.map((name) => ({ type: "name", name, repr: name })),
+          },
+          preloadType,
+        );
+        if (argSub) {
+          argSubscriptions.push(argSub);
+        }
+      }
+
       return pathToSubscribePayload(
         fillInGlobalVariablesInPath(parsedPath, globalVariables),
         preloadType,
       );
     });
+
+    pushAll(subscriptions, argSubscriptions);
 
     // A series' own x path is read from the same messages, so its fields must be subscribed too.
     if (xAxisVal === "custom") {
