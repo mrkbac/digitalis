@@ -40,13 +40,19 @@ describe("TopicArgIndex", () => {
     expect(index.resolverAt({ sec: 1, nsec: 0 })(arg)).toBe(7);
   });
 
-  it("tells apart receive times 100 ns apart", () => {
+  it("tells apart receive times 1 ns apart, also months after the first one", () => {
     const index = new TopicArgIndex();
     index.setArgs([arg]);
     const sec = 1_700_000_000;
-    index.add([{ ...at(0, 5), receiveTime: { sec, nsec: 100 } }]);
+    const later = sec + 200 * 24 * 3600;
+    index.add([
+      { ...at(0, 5), receiveTime: { sec, nsec: 100 } },
+      { ...at(0, 6), receiveTime: { sec: later, nsec: 2 } },
+    ]);
     expect(index.resolverAt({ sec, nsec: 0 })(arg)).toBeUndefined();
     expect(index.resolverAt({ sec, nsec: 100 })(arg)).toBe(5);
+    expect(index.resolverAt({ sec: later, nsec: 1 })(arg)).toBe(5);
+    expect(index.resolverAt({ sec: later, nsec: 2 })(arg)).toBe(6);
   });
 
   it("keeps the last value before the trim time", () => {

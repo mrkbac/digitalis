@@ -159,8 +159,11 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
   private argTopicsByTopic = new Map<string, Set<string>>();
   /** Topics read to the end, so their modifier argument values are complete */
   private readonly argTopicsRead = new Set<string>();
-  /** The last frame's messages, to fill in legend values once other topics' values are read */
-  private lastFrameMessages: Immutable<MessageEvent[]> = [];
+  /**
+   * The last message of each topic whose series use other topics' values, to fill in legend values
+   * once those are read
+   */
+  private readonly lastMessageByTopic = new Map<string, Immutable<MessageEvent>>();
 
   public constructor(
     renderer: OffscreenCanvasRenderer,
@@ -225,6 +228,7 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
         if (oldTopic == undefined || oldTopic !== newTopic) {
           for (const entry of entries) {
             entry.active = false;
+            entry.recompute = false;
           }
         }
       }
@@ -241,6 +245,7 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
       this.derivedGeneration += 1;
       this.currentValuesByConfigIndex = [];
       this.currentValueTimesByConfigIndex = [];
+      this.lastMessageByTopic.clear();
       // The first player state is no seek: there is no held range yet
       if (!Number.isNaN(this.lastSeekTime)) {
         this.updateAction.resetHeldYRange = true;
@@ -252,7 +257,11 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
     // First, so other topics' values from this frame are in for the legend values
     const handlePlayerStateResult = this.datasetsBuilder.handlePlayerState(state);
 
-    this.lastFrameMessages = messages;
+    for (const msgEvent of messages) {
+      if (this.argTopicsByTopic.has(msgEvent.topic)) {
+        this.lastMessageByTopic.set(msgEvent.topic, msgEvent);
+      }
+    }
     this.updateCurrentValues(this.series, messages);
     this.emit("currentValuesChanged", this.currentValuesByConfigIndex);
 
@@ -1146,16 +1155,18 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
       return;
     }
     for (const seriesTopic of dependents) {
+      // A topic whose own values are still being read is read in full again
+      const recompute = this.argTopicsRead.has(seriesTopic);
       for (const entry of this.rangeSubscriptionCancels.get(seriesTopic) ?? []) {
         entry.active = false;
-        entry.recompute = true;
+        entry.recompute = recompute;
       }
     }
     this.subscribeTopicRanges(this.seriesKeysByTopic);
     // Paused, no frame comes to fill in legend values that were blank without these values
     this.updateCurrentValues(
       this.series.filter(({ parsed }) => dependents.has(parsed.topicName)),
-      this.lastFrameMessages,
+      filterMap([...dependents], (seriesTopic) => this.lastMessageByTopic.get(seriesTopic)),
     );
     this.emit("currentValuesChanged", this.currentValuesByConfigIndex);
   }
@@ -1199,6 +1210,14 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
             const startTime = this.startTime;
             if (!startTime) {
               return;
+            }
+            // The primary read has every message of the topic; a recompute only pairs again
+            const topicArgs = this.datasetsBuilder.topicArgs;
+            if (topicArgs?.has(topic) === true && readsXAxis && !recompute) {
+              if (isReset) {
+                topicArgs.clear(topic);
+              }
+              topicArgs.add(batch);
             }
             this.datasetsBuilder.handleMessageRange?.(
               batch,

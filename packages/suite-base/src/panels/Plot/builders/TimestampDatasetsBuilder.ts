@@ -211,14 +211,6 @@ export class TimestampDatasetsBuilder implements IDatasetsBuilder {
     if (!topic) {
       return;
     }
-    // The primary read has every message; a later one only adds series
-    if (options.readsXAxis !== false && this.topicArgs.has(topic)) {
-      if (options.isReset) {
-        this.topicArgs.clear(topic);
-      }
-      this.topicArgs.add(messages);
-    }
-
     const actions = buildFullSeriesActions(this.#series, topic, options, (config) =>
       readMessagePathItems(messages, config, startTime, this.topicArgs),
     );

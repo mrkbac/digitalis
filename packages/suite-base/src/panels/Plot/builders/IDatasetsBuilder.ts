@@ -173,7 +173,8 @@ interface IDatasetsBuilder {
 
   /**
    * Optional: fields of other topics that the series' modifiers read (`.@sub(/other.data)`). The
-   * coordinator reads those topics too and holds back the series that use them until they are read.
+   * coordinator reads those topics too, feeds their range reads in here, and holds back the series
+   * that use them until they are read. Without a range source the builder feeds it from frames.
    */
   readonly topicArgs?: TopicArgIndex;
 

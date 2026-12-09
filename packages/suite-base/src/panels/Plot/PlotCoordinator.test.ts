@@ -6,6 +6,7 @@ import { EventEmitter } from "eventemitter3";
 import type { Mock, Mocked } from "vitest";
 
 import { MessagePath, parseMessagePath } from "@digitalis/message-path";
+import { TopicArgIndex } from "@digitalis/suite-base/components/MessagePathSyntax/TopicArgIndex";
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
 import { stringifyMessagePath } from "@digitalis/suite-base/components/MessagePathSyntax/stringifyRosPath";
 import { fillInGlobalVariablesInPath } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
@@ -472,6 +473,32 @@ describe("PlotCoordinator", () => {
       expect(plotCoordinator["currentValuesByConfigIndex"]).toEqual([8]);
     });
 
+    it("fills in a legend value once the other topic's values are read, after an empty frame", () => {
+      // GIVEN /a.data.@sub(/b.data): its legend value needs /b's values, which are not read yet
+      const base = PlayerBuilder.activeData();
+      const message = { topic: "/a", schemaName: "", receiveTime: base.currentTime, message: {} };
+      plotCoordinator["series"] = [
+        { parsed: { topicName: "/a" }, configIndex: 0, timestampMethod: "receiveTime" },
+      ] as unknown as SeriesItem[];
+      plotCoordinator["argTopicsByTopic"] = new Map([["/a", new Set(["/b"])]]);
+      let bRead = false;
+      (simpleGetMessagePathDataItems as Mock).mockImplementation(() => (bRead ? [3] : []));
+      plotCoordinator.handlePlayerState(
+        PlayerBuilder.playerState({ activeData: { ...base, messages: [message] } }),
+      );
+      plotCoordinator.handlePlayerState(
+        PlayerBuilder.playerState({ activeData: { ...base, messages: [] } }),
+      );
+      expect(plotCoordinator["currentValuesByConfigIndex"]).toEqual([]);
+
+      // WHEN /b is read to the end
+      bRead = true;
+      plotCoordinator["onArgTopicRead"]("/b");
+
+      // THEN the legend shows /a's last message paired with /b
+      expect(plotCoordinator["currentValuesByConfigIndex"]).toEqual([3]);
+    });
+
     it("shows the plotted value of a moving-average series in the legend, not the raw one", async () => {
       // Given a raw series and a moving-average series on a timestamp plot
       const state = PlayerBuilder.playerState({
@@ -802,8 +829,20 @@ describe("PlotCoordinator", () => {
     });
 
     it("reads topics using each other's values, then pairs each once more", async () => {
-      // GIVEN /a.data.@sub(/b.data) and /b.data.@sub(/a.data)
+      // GIVEN /a.data.@sub(/b.data) and /b.data.@sub(/a.data), each read in two batches
+      const topicArgs = new TopicArgIndex();
+      topicArgs.setArgs([
+        { topicName: "/a", path: ["data"] },
+        { topicName: "/b", path: ["data"] },
+      ]);
+      (datasetsBuilder as { topicArgs?: TopicArgIndex }).topicArgs = topicArgs;
       datasetsBuilder.handleMessageRange = vi.fn();
+      let empty = false;
+      const event = (topic: string, sec: number) => ({
+        topic,
+        receiveTime: { sec, nsec: 0 },
+        message: { data: sec },
+      });
       mockSubscribeMessageRange.mockImplementation(
         ({
           topic,
@@ -814,7 +853,10 @@ describe("PlotCoordinator", () => {
         }) => {
           void onNewRangeIterator(
             (async function* () {
-              yield [{ topic, receiveTime: { sec: 1, nsec: 0 } }];
+              if (!empty) {
+                yield [event(topic, 1)];
+                yield [event(topic, 2)];
+              }
             })(),
           );
           return vi.fn();
@@ -828,13 +870,15 @@ describe("PlotCoordinator", () => {
         ["/a", new Set(["0" as SeriesConfigKey])],
         ["/b", new Set(["1" as SeriesConfigKey])],
       ]);
+      const valueAt = (topicName: string) =>
+        topicArgs.resolverAt({ sec: 9, nsec: 0 })({ topicName, path: ["data"] });
 
       // WHEN both are read
       plotCoordinator.handlePlayerState(
         PlayerBuilder.playerState({ activeData: PlayerBuilder.activeData() }),
       );
 
-      // THEN neither waits for the other, and the reads settle
+      // THEN neither waits for the other, the reads settle, and every value is kept
       await vi.waitFor(() => {
         expect(plotCoordinator["argTopicsRead"]).toEqual(new Set(["/a", "/b"]));
       });
@@ -842,6 +886,19 @@ describe("PlotCoordinator", () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
       expect(mockSubscribeMessageRange.mock.calls.length).toBe(calls);
       expect(calls).toBeLessThanOrEqual(4);
+      expect([valueAt("/a"), valueAt("/b")]).toEqual([2, 2]);
+
+      // WHEN the topics change and now have no messages
+      empty = true;
+      plotCoordinator.handlePlayerState(
+        PlayerBuilder.playerState({ activeData: PlayerBuilder.activeData() }),
+      );
+
+      // THEN no old values are left
+      await vi.waitFor(() => {
+        expect(plotCoordinator["argTopicsRead"]).toEqual(new Set(["/a", "/b"]));
+      });
+      expect([valueAt("/a"), valueAt("/b")]).toEqual([undefined, undefined]);
     });
 
     describe("adding and removing series on a plotted topic", () => {

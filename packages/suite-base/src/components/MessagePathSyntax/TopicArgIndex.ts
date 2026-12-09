@@ -3,12 +3,12 @@
 
 import { MessagePathTopicArg, ResolveTopicArg } from "@digitalis/message-path";
 import { Immutable, MessageEvent, Time } from "@digitalis/suite";
-import { upperBound } from "@digitalis/suite-base/util/sortedSearch";
 
 /** One field of a topic over time, sorted by receive time once read */
 type Column = {
   path: readonly string[];
-  times: number[];
+  secs: number[];
+  nsecs: number[];
   values: number[];
   sorted: boolean;
 };
@@ -26,6 +26,22 @@ function readField(message: unknown, path: readonly string[]): number {
   return typeof value === "number" || typeof value === "bigint" ? Number(value) : Number.NaN;
 }
 
+/** Index of the first value received after `time` in a sorted column */
+function upperBound(column: Column, { sec, nsec }: Immutable<Time>): number {
+  let low = 0;
+  let high = column.secs.length;
+  while (low < high) {
+    const mid = (low + high) >>> 1;
+    const midSec = column.secs[mid]!;
+    if (midSec < sec || (midSec === sec && column.nsecs[mid]! <= nsec)) {
+      low = mid + 1;
+    } else {
+      high = mid;
+    }
+  }
+  return low;
+}
+
 /**
  * Values of other topics' fields used as modifier arguments, e.g. `/b.data` in
  * `/a.data.@sub(/b.data)`. Topics are rarely in sync, so a message is paired with the value from
@@ -35,13 +51,6 @@ function readField(message: unknown, path: readonly string[]): number {
 export class TopicArgIndex {
   /** Columns by topic, then by field */
   #columns = new Map<string, Map<string, Column>>();
-  /** Times are kept relative to this, in seconds, so doubles keep nanoseconds for months */
-  #baseSec: number | undefined;
-
-  #seconds(time: Immutable<Time>): number {
-    this.#baseSec ??= time.sec;
-    return time.sec - this.#baseSec + time.nsec * 1e-9;
-  }
 
   /**
    * Track exactly these fields, keeping the values of fields tracked already. Returns the topics
@@ -57,7 +66,7 @@ export class TopicArgIndex {
       if (!column) {
         added.add(arg.topicName);
       }
-      byField.set(key, column ?? { path: arg.path, times: [], values: [], sorted: true });
+      byField.set(key, column ?? { path: arg.path, secs: [], nsecs: [], values: [], sorted: true });
       next.set(arg.topicName, byField);
     }
     this.#columns = next;
@@ -79,11 +88,15 @@ export class TopicArgIndex {
       if (!byField) {
         continue;
       }
-      const time = this.#seconds(event.receiveTime);
+      const { sec, nsec } = event.receiveTime;
       for (const column of byField.values()) {
-        const last = column.times.at(-1);
-        column.sorted &&= last == undefined || time >= last;
-        column.times.push(time);
+        const last = column.secs.length - 1;
+        column.sorted &&=
+          last < 0 ||
+          sec > column.secs[last]! ||
+          (sec === column.secs[last] && nsec >= column.nsecs[last]!);
+        column.secs.push(sec);
+        column.nsecs.push(nsec);
         column.values.push(readField(event.message, column.path));
       }
     }
@@ -92,7 +105,8 @@ export class TopicArgIndex {
   /** Forget the values of `topic`, e.g. when its range is read again */
   public clear(topic: string): void {
     for (const column of this.#columns.get(topic)?.values() ?? []) {
-      column.times = [];
+      column.secs = [];
+      column.nsecs = [];
       column.values = [];
       column.sorted = true;
     }
@@ -100,14 +114,14 @@ export class TopicArgIndex {
 
   /** Drop values no longer needed for messages received at or after `time` */
   public trimBefore(time: Immutable<Time>): void {
-    const limit = this.#seconds(time);
     for (const byField of this.#columns.values()) {
       for (const column of byField.values()) {
         this.#sort(column);
-        // keep the last value before `limit`: messages at `limit` pair with it
-        const drop = upperBound(column.times, 0, column.times.length, limit) - 1;
+        // keep the last value before `time`: messages at `time` pair with it
+        const drop = upperBound(column, time) - 1;
         if (drop > 0) {
-          column.times.splice(0, drop);
+          column.secs.splice(0, drop);
+          column.nsecs.splice(0, drop);
           column.values.splice(0, drop);
         }
       }
@@ -116,15 +130,13 @@ export class TopicArgIndex {
 
   /** Resolves arguments for a message received at `time` */
   public resolverAt(time: Immutable<Time>): ResolveTopicArg {
-    const at = this.#seconds(time);
     return (arg) => {
       const column = this.#columns.get(arg.topicName)?.get(keyOf(arg));
       if (!column) {
         return undefined;
       }
       this.#sort(column);
-      const index = upperBound(column.times, 0, column.times.length, at) - 1;
-      const value = index >= 0 ? column.values[index] : undefined;
+      const value = column.values[upperBound(column, time) - 1];
       return value == undefined || Number.isNaN(value) ? undefined : value;
     };
   }
@@ -133,10 +145,14 @@ export class TopicArgIndex {
     if (column.sorted) {
       return;
     }
+    const { secs, nsecs, values } = column;
     // Stable: messages with the same receive time keep their order, the last one wins
-    const order = column.times.map((_, i) => i).sort((a, b) => column.times[a]! - column.times[b]!);
-    column.times = order.map((i) => column.times[i]!);
-    column.values = order.map((i) => column.values[i]!);
+    const order = secs
+      .map((_, i) => i)
+      .sort((a, b) => (secs[a] === secs[b] ? nsecs[a]! - nsecs[b]! : secs[a]! - secs[b]!));
+    column.secs = order.map((i) => secs[i]!);
+    column.nsecs = order.map((i) => nsecs[i]!);
+    column.values = order.map((i) => values[i]!);
     column.sorted = true;
   }
 }
