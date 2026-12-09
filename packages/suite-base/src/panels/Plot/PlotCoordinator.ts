@@ -163,10 +163,13 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
   /** Topics read to the end, so their modifier argument values are complete */
   private readonly argTopicsRead = new Set<string>();
   /**
-   * Recent messages of each topic whose series use other topics' values, to fill in legend values
-   * once those are read: the newest message that pairs then gives the value
+   * Candidate messages of each series using other topics' values, newest by the series' time, to
+   * fill in its legend value once those are read: the newest that pairs then gives the value
    */
-  private readonly legendMessagesByTopic = new Map<string, Immutable<MessageEvent>[]>();
+  private readonly legendCandidatesByConfigIndex = new Map<
+    number,
+    { event: Immutable<MessageEvent>; time: Immutable<Time> | undefined }[]
+  >();
 
   public constructor(
     renderer: OffscreenCanvasRenderer,
@@ -250,7 +253,7 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
       this.derivedGeneration += 1;
       this.currentValuesByConfigIndex = [];
       this.currentValueTimesByConfigIndex = [];
-      this.legendMessagesByTopic.clear();
+      this.legendCandidatesByConfigIndex.clear();
       // The first player state is no seek: there is no held range yet
       if (!Number.isNaN(this.lastSeekTime)) {
         this.updateAction.resetHeldYRange = true;
@@ -289,19 +292,38 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
     }
   }
 
-  /** Keep recent messages of the topics whose series use other topics' values */
+  /** Keep the newest messages, by each series' time, of series using other topics' values */
   private keepLegendMessages(messages: Immutable<MessageEvent[]>): void {
-    for (const event of messages) {
-      if (!this.argTopicsByTopic.has(event.topic)) {
+    for (const { configIndex, parsed, timestampMethod, timestampParsed } of this.series) {
+      if (!this.argTopicsByTopic.has(parsed.topicName)) {
         continue;
       }
-      const kept = this.legendMessagesByTopic.get(event.topic) ?? [];
-      kept.push(event);
-      // ponytail: a fixed number of candidates; a legend can stay blank if none of them pairs
-      if (kept.length > LEGEND_CANDIDATES) {
-        kept.shift();
+      const kept = this.legendCandidatesByConfigIndex.get(configIndex) ?? [];
+      for (const event of messages) {
+        if (event.topic !== parsed.topicName) {
+          continue;
+        }
+        const time =
+          timestampMethod === "receiveTime"
+            ? undefined
+            : getSeriesTimestamp(event, timestampMethod, timestampParsed);
+        kept.push({ event, time });
+        // ponytail: a fixed number of candidates; a legend can stay blank if none of them pairs
+        if (kept.length > LEGEND_CANDIDATES) {
+          // Drop the first received without a time, else the oldest by the series' time
+          let oldest = kept.findIndex((candidate) => !candidate.time);
+          if (oldest < 0) {
+            oldest = 0;
+            for (let i = 1; i < kept.length; i++) {
+              if (compareTime(kept[i]!.time!, kept[oldest]!.time!) < 0) {
+                oldest = i;
+              }
+            }
+          }
+          kept.splice(oldest, 1);
+        }
       }
-      this.legendMessagesByTopic.set(event.topic, kept);
+      this.legendCandidatesByConfigIndex.set(configIndex, kept);
     }
   }
 
@@ -1181,10 +1203,15 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
     }
     this.subscribeTopicRanges(this.seriesKeysByTopic);
     // Paused, no frame comes to fill in legend values that were blank without these values
-    this.updateCurrentValues(
-      this.series.filter(({ parsed }) => dependents.has(parsed.topicName)),
-      [...dependents].flatMap((seriesTopic) => this.legendMessagesByTopic.get(seriesTopic) ?? []),
-    );
+    for (const seriesItem of this.series) {
+      const kept = this.legendCandidatesByConfigIndex.get(seriesItem.configIndex);
+      if (kept && dependents.has(seriesItem.parsed.topicName)) {
+        this.updateCurrentValues(
+          [seriesItem],
+          kept.map(({ event }) => event),
+        );
+      }
+    }
     this.emit("currentValuesChanged", this.currentValuesByConfigIndex);
   }
 

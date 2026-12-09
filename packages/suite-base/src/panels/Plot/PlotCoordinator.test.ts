@@ -3,6 +3,7 @@
 import { BasicBuilder } from "@lichtblick/test-builders";
 import type { Theme } from "@mui/material";
 import { EventEmitter } from "eventemitter3";
+import * as _ from "lodash-es";
 import type { Mock, Mocked } from "vitest";
 
 import { MessagePath, parseMessagePath } from "@digitalis/message-path";
@@ -506,12 +507,14 @@ describe("PlotCoordinator", () => {
     });
 
     it.each([
-      { pairs: [7, 6], expected: 7 },
-      { pairs: [6], expected: 6 },
+      { stamps: [7, 6], pairs: [7, 6], expected: 7 },
+      { stamps: [7, 6], pairs: [6], expected: 6 },
+      // more messages than are kept, the newest stamp first
+      { stamps: [100, ..._.range(1, 40)], pairs: [100, ..._.range(1, 40)], expected: 100 },
     ])(
-      "fills in a header-stamped legend value from the newest stamp that pairs: $pairs",
-      ({ pairs, expected }) => {
-        // GIVEN /a.data.@sub(/b.data) timed by header stamp, with stamps arriving as 7 then 6
+      "fills in a header-stamped legend value from the newest stamp that pairs: $expected",
+      ({ stamps, pairs, expected }) => {
+        // GIVEN /a.data.@sub(/b.data) timed by header stamp, with stamps arriving out of order
         const base = PlayerBuilder.activeData();
         const message = (stamp: number) => ({
           topic: "/a",
@@ -531,7 +534,7 @@ describe("PlotCoordinator", () => {
         );
         plotCoordinator.handlePlayerState(
           PlayerBuilder.playerState({
-            activeData: { ...base, messages: [message(7), message(6)] },
+            activeData: { ...base, messages: stamps.map(message) },
           }),
         );
 
