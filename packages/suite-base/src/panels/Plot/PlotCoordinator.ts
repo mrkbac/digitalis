@@ -77,6 +77,8 @@ type RangeSubscription = {
   /** Series this read feeds; updated in place when series are removed */
   seriesKeys: Set<SeriesConfigKey>;
   active: boolean;
+  /** Restart only to pair with other topics' values: this topic's own values stay as they are */
+  recompute?: boolean;
 };
 
 /**
@@ -157,6 +159,8 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
   private argTopicsByTopic = new Map<string, Set<string>>();
   /** Topics read to the end, so their modifier argument values are complete */
   private readonly argTopicsRead = new Set<string>();
+  /** The last frame's messages, to fill in legend values once other topics' values are read */
+  private lastFrameMessages: Immutable<MessageEvent[]> = [];
 
   public constructor(
     renderer: OffscreenCanvasRenderer,
@@ -248,7 +252,39 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
     // First, so other topics' values from this frame are in for the legend values
     const handlePlayerStateResult = this.datasetsBuilder.handlePlayerState(state);
 
-    for (const seriesItem of this.series) {
+    this.lastFrameMessages = messages;
+    this.updateCurrentValues(this.series, messages);
+    this.emit("currentValuesChanged", this.currentValuesByConfigIndex);
+
+    // after the builder has this frame's data
+    this.queueDerivedValues();
+
+    if (!handlePlayerStateResult) {
+      this.datasetRange = undefined;
+      this.queueDispatchRender();
+      return;
+    }
+
+    const newRange = handlePlayerStateResult.range;
+
+    // If the range has changed we will trigger a render to incorporate the new range into the chart
+    // axis
+    if (!_.isEqual(this.datasetRange, newRange)) {
+      this.datasetRange = handlePlayerStateResult.range;
+      this.queueDispatchRender();
+    }
+
+    if (handlePlayerStateResult.datasetsChanged) {
+      this.queueDispatchDownsample();
+    }
+  }
+
+  /** Legend values of `series` from the newest of `messages` */
+  private updateCurrentValues(
+    series: Immutable<SeriesItem[]>,
+    messages: Immutable<MessageEvent[]>,
+  ): void {
+    for (const seriesItem of series) {
       if (this.showsDerivedValue(seriesItem)) {
         // the legend shows the plotted value, which comes from the datasets builder
         continue;
@@ -272,30 +308,6 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
           break;
         }
       }
-    }
-
-    this.emit("currentValuesChanged", this.currentValuesByConfigIndex);
-
-    // after the builder has this frame's data
-    this.queueDerivedValues();
-
-    if (!handlePlayerStateResult) {
-      this.datasetRange = undefined;
-      this.queueDispatchRender();
-      return;
-    }
-
-    const newRange = handlePlayerStateResult.range;
-
-    // If the range has changed we will trigger a render to incorporate the new range into the chart
-    // axis
-    if (!_.isEqual(this.datasetRange, newRange)) {
-      this.datasetRange = handlePlayerStateResult.range;
-      this.queueDispatchRender();
-    }
-
-    if (handlePlayerStateResult.datasetsChanged) {
-      this.queueDispatchDownsample();
     }
   }
 
@@ -1055,10 +1067,14 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
     }
 
     for (const [topic, currentKeys] of seriesKeysByTopic) {
-      // Series reading other topics' values wait until those are read: paired before, they would
-      // miss values and not be read again
-      const argTopics = this.argTopicsByTopic.get(topic);
-      if (argTopics && [...argTopics].some((argTopic) => !this.argTopicsRead.has(argTopic))) {
+      // Series reading other topics' values wait until those are read, so they are read once.
+      // Topics using each other's values cannot wait: they are read, then paired again.
+      const argTopics = this.argTopicsByTopic.get(topic) ?? [];
+      if (
+        [...argTopics].some(
+          (argTopic) => !this.argTopicsRead.has(argTopic) && !this.usesValuesOf(argTopic, topic),
+        )
+      ) {
         continue;
       }
       const entries: RangeSubscription[] = [];
@@ -1080,7 +1096,12 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
         // Retry an inactive read (no-op cancel from missing getBatchIterator, or the topic changed)
         if (!entry.active) {
           entry.cancel();
-          entries.push(this.startTopicRange(topic, entry.seriesKeys, { readsXAxis: primary }));
+          entries.push(
+            this.startTopicRange(topic, entry.seriesKeys, {
+              readsXAxis: primary,
+              recompute: entry.recompute === true,
+            }),
+          );
           continue;
         }
         entries.push(entry);
@@ -1096,36 +1117,64 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
     }
   }
 
-  /** `topic` was read to the end: (re)start the reads of series using its values as arguments */
-  private onArgTopicRead(topic: string): void {
-    this.argTopicsRead.add(topic);
-    let waiting = false;
-    for (const [seriesTopic, argTopics] of this.argTopicsByTopic) {
-      if (argTopics.has(topic)) {
-        waiting = true;
-        for (const entry of this.rangeSubscriptionCancels.get(seriesTopic) ?? []) {
-          entry.active = false;
+  /** Whether series on `topic` use values of `other`, directly or through other topics */
+  private usesValuesOf(topic: string, other: string, seen = new Set<string>()): boolean {
+    for (const argTopic of this.argTopicsByTopic.get(topic) ?? []) {
+      if (argTopic === other) {
+        return true;
+      }
+      if (!seen.has(argTopic)) {
+        seen.add(argTopic);
+        if (this.usesValuesOf(argTopic, other, seen)) {
+          return true;
         }
       }
     }
-    if (waiting) {
-      this.subscribeTopicRanges(this.seriesKeysByTopic);
+    return false;
+  }
+
+  /** `topic` was read to the end: (re)start the reads of series using its values as arguments */
+  private onArgTopicRead(topic: string): void {
+    this.argTopicsRead.add(topic);
+    const dependents = new Set<string>();
+    for (const [seriesTopic, argTopics] of this.argTopicsByTopic) {
+      if (argTopics.has(topic)) {
+        dependents.add(seriesTopic);
+      }
     }
+    if (dependents.size === 0) {
+      return;
+    }
+    for (const seriesTopic of dependents) {
+      for (const entry of this.rangeSubscriptionCancels.get(seriesTopic) ?? []) {
+        entry.active = false;
+        entry.recompute = true;
+      }
+    }
+    this.subscribeTopicRanges(this.seriesKeysByTopic);
+    // Paused, no frame comes to fill in legend values that were blank without these values
+    this.updateCurrentValues(
+      this.series.filter(({ parsed }) => dependents.has(parsed.topicName)),
+      this.lastFrameMessages,
+    );
+    this.emit("currentValuesChanged", this.currentValuesByConfigIndex);
   }
 
   /** Read `topic` for `seriesKeys` (the primary read also feeds the x-axis) */
   private startTopicRange(
     topic: string,
     seriesKeys: Set<SeriesConfigKey>,
-    { readsXAxis }: { readsXAxis: boolean },
+    { readsXAxis, recompute = false }: { readsXAxis: boolean; recompute?: boolean },
   ): RangeSubscription {
     // Use a mutable container so the async onNewRangeIterator callback can update `active`
     // after it fires. Without this, `active` would always be `false` because it's captured
     // synchronously before the async callback runs, causing every frame to cancel and
     // recreate all subscriptions.
     const entry: RangeSubscription = { cancel: () => {}, seriesKeys, active: false };
-    if (readsXAxis) {
+    if (readsXAxis && !recompute) {
+      // Values from an earlier read may be gone now (e.g. a user script changed)
       this.argTopicsRead.delete(topic);
+      this.datasetsBuilder.topicArgs?.clear(topic);
     }
 
     let cancelled = false;
@@ -1160,7 +1209,15 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
             this.queueDispatchDownsample();
           },
         );
-        if (readAll && readsXAxis && !cancelled && !this.isDestroyed()) {
+        // Once per read of new values: a recompute leaves them as they are, so topics using each
+        // other's values settle
+        if (
+          readAll &&
+          readsXAxis &&
+          !cancelled &&
+          !this.isDestroyed() &&
+          !this.argTopicsRead.has(topic)
+        ) {
           this.onArgTopicRead(topic);
         }
       },

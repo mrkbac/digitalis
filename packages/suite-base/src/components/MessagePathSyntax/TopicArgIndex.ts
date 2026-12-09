@@ -15,10 +15,6 @@ type Column = {
 
 const keyOf = (arg: Immutable<MessagePathTopicArg>) => [arg.topicName, ...arg.path].join(".");
 
-// ponytail: seconds as a double resolve receive times to ~240 ns; messages closer than that may
-// pair with either neighbor
-const seconds = (time: Immutable<Time>) => time.sec + time.nsec * 1e-9;
-
 function readField(message: unknown, path: readonly string[]): number {
   let value = message;
   for (const name of path) {
@@ -39,6 +35,13 @@ function readField(message: unknown, path: readonly string[]): number {
 export class TopicArgIndex {
   /** Columns by topic, then by field */
   #columns = new Map<string, Map<string, Column>>();
+  /** Times are kept relative to this, in seconds, so doubles keep nanoseconds for months */
+  #baseSec: number | undefined;
+
+  #seconds(time: Immutable<Time>): number {
+    this.#baseSec ??= time.sec;
+    return time.sec - this.#baseSec + time.nsec * 1e-9;
+  }
 
   /**
    * Track exactly these fields, keeping the values of fields tracked already. Returns the topics
@@ -76,7 +79,7 @@ export class TopicArgIndex {
       if (!byField) {
         continue;
       }
-      const time = seconds(event.receiveTime);
+      const time = this.#seconds(event.receiveTime);
       for (const column of byField.values()) {
         const last = column.times.at(-1);
         column.sorted &&= last == undefined || time >= last;
@@ -97,7 +100,7 @@ export class TopicArgIndex {
 
   /** Drop values no longer needed for messages received at or after `time` */
   public trimBefore(time: Immutable<Time>): void {
-    const limit = seconds(time);
+    const limit = this.#seconds(time);
     for (const byField of this.#columns.values()) {
       for (const column of byField.values()) {
         this.#sort(column);
@@ -113,7 +116,7 @@ export class TopicArgIndex {
 
   /** Resolves arguments for a message received at `time` */
   public resolverAt(time: Immutable<Time>): ResolveTopicArg {
-    const at = seconds(time);
+    const at = this.#seconds(time);
     return (arg) => {
       const column = this.#columns.get(arg.topicName)?.get(keyOf(arg));
       if (!column) {

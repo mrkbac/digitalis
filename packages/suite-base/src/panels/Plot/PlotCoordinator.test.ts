@@ -801,6 +801,49 @@ describe("PlotCoordinator", () => {
       });
     });
 
+    it("reads topics using each other's values, then pairs each once more", async () => {
+      // GIVEN /a.data.@sub(/b.data) and /b.data.@sub(/a.data)
+      datasetsBuilder.handleMessageRange = vi.fn();
+      mockSubscribeMessageRange.mockImplementation(
+        ({
+          topic,
+          onNewRangeIterator,
+        }: {
+          topic: string;
+          onNewRangeIterator: (iter: AsyncIterable<unknown>) => Promise<void>;
+        }) => {
+          void onNewRangeIterator(
+            (async function* () {
+              yield [{ topic, receiveTime: { sec: 1, nsec: 0 } }];
+            })(),
+          );
+          return vi.fn();
+        },
+      );
+      plotCoordinator["argTopicsByTopic"] = new Map([
+        ["/a", new Set(["/b"])],
+        ["/b", new Set(["/a"])],
+      ]);
+      plotCoordinator["seriesKeysByTopic"] = new Map([
+        ["/a", new Set(["0" as SeriesConfigKey])],
+        ["/b", new Set(["1" as SeriesConfigKey])],
+      ]);
+
+      // WHEN both are read
+      plotCoordinator.handlePlayerState(
+        PlayerBuilder.playerState({ activeData: PlayerBuilder.activeData() }),
+      );
+
+      // THEN neither waits for the other, and the reads settle
+      await vi.waitFor(() => {
+        expect(plotCoordinator["argTopicsRead"]).toEqual(new Set(["/a", "/b"]));
+      });
+      const calls = mockSubscribeMessageRange.mock.calls.length;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(mockSubscribeMessageRange.mock.calls.length).toBe(calls);
+      expect(calls).toBeLessThanOrEqual(4);
+    });
+
     describe("adding and removing series on a plotted topic", () => {
       const keyA = "0:receiveTime:/foo.a" as SeriesConfigKey;
       const keyB = "1:receiveTime:/foo.b" as SeriesConfigKey;
