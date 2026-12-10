@@ -6,7 +6,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { unwrap } from "@digitalis/den/monads";
-import { parseMessagePath } from "@digitalis/message-path";
+import { parseMessagePath, topicArgsOf } from "@digitalis/message-path";
 import {
   PlayerPresence,
   PlayerState,
@@ -397,5 +397,24 @@ describe("IndexDatasetsBuilder", () => {
         }),
       ],
     });
+  });
+
+  it("pairs a series with another topic's field from the frames", async () => {
+    const builder = new IndexDatasetsBuilder();
+    const series = buildSeriesItems([{ value: "/a.val[:].@sub(/b.offset)" }]);
+    builder.topicArgs.setArgs(topicArgsOf(series[0]!.parsed));
+    builder.setSeries(series);
+    const at = (topic: string, sec: number, message: unknown) => ({
+      topic,
+      schemaName: "foo",
+      receiveTime: { sec, nsec: 0 },
+      sizeInBytes: 0,
+      message,
+    });
+    builder.handlePlayerState(buildPlayerState({ messages: [at("/b", 1, { offset: 1 })] }));
+    builder.handlePlayerState(buildPlayerState({ messages: [at("/a", 2, { val: [5, 7] })] }));
+
+    const result = await builder.getViewportDatasets();
+    expect(result.datasetsByConfigIndex[0]?.data.map(({ y }) => y)).toEqual([4, 6]);
   });
 });

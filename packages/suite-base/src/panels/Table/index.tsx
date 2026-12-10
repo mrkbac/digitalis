@@ -18,15 +18,13 @@ import React, { useEffect } from "react";
 import { makeStyles } from "tss-react/mui";
 
 import { parseMessagePath, MessagePath } from "@digitalis/message-path";
-import { useMessageHistory } from "@digitalis/suite-base/PanelAPI";
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
 import MessagePathInput from "@digitalis/suite-base/components/MessagePathSyntax/MessagePathInput";
-import { useCachedGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
+import { useMessageDataItem } from "@digitalis/suite-base/components/MessagePathSyntax/useMessageDataItem";
 import Panel from "@digitalis/suite-base/components/Panel";
 import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
 import Stack from "@digitalis/suite-base/components/Stack";
-import { MessageEvent } from "@digitalis/suite-base/players/types";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
 import { customTypography } from "@digitalis/theme";
 
@@ -34,8 +32,6 @@ import Table from "./Table";
 
 export type TableConfig = { topicPath: string };
 type Props = { config: TableConfig; saveConfig: SaveConfig<TableConfig> };
-
-const identity = (message: MessageEvent) => message;
 
 const useStyles = makeStyles()(() => ({
   toolbar: {
@@ -60,11 +56,9 @@ function TablePanel({ config, saveConfig }: Props) {
     () => parseMessagePath(topicPath),
     [topicPath],
   );
-  const topicName = topicRosPath?.topicName ?? "";
-  const msgs = useMessageHistory({ topics: [topicName], historySize: 1, map: identity })[topicName];
-  const cachedGetMessagePathDataItems = useCachedGetMessagePathDataItems([topicPath]);
-  const msg = msgs?.last();
-  const cachedMessages = msg ? (cachedGetMessagePathDataItems(topicPath, msg) ?? []) : [];
+  // The latest match, with other topics' fields used as modifier arguments paired in
+  const cachedMessages =
+    useMessageDataItem(topicRosPath ? topicPath : "").at(-1)?.queriedData ?? [];
   const firstCachedMessage = cachedMessages[0];
 
   const { setMessagePathDropConfig } = usePanelContext();

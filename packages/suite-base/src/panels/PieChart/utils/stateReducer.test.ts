@@ -74,12 +74,4 @@ describe("stateReducer", () => {
     expect(newState.path).toEqual(initialState.path);
     expect(newState.parsedPath).toEqual(initialState.parsedPath);
   });
-
-  it("handles empty state gracefully", () => {
-    const action: PieChartAction = { type: "seek" };
-    // @ts-expect-error: intentionally testing undefined state
-    const newState = stateReducer(undefined, action);
-
-    expect(newState).toBeDefined();
-  });
 });

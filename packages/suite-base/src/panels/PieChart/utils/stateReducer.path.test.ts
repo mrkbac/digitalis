@@ -13,7 +13,8 @@ import PieChartBuilder from "@digitalis/suite-base/testing/builders/PieChartBuil
 import { stateReducer } from "./stateReducer";
 import type { PieChartAction } from "../types";
 
-vi.mock("@digitalis/message-path", () => ({
+vi.mock("@digitalis/message-path", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@digitalis/message-path")>()),
   parseMessagePath: vi.fn(),
 }));
 

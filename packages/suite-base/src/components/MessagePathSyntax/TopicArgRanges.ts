@@ -1,0 +1,119 @@
+// SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
+// SPDX-License-Identifier: MPL-2.0
+
+import { useEffect, useMemo, useState } from "react";
+
+import { MessagePath, parseMessagePath, topicArgsOf } from "@digitalis/message-path";
+import { Immutable, SubscribeMessageRangeArgs } from "@digitalis/suite";
+
+import { TopicArgIndex } from "./TopicArgIndex";
+
+type SubscribeRange = (args: {
+  topic: string;
+  onNewRangeIterator: SubscribeMessageRangeArgs["onNewRangeIterator"];
+}) => () => void;
+
+/**
+ * Reads the topics whose fields paths use as modifier arguments (`/b` in `/a.data.@sub(/b.data)`)
+ * over the whole recording, for panels that read ranges. A panel reads a path's own topic once
+ * `isRead(path)`, and again whenever `onRead` reports a newly read topic.
+ */
+export class TopicArgRanges {
+  public readonly index = new TopicArgIndex();
+  readonly #subscribe: SubscribeRange;
+  readonly #onRead: () => void;
+  readonly #read = new Set<string>();
+  readonly #cancels = new Map<string, () => void>();
+
+  public constructor(subscribe: SubscribeRange, onRead: () => void) {
+    this.#subscribe = subscribe;
+    this.#onRead = onRead;
+  }
+
+  /** Read the other topics these paths use, again for topics with new fields */
+  public setPaths(paths: readonly (Immutable<MessagePath> | undefined)[]): void {
+    const newFields = this.index.setArgs(paths.flatMap((path) => (path ? topicArgsOf(path) : [])));
+    const topics = new Set(this.index.topics());
+    for (const [topic, cancel] of this.#cancels) {
+      if (!topics.has(topic) || newFields.has(topic)) {
+        cancel();
+        this.#cancels.delete(topic);
+        this.#read.delete(topic);
+      }
+    }
+    for (const topic of topics) {
+      if (!this.#cancels.has(topic)) {
+        this.#start(topic);
+      }
+    }
+  }
+
+  /** Whether the other topics `path` reads are read to the end */
+  public isRead(path: Immutable<MessagePath> | undefined): boolean {
+    return (
+      path == undefined || topicArgsOf(path).every(({ topicName }) => this.#read.has(topicName))
+    );
+  }
+
+  public dispose(): void {
+    for (const cancel of this.#cancels.values()) {
+      cancel();
+    }
+    this.#cancels.clear();
+  }
+
+  #start(topic: string): void {
+    let cancelled = false;
+    const cancel = this.#subscribe({
+      topic,
+      onNewRangeIterator: async (batches) => {
+        // A new iterator replaces the topic's data (e.g. an edited user script)
+        this.#read.delete(topic);
+        this.index.clear(topic);
+        for await (const batch of batches) {
+          if (cancelled) {
+            return;
+          }
+          this.index.add(batch);
+        }
+        if (!cancelled) {
+          this.#read.add(topic);
+          this.#onRead();
+        }
+      },
+    });
+    this.#cancels.set(topic, () => {
+      cancelled = true;
+      cancel();
+    });
+  }
+}
+
+/**
+ * The other topics' values `paths` read, over the whole recording. `version` changes whenever a
+ * topic is read to the end: read the paths that use it (again) then.
+ */
+export function useTopicArgRanges(
+  paths: readonly string[],
+  subscribe: SubscribeRange,
+): { ranges: TopicArgRanges; version: number } {
+  const [version, setVersion] = useState(0);
+  const ranges = useMemo(
+    () =>
+      new TopicArgRanges(subscribe, () => {
+        setVersion((n) => n + 1);
+      }),
+    [subscribe],
+  );
+  useEffect(
+    () => () => {
+      ranges.dispose();
+    },
+    [ranges],
+  );
+  const key = paths.join("\n");
+  useEffect(() => {
+    ranges.setPaths(key.split("\n").map((path) => parseMessagePath(path)));
+  }, [key, ranges]);
+  return { ranges, version };
+}

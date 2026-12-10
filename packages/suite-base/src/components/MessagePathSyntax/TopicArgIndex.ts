@@ -1,7 +1,12 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { MessagePathTopicArg, ResolveTopicArg } from "@digitalis/message-path";
+import {
+  MessagePath,
+  MessagePathTopicArg,
+  ResolveTopicArg,
+  topicArgsOf,
+} from "@digitalis/message-path";
 import { Immutable, MessageEvent, Time } from "@digitalis/suite";
 
 /** One field of a topic over time, sorted by receive time once read */
@@ -52,6 +57,18 @@ export class TopicArgIndex {
   /** Columns by topic, then by field */
   #columns = new Map<string, Map<string, Column>>();
 
+  /** An index for the other topics' fields that `paths` read */
+  public static forPaths(paths: Iterable<Immutable<MessagePath> | undefined>): TopicArgIndex {
+    const index = new TopicArgIndex();
+    index.setArgs([...paths].flatMap((path) => (path ? topicArgsOf(path) : [])));
+    return index;
+  }
+
+  /** Whether any path reads another topic's fields */
+  public isEmpty(): boolean {
+    return this.#columns.size === 0;
+  }
+
   /**
    * Track exactly these fields, keeping the values of fields tracked already. Returns the topics
    * with new fields: read them again to fill those in.
@@ -100,6 +117,27 @@ export class TopicArgIndex {
         column.values.push(readField(event.message, column.path));
       }
     }
+  }
+
+  /**
+   * Add a frame of messages in receive order (live or playback), keeping only the values these and
+   * later messages pair with, so memory stays flat
+   */
+  public addFrame(events: Immutable<MessageEvent[]>): void {
+    if (this.isEmpty() || events.length === 0) {
+      return;
+    }
+    this.add(events);
+    let earliest = events[0]!.receiveTime;
+    for (const { receiveTime } of events) {
+      if (
+        receiveTime.sec < earliest.sec ||
+        (receiveTime.sec === earliest.sec && receiveTime.nsec < earliest.nsec)
+      ) {
+        earliest = receiveTime;
+      }
+    }
+    this.trimBefore(earliest);
   }
 
   /** Forget the values of `topic`, e.g. when its range is read again */

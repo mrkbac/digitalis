@@ -10,6 +10,7 @@ import * as _ from "lodash-es";
 import { filterMap } from "@digitalis/den/collection";
 import { MessagePath } from "@digitalis/message-path";
 import { Immutable } from "@digitalis/suite";
+import { TopicArgIndex } from "@digitalis/suite-base/components/MessagePathSyntax/TopicArgIndex";
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
 import type { Bounds1D } from "@digitalis/suite-base/components/TimeBasedChart/types";
 import { PlayerState } from "@digitalis/suite-base/players/types";
@@ -33,6 +34,8 @@ import { getChartValue, isChartValue, resolveChartDatum } from "../utils/datum";
 export class CurrentCustomDatasetsBuilder implements IDatasetsBuilder {
   #xParsedPath?: Immutable<MessagePath>;
 
+  public readonly topicArgs = new TopicArgIndex();
+
   #xValues: number[] = [];
 
   #seriesByKey = new Map<SeriesConfigKey, CurrentFrameSeriesItem>();
@@ -53,11 +56,12 @@ export class CurrentCustomDatasetsBuilder implements IDatasetsBuilder {
       return;
     }
 
+    this.topicArgs.addFrame(msgEvents);
     let datasetsChanged = false;
     {
       const msgEvent = lastMatchingTopic(msgEvents, this.#xParsedPath.topicName);
       if (msgEvent) {
-        const items = simpleGetMessagePathDataItems(msgEvent, this.#xParsedPath);
+        const items = simpleGetMessagePathDataItems(msgEvent, this.#xParsedPath, this.topicArgs);
 
         datasetsChanged ||= items.length > 0;
         this.#xValues = [];
@@ -82,7 +86,7 @@ export class CurrentCustomDatasetsBuilder implements IDatasetsBuilder {
         continue;
       }
 
-      const items = simpleGetMessagePathDataItems(msgEvent, series.parsed);
+      const items = simpleGetMessagePathDataItems(msgEvent, series.parsed, this.topicArgs);
       datasetsChanged ||= items.length > 0;
 
       const pathItems = filterMap(items, (item, idx) => {

@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
-import { MessagePath, parseMessagePath } from "@digitalis/message-path";
+import { MessagePath, parseMessagePath, topicArgsOf } from "@digitalis/message-path";
 import { MessageEvent } from "@digitalis/suite";
+import { TopicArgIndex } from "@digitalis/suite-base/components/MessagePathSyntax/TopicArgIndex";
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
 import { fillInGlobalVariablesInPath } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
 import {
@@ -28,6 +29,7 @@ function handleFrameActionState({
     return { ...state, error: undefined };
   }
   const filledInPath = fillInGlobalVariablesInPath(state.parsedPath, state.globalVariables ?? {});
+  state.topicArgs.addFrame(messages);
   let latestMatchingQueriedData = state.latestMatchingQueriedData;
   let latestMessage = state.latestMessage;
   for (const message of messages) {
@@ -35,7 +37,9 @@ function handleFrameActionState({
       continue;
     }
 
-    const data = getSingleDataItem(simpleGetMessagePathDataItems(message, filledInPath));
+    const data = getSingleDataItem(
+      simpleGetMessagePathDataItems(message, filledInPath, state.topicArgs),
+    );
     if (data != undefined) {
       latestMatchingQueriedData = data;
       latestMessage = message;
@@ -64,6 +68,7 @@ function handlePathActionStateWithGlobalVars({
     };
   }
   // Keep the raw path: `$variables` are filled in per evaluation so later variable changes apply.
+  state.topicArgs.setArgs(topicArgsOf(newPath));
   return {
     ...state,
     ...evaluateLatestMessage(state, newPath),
@@ -85,7 +90,7 @@ function evaluateLatestMessage(
     return {
       error: undefined,
       latestMatchingQueriedData: getSingleDataItem(
-        simpleGetMessagePathDataItems(state.latestMessage, filledInPath),
+        simpleGetMessagePathDataItems(state.latestMessage, filledInPath, state.topicArgs),
       ),
     };
   } catch (err: unknown) {
@@ -94,10 +99,12 @@ function evaluateLatestMessage(
 }
 
 export function initialState({ path }: { path: string }): GaugeAndIndicatorState {
+  const parsedPath = parseMessagePath(path);
   return {
     globalVariables: undefined,
     path,
-    parsedPath: parseMessagePath(path),
+    parsedPath,
+    topicArgs: TopicArgIndex.forPaths([parsedPath]),
     latestMessage: undefined,
     latestMatchingQueriedData: undefined,
     error: undefined,
@@ -119,6 +126,7 @@ export function stateReducer(
       case "seek":
         return {
           ...state,
+          topicArgs: TopicArgIndex.forPaths([state.parsedPath]),
           latestMessage: undefined,
           latestMatchingQueriedData: undefined,
           error: undefined,
