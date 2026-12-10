@@ -14,10 +14,14 @@ import {
 import useGlobalVariables, {
   GlobalVariables,
 } from "@digitalis/suite-base/hooks/useGlobalVariables";
-import { subscribePayloadFromMessagePath } from "@digitalis/suite-base/players/subscribePayloadFromMessagePath";
+import {
+  subscribePayloadFromMessagePath,
+  topicArgSubscribePayloads,
+} from "@digitalis/suite-base/players/subscribePayloadFromMessagePath";
 import { MessageEvent } from "@digitalis/suite-base/players/types";
 
 import { PathSampleColumns } from "./PathSampleColumns";
+import { TopicArgIndex } from "./TopicArgIndex";
 
 /** The path with its `$variables` filled in: changes only when a variable the path uses does */
 function variablesKeyOf(path: string, variables: GlobalVariables): string {
@@ -51,12 +55,18 @@ export function usePathSampleHistory(
   const itemsPathsRef = useLatest(itemsPaths);
   const memoizedPaths = useShallowMemo(paths);
   const subscribeTopics = useMemo(
-    () =>
-      filterMap(memoizedPaths, (path) => {
+    () => [
+      ...filterMap(memoizedPaths, (path) => {
         const payload = subscribePayloadFromMessagePath(path);
         // A field-projected message must keep its header for `headerStamp`.
         return payload?.fields ? { ...payload, fields: [...payload.fields, "header"] } : payload;
       }),
+      ...memoizedPaths.flatMap((path) => topicArgSubscribePayloads(parseMessagePath(path))),
+    ],
+    [memoizedPaths],
+  );
+  const topicArgs = useMemo(
+    () => TopicArgIndex.forPaths(memoizedPaths.map((path) => parseMessagePath(path))),
     [memoizedPaths],
   );
   const topicByPath = useMemo(
@@ -96,6 +106,7 @@ export function usePathSampleHistory(
 
   const addMessages = useCallback(
     (prev: Record<string, PathSampleColumns>, messages: readonly MessageEvent[]) => {
+      topicArgs.addFrame(messages);
       let changed = false;
       for (const [path, topic] of topicByPath) {
         const buffer = prev[path];
@@ -112,7 +123,7 @@ export function usePathSampleHistory(
           if (message.topic !== topic) {
             continue;
           }
-          const queriedData = decodeRef.current(path, message);
+          const queriedData = decodeRef.current(path, message, topicArgs);
           if (queriedData) {
             buffer.pushMessage(message, queriedData);
             changed = true;
@@ -121,7 +132,7 @@ export function usePathSampleHistory(
       }
       return changed ? { ...prev } : prev;
     },
-    [changesPathsRef, decodeRef, itemsPathsRef, topicByPath],
+    [changesPathsRef, decodeRef, itemsPathsRef, topicArgs, topicByPath],
   );
 
   return useMessageReducer({ topics: subscribeTopics, restore, addMessages });

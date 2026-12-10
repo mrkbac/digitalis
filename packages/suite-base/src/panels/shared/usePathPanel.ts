@@ -3,6 +3,7 @@
 
 import { useEffect, useLayoutEffect, useState } from "react";
 
+import { MessagePath, topicArgsOf } from "@digitalis/message-path";
 import { Immutable, RenderState, SettingsTree } from "@digitalis/suite";
 import { BuiltinPanelExtensionContext } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 
@@ -17,7 +18,7 @@ export function usePathPanel({
   context,
   config,
   dispatch,
-  topicName,
+  parsedPath,
   actionHandler,
   nodes,
   onRender,
@@ -25,7 +26,8 @@ export function usePathPanel({
   context: BuiltinPanelExtensionContext;
   config: { path: string };
   dispatch: (action: FrameAction | PathAction | SeekAction) => void;
-  topicName: string | undefined;
+  /** The path read: its topic and the other topics whose fields it uses are subscribed */
+  parsedPath: MessagePath | undefined;
   actionHandler: SettingsTree["actionHandler"];
   nodes: Immutable<SettingsTree>["nodes"];
   onRender?: (renderState: Immutable<RenderState>) => void;
@@ -76,14 +78,18 @@ export function usePathPanel({
     context.updatePanelSettingsEditor({ actionHandler, nodes });
   }, [context, actionHandler, nodes]);
 
+  const topics = parsedPath
+    ? [...new Set([parsedPath.topicName, ...topicArgsOf(parsedPath).map((arg) => arg.topicName)])]
+    : [];
+  const topicsKey = topics.join("\n");
   useEffect(() => {
-    if (topicName != undefined) {
-      context.subscribe([{ topic: topicName, preload: false }]);
+    if (topicsKey !== "") {
+      context.subscribe(topicsKey.split("\n").map((topic) => ({ topic, preload: false })));
     }
     return () => {
       context.unsubscribeAll();
     };
-  }, [context, topicName]);
+  }, [context, topicsKey]);
 
   // Indicate render is complete - the effect runs after the dom is updated
   useEffect(() => {

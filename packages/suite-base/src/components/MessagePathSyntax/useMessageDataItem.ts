@@ -16,10 +16,12 @@
 
 import { useCallback, useMemo } from "react";
 
+import { parseMessagePath } from "@digitalis/message-path";
 import { useMessageReducer } from "@digitalis/suite-base/PanelAPI";
-import { subscribePayloadFromMessagePath } from "@digitalis/suite-base/players/subscribePayloadFromMessagePath";
+import { subscribePayloadsFromMessagePath } from "@digitalis/suite-base/players/subscribePayloadFromMessagePath";
 import { MessageEvent, SubscribePayload } from "@digitalis/suite-base/players/types";
 
+import { TopicArgIndex } from "./TopicArgIndex";
 import type { Options, ReducedValue } from "./types";
 import {
   MessageAndData,
@@ -35,13 +37,11 @@ import {
  */
 export function useMessageDataItem(path: string, options?: Options): ReducedValue["matches"] {
   const { historySize = 1, samplingRequest } = options ?? {};
-  const topics: SubscribePayload[] = useMemo(() => {
-    const payload = subscribePayloadFromMessagePath(path, "partial", samplingRequest);
-    if (payload) {
-      return [payload];
-    }
-    return [];
-  }, [path, samplingRequest]);
+  const topics: SubscribePayload[] = useMemo(
+    () => subscribePayloadsFromMessagePath(path, "partial", samplingRequest),
+    [path, samplingRequest],
+  );
+  const topicArgs = useMemo(() => TopicArgIndex.forPaths([parseMessagePath(path)]), [path]);
 
   const cachedGetMessagePathDataItems = useCachedGetMessagePathDataItems([path]);
 
@@ -50,6 +50,7 @@ export function useMessageDataItem(path: string, options?: Options): ReducedValu
       if (messageEvents.length === 0) {
         return prevValue;
       }
+      topicArgs.addFrame(messageEvents);
 
       const newMatches: MessageAndData[] = [];
 
@@ -57,7 +58,7 @@ export function useMessageDataItem(path: string, options?: Options): ReducedValu
       // This does mean we need to flip newMatches around since we want to store older items first
       for (let i = messageEvents.length - 1; i >= 0 && newMatches.length < historySize; --i) {
         const messageEvent = messageEvents[i]!;
-        const queriedData = cachedGetMessagePathDataItems(path, messageEvent);
+        const queriedData = cachedGetMessagePathDataItems(path, messageEvent, topicArgs);
         if (queriedData && queriedData.length > 0) {
           newMatches.push({ messageEvent, queriedData });
         }
@@ -81,7 +82,7 @@ export function useMessageDataItem(path: string, options?: Options): ReducedValu
         path,
       };
     },
-    [cachedGetMessagePathDataItems, historySize, path],
+    [cachedGetMessagePathDataItems, historySize, path, topicArgs],
   );
 
   const restore = useCallback(
@@ -97,7 +98,7 @@ export function useMessageDataItem(path: string, options?: Options): ReducedValu
       // re-filter the previous batch of messages
       const newMatches: MessageAndData[] = [];
       for (const messageEvent of prevValue.messageEvents) {
-        const queriedData = cachedGetMessagePathDataItems(path, messageEvent);
+        const queriedData = cachedGetMessagePathDataItems(path, messageEvent, topicArgs);
         if (queriedData && queriedData.length > 0) {
           newMatches.push({ messageEvent, queriedData });
         }
@@ -115,7 +116,7 @@ export function useMessageDataItem(path: string, options?: Options): ReducedValu
 
       return prevValue;
     },
-    [cachedGetMessagePathDataItems, historySize, path],
+    [cachedGetMessagePathDataItems, historySize, path, topicArgs],
   );
 
   const reducedValue = useMessageReducer<ReducedValue>({

@@ -5,6 +5,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { parseMessagePath } from "@digitalis/message-path";
+import { TopicArgIndex } from "@digitalis/suite-base/components/MessagePathSyntax/TopicArgIndex";
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
 import { toError } from "@digitalis/suite-base/util/toError";
 
@@ -22,13 +23,14 @@ export function stateReducer(state: PieChartState, action: PieChartAction): PieC
       let error = state.error;
 
       if (state.parsedPath) {
+        state.topicArgs.addFrame(action.messages);
         const hasFilter = state.parsedPath.messagePath.some((part) => part.type === "filter");
         for (const message of action.messages) {
           if (message.topic !== state.parsedPath.topicName) {
             continue;
           }
 
-          const items = simpleGetMessagePathDataItems(message, state.parsedPath);
+          const items = simpleGetMessagePathDataItems(message, state.parsedPath, state.topicArgs);
           // A filter that doesn't match this message selects nothing: keep the last match
           if (hasFilter && items.length === 0) {
             continue;
@@ -73,10 +75,11 @@ export function stateReducer(state: PieChartState, action: PieChartAction): PieC
         newPath = undefined;
       }
 
+      const topicArgs = TopicArgIndex.forPaths([newPath]);
       let latestMatchingQueriedData: Float32Array | undefined;
       if (newPath && pathParseError == undefined && state.latestMessage) {
         try {
-          const items = simpleGetMessagePathDataItems(state.latestMessage, newPath);
+          const items = simpleGetMessagePathDataItems(state.latestMessage, newPath, topicArgs);
           const filteredOut =
             items.length === 0 && newPath.messagePath.some((part) => part.type === "filter");
           latestMatchingQueriedData = filteredOut ? undefined : toPieValues(items);
@@ -89,6 +92,7 @@ export function stateReducer(state: PieChartState, action: PieChartAction): PieC
         ...state,
         path: action.path,
         parsedPath: newPath,
+        topicArgs,
         latestMatchingQueriedData,
         error,
         pathParseError,
@@ -97,6 +101,7 @@ export function stateReducer(state: PieChartState, action: PieChartAction): PieC
     case "seek":
       return {
         ...state,
+        topicArgs: TopicArgIndex.forPaths([state.parsedPath]),
         latestMessage: undefined,
         latestMatchingQueriedData: undefined,
         error: undefined,

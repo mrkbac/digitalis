@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { parseMessagePath } from "@digitalis/message-path";
 import { MessageEvent } from "@digitalis/suite";
 
 import { TopicArgIndex } from "./TopicArgIndex";
@@ -62,5 +63,14 @@ describe("TopicArgIndex", () => {
     index.trimBefore({ sec: 2.5, nsec: 0 });
     expect(index.resolverAt({ sec: 2.5, nsec: 0 })(arg)).toBe(2);
     expect(index.resolverAt({ sec: 1, nsec: 0 })(arg)).toBeUndefined();
+  });
+
+  it("keeps a frame's values flat: only what this and later frames pair with", () => {
+    const index = TopicArgIndex.forPaths([parseMessagePath("/a.data.@sub(/req.data)")]);
+    index.addFrame([at(1, 1), at(2, 2)]);
+    index.addFrame([at(3, 3, "/a"), at(4, 4)]);
+    expect(index.resolverAt({ sec: 3, nsec: 0 })(arg)).toBe(2);
+    expect(index.resolverAt({ sec: 1, nsec: 0 })(arg)).toBeUndefined();
+    expect(index.resolverAt({ sec: 9, nsec: 0 })(arg)).toBe(4);
   });
 });

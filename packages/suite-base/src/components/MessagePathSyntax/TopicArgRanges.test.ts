@@ -1,0 +1,55 @@
+// SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
+// SPDX-License-Identifier: MPL-2.0
+
+import { parseMessagePath } from "@digitalis/message-path";
+import { MessageEvent, SubscribeMessageRangeArgs } from "@digitalis/suite";
+
+import { TopicArgRanges } from "./TopicArgRanges";
+
+const at = (sec: number, data: number): MessageEvent => ({
+  topic: "/b",
+  schemaName: "",
+  receiveTime: { sec, nsec: 0 },
+  sizeInBytes: 0,
+  message: { data },
+});
+
+async function* batches(...items: MessageEvent[][]) {
+  yield* items;
+}
+
+describe("TopicArgRanges", () => {
+  it("reads the other topics a path uses, then reports them read", async () => {
+    const reads: SubscribeMessageRangeArgs["onNewRangeIterator"][] = [];
+    const subscribe = vi.fn(
+      ({
+        onNewRangeIterator,
+      }: {
+        topic: string;
+        onNewRangeIterator: SubscribeMessageRangeArgs["onNewRangeIterator"];
+      }) => {
+        reads.push(onNewRangeIterator);
+        return () => {};
+      },
+    );
+    const onRead = vi.fn();
+    const ranges = new TopicArgRanges(subscribe, onRead);
+    const path = parseMessagePath("/a.data.@sub(/b.data)");
+
+    ranges.setPaths([path, parseMessagePath("/a.data")]);
+    expect(subscribe).toHaveBeenCalledTimes(1);
+    expect(subscribe.mock.calls[0]![0].topic).toBe("/b");
+    expect(ranges.isRead(path)).toBe(false);
+    expect(ranges.isRead(parseMessagePath("/a.data"))).toBe(true);
+
+    await reads[0]!(batches([at(1, 2)], [at(5, 3)]));
+    expect(onRead).toHaveBeenCalledTimes(1);
+    expect(ranges.isRead(path)).toBe(true);
+    const arg = { topicName: "/b", path: ["data"] };
+    expect(ranges.index.resolverAt({ sec: 4, nsec: 0 })(arg)).toBe(2);
+
+    // The same paths again: no new read
+    ranges.setPaths([path]);
+    expect(subscribe).toHaveBeenCalledTimes(1);
+  });
+});

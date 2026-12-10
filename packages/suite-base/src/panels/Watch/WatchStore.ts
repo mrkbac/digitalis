@@ -2,7 +2,8 @@
 
 import { toSec } from "@foxglove/rostime";
 
-import { applyModifier, MessagePath } from "@digitalis/message-path";
+import { applyModifier, MessagePath, topicArgsOf } from "@digitalis/message-path";
+import { TopicArgIndex } from "@digitalis/suite-base/components/MessagePathSyntax/TopicArgIndex";
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
 import { MessageEvent } from "@digitalis/suite-base/players/types";
 
@@ -137,6 +138,8 @@ export class WatchStore {
   #keys = new Map<string, string>();
   #lastByTopic = new Map<string, MessageEvent>();
   #dirty = new Set<string>();
+  /** Values of other topics' fields rows read as modifier arguments */
+  #topicArgs = new TopicArgIndex();
   /** Current playback or live time in seconds, to compute value ages */
   public now: number | undefined;
 
@@ -149,6 +152,7 @@ export class WatchStore {
       }
     }
     this.#rowsByTopic.clear();
+    this.#topicArgs.setArgs(rows.flatMap((row) => topicArgsOf(row.path)));
     for (const row of rows) {
       const topicRows = this.#rowsByTopic.get(row.path.topicName) ?? [];
       topicRows.push(row);
@@ -175,6 +179,7 @@ export class WatchStore {
   }
 
   public addMessages(events: readonly MessageEvent[]): void {
+    this.#topicArgs.addFrame(events);
     for (const event of events) {
       const rows = this.#rowsByTopic.get(event.topic);
       if (!rows) {
@@ -194,6 +199,9 @@ export class WatchStore {
   /** Forget all values, e.g. after a seek. */
   public reset(): void {
     this.#lastByTopic.clear();
+    this.#topicArgs = TopicArgIndex.forPaths(
+      [...this.#rowsByTopic.values()].flat().map((row) => row.path),
+    );
     for (const id of this.#states.keys()) {
       this.#states.set(id, createState());
       this.#dirty.add(id);
@@ -213,7 +221,7 @@ export class WatchStore {
 
   #evaluate(row: CompiledRow, state: RowState, event: MessageEvent): void {
     try {
-      const items = simpleGetMessagePathDataItems(event, row.path);
+      const items = simpleGetMessagePathDataItems(event, row.path, this.#topicArgs);
       if (items.length === 0) {
         return; // e.g. a filter that does not match this message: keep the previous value
       }

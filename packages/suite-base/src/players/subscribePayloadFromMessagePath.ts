@@ -5,7 +5,8 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { parseMessagePath } from "@digitalis/message-path";
+import { MessagePath, parseMessagePath, topicArgsOf } from "@digitalis/message-path";
+import { Immutable } from "@digitalis/suite";
 
 import { SubscriptionPreloadType, SubscribePayload } from "./types";
 
@@ -61,4 +62,33 @@ export function subscribePayloadFromMessagePath(
     payload.samplingRequest = samplingRequest;
   }
   return payload;
+}
+
+/**
+ * Subscriptions for the fields of other topics that `path` reads as modifier arguments, e.g. `/b`
+ * for `/a.data.@sub(/b.value)`. Every reader of a path subscribes to these too.
+ */
+export function topicArgSubscribePayloads(
+  path: Immutable<MessagePath> | undefined,
+  preloadType: SubscriptionPreloadType = "partial",
+): SubscribePayload[] {
+  return path
+    ? topicArgsOf(path).map(({ topicName, path: fields }) => ({
+        topic: topicName,
+        preloadType,
+        fields: [fields[0]!],
+      }))
+    : [];
+}
+
+/** The subscription for `path` and for the other topics' fields it reads */
+export function subscribePayloadsFromMessagePath(
+  path: string,
+  preloadType?: SubscriptionPreloadType,
+  samplingRequest?: SubscribePayload["samplingRequest"],
+): SubscribePayload[] {
+  const payload = subscribePayloadFromMessagePath(path, preloadType, samplingRequest);
+  return payload
+    ? [payload, ...topicArgSubscribePayloads(parseMessagePath(path), preloadType)]
+    : [];
 }
