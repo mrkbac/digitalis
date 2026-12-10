@@ -12,7 +12,10 @@ import { unwrap } from "@digitalis/den/monads";
 import { Immutable } from "@digitalis/suite";
 import { ChartViewport } from "@digitalis/suite-base/components/Chart/worker/ChartViewport";
 import { DEFAULT_ANNOTATION } from "@digitalis/suite-base/panels/Plot/constants";
-import { getChartOptions } from "@digitalis/suite-base/panels/Plot/utils/getChartOptions";
+import {
+  formatLinearTick,
+  getChartOptions,
+} from "@digitalis/suite-base/panels/Plot/utils/getChartOptions";
 import { buildThresholdFills } from "@digitalis/suite-base/panels/Plot/utils/thresholdFill";
 import { Bounds, Bounds1D } from "@digitalis/suite-base/types/Bounds";
 import { isLight, parseColor } from "@digitalis/suite-base/util/parseColor";
@@ -148,7 +151,7 @@ export class ChartRenderer {
             ticks,
           );
         }
-        return Ticks.formatters.numeric.call(this, value as number, index, ticks);
+        return formatLinearTick.call(this, value, index, ticks);
       };
     }
 
