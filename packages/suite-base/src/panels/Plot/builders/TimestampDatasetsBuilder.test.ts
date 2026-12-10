@@ -7,7 +7,8 @@
 
 import { unwrap } from "@digitalis/den/monads";
 import { makeComlinkWorkerMock } from "@digitalis/den/testing";
-import { parseMessagePath } from "@digitalis/message-path";
+import { parseMessagePath, topicArgsOf } from "@digitalis/message-path";
+import { TopicArgIndex } from "@digitalis/suite-base/components/MessagePathSyntax/TopicArgIndex";
 import {
   MessageBlock,
   PlayerPresence,
@@ -1069,6 +1070,34 @@ describe("readMessagePathItems", () => {
     expect(items.map(({ x, y }) => ({ x, y }))).toEqual([
       { x: 2, y: 1 },
       { x: 1, y: 3 },
+    ]);
+  });
+
+  it("subtracts another topic's value received last at or before each message", () => {
+    const parsed = parseMessagePath("/cmd.data.@sub(/req.data)")!;
+    const msg = (topic: string, sec: number, data: number) => ({
+      topic,
+      schemaName: "Float",
+      receiveTime: { sec, nsec: 0 },
+      sizeInBytes: 0,
+      message: { data },
+    });
+    const topicArgs = new TopicArgIndex();
+    topicArgs.setArgs(topicArgsOf(parsed));
+    topicArgs.add([msg("/req", 2, 1), msg("/req", 4, 3)]);
+
+    const items = readMessagePathItems(
+      [msg("/cmd", 1, 10), msg("/cmd", 2, 10), msg("/cmd", 3, 10), msg("/cmd", 5, 10)],
+      { parsed, timestampMethod: "receiveTime" },
+      { sec: 0, nsec: 0 },
+      topicArgs,
+    );
+
+    // before the first /req message there is nothing to subtract
+    expect(items.map(({ x, y }) => ({ x, y }))).toEqual([
+      { x: 2, y: 9 },
+      { x: 3, y: 9 },
+      { x: 5, y: 7 },
     ]);
   });
 });

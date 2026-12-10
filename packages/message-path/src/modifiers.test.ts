@@ -45,6 +45,19 @@ describe("applyModifier", () => {
     expect(apply(value, name, args)).toEqual(expected);
   });
 
+  it("reads arguments from other topics through the resolver", () => {
+    const modifier = {
+      type: "modifier" as const,
+      name: "sub",
+      args: [{ topicName: "/req", path: ["data"] }, 1],
+      repr: "sub(/req.data, 1)",
+    };
+    expect(applyModifier(10, modifier, () => 4)).toBe(5);
+    // no value from the other topic yet, or no resolver: the item is dropped
+    expect(applyModifier(10, modifier, () => undefined)).toBeUndefined();
+    expect(applyModifier(10, modifier)).toBeUndefined();
+  });
+
   it("reduces arrays too large to spread into Math.max", () => {
     expect(apply(new Float64Array(200_000).fill(1), "max")).toBe(1);
   });

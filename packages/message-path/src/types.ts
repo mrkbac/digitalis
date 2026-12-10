@@ -63,8 +63,21 @@ type MessagePathSlice = {
 /** A global variable reference, filled in before evaluation. */
 type MessagePathVariable = { variableName: string; startLoc: number };
 
-/** A modifier argument: a number, a field path relative to the modified value, or a variable. */
-export type MessagePathModifierArg = number | readonly string[] | Readonly<MessagePathVariable>;
+/**
+ * A field of another topic, e.g. `/other.data` in `/topic.data.@sub(/other.data)`. Evaluated with
+ * the value from that topic's message received last at or before the modified message.
+ */
+export type MessagePathTopicArg = { topicName: string; path: readonly string[] };
+
+/**
+ * A modifier argument: a number, a field path relative to the modified value, a variable, or a
+ * field of another topic.
+ */
+export type MessagePathModifierArg =
+  | number
+  | readonly string[]
+  | Readonly<MessagePathVariable>
+  | Readonly<MessagePathTopicArg>;
 
 /** A per-message modifier like `.@abs`, `.@mul(2)` or `.@product(width, height)`. */
 export type MessagePathModifier = {

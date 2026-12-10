@@ -11,6 +11,7 @@ import { compare, toSec, subtract as subtractTime } from "@foxglove/rostime";
 import { pushAll } from "@digitalis/den/collection";
 import { ComlinkWrap } from "@digitalis/den/worker";
 import { Immutable, MessageEvent, Time } from "@digitalis/suite";
+import { TopicArgIndex } from "@digitalis/suite-base/components/MessagePathSyntax/TopicArgIndex";
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
 import type { Bounds1D } from "@digitalis/suite-base/components/TimeBasedChart/types";
 import { PlayerState } from "@digitalis/suite-base/players/types";
@@ -79,6 +80,8 @@ export class TimestampDatasetsBuilder implements IDatasetsBuilder {
   #hasRangeSource = false;
   readonly #dispose: () => void;
 
+  public readonly topicArgs = new TopicArgIndex();
+
   public constructor() {
     const worker = new Worker(new URL("./TimestampDatasetsBuilderImpl.worker", import.meta.url));
     const { remote, dispose } =
@@ -124,10 +127,15 @@ export class TimestampDatasetsBuilder implements IDatasetsBuilder {
       }
       msgEvents = this.#dropReplayed(msgEvents);
     }
+    if (!this.#hasRangeSource) {
+      // Without a range the frames are the only source of other topics' values
+      this.topicArgs.add(msgEvents);
+      this.topicArgs.trimBefore(activeData.startTime);
+    }
     if (!this.#hasRangeSource && msgEvents.length > 0) {
       const { actions: seriesActions, datasetsChanged: seriesChanged } = buildCurrentSeriesActions(
         this.#series,
-        (config) => readMessagePathItems(msgEvents, config, activeData.startTime),
+        (config) => readMessagePathItems(msgEvents, config, activeData.startTime, this.topicArgs),
       );
       pushAll(this.#pendingDispatch, seriesActions);
       datasetsChanged ||= seriesChanged;
@@ -203,9 +211,8 @@ export class TimestampDatasetsBuilder implements IDatasetsBuilder {
     if (!topic) {
       return;
     }
-
     const actions = buildFullSeriesActions(this.#series, topic, options, (config) =>
-      readMessagePathItems(messages, config, startTime),
+      readMessagePathItems(messages, config, startTime, this.topicArgs),
     );
     pushAll(options.earlier?.actions ?? this.#pendingDispatch, actions);
   }
@@ -254,6 +261,7 @@ export function readMessagePathItems(
   events: Immutable<MessageEvent[]>,
   config: Immutable<Pick<SeriesItem, "parsed" | "timestampMethod" | "timestampParsed">>,
   startTime: Immutable<Time>,
+  topicArgs?: TopicArgIndex,
 ): DataItem[] {
   const { parsed: path, timestampMethod, timestampParsed } = config;
   const out = [];
@@ -269,7 +277,7 @@ export function readMessagePathItems(
     const headerStamp = getTimestampForMessage(event.message);
     const xValue = toSec(subtractTime(timestamp, startTime));
 
-    const items = simpleGetMessagePathDataItems(event, path);
+    const items = simpleGetMessagePathDataItems(event, path, topicArgs);
     for (const item of items) {
       const datum = resolveChartDatum(item);
       if (!datum) {

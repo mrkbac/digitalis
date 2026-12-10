@@ -4,9 +4,34 @@
 import {
   MessagePathModifier,
   MessagePathModifierArg,
+  MessagePathPart,
   MessagePathStructureItem,
   MessagePathStructureItemMessage,
+  MessagePathTopicArg,
 } from "./types";
+
+/** Value of a field of another topic, paired with the message being modified */
+export type ResolveTopicArg = (arg: Readonly<MessagePathTopicArg>) => number | undefined;
+
+export function isTopicArg(arg: MessagePathModifierArg): arg is Readonly<MessagePathTopicArg> {
+  return typeof arg === "object" && "topicName" in arg;
+}
+
+/**
+ * Fields of other topics read by the per-message modifiers of `path`, e.g. `/b.data` in
+ * `.@sub(/b.data)`. Modifiers after a time-series modifier are computed across samples, where no
+ * message is there to pair with.
+ */
+export function topicArgsOf(path: {
+  readonly messagePath: readonly (
+    | { readonly type: "modifier"; readonly args: readonly MessagePathModifierArg[] }
+    | { readonly type: Exclude<MessagePathPart["type"], "modifier"> }
+  )[];
+}): Readonly<MessagePathTopicArg>[] {
+  return path.messagePath.flatMap((part) =>
+    part.type === "modifier" ? part.args.filter(isTopicArg) : [],
+  );
+}
 
 /**
  * Time-series modifiers, computed across messages. At most one per path, followed only by scalar
@@ -270,13 +295,20 @@ function fields(value: unknown, names: string[]): number[] | undefined {
   return result;
 }
 
-function resolveArg(value: unknown, arg: MessagePathModifierArg): number | undefined {
+function resolveArg(
+  value: unknown,
+  arg: MessagePathModifierArg,
+  resolveTopicArg: ResolveTopicArg | undefined,
+): number | undefined {
   if (typeof arg === "number") {
     return arg;
   }
   if ("variableName" in arg) {
     // Variables must be filled in before evaluation
     return undefined;
+  }
+  if (isTopicArg(arg)) {
+    return resolveTopicArg?.(arg);
   }
   let current = value;
   for (const name of arg) {
@@ -353,13 +385,18 @@ function norm(value: unknown): number | undefined {
 
 /**
  * Apply a per-message modifier to a value. Returns undefined when the modifier does not apply to
- * the value, so the item is dropped.
+ * the value, or an argument has no value (e.g. another topic without a message yet), so the item
+ * is dropped.
  */
-export function applyModifier(value: unknown, modifier: MessagePathModifier): unknown {
+export function applyModifier(
+  value: unknown,
+  modifier: MessagePathModifier,
+  resolveTopicArg?: ResolveTopicArg,
+): unknown {
   const { name } = modifier;
   const args: number[] = [];
   for (const arg of modifier.args) {
-    const resolved = resolveArg(value, arg);
+    const resolved = resolveArg(value, arg, resolveTopicArg);
     if (resolved == undefined) {
       return undefined;
     }

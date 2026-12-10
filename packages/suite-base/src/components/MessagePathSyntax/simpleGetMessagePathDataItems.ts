@@ -10,6 +10,7 @@ import { Immutable } from "@digitalis/suite";
 import { MessageEvent } from "@digitalis/suite-base/players/types";
 import { isTypedArray } from "@digitalis/suite-base/types/isTypedArray";
 
+import type { TopicArgIndex } from "./TopicArgIndex";
 import { filterMatches } from "./filterMatches";
 
 /**
@@ -27,16 +28,19 @@ export function sliceIndexRange(
 }
 
 /**
- * Execute the given message path to extract item(s) from the message.
+ * Execute the given message path to extract item(s) from the message. Modifier arguments from
+ * other topics (`.@sub(/other.data)`) are read from `topicArgs`; without it such items are dropped.
  */
 export function simpleGetMessagePathDataItems(
   message: Immutable<MessageEvent>,
   filledInPath: Immutable<MessagePath>,
+  topicArgs?: TopicArgIndex,
 ): unknown[] {
   // We don't care about messages that don't match the topic we're looking for.
   if (message.topic !== filledInPath.topicName) {
     return [];
   }
+  const resolveTopicArg = topicArgs?.resolverAt(message.receiveTime);
 
   const results: unknown[] = [];
 
@@ -76,7 +80,7 @@ export function simpleGetMessagePathDataItems(
         traverse((value as Record<string, unknown>)[pathPart.name], pathIndex + 1);
         return;
       case "modifier": {
-        const modified = applyModifier(value, pathPart);
+        const modified = applyModifier(value, pathPart, resolveTopicArg);
         if (modified != undefined) {
           traverse(modified, pathIndex + 1);
         }

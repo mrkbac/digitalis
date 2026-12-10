@@ -16,6 +16,7 @@
 
 import { Parser } from "nearley";
 
+import { topicArgsOf } from "./modifiers";
 import { parseMessagePath } from "./parseMessagePath";
 import { OperatorType } from "./types";
 
@@ -566,6 +567,29 @@ describe("parseRosPath", () => {
         repr: "product(width, shape.height)",
       },
     ]);
+  });
+
+  it("parses fields of other topics as modifier arguments", () => {
+    const parsed = parseMessagePath("/cmd.data.@sub(/sensor/req.data, 1, /other.a.b)");
+    expect(parsed?.messagePath).toEqual([
+      { type: "name", name: "data", repr: "data" },
+      {
+        type: "modifier",
+        name: "sub",
+        args: [
+          { topicName: "/sensor/req", path: ["data"] },
+          1,
+          { topicName: "/other", path: ["a", "b"] },
+        ],
+        repr: "sub(/sensor/req.data, 1, /other.a.b)",
+      },
+    ]);
+    expect(topicArgsOf(parsed!)).toEqual([
+      { topicName: "/sensor/req", path: ["data"] },
+      { topicName: "/other", path: ["a", "b"] },
+    ]);
+    // a topic alone is a message, not a number
+    expect(parseMessagePath("/cmd.data.@sub(/sensor/req)")).toBeUndefined();
   });
 
   it("parses filters on modifier results and decimal filter values", () => {
