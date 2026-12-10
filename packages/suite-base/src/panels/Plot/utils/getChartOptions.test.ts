@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { ChartOptions } from "chart.js";
+import { ChartOptions, Scale } from "chart.js";
 
 import { fontMonospace } from "@digitalis/theme";
 
-import { getChartOptions } from "./getChartOptions";
+import { formatLinearTick, getChartOptions } from "./getChartOptions";
 
 describe("getChartOptions", () => {
   const mockDevicePixelRatio = 2;
@@ -65,6 +65,7 @@ describe("getChartOptions", () => {
             color: mockTickColor,
             padding: 0,
             precision: 3,
+            callback: formatLinearTick,
           },
         },
         y2: {
@@ -83,6 +84,7 @@ describe("getChartOptions", () => {
             color: mockTickColor,
             padding: 0,
             precision: 3,
+            callback: formatLinearTick,
           },
         },
       },
@@ -147,5 +149,27 @@ describe("getChartOptions", () => {
     expect(options.plugins?.tooltip?.enabled).toBe(false);
     expect(options.plugins?.zoom?.zoom?.enabled).toBe(true);
     expect(options.plugins?.zoom?.pan?.enabled).toBe(true);
+  });
+});
+
+describe("formatLinearTick", () => {
+  const scale = {
+    type: "linear",
+    chart: { options: { locale: "en-US" } },
+    options: { ticks: {} },
+  };
+  const format = (values: number[]) =>
+    values.map((value, index) =>
+      formatLinearTick.call(
+        scale as unknown as Scale,
+        value,
+        index,
+        values.map((v) => ({ value: v })),
+      ),
+    );
+
+  it("formats off-step edge ticks with the step's decimals", () => {
+    expect(format([-108.992, -100, -50, 0, 12.345])).toEqual(["-109", "-100", "-50", "0", "12"]);
+    expect(format([0.123, 0.5, 1, 1.5, 1.987])).toEqual(["0.1", "0.5", "1.0", "1.5", "2.0"]);
   });
 });
