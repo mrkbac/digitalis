@@ -172,4 +172,8 @@ describe("formatLinearTick", () => {
     expect(format([-108.992, -100, -50, 0, 12.345])).toEqual(["-109", "-100", "-50", "0", "12"]);
     expect(format([0.123, 0.5, 1, 1.5, 1.987])).toEqual(["0.1", "0.5", "1.0", "1.5", "2.0"]);
   });
+
+  it("keeps tiny ranges nonzero", () => {
+    expect(format([1e-25, 2e-25])).not.toContain("0");
+  });
 });

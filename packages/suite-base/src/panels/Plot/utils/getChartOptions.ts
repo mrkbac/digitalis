@@ -31,15 +31,14 @@ export function formatLinearTick(
       ? ticks[2]!.value - ticks[1]!.value
       : (ticks[1]?.value ?? 0) - (ticks[0]?.value ?? 0),
   );
-  if (!(step > 0 && Number.isFinite(step))) {
-    return Ticks.formatters.numeric.call(this, value, index, ticks);
-  }
   // same rule chart.js uses for a step: a fractional step >= 1 needs its fraction's decimals
   const fraction = step % 1;
-  const decimals = Math.min(
-    20,
-    Math.max(0, -Math.floor(Math.log10(fraction > 0 ? fraction : step))),
-  );
+  const decimals = Math.max(0, -Math.floor(Math.log10(fraction > 0 ? fraction : step)));
+  // toFixed takes at most 100 decimals, and chart.js shows tiny ranges in scientific notation
+  // anyway: leave those to it rather than rounding them to 0
+  if (!(step > 0 && Number.isFinite(step)) || decimals > 20) {
+    return Ticks.formatters.numeric.call(this, value, index, ticks);
+  }
   return Ticks.formatters.numeric.call(this, Number(value.toFixed(decimals)), index, ticks);
 }
 
