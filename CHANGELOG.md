@@ -2,6 +2,10 @@
 
 Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reached the `licht` branch, in Europe/Berlin time.
 
+## 2026-12-10
+
+- Compare signals across topics in time-based plots, for example by subtracting a requested value from a measured one. Each sample uses the latest reference value received at or before it. The line starts once both signals have data. [#745](https://github.com/mrkbac/digitalis/pull/745)
+
 ## 2026-12-09
 
 - Edit formatted text directly in Notes. Type `/` to insert tables, checklists, or code blocks. Notes still save and copy as Markdown. [#742](https://github.com/mrkbac/digitalis/pull/742)
