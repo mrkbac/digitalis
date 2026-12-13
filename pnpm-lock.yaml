@@ -66,8 +66,8 @@ importers:
         specifier: 5.1.2
         version: 5.1.2(vitest@5.1.2)
       electron:
-        specifier: 45.6.1
-        version: 45.6.1
+        specifier: 45.7.0
+        version: 45.7.0
       electron-builder:
         specifier: 26.18.0
         version: 26.18.0
@@ -437,7 +437,7 @@ importers:
         version: 1.0.1
       '@foxglove/electron-socket':
         specifier: 2.1.1
-        version: 2.1.1(electron@45.6.1)
+        version: 2.1.1(electron@45.7.0)
       '@foxglove/embed':
         specifier: 0.111.0
         version: 0.111.0
@@ -740,7 +740,7 @@ importers:
         version: link:../theme
       '@foxglove/electron-socket':
         specifier: 2.1.1
-        version: 2.1.1(electron@45.6.1)
+        version: 2.1.1(electron@45.7.0)
       '@lichtblick/test-builders':
         specifier: 1.0.1
         version: 1.0.1(lodash-es@4.18.1)
@@ -757,8 +757,8 @@ importers:
         specifier: 2.14.1
         version: 2.14.1
       electron:
-        specifier: 45.6.1
-        version: 45.6.1
+        specifier: 45.7.0
+        version: 45.7.0
       electron-builder:
         specifier: 26.18.0
         version: 26.18.0
@@ -4935,8 +4935,8 @@ packages:
   electron-updater@6.8.11:
     resolution: {integrity: sha512-12U/mbzaIKQS3Q543aQ7DjyAZMXeVJy1Wpu0qdq5ne4RXpIQDpWYm25zRjgXngAoo6swMrm4C4owGyiIipelsg==}
 
-  electron@45.6.1:
-    resolution: {integrity: sha512-HgOQLBBGC7adDbgrU/d75XczdR/MFledQootE+nLeXieizOCKaY32LmSb5yzz8MD7R4ILv8FF4ygkl8YmXk8Lw==}
+  electron@45.7.0:
+    resolution: {integrity: sha512-NLIUxheb2Q0rw7f046PrNmL/ZcS16PVq3baFNS2qBkfnvB6W2KQc6vYxaUlbmWHHlQI7zagLGajCxzaXRwCxxw==}
     engines: {node: '>= 22.12.0'}
     hasBin: true
 
@@ -9200,10 +9200,10 @@ snapshots:
 
   '@foxglove/crc@1.0.1': {}
 
-  '@foxglove/electron-socket@2.1.1(electron@45.6.1)':
+  '@foxglove/electron-socket@2.1.1(electron@45.7.0)':
     dependencies:
       dns-packet: 5.6.1
-      electron: 45.6.1
+      electron: 45.7.0
       eventemitter3: 4.0.7
 
   '@foxglove/embed@0.111.0': {}
@@ -11926,7 +11926,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  electron@45.6.1:
+  electron@45.7.0:
     dependencies:
       '@electron-internal/extract-zip': 1.0.11
       '@electron/get': 5.1.0
