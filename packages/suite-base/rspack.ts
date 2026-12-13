@@ -232,16 +232,6 @@ export function makeConfig(
           type: "asset/resource",
         },
         {
-          test: /\.svg$/,
-          resourceQuery: { not: [/url/] },
-          loader: localRequire.resolve("@svgr/webpack"),
-          options: {
-            svgo: {
-              plugins: [{ removeViewBox: false }, { removeDimensions: false }],
-            },
-          },
-        },
-        {
           test: /\.(png|jpg|gif)$/i,
           type: "asset",
           parser: {

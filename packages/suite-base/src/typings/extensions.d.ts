@@ -13,13 +13,6 @@ declare module "*.css" {
   export default content;
 }
 
-declare module "*.svg" {
-  import type { FunctionComponent, SVGProps } from "react";
-
-  const IconComponent: FunctionComponent<SVGProps<SVGSVGElement>>;
-  export default IconComponent;
-}
-
 declare module "*.svg?url" {
   const url: string;
   export default url;
