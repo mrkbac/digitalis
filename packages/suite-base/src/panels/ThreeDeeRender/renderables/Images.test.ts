@@ -3,6 +3,8 @@
 
 import * as THREE from "three";
 
+import type { ICameraModel } from "@digitalis/suite";
+
 import { Images } from "./Images";
 import type { Renderer } from "../Renderer";
 import { makePose } from "../transforms";
@@ -165,5 +167,74 @@ describe("Images", () => {
       expect(setColorImage).toHaveBeenCalledTimes(1);
       expect(images.renderables.has("/color")).toBe(false);
     });
+  });
+
+  it("rebuilds the camera model when a topic's image geometry changes", () => {
+    const config = { topics: { "/cam": { visible: true, cameraInfoTopic: "/info" } } };
+    const renderer = {
+      on: vi.fn(),
+      off: vi.fn(),
+      topics: [{ name: "/info", schemaName: "sensor_msgs/CameraInfo" }],
+      customCameraModels: new Map(),
+      config,
+      // A copy, as the renderer's immer update leaves the previous settings untouched
+      updateConfig: (update: (draft: Renderer["config"]) => void) => {
+        const draft = structuredClone(renderer.config);
+        update(draft);
+        renderer.config = draft;
+      },
+      settings: {
+        errors: { clearPath: vi.fn(), removeFromTopic: vi.fn(), addToTopic: vi.fn() },
+        setNodesForKey: vi.fn(),
+      },
+    } as unknown as Renderer;
+    const images = new Images(renderer);
+    const userData: { topic: string; settings: unknown; cameraModel?: ICameraModel } = {
+      topic: "/cam",
+      settings: config.topics["/cam"],
+    };
+    const setCameraModel = vi.fn((model: ICameraModel) => {
+      userData.cameraModel = model;
+    });
+    const renderable = Object.assign(new THREE.Object3D(), {
+      userData,
+      setSettings(settings: unknown) {
+        userData.settings = settings;
+      },
+      setCameraModel,
+      update: vi.fn(),
+    });
+    images.renderables.set("/cam", renderable as unknown as ImageRenderable);
+    images
+      .getSubscriptions()
+      .find((sub) => sub.type === "schema" && sub.schemaNames.has("sensor_msgs/CameraInfo"))!
+      .subscription.handler({
+        topic: "/info",
+        receiveTime: { sec: 0, nsec: 0 },
+        message: {
+          header: { frame_id: "camera", stamp: { sec: 0, nsec: 0 } },
+          width: 640,
+          height: 480,
+          distortion_model: "plumb_bob",
+          D: [-0.3, 0.1, 0, 0, 0],
+          K: [500, 0, 320, 0, 500, 240, 0, 0, 1],
+          R: [1, 0, 0, 0, 1, 0, 0, 0, 1],
+          P: [500, 0, 320, 0, 0, 500, 240, 0, 0, 0, 1, 0],
+        },
+      } as never);
+    const cornerX = () =>
+      setCameraModel.mock.lastCall![0].projectPixelTo3dPlane({ x: 0, y: 0, z: 0 }, { x: 0, y: 0 })
+        .x;
+    const setGeometry = (value: string) => {
+      images.handleSettingsAction({
+        action: "update",
+        payload: { path: ["topics", "/cam", "imageGeometry"], input: "select", value },
+      });
+    };
+
+    setGeometry("rectified");
+    expect(cornerX()).toBeCloseTo(-320 / 500, 9);
+    setGeometry("raw");
+    expect(cornerX()).not.toBeCloseTo(-320 / 500, 3);
   });
 });

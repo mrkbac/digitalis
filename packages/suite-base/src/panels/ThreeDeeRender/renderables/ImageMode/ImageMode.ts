@@ -11,7 +11,7 @@ import * as THREE from "three";
 import { Writable } from "ts-essentials";
 
 import { filterMap } from "@digitalis/den/collection";
-import { selectCameraModel } from "@digitalis/den/image";
+import { selectCameraModel, type ImageGeometry } from "@digitalis/den/image";
 import { CameraModelsMap } from "@digitalis/den/image/types";
 import Logger from "@digitalis/log";
 import { ICameraModel, Immutable, MessageEvent, SettingsTreeAction, Topic } from "@digitalis/suite";
@@ -119,6 +119,7 @@ export class ImageMode
     | {
         model: ICameraModel;
         info: CameraInfo;
+        geometry: ImageGeometry | undefined;
       }
     | undefined;
 
@@ -664,7 +665,14 @@ export class ImageMode
     }
 
     const prevImageModeConfig = this.getImageModeSettings();
-    this.saveSetting(path, value);
+    if (path[1] === "imageGeometry") {
+      const topic = prevImageModeConfig.imageTopic;
+      if (topic != undefined) {
+        this.saveSetting(["imageMode", "imageGeometry", topic], value);
+      }
+    } else {
+      this.saveSetting(path, value);
+    }
     const config = this.getImageModeSettings();
 
     const calibrationTopicChanged =
@@ -690,6 +698,9 @@ export class ImageMode
       if (imageTopic) {
         this.setImageTopic(imageTopic, prevImageModeConfig);
       }
+    }
+    if (this.#cameraModel && this.#cameraModel.geometry !== this.#imageGeometry()) {
+      this.#handleCameraInfoChange(this.#cameraModel.info);
     }
 
     if (config.rotation !== prevImageModeConfig.rotation) {
@@ -891,6 +902,12 @@ export class ImageMode
     }
   }
 
+  /** The selected image topic's geometry; absent means raw */
+  #imageGeometry(): ImageGeometry | undefined {
+    const { imageTopic, imageGeometry } = this.renderer.config.imageMode;
+    return imageTopic != undefined ? imageGeometry?.[imageTopic] : undefined;
+  }
+
   #fallbackCameraModelActive = (): boolean => {
     // Don't use #getImageModeSettings here for performance reasons
     return this.renderer.config.imageMode.calibrationTopic == undefined;
@@ -1038,17 +1055,19 @@ export class ImageMode
     // If the camera info has not changed, we don't need to make a new model and can return the existing one
     const currentCameraInfo = this.#cameraModel?.info;
     const dataEqual = cameraInfosEqual(currentCameraInfo, newCameraInfo);
+    const geometry = this.#imageGeometry();
 
-    if (dataEqual && currentCameraInfo != undefined) {
+    if (dataEqual && currentCameraInfo != undefined && this.#cameraModel?.geometry === geometry) {
       return;
     }
 
-    const model = this.#getCameraModel(newCameraInfo);
+    const model = this.#getCameraModel(newCameraInfo, geometry);
 
     if (model) {
       this.#cameraModel = {
         model,
         info: newCameraInfo,
+        geometry,
       };
       this.#annotations.updateCameraModel(model);
     }
@@ -1059,10 +1078,13 @@ export class ImageMode
    * This function will set a topic error on the image topic if the camera model creation fails.
    * @param cameraInfo - CameraInfo to create model from
    */
-  #getCameraModel(cameraInfo: CameraInfo): ICameraModel | undefined {
+  #getCameraModel(
+    cameraInfo: CameraInfo,
+    geometry: ImageGeometry | undefined,
+  ): ICameraModel | undefined {
     let model = undefined;
     try {
-      model = selectCameraModel(cameraInfo, this.customCameraModels);
+      model = selectCameraModel(cameraInfo, this.customCameraModels, geometry);
       this.renderer.settings.errors.remove(CALIBRATION_TOPIC_PATH, CAMERA_MODEL);
     } catch (errUnk) {
       this.#cameraModel = undefined;

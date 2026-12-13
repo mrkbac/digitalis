@@ -26,6 +26,7 @@ import {
 import * as THREE from "three/webgpu";
 import { assert } from "ts-essentials";
 
+import type { ImageGeometry } from "@digitalis/den/image";
 import {
   EncodedVideoFrame,
   VideoCodec,
@@ -85,6 +86,8 @@ export interface ImageRenderableSettings extends Partial<ColorModeSettings> {
   visible: boolean;
   frameLocked?: boolean;
   cameraInfoTopic: string | undefined;
+  /** Absent means "raw": the calibration's distortion is undone */
+  imageGeometry?: ImageGeometry;
   distance: number;
   planarProjectionFactor: number;
   color: string;

@@ -13,6 +13,7 @@ import type {
 } from "@digitalis/suite-base/panels/shared/documentedSettings";
 
 import { colorModeSettingsFields, type ColorModeSettings } from "./colorMode";
+import { imageGeometryField } from "./topics";
 import type { ImageModeConfig, ImageOverlaySettings, ImageOverlayStyle } from "../IRenderer";
 
 export const MIN_BRIGHTNESS = 0;
@@ -96,6 +97,9 @@ export function imageModeSettingsNode(
       options: calibrationTopics,
       error: errors.calibrationTopic,
     }),
+    imageGeometry: imageGeometryField(
+      settings.imageTopic != undefined ? settings.imageGeometry?.[settings.imageTopic] : undefined,
+    ),
     synchronize: {
       input: "boolean",
       label: "Sync annotations",

@@ -62,7 +62,7 @@ import { CAMERA_COLOR_MAX_DELTA, type PointCloudCameraFrame } from "./pointCloud
 import { cameraInfosEqual, normalizeCameraInfo } from "./projections";
 
 export type LayerSettingsImage = BaseSettings &
-  Pick<ImageRenderableSettings, "renderMode" | "rgbTopic"> & {
+  Pick<ImageRenderableSettings, "renderMode" | "rgbTopic" | "imageGeometry"> & {
     cameraInfoTopic: string | undefined;
     distance: number;
     planarProjectionFactor: number;
@@ -366,6 +366,10 @@ export class Images extends SceneExtension<ImageRenderable> {
       return;
     }
 
+    if (settings.imageGeometry !== prevSettings.imageGeometry) {
+      // Same calibration, different model
+      renderable.userData.cameraInfo = undefined;
+    }
     renderable.setSettings({ ...IMAGE_RENDERABLE_DEFAULT_SETTINGS, ...settings });
     this.#applyLatestColorImage(renderable);
 
@@ -700,7 +704,11 @@ export class Images extends SceneExtension<ImageRenderable> {
     const imageTopic = renderable.userData.topic;
 
     try {
-      const cameraModel = selectCameraModel(newCameraInfo, this.customCameraModels);
+      const cameraModel = selectCameraModel(
+        newCameraInfo,
+        this.customCameraModels,
+        renderable.userData.settings.imageGeometry,
+      );
       renderable.setCameraModel(cameraModel);
       renderable.userData.cameraInfo = newCameraInfo;
       this.renderer.settings.errors.removeFromTopic(imageTopic, CAMERA_MODEL);

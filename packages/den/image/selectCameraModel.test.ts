@@ -84,4 +84,63 @@ describe("selectCameraModel", () => {
     );
     expect(result).toBeInstanceOf(PinholeCameraModel);
   });
+
+  describe("already rectified images", () => {
+    // A rectified image published with the raw camera's CameraInfo (non-zero D)
+    const info = createCameraInfo({
+      distortion_model: "plumb_bob",
+      D: [-0.3, 0.1, 0.001, -0.002, 0],
+      K: [500, 0, 320, 0, 500, 240, 0, 0, 1],
+      R: [1, 0, 0, 0, 1, 0, 0, 0, 1],
+      P: [450, 0, 330, 0, 0, 450, 250, 0, 0, 0, 1, 0],
+      width: 640,
+      height: 480,
+    });
+    const corner = { x: 0, y: 0 };
+
+    it("raw (the default) undistorts with K and D as before", () => {
+      const out = { x: 0, y: 0, z: 0 };
+      selectCameraModel(info, new Map()).projectPixelTo3dPlane(out, corner);
+      const expected = new PinholeCameraModel(info).projectPixelTo3dPlane(
+        { x: 0, y: 0, z: 0 },
+        corner,
+      );
+      expect(out).toEqual(expected);
+      expect(selectCameraModel(info, new Map(), "raw")).toBeInstanceOf(PinholeCameraModel);
+    });
+
+    it("rectified maps pixels through P only, with no distortion", () => {
+      const out = { x: 0, y: 0, z: 0 };
+      const model = selectCameraModel(info, new Map(), "rectified");
+      model.projectPixelTo3dPlane(out, corner);
+      expect(out.x).toBeCloseTo(-330 / 450, 9);
+      expect(out.y).toBeCloseTo(-250 / 450, 9);
+      expect(out.z).toBe(1);
+      expect([model.fx, model.fy, model.cx, model.cy]).toEqual([450, 450, 330, 250]);
+    });
+
+    it("rectified rotates rays from the rectified frame back by R", () => {
+      // 0.1 rad about the camera's y axis
+      const [c, s] = [Math.cos(0.1), Math.sin(0.1)];
+      const rotated = { ...info, R: [c, 0, s, 0, 1, 0, -s, 0, c] };
+      const model = selectCameraModel(rotated, new Map(), "rectified");
+      const ray = model.projectPixelTo3dRay({ x: 0, y: 0, z: 0 }, { x: 330, y: 250 });
+      // The rectified optical axis is R's third row in the camera frame
+      expect(ray.x).toBeCloseTo(-s, 9);
+      expect(ray.y).toBeCloseTo(0, 9);
+      expect(ray.z).toBeCloseTo(c, 9);
+      const plane = model.projectPixelTo3dPlane({ x: 0, y: 0, z: 0 }, { x: 330, y: 250 });
+      expect(plane.z).toBe(1);
+      expect(plane.x).toBeCloseTo(-s / c, 9);
+    });
+
+    it("rectified ignores extension models registered for the distortion model", () => {
+      const result = selectCameraModel(
+        info,
+        new Map([["plumb_bob", { extensionId: "", modelBuilder: () => new MockCameraModel() }]]),
+        "rectified",
+      );
+      expect(result).not.toBeInstanceOf(MockCameraModel);
+    });
+  });
 });

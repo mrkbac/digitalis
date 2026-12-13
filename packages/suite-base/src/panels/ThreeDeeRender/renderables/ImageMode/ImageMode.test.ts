@@ -159,3 +159,63 @@ describe("ImageMode image overlays", () => {
     expect(imageMode.created.has("/mask")).toBe(false);
   });
 });
+
+describe("ImageMode image geometry", () => {
+  const calibration = {
+    topic: "/calibration",
+    schemaName: "foxglove.CameraCalibration",
+    receiveTime: { sec: 1, nsec: 0 },
+    sizeInBytes: 0,
+    message: {
+      timestamp: { sec: 1, nsec: 0 },
+      frame_id: "camera",
+      width: 640,
+      height: 480,
+      distortion_model: "plumb_bob",
+      D: [-0.3, 0.1, 0, 0, 0],
+      K: [500, 0, 320, 0, 500, 240, 0, 0, 1],
+      R: [1, 0, 0, 0, 1, 0, 0, 0, 1],
+      P: [500, 0, 320, 0, 0, 500, 240, 0, 0, 0, 1, 0],
+    },
+  };
+
+  function cornerRayX(renderable: FakeRenderable): number {
+    const model = renderable.setCameraModel.mock.lastCall![0];
+    return model.projectPixelTo3dPlane({ x: 0, y: 0, z: 0 }, { x: 0, y: 0 }).x;
+  }
+
+  it("keeps the raw model by default and switches per image topic", () => {
+    const renderer = makeRenderer({ imageTopic: "/image", calibrationTopic: "/calibration" });
+    (renderer.topics as { name: string; schemaName: string }[]).push({
+      name: "/calibration",
+      schemaName: "foxglove.CameraCalibration",
+    });
+    const imageMode = new TestImageMode(renderer);
+    const handle = (event: { topic: string; schemaName: string }) => {
+      imageMode
+        .getSubscriptions()
+        .find((s) => s.type === "schema" && s.schemaNames.has(event.schemaName))!
+        .subscription.handler(event as never);
+    };
+    handle(calibration);
+    handle(rawImage("/image"));
+    const image = imageMode.created.get("/image")!;
+    // Raw: the corner is undistorted, so it lands outside P's -320/500
+    expect(cornerRayX(image)).not.toBeCloseTo(-320 / 500, 3);
+
+    imageMode.handleSettingsAction({
+      action: "update",
+      payload: { path: ["imageMode", "imageGeometry"], input: "select", value: "rectified" },
+    });
+    expect(renderer.config.imageMode.imageGeometry).toEqual({ "/image": "rectified" });
+    expect(cornerRayX(image)).toBeCloseTo(-320 / 500, 9);
+
+    // Another image topic has its own (default raw) geometry
+    imageMode.handleSettingsAction({
+      action: "update",
+      payload: { path: ["imageMode", "imageTopic"], input: "select", value: "/mask" },
+    });
+    handle(rawImage("/mask"));
+    expect(cornerRayX(imageMode.created.get("/mask")!)).not.toBeCloseTo(-320 / 500, 3);
+  });
+});
