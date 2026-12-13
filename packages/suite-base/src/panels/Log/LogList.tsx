@@ -14,6 +14,7 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
+import { compare } from "@foxglove/rostime";
 import { Fab } from "@mui/material";
 import { elementScroll, useVirtualizer } from "@tanstack/react-virtual";
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
@@ -26,7 +27,7 @@ import { NormalizedLogMessage } from "@digitalis/suite-base/panels/Log/types";
 import { useStyles } from "./LogList.style";
 import LogMessage from "./LogMessage";
 import { LOG_BUTTONS } from "./buttons";
-import { lastIndexAtOrBefore } from "./timeIndex";
+import { indexOfItem, lastIndexAtOrBefore } from "./timeIndex";
 
 export type LogListApi = {
   /** Scroll a row into view and stop following the playhead */
@@ -39,6 +40,11 @@ export type LogListProps = {
   items: readonly NormalizedLogMessage[];
   /** Current playback time; rows after it are dimmed. Undefined follows the newest row. */
   currentTime?: Time;
+  /**
+   * Row a problem jump landed on. It is marked current instead of the last row at the playhead
+   * while it shares the playhead's time (or, without a current time, until following resumes).
+   */
+  selected?: NormalizedLogMessage;
   /** Called when a row is clicked; rows are not clickable without it */
   onSeek?: (time: Time) => void;
   onCopy?: (item: NormalizedLogMessage) => void;
@@ -57,6 +63,7 @@ export type LogListProps = {
 function LogList({
   items,
   currentTime,
+  selected,
   onSeek,
   onCopy,
   hoveredIndex,
@@ -117,6 +124,16 @@ function LogList({
 
   const [following, setFollowing] = useState(true);
 
+  const selectedIndex = useMemo(
+    () => (selected ? indexOfItem(items, selected) : -1),
+    [items, selected],
+  );
+  const showSelected =
+    selected != undefined &&
+    selectedIndex !== -1 &&
+    (currentTime == undefined ? !following : compare(selected.receiveTime, currentTime) === 0);
+  const currentIndex = showSelected ? selectedIndex : playheadIndex;
+
   const scrollToRow = useCallback(
     (index: number) => {
       const item = virtualizer.measurementsCache[index];
@@ -135,9 +152,9 @@ function LogList({
 
   useEffect(() => {
     if (following && items.length > 0) {
-      scrollToRow(Math.max(playheadIndex, 0));
+      scrollToRow(Math.max(currentIndex, 0));
     }
-  }, [following, playheadIndex, items, scrollToRow]);
+  }, [following, currentIndex, items, scrollToRow]);
 
   const follow = useCallback(() => {
     setFollowing(true);
@@ -223,8 +240,8 @@ function LogList({
                   value={items[index]!}
                   timestampFormat={timeFormat}
                   timeZone={timeZone}
-                  current={index === playheadIndex}
-                  future={dimFuture && index > playheadIndex}
+                  current={index === currentIndex}
+                  future={dimFuture && index > currentIndex}
                   hovered={index === hoveredIndex}
                   onHover={onHover}
                   onClick={onRowClick}

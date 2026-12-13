@@ -299,6 +299,31 @@ describe("LogList Component", () => {
       expect(style("Test log message 3").opacity).toBe("0.5");
       expect(style("Test log message 1").opacity).not.toBe("0.5");
     });
+
+    it("marks the jumped-to row among rows sharing the playhead's time", () => {
+      // Three rows at one time; the jump landed on the middle one
+      const group = [0, 1, 2].map((i) => createMockLogMessage(0, 4, `Same stamp ${i}`));
+      const row = (text: string) => screen.getByText(text).closest("[aria-posinset]")!.firstChild!;
+      const style = (text: string) => getComputedStyle(row(text) as Element);
+
+      const { rerender } = setup(group, { currentTime: { sec: 2000, nsec: 0 } });
+      expect(style("Same stamp 2").opacity).not.toBe("0.5");
+
+      const list = (props: Partial<LogListProps>) => (
+        <ThemeProvider isDark>
+          <MockPanelContextProvider>
+            <LogList items={group} currentTime={{ sec: 2000, nsec: 0 }} {...props} />
+          </MockPanelContextProvider>
+        </ThemeProvider>
+      );
+      rerender(list({ selected: group[1] }));
+      expect(style("Same stamp 1").opacity).not.toBe("0.5");
+      expect(style("Same stamp 2").opacity).toBe("0.5");
+
+      // Once the playhead moves on, the playhead row is marked again
+      rerender(list({ selected: group[1], currentTime: { sec: 2001, nsec: 0 } }));
+      expect(style("Same stamp 2").opacity).not.toBe("0.5");
+    });
   });
 
   it("reads only a few rows when just the playhead moves", () => {
