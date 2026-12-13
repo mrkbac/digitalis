@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { compare } from "@foxglove/rostime";
+
 import {
   MessagePath,
   MessagePathTopicArg,
@@ -60,8 +62,13 @@ export class TopicArgIndex {
   /** An index for the other topics' fields that `paths` read */
   public static forPaths(paths: Iterable<Immutable<MessagePath> | undefined>): TopicArgIndex {
     const index = new TopicArgIndex();
-    index.setArgs([...paths].flatMap((path) => (path ? topicArgsOf(path) : [])));
+    index.setPaths(paths);
     return index;
+  }
+
+  /** Track the other topics' fields these paths read (see setArgs) */
+  public setPaths(paths: Iterable<Immutable<MessagePath> | undefined>): Set<string> {
+    return this.setArgs([...paths].flatMap((path) => (path ? topicArgsOf(path) : [])));
   }
 
   /** Whether any path reads another topic's fields */
@@ -131,10 +138,7 @@ export class TopicArgIndex {
     this.add(events);
     let earliest = keepFrom ?? events[0]!.receiveTime;
     for (const { receiveTime } of events) {
-      if (
-        receiveTime.sec < earliest.sec ||
-        (receiveTime.sec === earliest.sec && receiveTime.nsec < earliest.nsec)
-      ) {
+      if (compare(receiveTime, earliest) < 0) {
         earliest = receiveTime;
       }
     }

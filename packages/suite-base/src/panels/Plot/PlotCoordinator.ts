@@ -1066,7 +1066,7 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
     if (xPath) {
       paths.push(xPath);
     }
-    const newFieldTopics = topicArgs.setArgs(paths.flatMap((path) => topicArgsOf(path)));
+    const newFieldTopics = topicArgs.setPaths(paths);
     for (const topic of newFieldTopics) {
       // Read again for the new fields, and hold the series using them until then
       this.argTopicsRead.delete(topic);

@@ -3,6 +3,7 @@
 
 import { useEffect, useLayoutEffect, useState } from "react";
 
+import { useShallowMemo } from "@digitalis/hooks";
 import { MessagePath, topicArgsOf } from "@digitalis/message-path";
 import { Immutable, RenderState, SettingsTree } from "@digitalis/suite";
 import { BuiltinPanelExtensionContext } from "@digitalis/suite-base/components/PanelExtensionAdapter";
@@ -81,16 +82,15 @@ export function usePathPanel({
   const topics = parsedPath
     ? [...new Set([parsedPath.topicName, ...topicArgsOf(parsedPath).map((arg) => arg.topicName)])]
     : [];
-  const topicsKey = JSON.stringify(topics) ?? "[]";
+  const memoTopics = useShallowMemo(topics);
   useEffect(() => {
-    const subscribed = JSON.parse(topicsKey) as string[];
-    if (subscribed.length > 0) {
-      context.subscribe(subscribed.map((topic) => ({ topic, preload: false })));
+    if (memoTopics.length > 0) {
+      context.subscribe(memoTopics.map((topic) => ({ topic, preload: false })));
     }
     return () => {
       context.unsubscribeAll();
     };
-  }, [context, topicsKey]);
+  }, [context, memoTopics]);
 
   // Indicate render is complete - the effect runs after the dom is updated
   useEffect(() => {

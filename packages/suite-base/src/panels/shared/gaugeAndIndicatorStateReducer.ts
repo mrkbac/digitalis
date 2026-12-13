@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
-import { MessagePath, parseMessagePath, topicArgsOf } from "@digitalis/message-path";
+import { MessagePath, parseMessagePath } from "@digitalis/message-path";
 import { MessageEvent } from "@digitalis/suite";
 import { TopicArgIndex } from "@digitalis/suite-base/components/MessagePathSyntax/TopicArgIndex";
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
@@ -68,7 +68,7 @@ function handlePathActionStateWithGlobalVars({
     };
   }
   // Keep the raw path: `$variables` are filled in per evaluation so later variable changes apply.
-  state.topicArgs.setArgs(topicArgsOf(newPath));
+  state.topicArgs.setPaths([newPath]);
   return {
     ...state,
     ...evaluateLatestMessage(state, newPath),

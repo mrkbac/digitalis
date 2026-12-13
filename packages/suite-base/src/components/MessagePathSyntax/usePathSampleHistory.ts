@@ -5,7 +5,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 
 import { filterMap } from "@digitalis/den/collection";
 import { useLatest, useShallowMemo } from "@digitalis/hooks";
-import { parseMessagePath, topicArgsOf } from "@digitalis/message-path";
+import { parseMessagePath } from "@digitalis/message-path";
 import { useMessageReducer } from "@digitalis/suite-base/PanelAPI/useMessageReducer";
 import {
   fillInGlobalVariablesInPath,
@@ -68,12 +68,7 @@ export function usePathSampleHistory(
   // One index for the hook's life: unchanged series keep the argument values they read
   const [topicArgs] = useState(() => new TopicArgIndex());
   useMemo(() => {
-    topicArgs.setArgs(
-      memoizedPaths.flatMap((path) => {
-        const parsed = parseMessagePath(path);
-        return parsed ? topicArgsOf(parsed) : [];
-      }),
-    );
+    topicArgs.setPaths(memoizedPaths.map((path) => parseMessagePath(path)));
   }, [memoizedPaths, topicArgs]);
   const topicByPath = useMemo(
     () =>

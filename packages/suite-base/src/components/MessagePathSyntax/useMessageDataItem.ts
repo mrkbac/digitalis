@@ -16,9 +16,12 @@
 
 import { useCallback, useMemo, useState } from "react";
 
-import { parseMessagePath, topicArgsOf } from "@digitalis/message-path";
+import { parseMessagePath } from "@digitalis/message-path";
 import { useMessageReducer } from "@digitalis/suite-base/PanelAPI";
-import { subscribePayloadsFromMessagePath } from "@digitalis/suite-base/players/subscribePayloadFromMessagePath";
+import {
+  subscribePayloadFromMessagePath,
+  topicArgSubscribePayloads,
+} from "@digitalis/suite-base/players/subscribePayloadFromMessagePath";
 import { MessageEvent, SubscribePayload } from "@digitalis/suite-base/players/types";
 
 import { TopicArgIndex } from "./TopicArgIndex";
@@ -37,15 +40,14 @@ import {
  */
 export function useMessageDataItem(path: string, options?: Options): ReducedValue["matches"] {
   const { historySize = 1, samplingRequest } = options ?? {};
-  const topics: SubscribePayload[] = useMemo(
-    () => subscribePayloadsFromMessagePath(path, "partial", samplingRequest),
-    [path, samplingRequest],
-  );
+  const topics: SubscribePayload[] = useMemo(() => {
+    const payload = subscribePayloadFromMessagePath(path, "partial", samplingRequest);
+    return payload ? [payload, ...topicArgSubscribePayloads(parseMessagePath(path))] : [];
+  }, [path, samplingRequest]);
   // One index for the hook's life: a path edit keeps the values of argument fields it still reads
   const [topicArgs] = useState(() => new TopicArgIndex());
   useMemo(() => {
-    const parsed = parseMessagePath(path);
-    topicArgs.setArgs(parsed ? topicArgsOf(parsed) : []);
+    topicArgs.setPaths([parseMessagePath(path)]);
   }, [path, topicArgs]);
 
   const cachedGetMessagePathDataItems = useCachedGetMessagePathDataItems([path]);

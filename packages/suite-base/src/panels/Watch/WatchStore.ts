@@ -2,7 +2,7 @@
 
 import { toSec } from "@foxglove/rostime";
 
-import { applyModifier, MessagePath, topicArgsOf } from "@digitalis/message-path";
+import { applyModifier, MessagePath } from "@digitalis/message-path";
 import { TopicArgIndex } from "@digitalis/suite-base/components/MessagePathSyntax/TopicArgIndex";
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
 import { MessageEvent } from "@digitalis/suite-base/players/types";
@@ -152,7 +152,7 @@ export class WatchStore {
       }
     }
     this.#rowsByTopic.clear();
-    this.#topicArgs.setArgs(rows.flatMap((row) => topicArgsOf(row.path)));
+    this.#topicArgs.setPaths(rows.map((row) => row.path));
     for (const row of rows) {
       const topicRows = this.#rowsByTopic.get(row.path.topicName) ?? [];
       topicRows.push(row);

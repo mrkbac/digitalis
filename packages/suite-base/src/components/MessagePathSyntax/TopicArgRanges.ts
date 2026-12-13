@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import { useShallowMemo } from "@digitalis/hooks";
 import { MessagePath, parseMessagePath, topicArgsOf } from "@digitalis/message-path";
 import { Immutable, SubscribeMessageRangeArgs } from "@digitalis/suite";
 
@@ -34,7 +35,7 @@ export class TopicArgRanges {
 
   /** Read the other topics these paths use, again for topics with new fields */
   public setPaths(paths: readonly (Immutable<MessagePath> | undefined)[]): void {
-    const newFields = this.index.setArgs(paths.flatMap((path) => (path ? topicArgsOf(path) : [])));
+    const newFields = this.index.setPaths(paths);
     const topics = new Set(this.index.topics());
     for (const [topic, cancel] of this.#cancels) {
       if (!topics.has(topic) || newFields.has(topic)) {
@@ -123,9 +124,9 @@ export function useTopicArgRanges(
     },
     [ranges],
   );
-  const key = JSON.stringify(paths) ?? "[]";
+  const memoPaths = useShallowMemo(paths);
   useEffect(() => {
-    ranges.setPaths((JSON.parse(key) as string[]).map((path) => parseMessagePath(path)));
-  }, [key, ranges]);
+    ranges.setPaths(memoPaths.map((path) => parseMessagePath(path)));
+  }, [memoPaths, ranges]);
   return { ranges, version };
 }

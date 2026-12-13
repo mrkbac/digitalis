@@ -80,15 +80,3 @@ export function topicArgSubscribePayloads(
       }))
     : [];
 }
-
-/** The subscription for `path` and for the other topics' fields it reads */
-export function subscribePayloadsFromMessagePath(
-  path: string,
-  preloadType?: SubscriptionPreloadType,
-  samplingRequest?: SubscribePayload["samplingRequest"],
-): SubscribePayload[] {
-  const payload = subscribePayloadFromMessagePath(path, preloadType, samplingRequest);
-  return payload
-    ? [payload, ...topicArgSubscribePayloads(parseMessagePath(path), preloadType)]
-    : [];
-}
