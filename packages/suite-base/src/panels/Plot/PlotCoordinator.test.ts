@@ -1817,6 +1817,67 @@ describe("PlotCoordinator", () => {
     });
   });
 
+  describe("followingPlayheadFraction", () => {
+    const sliding = (playheadPosition?: "center") =>
+      PlotBuilder.config({
+        xAxisVal: "timestamp",
+        timeWindow: "sliding",
+        followingViewWidth: 4,
+        playheadPosition,
+        paths: [],
+      });
+
+    it("should put the playhead on the right edge of a sliding window", () => {
+      // GIVEN a timestamp plot following the last 4 s
+      plotCoordinator.handleConfig(sliding(), "light", {});
+
+      // WHEN asking where the playhead sits
+      const fraction = plotCoordinator.followingPlayheadFraction();
+
+      // THEN it is on the right edge
+      expect(fraction).toBe(1);
+    });
+
+    it("should put the playhead in the middle of a centered window", () => {
+      // GIVEN a timestamp plot with a centered 4 s window
+      plotCoordinator.handleConfig(sliding("center"), "light", {});
+
+      // WHEN asking where the playhead sits
+      const fraction = plotCoordinator.followingPlayheadFraction();
+
+      // THEN it is in the middle
+      expect(fraction).toBe(0.5);
+    });
+
+    it("should not follow with a fixed time window", () => {
+      // GIVEN a timestamp plot with a fixed time window
+      plotCoordinator.handleConfig(
+        PlotBuilder.config({ xAxisVal: "timestamp", timeWindow: "fixed", paths: [] }),
+        "light",
+        {},
+      );
+
+      // WHEN asking where the playhead sits
+      const fraction = plotCoordinator.followingPlayheadFraction();
+
+      // THEN the x-axis does not follow it
+      expect(fraction).toBeUndefined();
+    });
+
+    it("should not follow while synced to another plot's x-axis, and follow again after reset", () => {
+      // GIVEN a sliding window synced by another plot to 2 s - 6 s
+      plotCoordinator.handleConfig(sliding(), "light", {});
+      plotCoordinator.setGlobalBounds({ min: 2, max: 6 });
+      expect(plotCoordinator.followingPlayheadFraction()).toBeUndefined();
+
+      // WHEN the view is reset
+      plotCoordinator.resetBounds();
+
+      // THEN the x-axis follows the playhead again
+      expect(plotCoordinator.followingPlayheadFraction()).toBe(1);
+    });
+  });
+
   describe("setGlobalBounds", () => {
     it("should set globalBounds and reset interactionBounds", () => {
       const queueDispatchRender = vi.spyOn(plotCoordinator as any, "queueDispatchRender");

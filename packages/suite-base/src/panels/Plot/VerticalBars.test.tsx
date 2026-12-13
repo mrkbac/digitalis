@@ -3,7 +3,8 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { render, screen } from "@testing-library/react";
+import { subtract, toSec, type Time } from "@foxglove/rostime";
+import { act, render, screen } from "@testing-library/react";
 import type { Mock } from "vitest";
 
 import { useMessagePipelineSubscribe } from "@digitalis/suite-base/components/MessagePipeline";
@@ -45,6 +46,7 @@ describe("VerticalBars", () => {
       on: vi.fn(),
       off: vi.fn(),
       renderer: vi.fn(),
+      followingPlayheadFraction: vi.fn().mockReturnValue(undefined),
     };
 
     vi.clearAllMocks();
@@ -97,5 +99,91 @@ describe("VerticalBars", () => {
   it("does not subscribe to messagePipeline when xAxisIsPlaybackTime is false", () => {
     setup({ coordinator: mockCoordinator, xAxisIsPlaybackTime: false });
     expect(mockSubscribe).not.toHaveBeenCalled();
+  });
+
+  describe("current-time bar", () => {
+    // x values 1..5 map to pixels 10..110
+    const xScale = { min: 1, max: 5, left: 10, right: 110 };
+    const playerState = (startTime: Time, currentTime: Time) => ({
+      playerState: { activeData: { startTime, currentTime } },
+    });
+    const at = (seconds: number) =>
+      playerState({ sec: 100, nsec: 0 }, { sec: 100 + seconds, nsec: 0 });
+
+    let emitPlayerState: (state: ReturnType<typeof at>) => void;
+    const emitXScale = (scale: typeof xScale) => {
+      const [, handler] = mockCoordinator.on.mock.calls.find(
+        ([event]: [string]) => event === "xScaleChanged",
+      );
+      act(() => {
+        handler(scale);
+      });
+    };
+    const bar = () => screen.getByTestId("vertical-bar");
+
+    beforeEach(() => {
+      (useHoverValue as Mock).mockReturnValue(undefined);
+      mockSubscribe.mockImplementation((callback) => {
+        emitPlayerState = callback;
+        return vi.fn();
+      });
+    });
+
+    it("should show the bar at the playback time when the x-axis does not follow it", () => {
+      // GIVEN a plot whose x-axis is fixed at 1 s - 5 s
+      setup({ coordinator: mockCoordinator });
+      emitXScale(xScale);
+
+      // WHEN playback reaches 3 s
+      emitPlayerState(at(3));
+
+      // THEN the bar is shown halfway across the plot
+      expect(bar().style.display).toBe("block");
+      expect(bar().style.transform).toBe("translateX(60px)");
+    });
+
+    it("should keep the bar on the right edge while the following x-axis catches up", () => {
+      // GIVEN a plot whose x-axis window ends at the playback time, rendered up to 5 s
+      mockCoordinator.followingPlayheadFraction.mockReturnValue(1);
+      setup({ coordinator: mockCoordinator });
+      emitPlayerState(at(5));
+      emitXScale(xScale);
+
+      // WHEN playback advances before the x-axis ending at the new time has rendered
+      emitPlayerState(at(5.1));
+
+      // THEN the bar stays on the right edge instead of vanishing
+      expect(bar().style.display).toBe("block");
+      expect(bar().style.transform).toBe("translateX(110px)");
+    });
+
+    it("should keep the bar centered with a centered playhead", () => {
+      // GIVEN a plot whose x-axis window is centered on the playback time, rendered around 3 s
+      mockCoordinator.followingPlayheadFraction.mockReturnValue(0.5);
+      setup({ coordinator: mockCoordinator });
+      emitPlayerState(at(3));
+      emitXScale(xScale);
+
+      // WHEN playback advances before the new x-axis has rendered
+      emitPlayerState(at(3.4));
+
+      // THEN the bar stays in the middle of the plot
+      expect(bar().style.transform).toBe("translateX(60px)");
+    });
+
+    it("should show the bar at the range end when the axis ends exactly at the playback time", () => {
+      // GIVEN epoch timestamps where subtracting seconds rounds differently than subtracting times
+      const startTime = { sec: 1_700_000_000, nsec: 476_583_993 };
+      const currentTime = { sec: 1_700_000_003, nsec: 316_545_276 };
+      const end = toSec(subtract(currentTime, startTime));
+      setup({ coordinator: mockCoordinator });
+
+      // WHEN the x-axis ends at the playback time, computed the way the plot computes it
+      emitXScale({ min: end - 4, max: end, left: 10, right: 110 });
+      emitPlayerState(playerState(startTime, currentTime));
+
+      // THEN the bar is shown on the right edge
+      expect(bar().style.display).toBe("block");
+    });
   });
 });

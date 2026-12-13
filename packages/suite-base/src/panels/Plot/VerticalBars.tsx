@@ -5,7 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { toSec } from "@foxglove/rostime";
+import { subtract, toSec } from "@foxglove/rostime";
 import React, { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 
 import { useLatest } from "@digitalis/hooks";
@@ -45,9 +45,17 @@ export const VerticalBars = React.memo(function VerticalBars({
     if (!currentTimeBarRef.current || !hoverBarRef.current) {
       return;
     }
+    const scale = latestXScale.current;
+    const currentTime = latestCurrentTimeSinceStart.current;
+    // A following x-axis arrives only after an async render, so the new time is briefly past the
+    // rendered window. Pin the bar where the window puts the current time instead.
+    const followFraction =
+      currentTime != undefined ? coordinator?.followingPlayheadFraction() : undefined;
     const currentTimePixel = getPixelForXValue(
-      latestXScale.current,
-      latestCurrentTimeSinceStart.current,
+      scale,
+      followFraction != undefined && scale
+        ? scale.min + followFraction * (scale.max - scale.min)
+        : currentTime,
     );
     const hoverValuePixel = getPixelForXValue(
       latestXScale.current,
@@ -67,7 +75,7 @@ export const VerticalBars = React.memo(function VerticalBars({
     } else {
       hoverBarRef.current.style.display = "none";
     }
-  }, [latestHoverValue]);
+  }, [coordinator, latestHoverValue]);
 
   useLayoutEffect(() => {
     updateBars();
@@ -100,8 +108,10 @@ export const VerticalBars = React.memo(function VerticalBars({
         latestCurrentTimeSinceStart.current = undefined;
         return;
       }
-      latestCurrentTimeSinceStart.current =
-        toSec(activeData.currentTime) - toSec(activeData.startTime);
+      // Same arithmetic as PlotCoordinator, so the bar is not past an x-axis ending at this time
+      latestCurrentTimeSinceStart.current = toSec(
+        subtract(activeData.currentTime, activeData.startTime),
+      );
       updateBars();
     });
     return unsubscribe;
