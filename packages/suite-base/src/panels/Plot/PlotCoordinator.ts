@@ -1246,7 +1246,6 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
     if (readsXAxis && !recompute) {
       // Values from an earlier read may be gone now (e.g. a user script changed)
       this.argTopicsRead.delete(topic);
-      this.datasetsBuilder.topicArgs?.clear(topic);
     }
 
     let cancelled = false;
@@ -1256,6 +1255,13 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
       playheadFirst: true,
       onNewRangeIterator: async (batchIterator) => {
         entry.active = true;
+        // The primary read has every message of the topic; a recompute only pairs again. Cleared
+        // once a read starts: without a range source the index keeps the frames' values.
+        const topicArgs = this.datasetsBuilder.topicArgs;
+        const feedsArgs = topicArgs?.has(topic) === true && readsXAxis && !recompute;
+        if (feedsArgs) {
+          topicArgs.clear(topic);
+        }
         let isReset = true;
         const earlier = new EarlierWindows<EarlierRange>(
           () => ({ actions: [] }),
@@ -1272,12 +1278,7 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
             if (!startTime) {
               return;
             }
-            // The primary read has every message of the topic; a recompute only pairs again
-            const topicArgs = this.datasetsBuilder.topicArgs;
-            if (topicArgs?.has(topic) === true && readsXAxis && !recompute) {
-              if (isReset) {
-                topicArgs.clear(topic);
-              }
+            if (feedsArgs) {
               topicArgs.add(batch);
             }
             this.datasetsBuilder.handleMessageRange?.(

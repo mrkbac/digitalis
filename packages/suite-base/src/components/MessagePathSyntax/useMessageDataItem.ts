@@ -55,7 +55,13 @@ export function useMessageDataItem(path: string, options?: Options): ReducedValu
       if (messageEvents.length === 0) {
         return prevValue;
       }
-      topicArgs.addFrame(messageEvents);
+      // Keep the values the kept batch pairs with: a variable change evaluates it again
+      topicArgs.addFrame(messageEvents, prevValue.messageEvents[0]?.receiveTime);
+      // A batch of only other topics' messages leaves the kept batch as it is
+      const primaryTopic = parseMessagePath(path)?.topicName;
+      const keptEvents = messageEvents.some((event) => event.topic === primaryTopic)
+        ? messageEvents
+        : prevValue.messageEvents;
 
       const newMatches: MessageAndData[] = [];
 
@@ -75,7 +81,7 @@ export function useMessageDataItem(path: string, options?: Options): ReducedValu
       if (newMatches.length === historySize) {
         return {
           matches: reversed,
-          messageEvents,
+          messageEvents: keptEvents,
           path,
         };
       }
@@ -83,7 +89,7 @@ export function useMessageDataItem(path: string, options?: Options): ReducedValu
       const prevMatches = prevValue.matches;
       return {
         matches: prevMatches.concat(reversed).slice(-historySize),
-        messageEvents,
+        messageEvents: keptEvents,
         path,
       };
     },
