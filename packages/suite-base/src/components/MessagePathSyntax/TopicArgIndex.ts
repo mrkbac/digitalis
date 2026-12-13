@@ -105,6 +105,11 @@ export class TopicArgIndex {
     return this.#columns.has(topic);
   }
 
+  /** Whether `arg`'s field is tracked (setArgs) */
+  public tracks(arg: Immutable<MessagePathTopicArg>): boolean {
+    return this.#columns.get(arg.topicName)?.has(keyOf(arg)) === true;
+  }
+
   /** Add messages in any order (ranges are read from the playhead, then earlier windows) */
   public add(events: Immutable<MessageEvent[]>): void {
     for (const event of events) {
@@ -129,20 +134,21 @@ export class TopicArgIndex {
   /**
    * Add a frame of messages in receive order (live or playback), keeping only the values these and
    * later messages pair with, so memory stays flat. `keepFrom`: the time of an earlier message the
-   * caller keeps and may evaluate again (e.g. when a variable changes).
+   * caller keeps and may evaluate again (e.g. when a variable changes); the one value it pairs with
+   * is kept too, not everything since.
    */
   public addFrame(events: Immutable<MessageEvent[]>, keepFrom?: Time): void {
     if (this.isEmpty() || events.length === 0) {
       return;
     }
     this.add(events);
-    let earliest = keepFrom ?? events[0]!.receiveTime;
+    let earliest = events[0]!.receiveTime;
     for (const { receiveTime } of events) {
       if (compare(receiveTime, earliest) < 0) {
         earliest = receiveTime;
       }
     }
-    this.trimBefore(earliest);
+    this.trimBefore(earliest, keepFrom);
   }
 
   /** Forget the values of `topic`, e.g. when its range is read again */
@@ -155,14 +161,26 @@ export class TopicArgIndex {
     }
   }
 
-  /** Drop values no longer needed for messages received at or after `time` */
-  public trimBefore(time: Immutable<Time>): void {
+  /**
+   * Drop values no longer needed for messages received at or after `time`, or (`keep`) by a kept
+   * message received then
+   */
+  public trimBefore(time: Immutable<Time>, keep?: Immutable<Time>): void {
     for (const byField of this.#columns.values()) {
       for (const column of byField.values()) {
         this.#sort(column);
         // keep the last value before `time`: messages at `time` pair with it
         const drop = upperBound(column, time) - 1;
-        if (drop > 0) {
+        const kept = keep ? upperBound(column, keep) - 1 : -1;
+        if (kept >= 0 && kept < drop) {
+          // the kept message's value, then those from `time` on
+          column.secs.splice(kept + 1, drop - kept - 1);
+          column.nsecs.splice(kept + 1, drop - kept - 1);
+          column.values.splice(kept + 1, drop - kept - 1);
+          column.secs.splice(0, kept);
+          column.nsecs.splice(0, kept);
+          column.values.splice(0, kept);
+        } else if (drop > 0) {
           column.secs.splice(0, drop);
           column.nsecs.splice(0, drop);
           column.values.splice(0, drop);

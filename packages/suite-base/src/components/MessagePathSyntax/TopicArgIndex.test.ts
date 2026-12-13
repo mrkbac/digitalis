@@ -73,4 +73,19 @@ describe("TopicArgIndex", () => {
     expect(index.resolverAt({ sec: 1, nsec: 0 })(arg)).toBeUndefined();
     expect(index.resolverAt({ sec: 9, nsec: 0 })(arg)).toBe(4);
   });
+
+  it("keeps only the value a kept message pairs with while its topic is silent", () => {
+    const index = TopicArgIndex.forPaths([parseMessagePath("/a.data.@sub(/req.data)")]);
+    index.addFrame([at(1, 1)]);
+    index.addFrame([at(2, 10, "/a")]);
+    const kept = { sec: 2, nsec: 0 };
+    for (const sec of [3, 4, 5]) {
+      index.addFrame([at(sec, sec)], kept);
+    }
+    const valueAt = (sec: number) => index.resolverAt({ sec, nsec: 0 })(arg);
+    // The kept /a message still pairs with 1, newer messages with 5; 3 and 4 are gone
+    expect(valueAt(2)).toBe(1);
+    expect(valueAt(4)).toBe(1);
+    expect(valueAt(5)).toBe(5);
+  });
 });

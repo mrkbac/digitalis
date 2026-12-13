@@ -51,10 +51,14 @@ export class TopicArgRanges {
     }
   }
 
-  /** Whether the other topics `path` reads are read to the end */
+  /**
+   * Whether the other topics `path` reads are read to the end for its fields. A field not tracked
+   * yet (a path added this render, before setPaths) is not read either.
+   */
   public isRead(path: Immutable<MessagePath> | undefined): boolean {
     return (
-      path == undefined || topicArgsOf(path).every(({ topicName }) => this.#read.has(topicName))
+      path == undefined ||
+      topicArgsOf(path).every((arg) => this.index.tracks(arg) && this.#read.has(arg.topicName))
     );
   }
 

@@ -55,4 +55,24 @@ describe("TopicArgRanges", () => {
     ranges.setPaths([path]);
     expect(subscribe).toHaveBeenCalledTimes(1);
   });
+
+  it("is not read for a new field of a topic read already until that topic is read again", async () => {
+    const reads: SubscribeMessageRangeArgs["onNewRangeIterator"][] = [];
+    const ranges = new TopicArgRanges(({ onNewRangeIterator }) => {
+      reads.push(onNewRangeIterator);
+      return () => {};
+    }, vi.fn());
+    const first = parseMessagePath("/a.data.@sub(/b.data)");
+    ranges.setPaths([first]);
+    await reads[0]!(batches([at(1, 2)]));
+    expect(ranges.isRead(first)).toBe(true);
+
+    // A path reading another field of /b, before and after it is tracked
+    const second = parseMessagePath("/c.data.@sub(/b.extra)");
+    expect(ranges.isRead(second)).toBe(false);
+    ranges.setPaths([first, second]);
+    expect(ranges.isRead(second)).toBe(false);
+    await reads[1]!(batches([at(1, 2)]));
+    expect(ranges.isRead(second)).toBe(true);
+  });
 });
