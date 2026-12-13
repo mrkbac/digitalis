@@ -14,12 +14,18 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 
+import { filterMap } from "@digitalis/den/collection";
+import { parseMessagePath } from "@digitalis/message-path";
 import { useMessageReducer } from "@digitalis/suite-base/PanelAPI";
-import { subscribePayloadFromMessagePath } from "@digitalis/suite-base/players/subscribePayloadFromMessagePath";
+import {
+  subscribePayloadFromMessagePath,
+  topicArgSubscribePayloads,
+} from "@digitalis/suite-base/players/subscribePayloadFromMessagePath";
 import { MessageEvent, SubscribePayload } from "@digitalis/suite-base/players/types";
 
+import { TopicArgIndex } from "./TopicArgIndex";
 import type { Options, ReducedValue } from "./types";
 import {
   MessageAndData,
@@ -37,11 +43,13 @@ export function useMessageDataItem(path: string, options?: Options): ReducedValu
   const { historySize = 1, samplingRequest } = options ?? {};
   const topics: SubscribePayload[] = useMemo(() => {
     const payload = subscribePayloadFromMessagePath(path, "partial", samplingRequest);
-    if (payload) {
-      return [payload];
-    }
-    return [];
+    return payload ? [payload, ...topicArgSubscribePayloads(parseMessagePath(path))] : [];
   }, [path, samplingRequest]);
+  // One index for the hook's life: a path edit keeps the values of argument fields it still reads
+  const [topicArgs] = useState(() => new TopicArgIndex());
+  useMemo(() => {
+    topicArgs.setPaths([parseMessagePath(path)]);
+  }, [path, topicArgs]);
 
   const cachedGetMessagePathDataItems = useCachedGetMessagePathDataItems([path]);
 
@@ -50,6 +58,18 @@ export function useMessageDataItem(path: string, options?: Options): ReducedValu
       if (messageEvents.length === 0) {
         return prevValue;
       }
+      const primaryTopic = parseMessagePath(path)?.topicName;
+      // Keep the values the kept batch pairs with: a variable change evaluates it again
+      topicArgs.addFrame(
+        messageEvents,
+        filterMap(prevValue.messageEvents, (event) =>
+          event.topic === primaryTopic ? event.receiveTime : undefined,
+        ),
+      );
+      // A batch of only other topics' messages leaves the kept batch as it is
+      const keptEvents = messageEvents.some((event) => event.topic === primaryTopic)
+        ? messageEvents
+        : prevValue.messageEvents;
 
       const newMatches: MessageAndData[] = [];
 
@@ -57,7 +77,7 @@ export function useMessageDataItem(path: string, options?: Options): ReducedValu
       // This does mean we need to flip newMatches around since we want to store older items first
       for (let i = messageEvents.length - 1; i >= 0 && newMatches.length < historySize; --i) {
         const messageEvent = messageEvents[i]!;
-        const queriedData = cachedGetMessagePathDataItems(path, messageEvent);
+        const queriedData = cachedGetMessagePathDataItems(path, messageEvent, topicArgs);
         if (queriedData && queriedData.length > 0) {
           newMatches.push({ messageEvent, queriedData });
         }
@@ -69,7 +89,7 @@ export function useMessageDataItem(path: string, options?: Options): ReducedValu
       if (newMatches.length === historySize) {
         return {
           matches: reversed,
-          messageEvents,
+          messageEvents: keptEvents,
           path,
         };
       }
@@ -77,11 +97,11 @@ export function useMessageDataItem(path: string, options?: Options): ReducedValu
       const prevMatches = prevValue.matches;
       return {
         matches: prevMatches.concat(reversed).slice(-historySize),
-        messageEvents,
+        messageEvents: keptEvents,
         path,
       };
     },
-    [cachedGetMessagePathDataItems, historySize, path],
+    [cachedGetMessagePathDataItems, historySize, path, topicArgs],
   );
 
   const restore = useCallback(
@@ -97,7 +117,7 @@ export function useMessageDataItem(path: string, options?: Options): ReducedValu
       // re-filter the previous batch of messages
       const newMatches: MessageAndData[] = [];
       for (const messageEvent of prevValue.messageEvents) {
-        const queriedData = cachedGetMessagePathDataItems(path, messageEvent);
+        const queriedData = cachedGetMessagePathDataItems(path, messageEvent, topicArgs);
         if (queriedData && queriedData.length > 0) {
           newMatches.push({ messageEvent, queriedData });
         }
@@ -115,7 +135,7 @@ export function useMessageDataItem(path: string, options?: Options): ReducedValu
 
       return prevValue;
     },
-    [cachedGetMessagePathDataItems, historySize, path],
+    [cachedGetMessagePathDataItems, historySize, path, topicArgs],
   );
 
   const reducedValue = useMessageReducer<ReducedValue>({

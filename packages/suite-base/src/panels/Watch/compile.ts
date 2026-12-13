@@ -13,6 +13,7 @@ import { resolveEnumNamesInPath } from "@digitalis/suite-base/components/Message
 import { fillInGlobalVariablesInPath } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
 import { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
 import { pathToSubscribePayload } from "@digitalis/suite-base/panels/Plot/utils/subscription";
+import { topicArgSubscribePayloads } from "@digitalis/suite-base/players/subscribePayloadFromMessagePath";
 import { SubscribePayload } from "@digitalis/suite-base/players/types";
 import { enumValuesByDatatypeAndField } from "@digitalis/suite-base/util/enums";
 
@@ -174,9 +175,11 @@ export function compileRows(
 export function subscriptionsFor(rows: readonly CompiledRow[]): SubscribePayload[] {
   // `undefined` fields: the whole message is needed
   const fieldsByTopic = new Map<string, Set<string> | undefined>();
-  for (const row of rows) {
-    const topic = row.path.topicName;
-    const fields = pathToSubscribePayload(row.path, "partial")?.fields;
+  const payloads = rows.flatMap((row) => [
+    { topic: row.path.topicName, fields: pathToSubscribePayload(row.path, "partial")?.fields },
+    ...topicArgSubscribePayloads(row.path),
+  ]);
+  for (const { topic, fields } of payloads) {
     if (fields == undefined) {
       fieldsByTopic.set(topic, undefined);
     } else if (!fieldsByTopic.has(topic)) {

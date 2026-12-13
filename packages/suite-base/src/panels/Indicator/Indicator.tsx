@@ -145,7 +145,7 @@ export function Indicator({ context }: IndicatorProps): React.JSX.Element {
     context,
     config,
     dispatch,
-    topicName: parsedPath?.topicName,
+    parsedPath,
     actionHandler: settingsActionHandler,
     nodes: settingsTree,
     onRender,

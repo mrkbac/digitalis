@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { parseMessagePath } from "@digitalis/message-path";
 import { MessageEvent } from "@digitalis/suite";
 
 import { TopicArgIndex } from "./TopicArgIndex";
@@ -62,5 +63,46 @@ describe("TopicArgIndex", () => {
     index.trimBefore({ sec: 2.5, nsec: 0 });
     expect(index.resolverAt({ sec: 2.5, nsec: 0 })(arg)).toBe(2);
     expect(index.resolverAt({ sec: 1, nsec: 0 })(arg)).toBeUndefined();
+  });
+
+  it("keeps a frame's values flat: only what this and later frames pair with", () => {
+    const index = TopicArgIndex.forPaths([parseMessagePath("/a.data.@sub(/req.data)")]);
+    index.addFrame([at(1, 1), at(2, 2)]);
+    index.addFrame([at(3, 3, "/a"), at(4, 4)]);
+    expect(index.resolverAt({ sec: 3, nsec: 0 })(arg)).toBe(2);
+    expect(index.resolverAt({ sec: 1, nsec: 0 })(arg)).toBeUndefined();
+    expect(index.resolverAt({ sec: 9, nsec: 0 })(arg)).toBe(4);
+  });
+
+  it("keeps only the value a kept message pairs with while its topic is silent", () => {
+    const index = TopicArgIndex.forPaths([parseMessagePath("/a.data.@sub(/req.data)")]);
+    index.addFrame([at(1, 1)]);
+    index.addFrame([at(2, 10, "/a")]);
+    const kept = [{ sec: 2, nsec: 0 }];
+    for (const sec of [3, 4, 5]) {
+      index.addFrame([at(sec, sec)], kept);
+    }
+    const valueAt = (sec: number) => index.resolverAt({ sec, nsec: 0 })(arg);
+    // The kept /a message still pairs with 1, newer messages with 5; 3 and 4 are gone
+    expect(valueAt(2)).toBe(1);
+    expect(valueAt(4)).toBe(1);
+    expect(valueAt(5)).toBe(5);
+  });
+
+  it("keeps the value each kept message pairs with", () => {
+    const index = TopicArgIndex.forPaths([parseMessagePath("/a.data.@sub(/req.data)")]);
+    index.addFrame([at(1, 1)]);
+    index.addFrame([at(2, 10, "/a"), at(3, 3), at(4, 10, "/a")]);
+    // A batch of /a at 2 and 4 is kept while /req goes on
+    const kept = [
+      { sec: 2, nsec: 0 },
+      { sec: 4, nsec: 0 },
+    ];
+    index.addFrame([at(5, 5)], kept);
+    index.addFrame([at(6, 6)], kept);
+    const valueAt = (sec: number) => index.resolverAt({ sec, nsec: 0 })(arg);
+    expect(valueAt(2)).toBe(1);
+    expect(valueAt(4)).toBe(3);
+    expect(valueAt(6)).toBe(6);
   });
 });

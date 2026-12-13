@@ -1,9 +1,10 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 import { MessageEvent } from "@digitalis/suite";
+import { TopicArgIndex } from "@digitalis/suite-base/components/MessagePathSyntax/TopicArgIndex";
 import { GaugeAndIndicatorState } from "@digitalis/suite-base/panels/shared/types";
 
-import { stateReducer } from "./gaugeAndIndicatorStateReducer";
+import { initialState, stateReducer } from "./gaugeAndIndicatorStateReducer";
 
 const message = (): MessageEvent => ({
   topic: "/data",
@@ -22,6 +23,7 @@ describe("stateReducer with $variables", () => {
       latestMessage: undefined,
       latestMatchingQueriedData: undefined,
       error: undefined,
+      topicArgs: new TopicArgIndex(),
     };
     // Path is set at mount, before any variables arrive
     state = stateReducer(state, { type: "path", path: "/data.items[$i]" });
@@ -32,5 +34,43 @@ describe("stateReducer with $variables", () => {
     // A later variable change re-evaluates the last message without waiting for a new one
     state = stateReducer(state, { type: "updateGlobalVariables", globalVariables: { i: 2 } });
     expect(state.latestMatchingQueriedData).toBe(30);
+  });
+});
+
+describe("stateReducer with another topic's field as a modifier argument", () => {
+  it("pairs each message with the other topic's value received last", () => {
+    const at = (topic: string, sec: number, data: number): MessageEvent => ({
+      topic,
+      schemaName: "Data",
+      receiveTime: { sec, nsec: 0 },
+      sizeInBytes: 0,
+      message: { data },
+    });
+    let state = initialState({ path: "/a.data.@sub(/b.data)" });
+    state = stateReducer(state, { type: "frame", messages: [at("/a", 1, 10)] });
+    // Nothing from /b yet: no value
+    expect(state.latestMatchingQueriedData).toBeUndefined();
+    state = stateReducer(state, { type: "frame", messages: [at("/b", 2, 3), at("/a", 3, 10)] });
+    expect(state.latestMatchingQueriedData).toBe(7);
+    state = stateReducer(state, { type: "frame", messages: [at("/a", 4, 20)] });
+    expect(state.latestMatchingQueriedData).toBe(17);
+  });
+
+  it("keeps the value the kept message pairs with through frames without it", () => {
+    const at = (topic: string, sec: number, data: number): MessageEvent => ({
+      topic,
+      schemaName: "Data",
+      receiveTime: { sec, nsec: 0 },
+      sizeInBytes: 0,
+      message: { data, items: [data] },
+    });
+    let state = initialState({ path: "/a.data.@sub(/b.data)" });
+    state = stateReducer(state, { type: "frame", messages: [at("/b", 1, 1)] });
+    state = stateReducer(state, { type: "frame", messages: [at("/a", 2, 10)] });
+    state = stateReducer(state, { type: "frame", messages: [at("/b", 3, 3)] });
+    state = stateReducer(state, { type: "frame", messages: [at("/b", 4, 4)] });
+    // The path is evaluated again on the kept /a message, which pairs with /b at 1
+    state = stateReducer(state, { type: "path", path: "/a.data.@sub(/b.data).@abs" });
+    expect(state.latestMatchingQueriedData).toBe(9);
   });
 });

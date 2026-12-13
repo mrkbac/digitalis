@@ -684,34 +684,7 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
       newSeriesKeysByTopic.set(xTopic, new Set<SeriesConfigKey>());
     }
 
-    // Read the topics that modifier arguments come from (`.@sub(/other.data)`) as well
-    this.argTopicsByTopic = new Map();
-    const topicArgs = this.datasetsBuilder.topicArgs;
-    if (topicArgs) {
-      const newFieldTopics = topicArgs.setArgs(
-        newSeries.flatMap(({ parsed }) => topicArgsOf(parsed)),
-      );
-      for (const topic of newFieldTopics) {
-        // Read again for the new fields, and hold the series using them until then
-        this.argTopicsRead.delete(topic);
-        const primary = this.rangeSubscriptionCancels.get(topic)?.[0];
-        if (primary) {
-          primary.active = false;
-        }
-      }
-      for (const { parsed } of newSeries) {
-        for (const { topicName } of topicArgsOf(parsed)) {
-          if (!newSeriesKeysByTopic.has(topicName)) {
-            newSeriesKeysByTopic.set(topicName, new Set<SeriesConfigKey>());
-          }
-          if (topicName !== parsed.topicName) {
-            const argTopics = this.argTopicsByTopic.get(parsed.topicName) ?? new Set<string>();
-            argTopics.add(topicName);
-            this.argTopicsByTopic.set(parsed.topicName, argTopics);
-          }
-        }
-      }
-    }
+    this.syncTopicArgs(newSeries, newSeriesKeysByTopic);
 
     this.seriesKeysByTopic = newSeriesKeysByTopic;
     const seriesChanged =
@@ -1075,6 +1048,48 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
   }
 
   /**
+   * Read the topics that modifier arguments (`.@sub(/other.data)`) of the series and x paths come
+   * from as well, and hold the topics using them until they are read
+   */
+  private syncTopicArgs(
+    series: Immutable<SeriesItem[]>,
+    seriesKeysByTopic: Map<string, Set<SeriesConfigKey>>,
+  ): void {
+    this.argTopicsByTopic = new Map();
+    const topicArgs = this.datasetsBuilder.topicArgs;
+    if (!topicArgs) {
+      return;
+    }
+    // A series' own x path is read from its y path's messages
+    const paths = series.flatMap(({ parsed, xParsed }) => (xParsed ? [parsed, xParsed] : [parsed]));
+    const xPath = this.datasetsBuilder.getXPath?.();
+    if (xPath) {
+      paths.push(xPath);
+    }
+    const newFieldTopics = topicArgs.setPaths(paths);
+    for (const topic of newFieldTopics) {
+      // Read again for the new fields, and hold the series using them until then
+      this.argTopicsRead.delete(topic);
+      const primary = this.rangeSubscriptionCancels.get(topic)?.[0];
+      if (primary) {
+        primary.active = false;
+      }
+    }
+    for (const path of paths) {
+      for (const { topicName } of topicArgsOf(path)) {
+        if (!seriesKeysByTopic.has(topicName)) {
+          seriesKeysByTopic.set(topicName, new Set<SeriesConfigKey>());
+        }
+        if (topicName !== path.topicName) {
+          const argTopics = this.argTopicsByTopic.get(path.topicName) ?? new Set<string>();
+          argTopics.add(topicName);
+          this.argTopicsByTopic.set(path.topicName, argTopics);
+        }
+      }
+    }
+  }
+
+  /**
    * A new x path needs its topic read from the start, even when that topic is already read for a
    * series (the x data was reset when the path changed).
    */
@@ -1088,6 +1103,8 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
     if (oldTopic != undefined && this.seriesKeysByTopic.get(oldTopic)?.size === 0) {
       this.seriesKeysByTopic.delete(oldTopic);
     }
+    // Adds back the old topic when the new paths still read its values
+    this.syncTopicArgs(this.series, this.seriesKeysByTopic);
     const xTopic = xPath?.topicName;
     if (xTopic == undefined) {
       return;
@@ -1229,7 +1246,6 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
     if (readsXAxis && !recompute) {
       // Values from an earlier read may be gone now (e.g. a user script changed)
       this.argTopicsRead.delete(topic);
-      this.datasetsBuilder.topicArgs?.clear(topic);
     }
 
     let cancelled = false;
@@ -1239,6 +1255,13 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
       playheadFirst: true,
       onNewRangeIterator: async (batchIterator) => {
         entry.active = true;
+        // The primary read has every message of the topic; a recompute only pairs again. Cleared
+        // once a read starts: without a range source the index keeps the frames' values.
+        const topicArgs = this.datasetsBuilder.topicArgs;
+        const feedsArgs = topicArgs?.has(topic) === true && readsXAxis && !recompute;
+        if (feedsArgs) {
+          topicArgs.clear(topic);
+        }
         let isReset = true;
         const earlier = new EarlierWindows<EarlierRange>(
           () => ({ actions: [] }),
@@ -1255,12 +1278,7 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
             if (!startTime) {
               return;
             }
-            // The primary read has every message of the topic; a recompute only pairs again
-            const topicArgs = this.datasetsBuilder.topicArgs;
-            if (topicArgs?.has(topic) === true && readsXAxis && !recompute) {
-              if (isReset) {
-                topicArgs.clear(topic);
-              }
+            if (feedsArgs) {
               topicArgs.add(batch);
             }
             this.datasetsBuilder.handleMessageRange?.(

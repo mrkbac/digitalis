@@ -37,7 +37,7 @@ describe("useSubscriptions with other topics' fields as modifier arguments", () 
 
     expect(setSubscriptions).toHaveBeenCalledWith("id", [
       { topic: "/a", preloadType: "full", fields: ["header", "data"] },
-      { topic: "/b", preloadType: "full", fields: ["header", "value"] },
+      { topic: "/b", preloadType: "full", fields: ["value"] },
     ]);
   });
 });

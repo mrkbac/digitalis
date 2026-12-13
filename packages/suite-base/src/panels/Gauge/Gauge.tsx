@@ -68,7 +68,7 @@ export function Gauge({ context }: GaugeProps): React.JSX.Element {
     context,
     config,
     dispatch,
-    topicName: state.parsedPath?.topicName,
+    parsedPath: state.parsedPath,
     actionHandler: settingsActionHandler,
     nodes: settingsTree,
     onRender,

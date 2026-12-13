@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useLatest } from "@digitalis/hooks";
 import { parseMessagePath } from "@digitalis/message-path";
 import { PathSampleColumns } from "@digitalis/suite-base/components/MessagePathSyntax/PathSampleColumns";
+import { useTopicArgRanges } from "@digitalis/suite-base/components/MessagePathSyntax/TopicArgRanges";
 import { useCachedGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
 import { useSubscribeMessageRange } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import { EarlierWindows } from "@digitalis/suite-base/components/PanelExtensionAdapter/EarlierWindows";
@@ -44,17 +45,36 @@ export function useDecodedMessageRange(
   const decodeRef = useLatest(useCachedGetMessagePathDataItems(pathStrings));
   const pathsRef = useLatest(pathStrings);
   const { globalVariables } = useGlobalVariables();
+  // Other topics' fields used as modifier arguments: their topics are read first
+  const { ranges: topicArgRanges } = useTopicArgRanges(pathStrings, subscribeMessageRange);
+  // Per path, how often the other topics it reads were read: a path reads again when they are
+  const readVersions =
+    JSON.stringify(
+      Object.fromEntries(
+        pathStrings.map((path) => [path, topicArgRanges.readVersion(parseMessagePath(path))]),
+      ),
+    ) ?? "{}";
 
   const requestByTopic = useMemo(() => {
     const pathsByTopic = new Map<string, Set<string>>();
+    // Topics with a path waiting for other topics' values
+    const waiting = new Set<string>();
     for (const path of pathStrings) {
-      const topic = parseMessagePath(path)?.topicName;
+      const parsed = parseMessagePath(path);
+      const topic = parsed?.topicName;
       if (topic != undefined && topics.includes(topic)) {
         pathsByTopic.set(topic, (pathsByTopic.get(topic) ?? new Set()).add(path));
+        if (!topicArgRanges.isRead(parsed)) {
+          waiting.add(topic);
+        }
       }
     }
+    const versions = JSON.parse(readVersions) as Record<string, string>;
     const result = new Map<string, TopicRequest>();
     for (const [topic, pathSet] of pathsByTopic) {
+      if (waiting.has(topic)) {
+        continue;
+      }
       const paths = [...pathSet].sort();
       const variables = paths.some((path) => path.includes("$"))
         ? JSON.stringify(globalVariables)
@@ -63,10 +83,23 @@ export function useDecodedMessageRange(
       const tracked = paths.filter((path) => changesPaths.includes(path));
       // Likewise a path that starts keeping its matches.
       const kept = paths.filter((path) => itemsPaths.includes(path));
-      result.set(topic, { paths, key: JSON.stringify([paths, variables, tracked, kept]) ?? "" });
+      // Read again once another topic it pairs with is read again
+      const argsVersion = paths.map((path) => versions[path]);
+      result.set(topic, {
+        paths,
+        key: JSON.stringify([paths, variables, tracked, kept, argsVersion]) ?? "",
+      });
     }
     return result;
-  }, [changesPaths, globalVariables, itemsPaths, pathStrings, topics]);
+  }, [
+    changesPaths,
+    globalVariables,
+    itemsPaths,
+    pathStrings,
+    readVersions,
+    topicArgRanges,
+    topics,
+  ]);
 
   const [samplesByPath, setSamplesByPath] = useState<PathSamplesByPath>({});
   // Mutated in place while loading; published as a new outer object on each flush.
@@ -137,7 +170,7 @@ export function useDecodedMessageRange(
                   out.keepItems();
                 }
                 for (const message of batch) {
-                  const queriedData = decodeRef.current(path, message);
+                  const queriedData = decodeRef.current(path, message, topicArgRanges.index);
                   if (queriedData) {
                     out.pushMessage(message, queriedData);
                   }
@@ -167,7 +200,15 @@ export function useDecodedMessageRange(
     if (removed) {
       publish();
     }
-  }, [changesPathsRef, decodeRef, itemsPathsRef, pathsRef, requestByTopic, subscribeMessageRange]);
+  }, [
+    changesPathsRef,
+    decodeRef,
+    itemsPathsRef,
+    pathsRef,
+    requestByTopic,
+    subscribeMessageRange,
+    topicArgRanges,
+  ]);
 
   // Clean up all subscriptions on unmount.
   useEffect(() => {

@@ -3,6 +3,7 @@
 
 import { MessagePath } from "@digitalis/message-path";
 import { MessageEvent } from "@digitalis/suite";
+import { TopicArgIndex } from "@digitalis/suite-base/components/MessagePathSyntax/TopicArgIndex";
 import { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
 
 export type GaugeAndIndicatorState = {
@@ -12,6 +13,8 @@ export type GaugeAndIndicatorState = {
   latestMessage: MessageEvent | undefined;
   parsedPath: MessagePath | undefined;
   path: string;
+  /** Values of other topics' fields the path reads as modifier arguments */
+  topicArgs: TopicArgIndex;
 };
 
 export type FrameAction = { type: "frame"; messages: readonly MessageEvent[] };

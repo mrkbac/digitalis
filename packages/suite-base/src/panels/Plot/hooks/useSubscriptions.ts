@@ -4,7 +4,7 @@
 import { useCallback, useEffect } from "react";
 
 import { filterMap, pushAll } from "@digitalis/den/collection";
-import { parseMessagePath, topicArgsOf } from "@digitalis/message-path";
+import { parseMessagePath } from "@digitalis/message-path";
 import { fillInGlobalVariablesInPath } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
 import {
   MessagePipelineContext,
@@ -15,6 +15,7 @@ import {
   PlotConfig,
   isReferenceLinePlotPathType,
 } from "@digitalis/suite-base/panels/Plot/utils/config";
+import { topicArgSubscribePayloads } from "@digitalis/suite-base/players/subscribePayloadFromMessagePath";
 import { SubscribePayload, SubscriptionPreloadType } from "@digitalis/suite-base/players/types";
 
 import { pathToSubscribePayload } from "../utils/subscription";
@@ -52,19 +53,7 @@ const useSubscriptions = (config: PlotConfig, subscriberId: string): void => {
         return;
       }
 
-      for (const { topicName, path } of topicArgsOf(parsedPath)) {
-        const argSub = pathToSubscribePayload(
-          {
-            topicName,
-            topicNameRepr: topicName,
-            messagePath: path.map((name) => ({ type: "name", name, repr: name })),
-          },
-          preloadType,
-        );
-        if (argSub) {
-          argSubscriptions.push(argSub);
-        }
-      }
+      pushAll(argSubscriptions, topicArgSubscribePayloads(parsedPath, preloadType));
 
       return pathToSubscribePayload(
         fillInGlobalVariablesInPath(parsedPath, globalVariables),
@@ -78,6 +67,7 @@ const useSubscriptions = (config: PlotConfig, subscriberId: string): void => {
     if (xAxisVal === "custom") {
       for (const item of paths) {
         const parsedXPath = item.xValue ? parseMessagePath(item.xValue) : undefined;
+        pushAll(subscriptions, topicArgSubscribePayloads(parsedXPath, preloadType));
         const xSub =
           parsedXPath &&
           pathToSubscribePayload(
@@ -115,6 +105,7 @@ const useSubscriptions = (config: PlotConfig, subscriberId: string): void => {
 
     if ((xAxisVal === "custom" || xAxisVal === "currentCustom") && config.xAxisPath?.value) {
       const parsedPath = parseMessagePath(config.xAxisPath.value);
+      pushAll(subscriptions, topicArgSubscribePayloads(parsedPath, preloadType));
       if (parsedPath) {
         const xAxisSub = pathToSubscribePayload(
           fillInGlobalVariablesInPath(parsedPath, globalVariables),

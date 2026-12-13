@@ -20,6 +20,7 @@ import { useCallback, useEffect, useReducer, useRef, useState, useMemo } from "r
 
 import { parseMessagePath } from "@digitalis/message-path";
 import { SettingsTreeAction } from "@digitalis/suite";
+import { TopicArgIndex } from "@digitalis/suite-base/components/MessagePathSyntax/TopicArgIndex";
 import { BuiltinPanelExtensionContext } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import { useLegendCount } from "@digitalis/suite-base/components/SettingsTreeEditor/inputs/useLegendCount";
 import { replaceDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
@@ -151,6 +152,7 @@ export function PieChart({ context }: PieChartProps): React.JSX.Element {
     ({ path }): PieChartState => ({
       path,
       parsedPath: parseMessagePath(path),
+      topicArgs: TopicArgIndex.forPaths([parseMessagePath(path)]),
       latestMessage: undefined,
       latestMatchingQueriedData: undefined,
       pathParseError: undefined,
@@ -176,7 +178,7 @@ export function PieChart({ context }: PieChartProps): React.JSX.Element {
     context,
     config,
     dispatch,
-    topicName: state.parsedPath?.topicName,
+    parsedPath: state.parsedPath,
     actionHandler: settingsActionHandler,
     nodes: settingsTree,
   });

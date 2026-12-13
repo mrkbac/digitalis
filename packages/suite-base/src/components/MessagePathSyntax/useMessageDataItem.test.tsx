@@ -343,4 +343,104 @@ describe("samplingMode", () => {
       ]);
     });
   });
+
+  it("keeps the matched message and its other-topic value through frames of only that topic", () => {
+    const at = (name: string, sec: number, data: number): MessageEvent => ({
+      topic: name,
+      receiveTime: { sec, nsec: 0 },
+      message: { data },
+      schemaName: "num",
+      sizeInBytes: 0,
+    });
+    const numTopics: Topic[] = [
+      { name: "/a", schemaName: "num" },
+      { name: "/b", schemaName: "num" },
+    ];
+    const numDatatypes: RosDatatypes = new Map([
+      [
+        "num",
+        { definitions: [{ name: "data", type: "float64", isArray: false, isComplex: false }] },
+      ],
+    ]);
+    let messages: MessageEvent[] = [];
+    const argPath = "/a.data.@sub(/b.data)";
+    const { result, rerender } = renderHook(({ hookPath }) => useMessageDataItem(hookPath), {
+      initialProps: { hookPath: argPath },
+      wrapper({ children }) {
+        return (
+          <MockCurrentLayoutProvider>
+            <MockMessagePipelineProvider
+              messages={messages}
+              topics={numTopics}
+              datatypes={numDatatypes}
+            >
+              {children}
+            </MockMessagePipelineProvider>
+          </MockCurrentLayoutProvider>
+        );
+      },
+    });
+    const values = () => result.current.map(({ queriedData }) => queriedData[0]?.value);
+    for (const frame of [at("/b", 1, 1), at("/a", 2, 10), at("/b", 3, 3), at("/b", 4, 4)]) {
+      messages = [frame];
+      rerender({ hookPath: argPath });
+    }
+    expect(values()).toEqual([9]);
+
+    // Evaluated again on the kept /a message, which pairs with /b at 1
+    rerender({ hookPath: `${argPath}.@abs` });
+    expect(values()).toEqual([9]);
+  });
+
+  it("keeps the other-topic values of every message in the kept batch", () => {
+    const at = (name: string, sec: number, data: number): MessageEvent => ({
+      topic: name,
+      receiveTime: { sec, nsec: 0 },
+      message: { data },
+      schemaName: "num",
+      sizeInBytes: 0,
+    });
+    const numTopics: Topic[] = [
+      { name: "/a", schemaName: "num" },
+      { name: "/b", schemaName: "num" },
+    ];
+    const numDatatypes: RosDatatypes = new Map([
+      [
+        "num",
+        { definitions: [{ name: "data", type: "float64", isArray: false, isComplex: false }] },
+      ],
+    ]);
+    let messages: MessageEvent[] = [];
+    const argPath = "/a.data.@sub(/b.data)";
+    const { result, rerender } = renderHook(({ hookPath }) => useMessageDataItem(hookPath), {
+      initialProps: { hookPath: argPath },
+      wrapper({ children }) {
+        return (
+          <MockCurrentLayoutProvider>
+            <MockMessagePipelineProvider
+              messages={messages}
+              topics={numTopics}
+              datatypes={numDatatypes}
+            >
+              {children}
+            </MockMessagePipelineProvider>
+          </MockCurrentLayoutProvider>
+        );
+      },
+    });
+    const values = () => result.current.map(({ queriedData }) => queriedData[0]?.value);
+    for (const frame of [
+      [at("/b", 1, 1)],
+      [at("/a", 2, 10), at("/b", 3, 3), at("/a", 4, 10)],
+      [at("/b", 5, 5)],
+    ]) {
+      messages = frame;
+      rerender({ hookPath: argPath });
+    }
+    expect(values()).toEqual([7]);
+
+    // Evaluated again on the kept batch: /a at 4 still pairs with /b at 3
+    rerender({ hookPath: `${argPath}.@abs` });
+    expect(values()).toEqual([7]);
+  });
 });

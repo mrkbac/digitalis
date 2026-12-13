@@ -12,6 +12,7 @@ import { pushAll } from "@digitalis/den/collection";
 import { ComlinkWrap } from "@digitalis/den/worker";
 import { MessagePath } from "@digitalis/message-path";
 import { Immutable, MessageEvent } from "@digitalis/suite";
+import { TopicArgIndex } from "@digitalis/suite-base/components/MessagePathSyntax/TopicArgIndex";
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
 import { Bounds1D } from "@digitalis/suite-base/components/TimeBasedChart/types";
 import { PlayerState } from "@digitalis/suite-base/players/types";
@@ -61,6 +62,8 @@ export class CustomDatasetsBuilder implements IDatasetsBuilder {
 
   #hasRangeSource: boolean = false;
 
+  public readonly topicArgs = new TopicArgIndex();
+
   public getXPath(): Immutable<MessagePath> | undefined {
     return this.#xParsedPath;
   }
@@ -96,11 +99,14 @@ export class CustomDatasetsBuilder implements IDatasetsBuilder {
     const msgEvents = activeData.messages === this.#lastMessages ? [] : activeData.messages;
     this.#lastMessages = activeData.messages;
     if (!this.#hasRangeSource && msgEvents.length > 0) {
+      // Live: other topics' values arrive with the frames
+      this.topicArgs.add(msgEvents);
+      this.topicArgs.trimBefore(activeData.startTime);
       // Read the x-axis values.
       // No reset on seek: without a range source, accumulated x-axis data is irrecoverable
       // (same reasoning as y-axis series in buildCurrentSeriesActions).
       if (this.#xParsedPath) {
-        const pathItems = readMessagePathItems(msgEvents, this.#xParsedPath);
+        const pathItems = readMessagePathItems(msgEvents, this.#xParsedPath, this.topicArgs);
 
         this.#pendingDispatch.push({
           type: "append-current-x",
@@ -115,7 +121,7 @@ export class CustomDatasetsBuilder implements IDatasetsBuilder {
 
       const { actions: seriesActions, datasetsChanged: seriesChanged } = buildCurrentSeriesActions(
         this.#series,
-        (config) => readSeriesItems(msgEvents, config),
+        (config) => readSeriesItems(msgEvents, config, this.topicArgs),
       );
       pushAll(this.#pendingDispatch, seriesActions);
       datasetsChanged ||= seriesChanged;
@@ -166,7 +172,7 @@ export class CustomDatasetsBuilder implements IDatasetsBuilder {
         this.#xFullBounds = undefined;
       }
       if (this.#xParsedPath) {
-        const pathItems = readMessagePathItems(messages, this.#xParsedPath);
+        const pathItems = readMessagePathItems(messages, this.#xParsedPath, this.topicArgs);
         if (pathItems.length > 0) {
           this.#xFullBounds = computeBounds(this.#xFullBounds, pathItems);
           into.push({ type: "append-full-x", items: pathItems });
@@ -176,7 +182,7 @@ export class CustomDatasetsBuilder implements IDatasetsBuilder {
     }
 
     const actions = buildFullSeriesActions(this.#series, topic, options, (config) =>
-      readSeriesItems(messages, config),
+      readSeriesItems(messages, config, this.topicArgs),
     );
     pushAll(into, actions);
   }
@@ -239,10 +245,11 @@ export class CustomDatasetsBuilder implements IDatasetsBuilder {
 function readSeriesItems(
   events: Immutable<MessageEvent[]>,
   config: Immutable<SeriesItem>,
+  topicArgs?: TopicArgIndex,
 ): ValueItem[] {
   return config.xParsed
-    ? readXYItems(events, config.parsed, config.xParsed)
-    : readMessagePathItems(events, config.parsed);
+    ? readXYItems(events, config.parsed, config.xParsed, topicArgs)
+    : readMessagePathItems(events, config.parsed, topicArgs);
 }
 
 /**
@@ -253,6 +260,7 @@ export function readXYItems(
   events: Immutable<MessageEvent[]>,
   yPath: Immutable<MessagePath>,
   xPath: Immutable<MessagePath>,
+  topicArgs?: TopicArgIndex,
 ): ValueItem[] {
   const out: ValueItem[] = [];
   if (xPath.topicName !== yPath.topicName) {
@@ -262,8 +270,8 @@ export function readXYItems(
     if (event.topic !== yPath.topicName) {
       continue;
     }
-    const yItems = simpleGetMessagePathDataItems(event, yPath);
-    const xItems = simpleGetMessagePathDataItems(event, xPath);
+    const yItems = simpleGetMessagePathDataItems(event, yPath, topicArgs);
+    const xItems = simpleGetMessagePathDataItems(event, xPath, topicArgs);
     for (let i = 0; i < yItems.length && i < xItems.length; ++i) {
       const yDatum = resolveChartDatum(yItems[i]);
       const xDatum = resolveChartDatum(xItems[i]);
@@ -284,6 +292,7 @@ export function readXYItems(
 function readMessagePathItems(
   events: Immutable<MessageEvent[]>,
   path: Immutable<MessagePath>,
+  topicArgs?: TopicArgIndex,
 ): ValueItem[] {
   const out = [];
   for (const event of events) {
@@ -291,7 +300,7 @@ function readMessagePathItems(
       continue;
     }
 
-    const items = simpleGetMessagePathDataItems(event, path);
+    const items = simpleGetMessagePathDataItems(event, path, topicArgs);
     for (const item of items) {
       const datum = resolveChartDatum(item);
       if (!datum) {

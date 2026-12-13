@@ -5,6 +5,7 @@ import type { Mock } from "vitest";
 
 import { MessagePath, MessagePathPart, parseMessagePath } from "@digitalis/message-path";
 import { MessageEvent } from "@digitalis/suite";
+import { TopicArgIndex } from "@digitalis/suite-base/components/MessagePathSyntax/TopicArgIndex";
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
 import {
   GaugeAndIndicatorState,
@@ -18,7 +19,8 @@ import MessageEventBuilder from "@digitalis/suite-base/testing/builders/MessageE
 
 import { stateReducer, getSingleDataItem } from "./gaugeAndIndicatorStateReducer";
 
-vi.mock("@digitalis/message-path", () => ({
+vi.mock("@digitalis/message-path", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@digitalis/message-path")>()),
   parseMessagePath: vi.fn(),
 }));
 
@@ -95,6 +97,7 @@ describe("stateReducer", () => {
       latestMessage: undefined,
       parsedPath: buildMessagePath(),
       path: "",
+      topicArgs: new TopicArgIndex(),
       ...stateOverride,
     };
 
@@ -229,7 +232,11 @@ describe("stateReducer", () => {
       const newState = stateReducer(state, action);
 
       expect(parseMessagePath).toHaveBeenCalledWith(pathAction.path);
-      expect(simpleGetMessagePathDataItems).toHaveBeenCalledWith(state.latestMessage, newPath);
+      expect(simpleGetMessagePathDataItems).toHaveBeenCalledWith(
+        state.latestMessage,
+        newPath,
+        state.topicArgs,
+      );
       expect(newState.path).toBe(pathAction.path);
       expect(newState.parsedPath).toMatchObject(newPath);
       expect(newState.error).toBeUndefined();

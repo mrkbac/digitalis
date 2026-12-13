@@ -6,6 +6,7 @@
 
 import { BasicBuilder, defaults } from "@lichtblick/test-builders";
 
+import { TopicArgIndex } from "@digitalis/suite-base/components/MessagePathSyntax/TopicArgIndex";
 import { PieChartConfig, PieChartState } from "@digitalis/suite-base/panels/PieChart/types";
 
 export default class PieChartBuilder {
@@ -39,6 +40,7 @@ export default class PieChartBuilder {
       latestMatchingQueriedData: this.float32Array(),
       error: undefined,
       pathParseError: undefined,
+      topicArgs: new TopicArgIndex(),
     });
   }
 }

@@ -1,7 +1,14 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { MessagePathTopicArg, ResolveTopicArg } from "@digitalis/message-path";
+import { compare } from "@foxglove/rostime";
+
+import {
+  MessagePath,
+  MessagePathTopicArg,
+  ResolveTopicArg,
+  topicArgsOf,
+} from "@digitalis/message-path";
 import { Immutable, MessageEvent, Time } from "@digitalis/suite";
 
 /** One field of a topic over time, sorted by receive time once read */
@@ -52,6 +59,23 @@ export class TopicArgIndex {
   /** Columns by topic, then by field */
   #columns = new Map<string, Map<string, Column>>();
 
+  /** An index for the other topics' fields that `paths` read */
+  public static forPaths(paths: Iterable<Immutable<MessagePath> | undefined>): TopicArgIndex {
+    const index = new TopicArgIndex();
+    index.setPaths(paths);
+    return index;
+  }
+
+  /** Track the other topics' fields these paths read (see setArgs) */
+  public setPaths(paths: Iterable<Immutable<MessagePath> | undefined>): Set<string> {
+    return this.setArgs([...paths].flatMap((path) => (path ? topicArgsOf(path) : [])));
+  }
+
+  /** Whether any path reads another topic's fields */
+  public isEmpty(): boolean {
+    return this.#columns.size === 0;
+  }
+
   /**
    * Track exactly these fields, keeping the values of fields tracked already. Returns the topics
    * with new fields: read them again to fill those in.
@@ -81,6 +105,11 @@ export class TopicArgIndex {
     return this.#columns.has(topic);
   }
 
+  /** Whether `arg`'s field is tracked (setArgs) */
+  public tracks(arg: Immutable<MessagePathTopicArg>): boolean {
+    return this.#columns.get(arg.topicName)?.has(keyOf(arg)) === true;
+  }
+
   /** Add messages in any order (ranges are read from the playhead, then earlier windows) */
   public add(events: Immutable<MessageEvent[]>): void {
     for (const event of events) {
@@ -102,6 +131,26 @@ export class TopicArgIndex {
     }
   }
 
+  /**
+   * Add a frame of messages in receive order (live or playback), keeping only the values these and
+   * later messages pair with, so memory stays flat. `keep`: the times of earlier messages the caller
+   * keeps and may evaluate again (e.g. when a variable changes); only the values they pair with are
+   * kept too, not everything since.
+   */
+  public addFrame(events: Immutable<MessageEvent[]>, keep: readonly Immutable<Time>[] = []): void {
+    if (this.isEmpty() || events.length === 0) {
+      return;
+    }
+    this.add(events);
+    let earliest = events[0]!.receiveTime;
+    for (const { receiveTime } of events) {
+      if (compare(receiveTime, earliest) < 0) {
+        earliest = receiveTime;
+      }
+    }
+    this.trimBefore(earliest, keep);
+  }
+
   /** Forget the values of `topic`, e.g. when its range is read again */
   public clear(topic: string): void {
     for (const column of this.#columns.get(topic)?.values() ?? []) {
@@ -112,18 +161,24 @@ export class TopicArgIndex {
     }
   }
 
-  /** Drop values no longer needed for messages received at or after `time` */
-  public trimBefore(time: Immutable<Time>): void {
+  /**
+   * Drop values no longer needed for messages received at or after `time`, or by kept messages
+   * received at the `keep` times
+   */
+  public trimBefore(time: Immutable<Time>, keep: readonly Immutable<Time>[] = []): void {
     for (const byField of this.#columns.values()) {
       for (const column of byField.values()) {
         this.#sort(column);
         // keep the last value before `time`: messages at `time` pair with it
         const drop = upperBound(column, time) - 1;
-        if (drop > 0) {
-          column.secs.splice(0, drop);
-          column.nsecs.splice(0, drop);
-          column.values.splice(0, drop);
+        if (drop <= 0) {
+          continue;
         }
+        const kept = new Set(keep.map((at) => upperBound(column, at) - 1));
+        const stays = (_: number, i: number) => i >= drop || kept.has(i);
+        column.secs = column.secs.filter(stays);
+        column.nsecs = column.nsecs.filter(stays);
+        column.values = column.values.filter(stays);
       }
     }
   }

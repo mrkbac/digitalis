@@ -40,6 +40,7 @@ import {
   extractTypeFromStudioEnumAnnotation,
 } from "@digitalis/suite-base/util/enums";
 
+import type { TopicArgIndex } from "./TopicArgIndex";
 import { filterMatches } from "./filterMatches";
 import { TypicalFilterNames } from "./isTypicalFilterName";
 import { messagePathStructures } from "./messagePathsForDatatype";
@@ -56,10 +57,15 @@ export type MessagePathDataItem = {
 
 // Given a set of message paths, this returns a function that you can call to resolve a single path
 // and message to an array of `MessagePathDataItem` objects. The array+objects will be the same by
-// reference, as long as topics/datatypes/global variables haven't changed in the meantime.
+// reference, as long as topics/datatypes/global variables haven't changed in the meantime. Other
+// topics' fields used as modifier arguments come from `topicArgs`.
 export function useCachedGetMessagePathDataItems(
   paths: readonly string[],
-): (path: string, message: MessageEvent) => MessagePathDataItem[] | undefined {
+): (
+  path: string,
+  message: MessageEvent,
+  topicArgs?: TopicArgIndex,
+) => MessagePathDataItem[] | undefined {
   const { topics: providerTopics, datatypes } = PanelAPI.useDataSourceInfo();
   const { globalVariables } = useGlobalVariables();
   const memoizedPaths = useShallowMemo(paths);
@@ -155,7 +161,11 @@ export function useCachedGetMessagePathDataItems(
   );
 
   return useCallback(
-    (path: string, message: MessageEvent): MessagePathDataItem[] | undefined => {
+    (
+      path: string,
+      message: MessageEvent,
+      topicArgs?: TopicArgIndex,
+    ): MessagePathDataItem[] | undefined => {
       if (!memoizedPaths.includes(path)) {
         throw new Error(`path (${path}) was not in the list of cached paths`);
       }
@@ -169,6 +179,7 @@ export function useCachedGetMessagePathDataItems(
         topicsByName,
         structures,
         enumValues,
+        topicArgs,
       );
       return messagePathDataItems;
     },
@@ -237,6 +248,7 @@ export function getMessagePathDataItems(
   topicsByName: Record<string, Topic>,
   structures: Record<string, MessagePathStructureItemMessage>,
   enumValues: ReturnType<typeof enumValuesByDatatypeAndField>,
+  topicArgs?: TopicArgIndex,
 ): MessagePathDataItem[] | undefined {
   const topic = topicsByName[filledInPath.topicName];
 
@@ -257,6 +269,7 @@ export function getMessagePathDataItems(
     }
   }
 
+  const resolveTopicArg = topicArgs?.resolverAt(message.receiveTime);
   const queriedData: MessagePathDataItem[] = [];
   // Traverse the message (via `value`) and the `messagePath` at the same time. Also keep track
   // of a `path` string that we should show in the tooltip of the point.
@@ -356,7 +369,7 @@ export function getMessagePathDataItems(
         traverse(value, pathIndex + 1, `${path}{${pathItem.repr}}`, structureItem);
       }
     } else if (pathItem.type === "modifier") {
-      const modified = applyModifier(value, pathItem);
+      const modified = applyModifier(value, pathItem, resolveTopicArg);
       if (modified != undefined) {
         // The schema does not describe modifier results
         traverse(modified, pathIndex + 1, `${path}.@${pathItem.repr}`, undefined);

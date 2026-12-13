@@ -7,6 +7,7 @@
 
 import { filterMap } from "@digitalis/den/collection";
 import { Immutable } from "@digitalis/suite";
+import { TopicArgIndex } from "@digitalis/suite-base/components/MessagePathSyntax/TopicArgIndex";
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
 import { Bounds1D } from "@digitalis/suite-base/components/TimeBasedChart/types";
 import { PlayerState } from "@digitalis/suite-base/players/types";
@@ -28,6 +29,8 @@ export class IndexDatasetsBuilder implements IDatasetsBuilder {
 
   #range?: Bounds1D;
 
+  public readonly topicArgs = new TopicArgIndex();
+
   public handlePlayerState(state: Immutable<PlayerState>): HandlePlayerStateResult | undefined {
     const activeData = state.activeData;
     if (!activeData) {
@@ -44,6 +47,7 @@ export class IndexDatasetsBuilder implements IDatasetsBuilder {
       };
     }
 
+    this.topicArgs.addFrame(msgEvents);
     const range: Bounds1D = { min: 0, max: 0 };
     let datasetsChanged = false;
     for (const series of this.#seriesByKey.values()) {
@@ -58,7 +62,7 @@ export class IndexDatasetsBuilder implements IDatasetsBuilder {
       // how many points might be produced.
       datasetsChanged = true;
 
-      const items = simpleGetMessagePathDataItems(msgEvent, series.parsed);
+      const items = simpleGetMessagePathDataItems(msgEvent, series.parsed, this.topicArgs);
       const pathItems = filterMap(items, (item, idx) => {
         const datum = resolveChartDatum(item);
         if (!datum) {
