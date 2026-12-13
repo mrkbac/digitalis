@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useLatest } from "@digitalis/hooks";
-import { parseMessagePath, topicArgsOf } from "@digitalis/message-path";
+import { parseMessagePath } from "@digitalis/message-path";
 import { PathSampleColumns } from "@digitalis/suite-base/components/MessagePathSyntax/PathSampleColumns";
 import { useTopicArgRanges } from "@digitalis/suite-base/components/MessagePathSyntax/TopicArgRanges";
 import { useCachedGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
@@ -46,29 +46,30 @@ export function useDecodedMessageRange(
   const pathsRef = useLatest(pathStrings);
   const { globalVariables } = useGlobalVariables();
   // Other topics' fields used as modifier arguments: their topics are read first
-  const { ranges: topicArgRanges, version: topicArgsVersion } = useTopicArgRanges(
-    pathStrings,
-    subscribeMessageRange,
-  );
+  const { ranges: topicArgRanges } = useTopicArgRanges(pathStrings, subscribeMessageRange);
+  // Per path, how often the other topics it reads were read: a path reads again when they are
+  const readVersions =
+    JSON.stringify(
+      Object.fromEntries(
+        pathStrings.map((path) => [path, topicArgRanges.readVersion(parseMessagePath(path))]),
+      ),
+    ) ?? "{}";
 
   const requestByTopic = useMemo(() => {
     const pathsByTopic = new Map<string, Set<string>>();
-    // Topics with a path waiting for other topics' values, and those using them once read
+    // Topics with a path waiting for other topics' values
     const waiting = new Set<string>();
-    const usingArgs = new Set<string>();
     for (const path of pathStrings) {
       const parsed = parseMessagePath(path);
       const topic = parsed?.topicName;
       if (topic != undefined && topics.includes(topic)) {
         pathsByTopic.set(topic, (pathsByTopic.get(topic) ?? new Set()).add(path));
-        if (topicArgsOf(parsed!).length > 0) {
-          usingArgs.add(topic);
-        }
         if (!topicArgRanges.isRead(parsed)) {
           waiting.add(topic);
         }
       }
     }
+    const versions = JSON.parse(readVersions) as Record<string, string>;
     const result = new Map<string, TopicRequest>();
     for (const [topic, pathSet] of pathsByTopic) {
       if (waiting.has(topic)) {
@@ -83,7 +84,7 @@ export function useDecodedMessageRange(
       // Likewise a path that starts keeping its matches.
       const kept = paths.filter((path) => itemsPaths.includes(path));
       // Read again once another topic it pairs with is read again
-      const argsVersion = usingArgs.has(topic) ? topicArgsVersion : 0;
+      const argsVersion = paths.map((path) => versions[path]);
       result.set(topic, {
         paths,
         key: JSON.stringify([paths, variables, tracked, kept, argsVersion]) ?? "",
@@ -95,8 +96,8 @@ export function useDecodedMessageRange(
     globalVariables,
     itemsPaths,
     pathStrings,
+    readVersions,
     topicArgRanges,
-    topicArgsVersion,
     topics,
   ]);
 

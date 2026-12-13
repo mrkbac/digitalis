@@ -81,10 +81,11 @@ export function usePathPanel({
   const topics = parsedPath
     ? [...new Set([parsedPath.topicName, ...topicArgsOf(parsedPath).map((arg) => arg.topicName)])]
     : [];
-  const topicsKey = topics.join("\n");
+  const topicsKey = JSON.stringify(topics) ?? "[]";
   useEffect(() => {
-    if (topicsKey !== "") {
-      context.subscribe(topicsKey.split("\n").map((topic) => ({ topic, preload: false })));
+    const subscribed = JSON.parse(topicsKey) as string[];
+    if (subscribed.length > 0) {
+      context.subscribe(subscribed.map((topic) => ({ topic, preload: false })));
     }
     return () => {
       context.unsubscribeAll();

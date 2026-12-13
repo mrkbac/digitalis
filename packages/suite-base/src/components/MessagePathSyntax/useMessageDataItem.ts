@@ -14,9 +14,9 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 
-import { parseMessagePath } from "@digitalis/message-path";
+import { parseMessagePath, topicArgsOf } from "@digitalis/message-path";
 import { useMessageReducer } from "@digitalis/suite-base/PanelAPI";
 import { subscribePayloadsFromMessagePath } from "@digitalis/suite-base/players/subscribePayloadFromMessagePath";
 import { MessageEvent, SubscribePayload } from "@digitalis/suite-base/players/types";
@@ -41,7 +41,12 @@ export function useMessageDataItem(path: string, options?: Options): ReducedValu
     () => subscribePayloadsFromMessagePath(path, "partial", samplingRequest),
     [path, samplingRequest],
   );
-  const topicArgs = useMemo(() => TopicArgIndex.forPaths([parseMessagePath(path)]), [path]);
+  // One index for the hook's life: a path edit keeps the values of argument fields it still reads
+  const [topicArgs] = useState(() => new TopicArgIndex());
+  useMemo(() => {
+    const parsed = parseMessagePath(path);
+    topicArgs.setArgs(parsed ? topicArgsOf(parsed) : []);
+  }, [path, topicArgs]);
 
   const cachedGetMessagePathDataItems = useCachedGetMessagePathDataItems([path]);
 

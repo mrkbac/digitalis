@@ -4,7 +4,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2025 Takayuki Honda <takayuki.honda@tier4.jp>
 // SPDX-License-Identifier: MPL-2.0
 
-import { parseMessagePath } from "@digitalis/message-path";
+import { parseMessagePath, topicArgsOf } from "@digitalis/message-path";
 import { TopicArgIndex } from "@digitalis/suite-base/components/MessagePathSyntax/TopicArgIndex";
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
 import { toError } from "@digitalis/suite-base/util/toError";
@@ -23,7 +23,7 @@ export function stateReducer(state: PieChartState, action: PieChartAction): PieC
       let error = state.error;
 
       if (state.parsedPath) {
-        state.topicArgs.addFrame(action.messages);
+        state.topicArgs.addFrame(action.messages, state.latestMessage?.receiveTime);
         const hasFilter = state.parsedPath.messagePath.some((part) => part.type === "filter");
         for (const message of action.messages) {
           if (message.topic !== state.parsedPath.topicName) {
@@ -75,7 +75,9 @@ export function stateReducer(state: PieChartState, action: PieChartAction): PieC
         newPath = undefined;
       }
 
-      const topicArgs = TopicArgIndex.forPaths([newPath]);
+      // Values of argument fields the new path still reads are kept
+      const topicArgs = state.topicArgs;
+      topicArgs.setArgs(newPath ? topicArgsOf(newPath) : []);
       let latestMatchingQueriedData: Float32Array | undefined;
       if (newPath && pathParseError == undefined && state.latestMessage) {
         try {

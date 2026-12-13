@@ -40,11 +40,14 @@ describe("TopicArgRanges", () => {
     expect(subscribe).toHaveBeenCalledTimes(1);
     expect(subscribe.mock.calls[0]![0].topic).toBe("/b");
     expect(ranges.isRead(path)).toBe(false);
+    expect(ranges.readVersion(path)).toBe("0");
     expect(ranges.isRead(parseMessagePath("/a.data"))).toBe(true);
 
     await reads[0]!(batches([at(1, 2)], [at(5, 3)]));
     expect(onRead).toHaveBeenCalledTimes(1);
     expect(ranges.isRead(path)).toBe(true);
+    expect(ranges.readVersion(path)).toBe("1");
+    expect(ranges.readVersion(parseMessagePath("/a.data"))).toBe("");
     const arg = { topicName: "/b", path: ["data"] };
     expect(ranges.index.resolverAt({ sec: 4, nsec: 0 })(arg)).toBe(2);
 

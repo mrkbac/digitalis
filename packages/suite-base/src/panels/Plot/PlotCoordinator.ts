@@ -1100,10 +1100,11 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
     }
     const oldTopic = this.rangeXPath?.topicName;
     this.rangeXPath = xPath;
-    this.syncTopicArgs(this.series, this.seriesKeysByTopic);
     if (oldTopic != undefined && this.seriesKeysByTopic.get(oldTopic)?.size === 0) {
       this.seriesKeysByTopic.delete(oldTopic);
     }
+    // Adds back the old topic when the new paths still read its values
+    this.syncTopicArgs(this.series, this.seriesKeysByTopic);
     const xTopic = xPath?.topicName;
     if (xTopic == undefined) {
       return;

@@ -23,6 +23,8 @@ export class TopicArgRanges {
   readonly #subscribe: SubscribeRange;
   readonly #onRead: () => void;
   readonly #read = new Set<string>();
+  /** How often each topic was read to the end */
+  readonly #readCounts = new Map<string, number>();
   readonly #cancels = new Map<string, () => void>();
 
   public constructor(subscribe: SubscribeRange, onRead: () => void) {
@@ -55,6 +57,15 @@ export class TopicArgRanges {
     );
   }
 
+  /** Changes whenever one of the other topics `path` reads is read again */
+  public readVersion(path: Immutable<MessagePath> | undefined): string {
+    return path
+      ? topicArgsOf(path)
+          .map(({ topicName }) => this.#readCounts.get(topicName) ?? 0)
+          .join()
+      : "";
+  }
+
   public dispose(): void {
     for (const cancel of this.#cancels.values()) {
       cancel();
@@ -78,6 +89,7 @@ export class TopicArgRanges {
         }
         if (!cancelled) {
           this.#read.add(topic);
+          this.#readCounts.set(topic, (this.#readCounts.get(topic) ?? 0) + 1);
           this.#onRead();
         }
       },
@@ -111,9 +123,9 @@ export function useTopicArgRanges(
     },
     [ranges],
   );
-  const key = paths.join("\n");
+  const key = JSON.stringify(paths) ?? "[]";
   useEffect(() => {
-    ranges.setPaths(key.split("\n").map((path) => parseMessagePath(path)));
+    ranges.setPaths((JSON.parse(key) as string[]).map((path) => parseMessagePath(path)));
   }, [key, ranges]);
   return { ranges, version };
 }

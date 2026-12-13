@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 
 import { filterMap } from "@digitalis/den/collection";
 import { useLatest, useShallowMemo } from "@digitalis/hooks";
-import { parseMessagePath } from "@digitalis/message-path";
+import { parseMessagePath, topicArgsOf } from "@digitalis/message-path";
 import { useMessageReducer } from "@digitalis/suite-base/PanelAPI/useMessageReducer";
 import {
   fillInGlobalVariablesInPath,
@@ -65,10 +65,16 @@ export function usePathSampleHistory(
     ],
     [memoizedPaths],
   );
-  const topicArgs = useMemo(
-    () => TopicArgIndex.forPaths(memoizedPaths.map((path) => parseMessagePath(path))),
-    [memoizedPaths],
-  );
+  // One index for the hook's life: unchanged series keep the argument values they read
+  const [topicArgs] = useState(() => new TopicArgIndex());
+  useMemo(() => {
+    topicArgs.setArgs(
+      memoizedPaths.flatMap((path) => {
+        const parsed = parseMessagePath(path);
+        return parsed ? topicArgsOf(parsed) : [];
+      }),
+    );
+  }, [memoizedPaths, topicArgs]);
   const topicByPath = useMemo(
     () =>
       new Map(

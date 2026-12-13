@@ -36,6 +36,10 @@ export class CurrentCustomDatasetsBuilder implements IDatasetsBuilder {
 
   public readonly topicArgs = new TopicArgIndex();
 
+  public getXPath(): Immutable<MessagePath> | undefined {
+    return this.#xParsedPath;
+  }
+
   #xValues: number[] = [];
 
   #seriesByKey = new Map<SeriesConfigKey, CurrentFrameSeriesItem>();
@@ -87,7 +91,8 @@ export class CurrentCustomDatasetsBuilder implements IDatasetsBuilder {
       }
 
       const items = simpleGetMessagePathDataItems(msgEvent, series.parsed, this.topicArgs);
-      datasetsChanged ||= items.length > 0;
+      // The data is replaced, also when no values resolve
+      datasetsChanged = true;
 
       const pathItems = filterMap(items, (item, idx) => {
         const datum = resolveChartDatum(item);

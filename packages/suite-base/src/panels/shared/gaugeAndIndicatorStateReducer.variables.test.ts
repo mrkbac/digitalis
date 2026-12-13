@@ -55,4 +55,22 @@ describe("stateReducer with another topic's field as a modifier argument", () =>
     state = stateReducer(state, { type: "frame", messages: [at("/a", 4, 20)] });
     expect(state.latestMatchingQueriedData).toBe(17);
   });
+
+  it("keeps the value the kept message pairs with through frames without it", () => {
+    const at = (topic: string, sec: number, data: number): MessageEvent => ({
+      topic,
+      schemaName: "Data",
+      receiveTime: { sec, nsec: 0 },
+      sizeInBytes: 0,
+      message: { data, items: [data] },
+    });
+    let state = initialState({ path: "/a.data.@sub(/b.data)" });
+    state = stateReducer(state, { type: "frame", messages: [at("/b", 1, 1)] });
+    state = stateReducer(state, { type: "frame", messages: [at("/a", 2, 10)] });
+    state = stateReducer(state, { type: "frame", messages: [at("/b", 3, 3)] });
+    state = stateReducer(state, { type: "frame", messages: [at("/b", 4, 4)] });
+    // The path is evaluated again on the kept /a message, which pairs with /b at 1
+    state = stateReducer(state, { type: "path", path: "/a.data.@sub(/b.data).@abs" });
+    expect(state.latestMatchingQueriedData).toBe(9);
+  });
 });

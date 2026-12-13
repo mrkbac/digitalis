@@ -121,14 +121,15 @@ export class TopicArgIndex {
 
   /**
    * Add a frame of messages in receive order (live or playback), keeping only the values these and
-   * later messages pair with, so memory stays flat
+   * later messages pair with, so memory stays flat. `keepFrom`: the time of an earlier message the
+   * caller keeps and may evaluate again (e.g. when a variable changes).
    */
-  public addFrame(events: Immutable<MessageEvent[]>): void {
+  public addFrame(events: Immutable<MessageEvent[]>, keepFrom?: Time): void {
     if (this.isEmpty() || events.length === 0) {
       return;
     }
     this.add(events);
-    let earliest = events[0]!.receiveTime;
+    let earliest = keepFrom ?? events[0]!.receiveTime;
     for (const { receiveTime } of events) {
       if (
         receiveTime.sec < earliest.sec ||
