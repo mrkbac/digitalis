@@ -78,7 +78,7 @@ describe("TopicArgIndex", () => {
     const index = TopicArgIndex.forPaths([parseMessagePath("/a.data.@sub(/req.data)")]);
     index.addFrame([at(1, 1)]);
     index.addFrame([at(2, 10, "/a")]);
-    const kept = { sec: 2, nsec: 0 };
+    const kept = [{ sec: 2, nsec: 0 }];
     for (const sec of [3, 4, 5]) {
       index.addFrame([at(sec, sec)], kept);
     }
@@ -87,5 +87,22 @@ describe("TopicArgIndex", () => {
     expect(valueAt(2)).toBe(1);
     expect(valueAt(4)).toBe(1);
     expect(valueAt(5)).toBe(5);
+  });
+
+  it("keeps the value each kept message pairs with", () => {
+    const index = TopicArgIndex.forPaths([parseMessagePath("/a.data.@sub(/req.data)")]);
+    index.addFrame([at(1, 1)]);
+    index.addFrame([at(2, 10, "/a"), at(3, 3), at(4, 10, "/a")]);
+    // A batch of /a at 2 and 4 is kept while /req goes on
+    const kept = [
+      { sec: 2, nsec: 0 },
+      { sec: 4, nsec: 0 },
+    ];
+    index.addFrame([at(5, 5)], kept);
+    index.addFrame([at(6, 6)], kept);
+    const valueAt = (sec: number) => index.resolverAt({ sec, nsec: 0 })(arg);
+    expect(valueAt(2)).toBe(1);
+    expect(valueAt(4)).toBe(3);
+    expect(valueAt(6)).toBe(6);
   });
 });

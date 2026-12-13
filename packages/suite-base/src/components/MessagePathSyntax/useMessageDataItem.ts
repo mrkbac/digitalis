@@ -16,6 +16,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 
+import { filterMap } from "@digitalis/den/collection";
 import { parseMessagePath } from "@digitalis/message-path";
 import { useMessageReducer } from "@digitalis/suite-base/PanelAPI";
 import {
@@ -57,10 +58,15 @@ export function useMessageDataItem(path: string, options?: Options): ReducedValu
       if (messageEvents.length === 0) {
         return prevValue;
       }
-      // Keep the values the kept batch pairs with: a variable change evaluates it again
-      topicArgs.addFrame(messageEvents, prevValue.messageEvents[0]?.receiveTime);
-      // A batch of only other topics' messages leaves the kept batch as it is
       const primaryTopic = parseMessagePath(path)?.topicName;
+      // Keep the values the kept batch pairs with: a variable change evaluates it again
+      topicArgs.addFrame(
+        messageEvents,
+        filterMap(prevValue.messageEvents, (event) =>
+          event.topic === primaryTopic ? event.receiveTime : undefined,
+        ),
+      );
+      // A batch of only other topics' messages leaves the kept batch as it is
       const keptEvents = messageEvents.some((event) => event.topic === primaryTopic)
         ? messageEvents
         : prevValue.messageEvents;

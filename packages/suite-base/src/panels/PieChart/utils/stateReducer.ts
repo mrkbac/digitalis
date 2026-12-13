@@ -23,7 +23,10 @@ export function stateReducer(state: PieChartState, action: PieChartAction): PieC
       let error = state.error;
 
       if (state.parsedPath) {
-        state.topicArgs.addFrame(action.messages, state.latestMessage?.receiveTime);
+        state.topicArgs.addFrame(
+          action.messages,
+          state.latestMessage ? [state.latestMessage.receiveTime] : [],
+        );
         const hasFilter = state.parsedPath.messagePath.some((part) => part.type === "filter");
         for (const message of action.messages) {
           if (message.topic !== state.parsedPath.topicName) {

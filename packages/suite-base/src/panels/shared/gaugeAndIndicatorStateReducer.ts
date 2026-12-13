@@ -29,7 +29,7 @@ function handleFrameActionState({
     return { ...state, error: undefined };
   }
   const filledInPath = fillInGlobalVariablesInPath(state.parsedPath, state.globalVariables ?? {});
-  state.topicArgs.addFrame(messages, state.latestMessage?.receiveTime);
+  state.topicArgs.addFrame(messages, state.latestMessage ? [state.latestMessage.receiveTime] : []);
   let latestMatchingQueriedData = state.latestMatchingQueriedData;
   let latestMessage = state.latestMessage;
   for (const message of messages) {
