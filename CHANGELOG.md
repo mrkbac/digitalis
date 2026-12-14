@@ -2,8 +2,26 @@
 
 Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reached the `licht` branch, in Europe/Berlin time.
 
+## 2026-12-14
+
+- Live history exports use zstd when it saves at least 2% per MCAP chunk. In a benchmark with 60,000 small synthetic messages, exports shrank from 5.43 to 2.54 MB. Median export time rose from 18.0 to 33.8 ms. [#763](https://github.com/mrkbac/digitalis/pull/763)
+- Ask the agent to find and search saved live sessions without opening **Recordings** first. [#764](https://github.com/mrkbac/digitalis/pull/764)
+- Browser agents can call Digitalis tools directly through `window.digitalisTools`. Changes still require your approval. [#759](https://github.com/mrkbac/digitalis/pull/759)
+- Choose **Already rectified** in Image or 3D to avoid correcting lens distortion twice. This keeps overlays aligned. [#752](https://github.com/mrkbac/digitalis/pull/752)
+- Changing Image settings while paused no longer blanks the current frame. [#758](https://github.com/mrkbac/digitalis/pull/758)
+- Right-click a plot and choose **Copy image** to paste the chart and legend together. [#755](https://github.com/mrkbac/digitalis/pull/755)
+- Narrow peaks flicker less as plots scroll during playback. [#756](https://github.com/mrkbac/digitalis/pull/756)
+- After seeking, cross-topic calculations use the reference value available at the sample’s timestamp. [#760](https://github.com/mrkbac/digitalis/pull/760)
+- Use math modifiers when coloring map tracks by message path, for example to convert speeds. [#762](https://github.com/mrkbac/digitalis/pull/762)
+- Step through every warning or error in Log, even when several share a timestamp. [#750](https://github.com/mrkbac/digitalis/pull/750)
+
+## 2026-12-13
+
+- Compare signals across topics in every Plot axis mode, Gauge, Indicator, Pie chart, Watch, Table, Raw Messages, and State Transitions. [#748](https://github.com/mrkbac/digitalis/pull/748)
+
 ## 2026-12-10
 
+- Plot axis labels keep consistent precision so the chart stays steady while panning. [#747](https://github.com/mrkbac/digitalis/pull/747)
 - Compare signals across topics in time-based plots, for example by subtracting a requested value from a measured one. Each sample uses the latest reference value received at or before it. The line starts once both signals have data. [#745](https://github.com/mrkbac/digitalis/pull/745)
 
 ## 2026-12-09
