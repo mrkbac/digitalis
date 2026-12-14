@@ -4,6 +4,7 @@
 import type { Mock } from "vitest";
 
 import { McapIndexedReader, TempBuffer } from "@digitalis/mcap-core";
+import { loadRewriteChunkDeps } from "@digitalis/mcap-support";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import { liveHistorySettings } from "@digitalis/suite-base/players/liveHistory/liveHistorySettings";
 import { PlayerState } from "@digitalis/suite-base/players/types";
@@ -330,7 +331,9 @@ describe("FoxgloveWebSocketPlayer live history", () => {
   it("saves the history as MCAP with the received bytes", async () => {
     const file = new TempBuffer();
     await player.exportLiveHistory(file);
-    const reader = await McapIndexedReader.Initialize({ readable: file });
+    const { decompressHandlers } = await loadRewriteChunkDeps();
+    const reader = await McapIndexedReader.Initialize({ readable: file, decompressHandlers });
+    expect(reader.chunkIndexes.map((chunk) => chunk.compression)).toEqual(["zstd"]);
     const channel = [...reader.channelsById.values()][0]!;
     expect(channel).toEqual(expect.objectContaining({ topic: "/a", messageEncoding: "json" }));
     expect(reader.schemasById.get(channel.schemaId)).toEqual(
