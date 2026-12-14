@@ -11,7 +11,7 @@ import * as THREE from "three";
 import { Writable } from "ts-essentials";
 
 import { filterMap } from "@digitalis/den/collection";
-import { selectCameraModel } from "@digitalis/den/image";
+import { selectCameraModel, type ImageGeometry } from "@digitalis/den/image";
 import { CameraModelsMap } from "@digitalis/den/image/types";
 import Logger from "@digitalis/log";
 import { ICameraModel, Immutable, MessageEvent, SettingsTreeAction, Topic } from "@digitalis/suite";
@@ -119,8 +119,11 @@ export class ImageMode
     | {
         model: ICameraModel;
         info: CameraInfo;
+        geometry: ImageGeometry | undefined;
       }
     | undefined;
+  /** The CameraInfo and geometry of the last model build, kept when the build fails */
+  #cameraModelSource: { info: CameraInfo; geometry: ImageGeometry | undefined } | undefined;
 
   readonly #annotations: ImageAnnotations;
 
@@ -667,7 +670,14 @@ export class ImageMode
     }
 
     const prevImageModeConfig = this.getImageModeSettings();
-    this.saveSetting(path, value);
+    if (path[1] === "imageGeometry") {
+      const topic = prevImageModeConfig.imageTopic;
+      if (topic != undefined) {
+        this.saveSetting(["imageMode", "imageGeometry", topic], value);
+      }
+    } else {
+      this.saveSetting(path, value);
+    }
     const config = this.getImageModeSettings();
 
     const calibrationTopicChanged =
@@ -694,6 +704,7 @@ export class ImageMode
         this.setImageTopic(imageTopic, prevImageModeConfig);
       }
     }
+    this.#syncCameraModelGeometry();
 
     if (config.rotation !== prevImageModeConfig.rotation) {
       this.#camera.setRotation(config.rotation);
@@ -798,8 +809,6 @@ export class ImageMode
 
   /** Processes camera info messages and updates state */
   #handleCameraInfoChange = (cameraInfo: CameraInfo): void => {
-    // Store the last camera info on each topic, when processing an image message we'll look up
-    // the camera info by the info topic configured for the image
     this.#updateCameraModel(cameraInfo);
     this.#updateViewAndRenderables();
   };
@@ -813,6 +822,8 @@ export class ImageMode
       clearTimeout(this.#removeImageTimeout);
       this.#removeImageTimeout = undefined;
     }
+    // The image topic can change without a settings action (a dropped topic)
+    this.#syncCameraModelGeometry();
 
     const renderable = this.#getImageRenderable(topic, receiveTime, image, frameId);
 
@@ -895,6 +906,20 @@ export class ImageMode
     }
   }
 
+  /** Rebuilds the camera model from the last CameraInfo when the selected geometry differs */
+  #syncCameraModelGeometry(): void {
+    const source = this.#cameraModelSource;
+    if (source && source.geometry !== this.#imageGeometry()) {
+      this.#handleCameraInfoChange(source.info);
+    }
+  }
+
+  /** The selected image topic's geometry; absent means raw */
+  #imageGeometry(): ImageGeometry | undefined {
+    const { imageTopic, imageGeometry } = this.renderer.config.imageMode;
+    return imageTopic != undefined ? imageGeometry?.[imageTopic] : undefined;
+  }
+
   #fallbackCameraModelActive = (): boolean => {
     // Don't use #getImageModeSettings here for performance reasons
     return this.renderer.config.imageMode.calibrationTopic == undefined;
@@ -902,6 +927,7 @@ export class ImageMode
 
   #clearCameraModel = (): void => {
     this.#cameraModel = undefined;
+    this.#cameraModelSource = undefined;
     this.#camera.updateCamera(undefined);
     this.#camera.updateProjectionMatrix();
   };
@@ -1042,17 +1068,20 @@ export class ImageMode
     // If the camera info has not changed, we don't need to make a new model and can return the existing one
     const currentCameraInfo = this.#cameraModel?.info;
     const dataEqual = cameraInfosEqual(currentCameraInfo, newCameraInfo);
+    const geometry = this.#imageGeometry();
 
-    if (dataEqual && currentCameraInfo != undefined) {
+    if (dataEqual && currentCameraInfo != undefined && this.#cameraModel?.geometry === geometry) {
       return;
     }
 
-    const model = this.#getCameraModel(newCameraInfo);
+    this.#cameraModelSource = { info: newCameraInfo, geometry };
+    const model = this.#getCameraModel(newCameraInfo, geometry);
 
     if (model) {
       this.#cameraModel = {
         model,
         info: newCameraInfo,
+        geometry,
       };
       this.#annotations.updateCameraModel(model);
     }
@@ -1063,10 +1092,13 @@ export class ImageMode
    * This function will set a topic error on the image topic if the camera model creation fails.
    * @param cameraInfo - CameraInfo to create model from
    */
-  #getCameraModel(cameraInfo: CameraInfo): ICameraModel | undefined {
+  #getCameraModel(
+    cameraInfo: CameraInfo,
+    geometry: ImageGeometry | undefined,
+  ): ICameraModel | undefined {
     let model = undefined;
     try {
-      model = selectCameraModel(cameraInfo, this.customCameraModels);
+      model = selectCameraModel(cameraInfo, this.customCameraModels, geometry);
       this.renderer.settings.errors.remove(CALIBRATION_TOPIC_PATH, CAMERA_MODEL);
     } catch (errUnk) {
       this.#cameraModel = undefined;

@@ -3,6 +3,8 @@
 
 import * as THREE from "three";
 
+import type { ICameraModel } from "@digitalis/suite";
+
 import { Images } from "./Images";
 import type { Renderer } from "../Renderer";
 import { makePose } from "../transforms";
@@ -165,5 +167,118 @@ describe("Images", () => {
       expect(setColorImage).toHaveBeenCalledTimes(1);
       expect(images.renderables.has("/color")).toBe(false);
     });
+  });
+
+  function setupCamera(distortionModel: string) {
+    const config = { topics: { "/cam": { visible: true, cameraInfoTopic: "/info" } } };
+    const addToTopic = vi.fn();
+    const removeFromTopic = vi.fn();
+    const renderer = {
+      on: vi.fn(),
+      off: vi.fn(),
+      topics: [{ name: "/info", schemaName: "sensor_msgs/CameraInfo" }],
+      customCameraModels: new Map(),
+      config,
+      // A copy, as the renderer's immer update leaves the previous settings untouched
+      updateConfig: (update: (draft: Renderer["config"]) => void) => {
+        const draft = structuredClone(renderer.config);
+        update(draft);
+        renderer.config = draft;
+      },
+      settings: {
+        errors: { clearPath: vi.fn(), removeFromTopic, addToTopic },
+        setNodesForKey: vi.fn(),
+      },
+    } as unknown as Renderer;
+    const images = new Images(renderer);
+    const userData: {
+      topic: string;
+      settings: unknown;
+      cameraModel?: ICameraModel;
+      cameraInfo?: unknown;
+    } = {
+      topic: "/cam",
+      settings: config.topics["/cam"],
+    };
+    const setCameraModel = vi.fn((model: ICameraModel) => {
+      userData.cameraModel = model;
+    });
+    const renderable = Object.assign(new THREE.Object3D(), {
+      userData,
+      setSettings(settings: unknown) {
+        userData.settings = settings;
+      },
+      setCameraModel,
+      update: vi.fn(),
+    });
+    images.renderables.set("/cam", renderable as unknown as ImageRenderable);
+    images
+      .getSubscriptions()
+      .find((sub) => sub.type === "schema" && sub.schemaNames.has("sensor_msgs/CameraInfo"))!
+      .subscription.handler({
+        topic: "/info",
+        receiveTime: { sec: 0, nsec: 0 },
+        message: {
+          header: { frame_id: "camera", stamp: { sec: 0, nsec: 0 } },
+          width: 640,
+          height: 480,
+          distortion_model: distortionModel,
+          D: [-0.3, 0.1, 0, 0, 0],
+          K: [500, 0, 320, 0, 500, 240, 0, 0, 1],
+          R: [1, 0, 0, 0, 1, 0, 0, 0, 1],
+          P: [500, 0, 320, 0, 0, 500, 240, 0, 0, 0, 1, 0],
+        },
+      } as never);
+    const cornerX = () =>
+      setCameraModel.mock.lastCall![0].projectPixelTo3dPlane({ x: 0, y: 0, z: 0 }, { x: 0, y: 0 })
+        .x;
+    const setSetting = (key: string, value: string) => {
+      images.handleSettingsAction({
+        action: "update",
+        payload: { path: ["topics", "/cam", key], input: "select", value },
+      });
+    };
+    return { userData, setCameraModel, addToTopic, removeFromTopic, cornerX, setSetting };
+  }
+
+  it("rebuilds the camera model when a topic's image geometry changes", () => {
+    const { userData, setCameraModel, addToTopic, removeFromTopic, cornerX, setSetting } =
+      setupCamera("unsupported");
+
+    // The raw model can't be built for an unsupported distortion model
+    expect(setCameraModel).not.toHaveBeenCalled();
+    setSetting("imageGeometry", "rectified");
+    expect(cornerX()).toBeCloseTo(-320 / 500, 9);
+    const { cameraInfo } = userData;
+    expect(cameraInfo).toBeDefined();
+
+    // A failed rebuild keeps the calibration (and its frame) for the renderable
+    setSetting("imageGeometry", "raw");
+    expect(setCameraModel).toHaveBeenCalledOnce();
+    expect(userData.cameraInfo).toBe(cameraInfo);
+    expect(addToTopic).toHaveBeenCalledWith(
+      "/cam",
+      expect.anything(),
+      expect.stringContaining("unsupported"),
+    );
+
+    // Back to the cached rectified model, which clears the failed build's error
+    const [, errorKey] = addToTopic.mock.lastCall!;
+    removeFromTopic.mockClear();
+    setSetting("imageGeometry", "rectified");
+    expect(setCameraModel).toHaveBeenCalledOnce();
+    expect(removeFromTopic).toHaveBeenCalledWith("/cam", errorKey);
+  });
+
+  it("rebuilds the camera model for a geometry changed while another calibration topic was selected", () => {
+    const { cornerX, setSetting } = setupCamera("plumb_bob");
+    setSetting("imageGeometry", "raw");
+    const rawCornerX = cornerX();
+    expect(rawCornerX).not.toBeCloseTo(-320 / 500, 3);
+
+    setSetting("cameraInfoTopic", "/other");
+    setSetting("imageGeometry", "rectified");
+    setSetting("cameraInfoTopic", "/info");
+    expect(cornerX()).toBeCloseTo(-320 / 500, 9);
   });
 });

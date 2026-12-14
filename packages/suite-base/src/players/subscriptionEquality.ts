@@ -8,8 +8,12 @@ import { omitUndefined } from "@digitalis/suite-base/util/omitUndefined";
 
 /** The subscription without unset keys and with its fields in order, to compare by meaning. */
 function normalize(subscription: SubscribePayload): Partial<SubscribePayload> {
-  const { fields, ...rest } = omitUndefined(subscription);
-  return fields == undefined ? rest : { ...rest, fields: _.sortBy([...new Set(fields)]) };
+  const { fields, pairsWith, ...rest } = omitUndefined(subscription);
+  return {
+    ...rest,
+    ...(fields && { fields: _.sortBy([...new Set(fields)]) }),
+    ...(pairsWith && { pairsWith: _.sortBy([...new Set(pairsWith)]) }),
+  };
 }
 
 /**

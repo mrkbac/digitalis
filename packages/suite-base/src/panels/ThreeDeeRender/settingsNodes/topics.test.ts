@@ -7,10 +7,21 @@ const topic = { name: "/camera/depth" };
 const fieldKeys = (config: Parameters<typeof imageProjectionSettingsNode>[1]) =>
   Object.keys(imageProjectionSettingsNode(topic, config, []).fields ?? {});
 
+describe("imageProjectionSettingsNode image geometry", () => {
+  it("defaults to raw for layouts without the setting", () => {
+    const fields = imageProjectionSettingsNode(topic, {}, []).fields!;
+    expect(fields.imageGeometry).toMatchObject({ value: "raw" });
+    expect(
+      imageProjectionSettingsNode(topic, { imageGeometry: "rectified" }, []).fields!.imageGeometry,
+    ).toMatchObject({ value: "rectified" });
+  });
+});
+
 describe("imageProjectionSettingsNode render modes", () => {
   it("shows distance and planar projection in the default mode", () => {
     expect(fieldKeys({})).toEqual([
       "cameraInfoTopic",
+      "imageGeometry",
       "renderMode",
       "distance",
       "planarProjectionFactor",

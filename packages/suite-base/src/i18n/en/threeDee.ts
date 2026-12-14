@@ -258,6 +258,11 @@ export const threeDee = {
   cameraColorProjectionHelp: "Choose the calibration for the selected camera image stream.",
   cameraColorProjectionRaw: "Raw",
   cameraColorProjectionRectified: "Rectified",
+  imageGeometry: "Image geometry",
+  imageGeometryHelp:
+    "Raw: the camera's own image, undistorted with the calibration. Already rectified: the image was rectified with this calibration, so it maps through R and P with no distortion.",
+  imageGeometryRaw: "Raw",
+  imageGeometryRectified: "Already rectified",
   cameraFallbackColorModeHelp: "Controls points that have no matching camera pixel.",
   cameraFallbackHide: "Hide unpainted points",
   colorCameraTopicHelp:

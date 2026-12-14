@@ -451,6 +451,13 @@ export type SubscribePayload = {
   preloadType?: SubscriptionPreloadType;
 
   /**
+   * Topics whose messages read this topic's fields as modifier arguments, e.g. `/a` for `/b` in
+   * `/a.data.@sub(/b.data)`. Each of their messages pairs with this topic's message received last
+   * at or before it, so a seek also backfills this topic as of their backfilled messages.
+   */
+  pairsWith?: string[];
+
+  /**
    * Optional sampling request for message delivery.
    * This describes subscriber compatibility only.
    *
