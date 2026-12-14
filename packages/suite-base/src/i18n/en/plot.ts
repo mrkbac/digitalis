@@ -70,6 +70,7 @@ export const plot = {
   relativeToNow: "Relative to now",
   rightEdge: "Right edge",
   rms: "RMS",
+  copyImage: "Copy image",
   savePng: "Save as PNG",
   secondary: "Secondary",
   secondaryYAxis: "Secondary Y Axis",
