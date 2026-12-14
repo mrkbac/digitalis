@@ -39,9 +39,12 @@ function mergeSubscription(
       ? true
       : undefined;
 
+  const pairsWith = [...new Set([...(a.pairsWith ?? []), ...(b.pairsWith ?? [])])];
+
   return {
     ...a,
     fields: fields.length > 0 && !isAllFields ? fields : undefined,
+    pairsWith: pairsWith.length > 0 ? pairsWith : undefined,
     samplingRequest,
     samplingAuthorized,
   };

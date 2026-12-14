@@ -77,6 +77,7 @@ export function topicArgSubscribePayloads(
         topic: topicName,
         preloadType,
         fields: [fields[0]!],
+        pairsWith: [path.topicName],
       }))
     : [];
 }

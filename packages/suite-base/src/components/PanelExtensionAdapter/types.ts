@@ -13,6 +13,7 @@ import {
   PanelExtensionContext,
   SettingsTree,
   SubscribeMessageRangeArgs,
+  Subscription,
 } from "@digitalis/suite";
 import { IteratorResult } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
 import { PlayerAlert, Topic } from "@digitalis/suite-base/players/types";
@@ -116,7 +117,20 @@ export type BuiltinPanelExtensionContext = {
    * (see BuiltinRangeOptions).
    */
   unstable_subscribeMessageRange: (args: BuiltinRangeArgs) => () => void;
-} & Omit<PanelExtensionContext, "updatePanelSettingsEditor" | "unstable_subscribeMessageRange">;
+
+  /** `PanelExtensionContext.subscribe`, with `pairsWith` (see BuiltinSubscription) */
+  subscribe(topics: string[]): void;
+  subscribe(subscriptions: BuiltinSubscription[]): void;
+} & Omit<
+  PanelExtensionContext,
+  "updatePanelSettingsEditor" | "unstable_subscribeMessageRange" | "subscribe"
+>;
+
+/**
+ * A subscription to a topic read as another topic's modifier arguments, e.g. `/b` in
+ * `/a.data.@sub(/b.data)`: `pairsWith` names the reading topics (SubscribePayload.pairsWith)
+ */
+export type BuiltinSubscription = Subscription & { pairsWith?: string[] };
 
 /**
  * The context the adapter hands to every panel: the Lichtblick API, the built-in extras, and the
