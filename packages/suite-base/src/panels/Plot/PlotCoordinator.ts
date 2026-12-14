@@ -952,6 +952,11 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
       return;
     }
     this.updateAction.xBounds = this.getXBounds();
+    this.updateAction.snapXBounds =
+      this.followRange != undefined &&
+      !this.analysis &&
+      !this.interactionBounds &&
+      !this.globalBounds;
 
     if (this.shouldResetY) {
       const yMin = this.interactionBounds?.y.min ?? this.configBounds.y.min;

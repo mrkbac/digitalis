@@ -94,6 +94,8 @@ export type UpdateAction = {
   xAxisLabel?: string;
   yAxisLabel?: string;
   xBounds?: Partial<Bounds1D>;
+  /** xBounds follow playback: move them in whole device pixels so dense lines don't shimmer */
+  snapXBounds?: boolean;
   yBounds?: Partial<Bounds1D>;
   y2Bounds?: Partial<Bounds1D>;
   y2Axis?: SecondaryYAxisOptions;
