@@ -142,14 +142,18 @@ function LogList({
 
   // The selected row's own seek may still be pending, so only leaving its time after reaching it
   // ends the selection; coming back to that time later must not revive it.
-  const reachedSelected = useRef<NormalizedLogMessage | undefined>(undefined);
+  const reachedSelected = useRef(false);
+  useEffect(() => {
+    // Every new selection, the same row again included, starts with its seek pending
+    reachedSelected.current = false;
+  }, [selected]);
   useEffect(() => {
     if (selected == undefined || currentTime == undefined) {
       return;
     }
     if (compare(selected.receiveTime, currentTime) === 0) {
-      reachedSelected.current = selected;
-    } else if (reachedSelected.current === selected) {
+      reachedSelected.current = true;
+    } else if (reachedSelected.current) {
       onDeselect?.();
     }
   }, [currentTime, selected, onDeselect]);

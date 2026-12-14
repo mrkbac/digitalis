@@ -347,12 +347,12 @@ describe("LogList Component", () => {
 
     it("ends the selection once the playhead leaves its time, not while its seek is pending", () => {
       const onDeselect = vi.fn();
-      const list = (sec: number) => (
+      const list = (sec: number, { cleared = false } = {}) => (
         <ThemeProvider isDark>
           <MockPanelContextProvider>
             <LogList
               items={items}
-              selected={items[3]}
+              selected={cleared ? undefined : items[3]}
               onDeselect={onDeselect}
               currentTime={{ sec, nsec: 0 }}
             />
@@ -370,6 +370,14 @@ describe("LogList Component", () => {
       // Leaving the selected row's time ends the selection
       rerender(list(2001));
       expect(onDeselect).toHaveBeenCalledTimes(1);
+
+      // A later jump to the same row starts over: its seek is pending again
+      rerender(list(2001, { cleared: true }));
+      rerender(list(2001));
+      expect(onDeselect).toHaveBeenCalledTimes(1);
+      rerender(list(2003));
+      rerender(list(2002));
+      expect(onDeselect).toHaveBeenCalledTimes(2);
     });
   });
 
