@@ -41,6 +41,10 @@ class FakeRenderable extends THREE.Object3D {
 class TestImageMode extends ImageMode {
   public created = new Map<string, FakeRenderable>();
 
+  public messageState() {
+    return this.messageHandler.getRenderStateAndUpdateHUD();
+  }
+
   protected override initRenderable(topicName: string, userData: ImageUserData): ImageRenderable {
     const renderable = new FakeRenderable(userData);
     this.created.set(topicName, renderable);
@@ -157,6 +161,104 @@ describe("ImageMode image overlays", () => {
     imageMode.created.delete("/mask");
     sub.handler(rawImage("/mask") as never);
     expect(imageMode.created.has("/mask")).toBe(false);
+  });
+});
+
+function calibrationMessage(topic: string) {
+  return {
+    topic,
+    schemaName: "foxglove.CameraCalibration",
+    receiveTime: { sec: 1, nsec: 0 },
+    sizeInBytes: 0,
+    message: {
+      timestamp: { sec: 1, nsec: 0 },
+      frame_id: "camera",
+      width: 1,
+      height: 1,
+      distortion_model: "",
+      D: [],
+      K: [1, 0, 0, 0, 1, 0, 0, 0, 1],
+      R: [1, 0, 0, 0, 1, 0, 0, 0, 1],
+      P: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0],
+    },
+  };
+}
+
+function imageModeWithTopics(config: ImageModeConfig, topicNames: string[]) {
+  const renderer = makeRenderer(config);
+  const topics = topicNames.map((name) => ({
+    name,
+    schemaName: name.endsWith("calibration") ? "foxglove.CameraCalibration" : "foxglove.RawImage",
+  }));
+  Object.assign(renderer, {
+    topics,
+    topicsByName: new Map(topics.map((t) => [t.name, t])),
+  });
+  const imageMode = new TestImageMode(renderer);
+  const subscription = (schemaName: string) =>
+    imageMode.getSubscriptions().find((s) => s.type === "schema" && s.schemaNames.has(schemaName))!
+      .subscription;
+  const deliver = (imageTopic: string, calibrationTopic: string) => {
+    subscription("foxglove.RawImage").handler(rawImage(imageTopic) as never);
+    subscription("foxglove.CameraCalibration").handler(
+      calibrationMessage(calibrationTopic) as never,
+    );
+  };
+  const update = (key: string, value: unknown) => {
+    imageMode.handleSettingsAction({
+      action: "update",
+      payload: {
+        path: ["imageMode", key],
+        input: "boolean",
+        value: value as boolean,
+      },
+    });
+  };
+  return { renderer, imageMode, deliver, update };
+}
+
+describe("ImageMode topic selection", () => {
+  // Paused playback never delivers the messages again, so a setting change must keep them
+  it("keeps the image and calibration on the first setting change after auto-selecting topics", () => {
+    const { renderer, imageMode, deliver, update } = imageModeWithTopics({}, [
+      "/camera/image",
+      "/camera/calibration",
+    ]);
+    // A panel without saved topics picks them when the recording's topics arrive
+    const onTopicsChanged = vi
+      .mocked(renderer)
+      .on.mock.calls.find(([event]) => event === "topicsChanged")![1];
+    onTopicsChanged(renderer);
+    expect(renderer.config.imageMode).toMatchObject({
+      imageTopic: "/camera/image",
+      calibrationTopic: "/camera/calibration",
+    });
+    deliver("/camera/image", "/camera/calibration");
+    const before = imageMode.messageState();
+    expect(before.image?.topic).toBe("/camera/image");
+    expect(before.cameraInfo).toBeDefined();
+
+    update("flipHorizontal", true);
+
+    const state = imageMode.messageState();
+    expect(state.image?.topic).toBe("/camera/image");
+    expect(state.cameraInfo).toBeDefined();
+  });
+
+  it("keeps the calibration picked for a new image topic on the next setting change", () => {
+    const { renderer, imageMode, deliver, update } = imageModeWithTopics(
+      { imageTopic: "/a/image", calibrationTopic: "/a/calibration" },
+      ["/a/image", "/a/calibration", "/b/image", "/b/calibration"],
+    );
+    update("imageTopic", "/b/image");
+    expect(renderer.config.imageMode.calibrationTopic).toBe("/b/calibration");
+    deliver("/b/image", "/b/calibration");
+
+    update("flipHorizontal", true);
+
+    const state = imageMode.messageState();
+    expect(state.image?.topic).toBe("/b/image");
+    expect(state.cameraInfo).toBeDefined();
   });
 });
 
