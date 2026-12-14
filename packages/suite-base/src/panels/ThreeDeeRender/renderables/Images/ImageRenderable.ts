@@ -183,6 +183,8 @@ export type ImageUserData = BaseUserData & {
   firstMessageTime: bigint | undefined;
   cameraInfo: CameraInfo | undefined;
   cameraModel: ICameraModel | undefined;
+  /** Geometry cameraModel was built with */
+  cameraModelGeometry?: ImageGeometry;
   image: AnyImage | undefined;
   texture: THREE.Texture | undefined;
   material: THREE.MeshBasicNodeMaterial | undefined;

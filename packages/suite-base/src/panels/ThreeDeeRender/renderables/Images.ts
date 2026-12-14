@@ -390,10 +390,7 @@ export class Images extends SceneExtension<ImageRenderable> {
       );
       return;
     }
-    // Same calibration, different model when the geometry changed
-    this.#recomputeCameraModel(renderable, cameraInfo, {
-      rebuild: settings.imageGeometry !== prevSettings.imageGeometry,
-    });
+    this.#recomputeCameraModel(renderable, cameraInfo);
     renderable.update();
   };
 
@@ -693,27 +690,25 @@ export class Images extends SceneExtension<ImageRenderable> {
    *
    * This function will set a topic error on the image topic if the camera model creation fails.
    */
-  #recomputeCameraModel(
-    renderable: ImageRenderable,
-    newCameraInfo: CameraInfo,
-    { rebuild = false }: { rebuild?: boolean } = {},
-  ) {
-    // If the camera info has not changed, we don't need to make a new model and can return the existing one
-    const dataEqual = cameraInfosEqual(renderable.userData.cameraInfo, newCameraInfo);
-    if (!rebuild && dataEqual && renderable.userData.cameraModel != undefined) {
+  #recomputeCameraModel(renderable: ImageRenderable, newCameraInfo: CameraInfo) {
+    const { userData } = renderable;
+    const geometry = userData.settings.imageGeometry;
+    // Same calibration and geometry as the current model: keep it
+    if (
+      userData.cameraModel != undefined &&
+      userData.cameraModelGeometry === geometry &&
+      cameraInfosEqual(userData.cameraInfo, newCameraInfo)
+    ) {
       return;
     }
 
-    const imageTopic = renderable.userData.topic;
+    const imageTopic = userData.topic;
 
     try {
-      const cameraModel = selectCameraModel(
-        newCameraInfo,
-        this.customCameraModels,
-        renderable.userData.settings.imageGeometry,
-      );
+      const cameraModel = selectCameraModel(newCameraInfo, this.customCameraModels, geometry);
       renderable.setCameraModel(cameraModel);
-      renderable.userData.cameraInfo = newCameraInfo;
+      userData.cameraInfo = newCameraInfo;
+      userData.cameraModelGeometry = geometry;
       this.renderer.settings.errors.removeFromTopic(imageTopic, CAMERA_MODEL);
     } catch (errUnk) {
       const err = toError(errUnk);
