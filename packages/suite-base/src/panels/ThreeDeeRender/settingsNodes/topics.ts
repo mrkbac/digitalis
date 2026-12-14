@@ -6,6 +6,7 @@
 
 import { t } from "i18next";
 
+import type { ImageGeometry } from "@digitalis/den/image";
 import type { Topic } from "@digitalis/suite";
 import { topicSelectField } from "@digitalis/suite-base/components/SettingsTreeEditor/types";
 import type {
@@ -726,6 +727,20 @@ export function cameraInfoSettingsNode(
   };
 }
 
+/** Whether the image is raw or already rectified with its calibration */
+export function imageGeometryField(value: ImageGeometry | undefined): DocumentedFields[string] {
+  return {
+    label: t("threeDee:imageGeometry"),
+    help: t("threeDee:imageGeometryHelp"),
+    input: "select",
+    options: [
+      { label: t("threeDee:imageGeometryRaw"), value: "raw" },
+      { label: t("threeDee:imageGeometryRectified"), value: "rectified" },
+    ],
+    value: value ?? "raw",
+  };
+}
+
 /**
  * `cameraInfoOptions`: the calibration topics to choose from, best match first.
  * `frameOptions`: frames for plane projection. `rgbTopicOptions`: image topics that can color a
@@ -752,6 +767,7 @@ export function imageProjectionSettingsNode(
       options: cameraInfoOptions,
       value: config.cameraInfoTopic,
     }),
+    imageGeometry: imageGeometryField(config.imageGeometry),
     renderMode: {
       label: t("threeDee:renderMode"),
       help: t("threeDee:renderModeHelp"),

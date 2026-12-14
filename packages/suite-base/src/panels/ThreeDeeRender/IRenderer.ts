@@ -9,6 +9,7 @@ import * as THREE from "three";
 import { positionLocal, referenceAttribute, vec4 } from "three/tsl";
 import { LineBasicNodeMaterial, type Node } from "three/webgpu";
 
+import type { ImageGeometry } from "@digitalis/den/image";
 import type { Immutable, MessageEvent, ParameterValue, VariableValue } from "@digitalis/suite";
 import type { ColorModeSettings } from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/colorMode";
 
@@ -97,6 +98,8 @@ export type ImageModeConfig = Partial<ColorModeSettings> & {
   imageTopic?: string;
   /** Topic containing CameraCalibration or CameraInfo */
   calibrationTopic?: string;
+  /** Image topic -> whether it is raw (the default) or already rectified */
+  imageGeometry?: Record<string, ImageGeometry | undefined>;
   /** Annotation topicName -> settings, analogous to {@link RendererConfig.topics} */
   annotations?: Record<string, Partial<ImageAnnotationSettings> | undefined>;
   /** Image topics drawn over the image, topicName -> settings */

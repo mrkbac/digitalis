@@ -62,7 +62,7 @@ import { CAMERA_COLOR_MAX_DELTA, type PointCloudCameraFrame } from "./pointCloud
 import { cameraInfosEqual, normalizeCameraInfo } from "./projections";
 
 export type LayerSettingsImage = BaseSettings &
-  Pick<ImageRenderableSettings, "renderMode" | "rgbTopic"> & {
+  Pick<ImageRenderableSettings, "renderMode" | "rgbTopic" | "imageGeometry"> & {
     cameraInfoTopic: string | undefined;
     distance: number;
     planarProjectionFactor: number;
@@ -691,18 +691,26 @@ export class Images extends SceneExtension<ImageRenderable> {
    * This function will set a topic error on the image topic if the camera model creation fails.
    */
   #recomputeCameraModel(renderable: ImageRenderable, newCameraInfo: CameraInfo) {
-    // If the camera info has not changed, we don't need to make a new model and can return the existing one
-    const dataEqual = cameraInfosEqual(renderable.userData.cameraInfo, newCameraInfo);
-    if (dataEqual && renderable.userData.cameraModel != undefined) {
+    const { userData } = renderable;
+    const geometry = userData.settings.imageGeometry;
+    // Same calibration and geometry as the current model: keep it
+    if (
+      userData.cameraModel != undefined &&
+      userData.cameraModelGeometry === geometry &&
+      cameraInfosEqual(userData.cameraInfo, newCameraInfo)
+    ) {
+      // A failed build for another geometry may have left an error
+      this.renderer.settings.errors.removeFromTopic(userData.topic, CAMERA_MODEL);
       return;
     }
 
-    const imageTopic = renderable.userData.topic;
+    const imageTopic = userData.topic;
 
     try {
-      const cameraModel = selectCameraModel(newCameraInfo, this.customCameraModels);
+      const cameraModel = selectCameraModel(newCameraInfo, this.customCameraModels, geometry);
       renderable.setCameraModel(cameraModel);
-      renderable.userData.cameraInfo = newCameraInfo;
+      userData.cameraInfo = newCameraInfo;
+      userData.cameraModelGeometry = geometry;
       this.renderer.settings.errors.removeFromTopic(imageTopic, CAMERA_MODEL);
     } catch (errUnk) {
       const err = toError(errUnk);
