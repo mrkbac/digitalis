@@ -215,6 +215,19 @@ describe("buildSettingsTree", () => {
     expect(follow?.input === "select" && follow.options.map((o) => o.value)).toEqual(["", "/gps"]);
     expect(tree.topics?.children?.["/fence"]?.fields?.history).toBeUndefined();
   });
+
+  it("accepts math modifiers in the color value path", () => {
+    const tree = buildSettingsTree(
+      normalizeConfig({
+        topicStyles: { "/gps": { colorBy: "path", colorPath: "/speed.data.@mul(3.6)" } },
+      }),
+      [{ name: "/gps", schemaName: "sensor_msgs/NavSatFix" }],
+      [],
+      new Map(),
+    );
+    const field = tree.topics?.children?.["/gps"]?.fields?.colorPath;
+    expect(field).toMatchObject({ supportsMathModifiers: true, error: undefined });
+  });
 });
 
 describe("shouldSaveView", () => {
