@@ -23,6 +23,7 @@ import {
 } from "@digitalis/suite-base/panels/Plot/types";
 import { PlotConfig } from "@digitalis/suite-base/panels/Plot/utils/config";
 import { downloadCSV } from "@digitalis/suite-base/panels/Plot/utils/csv";
+import { copyPng } from "@digitalis/suite-base/panels/shared/imageExport";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import { PlayerState } from "@digitalis/suite-base/players/types";
 import PlayerBuilder from "@digitalis/suite-base/testing/builders/PlayerBuilder";
@@ -40,6 +41,10 @@ import usePlotInteractionHandlers, {
 vi.mock("@digitalis/suite-base/panels/Plot/utils/csv", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@digitalis/suite-base/panels/Plot/utils/csv")>()),
   downloadCSV: vi.fn(),
+}));
+
+vi.mock("@digitalis/suite-base/panels/shared/imageExport", () => ({
+  copyPng: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock("@digitalis/suite-base/util/download", () => ({
@@ -735,6 +740,7 @@ describe("usePlotInteractionHandlers", () => {
         "Copy values at cursor",
         "Download plot data as CSV",
         "Download visible range as CSV",
+        "Copy image",
         "Save as PNG",
       ]);
     });
@@ -785,6 +791,19 @@ describe("usePlotInteractionHandlers", () => {
 
       expect(getImageBlob).toHaveBeenCalledWith([{ label: "/a.x", color: "#f00" }]);
       expect(downloadFiles).toHaveBeenCalledWith([{ blob, fileName: "plot_data.png" }]);
+    });
+
+    it("copies the chart image to the clipboard", async () => {
+      const blob = new Blob(["png"]);
+      const getImageBlob = vi.fn().mockResolvedValueOnce(blob);
+      const { result } = setup({
+        renderer: { getImageBlob } as unknown as UsePlotInteractionHandlersProps["renderer"],
+      });
+
+      findMenuItem(result.current.getPanelContextMenuItems(), "Copy image").onclick();
+
+      expect(copyPng).toHaveBeenCalledTimes(1);
+      await expect(vi.mocked(copyPng).mock.calls[0]![0]).resolves.toBe(blob);
     });
   });
 });

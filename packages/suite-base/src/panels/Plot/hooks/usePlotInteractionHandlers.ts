@@ -31,6 +31,7 @@ import {
   plotPathDisplayName,
 } from "@digitalis/suite-base/panels/Plot/utils/config";
 import { downloadCSV, getCSVColName } from "@digitalis/suite-base/panels/Plot/utils/csv";
+import { copyPng } from "@digitalis/suite-base/panels/shared/imageExport";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import { PlayerState } from "@digitalis/suite-base/players/types";
 import clipboard from "@digitalis/suite-base/util/clipboard";
@@ -343,16 +344,23 @@ const usePlotInteractionHandlers = ({
     [coordinator, fileTitle, isMounted, xAxisMode],
   );
 
+  const renderPng = useCallback(async (): Promise<Blob> => {
+    if (!renderer) {
+      throw new Error("Plot is not ready to export an image");
+    }
+    const legend = config.paths.flatMap((path, index) =>
+      path.enabled
+        ? [{ label: plotPathDisplayName(path, index), color: getLineColor(path.color, index) }]
+        : [],
+    );
+    return await renderer.getImageBlob(legend);
+  }, [config.paths, renderer]);
+
   const onSavePngClick = useCallback(() => {
     void (async () => {
       try {
-        const legend = config.paths.flatMap((path, index) =>
-          path.enabled
-            ? [{ label: plotPathDisplayName(path, index), color: getLineColor(path.color, index) }]
-            : [],
-        );
-        const blob = await renderer?.getImageBlob(legend);
-        if (!blob || !isMounted()) {
+        const blob = await renderPng();
+        if (!isMounted()) {
           return;
         }
         downloadFiles([{ blob, fileName: `${fileTitle}.png` }]);
@@ -360,7 +368,13 @@ const usePlotInteractionHandlers = ({
         console.error(err);
       }
     })();
-  }, [config.paths, fileTitle, isMounted, renderer]);
+  }, [fileTitle, isMounted, renderPng]);
+
+  const onCopyPngClick = useCallback(() => {
+    copyPng(renderPng()).catch((err: unknown) => {
+      console.error(err);
+    });
+  }, [renderPng]);
 
   const getPanelContextMenuItems = useCallback(() => {
     // Read when the menu opens, while the cursor is still over the plot
@@ -396,12 +410,17 @@ const usePlotInteractionHandlers = ({
       },
       {
         type: "item",
+        label: t("copyImage"),
+        onclick: onCopyPngClick,
+      },
+      {
+        type: "item",
         label: t("savePng"),
         onclick: onSavePngClick,
       },
     ];
     return items;
-  }, [config.paths, onDownloadCsvClick, onSavePngClick, t, xAxisMode]);
+  }, [config.paths, onCopyPngClick, onDownloadCsvClick, onSavePngClick, t, xAxisMode]);
 
   return {
     onMouseMove,
