@@ -234,6 +234,26 @@ describe("LogList Component", () => {
       expect(screen.queryByTestId("scroll-to-bottom-button")).not.toBeInTheDocument();
     });
 
+    it("reports only a user's resume of following", async () => {
+      const apiRef = createRef<LogListApi>();
+      const onFollow = vi.fn();
+      const { user } = setup(items, { apiRef, onFollow });
+
+      act(() => {
+        apiRef.current!.scrollToIndex(0);
+      });
+      act(() => {
+        apiRef.current!.follow();
+      });
+      expect(onFollow).not.toHaveBeenCalled();
+
+      act(() => {
+        apiRef.current!.scrollToIndex(0);
+      });
+      await user.click(screen.getByTestId("scroll-to-bottom-button"));
+      expect(onFollow).toHaveBeenCalledTimes(1);
+    });
+
     it("does not take its own scrolling to the playhead as user input", () => {
       // 14px rows in a 12px viewport, and scrollTo moves scrollTop like a browser would
       vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({

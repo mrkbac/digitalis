@@ -292,6 +292,9 @@ const LogPanel = React.memo(({ config, saveConfig }: Props) => {
   // Row the last problem jump landed on: marked current, and the next jump walks on from it
   // through rows that share its timestamp
   const [jumped, setJumped] = useState<NormalizedLogMessage | undefined>(undefined);
+  const clearJumped = useCallback(() => {
+    setJumped(undefined);
+  }, []);
 
   // Seek, or for sources that can't seek, scroll to the matching row
   const goTo = useCallback(
@@ -417,6 +420,7 @@ const LogPanel = React.memo(({ config, saveConfig }: Props) => {
           items={filteredItems}
           onSeek={seekPlayback ? goTo : undefined}
           selected={jumped}
+          onFollow={clearJumped}
           onCopy={copyRow}
           apiRef={listApi}
         />

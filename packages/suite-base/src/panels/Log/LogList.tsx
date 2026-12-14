@@ -45,6 +45,8 @@ export type LogListProps = {
    * while it shares the playhead's time (or, without a current time, until following resumes).
    */
   selected?: NormalizedLogMessage;
+  /** Called when the user resumes following: the follow button, or scrolling back to the end */
+  onFollow?: () => void;
   /** Called when a row is clicked; rows are not clickable without it */
   onSeek?: (time: Time) => void;
   onCopy?: (item: NormalizedLogMessage) => void;
@@ -64,6 +66,7 @@ function LogList({
   items,
   currentTime,
   selected,
+  onFollow,
   onSeek,
   onCopy,
   hoveredIndex,
@@ -185,9 +188,13 @@ function LogList({
       }
       // Like a terminal: scrolling back to the end resumes following when the playhead is there
       const isAtEnd = scrollTop + offsetHeight >= scrollHeight - 1;
-      setFollowing(isAtEnd && playheadIsLast);
+      const resume = isAtEnd && playheadIsLast;
+      setFollowing(resume);
+      if (resume) {
+        onFollow?.();
+      }
     },
-    [playheadIsLast],
+    [onFollow, playheadIsLast],
   );
 
   const onRowClick = useMemo(
@@ -256,7 +263,10 @@ function LogList({
         <Fab
           size="small"
           title={followTitle}
-          onClick={follow}
+          onClick={() => {
+            follow();
+            onFollow?.();
+          }}
           className={classes.floatingButton}
           data-testid="scroll-to-bottom-button"
         >
