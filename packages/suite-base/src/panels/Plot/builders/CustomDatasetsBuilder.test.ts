@@ -7,6 +7,7 @@
 
 import * as _ from "lodash-es";
 
+import { promiseTimeout, PromiseTimeoutError } from "@digitalis/den/async";
 import { unwrap } from "@digitalis/den/monads";
 import { makeComlinkWorkerMock } from "@digitalis/den/testing";
 import { parseMessagePath } from "@digitalis/message-path";
@@ -883,13 +884,10 @@ describe("CustomDatasetsBuilder.destroy", () => {
     builder.destroy();
 
     // THEN the read neither rejects on the released proxy nor resolves with made-up data
-    const outcome = await Promise.race([
-      read.then(
-        () => "resolved",
-        () => "rejected",
-      ),
-      new Promise((resolve) => setTimeout(resolve, 50, "pending")),
-    ]);
-    expect(outcome).toBe("pending");
+    const settled = read.then(
+      () => "resolved",
+      () => "rejected",
+    );
+    await expect(promiseTimeout(settled, 50)).rejects.toThrow(PromiseTimeoutError);
   });
 });
