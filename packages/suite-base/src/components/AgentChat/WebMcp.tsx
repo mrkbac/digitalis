@@ -39,7 +39,7 @@ export function getModelContext(): ModelContext | undefined {
 type RegisteredTool = Parameters<ModelContext["registerTool"]>[0];
 
 /**
- * Without WebMCP, offers the same tools on `target.digitalisTools`, for browser agents that run
+ * Offers the tools on `target.digitalisTools`, for browser agents that run
  * page scripts (Claude in Chrome's javascript tool): `list()` and `call(name, input)`.
  */
 export function windowModelContext(target: Record<string, unknown>): ModelContext {
@@ -154,8 +154,8 @@ export function offerTools(
 
 /**
  * Offers the agent's tools to AI agents built into the browser (WebMCP), so they can read the
- * recording and change the layout like the in-app chat: through `document.modelContext` where the
- * browser has it, else on `window.digitalisTools`. A browser agent's change asks in a dialog every
+ * recording and change the layout like the in-app chat: on `window.digitalisTools`, and through
+ * `document.modelContext` where the browser has it. A browser agent's change asks in a dialog every
  * time: the standard leaves confirmation to the caller, so the app can't count on it.
  */
 // Hidden on screen but in the page text and accessibility tree, where browser agents look first.
@@ -175,8 +175,20 @@ export default function WebMcp(): ReactElement {
   const tools = useAgentTools({ vision: true });
 
   useEffect(() => {
-    const modelContext =
-      getModelContext() ?? windowModelContext(window as unknown as Record<string, unknown>);
+    // Both: a browser can have WebMCP while its agent (Claude in Chrome) doesn't read it.
+    const contexts = [
+      getModelContext(),
+      windowModelContext(window as unknown as Record<string, unknown>),
+    ].filter((context) => context != undefined);
+    const modelContext: ModelContext = {
+      registerTool: async (tool, options) => {
+        await Promise.all(
+          contexts.map(async (context) => {
+            await context.registerTool(tool, options);
+          }),
+        );
+      },
+    };
     const registered = new AbortController();
     const ask = async ({ summary, detail }: { summary: string; detail?: string }) =>
       (await confirm({
@@ -197,7 +209,7 @@ export default function WebMcp(): ReactElement {
 
   return (
     <>
-      {!getModelContext() && <div style={visuallyHidden}>{t("browserAgentHint")}</div>}
+      <div style={visuallyHidden}>{t("browserAgentHint")}</div>
       {confirmModal}
     </>
   );

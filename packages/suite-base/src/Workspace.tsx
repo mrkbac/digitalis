@@ -139,7 +139,7 @@ const CompareDialog = lazy(async () => ({
 const LazyAgentChat = lazy(
   async () => await import("@digitalis/suite-base/components/AgentChat/AgentChat"),
 );
-// Offers the agent's tools to browser agents (WebMCP, else `window.digitalisTools`).
+// Offers the agent's tools to browser agents (`window.digitalisTools`, and WebMCP).
 const LazyWebMcp = lazy(
   async () => await import("@digitalis/suite-base/components/AgentChat/WebMcp"),
 );
