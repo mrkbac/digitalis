@@ -5,7 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Chart, Scale as ChartScale, Ticks } from "chart.js";
+import { Chart, ChartArea, Scale as ChartScale, Ticks } from "chart.js";
 import { AnnotationOptions } from "chartjs-plugin-annotation";
 
 import { unwrap } from "@digitalis/den/monads";
@@ -192,7 +192,10 @@ export class ChartRenderer {
 
     this.#applyBounds("y", action.yBounds);
     this.#applyBounds("y2", action.y2Bounds);
-    this.#applyBounds("x", action.xBounds);
+    this.#applyBounds(
+      "x",
+      action.snapXBounds === true ? this.#snapToPixels(action.xBounds) : action.xBounds,
+    );
 
     if (action.y2Axis) {
       const y2 = this.#chartInstance.options.scales?.y2;
@@ -373,6 +376,26 @@ export class ChartRenderer {
     }
     this.#render();
     return this.#getBounds();
+  }
+
+  /**
+   * Shift x bounds onto a grid of whole device pixels. A window that follows playback otherwise
+   * moves by a fraction of a pixel per frame, and antialiasing then draws every narrow peak a bit
+   * differently each frame. On the grid the picture just slides.
+   */
+  #snapToPixels(
+    bounds: Immutable<Partial<Bounds1D>> | undefined,
+  ): Immutable<Partial<Bounds1D>> | undefined {
+    const chart = this.#chartInstance;
+    // laid out on the first render, which may still be ahead
+    const area = chart.chartArea as ChartArea | undefined;
+    const pixels = (area?.width ?? 0) * chart.currentDevicePixelRatio;
+    if (bounds?.min == undefined || bounds.max == undefined || !(pixels > 0)) {
+      return bounds;
+    }
+    const step = (bounds.max - bounds.min) / pixels;
+    const shift = bounds.max - Math.floor(bounds.max / step) * step;
+    return { min: bounds.min - shift, max: bounds.max - shift };
   }
 
   #applyBounds(scaleId: "x" | "y" | "y2", bounds: Immutable<Partial<Bounds1D>> | undefined): void {

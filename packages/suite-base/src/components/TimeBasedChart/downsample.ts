@@ -84,11 +84,14 @@ export function downsampleTimeseriesColumns(
   view: PlotViewport,
   maxPoints?: number,
 ): number[] {
-  const { pixelPerXValue, pixelPerYValue } = calculateIntervals(
-    view,
-    POINTS_PER_INTERVAL,
-    maxPoints,
-  );
+  const intervals = calculateIntervals(view, POINTS_PER_INTERVAL, maxPoints);
+  const { pixelPerYValue } = intervals;
+  // Intervals are a power of two wide, at most the ideal width: a view that grows (live data, a
+  // zoom) keeps the same intervals until it doubles, so the kept peaks don't change every frame
+  const pixelPerXValue =
+    Number.isFinite(intervals.pixelPerXValue) && intervals.pixelPerXValue > 0
+      ? 2 ** Math.ceil(Math.log2(intervals.pixelPerXValue))
+      : intervals.pixelPerXValue;
   const indices: number[] = [];
   let intX = Number.NaN;
   let firstY = 0;

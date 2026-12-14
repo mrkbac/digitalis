@@ -245,6 +245,28 @@ describe("ChartRenderer", () => {
       expect(chartInstance.options.scales!.y!.max).toBe(action.yBounds!.max);
     });
 
+    it("moves following x bounds in whole device pixels", () => {
+      const { chartRenderer } = setup();
+      const chartInstance: ChartType = (chartRenderer as any).getChartInstance();
+      // 100 css px at dpr 2: 200 device pixels for a 10 s window, 0.05 s each
+      (chartInstance as any).chartArea = { width: 100 };
+      (chartInstance as any).currentDevicePixelRatio = 2;
+
+      const shown = (max: number) => {
+        chartRenderer.update({
+          type: "update",
+          xBounds: { min: max - 10, max },
+          snapXBounds: true,
+        });
+        return chartInstance.options.scales!.x!;
+      };
+      const first = shown(20.01);
+      expect(first.max).toBeCloseTo(20);
+      expect(first.min).toBeCloseTo(10);
+      // 0.13 s later the window moved two whole pixels, not 2.6
+      expect(shown(20.14).max).toBeCloseTo(20.1);
+    });
+
     it("should display x-axis labels when enabled in update action", () => {
       const { action, chartRenderer } = setup({
         actionOverride: {

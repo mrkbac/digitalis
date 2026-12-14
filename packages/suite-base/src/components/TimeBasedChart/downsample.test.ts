@@ -133,7 +133,9 @@ describe("downsampleTimeseriesColumns", () => {
     expect(result.length).toBeLessThan(400);
     expect(result).toEqual([...result].sort((a, b) => a - b));
     // the line never joins samples of different columns, as the data has a gap between them
-    const pixelPerX = Math.trunc(bounds.width / MINIMUM_PIXEL_DISTANCE) / 100;
+    // intervals are a power of two wide, at most the ideal width
+    const pixelPerX =
+      2 ** Math.ceil(Math.log2(Math.trunc(bounds.width / MINIMUM_PIXEL_DISTANCE) / 100));
     const column = (row: number) => Math.trunc(xs[row]! * pixelPerX);
     const joinedAcrossColumns = result.filter(
       (row, i) =>
@@ -143,6 +145,25 @@ describe("downsampleTimeseriesColumns", () => {
         !Number.isNaN(ys[row]!),
     );
     expect(joinedAcrossColumns).toEqual([]);
+  });
+
+  it("keeps the same points while the view grows, so peaks don't flicker", () => {
+    const n = 20_000;
+    const xs = new Float64Array(n);
+    const ys = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+      xs[i] = i / 100;
+      ys[i] = Math.sin(i) * 10;
+    }
+    // live data: the view runs from 0 to the latest sample, here 150 s and 160 s
+    const kept = (max: number) =>
+      downsampleTimeseriesColumns(xs, ys, 0, n, {
+        width: 300,
+        height: 100,
+        bounds: { x: { min: 0, max }, y: { min: -10, max: 10 } },
+      });
+    const earlier = kept(150);
+    expect(kept(160).filter((i) => xs[i]! < 140)).toEqual(earlier.filter((i) => xs[i]! < 140));
   });
 });
 
