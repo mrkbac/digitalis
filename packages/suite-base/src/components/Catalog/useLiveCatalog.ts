@@ -14,12 +14,9 @@ import {
   supportsRecordingFolder,
 } from "@digitalis/suite-base/players/liveHistory/liveRecordings";
 
-import { AgentCatalog } from "./agentCatalogs";
+import { AgentCatalog, LIVE_CATALOG_KEY } from "./agentCatalogs";
 import { FolderFile, indexFiles, loadPreview } from "./indexFolder";
 import { CatalogBackend, CatalogRecording } from "./types";
-
-/** The live recordings' catalog key, the same for the start page's list and the agent's. */
-export const LIVE_CATALOG_KEY = "live-recordings";
 
 /** What the agent is told about live recordings: they are what was saved, not all that was seen. */
 const LIVE_CATALOG_NOTE =
@@ -59,6 +56,7 @@ function asLive(recording: CatalogRecording): CatalogRecording {
 export async function loadLiveAgentCatalog(
   name: string,
   openFile: (file: File) => void,
+  signal: AbortSignal,
 ): Promise<AgentCatalog | undefined> {
   const finished = (await listLiveRecordings()).filter((rec) => !rec.active);
   if (finished.length === 0) {
@@ -71,7 +69,13 @@ export async function loadLiveAgentCatalog(
     key: LIVE_CATALOG_KEY,
     name,
     note: LIVE_CATALOG_NOTE,
-    recordings: (await indexFiles(finished.map(fileOfRecording))).map(asLive),
+    recordings: await indexFiles(finished.map(fileOfRecording), {
+      isCancelled: () => signal.aborted,
+    }).then((indexed) => {
+      // Stopped between files: the result has gaps, so it must not replace the last listing.
+      signal.throwIfAborted();
+      return indexed.map(asLive);
+    }),
     indexing: false,
     getFile: async (recording) => await recOf(recording)?.file(),
     open: async (recording, options) => {
@@ -193,7 +197,6 @@ export function useLiveCatalog(name: string): LiveCatalog {
     (): LiveCatalog => ({
       id: LIVE_CATALOG_KEY,
       name,
-      note: LIVE_CATALOG_NOTE,
       recordings,
       progress,
       error,
@@ -234,7 +237,6 @@ export function useLiveCatalog(name: string): LiveCatalog {
         }
         return await loadPreview(file, topic);
       },
-      getFile: async (recording) => await fileOf(recording)?.getFile(),
       dropFolder: () => false,
       accessDenied: false,
       pickerClosed: false,

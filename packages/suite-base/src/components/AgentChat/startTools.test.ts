@@ -144,7 +144,7 @@ function setup({ recents = [] }: { recents?: RecentSource[] } = {}) {
   const selectByUser = () => {
     selections++;
   };
-  return { deps, run, emit, selectByUser };
+  return { deps, tools, run, emit, selectByUser };
 }
 
 describe("start tools", () => {
@@ -209,7 +209,7 @@ describe("start tools", () => {
   it("finds and reads live sessions saved to disk, saying data may be missing", async () => {
     const name = "live-2026-11-07T10-30-00-123-k3f9@robot.local_8765.mcap";
     liveListing.files = [new File([await writeMcap(fast)], name, { lastModified: 1 })];
-    const { run } = setup();
+    const { tools, run } = setup();
     const text = (await run("find_recordings", { query: "machine:robot" })) as string;
     expect(text).toMatch(/Catalog "Live recordings": 1 recordings\. .*Not every session is here/);
     expect(text).toContain("1 of 4 recordings match");
@@ -220,6 +220,12 @@ describe("start tools", () => {
       mode: "full",
     })) as string;
     expect(found).toContain('{"count":100,"max":9}');
+
+    // Stopped: the tool ends and the last listing stays.
+    const stopped = new AbortController();
+    stopped.abort();
+    await expect(tools.get("find_recordings")!.run({}, stopped.signal)).rejects.toThrow();
+    expect(await run("find_recordings", { query: "machine:robot" })).toContain("1 of 4");
 
     // Deleted since: the agent no longer lists it.
     liveListing.files = [];

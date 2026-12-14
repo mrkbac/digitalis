@@ -92,8 +92,6 @@ export type CatalogBackend = {
    * slot with its folder, or the catalog URL.
    */
   id?: string;
-  /** What the agent should know about these recordings, e.g. that some data may be missing. */
-  note?: string;
   /**
    * `canSelect`, asked right before the switch (after e.g. a file read): false switches nothing.
    */

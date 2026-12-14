@@ -15,6 +15,7 @@ import { loadDecompressHandlers, parseChannel } from "@digitalis/mcap-support";
 import { MessagePath, parseMessagePath } from "@digitalis/message-path";
 import {
   AgentCatalog,
+  LIVE_CATALOG_KEY,
   useAgentCatalogs,
 } from "@digitalis/suite-base/components/Catalog/agentCatalogs";
 import { pickChunks } from "@digitalis/suite-base/components/Catalog/sampleRecording";
@@ -26,10 +27,7 @@ import {
   sortRecordings,
 } from "@digitalis/suite-base/components/Catalog/search";
 import { CatalogRecording } from "@digitalis/suite-base/components/Catalog/types";
-import {
-  LIVE_CATALOG_KEY,
-  loadLiveAgentCatalog,
-} from "@digitalis/suite-base/components/Catalog/useLiveCatalog";
+import { loadLiveAgentCatalog } from "@digitalis/suite-base/components/Catalog/useLiveCatalog";
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
 import { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline";
 import { DataSourceArgs, RecentSource } from "@digitalis/suite-base/context/PlayerSelectionContext";
@@ -398,13 +396,18 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
   const catalogs = () => Object.values(useAgentCatalogs.getState().catalogs);
   const entries = () => listEntries(catalogs(), deps.getRecents());
   /** Live sessions saved to disk, read when a search needs them; the start page may never show them. */
-  const loadLiveRecordings = async () => {
+  const loadLiveRecordings = async (signal: AbortSignal) => {
     let live;
     try {
-      live = await loadLiveAgentCatalog("Live recordings", (file) => {
-        deps.selectSource("mcap-local-file", { type: "file", files: [file] });
-      });
+      live = await loadLiveAgentCatalog(
+        "Live recordings",
+        (file) => {
+          deps.selectSource("mcap-local-file", { type: "file", files: [file] });
+        },
+        signal,
+      );
     } catch {
+      signal.throwIfAborted(); // Stop: end the tool, keep the last listing
       return; // e.g. no browser storage: the other catalogs still work
     }
     useAgentCatalogs.setState((state) => {
@@ -454,8 +457,8 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
       },
       additionalProperties: false,
     },
-    run: async (input) => {
-      await loadLiveRecordings();
+    run: async (input, signal) => {
+      await loadLiveRecordings(signal);
       const all = entries();
       const query = optionalString(input, "query") ?? "";
       const matched = match(all, query).map((entry) => ({ ...entry.recording, id: entry.id }));
@@ -518,7 +521,7 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
       additionalProperties: false,
     },
     run: async (input, signal) => {
-      await loadLiveRecordings();
+      await loadLiveRecordings(signal);
       const all = entries();
       const wanted = input.ids == undefined ? [] : stringList(input, "ids");
       const query = optionalString(input, "query");
