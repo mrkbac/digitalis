@@ -283,6 +283,29 @@ it("renders one panel in the child, shares context, and restores it on close", a
   expect(close).not.toHaveBeenCalled();
 });
 
+it("keeps the window title in step with the panel title after opening", async () => {
+  // Given a pop-out opened while the panel title is still empty
+  const { child } = childWindow();
+  vi.spyOn(window, "open").mockReturnValue(child);
+  const view = render(
+    <PanelWindow title="">
+      <Content />
+    </PanelWindow>,
+  );
+  fireEvent.click(screen.getByText("Pop out"));
+  await waitFor(() => {
+    expect(child.document.querySelector('[data-testid="content"]')).not.toBeNull();
+  });
+  // When the title arrives
+  view.rerender(
+    <PanelWindow title="New window">
+      <Content />
+    </PanelWindow>,
+  );
+  // Then the window shows it
+  expect(child.document.title).toBe("New window");
+});
+
 it("hides PiP without API support and reports a blocked popup without losing the panel", async () => {
   // Given
   vi.spyOn(window, "open").mockReturnValue(null);

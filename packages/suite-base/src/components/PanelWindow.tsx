@@ -181,6 +181,12 @@ export function PanelWindow({ children, title }: PropsWithChildren<{ title: stri
   const pending = useRef(false);
   const windowRef = useRef<Window | undefined>(undefined);
   const windowCleanup = useRef<(() => void) | undefined>(undefined);
+  // The title can change after the window opens: a renamed panel, or a title config that arrives late
+  useEffect(() => {
+    if (target) {
+      target.document.title = title;
+    }
+  }, [target, title]);
   const pip = (window as Window & { documentPictureInPicture?: DocumentPiP })
     .documentPictureInPicture;
 
