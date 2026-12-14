@@ -19,7 +19,7 @@ import { Alert, Button, Divider, LinearProgress, Typography } from "@mui/materia
 import { produce } from "immer";
 import * as _ from "lodash-es";
 import { useSnackbar } from "notistack";
-import React, { useCallback, useEffect, useId, useMemo, useRef } from "react";
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useDeepMemo } from "@digitalis/hooks";
@@ -289,10 +289,17 @@ const LogPanel = React.memo(({ config, saveConfig }: Props) => {
 
   // Time of the last jump target when seeking isn't possible (live data)
   const jumpAnchor = useRef<Time | undefined>(undefined);
+  // Row the last problem jump landed on: marked current, and the next jump walks on from it
+  // through rows that share its timestamp
+  const [jumped, setJumped] = useState<NormalizedLogMessage | undefined>(undefined);
+  const clearJumped = useCallback(() => {
+    setJumped(undefined);
+  }, []);
 
   // Seek, or for sources that can't seek, scroll to the matching row
   const goTo = useCallback(
     (time: Time, index = lastIndexAtOrBefore(filteredItems, time)) => {
+      setJumped(undefined);
       if (seekPlayback) {
         listApi.current?.follow();
         seekPlayback(time);
@@ -309,13 +316,14 @@ const LogPanel = React.memo(({ config, saveConfig }: Props) => {
       const anchor = seekPlayback
         ? (getMessagePipeline().playerState.activeData?.currentTime ?? undefined)
         : jumpAnchor.current;
-      const index = findLevel(filteredItems, anchor, direction, LogLevel.WARN);
+      const index = findLevel(filteredItems, anchor, direction, LogLevel.WARN, jumped);
       const target = filteredItems[index];
       if (target) {
         goTo(target.receiveTime, index);
+        setJumped(target);
       }
     },
-    [filteredItems, getMessagePipeline, goTo, seekPlayback],
+    [filteredItems, getMessagePipeline, goTo, jumped, seekPlayback],
   );
 
   const hasProblems = useMemo(
@@ -411,6 +419,8 @@ const LogPanel = React.memo(({ config, saveConfig }: Props) => {
         <PlayheadLogList
           items={filteredItems}
           onSeek={seekPlayback ? goTo : undefined}
+          selected={jumped}
+          onDeselect={clearJumped}
           onCopy={copyRow}
           apiRef={listApi}
         />

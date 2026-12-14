@@ -234,6 +234,26 @@ describe("LogList Component", () => {
       expect(screen.queryByTestId("scroll-to-bottom-button")).not.toBeInTheDocument();
     });
 
+    it("reports only a user's resume of following", async () => {
+      const apiRef = createRef<LogListApi>();
+      const onDeselect = vi.fn();
+      const { user } = setup(items, { apiRef, onDeselect });
+
+      act(() => {
+        apiRef.current!.scrollToIndex(0);
+      });
+      act(() => {
+        apiRef.current!.follow();
+      });
+      expect(onDeselect).not.toHaveBeenCalled();
+
+      act(() => {
+        apiRef.current!.scrollToIndex(0);
+      });
+      await user.click(screen.getByTestId("scroll-to-bottom-button"));
+      expect(onDeselect).toHaveBeenCalledTimes(1);
+    });
+
     it("does not take its own scrolling to the playhead as user input", () => {
       // 14px rows in a 12px viewport, and scrollTo moves scrollTop like a browser would
       vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
@@ -298,6 +318,66 @@ describe("LogList Component", () => {
       expect(style("Test log message 2").opacity).not.toBe("0.5");
       expect(style("Test log message 3").opacity).toBe("0.5");
       expect(style("Test log message 1").opacity).not.toBe("0.5");
+    });
+
+    it("marks the jumped-to row among rows sharing the playhead's time", () => {
+      // Three rows at one time; the jump landed on the middle one
+      const group = [0, 1, 2].map((i) => createMockLogMessage(0, 4, `Same stamp ${i}`));
+      const row = (text: string) => screen.getByText(text).closest("[aria-posinset]")!.firstChild!;
+      const style = (text: string) => getComputedStyle(row(text) as Element);
+
+      const { rerender } = setup(group, { currentTime: { sec: 2000, nsec: 0 } });
+      expect(style("Same stamp 2").opacity).not.toBe("0.5");
+
+      const list = (props: Partial<LogListProps>) => (
+        <ThemeProvider isDark>
+          <MockPanelContextProvider>
+            <LogList items={group} currentTime={{ sec: 2000, nsec: 0 }} {...props} />
+          </MockPanelContextProvider>
+        </ThemeProvider>
+      );
+      rerender(list({ selected: group[1] }));
+      expect(style("Same stamp 1").opacity).not.toBe("0.5");
+      expect(style("Same stamp 2").opacity).toBe("0.5");
+
+      // Once the playhead moves on, the playhead row is marked again
+      rerender(list({ selected: group[1], currentTime: { sec: 2001, nsec: 0 } }));
+      expect(style("Same stamp 2").opacity).not.toBe("0.5");
+    });
+
+    it("ends the selection once the playhead leaves its time, not while its seek is pending", () => {
+      const onDeselect = vi.fn();
+      const list = (sec: number, { cleared = false } = {}) => (
+        <ThemeProvider isDark>
+          <MockPanelContextProvider>
+            <LogList
+              items={items}
+              selected={cleared ? undefined : items[3]}
+              onDeselect={onDeselect}
+              currentTime={{ sec, nsec: 0 }}
+            />
+          </MockPanelContextProvider>
+        </ThemeProvider>
+      );
+
+      // The jump's seek to 2003 hasn't landed yet
+      const { rerender } = render(list(2000));
+      expect(onDeselect).not.toHaveBeenCalled();
+
+      rerender(list(2003));
+      expect(onDeselect).not.toHaveBeenCalled();
+
+      // Leaving the selected row's time ends the selection
+      rerender(list(2001));
+      expect(onDeselect).toHaveBeenCalledTimes(1);
+
+      // A later jump to the same row starts over: its seek is pending again
+      rerender(list(2001, { cleared: true }));
+      rerender(list(2001));
+      expect(onDeselect).toHaveBeenCalledTimes(1);
+      rerender(list(2003));
+      rerender(list(2002));
+      expect(onDeselect).toHaveBeenCalledTimes(2);
     });
   });
 
