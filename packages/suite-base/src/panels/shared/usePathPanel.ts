@@ -83,14 +83,22 @@ export function usePathPanel({
     ? [...new Set([parsedPath.topicName, ...topicArgsOf(parsedPath).map((arg) => arg.topicName)])]
     : [];
   const memoTopics = useShallowMemo(topics);
+  const readerTopic = parsedPath?.topicName;
   useEffect(() => {
     if (memoTopics.length > 0) {
-      context.subscribe(memoTopics.map((topic) => ({ topic, preload: false })));
+      context.subscribe(
+        memoTopics.map((topic) =>
+          // The other topics are argument topics: a seek backfills them as of the reader
+          topic === readerTopic || readerTopic == undefined
+            ? { topic, preload: false }
+            : { topic, preload: false, pairsWith: [readerTopic] },
+        ),
+      );
     }
     return () => {
       context.unsubscribeAll();
     };
-  }, [context, memoTopics]);
+  }, [context, memoTopics, readerTopic]);
 
   // Indicate render is complete - the effect runs after the dom is updated
   useEffect(() => {

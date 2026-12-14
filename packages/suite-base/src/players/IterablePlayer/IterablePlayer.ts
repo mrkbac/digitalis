@@ -1145,21 +1145,58 @@ export class IterablePlayer implements Player {
     this.#setState(this.#isPlaying ? "play" : "idle");
   }
 
-  /** The last message per subscribed topic at `time`: preloaded ones from the blocks, others read */
+  /**
+   * The last message per subscribed topic at `time`, and for topics read as another topic's
+   * modifier arguments (`pairsWith`) also the one that topic's message pairs with, as playing up to
+   * `time` would have delivered it
+   */
   async #getBackfillMessages(time: Time, abortSignal: AbortSignal): Promise<MessageEvent[]> {
-    const fromBlocks = this.#blockLoader?.getBackfillMessages(this.#allTopics, time) ?? {
+    const latest = await this.#backfillAt(this.#allTopics, time, abortSignal);
+    const latestByTopic = new Map(latest.map((event) => [event.topic, event.receiveTime]));
+    const pairsByTime = new Map<bigint, { time: Time; topics: TopicSelection }>();
+    for (const [topic, subscription] of this.#allTopics) {
+      const own = latestByTopic.get(topic);
+      for (const reader of subscription.pairsWith ?? []) {
+        const at = latestByTopic.get(reader);
+        // A reader message after `topic`'s latest pairs with that one, already backfilled
+        if (own && at && compare(at, own) < 0) {
+          const key = toNanoSec(at);
+          const pair = pairsByTime.get(key) ?? { time: at, topics: new Map() };
+          pair.topics.set(topic, subscription);
+          pairsByTime.set(key, pair);
+        }
+      }
+    }
+    const paired = await Promise.all(
+      [...pairsByTime.values()].map(
+        async (pair) => await this.#backfillAt(pair.topics, pair.time, abortSignal),
+      ),
+    );
+    return _.uniqBy(
+      latest.concat(...paired),
+      (event) => `${event.topic}@${toNanoSec(event.receiveTime)}`,
+    ).sort((a, b) => compare(a.receiveTime, b.receiveTime));
+  }
+
+  /** The last message per topic at `time`: preloaded ones from the blocks, others read */
+  async #backfillAt(
+    topics: TopicSelection,
+    time: Time,
+    abortSignal: AbortSignal,
+  ): Promise<MessageEvent[]> {
+    const fromBlocks = this.#blockLoader?.getBackfillMessages(topics, time) ?? {
       messages: [],
-      missing: this.#allTopics,
+      missing: topics,
     };
     if (fromBlocks.missing.size === 0) {
-      return fromBlocks.messages.sort((a, b) => compare(a.receiveTime, b.receiveTime));
+      return fromBlocks.messages;
     }
     const read = await this.#bufferedSource.getBackfillMessages({
       topics: fromBlocks.missing,
       time,
       abortSignal,
     });
-    return fromBlocks.messages.concat(read).sort((a, b) => compare(a.receiveTime, b.receiveTime));
+    return fromBlocks.messages.concat(read);
   }
 
   // Process a seek request. The seek is performed by requesting a getBackfillMessages from the source.

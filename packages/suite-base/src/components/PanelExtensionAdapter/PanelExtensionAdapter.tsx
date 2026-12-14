@@ -86,6 +86,7 @@ import { HiddenFrames } from "./hiddenFrames";
 import { ExtensionRenderState, RenderStateConfig, initRenderStateBuilder } from "./renderState";
 import {
   BuiltinPanelExtensionContext,
+  BuiltinSubscription,
   ExtensionPanelContext,
   MessageConverterAlertHandler,
   TopicSettingsUpdater,
@@ -688,12 +689,12 @@ function PanelExtensionAdapter(
         });
       },
 
-      subscribe: (topics: ReadonlyArray<string | Subscription>) => {
+      subscribe: (topics: ReadonlyArray<string | BuiltinSubscription>) => {
         if (!isMounted()) {
           return;
         }
         // ExtensionPanel-Facing subscription type
-        const localSubs = topics.map((item): Subscription => {
+        const localSubs = topics.map((item): BuiltinSubscription => {
           if (typeof item === "string") {
             return { topic: item, preload: true };
           }
@@ -718,11 +719,12 @@ function PanelExtensionAdapter(
 
         const subscribePayloads = localSubs.map((item): InternalSubscribePayload => {
           const preloadType = item.preload === true ? "full" : "partial";
+          const pairsWith = item.pairsWith && { pairsWith: item.pairsWith };
 
           // Preload requires full message history, so sampling is never allowed here.
           // Also, if the panel didn't request sampling, default to "needs all".
           if (item.preload === true || item.sampling?.mode !== "latest-per-render-tick") {
-            return { topic: item.topic, preloadType };
+            return { topic: item.topic, preloadType, ...pairsWith };
           }
 
           // Native/direct paths are sampled when the panel asks for it. Converted paths are only
@@ -743,6 +745,7 @@ function PanelExtensionAdapter(
           return {
             topic: item.topic,
             preloadType,
+            ...pairsWith,
             samplingRequest: samplingAllowed ? item.sampling : undefined,
             samplingAuthorized: samplingAllowed ? true : undefined,
           };
