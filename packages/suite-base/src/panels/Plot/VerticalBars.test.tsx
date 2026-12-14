@@ -157,6 +157,37 @@ describe("VerticalBars", () => {
       expect(bar().style.transform).toBe("translateX(110px)");
     });
 
+    it("should keep the bar on the right edge when the window end does not round-trip", () => {
+      // GIVEN a following 4 s window at 0.1 s, whose min + width lands just past its max
+      mockCoordinator.followingPlayheadFraction.mockReturnValue(1);
+      setup({ coordinator: mockCoordinator });
+      emitPlayerState(at(0.1));
+
+      // WHEN the x-axis window ending at 0.1 s has been rendered
+      emitXScale({ min: -3.9, max: 0.1, left: 10, right: 110 });
+
+      // THEN the bar is on the right edge
+      expect(bar().style.display).toBe("block");
+      expect(bar().style.transform).toBe("translateX(110px)");
+    });
+
+    it("should keep the current time when the coordinator is replaced", () => {
+      // GIVEN a paused plot showing the bar at 3 s
+      const { rerender } = setup({ coordinator: mockCoordinator });
+      emitPlayerState(at(3));
+
+      // WHEN the coordinator is replaced (e.g. on a theme change) and renders the same x-axis
+      mockCoordinator = { ...mockCoordinator, on: vi.fn(), off: vi.fn() };
+      rerender(
+        <VerticalBars hoverComponentId="test" xAxisIsPlaybackTime coordinator={mockCoordinator} />,
+      );
+      emitXScale(xScale);
+
+      // THEN the bar is still shown at 3 s without a new player state
+      expect(mockSubscribe).toHaveBeenCalledTimes(1);
+      expect(bar().style.transform).toBe("translateX(60px)");
+    });
+
     it("should keep the bar centered with a centered playhead", () => {
       // GIVEN a plot whose x-axis window is centered on the playback time, rendered around 3 s
       mockCoordinator.followingPlayheadFraction.mockReturnValue(0.5);
