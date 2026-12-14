@@ -30,11 +30,7 @@ describe("normalizeConfig", () => {
       config,
       {
         action: "update",
-        payload: {
-          path: ["general", "smoothFollow"],
-          input: "boolean",
-          value: true,
-        },
+        payload: { path: ["general", "smoothFollow"], input: "boolean", value: true },
       },
       [],
     );
@@ -223,19 +219,14 @@ describe("buildSettingsTree", () => {
   it("accepts math modifiers in the color value path", () => {
     const tree = buildSettingsTree(
       normalizeConfig({
-        topicStyles: {
-          "/gps": { colorBy: "path", colorPath: "/speed.data.@mul(3.6)" },
-        },
+        topicStyles: { "/gps": { colorBy: "path", colorPath: "/speed.data.@mul(3.6)" } },
       }),
       [{ name: "/gps", schemaName: "sensor_msgs/NavSatFix" }],
       [],
       new Map(),
     );
     const field = tree.topics?.children?.["/gps"]?.fields?.colorPath;
-    expect(field).toMatchObject({
-      supportsMathModifiers: true,
-      error: undefined,
-    });
+    expect(field).toMatchObject({ supportsMathModifiers: true, error: undefined });
   });
 });
 
