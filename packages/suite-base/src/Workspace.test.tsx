@@ -118,6 +118,10 @@ vi.mock("@digitalis/suite-base/components/VariablesList", () => ({
   __esModule: true,
   default: () => undefined,
 }));
+vi.mock("@digitalis/suite-base/components/AgentChat/WebMcp", () => ({
+  __esModule: true,
+  default: () => undefined,
+}));
 vi.mock("@digitalis/suite-base/components/WorkspaceDialogs", () => ({
   WorkspaceDialogs: () => undefined,
 }));
@@ -271,7 +275,7 @@ describe("Workspace - alerts badge in leftSidebarItems", () => {
     MockedSidebars.mockClear();
   });
 
-  it("remounts the panels when the player changes and keeps them for the same player", () => {
+  it("remounts the panels when the player changes and keeps them for the same player", async () => {
     // Given: Sidebars renders its children so the panel layout mounts
     MockedSidebars.mockImplementation(({ children }: React.PropsWithChildren) => <>{children}</>);
     mockPanelLayoutMount.mockClear();
@@ -283,6 +287,8 @@ describe("Workspace - alerts badge in leftSidebarItems", () => {
       selector(pipeline),
     );
     const { rerender } = render(<Workspace />);
+    // Lets the lazy children finish loading inside act.
+    await act(async () => {});
     expect(mockPanelLayoutMount).toHaveBeenCalledTimes(1);
 
     // When: the same player re-renders
