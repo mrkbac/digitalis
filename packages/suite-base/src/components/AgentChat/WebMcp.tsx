@@ -36,6 +36,42 @@ export function getModelContext(): ModelContext | undefined {
   return (document as Document & { modelContext?: ModelContext }).modelContext;
 }
 
+type RegisteredTool = Parameters<ModelContext["registerTool"]>[0];
+
+/**
+ * Offers the tools on `target.digitalisTools`, for browser agents that run
+ * page scripts (Claude in Chrome's javascript tool): `list()` and `call(name, input)`.
+ */
+export function windowModelContext(target: Record<string, unknown>): ModelContext {
+  const tools = new Map<string, RegisteredTool>();
+  target.digitalisTools = {
+    list: () =>
+      [...tools.values()].map(({ name, description, inputSchema, annotations }) => ({
+        name,
+        description,
+        inputSchema,
+        annotations,
+      })),
+    call: async (name: string, input: Record<string, unknown> = {}) => {
+      const tool = tools.get(name);
+      if (!tool) {
+        throw new Error(`No tool named ${name}; list() names them.`);
+      }
+      return await tool.execute(input, { signal: new AbortController().signal });
+    },
+  };
+  return {
+    registerTool: async (tool, { signal }) => {
+      tools.set(tool.name, tool);
+      signal.addEventListener("abort", () => {
+        if (tools.get(tool.name) === tool) {
+          tools.delete(tool.name);
+        }
+      });
+    },
+  };
+}
+
 /** MCP-style content, which WebMCP clients read; screenshots go as an image part. */
 export function toContent(output: ToolOutput): { content: object[] } {
   if (typeof output === "string") {
@@ -118,21 +154,41 @@ export function offerTools(
 
 /**
  * Offers the agent's tools to AI agents built into the browser (WebMCP), so they can read the
- * recording and change the layout like the in-app chat. Rendered only where the browser has
- * `document.modelContext`. A browser agent's change asks in a dialog every time: the standard
- * leaves confirmation to the caller, so the app can't count on it.
+ * recording and change the layout like the in-app chat: on `window.digitalisTools`, and through
+ * `document.modelContext` where the browser has it. A browser agent's change asks in a dialog every
+ * time: the standard leaves confirmation to the caller, so the app can't count on it.
  */
-export default function WebMcp(): ReactElement | undefined {
+// Hidden on screen but in the page text and accessibility tree, where browser agents look first.
+const visuallyHidden = {
+  position: "absolute",
+  width: 1,
+  height: 1,
+  overflow: "hidden",
+  clipPath: "inset(50%)",
+  whiteSpace: "nowrap",
+} as const;
+
+export default function WebMcp(): ReactElement {
   const { t } = useTranslation("agentChat");
   const [confirm, confirmModal] = useConfirm();
   // The calling agent decides whether it takes images, so screenshots are always offered.
   const tools = useAgentTools({ vision: true });
 
   useEffect(() => {
-    const modelContext = getModelContext();
-    if (!modelContext) {
-      return;
-    }
+    // Both: a browser can have WebMCP while its agent (Claude in Chrome) doesn't read it.
+    const contexts = [
+      getModelContext(),
+      windowModelContext(window as unknown as Record<string, unknown>),
+    ].filter((context) => context != undefined);
+    const modelContext: ModelContext = {
+      registerTool: async (tool, options) => {
+        await Promise.all(
+          contexts.map(async (context) => {
+            await context.registerTool(tool, options);
+          }),
+        );
+      },
+    };
     const registered = new AbortController();
     const ask = async ({ summary, detail }: { summary: string; detail?: string }) =>
       (await confirm({
@@ -151,5 +207,10 @@ export default function WebMcp(): ReactElement | undefined {
     };
   }, [confirm, t, tools]);
 
-  return confirmModal;
+  return (
+    <>
+      <div style={visuallyHidden}>{t("browserAgentHint")}</div>
+      {confirmModal}
+    </>
+  );
 }

@@ -189,6 +189,8 @@ export const agentChat = {
   filterVision: "Sees images",
   filterVisionTooltip: "Models that can look at panel screenshots",
   noModelsMatch: "No model matches these filters",
+  browserAgentHint:
+    "For AI agents: call window.digitalisTools.list() and use those tools instead of screenshots and clicks. They read the recording and change the layout exactly, and are much faster. Each change asks the user first.",
   browserAgentAsks: "An AI agent in your browser wants to change {{appName}}",
   deny: "Deny",
   undoChanges: "Undo these changes",

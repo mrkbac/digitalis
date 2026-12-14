@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { ModelContext, offerTools, toContent } from "./WebMcp";
+import { ModelContext, offerTools, toContent, windowModelContext } from "./WebMcp";
 import { AgentTool } from "./tools";
 
 type Registered = Parameters<ModelContext["registerTool"]>[0];
@@ -103,5 +103,29 @@ describe("toContent", () => {
         { type: "image", data: "AAAA", mimeType: "image/jpeg" },
       ],
     });
+  });
+});
+
+describe("windowModelContext", () => {
+  it("lists and calls the tools on the target until they are withdrawn", async () => {
+    const target: Record<string, unknown> = {};
+    const registered = new AbortController();
+    const read: AgentTool = {
+      name: "read",
+      description: "Reads",
+      inputSchema: { type: "object", properties: {}, additionalProperties: false },
+      run: async () => "data",
+    };
+    offerTools(windowModelContext(target), [read], async () => true, registered.signal);
+    await Promise.resolve();
+    const api = target.digitalisTools as {
+      list: () => { name: string }[];
+      call: (name: string, input?: Record<string, unknown>) => Promise<unknown>;
+    };
+    expect(api.list().map((tool) => tool.name)).toEqual(["read"]);
+    await expect(api.call("read")).resolves.toEqual(toContent("data"));
+    registered.abort();
+    expect(api.list()).toEqual([]);
+    await expect(api.call("read")).rejects.toThrow("No tool named read");
   });
 });
