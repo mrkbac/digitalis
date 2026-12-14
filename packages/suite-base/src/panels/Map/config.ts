@@ -152,6 +152,7 @@ function colorScaleFields(style: TopicStyle): DocumentedFields {
         ? {
             label: "Value path",
             input: "messagepath",
+            supportsMathModifiers: true,
             value: style.colorPath ?? "",
             validTypes: PLOTABLE_ROS_TYPES,
             error: pathError,
