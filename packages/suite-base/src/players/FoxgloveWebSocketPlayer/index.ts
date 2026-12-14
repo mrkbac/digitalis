@@ -24,7 +24,7 @@ import * as _ from "lodash-es";
 import { debouncePromise } from "@digitalis/den/async";
 import Log from "@digitalis/log";
 import { IWritable, McapWriter } from "@digitalis/mcap-core";
-import { parseChannel } from "@digitalis/mcap-support";
+import { loadRewriteChunkDeps, parseChannel } from "@digitalis/mcap-support";
 import { ParameterValue } from "@digitalis/suite";
 import { Asset } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
@@ -46,6 +46,7 @@ import {
   LiveHistoryBuffer,
 } from "@digitalis/suite-base/players/liveHistory/LiveHistoryBuffer";
 import { LiveRecorder } from "@digitalis/suite-base/players/liveHistory/LiveRecorder";
+import { zstdIfSmaller } from "@digitalis/suite-base/players/liveHistory/compressChunk";
 import {
   formatLiveHistoryMemory,
   liveHistorySettings,
@@ -1823,7 +1824,12 @@ export default class FoxgloveWebSocketPlayer implements Player {
   /** Write everything in the live history to an MCAP file. */
   public async exportLiveHistory(writable: IWritable): Promise<void> {
     const messages = this.#history.snapshot();
-    const writer = new McapWriter({ writable });
+    // Small messages carry more record and index overhead than payload; zstd removes most of it.
+    const { compressZstd } = await loadRewriteChunkDeps();
+    const writer = new McapWriter({
+      writable,
+      compressChunk: zstdIfSmaller(compressZstd),
+    });
     await writer.start({
       profile: this.#profile ?? "",
       library: `${APP_CONFIG.productName} live history`,
