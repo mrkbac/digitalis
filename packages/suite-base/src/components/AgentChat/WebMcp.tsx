@@ -36,6 +36,42 @@ export function getModelContext(): ModelContext | undefined {
   return (document as Document & { modelContext?: ModelContext }).modelContext;
 }
 
+type RegisteredTool = Parameters<ModelContext["registerTool"]>[0];
+
+/**
+ * Without WebMCP, offers the same tools on `target.digitalisTools`, for browser agents that run
+ * page scripts (Claude in Chrome's javascript tool): `list()` and `call(name, input)`.
+ */
+export function windowModelContext(target: Record<string, unknown>): ModelContext {
+  const tools = new Map<string, RegisteredTool>();
+  target.digitalisTools = {
+    list: () =>
+      [...tools.values()].map(({ name, description, inputSchema, annotations }) => ({
+        name,
+        description,
+        inputSchema,
+        annotations,
+      })),
+    call: async (name: string, input: Record<string, unknown> = {}) => {
+      const tool = tools.get(name);
+      if (!tool) {
+        throw new Error(`No tool named ${name}; list() names them.`);
+      }
+      return await tool.execute(input, { signal: new AbortController().signal });
+    },
+  };
+  return {
+    registerTool: async (tool, { signal }) => {
+      tools.set(tool.name, tool);
+      signal.addEventListener("abort", () => {
+        if (tools.get(tool.name) === tool) {
+          tools.delete(tool.name);
+        }
+      });
+    },
+  };
+}
+
 /** MCP-style content, which WebMCP clients read; screenshots go as an image part. */
 export function toContent(output: ToolOutput): { content: object[] } {
   if (typeof output === "string") {
@@ -118,9 +154,9 @@ export function offerTools(
 
 /**
  * Offers the agent's tools to AI agents built into the browser (WebMCP), so they can read the
- * recording and change the layout like the in-app chat. Rendered only where the browser has
- * `document.modelContext`. A browser agent's change asks in a dialog every time: the standard
- * leaves confirmation to the caller, so the app can't count on it.
+ * recording and change the layout like the in-app chat: through `document.modelContext` where the
+ * browser has it, else on `window.digitalisTools`. A browser agent's change asks in a dialog every
+ * time: the standard leaves confirmation to the caller, so the app can't count on it.
  */
 export default function WebMcp(): ReactElement | undefined {
   const { t } = useTranslation("agentChat");
@@ -129,10 +165,8 @@ export default function WebMcp(): ReactElement | undefined {
   const tools = useAgentTools({ vision: true });
 
   useEffect(() => {
-    const modelContext = getModelContext();
-    if (!modelContext) {
-      return;
-    }
+    const modelContext =
+      getModelContext() ?? windowModelContext(window as unknown as Record<string, unknown>);
     const registered = new AbortController();
     const ask = async ({ summary, detail }: { summary: string; detail?: string }) =>
       (await confirm({

@@ -139,7 +139,7 @@ const CompareDialog = lazy(async () => ({
 const LazyAgentChat = lazy(
   async () => await import("@digitalis/suite-base/components/AgentChat/AgentChat"),
 );
-// Offers the agent's tools to AI agents built into the browser; loads only where it has WebMCP.
+// Offers the agent's tools to browser agents (WebMCP, else `window.digitalisTools`).
 const LazyWebMcp = lazy(
   async () => await import("@digitalis/suite-base/components/AgentChat/WebMcp"),
 );
@@ -844,11 +844,9 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
       </div>
       <WorkspaceDialogs />
       <ClipPanels />
-      {"modelContext" in document && (
-        <Suspense fallback={undefined}>
-          <LazyWebMcp />
-        </Suspense>
-      )}
+      <Suspense fallback={undefined}>
+        <LazyWebMcp />
+      </Suspense>
     </PanelStateContextProvider>
   );
 }
