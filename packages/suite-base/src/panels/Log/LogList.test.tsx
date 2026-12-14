@@ -236,8 +236,8 @@ describe("LogList Component", () => {
 
     it("reports only a user's resume of following", async () => {
       const apiRef = createRef<LogListApi>();
-      const onFollow = vi.fn();
-      const { user } = setup(items, { apiRef, onFollow });
+      const onDeselect = vi.fn();
+      const { user } = setup(items, { apiRef, onDeselect });
 
       act(() => {
         apiRef.current!.scrollToIndex(0);
@@ -245,13 +245,13 @@ describe("LogList Component", () => {
       act(() => {
         apiRef.current!.follow();
       });
-      expect(onFollow).not.toHaveBeenCalled();
+      expect(onDeselect).not.toHaveBeenCalled();
 
       act(() => {
         apiRef.current!.scrollToIndex(0);
       });
       await user.click(screen.getByTestId("scroll-to-bottom-button"));
-      expect(onFollow).toHaveBeenCalledTimes(1);
+      expect(onDeselect).toHaveBeenCalledTimes(1);
     });
 
     it("does not take its own scrolling to the playhead as user input", () => {
@@ -343,6 +343,33 @@ describe("LogList Component", () => {
       // Once the playhead moves on, the playhead row is marked again
       rerender(list({ selected: group[1], currentTime: { sec: 2001, nsec: 0 } }));
       expect(style("Same stamp 2").opacity).not.toBe("0.5");
+    });
+
+    it("ends the selection once the playhead leaves its time, not while its seek is pending", () => {
+      const onDeselect = vi.fn();
+      const list = (sec: number) => (
+        <ThemeProvider isDark>
+          <MockPanelContextProvider>
+            <LogList
+              items={items}
+              selected={items[3]}
+              onDeselect={onDeselect}
+              currentTime={{ sec, nsec: 0 }}
+            />
+          </MockPanelContextProvider>
+        </ThemeProvider>
+      );
+
+      // The jump's seek to 2003 hasn't landed yet
+      const { rerender } = render(list(2000));
+      expect(onDeselect).not.toHaveBeenCalled();
+
+      rerender(list(2003));
+      expect(onDeselect).not.toHaveBeenCalled();
+
+      // Leaving the selected row's time ends the selection
+      rerender(list(2001));
+      expect(onDeselect).toHaveBeenCalledTimes(1);
     });
   });
 

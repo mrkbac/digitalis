@@ -420,7 +420,7 @@ const LogPanel = React.memo(({ config, saveConfig }: Props) => {
           items={filteredItems}
           onSeek={seekPlayback ? goTo : undefined}
           selected={jumped}
-          onFollow={clearJumped}
+          onDeselect={clearJumped}
           onCopy={copyRow}
           apiRef={listApi}
         />

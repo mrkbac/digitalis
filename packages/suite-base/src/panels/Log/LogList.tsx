@@ -45,8 +45,11 @@ export type LogListProps = {
    * while it shares the playhead's time (or, without a current time, until following resumes).
    */
   selected?: NormalizedLogMessage;
-  /** Called when the user resumes following: the follow button, or scrolling back to the end */
-  onFollow?: () => void;
+  /**
+   * Called when `selected` stops applying: the user resumes following (the follow button, or
+   * scrolling back to the end), or the playhead leaves the selected row's time after reaching it.
+   */
+  onDeselect?: () => void;
   /** Called when a row is clicked; rows are not clickable without it */
   onSeek?: (time: Time) => void;
   onCopy?: (item: NormalizedLogMessage) => void;
@@ -66,7 +69,7 @@ function LogList({
   items,
   currentTime,
   selected,
-  onFollow,
+  onDeselect,
   onSeek,
   onCopy,
   hoveredIndex,
@@ -137,6 +140,20 @@ function LogList({
     (currentTime == undefined ? !following : compare(selected.receiveTime, currentTime) === 0);
   const currentIndex = showSelected ? selectedIndex : playheadIndex;
 
+  // The selected row's own seek may still be pending, so only leaving its time after reaching it
+  // ends the selection; coming back to that time later must not revive it.
+  const reachedSelected = useRef<NormalizedLogMessage | undefined>(undefined);
+  useEffect(() => {
+    if (selected == undefined || currentTime == undefined) {
+      return;
+    }
+    if (compare(selected.receiveTime, currentTime) === 0) {
+      reachedSelected.current = selected;
+    } else if (reachedSelected.current === selected) {
+      onDeselect?.();
+    }
+  }, [currentTime, selected, onDeselect]);
+
   const scrollToRow = useCallback(
     (index: number) => {
       const item = virtualizer.measurementsCache[index];
@@ -191,10 +208,10 @@ function LogList({
       const resume = isAtEnd && playheadIsLast;
       setFollowing(resume);
       if (resume) {
-        onFollow?.();
+        onDeselect?.();
       }
     },
-    [onFollow, playheadIsLast],
+    [onDeselect, playheadIsLast],
   );
 
   const onRowClick = useMemo(
@@ -265,7 +282,7 @@ function LogList({
           title={followTitle}
           onClick={() => {
             follow();
-            onFollow?.();
+            onDeselect?.();
           }}
           className={classes.floatingButton}
           data-testid="scroll-to-bottom-button"
