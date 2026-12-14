@@ -1101,3 +1101,25 @@ describe("readMessagePathItems", () => {
     ]);
   });
 });
+
+describe("TimestampDatasetsBuilder.destroy", () => {
+  it("never rejects a read that is in flight when the builder is destroyed", async () => {
+    // GIVEN a read parked on flushing the queued series update
+    const builder = new TimestampDatasetsBuilder();
+    builder.setSeries(buildSeriesItems([{ value: "/foo.val" }]));
+    const read = builder.getViewportDatasets({ size: { width: 100, height: 100 }, bounds: {} });
+
+    // WHEN the panel unmounts and the builder releases its worker before the read reaches it
+    builder.destroy();
+
+    // THEN the read neither rejects on the released proxy nor resolves with made-up data
+    const outcome = await Promise.race([
+      read.then(
+        () => "resolved",
+        () => "rejected",
+      ),
+      new Promise((resolve) => setTimeout(resolve, 50, "pending")),
+    ]);
+    expect(outcome).toBe("pending");
+  });
+});
