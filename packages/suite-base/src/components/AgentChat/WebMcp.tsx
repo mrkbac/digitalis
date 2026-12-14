@@ -158,7 +158,17 @@ export function offerTools(
  * browser has it, else on `window.digitalisTools`. A browser agent's change asks in a dialog every
  * time: the standard leaves confirmation to the caller, so the app can't count on it.
  */
-export default function WebMcp(): ReactElement | undefined {
+// Hidden on screen but in the page text and accessibility tree, where browser agents look first.
+const visuallyHidden = {
+  position: "absolute",
+  width: 1,
+  height: 1,
+  overflow: "hidden",
+  clipPath: "inset(50%)",
+  whiteSpace: "nowrap",
+} as const;
+
+export default function WebMcp(): ReactElement {
   const { t } = useTranslation("agentChat");
   const [confirm, confirmModal] = useConfirm();
   // The calling agent decides whether it takes images, so screenshots are always offered.
@@ -185,5 +195,10 @@ export default function WebMcp(): ReactElement | undefined {
     };
   }, [confirm, t, tools]);
 
-  return confirmModal;
+  return (
+    <>
+      {!getModelContext() && <div style={visuallyHidden}>{t("browserAgentHint")}</div>}
+      {confirmModal}
+    </>
+  );
 }
