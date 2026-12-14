@@ -53,6 +53,22 @@ vi.mock("@digitalis/suite-base/players/IterablePlayer/Mcap/RemoteFileReadable", 
   };
 });
 
+/** Live recordings saved to disk, as the recorder's listing returns them. */
+const liveListing = vi.hoisted(() => ({ files: [] as File[] }));
+vi.mock("@digitalis/suite-base/players/liveHistory/liveRecordings", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  listLiveRecordings: async () =>
+    liveListing.files.map((file) => ({
+      name: file.name,
+      sizeBytes: file.size,
+      lastModified: file.lastModified,
+      location: "browser",
+      active: false,
+      file: async () => file,
+      remove: async () => {},
+    })),
+}));
+
 const SEC = 1_000_000_000n;
 const T0 = 1_780_000_000n * SEC;
 
@@ -128,7 +144,7 @@ function setup({ recents = [] }: { recents?: RecentSource[] } = {}) {
   const selectByUser = () => {
     selections++;
   };
-  return { deps, run, emit, selectByUser };
+  return { deps, tools, run, emit, selectByUser };
 }
 
 describe("start tools", () => {
@@ -138,6 +154,7 @@ describe("start tools", () => {
   let files: Record<string, Blob>;
   let slowReadable = true;
   beforeEach(async () => {
+    liveListing.files = [];
     sandbox.failOnMax = undefined;
     slowReadable = true;
     files = {
@@ -187,6 +204,32 @@ describe("start tools", () => {
     expect(byName).toMatch(/fast\.mcap · recent · .*last opened/);
     expect(text).toContain("  /odom (pkg/Odom, 100 msgs)");
     expect(text).not.toContain("localhost");
+  });
+
+  it("finds and reads live sessions saved to disk, saying data may be missing", async () => {
+    const name = "live-2026-11-07T10-30-00-123-k3f9@robot.local_8765.mcap";
+    liveListing.files = [new File([await writeMcap(fast)], name, { lastModified: 1 })];
+    const { tools, run } = setup();
+    const text = (await run("find_recordings", { query: "machine:robot" })) as string;
+    expect(text).toMatch(/Catalog "Live recordings": 1 recordings\. .*Not every session is here/);
+    expect(text).toContain("1 of 4 recordings match");
+    const found = (await run("search_recordings", {
+      query: "machine:robot",
+      paths: ["/odom.speed"],
+      code: "…",
+      mode: "full",
+    })) as string;
+    expect(found).toContain('{"count":100,"max":9}');
+
+    // Stopped: the tool ends and the last listing stays.
+    const stopped = new AbortController();
+    stopped.abort();
+    await expect(tools.get("find_recordings")!.run({}, stopped.signal)).rejects.toThrow();
+    expect(await run("find_recordings", { query: "machine:robot" })).toContain("1 of 4");
+
+    // Deleted since: the agent no longer lists it.
+    liveListing.files = [];
+    expect(await run("find_recordings", {})).not.toContain("Live recordings");
   });
 
   it("samples a few chunks per file, or reads them all in full", async () => {

@@ -14,8 +14,13 @@ import {
   supportsRecordingFolder,
 } from "@digitalis/suite-base/players/liveHistory/liveRecordings";
 
+import { AgentCatalog, LIVE_CATALOG_KEY } from "./agentCatalogs";
 import { FolderFile, indexFiles, loadPreview } from "./indexFolder";
 import { CatalogBackend, CatalogRecording } from "./types";
+
+/** What the agent is told about live recordings: they are what was saved, not all that was seen. */
+const LIVE_CATALOG_NOTE =
+  "Live sessions this browser saved to disk. Not every session is here, and a recording can miss data: recording may have been off, the oldest recordings are deleted to stay within the disk budget, a session still being recorded can't be read until it ends, and messages the connection dropped were never saved.";
 
 export type LiveCatalog = CatalogBackend & {
   pickFolder: () => Promise<void>;
@@ -32,6 +37,55 @@ export type LiveCatalog = CatalogBackend & {
  * the user's folder (e.g. after a move that failed halfway), and actions must hit the right one.
  */
 const pathOf = (rec: LiveRecording) => `${rec.location}/${rec.name}`;
+
+const fileOfRecording = (rec: LiveRecording): FolderFile => ({
+  path: pathOf(rec),
+  getFile: rec.file,
+});
+
+/** The machine is the title; the file name stays below it as the path. */
+function asLive(recording: CatalogRecording): CatalogRecording {
+  const { machine } = parseLiveRecordingName(recording.name);
+  return machine ? { ...recording, name: machine, machine } : recording;
+}
+
+/**
+ * Finished live recordings for the agent, indexed when it asks (summaries come from the cache), so
+ * nothing runs for users who never ask it. Undefined when there are none.
+ */
+export async function loadLiveAgentCatalog(
+  name: string,
+  openFile: (file: File) => void,
+  signal: AbortSignal,
+): Promise<AgentCatalog | undefined> {
+  const finished = (await listLiveRecordings()).filter((rec) => !rec.active);
+  if (finished.length === 0) {
+    return undefined;
+  }
+  const byPath = new Map(finished.map((rec) => [pathOf(rec), rec]));
+  const recOf = (recording: CatalogRecording) =>
+    recording.source.type === "local-file" ? byPath.get(recording.source.path) : undefined;
+  return {
+    key: LIVE_CATALOG_KEY,
+    name,
+    note: LIVE_CATALOG_NOTE,
+    recordings: await indexFiles(finished.map(fileOfRecording), {
+      isCancelled: () => signal.aborted,
+    }).then((indexed) => {
+      // Stopped between files: the result has gaps, so it must not replace the last listing.
+      signal.throwIfAborted();
+      return indexed.map(asLive);
+    }),
+    indexing: false,
+    getFile: async (recording) => await recOf(recording)?.file(),
+    open: async (recording, options) => {
+      const blob = await recOf(recording)?.file();
+      if (blob && options?.canSelect?.() !== false) {
+        openFile(blob);
+      }
+    },
+  };
+}
 
 /** How often an open list checks whether recordings changed. */
 const POLL_MS = 5000;
@@ -68,12 +122,7 @@ export function useLiveCatalog(name: string): LiveCatalog {
       }
       setLive(listed);
       const finished = listed.filter((rec) => !rec.active);
-      const files: FolderFile[] = finished.map((rec) => ({ path: pathOf(rec), getFile: rec.file }));
-      const asLive = (recording: CatalogRecording): CatalogRecording => {
-        const { machine } = parseLiveRecordingName(recording.name);
-        // The machine is the title; the file name stays below it as the path.
-        return machine ? { ...recording, name: machine, machine } : recording;
-      };
+      const files = finished.map(fileOfRecording);
       setProgress({ done: 0, total: files.length });
       const ready: CatalogRecording[] = [];
       const flush = _.throttle(() => {
@@ -139,13 +188,14 @@ export function useLiveCatalog(name: string): LiveCatalog {
   const fileOf = useCallback(
     (recording: CatalogRecording): FolderFile | undefined => {
       const rec = recordingOf(recording);
-      return rec && { path: pathOf(rec), getFile: rec.file };
+      return rec && fileOfRecording(rec);
     },
     [recordingOf],
   );
 
   return useMemo(
     (): LiveCatalog => ({
+      id: LIVE_CATALOG_KEY,
       name,
       recordings,
       progress,

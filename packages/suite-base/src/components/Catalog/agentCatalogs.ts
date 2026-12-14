@@ -5,11 +5,16 @@ import { create } from "zustand";
 
 import { CatalogBackend, CatalogRecording } from "./types";
 
+/** The live recordings' catalog key, for the start page's list and the agent's. */
+export const LIVE_CATALOG_KEY = "live-recordings";
+
 /** A catalog as the agent sees it: what the start page showed last. */
 export type AgentCatalog = {
   /** Unique per catalog: its id, else its name */
   key: string;
   name: string;
+  /** What the agent should know about these recordings, e.g. that some data may be missing. */
+  note?: string;
   recordings: readonly CatalogRecording[];
   /** Still reading summaries, so more recordings may come. */
   indexing: boolean;
@@ -32,7 +37,9 @@ export function useRegisterAgentCatalog(backend: CatalogBackend): void {
   const { id, name, recordings, progress, open, getFile, canRead } = backend;
   const indexing = progress != undefined;
   useEffect(() => {
-    if (name == undefined || recordings.length === 0) {
+    // The agent lists live recordings itself (loadLiveAgentCatalog): a partial scan of the start
+    // page's list must not replace its complete one.
+    if (name == undefined || recordings.length === 0 || id === LIVE_CATALOG_KEY) {
       return;
     }
     const key = id ?? name;
