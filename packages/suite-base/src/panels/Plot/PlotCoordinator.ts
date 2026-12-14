@@ -845,6 +845,23 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
     return await this.getCsvData({ min: scale.min, max: scale.max });
   }
 
+  /**
+   * Where the current time sits across an x-axis that follows it (1 = right edge, 0.5 = center),
+   * or undefined when the x-axis does not follow the playback time (fixed, zoomed or synced).
+   */
+  public followingPlayheadFraction(): number | undefined {
+    if (
+      !this.isTimeseriesPlot ||
+      this.analysis ||
+      this.followRange == undefined ||
+      this.interactionBounds ||
+      this.globalBounds
+    ) {
+      return undefined;
+    }
+    return this.playheadCenter ? 0.5 : 1;
+  }
+
   private updateCurrentSeconds(secondsSinceStart: number): void {
     const moved = secondsSinceStart !== this.currentSeconds;
     // Set the time first: queueDispatchRender may start rendering right away and reads it.

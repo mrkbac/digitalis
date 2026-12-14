@@ -5,7 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { toSec } from "@foxglove/rostime";
+import { subtract, toSec } from "@foxglove/rostime";
 import React, { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 
 import { useLatest } from "@digitalis/hooks";
@@ -35,6 +35,8 @@ export const VerticalBars = React.memo(function VerticalBars({
     isPlaybackSeconds: xAxisIsPlaybackTime,
   });
   const latestHoverValue = useLatest(hoverValue);
+  // A ref, so a new coordinator (e.g. after a theme change) does not resubscribe and lose the time
+  const latestCoordinator = useLatest(coordinator);
   const latestCurrentTimeSinceStart = useRef<number | undefined>(undefined);
   const latestXScale = useRef<Scale | undefined>(undefined);
 
@@ -45,10 +47,16 @@ export const VerticalBars = React.memo(function VerticalBars({
     if (!currentTimeBarRef.current || !hoverBarRef.current) {
       return;
     }
-    const currentTimePixel = getPixelForXValue(
-      latestXScale.current,
-      latestCurrentTimeSinceStart.current,
-    );
+    const scale = latestXScale.current;
+    const currentTime = latestCurrentTimeSinceStart.current;
+    // A following x-axis arrives only after an async render, so the new time is briefly past the
+    // rendered window. Pin the bar where the window puts the current time instead.
+    const followFraction =
+      currentTime != undefined ? latestCoordinator.current?.followingPlayheadFraction() : undefined;
+    const currentTimePixel =
+      followFraction != undefined && scale && scale.right > scale.left
+        ? scale.left + followFraction * (scale.right - scale.left)
+        : getPixelForXValue(scale, currentTime);
     const hoverValuePixel = getPixelForXValue(
       latestXScale.current,
       latestHoverValue.current?.value,
@@ -67,7 +75,7 @@ export const VerticalBars = React.memo(function VerticalBars({
     } else {
       hoverBarRef.current.style.display = "none";
     }
-  }, [latestHoverValue]);
+  }, [latestCoordinator, latestHoverValue]);
 
   useLayoutEffect(() => {
     updateBars();
@@ -100,8 +108,10 @@ export const VerticalBars = React.memo(function VerticalBars({
         latestCurrentTimeSinceStart.current = undefined;
         return;
       }
-      latestCurrentTimeSinceStart.current =
-        toSec(activeData.currentTime) - toSec(activeData.startTime);
+      // Same arithmetic as PlotCoordinator, so the bar is not past an x-axis ending at this time
+      latestCurrentTimeSinceStart.current = toSec(
+        subtract(activeData.currentTime, activeData.startTime),
+      );
       updateBars();
     });
     return unsubscribe;
