@@ -455,6 +455,9 @@ export class ImageMode
       }
       draft.imageMode.calibrationTopic = calibrationTopic;
     });
+    // The handler drops its image and camera info when it sees the topics change. Tell it now,
+    // before messages on the new topics arrive, or the next setting change drops them.
+    this.messageHandler.setConfig(this.getImageModeSettings());
     if (calibrationTopic != undefined) {
       this.renderer.disableImageOnlySubscriptionMode();
     } else {
@@ -720,7 +723,8 @@ export class ImageMode
         this.#annotations.removeAllRenderables();
       }
     }
-    this.messageHandler.setConfig(config);
+    // Not `config`: setImageTopic may have picked another calibration topic since it was read
+    this.messageHandler.setConfig(this.getImageModeSettings());
 
     this.#updateViewAndRenderables();
 
