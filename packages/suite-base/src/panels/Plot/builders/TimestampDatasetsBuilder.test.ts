@@ -5,6 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import { promiseTimeout, PromiseTimeoutError } from "@digitalis/den/async";
 import { unwrap } from "@digitalis/den/monads";
 import { makeComlinkWorkerMock } from "@digitalis/den/testing";
 import { parseMessagePath, topicArgsOf } from "@digitalis/message-path";
@@ -1099,5 +1100,24 @@ describe("readMessagePathItems", () => {
       { x: 3, y: 9 },
       { x: 5, y: 7 },
     ]);
+  });
+});
+
+describe("TimestampDatasetsBuilder.destroy", () => {
+  it("never rejects a read that is in flight when the builder is destroyed", async () => {
+    // GIVEN a read parked on flushing the queued series update
+    const builder = new TimestampDatasetsBuilder();
+    builder.setSeries(buildSeriesItems([{ value: "/foo.val" }]));
+    const read = builder.getViewportDatasets({ size: { width: 100, height: 100 }, bounds: {} });
+
+    // WHEN the panel unmounts and the builder releases its worker before the read reaches it
+    builder.destroy();
+
+    // THEN the read neither rejects on the released proxy nor resolves with made-up data
+    const settled = read.then(
+      () => "resolved",
+      () => "rejected",
+    );
+    await expect(promiseTimeout(settled, 50)).rejects.toThrow(PromiseTimeoutError);
   });
 });

@@ -69,6 +69,7 @@ export class CustomDatasetsBuilder implements IDatasetsBuilder {
   }
 
   readonly #dispose: () => void;
+  #destroyed = false;
 
   public constructor() {
     const worker = new Worker(new URL("./CustomDatasetsBuilderImpl.worker", import.meta.url));
@@ -82,8 +83,20 @@ export class CustomDatasetsBuilder implements IDatasetsBuilder {
 
   /** Ends the worker now; the registry only does it once garbage collection gets to it */
   public destroy(): void {
+    this.#destroyed = true;
     registry.unregister(this);
     this.#dispose();
+  }
+
+  /**
+   * Calls the worker, unless the builder is destroyed: then the call never settles, like the calls
+   * the terminated worker drops. A caller parked on an await when the panel unmounts would
+   * otherwise hit the released proxy and reject.
+   */
+  async #call<R>(
+    fn: (remote: Comlink.Remote<Comlink.RemoteObject<CustomDatasetsBuilderImpl>>) => Promise<R>,
+  ): Promise<R> {
+    return await (this.#destroyed ? new Promise<R>(() => {}) : fn(this.#datasetsBuilderRemote));
   }
 
   public handlePlayerState(state: Immutable<PlayerState>): HandlePlayerStateResult | undefined {
@@ -223,12 +236,12 @@ export class CustomDatasetsBuilder implements IDatasetsBuilder {
   ): Promise<GetViewportDatasetsResult> {
     await this.#flushPendingDispatch();
 
-    return await this.#datasetsBuilderRemote.getViewportDatasets(viewport);
+    return await this.#call(async (remote) => await remote.getViewportDatasets(viewport));
   }
 
   public async getCsvData(xRange?: Immutable<Bounds1D>): Promise<CsvDataset[]> {
     await this.#flushPendingDispatch();
-    return await this.#datasetsBuilderRemote.getCsvData(xRange);
+    return await this.#call(async (remote) => await remote.getCsvData(xRange));
   }
 
   /** Send queued updates to the worker so reads see the latest series and data */
@@ -236,7 +249,9 @@ export class CustomDatasetsBuilder implements IDatasetsBuilder {
     const dispatch = this.#pendingDispatch;
     if (dispatch.length > 0) {
       this.#pendingDispatch = [];
-      await this.#datasetsBuilderRemote.updateData(dispatch);
+      await this.#call(async (remote) => {
+        await remote.updateData(dispatch);
+      });
     }
   }
 }
