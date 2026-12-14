@@ -366,10 +366,6 @@ export class Images extends SceneExtension<ImageRenderable> {
       return;
     }
 
-    if (settings.imageGeometry !== prevSettings.imageGeometry) {
-      // Same calibration, different model
-      renderable.userData.cameraInfo = undefined;
-    }
     renderable.setSettings({ ...IMAGE_RENDERABLE_DEFAULT_SETTINGS, ...settings });
     this.#applyLatestColorImage(renderable);
 
@@ -394,7 +390,10 @@ export class Images extends SceneExtension<ImageRenderable> {
       );
       return;
     }
-    this.#recomputeCameraModel(renderable, cameraInfo);
+    // Same calibration, different model when the geometry changed
+    this.#recomputeCameraModel(renderable, cameraInfo, {
+      rebuild: settings.imageGeometry !== prevSettings.imageGeometry,
+    });
     renderable.update();
   };
 
@@ -694,10 +693,14 @@ export class Images extends SceneExtension<ImageRenderable> {
    *
    * This function will set a topic error on the image topic if the camera model creation fails.
    */
-  #recomputeCameraModel(renderable: ImageRenderable, newCameraInfo: CameraInfo) {
+  #recomputeCameraModel(
+    renderable: ImageRenderable,
+    newCameraInfo: CameraInfo,
+    { rebuild = false }: { rebuild?: boolean } = {},
+  ) {
     // If the camera info has not changed, we don't need to make a new model and can return the existing one
     const dataEqual = cameraInfosEqual(renderable.userData.cameraInfo, newCameraInfo);
-    if (dataEqual && renderable.userData.cameraModel != undefined) {
+    if (!rebuild && dataEqual && renderable.userData.cameraModel != undefined) {
       return;
     }
 

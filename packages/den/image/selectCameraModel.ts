@@ -32,16 +32,39 @@ class RectifiedCameraModel extends PinholeCameraModel {
     out: { x: number; y: number; z: number },
     pixel: Readonly<{ x: number; y: number }>,
   ): { x: number; y: number; z: number } {
+    this.#rotatedRay(out, pixel);
+    out.x /= out.z;
+    out.y /= out.z;
+    out.z = 1;
+    return out;
+  }
+
+  // Normalizes the rotated ray directly: dividing by z first would flip rays behind the plane
+  public override projectPixelTo3dRay(
+    out: { x: number; y: number; z: number },
+    pixel: Readonly<{ x: number; y: number }>,
+  ): { x: number; y: number; z: number } {
+    this.#rotatedRay(out, pixel);
+    const invNorm = 1 / Math.hypot(out.x, out.y, out.z);
+    out.x *= invNorm;
+    out.y *= invNorm;
+    out.z *= invNorm;
+    return out;
+  }
+
+  /** R^T * [x y 1]^T for the pixel's point on the rectified z = 1 plane */
+  #rotatedRay(
+    out: { x: number; y: number; z: number },
+    pixel: Readonly<{ x: number; y: number }>,
+  ): void {
     super.projectPixelTo3dPlane(out, pixel);
-    // R^T * [x y 1]^T, back onto the z = 1 plane
     const { R } = this;
     const x = R[0] * out.x + R[3] * out.y + R[6];
     const y = R[1] * out.x + R[4] * out.y + R[7];
     const z = R[2] * out.x + R[5] * out.y + R[8];
-    out.x = x / z;
-    out.y = y / z;
-    out.z = 1;
-    return out;
+    out.x = x;
+    out.y = y;
+    out.z = z;
   }
 }
 

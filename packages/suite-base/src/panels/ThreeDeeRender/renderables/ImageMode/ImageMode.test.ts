@@ -184,19 +184,27 @@ describe("ImageMode image geometry", () => {
     return model.projectPixelTo3dPlane({ x: 0, y: 0, z: 0 }, { x: 0, y: 0 }).x;
   }
 
-  it("keeps the raw model by default and switches per image topic", () => {
-    const renderer = makeRenderer({ imageTopic: "/image", calibrationTopic: "/calibration" });
+  function setup(imageMode: ImageModeConfig) {
+    const renderer = makeRenderer(imageMode);
     (renderer.topics as { name: string; schemaName: string }[]).push({
       name: "/calibration",
       schemaName: "foxglove.CameraCalibration",
     });
-    const imageMode = new TestImageMode(renderer);
+    const mode = new TestImageMode(renderer);
     const handle = (event: { topic: string; schemaName: string }) => {
-      imageMode
+      mode
         .getSubscriptions()
         .find((s) => s.type === "schema" && s.schemaNames.has(event.schemaName))!
         .subscription.handler(event as never);
     };
+    return { renderer, imageMode: mode, handle };
+  }
+
+  it("keeps the raw model by default and switches per image topic", () => {
+    const { renderer, imageMode, handle } = setup({
+      imageTopic: "/image",
+      calibrationTopic: "/calibration",
+    });
     handle(calibration);
     handle(rawImage("/image"));
     const image = imageMode.created.get("/image")!;
@@ -217,5 +225,43 @@ describe("ImageMode image geometry", () => {
     });
     handle(rawImage("/mask"));
     expect(cornerRayX(imageMode.created.get("/mask")!)).not.toBeCloseTo(-320 / 500, 3);
+  });
+
+  it("uses the new image topic's geometry when the topic changes without a settings action", () => {
+    const { renderer, imageMode, handle } = setup({
+      imageTopic: "/mask",
+      calibrationTopic: "/calibration",
+      imageGeometry: { "/image": "rectified" },
+    });
+    handle(calibration);
+    handle(rawImage("/mask"));
+    // The main image renderable, reused for the next topic
+    const image = imageMode.created.get("/mask")!;
+    expect(cornerRayX(image)).not.toBeCloseTo(-320 / 500, 3);
+
+    // As a dropped image topic does: only the config changes
+    renderer.updateConfig((draft) => {
+      draft.imageMode.imageTopic = "/image";
+    });
+    handle(rawImage("/image"));
+    expect(cornerRayX(image)).toBeCloseTo(-320 / 500, 9);
+  });
+
+  it("rebuilds a model that failed to build when the geometry changes", () => {
+    const { imageMode, handle } = setup({ imageTopic: "/image", calibrationTopic: "/calibration" });
+    const unsupported = {
+      ...calibration,
+      message: { ...calibration.message, distortion_model: "unsupported" },
+    };
+    handle(unsupported);
+    handle(rawImage("/image"));
+    const image = imageMode.created.get("/image")!;
+    expect(image.setCameraModel).not.toHaveBeenCalled();
+
+    imageMode.handleSettingsAction({
+      action: "update",
+      payload: { path: ["imageMode", "imageGeometry"], input: "select", value: "rectified" },
+    });
+    expect(cornerRayX(image)).toBeCloseTo(-320 / 500, 9);
   });
 });

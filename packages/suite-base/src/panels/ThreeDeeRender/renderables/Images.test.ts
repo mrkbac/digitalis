@@ -171,6 +171,7 @@ describe("Images", () => {
 
   it("rebuilds the camera model when a topic's image geometry changes", () => {
     const config = { topics: { "/cam": { visible: true, cameraInfoTopic: "/info" } } };
+    const addToTopic = vi.fn();
     const renderer = {
       on: vi.fn(),
       off: vi.fn(),
@@ -184,12 +185,17 @@ describe("Images", () => {
         renderer.config = draft;
       },
       settings: {
-        errors: { clearPath: vi.fn(), removeFromTopic: vi.fn(), addToTopic: vi.fn() },
+        errors: { clearPath: vi.fn(), removeFromTopic: vi.fn(), addToTopic },
         setNodesForKey: vi.fn(),
       },
     } as unknown as Renderer;
     const images = new Images(renderer);
-    const userData: { topic: string; settings: unknown; cameraModel?: ICameraModel } = {
+    const userData: {
+      topic: string;
+      settings: unknown;
+      cameraModel?: ICameraModel;
+      cameraInfo?: unknown;
+    } = {
       topic: "/cam",
       settings: config.topics["/cam"],
     };
@@ -215,7 +221,7 @@ describe("Images", () => {
           header: { frame_id: "camera", stamp: { sec: 0, nsec: 0 } },
           width: 640,
           height: 480,
-          distortion_model: "plumb_bob",
+          distortion_model: "unsupported",
           D: [-0.3, 0.1, 0, 0, 0],
           K: [500, 0, 320, 0, 500, 240, 0, 0, 1],
           R: [1, 0, 0, 0, 1, 0, 0, 0, 1],
@@ -232,9 +238,21 @@ describe("Images", () => {
       });
     };
 
+    // The raw model can't be built for an unsupported distortion model
+    expect(setCameraModel).not.toHaveBeenCalled();
     setGeometry("rectified");
     expect(cornerX()).toBeCloseTo(-320 / 500, 9);
+    const { cameraInfo } = userData;
+    expect(cameraInfo).toBeDefined();
+
+    // A failed rebuild keeps the calibration (and its frame) for the renderable
     setGeometry("raw");
-    expect(cornerX()).not.toBeCloseTo(-320 / 500, 3);
+    expect(setCameraModel).toHaveBeenCalledOnce();
+    expect(userData.cameraInfo).toBe(cameraInfo);
+    expect(addToTopic).toHaveBeenCalledWith(
+      "/cam",
+      expect.anything(),
+      expect.stringContaining("unsupported"),
+    );
   });
 });

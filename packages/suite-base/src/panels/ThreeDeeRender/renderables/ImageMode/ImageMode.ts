@@ -122,6 +122,8 @@ export class ImageMode
         geometry: ImageGeometry | undefined;
       }
     | undefined;
+  /** The CameraInfo and geometry of the last model build, kept when the build fails */
+  #cameraModelSource: { info: CameraInfo; geometry: ImageGeometry | undefined } | undefined;
 
   readonly #annotations: ImageAnnotations;
 
@@ -699,9 +701,7 @@ export class ImageMode
         this.setImageTopic(imageTopic, prevImageModeConfig);
       }
     }
-    if (this.#cameraModel && this.#cameraModel.geometry !== this.#imageGeometry()) {
-      this.#handleCameraInfoChange(this.#cameraModel.info);
-    }
+    this.#syncCameraModelGeometry();
 
     if (config.rotation !== prevImageModeConfig.rotation) {
       this.#camera.setRotation(config.rotation);
@@ -805,8 +805,6 @@ export class ImageMode
 
   /** Processes camera info messages and updates state */
   #handleCameraInfoChange = (cameraInfo: CameraInfo): void => {
-    // Store the last camera info on each topic, when processing an image message we'll look up
-    // the camera info by the info topic configured for the image
     this.#updateCameraModel(cameraInfo);
     this.#updateViewAndRenderables();
   };
@@ -820,6 +818,8 @@ export class ImageMode
       clearTimeout(this.#removeImageTimeout);
       this.#removeImageTimeout = undefined;
     }
+    // The image topic can change without a settings action (a dropped topic)
+    this.#syncCameraModelGeometry();
 
     const renderable = this.#getImageRenderable(topic, receiveTime, image, frameId);
 
@@ -902,6 +902,14 @@ export class ImageMode
     }
   }
 
+  /** Rebuilds the camera model from the last CameraInfo when the selected geometry differs */
+  #syncCameraModelGeometry(): void {
+    const source = this.#cameraModelSource;
+    if (source && source.geometry !== this.#imageGeometry()) {
+      this.#handleCameraInfoChange(source.info);
+    }
+  }
+
   /** The selected image topic's geometry; absent means raw */
   #imageGeometry(): ImageGeometry | undefined {
     const { imageTopic, imageGeometry } = this.renderer.config.imageMode;
@@ -915,6 +923,7 @@ export class ImageMode
 
   #clearCameraModel = (): void => {
     this.#cameraModel = undefined;
+    this.#cameraModelSource = undefined;
     this.#camera.updateCamera(undefined);
     this.#camera.updateProjectionMatrix();
   };
@@ -1061,6 +1070,7 @@ export class ImageMode
       return;
     }
 
+    this.#cameraModelSource = { info: newCameraInfo, geometry };
     const model = this.#getCameraModel(newCameraInfo, geometry);
 
     if (model) {

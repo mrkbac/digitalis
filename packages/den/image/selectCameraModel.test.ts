@@ -134,6 +134,26 @@ describe("selectCameraModel", () => {
       expect(plane.x).toBeCloseTo(-s / c, 9);
     });
 
+    it("rectified keeps rays that R turns behind the camera plane", () => {
+      // Wide image (fx 100) under a 60 degree yaw: the left edge rotates to negative z
+      const [c, s] = [Math.cos(Math.PI / 3), Math.sin(Math.PI / 3)];
+      const wide = {
+        ...info,
+        R: [c, 0, s, 0, 1, 0, -s, 0, c],
+        P: [100, 0, 320, 0, 0, 100, 240, 0, 0, 0, 1, 0],
+      };
+      const ray = selectCameraModel(wide, new Map(), "rectified").projectPixelTo3dRay(
+        { x: 0, y: 0, z: 0 },
+        { x: 0, y: 240 },
+      );
+      const [x, z] = [-3.2 * c - s, -3.2 * s + c];
+      const norm = Math.hypot(x, z);
+      expect(ray.x).toBeCloseTo(x / norm, 9);
+      expect(ray.y).toBeCloseTo(0, 9);
+      expect(ray.z).toBeCloseTo(z / norm, 9);
+      expect(ray.z).toBeLessThan(0);
+    });
+
     it("rectified ignores extension models registered for the distortion model", () => {
       const result = selectCameraModel(
         info,
