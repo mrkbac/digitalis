@@ -699,6 +699,8 @@ export class Images extends SceneExtension<ImageRenderable> {
       userData.cameraModelGeometry === geometry &&
       cameraInfosEqual(userData.cameraInfo, newCameraInfo)
     ) {
+      // A failed build for another geometry may have left an error
+      this.renderer.settings.errors.removeFromTopic(userData.topic, CAMERA_MODEL);
       return;
     }
 

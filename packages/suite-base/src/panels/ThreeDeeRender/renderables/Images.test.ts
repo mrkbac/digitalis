@@ -172,6 +172,7 @@ describe("Images", () => {
   function setupCamera(distortionModel: string) {
     const config = { topics: { "/cam": { visible: true, cameraInfoTopic: "/info" } } };
     const addToTopic = vi.fn();
+    const removeFromTopic = vi.fn();
     const renderer = {
       on: vi.fn(),
       off: vi.fn(),
@@ -185,7 +186,7 @@ describe("Images", () => {
         renderer.config = draft;
       },
       settings: {
-        errors: { clearPath: vi.fn(), removeFromTopic: vi.fn(), addToTopic },
+        errors: { clearPath: vi.fn(), removeFromTopic, addToTopic },
         setNodesForKey: vi.fn(),
       },
     } as unknown as Renderer;
@@ -237,11 +238,11 @@ describe("Images", () => {
         payload: { path: ["topics", "/cam", key], input: "select", value },
       });
     };
-    return { userData, setCameraModel, addToTopic, cornerX, setSetting };
+    return { userData, setCameraModel, addToTopic, removeFromTopic, cornerX, setSetting };
   }
 
   it("rebuilds the camera model when a topic's image geometry changes", () => {
-    const { userData, setCameraModel, addToTopic, cornerX, setSetting } =
+    const { userData, setCameraModel, addToTopic, removeFromTopic, cornerX, setSetting } =
       setupCamera("unsupported");
 
     // The raw model can't be built for an unsupported distortion model
@@ -260,6 +261,13 @@ describe("Images", () => {
       expect.anything(),
       expect.stringContaining("unsupported"),
     );
+
+    // Back to the cached rectified model, which clears the failed build's error
+    const [, errorKey] = addToTopic.mock.lastCall!;
+    removeFromTopic.mockClear();
+    setSetting("imageGeometry", "rectified");
+    expect(setCameraModel).toHaveBeenCalledOnce();
+    expect(removeFromTopic).toHaveBeenCalledWith("/cam", errorKey);
   });
 
   it("rebuilds the camera model for a geometry changed while another calibration topic was selected", () => {
