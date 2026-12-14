@@ -26,6 +26,10 @@ import {
   sortRecordings,
 } from "@digitalis/suite-base/components/Catalog/search";
 import { CatalogRecording } from "@digitalis/suite-base/components/Catalog/types";
+import {
+  LIVE_CATALOG_KEY,
+  loadLiveAgentCatalog,
+} from "@digitalis/suite-base/components/Catalog/useLiveCatalog";
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
 import { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline";
 import { DataSourceArgs, RecentSource } from "@digitalis/suite-base/context/PlayerSelectionContext";
@@ -212,7 +216,7 @@ function describeEntry(
 function catalogStatus(catalogs: readonly AgentCatalog[], recents: number): string {
   const lines = catalogs.map(
     (c) =>
-      `Catalog "${c.name}": ${c.recordings.length} recordings${c.indexing ? " (still indexing, more may come)" : ""}`,
+      `Catalog "${c.name}": ${c.recordings.length} recordings${c.indexing ? " (still indexing, more may come)" : ""}${c.note != undefined ? `. ${c.note}` : ""}`,
   );
   if (catalogs.length === 0) {
     lines.push(
@@ -242,10 +246,11 @@ async function openReadable(
   onClose: (close: () => void) => void,
 ): Promise<Readable | string> {
   const { recording, catalog } = entry;
-  if (!/\.mcap$/i.test(recording.name) && recording.source.type === "local-file") {
-    return "only MCAP files can be read without opening them";
-  }
   if (recording.source.type === "local-file") {
+    // The path, not the name: a live recording is titled by its machine.
+    if (!/\.mcap$/i.test(recording.source.path)) {
+      return "only MCAP files can be read without opening them";
+    }
     const file = await abortable(
       catalog?.getFile?.(recording) ?? Promise.resolve(undefined),
       signal,
@@ -392,6 +397,22 @@ export function toolsForSource<T extends { name: string }>(
 export function createStartTools(deps: StartToolsDeps): AgentTool[] {
   const catalogs = () => Object.values(useAgentCatalogs.getState().catalogs);
   const entries = () => listEntries(catalogs(), deps.getRecents());
+  /** Live sessions saved to disk, read when a search needs them; the start page may never show them. */
+  const loadLiveRecordings = async () => {
+    let live;
+    try {
+      live = await loadLiveAgentCatalog("Live recordings", (file) => {
+        deps.selectSource("mcap-local-file", { type: "file", files: [file] });
+      });
+    } catch {
+      return; // e.g. no browser storage: the other catalogs still work
+    }
+    useAgentCatalogs.setState((state) => {
+      const { [LIVE_CATALOG_KEY]: _old, ...others } = state.catalogs;
+      // None left (all deleted): drop the old listing too.
+      return { catalogs: live ? { ...others, [live.key]: live } : others };
+    });
+  };
   /** The entries a find_recordings query matches */
   const match = (all: Entry[], query: string) => {
     const matched = new Set(
@@ -407,7 +428,7 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
   const find: AgentTool = {
     name: "find_recordings",
     description: [
-      "Search the user's recordings without opening them: the catalogs on the start page (folders of recordings, catalog URLs) and recent sources.",
+      "Search the user's recordings without opening them: the catalogs on the start page (folders of recordings, catalog URLs), live sessions saved to disk, and recent sources.",
       "Matches on what each file's summary says (topics, schemas, times, size, events), which costs nothing to read.",
       "Use it first for any question about which recording to open or search, also while a recording is open.",
       "`query` uses the catalog's search syntax: space-separated terms that must all match:",
@@ -434,6 +455,7 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
       additionalProperties: false,
     },
     run: async (input) => {
+      await loadLiveRecordings();
       const all = entries();
       const query = optionalString(input, "query") ?? "";
       const matched = match(all, query).map((entry) => ({ ...entry.recording, id: entry.id }));
@@ -496,6 +518,7 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
       additionalProperties: false,
     },
     run: async (input, signal) => {
+      await loadLiveRecordings();
       const all = entries();
       const wanted = input.ids == undefined ? [] : stringList(input, "ids");
       const query = optionalString(input, "query");

@@ -10,6 +10,8 @@ export type AgentCatalog = {
   /** Unique per catalog: its id, else its name */
   key: string;
   name: string;
+  /** What the agent should know about these recordings, e.g. that some data may be missing. */
+  note?: string;
   recordings: readonly CatalogRecording[];
   /** Still reading summaries, so more recordings may come. */
   indexing: boolean;
@@ -29,7 +31,7 @@ export const useAgentCatalogs = create<{ catalogs: Record<string, AgentCatalog> 
 
 /** Offer a catalog the start page shows to the agent. */
 export function useRegisterAgentCatalog(backend: CatalogBackend): void {
-  const { id, name, recordings, progress, open, getFile, canRead } = backend;
+  const { id, name, note, recordings, progress, open, getFile, canRead } = backend;
   const indexing = progress != undefined;
   useEffect(() => {
     if (name == undefined || recordings.length === 0) {
@@ -39,8 +41,8 @@ export function useRegisterAgentCatalog(backend: CatalogBackend): void {
     useAgentCatalogs.setState((state) => ({
       catalogs: {
         ...state.catalogs,
-        [key]: { key, name, recordings, indexing, open, getFile, canRead },
+        [key]: { key, name, note, recordings, indexing, open, getFile, canRead },
       },
     }));
-  }, [id, name, recordings, indexing, open, getFile, canRead]);
+  }, [id, name, note, recordings, indexing, open, getFile, canRead]);
 }
