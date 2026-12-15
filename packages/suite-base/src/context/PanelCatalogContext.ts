@@ -46,10 +46,10 @@ export type PanelInfo = {
   };
 
   /**
-   * Offer the panel one-off, from the app bar, without adding it to the layout: in a popover for a
-   * quick look, or in a resizable drawer for a bigger tool.
+   * Offer the panel one-off, in a popover from the app bar for a quick look, without adding it to
+   * the layout. Only for panels whose state is fine to lose when the popover closes.
    */
-  oneOff?: "popover" | "drawer";
+  oneOff?: boolean;
 
   /** Keep the panel loadable from saved layouts but don't offer it in the panel list. */
   hidden?: boolean;

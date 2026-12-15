@@ -17,7 +17,7 @@ export function OneOffPanelMenu({ disabled }: { disabled: boolean }): React.Reac
   const panels =
     useContext(PanelCatalogContext)
       ?.getPanels()
-      .filter((info) => info.oneOff != undefined) ?? [];
+      .filter((info) => info.oneOff === true) ?? [];
   const [anchorEl, setAnchorEl] = useState<HTMLElement | undefined>();
   const open = anchorEl != undefined;
   if (panels.length === 0) {
