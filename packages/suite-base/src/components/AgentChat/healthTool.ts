@@ -9,6 +9,7 @@ import {
   inspectSourceTopics,
   TopicInspection,
 } from "@digitalis/suite-base/panels/DataSourceInfo/inspection";
+import { scanCacheKey } from "@digitalis/suite-base/panels/DataSourceInfo/scanCache";
 import { isRecordingSource, PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 
 import { AgentTool, capText, round, stringList } from "./tools";
@@ -188,6 +189,7 @@ export function createHealthTool(getPipeline: () => MessagePipelineContext): Age
             results.set(name, inspection);
           }
         },
+        cacheKey: live ? undefined : scanCacheKey(data.recordingFiles),
       });
       const text = describeHealth(results, data.startTime, data.endTime);
       return live

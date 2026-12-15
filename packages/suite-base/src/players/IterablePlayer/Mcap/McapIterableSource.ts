@@ -782,12 +782,27 @@ export class McapIterableSource implements ISerializedIterableSource {
           : Number(await readable?.size());
       const { start, end } = init;
       const name = sourceName(this.#source);
+      const blob =
+        this.#source.type === "file" ? (this.#blob?.file ?? this.#source.file) : undefined;
+      // Only a file that stays as it is now: not while indexing (the range still grows) or written
+      const settled = !(indexing ?? this.#scan != undefined) && !this.#isBeingWritten();
+      const version =
+        blob instanceof File
+          ? `file ${blob.name} ${blob.lastModified}`
+          : blob == undefined
+            ? readable?.identity()
+            : undefined;
+      const identity =
+        settled && version != undefined && Number.isFinite(sizeBytes)
+          ? `${version} ${sizeBytes}`
+          : undefined;
       init.recordingFiles = init.recordingFiles.map((file) => ({
         ...file,
         name,
         start,
         end,
         sizeBytes: Number.isFinite(sizeBytes) ? sizeBytes : undefined,
+        identity,
         footerIndexed: file.footerIndexed !== false && this.#recovery == undefined,
       }));
     }

@@ -30,6 +30,7 @@ import {
   selectInspectionIterator,
   selectPlayerCapabilities,
   selectPlayerId,
+  selectRecordingFiles,
   selectSortedTopics,
   selectStartTime,
 } from "@digitalis/suite-base/components/MessagePipeline/selectors";
@@ -45,6 +46,7 @@ import {
   inspectSourceTopics,
   updateInspection,
 } from "@digitalis/suite-base/panels/DataSourceInfo/inspection";
+import { scanCacheKey } from "@digitalis/suite-base/panels/DataSourceInfo/scanCache";
 import { TopicTreeRow, topicTreeRows } from "@digitalis/suite-base/panels/DataSourceInfo/topicTree";
 import { isRecordingSource } from "@digitalis/suite-base/players/constants";
 import { Topic, TopicStats } from "@digitalis/suite-base/players/types";
@@ -191,6 +193,7 @@ function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
   const { openSiblingPanel } = usePanelContext();
   const updatePanelSettingsTree = usePanelSettingsTreeUpdate();
   const isRecording = isRecordingSource(capabilities);
+  const cacheKey = scanCacheKey(useMessagePipeline(selectRecordingFiles));
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<TopicHealthStatus>();
   const [collapsed, setCollapsed] = useState(new Set<string>());
@@ -332,6 +335,7 @@ function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
       onResult: (results) => {
         setRecorded((previous) => new Map([...previous, ...results]));
       },
+      cacheKey,
     }).catch((err: unknown) => {
       if (!controller.signal.aborted) {
         setScanError(toError(err).message);
@@ -341,6 +345,7 @@ function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
       controller.abort();
     };
   }, [
+    cacheKey,
     deepTopics,
     end,
     getBatchIterator,

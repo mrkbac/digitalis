@@ -87,6 +87,7 @@ import { SOURCE_INFO_BUTTONS } from "./buttons";
 import { useStyles } from "./index.style";
 import { aggregateBuckets, BUCKET_COUNT, inspectSourceTopics, TopicInspection } from "./inspection";
 import { conflictingPolicies, parseQosProfiles, QOS_LABELS } from "./qos";
+import { loadScan, scanCacheKey } from "./scanCache";
 import { namespaceTotals, topicTreeRows } from "./topicTree";
 
 const selectMetadata = (ctx: MessagePipelineContext) => ctx.getMetadata;
@@ -174,9 +175,13 @@ type SourceInfoConfig = {
 // Scans are costly: keep the current source's results when the panel closes (e.g. the quick panel
 // popover) and share them with every Source info panel. One source only, so memory stays bounded.
 // Keyed by player and recording range: a source that grows (still indexing) needs a new scan.
-// ponytail: in memory only, gone on reload; a cache across sessions is its own follow-up.
+// Across reloads, scanCache keeps them per recording; `restoredAt` says they came from there.
 const NO_SCANS = new Map<string, TopicInspection>();
-const useScans = create<{ key?: string; inspections: Map<string, TopicInspection> }>()(() => ({
+const useScans = create<{
+  key?: string;
+  inspections: Map<string, TopicInspection>;
+  restoredAt?: number;
+}>()(() => ({
   inspections: NO_SCANS,
 }));
 
@@ -275,6 +280,33 @@ export function RecordingInspector({
   const controller = useRef<AbortController>(undefined);
   const metadata = getMetadata();
   const isRecording = isRecordingSource(capabilities);
+  const cacheKey = isRecording ? scanCacheKey(files) : undefined;
+  const restoredAt = useScans((state) => (state.key === scanKey ? state.restoredAt : undefined));
+  // Once per source and session: after that, the session's results are the newer ones
+  useEffect(() => {
+    if (cacheKey == undefined || useScans.getState().key === scanKey) {
+      return;
+    }
+    let cancelled = false;
+    void loadScan(cacheKey).then((stored) => {
+      if (cancelled || !stored) {
+        return;
+      }
+      const names = new Set(getPipeline().sortedTopics.map((topic) => topic.name));
+      const restored = [...stored.inspections].filter(([topic]) => names.has(topic));
+      if (restored.length > 0) {
+        // Topics scanned in the meantime keep their newer results
+        useScans.setState((state) => ({
+          key: scanKey,
+          inspections: new Map([...restored, ...(state.key === scanKey ? state.inspections : [])]),
+          restoredAt: stored.savedAt,
+        }));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [cacheKey, getPipeline, scanKey]);
   const schemas = [
     ...new Set(topics.flatMap((topic) => (topic.schemaName ? [topic.schemaName] : []))),
   ];
@@ -444,7 +476,8 @@ export function RecordingInspector({
 
   useEffect(() => () => controller.current?.abort(), []);
 
-  const scan = async (names: string[]) => {
+  /** `again`: scan topics that already have results, replacing them */
+  const scan = async (names: string[], { again = false } = {}) => {
     if (!start || !end || !isRecording || controller.current) {
       return;
     }
@@ -452,7 +485,7 @@ export function RecordingInspector({
     controller.current = activeController;
     setError(undefined);
     try {
-      const pending = names.filter((topic) => !inspections.has(topic));
+      const pending = again ? names : names.filter((topic) => !inspections.has(topic));
       if (pending.length === 0) {
         return;
       }
@@ -473,9 +506,15 @@ export function RecordingInspector({
           useScans.setState((state) => ({
             key: scanKey,
             inspections: new Map([...(state.key === scanKey ? state.inspections : []), ...results]),
+            restoredAt: state.key === scanKey ? state.restoredAt : undefined,
           }));
         },
+        cacheKey,
+        reuseCached: !again,
       });
+      if (again) {
+        useScans.setState((state) => (state.key === scanKey ? { restoredAt: undefined } : {}));
+      }
     } catch (err) {
       if (!activeController.signal.aborted) {
         setError(toError(err).message);
@@ -511,9 +550,31 @@ export function RecordingInspector({
             {displayName}
           </Typography>
           <div className={classes.actions}>
-            <span className={classes.status}>
+            <span
+              className={classes.status}
+              title={
+                restoredAt != undefined
+                  ? `Results kept from a scan on ${new Date(restoredAt).toLocaleString()}`
+                  : undefined
+              }
+            >
               {isRecording ? `${inspections.size}/${topics.length} scanned` : "Live source"}
+              {restoredAt != undefined &&
+                ` · earlier scan, ${new Date(restoredAt).toLocaleDateString()}`}
             </span>
+            {restoredAt != undefined && (
+              <Button
+                disabled={scanning != undefined || filtered.length === 0}
+                onClick={() =>
+                  void scan(
+                    filtered.map((topic) => topic.name),
+                    { again: true },
+                  )
+                }
+              >
+                Scan again
+              </Button>
+            )}
             <Button
               variant="contained"
               startIcon={<SearchIcon />}

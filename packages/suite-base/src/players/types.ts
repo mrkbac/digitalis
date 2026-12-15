@@ -337,6 +337,12 @@ export type RecordingFileInfo = {
   /** When recordings are compared: the prefix this file's topics are shown under, e.g. "/a" */
   topicPrefix?: string;
   sizeBytes?: number;
+  /**
+   * Tells this version of the file apart from others, for caches of results computed from it:
+   * name, size and modification time of a local file, or URL, version and size of a remote one.
+   * Absent while the file may still change (being written or indexed).
+   */
+  identity?: string;
   /** Time range of this file's messages. */
   start?: Time;
   end?: Time;

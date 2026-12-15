@@ -11,6 +11,8 @@ import { MessagePipelineContext } from "@digitalis/suite-base/components/Message
 import { IteratorResult } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
 import { MessageEvent, Topic } from "@digitalis/suite-base/players/types";
 
+import { loadScan, saveScan } from "./scanCache";
+
 export const BUCKET_COUNT = 48;
 
 export type TopicInspection = {
@@ -259,11 +261,7 @@ export function aggregateBuckets(inspections: Iterable<TopicInspection>): number
   return buckets;
 }
 
-/**
- * Inspects `names` (display names, resolving aliases) over [start, end], preferring the shared
- * undecoded iterator and falling back to one decoded iterator per topic.
- */
-export async function inspectSourceTopics(options: {
+type ScanOptions = {
   pipeline: Pick<MessagePipelineContext, "getBatchIterator" | "getInspectionIterator">;
   topics: readonly Topic[];
   names: readonly string[];
@@ -272,7 +270,50 @@ export async function inspectSourceTopics(options: {
   signal: AbortSignal;
   onProgress: (count: number) => void;
   onResult: (results: ReadonlyMap<string, TopicInspection>) => void;
-}): Promise<void> {
+};
+
+/**
+ * Inspects `names` (display names, resolving aliases) over [start, end], preferring the shared
+ * undecoded iterator and falling back to one decoded iterator per topic.
+ *
+ * With `cacheKey` (see scanCacheKey), topics stored by an earlier scan of the same recording are
+ * reported without scanning (unless `reuseCached` is false), and new results are stored.
+ */
+export async function inspectSourceTopics(
+  options: ScanOptions & { cacheKey?: string; reuseCached?: boolean },
+): Promise<void> {
+  const { cacheKey, reuseCached = true, names, onResult } = options;
+  if (cacheKey == undefined) {
+    await scanSourceTopics(options);
+    return;
+  }
+  const stored = reuseCached ? (await loadScan(cacheKey))?.inspections : undefined;
+  options.signal.throwIfAborted();
+  const found = new Map(
+    names.flatMap((name) => {
+      const inspection = stored?.get(name);
+      return inspection ? [[name, inspection] as const] : [];
+    }),
+  );
+  if (found.size > 0) {
+    onResult(found);
+  }
+  const pending = names.filter((name) => !found.has(name));
+  if (pending.length === 0) {
+    return;
+  }
+  await scanSourceTopics({
+    ...options,
+    names: pending,
+    onResult: (results) => {
+      onResult(results);
+      // Each finished part, so a cancelled scan keeps what it completed
+      void saveScan(cacheKey, results);
+    },
+  });
+}
+
+async function scanSourceTopics(options: ScanOptions): Promise<void> {
   const { pipeline, topics, names, start, end, signal, onProgress, onResult } = options;
   const sourceName = (name: string) =>
     topics.find((topic) => topic.name === name)?.aliasedFromName ?? name;
