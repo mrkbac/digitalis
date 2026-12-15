@@ -870,31 +870,48 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
    * or undefined when the x-axis does not follow the playback time (fixed, zoomed or synced).
    */
   public followingPlayheadFraction(): number | undefined {
-    if (
-      !this.isTimeseriesPlot ||
-      this.analysis ||
-      this.followRange == undefined ||
-      this.interactionBounds ||
-      this.globalBounds
-    ) {
+    if (!this.isTimeseriesPlot || this.analysis || this.interactionBounds || this.globalBounds) {
       return undefined;
     }
-    return this.playheadCenter ? 0.5 : 1;
+    if (this.followRange != undefined) {
+      return this.playheadCenter ? 0.5 : 1;
+    }
+    return this.automaticAxisEndsAtCurrentTime() ? 1 : undefined;
+  }
+
+  /**
+   * An automatic x-axis ends at the last sample. On a live source the current time is that sample's
+   * time or runs ahead of it, so the axis ends at the current time instead and the playhead stays
+   * on its right edge (pinned there while the async render for a new time is in flight).
+   */
+  private automaticAxisEndsAtCurrentTime(): boolean {
+    return (
+      this.isTimeseriesPlot &&
+      this.followRange == undefined &&
+      this.configBounds.x.max == undefined &&
+      this.currentSeconds != undefined &&
+      this.datasetRange != undefined &&
+      this.currentSeconds >= this.datasetRange.max
+    );
   }
 
   private updateCurrentSeconds(secondsSinceStart: number): void {
     const moved = secondsSinceStart !== this.currentSeconds;
+    const endedAtCurrentTime = this.automaticAxisEndsAtCurrentTime();
     // Set the time first: queueDispatchRender may start rendering right away and reads it.
     this.currentSeconds = secondsSinceStart;
     this.updateTickFormat();
     // In follow mode the x-axis window ends at the current time. A source with a fixed range
     // (file playback) never changes the dataset range, so nothing else would re-render the axis
-    // and it would stay where the panel was first drawn. A zoomed/panned or synced x-axis does not
-    // follow the time, so there is nothing to re-render then.
+    // and it would stay where the panel was first drawn. An automatic axis ends at the current
+    // time while that is past the data. A zoomed/panned or synced x-axis does not follow the
+    // time, so there is nothing to re-render then.
     const zoomed = this.analysis
       ? this.analysisRange === "all"
       : this.interactionBounds != undefined;
-    if (this.followRange != undefined && moved && !zoomed && !this.globalBounds) {
+    const follows =
+      this.followRange != undefined || endedAtCurrentTime || this.automaticAxisEndsAtCurrentTime();
+    if (follows && moved && !zoomed && !this.globalBounds) {
       this.queueDispatchRender();
     }
   }
@@ -946,7 +963,10 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
       this.isTimeseriesPlot && this.followRange != undefined && this.currentSeconds != undefined
         ? this.currentSeconds + (this.playheadCenter ? this.followRange / 2 : 0)
         : undefined;
-    const xMax = currentSecondsIfFollowMode ?? this.configBounds.x.max ?? this.datasetRange?.max;
+    const xMax =
+      currentSecondsIfFollowMode ??
+      this.configBounds.x.max ??
+      (this.automaticAxisEndsAtCurrentTime() ? this.currentSeconds : this.datasetRange?.max);
 
     const xMinIfFollowMode =
       this.isTimeseriesPlot && this.followRange != undefined && xMax != undefined

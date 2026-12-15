@@ -218,6 +218,46 @@ describe("PlotCoordinator", () => {
         );
       });
 
+      it("should stretch an automatic x-axis to the current time once it runs past the data, as on a live source", async () => {
+        // GIVEN a timestamp plot with an automatic time window over data from 0 s to 15 s
+        plotCoordinator.handleConfig(
+          PlotBuilder.config({ xAxisVal: "timestamp", timeWindow: "automatic", paths: [] }),
+          "light",
+          {},
+        );
+        plotCoordinator.handlePlayerState(at(10));
+        await settle();
+        expect(plotCoordinator.followingPlayheadFraction()).toBeUndefined();
+        const update = vi.spyOn(renderer, "update");
+        update.mockClear();
+
+        // WHEN the current time reaches the newest sample, as on a live source
+        plotCoordinator.handlePlayerState(at(15));
+
+        // THEN the playhead is pinned to the right edge before the axis is redrawn for that time
+        expect(plotCoordinator.followingPlayheadFraction()).toBe(1);
+
+        // WHEN the current time runs past the last sample
+        plotCoordinator.handlePlayerState(at(17));
+        await settle();
+
+        // THEN the x-axis ends at the current time and the playhead sits on its right edge
+        expect(update).toHaveBeenLastCalledWith(
+          expect.objectContaining({ xBounds: { min: 0, max: 17 } }),
+        );
+        expect(plotCoordinator.followingPlayheadFraction()).toBe(1);
+
+        // WHEN the time is back within the data (a seek)
+        plotCoordinator.handlePlayerState(at(5));
+        await settle();
+
+        // THEN the x-axis fits the data again
+        expect(update).toHaveBeenLastCalledWith(
+          expect.objectContaining({ xBounds: { min: 0, max: 15 } }),
+        );
+        expect(plotCoordinator.followingPlayheadFraction()).toBeUndefined();
+      });
+
       it("should send the current time, not a new tick format, as time moves with relative-to-now ticks", async () => {
         // GIVEN a timestamp plot labelled relative to now, rendered at the start of the file
         plotCoordinator.handleConfig(
