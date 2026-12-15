@@ -275,46 +275,6 @@ describe("McapWriter", () => {
     ]);
   });
 
-  it("leaves out message indexes that would be a large share of their chunk", async () => {
-    const tempBuffer = new TempBuffer();
-    const writer = new McapWriter({
-      writable: tempBuffer,
-      chunkSize: 0,
-      maxMessageIndexShare: 0.05,
-    });
-    await writer.start({ library: "", profile: "" });
-    const channelId = await writer.registerChannel({
-      topic: "test",
-      schemaId: 0,
-      messageEncoding: "json",
-      metadata: new Map(),
-    });
-    // chunkSize 0: one chunk per message. Its index entry is ~31 bytes, so 4 bytes of data make it
-    // most of the chunk, 1000 bytes about 3%.
-    const small = new Uint8Array(4);
-    const large = new Uint8Array(1000);
-    for (const [logTime, data] of [small, large, small].entries()) {
-      await writer.addMessage({
-        channelId,
-        data,
-        sequence: logTime,
-        logTime: BigInt(logTime),
-        publishTime: 0n,
-      });
-    }
-    await writer.end();
-
-    const reader = await McapIndexedReader.Initialize({ readable: tempBuffer });
-    expect(reader.chunkIndexes.map((chunk) => chunk.messageIndexOffsets.size)).toEqual([0, 1, 0]);
-    expect(reader.chunkIndexes.map((chunk) => chunk.messageIndexLength)).toEqual([0n, 31n, 0n]);
-    const read = await collect(reader.readMessages({ topics: ["test"] }));
-    expect(read.map((msg) => [msg.logTime, msg.data.byteLength])).toEqual([
-      [0n, 4],
-      [1n, 1000],
-      [2n, 4],
-    ]);
-  });
-
   it("supports chunk compression", async () => {
     function reverse(data: Uint8Array): Uint8Array {
       return Uint8Array.from(data, (_, i) => data[data.byteLength - 1 - i]!);
@@ -674,5 +634,37 @@ describe("McapWriter", () => {
     await expect(writer.addMessage(message)).rejects.toThrow();
     expect(writer.statistics?.messageCount).toBe(0n);
     await expect(writer.end()).rejects.toThrow("An earlier write failed");
+  });
+
+  it("writes a partly filled chunk with its message index on flushChunk", async () => {
+    const tempBuffer = new TempBuffer();
+    const writer = new McapWriter({ writable: tempBuffer });
+    await writer.start({ library: "", profile: "" });
+    const channelId = await writer.registerChannel({
+      topic: "test",
+      schemaId: 0,
+      messageEncoding: "json",
+      metadata: new Map(),
+    });
+    const message = {
+      channelId,
+      data: new Uint8Array([1]),
+      sequence: 0,
+      logTime: 1n,
+      publishTime: 1n,
+    };
+    await writer.addMessage(message);
+    const before = tempBuffer.get().byteLength;
+    await writer.flushChunk();
+    expect(writer.statistics?.chunkCount).toBe(1);
+    expect(tempBuffer.get().byteLength).toBeGreaterThan(before);
+
+    await writer.flushChunk(); // nothing new: no empty chunk
+    await writer.addMessage({ ...message, sequence: 1, logTime: 2n, publishTime: 2n });
+    await writer.end();
+    expect(writer.statistics?.chunkCount).toBe(2);
+    const reader = await McapIndexedReader.Initialize({ readable: tempBuffer });
+    expect(reader.chunkIndexes).toHaveLength(2);
+    expect(await collect(reader.readMessages({ topics: ["test"] }))).toHaveLength(2);
   });
 });

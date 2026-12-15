@@ -51,13 +51,6 @@ export type McapWriterOptions = {
   chunkSize?: number;
   /** Compresses a finalized chunk's records. `chunkData` is an exact-size copy the callback may keep. */
   compressChunk?: (chunkData: Uint8Array) => { compression: string; compressedData: Uint8Array };
-  /**
-   * A chunk whose message indexes would take more than this share of its (compressed) chunk record
-   * is written without them; readers then index it by scanning its records, which the spec allows.
-   * For streams of small messages the 16-byte index entry per message is otherwise a large part of
-   * the file. Defaults to always writing them.
-   */
-  maxMessageIndexShare?: number;
 };
 
 /**
@@ -82,7 +75,6 @@ export class McapWriter {
     | ((chunkData: Uint8Array) => { compression: string; compressedData: Uint8Array })
     | undefined;
   #chunkSize: number;
-  #maxMessageIndexShare: number;
   /** undefined until start() is called. */
   #dataSectionCrc: number | undefined;
 
@@ -111,7 +103,6 @@ export class McapWriter {
       startChannelId = 0,
       chunkSize = 1024 * 1024,
       compressChunk,
-      maxMessageIndexShare = Infinity,
     } = options;
 
     this.#writable = writable;
@@ -149,7 +140,6 @@ export class McapWriter {
     this.#nextChannelId = startChannelId;
     this.#chunkSize = chunkSize;
     this.#compressChunk = compressChunk;
-    this.#maxMessageIndexShare = maxMessageIndexShare;
   }
 
   public async start(header: Header = { profile: "", library: LIBRARY_IDENTIFIER }): Promise<void> {
@@ -506,6 +496,12 @@ export class McapWriter {
     }
   }
 
+  /** Writes the chunk being built now, instead of once it reaches `chunkSize`. No-op if empty. */
+  public async flushChunk(): Promise<void> {
+    this.#throwIfFailed();
+    await this.#finalizeChunk();
+  }
+
   async #finalizeChunk(): Promise<void> {
     if (!this.#chunkBuilder || this.#chunkBuilder.numMessages === 0) {
       return;
@@ -541,16 +537,9 @@ export class McapWriter {
 
     const messageIndexOffsets = new Map<number, bigint>();
 
-    // Opcode, record length, channel id and records length, then 16 bytes per message
-    let indexBytes = 0;
-    for (const messageIndex of this.#chunkBuilder.indices) {
-      indexBytes += 1 + 8 + 2 + 4 + 16 * messageIndex.records.length;
-    }
-    const withIndexes = indexBytes <= Number(chunkLength) * this.#maxMessageIndexShare;
-
     const messageIndexStart = this.#nextRecordOffset();
     let messageIndexLength = 0n;
-    for (const messageIndex of withIndexes ? this.#chunkBuilder.indices : []) {
+    for (const messageIndex of this.#chunkBuilder.indices) {
       messageIndexOffsets.set(messageIndex.channelId, messageIndexStart + messageIndexLength);
       messageIndexLength += this.#recordWriter.writeMessageIndex(messageIndex);
     }

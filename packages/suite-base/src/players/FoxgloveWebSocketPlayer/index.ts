@@ -46,10 +46,7 @@ import {
   LiveHistoryBuffer,
 } from "@digitalis/suite-base/players/liveHistory/LiveHistoryBuffer";
 import { LiveRecorder } from "@digitalis/suite-base/players/liveHistory/LiveRecorder";
-import {
-  MAX_MESSAGE_INDEX_SHARE,
-  zstdIfSmaller,
-} from "@digitalis/suite-base/players/liveHistory/compressChunk";
+import { zstdIfSmaller } from "@digitalis/suite-base/players/liveHistory/compressChunk";
 import {
   formatLiveHistoryMemory,
   liveHistorySettings,
@@ -1832,7 +1829,6 @@ export default class FoxgloveWebSocketPlayer implements Player {
     const writer = new McapWriter({
       writable,
       compressChunk: zstdIfSmaller(compressZstd),
-      maxMessageIndexShare: MAX_MESSAGE_INDEX_SHARE,
     });
     await writer.start({
       profile: this.#profile ?? "",
