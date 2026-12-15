@@ -20,7 +20,7 @@ const remote = {
   stop: vi.fn(async () => {
     calls.push("stop");
   }),
-  prune: vi.fn(async () => 1n),
+  dropFiles: vi.fn(async (_names: string[]) => 5n),
   read: vi.fn(),
   backfill: vi.fn(async () => []),
   forget: vi.fn(async () => {}),
@@ -33,7 +33,7 @@ vi.mock("@foxglove/comlink", () => ({
 }));
 vi.mock("./liveRecordings", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./liveRecordings")>()),
-  evictLiveRecordings: vi.fn(async () => {}),
+  evictLiveRecordings: vi.fn(async (): Promise<string[]> => []),
   moveLiveRecordingsToFolder: vi.fn(async () => {}),
 }));
 
@@ -132,19 +132,21 @@ describe("LiveRecorder", () => {
 
     const page = (sec: number) => ({
       topic: "/a",
-      logTime: BigInt(sec),
-      publishTime: BigInt(sec),
-      data: new Uint8Array(),
+      receiveTime: { sec, nsec: 0 },
+      message: {},
+      sizeInBytes: 1,
+      schemaName: "S",
     });
+    const cursor = { ns: 1_000_000_000n, skip: 1 };
     remote.read
-      .mockResolvedValueOnce({ messages: [page(1)], next: 5 })
+      .mockResolvedValueOnce({ messages: [page(1)], next: cursor })
       .mockResolvedValueOnce({ messages: [page(2)] });
     const pages = [];
     for await (const messages of recorder.read({ sec: 0, nsec: 0 }, { sec: 3, nsec: 0 }, ["/a"])) {
-      pages.push(messages.map((msg) => msg.logTime));
+      pages.push(messages.map((msg) => msg.receiveTime.sec));
     }
-    expect(pages).toEqual([[1n], [2n]]);
-    expect(remote.read.mock.calls.map((args) => args[3])).toEqual([0, 5]);
+    expect(pages).toEqual([[1], [2]]);
+    expect(remote.read.mock.calls.map((args) => args[4])).toEqual([undefined, cursor]);
     await recorder.stop();
   });
 
@@ -219,5 +221,22 @@ describe("LiveRecorder", () => {
       "append 1",
       "stop",
     ]);
+  });
+
+  it("stops reading back the files the budget deleted", async () => {
+    const recorder = new LiveRecorder({
+      profile: "",
+      source: { url: "ws://localhost:8765" },
+      onError: () => {},
+    });
+    vi.mocked(evictLiveRecordings).mockResolvedValue(["old.mcap"]);
+    recorder.record(channel, { sec: 1, nsec: 0 }, new Uint8Array(1));
+    await flush();
+    await recorder.close();
+
+    expect(remote.dropFiles).toHaveBeenLastCalledWith(["old.mcap"]);
+    expect(recorder.startTime()).toEqual({ sec: 0, nsec: 5 });
+    vi.mocked(evictLiveRecordings).mockResolvedValue([]);
+    await recorder.stop();
   });
 });

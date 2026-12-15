@@ -151,20 +151,6 @@ export class McapWriter {
     await this.#writeRecords();
   }
 
-  /** The chunks written so far, in file order (empty without `useChunkIndex`). */
-  public get chunkIndexes(): readonly ChunkIndex[] {
-    return this.#chunkIndices ?? [];
-  }
-
-  /**
-   * Writes the open chunk now, instead of once it reaches `chunkSize`, e.g. so a reader of the file
-   * being written sees every message added so far.
-   */
-  public async flushChunk(): Promise<void> {
-    this.#throwIfFailed();
-    await this.#finalizeChunk();
-  }
-
   public async end(): Promise<void> {
     this.#throwIfFailed();
     await this.#finalizeChunk();
@@ -508,6 +494,12 @@ export class McapWriter {
         cause: this.#failed,
       });
     }
+  }
+
+  /** Writes the chunk being built now, instead of once it reaches `chunkSize`. No-op if empty. */
+  public async flushChunk(): Promise<void> {
+    this.#throwIfFailed();
+    await this.#finalizeChunk();
   }
 
   async #finalizeChunk(): Promise<void> {

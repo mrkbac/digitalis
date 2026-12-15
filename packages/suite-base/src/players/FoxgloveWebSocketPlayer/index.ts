@@ -45,6 +45,7 @@ import {
   heapLimitBytes,
   LiveHistoryBuffer,
   seedKeys,
+  WHOLE_MESSAGE_KEYS,
 } from "@digitalis/suite-base/players/liveHistory/LiveHistoryBuffer";
 import { LiveRecorder } from "@digitalis/suite-base/players/liveHistory/LiveRecorder";
 import { zstdIfSmaller } from "@digitalis/suite-base/players/liveHistory/compressChunk";
@@ -52,7 +53,6 @@ import {
   formatLiveHistoryMemory,
   liveHistorySettings,
 } from "@digitalis/suite-base/players/liveHistory/liveHistorySettings";
-import type { RecordedMessage } from "@digitalis/suite-base/players/liveHistory/liveRecordingIndex";
 import { supportsLiveRecording } from "@digitalis/suite-base/players/liveHistory/liveRecordings";
 import { MessageSizeEstimator } from "@digitalis/suite-base/players/messageMemoryEstimation";
 import {
@@ -1718,25 +1718,19 @@ export default class FoxgloveWebSocketPlayer implements Player {
       : undefined;
   }
 
-  /** A message read back from the recording, as received; undefined if it can't be parsed now. */
-  #fromRecording(recorded: RecordedMessage): MessageEvent | undefined {
-    const chanInfo = this.#channelsByTopic.get(recorded.topic);
-    if (!chanInfo) {
-      return undefined;
+  /**
+   * Per transform topic, the frames the history knows (in memory or as seeds): a seek into the
+   * recording walks back until it found each of them.
+   */
+  #knownFrames(topics: ReadonlySet<string>): Record<string, string[]> {
+    const frames: Record<string, string[]> = {};
+    for (const msg of this.#history.backfill(this.#getCurrentTime(), topics)) {
+      const keys = seedKeys(msg);
+      if (keys !== WHOLE_MESSAGE_KEYS) {
+        (frames[msg.topic] ??= []).push(...keys);
+      }
     }
-    try {
-      const message = chanInfo.parsedChannel.deserialize(recorded.data);
-      return {
-        topic: recorded.topic,
-        receiveTime: fromNanoSec(recorded.logTime),
-        publishTime: fromNanoSec(recorded.publishTime),
-        message,
-        sizeInBytes: this.#messageSizes.estimate(recorded.topic, recorded.data.byteLength, message),
-        schemaName: chanInfo.channel.schemaName,
-      };
-    } catch {
-      return undefined;
-    }
+    return frames;
   }
 
   /**
@@ -1752,7 +1746,7 @@ export default class FoxgloveWebSocketPlayer implements Player {
     this.#stopHistoryTick();
     this.#emitState();
     const topics = this.#requestedTopics;
-    void recorder.backfill(target, [...topics]).then((recorded) => {
+    void recorder.backfill(target, [...topics], this.#knownFrames(topics)).then((recorded) => {
       if (seek !== this.#diskSeek) {
         return;
       }
@@ -1760,10 +1754,7 @@ export default class FoxgloveWebSocketPlayer implements Player {
       const seen = new Map<string, Set<string>>();
       const state: MessageEvent[] = [];
       for (let i = recorded.length - 1; i >= 0; i--) {
-        const msgEvent = this.#fromRecording(recorded[i]!);
-        if (!msgEvent) {
-          continue;
-        }
+        const msgEvent = recorded[i]!;
         let keys = seen.get(msgEvent.topic);
         if (!keys) {
           keys = new Set();
@@ -1827,12 +1818,7 @@ export default class FoxgloveWebSocketPlayer implements Player {
         if (seek !== this.#diskSeek || this.#diskAhead !== ahead) {
           return;
         }
-        for (const recorded of page) {
-          const msgEvent = this.#fromRecording(recorded);
-          if (msgEvent) {
-            ahead.messages.push(msgEvent);
-          }
-        }
+        ahead.messages.push(...page);
       }
       ahead.until = until;
       ahead.loading = false;
@@ -2177,14 +2163,10 @@ export default class FoxgloveWebSocketPlayer implements Player {
       fromNanoSec(toNanoSec(isLessThan(end, inMemory) ? end : inMemory) - 1n),
       [topic],
     );
-    const fromRecordingEvent = (msg: RecordedMessage) => this.#fromRecording(msg);
     return (async function* () {
       for await (const page of read ?? []) {
-        for (const recordedMsg of page) {
-          const msgEvent = fromRecordingEvent(recordedMsg);
-          if (msgEvent) {
-            yield { type: "message-event" as const, msgEvent };
-          }
+        for (const msgEvent of page) {
+          yield { type: "message-event" as const, msgEvent };
         }
       }
       for (const msgEvent of messages) {

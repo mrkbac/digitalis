@@ -4,10 +4,11 @@ import * as Comlink from "@foxglove/comlink";
 import { Time, fromNanoSec, toNanoSec } from "@foxglove/rostime";
 
 import Log from "@digitalis/log";
+import type { MessageEvent } from "@digitalis/suite-base/players/types";
 
 import { liveHistorySettings } from "./liveHistorySettings";
 import type { LiveRecorderWorker, RecorderChannel, RecorderMessage } from "./liveRecorder.worker";
-import type { RecordedMessage } from "./liveRecordingIndex";
+import type { ReadCursor } from "./liveRecordingFiles";
 import {
   evictLiveRecordings,
   liveMachine,
@@ -194,25 +195,25 @@ export class LiveRecorder {
   }
 
   /**
-   * Recorded messages received in [start, end] on `topics` (all when undefined), oldest first, a
-   * page at a time. Ends early, without an error, if reading fails.
+   * Recorded messages received in [start, end] on `topics`, oldest first and decoded with the
+   * recording's own schemas, a page at a time. Ends early, without an error, if reading fails.
    */
   public async *read(
     start: Time,
     end: Time,
-    topics?: readonly string[],
-  ): AsyncGenerator<RecordedMessage[]> {
-    let from: number | undefined = 0;
-    while (from != undefined) {
-      const at: number = from;
+    topics: readonly string[],
+  ): AsyncGenerator<MessageEvent[]> {
+    let from: ReadCursor | undefined;
+    do {
+      const after = from;
       const page = await this.#query(
         async () =>
           await this.#remote.read(
             toNanoSec(start),
             toNanoSec(end),
-            topics && [...topics],
-            at,
+            [...topics],
             READ_PAGE_BYTES,
+            after,
           ),
       );
       if (!page) {
@@ -220,21 +221,31 @@ export class LiveRecorder {
       }
       yield page.messages;
       from = page.next;
-    }
+    } while (from);
   }
 
   /**
-   * For a seek to `at`: per topic, its recorded messages up to `at` from the last chunk that has
-   * one, oldest first. The latest per topic (or transform frame) is the state at `at`.
+   * For a seek to `at`: per topic its last recorded message up to `at`, and for transform topics
+   * the last one per frame of `knownFrames` (by topic). Oldest first.
    */
-  public async backfill(at: Time, topics: readonly string[]): Promise<RecordedMessage[]> {
+  public async backfill(
+    at: Time,
+    topics: readonly string[],
+    knownFrames: Record<string, string[]>,
+  ): Promise<MessageEvent[]> {
     return (
-      (await this.#query(async () => await this.#remote.backfill(toNanoSec(at), [...topics]))) ?? []
+      (await this.#query(
+        async () => await this.#remote.backfill(toNanoSec(at), [...topics], knownFrames),
+      )) ?? []
     );
   }
 
-  /** Stop reading back what was recorded so far, e.g. after the clock was reset. */
+  /**
+   * Stop reading back what was recorded so far, e.g. after the clock was reset: finishes the file
+   * being written, so what comes next starts a new one.
+   */
   public async forget(): Promise<void> {
+    await this.close();
     this.#startNs = undefined;
     await this.#query(async () => {
       await this.#remote.forget();
@@ -309,9 +320,13 @@ export class LiveRecorder {
     if (budget <= 0) {
       return;
     }
-    await evictLiveRecordings(Math.max(0, budget - this.#activeBytes)).catch(() => {});
-    // Evicted files can't be read back: the readable range now starts later
-    this.#startNs = (await this.#query(async () => await this.#remote.prune())) ?? undefined;
+    const deleted = await evictLiveRecordings(Math.max(0, budget - this.#activeBytes)).catch(
+      () => [],
+    );
+    if (deleted.length > 0) {
+      // Evicted files can't be read back: the readable range now starts later
+      this.#startNs = await this.#query(async () => await this.#remote.dropFiles(deleted));
+    }
   }
 
   /**

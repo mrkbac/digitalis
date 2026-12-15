@@ -22,6 +22,19 @@ const recorder = vi.hoisted(() => ({
 vi.mock("@digitalis/suite-base/players/liveHistory/LiveRecorder", () => {
   type T = { sec: number; nsec: number };
   const ns = (time: T) => BigInt(time.sec) * 1_000_000_000n + BigInt(time.nsec);
+  const time = (value: bigint) => ({
+    sec: Number(value / 1_000_000_000n),
+    nsec: Number(value % 1_000_000_000n),
+  });
+  // Decoded as the recorder decodes: with the recording's own schema (JSON here)
+  const decoded = (msg: Recorded) => ({
+    topic: msg.topic,
+    receiveTime: time(msg.logTime),
+    publishTime: time(msg.publishTime),
+    message: JSON.parse(new TextDecoder().decode(msg.data)) as unknown,
+    sizeInBytes: msg.data.byteLength,
+    schemaName: "S",
+  });
   return {
     LiveRecorder: class {
       public failed() {
@@ -44,22 +57,24 @@ vi.mock("@digitalis/suite-base/players/liveHistory/LiveRecorder", () => {
       }
       public startTime() {
         const first = recorder.recorded[0]?.logTime;
-        return first == undefined
-          ? undefined
-          : { sec: Number(first / 1_000_000_000n), nsec: Number(first % 1_000_000_000n) };
+        return first == undefined ? undefined : time(first);
       }
-      public async *read(start: T, end: T, topics?: readonly string[]) {
-        yield recorder.recorded.filter(
-          (msg) =>
-            msg.logTime >= ns(start) &&
-            msg.logTime <= ns(end) &&
-            (topics == undefined || topics.includes(msg.topic)),
-        );
+      public async *read(start: T, end: T, topics: readonly string[]) {
+        yield recorder.recorded
+          .filter(
+            (msg) =>
+              msg.logTime >= ns(start) && msg.logTime <= ns(end) && topics.includes(msg.topic),
+          )
+          .map(decoded);
       }
       public async backfill(at: T, topics: readonly string[]) {
-        return topics.flatMap((topic) =>
-          recorder.recorded.filter((msg) => msg.topic === topic && msg.logTime <= ns(at)).slice(-1),
-        );
+        return topics
+          .flatMap((topic) =>
+            recorder.recorded
+              .filter((msg) => msg.topic === topic && msg.logTime <= ns(at))
+              .slice(-1),
+          )
+          .map(decoded);
       }
       public async close() {}
       public async forget() {
@@ -541,6 +556,16 @@ describe("FoxgloveWebSocketPlayer live history", () => {
       player.seekPlayback({ sec: 15, nsec: 500 });
       await flush();
       expect(last().currentTime).toEqual({ sec: 15, nsec: 500 });
+      expect(values(from)).toEqual([15]);
+    });
+
+    it("decodes recorded data without the live channel, e.g. after it was unadvertised", async () => {
+      ws.receive(JSON.stringify({ op: "unadvertise", channelIds: [1] }));
+      await flush();
+      player.pausePlayback();
+      const from = states.length;
+      player.seekPlayback({ sec: 15, nsec: 500 });
+      await flush();
       expect(values(from)).toEqual([15]);
     });
 
