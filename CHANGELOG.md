@@ -2,8 +2,21 @@
 
 Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reached the `licht` branch, in Europe/Berlin time.
 
+## 2026-12-15
+
+- Rewind to the oldest saved part of a live session and play back through reconnects. Only recent data needs to stay in memory. [#773](https://github.com/mrkbac/digitalis/pull/773)
+- Live recordings write partial chunks after about five seconds. On slow streams, a tab crash could previously lose minutes of data. [#771](https://github.com/mrkbac/digitalis/pull/771)
+- Open **Quick panels** to inspect logs or publish a message without changing your layout. Choose **Pin to layout** to keep the panel. [#772](https://github.com/mrkbac/digitalis/pull/772) [#774](https://github.com/mrkbac/digitalis/pull/774)
+- **Source info** reuses saved topic counts, rates, gaps, and sizes when you reopen an unchanged MCAP. [#775](https://github.com/mrkbac/digitalis/pull/775)
+- Choose **Fit to data** to zoom a time plot to the enabled series and rescale both axes. [#766](https://github.com/mrkbac/digitalis/pull/766)
+- The live playhead no longer flickers in the default time window. It disappeared 30 times before and zero times after in a six-second synthetic test at 5 Hz. [#768](https://github.com/mrkbac/digitalis/pull/768)
+- Changing axis labels no longer shifts live plots. A 900-pixel plot with a one-second window resized 14 times in 10 seconds before the fix and zero times afterward. [#769](https://github.com/mrkbac/digitalis/pull/769)
+- Closing a pop-out or picture-in-picture window returns the panel to its original position with settings intact. [#767](https://github.com/mrkbac/digitalis/pull/767)
+- Pop-outs show a single toolbar, and the window title follows panel renames. [#761](https://github.com/mrkbac/digitalis/pull/761) [#767](https://github.com/mrkbac/digitalis/pull/767)
+
 ## 2026-12-14
 
+- The playhead stays visible at the center or right edge as a plot follows playback. [#749](https://github.com/mrkbac/digitalis/pull/749)
 - Live history exports use zstd when it saves at least 2% per MCAP chunk. In a benchmark with 60,000 small synthetic messages, exports shrank from 5.43 to 2.54 MB. Median export time rose from 18.0 to 33.8 ms. [#763](https://github.com/mrkbac/digitalis/pull/763)
 - Ask the agent to find and search saved live sessions without opening **Recordings** first. [#764](https://github.com/mrkbac/digitalis/pull/764)
 - Browser agents can call Digitalis tools directly through `window.digitalisTools`. Changes still require your approval. [#759](https://github.com/mrkbac/digitalis/pull/759)
