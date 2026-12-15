@@ -1,9 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import ViewSidebarIcon from "@mui/icons-material/ViewSidebar";
-import ViewSidebarOutlinedIcon from "@mui/icons-material/ViewSidebarOutlined";
-import { Typography } from "@mui/material";
 import {
   PropsWithChildren,
   ReactNode,
@@ -15,12 +12,9 @@ import {
 import { useTranslation } from "react-i18next";
 import { createStore } from "zustand";
 
-import { AppBarContainer } from "@digitalis/suite-base/components/AppBar/AppBarContainer";
-import { AppBarIconButton } from "@digitalis/suite-base/components/AppBar/AppBarIconButton";
 import PanelSettings from "@digitalis/suite-base/components/PanelSettings";
 import Sidebars from "@digitalis/suite-base/components/Sidebars";
 import { SidebarItem } from "@digitalis/suite-base/components/Sidebars/types";
-import Stack from "@digitalis/suite-base/components/Stack";
 import CurrentLayoutContext, {
   ICurrentLayout,
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
@@ -32,7 +26,7 @@ import {
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import { getAllPanelIds } from "@digitalis/suite-base/util/tabLayout";
 
-type Props = PropsWithChildren<{ target: Window; title: string; rootId?: string }>;
+type Props = PropsWithChildren<{ target: Window; rootId?: string }>;
 const selectLeft = (state: WorkspaceContextStore) => state.sidebars.left;
 const EMPTY_ITEMS = new Map<string, SidebarItem>();
 
@@ -51,7 +45,6 @@ function WindowWorkspace({
   children,
   rootId,
   target,
-  title,
   layout,
   workspace,
 }: Props & {
@@ -128,18 +121,17 @@ function WindowWorkspace({
   return (
     <CurrentLayoutContext.Provider value={scopedLayout}>
       <WorkspaceContext.Provider value={store}>
-        <WindowContents title={title}>{children}</WindowContents>
+        <WindowContents>{children}</WindowContents>
       </WorkspaceContext.Provider>
     </CurrentLayoutContext.Provider>
   );
 }
 
-/** Reuse the normal resizable settings sidebar and title-bar styling, without the main window's right sidebar. */
-function WindowContents({
-  title,
-  children,
-}: PropsWithChildren<{ title: string }>): React.JSX.Element {
-  const { t } = useTranslation("appBar");
+/**
+ * Reuse the normal resizable settings sidebar, without the main window's right sidebar. No title bar:
+ * the panel toolbar already shows the title and opens settings, and the OS window shows the title.
+ */
+function WindowContents({ children }: PropsWithChildren): React.JSX.Element {
   const { t: tWorkspace } = useTranslation("workspace");
   const left = useWorkspaceStore(selectLeft);
   const { sidebarActions } = useWorkspaceActions();
@@ -151,38 +143,21 @@ function WindowContents({
     [tWorkspace],
   );
   return (
-    <>
-      <AppBarContainer>
-        <Stack direction="row" alignItems="center">
-          <AppBarIconButton
-            title={left.open ? t("hideLeftSidebar") : t("showLeftSidebar")}
-            aria-label={left.open ? t("hideLeftSidebar") : t("showLeftSidebar")}
-            data-testid="window-left-sidebar-button"
-            onClick={() => {
-              sidebarActions.left.setOpen(!left.open);
-            }}
-          >
-            {left.open ? <ViewSidebarIcon /> : <ViewSidebarOutlinedIcon />}
-          </AppBarIconButton>
-          <Typography variant="body2">{title}</Typography>
-        </Stack>
-      </AppBarContainer>
-      <Sidebars
-        leftItems={items}
-        selectedLeftKey={left.open ? "panel-settings" : undefined}
-        onSelectLeftKey={(key) => {
-          sidebarActions.left.setOpen(key != undefined);
-        }}
-        leftSidebarSize={left.size}
-        setLeftSidebarSize={sidebarActions.left.setSize}
-        rightItems={EMPTY_ITEMS}
-        selectedRightKey={undefined}
-        onSelectRightKey={() => {}}
-        rightSidebarSize={undefined}
-        setRightSidebarSize={() => {}}
-      >
-        {children}
-      </Sidebars>
-    </>
+    <Sidebars
+      leftItems={items}
+      selectedLeftKey={left.open ? "panel-settings" : undefined}
+      onSelectLeftKey={(key) => {
+        sidebarActions.left.setOpen(key != undefined);
+      }}
+      leftSidebarSize={left.size}
+      setLeftSidebarSize={sidebarActions.left.setSize}
+      rightItems={EMPTY_ITEMS}
+      selectedRightKey={undefined}
+      onSelectRightKey={() => {}}
+      rightSidebarSize={undefined}
+      setRightSidebarSize={() => {}}
+    >
+      {children}
+    </Sidebars>
   );
 }

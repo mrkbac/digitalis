@@ -82,12 +82,12 @@ function setup() {
         >
           <MainState />
           <div data-testid="first">
-            <PanelWindowWorkspace target={window} rootId="Tab!one" title="One">
+            <PanelWindowWorkspace target={window} rootId="Tab!one">
               <Content panelId="Image!one" />
             </PanelWindowWorkspace>
           </div>
           <div data-testid="second">
-            <PanelWindowWorkspace target={window} rootId="Tab!two" title="Two">
+            <PanelWindowWorkspace target={window} rootId="Tab!two">
               <Content panelId="Plot!two" />
             </PanelWindowWorkspace>
           </div>
@@ -121,4 +121,15 @@ it("restricts Select all to the window but keeps application dialogs shared", ()
   expect(first.getByTestId("selection").textContent).toBe("Tab!one,Image!one");
   fireEvent.click(first.getByText("Preferences"));
   expect(screen.getByTestId("main-state").textContent).toBe("false/true");
+});
+
+it("adds no title bar: the panel toolbar opens settings and the sidebar closes itself", () => {
+  setup();
+  const first = within(screen.getByTestId("first"));
+  expect(screen.queryByRole("banner")).toBeNull();
+  expect(first.queryByLabelText(/sidebar/i)).toBeNull();
+  fireEvent.click(first.getByText("Settings"));
+  expect(first.getByTestId("sidebar-left")).toBeDefined();
+  fireEvent.click(first.getByTestId("sidebar-close-left"));
+  expect(first.queryByTestId("sidebar-left")).toBeNull();
 });

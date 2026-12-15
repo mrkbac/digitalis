@@ -317,7 +317,11 @@ export function PanelWindow({ children, title }: PropsWithChildren<{ title: stri
             if (!live.current) {
               return;
             }
-            if (!returning.current && dock && (closePanelRef.current || layout)) {
+            // A "New window" monitor exists only as its window, so closing that window closes it.
+            // A popped-out panel keeps its place in the layout and returns there, as on Return.
+            const configs =
+              layout?.actions.getCurrentLayoutState().selectedLayout?.data?.configById;
+            if (!returning.current && dock && configs?.[dock.api.id]?.isWindow === true) {
               removing.current = true;
               if (closePanelRef.current) {
                 closePanelRef.current(dock.api.id);
@@ -417,15 +421,8 @@ export function PanelWindow({ children, title }: PropsWithChildren<{ title: stri
               window.removeEventListener("pagehide", discard);
               child.removeEventListener("pagehide", closedWhileLoading);
             };
-            // Closing a pending window closes its panel, as closing a claimed one does.
-            const closedWhileLoading = () => {
-              cleanup();
-              if (closePanelRef.current) {
-                closePanelRef.current(newId);
-              } else {
-                layout.actions.closePanel({ id: newId });
-              }
-            };
+            // Closing a pending window leaves its panel in the layout, as closing a claimed one does.
+            const closedWhileLoading = cleanup;
             const discard = () => {
               cleanup();
               child.close();
@@ -489,7 +486,7 @@ export function PanelWindow({ children, title }: PropsWithChildren<{ title: stri
                   {/* Layouts in the window render their panels there, with the window's styles. */}
                   <PanelHostContext.Provider value={undefined}>
                     <CurrentLayoutContext.Provider value={windowLayout}>
-                      <PanelWindowWorkspace target={target} title={title} rootId={dock?.api.id}>
+                      <PanelWindowWorkspace target={target} rootId={dock?.api.id}>
                         {children}
                       </PanelWindowWorkspace>
                     </CurrentLayoutContext.Provider>
