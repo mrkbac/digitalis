@@ -489,7 +489,7 @@ export function PanelWindow({ children, title }: PropsWithChildren<{ title: stri
                   {/* Layouts in the window render their panels there, with the window's styles. */}
                   <PanelHostContext.Provider value={undefined}>
                     <CurrentLayoutContext.Provider value={windowLayout}>
-                      <PanelWindowWorkspace target={target} title={title} rootId={dock?.api.id}>
+                      <PanelWindowWorkspace target={target} rootId={dock?.api.id}>
                         {children}
                       </PanelWindowWorkspace>
                     </CurrentLayoutContext.Provider>
