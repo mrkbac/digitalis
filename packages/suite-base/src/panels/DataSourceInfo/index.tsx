@@ -32,6 +32,7 @@ import {
 import * as _ from "lodash-es";
 import { Fragment, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { create } from "zustand";
 
 import { formatByteSize } from "@digitalis/den/format";
 import { quoteTopicNameIfNeeded } from "@digitalis/message-path";
@@ -172,15 +173,17 @@ type SourceInfoConfig = {
 };
 
 // Scans are costly: keep the current source's results when the panel closes (e.g. the quick panel
-// popover) and share them with other Source info panels. One source only, so memory stays bounded.
+// popover) and share them with every Source info panel. One source only, so memory stays bounded.
+// Keyed by player and recording range: a source that grows (still indexing) needs a new scan.
 // Across reloads, scanCache keeps them per recording; `restoredAt` says they came from there.
-let lastScans: {
-  playerId?: string;
+const NO_SCANS = new Map<string, TopicInspection>();
+const useScans = create<{
+  key?: string;
   inspections: Map<string, TopicInspection>;
   restoredAt?: number;
-} = {
-  inspections: new Map(),
-};
+}>()(() => ({
+  inspections: NO_SCANS,
+}));
 
 export function RecordingInspector({
   config,
@@ -267,9 +270,8 @@ export function RecordingInspector({
   // The compare tab goes away when the files are merged again
   const tab = selectedTab === "compare" && !comparing ? "topics" : selectedTab;
   const playerId = useMessagePipeline(selectPlayerId);
-  const [inspections, setInspections] = useState(() =>
-    lastScans.playerId === playerId ? lastScans.inspections : new Map<string, TopicInspection>(),
-  );
+  const scanKey = `${playerId} ${start?.sec}.${start?.nsec}-${end?.sec}.${end?.nsec}`;
+  const inspections = useScans((state) => (state.key === scanKey ? state.inspections : NO_SCANS));
   const [selected, setSelected] = useState<string>();
   const [topicMenu, setTopicMenu] = useState<{ topic: Topic; position: PopoverPosition }>();
   const [scanning, setScanning] = useState<string>();
@@ -279,12 +281,10 @@ export function RecordingInspector({
   const metadata = getMetadata();
   const isRecording = isRecordingSource(capabilities);
   const cacheKey = isRecording ? scanCacheKey(files) : undefined;
-  const [restoredAt, setRestoredAt] = useState(() =>
-    lastScans.playerId === playerId ? lastScans.restoredAt : undefined,
-  );
+  const restoredAt = useScans((state) => (state.key === scanKey ? state.restoredAt : undefined));
   // Once per source and session: after that, the session's results are the newer ones
   useEffect(() => {
-    if (cacheKey == undefined || lastScans.playerId === playerId) {
+    if (cacheKey == undefined || useScans.getState().key === scanKey) {
       return;
     }
     let cancelled = false;
@@ -296,20 +296,17 @@ export function RecordingInspector({
       const restored = [...stored.inspections].filter(([topic]) => names.has(topic));
       if (restored.length > 0) {
         // Topics scanned in the meantime keep their newer results
-        const kept = lastScans.playerId === playerId ? lastScans.inspections : [];
-        lastScans = {
-          playerId,
-          inspections: new Map([...restored, ...kept]),
+        useScans.setState((state) => ({
+          key: scanKey,
+          inspections: new Map([...restored, ...(state.key === scanKey ? state.inspections : [])]),
           restoredAt: stored.savedAt,
-        };
-        setInspections(lastScans.inspections);
-        setRestoredAt(stored.savedAt);
+        }));
       }
     });
     return () => {
       cancelled = true;
     };
-  }, [cacheKey, getPipeline, playerId]);
+  }, [cacheKey, getPipeline, scanKey]);
   const schemas = [
     ...new Set(topics.flatMap((topic) => (topic.schemaName ? [topic.schemaName] : []))),
   ];
@@ -506,20 +503,17 @@ export function RecordingInspector({
         },
         onResult: (results) => {
           // Also lands after the panel closed mid-scan, so finished topics are kept
-          const same = lastScans.playerId === playerId;
-          lastScans = {
-            playerId,
-            inspections: new Map([...(same ? lastScans.inspections : []), ...results]),
-            restoredAt: same ? lastScans.restoredAt : undefined,
-          };
-          setInspections(lastScans.inspections);
+          useScans.setState((state) => ({
+            key: scanKey,
+            inspections: new Map([...(state.key === scanKey ? state.inspections : []), ...results]),
+            restoredAt: state.key === scanKey ? state.restoredAt : undefined,
+          }));
         },
         cacheKey,
         reuseCached: !again,
       });
       if (again) {
-        lastScans.restoredAt = undefined;
-        setRestoredAt(undefined);
+        useScans.setState((state) => (state.key === scanKey ? { restoredAt: undefined } : {}));
       }
     } catch (err) {
       if (!activeController.signal.aborted) {

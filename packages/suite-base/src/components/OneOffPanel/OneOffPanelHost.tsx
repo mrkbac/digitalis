@@ -37,6 +37,8 @@ const useStyles = makeStyles()({
   },
 });
 
+const EDITABLE = "input,textarea,select,[contenteditable=true],.monaco-editor";
+
 /** Shows the one-off panel opened from the app bar, if any. */
 export function OneOffPanelHost(): ReactNode {
   const open = useOneOffPanels((state) => state.open);
@@ -104,7 +106,17 @@ function Host({ info, anchorEl }: { info: PanelInfo; anchorEl?: HTMLElement }): 
             anchorReference: "anchorPosition",
             anchorPosition: { top: 48, left: window.innerWidth / 2 },
           })}
-      onClose={closeOneOffPanel}
+      onClose={(event: { target?: EventTarget | null }, reason) => {
+        // Escape in a field or editor is the field's own (to clear it, or reset a draft)
+        if (
+          reason === "escapeKeyDown" &&
+          event.target instanceof Element &&
+          event.target.closest(EDITABLE) != undefined
+        ) {
+          return;
+        }
+        closeOneOffPanel();
+      }}
       anchorOrigin={{ vertical: up ? "top" : "bottom", horizontal: "center" }}
       transformOrigin={{ vertical: up ? "bottom" : "top", horizontal: "center" }}
       slotProps={{ paper: { className: classes.popover } }}
