@@ -1750,25 +1750,7 @@ export default class FoxgloveWebSocketPlayer implements Player {
       if (seek !== this.#diskSeek) {
         return;
       }
-      // Newest first, so each topic (or transform frame) keeps its latest message
-      const seen = new Map<string, Set<string>>();
-      const state: MessageEvent[] = [];
-      for (let i = recorded.length - 1; i >= 0; i--) {
-        const msgEvent = recorded[i]!;
-        let keys = seen.get(msgEvent.topic);
-        if (!keys) {
-          keys = new Set();
-          seen.set(msgEvent.topic, keys);
-        }
-        const before = keys.size;
-        for (const key of seedKeys(msgEvent)) {
-          keys.add(key);
-        }
-        if (keys.size > before) {
-          state.push(msgEvent);
-        }
-      }
-      this.#queueMessages(state.reverse());
+      this.#queueMessages(recorded);
       if (this.#isPlaying) {
         this.#scheduleHistoryTick();
       }

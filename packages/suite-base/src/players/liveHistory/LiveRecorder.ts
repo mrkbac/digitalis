@@ -167,21 +167,7 @@ export class LiveRecorder {
    * one. What was recorded can still be read back.
    */
   public async close(): Promise<void> {
-    if (!this.#started || this.#stopped) {
-      return;
-    }
-    this.#post();
-    clearInterval(this.#evictTimer);
-    this.#evictTimer = undefined;
-    this.#file++;
-    this.#activeBytes = 0;
-    this.#channelKeys.clear();
-    this.#started = undefined;
-    await this.#call(async () => {
-      await this.#remote.stop();
-    });
-    await moveLiveRecordingsToFolder().catch(() => {});
-    await this.#enforceBudget();
+    await this.#finish("keep");
   }
 
   /** Recording stopped after an error; a new recorder may succeed (e.g. after space was freed). */
@@ -245,11 +231,47 @@ export class LiveRecorder {
    * being written, so what comes next starts a new one.
    */
   public async forget(): Promise<void> {
-    await this.close();
-    this.#startNs = undefined;
-    await this.#query(async () => {
-      await this.#remote.forget();
+    await this.#finish("forget");
+  }
+
+  /**
+   * Finish the file being written; with "forget", the worker also stops reading back everything
+   * recorded so far, in the same call, queued before the next file's start.
+   */
+  async #finish(recorded: "keep" | "forget"): Promise<void> {
+    const forget = recorded === "forget";
+    if (this.#stopped) {
+      return;
+    }
+    const open = this.#started != undefined;
+    if (!open && !forget) {
+      return;
+    }
+    if (open) {
+      this.#post();
+      clearInterval(this.#evictTimer);
+      this.#evictTimer = undefined;
+      this.#file++;
+      this.#activeBytes = 0;
+      this.#channelKeys.clear();
+      this.#started = undefined;
+    }
+    if (forget) {
+      this.#startNs = undefined;
+    }
+    await this.#call(async () => {
+      if (forget) {
+        await this.#remote.forget();
+        // Appends queued before it reported the old start
+        this.#startNs = undefined;
+      } else {
+        await this.#remote.stop();
+      }
     });
+    if (open) {
+      await moveLiveRecordingsToFolder().catch(() => {});
+      await this.#enforceBudget();
+    }
   }
 
   /** Write what is pending, finish the file and move it to the recording folder if there is one. */

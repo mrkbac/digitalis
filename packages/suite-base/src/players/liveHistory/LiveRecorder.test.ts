@@ -23,7 +23,9 @@ const remote = {
   dropFiles: vi.fn(async (_names: string[]) => 5n),
   read: vi.fn(),
   backfill: vi.fn(async () => []),
-  forget: vi.fn(async () => {}),
+  forget: vi.fn(async () => {
+    calls.push("forget");
+  }),
   releaseProxy: () => {},
 };
 
@@ -147,6 +149,35 @@ describe("LiveRecorder", () => {
     }
     expect(pages).toEqual([[1], [2]]);
     expect(remote.read.mock.calls.map((args) => args[4])).toEqual([undefined, cursor]);
+    await recorder.stop();
+  });
+
+  it("forgets the old recording before the file that follows a clock reset starts", async () => {
+    const recorder = new LiveRecorder({
+      profile: "",
+      source: { url: "ws://localhost:8765" },
+      onError: () => {},
+    });
+    recorder.record(channel, { sec: 5, nsec: 0 }, new Uint8Array(1));
+    await flush();
+    // The player doesn't wait for forget() before recording the next message.
+    const forgot = recorder.forget();
+    recorder.record(channel, { sec: 1, nsec: 0 }, new Uint8Array(1));
+    await forgot;
+    await flush();
+
+    // The worker drops what it recorded in the same call that finishes the file, so the new file,
+    // started after it, stays readable.
+    expect(calls).toEqual([
+      "start file",
+      "channel 0",
+      "append 1",
+      "forget",
+      "start file",
+      "channel 0",
+      "append 1",
+    ]);
+    expect(recorder.startTime()).toEqual({ sec: 0, nsec: 1 });
     await recorder.stop();
   });
 

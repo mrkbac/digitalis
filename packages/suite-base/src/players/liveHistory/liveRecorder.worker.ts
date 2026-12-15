@@ -274,8 +274,13 @@ async function openWritten(current: Session): Promise<FileReader> {
       return bytes;
     },
   };
-  return await openGrowing(readable, decompressHandlers, async () => {
-    if (session === current) {
+  return await openGrowing(readable, decompressHandlers, async (endNs) => {
+    // Only a read that reaches the open chunk needs it on disk; read-ahead into older data doesn't.
+    if (
+      session === current &&
+      current.openChunkStartNs != undefined &&
+      endNs >= current.openChunkStartNs
+    ) {
       await flushOpenChunk();
     }
   });
@@ -328,11 +333,12 @@ const api = {
     await serial(async () => await recorded.backfill(...args)),
   dropFiles: async (names: string[]) => await serial(async () => await recorded.drop(names)),
   /**
-   * Stop reading back what was recorded so far, e.g. after the clock was reset. After stop(): the
-   * file being written has messages from before too.
+   * Finish the file being written and stop reading back what was recorded so far, e.g. after the
+   * clock was reset. One call, so a file started after it is kept.
    */
   forget: async () => {
     await serial(async () => {
+      await stop();
       await recorded.clear();
     });
   },

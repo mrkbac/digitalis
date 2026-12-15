@@ -18,8 +18,8 @@ const WALK_PAGE_BYTES = 4 * 1024 * 1024;
 /** A recording file read back with the regular MCAP sources, decoded with its own schemas. */
 export type FileReader = {
   source: DeserializingIterableSource;
-  /** Catches up with what was written since; for the file being written. */
-  refresh?: () => Promise<void>;
+  /** Catches up with what was written since, for a read up to `endNs`; for the file being written. */
+  refresh?: (endNs: bigint) => Promise<void>;
   terminate?: () => Promise<void>;
 };
 
@@ -36,20 +36,21 @@ export type ReadCursor = { ns: bigint; skip: number };
 
 /**
  * A reader of an MCAP file that is still being written: it is scanned as it grows, the way a
- * followed recording is, and each refresh (after `beforeRead`) catches up with what was added.
+ * followed recording is, and each refresh (after `beforeRead` with the read's end) catches up with
+ * what was added.
  */
 export async function openGrowing(
   readable: McapTypes.IReadable,
   decompressHandlers: McapTypes.DecompressHandlers,
-  beforeRead: () => Promise<void>,
+  beforeRead: (endNs: bigint) => Promise<void>,
 ): Promise<FileReader> {
   const scanner = new McapRecoveryScanner(decompressHandlers);
   const live = await scanner.openLiveReader(readable, decompressHandlers, new ChunkCache());
   const source = new DeserializingIterableSource(new McapIndexedIterableSource(live.reader));
   return {
     source,
-    refresh: async () => {
-      await beforeRead();
+    refresh: async (endNs) => {
+      await beforeRead(endNs);
       await scanner.scan(readable);
       live.grow();
       await source.initialize();
@@ -124,6 +125,7 @@ export class LiveRecordingFiles {
       const room = maxBytes - bytes;
       const read = await this.#withReader(
         file,
+        endNs,
         async (source) => await readFile(source, at, endNs, topics, room),
       );
       if (!read) {
@@ -161,6 +163,7 @@ export class LiveRecordingFiles {
       const found =
         (await this.#withReader(
           file,
+          atNs,
           async (source) => await source.getBackfillMessages({ topics: selection(missing), time }),
         )) ?? [];
       for (const msg of found) {
@@ -228,6 +231,7 @@ export class LiveRecordingFiles {
    */
   async #withReader<T>(
     file: RecordedFile,
+    endNs: bigint,
     run: (source: DeserializingIterableSource) => Promise<T>,
   ): Promise<T | undefined> {
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -236,7 +240,7 @@ export class LiveRecordingFiles {
         if (!file.reader) {
           return undefined;
         }
-        await file.reader.refresh?.();
+        await file.reader.refresh?.(endNs);
         return await run(file.reader.source);
       } catch (error) {
         await this.close(file);

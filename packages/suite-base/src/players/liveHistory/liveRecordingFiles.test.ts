@@ -151,9 +151,15 @@ describe("LiveRecordingFiles", () => {
 
   it("reads a file while it is being written, after writing its open chunk", async () => {
     const recording = await record([{ topic: "/a", sec: 1, value: { v: 1 } }], { end: false });
-    const reader = await openGrowing(recording.buffer, await loadDecompressHandlers(), async () => {
-      await recording.writer.flushChunk();
-    });
+    const ends: bigint[] = [];
+    const reader = await openGrowing(
+      recording.buffer,
+      await loadDecompressHandlers(),
+      async (end) => {
+        ends.push(end); // the writer flushes only when a read reaches its open chunk
+        await recording.writer.flushChunk();
+      },
+    );
     const files = new LiveRecordingFiles(async () => reader);
     files.files.push({ name: "example.mcap", startNs: SEC });
 
@@ -163,6 +169,8 @@ describe("LiveRecordingFiles", () => {
       "/a@1",
       "/a@2",
     ]);
+    await files.backfill(3n * SEC, ["/a"], {});
+    expect(ends).toEqual([10n * SEC, 10n * SEC, 3n * SEC]);
   });
 
   it("skips a file it can't open now, and drops only what was evicted", async () => {
