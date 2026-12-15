@@ -15,6 +15,8 @@ import { PanelConfig } from "@digitalis/suite-base/types/panels";
 type OneOffPanels = {
   open?: { type: string; anchorEl?: HTMLElement };
   configs: Record<string, PanelConfig>;
+  /** Width of the drawer big one-off panels open in, in pixels */
+  drawerWidth: number;
 };
 
 /** Set for a panel shown one-off: its toolbar offers pin and close instead of layout actions. */
@@ -22,7 +24,7 @@ export const OneOffPanelContext = createContext<{ pin: () => void; close: () => 
   undefined,
 );
 
-export const useOneOffPanels = create<OneOffPanels>()(() => ({ configs: {} }));
+export const useOneOffPanels = create<OneOffPanels>()(() => ({ configs: {}, drawerWidth: 720 }));
 
 export function openOneOffPanel(type: string, anchorEl?: HTMLElement): void {
   useOneOffPanels.setState({ open: { type, anchorEl } });
@@ -125,6 +127,8 @@ export function oneOffLayout(
           base.actions.savePanelConfigs({ ...payload, configs: rest });
         }
       },
+      // swapPanel, splitPanel, groupPanels and addPanel's targetPanelId are not intercepted: a
+      // one-off panel's toolbar has no layout menu or drag grip, so it never asks for them.
       closePanel: (payload) => {
         if (payload.id === panelId) {
           onClose();

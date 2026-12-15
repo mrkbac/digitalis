@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { CircularProgress, Paper, Popover } from "@mui/material";
-import { ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { ReactNode, Suspense, useEffect, useMemo, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
 import { useGuaranteedContext } from "@digitalis/hooks";
@@ -9,6 +10,7 @@ import EmptyState from "@digitalis/suite-base/components/EmptyState";
 import ErrorBoundary from "@digitalis/suite-base/components/ErrorBoundary";
 import { lazyPanel } from "@digitalis/suite-base/components/PanelLayout";
 import { PanelWindowWorkspace } from "@digitalis/suite-base/components/PanelWindowWorkspace";
+import { ResizeHandle } from "@digitalis/suite-base/components/Sidebars";
 import CurrentLayoutContext from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { PanelInfo, usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import useAddPanel from "@digitalis/suite-base/hooks/useAddPanel";
@@ -22,7 +24,7 @@ import {
 } from "./oneOffPanels";
 
 const MIN_DRAWER_WIDTH = 360;
-let drawerWidth = 720; // remembered for the session, like the panel's config
+const KEYBOARD_STEP = 32;
 
 const useStyles = makeStyles()((theme) => ({
   popover: {
@@ -41,17 +43,6 @@ const useStyles = makeStyles()((theme) => ({
     zIndex: theme.zIndex.drawer,
     display: "flex",
     borderLeft: `1px solid ${theme.palette.divider}`,
-  },
-  handle: {
-    width: 6,
-    marginLeft: -3,
-    cursor: "ew-resize",
-    flexShrink: 0,
-    zIndex: 1,
-    "&:hover, &:focus-visible": {
-      backgroundColor: theme.palette.primary.main,
-      outline: "none",
-    },
   },
   body: {
     flex: 1,
@@ -98,7 +89,7 @@ function Host({ info, anchorEl }: { info: PanelInfo; anchorEl?: HTMLElement }): 
       <OneOffPanelContext.Provider value={actions}>
         <CurrentLayoutContext.Provider value={overlay}>
           <PanelWindowWorkspace
-            width={info.oneOff === "drawer" ? drawerWidth : 640}
+            width={info.oneOff === "drawer" ? useOneOffPanels.getState().drawerWidth : 640}
             rootId={panelId}
           >
             <ErrorBoundary>
@@ -119,13 +110,16 @@ function Host({ info, anchorEl }: { info: PanelInfo; anchorEl?: HTMLElement }): 
   );
 
   if (info.oneOff === "popover" && anchorEl?.isConnected === true) {
+    // Opens away from the edge its button is on: down from the app bar, up from the playback bar
+    const rect = anchorEl.getBoundingClientRect();
+    const up = rect.top + rect.height / 2 > window.innerHeight / 2;
     return (
       <Popover
         open
         anchorEl={anchorEl}
         onClose={closeOneOffPanel}
-        anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
-        transformOrigin={{ vertical: "top", horizontal: "center" }}
+        anchorOrigin={{ vertical: up ? "top" : "bottom", horizontal: "center" }}
+        transformOrigin={{ vertical: up ? "bottom" : "top", horizontal: "center" }}
         slotProps={{ paper: { className: classes.popover } }}
       >
         {body}
@@ -144,8 +138,8 @@ function Drawer({
   returnFocusTo?: HTMLElement;
 }): React.JSX.Element {
   const { classes } = useStyles();
-  const [width, setWidth] = useState(drawerWidth);
-  const drag = useRef<{ x: number; width: number } | undefined>(undefined);
+  const { t } = useTranslation("panelToolbar");
+  const width = useOneOffPanels((state) => state.drawerWidth);
   const paperRef = useRef<HTMLDivElement>(null);
   // Focus moves into the drawer, and back to the button that opened it when it closes.
   useEffect(() => {
@@ -155,13 +149,12 @@ function Drawer({
     };
   }, [returnFocusTo]);
   const resize = (next: number) => {
-    drawerWidth = Math.round(
-      Math.min(
-        Math.max(next, MIN_DRAWER_WIDTH),
-        paperRef.current?.parentElement?.clientWidth ?? next,
-      ),
-    );
-    setWidth(drawerWidth);
+    // No wider than the layout area (once it has been laid out)
+    const area = paperRef.current?.parentElement?.clientWidth ?? 0;
+    const max = area > 0 ? area : Infinity;
+    useOneOffPanels.setState({
+      drawerWidth: Math.round(Math.min(Math.max(next, MIN_DRAWER_WIDTH), max)),
+    });
   };
   return (
     <Paper
@@ -183,30 +176,22 @@ function Drawer({
         }
       }}
     >
-      <div
-        className={classes.handle}
-        role="separator"
-        aria-orientation="vertical"
+      {/* The sidebars' handle; it reports where the pointer is across the drawer, which is
+          anchored on the right: its new width is the part to the right of the pointer. */}
+      <ResizeHandle
+        onResize={(percentage) => {
+          resize(((paperRef.current?.offsetWidth ?? width) * (100 - percentage)) / 100);
+        }}
+        onResizeEnd={() => {}}
+        aria-label={t("resizeDrawer")}
         aria-valuenow={width}
         aria-valuemin={MIN_DRAWER_WIDTH}
         tabIndex={0}
         onKeyDown={(event) => {
           if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-            resize(width + (event.key === "ArrowLeft" ? 32 : -32));
+            resize(width + (event.key === "ArrowLeft" ? KEYBOARD_STEP : -KEYBOARD_STEP));
             event.preventDefault();
           }
-        }}
-        onPointerDown={(event) => {
-          event.currentTarget.setPointerCapture(event.pointerId);
-          drag.current = { x: event.clientX, width };
-        }}
-        onPointerMove={(event) => {
-          if (drag.current) {
-            resize(drag.current.width + drag.current.x - event.clientX);
-          }
-        }}
-        onPointerUp={() => {
-          drag.current = undefined;
         }}
       />
       {children}
