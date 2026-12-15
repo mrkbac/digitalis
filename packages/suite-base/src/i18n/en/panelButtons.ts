@@ -34,6 +34,10 @@ export const panelButtons = {
     title: "Reset view",
     help: "Shown after zooming or panning: returns to the default view.",
   },
+  plotFitToData: {
+    title: "Fit to data",
+    help: "Zooms the time axis to the span of the plotted data, e.g. after subscribing late.",
+  },
   plotLegend: { title: "Legend", help: "Shows or hides the legend." },
   plotBoxZoom: {
     title: "Zoom tool",

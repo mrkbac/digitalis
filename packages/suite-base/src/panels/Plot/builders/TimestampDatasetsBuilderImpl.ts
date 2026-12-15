@@ -512,6 +512,23 @@ export class TimestampDatasetsBuilderImpl {
     return values;
   }
 
+  public getDataXRange(): Bounds1D | undefined {
+    let min = Infinity;
+    let max = -Infinity;
+    for (const { config, points } of this.#seriesByKey.values()) {
+      if (config.enabled && points.length > 0) {
+        // rows are sorted by x
+        min = Math.min(min, points.x[0]!);
+        max = Math.max(max, points.x[points.length - 1]!);
+      }
+    }
+    if (min > max) {
+      return undefined;
+    }
+    // A single sample still needs a span to show
+    return min === max ? { min: min - 0.5, max: max + 0.5 } : { min, max };
+  }
+
   public getCsvData(xRange?: Immutable<Bounds1D>): CsvDataset[] {
     const datasets: CsvDataset[] = [];
     for (const series of this.#seriesByKey.values()) {

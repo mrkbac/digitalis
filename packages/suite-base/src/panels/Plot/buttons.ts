@@ -4,6 +4,7 @@ import AddIcon from "@mui/icons-material/Add";
 import CenterFocusWeakIcon from "@mui/icons-material/CenterFocusWeak";
 import CloseIcon from "@mui/icons-material/Close";
 import CropSquareIcon from "@mui/icons-material/CropSquare";
+import FitScreenIcon from "@mui/icons-material/FitScreen";
 import FormatListBulletedIcon from "@mui/icons-material/FormatListBulleted";
 import RestartAltIcon from "@mui/icons-material/RestartAlt";
 import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
@@ -20,6 +21,12 @@ export const PLOT_BUTTONS = {
     icon: RestartAltIcon,
     placement: "toolbar",
     shortcut: shortcutById(PLOT_SHORTCUTS, "plot.resetView"),
+  },
+  fitToData: {
+    id: "plotFitToData",
+    icon: FitScreenIcon,
+    placement: "toolbar",
+    shortcut: shortcutById(PLOT_SHORTCUTS, "plot.fitToData"),
   },
   legend: { id: "plotLegend", icon: FormatListBulletedIcon, placement: "toolbar" },
   boxZoom: {

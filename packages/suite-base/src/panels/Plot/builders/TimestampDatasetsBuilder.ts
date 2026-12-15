@@ -255,6 +255,11 @@ export class TimestampDatasetsBuilder implements IDatasetsBuilder {
     return await this.#call(async (remote) => await remote.getDerivedValuesAt(x));
   }
 
+  public async getDataXRange(): Promise<Bounds1D | undefined> {
+    await this.#flushPendingDispatch();
+    return await this.#call(async (remote) => await remote.getDataXRange());
+  }
+
   public async getCsvData(xRange?: Immutable<Bounds1D>): Promise<CsvDataset[]> {
     await this.#flushPendingDispatch();
     return await this.#call(async (remote) => await remote.getCsvData(xRange));

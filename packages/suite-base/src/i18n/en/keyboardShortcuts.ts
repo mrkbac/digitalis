@@ -74,6 +74,7 @@ export const keyboardShortcuts = {
   zoomYOnly: "Zoom Y axis only (hold while scrolling)",
   zoomBothAxes: "Zoom both axes (hold while scrolling)",
   resetView: "Reset view of hovered plot",
+  fitToData: "Fit hovered plot to its data",
   toggleBoxZoom: "Toggle box zoom of hovered plot",
   cancelPlotTool: "Exit box zoom / measure mode",
   plotZoom: "Zoom (X on time plots, both axes on path plots)",

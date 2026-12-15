@@ -139,6 +139,7 @@ export type UseHoverHandlersHook = {
   onMouseOut: () => void;
   onWheel: (event: React.WheelEvent<HTMLElement>) => void;
   onResetView: () => void;
+  onFitToData: () => void;
   onClick: (event: React.MouseEvent<HTMLElement>) => void;
   onClickPath: (index: number) => void;
   focusedPath: string[] | undefined;
@@ -147,6 +148,7 @@ export type UseHoverHandlersHook = {
     "plot.zoomY": () => void;
     "plot.zoomXY": () => void;
     "plot.resetView": () => boolean;
+    "plot.fitToData": () => boolean;
   };
   /** By key: releasing a held zoom-mode key of {@link PLOT_SHORTCUTS} restores the default. */
   keyUpHandlers: Record<string, () => void>;

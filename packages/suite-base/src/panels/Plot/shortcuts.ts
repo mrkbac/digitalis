@@ -35,6 +35,7 @@ export const PLOT_SHORTCUTS = [
     keys: [{ key: "r" }],
     mouse: [{ action: "double-click" }],
   },
+  { id: "plot.fitToData", titleKey: "fitToData", keys: [{ key: "f" }] },
   { id: "plot.boxZoom", titleKey: "toggleBoxZoom", keys: [{ key: "z" }] },
   { id: "plot.boxZoomDrag", titleKey: "plotBoxZoomDrag", keys: [], mouse: [{ action: "drag" }] },
   {
