@@ -1353,6 +1353,29 @@ describe("PlotCoordinator", () => {
     });
   });
 
+  describe("fitToData", () => {
+    it("zooms x to the data and fits y to it", async () => {
+      datasetsBuilder.getDataXRange = vi.fn().mockResolvedValue({ min: 50, max: 60 });
+      const update = vi.spyOn(renderer, "update");
+
+      await plotCoordinator.fitToData();
+      await plotCoordinator["dispatchRender"]();
+
+      expect(update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          xBounds: { min: 50, max: 60 },
+          yBounds: { min: undefined, max: undefined },
+        }),
+      );
+    });
+
+    it("resets the view when the builder cannot tell the data range", async () => {
+      const resetBounds = vi.spyOn(plotCoordinator, "resetBounds");
+      await plotCoordinator.fitToData();
+      expect(resetBounds).toHaveBeenCalled();
+    });
+  });
+
   describe("resetBounds", () => {
     it("should reset limits correctly", () => {
       plotCoordinator.resetBounds();

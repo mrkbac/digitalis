@@ -179,6 +179,7 @@ const Plot = (props: PlotProps): React.JSX.Element => {
     onMouseMove,
     onMouseOut,
     onResetView,
+    onFitToData,
     onWheel,
     onClick,
     onClickPath,
@@ -435,6 +436,13 @@ const Plot = (props: PlotProps): React.JSX.Element => {
                 button={PLOT_BUTTONS.resetView}
                 onClick={onResetView}
                 data-testid="plot-reset-view-button"
+              />
+            )}
+            {xAxisIsPlaybackTime && (
+              <PanelIconButton
+                button={PLOT_BUTTONS.fitToData}
+                onClick={onFitToData}
+                data-testid="plot-fit-to-data-button"
               />
             )}
             {legendDisplay !== "none" && (

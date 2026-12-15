@@ -189,6 +189,9 @@ interface IDatasetsBuilder {
    */
   getDerivedValuesAt?(x: number): Promise<readonly unknown[]>;
 
+  /** Optional: the x span of the data of the enabled series; undefined without data */
+  getDataXRange?(): Promise<Bounds1D | undefined>;
+
   /** All data, or only the samples whose x is within `xRange` (filtered where the data lives). */
   getCsvData(xRange?: Immutable<Bounds1D>): Promise<CsvDataset[]>;
 }

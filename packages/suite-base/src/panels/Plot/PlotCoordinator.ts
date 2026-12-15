@@ -109,7 +109,8 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
   private globalBounds?: Immutable<Partial<Bounds1D>>;
   private datasetRange?: Bounds1D;
   private followRange?: number;
-  private interactionBounds?: Bounds;
+  /** y is unset after fitting to the data: the chart then fits y on its own */
+  private interactionBounds?: Bounds | { x: Bounds1D; y?: undefined };
   /** Whether an interaction since the last reset moved y; until then y stays fitted to the data */
   private yInteracted = false;
   /** Current wheel zoom mode, sent to the renderer */
@@ -757,6 +758,25 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
     this.queueDispatchRender();
   }
 
+  /** Zoom x to the span of the loaded data and fit y to it; a plot without a time axis resets. */
+  public async fitToData(): Promise<void> {
+    if (this.analysis || !this.datasetsBuilder.getDataXRange) {
+      this.resetBounds();
+      return;
+    }
+    const x = await this.datasetsBuilder.getDataXRange();
+    if (this.isDestroyed() || !x) {
+      return;
+    }
+    this.interactionBounds = { x };
+    this.yInteracted = false;
+    this.shouldResetY = true;
+    if (this.shouldSync) {
+      this.emit("timeseriesBounds", x);
+    }
+    this.queueDispatchRender();
+  }
+
   public resetBounds(): void {
     this.interactionBounds = undefined;
     this.yInteracted = false;
@@ -976,8 +996,8 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
       !this.globalBounds;
 
     if (this.shouldResetY) {
-      const yMin = this.interactionBounds?.y.min ?? this.configBounds.y.min;
-      const yMax = this.interactionBounds?.y.max ?? this.configBounds.y.max;
+      const yMin = this.interactionBounds?.y?.min ?? this.configBounds.y.min;
+      const yMax = this.interactionBounds?.y?.max ?? this.configBounds.y.max;
       this.updateAction.yBounds = { min: yMin, max: yMax };
       this.updateAction.y2Bounds = this.configY2Bounds;
       this.updateAction.resetHeldYRange = true;

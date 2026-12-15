@@ -301,6 +301,24 @@ describe("TimestampDatasetsBuilderImpl", () => {
     expect(builder.getDerivedValuesAt(1)[1]).toBeUndefined();
   });
 
+  it("spans the data of the enabled series", () => {
+    const other = "1" as SeriesConfigKey;
+    const builder = build([seriesItem("0"), seriesItem("1"), seriesItem("2", { enabled: false })]);
+    expect(builder.getDataXRange()).toBeUndefined();
+
+    builder.applyAction({ type: "append-full", series: key, items: items([5]) });
+    // a single sample still gets a span
+    expect(builder.getDataXRange()).toEqual({ min: 4.5, max: 5.5 });
+
+    builder.applyAction({ type: "append-full", series: other, items: items([7, 9]) });
+    builder.applyAction({
+      type: "append-full",
+      series: "2" as SeriesConfigKey,
+      items: items([0, 100]),
+    });
+    expect(builder.getDataXRange()).toEqual({ min: 5, max: 9 });
+  });
+
   it("returns only the samples inside the requested x range", () => {
     const builder = build([seriesItem("0", { smoothing: 2 })]);
     builder.applyAction({ type: "append-full", series: key, items: items([1, 2, 3, 4, 5]) });

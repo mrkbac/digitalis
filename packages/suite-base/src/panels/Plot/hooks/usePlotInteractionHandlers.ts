@@ -250,6 +250,10 @@ const usePlotInteractionHandlers = ({
     }
   }, [coordinator, isAnalysis, setGlobalBounds, shouldSync]);
 
+  const onFitToData = useCallback(() => {
+    void coordinator?.fitToData();
+  }, [coordinator]);
+
   const onClick = useCallback(
     (event: React.MouseEvent<HTMLElement>): void => {
       // If we started a drag we should not register a seek
@@ -306,6 +310,13 @@ const usePlotInteractionHandlers = ({
           onResetView();
           return true;
         },
+        "plot.fitToData": () => {
+          if (!mousePresentRef.current) {
+            return false;
+          }
+          onFitToData();
+          return true;
+        },
       },
       // Releasing a held zoom-mode key restores the default mode
       keyUpHandlers: Object.fromEntries(
@@ -320,7 +331,7 @@ const usePlotInteractionHandlers = ({
         ),
       ),
     };
-  }, [coordinator, onResetView]);
+  }, [coordinator, onFitToData, onResetView]);
 
   const fileTitle = customTitle ?? DEFAULT_FILE_TITLE;
 
@@ -427,6 +438,7 @@ const usePlotInteractionHandlers = ({
     onMouseOut,
     onWheel,
     onResetView,
+    onFitToData,
     onClick,
     onClickPath,
     focusedPath,
