@@ -187,11 +187,13 @@ export async function listLiveRecordings(): Promise<LiveRecording[]> {
  * Delete the oldest finished recordings in browser storage until they fit `budgetBytes`. Never
  * touches a recording that is being written.
  */
-export async function evictLiveRecordings(budgetBytes: number): Promise<void> {
+/** Returns the names of the recordings it deleted. */
+export async function evictLiveRecordings(budgetBytes: number): Promise<string[]> {
   const recordings = (await listDirectory(await browserDirectory(), "browser")).sort((a, b) =>
     a.name.localeCompare(b.name),
   );
   let total = recordings.reduce((sum, rec) => sum + rec.sizeBytes, 0);
+  const deleted: string[] = [];
   for (const rec of recordings) {
     if (total <= budgetBytes) {
       break;
@@ -211,8 +213,28 @@ export async function evictLiveRecordings(budgetBytes: number): Promise<void> {
       .catch(() => false); // e.g. opened by another tab right now; try again next time
     if (removed) {
       total -= rec.sizeBytes;
+      deleted.push(rec.name);
     }
   }
+  return deleted;
+}
+
+/**
+ * A finished recording by name, wherever it is now: browser storage, or the folder it was moved
+ * to. Undefined once it was deleted (e.g. evicted to fit the disk budget).
+ */
+export async function findLiveRecording(name: string): Promise<File | undefined> {
+  const inBrowser = await (await browserDirectory()).getFileHandle(name).catch(() => undefined);
+  if (inBrowser) {
+    return await inBrowser.getFile();
+  }
+  const folder = await getRecordingFolder().catch(() => undefined);
+  const permission = await folder?.queryPermission({ mode: "read" }).catch(() => "denied");
+  if (!folder || permission !== "granted") {
+    return undefined;
+  }
+  const moved = await folder.getFileHandle(name).catch(() => undefined);
+  return await moved?.getFile();
 }
 
 /** Move finished recordings from browser storage to the picked folder, if one is writable. */

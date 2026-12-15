@@ -27,8 +27,8 @@ export const appSettings = {
   stepSize: "Step size",
   liveHistory: "Live history",
   liveHistoryDescription:
-    "Kept while connected to a live source, so you can pause and seek. The memory limit shortens the history when reached; it also shrinks on its own if the browser runs low on memory.",
-  liveHistoryLength: "Length",
+    "Kept in memory while connected to a live source, for instant pause and seek. While live sessions are recorded to disk, you can seek back through the whole recording; older parts are read from disk. The memory limit shortens the history in memory when reached; it also shrinks on its own if the browser runs low on memory.",
+  liveHistoryLength: "In memory",
   liveHistoryMemory: "Memory limit",
   liveRecordingDisk: "Record live sessions to disk",
   liveRecordingOff: "Off",

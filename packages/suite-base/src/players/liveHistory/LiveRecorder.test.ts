@@ -15,10 +15,16 @@ const remote = {
   }),
   append: vi.fn(async (messages: unknown[]) => {
     calls.push(`append ${messages.length}`);
-    return fileSize;
+    return { size: fileSize, startNs: 1n };
   }),
   stop: vi.fn(async () => {
     calls.push("stop");
+  }),
+  dropFiles: vi.fn(async (_names: string[]) => 5n),
+  read: vi.fn(),
+  backfill: vi.fn(async () => []),
+  forget: vi.fn(async () => {
+    calls.push("forget");
   }),
   releaseProxy: () => {},
 };
@@ -29,7 +35,7 @@ vi.mock("@foxglove/comlink", () => ({
 }));
 vi.mock("./liveRecordings", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./liveRecordings")>()),
-  evictLiveRecordings: vi.fn(async () => {}),
+  evictLiveRecordings: vi.fn(async (): Promise<string[]> => []),
   moveLiveRecordingsToFolder: vi.fn(async () => {}),
 }));
 
@@ -100,6 +106,81 @@ describe("LiveRecorder", () => {
     ]);
   });
 
+  it("records the next connection to a new file in the same worker, and reads both back", async () => {
+    remote.start.mockClear();
+    const recorder = new LiveRecorder({
+      profile: "",
+      source: { url: "ws://localhost:8765" },
+      onError: () => {},
+    });
+    recorder.record(channel, { sec: 1, nsec: 0 }, new Uint8Array(1));
+    await flush();
+    await recorder.close(); // disconnected
+    recorder.record(channel, { sec: 2, nsec: 0 }, new Uint8Array(1)); // reconnected
+    await flush();
+
+    expect(calls).toEqual([
+      "start file",
+      "channel 0",
+      "append 1",
+      "stop",
+      "start file",
+      "channel 0",
+      "append 1",
+    ]);
+    const [first, second] = remote.start.mock.calls.map(([name]) => name);
+    expect(first).not.toEqual(second);
+    expect(recorder.startTime()).toEqual({ sec: 0, nsec: 1 });
+
+    const page = (sec: number) => ({
+      topic: "/a",
+      receiveTime: { sec, nsec: 0 },
+      message: {},
+      sizeInBytes: 1,
+      schemaName: "S",
+    });
+    const cursor = { ns: 1_000_000_000n, skip: 1 };
+    remote.read
+      .mockResolvedValueOnce({ messages: [page(1)], next: cursor })
+      .mockResolvedValueOnce({ messages: [page(2)] });
+    const pages = [];
+    for await (const messages of recorder.read({ sec: 0, nsec: 0 }, { sec: 3, nsec: 0 }, ["/a"])) {
+      pages.push(messages.map((msg) => msg.receiveTime.sec));
+    }
+    expect(pages).toEqual([[1], [2]]);
+    expect(remote.read.mock.calls.map((args) => args[4])).toEqual([undefined, cursor]);
+    await recorder.stop();
+  });
+
+  it("forgets the old recording before the file that follows a clock reset starts", async () => {
+    const recorder = new LiveRecorder({
+      profile: "",
+      source: { url: "ws://localhost:8765" },
+      onError: () => {},
+    });
+    recorder.record(channel, { sec: 5, nsec: 0 }, new Uint8Array(1));
+    await flush();
+    // The player doesn't wait for forget() before recording the next message.
+    const forgot = recorder.forget();
+    recorder.record(channel, { sec: 1, nsec: 0 }, new Uint8Array(1));
+    await forgot;
+    await flush();
+
+    // The worker drops what it recorded in the same call that finishes the file, so the new file,
+    // started after it, stays readable.
+    expect(calls).toEqual([
+      "start file",
+      "channel 0",
+      "append 1",
+      "forget",
+      "start file",
+      "channel 0",
+      "append 1",
+    ]);
+    expect(recorder.startTime()).toEqual({ sec: 0, nsec: 1 });
+    await recorder.stop();
+  });
+
   it("keeps recordings when recording is turned off", async () => {
     const recorder = new LiveRecorder({
       profile: "",
@@ -136,7 +217,7 @@ describe("LiveRecorder", () => {
       await new Promise<void>((resolve) => {
         finishAppend = resolve;
       });
-      return fileSize;
+      return { size: fileSize, startNs: 1n };
     });
     const onError = vi.fn();
     const onBehind = vi.fn();
@@ -171,5 +252,22 @@ describe("LiveRecorder", () => {
       "append 1",
       "stop",
     ]);
+  });
+
+  it("stops reading back the files the budget deleted", async () => {
+    const recorder = new LiveRecorder({
+      profile: "",
+      source: { url: "ws://localhost:8765" },
+      onError: () => {},
+    });
+    vi.mocked(evictLiveRecordings).mockResolvedValue(["old.mcap"]);
+    recorder.record(channel, { sec: 1, nsec: 0 }, new Uint8Array(1));
+    await flush();
+    await recorder.close();
+
+    expect(remote.dropFiles).toHaveBeenLastCalledWith(["old.mcap"]);
+    expect(recorder.startTime()).toEqual({ sec: 0, nsec: 5 });
+    vi.mocked(evictLiveRecordings).mockResolvedValue([]);
+    await recorder.stop();
   });
 });

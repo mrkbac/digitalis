@@ -7,19 +7,26 @@
 
 import * as Comlink from "@foxglove/comlink";
 
-import { McapWriter } from "@digitalis/mcap-core";
+import { McapWriter, type McapTypes } from "@digitalis/mcap-core";
 import { loadRewriteChunkDeps } from "@digitalis/mcap-support";
 import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
+import { DeserializingIterableSource } from "@digitalis/suite-base/players/IterablePlayer/DeserializingIterableSource";
+import { McapIterableSource } from "@digitalis/suite-base/players/IterablePlayer/Mcap/McapIterableSource";
 
 import { zstdIfSmaller } from "./compressChunk";
-import { LIVE_RECORDINGS_DIR, liveRecordingLockName } from "./liveRecordings";
+import {
+  type FileReader,
+  LiveRecordingFiles,
+  openGrowing,
+  type RecordedFile,
+} from "./liveRecordingFiles";
+import { LIVE_RECORDINGS_DIR, findLiveRecording, liveRecordingLockName } from "./liveRecordings";
 
 /** fsync on this cadence; a reload keeps what was written even without it. */
 const FLUSH_INTERVAL_MS = 1000;
 /**
- * Messages reach the file a chunk at a time, so a crash loses at most this much. Smaller than the
- * default 1 MiB so slow streams land on disk sooner.
- * Bounded by size, not time: McapWriter has no call to end a chunk early.
+ * Messages reach the file a chunk at a time: a chunk is written once it reaches this size, or
+ * once it is CHUNK_MAX_AGE_MS old, whichever comes first.
  */
 const CHUNK_SIZE = 256 * 1024;
 /**
@@ -38,6 +45,7 @@ export type RecorderChannel = {
 export type RecorderMessage = {
   channel: number;
   logTime: bigint;
+  publishTime: bigint;
   sequence: number;
   data: Uint8Array;
 };
@@ -47,6 +55,9 @@ export const LIVE_SOURCE_METADATA = "lichtblick.live_source";
 
 type Session = {
   name: string;
+  file: RecordedFile;
+  /** Log time of the first message in the chunk being built. */
+  openChunkStartNs?: bigint;
   dir: FileSystemDirectoryHandle;
   handle: FileSystemSyncAccessHandle;
   /** Messages written; a file that ends without any is deleted. */
@@ -62,9 +73,14 @@ type Session = {
   releaseLock: () => void;
 };
 
-const compressZstd = loadRewriteChunkDeps().then((deps) => deps.compressZstd);
+const deps = loadRewriteChunkDeps();
+const compressZstd = deps.then(({ compressZstd: compress }) => compress);
 
 let session: Session | undefined;
+/** Every file this worker recorded, for reading older data back. */
+const recorded = new LiveRecordingFiles(async (file) =>
+  session?.file === file ? await openWritten(session) : await openFinished(file.name),
+);
 // Calls are queued: the writer must see them one at a time, in order.
 let queue = Promise.resolve();
 async function serial<T>(run: () => Promise<T>): Promise<T> {
@@ -127,8 +143,11 @@ async function start(name: string, profile: string, source: Record<string, strin
       name: LIVE_SOURCE_METADATA,
       metadata: new Map(Object.entries(source)),
     });
+    const recordedFile: RecordedFile = { name };
+    recorded.files.push(recordedFile);
     session = {
       name,
+      file: recordedFile,
       dir,
       handle,
       messageCount: 0,
@@ -146,8 +165,7 @@ async function start(name: string, profile: string, source: Record<string, strin
             current.chunkOpenedAt != undefined &&
             performance.now() - current.chunkOpenedAt >= CHUNK_MAX_AGE_MS
           ) {
-            current.chunkOpenedAt = undefined;
-            await writer.flushChunk();
+            await flushOpenChunk();
           }
           // Nothing written since the last fsync: don't wake the disk.
           if (position !== flushed) {
@@ -189,30 +207,35 @@ async function addChannel(key: number, channel: RecorderChannel): Promise<void> 
   session.channelIds.set(key, channelId);
 }
 
-/** Returns the size of the file so far. */
-async function append(messages: RecorderMessage[]): Promise<number> {
+/** Returns the size of the file so far and the oldest log time that can be read back. */
+async function append(
+  messages: RecorderMessage[],
+): Promise<{ size: number; startNs: bigint | undefined }> {
   if (!session) {
-    return 0;
+    return { size: 0, startNs: recorded.oldestNs() };
   }
   for (const msg of messages) {
     const channelId = session.channelIds.get(msg.channel);
     if (channelId != undefined) {
       const chunks = session.writer.statistics?.chunkCount;
+      session.file.startNs ??= msg.logTime;
+      session.openChunkStartNs ??= msg.logTime;
       session.chunkOpenedAt ??= performance.now();
       await session.writer.addMessage({
         channelId,
         sequence: msg.sequence,
         logTime: msg.logTime,
-        publishTime: msg.logTime,
+        publishTime: msg.publishTime,
         data: msg.data,
       });
       if (session.writer.statistics?.chunkCount !== chunks) {
-        session.chunkOpenedAt = undefined; // full: written with this message
+        session.openChunkStartNs = undefined; // full: written with this message
+        session.chunkOpenedAt = undefined;
       }
       session.messageCount++;
     }
   }
-  return session.size();
+  return { size: session.size(), startNs: recorded.oldestNs() };
 }
 
 async function stop(): Promise<void> {
@@ -228,12 +251,64 @@ async function stop(): Promise<void> {
       current.handle.flush();
     }
   } finally {
+    // Opened again as a finished file when next read
+    await recorded.close(current.file);
     current.handle.close();
     if (current.messageCount === 0) {
       // Nothing to open in a recording without messages.
       await current.dir.removeEntry(current.name).catch(() => {});
+      recorded.files = recorded.files.filter((file) => file !== current.file);
     }
     current.releaseLock();
+  }
+}
+
+/** The file being written, read through its sync access handle. */
+async function openWritten(current: Session): Promise<FileReader> {
+  const { decompressHandlers } = await deps;
+  const readable: McapTypes.IReadable = {
+    size: async () => BigInt(current.handle.getSize()),
+    read: async (offset, length) => {
+      const bytes = new Uint8Array(Number(length));
+      current.handle.read(bytes, { at: Number(offset) });
+      return bytes;
+    },
+  };
+  return await openGrowing(readable, decompressHandlers, async (endNs) => {
+    // Only a read that reaches the open chunk needs it on disk; read-ahead into older data doesn't.
+    if (
+      session === current &&
+      current.openChunkStartNs != undefined &&
+      endNs >= current.openChunkStartNs
+    ) {
+      await flushOpenChunk();
+    }
+  });
+}
+
+/** A finished file, wherever it is now; undefined if it can't be found right now. */
+async function openFinished(name: string): Promise<FileReader | undefined> {
+  const file = await findLiveRecording(name);
+  if (!file) {
+    return undefined;
+  }
+  const mcap = new McapIterableSource({ type: "file", file });
+  const source = new DeserializingIterableSource(mcap);
+  await source.initialize();
+  return {
+    source,
+    terminate: async () => {
+      await mcap.terminate();
+    },
+  };
+}
+
+/** Writes the chunk being built, so a read sees its messages. */
+async function flushOpenChunk(): Promise<void> {
+  if (session?.openChunkStartNs != undefined) {
+    await session.writer.flushChunk();
+    session.openChunkStartNs = undefined;
+    session.chunkOpenedAt = undefined;
   }
 }
 
@@ -251,6 +326,21 @@ const api = {
   append: async (messages: RecorderMessage[]) => await serial(async () => await append(messages)),
   stop: async () => {
     await serial(stop);
+  },
+  read: async (...args: Parameters<LiveRecordingFiles["read"]>) =>
+    await serial(async () => await recorded.read(...args)),
+  backfill: async (...args: Parameters<LiveRecordingFiles["backfill"]>) =>
+    await serial(async () => await recorded.backfill(...args)),
+  dropFiles: async (names: string[]) => await serial(async () => await recorded.drop(names)),
+  /**
+   * Finish the file being written and stop reading back what was recorded so far, e.g. after the
+   * clock was reset. One call, so a file started after it is kept.
+   */
+  forget: async () => {
+    await serial(async () => {
+      await stop();
+      await recorded.clear();
+    });
   },
 };
 

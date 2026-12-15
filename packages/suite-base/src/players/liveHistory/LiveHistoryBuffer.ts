@@ -7,7 +7,8 @@ import { lowerBound } from "@digitalis/suite-base/util/sortedSearch";
 
 /** Seed key for topics whose messages replace each other as a whole. */
 const WHOLE_MESSAGE = "";
-const WHOLE_MESSAGE_KEYS: readonly string[] = [WHOLE_MESSAGE];
+/** {@link seedKeys} of a message that isn't a transform: the whole message is one seed. */
+export const WHOLE_MESSAGE_KEYS: readonly string[] = [WHOLE_MESSAGE];
 
 /** Messages between seek checkpoints; a seek reads at most this many messages once they exist. */
 export const CHECKPOINT_INTERVAL = 8192;

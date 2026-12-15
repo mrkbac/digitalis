@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import * as Comlink from "@foxglove/comlink";
-import { Time, toNanoSec } from "@foxglove/rostime";
+import { Time, fromNanoSec, toNanoSec } from "@foxglove/rostime";
+
+import Log from "@digitalis/log";
+import type { MessageEvent } from "@digitalis/suite-base/players/types";
 
 import { liveHistorySettings } from "./liveHistorySettings";
 import type { LiveRecorderWorker, RecorderChannel, RecorderMessage } from "./liveRecorder.worker";
+import type { ReadCursor } from "./liveRecordingFiles";
 import {
   evictLiveRecordings,
   liveMachine,
@@ -24,12 +28,19 @@ const MIB = 1024 * 1024;
  */
 const MAX_BACKLOG_BYTES = 256 * MIB;
 
+/** Reads hand back pages of about this much data, so a long range never sits in memory at once. */
+const READ_PAGE_BYTES = 4 * MIB;
+
+const log = Log.getLogger(__filename);
+
 const budgetBytes = (): number => liveHistorySettings.getState().diskMiB * MIB;
 
 /**
- * Records one live session to MCAP files in browser storage. Starts on the first message; the
- * caller stops it when the connection ends. A file that grows past half the disk budget is closed
- * and recording continues in a new one, so the oldest part of a long session can be evicted.
+ * Records one live session to MCAP files in browser storage, and reads it back. A file starts on
+ * the first message; the caller closes it when a connection ends, and the next connection's first
+ * message starts a new one. A file that grows past half the disk budget is closed and recording
+ * continues in a new one, so the oldest part of a long session can be evicted. Everything recorded
+ * since construction (minus evicted files) can be read back until `stop()`.
  * Failures are reported once through `onError` and recording stops; the connection is unaffected.
  * Skipping messages because the worker is behind is reported through `onBehind`, once per gap.
  */
@@ -57,6 +68,8 @@ export class LiveRecorder {
   #behind = false;
   /** Set once stop() begins, so a late batch result can't start a new file. */
   #stopped = false;
+  /** Oldest recorded receive time that can be read back, as last reported by the worker. */
+  #startNs?: bigint;
   #profile: string;
   #onError: (error: unknown) => void;
   #onBehind: () => void;
@@ -90,7 +103,12 @@ export class LiveRecorder {
   }
 
   /** `channel` must be the same object for every message of a channel. */
-  public record(channel: RecorderChannel, receiveTime: Time, data: Uint8Array): void {
+  public record(
+    channel: RecorderChannel,
+    receiveTime: Time,
+    data: Uint8Array,
+    publishTime: Time = receiveTime,
+  ): void {
     if (this.#failed) {
       return;
     }
@@ -115,6 +133,7 @@ export class LiveRecorder {
     }
     if (!this.#started) {
       const name = this.#name;
+      this.#name = this.#newName(); // for the file after this one
       this.#started = this.#call(async () => {
         await this.#remote.start(name, this.#profile, this.#sourceMetadata());
       });
@@ -133,12 +152,125 @@ export class LiveRecorder {
     this.#pending.push({
       channel: key,
       logTime: toNanoSec(receiveTime),
+      publishTime: toNanoSec(publishTime),
       sequence: this.#sequence++,
       data,
     });
     this.#backlogBytes += data.byteLength;
     if (!this.#stopped) {
       this.#postTimer ??= setTimeout(this.#post, POST_INTERVAL_MS);
+    }
+  }
+
+  /**
+   * Finish the file being written, e.g. when the connection ends; the next message starts a new
+   * one. What was recorded can still be read back.
+   */
+  public async close(): Promise<void> {
+    await this.#finish("keep");
+  }
+
+  /** Recording stopped after an error; a new recorder may succeed (e.g. after space was freed). */
+  public failed(): boolean {
+    return this.#failed;
+  }
+
+  /** Oldest receive time that can be read back; undefined while nothing is recorded. */
+  public startTime(): Time | undefined {
+    return this.#startNs == undefined ? undefined : fromNanoSec(this.#startNs);
+  }
+
+  /**
+   * Recorded messages received in [start, end] on `topics`, oldest first and decoded with the
+   * recording's own schemas, a page at a time. Ends early, without an error, if reading fails.
+   */
+  public async *read(
+    start: Time,
+    end: Time,
+    topics: readonly string[],
+  ): AsyncGenerator<MessageEvent[]> {
+    let from: ReadCursor | undefined;
+    do {
+      const after = from;
+      const page = await this.#query(
+        async () =>
+          await this.#remote.read(
+            toNanoSec(start),
+            toNanoSec(end),
+            [...topics],
+            READ_PAGE_BYTES,
+            after,
+          ),
+      );
+      if (!page) {
+        return;
+      }
+      yield page.messages;
+      from = page.next;
+    } while (from);
+  }
+
+  /**
+   * For a seek to `at`: per topic its last recorded message up to `at`, and for transform topics
+   * the last one per frame of `knownFrames` (by topic). Oldest first.
+   */
+  public async backfill(
+    at: Time,
+    topics: readonly string[],
+    knownFrames: Record<string, string[]>,
+  ): Promise<MessageEvent[]> {
+    return (
+      (await this.#query(
+        async () => await this.#remote.backfill(toNanoSec(at), [...topics], knownFrames),
+      )) ?? []
+    );
+  }
+
+  /**
+   * Stop reading back what was recorded so far, e.g. after the clock was reset: finishes the file
+   * being written, so what comes next starts a new one.
+   */
+  public async forget(): Promise<void> {
+    await this.#finish("forget");
+  }
+
+  /**
+   * Finish the file being written; with "forget", the worker also stops reading back everything
+   * recorded so far, in the same call, queued before the next file's start.
+   */
+  async #finish(recorded: "keep" | "forget"): Promise<void> {
+    const forget = recorded === "forget";
+    if (this.#stopped) {
+      return;
+    }
+    const open = this.#started != undefined;
+    if (!open && !forget) {
+      return;
+    }
+    if (open) {
+      this.#post();
+      clearInterval(this.#evictTimer);
+      this.#evictTimer = undefined;
+      this.#file++;
+      this.#activeBytes = 0;
+      this.#channelKeys.clear();
+      this.#started = undefined;
+    }
+    if (forget) {
+      this.#startNs = undefined;
+    }
+    await this.#call(async () => {
+      if (forget) {
+        await this.#remote.forget();
+        // Appends queued before it reported the old start
+        this.#startNs = undefined;
+      } else {
+        await this.#remote.stop();
+      }
+    });
+    if (open) {
+      await moveLiveRecordingsToFolder().catch(() => {});
+      await this.#enforceBudget();
     }
   }
 
@@ -171,7 +303,8 @@ export class LiveRecorder {
     const file = this.#file;
     const bytes = messages.reduce((sum, msg) => sum + msg.data.byteLength, 0);
     void this.#call(async () => {
-      const size = await this.#remote.append(messages);
+      const { size, startNs } = await this.#remote.append(messages);
+      this.#startNs = startNs;
       this.#backlogBytes -= bytes;
       if (file === this.#file) {
         this.#activeBytes = size;
@@ -209,7 +342,32 @@ export class LiveRecorder {
     if (budget <= 0) {
       return;
     }
-    await evictLiveRecordings(Math.max(0, budget - this.#activeBytes)).catch(() => {});
+    const deleted = await evictLiveRecordings(Math.max(0, budget - this.#activeBytes)).catch(
+      () => [],
+    );
+    if (deleted.length > 0) {
+      // Evicted files can't be read back: the readable range now starts later
+      this.#startNs = await this.#query(async () => await this.#remote.dropFiles(deleted));
+    }
+  }
+
+  /**
+   * A read of the recording. Waits for pending messages to reach the worker, so it sees them; gives
+   * undefined if the recorder failed or stopped, or the read did. A failed read doesn't stop
+   * recording.
+   */
+  async #query<T>(run: () => Promise<T>): Promise<T | undefined> {
+    this.#post();
+    await this.#started;
+    if (this.#failed || this.#stopped) {
+      return undefined;
+    }
+    try {
+      return await run();
+    } catch (error) {
+      log.warn("Reading the live recording failed", error);
+      return undefined;
+    }
   }
 
   /** Run worker calls in order; after the first failure, report it and drop the rest. */

@@ -44,6 +44,8 @@ import {
   HeapUsage,
   heapLimitBytes,
   LiveHistoryBuffer,
+  seedKeys,
+  WHOLE_MESSAGE_KEYS,
 } from "@digitalis/suite-base/players/liveHistory/LiveHistoryBuffer";
 import { LiveRecorder } from "@digitalis/suite-base/players/liveHistory/LiveRecorder";
 import { zstdIfSmaller } from "@digitalis/suite-base/players/liveHistory/compressChunk";
@@ -118,6 +120,12 @@ const textEncoder = new TextEncoder();
 /** Message encodings whose schema, if any, is a JSON schema. */
 const SELF_DESCRIBING_ENCODINGS = new Set(["json", "cbor", "msgpack"]);
 
+/** Messages read ahead from the recording: received in (`from`, `until`], oldest first. */
+type ReadAhead = { from: Time; until: Time; messages: MessageEvent[]; loading: boolean };
+
+/** Replaying the recording reads this far ahead, once less than READ_AHEAD_MIN_NS is left. */
+const READ_AHEAD_NS = 2_000_000_000n;
+const READ_AHEAD_MIN_NS = 1_000_000_000n;
 /** How often history playback advances, in ms. */
 const HISTORY_TICK_MS = 16;
 /** A server clock that hasn't ticked for this long, while messages arrive, is reported as stale. */
@@ -237,6 +245,10 @@ export default class FoxgloveWebSocketPlayer implements Player {
   #recorderUnavailable = false;
   /** Newest message handed to panels, to catch them up after a pause. */
   #lastDelivered?: MessageEvent;
+  /** Bumped by every seek, so a read of the recording for an older one is dropped. */
+  #diskSeek = 0;
+  /** While replaying data older than the history in memory: what was read ahead from the recording. */
+  #diskAhead?: ReadAhead;
   #historyTimer?: ReturnType<typeof setTimeout>;
   #reviewEmitTimer?: ReturnType<typeof setTimeout>;
   #historyTickMs = 0;
@@ -346,8 +358,12 @@ export default class FoxgloveWebSocketPlayer implements Player {
           this.#playerCapabilities = []; // serverInfo re-adds what this connection supports
           this.#connectedAtMs = Date.now();
           this.#lastClockWallMs = Date.now(); // the clock wasn't stale while disconnected
-          this.#stopRecording();
-          this.#recorderUnavailable = false; // a new connection tries recording again
+          // The recorder lives as long as the session, so its recording can be read back; one that
+          // failed is replaced, a new connection tries recording again
+          if (this.#recorder?.failed() === true) {
+            this.#stopRecording();
+          }
+          this.#recorderUnavailable = false;
           // Alerts about the last connection; the new one reports its channels and status again
           this.#alerts.clear();
           this.#dropConnectionState();
@@ -390,7 +406,10 @@ export default class FoxgloveWebSocketPlayer implements Player {
           const close = event as { retryable?: boolean; reason?: string } | undefined;
           const terminal = close?.retryable === false;
           this.#presence = terminal ? PlayerPresence.ERROR : PlayerPresence.RECONNECTING;
-          this.#stopRecording();
+          // Finish the file; the next connection records to a new one in the same recorder
+          void this.#recorder?.close().catch((error: unknown) => {
+            log.error("Failed to finish the live recording", error);
+          });
           if (
             this.#connectedAtMs != undefined &&
             Date.now() - this.#connectedAtMs >= STABLE_CONNECTION_MS
@@ -771,7 +790,12 @@ export default class FoxgloveWebSocketPlayer implements Player {
             if (!this.#serverControlsPlayback) {
               this.#history.add(msgEvent);
               this.#rawByMessage.set(msgEvent, { data, channel: chanInfo });
-              this.#recordingFor()?.record(chanInfo.record, receiveTime, data);
+              this.#recordingFor()?.record(
+                chanInfo.record,
+                receiveTime,
+                data,
+                msgEvent.publishTime,
+              );
             }
             // While reviewing history, new messages only go into the history.
             if (this.#historyCursor == undefined) {
@@ -1272,7 +1296,7 @@ export default class FoxgloveWebSocketPlayer implements Player {
       if (this.#clockTime != undefined) {
         this.#history.trim(latest);
       }
-      this.#startTime = this.#history.startTime(latest);
+      this.#startTime = this.#seekableStart(latest);
       this.#endTime = latest;
       currentTime = this.#historyCursor ?? latest;
       this.#updateHistoryAlerts();
@@ -1674,11 +1698,127 @@ export default class FoxgloveWebSocketPlayer implements Player {
     );
   }
 
+  /**
+   * Start of the seekable range: the history in memory, or the oldest data still in the recording
+   * of this session when that is older.
+   */
+  #seekableStart(latest: Time): Time {
+    const inMemory = this.#history.startTime(latest);
+    const recorded = this.#recorder?.startTime();
+    return recorded && isLessThan(recorded, inMemory) ? recorded : inMemory;
+  }
+
+  /** The recorder, if `time` is older than the history in memory and it has data from then. */
+  #recordingAt(time: Time): LiveRecorder | undefined {
+    const recorded = this.#recorder?.startTime();
+    return recorded &&
+      !isLessThan(time, recorded) &&
+      isLessThan(time, this.#history.startTime(this.#getCurrentTime()))
+      ? this.#recorder
+      : undefined;
+  }
+
+  /**
+   * Per transform topic, the frames the history knows (in memory or as seeds): a seek into the
+   * recording walks back until it found each of them.
+   */
+  #knownFrames(topics: ReadonlySet<string>): Record<string, string[]> {
+    const frames: Record<string, string[]> = {};
+    for (const msg of this.#history.backfill(this.#getCurrentTime(), topics)) {
+      const keys = seedKeys(msg);
+      if (keys !== WHOLE_MESSAGE_KEYS) {
+        (frames[msg.topic] ??= []).push(...keys);
+      }
+    }
+    return frames;
+  }
+
+  /**
+   * Seek to `target`, older than the history in memory: the state comes from the recording, as
+   * the latest message per topic (and per transform frame) found by the recorder's backfill.
+   */
+  #seekRecording(recorder: LiveRecorder, target: Time): void {
+    const seek = ++this.#diskSeek;
+    this.#numTimeSeeks++;
+    this.#parsedMessages.clear();
+    this.#diskAhead = undefined;
+    this.#historyCursor = target;
+    this.#stopHistoryTick();
+    this.#emitState();
+    const topics = this.#requestedTopics;
+    void recorder.backfill(target, [...topics], this.#knownFrames(topics)).then((recorded) => {
+      if (seek !== this.#diskSeek) {
+        return;
+      }
+      this.#queueMessages(recorded);
+      if (this.#isPlaying) {
+        this.#scheduleHistoryTick();
+      }
+      this.#emitState();
+    });
+  }
+
+  /**
+   * One playback step from `cursor` to `next` while older than the history in memory: hands out
+   * what was read ahead from the recording, and reads on while less than a second is left. Waits
+   * (doesn't advance) while the read is behind.
+   */
+  #replayRecording(recorder: LiveRecorder, cursor: Time, next: Time): void {
+    let ahead = this.#diskAhead;
+    if (!ahead || compare(ahead.from, cursor) !== 0) {
+      ahead = { from: cursor, until: cursor, messages: [], loading: false };
+      this.#diskAhead = ahead;
+    }
+    const upTo = isLessThan(next, ahead.until) ? next : ahead.until;
+    let taken = 0;
+    while (
+      taken < ahead.messages.length &&
+      !isGreaterThan(ahead.messages[taken]!.receiveTime, upTo)
+    ) {
+      taken++;
+    }
+    this.#queueMessages(ahead.messages.splice(0, taken));
+    ahead.from = upTo;
+    this.#historyCursor = upTo;
+    if (!ahead.loading && toNanoSec(ahead.until) - toNanoSec(upTo) < READ_AHEAD_MIN_NS) {
+      this.#readAhead(recorder, ahead);
+    }
+    this.#scheduleHistoryTick();
+    this.#emitState();
+  }
+
+  /** Reads the next READ_AHEAD_NS of the recording after what `ahead` has. */
+  #readAhead(recorder: LiveRecorder, ahead: ReadAhead): void {
+    const seek = this.#diskSeek;
+    const after = ahead.until;
+    const until = fromNanoSec(toNanoSec(after) + READ_AHEAD_NS);
+    ahead.loading = true;
+    void (async () => {
+      for await (const page of recorder.read(fromNanoSec(toNanoSec(after) + 1n), until, [
+        ...this.#requestedTopics,
+      ])) {
+        if (seek !== this.#diskSeek || this.#diskAhead !== ahead) {
+          return;
+        }
+        ahead.messages.push(...page);
+      }
+      ahead.until = until;
+      ahead.loading = false;
+    })();
+  }
+
   /** Jump to `time` inside the history, giving panels the state at that time. */
   #seekHistory(time: Time): void {
     const latest = this.#getCurrentTime();
-    const start = this.#history.startTime(latest);
+    const start = this.#seekableStart(latest);
     const target = isLessThan(time, start) ? start : isGreaterThan(time, latest) ? latest : time;
+    const recorder = this.#recordingAt(target);
+    if (recorder) {
+      this.#seekRecording(recorder, target);
+      return;
+    }
+    this.#diskSeek++;
+    this.#diskAhead = undefined;
     this.#numTimeSeeks++;
     this.#parsedMessages.clear();
     // What panels asked for, not what this connection resolved: after a disconnect (or a node's
@@ -1754,14 +1894,19 @@ export default class FoxgloveWebSocketPlayer implements Player {
     }
     const nowMs = performance.now();
     const latest = this.#getCurrentTime();
+    const next = fromNanoSec(
+      toNanoSec(cursor) + BigInt(Math.round((nowMs - this.#historyTickMs) * 1e6 * this.#speed)),
+    );
+    const recorder = this.#recordingAt(cursor);
+    if (recorder) {
+      this.#replayRecording(recorder, cursor, next);
+      return;
+    }
     if (isLessThan(cursor, this.#history.startTime(latest))) {
       // Played slower than the history expires: continue from the oldest kept data.
       this.#seekHistory(cursor);
       return;
     }
-    const next = fromNanoSec(
-      toNanoSec(cursor) + BigInt(Math.round((nowMs - this.#historyTickMs) * 1e6 * this.#speed)),
-    );
     if (compare(next, latest) >= 0) {
       this.#queueMessages(this.#history.range(cursor, latest));
       this.#historyCursor = undefined;
@@ -1897,6 +2042,10 @@ export default class FoxgloveWebSocketPlayer implements Player {
     this.#stopHistoryTick();
     this.#historyCursor = undefined;
     this.#lastDelivered = undefined;
+    this.#diskSeek++;
+    this.#diskAhead = undefined;
+    // Its times no longer fit the new history (e.g. the clock was reset)
+    void this.#recorder?.forget();
   }
 
   #setAlert(id: string, alert: PlayerAlert | undefined): void {
@@ -1940,7 +2089,8 @@ export default class FoxgloveWebSocketPlayer implements Player {
     const heapLimited = this.#heapLimitBytes != undefined;
     this.#setAlert(
       "liveHistory:memory-cap",
-      this.#history.capLimited()
+      // While recording, older data is read from disk: a shorter history in memory loses nothing
+      this.#history.capLimited() && this.#recorder?.startTime() == undefined
         ? {
             severity: "warn",
             message: heapLimited
@@ -1980,9 +2130,27 @@ export default class FoxgloveWebSocketPlayer implements Player {
       return undefined;
     }
     const end = options.end && isLessThan(options.end, delivered) ? options.end : delivered;
+    // What's older than the history in memory comes from the recording, if there is one
+    const inMemory = this.#history.startTime(this.#getCurrentTime());
+    const recorded = this.#recorder?.startTime();
+    const start = options.start ?? recorded;
+    const fromRecording =
+      this.#recorder && recorded && start && isLessThan(start, inMemory)
+        ? this.#recorder
+        : undefined;
     // Taken now: the history keeps changing while the reader consumes it
-    const messages = this.#history.messages(topic, options.start, end);
+    const messages = this.#history.messages(topic, fromRecording ? inMemory : options.start, end);
+    const read = fromRecording?.read(
+      start!,
+      fromNanoSec(toNanoSec(isLessThan(end, inMemory) ? end : inMemory) - 1n),
+      [topic],
+    );
     return (async function* () {
+      for await (const page of read ?? []) {
+        for (const msgEvent of page) {
+          yield { type: "message-event" as const, msgEvent };
+        }
+      }
       for (const msgEvent of messages) {
         yield { type: "message-event" as const, msgEvent };
       }
