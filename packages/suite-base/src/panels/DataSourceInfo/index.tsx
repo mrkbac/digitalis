@@ -29,7 +29,8 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import { Fragment, useContext, useEffect, useRef, useState } from "react";
+import * as _ from "lodash-es";
+import { Fragment, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { formatByteSize } from "@digitalis/den/format";
@@ -63,6 +64,7 @@ import Stack from "@digitalis/suite-base/components/Stack";
 import { ContextMenu } from "@digitalis/suite-base/components/TopicList/ContextMenu";
 import { isRecordingSource, PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import { Topic } from "@digitalis/suite-base/players/types";
+import { SaveConfig } from "@digitalis/suite-base/types/panels";
 import {
   LIVE_RATE_WINDOW_MS,
   LiveRate,
@@ -156,7 +158,32 @@ function GapList({
   );
 }
 
-export function RecordingInspector(): React.JSX.Element {
+/** View settings, kept so the panel reopens as it was left (also as a quick panel) */
+type SourceInfoConfig = {
+  query?: string;
+  sort?: SortKey;
+  ascending?: boolean;
+  rateBasis?: string;
+  tree?: boolean;
+  showActivity?: boolean;
+  collapsed?: string[];
+  tab?: string;
+};
+
+// Scans are costly: keep the current source's results when the panel closes (e.g. the quick panel
+// popover) and share them with other Source info panels. One source only, so memory stays bounded.
+// ponytail: in memory only, gone on reload; a cache across sessions is its own follow-up.
+let lastScans: { playerId?: string; inspections: Map<string, TopicInspection> } = {
+  inspections: new Map(),
+};
+
+export function RecordingInspector({
+  config,
+  saveConfig,
+}: {
+  config: SourceInfoConfig;
+  saveConfig: SaveConfig<SourceInfoConfig>;
+}): React.JSX.Element {
   const { t } = useTranslation("dataSourceInfo");
   const { classes, cx } = useStyles();
   const copyTopicTitle = usePanelButtonTitle(SOURCE_INFO_BUTTONS.copyTopicName);
@@ -222,17 +249,22 @@ export function RecordingInspector(): React.JSX.Element {
   const datatypes = useMessagePipeline(selectDatatypes);
   const files = useMessagePipeline(selectRecordingFiles) ?? [];
   const comparing = files.some((file) => file.topicPrefix != undefined);
-  const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<SortKey>("topic");
-  const [ascending, setAscending] = useState(true);
-  const [rateBasis, setRateBasis] = useState("recording");
-  const [tree, setTree] = useState(false);
-  const [showActivity, setShowActivity] = useState(true);
-  const [collapsed, setCollapsed] = useState(new Set<string>());
-  const [selectedTab, setTab] = useState("topics");
+  const {
+    query = "",
+    sort = "topic",
+    ascending = true,
+    rateBasis = "recording",
+    tree = false,
+    showActivity = true,
+    tab: selectedTab = "topics",
+  } = config;
+  const collapsed = useMemo(() => new Set(config.collapsed), [config.collapsed]);
   // The compare tab goes away when the files are merged again
   const tab = selectedTab === "compare" && !comparing ? "topics" : selectedTab;
-  const [inspections, setInspections] = useState(new Map<string, TopicInspection>());
+  const playerId = useMessagePipeline(selectPlayerId);
+  const [inspections, setInspections] = useState(() =>
+    lastScans.playerId === playerId ? lastScans.inspections : new Map<string, TopicInspection>(),
+  );
   const [selected, setSelected] = useState<string>();
   const [topicMenu, setTopicMenu] = useState<{ topic: Topic; position: PopoverPosition }>();
   const [scanning, setScanning] = useState<string>();
@@ -400,8 +432,7 @@ export function RecordingInspector(): React.JSX.Element {
         active={sort === key}
         direction={ascending ? "asc" : "desc"}
         onClick={() => {
-          setAscending(sort === key ? !ascending : key === "topic");
-          setSort(key);
+          saveConfig({ sort: key, ascending: sort === key ? !ascending : key === "topic" });
         }}
       >
         {label}
@@ -436,7 +467,10 @@ export function RecordingInspector(): React.JSX.Element {
           setProgress(`${count.toLocaleString()} messages · ${pending.length} topics`);
         },
         onResult: (results) => {
-          setInspections((previous) => new Map([...previous, ...results]));
+          // Also lands after the panel closed mid-scan, so finished topics are kept
+          const kept = lastScans.playerId === playerId ? lastScans.inspections : [];
+          lastScans = { playerId, inspections: new Map([...kept, ...results]) };
+          setInspections(lastScans.inspections);
         },
       });
     } catch (err) {
@@ -563,7 +597,7 @@ export function RecordingInspector(): React.JSX.Element {
               className={classes.chartTitle}
               aria-expanded={showActivity}
               onClick={() => {
-                setShowActivity(!showActivity);
+                saveConfig({ showActivity: !showActivity });
               }}
             >
               {showActivity ? (
@@ -602,7 +636,7 @@ export function RecordingInspector(): React.JSX.Element {
           className={classes.tabs}
           value={tab}
           onChange={(_event, value: string) => {
-            setTab(value);
+            saveConfig({ tab: value });
           }}
           aria-label="Recording information"
           variant="scrollable"
@@ -633,7 +667,7 @@ export function RecordingInspector(): React.JSX.Element {
                 }}
                 value={query}
                 onChange={(event) => {
-                  setQuery(event.target.value);
+                  saveConfig({ query: event.target.value });
                 }}
               />
               <div className={classes.actions}>
@@ -643,7 +677,7 @@ export function RecordingInspector(): React.JSX.Element {
                   value={tree ? "tree" : "flat"}
                   onChange={(_event, value: string | null) => {
                     if (value) {
-                      setTree(value === "tree");
+                      saveConfig({ tree: value === "tree" });
                     }
                   }}
                   aria-label="Topic view"
@@ -659,8 +693,10 @@ export function RecordingInspector(): React.JSX.Element {
                     select: { SelectDisplayProps: { "aria-label": "Sort by" } },
                   }}
                   onChange={(event) => {
-                    setSort(event.target.value as SortKey);
-                    setAscending(event.target.value === "topic" || event.target.value === "schema");
+                    saveConfig({
+                      sort: event.target.value as SortKey,
+                      ascending: event.target.value === "topic" || event.target.value === "schema",
+                    });
                   }}
                 >
                   <MenuItem value="topic">Topic name</MenuItem>
@@ -677,7 +713,7 @@ export function RecordingInspector(): React.JSX.Element {
                 <PanelIconButton
                   button={SOURCE_INFO_BUTTONS.sortDirection}
                   onClick={() => {
-                    setAscending(!ascending);
+                    saveConfig({ ascending: !ascending });
                   }}
                 >
                   {ascending ? (
@@ -696,7 +732,7 @@ export function RecordingInspector(): React.JSX.Element {
                   }}
                   value={rateBasis}
                   onChange={(event) => {
-                    setRateBasis(event.target.value);
+                    saveConfig({ rateBasis: event.target.value });
                   }}
                 >
                   <MenuItem value="recording">Recording span</MenuItem>
@@ -730,15 +766,7 @@ export function RecordingInspector(): React.JSX.Element {
                             <button
                               aria-expanded={!collapsed.has(row.path)}
                               onClick={() => {
-                                setCollapsed((previous) => {
-                                  const next = new Set(previous);
-                                  if (next.has(row.path)) {
-                                    next.delete(row.path);
-                                  } else {
-                                    next.add(row.path);
-                                  }
-                                  return next;
-                                });
+                                saveConfig({ collapsed: _.xor(config.collapsed, [row.path]) });
                               }}
                             >
                               {collapsed.has(row.path) ? (
@@ -1149,7 +1177,7 @@ export function RecordingInspector(): React.JSX.Element {
                 label="Filter channels"
                 value={query}
                 onChange={(event) => {
-                  setQuery(event.target.value);
+                  saveConfig({ query: event.target.value });
                 }}
               />
             </div>
@@ -1257,9 +1285,12 @@ export function RecordingInspector(): React.JSX.Element {
   );
 }
 
-function SourceInfo(): React.JSX.Element {
+function SourceInfo(props: {
+  config: SourceInfoConfig;
+  saveConfig: SaveConfig<SourceInfoConfig>;
+}): React.JSX.Element {
   const playerId = useMessagePipeline(selectPlayerId);
-  return <RecordingInspector key={playerId} />;
+  return <RecordingInspector key={playerId} {...props} />;
 }
 SourceInfo.panelType = "SourceInfo";
 SourceInfo.defaultConfig = {};

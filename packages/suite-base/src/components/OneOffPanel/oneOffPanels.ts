@@ -15,8 +15,6 @@ import { PanelConfig } from "@digitalis/suite-base/types/panels";
 type OneOffPanels = {
   open?: { type: string; anchorEl?: HTMLElement };
   configs: Record<string, PanelConfig>;
-  /** Width of the drawer big one-off panels open in, in pixels */
-  drawerWidth: number;
 };
 
 /** Set for a panel shown one-off: its toolbar offers pin and close instead of layout actions. */
@@ -24,7 +22,7 @@ export const OneOffPanelContext = createContext<{ pin: () => void; close: () => 
   undefined,
 );
 
-export const useOneOffPanels = create<OneOffPanels>()(() => ({ configs: {}, drawerWidth: 720 }));
+export const useOneOffPanels = create<OneOffPanels>()(() => ({ configs: {} }));
 
 export function openOneOffPanel(type: string, anchorEl?: HTMLElement): void {
   useOneOffPanels.setState({ open: { type, anchorEl } });

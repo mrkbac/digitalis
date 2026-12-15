@@ -24,20 +24,17 @@ const MIN_CHILDREN_PERCENTAGE = 10;
 
 /**
  * Drag handle on a sidebar edge. Reports the pointer position as a percentage of the container.
- * Other props (e.g. keyboard handling) go to the handle element.
  */
-export function ResizeHandle({
+function ResizeHandle({
   onResize,
   onResizeEnd,
-  ...props
 }: {
   onResize: (percentage: number) => void;
   onResizeEnd: () => void;
-} & Omit<React.HTMLAttributes<HTMLDivElement>, "onResize">): React.JSX.Element {
+}): React.JSX.Element {
   const { classes } = useStyles();
   return (
     <div
-      {...props}
       className={classes.resizeHandle}
       role="separator"
       aria-orientation="vertical"

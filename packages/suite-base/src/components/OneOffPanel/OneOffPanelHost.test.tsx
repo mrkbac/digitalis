@@ -25,7 +25,7 @@ beforeAll(() => {
 afterEach(() => {
   // Closes a panel a test left open while it is still mounted
   act(() => {
-    useOneOffPanels.setState({ open: undefined, configs: {}, drawerWidth: 720 });
+    useOneOffPanels.setState({ open: undefined, configs: {} });
   });
 });
 
@@ -141,22 +141,5 @@ describe("OneOffPanelHost", () => {
     });
     fireEvent.keyDown(await screen.findByRole("dialog"), { key: "Escape" });
     expect(useOneOffPanels.getState().open).toBeUndefined();
-  });
-
-  it("resizes the drawer from the keyboard and keeps the width for the session", async () => {
-    render(
-      <PanelSetup>
-        <OneOffPanelHost />
-      </PanelSetup>,
-    );
-    act(() => {
-      // Without its button the popover can't anchor, so it opens in the drawer
-      openOneOffPanel("CallService");
-    });
-    await screen.findByTitle("Pin to layout"); // the panel has loaded
-    const handle = screen.getByRole("separator", { name: "Resize panel" });
-    const before = useOneOffPanels.getState().drawerWidth;
-    fireEvent.keyDown(handle, { key: "ArrowLeft" });
-    expect(useOneOffPanels.getState().drawerWidth).toBe(before + 32);
   });
 });

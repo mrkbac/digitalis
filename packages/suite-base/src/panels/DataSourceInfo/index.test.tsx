@@ -9,6 +9,7 @@
 import "@testing-library/jest-dom/vitest";
 import { fromNanoSec } from "@foxglove/rostime";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { ComponentProps, useState } from "react";
 
 import {
   MessagePipelineContext,
@@ -31,6 +32,24 @@ vi.mock("@digitalis/suite-base/components/MessagePipeline", async () => ({
 const { useMessagePipeline: actualUseMessagePipeline } = await vi.importActual<
   typeof import("@digitalis/suite-base/components/MessagePipeline")
 >("@digitalis/suite-base/components/MessagePipeline");
+/** The panel with its config kept, as the Panel wrapper does */
+function Inspector({
+  initial = {},
+}: {
+  initial?: ComponentProps<typeof RecordingInspector>["config"];
+}): React.JSX.Element {
+  const [config, setConfig] = useState(initial);
+  return (
+    <RecordingInspector
+      config={config}
+      saveConfig={(update) => {
+        setConfig((old) => ({ ...old, ...(typeof update === "function" ? update(old) : update) }));
+      }}
+    />
+  );
+}
+// Scans are kept per player for the session: a fresh player per test
+let players = 0;
 const seek = vi.fn();
 const pause = vi.fn();
 
@@ -49,7 +68,15 @@ async function* iterator(): AsyncIterableIterator<IteratorResult> {
   }
 }
 
-function setup({ live = false }: { live?: boolean } = {}) {
+function setup({
+  live = false,
+  playerId = `player-${++players}`,
+  initial,
+}: {
+  live?: boolean;
+  playerId?: string;
+  initial?: ComponentProps<typeof Inspector>["initial"];
+} = {}) {
   vi.mocked(useMessagePipeline).mockImplementation((selector) =>
     actualUseMessagePipeline((ctx: MessagePipelineContext) =>
       selector({ ...ctx, getBatchIterator: () => iterator() }),
@@ -73,8 +100,9 @@ function setup({ live = false }: { live?: boolean } = {}) {
       capabilities={live ? [] : [PLAYER_CAPABILITIES.playbackControl]}
       seekPlayback={seek}
       pausePlayback={pause}
+      playerId={playerId}
     >
-      <RecordingInspector />
+      <Inspector initial={initial} />
     </MockMessagePipelineProvider>,
   );
 }
@@ -104,6 +132,31 @@ it("scans a topic and seeks to the largest interval without starting playback", 
   expect(seek).toHaveBeenLastCalledWith({ sec: 1, nsec: 0 });
   fireEvent.click(screen.getByRole("button", { name: "/camera: 1 messages at +0.00 s" }));
   expect(seek).toHaveBeenLastCalledWith({ sec: 0, nsec: 0 });
+});
+
+it("keeps scan results for the source when the panel is opened again", async () => {
+  const { unmount } = setup({ playerId: "kept" });
+  fireEvent.click(screen.getByRole("button", { name: "/camera" }));
+  fireEvent.click(screen.getByRole("button", { name: "Scan this topic" }));
+  await waitFor(() => {
+    expect(screen.getByText("1/2 scanned")).toBeInTheDocument();
+  });
+  unmount();
+  setup({ playerId: "kept" }).unmount();
+  setup({ playerId: "kept" });
+  expect(screen.getByText("1/2 scanned")).toBeInTheDocument();
+  setup({ playerId: "another source" });
+  expect(screen.getByText("0/2 scanned")).toBeInTheDocument();
+});
+
+it("opens with its saved view settings", () => {
+  setup({ initial: { query: "Imu", sort: "messages", ascending: false } });
+  expect(screen.getByLabelText("Search topics or schemas")).toHaveValue("Imu");
+  expect(screen.queryByRole("button", { name: "/camera" })).not.toBeInTheDocument();
+  expect(screen.getByRole("columnheader", { name: "Messages" })).toHaveAttribute(
+    "aria-sort",
+    "descending",
+  );
 });
 
 it("disables recording scans for live sources", () => {
@@ -165,8 +218,9 @@ it("uses a shared scan, displays timing details, and reuses completed results", 
         { name: "/imu", schemaName: "Imu" },
       ]}
       capabilities={[PLAYER_CAPABILITIES.playbackControl]}
+      playerId={`player-${++players}`}
     >
-      <RecordingInspector />
+      <Inspector />
     </MockMessagePipelineProvider>,
   );
   fireEvent.click(screen.getByRole("button", { name: "Scan 2 topics" }));
@@ -206,7 +260,7 @@ it("keeps namespace totals visible when collapsed and sorts folders by their com
         ])
       }
     >
-      <RecordingInspector />
+      <Inspector />
     </MockMessagePipelineProvider>,
   );
   fireEvent.click(screen.getByRole("button", { name: "Tree" }));
