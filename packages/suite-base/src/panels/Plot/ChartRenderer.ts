@@ -5,7 +5,15 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Chart, ChartArea, Scale as ChartScale, Ticks } from "chart.js";
+import {
+  Chart,
+  ChartArea,
+  Scale as ChartScale,
+  FontSpec,
+  LinearScaleOptions,
+  Ticks,
+} from "chart.js";
+import { toFont } from "chart.js/helpers";
 import { AnnotationOptions } from "chartjs-plugin-annotation";
 
 import { unwrap } from "@digitalis/den/monads";
@@ -15,6 +23,7 @@ import { DEFAULT_ANNOTATION } from "@digitalis/suite-base/panels/Plot/constants"
 import {
   formatLinearTick,
   getChartOptions,
+  tickStep,
 } from "@digitalis/suite-base/panels/Plot/utils/getChartOptions";
 import { buildThresholdFills } from "@digitalis/suite-base/panels/Plot/utils/thresholdFill";
 import { Bounds, Bounds1D } from "@digitalis/suite-base/types/Bounds";
@@ -54,28 +63,44 @@ export function formatClockTime(seconds: number): string {
   return clockTimeFormat.format(seconds * 1000);
 }
 
-type XPadding = { span: number; left: number; right: number };
+type XPadding = { step: number; left: number; right: number };
 
 /**
- * The x tick labels at the window edges (e.g. "25.0", then "25.03") change width as a live window
- * slides, and chart.js sizes the plot area to fit them, so the whole chart wobbled sideways. Keep
- * the widest padding seen for the current span; a zoom (new span) sizes it afresh.
+ * The x tick labels near the plot edges change width and position as a live window slides or
+ * grows, and chart.js sizes the plot area to fit them, so the whole chart wobbled sideways.
+ * Reserve room for half the widest label (all labels have the step's decimals, so it is stable)
+ * and keep the widest padding seen while the tick step stays; a new step (a zoom, or a growing
+ * window picking a coarser step) sizes it afresh.
  */
 export function holdXPadding(
   held: XPadding,
-  scale: Pick<ChartScale, "min" | "max" | "paddingLeft" | "paddingRight">,
+  scale: Pick<ChartScale, "min" | "max" | "paddingLeft" | "paddingRight" | "ticks">,
+  reserve = 0,
 ): void {
-  const span = scale.max - scale.min;
-  // the follow window's span differs by float rounding from frame to frame
-  if (!(Math.abs(span - held.span) <= Math.abs(held.span) * 1e-9)) {
-    held.span = span;
+  const step = tickStep(scale, scale.ticks) ?? scale.max - scale.min;
+  // the step of a following window differs by float rounding from frame to frame
+  if (!(Math.abs(step - held.step) <= Math.abs(held.step) * 1e-9)) {
+    held.step = step;
     held.left = 0;
     held.right = 0;
   }
-  held.left = Math.max(held.left, scale.paddingLeft);
-  held.right = Math.max(held.right, scale.paddingRight);
+  held.left = Math.max(held.left, scale.paddingLeft, reserve);
+  held.right = Math.max(held.right, scale.paddingRight, reserve);
   scale.paddingLeft = held.left;
   scale.paddingRight = held.right;
+}
+
+/** Half the widest x tick label plus the tick padding: the most an edge label overhangs */
+function halfWidestTickLabel(scale: ChartScale): number {
+  const { font, padding } = (scale.options as LinearScaleOptions).ticks;
+  scale.ctx.save();
+  scale.ctx.font = toFont(font as FontSpec).string;
+  let widest = 0;
+  for (const tick of scale.ticks) {
+    widest = Math.max(widest, scale.ctx.measureText(String(tick.label ?? "")).width);
+  }
+  scale.ctx.restore();
+  return widest > 0 ? widest / 2 + padding : 0;
 }
 
 /**
@@ -107,7 +132,7 @@ export class ChartRenderer {
   #viewport: ChartViewport;
   readonly #titleColor: string;
   #absoluteStartSec?: number;
-  #xPadding: XPadding = { span: Number.NaN, left: 0, right: 0 };
+  #xPadding: XPadding = { step: Number.NaN, left: 0, right: 0 };
   #relativeToNow = false;
   #nowSec?: number;
   #equalAxes = false;
@@ -119,6 +144,8 @@ export class ChartRenderer {
   #holdYRange = false;
   /** Widest data range per y axis since the last reset, while holding the y range */
   #heldYRange: Partial<Record<"y" | "y2", Bounds1D>> = {};
+  /** Widest width per y axis since its settings last changed */
+  #heldYWidth: Partial<Record<"y" | "y2", number>> = {};
 
   public constructor(args: ChartRendererProps) {
     this.#titleColor = args.titleColor;
@@ -164,8 +191,26 @@ export class ChartRenderer {
         }
       };
       xScaleOptions.afterFit = (scale) => {
-        holdXPadding(this.#xPadding, scale);
+        holdXPadding(
+          this.#xPadding,
+          scale,
+          (scale.options as LinearScaleOptions).ticks.display ? halfWidestTickLabel(scale) : 0,
+        );
       };
+    }
+
+    // An automatic y range follows the data in view, so on a live window its labels change width
+    // ("0.1", "-0.1", "-0.80") and chart.js resized the y-axis, moving the plot sideways. Keep the
+    // widest y-axis until the y-axis settings change or the held y range resets (a seek).
+    for (const scaleId of ["y", "y2"] as const) {
+      const yScaleOptions = chartOptions.scales?.[scaleId];
+      if (yScaleOptions) {
+        yScaleOptions.afterFit = (scale) => {
+          const width = Math.max(this.#heldYWidth[scaleId] ?? 0, scale.width);
+          this.#heldYWidth[scaleId] = width;
+          scale.width = width;
+        };
+      }
     }
 
     // ChartJS supports offscreen canvas however the type definitions do not so we need to cast and
@@ -244,7 +289,7 @@ export class ChartRenderer {
       this.#relativeToNow = action.xTickFormat.relativeToNow ?? false;
       // labels change length with the format: size the padding afresh. xTickFormat is sent only
       // when the format changes; the current time for relative-to-now ticks comes in xNowSec.
-      this.#xPadding.span = Number.NaN;
+      this.#xPadding.step = Number.NaN;
     }
 
     if (action.xNowSec != undefined) {
@@ -253,6 +298,19 @@ export class ChartRenderer {
 
     if (action.equalAxes != undefined) {
       this.#equalAxes = action.equalAxes;
+    }
+
+    if (
+      action.showYAxisLabels != undefined ||
+      action.yAxisLabel != undefined ||
+      action.yLogScale != undefined ||
+      action.y2LogScale != undefined ||
+      action.y2Axis != undefined ||
+      action.holdYRange != undefined ||
+      action.resetHeldYRange === true
+    ) {
+      // y labels may change width: size the y axes afresh
+      this.#heldYWidth = {};
     }
 
     if (action.holdYRange != undefined || action.resetHeldYRange === true) {
@@ -274,7 +332,7 @@ export class ChartRenderer {
       if (ticksOptions && ticksOptions.display !== action.showXAxisLabels) {
         ticksOptions.display = action.showXAxisLabels;
         // hidden labels need no padding: size it afresh
-        this.#xPadding.span = Number.NaN;
+        this.#xPadding.step = Number.NaN;
       }
     }
 
