@@ -153,13 +153,16 @@ describe("getChartOptions", () => {
 });
 
 describe("formatLinearTick", () => {
-  const scale = {
-    type: "linear",
-    chart: { options: { locale: "en-US" } },
-    options: { ticks: {} },
-  };
-  const format = (values: number[]) =>
-    values.map((value, index) =>
+  // chart.js adds the axis min and max as edge ticks
+  const format = (values: number[]) => {
+    const scale = {
+      type: "linear",
+      min: values[0],
+      max: values.at(-1),
+      chart: { options: { locale: "en-US" } },
+      options: { ticks: {} },
+    };
+    return values.map((value, index) =>
       formatLinearTick.call(
         scale as unknown as Scale,
         value,
@@ -167,10 +170,24 @@ describe("formatLinearTick", () => {
         values.map((v) => ({ value: v })),
       ),
     );
+  };
 
   it("formats off-step edge ticks with the step's decimals", () => {
     expect(format([-108.992, -100, -50, 0, 12.345])).toEqual(["-109", "-100", "-50", "0", "12"]);
     expect(format([0.123, 0.5, 1, 1.5, 1.987])).toEqual(["0.1", "0.5", "1.0", "1.5", "2.0"]);
+  });
+
+  it("does not take the step from an edge tick when one or no tick is on the step", () => {
+    // A narrow live plot: 0 is the only tick on the step, 6.1 is the axis max
+    expect(format([0, 6.1])).toEqual(["0", "6"]);
+    // A sliding window keeps the same decimals on every frame, whatever the edges' fractions
+    const frames = [
+      [327.55, 328, 328.45],
+      [327.6, 328, 328.5],
+      [327.96, 328.86],
+      [328.01, 328.91],
+    ].map((ticks) => format(ticks).map((label) => label.split(".")[1]?.length ?? 0));
+    expect(new Set(frames.flat())).toEqual(new Set([1]));
   });
 
   it("keeps tiny ranges nonzero", () => {
