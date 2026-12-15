@@ -496,6 +496,12 @@ export class McapWriter {
     }
   }
 
+  /** Writes the chunk being built now, instead of once it reaches `chunkSize`. No-op if empty. */
+  public async flushChunk(): Promise<void> {
+    this.#throwIfFailed();
+    await this.#finalizeChunk();
+  }
+
   async #finalizeChunk(): Promise<void> {
     if (!this.#chunkBuilder || this.#chunkBuilder.numMessages === 0) {
       return;

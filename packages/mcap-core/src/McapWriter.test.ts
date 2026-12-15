@@ -635,4 +635,36 @@ describe("McapWriter", () => {
     expect(writer.statistics?.messageCount).toBe(0n);
     await expect(writer.end()).rejects.toThrow("An earlier write failed");
   });
+
+  it("writes a partly filled chunk with its message index on flushChunk", async () => {
+    const tempBuffer = new TempBuffer();
+    const writer = new McapWriter({ writable: tempBuffer });
+    await writer.start({ library: "", profile: "" });
+    const channelId = await writer.registerChannel({
+      topic: "test",
+      schemaId: 0,
+      messageEncoding: "json",
+      metadata: new Map(),
+    });
+    const message = {
+      channelId,
+      data: new Uint8Array([1]),
+      sequence: 0,
+      logTime: 1n,
+      publishTime: 1n,
+    };
+    await writer.addMessage(message);
+    const before = tempBuffer.get().byteLength;
+    await writer.flushChunk();
+    expect(writer.statistics?.chunkCount).toBe(1);
+    expect(tempBuffer.get().byteLength).toBeGreaterThan(before);
+
+    await writer.flushChunk(); // nothing new: no empty chunk
+    await writer.addMessage({ ...message, sequence: 1, logTime: 2n, publishTime: 2n });
+    await writer.end();
+    expect(writer.statistics?.chunkCount).toBe(2);
+    const reader = await McapIndexedReader.Initialize({ readable: tempBuffer });
+    expect(reader.chunkIndexes).toHaveLength(2);
+    expect(await collect(reader.readMessages({ topics: ["test"] }))).toHaveLength(2);
+  });
 });
