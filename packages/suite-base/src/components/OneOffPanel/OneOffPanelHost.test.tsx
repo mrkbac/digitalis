@@ -139,7 +139,13 @@ describe("OneOffPanelHost", () => {
     act(() => {
       openOneOffPanel("CallService");
     });
-    fireEvent.keyDown(await screen.findByRole("dialog"), { key: "Escape" });
+    const dialog = await screen.findByRole("dialog");
+    // Escape in a field is the field's own
+    const field = document.createElement("input");
+    dialog.appendChild(field);
+    fireEvent.keyDown(field, { key: "Escape" });
+    expect(useOneOffPanels.getState().open).toBeDefined();
+    fireEvent.keyDown(dialog, { key: "Escape" });
     expect(useOneOffPanels.getState().open).toBeUndefined();
   });
 });

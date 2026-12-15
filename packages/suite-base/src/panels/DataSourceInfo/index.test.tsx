@@ -72,8 +72,12 @@ function setup({
   live = false,
   playerId = `player-${++players}`,
   initial,
+  endNs = 10_000_000_000n,
+  panels = 1,
 }: {
   live?: boolean;
+  endNs?: bigint;
+  panels?: number;
   playerId?: string;
   initial?: ComponentProps<typeof Inspector>["initial"];
 } = {}) {
@@ -86,7 +90,7 @@ function setup({
     <MockMessagePipelineProvider
       name="example.mcap"
       startTime={fromNanoSec(0n)}
-      endTime={fromNanoSec(10_000_000_000n)}
+      endTime={fromNanoSec(endNs)}
       topics={[
         { name: "/camera", schemaName: "Image" },
         { name: "/imu", schemaName: "Imu" },
@@ -102,7 +106,9 @@ function setup({
       pausePlayback={pause}
       playerId={playerId}
     >
-      <Inspector initial={initial} />
+      {Array.from({ length: panels }, (_, index) => (
+        <Inspector key={index} initial={initial} />
+      ))}
     </MockMessagePipelineProvider>,
   );
 }
@@ -147,6 +153,17 @@ it("keeps scan results for the source when the panel is opened again", async () 
   expect(screen.getByText("1/2 scanned")).toBeInTheDocument();
   setup({ playerId: "another source" });
   expect(screen.getByText("0/2 scanned")).toBeInTheDocument();
+  // The same player with a longer recording (it grew while indexing) needs a new scan
+  setup({ playerId: "kept", endNs: 20_000_000_000n });
+  expect(screen.getAllByText("0/2 scanned")).toHaveLength(2);
+});
+
+it("shows a scan in every Source info panel of the source", async () => {
+  setup({ panels: 2 });
+  fireEvent.click(screen.getAllByRole("button", { name: "Scan 2 topics" })[0]!);
+  await waitFor(() => {
+    expect(screen.getAllByText("2/2 scanned")).toHaveLength(2);
+  });
 });
 
 it("opens with its saved view settings", () => {
