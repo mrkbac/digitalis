@@ -7,6 +7,7 @@
 
 import { useCallback } from "react";
 
+import { isOneOffPanelId } from "@digitalis/suite-base/components/OneOffPanel/oneOffPanels";
 import { PanelSelection } from "@digitalis/suite-base/components/PanelCatalog";
 import {
   useCurrentLayoutActions,
@@ -51,7 +52,11 @@ export function splitPlacement(
  * background tabs keep their size but are `visibility: hidden`, so they count as zero.
  */
 function measurePanels(): PanelBox[] {
-  return Array.from(document.querySelectorAll<HTMLElement>("[data-panel-id]"), (el) => {
+  // A one-off panel is on screen but not in the layout: no place to split.
+  const inLayout = Array.from(document.querySelectorAll<HTMLElement>("[data-panel-id]")).filter(
+    (el) => !isOneOffPanelId(el.dataset.panelId ?? ""),
+  );
+  return inLayout.map((el) => {
     const rect = el.checkVisibility({ visibilityProperty: true })
       ? el.getBoundingClientRect()
       : { width: 0, height: 0 };

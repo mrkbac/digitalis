@@ -6,12 +6,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 export const dataSourceInfo = {
-  copyValue: "Copy {{label}}",
-  currentSource: "Current source",
   dataSource: "Data source",
-  duration: "Duration",
-  endTime: "End time",
-  files: "Files",
   compareFiles: "Compare…",
   compareFilesHint:
     "Compare with other recordings, each under its own topic prefix (/a, /b, …), all starting at the same time",
@@ -41,9 +36,4 @@ export const dataSourceInfo = {
   savingHistory: "Saving…",
   session: "Session",
   sessionValue: "{{duration}} connected · {{size}} received · {{rate}}/s",
-  messages: "Messages",
-  schemas: "Schemas",
-  startTime: "Start time",
-  topics: "Topics",
-  waitingForConnection: "Waiting for connection…",
 };

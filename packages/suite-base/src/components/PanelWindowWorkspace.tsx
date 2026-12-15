@@ -26,11 +26,12 @@ import {
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import { getAllPanelIds } from "@digitalis/suite-base/util/tabLayout";
 
-type Props = PropsWithChildren<{ target: Window; rootId?: string }>;
+/** `width`: the width it starts at, to size the settings sidebar. */
+type Props = PropsWithChildren<{ width: number; rootId?: string }>;
 const selectLeft = (state: WorkspaceContextStore) => state.sidebars.left;
 const EMPTY_ITEMS = new Map<string, SidebarItem>();
 
-/** Give settings and selection a window-local home, while layout edits and player data stay shared. */
+/** Give settings and selection a home local to the window (or one-off panel), while layout edits and player data stay shared. */
 export function PanelWindowWorkspace(props: Props): ReactNode {
   const layout = useContext(CurrentLayoutContext);
   const workspace = useContext(WorkspaceContext);
@@ -44,7 +45,7 @@ export function PanelWindowWorkspace(props: Props): ReactNode {
 function WindowWorkspace({
   children,
   rootId,
-  target,
+  width,
   layout,
   workspace,
 }: Props & {
@@ -59,7 +60,7 @@ function WindowWorkspace({
         left: {
           item: "panel-settings",
           open: false,
-          size: 32_000 / Math.max(1, target.innerWidth),
+          size: 32_000 / Math.max(1, width),
         },
         right: { item: undefined, open: false, size: undefined },
       },

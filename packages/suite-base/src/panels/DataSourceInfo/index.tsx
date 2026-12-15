@@ -79,6 +79,7 @@ import {
   QosTable,
   SchemaFields,
 } from "./InspectionViews";
+import { SourceActions } from "./SourceActions";
 import { SOURCE_INFO_BUTTONS } from "./buttons";
 import { useStyles } from "./index.style";
 import { aggregateBuckets, BUCKET_COUNT, inspectSourceTopics, TopicInspection } from "./inspection";
@@ -523,6 +524,7 @@ export function RecordingInspector(): React.JSX.Element {
             </div>
           ))}
         </div>
+        <SourceActions comparing={comparing} />
         {!isRecording && (
           <Alert severity="info">
             Live source: counts are observed messages. Recording scans

@@ -82,12 +82,12 @@ function setup() {
         >
           <MainState />
           <div data-testid="first">
-            <PanelWindowWorkspace target={window} rootId="Tab!one">
+            <PanelWindowWorkspace width={window.innerWidth} rootId="Tab!one">
               <Content panelId="Image!one" />
             </PanelWindowWorkspace>
           </div>
           <div data-testid="second">
-            <PanelWindowWorkspace target={window} rootId="Tab!two">
+            <PanelWindowWorkspace width={window.innerWidth} rootId="Tab!two">
               <Content panelId="Plot!two" />
             </PanelWindowWorkspace>
           </div>
