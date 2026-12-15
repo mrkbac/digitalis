@@ -25,9 +25,8 @@ import { LIVE_RECORDINGS_DIR, findLiveRecording, liveRecordingLockName } from ".
 /** fsync on this cadence; a reload keeps what was written even without it. */
 const FLUSH_INTERVAL_MS = 1000;
 /**
- * Messages reach the file a chunk at a time, so a crash loses at most this much. Smaller than the
- * default 1 MiB so slow streams land on disk sooner.
- * Bounded by size, not time: McapWriter has no call to end a chunk early.
+ * Messages reach the file a chunk at a time: a chunk is written once it reaches this size, or
+ * once it is CHUNK_MAX_AGE_MS old, whichever comes first.
  */
 const CHUNK_SIZE = 256 * 1024;
 /**
