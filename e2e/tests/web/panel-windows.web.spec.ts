@@ -29,9 +29,9 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByTestId("panel-menu")).toHaveCount(3, { timeout: 15_000 });
 });
 
-test("opens independent panel windows and removes their views on close", { tag: "@smoke" }, async ({
-  page,
-}) => {
+test("opens independent panel windows and returns their panels on close", {
+  tag: "@smoke",
+}, async ({ page }) => {
   // When
   await page.getByTestId("panel-menu").first().click();
   const firstOpened = page.waitForEvent("popup");
@@ -61,11 +61,12 @@ test("opens independent panel windows and removes their views on close", { tag: 
   await expect(page.locator(".dv-groupview:visible")).toHaveCount(1);
   await expect(first.getByTestId("panel-menu")).toBeVisible();
 
-  // Closing a window removes its views without returning them to the layout.
+  // Closing a window returns its panel to the place it kept in the layout.
   await second.close();
-  await expect(page.getByTestId("panel-menu")).toHaveCount(1);
+  await expect(page.getByTestId("panel-menu")).toHaveCount(2);
   await first.close();
-  await expect(page.getByTestId("panel-menu")).toHaveCount(1);
+  await expect(page.getByTestId("panel-menu")).toHaveCount(3);
+  await expect(page.locator(".dv-groupview:visible")).toHaveCount(3);
 });
 
 test("opens one always-on-top PiP monitor and returns it to the workspace", {
@@ -150,7 +151,7 @@ for (const action of ["Open in new window", "Open Picture-in-Picture monitor"] a
       }
     }
     await expect(monitor.locator("canvas")).toBeVisible();
-    await monitor.getByTestId("window-left-sidebar-button").click();
+    await monitor.getByRole("button", { name: "Panel settings" }).click();
     await expect(monitor.getByTestId("sidebar-left").getByRole("heading")).toContainText("3D");
     await returnToWorkspace(monitor);
     await expect(page.getByTestId("panel-menu")).toHaveCount(3);
@@ -240,8 +241,11 @@ test("changes a view inside a new monitor without closing it", { tag: "@regressi
   await expect(monitor.getByTestId("panel-menu")).toHaveCount(2);
   await expect(page.getByTestId("panel-menu")).toHaveCount(3);
   expect(page.context().pages()).toHaveLength(2);
+  // A New window monitor exists only as its window, so closing the window removes it from the layout.
+  const groups = await page.locator(".dv-groupview").count();
   await monitor.close();
   await expect(page.getByTestId("panel-menu")).toHaveCount(3);
+  await expect(page.locator(".dv-groupview")).toHaveCount(groups - 1);
 });
 
 test("keeps typing shortcuts inside inherited editable fields", { tag: "@regression" }, async ({
@@ -365,7 +369,7 @@ test("restores several existing panel windows when screen permission is denied",
   for (const monitor of monitors) {
     await monitor.close();
   }
-  await expect(page.getByTestId("panel-menu")).toHaveCount(1);
+  await expect(page.getByTestId("panel-menu")).toHaveCount(3);
   // When Restore is clicked once, normal pop-outs remain available without screen permission.
   const restored: Page[] = [];
   page.on("popup", (monitor) => {
@@ -405,20 +409,8 @@ for (const colorScheme of ["light", "dark"] as const) {
     expect(canvas!.height).toBeGreaterThan(100);
     await expect(monitor.locator("html")).toHaveAttribute("data-color-mode", colorScheme);
     expect(await themeColors(monitor)).toEqual(await themeColors(page));
-    const headerStyle = (element: HTMLElement) => {
-      const button = getComputedStyle(element);
-      const icon = getComputedStyle(element.querySelector("svg")!);
-      return {
-        background: getComputedStyle(element.closest('[data-tourid="app-bar"]')!).backgroundColor,
-        fontSize: button.fontSize,
-        padding: button.padding,
-        iconWidth: icon.width,
-        iconHeight: icon.height,
-      };
-    };
-    expect(await monitor.getByTestId("window-left-sidebar-button").evaluate(headerStyle)).toEqual(
-      await page.getByTestId("left-sidebar-button").evaluate(headerStyle),
-    );
+    // The panel toolbar is the window's only chrome: no app bar repeats its title.
+    await expect(monitor.locator('[data-tourid="app-bar"]')).toHaveCount(0);
     // Then the panel's settings stay in its own left sidebar and leave the main settings alone.
     await monitor
       .getByTestId(/^panel-mouseenter-container 3D!/)
@@ -428,14 +420,6 @@ for (const colorScheme of ["light", "dark"] as const) {
     await expect(monitor.getByTestId("sidebar-left").getByRole("heading")).toContainText("3D");
     expect(await page.getByTestId("sidebar-left").innerText()).toBe(mainSettings);
     await monitor.getByTestId("sidebar-close-left").click();
-    await expect(monitor.getByTestId("sidebar-left")).toHaveCount(0);
-    await monitor.getByTestId("window-left-sidebar-button").click();
-    await expect(monitor.getByTestId("sidebar-left")).toBeVisible();
-    await expect(monitor.getByTestId("window-left-sidebar-button")).toHaveCSS(
-      "-webkit-app-region",
-      "no-drag",
-    );
-    await monitor.getByTestId("window-left-sidebar-button").click();
     await expect(monitor.getByTestId("sidebar-left")).toHaveCount(0);
     // A second view created through + also stays in this monitor.
     await monitor.getByTestId("add-tab").click();
@@ -450,9 +434,6 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: nextScheme });
     await expect(monitor.locator("html")).toHaveAttribute("data-color-mode", nextScheme);
     expect(await themeColors(monitor)).toEqual(await themeColors(page));
-    expect(await monitor.getByTestId("window-left-sidebar-button").evaluate(headerStyle)).toEqual(
-      await page.getByTestId("left-sidebar-button").evaluate(headerStyle),
-    );
     await monitor.close();
   });
 }
