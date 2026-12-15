@@ -8,6 +8,7 @@
 export const appBar = {
   about: "About",
   addPanel: "Add panel",
+  quickPanels: "Quick panels: open one without adding it to the layout",
   logIn: "Log in",
   signInToServer: "Sign in to server",
   loadingAccount: "Loading account…",

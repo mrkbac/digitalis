@@ -71,6 +71,7 @@ import {
   selectStartPlayback,
 } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import { MonitorSetupProvider } from "@digitalis/suite-base/components/MonitorSetupContext";
+import { OneOffPanelHost } from "@digitalis/suite-base/components/OneOffPanel/OneOffPanelHost";
 import { PanelGuide } from "@digitalis/suite-base/components/PanelDocs/PanelGuide";
 import PanelLayout from "@digitalis/suite-base/components/PanelLayout";
 import PanelSettings from "@digitalis/suite-base/components/PanelSettings";
@@ -824,6 +825,8 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
             <Stack key={playerId} data-testid="workspace-panels">
               <PanelLayout />
             </Stack>
+            {/* Over the layout, remounted with its panels for the same reason */}
+            <OneOffPanelHost key={`one-off:${playerId}`} />
             {dataSourceDialog.open && layoutArea && (
               <DataSourceDialog startRef={startRef} container={layoutArea} />
             )}

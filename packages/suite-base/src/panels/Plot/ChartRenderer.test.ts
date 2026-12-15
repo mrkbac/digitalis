@@ -69,7 +69,8 @@ vi.mock("chart.js", () => {
   };
 });
 
-vi.mock("@digitalis/suite-base/panels/Plot/utils/getChartOptions", () => ({
+vi.mock("@digitalis/suite-base/panels/Plot/utils/getChartOptions", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   getChartOptions: vi.fn().mockReturnValue({}),
 }));
 
@@ -831,14 +832,40 @@ describe("ChartRenderer", () => {
       });
     });
   });
+  it("holds the y-axis width while live labels change width, until the y-axis settings change", () => {
+    // Given a renderer and its y scale fit hook
+    const { chartRenderer, chartOptions } = setup();
+    const afterFit = (chartOptions.scales.y as { afterFit?: (scale: { width: number }) => void })
+      .afterFit!;
+    const fit = (width: number) => {
+      const scale = { width };
+      afterFit(scale);
+      return scale.width;
+    };
+
+    // When the labels of a following y range get wider ("-0.80"), then narrower ("0.1")
+    expect(fit(38)).toBe(38);
+    // Then the axis keeps its widest width, so the plot area does not move
+    expect(fit(26)).toBe(38);
+
+    // When the y-axis settings change, Then the axis is sized afresh
+    chartRenderer.update({ type: "update", showYAxisLabels: true });
+    expect(fit(26)).toBe(26);
+  });
+
   it("holds the x padding through its afterFit hook until label visibility flips", () => {
     // Given a renderer and its x scale fit hook
     const { chartRenderer, chartOptions } = setup();
-    const afterFit = (
-      chartOptions.scales.x as { afterFit?: (scale: Record<string, number>) => void }
-    ).afterFit!;
+    const afterFit = (chartOptions.scales.x as { afterFit?: (scale: object) => void }).afterFit!;
     const fit = (paddingLeft: number, paddingRight: number) => {
-      const scale = { min: -34.97, max: 25.03, paddingLeft, paddingRight };
+      const scale = {
+        min: -34.97,
+        max: 25.03,
+        paddingLeft,
+        paddingRight,
+        ticks: [],
+        options: { ticks: { display: false } },
+      };
       afterFit(scale);
       return [scale.paddingLeft, scale.paddingRight];
     };
@@ -861,11 +888,16 @@ describe("ChartRenderer", () => {
 });
 
 describe("holdXPadding", () => {
-  it("keeps the plot area steady while edge labels change width, and resizes on zoom", () => {
-    // Given a sliding 60 s window whose edge label is first "25.03", then the shorter "25.1"
-    const held = { span: Number.NaN, left: 0, right: 0 };
-    const fit = (min: number, max: number, paddingRight: number) => {
-      const scale = { min, max, paddingLeft: 0, paddingRight };
+  it("keeps the plot area steady while edge labels change width, and resizes on a new step", () => {
+    // Given a sliding 60 s window with ticks every 10 s, whose edge label is first wider, then shorter
+    const held = { step: Number.NaN, left: 0, right: 0 };
+    const fit = (min: number, max: number, paddingRight: number, step = 10) => {
+      const ticks = [{ value: min }];
+      for (let v = Math.ceil(min / step) * step; v < max; v += step) {
+        ticks.push({ value: v });
+      }
+      ticks.push({ value: max });
+      const scale = { min, max, paddingLeft: 0, paddingRight, ticks };
       holdXPadding(held, scale);
       return scale.paddingRight;
     };
@@ -874,7 +906,23 @@ describe("holdXPadding", () => {
     expect(fit(-34.97, 25.03, 15)).toBe(15);
     expect(fit(-34.9, 25.1, 12)).toBe(15);
 
-    // When zooming to a new span, Then the padding fits the new labels
-    expect(fit(0, 10, 9)).toBe(9);
+    // When an automatic window grows with the same step, Then the padding is kept
+    expect(fit(-34.9, 26.3, 11)).toBe(15);
+
+    // When zooming to a new step, Then the padding fits the new labels
+    expect(fit(0, 10, 9, 2)).toBe(9);
+  });
+
+  it("reserves half the widest label from the first frame", () => {
+    const held = { step: Number.NaN, left: 0, right: 0 };
+    const scale = {
+      min: 0.5,
+      max: 20.5,
+      paddingLeft: 0,
+      paddingRight: 2,
+      ticks: [{ value: 0.5 }, { value: 5 }, { value: 10 }, { value: 20.5 }],
+    };
+    holdXPadding(held, scale, 8);
+    expect([scale.paddingLeft, scale.paddingRight]).toEqual([8, 8]);
   });
 });

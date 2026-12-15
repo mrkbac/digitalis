@@ -7,12 +7,11 @@
 
 import CloseIcon from "@mui/icons-material/Close";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
-import { IconButton, Menu, MenuItem, Popover, Tooltip } from "@mui/material";
+import { ButtonBase, IconButton, Menu, MenuItem, Tooltip } from "@mui/material";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import { DataSourceInfoView } from "@digitalis/suite-base/components/DataSourceInfoView";
 import LichtblickLogoText from "@digitalis/suite-base/components/LichtblickLogoText";
 import {
   MessagePipelineContext,
@@ -22,6 +21,7 @@ import {
   selectPlayerName,
   selectPlayerPresence,
 } from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import { openOneOffPanel } from "@digitalis/suite-base/components/OneOffPanel/oneOffPanels";
 import { PlayerStatusPill } from "@digitalis/suite-base/components/PlayerStatus/PlayerStatusPill";
 import { selectIsLive } from "@digitalis/suite-base/components/PlayerStatus/usePlayerStatus";
 import Stack from "@digitalis/suite-base/components/Stack";
@@ -51,15 +51,15 @@ const useStyles = makeStyles()((theme) => ({
     width: 112,
     height: 28,
   },
-  infoPaper: {
-    padding: theme.spacing(1.5, 2),
-    width: 340,
-    maxHeight: "60vh",
-    overflowY: "auto",
-  },
   textTruncate: {
+    font: "inherit",
     maxWidth: "30vw",
     overflow: "hidden",
+    borderRadius: theme.shape.borderRadius,
+    padding: theme.spacing(0.25, 0.5),
+    "&:hover, &.Mui-focusVisible": {
+      backgroundColor: theme.palette.action.hover,
+    },
   },
 }));
 
@@ -88,9 +88,14 @@ export function DataSource(): React.JSX.Element {
   const { availability: shareAvailability, copyLink } = useShareLink();
   const { closeSource } = usePlayerSelection();
   const anchorRef = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState<"menu" | "info" | undefined>();
+  const [menuOpen, setMenuOpen] = useState(false);
   const close = () => {
-    setOpen(undefined);
+    setMenuOpen(false);
+  };
+  // The source info panel, one-off: not added to the layout
+  const openInfo = () => {
+    close();
+    openOneOffPanel("SourceInfo", anchorRef.current ?? undefined);
   };
   const downloadUrls = remoteFileUrls(urlParameters);
 
@@ -107,9 +112,16 @@ export function DataSource(): React.JSX.Element {
       <WssErrorModal playerAlerts={playerAlerts} />
       <Stack direction="row" alignItems="center">
         <div className={classes.sourceName} ref={anchorRef}>
-          <div className={classes.textTruncate}>
-            <TextMiddleTruncate text={playerDisplayName ?? `<${t("unknown")}>`} />
-          </div>
+          <Tooltip title={t("viewDataSourceInfo")}>
+            <ButtonBase
+              className={classes.textTruncate}
+              aria-label={`${t("viewDataSourceInfo")}: ${playerDisplayName ?? t("unknown")}`}
+              aria-haspopup="dialog"
+              onClick={openInfo}
+            >
+              <TextMiddleTruncate text={playerDisplayName ?? `<${t("unknown")}>`} />
+            </ButtonBase>
+          </Tooltip>
           {isLiveConnection && (
             <>
               <span>/</span>
@@ -121,16 +133,16 @@ export function DataSource(): React.JSX.Element {
             size="small"
             aria-label={t("dataSourceActions")}
             aria-haspopup="menu"
-            aria-expanded={open === "menu"}
+            aria-expanded={menuOpen}
             onClick={() => {
-              setOpen("menu");
+              setMenuOpen(true);
             }}
           >
             <ExpandMoreIcon style={{ fontSize: 16 }} />
           </IconButton>
         </div>
         <Menu
-          open={open === "menu"}
+          open={menuOpen}
           anchorEl={anchorRef.current}
           onClose={close}
           anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
@@ -161,23 +173,8 @@ export function DataSource(): React.JSX.Element {
                 : t("downloadFile", { name: recordingName(url) })}
             </MenuItem>
           ))}
-          <MenuItem
-            onClick={() => {
-              setOpen("info");
-            }}
-          >
-            {t("viewDataSourceInfo")}
-          </MenuItem>
+          <MenuItem onClick={openInfo}>{t("viewDataSourceInfo")}</MenuItem>
         </Menu>
-        <Popover
-          open={open === "info"}
-          anchorEl={anchorRef.current}
-          onClose={close}
-          anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
-          slotProps={{ paper: { className: classes.infoPaper } }}
-        >
-          <DataSourceInfoView disableSource />
-        </Popover>
         <PlayerStatusPill />
         <Tooltip title={isLiveConnection ? t("disconnect") : t("closeDataSource")}>
           <IconButton

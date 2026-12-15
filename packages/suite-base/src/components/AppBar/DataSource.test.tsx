@@ -4,6 +4,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 
 import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
+import { useOneOffPanels } from "@digitalis/suite-base/components/OneOffPanel/oneOffPanels";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
 
@@ -17,9 +18,6 @@ vi.mock("@digitalis/suite-base/components/PlayerStatus/PlayerStatusPill", () => 
 }));
 vi.mock("@digitalis/suite-base/hooks/useShareLink", () => ({
   useShareLink: () => ({ availability: "link", copyLink: vi.fn() }),
-}));
-vi.mock("@digitalis/suite-base/components/DataSourceInfoView", () => ({
-  DataSourceInfoView: () => undefined,
 }));
 vi.mock("./EndTimestamp", () => ({ EndTimestamp: () => undefined }));
 
@@ -53,6 +51,15 @@ describe("DataSource", () => {
     expect(screen.getByRole("menuitem", { name: "Copy link" })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "Download" }).getAttribute("href")).toBe(url);
     expect(screen.getByRole("menuitem", { name: "View data source info" })).toBeTruthy();
+  });
+  it("opens the source info panel one-off from the source name", () => {
+    render(
+      <MockMessagePipelineProvider name="example.mcap" presence={PlayerPresence.PRESENT}>
+        <DataSource />
+      </MockMessagePipelineProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "View data source info: example.mcap" }));
+    expect(useOneOffPanels.getState().open?.type).toBe("SourceInfo");
   });
   it("names each download by its file, without the query string", () => {
     const urls = ["https://example.com/a.mcap?sig=1", "https://example.com/my%20b.mcap"];

@@ -22,6 +22,7 @@ import React, { useContext, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import { CompareCopyContext } from "@digitalis/suite-base/components/Compare/ComparedPanel";
+import { OneOffPanelContext } from "@digitalis/suite-base/components/OneOffPanel/oneOffPanels";
 import PanelContext from "@digitalis/suite-base/components/PanelContext";
 import { useStyles } from "@digitalis/suite-base/components/PanelToolbar/PanelToolbar.style";
 import ToolbarIconButton from "@digitalis/suite-base/components/PanelToolbar/ToolbarIconButton";
@@ -51,6 +52,9 @@ export default React.memo<PanelToolbarProps>(function PanelToolbar({
     config: { [PANEL_TITLE_CONFIG_KEY]: customTitle } = {},
   } = panelContext ?? {};
   const panelWindow = useContext(PanelWindowContext);
+  const oneOff = useContext(OneOffPanelContext);
+  // A one-off panel has no room to grow into: no fullscreen
+  const fixedSize = panelWindow?.isOpen === true || oneOff != undefined;
   // The extra copies of a panel showing every compared recording keep their toolbar's space only
   const { secondary } = useContext(CompareCopyContext);
 
@@ -58,7 +62,7 @@ export default React.memo<PanelToolbarProps>(function PanelToolbar({
     return (
       <>
         {additionalIcons}
-        {panelWindow?.isOpen === true ? undefined : isFullscreen === true ? (
+        {fixedSize ? undefined : isFullscreen === true ? (
           <ToolbarIconButton
             value="exit-fullscreen"
             title="Exit fullscreen"
@@ -73,7 +77,7 @@ export default React.memo<PanelToolbarProps>(function PanelToolbar({
         )}
       </>
     );
-  }, [additionalIcons, isFullscreen, exitFullscreen, enterFullscreen, panelWindow?.isOpen]);
+  }, [additionalIcons, isFullscreen, exitFullscreen, enterFullscreen, fixedSize]);
 
   // If we have children then we limit the drag area to the controls. Otherwise the entire
   // toolbar is draggable.

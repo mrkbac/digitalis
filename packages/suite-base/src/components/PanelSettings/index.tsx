@@ -17,6 +17,7 @@ import { PanelSideScope } from "@digitalis/suite-base/components/Compare/Compare
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
 import { useMessagePipelineGetter } from "@digitalis/suite-base/components/MessagePipeline";
 import { useMonitorSetup } from "@digitalis/suite-base/components/MonitorSetupContext";
+import { isOneOffPanelId } from "@digitalis/suite-base/components/OneOffPanel/oneOffPanels";
 import { usePanelGuideStore } from "@digitalis/suite-base/components/PanelDocs/PanelGuide";
 import { ActionMenu } from "@digitalis/suite-base/components/PanelSettings/ActionMenu";
 import { buildSettingsTree } from "@digitalis/suite-base/components/PanelSettings/settingsTree";
@@ -100,7 +101,10 @@ export default function PanelSettings({
   const singleId = selectedPanelIds.length === 1 ? selectedPanelIds[0] : undefined;
   const needsFallback =
     selectedPanelIds.length === 0 ||
-    (singleId != undefined && (!visiblePanelIds.includes(singleId) || isTabPanel(singleId)));
+    (singleId != undefined &&
+      // A one-off panel is on screen without being in the layout
+      !isOneOffPanelId(singleId) &&
+      (!visiblePanelIds.includes(singleId) || isTabPanel(singleId)));
   const fallbackPanelId = useMemo(
     () => (needsFallback && data ? getFallbackPanelId(data, singleId, hidden) : undefined),
     [data, hidden, needsFallback, singleId],
