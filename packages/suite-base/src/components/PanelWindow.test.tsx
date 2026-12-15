@@ -77,7 +77,10 @@ afterEach(() => {
 });
 
 /** Share the dock/layout harness so loaded and unclaimed replacements follow the same swap path. */
-function setupReplacement(replacement: "loaded" | "loading" = "loaded") {
+function setupReplacement(
+  replacement: "loaded" | "loading" = "loaded",
+  config: Record<string, unknown> = {},
+) {
   const { child, close } = childWindow();
   const open = vi.spyOn(window, "open").mockReturnValue(child);
   const requestWindow = vi.fn().mockResolvedValue(child);
@@ -143,7 +146,9 @@ function setupReplacement(replacement: "loaded" | "loading" = "loaded") {
     );
   }
   const view = render(
-    <MockCurrentLayoutProvider initialState={{ layout: { panels: ["Image!one"] } }}>
+    <MockCurrentLayoutProvider
+      initialState={{ layout: { panels: ["Image!one"] }, configById: { "Image!one": config } }}
+    >
       <Layout />
     </MockCurrentLayoutProvider>,
   );
@@ -191,10 +196,12 @@ it.each(["pip", "popout"] as const)(
       } finally {
         document.removeEventListener("keydown", shortcut);
       }
+      const id = child.document.title;
       act(() => {
         child.dispatchEvent(new Event("pagehide"));
       });
-      expect(screen.getByText("No panels")).toBeDefined();
+      expect(screen.getByText(id, { selector: "span" })).toBeDefined();
+      expect(screen.getByTestId("content")).toBeDefined();
     } finally {
       dispose();
     }
@@ -232,7 +239,7 @@ it.each([
 });
 
 it.each(["pip", "popout"] as const)(
-  "closes a loading replacement panel when its %s window closes",
+  "keeps a loading replacement panel when its %s window closes",
   async (mode) => {
     const { child, dispose } = setupReplacement("loading");
     try {
@@ -245,12 +252,57 @@ it.each(["pip", "popout"] as const)(
       act(() => {
         child.dispatchEvent(new Event("pagehide"));
       });
-      expect(screen.getByText("No panels")).toBeDefined();
+      expect(screen.getByText("Remove loading replacement")).toBeDefined();
+      expect(screen.queryByText("No panels")).toBeNull();
     } finally {
       dispose();
     }
   },
 );
+
+it.each(["pip", "popout"] as const)(
+  "returns a panel to its place in the layout when its %s window is closed",
+  async (mode) => {
+    // Given a panel from the layout shown in its own window
+    const { child, close, dispose } = setupReplacement();
+    try {
+      fireEvent.click(screen.getByText(mode === "pip" ? "PiP" : "Pop out"));
+      await waitFor(() => {
+        expect(within(child.document.body).getByText("Image!one")).toBeDefined();
+      });
+      // When the user closes the window itself
+      act(() => {
+        child.dispatchEvent(new Event("pagehide"));
+      });
+      // Then the panel is back in the layout, as after Return
+      expect(screen.queryByText("No panels")).toBeNull();
+      expect(screen.getByText("Image!one", { selector: "span" })).toBeDefined();
+      expect(screen.getByTestId("content")).toBeDefined();
+      expect(close).not.toHaveBeenCalled();
+    } finally {
+      dispose();
+    }
+  },
+);
+
+it("removes a New window monitor when its window is closed", async () => {
+  // Given a monitor from New window, which exists only as its window
+  const { child, dispose } = setupReplacement("loaded", { isWindow: true });
+  try {
+    fireEvent.click(screen.getByText("Pop out"));
+    await waitFor(() => {
+      expect(within(child.document.body).getByText("Image!one")).toBeDefined();
+    });
+    // When its window is closed
+    act(() => {
+      child.dispatchEvent(new Event("pagehide"));
+    });
+    // Then the monitor panel is removed
+    expect(screen.getByText("No panels")).toBeDefined();
+  } finally {
+    dispose();
+  }
+});
 
 it("renders one panel in the child, shares context, and restores it on close", async () => {
   // Given
