@@ -30,6 +30,7 @@ export const panelToolbar = {
   panelWindowFailed:
     "Could not open the panel window. Allow pop-ups for {{appName}} and try again.",
   removePanel: "Remove panel",
+  pinToLayout: "Pin to layout",
   askAgent: "Ask the agent about this panel",
   searchPanelGuide: "Search panels, schemas, settings…",
   searchResults_one: "{{count}} match",

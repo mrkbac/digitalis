@@ -38,6 +38,7 @@ import { DockPanelContext } from "@digitalis/suite-base/components/DockPanelCont
 import KeyListener from "@digitalis/suite-base/components/KeyListener";
 import { APP_SHORTCUTS } from "@digitalis/suite-base/components/KeyboardShortcuts/appShortcuts";
 import { useMessagePipelineGetter } from "@digitalis/suite-base/components/MessagePipeline";
+import { OneOffPanelContext } from "@digitalis/suite-base/components/OneOffPanel/oneOffPanels";
 import { useStyles } from "@digitalis/suite-base/components/Panel.style";
 import PanelContext from "@digitalis/suite-base/components/PanelContext";
 import PanelErrorBoundary from "@digitalis/suite-base/components/PanelErrorBoundary";
@@ -200,6 +201,7 @@ export default function Panel<
 
     // There may be a parent panel (when a panel is in a tab).
     const parentPanelContext = useContext(PanelContext);
+    const oneOff = useContext(OneOffPanelContext) != undefined;
 
     const type = PanelComponent.panelType;
     const needsPlayer =
@@ -639,7 +641,8 @@ export default function Panel<
       exitFullscreen,
       setHasFullscreenDescendant,
       isFullscreen,
-      connectToolbarDragHandle: connectDragHandle,
+      // Dragging moves a panel within the layout, which a one-off panel isn't in (it has Pin instead)
+      connectToolbarDragHandle: oneOff ? undefined : connectDragHandle,
       setMessagePathDropConfig,
       showLogs,
       setShowLogs: ({ show }) => {

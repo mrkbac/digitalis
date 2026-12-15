@@ -45,6 +45,12 @@ export type PanelInfo = {
     config?: (topics: readonly string[]) => PanelConfig;
   };
 
+  /**
+   * Offer the panel one-off, from the app bar, without adding it to the layout: in a popover for a
+   * quick look, or in a resizable drawer for a bigger tool.
+   */
+  oneOff?: "popover" | "drawer";
+
   /** Keep the panel loadable from saved layouts but don't offer it in the panel list. */
   hidden?: boolean;
 

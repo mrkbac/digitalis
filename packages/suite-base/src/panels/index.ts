@@ -231,6 +231,7 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
   {
     title: t("parameters"),
     type: "Parameters",
+    oneOff: "drawer",
     icon: TuneIcon,
     description: t("parametersDescription"),
     thumbnail: parametersThumbnail,
@@ -263,6 +264,7 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
   {
     title: t("publish"),
     type: "Publish",
+    oneOff: "popover",
     icon: SendOutlinedIcon,
     keywords: ["send", "rostopic pub"],
     description: t("publishDescription"),
@@ -274,6 +276,7 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
   {
     title: t("callService"),
     type: "CallService",
+    oneOff: "popover",
     icon: PowerOutlinedIcon,
     keywords: ["rosservice", "srv"],
     description: t("callServiceDescription"),
@@ -285,6 +288,7 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
   {
     title: t("rawMessages"),
     type: "RawMessages",
+    oneOff: "popover",
     openIn: { kind: "path" },
     icon: DataObjectIcon,
     keywords: ["json", "inspect", "echo"],
@@ -322,6 +326,7 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
   {
     title: t("log"),
     type: "RosOut",
+    oneOff: "drawer",
     openIn: { kind: "topic", config: ([topic]) => ({ topicToRender: topic }) },
     icon: FormatListBulletedIcon,
     keywords: ["rosout", "console", "logs"],
@@ -358,6 +363,7 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
   {
     title: t("topicGraph"),
     type: "TopicGraph",
+    oneOff: "drawer",
     icon: HubOutlinedIcon,
     keywords: ["rqt_graph", "nodes", "computation graph"],
     description: t("topicGraphDescription"),
@@ -369,6 +375,7 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
   {
     title: t("transformTree"),
     type: "TransformTree",
+    oneOff: "drawer",
     icon: AccountTreeOutlinedIcon,
     keywords: ["tf", "tf_static", "frames", "transforms"],
     description: t("transformTreeDescription"),
@@ -380,6 +387,7 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
   {
     title: t("dataSourceInfo"),
     type: "SourceInfo",
+    oneOff: "popover",
     icon: StorageOutlinedIcon,
     keywords: ["topics", "metadata", "info"],
     description: t("dataSourceInfoDescription"),
@@ -401,6 +409,7 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
   {
     title: t("topicHealth"),
     type: "TopicHealth",
+    oneOff: "popover",
     icon: MonitorHeartOutlinedIcon,
     keywords: ["hz", "frequency", "rate", "stats"],
     description: t("topicHealthDescription"),
@@ -431,6 +440,7 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
   {
     title: t("userScripts"),
     type: "NodePlayground",
+    oneOff: "drawer",
     icon: CodeIcon,
     keywords: ["code", "script", "typescript"],
     description: t("userScriptsDescription"),
@@ -442,6 +452,7 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
   {
     title: t("playbackPerformance"),
     type: "PlaybackPerformance",
+    oneOff: "popover",
     icon: SpeedOutlinedIcon,
     description: t("playbackPerformanceDescription"),
     thumbnail: playbackPerformanceThumbnail,

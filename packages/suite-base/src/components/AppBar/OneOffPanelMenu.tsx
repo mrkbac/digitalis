@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: MPL-2.0
+
+import HandymanOutlinedIcon from "@mui/icons-material/HandymanOutlined";
+import { ListItemIcon, ListItemText, Menu, MenuItem } from "@mui/material";
+import { useContext, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { openOneOffPanel } from "@digitalis/suite-base/components/OneOffPanel/oneOffPanels";
+import PanelCatalogContext from "@digitalis/suite-base/context/PanelCatalogContext";
+
+import { AppBarIconButton } from "./AppBarIconButton";
+
+/** Opens a panel for a quick look or action, without adding it to the layout. */
+export function OneOffPanelMenu({ disabled }: { disabled: boolean }): React.ReactNode {
+  const { t } = useTranslation("appBar");
+  // App bars without a panel catalog (e.g. in tests) have nothing to offer
+  const panels =
+    useContext(PanelCatalogContext)
+      ?.getPanels()
+      .filter((info) => info.oneOff != undefined) ?? [];
+  const [anchorEl, setAnchorEl] = useState<HTMLElement | undefined>();
+  const open = anchorEl != undefined;
+  if (panels.length === 0) {
+    return undefined;
+  }
+  return (
+    <>
+      <AppBarIconButton
+        className={open ? "Mui-selected" : undefined}
+        color="inherit"
+        disabled={disabled}
+        id="one-off-panel-button"
+        data-testid="OneOffPanelButton"
+        title={t("quickPanels")}
+        aria-label={t("quickPanels")}
+        aria-controls={open ? "one-off-panel-menu" : undefined}
+        aria-haspopup="true"
+        aria-expanded={open ? "true" : undefined}
+        onClick={(event) => {
+          setAnchorEl(event.currentTarget);
+        }}
+      >
+        <HandymanOutlinedIcon />
+      </AppBarIconButton>
+      <Menu
+        id="one-off-panel-menu"
+        anchorEl={anchorEl}
+        open={open}
+        onClose={() => {
+          setAnchorEl(undefined);
+        }}
+        slotProps={{ list: { dense: true, "aria-labelledby": "one-off-panel-button" } }}
+      >
+        {panels.map(({ type, title, icon: Icon }) => (
+          <MenuItem
+            key={type}
+            onClick={() => {
+              // The button, not the menu item: the item goes away with the menu.
+              openOneOffPanel(type, anchorEl);
+              setAnchorEl(undefined);
+            }}
+          >
+            {Icon && (
+              <ListItemIcon>
+                <Icon fontSize="small" />
+              </ListItemIcon>
+            )}
+            <ListItemText>{title}</ListItemText>
+          </MenuItem>
+        ))}
+      </Menu>
+    </>
+  );
+}
