@@ -11,6 +11,7 @@ const mockOpen = vi.fn().mockResolvedValue(undefined);
 const mockSize = vi.fn().mockReturnValue(1024);
 const mockRead = vi.fn().mockResolvedValue(new Uint8Array([1, 2, 3]));
 const mockClose = vi.fn();
+const mockIdentifier = vi.fn<() => string | undefined>();
 
 vi.mock("@digitalis/suite-base/util/CachedFilelike", () => {
   return {
@@ -20,6 +21,7 @@ vi.mock("@digitalis/suite-base/util/CachedFilelike", () => {
         size: mockSize,
         read: mockRead,
         close: mockClose,
+        identifier: mockIdentifier,
       };
     }),
   };
@@ -34,6 +36,19 @@ describe("RemoteFileReadable", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  describe("identity", () => {
+    it("names the URL and the version the server reported", () => {
+      mockIdentifier.mockReturnValue('"v1"');
+      expect(new RemoteFileReadable(testUrl).identity()).toBe(`${testUrl} "v1"`);
+    });
+
+    it("has none without an ETag or Last-Modified", () => {
+      // A file replaced at the same URL and size would otherwise match the old one
+      mockIdentifier.mockReturnValue(undefined);
+      expect(new RemoteFileReadable(testUrl).identity()).toBeUndefined();
+    });
   });
 
   describe("constructor", () => {

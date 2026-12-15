@@ -94,9 +94,13 @@ export class RemoteFileReadable {
     return BigInt(this.#remoteReader.size());
   }
 
-  /** The URL with the file version the server reported (ETag or Last-Modified), after open() */
-  public identity(): string {
-    return `${this.#url} ${this.#remoteReader.identifier() ?? ""}`;
+  /**
+   * The URL with the file version the server reported (ETag or Last-Modified), after open().
+   * Undefined without a version: the file could be replaced at the same URL and size.
+   */
+  public identity(): string | undefined {
+    const version = this.#remoteReader.identifier();
+    return version == undefined ? undefined : `${this.#url} ${version}`;
   }
   /**
    * The reader reads a chunk's message indexes to find the messages it wants, and then the chunk.
