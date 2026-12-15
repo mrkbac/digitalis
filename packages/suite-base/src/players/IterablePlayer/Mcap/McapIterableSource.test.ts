@@ -668,6 +668,31 @@ describe("McapIterableSource", () => {
     });
   });
 
+  it("identifies a local file by name, size and modification time", async () => {
+    const bytes = await (await createMcapFile({ topic: "/test" })).arrayBuffer();
+    const identity = async (data: ArrayBuffer, lastModified: number) =>
+      (
+        await new McapIterableSource({
+          type: "file",
+          file: new File([data], "example.mcap", { lastModified }),
+        }).initialize()
+      ).recordingFiles?.[0]?.identity;
+
+    const original = await identity(bytes, 1);
+    expect(original).toBeDefined();
+    expect(await identity(bytes, 1)).toBe(original);
+    expect(await identity(bytes, 2)).not.toBe(original);
+    const larger = await (await createMcapFile({ topic: "/longer" })).arrayBuffer();
+    expect(larger.byteLength).not.toBe(bytes.byteLength);
+    expect(await identity(larger, 1)).not.toBe(original);
+    // A blob without a name or date can't be told apart from another one
+    const blob = new McapIterableSource({
+      type: "file",
+      file: new Blob([bytes]),
+    });
+    expect((await blob.initialize()).recordingFiles?.[0]?.identity).toBeUndefined();
+  });
+
   it("loads decompression handlers before creating an indexed reader for an indexed file", async () => {
     // Given
     const topic = `/${BasicBuilder.string()}`;
@@ -702,6 +727,7 @@ describe("McapIterableSource", () => {
       open: Mock<(...args: []) => Promise<void>>;
       close: Mock<(...args: []) => void>;
       setChunks: Mock<RemoteFileReadable["setChunks"]>;
+      identity: Mock<RemoteFileReadable["identity"]>;
       size: Mock<(...args: []) => Promise<bigint>>;
       read: Mock<(...args: [bigint, bigint]) => Promise<Uint8Array>>;
     };
@@ -717,6 +743,7 @@ describe("McapIterableSource", () => {
           open: vi.fn().mockResolvedValue(undefined),
           close: vi.fn(),
           setChunks: vi.fn(),
+          identity: vi.fn().mockReturnValue(`${url} "v1"`),
           size: vi.fn().mockResolvedValue(BigInt(mcapData.byteLength)),
           read: vi.fn().mockImplementation(async (offset: bigint, size: bigint) => {
             return new Uint8Array(

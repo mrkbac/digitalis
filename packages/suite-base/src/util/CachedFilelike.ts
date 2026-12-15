@@ -64,6 +64,7 @@ export default class CachedFilelike implements Filelike {
   readonly #readAheadBufferBytes: number | undefined;
   readonly #readAheadFromInitialData: boolean;
   #fileSize?: number;
+  #identifier?: string;
   #virtualBuffer: VirtualLRUBuffer;
   #log: ILogger;
   #closed: boolean = false;
@@ -120,11 +121,12 @@ export default class CachedFilelike implements Filelike {
     if (this.#fileSize != undefined) {
       return;
     }
-    const { size, initialData } = await this.#fileReader.open();
+    const { size, identifier, initialData } = await this.#fileReader.open();
     if (this.#closed) {
       return;
     }
     this.#fileSize = size;
+    this.#identifier = identifier;
     // Bounded blocks even when the whole file fits the budget: one file-sized block would be
     // allocated in full by the first small read (e.g. a scan's first window) and kept alive
     this.#virtualBuffer = new VirtualLRUBuffer({
@@ -141,6 +143,11 @@ export default class CachedFilelike implements Filelike {
       }
     }
     this.#log.info(`Opening file with size ${bytesToMiB(this.#fileSize)}MiB`);
+  }
+
+  /** The file version (ETag or Last-Modified) the server reported on open, if any */
+  public identifier(): string | undefined {
+    return this.#identifier;
   }
 
   // Get the file size. Requires a call to `open()` or `read()` first.

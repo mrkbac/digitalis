@@ -93,6 +93,11 @@ export class RemoteFileReadable {
   public async size(): Promise<bigint> {
     return BigInt(this.#remoteReader.size());
   }
+
+  /** The URL with the file version the server reported (ETag or Last-Modified), after open() */
+  public identity(): string {
+    return `${this.#url} ${this.#remoteReader.identifier() ?? ""}`;
+  }
   /**
    * The reader reads a chunk's message indexes to find the messages it wants, and then the chunk.
    * Both are next to each other in the file, so a read of the indexes fetches the chunk too: it is

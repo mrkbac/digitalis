@@ -7,6 +7,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import "@testing-library/jest-dom/vitest";
+import "fake-indexeddb/auto";
 import { fromNanoSec } from "@foxglove/rostime";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ComponentProps, useState } from "react";
@@ -20,6 +21,7 @@ import { IteratorResult } from "@digitalis/suite-base/players/IterablePlayer/IIt
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 
 import { RecordingInspector } from "./index";
+import { saveScan, scanCacheKey } from "./scanCache";
 
 vi.mock("@digitalis/suite-base/components/PanelToolbar", () => ({
   __esModule: true,
@@ -72,10 +74,12 @@ function setup({
   live = false,
   playerId = `player-${++players}`,
   initial,
+  identity,
 }: {
   live?: boolean;
   playerId?: string;
   initial?: ComponentProps<typeof Inspector>["initial"];
+  identity?: string;
 } = {}) {
   vi.mocked(useMessagePipeline).mockImplementation((selector) =>
     actualUseMessagePipeline((ctx: MessagePipelineContext) =>
@@ -101,6 +105,22 @@ function setup({
       seekPlayback={seek}
       pausePlayback={pause}
       playerId={playerId}
+      activeData={
+        identity == undefined
+          ? undefined
+          : {
+              recordingFiles: [
+                {
+                  identity,
+                  library: "test",
+                  channels: [],
+                  schemaCount: 0,
+                  compression: [],
+                  attachments: [],
+                },
+              ],
+            }
+      }
     >
       <Inspector initial={initial} />
     </MockMessagePipelineProvider>,
@@ -157,6 +177,26 @@ it("opens with its saved view settings", () => {
     "aria-sort",
     "descending",
   );
+});
+
+it("shows the stored scan of the same recording at once, and scans it again on request", async () => {
+  const identity = "file example.mcap 1 100";
+  await saveScan(
+    scanCacheKey([{ identity }])!,
+    new Map([
+      [
+        "/camera",
+        { count: 7, bytes: 70, estimatedBytes: false, buckets: [], largestIntervals: [] },
+      ],
+    ]),
+  );
+  setup({ identity });
+  expect(await screen.findByText(/1\/2 scanned · earlier scan/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Scan again" }));
+  await waitFor(() => {
+    expect(screen.getByText("2/2 scanned")).toBeInTheDocument();
+  });
+  expect(screen.queryByRole("button", { name: "Scan again" })).not.toBeInTheDocument();
 });
 
 it("disables recording scans for live sources", () => {

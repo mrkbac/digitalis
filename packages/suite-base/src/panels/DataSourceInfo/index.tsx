@@ -86,6 +86,7 @@ import { SOURCE_INFO_BUTTONS } from "./buttons";
 import { useStyles } from "./index.style";
 import { aggregateBuckets, BUCKET_COUNT, inspectSourceTopics, TopicInspection } from "./inspection";
 import { conflictingPolicies, parseQosProfiles, QOS_LABELS } from "./qos";
+import { loadScan, scanCacheKey } from "./scanCache";
 import { namespaceTotals, topicTreeRows } from "./topicTree";
 
 const selectMetadata = (ctx: MessagePipelineContext) => ctx.getMetadata;
@@ -172,8 +173,12 @@ type SourceInfoConfig = {
 
 // Scans are costly: keep the current source's results when the panel closes (e.g. the quick panel
 // popover) and share them with other Source info panels. One source only, so memory stays bounded.
-// ponytail: in memory only, gone on reload; a cache across sessions is its own follow-up.
-let lastScans: { playerId?: string; inspections: Map<string, TopicInspection> } = {
+// Across reloads, scanCache keeps them per recording; `restoredAt` says they came from there.
+let lastScans: {
+  playerId?: string;
+  inspections: Map<string, TopicInspection>;
+  restoredAt?: number;
+} = {
   inspections: new Map(),
 };
 
@@ -273,6 +278,38 @@ export function RecordingInspector({
   const controller = useRef<AbortController>(undefined);
   const metadata = getMetadata();
   const isRecording = isRecordingSource(capabilities);
+  const cacheKey = isRecording ? scanCacheKey(files) : undefined;
+  const [restoredAt, setRestoredAt] = useState(() =>
+    lastScans.playerId === playerId ? lastScans.restoredAt : undefined,
+  );
+  // Once per source and session: after that, the session's results are the newer ones
+  useEffect(() => {
+    if (cacheKey == undefined || lastScans.playerId === playerId) {
+      return;
+    }
+    let cancelled = false;
+    void loadScan(cacheKey).then((stored) => {
+      if (cancelled || !stored) {
+        return;
+      }
+      const names = new Set(getPipeline().sortedTopics.map((topic) => topic.name));
+      const restored = [...stored.inspections].filter(([topic]) => names.has(topic));
+      if (restored.length > 0) {
+        // Topics scanned in the meantime keep their newer results
+        const kept = lastScans.playerId === playerId ? lastScans.inspections : [];
+        lastScans = {
+          playerId,
+          inspections: new Map([...restored, ...kept]),
+          restoredAt: stored.savedAt,
+        };
+        setInspections(lastScans.inspections);
+        setRestoredAt(stored.savedAt);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [cacheKey, getPipeline, playerId]);
   const schemas = [
     ...new Set(topics.flatMap((topic) => (topic.schemaName ? [topic.schemaName] : []))),
   ];
@@ -442,7 +479,8 @@ export function RecordingInspector({
 
   useEffect(() => () => controller.current?.abort(), []);
 
-  const scan = async (names: string[]) => {
+  /** `again`: scan topics that already have results, replacing them */
+  const scan = async (names: string[], { again = false } = {}) => {
     if (!start || !end || !isRecording || controller.current) {
       return;
     }
@@ -450,7 +488,7 @@ export function RecordingInspector({
     controller.current = activeController;
     setError(undefined);
     try {
-      const pending = names.filter((topic) => !inspections.has(topic));
+      const pending = again ? names : names.filter((topic) => !inspections.has(topic));
       if (pending.length === 0) {
         return;
       }
@@ -468,11 +506,21 @@ export function RecordingInspector({
         },
         onResult: (results) => {
           // Also lands after the panel closed mid-scan, so finished topics are kept
-          const kept = lastScans.playerId === playerId ? lastScans.inspections : [];
-          lastScans = { playerId, inspections: new Map([...kept, ...results]) };
+          const same = lastScans.playerId === playerId;
+          lastScans = {
+            playerId,
+            inspections: new Map([...(same ? lastScans.inspections : []), ...results]),
+            restoredAt: same ? lastScans.restoredAt : undefined,
+          };
           setInspections(lastScans.inspections);
         },
+        cacheKey,
+        reuseCached: !again,
       });
+      if (again) {
+        lastScans.restoredAt = undefined;
+        setRestoredAt(undefined);
+      }
     } catch (err) {
       if (!activeController.signal.aborted) {
         setError(toError(err).message);
@@ -508,9 +556,31 @@ export function RecordingInspector({
             {displayName}
           </Typography>
           <div className={classes.actions}>
-            <span className={classes.status}>
+            <span
+              className={classes.status}
+              title={
+                restoredAt != undefined
+                  ? `Results kept from a scan on ${new Date(restoredAt).toLocaleString()}`
+                  : undefined
+              }
+            >
               {isRecording ? `${inspections.size}/${topics.length} scanned` : "Live source"}
+              {restoredAt != undefined &&
+                ` · earlier scan, ${new Date(restoredAt).toLocaleDateString()}`}
             </span>
+            {restoredAt != undefined && (
+              <Button
+                disabled={scanning != undefined || filtered.length === 0}
+                onClick={() =>
+                  void scan(
+                    filtered.map((topic) => topic.name),
+                    { again: true },
+                  )
+                }
+              >
+                Scan again
+              </Button>
+            )}
             <Button
               variant="contained"
               startIcon={<SearchIcon />}
