@@ -15,11 +15,15 @@ const remote = {
   }),
   append: vi.fn(async (messages: unknown[]) => {
     calls.push(`append ${messages.length}`);
-    return fileSize;
+    return { size: fileSize, startNs: 1n };
   }),
   stop: vi.fn(async () => {
     calls.push("stop");
   }),
+  prune: vi.fn(async () => 1n),
+  read: vi.fn(),
+  backfill: vi.fn(async () => []),
+  forget: vi.fn(async () => {}),
   releaseProxy: () => {},
 };
 
@@ -100,6 +104,50 @@ describe("LiveRecorder", () => {
     ]);
   });
 
+  it("records the next connection to a new file in the same worker, and reads both back", async () => {
+    remote.start.mockClear();
+    const recorder = new LiveRecorder({
+      profile: "",
+      source: { url: "ws://localhost:8765" },
+      onError: () => {},
+    });
+    recorder.record(channel, { sec: 1, nsec: 0 }, new Uint8Array(1));
+    await flush();
+    await recorder.close(); // disconnected
+    recorder.record(channel, { sec: 2, nsec: 0 }, new Uint8Array(1)); // reconnected
+    await flush();
+
+    expect(calls).toEqual([
+      "start file",
+      "channel 0",
+      "append 1",
+      "stop",
+      "start file",
+      "channel 0",
+      "append 1",
+    ]);
+    const [first, second] = remote.start.mock.calls.map(([name]) => name);
+    expect(first).not.toEqual(second);
+    expect(recorder.startTime()).toEqual({ sec: 0, nsec: 1 });
+
+    const page = (sec: number) => ({
+      topic: "/a",
+      logTime: BigInt(sec),
+      publishTime: BigInt(sec),
+      data: new Uint8Array(),
+    });
+    remote.read
+      .mockResolvedValueOnce({ messages: [page(1)], next: 5 })
+      .mockResolvedValueOnce({ messages: [page(2)] });
+    const pages = [];
+    for await (const messages of recorder.read({ sec: 0, nsec: 0 }, { sec: 3, nsec: 0 }, ["/a"])) {
+      pages.push(messages.map((msg) => msg.logTime));
+    }
+    expect(pages).toEqual([[1n], [2n]]);
+    expect(remote.read.mock.calls.map((args) => args[3])).toEqual([0, 5]);
+    await recorder.stop();
+  });
+
   it("keeps recordings when recording is turned off", async () => {
     const recorder = new LiveRecorder({
       profile: "",
@@ -136,7 +184,7 @@ describe("LiveRecorder", () => {
       await new Promise<void>((resolve) => {
         finishAppend = resolve;
       });
-      return fileSize;
+      return { size: fileSize, startNs: 1n };
     });
     const onError = vi.fn();
     const onBehind = vi.fn();

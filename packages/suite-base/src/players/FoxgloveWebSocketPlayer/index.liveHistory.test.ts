@@ -11,19 +11,64 @@ import { PlayerState } from "@digitalis/suite-base/players/types";
 
 import FoxgloveWebSocketPlayer from "./index";
 
-const recorder = vi.hoisted(() => ({ enabled: false, failNext: 0, record: vi.fn() }));
-vi.mock("@digitalis/suite-base/players/liveHistory/LiveRecorder", () => ({
-  LiveRecorder: class {
-    public record = recorder.record;
-    public constructor() {
-      if (recorder.failNext > 0) {
-        recorder.failNext--;
-        throw new Error("Workers are blocked");
-      }
-    }
-    public async stop() {}
-  },
+type Recorded = { topic: string; logTime: bigint; publishTime: bigint; data: Uint8Array };
+const recorder = vi.hoisted(() => ({
+  enabled: false,
+  failNext: 0,
+  record: vi.fn(),
+  /** What the fake recorder wrote, for its reads. */
+  recorded: [] as Recorded[],
 }));
+vi.mock("@digitalis/suite-base/players/liveHistory/LiveRecorder", () => {
+  type T = { sec: number; nsec: number };
+  const ns = (time: T) => BigInt(time.sec) * 1_000_000_000n + BigInt(time.nsec);
+  return {
+    LiveRecorder: class {
+      public failed() {
+        return false;
+      }
+      public constructor() {
+        if (recorder.failNext > 0) {
+          recorder.failNext--;
+          throw new Error("Workers are blocked");
+        }
+      }
+      public record(channel: { topic: string }, receiveTime: T, data: Uint8Array, publishTime?: T) {
+        recorder.record(channel, receiveTime, data);
+        recorder.recorded.push({
+          topic: channel.topic,
+          logTime: ns(receiveTime),
+          publishTime: ns(publishTime ?? receiveTime),
+          data,
+        });
+      }
+      public startTime() {
+        const first = recorder.recorded[0]?.logTime;
+        return first == undefined
+          ? undefined
+          : { sec: Number(first / 1_000_000_000n), nsec: Number(first % 1_000_000_000n) };
+      }
+      public async *read(start: T, end: T, topics?: readonly string[]) {
+        yield recorder.recorded.filter(
+          (msg) =>
+            msg.logTime >= ns(start) &&
+            msg.logTime <= ns(end) &&
+            (topics == undefined || topics.includes(msg.topic)),
+        );
+      }
+      public async backfill(at: T, topics: readonly string[]) {
+        return topics.flatMap((topic) =>
+          recorder.recorded.filter((msg) => msg.topic === topic && msg.logTime <= ns(at)).slice(-1),
+        );
+      }
+      public async close() {}
+      public async forget() {
+        recorder.recorded.length = 0;
+      }
+      public async stop() {}
+    },
+  };
+});
 vi.mock("@digitalis/suite-base/players/liveHistory/liveRecordings", async (importOriginal) => ({
   ...(await importOriginal<
     typeof import("@digitalis/suite-base/players/liveHistory/liveRecordings")
@@ -469,6 +514,61 @@ describe("FoxgloveWebSocketPlayer live history", () => {
       recorder.record.mockClear();
       delete (global as { Worker?: unknown }).Worker;
     }
+  });
+
+  describe("with a recording", () => {
+    beforeEach(async () => {
+      recorder.enabled = true;
+      recorder.recorded.length = 0;
+      (global as { Worker?: unknown }).Worker = vi.fn();
+      liveHistorySettings.getState().setWindowSec(2);
+      for (let t = 13; t <= 20; t++) {
+        await tick(t, t);
+      }
+    });
+
+    afterEach(() => {
+      recorder.enabled = false;
+      recorder.record.mockClear();
+      delete (global as { Worker?: unknown }).Worker;
+    });
+
+    it("seeks back through the whole recording, not only the history in memory", async () => {
+      // In memory: the last 2 s. Recorded: everything since recording started.
+      expect(last().startTime).toEqual({ sec: 13, nsec: 0 });
+      player.pausePlayback();
+      const from = states.length;
+      player.seekPlayback({ sec: 15, nsec: 500 });
+      await flush();
+      expect(last().currentTime).toEqual({ sec: 15, nsec: 500 });
+      expect(values(from)).toEqual([15]);
+    });
+
+    it("reads a topic's range from the recording, then from memory", async () => {
+      const iterator = player.getBatchIterator("/a", { liveHistory: true })!;
+      const secs: number[] = [];
+      for await (const result of iterator) {
+        if (result.type === "message-event") {
+          secs.push(result.msgEvent.receiveTime.sec);
+        }
+      }
+      expect(secs).toEqual([13, 14, 15, 16, 17, 18, 19, 20]);
+    });
+
+    it("plays from the recording into the history in memory", async () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+      player.pausePlayback();
+      player.seekPlayback({ sec: 16, nsec: 0 });
+      await flush();
+      const from = states.length;
+      player.startPlayback();
+      for (let i = 0; i < 60 && last().currentTime.sec < 20; i++) {
+        await vi.advanceTimersByTimeAsync(100);
+        await flush();
+      }
+      expect(values(from)).toEqual([17, 18, 19, 20]);
+      expect(last().currentTime).toEqual(last().endTime); // live
+    });
   });
 
   it("clears the history on reconnect", async () => {

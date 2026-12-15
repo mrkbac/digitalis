@@ -215,6 +215,24 @@ export async function evictLiveRecordings(budgetBytes: number): Promise<void> {
   }
 }
 
+/**
+ * A finished recording by name, wherever it is now: browser storage, or the folder it was moved
+ * to. Undefined once it was deleted (e.g. evicted to fit the disk budget).
+ */
+export async function findLiveRecording(name: string): Promise<File | undefined> {
+  const inBrowser = await (await browserDirectory()).getFileHandle(name).catch(() => undefined);
+  if (inBrowser) {
+    return await inBrowser.getFile();
+  }
+  const folder = await getRecordingFolder().catch(() => undefined);
+  const permission = await folder?.queryPermission({ mode: "read" }).catch(() => "denied");
+  if (!folder || permission !== "granted") {
+    return undefined;
+  }
+  const moved = await folder.getFileHandle(name).catch(() => undefined);
+  return await moved?.getFile();
+}
+
 /** Move finished recordings from browser storage to the picked folder, if one is writable. */
 export async function moveLiveRecordingsToFolder(): Promise<void> {
   const folder = await writableRecordingFolder();

@@ -81,7 +81,7 @@ export function LiveHistoryControls({
       </Button>
       <HoverableIconButton
         size="small"
-        title={`History kept while connected: ${formatLiveHistoryWindow(windowSec)}`}
+        title={`History kept in memory: ${formatLiveHistoryWindow(windowSec)}`}
         icon={<HistoryIcon fontSize="small" />}
         onClick={(event) => {
           setAnchorEl(event.currentTarget);
@@ -98,7 +98,7 @@ export function LiveHistoryControls({
         transformOrigin={{ vertical: "bottom", horizontal: "center" }}
       >
         <MenuItem disabled dense>
-          <ListItemText inset>Keep history for</ListItemText>
+          <ListItemText inset>Keep in memory</ListItemText>
         </MenuItem>
         {LIVE_HISTORY_WINDOW_OPTIONS_SEC.map((sec) => (
           <MenuItem
