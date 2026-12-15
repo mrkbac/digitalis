@@ -9,6 +9,14 @@
 const MIN_SAVING = 0.02;
 
 /**
+ * McapWriter `maxMessageIndexShare` for live data. Streams of small messages otherwise spend 16
+ * bytes of index per message, which with the record header made recordings grow up to 2.5 times
+ * faster than the data received. Readers index such a chunk by scanning it; chunks of larger
+ * messages keep their indexes, so reads of a sparse topic still skip chunks without it.
+ */
+export const MAX_MESSAGE_INDEX_SHARE = 0.05;
+
+/**
  * McapWriter `compressChunk` that keeps zstd only where it pays off. Chunks that are nearly all
  * already compressed data (images, video) don't shrink; stored raw, every later read skips the
  * decompression.

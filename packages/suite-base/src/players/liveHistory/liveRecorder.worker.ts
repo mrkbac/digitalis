@@ -11,7 +11,7 @@ import { McapWriter } from "@digitalis/mcap-core";
 import { loadRewriteChunkDeps } from "@digitalis/mcap-support";
 import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
 
-import { zstdIfSmaller } from "./compressChunk";
+import { MAX_MESSAGE_INDEX_SHARE, zstdIfSmaller } from "./compressChunk";
 import { LIVE_RECORDINGS_DIR, liveRecordingLockName } from "./liveRecordings";
 
 /** fsync on this cadence; a reload keeps what was written even without it. */
@@ -113,6 +113,7 @@ async function start(name: string, profile: string, source: Record<string, strin
       },
       chunkSize: CHUNK_SIZE,
       compressChunk: zstdIfSmaller(compress),
+      maxMessageIndexShare: MAX_MESSAGE_INDEX_SHARE,
     });
     await writer.start({ profile, library: `${APP_CONFIG.productName} live recording` });
     await writer.addMetadata({
