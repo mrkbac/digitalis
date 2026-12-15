@@ -23,6 +23,12 @@ const FLUSH_INTERVAL_MS = 1000;
  * Bounded by size, not time: McapWriter has no call to end a chunk early.
  */
 const CHUNK_SIZE = 256 * 1024;
+/**
+ * A chunk is written once it is this old even if it isn't full: until then its messages are only
+ * in memory, so a crash loses at most this much (plus the flush interval and the main thread's
+ * batch). Without it a slow stream fills a chunk in minutes.
+ */
+const CHUNK_MAX_AGE_MS = 5000;
 
 export type RecorderChannel = {
   topic: string;
@@ -58,6 +64,8 @@ type Session = {
   /** Bytes written to the file so far. */
   size: () => number;
   writer: McapWriter;
+  /** When the chunk being built got its first message. */
+  chunkOpenedAt?: number;
   channelIds: Map<number, number>;
   schemaIds: Map<string, number>;
   flushTimer: ReturnType<typeof setInterval>;
@@ -145,13 +153,28 @@ async function start(name: string, profile: string, source: Record<string, strin
       channelIds: new Map(),
       schemaIds: new Map(),
       flushTimer: setInterval(() => {
-        // Nothing written since the last fsync: don't wake the disk.
-        if (position !== flushed) {
-          const target = position;
-          handle.flush();
-          // Only after it succeeded: a failed flush is retried on the next tick.
-          flushed = target;
-        }
+        void serial(async () => {
+          const current = session;
+          if (current?.writer !== writer) {
+            return; // stopped meanwhile
+          }
+          if (
+            current.chunkOpenedAt != undefined &&
+            performance.now() - current.chunkOpenedAt >= CHUNK_MAX_AGE_MS
+          ) {
+            await writer.flushChunk();
+            indexWrittenChunks(current);
+          }
+          // Nothing written since the last fsync: don't wake the disk.
+          if (position !== flushed) {
+            const target = position;
+            handle.flush();
+            // Only after it succeeded: a failed flush is retried on the next tick.
+            flushed = target;
+          }
+        }).catch(() => {
+          // A failed write fails the writer: the next append reports it.
+        });
       }, FLUSH_INTERVAL_MS),
       releaseLock,
     };
@@ -190,6 +213,7 @@ function indexWrittenChunks(current: Session): void {
     index.addChunk(current.file, chunks[current.indexedChunks]!, current.openChunkChannels);
     current.openChunkChannels = new Set();
     current.openChunkStartNs = undefined;
+    current.chunkOpenedAt = undefined;
   }
 }
 
@@ -205,6 +229,7 @@ async function append(
     if (channelId != undefined) {
       session.openChunkChannels.add(channelId);
       session.openChunkStartNs ??= msg.logTime;
+      session.chunkOpenedAt ??= performance.now();
       await session.writer.addMessage({
         channelId,
         sequence: msg.sequence,
