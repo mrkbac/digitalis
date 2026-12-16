@@ -93,8 +93,6 @@ export type LayoutToolDeps = {
   getSettingsTree: (panelId: string) => Immutable<SettingsTree> | undefined;
   /** Select the panel, open its settings and point at the row at `path` */
   showSetting: (panelId: string, path: readonly string[]) => void;
-  /** This agent's change log (see trackLayoutChanges), which undo_changes walks back */
-  changes: LayoutData[];
 };
 
 /** Longest clip record_clip takes: enough to show a motion, small enough to share. */
@@ -247,35 +245,106 @@ async function panelsOnScreen(ids: readonly string[], signal: AbortSignal): Prom
 }
 
 /**
- * Records in `changes` the layout as it was before each call of `tools` that changed it, so
- * undo_changes can go back to it through the layout history. Only tools that change something
- * (`confirm`) are wrapped; a declined call never gets here, since approval wraps these.
+ * Records in `changes` the layout as it was before each call of `tools` that changed it, and adds
+ * undo_changes, which goes back to those layouts through the layout history. Only tools that
+ * change something (`confirm`) are wrapped; a declined call never gets here, since approval wraps
+ * these. The caller owns `changes`, so the log outlives remade tools.
  */
 export function trackLayoutChanges(
   tools: AgentTool[],
-  actions: Pick<CurrentLayoutActions, "getCurrentLayoutState">,
+  actions: Pick<
+    CurrentLayoutActions,
+    "getCurrentLayoutState" | "getLayoutHistory" | "goToLayoutHistory"
+  >,
   changes: LayoutData[],
 ): AgentTool[] {
   const current = () => actions.getCurrentLayoutState().selectedLayout?.data;
-  return tools.map((tool) =>
-    // undo_changes walks the log back: logging it too would make the next undo a redo.
-    tool.confirm == undefined || tool.name === "undo_changes"
-      ? tool
-      : {
-          ...tool,
-          run: async (input, signal) => {
-            const before = current();
-            try {
-              return await tool.run(input, signal);
-            } finally {
-              if (before != undefined && current() !== before) {
-                changes.push(before);
-                changes.splice(0, changes.length - HISTORY_LIMIT);
+  const tracked = tools.map(
+    (tool): AgentTool =>
+      tool.confirm == undefined
+        ? tool
+        : {
+            ...tool,
+            run: async (input, signal) => {
+              const before = current();
+              try {
+                return await tool.run(input, signal);
+              } finally {
+                if (before != undefined && current() !== before) {
+                  changes.push(before);
+                  changes.splice(0, changes.length - HISTORY_LIMIT);
+                }
               }
-            }
+            },
           },
-        },
   );
+
+  /**
+   * Where undoing up to `requested` of the logged changes goes: the history step to move to and
+   * how many log entries that takes back. Only steps before the current one count, so a change the
+   * user already undid is never redone. A logged layout that is no longer a step (an edit folded
+   * into the next within COALESCE_MS) falls back to the nearest earlier one that is.
+   */
+  const plan = (requested: number): { index: number; keep: number } => {
+    const { entries, index: now } = actions.getLayoutHistory();
+    const stepOf = (data: LayoutData) => entries.findIndex((entry) => entry.data === data);
+    // Changes the user already undid (or redid past and changed since) are not there to undo.
+    while (changes.length > 0 && stepOf(changes[changes.length - 1]!) >= now) {
+      changes.pop();
+    }
+    if (changes.length === 0) {
+      throw new Error("You have no changes left to undo.");
+    }
+    for (let keep = Math.max(0, changes.length - requested); keep >= 0; keep--) {
+      const index = stepOf(changes[keep]!);
+      if (index >= 0 && index < now) {
+        return { index, keep };
+      }
+    }
+    throw new Error(
+      "The layout's undo history no longer goes back that far (another layout was opened, or too many edits since). Change it back with the layout tools instead.",
+    );
+  };
+  const requestedSteps = (input: Record<string, unknown>): number =>
+    Math.max(1, Math.floor(numberArg(input, "steps") ?? 1));
+
+  const undoChanges: AgentTool = {
+    name: "undo_changes",
+    description:
+      "Undo your own latest layout changes (panels, settings, variables, scripts), newest first, when the user doesn't like them. It goes back through the layout's undo history, so edits the user made after them go too, and the user can redo all of it.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        steps: {
+          type: "integer",
+          minimum: 1,
+          description: "How many of your changes to undo, newest first; default 1",
+        },
+      },
+      additionalProperties: false,
+    },
+    // Throws when there is nothing to undo, so the user isn't asked to approve an error. The
+    // summary names the requested count, never what is logged now: a change made before this
+    // runs must not stretch the approval.
+    confirm: (input) => {
+      const steps = requestedSteps(input);
+      plan(steps);
+      return {
+        summary:
+          steps === 1
+            ? "Undo the agent's last change"
+            : `Undo up to the agent's last ${steps} changes`,
+      };
+    },
+    run: async (input) => {
+      const { index, keep } = plan(requestedSteps(input));
+      const undone = changes.length - keep;
+      actions.goToLayoutHistory(index);
+      changes.length = keep;
+      return `Undid ${undone} change${undone === 1 ? "" : "s"}${keep > 0 ? `; ${keep} more can be undone` : ""}.`;
+    },
+  };
+  return [...tracked, undoChanges];
 }
 
 /** Edit the open layout and its user scripts. Every edit is a step in the layout's undo history. */
@@ -1351,49 +1420,6 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
     },
   };
 
-  /** How many of this agent's changes undo_changes takes back: `steps`, at most all of them. */
-  const undoSteps = (input: Record<string, unknown>): number => {
-    if (deps.changes.length === 0) {
-      throw new Error("You haven't changed this layout, so there is nothing to undo.");
-    }
-    return Math.min(Math.max(1, Math.floor(numberArg(input, "steps") ?? 1)), deps.changes.length);
-  };
-  const undoChanges: AgentTool = {
-    name: "undo_changes",
-    description:
-      "Undo your own latest layout changes (panels, settings, variables, scripts), newest first, when the user doesn't like them. It goes back through the layout's undo history, so edits the user made after them go too, and the user can redo all of it.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        steps: {
-          type: "integer",
-          minimum: 1,
-          description: "How many of your changes to undo, newest first; default 1",
-        },
-      },
-      additionalProperties: false,
-    },
-    // Throws when there is nothing to undo, so the user isn't asked to approve an error.
-    confirm: (input) => {
-      const steps = undoSteps(input);
-      return { summary: steps === 1 ? "Undo the last change" : `Undo the last ${steps} changes` };
-    },
-    run: async (input) => {
-      const { changes } = deps;
-      const steps = undoSteps(input);
-      const target = changes[changes.length - steps]!;
-      const index = actions.getLayoutHistory().entries.findIndex((entry) => entry.data === target);
-      if (index < 0) {
-        throw new Error(
-          "The layout's undo history no longer goes back that far (another layout was opened, or too many edits since). Change it back with the layout tools instead.",
-        );
-      }
-      actions.goToLayoutHistory(index);
-      changes.length -= steps;
-      return `Undid ${steps} change${steps === 1 ? "" : "s"}${changes.length > 0 ? `; ${changes.length} more can be undone` : ""}.`;
-    },
-  };
-
   return [
     getLayout,
     getPanelTypes,
@@ -1410,7 +1436,6 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
     changeSettings,
     runSettingAction,
     showSetting,
-    undoChanges,
     recordClip,
     // Always listed, so switching models keeps the tool list (and the prompt cache) the same.
     lookAtPanel,

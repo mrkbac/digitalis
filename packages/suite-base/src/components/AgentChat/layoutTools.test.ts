@@ -90,7 +90,6 @@ function setup(layout: LayoutData = data) {
       vision: false,
       getSettingsTree: (id) => (id === "Plot!a" ? settingsTree : undefined),
       showSetting,
-      changes,
     }),
     actions,
     changes,
@@ -140,20 +139,52 @@ describe("layout tools", () => {
     const { actions, changes, history, run, tools } = setup();
     const undo = tools.find((tool) => tool.name === "undo_changes")!;
     // Before the user is asked: nothing to approve.
-    expect(() => undo.confirm!({})).toThrow("nothing to undo");
+    expect(() => undo.confirm!({})).toThrow("no changes left to undo");
     await run("close_panel", { panel_id: "Plot!a" });
     await run("get_layout", {});
     await run("close_panel", { panel_id: "3D!b" });
     // Reads and failed changes leave no entry.
     await expect(run("close_panel", { panel_id: "Plot!zzz" })).rejects.toThrow();
     expect(changes).toHaveLength(2);
-    expect(undo.confirm!({ steps: 5 })).toEqual({ summary: "Undo the last 2 changes" });
+    // The approval names what was asked for, so changes made before it runs can't stretch it.
+    expect(undo.confirm!({ steps: 5 })).toEqual({
+      summary: "Undo up to the agent's last 5 changes",
+    });
 
     await expect(run("undo_changes", {})).resolves.toBe("Undid 1 change; 1 more can be undone.");
     expect(history.index).toBe(1);
     // Undo isn't logged as a change, so the next undo goes further back instead of redoing.
     await expect(run("undo_changes", { steps: 5 })).resolves.toBe("Undid 1 change.");
     expect(actions.getCurrentLayoutState().selectedLayout?.data).toBe(data);
+    expect(changes).toHaveLength(0);
+  });
+
+  it("never redoes a change the user already undid", async () => {
+    const { actions, changes, history, run } = setup();
+    await run("close_panel", { panel_id: "Plot!a" });
+    await run("close_panel", { panel_id: "3D!b" });
+    // The user undoes the last change themselves: only the first is left to undo.
+    history.index = 1;
+    await expect(run("undo_changes", { steps: 2 })).resolves.toBe("Undid 1 change.");
+    expect(actions.goToLayoutHistory).toHaveBeenLastCalledWith(0);
+    expect(changes).toHaveLength(0);
+
+    // Back before both: nothing of the agent's is left, and nothing moves.
+    await run("close_panel", { panel_id: "Plot!a" });
+    history.index = 0;
+    await expect(run("undo_changes", {})).rejects.toThrow("no changes left to undo");
+    expect(history.index).toBe(0);
+  });
+
+  it("undoes a change whose step was folded into the next one together with it", async () => {
+    const { changes, history, run } = setup();
+    await run("close_panel", { panel_id: "Plot!a" });
+    await run("close_panel", { panel_id: "3D!b" });
+    // Two edits within COALESCE_MS make one step: the layout between them is no step of its own.
+    history.entries = [history.entries[0]!, history.entries[2]!];
+    history.index = 1;
+    await expect(run("undo_changes", {})).resolves.toBe("Undid 2 changes.");
+    expect(history.index).toBe(0);
     expect(changes).toHaveLength(0);
   });
 
@@ -490,7 +521,6 @@ function fakePanel() {
     vision: false,
     getSettingsTree: () => tree,
     showSetting: vi.fn(),
-    changes: [],
   });
   const run = async (name: string, input: Record<string, unknown>) =>
     await tools.find((tool) => tool.name === name)!.run(input, new AbortController().signal);
@@ -626,7 +656,6 @@ describe("record_clip", () => {
       vision: false,
       getSettingsTree: () => undefined,
       showSetting: vi.fn(),
-      changes: [],
     });
     // What ClipPanels draws: the clip's own panels in the page.
     const drawn: HTMLElement[] = [];

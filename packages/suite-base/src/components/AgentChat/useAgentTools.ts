@@ -101,7 +101,6 @@ export function useAgentTools({ vision }: { vision: boolean }): AgentTool[] {
               openPanelSettings();
               useSettingsHighlight.getState().show(id, path);
             },
-            changes,
           }),
         ],
         layoutActions,
