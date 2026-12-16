@@ -48,21 +48,19 @@ type RegisteredTool = Parameters<ModelContext["registerTool"]>[0];
  */
 export function windowModelContext(target: Record<string, unknown>): ModelContext {
   const tools = new Map<string, RegisteredTool>();
-  const call = async (name: string, input: Record<string, unknown> = {}) => {
+  const get = (name: string) => {
     const tool = tools.get(name);
     if (!tool) {
       throw new Error(`No tool named ${name}; list() names them.`);
     }
-    return await tool.execute(input, { signal: new AbortController().signal });
+    return tool;
   };
+  const call = async (name: string, input: Record<string, unknown> = {}) =>
+    await get(name).execute(input, { signal: new AbortController().signal });
   target.digitalisTools = {
     list: (name?: string) => {
       if (name != undefined) {
-        const tool = tools.get(name);
-        if (!tool) {
-          throw new Error(`No tool named ${name}; list() names them.`);
-        }
-        const { description, inputSchema, annotations } = tool;
+        const { description, inputSchema, annotations } = get(name);
         return { name, description, inputSchema, annotations };
       }
       return [...tools.values()].map(
@@ -70,7 +68,7 @@ export function windowModelContext(target: Record<string, unknown>): ModelContex
           const schema = inputSchema as { properties?: object; required?: string[] };
           return {
             name: toolName,
-            summary: description.split(/(?<=\.)\s/, 1)[0],
+            summary: description.split(/(?<=\.)\s+(?=[A-Z])/, 1)[0],
             params: Object.keys(schema.properties ?? {}),
             required: schema.required ?? [],
             asksUser: annotations.consequentialHint === true,
@@ -134,7 +132,7 @@ export function offerTools(
 ): void {
   // One dialog at a time: the app has one, and a second call would replace the first's.
   let asking = Promise.resolve(true);
-  const askInTurn = async (request: { summary: string; detail?: string }) => {
+  const askInTurn = async (request: AskRequest) => {
     const answer = asking.then(
       async () => await ask(request),
       async () => await ask(request),
