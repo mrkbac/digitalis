@@ -368,6 +368,41 @@ describe("start tools", () => {
     );
   });
 
+  it("reads a recent https MCAP URL, rebuilding a missing index only in mode full", async () => {
+    served.set("https://example.com/example.mcap", await writeMcap([1, 2]));
+    const whole = await writeMcap(fast);
+    served.set("https://example.com/cut.mcap", whole.slice(0, whole.size - 100));
+    useAgentCatalogs.setState({ catalogs: {} });
+    const recent = (url: string, id: string): RecentSource => ({
+      id,
+      title: url,
+      type: "connection",
+      sourceId: "remote-file",
+    });
+    const { run } = setup({
+      recents: [
+        recent("https://example.com/example.mcap", "a"),
+        recent("https://example.com/catalog", "b"),
+        recent("https://example.com/cut.mcap", "c"),
+      ],
+    });
+    const search = async (query: string, mode: string) =>
+      (await run("search_recordings", {
+        query,
+        paths: ["/odom.speed"],
+        code: "…",
+        mode,
+      })) as string;
+    expect(await search("example.mcap", "full")).toContain('example.mcap: {"count":2,"max":2}');
+    expect(await search("catalog", "full")).toContain("catalog: skipped, only MCAP files");
+    expect(await search("cut", "sample")).toContain(
+      "cut.mcap: skipped, it has no index, and mode sample doesn't download a whole remote file to build one: mode full does",
+    );
+    expect(await search("cut", "full")).toContain(
+      'cut.mcap: {"count":100,"max":9} (it had no index: read in full to build one)',
+    );
+  });
+
   it("reads a recent local file through its handle, or says it needs permission", async () => {
     const file = new File([await writeMcap(fast)], "example.mcap", { lastModified: 1 });
     let permission = "granted";
@@ -376,7 +411,10 @@ describe("start tools", () => {
       getFile: async () => file,
     } as unknown as FileSystemFileHandle;
     const { run } = setup({
-      recents: [{ id: "x", title: "example.mcap", type: "file", handles: [handle] }],
+      recents: [
+        { id: "x", title: "example.mcap", type: "file", handles: [handle] },
+        { id: "z", title: "dropped.mcap", type: "file" },
+      ],
     });
     const search = async () =>
       (await run("search_recordings", {
@@ -386,6 +424,17 @@ describe("start tools", () => {
         mode: "full",
       })) as string;
     expect(await search()).toContain('example.mcap: {"count":100,"max":9}');
+    expect(
+      await run("search_recordings", {
+        ids: [
+          /(r\d+): dropped\.mcap/.exec(
+            (await run("find_recordings", { query: "dropped" })) as string,
+          )![1]!,
+        ],
+        paths: ["/odom.speed"],
+        code: "…",
+      }),
+    ).toContain("dropped.mcap: skipped, the browser kept no access to this recent file");
     permission = "prompt";
     expect(await search()).toContain(
       "example.mcap: skipped, the browser needs the user's permission to read it again",

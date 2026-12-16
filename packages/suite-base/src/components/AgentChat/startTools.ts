@@ -236,6 +236,8 @@ function catalogStatus(catalogs: readonly AgentCatalog[], recents: number): stri
 
 type Readable = {
   readable: McapTypes.IReadable;
+  /** Read over the network: rebuilding its index downloads all of it */
+  remote?: boolean;
   /**
    * Changes when the file does, so a cached result of an older version isn't reused. Undefined
    * when nothing tells versions apart (a URL may serve a new file of the same size): no caching.
@@ -255,8 +257,11 @@ async function openReadable(
   const { recording, catalog, recent } = entry;
   if (recent?.type === "file") {
     const [handle, ...more] = recent.handles ?? [];
-    if (typeof handle !== "object" || more.length > 0) {
+    if (more.length > 0) {
       return "only a recent local file opened on its own can be read without opening it";
+    }
+    if (typeof handle !== "object") {
+      return "the browser kept no access to this recent file (e.g. it was dropped in, not picked): open it with open_source";
     }
     if (!(await abortable(canReadHandles([handle]), signal))) {
       return "the browser needs the user's permission to read it again: open it once with open_source";
@@ -285,7 +290,8 @@ async function openReadable(
   if (
     recording.source.type === "remote-file" &&
     (catalog != undefined ||
-      (/^https?:\/\//i.test(recording.source.url) && /\.mcap([?#]|$)/i.test(recording.source.url)))
+      (detectConnection(recording.source.url)?.sourceId === "remote-file" &&
+        /\.mcap$/i.test(new URL(recording.source.url).pathname)))
   ) {
     // No read-ahead: it would download well past the few chunks a sample reads.
     const remote = new RemoteFileReadable(recording.source.url, {
@@ -296,7 +302,7 @@ async function openReadable(
       remote.close();
     });
     await abortable(remote.open(), signal);
-    return { readable: remote };
+    return { readable: remote, remote: true };
   }
   return recording.source.type === "foxglove-websocket"
     ? "a live connection has no file to read"
@@ -304,13 +310,15 @@ async function openReadable(
 }
 
 /**
- * A reader on the file's own index, or, for a file without one (no summary, cut off), on an index
- * rebuilt by reading the whole file: slower, but saved for the next time it is read or opened.
+ * A reader on the file's own index, or, for a file without one (no summary, cut off) when
+ * `rebuild` allows it, on an index rebuilt by reading the whole file: slower, but saved for the
+ * next time it is read or opened.
  */
 async function openIndexedReader(
   readable: McapTypes.IReadable,
   decompressHandlers: McapTypes.DecompressHandlers,
   signal: AbortSignal,
+  { rebuild }: { rebuild: boolean },
 ): Promise<{ reader: McapIndexedReader; rebuilt: boolean }> {
   try {
     const reader = await openCachedMcapReader({
@@ -320,6 +328,11 @@ async function openIndexedReader(
     });
     return { reader, rebuilt: false };
   } catch {
+    if (!rebuild) {
+      throw new Error(
+        "it has no index, and mode sample doesn't download a whole remote file to build one: mode full does",
+      );
+    }
     // A read past the file's deadline throws, which ends the scan without saving a partial index.
     const guarded: McapTypes.IReadable = {
       size: async () => await readable.size(),
@@ -553,7 +566,7 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
     description: [
       "Look inside many recordings without opening them: run your own JavaScript over message path values of each file and get one result per file.",
       "For questions the summaries can't answer, e.g. which recording drives fastest, has a dropout, or reaches some value.",
-      "Narrow the files with find_recordings first (ids or a query). It reads MCAP files in a catalog and recent local MCAP files; a file without an index (no summary) is read in full first to build one, which is slower.",
+      "Narrow the files with find_recordings first (ids or a query). It reads MCAP files in a catalog, recent local MCAP files and recent https MCAP URLs; a file without an index (no summary) is read in full first to build one, which is slower (a remote one only in mode full).",
       "mode `sample` (default) reads a few short stretches spread over each file: seconds per file, good for levels and ranking (speeds, rates, ranges), but it misses rare one-off events.",
       "mode `full` reads every message of the paths' topics: exact, but slow on big files; use it on the few best candidates, or for rare events.",
       "`code` defines `function process(value, path, t)` (t: seconds since the recording's start) and `function finish()`, whose JSON result is the file's result; keep it short, one line of numbers.",
@@ -667,7 +680,10 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
               continue;
             }
             const { reader, rebuilt } = await abortable(
-              openIndexedReader(opened.readable, decompressHandlers, deadline),
+              // Sampling many files must not download each remote one in full
+              openIndexedReader(opened.readable, decompressHandlers, deadline, {
+                rebuild: !sample || opened.remote !== true,
+              }),
               deadline,
             );
             const outcome = await analyzeReader({
