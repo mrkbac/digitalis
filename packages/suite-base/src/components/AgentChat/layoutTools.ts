@@ -746,25 +746,34 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
       if (isContainerPanel(id) && "tabs" in config) {
         checkTabs(current, config.tabs);
       }
-      const { errors, adds } = checkConfigChange(current, config, [PANEL_TITLE_CONFIG_KEY]);
+      const { errors, added } = checkConfigChange(current, config, [PANEL_TITLE_CONFIG_KEY]);
       if (errors.length > 0) {
         throw new Error(`Not changed: ${errors.join("; ")}. ${SETTINGS_HINT}`);
       }
       const tree = deps.getSettingsTree(id);
       const before = tree && settingsTreeLines(tree.nodes).join("\n");
-      actions.savePanelConfigs({ configs: [{ id, config }] });
-      if (adds && before != undefined) {
+      // New keys go first and alone, so a change of known keys can't hide that they did nothing
+      const fresh = Object.entries(config).filter(([key]) => added.includes(key));
+      const known = Object.entries(config).filter(([key]) => !added.includes(key));
+      let ignored = false;
+      if (fresh.length > 0 && before != undefined) {
+        actions.savePanelConfigs({ configs: [{ id, config: Object.fromEntries(fresh) }] });
         const after = await settledTree(() => deps.getSettingsTree(id), tree, signal);
-        if (after && settingsTreeLines(after.nodes).join("\n") === before) {
-          // The panel ignored the new entries: its own format differs from what the model wrote.
-          const previous = Object.fromEntries(
-            Object.keys(config).map((key) => [key, current[key]]),
-          );
-          actions.savePanelConfigs({ configs: [{ id, config: previous }] });
-          throw new Error(
-            `Undone: ${panelTitle(id)}'s settings didn't change, so it doesn't read these new keys. ${SETTINGS_HINT}`,
-          );
-        }
+        // The panel ignored the new entries: its own format differs from what the model wrote.
+        ignored = after != undefined && settingsTreeLines(after.nodes).join("\n") === before;
+      }
+      const saved = ignored ? known : Object.entries(config);
+      const removed = ignored ? added.map((key) => [key, undefined]) : [];
+      if (saved.length + removed.length > 0) {
+        actions.savePanelConfigs({
+          configs: [{ id, config: Object.fromEntries([...saved, ...removed]) }],
+        });
+      }
+      if (ignored) {
+        const kept = known.length > 0 ? " The other keys were saved." : "";
+        throw new Error(
+          `Undone ${added.join(", ")}: new top-level keys that ${panelTitle(id)} doesn't read (its settings didn't change after setting them).${kept} get_panel_docs lists its raw config keys. ${SETTINGS_HINT}`,
+        );
       }
       return `Updated ${id}.`;
     },

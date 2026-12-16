@@ -326,17 +326,6 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
     renderer?.setCustomCameraModels(customCameraModels);
   }, [renderer, customCameraModels]);
 
-  useEffect(() => {
-    setMessagePathDropConfig(
-      renderer
-        ? {
-            getDropStatus: renderer.getDropStatus,
-            handleDrop: renderer.handleDrop,
-          }
-        : undefined,
-    );
-  }, [setMessagePathDropConfig, renderer]);
-
   const [colorScheme, setColorScheme] = useState<"dark" | "light" | undefined>();
   const [timezone, setTimezone] = useState<string | undefined>();
   const [topics, setTopics] = useState<ReadonlyArray<Topic> | undefined>();
@@ -551,6 +540,20 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
       renderRef.current.needsRender = true;
     }
   }, [topics, renderer]);
+
+  // After the effects that give the renderer its config and topics: a drop queued for a new panel
+  // (open_in_panel) lands as soon as this registers, and an earlier effect of the same commit would
+  // put the config from before the drop back, or pick the first image topic over the dropped one.
+  useEffect(() => {
+    setMessagePathDropConfig(
+      renderer
+        ? {
+            getDropStatus: renderer.getDropStatus,
+            handleDrop: renderer.handleDrop,
+          }
+        : undefined,
+    );
+  }, [setMessagePathDropConfig, renderer]);
 
   const isPreloadingEnabled = isTransformPreloadEnabled(config);
   // How many times the preloaded transform history was halved to fit the sample budget

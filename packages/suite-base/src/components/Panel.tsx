@@ -68,10 +68,7 @@ import {
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
 import { usePanelDragHandle } from "@digitalis/suite-base/hooks/usePanelDragHandle";
 import { useMessagePathDrop } from "@digitalis/suite-base/services/messagePathDragging";
-import {
-  clearPanelDrop,
-  setPanelDropConfig,
-} from "@digitalis/suite-base/services/messagePathDragging/panelDropRegistry";
+import { setPanelDropConfig } from "@digitalis/suite-base/services/messagePathDragging/panelDropRegistry";
 import { OpenSiblingPanel, PanelConfig, SaveConfig } from "@digitalis/suite-base/types/panels";
 import { shortcutKeyHandlers } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { getPanelIdForType, getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
@@ -446,9 +443,11 @@ export default function Panel<
       },
       [childId, setLocalMessagePathDropConfig],
     );
+    // Forget only the config: a drop queued for this panel (open_in_panel) waits for the remount
+    // when the panel unmounts before it has loaded, e.g. as the next new panel reshapes the layout.
     useEffect(
       () => () => {
-        clearPanelDrop(childId);
+        setPanelDropConfig(childId, undefined);
       },
       [childId],
     );

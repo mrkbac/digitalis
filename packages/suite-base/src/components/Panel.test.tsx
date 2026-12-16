@@ -26,6 +26,7 @@ import Panel from "@digitalis/suite-base/components/Panel";
 import PanelContext from "@digitalis/suite-base/components/PanelContext";
 import { useCurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { PanelsActions } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
+import { queuePanelDrop } from "@digitalis/suite-base/services/messagePathDragging/panelDropRegistry";
 import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 
 type DummyConfig = { someString: string };
@@ -180,6 +181,48 @@ describe("Panel", () => {
       },
       // we do not expect a second save action
     ]);
+  });
+
+  it("keeps a queued drop when it unmounts before taking it", () => {
+    const childId = "Dummy!drop";
+    const handleDrop = vi.fn();
+    let loaded = false;
+    function DropPanel(): null {
+      const { setMessagePathDropConfig } = useContext(PanelContext)!;
+      useEffect(() => {
+        // Like the 3D panel, it takes drops once it has loaded
+        if (loaded) {
+          setMessagePathDropConfig({ getDropStatus: () => ({ canDrop: true }), handleDrop });
+        }
+      }, [setMessagePathDropConfig]);
+      return null;
+    }
+    DropPanel.panelType = "Dummy";
+    DropPanel.defaultConfig = {};
+    const DropTarget = Panel(DropPanel);
+    const paths = [
+      {
+        path: "/camera_rear/image",
+        topicName: "/camera_rear/image",
+        rootSchemaName: "sensor_msgs/msg/Image",
+        isTopic: true,
+        isLeaf: false,
+      },
+    ];
+    queuePanelDrop(childId, paths);
+    const mount = () =>
+      render(
+        <PanelSetup>
+          <DropTarget childId={childId} />
+        </PanelSetup>,
+      );
+
+    // Unmounted before it loaded, as when another new panel reshapes the layout, then back
+    mount().unmount();
+    loaded = true;
+    const { unmount } = mount();
+    expect(handleDrop).toHaveBeenCalledWith(paths);
+    unmount();
   });
 
   it("does not rerender when another panel changes", () => {

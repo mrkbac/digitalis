@@ -631,10 +631,13 @@ describe("changing panels through their settings", () => {
     await expect(
       run("update_panel_config", {
         panel_id: "3D!c",
-        config: { planes: { plane: { type: "grid", size: [10, 10] } } },
+        config: { planes: { plane: { type: "grid", size: [10, 10] } }, distance: 30 },
       }),
-    ).rejects.toThrow("Undone");
-    expect(config()).toMatchObject({ planes: undefined });
+    ).rejects.toThrow(
+      /^Undone planes: new top-level keys that .* doesn't read .* The other keys were saved\..*change_settings/,
+    );
+    // Only the new key is undone: a known key sent with it stays
+    expect(config()).toMatchObject({ planes: undefined, distance: 30 });
 
     // Entries of a known key stay even when the panel doesn't draw them (yet), like a topic
     // whose messages haven't loaded.

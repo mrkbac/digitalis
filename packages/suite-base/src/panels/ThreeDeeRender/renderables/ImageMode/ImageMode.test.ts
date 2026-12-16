@@ -262,6 +262,36 @@ describe("ImageMode topic selection", () => {
   });
 });
 
+describe("ImageMode dropped image topic", () => {
+  // A new panel takes its topic as a drop after it has auto-selected the first image topic
+  it("shows the dropped image topic with its calibration", () => {
+    const { renderer, imageMode, deliver } = imageModeWithTopics({}, [
+      "/camera_front/image",
+      "/camera_front/calibration",
+      "/camera_rear/image",
+      "/camera_rear/calibration",
+    ]);
+    expect(renderer.config.imageMode.imageTopic).toBe("/camera_front/image");
+
+    imageMode.handleDropPath({
+      path: "/camera_rear/image",
+      topicName: "/camera_rear/image",
+      rootSchemaName: "foxglove.RawImage",
+      isTopic: true,
+      isLeaf: false,
+    });
+    expect(renderer.config.imageMode).toMatchObject({
+      imageTopic: "/camera_rear/image",
+      calibrationTopic: "/camera_rear/calibration",
+    });
+    deliver("/camera_rear/image", "/camera_rear/calibration");
+
+    const state = imageMode.messageState();
+    expect(state.image?.topic).toBe("/camera_rear/image");
+    expect(state.cameraInfo).toBeDefined();
+  });
+});
+
 describe("ImageMode image geometry", () => {
   const calibration = {
     topic: "/calibration",
@@ -341,7 +371,7 @@ describe("ImageMode image geometry", () => {
     const image = imageMode.created.get("/mask")!;
     expect(cornerRayX(image)).not.toBeCloseTo(-320 / 500, 3);
 
-    // As a dropped image topic does: only the config changes
+    // As a layout edit does: only the config changes
     renderer.updateConfig((draft) => {
       draft.imageMode.imageTopic = "/image";
     });

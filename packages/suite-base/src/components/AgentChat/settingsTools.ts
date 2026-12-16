@@ -208,7 +208,7 @@ export function checkConfigChange(
   current: Readonly<Record<string, unknown>>,
   change: Readonly<Record<string, unknown>>,
   alwaysAllowed: readonly string[],
-): { errors: string[]; adds: boolean } {
+): { errors: string[]; added: string[] } {
   const errors: string[] = [];
   const compare = (path: string, before: unknown, after: unknown): void => {
     const was = kindOf(before);
@@ -229,7 +229,7 @@ export function checkConfigChange(
       }
     }
   };
-  let adds = false;
+  const added: string[] = [];
   for (const [key, value] of Object.entries(change)) {
     if (alwaysAllowed.includes(key)) {
       continue;
@@ -237,10 +237,10 @@ export function checkConfigChange(
     if (key in current) {
       compare(key, current[key], value);
     } else {
-      adds = true;
+      added.push(key);
     }
   }
-  return { errors, adds };
+  return { errors, added };
 }
 
 /** Waits until the panel redraws its settings after a change, or SETTLE_MS passes */
