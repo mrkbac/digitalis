@@ -81,21 +81,17 @@ describe("findLocalRecording", () => {
   const live = (name: string, { active }: { active: boolean }) => ({
     name,
     active,
-    file: async () => new File(["live"], name),
+    handle: fileHandle(name),
   });
 
   it("finds a finished live session first, then a file in a granted catalog folder", async () => {
-    liveRecordings.splice(
-      0,
-      Infinity,
-      live("busy.mcap", { active: true }),
-      live("done.mcap", { active: false }),
-    );
+    const done = live("done.mcap", { active: false });
+    liveRecordings.splice(0, Infinity, live("busy.mcap", { active: true }), done);
     const inFolder = fileHandle("folder.mcap");
     await saveLastFolder(folder([folder([inFolder])]), "links");
 
-    expect((await findLocalRecording("done.mcap"))?.file.size).toBe(4);
-    await expect(findLocalRecording("folder.mcap")).resolves.toMatchObject({ handle: inFolder });
+    await expect(findLocalRecording("done.mcap")).resolves.toBe(done.handle);
+    await expect(findLocalRecording("folder.mcap")).resolves.toBe(inFolder);
     // Still being written, and in no folder: nothing a link can open
     await expect(findLocalRecording("busy.mcap")).resolves.toBeUndefined();
   });

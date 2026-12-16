@@ -159,17 +159,11 @@ async function findInCatalogFolders(name: string): Promise<FileSystemFileHandle 
  * this browser saved, else the only file of that name in a remembered catalog folder the browser
  * still grants.
  */
-export async function findLocalRecording(
-  name: string,
-): Promise<{ file: File; handle?: FileSystemFileHandle } | undefined> {
+export async function findLocalRecording(name: string): Promise<FileSystemFileHandle | undefined> {
   const live = (await listLiveRecordings()).find(
     (recording) => recording.name === name && !recording.active,
   );
-  if (live) {
-    return { file: await live.file() };
-  }
-  const handle = await findInCatalogFolders(name);
-  return handle ? { file: await handle.getFile(), handle } : undefined;
+  return live?.handle ?? (await findInCatalogFolders(name));
 }
 
 /**

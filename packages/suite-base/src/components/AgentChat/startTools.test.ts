@@ -65,6 +65,7 @@ vi.mock("@digitalis/suite-base/players/liveHistory/liveRecordings", async (impor
       location: "browser",
       active: false,
       file: async () => file,
+      handle: { name: file.name, getFile: async () => file } as unknown as FileSystemFileHandle,
       remove: async () => {},
     })),
 }));

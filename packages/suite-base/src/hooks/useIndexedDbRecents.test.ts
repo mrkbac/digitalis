@@ -81,6 +81,30 @@ describe("useIndexedDbRecents", () => {
     }
   });
 
+  it("saves a recent added through addRecent kept from before the load", async () => {
+    const { result, unmount } = renderHook(() => useIndexedDbRecents());
+    // What an async source open started at launch holds on to
+    const staleAddRecent = result.current.addRecent;
+    await waitFor(() => {
+      expect(result.current.recentsLoaded).toBe(true);
+    });
+    act(() => {
+      staleAddRecent(connection("ws://kept"));
+    });
+    // No save of its own: the stale addRecent's save must write it
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    unmount();
+
+    const reloaded = renderHook(() => useIndexedDbRecents());
+    await waitFor(() => {
+      expect(reloaded.result.current.recentsLoaded).toBe(true);
+    });
+    expect(reloaded.result.current.recents.map((recent) => recent.title)).toContain("ws://kept");
+    reloaded.unmount();
+  });
+
   it("moves a re-opened recent to the top, keeping its id and pin", async () => {
     const { result, unmount } = renderHook(() => useIndexedDbRecents());
     await waitFor(() => {

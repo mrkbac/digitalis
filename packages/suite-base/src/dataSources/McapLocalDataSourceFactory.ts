@@ -30,27 +30,11 @@ class McapLocalDataSourceFactory implements IDataSourceFactory {
     const { IterablePlayer, WorkerSerializedIterableSource, expandVideoSeekBackfill } =
       await loadIterablePlayer();
     const files = args.files ?? [];
-    let handle = args.handle;
 
     if (args.file) {
       files.push(args.file);
     }
     const { recordings } = args;
-    // A link (`?ds=mcap-local-file&ds.name=<file>`) names the file instead of passing it
-    const linked = args.params?.name;
-    if (files.length === 0 && recordings == undefined && linked != undefined) {
-      const { findLocalRecording } = await import(
-        "@digitalis/suite-base/components/Catalog/indexFolder"
-      );
-      const found = await findLocalRecording(linked);
-      if (!found) {
-        throw new Error(
-          `${linked} isn't a live session this browser saved, or a file in a catalog folder it can still read. Open the file or its folder from the start page.`,
-        );
-      }
-      files.push(found.file);
-      handle = found.handle;
-    }
     if (files.length === 0 && recordings == undefined) {
       return;
     }
@@ -61,7 +45,7 @@ class McapLocalDataSourceFactory implements IDataSourceFactory {
       initArgs: recordings
         ? { recordings, compare: args.compare }
         : files.length === 1
-          ? { file: files[0], handle }
+          ? { file: files[0], handle: args.handle }
           : { files, compare: args.compare },
     });
 
