@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { Checkbox, FormControlLabel } from "@mui/material";
-import { ReactElement, useEffect, useRef } from "react";
+import { ReactElement, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import Logger from "@digitalis/log";
 import { useConfirm } from "@digitalis/suite-base/hooks/useConfirm";
 
+import DomAgentBridge from "./DomAgentBridge";
 import { toolInput } from "./openrouter";
 import { AgentTool, ToolOutput } from "./tools";
 import { useAgentTools } from "./useAgentTools";
@@ -66,11 +67,37 @@ export const REREGISTER_WAIT_MS = 3000;
 
 type BrowserAgentHooks = { status: () => BrowserAgentStatus; help: () => string };
 
+/** What `windowModelContext` puts on `target.digitalisTools` */
+export type BrowserAgentApi = {
+  help: () => string;
+  status: () => BrowserAgentStatus;
+  list: (name?: string) => unknown;
+  call: (name: string, input?: Record<string, unknown>) => Promise<unknown>;
+  callText: (name: string, input?: Record<string, unknown>, maxChars?: number) => Promise<string>;
+};
+
+/** `text` cut to `maxChars`, with a note saying how to ask for less */
+export function cutText(text: string, maxChars: unknown = CALL_TEXT_MAX_CHARS): string {
+  // Anything but a positive count (a string, NaN, 0) means the default
+  const max =
+    typeof maxChars === "number" && Number.isFinite(maxChars) && maxChars > 0
+      ? maxChars
+      : CALL_TEXT_MAX_CHARS;
+  return text.length > max
+    ? `${text.slice(0, max)}\n…(cut at ${max} of ${text.length} chars: ask for less, e.g. a narrower time range, a lower limit or a field path, or pass a larger maxChars)`
+    : text;
+}
+
 /** One API object and tool map per target, so a reference an agent holds keeps working. */
 const installed = new WeakMap<
   Record<string, unknown>,
-  { tools: Map<string, RegisteredTool>; hooks: BrowserAgentHooks; api: object }
+  { tools: Map<string, RegisteredTool>; hooks: BrowserAgentHooks; api: BrowserAgentApi }
 >();
+
+/** The API `windowModelContext` installed on `target`, for the DOM bridge */
+export function browserAgentApi(target: Record<string, unknown>): BrowserAgentApi | undefined {
+  return installed.get(target)?.api;
+}
 
 export function windowModelContext(
   target: Record<string, unknown>,
@@ -84,8 +111,6 @@ export function windowModelContext(
     return contextFor(existing.tools);
   }
   const tools = new Map<string, RegisteredTool>();
-  const state = { tools, hooks, api: {} };
-  installed.set(target, state);
   const get = (name: string) => {
     const tool = tools.get(name);
     if (!tool) {
@@ -101,7 +126,7 @@ export function windowModelContext(
     }
     return await get(name).execute(input, { signal: new AbortController().signal });
   };
-  state.api = {
+  const api: BrowserAgentApi = {
     help: () => state.hooks.help(),
     status: () => state.hooks.status(),
     list: (name?: string) => {
@@ -135,12 +160,13 @@ export function windowModelContext(
       ).content
         .flatMap((part) => (part.type === "text" && part.text != undefined ? [part.text] : []))
         .join("\n");
-      return text.length > maxChars
-        ? `${text.slice(0, maxChars)}\n…(cut at ${maxChars} of ${text.length} chars: ask for less, e.g. a narrower time range, a lower limit or a field path, or pass a larger maxChars as the third argument)`
-        : text;
+      return cutText(text, maxChars);
     },
   };
-  target.digitalisTools = state.api;
+  // The hooks are swapped when the component offers the tools again
+  const state = { tools, hooks, api };
+  installed.set(target, state);
+  target.digitalisTools = api;
   return contextFor(tools);
 }
 
@@ -272,6 +298,7 @@ export default function WebMcp(): ReactElement {
   const trustedUntil = useRef(0);
   // What the open dialog asks, for status(): a call waiting on it gives no other sign.
   const waitingFor = useRef<string | undefined>(undefined);
+  const [api, setApi] = useState<BrowserAgentApi>();
 
   useEffect(() => {
     // Both: a browser can have WebMCP while its agent (Claude in Chrome) doesn't read it.
@@ -331,6 +358,7 @@ export default function WebMcp(): ReactElement {
       return allowed;
     };
     offerTools(modelContext, tools, ask, registered.signal);
+    setApi(browserAgentApi(window as unknown as Record<string, unknown>));
     return () => {
       registered.abort();
     };
@@ -339,6 +367,7 @@ export default function WebMcp(): ReactElement {
   return (
     <>
       <div style={visuallyHidden}>{t("browserAgentHint")}</div>
+      {api && <DomAgentBridge api={api} />}
       {confirmModal}
     </>
   );
