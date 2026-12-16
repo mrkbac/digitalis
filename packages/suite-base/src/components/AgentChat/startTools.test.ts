@@ -65,6 +65,7 @@ vi.mock("@digitalis/suite-base/players/liveHistory/liveRecordings", async (impor
       location: "browser",
       active: false,
       file: async () => file,
+      handle: { name: file.name, getFile: async () => file } as unknown as FileSystemFileHandle,
       remove: async () => {},
     })),
 }));
@@ -213,6 +214,8 @@ describe("start tools", () => {
     const text = (await run("find_recordings", { query: "machine:robot" })) as string;
     expect(text).toMatch(/Catalog "Live recordings": 1 recordings\. .*Not every session is here/);
     expect(text).toContain("1 of 4 recordings match");
+    // Titled by its machine, so the file name a link needs comes along
+    expect(text).toContain(`file ${name}`);
     const found = (await run("search_recordings", {
       query: "machine:robot",
       paths: ["/odom.speed"],

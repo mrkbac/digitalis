@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { relinkFileHandle, saveLastFolder } from "./indexFolder";
+import type { LiveRecording } from "@digitalis/suite-base/players/liveHistory/liveRecordings";
+
+import { findLocalRecording, relinkFileHandle, saveLastFolder } from "./indexFolder";
+
+const liveRecordings: Partial<LiveRecording>[] = [];
+vi.mock("@digitalis/suite-base/players/liveHistory/liveRecordings", () => ({
+  listLiveRecordings: async () => liveRecordings,
+}));
 
 // Handles with methods can't be structured-cloned into fake-indexeddb
 vi.mock("@digitalis/suite-base/util/idbKeyValueStore", () => ({
@@ -67,5 +74,25 @@ describe("relinkFileHandle", () => {
     );
     await vi.runAllTimersAsync();
     expect(String(await result)).toMatch(/Open its folder in the catalog/);
+  });
+});
+
+describe("findLocalRecording", () => {
+  const live = (name: string, { active }: { active: boolean }) => ({
+    name,
+    active,
+    handle: fileHandle(name),
+  });
+
+  it("finds a finished live session first, then a file in a granted catalog folder", async () => {
+    const done = live("done.mcap", { active: false });
+    liveRecordings.splice(0, Infinity, live("busy.mcap", { active: true }), done);
+    const inFolder = fileHandle("folder.mcap");
+    await saveLastFolder(folder([folder([inFolder])]), "links");
+
+    await expect(findLocalRecording("done.mcap")).resolves.toBe(done.handle);
+    await expect(findLocalRecording("folder.mcap")).resolves.toBe(inFolder);
+    // Still being written, and in no folder: nothing a link can open
+    await expect(findLocalRecording("busy.mcap")).resolves.toBeUndefined();
   });
 });

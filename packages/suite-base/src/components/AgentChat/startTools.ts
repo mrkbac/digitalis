@@ -187,6 +187,11 @@ function describeEntry(
   if (r.machine != undefined) {
     parts.push(`machine ${r.machine}`);
   }
+  // What a link names to open this recording (see the help text); a live title is its machine
+  const fileName = r.source.type === "local-file" ? r.source.path.split("/").at(-1) : undefined;
+  if (catalog && fileName != undefined && fileName !== r.name) {
+    parts.push(`file ${fileName}`);
+  }
   if (r.noSummary === true) {
     parts.push("no summary");
   }

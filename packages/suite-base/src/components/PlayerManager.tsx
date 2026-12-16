@@ -308,8 +308,10 @@ export default function PlayerManager(
   }, [playerSources]);
 
   const openSource = useCallback(
-    async (sourceId: string, args?: DataSourceArgs) => {
+    async (sourceId: string, requestedArgs?: DataSourceArgs) => {
       log.debug(`Select Source: ${sourceId}`);
+      // A link to a local recording becomes a file selection below
+      let args = requestedArgs;
       const seq = ++selectionSeq.current;
       pendingTransport.current?.abort();
 
@@ -462,6 +464,28 @@ export default function PlayerManager(
           variant: "error",
         });
         return;
+      }
+
+      // A link names a local recording (`?ds=mcap-local-file&ds.name=<file>`): open its file as if
+      // picked, so it lands in recents and a reload reopens it.
+      const linkedName =
+        args.type === "connection" && foundSource.type === "file" ? args.params?.name : undefined;
+      if (linkedName != undefined) {
+        const { findLocalRecording } = await import(
+          "@digitalis/suite-base/components/Catalog/indexFolder"
+        );
+        const handle = await findLocalRecording(linkedName);
+        if (!isMounted() || seq !== selectionSeq.current) {
+          return;
+        }
+        if (!handle) {
+          enqueueSnackbar(
+            `${linkedName} isn't a live session this browser saved, or a file in a catalog folder it can still read. Open the file or its folder from the start page.`,
+            { variant: "error" },
+          );
+          return;
+        }
+        args = { type: "file", handles: [handle] };
       }
 
       try {

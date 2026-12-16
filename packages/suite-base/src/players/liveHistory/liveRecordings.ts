@@ -74,6 +74,8 @@ export type LiveRecording = {
   /** Being written right now (by this or another tab). */
   active: boolean;
   file: () => Promise<File>;
+  /** The file's handle, which recents keep to reopen it */
+  handle: FileSystemFileHandle;
   remove: () => Promise<void>;
 };
 
@@ -158,6 +160,7 @@ async function listDirectory(
       location,
       active,
       file: async () => await fileHandle.getFile(),
+      handle: fileHandle,
       remove: async () => {
         await directory.removeEntry(name);
       },
