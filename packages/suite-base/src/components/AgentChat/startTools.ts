@@ -727,6 +727,8 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
 
   const open: AgentTool = {
     name: "open_source",
+    // Opening takes a while and leaves the layout alone: what the user edits meanwhile is theirs.
+    keepsLayout: true,
     description:
       "Open a recording (an id from find_recordings) or a URL (ws://host:8765, a recording's https:// URL, …) as the data source, replacing the one open now. Waits until it is open. This chat goes on with it, so you can then look at its data and set up panels.",
     inputSchema: {

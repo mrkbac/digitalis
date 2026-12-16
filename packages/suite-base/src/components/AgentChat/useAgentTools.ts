@@ -13,7 +13,6 @@ import {
   useCurrentLayoutActions,
   useSelectedPanels,
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
-import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
 import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
 import { usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import { PanelStateContext } from "@digitalis/suite-base/context/PanelStateContext";
@@ -25,7 +24,7 @@ import { offerReopen } from "@digitalis/suite-base/util/reopenFiles";
 
 import { useAgentStatus } from "./agentStatus";
 import { createHealthTool } from "./healthTool";
-import { createLayoutTools, trackLayoutChanges } from "./layoutTools";
+import { createLayoutTools, LayoutChange, trackLayoutChanges } from "./layoutTools";
 import { createStartTools } from "./startTools";
 import { createTfTools } from "./tfTool";
 import { AgentTool, createAgentTools } from "./tools";
@@ -64,7 +63,7 @@ export function useAgentTools({ vision }: { vision: boolean }): AgentTool[] {
   const { timeZone } = useAppTimeFormat();
   const timeZoneRef = useLatest(timeZone);
   // Per agent (the chat and browser agents each call this), and kept when the tools are remade.
-  const [changes] = useState<LayoutData[]>(() => []);
+  const [changes] = useState<LayoutChange[]>(() => []);
   return useMemo(
     () =>
       trackLayoutChanges(

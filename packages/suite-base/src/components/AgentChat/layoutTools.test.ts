@@ -11,7 +11,7 @@ import { PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
 import { useClipPanels } from "./ClipPanels";
 import { recordClip } from "./capturePanel";
 import { createHealthTool } from "./healthTool";
-import { createLayoutTools, trackLayoutChanges } from "./layoutTools";
+import { createLayoutTools, LayoutChange, trackLayoutChanges } from "./layoutTools";
 import { createTfTools } from "./tfTool";
 import { createAgentTools } from "./tools";
 import { createWatchTools } from "./watchTools";
@@ -41,10 +41,14 @@ const settingsTree: SettingsTree = {
 function setup(layout: LayoutData = data) {
   const showSetting = vi.fn();
   // A layout history like the app's: closing a panel adds a step, undo moves between steps.
-  const history = { entries: [{ data: layout, savedAt: 0 }], index: 0 };
+  const history = { entries: [{ data: layout, savedAt: 0 }], index: 0, loading: false };
   const actions = {
     getCurrentLayoutState: () => ({
-      selectedLayout: { id: "l", data: history.entries[history.index]!.data },
+      selectedLayout: {
+        id: "l",
+        data: history.entries[history.index]!.data,
+        loading: history.loading,
+      },
     }),
     savePanelConfigs: vi.fn(),
     changePanelLayout: vi.fn(),
@@ -59,11 +63,14 @@ function setup(layout: LayoutData = data) {
     }),
     addPanel: vi.fn(),
     getLayoutHistory: () => history,
+    // Like the app's: it moves nothing while a layout loads.
     goToLayoutHistory: vi.fn((index: number) => {
-      history.index = index;
+      if (!history.loading) {
+        history.index = index;
+      }
     }),
   } as unknown as CurrentLayoutActions;
-  const changes: LayoutData[] = [];
+  const changes: LayoutChange[] = [];
   const panelCatalog: PanelCatalog = {
     getPanels: () => [],
     getPanelByType: (type) => ({
@@ -186,6 +193,38 @@ describe("layout tools", () => {
     await expect(run("undo_changes", {})).resolves.toBe("Undid 2 changes.");
     expect(history.index).toBe(0);
     expect(changes).toHaveLength(0);
+  });
+
+  it("leaves a change the user undid and then edited over", async () => {
+    const { actions, run } = setup();
+    await run("close_panel", { panel_id: "Plot!a" });
+    // The user undoes it and edits something else: the close is gone from the history.
+    actions.goToLayoutHistory(0);
+    actions.closePanel({ id: "3D!b" });
+    await expect(run("undo_changes", {})).rejects.toThrow("no changes left to undo");
+  });
+
+  it("doesn't take what the user edits during a screen capture for the agent's change", () => {
+    const { tools } = setup();
+    const capture = tools.filter((tool) => tool.keepsLayout === true).map((tool) => tool.name);
+    expect(capture.sort()).toEqual(["look_at_panel", "record_clip"]);
+  });
+
+  it("keeps the log while a layout loads, when nothing moved", async () => {
+    const { changes, history, run, tools } = setup();
+    await run("close_panel", { panel_id: "Plot!a" });
+    history.loading = true;
+    const undo = tools.find((tool) => tool.name === "undo_changes")!;
+    expect(() => undo.confirm!({})).toThrow("still loading");
+    expect(changes).toHaveLength(1);
+  });
+
+  it("keeps the log when going back in the history didn't happen", async () => {
+    const { actions, changes, run } = setup();
+    await run("close_panel", { panel_id: "Plot!a" });
+    vi.mocked(actions.goToLayoutHistory).mockImplementationOnce(() => undefined);
+    await expect(run("undo_changes", {})).rejects.toThrow("didn't change back");
+    expect(changes).toHaveLength(1);
   });
 
   it("says so when the layout history no longer has the step", async () => {
