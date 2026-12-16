@@ -48,17 +48,6 @@ const useStyles = makeStyles()({
   contents: { flex: 1, minHeight: 0, display: "flex", flexDirection: "column" },
 });
 
-/** The window's contents below the space the OS title bar takes, if it overlays the page. */
-function WindowFrame({ children }: PropsWithChildren): React.JSX.Element {
-  const { classes } = useStyles();
-  return (
-    <>
-      <div className={classes.titleBar} />
-      <div className={classes.contents}>{children}</div>
-    </>
-  );
-}
-
 type DocumentPiP = {
   requestWindow: (options: { width: number; height: number }) => Promise<Window>;
 };
@@ -195,6 +184,7 @@ export function PanelWindow({ children, title }: PropsWithChildren<{ title: stri
   const [windowMode, setWindowMode] = useState<"popout" | "pip">("popout");
   const windowModeRef = useRef<"popout" | "pip">("popout");
   const { t } = useTranslation("panelToolbar");
+  const { classes } = useStyles();
   const [target, setTarget] = useState<Window>();
   const [failed, setFailed] = useState(false);
   const live = useRef(true);
@@ -261,11 +251,7 @@ export function PanelWindow({ children, title }: PropsWithChildren<{ title: stri
         dock.containerApi.getGroup(originalGroup.id) === originalGroup &&
         originalGroup !== dock.api.group
       ) {
-        dock.api.moveTo({
-          group: originalGroup,
-          position: "center",
-          index: originalIndex,
-        });
+        dock.api.moveTo({ group: originalGroup, position: "center", index: originalIndex });
         originalGroup.api.setVisible(true);
       }
     };
@@ -459,11 +445,7 @@ export function PanelWindow({ children, title }: PropsWithChildren<{ title: stri
                 discard();
               }
             };
-            replacementWindows.set(newId, {
-              child,
-              mode: windowModeRef.current,
-              cleanup,
-            });
+            replacementWindows.set(newId, { child, mode: windowModeRef.current, cleanup });
             layout.addLayoutStateListener(checkLayout);
             window.addEventListener("pagehide", discard);
             child.addEventListener("pagehide", closedWhileLoading);
@@ -516,11 +498,12 @@ export function PanelWindow({ children, title }: PropsWithChildren<{ title: stri
                   {/* Layouts in the window render their panels there, with the window's styles. */}
                   <PanelHostContext.Provider value={undefined}>
                     <CurrentLayoutContext.Provider value={windowLayout}>
-                      <WindowFrame>
+                      <div className={classes.titleBar} />
+                      <div className={classes.contents}>
                         <PanelWindowWorkspace width={target.innerWidth} rootId={dock?.api.id}>
                           {children}
                         </PanelWindowWorkspace>
-                      </WindowFrame>
+                      </div>
                     </CurrentLayoutContext.Provider>
                   </PanelHostContext.Provider>
                 </PanelVisibleContext.Provider>
