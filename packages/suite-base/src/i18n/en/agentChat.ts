@@ -190,7 +190,7 @@ export const agentChat = {
   filterVisionTooltip: "Models that can look at panel screenshots",
   noModelsMatch: "No model matches these filters",
   browserAgentHint:
-    "For AI agents: call window.digitalisTools.list() for an index of tools with their parameter names, list(name) for one tool's full description and input schema, and callText(name, input) to run it and get its result as plain text (call(name, input) returns MCP content, images included). Use them instead of screenshots and clicks: they read the recording and change the layout exactly, and are much faster. Tools marked asksUser (layout, settings, scripts, screen capture) wait for the user to allow them (the user can allow layout changes for 10 minutes at once); seeking, playback and watches run at once.",
+    "For AI agents: call window.digitalisTools.list() for an index of tools with their parameter names, list(name) for one tool's full description and input schema, and callText(name, input) to run it and get its result as plain text (call(name, input) returns MCP content, images included). Use them instead of screenshots and clicks: they read the recording and change the layout exactly, and are much faster. Tools marked asksUser (layout, settings, scripts, screen capture) wait for the user to allow them (the user can allow layout changes for 10 minutes at once); seeking, playback and watches run at once. If the user doesn't like what you changed, undo_changes takes back your latest changes.",
   browserAgentTrust: "Don't ask again for 10 minutes (scripts and screen capture still ask)",
   browserAgentAsks: "An AI agent in your browser wants to change {{appName}}",
   deny: "Deny",

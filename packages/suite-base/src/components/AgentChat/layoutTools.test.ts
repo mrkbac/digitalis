@@ -11,7 +11,7 @@ import { PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
 import { useClipPanels } from "./ClipPanels";
 import { recordClip } from "./capturePanel";
 import { createHealthTool } from "./healthTool";
-import { createLayoutTools } from "./layoutTools";
+import { createLayoutTools, trackLayoutChanges } from "./layoutTools";
 import { createTfTools } from "./tfTool";
 import { createAgentTools } from "./tools";
 import { createWatchTools } from "./watchTools";
@@ -40,13 +40,30 @@ const settingsTree: SettingsTree = {
 
 function setup(layout: LayoutData = data) {
   const showSetting = vi.fn();
+  // A layout history like the app's: closing a panel adds a step, undo moves between steps.
+  const history = { entries: [{ data: layout, savedAt: 0 }], index: 0 };
   const actions = {
-    getCurrentLayoutState: () => ({ selectedLayout: { id: "l", data: layout } }),
+    getCurrentLayoutState: () => ({
+      selectedLayout: { id: "l", data: history.entries[history.index]!.data },
+    }),
     savePanelConfigs: vi.fn(),
     changePanelLayout: vi.fn(),
-    closePanel: vi.fn(),
+    closePanel: vi.fn(({ id }: { id: string }) => {
+      const current = history.entries[history.index]!.data;
+      const { [id]: _closed, ...configById } = current.configById;
+      history.entries = [
+        ...history.entries.slice(0, history.index + 1),
+        { data: { ...current, configById }, savedAt: 0 },
+      ];
+      history.index = history.entries.length - 1;
+    }),
     addPanel: vi.fn(),
+    getLayoutHistory: () => history,
+    goToLayoutHistory: vi.fn((index: number) => {
+      history.index = index;
+    }),
   } as unknown as CurrentLayoutActions;
+  const changes: LayoutData[] = [];
   const panelCatalog: PanelCatalog = {
     getPanels: () => [],
     getPanelByType: (type) => ({
@@ -61,21 +78,26 @@ function setup(layout: LayoutData = data) {
             : { kind: "path" as const },
     }),
   };
-  const tools = createLayoutTools({
+  const tools = trackLayoutChanges(
+    createLayoutTools({
+      actions,
+      panelCatalog,
+      getPipeline: () =>
+        ({ sortedTopics: [{ name: "/a", schemaName: "S" }] }) as unknown as MessagePipelineContext,
+      subscribePipeline: () => () => undefined,
+      layoutManager: { getLayout: async () => undefined },
+      getScriptDiagnostics: () => undefined,
+      vision: false,
+      getSettingsTree: (id) => (id === "Plot!a" ? settingsTree : undefined),
+      showSetting,
+      changes,
+    }),
     actions,
-    panelCatalog,
-    getPipeline: () =>
-      ({ sortedTopics: [{ name: "/a", schemaName: "S" }] }) as unknown as MessagePipelineContext,
-    subscribePipeline: () => () => undefined,
-    layoutManager: { getLayout: async () => undefined },
-    getScriptDiagnostics: () => undefined,
-    vision: false,
-    getSettingsTree: (id) => (id === "Plot!a" ? settingsTree : undefined),
-    showSetting,
-  });
+    changes,
+  );
   const run = async (name: string, input: Record<string, unknown>) =>
     await tools.find((tool) => tool.name === name)!.run(input, new AbortController().signal);
-  return { actions, run, showSetting, tools };
+  return { actions, changes, history, run, showSetting, tools };
 }
 
 describe("layout tools", () => {
@@ -112,6 +134,36 @@ describe("layout tools", () => {
     expect(tools.find((t) => t.name === "close_panel")!.confirm!({ panel_id: "Plot!a" })).toEqual({
       summary: "Close Plot",
     });
+  });
+
+  it("undoes the agent's own latest changes through the layout history", async () => {
+    const { actions, changes, history, run, tools } = setup();
+    const undo = tools.find((tool) => tool.name === "undo_changes")!;
+    // Before the user is asked: nothing to approve.
+    expect(() => undo.confirm!({})).toThrow("nothing to undo");
+    await run("close_panel", { panel_id: "Plot!a" });
+    await run("get_layout", {});
+    await run("close_panel", { panel_id: "3D!b" });
+    // Reads and failed changes leave no entry.
+    await expect(run("close_panel", { panel_id: "Plot!zzz" })).rejects.toThrow();
+    expect(changes).toHaveLength(2);
+    expect(undo.confirm!({ steps: 5 })).toEqual({ summary: "Undo the last 2 changes" });
+
+    await expect(run("undo_changes", {})).resolves.toBe("Undid 1 change; 1 more can be undone.");
+    expect(history.index).toBe(1);
+    // Undo isn't logged as a change, so the next undo goes further back instead of redoing.
+    await expect(run("undo_changes", { steps: 5 })).resolves.toBe("Undid 1 change.");
+    expect(actions.getCurrentLayoutState().selectedLayout?.data).toBe(data);
+    expect(changes).toHaveLength(0);
+  });
+
+  it("says so when the layout history no longer has the step", async () => {
+    const { changes, history, run } = setup();
+    await run("close_panel", { panel_id: "Plot!a" });
+    history.entries = history.entries.slice(1);
+    history.index = 0;
+    await expect(run("undo_changes", {})).rejects.toThrow("no longer goes back that far");
+    expect(changes).toHaveLength(1);
   });
 
   it("rearranges only the panels that are there", async () => {
@@ -438,6 +490,7 @@ function fakePanel() {
     vision: false,
     getSettingsTree: () => tree,
     showSetting: vi.fn(),
+    changes: [],
   });
   const run = async (name: string, input: Record<string, unknown>) =>
     await tools.find((tool) => tool.name === name)!.run(input, new AbortController().signal);
@@ -573,6 +626,7 @@ describe("record_clip", () => {
       vision: false,
       getSettingsTree: () => undefined,
       showSetting: vi.fn(),
+      changes: [],
     });
     // What ClipPanels draws: the clip's own panels in the page.
     const drawn: HTMLElement[] = [];
