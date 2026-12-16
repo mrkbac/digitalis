@@ -45,8 +45,23 @@ const useStyles = makeStyles()({
     height: "env(titlebar-area-height, 0px)",
     WebkitAppRegion: "drag",
   },
-  contents: { flex: 1, minHeight: 0, display: "flex", flexDirection: "column" },
+  // Row flex keeps the workspace's full height; its child grows to the full width.
+  contents: { flex: 1, minHeight: 0, display: "flex", "& > *": { flex: 1, minWidth: 0 } },
 });
+
+/**
+ * The window's contents below the space the OS title bar takes, if it overlays the page.
+ * Rendered inside the portal so its styles go to the window's own style cache.
+ */
+function WindowFrame({ children }: PropsWithChildren): React.JSX.Element {
+  const { classes } = useStyles();
+  return (
+    <>
+      <div className={classes.titleBar} />
+      <div className={classes.contents}>{children}</div>
+    </>
+  );
+}
 
 type DocumentPiP = {
   requestWindow: (options: { width: number; height: number }) => Promise<Window>;
@@ -184,7 +199,6 @@ export function PanelWindow({ children, title }: PropsWithChildren<{ title: stri
   const [windowMode, setWindowMode] = useState<"popout" | "pip">("popout");
   const windowModeRef = useRef<"popout" | "pip">("popout");
   const { t } = useTranslation("panelToolbar");
-  const { classes } = useStyles();
   const [target, setTarget] = useState<Window>();
   const [failed, setFailed] = useState(false);
   const live = useRef(true);
@@ -498,12 +512,11 @@ export function PanelWindow({ children, title }: PropsWithChildren<{ title: stri
                   {/* Layouts in the window render their panels there, with the window's styles. */}
                   <PanelHostContext.Provider value={undefined}>
                     <CurrentLayoutContext.Provider value={windowLayout}>
-                      <div className={classes.titleBar} />
-                      <div className={classes.contents}>
+                      <WindowFrame>
                         <PanelWindowWorkspace width={target.innerWidth} rootId={dock?.api.id}>
                           {children}
                         </PanelWindowWorkspace>
-                      </div>
+                      </WindowFrame>
                     </CurrentLayoutContext.Provider>
                   </PanelHostContext.Provider>
                 </PanelVisibleContext.Provider>
