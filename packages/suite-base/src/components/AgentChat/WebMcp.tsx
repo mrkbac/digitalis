@@ -65,10 +65,7 @@ export type BrowserAgentStatus = {
  */
 export const REREGISTER_WAIT_MS = 3000;
 
-type BrowserAgentHooks = {
-  status: () => BrowserAgentStatus;
-  help: () => string;
-};
+type BrowserAgentHooks = { status: () => BrowserAgentStatus; help: () => string };
 
 /** What `windowModelContext` puts on `target.digitalisTools` */
 export type BrowserAgentApi = {
@@ -80,20 +77,21 @@ export type BrowserAgentApi = {
 };
 
 /** `text` cut to `maxChars`, with a note saying how to ask for less */
-export function cutText(text: string, maxChars = CALL_TEXT_MAX_CHARS): string {
-  return text.length > maxChars
-    ? `${text.slice(0, maxChars)}\n…(cut at ${maxChars} of ${text.length} chars: ask for less, e.g. a narrower time range, a lower limit or a field path, or pass a larger maxChars)`
+export function cutText(text: string, maxChars: unknown = CALL_TEXT_MAX_CHARS): string {
+  // Anything but a positive count (a string, NaN, 0) means the default
+  const max =
+    typeof maxChars === "number" && Number.isFinite(maxChars) && maxChars > 0
+      ? maxChars
+      : CALL_TEXT_MAX_CHARS;
+  return text.length > max
+    ? `${text.slice(0, max)}\n…(cut at ${max} of ${text.length} chars: ask for less, e.g. a narrower time range, a lower limit or a field path, or pass a larger maxChars)`
     : text;
 }
 
 /** One API object and tool map per target, so a reference an agent holds keeps working. */
 const installed = new WeakMap<
   Record<string, unknown>,
-  {
-    tools: Map<string, RegisteredTool>;
-    hooks: BrowserAgentHooks;
-    api: BrowserAgentApi;
-  }
+  { tools: Map<string, RegisteredTool>; hooks: BrowserAgentHooks; api: BrowserAgentApi }
 >();
 
 /** The API `windowModelContext` installed on `target`, for the DOM bridge */
@@ -126,9 +124,7 @@ export function windowModelContext(
     for (const end = Date.now() + REREGISTER_WAIT_MS; tools.size === 0 && Date.now() < end; ) {
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
-    return await get(name).execute(input, {
-      signal: new AbortController().signal,
-    });
+    return await get(name).execute(input, { signal: new AbortController().signal });
   };
   const api: BrowserAgentApi = {
     help: () => state.hooks.help(),
@@ -140,10 +136,7 @@ export function windowModelContext(
       }
       return [...tools.values()].map(
         ({ name: toolName, description, inputSchema, annotations }) => {
-          const schema = inputSchema as {
-            properties?: object;
-            required?: string[];
-          };
+          const schema = inputSchema as { properties?: object; required?: string[] };
           return {
             name: toolName,
             summary: description.split(/(?<=\.)\s+(?=[A-Z])/, 1)[0],
@@ -163,9 +156,7 @@ export function windowModelContext(
       maxChars = CALL_TEXT_MAX_CHARS,
     ) => {
       const text = (
-        (await call(name, input)) as {
-          content: { type: string; text?: string }[];
-        }
+        (await call(name, input)) as { content: { type: string; text?: string }[] }
       ).content
         .flatMap((part) => (part.type === "text" && part.text != undefined ? [part.text] : []))
         .join("\n");
@@ -199,23 +190,14 @@ export function toContent(output: ToolOutput): { content: object[] } {
   }
   if ("video" in output) {
     return {
-      content: [
-        {
-          type: "text",
-          text: `${output.text} It shows in the in-app chat only.`,
-        },
-      ],
+      content: [{ type: "text", text: `${output.text} It shows in the in-app chat only.` }],
     };
   }
   const [header = "", data = ""] = output.image.split(",", 2);
   return {
     content: [
       { type: "text", text: output.text },
-      {
-        type: "image",
-        data,
-        mimeType: /^data:([^;]+)/.exec(header)?.[1] ?? "image/jpeg",
-      },
+      { type: "image", data, mimeType: /^data:([^;]+)/.exec(header)?.[1] ?? "image/jpeg" },
     ],
   };
 }

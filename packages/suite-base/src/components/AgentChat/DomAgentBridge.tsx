@@ -8,7 +8,7 @@ import { makeStyles } from "tss-react/mui";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { fontMonospace } from "@digitalis/theme";
 
-import { BrowserAgentApi, CALL_TEXT_MAX_CHARS, cutText } from "./WebMcp";
+import { BrowserAgentApi, cutText } from "./WebMcp";
 
 /**
  * The agent tools behind a textarea, a button and a `<pre>`, for browser agents that click and
@@ -67,7 +67,7 @@ const fail = (index: number, code: string, message: string): Outcome => ({
 async function callTool(
   api: BrowserAgentApi,
   index: number,
-  { name, input = {}, maxChars = CALL_TEXT_MAX_CHARS }: Record<string, unknown>,
+  { name, input = {}, maxChars }: Record<string, unknown>,
 ): Promise<Outcome> {
   if (typeof name !== "string") {
     return fail(index, "invalid_request", 'A call needs "name": a tool from {"method":"list"}.');
@@ -75,49 +75,32 @@ async function callTool(
   if (input == undefined || typeof input !== "object" || Array.isArray(input)) {
     return fail(index, "invalid_input", '"input" must be a JSON object.');
   }
-  let output: {
-    content: {
-      type: string;
-      text?: string;
-      data?: string;
-      mimeType?: string;
-    }[];
-  };
-  let isError: boolean | undefined;
+  type Part = { type: string; text?: string; data?: string; mimeType?: string };
+  let output: { content: Part[]; isError?: boolean };
   try {
-    ({ isError, ...output } = (await api.call(name, input as Record<string, unknown>)) as {
-      content: [];
-      isError?: boolean;
-    });
+    output = (await api.call(name, input as Record<string, unknown>)) as typeof output;
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    const known = (api.list() as { name: string }[]).some((tool) => tool.name === name);
-    return fail(
-      index,
-      known ? "failed" : "unknown_tool",
-      message.replace("list()", '{"method":"list"}'),
-    );
+    // call() throws only for a tool that isn't registered; a failing tool returns isError.
+    return fail(index, "unknown_tool", unknownToolMessage(err));
   }
   const text = cutText(
     output.content.flatMap((part) => (part.type === "text" ? [part.text ?? ""] : [])).join("\n"),
-    typeof maxChars === "number" ? maxChars : CALL_TEXT_MAX_CHARS,
+    maxChars,
   );
-  if (isError === true) {
+  if (output.isError === true) {
     return fail(index, "tool_error", text.replace(/^Error: /, ""));
   }
   const image = output.content.find((part) => part.type === "image");
   return image
     ? {
-        result: {
-          index,
-          ok: true,
-          data: text,
-          image: `#digitalis-agent-image-${index}`,
-        },
+        result: { index, ok: true, data: text, image: `#digitalis-agent-image-${index}` },
         src: `data:${image.mimeType};base64,${image.data}`,
       }
     : { result: { index, ok: true, data: text } };
 }
+
+const unknownToolMessage = (err: unknown) =>
+  (err instanceof Error ? err.message : String(err)).replace("list()", '{"method":"list"}');
 
 async function runMethod(
   api: BrowserAgentApi,
@@ -175,13 +158,7 @@ async function runMethod(
     }
   } catch (err) {
     // list(name) for a tool that isn't there
-    return [
-      fail(
-        0,
-        "unknown_tool",
-        (err instanceof Error ? err.message : String(err)).replace("list()", '{"method":"list"}'),
-      ),
-    ];
+    return [fail(0, "unknown_tool", unknownToolMessage(err))];
   }
 }
 
@@ -222,8 +199,8 @@ export async function runDomRequest(
 }
 
 const useStyles = makeStyles()((theme) => ({
-  // Transparent in the corner, shown on keyboard focus. Clipped away, or a single pixel (whose
-  // rounded center falls outside the window), a real mouse click wouldn't reach it.
+  // Transparent in the corner and under the app, so a click there never opens it by accident;
+  // focusing it (Tab, or an agent's focus or press) brings it up, visible and clickable.
   open: {
     position: "fixed",
     left: 0,
@@ -234,8 +211,14 @@ const useStyles = makeStyles()((theme) => ({
     border: 0,
     overflow: "hidden",
     opacity: 0,
-    zIndex: theme.zIndex.drawer,
-    "&:focus-visible": { width: "auto", height: "auto", padding: theme.spacing(0.5), opacity: 1 },
+    zIndex: -1,
+    "&:focus": {
+      width: "auto",
+      height: "auto",
+      padding: theme.spacing(0.5),
+      opacity: 1,
+      zIndex: theme.zIndex.drawer,
+    },
   },
   // Fixed: over the app, taking no layout space; below dialogs, so approvals stay on top
   panel: {
@@ -378,7 +361,6 @@ export default function DomAgentBridge({ api }: { api: BrowserAgentApi }): React
             <pre
               id="digitalis-agent-response"
               aria-label={t("agentBridgeResponse")}
-              aria-live="polite"
               data-request-id={response.id}
               data-status={response.status}
               className={classes.response}

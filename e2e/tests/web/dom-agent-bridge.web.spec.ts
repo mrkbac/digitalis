@@ -26,7 +26,13 @@ test("drives the agent tools through the DOM alone", { tag: "@regression" }, asy
 
   // Nothing shows until an agent opens it
   await expect(page.locator("#digitalis-agent-request")).toHaveCount(0);
-  await page.getByRole("button", { name: "Open Digitalis Agent Tools" }).click();
+  // Under the app until focused, so a stray click in the corner can't open it
+  const viewport = page.viewportSize()!;
+  await page.mouse.click(1, viewport.height - 2);
+  await expect(page.locator("#digitalis-agent-request")).toHaveCount(0);
+  const open = page.getByRole("button", { name: "Open Digitalis Agent Tools" });
+  await open.focus();
+  await open.click();
 
   const list = await send(page, { id: "list", method: "list" });
   expect(list.status).toBe("done");

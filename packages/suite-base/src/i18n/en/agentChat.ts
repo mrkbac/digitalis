@@ -196,6 +196,7 @@ export const agentChat = {
     "callText(name, input) runs a tool and returns its result as text, cut at {{maxChars}} characters unless a third argument says more; call(name, input) returns MCP content, images included and uncut.",
     "Calls marked asksUser wait for the user to click Allow, with no time limit. Start such a call without awaiting it, check status(), and tell the user what to click. The user can allow changes (layout, settings, replacing the source) for 10 minutes at once; scripts and screenshots ask every time. open_source asks only when it would replace an open source; seeking, playback and watches never ask.",
     'Times are seconds since the recording\'s start (parameters ending in _s). A message path is a topic, optionally with fields, slices and filters: "/odom", "/odom.pose.pose.position.x", "/odom.twist.twist.linear.x".',
+    'In the "Agent request" field (for agents without page scripts) the same calls are JSON: {"method":"list"} or {"method":"list","name":…} for list(), {"method":"call","name":…,"input":{…},"maxChars"?:…} for callText(), and {"method":"batch","commands":[{"name":…,"input":{…}}]} for several in order.',
     "Usual order: find_recordings, open_source, get_overview, get_schema, then get_messages or get_message_at. get_messages returns count, min, max and mean over every message in the range when the path yields numbers, so a field path with a low limit answers most questions in a few lines.",
   ].join("\n\n"),
   agentBridgeOpen: "Open Digitalis Agent Tools",

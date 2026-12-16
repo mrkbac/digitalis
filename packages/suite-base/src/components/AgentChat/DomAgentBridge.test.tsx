@@ -163,6 +163,11 @@ describe("DOM agent bridge protocol", () => {
     expect(cut.text).toContain("cut at 8000 of 10000 chars");
     const narrow = await request(api, '{"method":"call","name":"long","maxChars":10}');
     expect(narrow.text).toContain("cut at 10 of 10000 chars");
+    // Anything but a positive count falls back to the default
+    for (const maxChars of ['"10"', "0", "-5"]) {
+      const fallback = await request(api, `{"method":"call","name":"long","maxChars":${maxChars}}`);
+      expect(fallback.text).toContain("cut at 8000 of 10000 chars");
+    }
 
     const image = await request(api, '{"method":"call","name":"shot"}');
     expect(image.text).not.toContain("AAAA");
