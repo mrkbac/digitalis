@@ -112,18 +112,37 @@ describe("windowModelContext", () => {
     const registered = new AbortController();
     const read: AgentTool = {
       name: "read",
-      description: "Reads",
-      inputSchema: { type: "object", properties: {}, additionalProperties: false },
+      description: "Reads. Then more detail.",
+      inputSchema: {
+        type: "object",
+        properties: { time_s: { type: "number" } },
+        required: ["time_s"],
+        additionalProperties: false,
+      },
       run: async () => "data",
     };
     offerTools(windowModelContext(target), [read], async () => true, registered.signal);
     await Promise.resolve();
     const api = target.digitalisTools as {
-      list: () => { name: string }[];
+      list: (name?: string) => unknown;
       call: (name: string, input?: Record<string, unknown>) => Promise<unknown>;
+      callText: (name: string, input?: Record<string, unknown>) => Promise<string>;
     };
-    expect(api.list().map((tool) => tool.name)).toEqual(["read"]);
+    expect(api.list()).toEqual([
+      {
+        name: "read",
+        summary: "Reads.",
+        params: ["time_s"],
+        required: ["time_s"],
+        asksUser: false,
+      },
+    ]);
+    expect(api.list("read")).toMatchObject({
+      description: read.description,
+      inputSchema: read.inputSchema,
+    });
     await expect(api.call("read")).resolves.toEqual(toContent("data"));
+    await expect(api.callText("read")).resolves.toBe("data");
     registered.abort();
     expect(api.list()).toEqual([]);
     await expect(api.call("read")).rejects.toThrow("No tool named read");
