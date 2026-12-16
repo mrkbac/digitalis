@@ -14,11 +14,13 @@ import {
   loadOpenInSchemas,
 } from "@digitalis/suite-base/components/TopicList/useOpenMessagePathsInPanel";
 import { trustApprovedScriptEdit } from "@digitalis/suite-base/components/useTrustedUserScripts";
-import { CurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { CurrentLayoutActions, LayoutID } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
 import { PanelCatalog, PanelInfo } from "@digitalis/suite-base/context/PanelCatalogContext";
+import { WorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import { Diagnostic } from "@digitalis/suite-base/players/UserScriptPlayer/types";
 import { HISTORY_LIMIT } from "@digitalis/suite-base/providers/CurrentLayoutProvider/layoutHistory";
+import { defaultPlaybackConfig } from "@digitalis/suite-base/providers/CurrentLayoutProvider/reducers";
 import { ILayoutManager } from "@digitalis/suite-base/services/ILayoutManager";
 import {
   clearPanelDrop,
@@ -83,8 +85,11 @@ export type LayoutToolDeps = {
   getPipeline: () => MessagePipelineContext;
   /** Calls `fn` on every change of the pipeline's state until the returned function is called */
   subscribePipeline: (fn: (state: MessagePipelineContext) => void) => () => void;
-  /** Tells whether the open layout's scripts need the user's approval to run */
-  layoutManager: Pick<ILayoutManager, "getLayout">;
+  /** The saved layouts: whether the open one's scripts need approval, and creating, renaming them */
+  layoutManager: Pick<
+    ILayoutManager,
+    "getLayout" | "getLayouts" | "saveNewLayout" | "updateLayout"
+  >;
   /** Compile errors and warnings of a user script, once the script player has compiled it */
   getScriptDiagnostics: (scriptId: string) => readonly Diagnostic[] | undefined;
   /** The model takes images: offer screenshots of panels */
@@ -93,6 +98,7 @@ export type LayoutToolDeps = {
   getSettingsTree: (panelId: string) => Immutable<SettingsTree> | undefined;
   /** Select the panel, open its settings and point at the row at `path` */
   showSetting: (panelId: string, path: readonly string[]) => void;
+  sidebarActions: WorkspaceActions["sidebarActions"];
 };
 
 /** Longest clip record_clip takes: enough to show a motion, small enough to share. */
@@ -113,6 +119,14 @@ const IRREVERSIBLE_SETTING_ACTIONS = new Set([
   "test-alert",
   "request-notification-permission",
 ]);
+
+/** How long the tools that open a layout wait for it to show */
+const LAYOUT_LOAD_WAIT_MS = 10_000;
+/** Agents took their edits for unsaved and looked for a save button. */
+const AUTOSAVE_NOTE = "Every change saves itself; there is no save step.";
+/** What undo_changes can still take back once another layout is open */
+const OPENED_UNDO_NOTE =
+  "undo_changes takes back changes made in it from now on; changes made in another layout stay in that layout's own undo history.";
 
 /** How long write_user_script waits for the script to compile before answering */
 const COMPILE_WAIT_MS = 5_000;
@@ -359,7 +373,12 @@ export function trackLayoutChanges(
         throw new Error("The layout didn't change back. Try again once it shows.");
       }
       changes.length = keep;
-      return `Undid ${undone} change${undone === 1 ? "" : "s"}${keep > 0 ? `; ${keep} more can be undone` : ""}.`;
+      // Changes made in a layout open before this one are not steps here: don't count them.
+      const { entries } = actions.getLayoutHistory();
+      const left = changes.filter((change) =>
+        entries.some((entry) => entry.data === change.after),
+      ).length;
+      return `Undid ${undone} change${undone === 1 ? "" : "s"}${left > 0 ? `; ${left} more can be undone` : ""}.`;
     },
   };
   return [...tracked, undoChanges];
@@ -1441,8 +1460,286 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
     },
   };
 
+  /** Waits until layout `id` shows: tools read and edit the open layout. */
+  const openLayout = async (id: LayoutID, signal: AbortSignal): Promise<void> => {
+    actions.setSelectedLayoutId(id);
+    const deadline = Date.now() + LAYOUT_LOAD_WAIT_MS;
+    for (;;) {
+      const shown = actions.getCurrentLayoutState().selectedLayout;
+      if (shown?.id === id && shown.loading !== true && shown.data != undefined) {
+        return;
+      }
+      if (signal.aborted || Date.now() > deadline) {
+        throw new Error("The layout didn't open. list_layouts shows which one is open.");
+      }
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  };
+  /** A saved layout by id or name, as list_layouts shows them */
+  const findLayout = async (written: string) => {
+    const layouts = await deps.layoutManager.getLayouts();
+    const byName = layouts.filter(
+      (layout) => layout.name.trim().toLowerCase() === written.trim().toLowerCase(),
+    );
+    const found = layouts.find((layout) => layout.id === written) ?? byName[0];
+    if (found == undefined || (found.id !== written && byName.length > 1)) {
+      throw new Error(
+        `${byName.length > 1 ? "Several layouts are" : "No layout is"} named ${written}. list_layouts lists the ids.`,
+      );
+    }
+    return found;
+  };
+  const currentLayoutName = (): string =>
+    actions.getCurrentLayoutState().selectedLayout?.name ?? "the open layout";
+
+  const listLayouts: AgentTool = {
+    name: "list_layouts",
+    description: `The saved layouts: name, id, and which one is open. ${AUTOSAVE_NOTE}`,
+    inputSchema: {
+      type: "object",
+      properties: {},
+      additionalProperties: false,
+    },
+    run: async () => {
+      const current = actions.getCurrentLayoutState().selectedLayout?.id;
+      const layouts = await deps.layoutManager.getLayouts();
+      if (layouts.length === 0) {
+        return "No saved layouts.";
+      }
+      return layouts
+        .map((layout) => `${layout.name} (${layout.id})${layout.id === current ? " (open)" : ""}`)
+        .join("\n");
+    },
+  };
+
+  /**
+   * create_layout's tree as arrange_layout's, made of new panels: each leaf is a panel spec, or
+   * a {"panels": [specs]} stack. `made` collects the panels with their configs and drops.
+   */
+  type MadePanel = {
+    id: string;
+    config?: PanelConfig;
+    drop?: DraggedMessagePath[];
+  };
+  const specPanel = async (spec: Record<string, unknown>): Promise<MadePanel> => {
+    const given = spec.config == undefined ? undefined : (objectArg(spec, "config") as PanelConfig);
+    const title = titleConfig(spec);
+    if (spec.paths != undefined) {
+      const { id, config, drop } = await newPanel({
+        paths: stringList(spec, "paths"),
+        panelType: optionalString(spec, "panel_type"),
+        title: optionalString(spec, "title"),
+      });
+      return { id, config: { ...config, ...given, ...title }, drop };
+    }
+    const type = typeArg(spec);
+    if (getTabs(given).some((tab) => tab.layout != undefined)) {
+      throw new Error(`A Tab panel in create_layout takes tab titles only. ${TABS_HELP}`);
+    }
+    return { id: getPanelIdForType(type), config: { ...given, ...title } };
+  };
+  const specTree = async (node: unknown, made: MadePanel[]): Promise<LayoutNode> => {
+    if (node == undefined || typeof node !== "object" || Array.isArray(node)) {
+      throw new Error("Each node of layout must be an object: a split, a stack or a panel");
+    }
+    const record = node as Record<string, unknown>;
+    if (record.direction != undefined) {
+      const { direction, children, sizes } = record;
+      if ((direction !== "row" && direction !== "column") || !Array.isArray(children)) {
+        throw new Error('A split needs "direction": "row" or "column" and "children"');
+      }
+      if (children.length === 0) {
+        throw new Error("A split needs at least one child");
+      }
+      const nodes: LayoutNode[] = [];
+      for (const child of children) {
+        nodes.push(await specTree(child, made));
+      }
+      const valid =
+        Array.isArray(sizes) &&
+        sizes.length === nodes.length &&
+        sizes.every((size) => typeof size === "number");
+      return {
+        direction,
+        children: nodes,
+        ...(valid && { sizes }),
+      };
+    }
+    const specs = Array.isArray(record.panels) ? (record.panels as unknown[]) : [record];
+    if (specs.length === 0) {
+      throw new Error("A stack needs at least one panel");
+    }
+    const panels: string[] = [];
+    for (const spec of specs) {
+      if (spec == undefined || typeof spec !== "object" || Array.isArray(spec)) {
+        throw new Error("Each panel must be an object with panel_type or paths");
+      }
+      const panel = await specPanel(spec as Record<string, unknown>);
+      made.push(panel);
+      panels.push(panel.id);
+    }
+    return { panels };
+  };
+
+  const createLayout: AgentTool = {
+    name: "create_layout",
+    // Its own undo history starts with the layout as built.
+    keepsLayout: true,
+    description: `Create a new layout and open it, optionally with all its panels in one call: the fastest way to build a dashboard. layout is a tree like arrange_layout's, but each leaf is a new panel {"panel_type"?, "paths"?, "title"?, "config"?}: with paths it is set up the way open_in_panel sets one up (of panel_type, else the best type for the paths), without them it takes panel_type and config like add_panel. A leaf can also be {"panels": [panels]}, stacked as tabs. E.g. {"direction": "row", "sizes": [60, 40], "children": [{"panel_type": "3D"}, {"direction": "column", "children": [{"paths": ["/odom.twist.twist.linear.x"], "title": "Speed"}, {"paths": ["/camera/image"]}]}]}. Returns the new panel ids in tree order. ${AUTOSAVE_NOTE}`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: { type: "string", description: "The new layout's name" },
+        layout: {
+          type: "object",
+          description:
+            "The tree of new panels, in the format above; without it the layout is empty",
+        },
+      },
+      required: ["name"],
+      additionalProperties: false,
+    },
+    confirm: (input) => ({
+      summary: `Create and open the layout "${stringArg(input, "name")}"`,
+      detail: input.layout == undefined ? undefined : JSON.stringify(input.layout, undefined, 2),
+    }),
+    run: async (input, signal) => {
+      const name = stringArg(input, "name").trim().slice(0, 100);
+      // Every panel is checked before anything is saved, so a bad spec leaves no half layout.
+      const made: MadePanel[] = [];
+      const tree = input.layout == undefined ? undefined : await specTree(input.layout, made);
+      const layout = await deps.layoutManager.saveNewLayout({
+        name,
+        data: {
+          configById: Object.fromEntries(made.map(({ id, config }) => [id, config ?? {}])),
+          layout: tree,
+          globalVariables: {},
+          userNodes: {},
+          playbackConfig: defaultPlaybackConfig,
+        },
+        permission: "CREATOR_WRITE",
+      });
+      // Panels without an openIn config take their paths as a drop once they load.
+      for (const { id, drop } of made) {
+        if (drop) {
+          queuePanelDrop(id, drop);
+        }
+      }
+      await openLayout(layout.id, signal);
+      const panels = made.length > 0 ? ` Panels: ${made.map(({ id }) => id).join(", ")}.` : "";
+      return `Created and opened the layout "${name}" (${layout.id}).${panels} ${OPENED_UNDO_NOTE}`;
+    },
+  };
+
+  const switchLayout: AgentTool = {
+    name: "switch_layout",
+    keepsLayout: true,
+    description: `Open another saved layout, by id or name from list_layouts. ${AUTOSAVE_NOTE}`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        layout: { type: "string", description: "A layout's id or name" },
+      },
+      required: ["layout"],
+      additionalProperties: false,
+    },
+    confirm: (input) => ({
+      summary: `Open the layout "${stringArg(input, "layout")}"`,
+    }),
+    run: async (input, signal) => {
+      const layout = await findLayout(stringArg(input, "layout"));
+      await openLayout(layout.id, signal);
+      return `Opened the layout "${layout.name}". ${OPENED_UNDO_NOTE}`;
+    },
+  };
+
+  const renameLayout: AgentTool = {
+    name: "rename_layout",
+    keepsLayout: true,
+    description: `Rename a saved layout, by default the open one. ${AUTOSAVE_NOTE}`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: { type: "string", description: "The new name" },
+        layout: {
+          type: "string",
+          description: "The layout's id or name from list_layouts; default the open one",
+        },
+      },
+      required: ["name"],
+      additionalProperties: false,
+    },
+    confirm: (input) => ({
+      summary: `Rename the layout "${optionalString(input, "layout") ?? currentLayoutName()}" to "${stringArg(input, "name")}"`,
+    }),
+    run: async (input, signal) => {
+      const name = stringArg(input, "name").trim().slice(0, 100);
+      const written = optionalString(input, "layout");
+      const current = actions.getCurrentLayoutState().selectedLayout?.id;
+      const id = written == undefined ? current : (await findLayout(written)).id;
+      if (id == undefined) {
+        throw new Error("No layout is open; name the layout to rename");
+      }
+      const renamed = await deps.layoutManager.updateLayout({ id, name });
+      if (id !== current) {
+        return `Renamed it to "${name}".`;
+      }
+      // Reopened, as the layout menu does, so the app shows the new name.
+      await openLayout(renamed.id, signal);
+      return `Renamed it to "${name}". ${OPENED_UNDO_NOTE}`;
+    },
+  };
+
+  const setSidebars: AgentTool = {
+    name: "set_sidebars",
+    keepsLayout: true,
+    description:
+      "Open or close the app's sidebars, e.g. both closed to give a dashboard the whole window. Left: panel settings, topics, problems. Right: variables, events.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        left: {
+          type: "boolean",
+          description: "true opens the left sidebar, false closes it",
+        },
+        right: {
+          type: "boolean",
+          description: "true opens the right sidebar, false closes it",
+        },
+      },
+      additionalProperties: false,
+    },
+    confirm: (input) => {
+      const sides = (["left", "right"] as const).filter((side) => input[side] != undefined);
+      if (sides.length === 0) {
+        throw new Error("Give left, right or both");
+      }
+      return {
+        summary: sides
+          .map((side) => `${input[side] === true ? "Open" : "Close"} the ${side} sidebar`)
+          .join(", "),
+      };
+    },
+    run: async (input) => {
+      for (const side of ["left", "right"] as const) {
+        const open = input[side];
+        if (typeof open === "boolean") {
+          deps.sidebarActions[side].setOpen(open);
+        } else if (open != undefined) {
+          throw new Error(`${side} must be true or false`);
+        }
+      }
+      return "Done.";
+    },
+  };
+
   return [
     getLayout,
+    listLayouts,
+    createLayout,
+    switchLayout,
+    renameLayout,
+    setSidebars,
     getPanelTypes,
     openInPanel,
     addPanel,
