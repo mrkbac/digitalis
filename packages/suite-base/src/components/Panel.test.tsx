@@ -183,7 +183,7 @@ describe("Panel", () => {
     ]);
   });
 
-  it("keeps a queued drop when it unmounts before taking it", () => {
+  it("keeps a queued drop while its panel stays in the layout", () => {
     const childId = "Dummy!drop";
     const handleDrop = vi.fn();
     let loaded = false;
@@ -210,19 +210,27 @@ describe("Panel", () => {
       },
     ];
     queuePanelDrop(childId, paths);
-    const mount = () =>
+    const mount = (layout: string) =>
       render(
-        <PanelSetup>
+        <PanelSetup fixture={{ layout: { panels: [layout] } }}>
           <DropTarget childId={childId} />
         </PanelSetup>,
       );
 
     // Unmounted before it loaded, as when another new panel reshapes the layout, then back
-    mount().unmount();
+    mount(childId).unmount();
     loaded = true;
-    const { unmount } = mount();
+    mount(childId).unmount();
     expect(handleDrop).toHaveBeenCalledWith(paths);
-    unmount();
+
+    // Closed before it loaded: its drop goes with it
+    loaded = false;
+    handleDrop.mockClear();
+    queuePanelDrop(childId, paths);
+    mount("Other!1").unmount();
+    loaded = true;
+    mount("Other!1").unmount();
+    expect(handleDrop).not.toHaveBeenCalled();
   });
 
   it("does not rerender when another panel changes", () => {

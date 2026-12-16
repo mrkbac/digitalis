@@ -68,12 +68,20 @@ import {
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
 import { usePanelDragHandle } from "@digitalis/suite-base/hooks/usePanelDragHandle";
 import { useMessagePathDrop } from "@digitalis/suite-base/services/messagePathDragging";
-import { setPanelDropConfig } from "@digitalis/suite-base/services/messagePathDragging/panelDropRegistry";
+import {
+  clearPanelDrop,
+  setPanelDropConfig,
+} from "@digitalis/suite-base/services/messagePathDragging/panelDropRegistry";
 import { OpenSiblingPanel, PanelConfig, SaveConfig } from "@digitalis/suite-base/types/panels";
 import { shortcutKeyHandlers } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { getPanelIdForType, getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 import { getSiblingGroup } from "@digitalis/suite-base/util/layoutTree";
-import { findLayoutTree, isContainerPanel, isTabPanel } from "@digitalis/suite-base/util/tabLayout";
+import {
+  findLayoutTree,
+  getAllPanelIds,
+  isContainerPanel,
+  isTabPanel,
+} from "@digitalis/suite-base/util/tabLayout";
 
 const MAX_PANEL_LOGS = 1000;
 const LOG_SEVERITY: Record<PanelLogLevel, number> = { debug: 0, info: 1, warn: 2, error: 3 };
@@ -443,13 +451,18 @@ export default function Panel<
       },
       [childId, setLocalMessagePathDropConfig],
     );
-    // Forget only the config: a drop queued for this panel (open_in_panel) waits for the remount
-    // when the panel unmounts before it has loaded, e.g. as the next new panel reshapes the layout.
+    // A drop queued for this panel (open_in_panel) waits for the remount when the panel unmounts
+    // before it has loaded, e.g. as the next new panel reshapes the layout. Closed, it goes too.
     useEffect(
       () => () => {
-        setPanelDropConfig(childId, undefined);
+        const data = getCurrentLayoutState().selectedLayout?.data;
+        if (data && !getAllPanelIds(data).includes(childId)) {
+          clearPanelDrop(childId);
+        } else {
+          setPanelDropConfig(childId, undefined);
+        }
       },
-      [childId],
+      [childId, getCurrentLayoutState],
     );
 
     // We use two separate sets of key handlers because the panel context and exitFullScreen
