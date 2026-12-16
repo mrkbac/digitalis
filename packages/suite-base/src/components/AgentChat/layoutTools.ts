@@ -25,6 +25,7 @@ import { ILayoutManager } from "@digitalis/suite-base/services/ILayoutManager";
 import {
   clearPanelDrop,
   dropOnFirstAcceptingPanel,
+  hasPendingDrop,
   queuePanelDrop,
 } from "@digitalis/suite-base/services/messagePathDragging/panelDropRegistry";
 import { LayoutDropPosition, LayoutNode } from "@digitalis/suite-base/types/layouts";
@@ -122,6 +123,8 @@ const IRREVERSIBLE_SETTING_ACTIONS = new Set([
 
 /** How long the tools that open a layout wait for it to show */
 const LAYOUT_LOAD_WAIT_MS = 10_000;
+/** How long create_layout waits for its new panels to take their paths */
+const PANEL_SETUP_WAIT_MS = 5_000;
 /** Agents took their edits for unsaved and looked for a save button. */
 const AUTOSAVE_NOTE = "Every change saves itself; there is no save step.";
 /** What undo_changes can still take back once another layout is open */
@@ -1521,22 +1524,39 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
     config?: PanelConfig;
     drop?: DraggedMessagePath[];
   };
+  /**
+   * A new panel's config over its defaults. The layout is stored with every key the panel has, as
+   * the app counts keys a panel adds to a stored config as its setup, not as edits, and drops them:
+   * the paths a panel takes once it loads, or settings changed later, would otherwise be lost.
+   */
+  const withDefaults = async (type: string, config: PanelConfig): Promise<PanelConfig> => {
+    let defaults: PanelConfig | undefined;
+    try {
+      defaults = (await panelCatalog.getPanelByType(type)!.module()).default.defaultConfig;
+    } catch {
+      // A panel that fails to load fills its defaults when it does.
+    }
+    return { ...defaults, ...config };
+  };
   const specPanel = async (spec: Record<string, unknown>): Promise<MadePanel> => {
     const given = spec.config == undefined ? undefined : (objectArg(spec, "config") as PanelConfig);
     const title = titleConfig(spec);
     if (spec.paths != undefined) {
-      const { id, config, drop } = await newPanel({
+      const { id, type, config, drop } = await newPanel({
         paths: stringList(spec, "paths"),
         panelType: optionalString(spec, "panel_type"),
         title: optionalString(spec, "title"),
       });
-      return { id, config: { ...config, ...given, ...title }, drop };
+      return { id, config: await withDefaults(type, { ...config, ...given, ...title }), drop };
     }
     const type = typeArg(spec);
     if (getTabs(given).some((tab) => tab.layout != undefined)) {
       throw new Error(`A Tab panel in create_layout takes tab titles only. ${TABS_HELP}`);
     }
-    return { id: getPanelIdForType(type), config: { ...given, ...title } };
+    return {
+      id: getPanelIdForType(type),
+      config: await withDefaults(type, { ...given, ...title }),
+    };
   };
   const specTree = async (node: unknown, made: MadePanel[]): Promise<LayoutNode> => {
     if (node == undefined || typeof node !== "object" || Array.isArray(node)) {
@@ -1626,8 +1646,31 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
         }
       }
       await openLayout(layout.id, signal);
+      const dropped = made.filter(({ drop }) => drop != undefined).map(({ id }) => id);
+      // Panels save the paths they took a moment after taking them: wait until the layout settles.
+      const deadline = Date.now() + PANEL_SETUP_WAIT_MS;
+      let last = layoutData();
+      let settledSince = Date.now();
+      while (dropped.length > 0 && Date.now() < deadline && !signal.aborted) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        const now = layoutData();
+        if (now !== last) {
+          last = now;
+          settledSince = Date.now();
+        } else if (!dropped.some(hasPendingDrop) && Date.now() - settledSince >= 300) {
+          break;
+        }
+      }
+      if (dropped.length > 0) {
+        // The first save after opening a layout counts as its load and is skipped, so the paths
+        // the panels just took would never be stored: store them.
+        await deps.layoutManager.updateLayout({ id: layout.id, data: layoutData() });
+      }
+      const waiting = dropped.filter(hasPendingDrop);
       const panels = made.length > 0 ? ` Panels: ${made.map(({ id }) => id).join(", ")}.` : "";
-      return `Created and opened the layout "${name}" (${layout.id}).${panels} ${OPENED_UNDO_NOTE}`;
+      const later =
+        waiting.length > 0 ? ` ${waiting.join(", ")} take their paths once first shown.` : "";
+      return `Created and opened the layout "${name}" (${layout.id}).${panels}${later} ${OPENED_UNDO_NOTE}`;
     },
   };
 
@@ -1680,7 +1723,10 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
       if (id == undefined) {
         throw new Error("No layout is open; name the layout to rename");
       }
-      const renamed = await deps.layoutManager.updateLayout({ id, name });
+      // The open layout's edits go along: its reopening reads the stored copy, and saving is debounced.
+      const renamed = await deps.layoutManager.updateLayout(
+        id === current ? { id, name, data: layoutData() } : { id, name },
+      );
       if (id !== current) {
         return `Renamed it to "${name}".`;
       }

@@ -63,9 +63,9 @@ function setup(layout: LayoutData = data) {
       saved.push(created);
       return created;
     }),
-    updateLayout: vi.fn(async ({ id, name }: { id: string; name: string }) => {
+    updateLayout: vi.fn(async ({ id, name }: { id: string; name?: string }) => {
       const found = saved.find((l) => l.id === id)!;
-      found.name = name;
+      found.name = name ?? found.name;
       return found;
     }),
   };
@@ -110,7 +110,10 @@ function setup(layout: LayoutData = data) {
     getPanelByType: (type) => ({
       type,
       title: type,
-      module: vi.fn(),
+      module:
+        type === "Gauge"
+          ? async () => ({ default: { defaultConfig: { path: "", maxValue: 1 } } }) as never
+          : vi.fn(),
       openIn:
         type === "Gauge"
           ? undefined
@@ -620,8 +623,9 @@ function fakePanel() {
 
 describe("layouts", () => {
   it("builds a whole dashboard in one create_layout call and opens it", async () => {
+    vi.useFakeTimers();
     const { actions, layoutManager, run } = setup();
-    const result = (await run("create_layout", {
+    const running = run("create_layout", {
       name: " Dashboard ",
       layout: {
         direction: "row",
@@ -645,7 +649,8 @@ describe("layouts", () => {
           },
         ],
       },
-    })) as string;
+    });
+    await vi.advanceTimersByTimeAsync(100);
 
     const { name, data: created } = layoutManager.saveNewLayout.mock.calls[0]![0];
     expect(name).toBe("Dashboard");
@@ -665,14 +670,14 @@ describe("layouts", () => {
     expect(created.configById[plot!]).toEqual({
       [PANEL_TITLE_CONFIG_KEY]: "Speed",
     });
+    // Stored with its defaults, so the path it takes later counts as an edit and is saved.
     expect(created.configById[gauge!]).toEqual({
+      path: "",
       maxValue: 5,
       [PANEL_TITLE_CONFIG_KEY]: "Load",
     });
     expect(actions.setSelectedLayoutId).toHaveBeenCalledWith("new1");
     expect(actions.getCurrentLayoutState().selectedLayout?.id).toBe("new1");
-    expect(result).toContain(`Panels: ${plot}, ${gauge}, ${view}.`);
-    expect(result).toContain("undo_changes takes back changes made in it from now on");
 
     // A panel without an openIn config gets its paths once it loads, as open_in_panel's do.
     const handleDrop = vi.fn();
@@ -684,6 +689,15 @@ describe("layouts", () => {
       "/a.x",
       "/a.y",
     ]);
+    expect(layoutManager.updateLayout).not.toHaveBeenCalled();
+    // The view never loads: after a while the layout is stored with what the panels took.
+    await vi.advanceTimersByTimeAsync(5_000);
+    const result = (await running) as string;
+    vi.useRealTimers();
+    // The app skips storing the first save after opening, so the panels' setup is stored here.
+    expect(layoutManager.updateLayout).toHaveBeenCalledWith({ id: "new1", data: created });
+    expect(result).toContain(`Panels: ${plot}, ${gauge}, ${view}. ${view} take their paths`);
+    expect(result).toContain("undo_changes takes back changes made in it from now on");
   });
 
   it("saves nothing when one panel of the tree is wrong", async () => {
@@ -733,6 +747,7 @@ describe("layouts", () => {
     await run("rename_layout", { name: "Overview" });
     expect(layoutManager.updateLayout).toHaveBeenLastCalledWith({
       id: "l",
+      data: expect.anything(),
       name: "Overview",
     });
     // The open layout is reopened, as the layout menu does, so the app shows the new name.

@@ -59,6 +59,11 @@ export function queuePanelDrop(panelId: string, paths: readonly DraggedMessagePa
   }
 }
 
+/** Whether paths queued for the panel still wait for it to load */
+export function hasPendingDrop(panelId: string): boolean {
+  return pendingDrops.has(panelId);
+}
+
 export function clearPanelDrop(panelId: string): void {
   dropConfigs.delete(panelId);
   pendingDrops.delete(panelId);
