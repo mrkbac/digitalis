@@ -55,7 +55,7 @@ export const openDialog = {
     "Connect by typing a host (robot-1, robot.local, 192.168.1.5: a WebSocket on port 8765, when nothing in recents or the catalog matches), host:port, or a full URL (ws://, wss://, https://…/file.mcap, or an HTTP(S) catalog URL). Pick another connection type, or one without a URL, under ⋯.",
   searchHelpSearch: "Anything else searches recents and the catalog. Combine filters with text:",
   searchHelpFilters:
-    "topic:/camera · schema:Image · path:2026/ · since:2026-10-01 · until:2026-10-31 · duration>5m · size<2GB · status:error|nosummary|ok · has:image|gps|pointcloud|tf|video",
+    "topic:/camera · schema:Image · path:2026/ · since:2026-10-01 · until:2026-10-31 · duration>5m · size<2GB · status:error|nosummary|ok · has:image|gps|movement|pointcloud|tf|video",
   searchHelpOr: "a|b matches either. Enter opens the top result.",
   searchHelp: "Search and connect help",
   view: "View",

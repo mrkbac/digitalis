@@ -22,16 +22,19 @@ import { pickChunks } from "@digitalis/suite-base/components/Catalog/sampleRecor
 import {
   CatalogSort,
   filterRecordings,
+  MOVING_METERS,
   recordingKinds,
   SortKey,
   sortRecordings,
 } from "@digitalis/suite-base/components/Catalog/search";
+import { trackSpanMeters } from "@digitalis/suite-base/components/Catalog/track";
 import { CatalogRecording } from "@digitalis/suite-base/components/Catalog/types";
 import { loadLiveAgentCatalog } from "@digitalis/suite-base/components/Catalog/useLiveCatalog";
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
 import { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline";
 import { DataSourceArgs, RecentSource } from "@digitalis/suite-base/context/PlayerSelectionContext";
 import { RemoteFileReadable } from "@digitalis/suite-base/players/IterablePlayer/Mcap/RemoteFileReadable";
+import { scanWithIndexCache } from "@digitalis/suite-base/players/IterablePlayer/Mcap/mcapIndexCache";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import { abortable } from "@digitalis/suite-base/util/abortable";
 import { detectConnection, splitRecentTitle } from "@digitalis/suite-base/util/recentSources";
@@ -181,6 +184,12 @@ function describeEntry(
   if (kinds.length > 0) {
     parts.push(`has ${kinds.join(",")}`);
   }
+  const span = trackSpanMeters(r.tracks);
+  if (span != undefined) {
+    parts.push(
+      `GPS spread ${span < 1000 ? `${Math.round(span)} m` : `${(span / 1000).toFixed(1)} km`}`,
+    );
+  }
   if (r.events && r.events.length > 0) {
     parts.push(`${r.events.length} events`);
   }
@@ -233,6 +242,8 @@ function catalogStatus(catalogs: readonly AgentCatalog[], recents: number): stri
 
 type Readable = {
   readable: McapTypes.IReadable;
+  /** Read over the network: rebuilding its index downloads all of it */
+  remote?: boolean;
   /**
    * Changes when the file does, so a cached result of an older version isn't reused. Undefined
    * when nothing tells versions apart (a URL may serve a new file of the same size): no caching.
@@ -249,7 +260,23 @@ async function openReadable(
   signal: AbortSignal,
   onClose: (close: () => void) => void,
 ): Promise<Readable | string> {
-  const { recording, catalog } = entry;
+  const { recording, catalog, recent } = entry;
+  if (recent?.type === "file") {
+    const [handle, ...more] = recent.handles ?? [];
+    if (more.length > 0) {
+      return "only a recent local file opened on its own can be read without opening it";
+    }
+    if (typeof handle !== "object") {
+      return "the browser kept no access to this recent file (e.g. it was dropped in, not picked): open it with open_source";
+    }
+    if (!(await abortable(canReadHandles([handle]), signal))) {
+      return "the browser needs the user's permission to read it again: open it once with open_source";
+    }
+    const file = await abortable(handle.getFile(), signal);
+    return /\.mcap$/i.test(file.name)
+      ? { readable: new BlobReadable(file), revision: `${file.size}:${file.lastModified}` }
+      : "only MCAP files can be read without opening them";
+  }
   if (recording.source.type === "local-file") {
     // The path, not the name: a live recording is titled by its machine.
     if (!/\.mcap$/i.test(recording.source.path)) {
@@ -266,7 +293,12 @@ async function openReadable(
         }
       : "the file is no longer in its folder";
   }
-  if (recording.source.type === "remote-file" && catalog != undefined) {
+  if (
+    recording.source.type === "remote-file" &&
+    (catalog != undefined ||
+      (detectConnection(recording.source.url)?.sourceId === "remote-file" &&
+        /\.mcap$/i.test(new URL(recording.source.url).pathname)))
+  ) {
     // No read-ahead: it would download well past the few chunks a sample reads.
     const remote = new RemoteFileReadable(recording.source.url, {
       readAheadEnabled: false,
@@ -276,11 +308,67 @@ async function openReadable(
       remote.close();
     });
     await abortable(remote.open(), signal);
-    return { readable: remote };
+    return { readable: remote, remote: true };
   }
   return recording.source.type === "foxglove-websocket"
     ? "a live connection has no file to read"
-    : "only recordings in a catalog can be read without opening them";
+    : "only MCAP files (in a catalog, recent local files or recent https URLs) can be read without opening them";
+}
+
+/**
+ * A reader on the file's own index, or, for a file without one (no summary, cut off, a summary
+ * without chunk indexes) when `rebuild` allows it, on an index rebuilt by reading the whole file:
+ * slower, but saved for the next time it is read or opened. `note` tells the agent about a rebuild
+ * and what it had to leave out.
+ */
+async function openIndexedReader(
+  readable: McapTypes.IReadable,
+  decompressHandlers: McapTypes.DecompressHandlers,
+  signal: AbortSignal,
+  { rebuild }: { rebuild: boolean },
+): Promise<{ reader: McapIndexedReader; note: string }> {
+  const own = await openCachedMcapReader({
+    readable,
+    decompressHandlers,
+    chunkCache: new ChunkCache(),
+  }).catch(() => undefined);
+  // Without chunk indexes a reader reads no messages, though the file may hold some
+  if (own && (own.chunkIndexes.length > 0 || own.statistics?.messageCount === 0n)) {
+    return { reader: own, note: "" };
+  }
+  if (!rebuild) {
+    throw new Error(
+      "it has no index, and mode sample doesn't download a whole remote file to build one: mode full does",
+    );
+  }
+  // A read past the file's deadline throws, which ends the scan without saving a partial index.
+  const guarded: McapTypes.IReadable = {
+    size: async () => await readable.size(),
+    read: async (offset, length) => {
+      signal.throwIfAborted();
+      return await readable.read(offset, length);
+    },
+  };
+  const scanner = await scanWithIndexCache(guarded, decompressHandlers);
+  if (scanner.recoveredChunkCount() === 0) {
+    throw new Error("it has no index and no chunks to rebuild one from");
+  }
+  const live = await scanner.openLiveReader(guarded, decompressHandlers, new ChunkCache());
+  const { corruptRecords, unreadableBytes, skippedMessages } = scanner.losses();
+  const lost = [
+    ...(corruptRecords > 0 ? [`${corruptRecords} corrupt records`] : []),
+    ...(unreadableBytes > 0n
+      ? [`${formatByteSize(Number(unreadableBytes))} unreadable at the end`]
+      : []),
+    ...(skippedMessages > 0 ? [`${skippedMessages} messages outside chunks`] : []),
+  ];
+  return {
+    reader: live.reader,
+    note:
+      lost.length > 0
+        ? ` (it had no index: read in full to build one; INCOMPLETE, ${lost.join(", ")} left out)`
+        : " (it had no index: read in full to build one)",
+  };
 }
 
 /** The model's code over the values of `paths`, in log time order across all of them. */
@@ -442,7 +530,8 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
       "Use it first for any question about which recording to open or search, also while a recording is open.",
       "`query` uses the catalog's search syntax: space-separated terms that must all match:",
       "free text (name, path, machine), `topic:/name`, `schema:Name`, `path:dir/`, `machine:name`, `since:2026-11-01`, `until:2026-11-30`,",
-      "`duration>5m`, `size<2GB`, `status:error|nosummary|ok`, `has:image|gps|pointcloud|tf|video` (`|` matches either).",
+      "`duration>5m`, `size<2GB`, `status:error|nosummary|ok`, `has:image|gps|movement|pointcloud|tf|video` (`|` matches either).",
+      `\`has:movement\` means its GPS fixes spread over ${MOVING_METERS} m (rows give the spread); without GPS, search_recordings over a velocity or odometry path tells how fast it moved.`,
       "Rows start with an id (r12) to pass to search_recordings and open_source.",
     ].join(" "),
     inputSchema: {
@@ -498,7 +587,7 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
     description: [
       "Look inside many recordings without opening them: run your own JavaScript over message path values of each file and get one result per file.",
       "For questions the summaries can't answer, e.g. which recording drives fastest, has a dropout, or reaches some value.",
-      "Narrow the files with find_recordings first (ids or a query). Only MCAP files in a catalog can be read.",
+      "Narrow the files with find_recordings first (ids or a query). It reads MCAP files in a catalog, recent local MCAP files and recent https MCAP URLs; a file without an index (no summary) is read in full first to build one, which is slower (a remote one only in mode full).",
       "mode `sample` (default) reads a few short stretches spread over each file: seconds per file, good for levels and ranking (speeds, rates, ranges), but it misses rare one-off events.",
       "mode `full` reads every message of the paths' topics: exact, but slow on big files; use it on the few best candidates, or for rare events.",
       "`code` defines `function process(value, path, t)` (t: seconds since the recording's start) and `function finish()`, whose JSON result is the file's result; keep it short, one line of numbers.",
@@ -611,13 +700,10 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
               lines.push(`${entry.id} ${entry.recording.name}: ${cached}`);
               continue;
             }
-            const reader = await abortable(
-              openCachedMcapReader({
-                readable: opened.readable,
-                decompressHandlers,
-                chunkCache: new ChunkCache(),
-              }).catch(() => {
-                throw new Error("it has no summary (index), so only opening it can read it");
+            const { reader, note } = await abortable(
+              // Sampling many files must not download each remote one in full
+              openIndexedReader(opened.readable, decompressHandlers, deadline, {
+                rebuild: !sample || opened.remote !== true,
               }),
               deadline,
             );
@@ -633,10 +719,11 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
               },
             });
             read += outcome.read;
-            const result =
+            const result = `${
               outcome.result.length > MAX_RESULT_CHARS_PER_FILE
                 ? `${outcome.result.slice(0, MAX_RESULT_CHARS_PER_FILE)}…(cut: return less from finish())`
-                : outcome.result;
+                : outcome.result
+            }${note}`;
             if (key != undefined) {
               if (cache.size >= MAX_CACHED_RESULTS) {
                 cache.delete(cache.keys().next().value!);

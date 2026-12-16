@@ -12,7 +12,11 @@ import {
 } from "@digitalis/suite-base/util/formatTime";
 import { COMPRESSED_VIDEO_DATATYPES } from "@digitalis/suite-base/util/foxgloveSchemas";
 
+import { trackSpanMeters } from "./track";
 import { CatalogRecording } from "./types";
+
+/** GPS fixes spread further than this count as movement: well past a standing fix's noise. */
+export const MOVING_METERS = 50;
 
 type Predicate = (recording: CatalogRecording) => boolean;
 
@@ -71,6 +75,9 @@ function hasPredicate(kind: string): Predicate | undefined {
   if (kind === "gps") {
     return (r) => (r.tracks?.length ?? 0) > 0;
   }
+  if (kind === "movement") {
+    return (r) => (trackSpanMeters(r.tracks) ?? 0) >= MOVING_METERS;
+  }
   const schemas = KIND_SCHEMAS[kind];
   return schemas
     ? (r) => r.topics?.some((t) => schemas.some((set) => set.has(t.schema))) ?? false
@@ -79,7 +86,7 @@ function hasPredicate(kind: string): Predicate | undefined {
 
 /** The `has:` kinds a recording has, e.g. ["image", "tf"]. */
 export function recordingKinds(recording: CatalogRecording): string[] {
-  return ["image", "gps", "pointcloud", "tf", "video"].filter(
+  return ["image", "gps", "movement", "pointcloud", "tf", "video"].filter(
     (kind) => hasPredicate(kind)?.(recording) === true,
   );
 }

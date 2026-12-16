@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import * as _ from "lodash-es";
+
+import { haversineMeters } from "@digitalis/suite-base/panels/Map/geo";
 import { isGeoJSONSchema, isSupportedSchema } from "@digitalis/suite-base/panels/Map/support";
 import { NavSatFixMsg, NavSatFixStatus } from "@digitalis/suite-base/panels/Map/types";
 
@@ -39,9 +42,27 @@ export function trackBounds(points: readonly [number, number][]): Bounds | undef
   if (points.length === 0) {
     return undefined;
   }
-  const lons = points.map((p) => p[0]);
-  const lats = points.map((p) => p[1]);
-  return [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)];
+  // A loop, not Math.min(...points): a long track would pass too many arguments
+  const bounds: Bounds = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const [lon, lat] of points) {
+    bounds[0] = Math.min(bounds[0], lon);
+    bounds[1] = Math.min(bounds[1], lat);
+    bounds[2] = Math.max(bounds[2], lon);
+    bounds[3] = Math.max(bounds[3], lat);
+  }
+  return bounds;
+}
+
+/**
+ * How far the recording's GPS fixes spread, in meters: the diagonal of their bounds, largest over
+ * its tracks. Undefined without GPS. Robust to a noisy fix standing still, unlike a path length.
+ */
+export function trackSpanMeters(tracks: readonly CatalogTrack[] | undefined): number | undefined {
+  const spans = (tracks ?? []).flatMap((track) => {
+    const bounds = trackBounds(track.points);
+    return bounds ? [haversineMeters(bounds[0], bounds[1], bounds[2], bounds[3])] : [];
+  });
+  return spans.length > 0 ? _.max(spans) : undefined;
 }
 
 export function boundsIntersect(a: Bounds, b: Bounds): boolean {
