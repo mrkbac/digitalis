@@ -151,6 +151,8 @@ export type PlayerAlert = {
   tip?: string;
   /** Actionable help the UI renders in place of the plain-text tip. */
   guide?: PlayerAlertGuide;
+  /** The file's index is still being built: its time range and message counts will still grow. */
+  indexing?: boolean;
 };
 
 /** A browser blocked a ws:// connection from this https page (mixed content). */

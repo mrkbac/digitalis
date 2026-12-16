@@ -18,6 +18,7 @@ import { CurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayou
 import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
 import { PanelCatalog, PanelInfo } from "@digitalis/suite-base/context/PanelCatalogContext";
 import { Diagnostic } from "@digitalis/suite-base/players/UserScriptPlayer/types";
+import { HISTORY_LIMIT } from "@digitalis/suite-base/providers/CurrentLayoutProvider/layoutHistory";
 import { ILayoutManager } from "@digitalis/suite-base/services/ILayoutManager";
 import {
   clearPanelDrop,
@@ -241,6 +242,127 @@ async function panelsOnScreen(ids: readonly string[], signal: AbortSignal): Prom
     }
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
+}
+
+/** One change an agent made: the layout before it and right after it. */
+export type LayoutChange = { before: LayoutData; after: LayoutData };
+
+/**
+ * Records in `changes` each change `tools` make to the layout, and adds undo_changes, which goes
+ * back to the layout before them through the layout history. Only tools that change something
+ * (`confirm`, not `keepsLayout`) are wrapped; a declined call never gets here, since approval
+ * wraps these. A tool that fails halfway still logs what it changed. The caller owns `changes`, so
+ * the log outlives remade tools.
+ */
+export function trackLayoutChanges(
+  tools: AgentTool[],
+  actions: Pick<
+    CurrentLayoutActions,
+    "getCurrentLayoutState" | "getLayoutHistory" | "goToLayoutHistory"
+  >,
+  changes: LayoutChange[],
+): AgentTool[] {
+  const current = () => actions.getCurrentLayoutState().selectedLayout?.data;
+  const tracked = tools.map(
+    (tool): AgentTool =>
+      tool.confirm == undefined || tool.keepsLayout === true
+        ? tool
+        : {
+            ...tool,
+            run: async (input, signal) => {
+              const before = current();
+              try {
+                return await tool.run(input, signal);
+              } finally {
+                const after = current();
+                if (before != undefined && after != undefined && after !== before) {
+                  changes.push({ before, after });
+                  changes.splice(0, changes.length - HISTORY_LIMIT);
+                }
+              }
+            },
+          },
+  );
+
+  /**
+   * Where undoing up to `requested` of the logged changes goes: the history step to move to and
+   * how many log entries that takes back. A change counts while the layout right after it is a
+   * step at or before the current one: one the user undid is never redone, and one the user undid
+   * and then edited over (its step gone from the history, as after switching layouts) is not
+   * theirs to take back. A layout before a change that is no longer a step (an edit folded into
+   * the next within COALESCE_MS) falls back to the nearest earlier one that is.
+   */
+  const plan = (requested: number): { index: number; keep: number } => {
+    if (actions.getCurrentLayoutState().selectedLayout?.loading === true) {
+      throw new Error("A layout is still loading. Try again once it shows.");
+    }
+    const { entries, index: now } = actions.getLayoutHistory();
+    const stepOf = (data: LayoutData) => entries.findIndex((entry) => entry.data === data);
+    const last = () => changes[changes.length - 1];
+    for (let change = last(); change != undefined; change = last()) {
+      const step = stepOf(change.after);
+      if (step >= 0 && step <= now) {
+        break;
+      }
+      changes.pop();
+    }
+    if (changes.length === 0) {
+      throw new Error("You have no changes left to undo.");
+    }
+    for (let keep = Math.max(0, changes.length - requested); keep >= 0; keep--) {
+      const index = stepOf(changes[keep]!.before);
+      if (index >= 0 && index < now) {
+        return { index, keep };
+      }
+    }
+    throw new Error(
+      "The layout's undo history no longer goes back that far (another layout was opened, or too many edits since). Change it back with the layout tools instead.",
+    );
+  };
+  const requestedSteps = (input: Record<string, unknown>): number =>
+    Math.max(1, Math.floor(numberArg(input, "steps") ?? 1));
+
+  const undoChanges: AgentTool = {
+    name: "undo_changes",
+    description:
+      "Undo your own latest layout changes (panels, settings, variables, scripts), newest first, when the user doesn't like them. It goes back through the layout's undo history, so edits the user made after them go too, and the user can redo all of it.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        steps: {
+          type: "integer",
+          minimum: 1,
+          description: "How many of your changes to undo, newest first; default 1",
+        },
+      },
+      additionalProperties: false,
+    },
+    // Throws when there is nothing to undo, so the user isn't asked to approve an error. The
+    // summary names the requested count, never what is logged now: a change made before this
+    // runs must not stretch the approval.
+    confirm: (input) => {
+      const steps = requestedSteps(input);
+      plan(steps);
+      return {
+        summary:
+          steps === 1
+            ? "Undo the agent's last change"
+            : `Undo up to the agent's last ${steps} changes`,
+      };
+    },
+    run: async (input) => {
+      const { index, keep } = plan(requestedSteps(input));
+      const undone = changes.length - keep;
+      actions.goToLayoutHistory(index);
+      // It moves nothing while a layout loads: then the log stays as it was.
+      if (actions.getLayoutHistory().index !== index) {
+        throw new Error("The layout didn't change back. Try again once it shows.");
+      }
+      changes.length = keep;
+      return `Undid ${undone} change${undone === 1 ? "" : "s"}${keep > 0 ? `; ${keep} more can be undone` : ""}.`;
+    },
+  };
+  return [...tracked, undoChanges];
 }
 
 /** Edit the open layout and its user scripts. Every edit is a step in the layout's undo history. */
@@ -1117,6 +1239,7 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
 
   const lookAtPanel: AgentTool = {
     name: "look_at_panel",
+    keepsLayout: true,
     description:
       "See a panel as the user does: a screenshot of it, for what data alone doesn't show (a 3D scene, an image, how a plot looks). The user approves each screenshot.",
     inputSchema: {
@@ -1155,6 +1278,8 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
     `${format} GIF of ${panels.map(clipPanelTitle).join(arrangement === "vertical" ? " above " : " beside ")}`;
   const recordClip: AgentTool = {
     name: "record_clip",
+    // Its own panels live in the clip, never in the layout.
+    keepsLayout: true,
     description: `Record a GIF (a short video) of one or more panels while the recording plays, for the user to watch or share, e.g. to show how something moves, or a camera with its speed below it. The panels are laid out at the format's size while recording, whatever their size on screen. A panel can be one of the layout, or one made just for the clip from paths (as open_in_panel takes them), which never enters the layout and is gone after the clip. You can't see the clip, but the result says per panel how many messages its paths got while recording and the last value, so you can tell an empty or wrong panel. The user approves each one, and it plays at the current speed.`,
     inputSchema: {
       type: "object",

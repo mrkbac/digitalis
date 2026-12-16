@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { useCallback, useContext, useMemo } from "react";
+import { useCallback, useContext, useMemo, useState } from "react";
 
 import { useLatest } from "@digitalis/hooks";
 import {
@@ -24,7 +24,7 @@ import { offerReopen } from "@digitalis/suite-base/util/reopenFiles";
 
 import { useAgentStatus } from "./agentStatus";
 import { createHealthTool } from "./healthTool";
-import { createLayoutTools } from "./layoutTools";
+import { createLayoutTools, LayoutChange, trackLayoutChanges } from "./layoutTools";
 import { createStartTools } from "./startTools";
 import { createTfTools } from "./tfTool";
 import { AgentTool, createAgentTools } from "./tools";
@@ -62,43 +62,51 @@ export function useAgentTools({ vision }: { vision: boolean }): AgentTool[] {
   const recentsRef = useLatest(recentSources);
   const { timeZone } = useAppTimeFormat();
   const timeZoneRef = useLatest(timeZone);
+  // Per agent (the chat and browser agents each call this), and kept when the tools are remade.
+  const [changes] = useState<LayoutChange[]>(() => []);
   return useMemo(
-    () => [
-      ...createStartTools({
-        getPipeline,
-        getRecents: () => recentsRef.current,
-        selectRecent,
-        selectSource,
-        getSelectionCount,
-        getTimeZone: () => timeZoneRef.current,
-        setOpening: ({ opening }) => {
-          useAgentStatus.setState({ opening });
-        },
-        offerReopen,
-        setProgress: (toolProgress) => {
-          useAgentStatus.setState({ toolProgress });
-        },
-      }),
-      ...createAgentTools(getPipeline),
-      createHealthTool(getPipeline),
-      ...createTfTools(getPipeline, layoutActions),
-      ...createLayoutTools({
-        actions: layoutActions,
-        panelCatalog,
-        getPipeline,
-        subscribePipeline,
-        layoutManager,
-        getScriptDiagnostics: (id) => scriptStatesRef.current[id]?.diagnostics,
-        vision,
-        getSettingsTree: (id) => panelState?.getState().settingsTrees[id],
-        showSetting: (id, path) => {
-          setSelectedPanelIds([id]);
-          openPanelSettings();
-          useSettingsHighlight.getState().show(id, path);
-        },
-      }),
-    ],
+    () =>
+      trackLayoutChanges(
+        [
+          ...createStartTools({
+            getPipeline,
+            getRecents: () => recentsRef.current,
+            selectRecent,
+            selectSource,
+            getSelectionCount,
+            getTimeZone: () => timeZoneRef.current,
+            setOpening: ({ opening }) => {
+              useAgentStatus.setState({ opening });
+            },
+            offerReopen,
+            setProgress: (toolProgress) => {
+              useAgentStatus.setState({ toolProgress });
+            },
+          }),
+          ...createAgentTools(getPipeline),
+          createHealthTool(getPipeline),
+          ...createTfTools(getPipeline, layoutActions),
+          ...createLayoutTools({
+            actions: layoutActions,
+            panelCatalog,
+            getPipeline,
+            subscribePipeline,
+            layoutManager,
+            getScriptDiagnostics: (id) => scriptStatesRef.current[id]?.diagnostics,
+            vision,
+            getSettingsTree: (id) => panelState?.getState().settingsTrees[id],
+            showSetting: (id, path) => {
+              setSelectedPanelIds([id]);
+              openPanelSettings();
+              useSettingsHighlight.getState().show(id, path);
+            },
+          }),
+        ],
+        layoutActions,
+        changes,
+      ),
     [
+      changes,
       getPipeline,
       layoutActions,
       layoutManager,

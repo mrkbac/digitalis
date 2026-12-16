@@ -59,11 +59,59 @@ vi.mock("@digitalis/suite-base/components/Compare/CompareContext", () => ({
   CompareProvider: ({ children }: PropsWithChildren) => <>{children}</>,
 }));
 
+const linkedRecording = vi.hoisted(() => ({
+  handle: undefined as FileSystemFileHandle | undefined,
+}));
+vi.mock("@digitalis/suite-base/components/Catalog/indexFolder", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  findLocalRecording: async () => linkedRecording.handle,
+}));
+
 function source(id: string, initialize: IDataSourceFactory["initialize"]): IDataSourceFactory {
   return { id, type: "file", displayName: id, initialize, supportsMultiFile: true };
 }
 
 describe("PlayerManager", () => {
+  it("opens a link's local recording as a file, so a reload reopens it", async () => {
+    const file = new File(["a"], "r.mcap");
+    linkedRecording.handle = {
+      name: "r.mcap",
+      queryPermission: async () => "granted",
+      getFile: async () => file,
+    } as unknown as FileSystemFileHandle;
+    const ok = source("ok", () => undefined);
+    let selection: PlayerSelection | undefined;
+    function Probe() {
+      selection = usePlayerSelection();
+      return <></>;
+    }
+    try {
+      render(
+        <PlayerManager playerSources={[ok]}>
+          <Probe />
+        </PlayerManager>,
+      );
+      await act(async () => {
+        selection!.selectSource("ok", { type: "connection", params: { name: "r.mcap" } });
+      });
+      expect(selection!.selectedRecordings).toEqual([file]);
+      // Remembered with its handle, as a picked file is
+      expect(sessionStorage.getItem("lichtblick.lastFileSource")).toContain('"title":"r.mcap"');
+
+      linkedRecording.handle = undefined;
+      await act(async () => {
+        selection!.selectSource("ok", { type: "connection", params: { name: "gone.mcap" } });
+      });
+      expect(enqueueSnackbar).toHaveBeenLastCalledWith(
+        expect.stringContaining("gone.mcap isn't a live session"),
+        { variant: "error" },
+      );
+      expect(selection!.selectedRecordings).toEqual([file]);
+    } finally {
+      sessionStorage.clear();
+    }
+  });
+
   it("keeps the current selection when a new source fails to initialize", async () => {
     const ok = source("ok", () => undefined);
     const failing = source("failing", () => {

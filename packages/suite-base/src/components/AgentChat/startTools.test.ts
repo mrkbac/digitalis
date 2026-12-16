@@ -65,6 +65,7 @@ vi.mock("@digitalis/suite-base/players/liveHistory/liveRecordings", async (impor
       location: "browser",
       active: false,
       file: async () => file,
+      handle: { name: file.name, getFile: async () => file } as unknown as FileSystemFileHandle,
       remove: async () => {},
     })),
 }));
@@ -246,6 +247,8 @@ describe("start tools", () => {
     const text = (await run("find_recordings", { query: "machine:robot" })) as string;
     expect(text).toMatch(/Catalog "Live recordings": 1 recordings\. .*Not every session is here/);
     expect(text).toContain("1 of 4 recordings match");
+    // Titled by its machine, so the file name a link needs comes along
+    expect(text).toContain(`file ${name}`);
     const found = (await run("search_recordings", {
       query: "machine:robot",
       paths: ["/odom.speed"],
@@ -504,6 +507,23 @@ describe("start tools", () => {
     expect(result).toContain("Opened ws://localhost:8765: 1m 30s");
     expect(result).not.toContain("Another source");
     expect(deps.setOpening).toHaveBeenLastCalledWith({ opening: false });
+  });
+
+  it("says the duration is only what is indexed so far while indexing runs", async () => {
+    const { run, emit } = setup();
+    const opening = run("open_source", { url: "https://example.com/example.mcap" });
+    await Promise.resolve();
+    emit({
+      playerId: "p1",
+      presence: PlayerPresence.PRESENT,
+      name: "example.mcap",
+      alerts: [{ severity: "info", message: "Indexing this file: 10% read", indexing: true }],
+      activeData: { startTime: { sec: 0, nsec: 0 }, endTime: { sec: 90, nsec: 0 } },
+    } as unknown as Partial<MessagePipelineContext["playerState"]>);
+    const result = await opening;
+    expect(result).toContain("Opened example.mcap: 1m 30s so far");
+    expect(result).toContain("Still indexing (Indexing this file: 10% read)");
+    expect(result).not.toContain("Alerts:");
   });
 
   it("says when the user selected another source while it opened", async () => {

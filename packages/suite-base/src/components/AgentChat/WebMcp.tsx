@@ -58,11 +58,34 @@ export type BrowserAgentStatus = {
   changesAllowedWithoutAskingUntil: string | null;
 };
 
+/**
+ * How long a call waits for a tool that isn't registered: the tools are offered again when the
+ * source or the layout changes, and a call made right then must still find them.
+ */
+export const REREGISTER_WAIT_MS = 3000;
+
+type BrowserAgentHooks = { status: () => BrowserAgentStatus; help: () => string };
+
+/** One API object and tool map per target, so a reference an agent holds keeps working. */
+const installed = new WeakMap<
+  Record<string, unknown>,
+  { tools: Map<string, RegisteredTool>; hooks: BrowserAgentHooks; api: object }
+>();
+
 export function windowModelContext(
   target: Record<string, unknown>,
-  { status, help }: { status: () => BrowserAgentStatus; help: () => string },
+  hooks: BrowserAgentHooks,
 ): ModelContext {
+  const existing = installed.get(target);
+  if (existing) {
+    existing.hooks = hooks;
+    // Put back, should anything have replaced it
+    target.digitalisTools = existing.api;
+    return contextFor(existing.tools);
+  }
   const tools = new Map<string, RegisteredTool>();
+  const state = { tools, hooks, api: {} };
+  installed.set(target, state);
   const get = (name: string) => {
     const tool = tools.get(name);
     if (!tool) {
@@ -70,11 +93,17 @@ export function windowModelContext(
     }
     return tool;
   };
-  const call = async (name: string, input: Record<string, unknown> = {}) =>
-    await get(name).execute(input, { signal: new AbortController().signal });
-  target.digitalisTools = {
-    help,
-    status,
+  const call = async (name: string, input: Record<string, unknown> = {}) => {
+    // Only while none are offered (between withdrawing and offering them again): a misspelled
+    // name fails at once.
+    for (const end = Date.now() + REREGISTER_WAIT_MS; tools.size === 0 && Date.now() < end; ) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    return await get(name).execute(input, { signal: new AbortController().signal });
+  };
+  state.api = {
+    help: () => state.hooks.help(),
+    status: () => state.hooks.status(),
     list: (name?: string) => {
       if (name != undefined) {
         const { description, inputSchema, annotations } = get(name);
@@ -111,6 +140,11 @@ export function windowModelContext(
         : text;
     },
   };
+  target.digitalisTools = state.api;
+  return contextFor(tools);
+}
+
+function contextFor(tools: Map<string, RegisteredTool>): ModelContext {
   return {
     registerTool: async (tool, { signal }) => {
       tools.set(tool.name, tool);

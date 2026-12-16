@@ -49,6 +49,7 @@ import {
   BATCH_BYTES,
   BATCH_ITEMS,
   capText,
+  indexingNote,
   numberArg,
   optionalString,
   stringArg,
@@ -194,6 +195,11 @@ function describeEntry(
   }
   if (r.machine != undefined) {
     parts.push(`machine ${r.machine}`);
+  }
+  // What a link names to open this recording (see the help text); a live title is its machine
+  const fileName = r.source.type === "local-file" ? r.source.path.split("/").at(-1) : undefined;
+  if (catalog && fileName != undefined && fileName !== r.name) {
+    parts.push(`file ${fileName}`);
   }
   if (r.noSummary === true) {
     parts.push("no summary");
@@ -775,12 +781,12 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
           );
         } else if (presence === PlayerPresence.PRESENT && activeData) {
           const length = toSec(activeData.endTime) - toSec(activeData.startTime);
+          const others = alerts?.filter((a) => a.indexing !== true) ?? [];
           const issues =
-            alerts && alerts.length > 0
-              ? ` Alerts: ${alerts.map((a) => a.message).join("; ")}`
-              : "";
+            others.length > 0 ? ` Alerts: ${others.map((a) => a.message).join("; ")}` : "";
+          const indexing = indexingNote(alerts);
           finish(
-            `Opened ${name ?? "the source"}: ${formatDuration(length)}, ${state.sortedTopics.length} topics. The recording tools and layout tools now work on it.${issues}`,
+            `Opened ${name ?? "the source"}: ${formatDuration(length)}${indexing ? " so far" : ""}, ${state.sortedTopics.length} topics. The recording tools and layout tools now work on it.${indexing ? ` ${indexing}` : ""}${issues}`,
           );
         }
       };
@@ -798,6 +804,8 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
 
   const open: AgentTool = {
     name: "open_source",
+    // Opening takes a while and leaves the layout alone: what the user edits meanwhile is theirs.
+    keepsLayout: true,
     description:
       "Open a recording (an id from find_recordings) or a URL (ws://host:8765, a recording's https:// URL, …) as the data source, replacing the one open now. Waits until it is open. This chat goes on with it, so you can then look at its data and set up panels.",
     inputSchema: {

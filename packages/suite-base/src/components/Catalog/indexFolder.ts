@@ -3,6 +3,7 @@
 
 import { promiseTimeout } from "@digitalis/den/async";
 import { pushAll } from "@digitalis/den/collection";
+import { listLiveRecordings } from "@digitalis/suite-base/players/liveHistory/liveRecordings";
 import { createKeyValueStore } from "@digitalis/suite-base/util/idbKeyValueStore";
 
 import { PreviewFrame, Previews, previewMcap } from "./preview";
@@ -151,6 +152,18 @@ async function findInCatalogFolders(name: string): Promise<FileSystemFileHandle 
     }
   }
   return undefined;
+}
+
+/**
+ * The recording file named `name` that a link can open without a click: a finished live session
+ * this browser saved, else the only file of that name in a remembered catalog folder the browser
+ * still grants.
+ */
+export async function findLocalRecording(name: string): Promise<FileSystemFileHandle | undefined> {
+  const live = (await listLiveRecordings()).find(
+    (recording) => recording.name === name && !recording.active,
+  );
+  return live?.handle ?? (await findInCatalogFolders(name));
 }
 
 /**

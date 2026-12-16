@@ -8,7 +8,7 @@
 import * as _ from "lodash-es";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import { useAsync } from "@digitalis/hooks";
+import { useAsync, useLatest } from "@digitalis/hooks";
 import Logger from "@digitalis/log";
 import { createKeyValueStore } from "@digitalis/suite-base/util/idbKeyValueStore";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
@@ -158,10 +158,13 @@ function useIndexedDbRecents(): IRecentsStore {
   const unsavedRef = useRef<RecentsChange[]>([]);
   const writingRef = useRef<Promise<void>>(Promise.resolve());
 
+  // Read at each save: a caller that kept addRecent from before the load (an async source open
+  // started at launch) must still save, as the load's own save has already run by then.
+  const loadState = useLatest({ loading, loadError });
   const save = useCallback(async () => {
     // The stored list is read with each write, but not before it was loaded once: a failed load
     // means the store can't be read, and writing would replace all of it with this session's.
-    if (loading || loadError != undefined) {
+    if (loadState.current.loading || loadState.current.loadError != undefined) {
       return;
     }
     writingRef.current = writingRef.current
@@ -188,7 +191,7 @@ function useIndexedDbRecents(): IRecentsStore {
         log.error(err);
       });
     await writingRef.current;
-  }, [loading, loadError]);
+  }, [loadState]);
 
   // Show the stored recents once loaded, with any change made before that
   useLayoutEffect(() => {
