@@ -312,6 +312,53 @@ describe("start tools", () => {
     expect(text).toContain('fast.mcap: {"count":100,"max":9}');
   });
 
+  it("reads a file without an index by building one first", async () => {
+    const whole = await writeMcap(fast);
+    // Cut off: no footer, so no summary to read the index from.
+    files["cut.mcap"] = whole.slice(0, whole.size - 100);
+    useAgentCatalogs.setState((state) => ({
+      catalogs: {
+        drives: {
+          ...state.catalogs.drives!,
+          recordings: [recording("cut.mcap", { noSummary: true })],
+        },
+      },
+    }));
+    const { run } = setup();
+    const text = (await run("search_recordings", {
+      query: "cut",
+      paths: ["/odom.speed"],
+      code: "…",
+    })) as string;
+    expect(text).toContain(
+      'cut.mcap: {"count":24,"max":9} (it had no index: read in full to build one)',
+    );
+  });
+
+  it("reads a recent local file through its handle, or says it needs permission", async () => {
+    const file = new File([await writeMcap(fast)], "example.mcap", { lastModified: 1 });
+    let permission = "granted";
+    const handle = {
+      queryPermission: async () => permission,
+      getFile: async () => file,
+    } as unknown as FileSystemFileHandle;
+    const { run } = setup({
+      recents: [{ id: "x", title: "example.mcap", type: "file", handles: [handle] }],
+    });
+    const search = async () =>
+      (await run("search_recordings", {
+        query: "example",
+        paths: ["/odom.speed"],
+        code: "…",
+        mode: "full",
+      })) as string;
+    expect(await search()).toContain('example.mcap: {"count":100,"max":9}');
+    permission = "prompt";
+    expect(await search()).toContain(
+      "example.mcap: skipped, the browser needs the user's permission to read it again",
+    );
+  });
+
   it("skips files it can't read without opening them", async () => {
     const { run } = setup();
     const text = (await run("search_recordings", {

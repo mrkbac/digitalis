@@ -32,6 +32,7 @@ import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/
 import { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline";
 import { DataSourceArgs, RecentSource } from "@digitalis/suite-base/context/PlayerSelectionContext";
 import { RemoteFileReadable } from "@digitalis/suite-base/players/IterablePlayer/Mcap/RemoteFileReadable";
+import { scanWithIndexCache } from "@digitalis/suite-base/players/IterablePlayer/Mcap/mcapIndexCache";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import { abortable } from "@digitalis/suite-base/util/abortable";
 import { detectConnection, splitRecentTitle } from "@digitalis/suite-base/util/recentSources";
@@ -243,7 +244,20 @@ async function openReadable(
   signal: AbortSignal,
   onClose: (close: () => void) => void,
 ): Promise<Readable | string> {
-  const { recording, catalog } = entry;
+  const { recording, catalog, recent } = entry;
+  if (recent?.type === "file") {
+    const [handle, ...more] = recent.handles ?? [];
+    if (typeof handle !== "object" || more.length > 0) {
+      return "only a recent local file opened on its own can be read without opening it";
+    }
+    if (!(await abortable(canReadHandles([handle]), signal))) {
+      return "the browser needs the user's permission to read it again: open it once with open_source";
+    }
+    const file = await abortable(handle.getFile(), signal);
+    return /\.mcap$/i.test(file.name)
+      ? { readable: new BlobReadable(file), revision: `${file.size}:${file.lastModified}` }
+      : "only MCAP files can be read without opening them";
+  }
   if (recording.source.type === "local-file") {
     // The path, not the name: a live recording is titled by its machine.
     if (!/\.mcap$/i.test(recording.source.path)) {
@@ -260,7 +274,11 @@ async function openReadable(
         }
       : "the file is no longer in its folder";
   }
-  if (recording.source.type === "remote-file" && catalog != undefined) {
+  if (
+    recording.source.type === "remote-file" &&
+    (catalog != undefined ||
+      (/^https?:\/\//i.test(recording.source.url) && /\.mcap([?#]|$)/i.test(recording.source.url)))
+  ) {
     // No read-ahead: it would download well past the few chunks a sample reads.
     const remote = new RemoteFileReadable(recording.source.url, {
       readAheadEnabled: false,
@@ -274,7 +292,41 @@ async function openReadable(
   }
   return recording.source.type === "foxglove-websocket"
     ? "a live connection has no file to read"
-    : "only recordings in a catalog can be read without opening them";
+    : "only MCAP files (in a catalog, recent local files or recent https URLs) can be read without opening them";
+}
+
+/**
+ * A reader on the file's own index, or, for a file without one (no summary, cut off), on an index
+ * rebuilt by reading the whole file: slower, but saved for the next time it is read or opened.
+ */
+async function openIndexedReader(
+  readable: McapTypes.IReadable,
+  decompressHandlers: McapTypes.DecompressHandlers,
+  signal: AbortSignal,
+): Promise<{ reader: McapIndexedReader; rebuilt: boolean }> {
+  try {
+    const reader = await openCachedMcapReader({
+      readable,
+      decompressHandlers,
+      chunkCache: new ChunkCache(),
+    });
+    return { reader, rebuilt: false };
+  } catch {
+    // A read past the file's deadline throws, which ends the scan without saving a partial index.
+    const guarded: McapTypes.IReadable = {
+      size: async () => await readable.size(),
+      read: async (offset, length) => {
+        signal.throwIfAborted();
+        return await readable.read(offset, length);
+      },
+    };
+    const scanner = await scanWithIndexCache(guarded, decompressHandlers);
+    if (scanner.recoveredChunkCount() === 0) {
+      throw new Error("it has no index and no chunks to rebuild one from");
+    }
+    const live = await scanner.openLiveReader(guarded, decompressHandlers, new ChunkCache());
+    return { reader: live.reader, rebuilt: true };
+  }
 }
 
 /** The model's code over the values of `paths`, in log time order across all of them. */
@@ -492,7 +544,7 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
     description: [
       "Look inside many recordings without opening them: run your own JavaScript over message path values of each file and get one result per file.",
       "For questions the summaries can't answer, e.g. which recording drives fastest, has a dropout, or reaches some value.",
-      "Narrow the files with find_recordings first (ids or a query). Only MCAP files in a catalog can be read.",
+      "Narrow the files with find_recordings first (ids or a query). It reads MCAP files in a catalog and recent local MCAP files; a file without an index (no summary) is read in full first to build one, which is slower.",
       "mode `sample` (default) reads a few short stretches spread over each file: seconds per file, good for levels and ranking (speeds, rates, ranges), but it misses rare one-off events.",
       "mode `full` reads every message of the paths' topics: exact, but slow on big files; use it on the few best candidates, or for rare events.",
       "`code` defines `function process(value, path, t)` (t: seconds since the recording's start) and `function finish()`, whose JSON result is the file's result; keep it short, one line of numbers.",
@@ -605,14 +657,8 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
               lines.push(`${entry.id} ${entry.recording.name}: ${cached}`);
               continue;
             }
-            const reader = await abortable(
-              openCachedMcapReader({
-                readable: opened.readable,
-                decompressHandlers,
-                chunkCache: new ChunkCache(),
-              }).catch(() => {
-                throw new Error("it has no summary (index), so only opening it can read it");
-              }),
+            const { reader, rebuilt } = await abortable(
+              openIndexedReader(opened.readable, decompressHandlers, deadline),
               deadline,
             );
             const outcome = await analyzeReader({
@@ -627,10 +673,11 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
               },
             });
             read += outcome.read;
-            const result =
+            const result = `${
               outcome.result.length > MAX_RESULT_CHARS_PER_FILE
                 ? `${outcome.result.slice(0, MAX_RESULT_CHARS_PER_FILE)}…(cut: return less from finish())`
-                : outcome.result;
+                : outcome.result
+            }${rebuilt ? " (it had no index: read in full to build one)" : ""}`;
             if (key != undefined) {
               if (cache.size >= MAX_CACHED_RESULTS) {
                 cache.delete(cache.keys().next().value!);
