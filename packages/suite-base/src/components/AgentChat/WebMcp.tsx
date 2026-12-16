@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { ReactElement, useEffect } from "react";
+import { Checkbox, FormControlLabel } from "@mui/material";
+import { ReactElement, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import Logger from "@digitalis/log";
@@ -40,25 +41,47 @@ type RegisteredTool = Parameters<ModelContext["registerTool"]>[0];
 
 /**
  * Offers the tools on `target.digitalisTools`, for browser agents that run
- * page scripts (Claude in Chrome's javascript tool): `list()` and `call(name, input)`.
+ * page scripts (Claude in Chrome's javascript tool): `list()`, `list(name)`, `call(name, input)`
+ * and `callText(name, input)`.
+ * `list()` is a short index: the full descriptions together are long, and a browser agent's
+ * output filter can block them whole (their examples look like query strings).
  */
 export function windowModelContext(target: Record<string, unknown>): ModelContext {
   const tools = new Map<string, RegisteredTool>();
+  const get = (name: string) => {
+    const tool = tools.get(name);
+    if (!tool) {
+      throw new Error(`No tool named ${name}; list() names them.`);
+    }
+    return tool;
+  };
+  const call = async (name: string, input: Record<string, unknown> = {}) =>
+    await get(name).execute(input, { signal: new AbortController().signal });
   target.digitalisTools = {
-    list: () =>
-      [...tools.values()].map(({ name, description, inputSchema, annotations }) => ({
-        name,
-        description,
-        inputSchema,
-        annotations,
-      })),
-    call: async (name: string, input: Record<string, unknown> = {}) => {
-      const tool = tools.get(name);
-      if (!tool) {
-        throw new Error(`No tool named ${name}; list() names them.`);
+    list: (name?: string) => {
+      if (name != undefined) {
+        const { description, inputSchema, annotations } = get(name);
+        return { name, description, inputSchema, annotations };
       }
-      return await tool.execute(input, { signal: new AbortController().signal });
+      return [...tools.values()].map(
+        ({ name: toolName, description, inputSchema, annotations }) => {
+          const schema = inputSchema as { properties?: object; required?: string[] };
+          return {
+            name: toolName,
+            summary: description.split(/(?<=\.)\s+(?=[A-Z])/, 1)[0],
+            params: Object.keys(schema.properties ?? {}),
+            required: schema.required ?? [],
+            asksUser: annotations.consequentialHint === true,
+          };
+        },
+      );
     },
+    call,
+    // The text parts of the result as one string, for agents that would unwrap it anyway.
+    callText: async (name: string, input: Record<string, unknown> = {}) =>
+      ((await call(name, input)) as { content: { type: string; text?: string }[] }).content
+        .flatMap((part) => (part.type === "text" && part.text != undefined ? [part.text] : []))
+        .join("\n"),
   };
   return {
     registerTool: async (tool, { signal }) => {
@@ -91,19 +114,25 @@ export function toContent(output: ToolOutput): { content: object[] } {
   };
 }
 
+type AskRequest = ReturnType<NonNullable<AgentTool["confirm"]>>;
+
+/** How long "don't ask again" lets a browser agent's layout changes through without asking. */
+const TRUST_MS = 10 * 60_000;
+
 /**
  * Registers the tools with a WebMCP model context until `signal` aborts. A tool that changes
- * something waits for `ask` (the user's answer) every time.
+ * something waits for `ask` (the user's answer) on every call; `ask` may answer from a recent
+ * "don't ask again" except for `ask: true` requests (code, screen capture).
  */
 export function offerTools(
   modelContext: ModelContext,
   tools: readonly AgentTool[],
-  ask: (request: { summary: string; detail?: string }) => Promise<boolean>,
+  ask: (request: AskRequest) => Promise<boolean>,
   signal: AbortSignal,
 ): void {
   // One dialog at a time: the app has one, and a second call would replace the first's.
   let asking = Promise.resolve(true);
-  const askInTurn = async (request: { summary: string; detail?: string }) => {
+  const askInTurn = async (request: AskRequest) => {
     const answer = asking.then(
       async () => await ask(request),
       async () => await ask(request),
@@ -155,8 +184,9 @@ export function offerTools(
 /**
  * Offers the agent's tools to AI agents built into the browser (WebMCP), so they can read the
  * recording and change the layout like the in-app chat: on `window.digitalisTools`, and through
- * `document.modelContext` where the browser has it. A browser agent's change asks in a dialog every
- * time: the standard leaves confirmation to the caller, so the app can't count on it.
+ * `document.modelContext` where the browser has it. A browser agent's change asks in a dialog
+ * (the standard leaves confirmation to the caller, so the app can't count on it); the user can let
+ * layout changes through for a few minutes, but code and screen capture ask every time.
  */
 // Hidden on screen but in the page text and accessibility tree, where browser agents look first.
 const visuallyHidden = {
@@ -173,6 +203,8 @@ export default function WebMcp(): ReactElement {
   const [confirm, confirmModal] = useConfirm();
   // The calling agent decides whether it takes images, so screenshots are always offered.
   const tools = useAgentTools({ vision: true });
+  // Outside the effect: the tools change with the layout, and that must not end the trust.
+  const trustedUntil = useRef(0);
 
   useEffect(() => {
     // Both: a browser can have WebMCP while its agent (Claude in Chrome) doesn't read it.
@@ -190,17 +222,33 @@ export default function WebMcp(): ReactElement {
       },
     };
     const registered = new AbortController();
-    const ask = async ({ summary, detail }: { summary: string; detail?: string }) =>
-      (await confirm({
-        title: t("browserAgentAsks"),
-        prompt: (
-          <>
-            <p>{summary}</p>
-            {detail != undefined && <pre style={{ whiteSpace: "pre-wrap" }}>{detail}</pre>}
-          </>
-        ),
-        ok: t("allow"),
-      })) === "ok";
+    const ask = async ({ summary, detail, ask: always }: AskRequest) => {
+      if (always !== true && Date.now() < trustedUntil.current) {
+        return true;
+      }
+      const choice = { trust: false };
+      const allowed =
+        (await confirm({
+          title: t("browserAgentAsks"),
+          prompt: (
+            <>
+              <p>{summary}</p>
+              {detail != undefined && <pre style={{ whiteSpace: "pre-wrap" }}>{detail}</pre>}
+              {always !== true && (
+                <FormControlLabel
+                  control={<Checkbox onChange={(_event, checked) => (choice.trust = checked)} />}
+                  label={t("browserAgentTrust")}
+                />
+              )}
+            </>
+          ),
+          ok: t("allow"),
+        })) === "ok";
+      if (allowed && choice.trust) {
+        trustedUntil.current = Date.now() + TRUST_MS;
+      }
+      return allowed;
+    };
     offerTools(modelContext, tools, ask, registered.signal);
     return () => {
       registered.abort();

@@ -1,7 +1,28 @@
+/** @jest-environment jsdom */
+
 // SPDX-License-Identifier: MPL-2.0
 
-import { ModelContext, offerTools, toContent, windowModelContext } from "./WebMcp";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+
+import WebMcp, { ModelContext, offerTools, toContent, windowModelContext } from "./WebMcp";
 import { AgentTool } from "./tools";
+
+const changeTool: AgentTool = {
+  name: "change",
+  description: "Changes the layout.",
+  inputSchema: { type: "object", properties: {}, additionalProperties: false },
+  run: async () => "changed",
+  confirm: () => ({ summary: "Change it" }),
+};
+const scriptTool: AgentTool = {
+  ...changeTool,
+  name: "script",
+  run: async () => "scripted",
+  confirm: () => ({ summary: "Run code", ask: true }),
+};
+// One array for every render: the component re-offers its tools when the list changes.
+const mockTools = [changeTool, scriptTool];
+vi.mock("./useAgentTools", () => ({ useAgentTools: () => mockTools }));
 
 type Registered = Parameters<ModelContext["registerTool"]>[0];
 
@@ -112,20 +133,89 @@ describe("windowModelContext", () => {
     const registered = new AbortController();
     const read: AgentTool = {
       name: "read",
-      description: "Reads",
-      inputSchema: { type: "object", properties: {}, additionalProperties: false },
+      description: "Reads, e.g. data. Then more detail.",
+      inputSchema: {
+        type: "object",
+        properties: { time_s: { type: "number" } },
+        required: ["time_s"],
+        additionalProperties: false,
+      },
       run: async () => "data",
     };
     offerTools(windowModelContext(target), [read], async () => true, registered.signal);
     await Promise.resolve();
     const api = target.digitalisTools as {
-      list: () => { name: string }[];
+      list: (name?: string) => unknown;
       call: (name: string, input?: Record<string, unknown>) => Promise<unknown>;
+      callText: (name: string, input?: Record<string, unknown>) => Promise<string>;
     };
-    expect(api.list().map((tool) => tool.name)).toEqual(["read"]);
+    expect(api.list()).toEqual([
+      {
+        name: "read",
+        summary: "Reads, e.g. data.",
+        params: ["time_s"],
+        required: ["time_s"],
+        asksUser: false,
+      },
+    ]);
+    expect(api.list("read")).toMatchObject({
+      description: read.description,
+      inputSchema: read.inputSchema,
+    });
     await expect(api.call("read")).resolves.toEqual(toContent("data"));
+    await expect(api.callText("read")).resolves.toBe("data");
     registered.abort();
     expect(api.list()).toEqual([]);
     await expect(api.call("read")).rejects.toThrow("No tool named read");
+  });
+});
+
+describe("WebMcp trust window", () => {
+  type Api = { callText: (name: string) => Promise<string> };
+  const api = () => (window as unknown as { digitalisTools: Api }).digitalisTools;
+
+  /** Starts a call and answers its dialog: tick "don't ask again" or not, then allow or deny. */
+  async function answer(name: string, { tick, allow }: { tick: boolean; allow: boolean }) {
+    let result!: Promise<string>;
+    await act(async () => {
+      result = api().callText(name);
+    });
+    await screen.findByRole("dialog");
+    if (tick) {
+      fireEvent.click(screen.getByRole("checkbox"));
+    }
+    fireEvent.click(screen.getByRole("button", { name: allow ? /allow/i : /cancel/i }));
+    return await result;
+  }
+
+  /** Runs a call that must not ask. */
+  async function runWithoutDialog(name: string) {
+    let result!: string;
+    await act(async () => {
+      result = await api().callText(name);
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    return result;
+  }
+
+  it("lets layout changes through after tick and Allow, but code still asks", async () => {
+    render(<WebMcp />);
+    expect(await answer("change", { tick: true, allow: true })).toBe("changed");
+    expect(await runWithoutDialog("change")).toBe("changed");
+    // Inside the window, an `ask: true` request shows the dialog, and has no checkbox.
+    let result!: Promise<string>;
+    await act(async () => {
+      result = api().callText("script");
+    });
+    await screen.findByRole("dialog");
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /allow/i }));
+    expect(await result).toBe("scripted");
+  });
+
+  it("grants nothing on tick and Deny", async () => {
+    render(<WebMcp />);
+    expect(await answer("change", { tick: true, allow: false })).toMatch(/declined/);
+    expect(await answer("change", { tick: false, allow: true })).toBe("changed");
   });
 });
