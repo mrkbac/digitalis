@@ -11,7 +11,7 @@ import { PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
 import { useClipPanels } from "./ClipPanels";
 import { recordClip } from "./capturePanel";
 import { createHealthTool } from "./healthTool";
-import { createLayoutTools } from "./layoutTools";
+import { createLayoutTools, LayoutChange, trackLayoutChanges } from "./layoutTools";
 import { createTfTools } from "./tfTool";
 import { createAgentTools } from "./tools";
 import { createWatchTools } from "./watchTools";
@@ -40,13 +40,37 @@ const settingsTree: SettingsTree = {
 
 function setup(layout: LayoutData = data) {
   const showSetting = vi.fn();
+  // A layout history like the app's: closing a panel adds a step, undo moves between steps.
+  const history = { entries: [{ data: layout, savedAt: 0 }], index: 0, loading: false };
   const actions = {
-    getCurrentLayoutState: () => ({ selectedLayout: { id: "l", data: layout } }),
+    getCurrentLayoutState: () => ({
+      selectedLayout: {
+        id: "l",
+        data: history.entries[history.index]!.data,
+        loading: history.loading,
+      },
+    }),
     savePanelConfigs: vi.fn(),
     changePanelLayout: vi.fn(),
-    closePanel: vi.fn(),
+    closePanel: vi.fn(({ id }: { id: string }) => {
+      const current = history.entries[history.index]!.data;
+      const { [id]: _closed, ...configById } = current.configById;
+      history.entries = [
+        ...history.entries.slice(0, history.index + 1),
+        { data: { ...current, configById }, savedAt: 0 },
+      ];
+      history.index = history.entries.length - 1;
+    }),
     addPanel: vi.fn(),
+    getLayoutHistory: () => history,
+    // Like the app's: it moves nothing while a layout loads.
+    goToLayoutHistory: vi.fn((index: number) => {
+      if (!history.loading) {
+        history.index = index;
+      }
+    }),
   } as unknown as CurrentLayoutActions;
+  const changes: LayoutChange[] = [];
   const panelCatalog: PanelCatalog = {
     getPanels: () => [],
     getPanelByType: (type) => ({
@@ -61,21 +85,25 @@ function setup(layout: LayoutData = data) {
             : { kind: "path" as const },
     }),
   };
-  const tools = createLayoutTools({
+  const tools = trackLayoutChanges(
+    createLayoutTools({
+      actions,
+      panelCatalog,
+      getPipeline: () =>
+        ({ sortedTopics: [{ name: "/a", schemaName: "S" }] }) as unknown as MessagePipelineContext,
+      subscribePipeline: () => () => undefined,
+      layoutManager: { getLayout: async () => undefined },
+      getScriptDiagnostics: () => undefined,
+      vision: false,
+      getSettingsTree: (id) => (id === "Plot!a" ? settingsTree : undefined),
+      showSetting,
+    }),
     actions,
-    panelCatalog,
-    getPipeline: () =>
-      ({ sortedTopics: [{ name: "/a", schemaName: "S" }] }) as unknown as MessagePipelineContext,
-    subscribePipeline: () => () => undefined,
-    layoutManager: { getLayout: async () => undefined },
-    getScriptDiagnostics: () => undefined,
-    vision: false,
-    getSettingsTree: (id) => (id === "Plot!a" ? settingsTree : undefined),
-    showSetting,
-  });
+    changes,
+  );
   const run = async (name: string, input: Record<string, unknown>) =>
     await tools.find((tool) => tool.name === name)!.run(input, new AbortController().signal);
-  return { actions, run, showSetting, tools };
+  return { actions, changes, history, run, showSetting, tools };
 }
 
 describe("layout tools", () => {
@@ -112,6 +140,100 @@ describe("layout tools", () => {
     expect(tools.find((t) => t.name === "close_panel")!.confirm!({ panel_id: "Plot!a" })).toEqual({
       summary: "Close Plot",
     });
+  });
+
+  it("undoes the agent's own latest changes through the layout history", async () => {
+    const { actions, changes, history, run, tools } = setup();
+    const undo = tools.find((tool) => tool.name === "undo_changes")!;
+    // Before the user is asked: nothing to approve.
+    expect(() => undo.confirm!({})).toThrow("no changes left to undo");
+    await run("close_panel", { panel_id: "Plot!a" });
+    await run("get_layout", {});
+    await run("close_panel", { panel_id: "3D!b" });
+    // Reads and failed changes leave no entry.
+    await expect(run("close_panel", { panel_id: "Plot!zzz" })).rejects.toThrow();
+    expect(changes).toHaveLength(2);
+    // The approval names what was asked for, so changes made before it runs can't stretch it.
+    expect(undo.confirm!({ steps: 5 })).toEqual({
+      summary: "Undo up to the agent's last 5 changes",
+    });
+
+    await expect(run("undo_changes", {})).resolves.toBe("Undid 1 change; 1 more can be undone.");
+    expect(history.index).toBe(1);
+    // Undo isn't logged as a change, so the next undo goes further back instead of redoing.
+    await expect(run("undo_changes", { steps: 5 })).resolves.toBe("Undid 1 change.");
+    expect(actions.getCurrentLayoutState().selectedLayout?.data).toBe(data);
+    expect(changes).toHaveLength(0);
+  });
+
+  it("never redoes a change the user already undid", async () => {
+    const { actions, changes, history, run } = setup();
+    await run("close_panel", { panel_id: "Plot!a" });
+    await run("close_panel", { panel_id: "3D!b" });
+    // The user undoes the last change themselves: only the first is left to undo.
+    history.index = 1;
+    await expect(run("undo_changes", { steps: 2 })).resolves.toBe("Undid 1 change.");
+    expect(actions.goToLayoutHistory).toHaveBeenLastCalledWith(0);
+    expect(changes).toHaveLength(0);
+
+    // Back before both: nothing of the agent's is left, and nothing moves.
+    await run("close_panel", { panel_id: "Plot!a" });
+    history.index = 0;
+    await expect(run("undo_changes", {})).rejects.toThrow("no changes left to undo");
+    expect(history.index).toBe(0);
+  });
+
+  it("undoes a change whose step was folded into the next one together with it", async () => {
+    const { changes, history, run } = setup();
+    await run("close_panel", { panel_id: "Plot!a" });
+    await run("close_panel", { panel_id: "3D!b" });
+    // Two edits within COALESCE_MS make one step: the layout between them is no step of its own.
+    history.entries = [history.entries[0]!, history.entries[2]!];
+    history.index = 1;
+    await expect(run("undo_changes", {})).resolves.toBe("Undid 2 changes.");
+    expect(history.index).toBe(0);
+    expect(changes).toHaveLength(0);
+  });
+
+  it("leaves a change the user undid and then edited over", async () => {
+    const { actions, run } = setup();
+    await run("close_panel", { panel_id: "Plot!a" });
+    // The user undoes it and edits something else: the close is gone from the history.
+    actions.goToLayoutHistory(0);
+    actions.closePanel({ id: "3D!b" });
+    await expect(run("undo_changes", {})).rejects.toThrow("no changes left to undo");
+  });
+
+  it("doesn't take what the user edits during a screen capture for the agent's change", () => {
+    const { tools } = setup();
+    const capture = tools.filter((tool) => tool.keepsLayout === true).map((tool) => tool.name);
+    expect(capture.sort()).toEqual(["look_at_panel", "record_clip"]);
+  });
+
+  it("keeps the log while a layout loads, when nothing moved", async () => {
+    const { changes, history, run, tools } = setup();
+    await run("close_panel", { panel_id: "Plot!a" });
+    history.loading = true;
+    const undo = tools.find((tool) => tool.name === "undo_changes")!;
+    expect(() => undo.confirm!({})).toThrow("still loading");
+    expect(changes).toHaveLength(1);
+  });
+
+  it("keeps the log when going back in the history didn't happen", async () => {
+    const { actions, changes, run } = setup();
+    await run("close_panel", { panel_id: "Plot!a" });
+    vi.mocked(actions.goToLayoutHistory).mockImplementationOnce(() => undefined);
+    await expect(run("undo_changes", {})).rejects.toThrow("didn't change back");
+    expect(changes).toHaveLength(1);
+  });
+
+  it("says so when the layout history no longer has the step", async () => {
+    const { changes, history, run } = setup();
+    await run("close_panel", { panel_id: "Plot!a" });
+    history.entries = history.entries.slice(1);
+    history.index = 0;
+    await expect(run("undo_changes", {})).rejects.toThrow("no longer goes back that far");
+    expect(changes).toHaveLength(1);
   });
 
   it("rearranges only the panels that are there", async () => {
