@@ -58,11 +58,32 @@ export type BrowserAgentStatus = {
   changesAllowedWithoutAskingUntil: string | null;
 };
 
+/**
+ * How long a call waits for a tool that isn't registered: the tools are offered again when the
+ * source or the layout changes, and a call made right then must still find them.
+ */
+export const REREGISTER_WAIT_MS = 3000;
+
+type BrowserAgentHooks = { status: () => BrowserAgentStatus; help: () => string };
+
+/** One API object and tool map per target, so a reference an agent holds keeps working. */
+const installed = new WeakMap<
+  Record<string, unknown>,
+  { tools: Map<string, RegisteredTool>; hooks: BrowserAgentHooks }
+>();
+
 export function windowModelContext(
   target: Record<string, unknown>,
-  { status, help }: { status: () => BrowserAgentStatus; help: () => string },
+  hooks: BrowserAgentHooks,
 ): ModelContext {
-  const tools = new Map<string, RegisteredTool>();
+  const existing = installed.get(target);
+  if (existing) {
+    existing.hooks = hooks;
+    return contextFor(existing.tools);
+  }
+  const state = { tools: new Map<string, RegisteredTool>(), hooks };
+  installed.set(target, state);
+  const { tools } = state;
   const get = (name: string) => {
     const tool = tools.get(name);
     if (!tool) {
@@ -70,11 +91,15 @@ export function windowModelContext(
     }
     return tool;
   };
-  const call = async (name: string, input: Record<string, unknown> = {}) =>
-    await get(name).execute(input, { signal: new AbortController().signal });
+  const call = async (name: string, input: Record<string, unknown> = {}) => {
+    for (const end = Date.now() + REREGISTER_WAIT_MS; !tools.has(name) && Date.now() < end; ) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    return await get(name).execute(input, { signal: new AbortController().signal });
+  };
   target.digitalisTools = {
-    help,
-    status,
+    help: () => state.hooks.help(),
+    status: () => state.hooks.status(),
     list: (name?: string) => {
       if (name != undefined) {
         const { description, inputSchema, annotations } = get(name);
@@ -111,6 +136,10 @@ export function windowModelContext(
         : text;
     },
   };
+  return contextFor(tools);
+}
+
+function contextFor(tools: Map<string, RegisteredTool>): ModelContext {
   return {
     registerTool: async (tool, { signal }) => {
       tools.set(tool.name, tool);

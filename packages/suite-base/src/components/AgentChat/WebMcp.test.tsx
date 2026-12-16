@@ -8,6 +8,7 @@ import WebMcp, {
   CALL_TEXT_MAX_CHARS,
   ModelContext,
   offerTools,
+  REREGISTER_WAIT_MS,
   toContent,
   windowModelContext,
 } from "./WebMcp";
@@ -187,7 +188,45 @@ describe("windowModelContext", () => {
     );
     registered.abort();
     expect(api.list()).toEqual([]);
-    await expect(api.call("read")).rejects.toThrow("No tool named read");
+    vi.useFakeTimers();
+    try {
+      const gone = api.call("read").catch((error: unknown) => error);
+      await vi.advanceTimersByTimeAsync(REREGISTER_WAIT_MS);
+      expect(String(await gone)).toContain("No tool named read");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps working across a re-offer, also through a reference taken before it", async () => {
+    const target: Record<string, unknown> = {};
+    const stubs = {
+      status: () => ({ waitingForApproval: null, changesAllowedWithoutAskingUntil: null }),
+      help: () => "help",
+    };
+    const read: AgentTool = {
+      name: "read",
+      description: "Reads.",
+      inputSchema: { type: "object", properties: {}, additionalProperties: false },
+      run: async () => "data",
+    };
+    const first = new AbortController();
+    offerTools(windowModelContext(target, stubs), [read], async () => true, first.signal);
+    const held = target.digitalisTools as { callText: (name: string) => Promise<string> };
+    // The source switched: the tools go and come back a moment later (e.g. on a remount).
+    first.abort();
+    const pending = held.callText("read");
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    offerTools(
+      windowModelContext(target, { ...stubs, help: () => "new help" }),
+      [read],
+      async () => true,
+      new AbortController().signal,
+    );
+    await expect(pending).resolves.toBe("data");
+    expect(target.digitalisTools).toBe(held);
+    await expect(held.callText("read")).resolves.toBe("data");
+    expect((held as unknown as { help: () => string }).help()).toBe("new help");
   });
 });
 
