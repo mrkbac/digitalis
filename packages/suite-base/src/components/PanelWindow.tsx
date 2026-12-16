@@ -45,7 +45,7 @@ const useStyles = makeStyles()({
     height: "env(titlebar-area-height, 0px)",
     WebkitAppRegion: "drag",
   },
-  contents: { flex: 1, minHeight: 0, display: "flex" },
+  contents: { flex: 1, minHeight: 0, display: "flex", flexDirection: "column" },
 });
 
 /** The window's contents below the space the OS title bar takes, if it overlays the page. */
@@ -334,8 +334,7 @@ export function PanelWindow({ children, title }: PropsWithChildren<{ title: stri
             base.href = document.baseURI;
             doc.head.appendChild(base);
           }
-          doc.body.style.cssText =
-            "margin:0;width:100vw;height:100vh;display:flex;flex-direction:column;overflow:hidden";
+          doc.body.style.cssText = "margin:0;width:100vw;height:100vh;display:flex;overflow:hidden";
           const closed = () => {
             if (windowRef.current !== child) {
               return;
