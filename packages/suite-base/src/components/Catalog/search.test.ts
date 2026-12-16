@@ -77,6 +77,12 @@ describe("filterRecordings", () => {
       "m",
     ]);
     expect(recordingKinds(moving)).toEqual(["gps", "movement"]);
+    // More points than a call takes as arguments
+    const long: [number, number][] = Array.from({ length: 300_000 }, (_, i) => [11, 48 + i * 1e-8]);
+    expect(recordingKinds({ ...moving, tracks: [{ topic: "/fix", points: long }] })).toEqual([
+      "gps",
+      "movement",
+    ]);
   });
 
   it("reads since/until dates as whole periods in the app time zone", () => {

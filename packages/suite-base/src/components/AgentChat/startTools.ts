@@ -316,44 +316,59 @@ async function openReadable(
 }
 
 /**
- * A reader on the file's own index, or, for a file without one (no summary, cut off) when
- * `rebuild` allows it, on an index rebuilt by reading the whole file: slower, but saved for the
- * next time it is read or opened.
+ * A reader on the file's own index, or, for a file without one (no summary, cut off, a summary
+ * without chunk indexes) when `rebuild` allows it, on an index rebuilt by reading the whole file:
+ * slower, but saved for the next time it is read or opened. `note` tells the agent about a rebuild
+ * and what it had to leave out.
  */
 async function openIndexedReader(
   readable: McapTypes.IReadable,
   decompressHandlers: McapTypes.DecompressHandlers,
   signal: AbortSignal,
   { rebuild }: { rebuild: boolean },
-): Promise<{ reader: McapIndexedReader; rebuilt: boolean }> {
-  try {
-    const reader = await openCachedMcapReader({
-      readable,
-      decompressHandlers,
-      chunkCache: new ChunkCache(),
-    });
-    return { reader, rebuilt: false };
-  } catch {
-    if (!rebuild) {
-      throw new Error(
-        "it has no index, and mode sample doesn't download a whole remote file to build one: mode full does",
-      );
-    }
-    // A read past the file's deadline throws, which ends the scan without saving a partial index.
-    const guarded: McapTypes.IReadable = {
-      size: async () => await readable.size(),
-      read: async (offset, length) => {
-        signal.throwIfAborted();
-        return await readable.read(offset, length);
-      },
-    };
-    const scanner = await scanWithIndexCache(guarded, decompressHandlers);
-    if (scanner.recoveredChunkCount() === 0) {
-      throw new Error("it has no index and no chunks to rebuild one from");
-    }
-    const live = await scanner.openLiveReader(guarded, decompressHandlers, new ChunkCache());
-    return { reader: live.reader, rebuilt: true };
+): Promise<{ reader: McapIndexedReader; note: string }> {
+  const own = await openCachedMcapReader({
+    readable,
+    decompressHandlers,
+    chunkCache: new ChunkCache(),
+  }).catch(() => undefined);
+  // Without chunk indexes a reader reads no messages, though the file may hold some
+  if (own && (own.chunkIndexes.length > 0 || own.statistics?.messageCount === 0n)) {
+    return { reader: own, note: "" };
   }
+  if (!rebuild) {
+    throw new Error(
+      "it has no index, and mode sample doesn't download a whole remote file to build one: mode full does",
+    );
+  }
+  // A read past the file's deadline throws, which ends the scan without saving a partial index.
+  const guarded: McapTypes.IReadable = {
+    size: async () => await readable.size(),
+    read: async (offset, length) => {
+      signal.throwIfAborted();
+      return await readable.read(offset, length);
+    },
+  };
+  const scanner = await scanWithIndexCache(guarded, decompressHandlers);
+  if (scanner.recoveredChunkCount() === 0) {
+    throw new Error("it has no index and no chunks to rebuild one from");
+  }
+  const live = await scanner.openLiveReader(guarded, decompressHandlers, new ChunkCache());
+  const { corruptRecords, unreadableBytes, skippedMessages } = scanner.losses();
+  const lost = [
+    ...(corruptRecords > 0 ? [`${corruptRecords} corrupt records`] : []),
+    ...(unreadableBytes > 0n
+      ? [`${formatByteSize(Number(unreadableBytes))} unreadable at the end`]
+      : []),
+    ...(skippedMessages > 0 ? [`${skippedMessages} messages outside chunks`] : []),
+  ];
+  return {
+    reader: live.reader,
+    note:
+      lost.length > 0
+        ? ` (it had no index: read in full to build one; INCOMPLETE, ${lost.join(", ")} left out)`
+        : " (it had no index: read in full to build one)",
+  };
 }
 
 /** The model's code over the values of `paths`, in log time order across all of them. */
@@ -685,7 +700,7 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
               lines.push(`${entry.id} ${entry.recording.name}: ${cached}`);
               continue;
             }
-            const { reader, rebuilt } = await abortable(
+            const { reader, note } = await abortable(
               // Sampling many files must not download each remote one in full
               openIndexedReader(opened.readable, decompressHandlers, deadline, {
                 rebuild: !sample || opened.remote !== true,
@@ -708,7 +723,7 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
               outcome.result.length > MAX_RESULT_CHARS_PER_FILE
                 ? `${outcome.result.slice(0, MAX_RESULT_CHARS_PER_FILE)}…(cut: return less from finish())`
                 : outcome.result
-            }${rebuilt ? " (it had no index: read in full to build one)" : ""}`;
+            }${note}`;
             if (key != undefined) {
               if (cache.size >= MAX_CACHED_RESULTS) {
                 cache.delete(cache.keys().next().value!);

@@ -74,9 +74,12 @@ const SEC = 1_000_000_000n;
 const T0 = 1_780_000_000n * SEC;
 
 /** An MCAP with `speeds` on /odom, one message per second and per chunk. */
-async function writeMcap(speeds: number[]): Promise<Blob> {
+async function writeMcap(
+  speeds: number[],
+  options: Partial<ConstructorParameters<typeof McapWriter>[0]> = {},
+): Promise<Blob> {
   const buffer = new TempBuffer();
-  const writer = new McapWriter({ writable: buffer, chunkSize: 1 });
+  const writer = new McapWriter({ writable: buffer, chunkSize: 1, ...options });
   await writer.start({ library: "", profile: "" });
   const schemaId = await writer.registerSchema({
     name: "pkg/Odom",
@@ -368,6 +371,35 @@ describe("start tools", () => {
     })) as string;
     expect(text).toContain(
       'cut.mcap: {"count":24,"max":9} (it had no index: read in full to build one)',
+    );
+  });
+
+  it("rebuilds the index of a summary without chunk indexes, and says what a rebuild left out", async () => {
+    files["nochunks.mcap"] = await writeMcap(fast, { useChunkIndex: false });
+    const whole = await writeMcap(fast);
+    // Cut inside the data: the last chunk is lost
+    files["torn.mcap"] = whole.slice(0, Math.floor(whole.size / 2));
+    useAgentCatalogs.setState((state) => ({
+      catalogs: {
+        drives: {
+          ...state.catalogs.drives!,
+          recordings: [recording("nochunks.mcap"), recording("torn.mcap", { noSummary: true })],
+        },
+      },
+    }));
+    const { run } = setup();
+    const search = async (query: string) =>
+      (await run("search_recordings", {
+        query,
+        paths: ["/odom.speed"],
+        code: "…",
+        mode: "full",
+      })) as string;
+    expect(await search("nochunks")).toContain(
+      'nochunks.mcap: {"count":100,"max":9} (it had no index: read in full to build one)',
+    );
+    expect(await search("torn")).toMatch(
+      /torn\.mcap: \{"count":\d+,"max":\d\} \(it had no index: read in full to build one; INCOMPLETE, .* unreadable at the end left out\)/,
     );
   });
 
