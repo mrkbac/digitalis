@@ -68,7 +68,7 @@ export function useApprovedTools(
         ...tool,
         run: async (input, signal) => {
           const request = confirm(input);
-          if (request.ask === true && !readAlwaysAllowed().includes(tool.name)) {
+          if (request?.ask === true && !readAlwaysAllowed().includes(tool.name)) {
             const decision = signal.aborted
               ? "deny"
               : await new Promise<Decision>((resolve) => {

@@ -41,13 +41,15 @@ export type AgentTool = {
   /**
    * Set on tools that change something: what the change is. Layout changes run at once, since
    * the chat's Undo takes back all of an answer's changes; `ask` ones (code, screen capture) the
-   * user approves first, each time.
+   * user approves first, each time. Returns nothing when this call has nothing to approve.
    */
-  confirm?: (input: Record<string, unknown>) => {
-    summary: string;
-    detail?: string;
-    ask?: true;
-  };
+  confirm?: (input: Record<string, unknown>) =>
+    | {
+        summary: string;
+        detail?: string;
+        ask?: true;
+      }
+    | undefined;
 };
 
 /** Most text one tool result may hand the model; more is cut with a note. */

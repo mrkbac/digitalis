@@ -147,7 +147,11 @@ describe("windowModelContext", () => {
     const api = target.digitalisTools as {
       list: (name?: string) => unknown;
       call: (name: string, input?: Record<string, unknown>) => Promise<unknown>;
-      callText: (name: string, input?: Record<string, unknown>) => Promise<string>;
+      callText: (
+        name: string,
+        input?: Record<string, unknown>,
+        maxChars?: number,
+      ) => Promise<string>;
     };
     expect(api.list()).toEqual([
       {
@@ -162,8 +166,15 @@ describe("windowModelContext", () => {
       description: read.description,
       inputSchema: read.inputSchema,
     });
-    await expect(api.call("read")).resolves.toEqual(toContent("data"));
-    await expect(api.callText("read")).resolves.toBe("data");
+    await expect(api.call("read", { time_s: 1 })).resolves.toEqual(toContent("data"));
+    await expect(api.callText("read", { time_s: 1 })).resolves.toBe("data");
+    await expect(api.callText("read", { time_s: 1 }, 2)).resolves.toMatch(
+      /^da\n…\(cut at 2 of 4 chars/,
+    );
+    // A misnamed parameter: the error names what the tool takes and what was sent.
+    await expect(api.callText("read", { time: 1 }, 1000)).resolves.toBe(
+      "Error: Missing time_s. read takes: time_s (required); you sent: time.",
+    );
     registered.abort();
     expect(api.list()).toEqual([]);
     await expect(api.call("read")).rejects.toThrow("No tool named read");
@@ -211,6 +222,29 @@ describe("WebMcp trust window", () => {
     expect(screen.queryByRole("checkbox")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /allow/i }));
     expect(await result).toBe("scripted");
+  });
+
+  it("reports the waiting approval and the trust window in status()", async () => {
+    render(<WebMcp />);
+    const status = () =>
+      (
+        window as unknown as { digitalisTools: { status: () => Record<string, unknown> } }
+      ).digitalisTools.status();
+    expect(status()).toMatchObject({
+      waitingForApproval: null,
+      changesAllowedWithoutAskingUntil: null,
+    });
+    let result!: Promise<string>;
+    await act(async () => {
+      result = api().callText("change");
+    });
+    await screen.findByRole("dialog");
+    expect(status().waitingForApproval).toBe("Change it");
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: /allow/i }));
+    await result;
+    expect(status().waitingForApproval).toBeNull();
+    expect(status().changesAllowedWithoutAskingUntil).toEqual(expect.any(String));
   });
 
   it("grants nothing on tick and Deny", async () => {

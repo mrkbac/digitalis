@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import Logger from "@digitalis/log";
 import { useConfirm } from "@digitalis/suite-base/hooks/useConfirm";
 
+import { toolInput } from "./openrouter";
 import { AgentTool, ToolOutput } from "./tools";
 import { useAgentTools } from "./useAgentTools";
 
@@ -41,12 +42,18 @@ type RegisteredTool = Parameters<ModelContext["registerTool"]>[0];
 
 /**
  * Offers the tools on `target.digitalisTools`, for browser agents that run
- * page scripts (Claude in Chrome's javascript tool): `list()`, `list(name)`, `call(name, input)`
- * and `callText(name, input)`.
+ * page scripts (Claude in Chrome's javascript tool): `help()`, `status()`, `list()`, `list(name)`,
+ * `call(name, input)` and `callText(name, input, maxChars?)`.
  * `list()` is a short index: the full descriptions together are long, and a browser agent's
  * output filter can block them whole (their examples look like query strings).
  */
-export function windowModelContext(target: Record<string, unknown>): ModelContext {
+/** callText's default length, about what a browser agent's page-script tool shows at once */
+const CALL_TEXT_MAX_CHARS = 8000;
+
+export function windowModelContext(
+  target: Record<string, unknown>,
+  { status, help }: { status?: () => object; help?: () => string } = {},
+): ModelContext {
   const tools = new Map<string, RegisteredTool>();
   const get = (name: string) => {
     const tool = tools.get(name);
@@ -58,6 +65,8 @@ export function windowModelContext(target: Record<string, unknown>): ModelContex
   const call = async (name: string, input: Record<string, unknown> = {}) =>
     await get(name).execute(input, { signal: new AbortController().signal });
   target.digitalisTools = {
+    help,
+    status,
     list: (name?: string) => {
       if (name != undefined) {
         const { description, inputSchema, annotations } = get(name);
@@ -77,11 +86,22 @@ export function windowModelContext(target: Record<string, unknown>): ModelContex
       );
     },
     call,
-    // The text parts of the result as one string, for agents that would unwrap it anyway.
-    callText: async (name: string, input: Record<string, unknown> = {}) =>
-      ((await call(name, input)) as { content: { type: string; text?: string }[] }).content
+    // The text parts of the result as one string, for agents that would unwrap it anyway. Cut
+    // to `maxChars`: a browser agent's page-script tool shows only so much of a result.
+    callText: async (
+      name: string,
+      input: Record<string, unknown> = {},
+      maxChars = CALL_TEXT_MAX_CHARS,
+    ) => {
+      const text = (
+        (await call(name, input)) as { content: { type: string; text?: string }[] }
+      ).content
         .flatMap((part) => (part.type === "text" && part.text != undefined ? [part.text] : []))
-        .join("\n"),
+        .join("\n");
+      return text.length > maxChars
+        ? `${text.slice(0, maxChars)}\n…(cut at ${maxChars} of ${text.length} chars: ask for less, e.g. a narrower time range, a lower limit or a field path, or pass a larger maxChars as the third argument)`
+        : text;
+    },
   };
   return {
     registerTool: async (tool, { signal }) => {
@@ -114,7 +134,7 @@ export function toContent(output: ToolOutput): { content: object[] } {
   };
 }
 
-type AskRequest = ReturnType<NonNullable<AgentTool["confirm"]>>;
+type AskRequest = NonNullable<ReturnType<NonNullable<AgentTool["confirm"]>>>;
 
 /** How long "don't ask again" lets a browser agent's layout changes through without asking. */
 const TRUST_MS = 10 * 60_000;
@@ -142,14 +162,16 @@ export function offerTools(
   };
   const run = async (tool: AgentTool, input: Record<string, unknown>, callSignal: AbortSignal) => {
     try {
-      // Inside the try: a bad input throws here, and the agent should read why.
-      const request = tool.confirm?.(input);
+      // Inside the try: a bad input throws here, and the agent should read why. toolInput names
+      // the parameters a call missed and the ones it sent instead.
+      const checked = toolInput(tool, input);
+      const request = tool.confirm?.(checked);
       if (request && (!(await askInTurn(request)) || callSignal.aborted)) {
         return toContent(
           "The user declined this change. Don't try it again; ask what they want instead.",
         );
       }
-      return toContent(await tool.run(input, callSignal));
+      return toContent(await tool.run(checked, callSignal));
     } catch (err) {
       return {
         ...toContent(`Error: ${err instanceof Error ? err.message : String(err)}`),
@@ -205,12 +227,22 @@ export default function WebMcp(): ReactElement {
   const tools = useAgentTools({ vision: true });
   // Outside the effect: the tools change with the layout, and that must not end the trust.
   const trustedUntil = useRef(0);
+  // What the open dialog asks, for status(): a call waiting on it gives no other sign.
+  const waitingFor = useRef<string | undefined>(undefined);
 
   useEffect(() => {
     // Both: a browser can have WebMCP while its agent (Claude in Chrome) doesn't read it.
     const contexts = [
       getModelContext(),
-      windowModelContext(window as unknown as Record<string, unknown>),
+      windowModelContext(window as unknown as Record<string, unknown>, {
+        help: () => t("browserAgentHelp"),
+        status: () => ({
+          waitingForApproval: waitingFor.current ?? null,
+          changesAllowedWithoutAskingUntil:
+            Date.now() < trustedUntil.current ? new Date(trustedUntil.current).toISOString() : null,
+          openSourceAndPlayhead: "call get_overview",
+        }),
+      }),
     ].filter((context) => context != undefined);
     const modelContext: ModelContext = {
       registerTool: async (tool, options) => {
@@ -227,6 +259,7 @@ export default function WebMcp(): ReactElement {
         return true;
       }
       const choice = { trust: false };
+      waitingFor.current = summary;
       const allowed =
         (await confirm({
           title: t("browserAgentAsks"),
@@ -244,6 +277,7 @@ export default function WebMcp(): ReactElement {
           ),
           ok: t("allow"),
         })) === "ok";
+      waitingFor.current = undefined;
       if (allowed && choice.trust) {
         trustedUntil.current = Date.now() + TRUST_MS;
       }

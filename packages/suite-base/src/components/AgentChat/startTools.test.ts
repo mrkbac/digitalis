@@ -346,6 +346,16 @@ describe("start tools", () => {
     });
   });
 
+  it("asks before opening only when it would replace an open source", () => {
+    const { tools, emit } = setup();
+    const confirm = tools.get("open_source")!.confirm!;
+    expect(confirm({ url: "ws://localhost:8765" })).toBeUndefined();
+    emit({ presence: PlayerPresence.PRESENT, name: "example.mcap" });
+    expect(confirm({ url: "ws://localhost:8765" })).toEqual({
+      summary: "Open ws://localhost:8765, replacing example.mcap",
+    });
+  });
+
   it("opens a URL and waits until the source is open", async () => {
     const { deps, run, emit } = setup();
     const opening = run("open_source", { url: "ws://localhost:8765" });

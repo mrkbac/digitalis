@@ -736,7 +736,19 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
       },
       additionalProperties: false,
     },
-    changes: true,
+    // Asks only when it would replace a source the user has open.
+    confirm: (input) => {
+      const { presence, name } = deps.getPipeline().playerState;
+      if (presence === PlayerPresence.NOT_PRESENT) {
+        return undefined;
+      }
+      const id = optionalString(input, "id");
+      const target =
+        id != undefined
+          ? (entries().find((entry) => entry.id === id)?.recording.name ?? id)
+          : (optionalString(input, "url") ?? "another source");
+      return { summary: `Open ${target}, replacing ${name ?? "the open source"}` };
+    },
     run: async (input, signal) => {
       const id = optionalString(input, "id");
       const url = optionalString(input, "url");
