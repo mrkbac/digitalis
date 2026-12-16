@@ -127,6 +127,22 @@ describe("get_overview", () => {
     expect(result).toContain("Attachments: notes.txt (text/plain, 100 Bytes)");
     expect(result).toContain("Metadata run: robot=example");
     expect(result).toContain("/odom | Odom | 10 | 1");
+    expect(result).not.toContain("Still indexing");
+  });
+
+  it("says the duration is provisional while the file is still indexed", async () => {
+    const ctx = pipeline()();
+    const indexing: MessagePipelineContext = {
+      ...ctx,
+      playerState: {
+        ...ctx.playerState,
+        alerts: [{ severity: "info", message: "Indexing this file: 40% read", indexing: true }],
+      },
+    };
+    const overview = createAgentTools(() => indexing).find((t) => t.name === "get_overview")!;
+    expect(await overview.run({}, new AbortController().signal)).toContain(
+      "Duration: 10 s\nStill indexing (Indexing this file: 40% read): the duration, end time and message counts are only those of the part indexed so far",
+    );
   });
 });
 

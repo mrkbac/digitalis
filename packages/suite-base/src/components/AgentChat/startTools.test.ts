@@ -379,6 +379,23 @@ describe("start tools", () => {
     expect(deps.setOpening).toHaveBeenLastCalledWith({ opening: false });
   });
 
+  it("says the duration is only what is indexed so far while indexing runs", async () => {
+    const { run, emit } = setup();
+    const opening = run("open_source", { url: "https://example.com/example.mcap" });
+    await Promise.resolve();
+    emit({
+      playerId: "p1",
+      presence: PlayerPresence.PRESENT,
+      name: "example.mcap",
+      alerts: [{ severity: "info", message: "Indexing this file: 10% read", indexing: true }],
+      activeData: { startTime: { sec: 0, nsec: 0 }, endTime: { sec: 90, nsec: 0 } },
+    } as unknown as Partial<MessagePipelineContext["playerState"]>);
+    const result = await opening;
+    expect(result).toContain("Opened example.mcap: 1m 30s so far");
+    expect(result).toContain("Still indexing (Indexing this file: 10% read)");
+    expect(result).not.toContain("Alerts:");
+  });
+
   it("says when the user selected another source while it opened", async () => {
     const { run, emit, selectByUser } = setup();
     const opening = run("open_source", { url: "ws://localhost:8765" });

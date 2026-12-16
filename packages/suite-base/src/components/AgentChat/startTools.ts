@@ -46,6 +46,7 @@ import {
   BATCH_BYTES,
   BATCH_ITEMS,
   capText,
+  indexingNote,
   numberArg,
   optionalString,
   stringArg,
@@ -708,12 +709,12 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
           );
         } else if (presence === PlayerPresence.PRESENT && activeData) {
           const length = toSec(activeData.endTime) - toSec(activeData.startTime);
+          const others = alerts?.filter((a) => a.indexing !== true) ?? [];
           const issues =
-            alerts && alerts.length > 0
-              ? ` Alerts: ${alerts.map((a) => a.message).join("; ")}`
-              : "";
+            others.length > 0 ? ` Alerts: ${others.map((a) => a.message).join("; ")}` : "";
+          const indexing = indexingNote(alerts);
           finish(
-            `Opened ${name ?? "the source"}: ${formatDuration(length)}, ${state.sortedTopics.length} topics. The recording tools and layout tools now work on it.${issues}`,
+            `Opened ${name ?? "the source"}: ${formatDuration(length)}${indexing ? " so far" : ""}, ${state.sortedTopics.length} topics. The recording tools and layout tools now work on it.${indexing ? ` ${indexing}` : ""}${issues}`,
           );
         }
       };

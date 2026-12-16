@@ -740,6 +740,7 @@ export class McapIterableSource implements ISerializedIterableSource {
         {
           severity: "info",
           message: `Indexing ${name ?? "this file"}: ${percent}% read`,
+          indexing: true,
           tip: "Its index is being rebuilt. Messages play from the part indexed so far; the time range grows as indexing continues.",
         },
         ...conflictAlerts(this.#recovery),
@@ -914,9 +915,7 @@ function withScanError(init: Initialization, error: Error): Initialization {
         message: "Indexing this file stopped early; only the part indexed so far plays.",
         error,
       },
-      ...init.alerts.filter(
-        (alert) => !(alert.severity === "info" && alert.message.startsWith("Indexing ")),
-      ),
+      ...init.alerts.filter((alert) => alert.indexing !== true),
     ],
   };
 }
