@@ -8,7 +8,11 @@ import { Immutable } from "@digitalis/suite";
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
 import { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline";
 import { isRecordingSource } from "@digitalis/suite-base/players/constants";
-import { PlayerStateActiveData, RecordingFileInfo } from "@digitalis/suite-base/players/types";
+import {
+  PlayerAlert,
+  PlayerStateActiveData,
+  RecordingFileInfo,
+} from "@digitalis/suite-base/players/types";
 import { isTypedArray } from "@digitalis/suite-base/types/isTypedArray";
 
 import { AnalysisItem, runInSandbox, transpileAnalysis } from "./sandbox";
@@ -146,6 +150,17 @@ function isCutItem(value: unknown): boolean {
     (typeof value === "string" && (value === "…" || /^<\w+Array length \d+>$/.test(value))) ||
     isCompacted(value)
   );
+}
+
+/**
+ * While a file's index is still being built, its time range and message counts are only those of
+ * the part indexed so far: says so, with how far it is. Empty once indexing is done.
+ */
+export function indexingNote(alerts: readonly PlayerAlert[] | undefined): string {
+  const indexing = alerts?.filter((alert) => alert.indexing === true) ?? [];
+  return indexing.length === 0
+    ? ""
+    : `Still indexing (${indexing.map((alert) => alert.message).join("; ")}): the duration, end time and message counts are only those of the part indexed so far and grow until it finishes. Call get_overview again later for the final values.`;
 }
 
 /** Cut a result that's too long, with `hint` saying how this tool gets the rest. */
@@ -370,6 +385,7 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
       const { sortedTopics, playerState, getMetadata } = getPipeline();
       const data = activeData();
       const duration = toSec(subtract(data.endTime, data.startTime));
+      const indexing = indexingNote(playerState.alerts);
       const lines = [
         ...describeSource({
           name: playerState.name,
@@ -386,6 +402,7 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
         ),
         `Start: ${toDate(data.startTime).toISOString()}`,
         `Duration: ${round(duration)} s`,
+        ...(indexing ? [indexing] : []),
         `Playhead: ${rel(data.currentTime)} s (${data.isPlaying ? "playing" : "paused"})`,
         `Topics (${sortedTopics.length}): name | schema | messages | Hz`,
       ];
