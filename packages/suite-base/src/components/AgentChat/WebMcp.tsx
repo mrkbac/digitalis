@@ -48,11 +48,19 @@ type RegisteredTool = Parameters<ModelContext["registerTool"]>[0];
  * output filter can block them whole (their examples look like query strings).
  */
 /** callText's default length, about what a browser agent's page-script tool shows at once */
-const CALL_TEXT_MAX_CHARS = 8000;
+export const CALL_TEXT_MAX_CHARS = 8000;
+
+/** What `digitalisTools.status()` reports */
+export type BrowserAgentStatus = {
+  /** The open dialog's summary, while a call waits on it */
+  waitingForApproval: string | null;
+  /** ISO time until which changes run without asking, while "don't ask again" lasts */
+  changesAllowedWithoutAskingUntil: string | null;
+};
 
 export function windowModelContext(
   target: Record<string, unknown>,
-  { status, help }: { status?: () => object; help?: () => string } = {},
+  { status, help }: { status: () => BrowserAgentStatus; help: () => string },
 ): ModelContext {
   const tools = new Map<string, RegisteredTool>();
   const get = (name: string) => {
@@ -136,7 +144,7 @@ export function toContent(output: ToolOutput): { content: object[] } {
 
 type AskRequest = NonNullable<ReturnType<NonNullable<AgentTool["confirm"]>>>;
 
-/** How long "don't ask again" lets a browser agent's layout changes through without asking. */
+/** How long "don't ask again" lets a browser agent's changes (layout, settings, replacing the source) through without asking. */
 const TRUST_MS = 10 * 60_000;
 
 /**
@@ -208,7 +216,8 @@ export function offerTools(
  * recording and change the layout like the in-app chat: on `window.digitalisTools`, and through
  * `document.modelContext` where the browser has it. A browser agent's change asks in a dialog
  * (the standard leaves confirmation to the caller, so the app can't count on it); the user can let
- * layout changes through for a few minutes, but code and screen capture ask every time.
+ * changes (layout, settings, replacing the source) through for a few minutes, but code and screen
+ * capture ask every time.
  */
 // Hidden on screen but in the page text and accessibility tree, where browser agents look first.
 const visuallyHidden = {
@@ -235,12 +244,11 @@ export default function WebMcp(): ReactElement {
     const contexts = [
       getModelContext(),
       windowModelContext(window as unknown as Record<string, unknown>, {
-        help: () => t("browserAgentHelp"),
+        help: () => t("browserAgentHelp", { maxChars: CALL_TEXT_MAX_CHARS }),
         status: () => ({
           waitingForApproval: waitingFor.current ?? null,
           changesAllowedWithoutAskingUntil:
             Date.now() < trustedUntil.current ? new Date(trustedUntil.current).toISOString() : null,
-          openSourceAndPlayhead: "call get_overview",
         }),
       }),
     ].filter((context) => context != undefined);
@@ -260,24 +268,29 @@ export default function WebMcp(): ReactElement {
       }
       const choice = { trust: false };
       waitingFor.current = summary;
-      const allowed =
-        (await confirm({
-          title: t("browserAgentAsks"),
-          prompt: (
-            <>
-              <p>{summary}</p>
-              {detail != undefined && <pre style={{ whiteSpace: "pre-wrap" }}>{detail}</pre>}
-              {always !== true && (
-                <FormControlLabel
-                  control={<Checkbox onChange={(_event, checked) => (choice.trust = checked)} />}
-                  label={t("browserAgentTrust")}
-                />
-              )}
-            </>
-          ),
-          ok: t("allow"),
-        })) === "ok";
-      waitingFor.current = undefined;
+      let allowed: boolean;
+      try {
+        allowed =
+          (await confirm({
+            title: t("browserAgentAsks"),
+            prompt: (
+              <>
+                <p>{summary}</p>
+                {detail != undefined && <pre style={{ whiteSpace: "pre-wrap" }}>{detail}</pre>}
+                {always !== true && (
+                  <FormControlLabel
+                    control={<Checkbox onChange={(_event, checked) => (choice.trust = checked)} />}
+                    label={t("browserAgentTrust")}
+                  />
+                )}
+              </>
+            ),
+            ok: t("allow"),
+          })) === "ok";
+      } finally {
+        // Also when the dialog goes without an answer, e.g. on unmount.
+        waitingFor.current = undefined;
+      }
       if (allowed && choice.trust) {
         trustedUntil.current = Date.now() + TRUST_MS;
       }

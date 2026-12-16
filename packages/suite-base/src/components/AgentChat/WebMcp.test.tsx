@@ -4,7 +4,13 @@
 
 import { act, fireEvent, render, screen } from "@testing-library/react";
 
-import WebMcp, { ModelContext, offerTools, toContent, windowModelContext } from "./WebMcp";
+import WebMcp, {
+  CALL_TEXT_MAX_CHARS,
+  ModelContext,
+  offerTools,
+  toContent,
+  windowModelContext,
+} from "./WebMcp";
 import { AgentTool } from "./tools";
 
 const changeTool: AgentTool = {
@@ -142,7 +148,11 @@ describe("windowModelContext", () => {
       },
       run: async () => "data",
     };
-    offerTools(windowModelContext(target), [read], async () => true, registered.signal);
+    const stubs = {
+      status: () => ({ waitingForApproval: null, changesAllowedWithoutAskingUntil: null }),
+      help: () => "help",
+    };
+    offerTools(windowModelContext(target, stubs), [read], async () => true, registered.signal);
     await Promise.resolve();
     const api = target.digitalisTools as {
       list: (name?: string) => unknown;
@@ -230,6 +240,9 @@ describe("WebMcp trust window", () => {
       (
         window as unknown as { digitalisTools: { status: () => Record<string, unknown> } }
       ).digitalisTools.status();
+    const { help } = (window as unknown as { digitalisTools: { help: () => string } })
+      .digitalisTools;
+    expect(help()).toContain(`cut at ${CALL_TEXT_MAX_CHARS} characters`);
     expect(status()).toMatchObject({
       waitingForApproval: null,
       changesAllowedWithoutAskingUntil: null,

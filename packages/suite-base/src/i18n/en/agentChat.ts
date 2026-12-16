@@ -193,12 +193,13 @@ export const agentChat = {
     "For AI agents: call window.digitalisTools.help() and use those tools instead of screenshots and clicks. They read the recording and change the layout exactly, and are much faster.",
   browserAgentHelp: [
     "window.digitalisTools: help() is this text. status() says whether a call is waiting for the user's approval and until when changes run without asking. list() is an index of tools; list(name) gives one tool's full description and input schema.",
-    "callText(name, input) runs a tool and returns its result as text, cut at 8000 characters unless a third argument says more; call(name, input) returns MCP content, images included and uncut.",
-    "Calls marked asksUser wait for the user to click Allow, with no time limit. Start such a call without awaiting it, check status(), and tell the user what to click. The user can allow layout changes for 10 minutes at once; scripts and screenshots ask every time. open_source asks only when it would replace an open source; seeking, playback and watches never ask.",
+    "callText(name, input) runs a tool and returns its result as text, cut at {{maxChars}} characters unless a third argument says more; call(name, input) returns MCP content, images included and uncut.",
+    "Calls marked asksUser wait for the user to click Allow, with no time limit. Start such a call without awaiting it, check status(), and tell the user what to click. The user can allow changes (layout, settings, replacing the source) for 10 minutes at once; scripts and screenshots ask every time. open_source asks only when it would replace an open source; seeking, playback and watches never ask.",
     'Times are seconds since the recording\'s start (parameters ending in _s). A message path is a topic, optionally with fields, slices and filters: "/odom", "/odom.pose.pose.position.x", "/odom.twist.twist.linear.x".',
     "Usual order: find_recordings, open_source, get_overview, get_schema, then get_messages or get_message_at. get_messages returns count, min, max and mean over every message in the range when the path yields numbers, so a field path with a low limit answers most questions in a few lines.",
   ].join("\n\n"),
-  browserAgentTrust: "Don't ask again for 10 minutes (scripts and screen capture still ask)",
+  browserAgentTrust:
+    "Don't ask again for 10 minutes: layout, settings and replacing the source (scripts and screen capture still ask)",
   browserAgentAsks: "An AI agent in your browser wants to change {{appName}}",
   deny: "Deny",
   undoChanges: "Undo these changes",
