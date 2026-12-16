@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { haversineMeters } from "@digitalis/suite-base/panels/Map/geo";
 import { isGeoJSONSchema, isSupportedSchema } from "@digitalis/suite-base/panels/Map/support";
 import { NavSatFixMsg, NavSatFixStatus } from "@digitalis/suite-base/panels/Map/types";
 
@@ -42,6 +43,18 @@ export function trackBounds(points: readonly [number, number][]): Bounds | undef
   const lons = points.map((p) => p[0]);
   const lats = points.map((p) => p[1]);
   return [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)];
+}
+
+/**
+ * How far the recording's GPS fixes spread, in meters: the diagonal of their bounds, largest over
+ * its tracks. Undefined without GPS. Robust to a noisy fix standing still, unlike a path length.
+ */
+export function trackSpanMeters(tracks: readonly CatalogTrack[] | undefined): number | undefined {
+  const spans = (tracks ?? []).flatMap((track) => {
+    const bounds = trackBounds(track.points);
+    return bounds ? [haversineMeters(bounds[0], bounds[1], bounds[2], bounds[3])] : [];
+  });
+  return spans.length > 0 ? Math.max(...spans) : undefined;
 }
 
 export function boundsIntersect(a: Bounds, b: Bounds): boolean {

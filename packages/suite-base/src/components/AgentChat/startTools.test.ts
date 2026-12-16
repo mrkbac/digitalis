@@ -204,6 +204,39 @@ describe("start tools", () => {
     expect(byName).toMatch(/fast\.mcap · recent · .*last opened/);
     expect(text).toContain("  /odom (pkg/Odom, 100 msgs)");
     expect(text).not.toContain("localhost");
+    expect(text).not.toContain("GPS spread");
+  });
+
+  it("tags recordings whose GPS fixes spread out as moving, with the spread", async () => {
+    useAgentCatalogs.setState({
+      catalogs: {
+        drives: {
+          key: "drives",
+          name: "drives",
+          indexing: false,
+          recordings: [
+            recording("moving.mcap", {
+              tracks: [
+                {
+                  topic: "/fix",
+                  points: [
+                    [11, 48],
+                    [11, 48.02],
+                  ],
+                },
+              ],
+            }),
+            recording("parked.mcap", { tracks: [{ topic: "/fix", points: [[11, 48]] }] }),
+          ],
+          open: vi.fn(async () => {}),
+        },
+      },
+    });
+    const { run } = setup();
+    const text = (await run("find_recordings", { query: "has:movement" })) as string;
+    expect(text).toContain("1 of 2 recordings match");
+    expect(text).toMatch(/moving\.mcap · .*has gps,movement · GPS spread 2\.2 km/);
+    expect(await run("find_recordings", { query: "parked" })).toContain("GPS spread 0 m");
   });
 
   it("finds and reads live sessions saved to disk, saying data may be missing", async () => {

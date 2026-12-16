@@ -22,10 +22,12 @@ import { pickChunks } from "@digitalis/suite-base/components/Catalog/sampleRecor
 import {
   CatalogSort,
   filterRecordings,
+  MOVING_METERS,
   recordingKinds,
   SortKey,
   sortRecordings,
 } from "@digitalis/suite-base/components/Catalog/search";
+import { trackSpanMeters } from "@digitalis/suite-base/components/Catalog/track";
 import { CatalogRecording } from "@digitalis/suite-base/components/Catalog/types";
 import { loadLiveAgentCatalog } from "@digitalis/suite-base/components/Catalog/useLiveCatalog";
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
@@ -180,6 +182,12 @@ function describeEntry(
   const kinds = recordingKinds(r);
   if (kinds.length > 0) {
     parts.push(`has ${kinds.join(",")}`);
+  }
+  const span = trackSpanMeters(r.tracks);
+  if (span != undefined) {
+    parts.push(
+      `GPS spread ${span < 1000 ? `${Math.round(span)} m` : `${(span / 1000).toFixed(1)} km`}`,
+    );
   }
   if (r.events && r.events.length > 0) {
     parts.push(`${r.events.length} events`);
@@ -488,7 +496,8 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
       "Use it first for any question about which recording to open or search, also while a recording is open.",
       "`query` uses the catalog's search syntax: space-separated terms that must all match:",
       "free text (name, path, machine), `topic:/name`, `schema:Name`, `path:dir/`, `machine:name`, `since:2026-11-01`, `until:2026-11-30`,",
-      "`duration>5m`, `size<2GB`, `status:error|nosummary|ok`, `has:image|gps|pointcloud|tf|video` (`|` matches either).",
+      "`duration>5m`, `size<2GB`, `status:error|nosummary|ok`, `has:image|gps|movement|pointcloud|tf|video` (`|` matches either).",
+      `\`has:movement\` means its GPS fixes spread over ${MOVING_METERS} m (rows give the spread); without GPS, search_recordings over a velocity or odometry path tells how fast it moved.`,
       "Rows start with an id (r12) to pass to search_recordings and open_source.",
     ].join(" "),
     inputSchema: {

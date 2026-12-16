@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { filterRecordings, parsePeriod } from "./search";
+import { filterRecordings, parsePeriod, recordingKinds } from "./search";
 import { CatalogRecording } from "./types";
 
 const day = (iso: string) => ({ sec: Date.parse(iso) / 1000, nsec: 0 });
@@ -55,6 +55,28 @@ describe("filterRecordings", () => {
     expect(liveIds("machine:other")).toEqual([]);
     expect(liveIds("machine=robot.local:8765")).toEqual(["e"]);
     expect(liveIds("machine=robot.local")).toEqual([]);
+  });
+
+  it("counts GPS fixes spread over MOVING_METERS as movement", () => {
+    const moving: CatalogRecording = {
+      id: "m",
+      name: "moving.mcap",
+      source: { type: "local-file", path: "moving.mcap" },
+      // ~111 m north
+      tracks: [
+        {
+          topic: "/fix",
+          points: [
+            [11, 48],
+            [11, 48.001],
+          ],
+        },
+      ],
+    };
+    expect(filterRecordings([...recordings, moving], "has:movement").map((r) => r.id)).toEqual([
+      "m",
+    ]);
+    expect(recordingKinds(moving)).toEqual(["gps", "movement"]);
   });
 
   it("reads since/until dates as whole periods in the app time zone", () => {
@@ -169,6 +191,8 @@ describe("filterRecordings", () => {
     ["has:gps", ["b"]],
     ["has:image|gps", ["a", "b"]],
     ["has:tf", []],
+    // b's GPS has a single fix: it stood still
+    ["has:movement", []],
     ["topic:camera duration<5m", []],
     ["foo:bar", []],
   ])("%j matches %j", (query, expected) => {
