@@ -165,6 +165,22 @@ describe("useApprovedTools", () => {
     expect(hook.result.current.pending).toBeUndefined();
     expect(onApproved).toHaveBeenCalledTimes(1);
   });
+
+  it("runs a call with nothing to approve without counting it as a change", async () => {
+    const onApproved = vi.fn();
+    const tool: AgentTool = {
+      name: "open",
+      description: "",
+      inputSchema: { type: "object", properties: {}, additionalProperties: false },
+      confirm: () => undefined,
+      run: async () => "opened",
+    };
+    const hook = renderHook(() => useApprovedTools([tool], onApproved));
+    await expect(hook.result.current.tools[0]!.run({}, new AbortController().signal)).resolves.toBe(
+      "opened",
+    );
+    expect(onApproved).not.toHaveBeenCalled();
+  });
 });
 
 describe("ApprovalCard", () => {

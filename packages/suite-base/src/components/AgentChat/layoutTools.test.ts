@@ -473,7 +473,7 @@ describe("changing panels through their settings", () => {
   it("asks before pressing buttons whose effect Undo can't take back", () => {
     const { tools } = fakePanel();
     const confirm = tools.find((tool) => tool.name === "run_setting_action")!.confirm!;
-    const press = (action: string) => confirm({ panel_id: "3D!c", path: ["layers"], action });
+    const press = (action: string) => confirm({ panel_id: "3D!c", path: ["layers"], action })!;
     expect(press("add-grid").ask).toBeUndefined();
     expect(press("forget-saved").ask).toBe(true);
     // Named by its label, it is the same button.
