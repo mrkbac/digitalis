@@ -190,7 +190,7 @@ export const agentChat = {
   filterVisionTooltip: "Models that can look at panel screenshots",
   noModelsMatch: "No model matches these filters",
   browserAgentHint:
-    "For AI agents: call window.digitalisTools.help() and use those tools instead of screenshots and clicks. They read the recording and change the layout exactly, and are much faster.",
+    'For AI agents: call window.digitalisTools.help() and use those tools instead of screenshots and clicks. They read the recording and change the layout exactly, and are much faster. If your scripts can\'t reach the page, click "Open Digitalis Agent Tools", type a JSON request in "Agent request" (#digitalis-agent-request), click "Execute agent request" (or press Ctrl+Enter) and read "Agent response" (#digitalis-agent-response) once its data-status is done or error and its data-request-id is your id. Requests: {"method":"help"}, {"method":"status"}, {"method":"list"}, {"method":"list","name":"get_overview"}, {"method":"call","name":"get_overview","input":{}}, {"method":"batch","commands":[{"name":"seek","input":{"time_s":1}}],"stopOnError":true}. While data-status is awaiting_approval, tell the user to click Allow.',
   browserAgentHelp: [
     "window.digitalisTools: help() is this text. status() says whether a call is waiting for the user's approval and until when changes run without asking. list() is an index of tools; list(name) gives one tool's full description and input schema.",
     "callText(name, input) runs a tool and returns its result as text, cut at {{maxChars}} characters unless a third argument says more; call(name, input) returns MCP content, images included and uncut.",
@@ -198,6 +198,13 @@ export const agentChat = {
     'Times are seconds since the recording\'s start (parameters ending in _s). A message path is a topic, optionally with fields, slices and filters: "/odom", "/odom.pose.pose.position.x", "/odom.twist.twist.linear.x".',
     "Usual order: find_recordings, open_source, get_overview, get_schema, then get_messages or get_message_at. get_messages returns count, min, max and mean over every message in the range when the path yields numbers, so a field path with a low limit answers most questions in a few lines.",
   ].join("\n\n"),
+  agentBridgeOpen: "Open Digitalis Agent Tools",
+  agentBridgeTitle: "Digitalis Agent Tools",
+  agentBridgeRequest: "Agent request",
+  agentBridgeExecute: "Execute agent request",
+  agentBridgeClose: "Close Digitalis Agent Tools",
+  agentBridgeResponse: "Agent response",
+  agentBridgeImage: "Image from the agent response",
   browserAgentTrust:
     "Don't ask again for 10 minutes: layout, settings and replacing the source (scripts and screen capture still ask)",
   browserAgentAsks: "An AI agent in your browser wants to change {{appName}}",
