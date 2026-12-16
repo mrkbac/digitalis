@@ -152,7 +152,6 @@ function isCutItem(value: unknown): boolean {
   );
 }
 
-/** Cut a result that's too long, with `hint` saying how this tool gets the rest. */
 /**
  * While a file's index is still being built, its time range and message counts are only those of
  * the part indexed so far: says so, with how far it is. Empty once indexing is done.
@@ -164,6 +163,7 @@ export function indexingNote(alerts: readonly PlayerAlert[] | undefined): string
     : `Still indexing (${indexing.map((alert) => alert.message).join("; ")}): the duration, end time and message counts are only those of the part indexed so far and grow until it finishes. Call get_overview again later for the final values.`;
 }
 
+/** Cut a result that's too long, with `hint` saying how this tool gets the rest. */
 export function capText(text: string, hint = "narrow the time range or the message path"): string {
   return text.length > MAX_RESULT_CHARS
     ? `${text.slice(0, MAX_RESULT_CHARS)}\n…(cut at ${MAX_RESULT_CHARS} of ${text.length} chars: ${hint})`

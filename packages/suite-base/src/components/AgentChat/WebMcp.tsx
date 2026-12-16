@@ -69,7 +69,7 @@ type BrowserAgentHooks = { status: () => BrowserAgentStatus; help: () => string 
 /** One API object and tool map per target, so a reference an agent holds keeps working. */
 const installed = new WeakMap<
   Record<string, unknown>,
-  { tools: Map<string, RegisteredTool>; hooks: BrowserAgentHooks }
+  { tools: Map<string, RegisteredTool>; hooks: BrowserAgentHooks; api: object }
 >();
 
 export function windowModelContext(
@@ -79,11 +79,13 @@ export function windowModelContext(
   const existing = installed.get(target);
   if (existing) {
     existing.hooks = hooks;
+    // Put back, should anything have replaced it
+    target.digitalisTools = existing.api;
     return contextFor(existing.tools);
   }
-  const state = { tools: new Map<string, RegisteredTool>(), hooks };
+  const tools = new Map<string, RegisteredTool>();
+  const state = { tools, hooks, api: {} };
   installed.set(target, state);
-  const { tools } = state;
   const get = (name: string) => {
     const tool = tools.get(name);
     if (!tool) {
@@ -92,12 +94,14 @@ export function windowModelContext(
     return tool;
   };
   const call = async (name: string, input: Record<string, unknown> = {}) => {
-    for (const end = Date.now() + REREGISTER_WAIT_MS; !tools.has(name) && Date.now() < end; ) {
+    // Only while none are offered (between withdrawing and offering them again): a misspelled
+    // name fails at once.
+    for (const end = Date.now() + REREGISTER_WAIT_MS; tools.size === 0 && Date.now() < end; ) {
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
     return await get(name).execute(input, { signal: new AbortController().signal });
   };
-  target.digitalisTools = {
+  state.api = {
     help: () => state.hooks.help(),
     status: () => state.hooks.status(),
     list: (name?: string) => {
@@ -136,6 +140,7 @@ export function windowModelContext(
         : text;
     },
   };
+  target.digitalisTools = state.api;
   return contextFor(tools);
 }
 

@@ -186,8 +186,19 @@ describe("windowModelContext", () => {
     await expect(api.callText("read", { time: 1 }, 1000)).resolves.toBe(
       "Error: Missing time_s. read takes: time_s (required); you sent: time.",
     );
+    // A misspelled name fails at once while tools are offered.
+    await expect(api.call("raed")).rejects.toThrow("No tool named raed");
     registered.abort();
     expect(api.list()).toEqual([]);
+  });
+
+  it("gives up waiting for withdrawn tools after REREGISTER_WAIT_MS", async () => {
+    const target: Record<string, unknown> = {};
+    windowModelContext(target, {
+      status: () => ({ waitingForApproval: null, changesAllowedWithoutAskingUntil: null }),
+      help: () => "help",
+    });
+    const api = target.digitalisTools as { call: (name: string) => Promise<unknown> };
     vi.useFakeTimers();
     try {
       const gone = api.call("read").catch((error: unknown) => error);
@@ -217,6 +228,8 @@ describe("windowModelContext", () => {
     first.abort();
     const pending = held.callText("read");
     await new Promise((resolve) => setTimeout(resolve, 60));
+    // Replaced meanwhile (e.g. by a page script): offering the tools again puts it back.
+    target.digitalisTools = undefined;
     offerTools(
       windowModelContext(target, { ...stubs, help: () => "new help" }),
       [read],

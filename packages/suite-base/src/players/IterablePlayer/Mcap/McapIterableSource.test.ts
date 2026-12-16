@@ -437,6 +437,7 @@ describe("McapIterableSource", () => {
     expect(state.maxReadEnd).toBeLessThan(bytes.byteLength / 2);
     expect(init.end.sec).toBeLessThan(chunkCount);
     expect(init.alerts[0]?.message).toMatch(/^Indexing this file: \d+% read$/);
+    expect(init.alerts[0]?.indexing).toBe(true);
 
     // When the scan finishes
     gate.resolve();
@@ -489,7 +490,7 @@ describe("McapIterableSource", () => {
     expect(a.state.maxReadEnd).toBeLessThan(a.bytes.byteLength / 2);
     expect(b.state.maxReadEnd).toBeLessThan(b.bytes.byteLength / 2);
     expect(init.end.sec).toBeLessThan(chunkCount);
-    expect(init.alerts.filter((alert) => alert.message.startsWith("Indexing "))).toHaveLength(2);
+    expect(init.alerts.filter((alert) => alert.indexing === true)).toHaveLength(2);
 
     // When the scans finish
     a.gate.resolve();
@@ -501,7 +502,7 @@ describe("McapIterableSource", () => {
 
     // Then the merged source covers both whole files
     expect(last.end).toEqual({ sec: chunkCount, nsec: 0 });
-    expect(last.alerts.some((alert) => alert.message.startsWith("Indexing "))).toBe(false);
+    expect(last.alerts.some((alert) => alert.indexing === true)).toBe(false);
     let count = 0;
     for await (const result of source.messageIterator({ topics })) {
       count += result.type === "message-event" ? 1 : 0;
