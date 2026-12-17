@@ -164,7 +164,8 @@ function PanelActionsDropdownComponent({ isUnknownPanel }: Props): React.JSX.Ele
           aria-expanded={changePanelOpen ? "true" : undefined}
           onClick={openSubmenu}
           onMouseDown={keepSubmenuFocus}
-          onMouseEnter={openSubmenu}
+          // A narrow window has no room beside the menu: the submenu covers it, so only a click opens it
+          onMouseEnter={narrow ? undefined : openSubmenu}
         >
           {t("changePanel")}
           <ChevronRightIcon className={classes.icon} fontSize="small" />

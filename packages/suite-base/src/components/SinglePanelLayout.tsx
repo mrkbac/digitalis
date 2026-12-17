@@ -1,13 +1,19 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { Tab, Tabs } from "@mui/material";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import AddIcon from "@mui/icons-material/Add";
+import AppsIcon from "@mui/icons-material/Apps";
+import { ButtonBase, Drawer, IconButton, Tab, Tabs, Typography } from "@mui/material";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
+import { AddPanelMenu } from "@digitalis/suite-base/components/AppBar/AddPanelMenu";
 import PanelLayout, { panelTitle } from "@digitalis/suite-base/components/PanelLayout";
+import { NarrowToolbarSlotContext } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import {
   LayoutState,
   useCurrentLayoutSelector,
+  useSelectedPanels,
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import { useLocalStorage } from "@digitalis/suite-base/hooks/useLocalStorage";
@@ -19,12 +25,49 @@ const useStyles = makeStyles()((theme) => ({
     flex: "1 1 0",
     minHeight: 0,
     display: "flex",
+    // No title row: the bottom bar names the panel
+    "--panel-title-toolbar-space": "0px",
   },
-  tabs: {
+  bar: {
     flex: "none",
-    minHeight: 0,
+    display: "flex",
+    alignItems: "center",
     borderTop: `1px solid ${theme.palette.divider}`,
     backgroundColor: theme.palette.background.paper,
+  },
+  tabs: {
+    flex: "1 1 auto",
+    minWidth: 0,
+    minHeight: 0,
+  },
+  actions: {
+    flex: "none",
+    display: "flex",
+    alignItems: "center",
+    paddingRight: theme.spacing(0.5),
+    borderLeft: `1px solid ${theme.palette.divider}`,
+  },
+  overview: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fill, minmax(96px, 1fr))",
+    gap: theme.spacing(1),
+    padding: theme.spacing(2, 2, "calc(16px + env(safe-area-inset-bottom))"),
+    maxHeight: "70vh",
+    overflowY: "auto",
+  },
+  tile: {
+    flexDirection: "column",
+    gap: theme.spacing(0.5),
+    padding: theme.spacing(1.5, 1),
+    borderRadius: theme.shape.borderRadius,
+    border: `1px solid ${theme.palette.divider}`,
+    fontSize: theme.typography.caption.fontSize,
+    textAlign: "center",
+    overflowWrap: "anywhere",
+  },
+  tileSelected: {
+    borderColor: theme.palette.primary.main,
+    color: theme.palette.primary.main,
   },
   tab: {
     minHeight: 52,
@@ -42,13 +85,21 @@ const useStyles = makeStyles()((theme) => ({
   },
 }));
 
+const ADD = "add";
+
 /**
  * The layout in a narrow window: one panel at a time, with a tab bar at the bottom (in thumb reach
  * on a phone) for every panel, those inside Tab panels too. Hidden panels stop, so only what is
  * shown subscribes to data.
  */
 export default function SinglePanelLayout(): React.JSX.Element {
-  const { classes } = useStyles();
+  const { classes, cx } = useStyles();
+  const { t } = useTranslation("addPanel");
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  // The catalog opens over the bar, which is always on screen (the + tab may be scrolled away)
+  const bar = useRef<HTMLDivElement>(null);
+  const [addOpen, setAddOpen] = useState(false);
+  const [overviewOpen, setOverviewOpen] = useState(false);
   const panelCatalog = usePanelCatalog();
   // Selected as a string, so config writes (a camera move, every frame) don't re-render the tabs.
   const selectTabs = useCallback(
@@ -94,17 +145,36 @@ export default function SinglePanelLayout(): React.JSX.Element {
     }
   }, [chosenId, setChosenId, shownId, shownIndex]);
 
+  // A panel added (here, from a link in another panel, …) is selected: show it once it's a tab.
+  const { selectedPanelIds } = useSelectedPanels();
+  const handledSelection = useRef(selectedPanelIds);
+  useEffect(() => {
+    if (selectedPanelIds === handledSelection.current) {
+      return;
+    }
+    const id = selectedPanelIds.length === 1 ? selectedPanelIds[0] : undefined;
+    if (id != undefined && !panels.some((panel) => panel.id === id)) {
+      return; // not in the layout yet
+    }
+    handledSelection.current = selectedPanelIds;
+    if (id != undefined) {
+      setChosenId(id);
+    }
+  }, [panels, selectedPanelIds, setChosenId]);
+
   return (
-    <>
+    <NarrowToolbarSlotContext.Provider value={slot}>
       <div className={classes.layout}>
         <PanelLayout onlyPanelId={shownId} />
       </div>
-      {panels.length > 1 && (
+      <div className={classes.bar} ref={bar}>
         <Tabs
           className={classes.tabs}
-          value={shownId}
+          value={shownId ?? false}
           onChange={(_event, id: string) => {
-            setChosenId(id);
+            if (id !== ADD) {
+              setChosenId(id);
+            }
           }}
           variant="scrollable"
           scrollButtons={false}
@@ -120,8 +190,71 @@ export default function SinglePanelLayout(): React.JSX.Element {
               iconPosition="top"
             />
           ))}
+          <Tab
+            value={ADD}
+            className={classes.tab}
+            label={<span>{t("addPanel")}</span>}
+            icon={<AddIcon fontSize="small" />}
+            iconPosition="top"
+            onClick={() => {
+              setAddOpen(true);
+            }}
+          />
         </Tabs>
-      )}
-    </>
+        <div className={classes.actions}>
+          {/* The shown panel's settings, logs and actions */}
+          <div ref={setSlot} />
+          <IconButton
+            title={t("allPanels")}
+            aria-label={t("allPanels")}
+            onClick={() => {
+              setOverviewOpen(true);
+            }}
+          >
+            <AppsIcon />
+          </IconButton>
+        </div>
+      </div>
+      <AddPanelMenu
+        anchorEl={bar.current ?? undefined}
+        open={addOpen}
+        handleClose={() => {
+          setAddOpen(false);
+        }}
+      />
+      <Drawer
+        anchor="bottom"
+        open={overviewOpen}
+        onClose={() => {
+          setOverviewOpen(false);
+        }}
+      >
+        <div className={classes.overview}>
+          {panels.map(({ id, title, Icon }) => (
+            <ButtonBase
+              key={id}
+              className={cx(classes.tile, { [classes.tileSelected]: id === shownId })}
+              onClick={() => {
+                setChosenId(id);
+                setOverviewOpen(false);
+              }}
+            >
+              {Icon && <Icon />}
+              <Typography variant="inherit">{title}</Typography>
+            </ButtonBase>
+          ))}
+          <ButtonBase
+            className={classes.tile}
+            onClick={() => {
+              setOverviewOpen(false);
+              setAddOpen(true);
+            }}
+          >
+            <AddIcon />
+            <Typography variant="inherit">{t("addPanel")}</Typography>
+          </ButtonBase>
+        </div>
+      </Drawer>
+    </NarrowToolbarSlotContext.Provider>
   );
 }

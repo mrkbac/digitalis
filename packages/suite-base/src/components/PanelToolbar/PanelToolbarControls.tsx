@@ -18,6 +18,7 @@ import { OneOffPanelContext } from "@digitalis/suite-base/components/OneOffPanel
 import PanelContext from "@digitalis/suite-base/components/PanelContext";
 import { useStyles } from "@digitalis/suite-base/components/PanelToolbar/PanelToolbarControls.style";
 import ToolbarIconButton from "@digitalis/suite-base/components/PanelToolbar/ToolbarIconButton";
+import { NarrowToolbarSlotContext } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import { PanelToolbarControlsProps } from "@digitalis/suite-base/components/PanelToolbar/types";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { useSelectedPanels } from "@digitalis/suite-base/context/CurrentLayoutContext";
@@ -54,6 +55,7 @@ function PanelToolbarControlsComponent(
   const { setSelectedPanelIds } = useSelectedPanels();
   const { openPanelSettings } = useWorkspaceActions();
   const { t } = useTranslation("panelToolbar");
+  const inBottomBar = useContext(NarrowToolbarSlotContext) != undefined;
 
   const hasSettingsSelector = useCallback(
     (store: PanelStateStore) => (panelId ? store.settingsTrees[panelId] != undefined : false),
@@ -83,24 +85,26 @@ function PanelToolbarControlsComponent(
     <Stack direction="row" alignItems="center" paddingLeft={1} ref={ref} fullHeight={true}>
       <CompareSidePicker />
       {additionalIcons}
-      <Badge
-        color={logSeverity === "error" ? "error" : logSeverity === "warn" ? "warning" : "info"}
-        variant="dot"
-        invisible={(logCount ?? 0) === 0}
-        className={classes.logsBadge}
-      >
-        <ToolbarIconButton
-          disabled={(logCount ?? 0) === 0}
-          title={
-            showLogs === true
-              ? "Hide logs"
-              : `Show logs${(logCount ?? 0) > 0 ? ` (${logCount})` : ""}`
-          }
-          onClick={toggleLogs}
+      {(!inBottomBar || (logCount ?? 0) > 0) && (
+        <Badge
+          color={logSeverity === "error" ? "error" : logSeverity === "warn" ? "warning" : "info"}
+          variant="dot"
+          invisible={(logCount ?? 0) === 0}
+          className={classes.logsBadge}
         >
-          <ListAltIcon color={showLogs === true ? "primary" : undefined} />
-        </ToolbarIconButton>
-      </Badge>
+          <ToolbarIconButton
+            disabled={(logCount ?? 0) === 0}
+            title={
+              showLogs === true
+                ? "Hide logs"
+                : `Show logs${(logCount ?? 0) > 0 ? ` (${logCount})` : ""}`
+            }
+            onClick={toggleLogs}
+          >
+            <ListAltIcon color={showLogs === true ? "primary" : undefined} />
+          </ToolbarIconButton>
+        </Badge>
+      )}
       {showSettingsButton && (
         <ToolbarIconButton title={t("panelSettings")} onClick={openSettings}>
           <SettingsIcon />
