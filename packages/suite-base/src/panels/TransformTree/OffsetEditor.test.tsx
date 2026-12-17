@@ -18,6 +18,7 @@ import { OffsetEditor } from "./OffsetEditor";
 
 function setup(offset?: FrameOffset, convention: RotationConvention = "extrinsic") {
   const onChange = vi.fn();
+  const onClose = vi.fn();
   render(
     <OffsetEditor
       frame="sensor"
@@ -32,13 +33,20 @@ function setup(offset?: FrameOffset, convention: RotationConvention = "extrinsic
       onChange={onChange}
       onShowOriginalChange={vi.fn()}
       onStepChange={vi.fn()}
-      onClose={vi.fn()}
+      onClose={onClose}
     />,
   );
-  return { onChange };
+  return { onChange, onClose };
 }
 
 describe("OffsetEditor", () => {
+  it("closes on Escape and marks the key handled, so a surrounding quick panel stays open", () => {
+    const { onClose } = setup();
+    const handled = !fireEvent.keyDown(screen.getByTestId("offset-editor"), { key: "Escape" });
+    expect(onClose).toHaveBeenCalled();
+    expect(handled).toBe(true);
+  });
+
   it("computes the offset from a typed result: 60 deg recorded, 61 deg typed -> 1 deg", () => {
     // Given: a frame pitched 60 deg in the recording, without an offset
     const { onChange } = setup();

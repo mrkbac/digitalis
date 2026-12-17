@@ -790,6 +790,8 @@ const FrameTableRow = memo(function FrameTableRowImpl({
           ? (event) => {
               const shortcut = findShortcut(TRANSFORM_TREE_SHORTCUTS, event);
               if (shortcut?.id === "transformTree.closeEditor" && selected) {
+                // Handled: keeps a surrounding popover open
+                event.preventDefault();
                 onSelect(row.frame);
                 return;
               }

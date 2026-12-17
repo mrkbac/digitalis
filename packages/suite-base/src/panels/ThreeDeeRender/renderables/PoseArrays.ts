@@ -479,13 +479,17 @@ function normalizePosesInFrameToPoseArray(poseArray: PartialMessage<PosesInFrame
   };
 }
 
-function validateNavPath(messageEvent: PartialMessageEvent<NavPath>, renderer: Renderer): boolean {
+export function validateNavPath(
+  messageEvent: PartialMessageEvent<NavPath>,
+  renderer: Renderer,
+): boolean {
   const { topic, message: navPath } = messageEvent;
   if (navPath.poses) {
     const baseFrameId = renderer.normalizeFrameId(navPath.header?.frame_id ?? "");
     for (const pose of navPath.poses) {
+      // Poses are drawn in the path header's frame; an empty pose frame_id inherits it
       const curFrameId = renderer.normalizeFrameId(pose?.header?.frame_id ?? "");
-      if (baseFrameId !== curFrameId) {
+      if (curFrameId !== "" && baseFrameId !== curFrameId) {
         renderer.settings.errors.addToTopic(
           topic,
           MISMATCHED_FRAME_ID,

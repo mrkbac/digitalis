@@ -16,16 +16,23 @@ export function getTopicMatchPrefix(topic: string): string | undefined {
   return TOPIC_PREFIX_REGEX.exec(topic)?.[0];
 }
 
+/** Whether a calibration in `namespace` belongs to `imageTopic`: its namespace contains the image
+ *  topic, or is the image topic itself (`/cam/front/` for `/cam/front`). */
+function namespaceContains(namespace: string, imageTopic: string): boolean {
+  return `${imageTopic}/`.startsWith(namespace);
+}
+
 /**
  * The calibration topic for `imageTopic`, preferring the deepest shared namespace. A calibration
  * matches when its namespace contains the image topic (`/cam/front/camera_info` for
- * `/cam/front/image_raw/compressed`) or it sits in or below the image topic's namespace
- * (`/cam/info/camera_info` for `/cam/image`). `/cam/rear/camera_info` and a root-level `/camera_info`
- * don't match `/cam/front/image`.
+ * `/cam/front/image_raw/compressed` or `/cam/front`) or it sits in or below the image topic's
+ * namespace (`/cam/info/camera_info` for `/cam/image`), unless one of `imageTopics` (another camera)
+ * contains it. `/cam/rear/camera_info` and a root-level `/camera_info` don't match `/cam/front/image`.
  */
 export function findCalibrationTopic(
   imageTopic: string,
   calibrationTopics: readonly string[],
+  imageTopics: readonly string[] = [],
 ): string | undefined {
   const imageNamespace = getTopicMatchPrefix(imageTopic);
   let best: string | undefined;
@@ -33,9 +40,13 @@ export function findCalibrationTopic(
   for (const topic of calibrationTopics) {
     const namespace = getTopicMatchPrefix(topic);
     const depth =
-      namespace != undefined && imageTopic.startsWith(namespace)
+      namespace != undefined && namespaceContains(namespace, imageTopic)
         ? namespace.length
-        : imageNamespace != undefined && topic.startsWith(imageNamespace)
+        : imageNamespace != undefined &&
+            topic.startsWith(imageNamespace) &&
+            !imageTopics.some(
+              (other) => namespace != undefined && namespaceContains(namespace, other),
+            )
           ? imageNamespace.length
           : 0;
     if (depth > bestDepth) {
@@ -59,21 +70,29 @@ export function nextCalibrationTopic({
   prevImageTopic,
   prevCalibrationTopic,
   calibrationTopics,
+  imageTopics = [],
 }: {
   imageTopic: string;
   prevImageTopic: string | undefined;
   prevCalibrationTopic: string | undefined;
   calibrationTopics: readonly string[];
+  /** All image topics, so a calibration under another camera's topic isn't picked. */
+  imageTopics?: readonly string[];
 }): string | undefined {
-  const match = findCalibrationTopic(imageTopic, calibrationTopics);
+  const match = findCalibrationTopic(imageTopic, calibrationTopics, imageTopics);
   if (prevImageTopic == undefined) {
     return match ?? prevCalibrationTopic;
   }
-  const prevMatch = findCalibrationTopic(prevImageTopic, calibrationTopics);
   if (prevCalibrationTopic == undefined) {
+    const prevMatch = findCalibrationTopic(prevImageTopic, calibrationTopics, imageTopics);
     return prevMatch != undefined ? undefined : match;
   }
-  return match ?? (prevCalibrationTopic === prevMatch ? undefined : prevCalibrationTopic);
+  // Without `imageTopics`: an automatic pick made before another camera's image topic appeared
+  // still counts as automatic, not as the user's choice.
+  const wasAutomatic =
+    prevCalibrationTopic === findCalibrationTopic(prevImageTopic, calibrationTopics, imageTopics) ||
+    prevCalibrationTopic === findCalibrationTopic(prevImageTopic, calibrationTopics);
+  return match ?? (wasAutomatic ? undefined : prevCalibrationTopic);
 }
 
 /**
