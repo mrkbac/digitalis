@@ -56,7 +56,8 @@ describe("migrateConfig", () => {
   });
 
   it("gives rows without an id the same id on every read, so settings edits find them", () => {
-    const raw = { rows: [{ path: "/a" }, { id: "row-0", path: "/b" }, { path: "/c" }] };
+    // Row 2 without an id finds its slot taken (row 0 deleted after the ids were saved)
+    const raw = { rows: [{ id: "row-1", path: "/a" }, { path: "/b" }, { path: "/c" }] };
     const ids = migrateConfig(raw).rows.map((row) => row.id);
     expect(new Set(ids).size).toBe(3);
     expect(migrateConfig(raw).rows.map((row) => row.id)).toEqual(ids);

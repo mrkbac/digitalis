@@ -802,17 +802,20 @@ describe("changing panels through their settings", () => {
 
   it("says when the panel didn't take a change instead of reporting it changed", async () => {
     vi.useFakeTimers();
-    const { run, config } = fakePanel();
-    const result = run("change_settings", {
-      panel_id: "3D!c",
-      changes: [{ path: ["view", "distance"], value: "99" }],
-    });
-    await vi.runAllTimersAsync();
-    await expect(result).resolves.toContain(
-      'Changed 0 settings of 3D.\nNot taken by the panel: ["view","distance"] still shows 20',
-    );
-    expect(config().distance).toBe(20);
-    vi.useRealTimers();
+    try {
+      const { run, config } = fakePanel();
+      const result = run("change_settings", {
+        panel_id: "3D!c",
+        changes: [{ path: ["view", "distance"], value: "99" }],
+      });
+      await vi.runAllTimersAsync();
+      await expect(result).resolves.toContain(
+        'Changed 0 settings of 3D.\nNot taken by the panel: ["view","distance"] still shows 20',
+      );
+      expect(config().distance).toBe(20);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("asks before pressing buttons whose effect Undo can't take back", () => {

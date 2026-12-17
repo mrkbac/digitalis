@@ -1165,6 +1165,8 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
         if (row == undefined) {
           ignored.push(`${name} is gone from the settings`);
         } else if (
+          // A cleared field may show its default afterwards: only a value sent can be checked
+          payload.value != undefined &&
           _.isEqual(settingsRowValue(row), was) &&
           !_.isEqual(was, payload.value) &&
           // A number field takes "4" for 4
