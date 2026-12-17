@@ -871,6 +871,28 @@ describe("layouts", () => {
     expect(layoutManager.updateLayout).not.toHaveBeenCalled();
   });
 
+  it("renames only the name of the layout that was open when another one opens while it reads the layouts", async () => {
+    const { actions, layoutManager, run, saved } = setup();
+    saved.push({
+      id: "o",
+      name: "Other",
+      data: { ...data, configById: {} },
+      permission: "CREATOR_WRITE",
+    });
+    const read = layoutManager.getLayouts;
+    layoutManager.getLayouts = async () => {
+      // The user opens another layout while the list is read.
+      actions.setSelectedLayoutId("o");
+      return await read();
+    };
+    await expect(run("rename_layout", { name: "Overview" })).resolves.toBe(
+      'Renamed it to "Overview".',
+    );
+    // No panels go along, and the layout the user opened stays open.
+    expect(layoutManager.updateLayout).toHaveBeenCalledWith({ id: "l", name: "Overview" });
+    expect(vi.mocked(actions.setSelectedLayoutId)).toHaveBeenCalledTimes(1);
+  });
+
   it("opens and closes the sidebars, asking first", async () => {
     const { run, sidebars, tools } = setup();
     const tool = tools.find((t) => t.name === "set_sidebars")!;
