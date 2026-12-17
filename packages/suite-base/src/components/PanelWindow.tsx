@@ -299,8 +299,10 @@ export function PanelWindow({ children, title }: PropsWithChildren<{ title: stri
             existing ??
             (mode === "pip"
               ? await pip?.requestWindow({ width: 800, height: 600 })
-              : window.open(
-                  "about:blank",
+              : // An empty URL keeps the window's first document. "about:blank" starts a navigation that
+                // swaps it for a second one, and automation attached to the first then reads no title.
+                window.open(
+                  "",
                   "_blank",
                   bounds
                     ? `popup,left=${bounds.left},top=${bounds.top},width=${bounds.width},height=${bounds.height}`

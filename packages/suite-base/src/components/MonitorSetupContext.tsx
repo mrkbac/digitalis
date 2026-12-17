@@ -144,7 +144,8 @@ function WebMonitorSetupProvider({ children }: PropsWithChildren) {
         if (layoutId == undefined || getCurrentLayoutState().selectedLayout?.data == undefined) {
           return;
         }
-        const child = window.open("about:blank", "_blank", "popup,width=1000,height=700");
+        // An empty URL keeps one document; "about:blank" swaps in a second (see PanelWindow)
+        const child = window.open("", "_blank", "popup,width=1000,height=700");
         if (!child) {
           setNotice({ text: t("monitorWindowBlocked"), severity: "error" });
           return;
@@ -238,7 +239,7 @@ function WebMonitorSetupProvider({ children }: PropsWithChildren) {
               setNotice({ text: t("monitorSetupRestoreFailed"), severity: "error" });
               continue;
             }
-            const child = window.open("about:blank", "_blank", "popup,width=1000,height=700");
+            const child = window.open("", "_blank", "popup,width=1000,height=700");
             if (!child) {
               setNotice({ text: t("monitorWindowBlocked"), severity: "error" });
               continue;

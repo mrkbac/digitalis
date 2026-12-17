@@ -129,7 +129,7 @@ it("opens a blank window immediately and adds an empty persistent Tab container"
     </MockCurrentLayoutProvider>,
   );
   fireEvent.click(screen.getByTestId("new-window-button"));
-  expect(windowOpen).toHaveBeenCalledWith("about:blank", "_blank", "popup,width=1000,height=700");
+  expect(windowOpen).toHaveBeenCalledWith("", "_blank", "popup,width=1000,height=700");
   expect(onAction).toHaveBeenCalledWith(
     expect.objectContaining({
       type: "ADD_PANEL",
