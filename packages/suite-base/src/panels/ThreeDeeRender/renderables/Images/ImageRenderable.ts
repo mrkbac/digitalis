@@ -629,12 +629,18 @@ export class ImageRenderable extends Renderable<ImageUserData> {
    * an intermediate that does not need a GPU upload.
    */
   public flushPendingDecodes(): void {
-    if (this.#mayRedeliverShownFrame && this.#pendingVideoDecodeQueue.length > 0) {
+    if (this.#mayRedeliverShownFrame) {
       this.#mayRedeliverShownFrame = false;
-      const target = this.#pendingVideoDecodeQueue.at(-1)!.image as CompressedVideo;
-      if (this.decodedImageTime === toNanoSec(target.timestamp)) {
-        // The batch (a backfilled GOP) ends at the frame on screen, which the decoder already
-        // holds: decoding it again would only redraw the same picture
+      const target = this.#pendingVideoDecodeQueue.at(-1)?.image as CompressedVideo | undefined;
+      if (
+        target != undefined &&
+        !this.#waitingForVideoKeyframe &&
+        this.videoPlayer?.isInitialized() === true &&
+        this.decodedImageTime === toNanoSec(target.timestamp)
+      ) {
+        // The batch (a backfilled GOP) ends at the frame on screen, which the live decoder already
+        // holds: decoding it again would only redraw the same picture. After a decoder reset the
+        // GOP must be decoded, or playback would freeze until the next keyframe
         this.#pendingVideoDecodeQueue.length = 0;
         return;
       }

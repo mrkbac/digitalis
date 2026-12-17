@@ -1125,10 +1125,10 @@ describe("ImageRenderable error handling", () => {
     };
     renderable.videoPlayer = player as unknown as ImageRenderable["videoPlayer"];
     self.createImageBitmap = vi.fn(async () => new ImageBitmap());
-    const sendGop = async (lastNsec: number) => {
-      renderable.setImage(createH265Frame(h265Keyframe, { sec: 1, nsec: 0 }));
+    const sendGop = async (lastNsec: number, sec = 1) => {
+      renderable.setImage(createH265Frame(h265Keyframe, { sec, nsec: 0 }));
       for (let nsec = 100_000_000; nsec <= lastNsec; nsec += 100_000_000) {
-        renderable.setImage(createH265Frame(h265DeltaFrame, { sec: 1, nsec }));
+        renderable.setImage(createH265Frame(h265DeltaFrame, { sec, nsec }));
       }
       renderable.flushPendingDecodes();
       await renderable.settleVideoDecodes();
@@ -1147,6 +1147,23 @@ describe("ImageRenderable error handling", () => {
     renderable.keepVideoThroughSeek();
     await sendGop(200_000_000);
     expect(player.decode).toHaveBeenCalledTimes(7);
+
+    // An empty flush uses up the hint: a later batch ending at the shown frame decodes
+    await sendGop(200_000_000, 2);
+    renderable.keepVideoThroughSeek();
+    renderable.flushPendingDecodes();
+    await sendGop(200_000_000, 2);
+    expect(player.decode).toHaveBeenCalledTimes(13);
+
+    // After the decoder was reset (e.g. reclaimed while paused), the same GOP must decode again
+    await sendGop(200_000_000, 3);
+    (renderable as unknown as { handleVideoPlayerError(err: Error): void }).handleVideoPlayerError(
+      new Error("reclaimed"),
+    );
+    (console.error as Mock).mockClear();
+    renderable.keepVideoThroughSeek();
+    await sendGop(200_000_000, 3);
+    expect(player.decode).toHaveBeenCalledTimes(19);
   });
 
   it("forgets the last bitmap's timestamp when the codec changes", () => {
