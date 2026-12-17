@@ -192,12 +192,9 @@ const useScans = create<{
 
 /** A source for display and copying: login details, query (signed tokens) and fragment left out */
 function withoutSecrets(source: string): string {
-  try {
-    const url = new URL(source);
-    return `${url.protocol}//${url.host}${url.pathname}`;
-  } catch {
-    return source.split(/[?#]/)[0]!;
-  }
+  // Only `scheme://` sources are URLs: a file name like `session:one.mcap` also parses as one
+  const url = /^[a-z][\w+.-]*:\/\//i.test(source) ? URL.parse(source) : undefined;
+  return url ? `${url.protocol}//${url.host}${url.pathname}` : source.split(/[?#]/)[0]!;
 }
 
 export function RecordingInspector({

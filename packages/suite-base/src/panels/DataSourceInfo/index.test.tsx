@@ -234,9 +234,9 @@ describe("summary copy", () => {
   });
 
   it("leaves login details and the fragment out of URLs and plain names", async () => {
-    setup({ name: "https://user:pass@example.com/a.mcap?sig=one#frag\nlocal.mcap?x#frag" });
+    setup({ name: "https://user:pass@example.com/a.mcap?sig=one#frag\nsession:one.mcap?x#frag" });
     const summary = await copiedSummary();
-    expect(summary).toContain("Source: https://example.com/a.mcap · local.mcap\n");
+    expect(summary).toContain("Source: https://example.com/a.mcap · session:one.mcap\n");
     expect(summary).not.toMatch(/user|pass|sig|frag/);
   });
 
