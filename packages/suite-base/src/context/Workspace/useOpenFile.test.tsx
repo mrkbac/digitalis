@@ -68,7 +68,9 @@ describe("useOpenFile", () => {
       } as unknown as FileSystemFileHandle);
     });
 
-    (showOpenFilePicker as Mock).mockResolvedValue(fsHandles);
+    (showOpenFilePicker as Mock).mockResolvedValue(
+      files.map((file, i) => ({ file, handle: fsHandles[i] })),
+    );
 
     return {
       ...renderHook(() => useOpenFile(sources)),
@@ -87,6 +89,15 @@ describe("useOpenFile", () => {
       type: "file",
       handles: fsHandles,
     });
+  });
+
+  it("opens plain files where the browser gives no handles (Firefox, Safari, phones)", async () => {
+    const { result, sources, files } = setup();
+    (showOpenFilePicker as Mock).mockResolvedValue(files.map((file) => ({ file })));
+
+    await result.current();
+
+    expect(selectSource).toHaveBeenCalledWith(sources[0]?.id, { type: "file", files });
   });
 
   it("opens files with different extensions that one multi-file source reads", async () => {

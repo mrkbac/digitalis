@@ -450,22 +450,13 @@ describe("Start Component", () => {
     expect(screen.getByTestId("catalog")).toHaveTextContent("since:2026");
   });
 
-  it("opens the file dialog", () => {
-    vi.stubGlobal("showOpenFilePicker", vi.fn());
+  it("opens the file dialog, also where the browser has no showOpenFilePicker", () => {
+    expect("showOpenFilePicker" in window).toBe(false);
     setup();
 
     fireEvent.click(screen.getByText("openLocalFiles"));
 
     expect(mockOpenDialog).toHaveBeenCalledWith("file");
-    vi.unstubAllGlobals();
-  });
-
-  it("offers no local files where the browser can't pick them (phones, tablets)", () => {
-    setup();
-
-    expect(screen.queryByText("openLocalFiles")).not.toBeInTheDocument();
-    // Compare can still add remote recordings
-    expect(screen.getByText("compareRecordings")).toBeInTheDocument();
   });
 
   it("shows the first recents and expands to all", () => {
