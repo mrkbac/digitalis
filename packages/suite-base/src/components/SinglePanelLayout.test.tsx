@@ -158,6 +158,21 @@ describe("SinglePanelLayout", () => {
     expect(screen.getByRole("button", { name: "All panels" })).toBeTruthy();
   });
 
+  it("has only the shown panel's controls in the bar, with Panel settings in More", async () => {
+    render(<SinglePanelLayout />, { wrapper: Wrapper });
+    await screen.findByText("A content");
+    fireEvent.click(screen.getAllByRole("tab")[1]!);
+    await screen.findByText("B content");
+
+    // A keeps running for a moment after the switch (off screen), but its controls leave the bar
+    expect(screen.getAllByTestId("panel-menu")).toHaveLength(1);
+    // No gear in the bar: settings is the first item of More
+    expect(screen.queryByRole("button", { name: "Panel settings" })).toBeNull();
+    fireEvent.click(screen.getByTestId("panel-menu"));
+    const items = await screen.findAllByRole("menuitem");
+    expect(items[0]!.textContent).toBe("Panel settings");
+  });
+
   it("shows a panel once it's selected, e.g. a newly added one", async () => {
     render(
       <>

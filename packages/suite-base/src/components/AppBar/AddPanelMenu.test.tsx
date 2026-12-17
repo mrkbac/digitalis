@@ -16,7 +16,10 @@ import { AddPanelMenu } from "./AddPanelMenu";
 
 const addPanel = vi.fn();
 vi.mock("@digitalis/suite-base/hooks/useAddPanel", () => ({ default: () => addPanel }));
-vi.mock("@digitalis/suite-base/hooks/useNarrowWindow", () => ({ useNarrowWindow: () => true }));
+vi.mock("@digitalis/suite-base/hooks/useNarrowWindow", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useNarrowWindow: () => true,
+}));
 vi.mock("@digitalis/suite-base/components/MessagePipeline", () => ({
   useMessagePipeline: () => [],
 }));

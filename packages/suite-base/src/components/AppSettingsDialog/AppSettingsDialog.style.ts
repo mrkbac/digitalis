@@ -3,6 +3,8 @@
 
 import { makeStyles } from "tss-react/mui";
 
+import { NARROW_FULL_SCREEN_PAPER } from "@digitalis/suite-base/hooks/useNarrowWindow";
+
 export const useStyles = makeStyles()((theme) => ({
   layoutGrid: {
     display: "grid",
@@ -18,17 +20,7 @@ export const useStyles = makeStyles()((theme) => ({
     },
   },
   // A narrow window shows the dialog full screen: the grid takes the room between title and Done
-  narrowPaper: {
-    // The theme's dialog paper is inset and rounded
-    height: "100%",
-    maxHeight: "none",
-    borderRadius: 0,
-    border: "none",
-    // Full screen under a notch (viewport-fit=cover): keep Close and Done reachable
-    padding:
-      "env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)",
-    boxSizing: "border-box",
-  },
+  narrowPaper: NARROW_FULL_SCREEN_PAPER,
   narrowGrid: { flex: 1, height: "auto" },
   logo: {
     width: 212,

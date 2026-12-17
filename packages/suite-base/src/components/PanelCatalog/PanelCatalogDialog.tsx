@@ -1,4 +1,3 @@
-// SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
 import CloseIcon from "@mui/icons-material/Close";
@@ -7,18 +6,10 @@ import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
+import { NARROW_FULL_SCREEN_PAPER } from "@digitalis/suite-base/hooks/useNarrowWindow";
+
 const useStyles = makeStyles()((theme) => ({
-  // The theme's dialog paper is inset and rounded: undo that, like PanelDocs' narrow paper
-  paper: {
-    height: "100%",
-    maxHeight: "none",
-    borderRadius: 0,
-    border: "none",
-    // Full screen under a notch (viewport-fit=cover): keep the close button and search reachable
-    padding:
-      "env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)",
-    boxSizing: "border-box",
-  },
+  paper: NARROW_FULL_SCREEN_PAPER,
   header: {
     display: "flex",
     alignItems: "center",

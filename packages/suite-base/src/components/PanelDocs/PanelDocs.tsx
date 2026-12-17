@@ -27,7 +27,10 @@ import { useHighlightStyles } from "@digitalis/suite-base/components/SettingsTre
 import Stack from "@digitalis/suite-base/components/Stack";
 import { PanelInfo, usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import type { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
-import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
+import {
+  NARROW_FULL_SCREEN_PAPER,
+  useNarrowWindow,
+} from "@digitalis/suite-base/hooks/useNarrowWindow";
 import type { DocumentedNodes } from "@digitalis/suite-base/panels/shared/documentedSettings";
 import { shortcutRows } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { customTypography } from "@digitalis/theme";
@@ -340,16 +343,7 @@ export type LoadedDocs = {
 const useStyles = makeStyles()((theme) => ({
   paper: { height: "84vh", flexDirection: "row", overflow: "hidden" },
   // A narrow window shows the list or a page, each filling the screen.
-  narrowPaper: {
-    height: "100%",
-    maxHeight: "none",
-    borderRadius: 0,
-    border: "none",
-    // Full screen under a notch (viewport-fit=cover): keep Back, Close and search reachable.
-    padding:
-      "env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)",
-    boxSizing: "border-box",
-  },
+  narrowPaper: NARROW_FULL_SCREEN_PAPER,
   narrowNav: { width: "100%", borderRight: "none" },
   narrowSearch: { paddingRight: 0 },
   back: { position: "absolute", top: theme.spacing(1), left: theme.spacing(1) },
