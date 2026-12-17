@@ -1,5 +1,6 @@
-// @vitest-environment jsdom
 // SPDX-License-Identifier: MPL-2.0
+
+// @vitest-environment jsdom
 
 import { act, renderHook } from "@testing-library/react";
 
