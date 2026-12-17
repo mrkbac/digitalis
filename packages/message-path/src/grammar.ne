@@ -246,8 +246,14 @@ primary -> number {% (d) => ({ kind: "literal", value: d[0] }) %}
          | "true" {% () => ({ kind: "literal", value: true }) %}
          | "false" {% () => ({ kind: "literal", value: false }) %}
          | variable {% (d) => ({ kind: "variable", ...d[0].value }) %}
+         # `((a - b).@abs)` keeps its outer group (no modifiers), so the source up to `end` stays balanced
          | "(" _ expression _ ")" position modifier:*
-             {% (d) => (d[6].length === 0 ? d[2] : { kind: "modified", expression: d[2], modifiers: d[6], end: d[5] }) %}
+             {%
+               (d) =>
+                 d[6].length === 0 && d[2].kind !== "modified"
+                   ? d[2]
+                   : { kind: "modified", expression: d[2], modifiers: d[6], end: d[5] }
+             %}
          | expressionTopic messagePath
              {% (d) => ({ kind: "path", topicName: d[0].value, topicNameRepr: d[0].repr, messagePath: d[1] }) %}
          # `"/my topic".x`: a quoted topic needs a field, else it is a string

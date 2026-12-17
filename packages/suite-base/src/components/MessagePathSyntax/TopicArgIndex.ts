@@ -20,9 +20,9 @@ type Column = {
   sorted: boolean;
 };
 
-const keyOf = (arg: Immutable<MessagePathTopicArg>) =>
-  arg.topicName +
-  arg.path.map((part) => (typeof part === "number" ? `[${part}]` : `.${part}`)).join("");
+// Keeps segment boundaries and numbers apart: `["x.y"]`, `["x", "y"]` and `["0"]`, `[0]` differ
+const keyOf = (arg: Immutable<MessagePathTopicArg>): string =>
+  `${JSON.stringify([arg.topicName, ...arg.path])}`;
 
 function readField(message: unknown, path: readonly (string | number)[]): number {
   let value = message;

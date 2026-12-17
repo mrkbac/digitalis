@@ -20,7 +20,6 @@ import React, { useCallback, useMemo } from "react";
 import { filterMap } from "@digitalis/den/collection";
 import {
   expressionNodes,
-  expressionResultStructure,
   quoteTopicNameIfNeeded,
   parseMessagePath,
   FLOAT64_STRUCTURE,
@@ -39,7 +38,7 @@ import { Autocomplete } from "@digitalis/suite-base/components/Autocomplete/Auto
 import { IAutocomplete } from "@digitalis/suite-base/components/Autocomplete/types";
 import { useStyles } from "@digitalis/suite-base/components/MessagePathSyntax/MessagePathInput.style";
 import {
-  expressionOperandProblem,
+  checkExpressionPath,
   firstOperandTopic,
   lastOperandStart,
 } from "@digitalis/suite-base/components/MessagePathSyntax/expressionInput";
@@ -88,7 +87,9 @@ export function getFirstInvalidVariableFromRosPath(
             : [{ variableName: node.variableName, loc: node.startLoc }]
           : node.kind === "path"
             ? node.messagePath.flatMap(variablesOf)
-            : [],
+            : node.kind === "modified"
+              ? node.modifiers.flatMap(variablesOf)
+              : [],
       );
     }
     const messagePathParts = [];
@@ -121,7 +122,7 @@ export function getFirstInvalidVariableFromRosPath(
     }
     return messagePathParts;
   };
-  return messagePath
+  return [...messagePath, ...(rosPath.modifiersAfter ?? [])]
     .flatMap(variablesOf)
     .find(({ variableName }) => !tryToSetDefaultGlobalVar(variableName, setGlobalVariables));
 }
@@ -273,10 +274,14 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
   });
 
   // In an expression like `/a.x - /a.`, the operand at the end completes like a path of its own
-  const operandStart = useMemo(() => lastOperandStart(path), [path]);
-  const operandPath = path.slice(operandStart);
   const wholePath = useMemo(() => parseMessagePath(path), [path]);
   const isExpression = wholePath?.messagePath[0]?.type === "expression";
+  // A plain path in parentheses, `(/t.x)`, is completed as a whole
+  const operandStart = useMemo(
+    () => (wholePath && !isExpression ? 0 : lastOperandStart(path)),
+    [path, wholePath, isExpression],
+  );
+  const operandPath = path.slice(operandStart);
 
   const onChangeProp = props.onChange;
   const propsIndex = props.index;
@@ -409,13 +414,11 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
     if (!wholePath || !isExpression) {
       return undefined;
     }
-    const problem = expressionOperandProblem(wholePath, topicsByName, structures);
-    if (problem != undefined) {
-      return problem;
+    const check = checkExpressionPath(wholePath, topicsByName, structures);
+    if (check == undefined || "problem" in check) {
+      return check?.problem;
     }
-    const [part] = wholePath.messagePath;
-    return part?.type === "expression" &&
-      validTerminatingStructureItem(expressionResultStructure(part.expression), validTypes)
+    return validTerminatingStructureItem(check.structure, validTypes)
       ? undefined
       : `The expression must give ${validTypes?.join(" or ") ?? "a value"}`;
   }, [wholePath, isExpression, topicsByName, structures, validTypes]);

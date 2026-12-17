@@ -5,6 +5,7 @@ import { Grammar, Parser } from "nearley";
 
 import {
   evaluateExpression,
+  forEachExpressionValue,
   expressionResultStructure,
   expressionTopLevelFields,
   topicArgsOf,
@@ -215,11 +216,44 @@ describe("expressions", () => {
     expect(evaluate("/t.big + 0.5", message)).toBe(Number(9007199254740993n) + 0.5);
     expect(evaluate("/t.big / 2", message)).toBe(Number(9007199254740993n) / 2);
     expect(evaluate("/t.big ** 2", message)).toBe(9007199254740993n ** 2n);
+    expect(evaluate("/t.a % 1e20", message)).toBe(7);
+    expect(evaluate("/t.c % -360", message)).toBe(-30);
+    expect(evaluate("/t.big % -10", message)).toBe(-7n);
     // Huge exponents become floats instead of throwing
     expect(evaluate("/t.big ** 100000000000", message)).toBe(Infinity);
     expect(evaluate("/t.one ** 100000000000", { one: 1n })).toBe(1);
     expect(evaluate("/t.missing + 1", message)).toBeUndefined();
     expect(evaluate("/t.s + 1", message)).toBeUndefined();
+  });
+
+  it("compares a bigint and a float exactly", () => {
+    const message = { count: 9007199254740993n };
+    expect(evaluate("/t.count == 9007199254740992.0", message)).toBe(false);
+    expect(evaluate("/t.count > 9007199254740992.0", message)).toBe(true);
+    expect(evaluate("/t.count > 2.5", message)).toBe(true);
+  });
+
+  it("applies modifiers after an expression to the whole result, then gives each element", () => {
+    const values = (path: string, message: unknown) => {
+      const out: [unknown, number | undefined][] = [];
+      forEachExpressionValue(parseMessagePath(path)!, message, undefined, (value, index) =>
+        out.push([value, index]),
+      );
+      return out;
+    };
+    expect(values("(/t.v[:] * 2).@max", { v: [2, 4] })).toEqual([[8, undefined]]);
+    expect(values("(/t.v[:] * -1).@abs", { v: [2, 4] })).toEqual([
+      [2, 0],
+      [4, 1],
+    ]);
+  });
+
+  it("keeps the outer group in the source of a nested modified expression", () => {
+    const path = parseMessagePath("((/a.x - /a.y).@abs)")!;
+    const [part] = path.messagePath;
+    expect(part?.type === "expression" && part.repr).toBe("((/a.x - /a.y).@abs)");
+    expect(path.messagePath).toHaveLength(1);
+    expect(evaluate("((/a.x - /a.y).@abs)", { x: 1, y: 3 })).toBe(2);
   });
 
   it("evaluates comparisons", () => {

@@ -254,6 +254,10 @@ describe("MessagePathInput Component", () => {
     ["/t.x *2", { supportsMathModifiers: true }, true],
     ["(/t.x - /u.x).@delta", { supportsMathModifiers: true }, true],
     ["(/t.x - /u.x).@delta", { supportsMathModifiers: true, supportsStreamModifiers: true }, false],
+    ["(/t.x)", {}, false],
+    ["(/t.x - /t.x).@abs", { supportsMathModifiers: true }, false],
+    ["(/t.x - /t.x).@ab", { supportsMathModifiers: true }, true],
+    ["/t.x + (/t.x + 1).@mul($nope)", { supportsMathModifiers: true }, true],
   ])("flags %s as invalid with %p: %p", (path, props, invalid) => {
     mockTopics = [
       { name: "/t", schemaName: "msg" },

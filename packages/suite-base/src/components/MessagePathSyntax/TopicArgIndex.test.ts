@@ -121,4 +121,20 @@ describe("TopicArgIndex", () => {
     expect(valueAt(4)).toBe(3);
     expect(valueAt(6)).toBe(6);
   });
+
+  it("keeps a dotted field name apart from nested fields", () => {
+    const index = TopicArgIndex.forPaths([parseMessagePath('/a.x + /b."x.y" - /b.x.y')]);
+    index.add([
+      {
+        topic: "/b",
+        schemaName: "",
+        receiveTime: { sec: 1, nsec: 0 },
+        sizeInBytes: 0,
+        message: { "x.y": 7, x: { y: 3 } },
+      },
+    ]);
+    const resolve = index.resolverAt({ sec: 2, nsec: 0 });
+    expect(resolve({ topicName: "/b", path: ["x.y"] })).toBe(7);
+    expect(resolve({ topicName: "/b", path: ["x", "y"] })).toBe(3);
+  });
 });

@@ -103,24 +103,25 @@ function expressionItems(
   resolveTopicArg: ResolveTopicArg | undefined,
 ): unknown[] {
   const [expressionPart, ...modifiers] = filledInPath.messagePath;
-  const result = evaluateExpression(
+  let result = evaluateExpression(
     // Deeply readonly here; evaluation only reads it
     (expressionPart as Immutable<MessagePathExpressionPart>).expression as MessagePathExpression,
     filledInPath.topicName,
     message,
     resolveTopicArg,
   );
+  // Modifiers apply to the whole result, so `(/a.v[:] * 2).@max` reduces the array
+  for (const modifier of modifiers) {
+    if (result == undefined) {
+      break;
+    }
+    result =
+      modifier.type === "modifier" ? applyModifier(result, modifier, resolveTopicArg) : undefined;
+  }
   // An array result (`/t.x[:] * 2`) yields one item per element, like a slice
   const values = Array.isArray(result) || isTypedArray(result) ? Array.from(result) : [result];
   const results: unknown[] = [];
-  for (let value of values) {
-    for (const modifier of modifiers) {
-      if (value == undefined) {
-        break;
-      }
-      value =
-        modifier.type === "modifier" ? applyModifier(value, modifier, resolveTopicArg) : undefined;
-    }
+  for (const value of values) {
     if (value != undefined) {
       results.push(value);
     }

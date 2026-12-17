@@ -3,7 +3,7 @@
 
 import { parseMessagePath } from "@digitalis/message-path";
 
-import { expressionOperandProblem, firstOperandTopic, lastOperandStart } from "./expressionInput";
+import { checkExpressionPath, firstOperandTopic, lastOperandStart } from "./expressionInput";
 import { messagePathStructures } from "./messagePathsForDatatype";
 
 describe("lastOperandStart", () => {
@@ -36,7 +36,7 @@ describe("firstOperandTopic", () => {
   });
 });
 
-describe("expressionOperandProblem", () => {
+describe("checkExpressionPath", () => {
   const topics = new Map([
     ["/a", { name: "/a", schemaName: "msg" }],
     ["/b", { name: "/b", schemaName: "msg" }],
@@ -58,8 +58,10 @@ describe("expressionOperandProblem", () => {
       ["inner", { definitions: [{ name: "y", type: "float64" }] }],
     ]),
   );
-  const problem = (path: string) =>
-    expressionOperandProblem(parseMessagePath(path)!, topics, structures);
+  const problem = (path: string) => {
+    const check = checkExpressionPath(parseMessagePath(path)!, topics, structures);
+    return check && "problem" in check ? check.problem : undefined;
+  };
 
   it.each([
     ["/a.x - /b.x", undefined],
@@ -73,6 +75,13 @@ describe("expressionOperandProblem", () => {
     ["/a.x - /c.x", "Unknown topic /c"],
     ["/a.x - /b.z", "No such field: /b.z"],
     ["/a.inner * 2", "/a.inner is not a number, string or boolean; pick a field"],
+    ["/a.x - /b.list", "/b.list: pick one element of another topic's array, like /b.list[0]"],
+    ["/a.x - /b.list[0]", undefined],
+    ["(/a.x - /a.x).@abs", undefined],
+    ["(/a.list[:] * 2).@max", undefined],
+    ["(/a.x - /a.x).@ab", ".@ab is unknown or does not fit a number"],
+    ["(/a.x - /a.x).@length", ".@length is unknown or does not fit a number"],
+    ["(/a.x - /a.x).@ab + 1", ".@ab is unknown or does not fit an array"],
   ])("checks %s", (path, expected) => {
     expect(problem(path)).toBe(expected);
   });

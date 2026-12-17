@@ -646,7 +646,7 @@ const grammar: Grammar = {
         "primary$ebnf$1",
       ],
       postprocess: (d) =>
-        d[6].length === 0
+        d[6].length === 0 && d[2].kind !== "modified"
           ? d[2]
           : { kind: "modified", expression: d[2], modifiers: d[6], end: d[5] },
     },

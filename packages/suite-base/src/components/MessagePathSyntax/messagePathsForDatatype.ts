@@ -348,7 +348,7 @@ export const traverseStructure = (
       structureItem = next;
       //eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
     } else if (msgPathPart.type === "expression") {
-      // Operands are checked against their own topics, see `expressionOperandProblem`
+      // Operands are checked against their own topics, see `checkExpressionPath`
       structureItem = expressionResultStructure(msgPathPart.expression);
     } else {
       assertNever(

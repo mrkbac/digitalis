@@ -5,7 +5,9 @@ import {
   isNumericStructure,
   parseMessagePath,
   expressionPaths,
+  expressionPathStructure,
   MessagePath,
+  MessagePathStructureItem,
   MessagePathStructureItemMessage,
 } from "@digitalis/message-path";
 import { Topic } from "@digitalis/suite-base/players/types";
@@ -76,22 +78,23 @@ function scanOperands(path: string): { start: number; groups: number } {
 }
 
 /**
- * Why the operands of an expression path do not fit their topics, e.g. an unknown field; undefined
- * if they do or `path` is no expression.
+ * Why an expression path does not fit its topics, e.g. an unknown field or modifier, or the
+ * structure of each item it gives. Undefined if `path` is no expression.
  */
-export function expressionOperandProblem(
+export function checkExpressionPath(
   path: MessagePath,
   topicsByName: ReadonlyMap<string, Topic>,
   structures: Record<string, MessagePathStructureItemMessage>,
-): string | undefined {
+): { problem: string } | { structure: MessagePathStructureItem } | undefined {
   const [part] = path.messagePath;
   if (part?.type !== "expression") {
     return undefined;
   }
+  let isArray = false;
   for (const operand of expressionPaths(part.expression)) {
     const topic = topicsByName.get(operand.topicName);
     if (!topic) {
-      return `Unknown topic ${operand.topicNameRepr}`;
+      return { problem: `Unknown topic ${operand.topicNameRepr}` };
     }
     if (topic.schemaName == undefined) {
       continue;
@@ -100,18 +103,30 @@ export function expressionOperandProblem(
       structures[topic.schemaName],
       operand.messagePath,
     );
+    const name = stringifyMessagePath(operand);
     // A missing last field traverses validly to nothing
     if (!valid || structureItem == undefined) {
-      return `No such field: ${stringifyMessagePath(operand)}`;
+      return { problem: `No such field: ${name}` };
     }
     const element = structureItem.structureType === "array" ? structureItem.next : structureItem;
     if (element.structureType !== "primitive") {
-      return `${stringifyMessagePath(operand)} is not a number, string or boolean; pick a field`;
+      return { problem: `${name} is not a number, string or boolean; pick a field` };
     }
-    // Other topics are paired by their numeric values only (int64 becomes a float)
-    if (operand.topicName !== path.topicName && !isNumericStructure(element)) {
-      return `${stringifyMessagePath(operand)}: fields of other topics must be numbers`;
+    if (operand.topicName !== path.topicName) {
+      // Other topics are paired by one numeric value (int64 becomes a float)
+      if (!isNumericStructure(element)) {
+        return { problem: `${name}: fields of other topics must be numbers` };
+      }
+      if (structureItem.structureType === "array") {
+        return { problem: `${name}: pick one element of another topic's array, like ${name}[0]` };
+      }
+    } else if (
+      structureItem.structureType === "array" ||
+      operand.messagePath.some((p) => p.type === "slice" && p.start !== p.end)
+    ) {
+      isArray = true;
     }
   }
-  return undefined;
+  const structure = expressionPathStructure(path, { isArray });
+  return typeof structure === "string" ? { problem: structure } : { structure };
 }

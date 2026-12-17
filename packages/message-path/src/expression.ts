@@ -2,7 +2,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { filterMatches } from "./filterMatches";
-import { applyModifier, FLOAT64_STRUCTURE, isTopicArg, ResolveTopicArg } from "./modifiers";
+import {
+  applyModifier,
+  FLOAT64_STRUCTURE,
+  isTopicArg,
+  modifierResultStructure,
+  ResolveTopicArg,
+} from "./modifiers";
 import { expressionNodes } from "./parseMessagePath";
 import {
   MessagePathBinaryOperator,
@@ -59,6 +65,62 @@ export function expressionResultStructure(
         : FLOAT64_STRUCTURE;
   }
   return FLOAT64_STRUCTURE;
+}
+
+/**
+ * Structure of each item of a path that starts with an expression, after the modifiers in and
+ * after it, or why a modifier does not fit, e.g. `.@length` on a number. `isArray`: whether the
+ * expression gives an array, which only the schema tells.
+ */
+export function expressionPathStructure(
+  path: { readonly messagePath: readonly MessagePathPart[] },
+  { isArray }: { isArray: boolean },
+): MessagePathStructureItem | string {
+  const [first, ...modifiers] = path.messagePath;
+  if (first?.type !== "expression") {
+    return "Not an expression";
+  }
+  // Grouped modifiers inside, `(a - b).@abs + 1`, take a number or an array
+  for (const node of expressionNodes(first.expression)) {
+    if (node.kind !== "modified") {
+      continue;
+    }
+    for (const input of [FLOAT64_STRUCTURE, arrayOf(FLOAT64_STRUCTURE)]) {
+      const problem = modifiersProblem(node.modifiers, input);
+      if (typeof problem !== "string") {
+        break;
+      }
+      if (input.structureType === "array") {
+        return problem;
+      }
+    }
+  }
+  const result = expressionResultStructure(first.expression);
+  const item = modifiersProblem(modifiers, isArray ? arrayOf(result) : result);
+  // An array gives one item per element
+  return typeof item !== "string" && item.structureType === "array" ? item.next : item;
+}
+
+function arrayOf(next: MessagePathStructureItem): MessagePathStructureItem {
+  return { structureType: "array", next, datatype: "" };
+}
+
+/** Structure after `parts` (modifiers) from `input`, or which of them does not fit */
+function modifiersProblem(
+  parts: readonly MessagePathPart[],
+  input: MessagePathStructureItem,
+): MessagePathStructureItem | string {
+  let item = input;
+  for (const part of parts) {
+    const next = part.type === "modifier" ? modifierResultStructure(part, item) : undefined;
+    if (!next) {
+      return part.type === "modifier"
+        ? `.@${part.repr} is unknown or does not fit ${item.structureType === "array" ? "an array" : "a number"}`
+        : "Only modifiers may follow an expression";
+    }
+    item = next;
+  }
+  return item;
 }
 
 /**
@@ -237,8 +299,13 @@ function arithmetic(op: MessagePathBinaryOperator, a: unknown, b: unknown): unkn
         return a - b;
       case "*":
         return a * b;
-      case "%":
-        return b === 0n ? undefined : ((a % b) + b) % b;
+      case "%": {
+        if (b === 0n) {
+          return undefined;
+        }
+        const r = a % b;
+        return r !== 0n && r < 0n !== b < 0n ? r + b : r;
+      }
       case "**":
         // Exact up to 64-bit exponents (at most 4096 bits); beyond that BigInt can throw RangeError
         return b < 0n || b > 64n ? Number(a) ** Number(b) : a ** b;
@@ -258,9 +325,12 @@ function arithmetic(op: MessagePathBinaryOperator, a: unknown, b: unknown): unkn
       return x * y;
     case "/":
       return x / y;
-    case "%":
-      // Takes the sign of the divisor, so angles wrap into [0, 360): `-30 % 360` is 330
-      return ((x % y) + y) % y;
+    case "%": {
+      // Takes the sign of the divisor, so angles wrap into [0, 360): `-30 % 360` is 330. Adding
+      // the divisor only when needed keeps small remainders of huge divisors exact.
+      const r = x % y;
+      return r !== 0 && r < 0 !== y < 0 ? r + y : r;
+    }
     case "**":
       return x ** y;
   }
@@ -273,13 +343,13 @@ function compare(op: MessagePathBinaryOperator, a: unknown, b: unknown): boolean
   const y = toNumber(b);
   let order: number;
   if (x != undefined && y != undefined) {
-    if (typeof a === "bigint" && typeof b === "bigint") {
-      order = a < b ? -1 : a > b ? 1 : 0;
-    } else if (Number.isNaN(x) || Number.isNaN(y)) {
+    if (Number.isNaN(x) || Number.isNaN(y)) {
       return op === "!=";
-    } else {
-      order = x < y ? -1 : x > y ? 1 : 0;
     }
+    // Relational operators compare a bigint and a number exactly, without rounding the bigint
+    const p = a as number | bigint;
+    const q = b as number | bigint;
+    order = p < q ? -1 : p > q ? 1 : 0;
   } else if (typeof a === "string" && typeof b === "string") {
     order = a < b ? -1 : a > b ? 1 : 0;
   } else if (typeof a === "boolean" && typeof b === "boolean") {
@@ -427,7 +497,7 @@ export function evaluateExpression(
 
 /**
  * Call `fn` with each value of a path that starts with an expression, after the modifiers that
- * follow it: once per element for an array result (`/t.x[:] * 2`, with its index), like a slice.
+ * follow it: once per element of an array result (`/t.x[:] * 2`, with its index), like a slice.
  * Values that come out undefined are skipped.
  */
 export function forEachExpressionValue(
@@ -444,18 +514,21 @@ export function forEachExpressionValue(
   if (first?.type !== "expression") {
     return;
   }
-  const result = evaluateExpression(first.expression, path.topicName, message, resolveTopicArg);
+  // Modifiers apply to the whole result, so `(/a.v[:] * 2).@max` reduces the array
+  const result = afterModifiers(
+    evaluateExpression(first.expression, path.topicName, message, resolveTopicArg),
+    parts,
+    resolveTopicArg,
+  );
   if (!isArrayLike(result)) {
-    const value = afterModifiers(result, parts, resolveTopicArg);
-    if (value != undefined) {
-      fn(value, undefined);
+    if (result != undefined) {
+      fn(result, undefined);
     }
     return;
   }
   for (let i = 0; i < result.length; i++) {
-    const value = afterModifiers(result[i], parts, resolveTopicArg);
-    if (value != undefined) {
-      fn(value, i);
+    if (result[i] != undefined) {
+      fn(result[i], i);
     }
   }
 }
