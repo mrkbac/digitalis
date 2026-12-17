@@ -83,11 +83,16 @@ export function nextCalibrationTopic({
   if (prevImageTopic == undefined) {
     return match ?? prevCalibrationTopic;
   }
-  const prevMatch = findCalibrationTopic(prevImageTopic, calibrationTopics, imageTopics);
   if (prevCalibrationTopic == undefined) {
+    const prevMatch = findCalibrationTopic(prevImageTopic, calibrationTopics, imageTopics);
     return prevMatch != undefined ? undefined : match;
   }
-  return match ?? (prevCalibrationTopic === prevMatch ? undefined : prevCalibrationTopic);
+  // Without `imageTopics`: an automatic pick made before another camera's image topic appeared
+  // still counts as automatic, not as the user's choice.
+  const wasAutomatic =
+    prevCalibrationTopic === findCalibrationTopic(prevImageTopic, calibrationTopics, imageTopics) ||
+    prevCalibrationTopic === findCalibrationTopic(prevImageTopic, calibrationTopics);
+  return match ?? (wasAutomatic ? undefined : prevCalibrationTopic);
 }
 
 /**

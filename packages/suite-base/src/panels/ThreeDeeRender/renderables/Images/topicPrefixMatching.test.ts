@@ -84,6 +84,19 @@ describe("findCalibrationTopic", () => {
       }),
     ).toBeUndefined();
   });
+
+  it("drops an automatic pick when the camera it belongs to appears later", () => {
+    // /cam/b auto-picked /cam/a/camera_info before the /cam/a image topic was advertised
+    expect(
+      nextCalibrationTopic({
+        imageTopic: "/other/image",
+        prevImageTopic: "/cam/b",
+        prevCalibrationTopic: "/cam/a/camera_info",
+        calibrationTopics: ["/cam/a/camera_info"],
+        imageTopics: ["/cam/a", "/cam/b", "/other/image"],
+      }),
+    ).toBeUndefined();
+  });
 });
 
 describe("nextCalibrationTopic", () => {
