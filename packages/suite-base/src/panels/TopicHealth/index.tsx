@@ -78,6 +78,7 @@ import { buildSettingsTree } from "./settings";
 
 const SAMPLE_INTERVAL_MS = 1000;
 const STATUSES: TopicHealthStatus[] = ["ok", "slow", "stale", "unmeasured"];
+const NO_INSPECTIONS: ReadonlyMap<string, TopicInspection> = new Map();
 const STATUS_LABELS: Record<TopicHealthStatus, string> = {
   ok: "OK",
   slow: "Slow",
@@ -198,7 +199,12 @@ function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
   const [statusFilter, setStatusFilter] = useState<TopicHealthStatus>();
   const [collapsed, setCollapsed] = useState(new Set<string>());
   const [scanError, setScanError] = useState<string>();
-  const [recorded, setRecorded] = useState(new Map<string, TopicInspection>());
+  // Results belong to one alignment of the compared files: a new offset starts empty
+  const [scanState, setScanState] = useState({
+    cacheKey,
+    inspections: new Map<string, TopicInspection>(),
+  });
+  const recorded = scanState.cacheKey === cacheKey ? scanState.inspections : NO_INSPECTIONS;
 
   const deepTopics = useMemo(
     () =>
@@ -333,7 +339,13 @@ function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
       signal: controller.signal,
       onProgress: () => {},
       onResult: (results) => {
-        setRecorded((previous) => new Map([...previous, ...results]));
+        setScanState((previous) => ({
+          cacheKey,
+          inspections: new Map([
+            ...(previous.cacheKey === cacheKey ? previous.inspections : []),
+            ...results,
+          ]),
+        }));
       },
       cacheKey,
     }).catch((err: unknown) => {
