@@ -438,14 +438,18 @@ export class ImageMode
     imageTopic: Topic,
     prev: Pick<ImageModeConfig, "imageTopic" | "calibrationTopic">,
   ): void {
+    const topics = this.renderer.topics ?? [];
     const calibrationTopic = nextCalibrationTopic({
       imageTopic: imageTopic.name,
       prevImageTopic: prev.imageTopic,
       prevCalibrationTopic: prev.calibrationTopic,
-      calibrationTopics: filterMap(this.renderer.topics ?? [], (topic) =>
+      calibrationTopics: filterMap(topics, (topic) =>
         topicIsConvertibleToSchema(topic, ALL_SUPPORTED_CALIBRATION_SCHEMAS)
           ? topic.name
           : undefined,
+      ),
+      imageTopics: filterMap(topics, (topic) =>
+        topicIsConvertibleToSchema(topic, this.supportedImageSchemas) ? topic.name : undefined,
       ),
     });
     // don't want renderables shared across topics to ensure clean state for new topic

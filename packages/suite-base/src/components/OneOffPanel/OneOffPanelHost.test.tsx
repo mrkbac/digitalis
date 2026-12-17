@@ -145,6 +145,15 @@ describe("OneOffPanelHost", () => {
     dialog.appendChild(field);
     fireEvent.keyDown(field, { key: "Escape" });
     expect(useOneOffPanels.getState().open).toBeDefined();
+    // So is Escape a control inside handled (closing its own editor), not the popover's
+    const control = document.createElement("div");
+    control.addEventListener("keydown", (event) => {
+      event.preventDefault();
+    });
+    dialog.appendChild(control);
+    fireEvent.keyDown(control, { key: "Escape" });
+    expect(useOneOffPanels.getState().open).toBeDefined();
+    // Escape nothing inside handled closes it
     fireEvent.keyDown(dialog, { key: "Escape" });
     expect(useOneOffPanels.getState().open).toBeUndefined();
   });

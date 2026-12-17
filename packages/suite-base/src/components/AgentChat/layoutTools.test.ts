@@ -551,7 +551,10 @@ function fakePanel() {
       } else if (action.action === "update") {
         const [, key, field] = action.payload.path;
         if (key === "distance") {
-          save({ distance: action.payload.value });
+          // Like a panel that drops a value it can't use, without saying so
+          if (action.payload.value !== 99) {
+            save({ distance: action.payload.value });
+          }
         } else if (key != undefined && field != undefined) {
           const layer = config().layers[key]!;
           save({
@@ -795,6 +798,24 @@ describe("changing panels through their settings", () => {
     });
     // Both changes land: each goes through the tree drawn after the one before.
     expect(config().layers.g1).toMatchObject({ size: 4, position: [1, 2, 0] });
+  });
+
+  it("says when the panel didn't take a change instead of reporting it changed", async () => {
+    vi.useFakeTimers();
+    try {
+      const { run, config } = fakePanel();
+      const result = run("change_settings", {
+        panel_id: "3D!c",
+        changes: [{ path: ["view", "distance"], value: "99" }],
+      });
+      await vi.runAllTimersAsync();
+      await expect(result).resolves.toContain(
+        'Changed 0 settings of 3D.\nNot taken by the panel: ["view","distance"] still shows 20',
+      );
+      expect(config().distance).toBe(20);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("asks before pressing buttons whose effect Undo can't take back", () => {

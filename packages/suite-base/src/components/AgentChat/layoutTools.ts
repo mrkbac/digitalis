@@ -2,6 +2,7 @@
 
 import { add, fromSec, subtract, toSec } from "@foxglove/rostime";
 import i18next from "i18next";
+import * as _ from "lodash-es";
 
 import { parseMessagePath } from "@digitalis/message-path";
 import { Immutable, SettingsTree, SettingsTreeAction, SettingsTreeNodes } from "@digitalis/suite";
@@ -64,6 +65,7 @@ import {
   fieldType,
   nodeActions,
   settingsRow,
+  settingsRowValue,
   settingValueError,
   settledTree,
 } from "./settingsTools";
@@ -1148,15 +1150,38 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
       // One at a time, each through the newest tree: some panels' handlers hold the config they
       // were drawn with, so a second change through the same handler would drop the first.
       let after: Immutable<SettingsTree> | undefined = tree;
+      // A panel can ignore an update (e.g. a row it can no longer find): say so, never "changed".
+      const ignored: string[] = [];
       for (const payload of updates) {
         // The payload's value was checked against the field's input above.
         if (after == undefined) {
           throw new Error(`${panelTitle(id)} closed while changing its settings.`);
         }
+        const was = settingsRowValue(settingsRow(after.nodes, payload.path));
         after.actionHandler({ action: "update", payload } as SettingsTreeAction);
         after = await settledTree(() => deps.getSettingsTree(id), after, signal);
+        const row = after && settingsRow(after.nodes, payload.path);
+        const name = JSON.stringify(payload.path);
+        if (row == undefined) {
+          ignored.push(`${name} is gone from the settings`);
+        } else if (
+          // A cleared field may show its default afterwards: only a value sent can be checked
+          payload.value != undefined &&
+          _.isEqual(settingsRowValue(row), was) &&
+          !_.isEqual(was, payload.value) &&
+          // A number field takes "4" for 4
+          !(typeof was === "number" && Number(payload.value) === was)
+        ) {
+          ignored.push(`${name} still shows ${JSON.stringify(was)}`);
+        }
       }
-      return `Changed ${updates.length} setting${updates.length === 1 ? "" : "s"} of ${panelTitle(id)}.${newRows(before, after)}`;
+      const changed = updates.length - ignored.length;
+      const summary = `Changed ${changed} setting${changed === 1 ? "" : "s"} of ${panelTitle(id)}.`;
+      const notTaken =
+        ignored.length > 0
+          ? `\nNot taken by the panel: ${ignored.join("; ")}. Read get_panel_settings again for the current paths.`
+          : "";
+      return `${summary}${notTaken}${newRows(before, after)}`;
     },
   };
 

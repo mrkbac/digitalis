@@ -274,7 +274,10 @@ export function RecordingInspector({
   // The compare tab goes away when the files are merged again
   const tab = selectedTab === "compare" && !comparing ? "topics" : selectedTab;
   const playerId = useMessagePipeline(selectPlayerId);
-  const scanKey = `${playerId} ${start?.sec}.${start?.nsec}-${end?.sec}.${end?.nsec}`;
+  const isRecording = isRecordingSource(capabilities);
+  const cacheKey = isRecording ? scanCacheKey(files) : undefined;
+  // The cache key carries each compared file's alignment, so a new offset starts fresh results
+  const scanKey = `${playerId} ${start?.sec}.${start?.nsec}-${end?.sec}.${end?.nsec} ${cacheKey}`;
   const inspections = useScans((state) => (state.key === scanKey ? state.inspections : NO_SCANS));
   const [selected, setSelected] = useState<string>();
   const [topicMenu, setTopicMenu] = useState<{ topic: Topic; position: PopoverPosition }>();
@@ -283,8 +286,6 @@ export function RecordingInspector({
   const [error, setError] = useState<string>();
   const controller = useRef<AbortController>(undefined);
   const metadata = getMetadata();
-  const isRecording = isRecordingSource(capabilities);
-  const cacheKey = isRecording ? scanCacheKey(files) : undefined;
   const restoredAt = useScans((state) => (state.key === scanKey ? state.restoredAt : undefined));
   // Once per source and session: after that, the session's results are the newer ones
   useEffect(() => {
@@ -483,7 +484,8 @@ export function RecordingInspector({
     </th>
   );
 
-  useEffect(() => () => controller.current?.abort(), []);
+  // A scan belongs to one alignment: stop it when the offset changes, and on unmount
+  useEffect(() => () => controller.current?.abort(), [cacheKey]);
 
   /** Wall-clock date and time (raw for relative clocks), copied as raw `sec.nsec` */
   const timeRow = (label: string, time: Time, { ago = false } = {}): SummaryRow =>
@@ -522,7 +524,10 @@ export function RecordingInspector({
           setProgress(`${count.toLocaleString()} messages · ${pending.length} topics`);
         },
         onResult: (results) => {
-          // Also lands after the panel closed mid-scan, so finished topics are kept
+          // A part finished after the abort is saved already, and restored for its alignment
+          if (activeController.signal.aborted) {
+            return;
+          }
           useScans.setState((state) => ({
             key: scanKey,
             inspections: new Map([...(state.key === scanKey ? state.inspections : []), ...results]),

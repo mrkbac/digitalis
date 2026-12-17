@@ -207,6 +207,8 @@ export function OffsetEditor({
       data-testid="offset-editor"
       onKeyDown={(event) => {
         if (findShortcut(TRANSFORM_TREE_SHORTCUTS, event)?.id === "transformTree.closeEditor") {
+          // Handled: keeps a surrounding popover open
+          event.preventDefault();
           onClose();
         }
       }}

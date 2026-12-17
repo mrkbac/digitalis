@@ -68,9 +68,12 @@ export function migrateConfig(raw: unknown): WatchConfig {
     if (typeof obj.path !== "string") {
       continue;
     }
-    let id = optionalString(obj.id) ?? randomUUID();
-    if (seen.has(id)) {
-      id = randomUUID();
+    // A row written without an id (by hand or by an agent) gets one from its place, the same on
+    // every read: a random one would change between reading the settings and editing them, so the
+    // edit would find no row. The first edit saves the ids.
+    let id = optionalString(obj.id) ?? `row-${rows.length}`;
+    for (let n = rows.length; seen.has(id); n++) {
+      id = `row-${n}`;
     }
     seen.add(id);
     const precision = obj.precision;

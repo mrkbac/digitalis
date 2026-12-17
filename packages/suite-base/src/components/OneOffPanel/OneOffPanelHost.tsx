@@ -106,12 +106,13 @@ function Host({ info, anchorEl }: { info: PanelInfo; anchorEl?: HTMLElement }): 
             anchorReference: "anchorPosition",
             anchorPosition: { top: 48, left: window.innerWidth / 2 },
           })}
-      onClose={(event: { target?: EventTarget | null }, reason) => {
-        // Escape in a field or editor is the field's own (to clear it, or reset a draft)
+      onClose={(event: { target?: EventTarget | null; defaultPrevented?: boolean }, reason) => {
+        // Escape in a field or editor is the field's own (to clear it, or reset a draft), and so
+        // is one a control inside already handled (it calls preventDefault)
         if (
           reason === "escapeKeyDown" &&
-          event.target instanceof Element &&
-          event.target.closest(EDITABLE) != undefined
+          (event.defaultPrevented === true ||
+            (event.target instanceof Element && event.target.closest(EDITABLE) != undefined))
         ) {
           return;
         }
