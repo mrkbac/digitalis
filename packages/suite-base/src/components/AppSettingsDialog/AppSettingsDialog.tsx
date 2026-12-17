@@ -39,7 +39,7 @@ import {
   WorkspaceContextStore,
 } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
 import { useAppConfigurationValue } from "@digitalis/suite-base/hooks/useAppConfigurationValue";
-import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
+import { useBackCloses, useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
 
 import { LocalResourceFolders } from "./LocalResourceFolders";
@@ -82,6 +82,12 @@ export function AppSettingsDialog(
   const { classes, cx, theme } = useStyles();
   const smUp = useMediaQuery(theme.breakpoints.up("sm"));
   const narrow = useNarrowWindow();
+  useBackCloses({
+    open: props.open,
+    onClose: () => {
+      props.onClose?.({}, "escapeKeyDown");
+    },
+  });
 
   // automatic updates are a desktop-only setting
   const supportsAppUpdates = isDesktopApp();

@@ -29,6 +29,7 @@ import { PanelInfo, usePanelCatalog } from "@digitalis/suite-base/context/PanelC
 import type { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
 import {
   NARROW_FULL_SCREEN_PAPER,
+  useBackCloses,
   useNarrowWindow,
 } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import type { DocumentedNodes } from "@digitalis/suite-base/panels/shared/documentedSettings";
@@ -963,6 +964,7 @@ export function PanelGuideDialog(): React.JSX.Element {
   const { t: tButtons } = useTranslation("panelButtons");
   const { t: tShortcuts } = useTranslation("keyboardShortcuts");
   const hide = usePanelGuideStore((state) => state.hide);
+  useBackCloses({ open: true, onClose: hide });
   const show = usePanelGuideStore((state) => state.show);
   const selectedType = usePanelGuideStore((state) => state.panelType);
   const panelCatalog = usePanelCatalog();

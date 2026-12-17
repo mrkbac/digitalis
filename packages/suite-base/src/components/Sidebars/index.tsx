@@ -15,7 +15,7 @@ import {
   clampLeftSidebarPercentage,
 } from "@digitalis/suite-base/components/Sidebars/utils";
 import Stack from "@digitalis/suite-base/components/Stack";
-import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
+import { useBackCloses, useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 
 import { NewSidebar } from "./NewSidebar";
 
@@ -83,6 +83,18 @@ export default function Sidebars<LeftKey extends string, RightKey extends string
   const selectedRightKey = availableKey(requestedRightKey, rightItems);
   const leftSidebarOpen = selectedLeftKey != undefined;
   const rightSidebarOpen = selectedRightKey != undefined;
+  useBackCloses({
+    open: leftSidebarOpen,
+    onClose: () => {
+      onSelectLeftKey(undefined);
+    },
+  });
+  useBackCloses({
+    open: rightSidebarOpen,
+    onClose: () => {
+      onSelectRightKey(undefined);
+    },
+  });
 
   // Sizes while dragging a handle; saved when the drag ends.
   const [dragLeft, setDragLeft] = useState<number | undefined>();

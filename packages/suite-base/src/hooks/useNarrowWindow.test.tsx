@@ -2,9 +2,9 @@
 
 // SPDX-License-Identifier: MPL-2.0
 
-import { renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 
-import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
+import { useBackCloses, useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 
 /** Evaluates the max-width, max-height and pointer features the hook's query uses. */
 function mockViewport(width: number, height: number, pointer: "fine" | "coarse"): void {
@@ -49,5 +49,86 @@ describe("useNarrowWindow", () => {
   ] as const)("%s", (_name, width, height, pointer, narrow) => {
     mockViewport(width, height, pointer);
     expect(renderHook(() => useNarrowWindow()).result.current).toBe(narrow);
+  });
+});
+
+describe("useBackCloses", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  /** A page that is open until `close` or its own onClose, as a dialog's state would be. */
+  function renderPage() {
+    const onClose = vi.fn();
+    const page = renderHook(
+      ({ open }: { open: boolean }) => {
+        useBackCloses({ open, onClose });
+      },
+      { initialProps: { open: true } },
+    );
+    return {
+      onClose,
+      close: () => {
+        page.rerender({ open: false });
+      },
+    };
+  }
+
+  /** Waits for the history traversal that removes closed pages' entries. */
+  async function settle(): Promise<void> {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+  }
+
+  it("closes the page on Back", async () => {
+    mockViewport(375, 812, "coarse");
+    const page = renderPage();
+    act(() => {
+      window.history.back();
+    });
+    await waitFor(() => {
+      expect(page.onClose).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("closes only the topmost of nested pages", async () => {
+    mockViewport(375, 812, "coarse");
+    const parent = renderPage();
+    const child = renderPage();
+    act(() => {
+      window.history.back();
+    });
+    await waitFor(() => {
+      expect(child.onClose).toHaveBeenCalledTimes(1);
+    });
+    expect(parent.onClose).not.toHaveBeenCalled();
+    child.close();
+    await settle();
+    parent.close();
+    await settle();
+  });
+
+  it("removes its entry when closed another way, keeping the URL the app wrote meanwhile", async () => {
+    mockViewport(375, 812, "coarse");
+    const lengths: number[] = [];
+    for (let i = 0; i < 5; i++) {
+      const page = renderPage();
+      lengths.push(window.history.length);
+      window.history.replaceState(undefined, "", `?time=${i}`);
+      page.close();
+      await settle();
+      expect(page.onClose).not.toHaveBeenCalled();
+    }
+    // Each page reuses the entry the last one left: nothing piles up to go Back through
+    expect(new Set(lengths).size).toBe(1);
+    expect(window.location.search).toBe("?time=4");
+  });
+
+  it("adds no history entry in a wide window", () => {
+    mockViewport(1280, 800, "fine");
+    const length = window.history.length;
+    renderPage();
+    expect(window.history.length).toBe(length);
   });
 });
