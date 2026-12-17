@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import CloseIcon from "@mui/icons-material/Close";
 import {
   Button,
@@ -23,8 +24,10 @@ import Log from "@digitalis/log";
 import type { Immutable, SettingsTreeNodes } from "@digitalis/suite";
 import { PanelButton, PanelButtonPreview } from "@digitalis/suite-base/components/PanelButton";
 import { useHighlightStyles } from "@digitalis/suite-base/components/SettingsTreeEditor/settingsHighlight";
+import Stack from "@digitalis/suite-base/components/Stack";
 import { PanelInfo, usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import type { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
+import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import type { DocumentedNodes } from "@digitalis/suite-base/panels/shared/documentedSettings";
 import { shortcutRows } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { customTypography } from "@digitalis/theme";
@@ -336,6 +339,12 @@ export type LoadedDocs = {
 
 const useStyles = makeStyles()((theme) => ({
   paper: { height: "84vh", flexDirection: "row", overflow: "hidden" },
+  // A narrow window shows the list or a page, each filling the screen.
+  narrowPaper: { height: "100%", maxHeight: "none", borderRadius: 0, border: "none" },
+  narrowNav: { width: "100%", borderRight: "none" },
+  narrowSearch: { flex: 1, paddingRight: 0 },
+  back: { position: "absolute", top: theme.spacing(1), left: theme.spacing(1) },
+  narrowMain: { paddingTop: theme.spacing(7) },
   nav: {
     width: 260,
     flexShrink: 0,
@@ -604,6 +613,7 @@ export function PanelDocsView(props: {
   focus?: RowRef;
 }): React.JSX.Element {
   const { entry, words, wide = false, focus } = props;
+  const narrow = useNarrowWindow();
   const { classes, cx } = useStyles();
   const { classes: highlight } = useHighlightStyles();
   const [hydrated, setHydrated] = useState(false);
@@ -639,8 +649,9 @@ export function PanelDocsView(props: {
   if (schemas.length > 0) {
     titles.push(t("supportedSchemas"));
   }
-  // The panel's height plus the playback bar's (78 px). Beside the text it fills the window.
-  const demoHeight = wide ? "var(--demo-height, 540px)" : "360px";
+  // The panel's height plus the playback bar's (78 px). Beside the text it fills the window; in a
+  // narrow window the settings sit under the panel, so it gets most of the screen.
+  const demoHeight = wide ? "var(--demo-height, 540px)" : narrow ? "min(560px, 70vh)" : "360px";
   const demoPlaceholder = <div style={{ height: `calc(${demoHeight} + 30px)` }} />;
   const demoView = entry.docs.demo != undefined && (
     <div ref={demoRef} className={wide ? classes.demoAside : classes.demoAnchor}>
@@ -943,7 +954,7 @@ export function GuideList(props: {
 }
 
 export function PanelGuideDialog(): React.JSX.Element {
-  const { classes } = useStyles();
+  const { classes, cx } = useStyles();
   const { t } = useTranslation("panelToolbar");
   const { t: tButtons } = useTranslation("panelButtons");
   const { t: tShortcuts } = useTranslation("keyboardShortcuts");
@@ -960,6 +971,11 @@ export function PanelGuideDialog(): React.JSX.Element {
   const { query, setQuery, words, visible } = useGuideSearch(entries);
   const hits = useMemo(() => searchHits(visible, words), [visible, words]);
   const [focus, setFocus] = useState<RowRef>();
+  const narrow = useNarrowWindow();
+  // Opened for a panel, a narrow window starts on its page; from the menu, on the list.
+  const [listOpen, setListOpen] = useState(selectedType == undefined);
+  const showNav = !narrow || listOpen;
+  const showMain = !narrow || !listOpen;
 
   // A hidden alias (e.g. a legacy panel type) is selectable but not listed.
   const selected =
@@ -972,44 +988,85 @@ export function PanelGuideDialog(): React.JSX.Element {
       onClose={hide}
       fullWidth
       maxWidth="lg"
-      classes={{ paper: classes.paper }}
+      fullScreen={narrow}
+      classes={{ paper: cx(classes.paper, { [classes.narrowPaper]: narrow }) }}
       aria-labelledby="panel-guide-title"
     >
-      <nav className={classes.nav} aria-label={t("panelGuide")}>
-        <GuideSearchField className={classes.search} autoFocus query={query} setQuery={setQuery} />
-        <GuideList
-          visible={visible}
-          selected={selected}
-          showEmpty={loaded.value != undefined}
-          onSelect={(entry) => {
-            show(entry.info.type);
-            setFocus(undefined);
-            setQuery("");
-          }}
-        />
-      </nav>
-      {/* Keyed so switching panels starts at the top. */}
-      <main key={selected?.info.type} className={classes.main}>
-        <IconButton className={classes.close} onClick={hide} aria-label={t("close")}>
-          <CloseIcon />
-        </IconButton>
-        {loaded.loading && <LinearProgress />}
-        {loaded.error && <Typography color="error">{loaded.error.message}</Typography>}
-        {words.length > 0 ? (
-          <GuideSearchResults
-            hits={hits}
-            onOpen={(hit) => {
-              show(hit.entry.info.type);
-              setFocus(hit.at);
+      {showNav && (
+        <nav
+          className={cx(classes.nav, { [classes.narrowNav]: narrow })}
+          aria-label={t("panelGuide")}
+        >
+          <Stack direction="row" alignItems="center">
+            <GuideSearchField
+              className={cx(classes.search, { [classes.narrowSearch]: narrow })}
+              autoFocus={!narrow}
+              query={query}
+              setQuery={setQuery}
+            />
+            {/* The page, with its own close button, is hidden behind the list here */}
+            {narrow && (
+              <IconButton onClick={hide} aria-label={t("close")}>
+                <CloseIcon />
+              </IconButton>
+            )}
+          </Stack>
+          <GuideList
+            visible={visible}
+            selected={selected}
+            showEmpty={loaded.value != undefined}
+            onSelect={(entry) => {
+              show(entry.info.type);
+              setFocus(undefined);
               setQuery("");
+              setListOpen(false);
             }}
           />
-        ) : (
-          selected && (
-            <PanelDocsView key={selected.info.type} entry={selected} words={words} focus={focus} />
-          )
-        )}
-      </main>
+        </nav>
+      )}
+      {/* Keyed so switching panels starts at the top. */}
+      {showMain && (
+        <main
+          key={selected?.info.type}
+          className={cx(classes.main, { [classes.narrowMain]: narrow })}
+        >
+          {narrow && (
+            <IconButton
+              className={classes.back}
+              onClick={() => {
+                setListOpen(true);
+              }}
+              aria-label={t("panelGuide")}
+            >
+              <ArrowBackIcon />
+            </IconButton>
+          )}
+          <IconButton className={classes.close} onClick={hide} aria-label={t("close")}>
+            <CloseIcon />
+          </IconButton>
+          {loaded.loading && <LinearProgress />}
+          {loaded.error && <Typography color="error">{loaded.error.message}</Typography>}
+          {words.length > 0 ? (
+            <GuideSearchResults
+              hits={hits}
+              onOpen={(hit) => {
+                show(hit.entry.info.type);
+                setFocus(hit.at);
+                setQuery("");
+              }}
+            />
+          ) : (
+            selected && (
+              <PanelDocsView
+                key={selected.info.type}
+                entry={selected}
+                words={words}
+                focus={focus}
+              />
+            )
+          )}
+        </main>
+      )}
     </Dialog>
   );
 }

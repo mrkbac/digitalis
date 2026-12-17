@@ -49,18 +49,29 @@ const useStyles = makeStyles()((theme) => ({
     overflow: "hidden",
     // Focusable, so a click anywhere in it lets its playback shortcuts work.
     outline: "none",
+    containerType: "inline-size",
   },
   main: {
     display: "flex",
     flex: "auto",
     minHeight: 0,
+    // Too narrow for settings beside the panel (a phone): the panel on top, the settings below.
+    "@container (max-width: 559.95px)": { flexDirection: "column" },
   },
   settings: {
     display: "flex",
     flexDirection: "column",
     flexShrink: 0,
     overflow: "auto",
+    width: "var(--settings-width)",
     borderRight: `1px solid ${theme.palette.divider}`,
+    "@container (max-width: 559.95px)": {
+      order: 1,
+      width: "auto",
+      maxHeight: "50%",
+      borderRight: "none",
+      borderTop: `1px solid ${theme.palette.divider}`,
+    },
   },
   settingsHeader: {
     display: "flex",
@@ -73,6 +84,7 @@ const useStyles = makeStyles()((theme) => ({
     position: "relative",
     flex: "auto",
     minWidth: 0,
+    minHeight: 0,
   },
 }));
 
@@ -121,7 +133,10 @@ function Content(props: {
       <div className={classes.main}>
         {settingsOpen && (
           // The divider marks where the settings end and the panels begin.
-          <div className={classes.settings} style={{ width: props.settingsWidth }}>
+          <div
+            className={classes.settings}
+            style={{ "--settings-width": `${props.settingsWidth}px` } as React.CSSProperties}
+          >
             <div className={classes.settingsHeader}>
               <Typography variant="subtitle2">{t("panelSettings")}</Typography>
               <IconButton
