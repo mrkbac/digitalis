@@ -1786,21 +1786,28 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
           `The layout to rename changed while waiting for approval (now "${layout.name}"). Call rename_layout again.`,
         );
       }
-      if (id === current && selected?.loading === true) {
-        // Its data is still the previous layout's: it must not be stored under this id.
-        throw new Error("A layout is still loading. Try again once it shows.");
-      }
       // Only what the approval card showed counts: a cache filled while it waited is no consent.
       if (layoutIsShared(layout) && approved?.shared !== true) {
         throw new Error(
           `"${layout.name}" is shared: renaming it renames it for everyone, so the user approves it. Call rename_layout again.`,
         );
       }
+      // Read again after the awaits, and check, read and write with no await between: a layout
+      // opened meanwhile must not have its panels stored under this id, nor be closed for this one.
+      const now = actions.getCurrentLayoutState().selectedLayout;
+      if (id === current && now?.id !== id) {
+        throw new Error("Another layout was opened while renaming. Call rename_layout again.");
+      }
+      if (now?.id === id && now.loading === true) {
+        // Its data is still the previous layout's: it must not be stored under this id.
+        throw new Error("A layout is still loading. Try again once it shows.");
+      }
+      const open = now?.id === id;
       // The open layout's edits go along: its reopening reads the stored copy, and saving is debounced.
       const renamed = await deps.layoutManager.updateLayout(
-        id === current ? { id, name, data: layoutData() } : { id, name },
+        open ? { id, name, data: layoutData() } : { id, name },
       );
-      if (id !== current) {
+      if (!open) {
         return `Renamed it to "${name}".`;
       }
       // Reopened, as the layout menu does, so the app shows the new name.
