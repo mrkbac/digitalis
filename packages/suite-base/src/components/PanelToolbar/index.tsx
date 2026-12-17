@@ -19,7 +19,6 @@ import FullscreenIcon from "@mui/icons-material/Fullscreen";
 import FullscreenExitIcon from "@mui/icons-material/FullscreenExit";
 import { Typography } from "@mui/material";
 import React, { useContext, useMemo } from "react";
-import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
 import { CompareCopyContext } from "@digitalis/suite-base/components/Compare/ComparedPanel";
@@ -27,7 +26,6 @@ import { OneOffPanelContext } from "@digitalis/suite-base/components/OneOffPanel
 import PanelContext from "@digitalis/suite-base/components/PanelContext";
 import { useStyles } from "@digitalis/suite-base/components/PanelToolbar/PanelToolbar.style";
 import ToolbarIconButton from "@digitalis/suite-base/components/PanelToolbar/ToolbarIconButton";
-import { NarrowToolbarSlotContext } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import { PanelToolbarProps } from "@digitalis/suite-base/components/PanelToolbar/types";
 import { PanelWindowContext } from "@digitalis/suite-base/components/PanelWindow";
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
@@ -100,24 +98,6 @@ export default React.memo<PanelToolbarProps>(function PanelToolbar({
       : defaultPanelTitle;
 
   const title = customPanelTitle ?? panelContext?.title;
-  const slot = useContext(NarrowToolbarSlotContext);
-  if (slot) {
-    // The bottom bar names the panel and holds its controls: only the panel's own controls stay.
-    return (
-      <>
-        {(children != undefined || additionalIcons != undefined) && (
-          <header className={cx(classes.root, className)}>
-            {children != undefined ? (
-              <div className={classes.content}>{children}</div>
-            ) : (
-              additionalIcons
-            )}
-          </header>
-        )}
-        {createPortal(<PanelToolbarControls isUnknownPanel={isUnknownPanel} />, slot)}
-      </>
-    );
-  }
   return (
     <header
       className={cx(classes.root, { [classes.floating]: children == undefined }, className)}

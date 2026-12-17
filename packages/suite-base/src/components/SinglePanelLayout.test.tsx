@@ -7,13 +7,11 @@ import { useState } from "react";
 
 import { MessagePipelineProvider } from "@digitalis/suite-base/components/MessagePipeline";
 import Panel from "@digitalis/suite-base/components/Panel";
-import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
 import AppConfigurationContext from "@digitalis/suite-base/context/AppConfigurationContext";
 import {
   LayoutState,
   useCurrentLayoutActions,
   useCurrentLayoutSelector,
-  useSelectedPanels,
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
 import PanelCatalogContext, {
@@ -34,15 +32,7 @@ function textPanel(type: string): PanelInfo {
     title: type,
     module: async () => ({
       default: Panel(
-        Object.assign(
-          () => (
-            <>
-              <PanelToolbar />
-              <div>{`${type} content`}</div>
-            </>
-          ),
-          { panelType: type, defaultConfig: {} },
-        ),
+        Object.assign(() => <div>{`${type} content`}</div>, { panelType: type, defaultConfig: {} }),
       ),
     }),
   };
@@ -68,11 +58,9 @@ const layoutData: Partial<LayoutData> = {
 const selectSavedLayout = (state: LayoutState) => state.selectedLayout?.data?.layout;
 let savedLayout: unknown;
 let layoutActions: ReturnType<typeof useCurrentLayoutActions> | undefined;
-let selectPanels: ((ids: string[]) => void) | undefined;
 function SavedLayoutSpy() {
   savedLayout = useCurrentLayoutSelector(selectSavedLayout);
   layoutActions = useCurrentLayoutActions();
-  selectPanels = useSelectedPanels().setSelectedPanelIds;
   return undefined;
 }
 
@@ -115,7 +103,7 @@ describe("SinglePanelLayout", () => {
 
     // Every panel gets a tab, Tab panels themselves don't
     const tabs = screen.getAllByRole("tab");
-    expect(tabs.map((tab) => tab.textContent)).toEqual(["A", "B", "Add panel"]);
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["A", "B"]);
     await screen.findByText("A content");
     expect(screen.queryByText("B content")).toBeNull();
 
@@ -143,34 +131,10 @@ describe("SinglePanelLayout", () => {
 
     // The new panel replaced B in the second tab, not the first panel of the layout
     const tabs = screen.getAllByRole("tab");
-    expect(tabs.map((tab) => tab.textContent)).toEqual(["A", "A", "Add panel"]);
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["A", "A"]);
     expect(tabs[1]!.getAttribute("aria-selected")).toBe("true");
     await waitFor(() => {
       expect(localStorage.getItem("digitalis.singlePanelLayout.shown")).not.toBe('"B!1"');
     });
-  });
-
-  it("puts the panel's controls in the bottom bar instead of a title row", async () => {
-    render(<SinglePanelLayout />, { wrapper: Wrapper });
-    await screen.findByText("A content");
-    expect(screen.queryByTestId("mosaic-drag-handle")).toBeNull();
-    expect(screen.getByTestId("panel-menu").closest("[role=tablist]")).toBeNull();
-    expect(screen.getByRole("button", { name: "All panels" })).toBeTruthy();
-  });
-
-  it("shows a panel once it's selected, e.g. a newly added one", async () => {
-    render(
-      <>
-        <SavedLayoutSpy />
-        <SinglePanelLayout />
-      </>,
-      { wrapper: Wrapper },
-    );
-    await screen.findByText("A content");
-    act(() => {
-      selectPanels!(["B!1"]);
-    });
-    await screen.findByText("B content");
-    expect(screen.getAllByRole("tab")[1]!.getAttribute("aria-selected")).toBe("true");
   });
 });
