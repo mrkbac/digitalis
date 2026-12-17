@@ -27,6 +27,7 @@ import PanelContext from "@digitalis/suite-base/components/PanelContext";
 import { useCurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { PanelsActions } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
 import { queuePanelDrop } from "@digitalis/suite-base/services/messagePathDragging/panelDropRegistry";
+import { defaultPlaybackConfig } from "@digitalis/suite-base/providers/CurrentLayoutProvider/reducers";
 import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 
 type DummyConfig = { someString: string };
@@ -230,6 +231,59 @@ describe("Panel", () => {
     mount("Other!1").unmount();
     loaded = true;
     mount("Other!1").unmount();
+    expect(handleDrop).not.toHaveBeenCalled();
+  });
+
+  it("drops a queued drop when its layout is left before the panel loaded", () => {
+    const childId = "Dummy!drop2";
+    const handleDrop = vi.fn();
+    let loaded = false;
+    let setCurrentLayout: ReturnType<typeof useCurrentLayoutActions>["setCurrentLayout"];
+    function DropPanel(): null {
+      const { setMessagePathDropConfig } = useContext(PanelContext)!;
+      setCurrentLayout = useCurrentLayoutActions().setCurrentLayout;
+      useEffect(() => {
+        if (loaded) {
+          setMessagePathDropConfig({ getDropStatus: () => ({ canDrop: true }), handleDrop });
+        }
+      }, [setMessagePathDropConfig]);
+      return null;
+    }
+    DropPanel.panelType = "Dummy";
+    DropPanel.defaultConfig = {};
+    const DropTarget = Panel(DropPanel);
+    queuePanelDrop(childId, [
+      {
+        path: "/camera_rear/image",
+        topicName: "/camera_rear/image",
+        rootSchemaName: "sensor_msgs/msg/Image",
+        isTopic: true,
+        isLeaf: false,
+      },
+    ]);
+    const mount = () =>
+      render(
+        <PanelSetup fixture={{ layout: { panels: [childId] } }}>
+          <DropTarget childId={childId} />
+        </PanelSetup>,
+      );
+
+    // A copy of the layout opens: it holds the same panel id, but the drop was for the original
+    const original = mount();
+    act(() => {
+      setCurrentLayout({
+        data: {
+          configById: {},
+          globalVariables: {},
+          userNodes: {},
+          playbackConfig: defaultPlaybackConfig,
+          layout: { panels: [childId] },
+        },
+      });
+    });
+    original.unmount();
+    loaded = true;
+    mount().unmount();
     expect(handleDrop).not.toHaveBeenCalled();
   });
 

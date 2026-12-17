@@ -452,18 +452,23 @@ export default function Panel<
       [childId, setLocalMessagePathDropConfig],
     );
     // A drop queued for this panel (open_in_panel) waits for the remount when the panel unmounts
-    // before it has loaded, e.g. as the next new panel reshapes the layout. Closed, it goes too.
-    useEffect(
-      () => () => {
-        const data = getCurrentLayoutState().selectedLayout?.data;
-        if (data && !getAllPanelIds(data).includes(childId)) {
-          clearPanelDrop(childId);
-        } else {
+    // before it has loaded, e.g. as the next new panel reshapes the layout. Closed, or its layout
+    // left (a copy holds the same panel ids), it goes too.
+    useEffect(() => {
+      const layoutId = getCurrentLayoutState().selectedLayout?.id;
+      return () => {
+        const { selectedLayout } = getCurrentLayoutState();
+        if (
+          selectedLayout?.id === layoutId &&
+          selectedLayout?.data != undefined &&
+          getAllPanelIds(selectedLayout.data).includes(childId)
+        ) {
           setPanelDropConfig(childId, undefined);
+        } else {
+          clearPanelDrop(childId);
         }
-      },
-      [childId, getCurrentLayoutState],
-    );
+      };
+    }, [childId, getCurrentLayoutState]);
 
     // We use two separate sets of key handlers because the panel context and exitFullScreen
     // change often and invalidate our key handlers during user interactions.
