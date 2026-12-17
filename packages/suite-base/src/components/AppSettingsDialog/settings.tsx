@@ -25,7 +25,7 @@ import {
   ToggleButtonGroup,
   ToggleButtonGroupProps,
 } from "@mui/material";
-import { MouseEvent, useCallback, useEffect, useMemo, useRef } from "react";
+import { MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 import { useStore } from "zustand";
@@ -33,6 +33,7 @@ import { useStore } from "zustand";
 import { filterMap } from "@digitalis/den/collection";
 import { AppSetting } from "@digitalis/suite-base/AppSetting";
 import OsContextSingleton from "@digitalis/suite-base/OsContextSingleton";
+import { RecordingFolderButtons } from "@digitalis/suite-base/components/RecordingFolderButtons";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks";
 import { useAppConfigurationValue } from "@digitalis/suite-base/hooks/useAppConfigurationValue";
@@ -44,6 +45,7 @@ import {
   liveHistorySettings,
   LIVE_RECORDING_DISK_OPTIONS_MIB,
 } from "@digitalis/suite-base/players/liveHistory/liveHistorySettings";
+import { supportsRecordingFolder } from "@digitalis/suite-base/players/liveHistory/liveRecordings";
 import { LaunchPreferenceValue } from "@digitalis/suite-base/types/LaunchPreferenceValue";
 import { TimeDisplayMethod } from "@digitalis/suite-base/types/panels";
 import {
@@ -346,6 +348,7 @@ export function LiveHistorySettings(): React.ReactElement {
   const { t } = useTranslation("appSettings");
   const { windowSec, maxMiB, diskMiB, setWindowSec, setMaxMiB, setDiskMiB } =
     useStore(liveHistorySettings);
+  const [folderError, setFolderError] = useState<string>();
 
   return (
     <Stack gap={1}>
@@ -403,6 +406,17 @@ export function LiveHistorySettings(): React.ReactElement {
         ))}
       </Select>
       <FormHelperText>{t("liveRecordingDescription")}</FormHelperText>
+      {supportsRecordingFolder() && (
+        <>
+          <FormLabel>{t("liveRecordingFolder")}</FormLabel>
+          <Stack direction="row" gap={1} alignItems="center" flexWrap="wrap">
+            <RecordingFolderButtons color="primary" onError={setFolderError} />
+          </Stack>
+          <FormHelperText error={folderError != undefined}>
+            {folderError ?? t("liveRecordingFolderDescription")}
+          </FormHelperText>
+        </>
+      )}
     </Stack>
   );
 }
