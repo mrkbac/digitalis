@@ -4,6 +4,7 @@ import "fake-indexeddb/auto";
 
 import {
   chooseRecordingFolder,
+  countLiveRecordingsOverBudget,
   evictLiveRecordings,
   forgetRecordingFolder,
   liveMachine,
@@ -87,16 +88,36 @@ describe("evictLiveRecordings", () => {
     expect([...files.keys()]).toEqual(["live-2026-01-01T00-00-00.mcap", "notes.txt"]);
   });
 
-  it("deletes nothing while a folder is picked, even one it can't write to yet", async () => {
-    vi.stubGlobal("window", { showDirectoryPicker: async () => ({ name: "recordings" }) });
-    await chooseRecordingFolder();
-    try {
-      expect(await evictLiveRecordings(0)).toEqual([]);
-      expect(files.size).toBe(4);
-    } finally {
+  describe("while a folder is picked", () => {
+    beforeEach(async () => {
+      vi.stubGlobal("window", {
+        showDirectoryPicker: async () => ({ name: "recordings" }),
+      });
+      await chooseRecordingFolder();
+    });
+    afterEach(async () => {
       await forgetRecordingFolder();
       vi.unstubAllGlobals();
-    }
+    });
+
+    it("keeps recordings waiting for the folder up to the cap", async () => {
+      // 900 bytes fit 4 × 300
+      expect(await evictLiveRecordings(300)).toEqual([]);
+      expect(files.size).toBe(4);
+    });
+
+    it("still deletes the oldest past the cap, so recording can go on", async () => {
+      // cap 4 × 100 = 400
+      expect(await evictLiveRecordings(100)).toEqual([
+        "live-2026-01-01T00-00-00.mcap",
+        "live-2026-01-02T00-00-00.mcap",
+      ]);
+    });
+  });
+
+  it("counts what the budget deletes without a folder", async () => {
+    expect(await countLiveRecordingsOverBudget(600)).toBe(1);
+    expect(files.size).toBe(4);
   });
 });
 

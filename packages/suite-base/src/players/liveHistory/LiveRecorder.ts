@@ -11,6 +11,7 @@ import type { LiveRecorderWorker, RecorderChannel, RecorderMessage } from "./liv
 import type { ReadCursor } from "./liveRecordingFiles";
 import {
   evictLiveRecordings,
+  getRecordingFolder,
   liveMachine,
   liveRecordingName,
   liveSourceUrl,
@@ -73,23 +74,28 @@ export class LiveRecorder {
   #profile: string;
   #onError: (error: unknown) => void;
   #onBehind: () => void;
+  #onHeldDeleted: (count: number) => void;
 
   public constructor({
     profile,
     source,
     onError,
     onBehind = () => {},
+    onHeldDeleted = () => {},
   }: {
     profile: string | undefined;
     source: { url: string; serverName?: string };
     onError: (error: unknown) => void;
     onBehind?: () => void;
+    /** Recordings waiting for the picked folder were deleted to fit browser storage. */
+    onHeldDeleted?: (count: number) => void;
   }) {
     this.#profile = profile ?? "";
     this.#source = source;
     this.#name = this.#newName();
     this.#onError = onError;
     this.#onBehind = onBehind;
+    this.#onHeldDeleted = onHeldDeleted;
   }
 
   #newName(): string {
@@ -346,6 +352,9 @@ export class LiveRecorder {
       () => [],
     );
     if (deleted.length > 0) {
+      if (await getRecordingFolder().catch(() => undefined)) {
+        this.#onHeldDeleted(deleted.length);
+      }
       // Evicted files can't be read back: the readable range now starts later
       this.#startNs = await this.#query(async () => await this.#remote.dropFiles(deleted));
     }

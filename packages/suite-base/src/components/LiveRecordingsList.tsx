@@ -4,7 +4,7 @@
 import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
 import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import { IconButton, TextField, Tooltip, Typography } from "@mui/material";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
 
@@ -12,7 +12,10 @@ import { formatByteSize } from "@digitalis/den/format";
 import Catalog from "@digitalis/suite-base/components/Catalog/Catalog";
 import { CatalogRecording } from "@digitalis/suite-base/components/Catalog/types";
 import { useLiveCatalog } from "@digitalis/suite-base/components/Catalog/useLiveCatalog";
-import { RecordingFolderButtons } from "@digitalis/suite-base/components/RecordingFolderButtons";
+import {
+  recordingFolderState,
+  RecordingFolderButtons,
+} from "@digitalis/suite-base/components/RecordingFolderButtons";
 import Stack from "@digitalis/suite-base/components/Stack";
 import {
   formatLiveHistoryMemory,
@@ -21,6 +24,7 @@ import {
 import {
   parseLiveRecordingName,
   supportsLiveRecording,
+  supportsRecordingFolder,
 } from "@digitalis/suite-base/players/liveHistory/liveRecordings";
 import { downloadFiles } from "@digitalis/suite-base/util/download";
 
@@ -53,6 +57,15 @@ export function LiveRecordingsList({
   const [error, setError] = useState<string>();
   const liveCatalog = useLiveCatalog(t("title"));
   const { rescan, recordingOf } = liveCatalog;
+
+  // The folder changed here or in Settings: recordings moved, or the folder's ones (dis)appear.
+  useEffect(
+    () =>
+      recordingFolderState.subscribe(() => {
+        void rescan?.();
+      }),
+    [rescan],
+  );
 
   const run = useCallback(
     (action: () => Promise<unknown>) => {
@@ -154,7 +167,7 @@ export function LiveRecordingsList({
             })}
           </Typography>
         )}
-        <RecordingFolderButtons onChanged={rescan} onError={setError} />
+        {supportsRecordingFolder() && <RecordingFolderButtons onError={setError} />}
       </Stack>
       {error != undefined && (
         <Typography variant="body2" color="error">

@@ -19,6 +19,8 @@ export const liveRecordings = {
   search: "Search recordings: machine, topic:gps, duration>5m…",
   recordingOff: "Recording is off. Turn it on in Settings under Live history.",
   stopUsingFolder: "Stop using folder",
+  stopUsingFolderDeletes:
+    "{{count}} recording(s) waiting in browser storage are over the disk budget. Without a folder, the next live recording deletes them. Download them first to keep them.",
   title: "Live recordings",
   unsupported: "This browser can't record to disk.",
 };

@@ -187,27 +187,47 @@ export async function listLiveRecordings(): Promise<LiveRecording[]> {
 }
 
 /**
- * Delete the oldest finished recordings in browser storage until they fit `budgetBytes`. Never
- * touches a recording that is being written, nor any while a folder is picked: those wait in browser
- * storage until the folder can be written again (after a browser restart it needs "Allow access").
- * Returns the names of the recordings it deleted.
+ * While a folder is picked, finished recordings that could not move there yet (after a browser
+ * restart it needs "Allow access" again, or a move failed) wait in browser storage up to this many
+ * times the budget before the oldest are deleted.
  */
-export async function evictLiveRecordings(budgetBytes: number): Promise<string[]> {
-  if (await getRecordingFolder()) {
-    return [];
-  }
+// ponytail: fixed multiple of the budget; a share of navigator.storage.estimate() if users hit quota first
+export const HELD_FOR_FOLDER_BUDGETS = 4;
+
+/** The oldest finished recordings in browser storage that don't fit `budgetBytes`. */
+async function overBudget(budgetBytes: number): Promise<LiveRecording[]> {
   const recordings = (await listDirectory(await browserDirectory(), "browser")).sort((a, b) =>
     a.name.localeCompare(b.name),
   );
   let total = recordings.reduce((sum, rec) => sum + rec.sizeBytes, 0);
-  const deleted: string[] = [];
+  const over: LiveRecording[] = [];
   for (const rec of recordings) {
     if (total <= budgetBytes) {
       break;
     }
-    if (rec.active) {
-      continue;
+    if (!rec.active) {
+      over.push(rec);
+      total -= rec.sizeBytes;
     }
+  }
+  return over;
+}
+
+/** How many recordings the next eviction deletes once no folder is picked. */
+export async function countLiveRecordingsOverBudget(budgetBytes: number): Promise<number> {
+  return (await overBudget(budgetBytes)).length;
+}
+
+/**
+ * Delete the oldest finished recordings in browser storage until they fit `budgetBytes`, or
+ * `HELD_FOR_FOLDER_BUDGETS` times that while a folder is picked. Never touches a recording that is
+ * being written. Returns the names of the recordings it deleted.
+ */
+export async function evictLiveRecordings(budgetBytes: number): Promise<string[]> {
+  const folder = await getRecordingFolder().catch(() => undefined);
+  const cap = folder ? budgetBytes * HELD_FOR_FOLDER_BUDGETS : budgetBytes;
+  const deleted: string[] = [];
+  for (const rec of await overBudget(cap)) {
     // Under the recording's lock, so a move to the folder can't be copying it meanwhile.
     const removed = await navigator.locks
       .request(liveRecordingLockName(rec.name), { ifAvailable: true }, async (lock) => {
@@ -219,7 +239,6 @@ export async function evictLiveRecordings(budgetBytes: number): Promise<string[]
       })
       .catch(() => false); // e.g. opened by another tab right now; try again next time
     if (removed) {
-      total -= rec.sizeBytes;
       deleted.push(rec.name);
     }
   }
@@ -264,10 +283,16 @@ export async function moveLiveRecordingsToFolder(): Promise<void> {
         }
         const source = await rec.file();
         const target = await folder.getFileHandle(rec.name, { create: true });
-        await source.stream().pipeTo(await target.createWritable());
-        // Only a complete copy may replace the browser one.
-        if ((await target.getFile()).size === source.size) {
+        const copied = await source
+          .stream()
+          .pipeTo(await target.createWritable())
+          .then(async () => (await target.getFile()).size === source.size)
+          .catch(() => false);
+        // Only a complete copy may replace the browser one; a partial one would be listed twice.
+        if (copied) {
           await rec.remove();
+        } else {
+          await folder.removeEntry(rec.name).catch(() => {});
         }
       },
     );
