@@ -429,4 +429,22 @@ describe("StateProcessor", () => {
       { topic: "/b", preloadType: "partial", pairsWith: ["/a", "/c"] },
     ]);
   });
+
+  it("keeps one payload per topic when an alias and its source are both subscribed", () => {
+    // Given `/b2` aliasing `/b`
+    const processor = new AliasingStateProcessor(new Map([["/b", ["/b2"]]]));
+
+    // When `/b2` is read as an argument of `/a`, and another panel reads `/b`
+    const subscriptions = processor.aliasSubscriptions([
+      { topic: "/a", preloadType: "partial" },
+      { topic: "/b2", preloadType: "partial", fields: ["y"], pairsWith: ["/a"] },
+      { topic: "/b", preloadType: "partial", fields: ["z"] },
+    ]);
+
+    // Then `/b` is subscribed once, keeping both the pairing and both fields
+    expect(subscriptions).toEqual([
+      { topic: "/a", preloadType: "partial" },
+      { topic: "/b", preloadType: "partial", fields: ["y", "z"], pairsWith: ["/a"] },
+    ]);
+  });
 });
