@@ -76,6 +76,7 @@ import { PanelGuide } from "@digitalis/suite-base/components/PanelDocs/PanelGuid
 import PanelLayout from "@digitalis/suite-base/components/PanelLayout";
 import PanelSettings from "@digitalis/suite-base/components/PanelSettings";
 import { COMPACT_PANELS_ATTRIBUTE } from "@digitalis/suite-base/components/PanelToolbar/constants";
+import { useAnyPanelWindowOpen } from "@digitalis/suite-base/components/PanelWindow";
 import PlaybackControls from "@digitalis/suite-base/components/PlaybackControls";
 import Sidebars from "@digitalis/suite-base/components/Sidebars";
 import { SidebarItem } from "@digitalis/suite-base/components/Sidebars/types";
@@ -214,6 +215,8 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
   // opening one sidebar closes the other, which would otherwise hide under it. The ref compares
   // with the last render (sidebarActions also change with the data sources).
   const narrow = useNarrowWindow();
+  // Swapping layouts would remount the panels and close their popped-out windows
+  const panelWindowOpen = useAnyPanelWindowOpen();
   const lastSidebars = useRef({ narrow: false, left: false, right: false });
   useEffect(() => {
     const last = lastSidebars.current;
@@ -846,7 +849,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
           {/* capturePanel.ts finds the layout area by this test id to lay out a clip's stage. */}
           <div ref={setLayoutArea} className={classes.layoutArea}>
             <Stack key={playerId} data-testid="workspace-panels">
-              {narrow ? <SinglePanelLayout /> : <PanelLayout />}
+              {narrow && !panelWindowOpen ? <SinglePanelLayout /> : <PanelLayout />}
             </Stack>
             {/* Over the layout, remounted with its panels for the same reason */}
             <OneOffPanelHost key={`one-off:${playerId}`} />

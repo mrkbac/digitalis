@@ -148,7 +148,9 @@ export function CompatibilityBanner({
 
   // Browsers on iPhone and iPad are WebKit, never "Chrome/", with no Chrome to switch to: on touch
   // devices, judge by the newest API the app needs. Desktop keeps the Chrome advice.
-  const touchWithApis = matchMedia("(pointer: coarse)").matches && "fromBase64" in Uint8Array;
+  // A dismissable banner means the app can start; when it can't, always say why.
+  const touchWithApis =
+    isDismissable && matchMedia("(pointer: coarse)").matches && "fromBase64" in Uint8Array;
   if (!showBanner || currentVersion >= MINIMUM_CHROME_VERSION || touchWithApis) {
     return null;
   }

@@ -12,11 +12,14 @@ export function useScreenWakeLock({ active }: { active: boolean }): void {
       return undefined;
     }
     let lock: WakeLockSentinel | undefined;
+    let pending = false;
     let stopped = false;
     const request = () => {
-      if (document.visibilityState !== "visible") {
+      // One lock at a time: a second one would never be released.
+      if (document.visibilityState !== "visible" || pending || (lock && !lock.released)) {
         return;
       }
+      pending = true;
       navigator.wakeLock
         .request("screen")
         .then((sentinel) => {
@@ -27,7 +30,10 @@ export function useScreenWakeLock({ active }: { active: boolean }): void {
           }
         })
         // Denied (e.g. battery saver): the screen just dims as usual.
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => {
+          pending = false;
+        });
     };
     request();
     document.addEventListener("visibilitychange", request);

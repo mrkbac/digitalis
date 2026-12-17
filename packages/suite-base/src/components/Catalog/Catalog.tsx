@@ -367,6 +367,14 @@ export default function Catalog({
   }, [showList, folder.name]);
   const compact = selected != undefined || narrow;
   const detailsOnly = selected != undefined && narrowWindow;
+  // The details hide the results there: searching goes back to them.
+  const [detailsQuery, setDetailsQuery] = useState(query);
+  if (query !== detailsQuery) {
+    setDetailsQuery(query);
+    if (detailsOnly) {
+      setSelectedId(undefined);
+    }
+  }
   const topicTerm = /(?:^|\s)topic:(\S+)/i.exec(query)?.[1];
 
   const virtualizer = useVirtualizer({
@@ -545,6 +553,10 @@ export default function Catalog({
             onChange={(_event, value: "list" | "grid" | "map" | null) => {
               if (value) {
                 setView(value);
+                // The details would hide the view just picked
+                if (detailsOnly) {
+                  setSelectedId(undefined);
+                }
               }
             }}
           >

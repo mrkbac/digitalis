@@ -340,7 +340,16 @@ export type LoadedDocs = {
 const useStyles = makeStyles()((theme) => ({
   paper: { height: "84vh", flexDirection: "row", overflow: "hidden" },
   // A narrow window shows the list or a page, each filling the screen.
-  narrowPaper: { height: "100%", maxHeight: "none", borderRadius: 0, border: "none" },
+  narrowPaper: {
+    height: "100%",
+    maxHeight: "none",
+    borderRadius: 0,
+    border: "none",
+    // Full screen under a notch (viewport-fit=cover): keep Back, Close and search reachable.
+    padding:
+      "env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)",
+    boxSizing: "border-box",
+  },
   narrowNav: { width: "100%", borderRight: "none" },
   narrowSearch: { flex: 1, paddingRight: 0 },
   back: { position: "absolute", top: theme.spacing(1), left: theme.spacing(1) },
@@ -976,6 +985,12 @@ export function PanelGuideDialog(): React.JSX.Element {
   const [listOpen, setListOpen] = useState(selectedType == undefined);
   const showNav = !narrow || listOpen;
   const showMain = !narrow || !listOpen;
+  const openHit = (hit: SearchHit) => {
+    show(hit.entry.info.type);
+    setFocus(hit.at);
+    setQuery("");
+    setListOpen(false);
+  };
 
   // A hidden alias (e.g. a legacy panel type) is selectable but not listed.
   const selected =
@@ -1011,17 +1026,24 @@ export function PanelGuideDialog(): React.JSX.Element {
               </IconButton>
             )}
           </Stack>
-          <GuideList
-            visible={visible}
-            selected={selected}
-            showEmpty={loaded.value != undefined}
-            onSelect={(entry) => {
-              show(entry.info.type);
-              setFocus(undefined);
-              setQuery("");
-              setListOpen(false);
-            }}
-          />
+          {narrow && words.length > 0 ? (
+            // No page beside the list here: the hits take its place.
+            <div className={classes.list}>
+              <GuideSearchResults hits={hits} onOpen={openHit} />
+            </div>
+          ) : (
+            <GuideList
+              visible={visible}
+              selected={selected}
+              showEmpty={loaded.value != undefined}
+              onSelect={(entry) => {
+                show(entry.info.type);
+                setFocus(undefined);
+                setQuery("");
+                setListOpen(false);
+              }}
+            />
+          )}
         </nav>
       )}
       {/* Keyed so switching panels starts at the top. */}
@@ -1047,14 +1069,7 @@ export function PanelGuideDialog(): React.JSX.Element {
           {loaded.loading && <LinearProgress />}
           {loaded.error && <Typography color="error">{loaded.error.message}</Typography>}
           {words.length > 0 ? (
-            <GuideSearchResults
-              hits={hits}
-              onOpen={(hit) => {
-                show(hit.entry.info.type);
-                setFocus(hit.at);
-                setQuery("");
-              }}
-            />
+            <GuideSearchResults hits={hits} onOpen={openHit} />
           ) : (
             selected && (
               <PanelDocsView

@@ -296,7 +296,12 @@ export default function PlaybackControls({
             <PlaybackTimeDisplay onSeek={seekInCut} onPause={pause} />
             {hasLiveHistory && <LiveHistoryControls play={play} seek={seek} />}
           </Stack>
-          <Stack direction="row" alignItems="center" gap={narrow ? 0 : 1}>
+          <Stack
+            direction="row"
+            alignItems="center"
+            gap={narrow ? 0 : 1}
+            className={classes.transport}
+          >
             <HoverableIconButton
               disabled={disableControls}
               size="small"

@@ -18,6 +18,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -73,6 +74,23 @@ type WindowActions = {
   supportsPiP: boolean;
 };
 export const PanelWindowContext = createContext<WindowActions | undefined>(undefined);
+
+// Popped-out windows, so the workspace keeps the tiled layout (and their panels) while one is open.
+const openWindows = new Set<object>();
+const openWindowListeners = new Set<() => void>();
+const subscribeOpenWindows = (listener: () => void) => {
+  openWindowListeners.add(listener);
+  return () => openWindowListeners.delete(listener);
+};
+const notifyOpenWindows = () => {
+  openWindowListeners.forEach((listener) => {
+    listener();
+  });
+};
+/** Whether any panel shows in a window of its own (popout or picture-in-picture). */
+export function useAnyPanelWindowOpen(): boolean {
+  return useSyncExternalStore(subscribeOpenWindows, () => openWindows.size > 0);
+}
 
 // A type change replaces the dock panel, but must keep its already-open browser window.
 const replacementWindows = new Map<
@@ -413,6 +431,19 @@ export function PanelWindow({ children, title }: PropsWithChildren<{ title: stri
     }),
     [dock, layout, pip, target, title],
   );
+
+  useEffect(() => {
+    if (!target) {
+      return;
+    }
+    const key = {};
+    openWindows.add(key);
+    notifyOpenWindows();
+    return () => {
+      openWindows.delete(key);
+      notifyOpenWindows();
+    };
+  }, [target]);
 
   const panelId = dock?.api.id;
   useEffect(() => {

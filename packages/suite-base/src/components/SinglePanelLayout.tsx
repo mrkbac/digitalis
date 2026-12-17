@@ -12,7 +12,7 @@ import {
 import { usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import { useLocalStorage } from "@digitalis/suite-base/hooks/useLocalStorage";
 import { PANEL_TITLE_CONFIG_KEY, getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
-import { getAllPanelIds, isContainerPanel } from "@digitalis/suite-base/util/tabLayout";
+import { getLeafPanelIds } from "@digitalis/suite-base/util/tabLayout";
 
 const useStyles = makeStyles()((theme) => ({
   layout: {
@@ -54,12 +54,10 @@ export default function SinglePanelLayout(): React.JSX.Element {
   const selectTabs = useCallback(
     (state: LayoutState) => {
       const data = state.selectedLayout?.data;
-      const tabs = (data ? getAllPanelIds(data) : [])
-        .filter((id) => !isContainerPanel(id))
-        .map((id) => [
-          id,
-          panelTitle(id, data?.configById[id]?.[PANEL_TITLE_CONFIG_KEY], panelCatalog),
-        ]);
+      const tabs = (data ? getLeafPanelIds(data) : []).map((id) => [
+        id,
+        panelTitle(id, data?.configById[id]?.[PANEL_TITLE_CONFIG_KEY], panelCatalog),
+      ]);
       return JSON.stringify(tabs) ?? "[]";
     },
     [panelCatalog],

@@ -468,7 +468,13 @@ export function UnconnectedPlaybackTimeDisplay({
               setIsEditing(true);
               setInputText(currentTimeString);
               edited.current = false;
-              e.target.select();
+              // After the full timestamp replaces a narrow window's clock time, or it unselects
+              const input = e.target;
+              requestAnimationFrame(() => {
+                if (document.activeElement === input) {
+                  input.select();
+                }
+              });
             }}
             onBlur={(e) => {
               // Leaving the field unedited (e.g. tabbing to the copy button) must not seek: the

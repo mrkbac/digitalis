@@ -17,6 +17,10 @@ export const useStyles = makeStyles()((theme) => ({
     overflowX: "auto",
   },
   // A narrow window keeps one row: the time field gives up width (ending in "…") before buttons do.
+  // A thumb-sized target each, so reaching for pause doesn't seek
+  transport: {
+    "@media (pointer: coarse)": { "& > button": { minWidth: 44, minHeight: 44 } },
+  },
   shrinkTime: {
     minWidth: 0,
     "& *": { minWidth: 0 },
@@ -24,7 +28,8 @@ export const useStyles = makeStyles()((theme) => ({
     "& form": { display: "flex" },
     "& > :has(form), & form > *": { flexGrow: 1 },
     // The copy and format buttons are hidden until the field is tapped: give their room to the time.
-    "& form:not(:focus-within) button": { display: "none" },
+    // The open format menu sits in a portal: its toggle stays, so closing it can return focus.
+    '& form:not(:focus-within) button:not([aria-expanded="true"])': { display: "none" },
     "& input": { textOverflow: "ellipsis" },
   },
   scrubberWrapper: {

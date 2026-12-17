@@ -558,30 +558,32 @@ function CompareDialogContent({ initial }: { initial: CompareDraft }): React.JSX
             >
               {t("addRecording")}
             </Button>
-            <Tooltip title={t("addRecordingsHint")}>
-              <Button
-                size="small"
-                onClick={() => {
-                  // Each picked file becomes a recording of its own, filling empty rows first
-                  pickInto((picked) => {
-                    updateDraft((old) => {
-                      const sides = [...old.sides];
-                      for (const file of picked) {
-                        const empty = sides.findIndex((s) => s.files.length === 0);
-                        if (empty === -1) {
-                          sides.push(newSide([file]));
-                        } else {
-                          sides[empty] = { ...sides[empty]!, files: [file] };
+            {canPickFiles() && (
+              <Tooltip title={t("addRecordingsHint")}>
+                <Button
+                  size="small"
+                  onClick={() => {
+                    // Each picked file becomes a recording of its own, filling empty rows first
+                    pickInto((picked) => {
+                      updateDraft((old) => {
+                        const sides = [...old.sides];
+                        for (const file of picked) {
+                          const empty = sides.findIndex((s) => s.files.length === 0);
+                          if (empty === -1) {
+                            sides.push(newSide([file]));
+                          } else {
+                            sides[empty] = { ...sides[empty]!, files: [file] };
+                          }
                         }
-                      }
-                      return { ...old, sides };
+                        return { ...old, sides };
+                      });
                     });
-                  });
-                }}
-              >
-                {t("addRecordings")}
-              </Button>
-            </Tooltip>
+                  }}
+                >
+                  {t("addRecordings")}
+                </Button>
+              </Tooltip>
+            )}
           </Stack>
           {(error != undefined || mixed || cookiesMixed) && (
             <Typography variant="body2" color="error">
