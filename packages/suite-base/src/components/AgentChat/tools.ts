@@ -48,8 +48,9 @@ export type AgentTool = {
    * user approves first, each time. Returns nothing when this call has nothing to approve.
    */
   /**
-   * With `confirm`: never changes the layout (screen capture, opening a source), so undo_changes
-   * doesn't take what the user edits meanwhile for this tool's change.
+   * With `confirm`: never changes the open layout (screen capture, opening a source), or opens
+   * another one, whose undo history is its own, so undo_changes doesn't take what the user edits
+   * meanwhile for this tool's change.
    */
   keepsLayout?: true;
   confirm?: (input: Record<string, unknown>) =>

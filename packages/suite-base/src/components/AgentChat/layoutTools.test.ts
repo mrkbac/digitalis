@@ -6,17 +6,27 @@ import { MessagePipelineContext } from "@digitalis/suite-base/components/Message
 import { CurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
 import { PanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
+import { setPanelDropConfig } from "@digitalis/suite-base/services/messagePathDragging/panelDropRegistry";
 import { PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
 
 import { useClipPanels } from "./ClipPanels";
 import { recordClip } from "./capturePanel";
 import { createHealthTool } from "./healthTool";
-import { createLayoutTools, LayoutChange, trackLayoutChanges } from "./layoutTools";
+import { createLayoutTools, LayoutChange, LayoutToolDeps, trackLayoutChanges } from "./layoutTools";
 import { createTfTools } from "./tfTool";
 import { createAgentTools } from "./tools";
 import { createWatchTools } from "./watchTools";
 
 vi.mock("./capturePanel", () => ({ capturePanel: vi.fn(), recordClip: vi.fn() }));
+
+/** For tools tests that open no other layout */
+const noLayouts = {
+  getLayout: async () => undefined,
+  getLayouts: async () => [],
+  saveNewLayout: vi.fn(),
+  updateLayout: vi.fn(),
+} as unknown as LayoutToolDeps["layoutManager"];
+const sidebarActions = {} as LayoutToolDeps["sidebarActions"];
 
 const data: LayoutData = {
   configById: { "Plot!a": { title: "Speed" }, "3D!b": {} },
@@ -42,13 +52,37 @@ function setup(layout: LayoutData = data) {
   const showSetting = vi.fn();
   // A layout history like the app's: closing a panel adds a step, undo moves between steps.
   const history = { entries: [{ data: layout, savedAt: 0 }], index: 0, loading: false };
+  // Saved layouts like the app's: opening one starts its own history.
+  const saved = [{ id: "l", name: "Main", data: layout }];
+  let selectedId = "l";
+  const layoutManager = {
+    getLayout: async () => undefined,
+    getLayouts: async () => saved,
+    saveNewLayout: vi.fn(async ({ name, data: savedData }: { name: string; data: LayoutData }) => {
+      const created = { id: `new${saved.length}`, name, data: savedData };
+      saved.push(created);
+      return created;
+    }),
+    updateLayout: vi.fn(async ({ id, name }: { id: string; name?: string }) => {
+      const found = saved.find((l) => l.id === id)!;
+      found.name = name ?? found.name;
+      return found;
+    }),
+  };
+  const sidebars = { left: { setOpen: vi.fn() }, right: { setOpen: vi.fn() } };
   const actions = {
     getCurrentLayoutState: () => ({
       selectedLayout: {
-        id: "l",
+        id: selectedId,
+        name: saved.find((l) => l.id === selectedId)!.name,
         data: history.entries[history.index]!.data,
         loading: history.loading,
       },
+    }),
+    setSelectedLayoutId: vi.fn((id: string) => {
+      selectedId = id;
+      history.entries = [{ data: saved.find((l) => l.id === id)!.data, savedAt: 0 }];
+      history.index = 0;
     }),
     savePanelConfigs: vi.fn(),
     changePanelLayout: vi.fn(),
@@ -76,7 +110,10 @@ function setup(layout: LayoutData = data) {
     getPanelByType: (type) => ({
       type,
       title: type,
-      module: vi.fn(),
+      module:
+        type === "Gauge"
+          ? async () => ({ default: { defaultConfig: { path: "", maxValue: 1 } } }) as never
+          : vi.fn(),
       openIn:
         type === "Gauge"
           ? undefined
@@ -92,18 +129,28 @@ function setup(layout: LayoutData = data) {
       getPipeline: () =>
         ({ sortedTopics: [{ name: "/a", schemaName: "S" }] }) as unknown as MessagePipelineContext,
       subscribePipeline: () => () => undefined,
-      layoutManager: { getLayout: async () => undefined },
+      layoutManager: layoutManager as unknown as LayoutToolDeps["layoutManager"],
       getScriptDiagnostics: () => undefined,
       vision: false,
       getSettingsTree: (id) => (id === "Plot!a" ? settingsTree : undefined),
       showSetting,
+      sidebarActions: sidebars as unknown as LayoutToolDeps["sidebarActions"],
     }),
     actions,
     changes,
   );
   const run = async (name: string, input: Record<string, unknown>) =>
     await tools.find((tool) => tool.name === name)!.run(input, new AbortController().signal);
-  return { actions, changes, history, run, showSetting, tools };
+  return {
+    actions,
+    changes,
+    history,
+    layoutManager,
+    run,
+    showSetting,
+    sidebars,
+    tools,
+  };
 }
 
 describe("layout tools", () => {
@@ -207,7 +254,14 @@ describe("layout tools", () => {
   it("doesn't take what the user edits during a screen capture for the agent's change", () => {
     const { tools } = setup();
     const capture = tools.filter((tool) => tool.keepsLayout === true).map((tool) => tool.name);
-    expect(capture.sort()).toEqual(["look_at_panel", "record_clip"]);
+    expect(capture.sort()).toEqual([
+      "create_layout",
+      "look_at_panel",
+      "record_clip",
+      "rename_layout",
+      "set_sidebars",
+      "switch_layout",
+    ]);
   });
 
   it("keeps the log while a layout loads, when nothing moved", async () => {
@@ -555,16 +609,167 @@ function fakePanel() {
     },
     getPipeline: () => ({ sortedTopics: [] }) as unknown as MessagePipelineContext,
     subscribePipeline: () => () => undefined,
-    layoutManager: { getLayout: async () => undefined },
+    layoutManager: noLayouts,
     getScriptDiagnostics: () => undefined,
     vision: false,
     getSettingsTree: () => tree,
     showSetting: vi.fn(),
+    sidebarActions,
   });
   const run = async (name: string, input: Record<string, unknown>) =>
     await tools.find((tool) => tool.name === name)!.run(input, new AbortController().signal);
   return { run, config, actions, tools };
 }
+
+describe("layouts", () => {
+  it("builds a whole dashboard in one create_layout call and opens it", async () => {
+    vi.useFakeTimers();
+    const { actions, layoutManager, run } = setup();
+    const running = run("create_layout", {
+      name: " Dashboard ",
+      layout: {
+        direction: "row",
+        sizes: [60, 40],
+        children: [
+          { paths: ["/a.x", "/a.y"], panel_type: "Plot", title: "Speed" },
+          {
+            direction: "column",
+            children: [
+              {
+                panels: [
+                  {
+                    panel_type: "Gauge",
+                    config: { maxValue: 5 },
+                    title: "Load",
+                  },
+                ],
+              },
+              { paths: ["/a"] },
+            ],
+          },
+        ],
+      },
+    });
+    await vi.advanceTimersByTimeAsync(100);
+
+    const { name, data: created } = layoutManager.saveNewLayout.mock.calls[0]![0];
+    expect(name).toBe("Dashboard");
+    const [plot, gauge, view] = Object.keys(created.configById);
+    expect(created.layout).toEqual({
+      direction: "row",
+      sizes: [60, 40],
+      children: [
+        { panels: [plot] },
+        {
+          direction: "column",
+          children: [{ panels: [gauge] }, { panels: [view] }],
+        },
+      ],
+    });
+    expect(plot).toMatch(/^Plot!/);
+    expect(created.configById[plot!]).toEqual({
+      [PANEL_TITLE_CONFIG_KEY]: "Speed",
+    });
+    // Stored with its defaults, so the path it takes later counts as an edit and is saved.
+    expect(created.configById[gauge!]).toEqual({
+      path: "",
+      maxValue: 5,
+      [PANEL_TITLE_CONFIG_KEY]: "Load",
+    });
+    expect(actions.setSelectedLayoutId).toHaveBeenCalledWith("new1");
+    expect(actions.getCurrentLayoutState().selectedLayout?.id).toBe("new1");
+
+    // A panel without an openIn config gets its paths once it loads, as open_in_panel's do.
+    const handleDrop = vi.fn();
+    setPanelDropConfig(plot!, {
+      getDropStatus: () => ({ canDrop: true }),
+      handleDrop,
+    });
+    expect(handleDrop.mock.calls[0]![0].map((p: { path: string }) => p.path)).toEqual([
+      "/a.x",
+      "/a.y",
+    ]);
+    expect(layoutManager.updateLayout).not.toHaveBeenCalled();
+    // The view never loads: after a while the layout is stored with what the panels took.
+    await vi.advanceTimersByTimeAsync(5_000);
+    const result = (await running) as string;
+    vi.useRealTimers();
+    // The app skips storing the first save after opening, so the panels' setup is stored here.
+    expect(layoutManager.updateLayout).toHaveBeenCalledWith({ id: "new1", data: created });
+    expect(result).toContain(`Panels: ${plot}, ${gauge}, ${view}. ${view} take their paths`);
+    expect(result).toContain("undo_changes takes back changes made in it from now on");
+  });
+
+  it("saves nothing when one panel of the tree is wrong", async () => {
+    const { actions, layoutManager, run } = setup();
+    await expect(
+      run("create_layout", {
+        name: "D",
+        layout: {
+          direction: "row",
+          children: [{ panel_type: "Gauge" }, { paths: ["/nope"] }],
+        },
+      }),
+    ).rejects.toThrow("/nope is not a message path");
+    await expect(
+      run("create_layout", { name: "D", layout: { panels: ["Plot!a"] } }),
+    ).rejects.toThrow("Each panel must be an object");
+    expect(layoutManager.saveNewLayout).not.toHaveBeenCalled();
+    expect(actions.setSelectedLayoutId).not.toHaveBeenCalled();
+  });
+
+  it("undoes edits in the new layout, not across the switch", async () => {
+    const { run } = setup();
+    await run("close_panel", { panel_id: "Plot!a" });
+    await run("create_layout", { name: "D", layout: { panel_type: "Gauge" } });
+    const [gauge] = ((await run("get_layout", {})) as string).match(/Gauge![\w-]+/)!;
+    await run("close_panel", { panel_id: gauge });
+    await expect(run("undo_changes", {})).resolves.toBe("Undid 1 change.");
+    expect(await run("get_layout", {})).toContain(gauge);
+    // The close in the first layout stays in that layout's own history.
+    await expect(run("undo_changes", {})).rejects.toThrow("no changes left to undo");
+  });
+
+  it("lists, switches and renames layouts by id or name", async () => {
+    const { actions, layoutManager, run, tools } = setup();
+    await run("create_layout", { name: "Second" });
+    await expect(run("list_layouts", {})).resolves.toBe("Main (l)\nSecond (new1) (open)");
+    await expect(run("switch_layout", { layout: "main" })).resolves.toContain(
+      'Opened the layout "Main"',
+    );
+    expect(actions.getCurrentLayoutState().selectedLayout?.id).toBe("l");
+    await expect(run("switch_layout", { layout: "Nope" })).rejects.toThrow("No layout is named");
+
+    const rename = tools.find((tool) => tool.name === "rename_layout")!;
+    expect(rename.confirm!({ name: "Overview" })).toEqual({
+      summary: 'Rename the layout "Main" to "Overview"',
+    });
+    await run("rename_layout", { name: "Overview" });
+    expect(layoutManager.updateLayout).toHaveBeenLastCalledWith({
+      id: "l",
+      data: expect.anything(),
+      name: "Overview",
+    });
+    // The open layout is reopened, as the layout menu does, so the app shows the new name.
+    expect(actions.setSelectedLayoutId).toHaveBeenLastCalledWith("l");
+    await expect(run("rename_layout", { layout: "new1", name: "Detail" })).resolves.toBe(
+      'Renamed it to "Detail".',
+    );
+    await expect(run("list_layouts", {})).resolves.toBe("Overview (l) (open)\nDetail (new1)");
+  });
+
+  it("opens and closes the sidebars, asking first", async () => {
+    const { run, sidebars, tools } = setup();
+    const tool = tools.find((t) => t.name === "set_sidebars")!;
+    expect(tool.confirm!({ left: false, right: false })).toEqual({
+      summary: "Close the left sidebar, Close the right sidebar",
+    });
+    expect(() => tool.confirm!({})).toThrow("Give left, right or both");
+    await run("set_sidebars", { left: false, right: true });
+    expect(sidebars.left.setOpen).toHaveBeenCalledWith(false);
+    expect(sidebars.right.setOpen).toHaveBeenCalledWith(true);
+  });
+});
 
 describe("changing panels through their settings", () => {
   it("lists value kinds and buttons, presses buttons and sets checked values", async () => {
@@ -690,11 +895,12 @@ describe("record_clip", () => {
           emit = undefined;
         };
       },
-      layoutManager: { getLayout: async () => undefined },
+      layoutManager: noLayouts,
       getScriptDiagnostics: () => undefined,
       vision: false,
       getSettingsTree: () => undefined,
       showSetting: vi.fn(),
+      sidebarActions,
     });
     // What ClipPanels draws: the clip's own panels in the page.
     const drawn: HTMLElement[] = [];
