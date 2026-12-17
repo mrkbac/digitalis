@@ -7,7 +7,7 @@
 
 import { produce } from "immer";
 
-import { parseMessagePath } from "@digitalis/message-path";
+import { MessagePath, parseMessagePath, topicArgsOf } from "@digitalis/message-path";
 import { SettingsTreeAction, Topic } from "@digitalis/suite";
 import { topicSelectField } from "@digitalis/suite-base/components/SettingsTreeEditor/types";
 import { PLOTABLE_ROS_TYPES } from "@digitalis/suite-base/panels/shared/constants";
@@ -139,12 +139,34 @@ export function normalizeConfig(initial: unknown): Config {
   };
 }
 
+/**
+ * Why the track can't be colored by `path`. The track's values are read per topic over the whole
+ * recording, so other topics' fields (`.@sub(/other.x)`) and `$variables` can't be evaluated.
+ */
+export function unsupportedColorPath(path: MessagePath): string | undefined {
+  if (topicArgsOf(path).length > 0) {
+    return "Fields of other topics can't color the track; use a field of this path's own topic";
+  }
+  const isVariable = (value: unknown) => typeof value === "object" && value != undefined;
+  const hasVariable = path.messagePath.some((part) =>
+    part.type === "slice"
+      ? isVariable(part.start) || isVariable(part.end)
+      : part.type === "filter"
+        ? isVariable(part.value)
+        : part.type === "modifier" &&
+          part.args.some((arg) => isVariable(arg) && "variableName" in arg),
+  );
+  return hasVariable ? "Variables ($name) can't color the track; use a fixed value" : undefined;
+}
+
 function colorScaleFields(style: TopicStyle): DocumentedFields {
+  const parsed =
+    style.colorBy === "path" && style.colorPath ? parseMessagePath(style.colorPath) : undefined;
   const pathError =
     style.colorBy === "path" && style.colorPath
-      ? parseMessagePath(style.colorPath) == undefined
-        ? "Invalid message path"
-        : undefined
+      ? parsed
+        ? unsupportedColorPath(parsed)
+        : "Invalid message path"
       : undefined;
   return {
     colorPath:
