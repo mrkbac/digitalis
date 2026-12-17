@@ -81,7 +81,8 @@ describe("useLayoutTransfer", () => {
     expect(getLayoutMock).toHaveBeenCalledWith(layout.id);
     expect(downloadTextFile).toHaveBeenCalledWith(
       JSON.stringify({ ...data, untrusted: true }, undefined, 2),
-      "lichtblick-layout.json",
+      // Named as stored: the open layout's own name can be stale after a rename.
+      `${layout.name}.json`,
     );
   });
 

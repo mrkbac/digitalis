@@ -739,6 +739,29 @@ describe("layouts", () => {
     await expect(run("undo_changes", {})).rejects.toThrow("no changes left to undo");
   });
 
+  it("undoes only this layout's changes when asked for more than it has", async () => {
+    const { run } = setup();
+    await run("close_panel", { panel_id: "Plot!a" });
+    await run("create_layout", { name: "D", layout: { panel_type: "Gauge" } });
+    const [gauge] = ((await run("get_layout", {})) as string).match(/Gauge![\w-]+/)!;
+    await run("close_panel", { panel_id: gauge });
+    await expect(run("undo_changes", { steps: 2 })).resolves.toBe("Undid 1 change.");
+    expect(await run("get_layout", {})).toContain(gauge);
+  });
+
+  it("renames the open layout in place, so its changes can still be undone", async () => {
+    const { actions, layoutManager, run } = setup();
+    await run("close_panel", { panel_id: "Plot!a" });
+    const opened = vi.mocked(actions.setSelectedLayoutId).mock.calls.length;
+    await expect(run("rename_layout", { name: "Overview" })).resolves.toBe(
+      'Renamed it to "Overview".',
+    );
+    // The name only: the open layout's data is never read across the lookup's wait.
+    expect(layoutManager.updateLayout).toHaveBeenLastCalledWith({ id: "l", name: "Overview" });
+    expect(actions.setSelectedLayoutId).toHaveBeenCalledTimes(opened);
+    await expect(run("undo_changes", {})).resolves.toBe("Undid 1 change.");
+  });
+
   it("lists, switches and renames layouts by id or name", async () => {
     const { actions, layoutManager, run, tools } = setup();
     await run("create_layout", { name: "Second" });
@@ -754,13 +777,7 @@ describe("layouts", () => {
       summary: 'Rename the layout "Main" to "Overview"',
     });
     await run("rename_layout", { name: "Overview" });
-    expect(layoutManager.updateLayout).toHaveBeenLastCalledWith({
-      id: "l",
-      data: expect.anything(),
-      name: "Overview",
-    });
-    // The open layout is reopened, as the layout menu does, so the app shows the new name.
-    expect(actions.setSelectedLayoutId).toHaveBeenLastCalledWith("l");
+    expect(layoutManager.updateLayout).toHaveBeenLastCalledWith({ id: "l", name: "Overview" });
     await expect(run("rename_layout", { layout: "new1", name: "Detail" })).resolves.toBe(
       'Renamed it to "Detail".',
     );
@@ -812,16 +829,12 @@ describe("layouts", () => {
     expect(layoutManager.saveNewLayout).not.toHaveBeenCalled();
   });
 
-  it("refuses a rename while a layout loads, and asks before renaming a shared one", async () => {
+  it("renames while a layout loads, and asks before renaming a shared one", async () => {
     const { history, layoutManager, run, saved, tools } = setup();
+    // Only names change, never data, so a loading layout's data can't land under another id.
     history.loading = true;
-    await expect(run("rename_layout", { name: "X" })).rejects.toThrow("still loading");
-    // Another saved layout's name changes without the loading layout's data.
-    saved.push({ id: "o", name: "Other", data, permission: "CREATOR_WRITE" });
-    await expect(run("rename_layout", { layout: "o", name: "Y" })).resolves.toBe(
-      'Renamed it to "Y".',
-    );
-    expect(layoutManager.updateLayout).toHaveBeenCalledWith({ id: "o", name: "Y" });
+    await run("rename_layout", { name: "Main" });
+    expect(layoutManager.updateLayout).toHaveBeenCalledWith({ id: "l", name: "Main" });
     layoutManager.updateLayout.mockClear();
     history.loading = false;
 

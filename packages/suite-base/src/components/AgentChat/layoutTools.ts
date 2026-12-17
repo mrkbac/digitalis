@@ -339,10 +339,23 @@ export function trackLayoutChanges(
     if (changes.length === 0) {
       throw new Error("You have no changes left to undo.");
     }
-    for (let keep = Math.max(0, changes.length - requested); keep >= 0; keep--) {
+    // Undo as many as asked, or more when a step was folded into the next; else fewer, when the
+    // older ones were made in another layout (their steps are that layout's).
+    const first = Math.max(0, changes.length - requested);
+    const goesBack = (keep: number) => {
       const index = stepOf(changes[keep]!.before);
-      if (index >= 0 && index < now) {
-        return { index, keep };
+      return index >= 0 && index < now ? { index, keep } : undefined;
+    };
+    for (let keep = first; keep >= 0; keep--) {
+      const found = goesBack(keep);
+      if (found) {
+        return found;
+      }
+    }
+    for (let keep = first + 1; keep < changes.length; keep++) {
+      const found = goesBack(keep);
+      if (found) {
+        return found;
       }
     }
     throw new Error(
@@ -1767,11 +1780,10 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
         ...(shared && { ask: true as const }),
       };
     },
-    run: async (input, signal) => {
+    run: async (input) => {
       const name = stringArg(input, "name").trim().slice(0, 100);
       const written = optionalString(input, "layout");
-      const selected = actions.getCurrentLayoutState().selectedLayout;
-      const current = selected?.id;
+      const current = actions.getCurrentLayoutState().selectedLayout?.id;
       const layout =
         written == undefined
           ? (await readLayouts()).find((known) => known.id === current)
@@ -1786,26 +1798,16 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
           `The layout to rename changed while waiting for approval (now "${layout.name}"). Call rename_layout again.`,
         );
       }
-      if (id === current && selected?.loading === true) {
-        // Its data is still the previous layout's: it must not be stored under this id.
-        throw new Error("A layout is still loading. Try again once it shows.");
-      }
       // Only what the approval card showed counts: a cache filled while it waited is no consent.
       if (layoutIsShared(layout) && approved?.shared !== true) {
         throw new Error(
           `"${layout.name}" is shared: renaming it renames it for everyone, so the user approves it. Call rename_layout again.`,
         );
       }
-      // The open layout's edits go along: its reopening reads the stored copy, and saving is debounced.
-      const renamed = await deps.layoutManager.updateLayout(
-        id === current ? { id, name, data: layoutData() } : { id, name },
-      );
-      if (id !== current) {
-        return `Renamed it to "${name}".`;
-      }
-      // Reopened, as the layout menu does, so the app shows the new name.
-      await openLayout(renamed.id, signal);
-      return `Renamed it to "${name}". ${OPENED_UNDO_NOTE}`;
+      // The name only: the open layout stays open with its undo history, and its edits keep saving
+      // themselves. Reopening it would remake the history and lose undo.
+      await deps.layoutManager.updateLayout({ id, name });
+      return `Renamed it to "${name}".`;
     },
   };
 
