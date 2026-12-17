@@ -18,7 +18,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
 } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -38,6 +37,7 @@ import { PanelHostContext } from "./PanelHostContext";
 import { PanelWindowWorkspace } from "./PanelWindowWorkspace";
 import Stack from "./Stack";
 import { WindowBounds } from "./monitorSetup";
+import { hostPanelWindow, waitForPanelWindow } from "./panelWindowStore";
 
 const useStyles = makeStyles()({
   // Installed app with window controls overlay: the OS title bar overlays the page.
@@ -81,30 +81,10 @@ const replacementWindows = new Map<
   {
     child: Window;
     mode: "popout" | "pip";
-    cleanup: () => void;
+    /** Stops watching the layout for it, when the replacing panel takes it over */
+    detach: () => void;
   }
 >();
-
-// Popped-out windows, so the workspace keeps the tiled layout (and their panels) while one is open.
-// A window handed to a replacing panel (Change panel) counts until that panel takes it over.
-let openWindowCount = 0;
-const openWindowListeners = new Set<() => void>();
-const subscribeOpenWindows = (listener: () => void) => {
-  openWindowListeners.add(listener);
-  return () => openWindowListeners.delete(listener);
-};
-const notifyOpenWindows = () => {
-  openWindowListeners.forEach((listener) => {
-    listener();
-  });
-};
-/** Whether any panel shows in a window of its own (popout or picture-in-picture). */
-export function useAnyPanelWindowOpen(): boolean {
-  return useSyncExternalStore(
-    subscribeOpenWindows,
-    () => openWindowCount + replacementWindows.size > 0,
-  );
-}
 
 /** Mirror global/library CSS, including styles loaded by panels added after the window opens. */
 function copyStyles(source: Document, target: Document): () => void {
@@ -440,19 +420,15 @@ export function PanelWindow({ children, title }: PropsWithChildren<{ title: stri
     if (!target) {
       return;
     }
-    openWindowCount++;
-    notifyOpenWindows();
-    return () => {
-      openWindowCount--;
-      notifyOpenWindows();
-    };
+    return hostPanelWindow(target);
   }, [target]);
 
   const panelId = dock?.api.id;
   useEffect(() => {
     const replacement = panelId ? replacementWindows.get(panelId) : undefined;
     if (replacement && panelId) {
-      replacement.cleanup();
+      // Stays listed as waiting until this panel shows in it: no moment without a window
+      replacement.detach();
       actions.open(replacement.mode, undefined, replacement.child);
     }
   }, [actions, panelId]);
@@ -475,16 +451,18 @@ export function PanelWindow({ children, title }: PropsWithChildren<{ title: stri
           const after = layout.actions.getCurrentLayoutState().selectedLayout?.data?.configById;
           const newId = Object.keys(after ?? {}).find((id) => before?.[id] == undefined);
           if (newId) {
-            const cleanup = () => {
+            const cancelWaiting = waitForPanelWindow(child);
+            const detach = () => {
               replacementWindows.delete(newId);
               layout.removeLayoutStateListener(checkLayout);
               window.removeEventListener("pagehide", discard);
-              child.removeEventListener("pagehide", closedWhileLoading);
+              child.removeEventListener("pagehide", detach);
             };
             // Closing a pending window leaves its panel in the layout, as closing a claimed one does.
-            const closedWhileLoading = cleanup;
+            child.addEventListener("pagehide", detach);
             const discard = () => {
-              cleanup();
+              detach();
+              cancelWaiting();
               child.close();
             };
             const checkLayout = (state: LayoutState) => {
@@ -493,10 +471,9 @@ export function PanelWindow({ children, title }: PropsWithChildren<{ title: stri
                 discard();
               }
             };
-            replacementWindows.set(newId, { child, mode: windowModeRef.current, cleanup });
+            replacementWindows.set(newId, { child, mode: windowModeRef.current, detach });
             layout.addLayoutStateListener(checkLayout);
             window.addEventListener("pagehide", discard);
-            child.addEventListener("pagehide", closedWhileLoading);
             windowRef.current = undefined;
           }
         },
