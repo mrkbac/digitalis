@@ -86,10 +86,12 @@ function setup({
   identity,
   endNs = 10_000_000_000n,
   panels = 1,
+  name = "example.mcap",
 }: {
   live?: boolean;
   endNs?: bigint;
   panels?: number;
+  name?: string;
   playerId?: string;
   initial?: ComponentProps<typeof Inspector>["initial"];
   identity?: string;
@@ -101,7 +103,7 @@ function setup({
   );
   return render(
     <MockMessagePipelineProvider
-      name="example.mcap"
+      name={name}
       startTime={fromNanoSec(0n)}
       endTime={fromNanoSec(endNs)}
       topics={[
@@ -154,21 +156,52 @@ it("filters topics by schema and preserves summary counts", () => {
   expect(screen.getByRole("button", { name: "Scan 1 topic" })).toBeEnabled();
 });
 
-it("copies single summary values raw and the whole summary as lines", async () => {
-  const writeText = vi.fn().mockResolvedValue(undefined);
-  Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
-  setup();
-  fireEvent.click(screen.getByRole("button", { name: "Copy duration" }));
-  await waitFor(() => {
-    expect(writeText).toHaveBeenLastCalledWith("10.000000000");
+describe("summary copy", () => {
+  const original = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+  const writeText = vi.fn();
+  beforeEach(() => {
+    writeText.mockReset().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
   });
-  fireEvent.click(screen.getByRole("button", { name: "Copy summary" }));
-  await waitFor(() => {
-    expect(writeText).toHaveBeenLastCalledWith(
-      expect.stringContaining("Duration: 0:00:10.000") as string,
-    );
+  afterEach(() => {
+    if (original) {
+      Object.defineProperty(navigator, "clipboard", original);
+    } else {
+      Reflect.deleteProperty(navigator, "clipboard");
+    }
   });
-  expect(writeText.mock.calls.at(-1)?.[0]).toContain("Messages: 14 · 1.4/s");
+  const copiedSummary = async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Copy summary" }));
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalled();
+    });
+    return String(writeText.mock.calls.at(-1)?.[0]);
+  };
+
+  it("copies single values raw and the whole summary as lines", async () => {
+    setup();
+    fireEvent.click(screen.getByRole("button", { name: "Copy duration" }));
+    await waitFor(() => {
+      expect(writeText).toHaveBeenLastCalledWith("10.000000000");
+    });
+    const summary = await copiedSummary();
+    expect(summary).toContain("Duration: 0:00:10.000");
+    expect(summary).toContain("Messages: 14 · 1.4/s");
+  });
+
+  it("leaves the query string out of the source", async () => {
+    setup({ name: "https://example.com/data/example.mcap?token=secret" });
+    const summary = await copiedSummary();
+    expect(summary).toContain("Source: https://example.com/data/example.mcap\n");
+    expect(summary).not.toContain("secret");
+  });
+
+  it("labels live counts as observed and leaves out the end", async () => {
+    setup({ live: true });
+    const summary = await copiedSummary();
+    expect(summary).toContain("Observed: 14");
+    expect(summary).not.toContain("End:");
+  });
 });
 
 it("scans a topic and seeks to the largest interval without starting playback", async () => {

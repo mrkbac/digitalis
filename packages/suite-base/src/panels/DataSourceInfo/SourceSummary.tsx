@@ -1,15 +1,21 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { Typography } from "@mui/material";
+import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
 import CopyButton from "@digitalis/suite-base/components/CopyButton";
+import { formatTimeAgo } from "@digitalis/suite-base/util/recentSources";
+
+import { useNow } from "./SourceActions";
 
 export type SummaryRow = {
   label: string;
   value: string;
-  /** Secondary text after the value, e.g. a rate or "3 days ago" */
+  /** Secondary text after the value, e.g. a rate */
   detail?: string;
+  /** Wall-clock ms shown as "3 days ago" after the value, kept current here (not by the panel) */
+  sinceMs?: number;
   /** What the row's copy button copies; defaults to the value. Times copy as raw `sec.nsec`. */
   copy?: string;
   /** Spans the full width, e.g. a long source path */
@@ -52,7 +58,7 @@ const useStyles = makeStyles<void, "copy">()((theme, _params, classes) => ({
     fontVariantNumeric: "tabular-nums",
   },
   detail: { color: theme.palette.text.secondary },
-  copy: { opacity: 0, padding: 2 },
+  copy: { opacity: 0, padding: 2, "@media (hover: none)": { opacity: 1 } },
   copyAll: { position: "absolute", top: 2, right: 2 },
 }));
 
@@ -62,7 +68,14 @@ const useStyles = makeStyles<void, "copy">()((theme, _params, classes) => ({
  */
 export function SourceSummary({ rows }: { rows: readonly SummaryRow[] }): React.JSX.Element {
   const { classes, cx } = useStyles();
-  const text = (row: SummaryRow) => (row.detail ? `${row.value} · ${row.detail}` : row.value);
+  const { i18n } = useTranslation();
+  const now = useNow(10_000);
+  const detail = (row: SummaryRow) =>
+    row.sinceMs != undefined ? formatTimeAgo(row.sinceMs, now, i18n.language) : row.detail;
+  const text = (row: SummaryRow) => {
+    const extra = detail(row);
+    return extra ? `${row.value} · ${extra}` : row.value;
+  };
   return (
     <section className={classes.root} aria-label="Source summary">
       {rows.map((row) => (
@@ -70,7 +83,7 @@ export function SourceSummary({ rows }: { rows: readonly SummaryRow[] }): React.
           <span className={classes.label}>{row.label}</span>
           <Typography variant="body2" className={classes.value} title={text(row)}>
             {row.value}
-            {row.detail && <span className={classes.detail}> · {row.detail}</span>}
+            {detail(row) && <span className={classes.detail}> · {detail(row)}</span>}
           </Typography>
           <CopyButton
             className={classes.copy}

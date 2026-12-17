@@ -73,7 +73,6 @@ import {
   LiveTopicRates,
 } from "@digitalis/suite-base/util/LiveTopicRates";
 import { formatDuration } from "@digitalis/suite-base/util/formatTime";
-import { formatTimeAgo } from "@digitalis/suite-base/util/recentSources";
 import { formatTimeRaw, isAbsoluteTime } from "@digitalis/suite-base/util/time";
 import { toError } from "@digitalis/suite-base/util/toError";
 
@@ -85,7 +84,7 @@ import {
   QosTable,
   SchemaFields,
 } from "./InspectionViews";
-import { SourceActions, useNow } from "./SourceActions";
+import { SourceActions } from "./SourceActions";
 import { SourceSummary, SummaryRow } from "./SourceSummary";
 import { SOURCE_INFO_BUTTONS } from "./buttons";
 import { useStyles } from "./index.style";
@@ -196,10 +195,9 @@ export function RecordingInspector({
   config: SourceInfoConfig;
   saveConfig: SaveConfig<SourceInfoConfig>;
 }): React.JSX.Element {
-  const { t, i18n } = useTranslation("dataSourceInfo");
+  const { t } = useTranslation("dataSourceInfo");
   const { classes, cx } = useStyles();
   const { formatDate, formatTime } = useAppTimeFormat();
-  const now = useNow(10_000);
   const copyTopicTitle = usePanelButtonTitle(SOURCE_INFO_BUTTONS.copyTopicName);
   const topics = useMessagePipeline(selectSortedTopics);
   const getPipeline = useMessagePipelineGetter();
@@ -420,6 +418,11 @@ export function RecordingInspector({
   const estimatedSizes = [...inspections.values()].some((data) => data.estimatedBytes);
   const filename = name?.split("?")[0]?.split(/[\\/]/).at(-1);
   const displayName = filename == undefined || filename === "" ? "Data source info" : filename;
+  // Without query strings: a signed URL's token must not end up in copied text
+  const sourceName = name
+    ?.split("\n")
+    .map((line) => line.split("?")[0])
+    .join(" · ");
   const rows = tree
     ? topicTreeRows(filtered, collapsed, (left, right, leftKind, rightKind) => {
         const groupValue = (group: readonly Topic[], kind: "namespace" | "topic") => {
@@ -488,7 +491,7 @@ export function RecordingInspector({
       ? {
           label,
           value: `${formatDate(time)} ${formatTime(time)}`,
-          detail: ago ? formatTimeAgo(toMillis(time), now, i18n.language) : undefined,
+          sinceMs: ago ? toMillis(time) : undefined,
           copy: formatTimeRaw(time),
         }
       : { label, value: formatTimeRaw(time) };
@@ -609,8 +612,8 @@ export function RecordingInspector({
         </header>
         <SourceSummary
           rows={[
-            ...(name && name !== displayName
-              ? [{ label: "Source", value: name.replace(/\n/g, " · "), wide: true }]
+            ...(sourceName && sourceName !== displayName
+              ? [{ label: "Source", value: sourceName, wide: true }]
               : []),
             timeRow("Start", start, { ago: true }),
             ...(isRecording ? [timeRow("End", end)] : []),
@@ -620,7 +623,7 @@ export function RecordingInspector({
               copy: formatTimeRaw(subtract(end, start)),
             },
             {
-              label: "Messages",
+              label: isRecording ? "Messages" : "Observed",
               value: allCountsKnown ? total.toLocaleString() : `${total.toLocaleString()} known`,
               detail:
                 durationSeconds > 0
