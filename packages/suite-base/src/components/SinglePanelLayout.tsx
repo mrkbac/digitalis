@@ -151,6 +151,8 @@ export default function SinglePanelLayout(): React.JSX.Element {
     }
   }, [chosenId, setChosenId, shownId, shownIndex]);
 
+  const bottomBar = useMemo(() => ({ slot, shownId }), [slot, shownId]);
+
   // A panel added (here, from a link in another panel, …) is selected: show it once it's a tab.
   const { selectedPanelIds } = useSelectedPanels();
   const handledSelection = useRef(selectedPanelIds);
@@ -169,7 +171,7 @@ export default function SinglePanelLayout(): React.JSX.Element {
   }, [panels, selectedPanelIds, setChosenId]);
 
   return (
-    <NarrowToolbarSlotContext.Provider value={slot}>
+    <NarrowToolbarSlotContext.Provider value={bottomBar}>
       <div className={classes.layout}>
         <PanelLayout onlyPanelId={shownId} />
       </div>

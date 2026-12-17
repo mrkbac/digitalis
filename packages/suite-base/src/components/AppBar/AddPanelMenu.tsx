@@ -7,12 +7,14 @@
 
 import { Menu, PaperProps, PopoverPosition, PopoverReference } from "@mui/material";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
 import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import { selectSortedTopics } from "@digitalis/suite-base/components/MessagePipeline/selectors";
-import { PanelCatalog } from "@digitalis/suite-base/components/PanelCatalog";
+import { PanelCatalog, PanelCatalogDialog } from "@digitalis/suite-base/components/PanelCatalog";
 import useAddPanel from "@digitalis/suite-base/hooks/useAddPanel";
+import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 
 const useStyles = makeStyles()((theme) => ({
   menuList: {
@@ -41,6 +43,23 @@ export function AddPanelMenu(props: AddPanelProps): React.JSX.Element {
   // While a panel is dragged out of the menu, the menu stays mounted (removing the drag source ends
   // the drag in Chrome) but is hidden so its backdrop doesn't cover the layout's drop targets.
   const [dragging, setDragging] = useState(false);
+  const narrow = useNarrowWindow();
+  const { t } = useTranslation("addPanel");
+
+  if (narrow) {
+    // No layout to drag into: a tap adds the panel
+    return (
+      <PanelCatalogDialog open={open} title={t("addPanel")} onClose={handleClose}>
+        <PanelCatalog
+          topics={topics}
+          onPanelSelect={(selection) => {
+            addPanel(selection);
+            handleClose();
+          }}
+        />
+      </PanelCatalogDialog>
+    );
+  }
 
   return (
     <Menu

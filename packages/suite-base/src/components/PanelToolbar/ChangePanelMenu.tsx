@@ -7,11 +7,17 @@
 
 import { ClickAwayListener, Grow, Paper, Popper } from "@mui/material";
 import { useCallback, useContext } from "react";
+import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import { PanelCatalog, PanelSelection } from "@digitalis/suite-base/components/PanelCatalog";
+import {
+  PanelCatalog,
+  PanelCatalogDialog,
+  PanelSelection,
+} from "@digitalis/suite-base/components/PanelCatalog";
 import PanelContext from "@digitalis/suite-base/components/PanelContext";
 import { useCurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 
 const useStyles = makeStyles()((theme) => ({
   paper: {
@@ -36,6 +42,8 @@ export default function ChangePanelMenu({
   const panelContext = useContext(PanelContext);
   const { swapPanel } = useCurrentLayoutActions();
   const open = Boolean(anchorEl);
+  const narrow = useNarrowWindow();
+  const { t } = useTranslation("panelToolbar");
 
   const handleSwap = useCallback(
     (originalId?: string) =>
@@ -50,6 +58,17 @@ export default function ChangePanelMenu({
       },
     [onClose, panelContext?.type, swapPanel],
   );
+
+  if (narrow) {
+    return (
+      <PanelCatalogDialog open={open} title={t("changePanel")} onClose={onClose}>
+        <PanelCatalog
+          selectedPanelType={panelContext?.type}
+          onPanelSelect={handleSwap(panelContext?.id)}
+        />
+      </PanelCatalogDialog>
+    );
+  }
 
   // https://github.com/mui/material-ui/issues/35287#issuecomment-1332327752
   const fixMui35287 = {} as { onResize: undefined; onResizeCapture: undefined };
@@ -70,8 +89,6 @@ export default function ChangePanelMenu({
             name: "flip",
             options: { fallbackPlacements: ["right-start", "left-start"] },
           },
-          // On a phone neither side has room: shift it back on screen, over the parent menu.
-          { name: "preventOverflow", options: { altAxis: true, tether: false, padding: 8 } },
         ],
       }}
     >

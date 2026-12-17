@@ -105,7 +105,8 @@ function PanelToolbarControlsComponent(
           </ToolbarIconButton>
         </Badge>
       )}
-      {showSettingsButton && (
+      {/* In the bottom bar, settings is the first item of the panel's menu: room for more tabs */}
+      {showSettingsButton && !inBottomBar && (
         <ToolbarIconButton title={t("panelSettings")} onClick={openSettings}>
           <SettingsIcon />
         </ToolbarIconButton>
@@ -121,7 +122,10 @@ function PanelToolbarControlsComponent(
           </ToolbarIconButton>
         </>
       ) : (
-        <PanelActionsDropdown isUnknownPanel={isUnknownPanel} />
+        <PanelActionsDropdown
+          isUnknownPanel={isUnknownPanel}
+          openSettings={inBottomBar && showSettingsButton ? openSettings : undefined}
+        />
       )}
     </Stack>
   );

@@ -100,8 +100,8 @@ export default React.memo<PanelToolbarProps>(function PanelToolbar({
       : defaultPanelTitle;
 
   const title = customPanelTitle ?? panelContext?.title;
-  const slot = useContext(NarrowToolbarSlotContext);
-  if (slot) {
+  const bar = useContext(NarrowToolbarSlotContext);
+  if (bar) {
     // The bottom bar names the panel and holds its controls: only the panel's own controls stay.
     return (
       <>
@@ -114,7 +114,9 @@ export default React.memo<PanelToolbarProps>(function PanelToolbar({
             )}
           </header>
         )}
-        {createPortal(<PanelToolbarControls isUnknownPanel={isUnknownPanel} />, slot)}
+        {bar.slot != undefined &&
+          panelContext?.id === bar.shownId &&
+          createPortal(<PanelToolbarControls isUnknownPanel={isUnknownPanel} />, bar.slot)}
       </>
     );
   }

@@ -44,6 +44,9 @@ export const FLOATING_TOOLBARS_STYLE = {
 
 /**
  * Where a panel's controls go instead of its toolbar: the narrow window's bottom bar. The panel's
- * name is in that bar already, so the panel gets no title row.
+ * name is in that bar already, so the panel gets no title row. Only the shown panel's controls go
+ * there: a panel switched away from keeps running for a moment (PanelLayout's host grace).
  */
-export const NarrowToolbarSlotContext = createContext<HTMLElement | null>(null);
+export const NarrowToolbarSlotContext = createContext<
+  { slot: HTMLElement | null; shownId: string | undefined } | undefined
+>(undefined);
