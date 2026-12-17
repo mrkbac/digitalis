@@ -1726,6 +1726,11 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
     },
   };
 
+  /**
+   * The layout each rename_layout call was approved for, by its input: the approval wrappers pass
+   * the same input to confirm and run. A switch while the card waits must not move the rename.
+   */
+  const approvedRename = new WeakMap<Record<string, unknown>, string | undefined>();
   const renameLayout: AgentTool = {
     name: "rename_layout",
     keepsLayout: true,
@@ -1745,7 +1750,9 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
     confirm: (input) => {
       const written = optionalString(input, "layout");
       const layout = knownLayout(written);
-      const shown = actions.getCurrentLayoutState().selectedLayout?.name;
+      const selected = actions.getCurrentLayoutState().selectedLayout;
+      const shown = selected?.name;
+      approvedRename.set(input, layout?.id ?? (written == undefined ? selected?.id : undefined));
       return {
         summary: `Rename the layout "${layout?.name ?? written ?? shown ?? "open now"}" to "${stringArg(input, "name")}"${layout != undefined && layoutIsShared(layout) ? ", for everyone it is shared with" : ""}`,
         // A shared layout's name changes for everyone: the user approves each one.
@@ -1770,6 +1777,12 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
         throw new Error("No layout is open; name the layout to rename");
       }
       const id = layout.id;
+      const approved = approvedRename.get(input);
+      if (approved != undefined && approved !== id) {
+        throw new Error(
+          `The layout to rename changed while waiting for approval (now "${layout.name}"). Call rename_layout again.`,
+        );
+      }
       if (layoutIsShared(layout) && (asked == undefined || !layoutIsShared(asked))) {
         throw new Error(
           `"${layout.name}" is shared: renaming it renames it for everyone, so the user approves it. Call rename_layout again.`,

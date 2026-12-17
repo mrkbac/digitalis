@@ -817,6 +817,19 @@ describe("layouts", () => {
     expect(layoutManager.updateLayout).not.toHaveBeenCalled();
   });
 
+  it("renames only the layout the approval was for", async () => {
+    const { layoutManager, run, tools } = setup();
+    const rename = tools.find((tool) => tool.name === "rename_layout")!;
+    const input = { name: "Overview" };
+    rename.confirm!(input);
+    // The user opens another layout while the approval card waits.
+    await run("create_layout", { name: "Other" });
+    await expect(run("rename_layout", input)).rejects.toThrow(
+      'changed while waiting for approval (now "Other")',
+    );
+    expect(layoutManager.updateLayout).not.toHaveBeenCalled();
+  });
+
   it("opens and closes the sidebars, asking first", async () => {
     const { run, sidebars, tools } = setup();
     const tool = tools.find((t) => t.name === "set_sidebars")!;
