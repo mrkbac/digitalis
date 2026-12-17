@@ -1674,9 +1674,9 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
       let settledSince = Date.now();
       const stillOpen = () => {
         const shown = actions.getCurrentLayoutState().selectedLayout;
-        return shown?.id === layout.id && shown.loading !== true && !signal.aborted;
+        return shown?.id === layout.id && shown.loading !== true;
       };
-      while (dropped.length > 0 && Date.now() < deadline && stillOpen()) {
+      while (dropped.length > 0 && Date.now() < deadline && stillOpen() && !signal.aborted) {
         await new Promise((resolve) => setTimeout(resolve, 100));
         const now = layoutData();
         if (now !== last) {
@@ -1686,7 +1686,8 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
           break;
         }
       }
-      // Never another layout's data: only while this one is still open.
+      // Never another layout's data: only while this one is still open. A cancelled call still
+      // stores it: what the panels already took is this layout's own.
       const stored = dropped.length === 0 || stillOpen();
       if (dropped.length > 0 && stored) {
         // The first save after opening a layout counts as its load and is skipped, so the paths
@@ -1730,7 +1731,10 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
    * The layout each rename_layout call was approved for, by its input: the approval wrappers pass
    * the same input to confirm and run. A switch while the card waits must not move the rename.
    */
-  const approvedRename = new WeakMap<Record<string, unknown>, string | undefined>();
+  const approvedRename = new WeakMap<
+    Record<string, unknown>,
+    { id: string | undefined; shared: boolean }
+  >();
   const renameLayout: AgentTool = {
     name: "rename_layout",
     keepsLayout: true,
@@ -1752,11 +1756,15 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
       const layout = knownLayout(written);
       const selected = actions.getCurrentLayoutState().selectedLayout;
       const shown = selected?.name;
-      approvedRename.set(input, layout?.id ?? (written == undefined ? selected?.id : undefined));
+      const shared = layout != undefined && layoutIsShared(layout);
+      approvedRename.set(input, {
+        id: layout?.id ?? (written == undefined ? selected?.id : undefined),
+        shared,
+      });
       return {
-        summary: `Rename the layout "${layout?.name ?? written ?? shown ?? "open now"}" to "${stringArg(input, "name")}"${layout != undefined && layoutIsShared(layout) ? ", for everyone it is shared with" : ""}`,
+        summary: `Rename the layout "${layout?.name ?? written ?? shown ?? "open now"}" to "${stringArg(input, "name")}"${shared ? ", for everyone it is shared with" : ""}`,
         // A shared layout's name changes for everyone: the user approves each one.
-        ...(layout != undefined && layoutIsShared(layout) && { ask: true as const }),
+        ...(shared && { ask: true as const }),
       };
     },
     run: async (input, signal) => {
@@ -1767,7 +1775,6 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
         // Its data is still the previous layout's: it must not be stored under this id.
         throw new Error("A layout is still loading. Try again once it shows.");
       }
-      const asked = knownLayout(written);
       const current = selected?.id;
       const layout =
         written == undefined
@@ -1778,12 +1785,13 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
       }
       const id = layout.id;
       const approved = approvedRename.get(input);
-      if (approved != undefined && approved !== id) {
+      if (approved?.id != undefined && approved.id !== id) {
         throw new Error(
           `The layout to rename changed while waiting for approval (now "${layout.name}"). Call rename_layout again.`,
         );
       }
-      if (layoutIsShared(layout) && (asked == undefined || !layoutIsShared(asked))) {
+      // Only what the approval card showed counts: a cache filled while it waited is no consent.
+      if (layoutIsShared(layout) && approved?.shared !== true) {
         throw new Error(
           `"${layout.name}" is shared: renaming it renames it for everyone, so the user approves it. Call rename_layout again.`,
         );

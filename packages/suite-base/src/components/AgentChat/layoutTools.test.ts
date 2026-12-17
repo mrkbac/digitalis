@@ -780,6 +780,24 @@ describe("layouts", () => {
     expect(result).toContain("Another layout was opened before its panels were set up");
   });
 
+  it("still stores its own layout when the call is cancelled while panels set up", async () => {
+    vi.useFakeTimers();
+    const { layoutManager, tools } = setup();
+    const controller = new AbortController();
+    const running = tools
+      .find((tool) => tool.name === "create_layout")!
+      .run({ name: "D", layout: { paths: ["/a.x"] } }, controller.signal);
+    await vi.advanceTimersByTimeAsync(100);
+    controller.abort();
+    await vi.advanceTimersByTimeAsync(200);
+    const result = (await running) as string;
+    vi.useRealTimers();
+    expect(layoutManager.updateLayout).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "new1" }),
+    );
+    expect(result).not.toContain("Another layout was opened");
+  });
+
   it("refuses tab layouts in a panel spec, with or without paths", async () => {
     const { layoutManager, run } = setup();
     const tabs = { tabs: [{ title: "A", layout: { panels: ["Plot!x"] } }] };
@@ -806,10 +824,13 @@ describe("layouts", () => {
     });
     // Shared after the tools last read the layouts: the rename is refused until the user is asked.
     saved.push({ id: "s", name: "Team", data, permission: "ORG_WRITE" });
-    expect(rename.confirm!({ layout: "team", name: "T" })?.ask).toBeUndefined();
+    const approvedStale = { layout: "team", name: "T" };
+    expect(rename.confirm!(approvedStale)?.ask).toBeUndefined();
     await expect(run("rename_layout", { layout: "team", name: "T" })).rejects.toThrow(
       '"Team" is shared',
     );
+    // The layouts were read again since, but the approval never said it was shared.
+    await expect(run("rename_layout", approvedStale)).rejects.toThrow('"Team" is shared');
     expect(rename.confirm!({ layout: "team", name: "T" })).toEqual({
       summary: 'Rename the layout "Team" to "T", for everyone it is shared with',
       ask: true,
