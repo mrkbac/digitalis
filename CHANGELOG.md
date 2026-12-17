@@ -2,6 +2,29 @@
 
 Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reached the `licht` branch, in Europe/Berlin time.
 
+## 2026-12-17
+
+- Ask the agent to build a complete dashboard in one call, switch layouts, or rename them. [#786](https://github.com/mrkbac/digitalis/pull/786) [#789](https://github.com/mrkbac/digitalis/pull/789)
+- Search recent local and remote MCAPs through the agent. It can rebuild missing indexes, including for interrupted recordings. [#782](https://github.com/mrkbac/digitalis/pull/782)
+- Filter recordings with `has:movement` to find GPS tracks spanning at least 50 metres. [#782](https://github.com/mrkbac/digitalis/pull/782)
+- Browser agents can use Digitalis tools through page controls even when they cannot run page scripts. [#784](https://github.com/mrkbac/digitalis/pull/784)
+- Copy individual timestamps and counts or the entire recording summary from **Source info**. [#793](https://github.com/mrkbac/digitalis/pull/793)
+- Changing a comparison offset now updates gap and activity times in **Source info** and **Topic health**. [#799](https://github.com/mrkbac/digitalis/pull/799)
+- Switch cameras while paused without briefly seeing earlier video frames. [#795](https://github.com/mrkbac/digitalis/pull/795)
+- Unchanged panels skip repeat video decoding. In a paused test with two Image panels and one 3D panel, switching cameras took 9 frame decodes instead of 27. [#800](https://github.com/mrkbac/digitalis/pull/800)
+- Image matches calibration to the selected camera more reliably when several cameras share a topic prefix. [#805](https://github.com/mrkbac/digitalis/pull/805)
+- In 3D, poses without a coordinate frame now inherit the path’s frame. [#788](https://github.com/mrkbac/digitalis/pull/788)
+- Gauge now displays signed and unsigned 64-bit integers. [#787](https://github.com/mrkbac/digitalis/pull/787)
+- Cross-topic calculations keep the correct reference sample after seeking in Watch or using topic aliases. [#802](https://github.com/mrkbac/digitalis/pull/802)
+- Map flags unsupported track color formulas that use variables, other topics, or time-series operations. [#804](https://github.com/mrkbac/digitalis/pull/804)
+
+## 2026-12-16
+
+- Ask the agent to undo one or more of its edits to the current layout. [#780](https://github.com/mrkbac/digitalis/pull/780)
+- Reopen saved live sessions, and recordings in catalog folders, by link in a browser with access to them. Other local files can't be reopened by link. [#783](https://github.com/mrkbac/digitalis/pull/783)
+- Browser agents ask before replacing an open data source and keep their tools available across switches. [#779](https://github.com/mrkbac/digitalis/pull/779) [#781](https://github.com/mrkbac/digitalis/pull/781)
+- In the installed app, drag pop-out windows by the title bar without covering the panel toolbar. [#777](https://github.com/mrkbac/digitalis/pull/777)
+
 ## 2026-12-15
 
 - Rewind to the oldest saved part of a live session and play back through reconnects. Only recent data needs to stay in memory. [#773](https://github.com/mrkbac/digitalis/pull/773)
