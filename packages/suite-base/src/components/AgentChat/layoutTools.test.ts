@@ -816,6 +816,13 @@ describe("layouts", () => {
     const { history, layoutManager, run, saved, tools } = setup();
     history.loading = true;
     await expect(run("rename_layout", { name: "X" })).rejects.toThrow("still loading");
+    // Another saved layout's name changes without the loading layout's data.
+    saved.push({ id: "o", name: "Other", data, permission: "CREATOR_WRITE" });
+    await expect(run("rename_layout", { layout: "o", name: "Y" })).resolves.toBe(
+      'Renamed it to "Y".',
+    );
+    expect(layoutManager.updateLayout).toHaveBeenCalledWith({ id: "o", name: "Y" });
+    layoutManager.updateLayout.mockClear();
     history.loading = false;
 
     const rename = tools.find((tool) => tool.name === "rename_layout")!;

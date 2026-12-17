@@ -1771,10 +1771,6 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
       const name = stringArg(input, "name").trim().slice(0, 100);
       const written = optionalString(input, "layout");
       const selected = actions.getCurrentLayoutState().selectedLayout;
-      if (selected?.loading === true) {
-        // Its data is still the previous layout's: it must not be stored under this id.
-        throw new Error("A layout is still loading. Try again once it shows.");
-      }
       const current = selected?.id;
       const layout =
         written == undefined
@@ -1789,6 +1785,10 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
         throw new Error(
           `The layout to rename changed while waiting for approval (now "${layout.name}"). Call rename_layout again.`,
         );
+      }
+      if (id === current && selected?.loading === true) {
+        // Its data is still the previous layout's: it must not be stored under this id.
+        throw new Error("A layout is still loading. Try again once it shows.");
       }
       // Only what the approval card showed counts: a cache filled while it waited is no consent.
       if (layoutIsShared(layout) && approved?.shared !== true) {
