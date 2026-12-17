@@ -796,7 +796,7 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
         layoutData().configById[id] === current
           ? tree
           : await settledTree(() => deps.getSettingsTree(id), tree, signal);
-      signal?.throwIfAborted();
+      signal.throwIfAborted();
       if (!stillHere()) {
         throw new Error(
           `Not all saved: the layout changed while ${id} took the other keys. Send ${added.join(", ")} again.`,

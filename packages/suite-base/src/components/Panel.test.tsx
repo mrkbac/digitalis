@@ -24,10 +24,13 @@ import type { Mock } from "vitest";
 import { DockPanelContext } from "@digitalis/suite-base/components/DockPanelContext";
 import Panel from "@digitalis/suite-base/components/Panel";
 import PanelContext from "@digitalis/suite-base/components/PanelContext";
-import { useCurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import {
+  SelectedLayout,
+  useCurrentLayoutActions,
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { PanelsActions } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
-import { queuePanelDrop } from "@digitalis/suite-base/services/messagePathDragging/panelDropRegistry";
 import { defaultPlaybackConfig } from "@digitalis/suite-base/providers/CurrentLayoutProvider/reducers";
+import { queuePanelDrop } from "@digitalis/suite-base/services/messagePathDragging/panelDropRegistry";
 import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 
 type DummyConfig = { someString: string };
@@ -238,10 +241,12 @@ describe("Panel", () => {
     const childId = "Dummy!drop2";
     const handleDrop = vi.fn();
     let loaded = false;
-    let setCurrentLayout: ReturnType<typeof useCurrentLayoutActions>["setCurrentLayout"];
+    // MockCurrentLayoutProvider's own action: opens another layout
+    type MockActions = { setCurrentLayout: (layout: SelectedLayout) => void };
+    let setCurrentLayout: MockActions["setCurrentLayout"] = () => {};
     function DropPanel(): null {
       const { setMessagePathDropConfig } = useContext(PanelContext)!;
-      setCurrentLayout = useCurrentLayoutActions().setCurrentLayout;
+      setCurrentLayout = (useCurrentLayoutActions() as unknown as MockActions).setCurrentLayout;
       useEffect(() => {
         if (loaded) {
           setMessagePathDropConfig({ getDropStatus: () => ({ canDrop: true }), handleDrop });
