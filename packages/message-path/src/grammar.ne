@@ -250,12 +250,20 @@ primary -> number {% (d) => ({ kind: "literal", value: d[0] }) %}
              {% (d) => (d[6].length === 0 ? d[2] : { kind: "modified", expression: d[2], modifiers: d[6], end: d[5] }) %}
          | expressionTopic messagePath
              {% (d) => ({ kind: "path", topicName: d[0].value, topicNameRepr: d[0].repr, messagePath: d[1] }) %}
+         # `"/my topic".x`: a quoted topic needs a field, else it is a string
+         | quotedString messagePath
+             {%
+               (d, _loc, reject) =>
+                 d[1].length === 0
+                   ? reject
+                   : { kind: "path", topicName: d[0].value, topicNameRepr: d[0].repr, messagePath: d[1] }
+             %}
 
 # The current offset, e.g. the end of a parenthesized expression.
 position -> null {% (_d, loc) => loc %}
 
 # A topic in an expression: `/a/b`, `a/b` (not a keyword or number), or `my topic` in backticks.
-# Double quotes start a string here.
+# Double quotes start a string unless a field follows, see `primary`.
 expressionTopic -> slashID:+ {% (d) => ({ value: d[0].join(""), repr: d[0].join("") }) %}
                  | [a-zA-Z_] [a-zA-Z0-9_-]:* slashID:*
                      {%

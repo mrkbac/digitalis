@@ -21,7 +21,7 @@ import { filterMap } from "@digitalis/den/collection";
 import { useDeepMemo, useShallowMemo } from "@digitalis/hooks";
 import {
   applyModifier,
-  evaluateExpression,
+  forEachExpressionValue,
   filterMatches,
   sliceIndexRange,
   quoteTopicNameIfNeeded,
@@ -428,30 +428,12 @@ export function getMessagePathDataItems(
   // `traverse` so plain paths keep their speed.
   const [first, ...modifiers] = filledInPath.messagePath;
   if (first?.type === "expression") {
-    const result = evaluateExpression(
-      first.expression,
-      filledInPath.topicName,
-      message.message,
-      resolveTopicArg,
-    );
-    // An array result (`/t.x[:] * 2`) yields one item per element, like a slice
-    const isArray = Array.isArray(result) || ArrayBuffer.isView(result);
-    const values = isArray ? Array.from(result as ArrayLike<unknown>) : [result];
     const suffix = modifiers
       .map((part) => (part.type === "modifier" ? `.@${part.repr}` : ""))
       .join("");
-    values.forEach((element, index) => {
-      let value = element;
-      for (const part of modifiers) {
-        value =
-          value != undefined && part.type === "modifier"
-            ? applyModifier(value, part, resolveTopicArg)
-            : undefined;
-      }
-      if (value != undefined) {
-        const path = isArray ? `(${first.repr})[${index}]` : first.repr;
-        queriedData.push({ value, path: path + suffix, constantName: undefined });
-      }
+    forEachExpressionValue(filledInPath, message.message, resolveTopicArg, (value, index) => {
+      const path = index == undefined ? first.repr : `(${first.repr})[${index}]`;
+      queriedData.push({ value, path: path + suffix, constantName: undefined });
     });
     return queriedData;
   }

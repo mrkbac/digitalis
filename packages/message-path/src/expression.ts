@@ -3,6 +3,7 @@
 
 import { filterMatches } from "./filterMatches";
 import { applyModifier, FLOAT64_STRUCTURE, isTopicArg, ResolveTopicArg } from "./modifiers";
+import { expressionNodes } from "./parseMessagePath";
 import {
   MessagePathBinaryOperator,
   MessagePathExpression,
@@ -109,45 +110,22 @@ export function expressionTopicArgs(
   topicName: string,
 ): MessagePathTopicArg[] {
   const result: MessagePathTopicArg[] = [];
-  const visit = (node: MessagePathExpression): void => {
-    switch (node.kind) {
-      case "path":
-        if (node.topicName !== topicName) {
-          result.push({ topicName: node.topicName, path: topicArgPath(node.messagePath) });
-        }
-        for (const part of node.messagePath) {
-          if (part.type === "modifier") {
-            for (const arg of part.args) {
-              if (isTopicArg(arg)) {
-                result.push(arg);
-              }
-            }
-          }
-        }
-        break;
-      case "unary":
-        visit(node.operand);
-        break;
-      case "binary":
-        visit(node.left);
-        visit(node.right);
-        break;
-      case "modified":
-        visit(node.expression);
-        for (const modifier of node.modifiers) {
-          for (const arg of modifier.args) {
-            if (isTopicArg(arg)) {
-              result.push(arg);
-            }
-          }
-        }
-        break;
-      case "literal":
-      case "variable":
-        break;
+  for (const node of expressionNodes(expression)) {
+    if (node.kind === "path" && node.topicName !== topicName) {
+      result.push({ topicName: node.topicName, path: topicArgPath(node.messagePath) });
     }
-  };
-  visit(expression);
+    const parts =
+      node.kind === "path" ? node.messagePath : node.kind === "modified" ? node.modifiers : [];
+    for (const part of parts) {
+      if (part.type === "modifier") {
+        for (const arg of part.args) {
+          if (isTopicArg(arg)) {
+            result.push(arg);
+          }
+        }
+      }
+    }
+  }
   return result;
 }
 
@@ -262,7 +240,8 @@ function arithmetic(op: MessagePathBinaryOperator, a: unknown, b: unknown): unkn
       case "%":
         return b === 0n ? undefined : ((a % b) + b) % b;
       case "**":
-        return b < 0n ? Number(a) ** Number(b) : a ** b;
+        // Exact up to 64-bit exponents (at most 4096 bits); beyond that BigInt can throw RangeError
+        return b < 0n || b > 64n ? Number(a) ** Number(b) : a ** b;
     }
   }
   const x = toNumber(a);
@@ -444,4 +423,53 @@ export function evaluateExpression(
     compiled.set(expression, evaluate);
   }
   return evaluate(message, resolveTopicArg);
+}
+
+/**
+ * Call `fn` with each value of a path that starts with an expression, after the modifiers that
+ * follow it: once per element for an array result (`/t.x[:] * 2`, with its index), like a slice.
+ * Values that come out undefined are skipped.
+ */
+export function forEachExpressionValue(
+  path: {
+    readonly topicName: string;
+    readonly messagePath: readonly MessagePathPart[];
+  },
+  message: unknown,
+  resolveTopicArg: ResolveTopicArg | undefined,
+  fn: (value: unknown, index: number | undefined) => void,
+): void {
+  const parts = path.messagePath;
+  const first = parts[0];
+  if (first?.type !== "expression") {
+    return;
+  }
+  const result = evaluateExpression(first.expression, path.topicName, message, resolveTopicArg);
+  if (!isArrayLike(result)) {
+    const value = afterModifiers(result, parts, resolveTopicArg);
+    if (value != undefined) {
+      fn(value, undefined);
+    }
+    return;
+  }
+  for (let i = 0; i < result.length; i++) {
+    const value = afterModifiers(result[i], parts, resolveTopicArg);
+    if (value != undefined) {
+      fn(value, i);
+    }
+  }
+}
+
+/** `value` after the modifiers that follow the expression at `parts[0]` */
+function afterModifiers(
+  value: unknown,
+  parts: readonly MessagePathPart[],
+  resolveTopicArg: ResolveTopicArg | undefined,
+): unknown {
+  let current = value;
+  for (let i = 1; i < parts.length && current != undefined; i++) {
+    const part = parts[i]!;
+    current = part.type === "modifier" ? applyModifier(current, part, resolveTopicArg) : undefined;
+  }
+  return current;
 }

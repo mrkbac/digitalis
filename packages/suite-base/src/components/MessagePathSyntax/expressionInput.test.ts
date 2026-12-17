@@ -3,7 +3,7 @@
 
 import { parseMessagePath } from "@digitalis/message-path";
 
-import { expressionOperandProblem, lastOperandStart } from "./expressionInput";
+import { expressionOperandProblem, firstOperandTopic, lastOperandStart } from "./expressionInput";
 import { messagePathStructures } from "./messagePathsForDatatype";
 
 describe("lastOperandStart", () => {
@@ -22,6 +22,20 @@ describe("lastOperandStart", () => {
   });
 });
 
+describe("firstOperandTopic", () => {
+  it.each([
+    ["/a.x", undefined],
+    ["/a.x - /b.", "/a"],
+    ["(/a.x - /b.", "/a"],
+    ["`my topic`.x * 2 - /b.", "my topic"],
+    ['"/my topic".x - /b.', "/my topic"],
+    ["- /b.", undefined],
+    ["(/a.x - /a.y) * (/b.", "/a"],
+  ])("finds the first topic of %s", (path, topic) => {
+    expect(firstOperandTopic(path)).toBe(topic);
+  });
+});
+
 describe("expressionOperandProblem", () => {
   const topics = new Map([
     ["/a", { name: "/a", schemaName: "msg" }],
@@ -34,6 +48,8 @@ describe("expressionOperandProblem", () => {
         {
           definitions: [
             { name: "x", type: "float64" },
+            { name: "s", type: "string" },
+            { name: "flag", type: "bool" },
             { name: "list", type: "float64", isArray: true },
             { name: "inner", type: "inner" },
           ],
@@ -50,6 +66,10 @@ describe("expressionOperandProblem", () => {
     ["/a.list * 2", undefined],
     ["/a.list[:] - /a.x", undefined],
     ["/a.x", undefined], // no expression
+    ['/a.s == "go"', undefined],
+    ["/a.s == /a.s", undefined],
+    ["/a.x != /b.flag", "/b.flag: fields of other topics must be numbers"],
+    ["/a.s == /b.s", "/b.s: fields of other topics must be numbers"],
     ["/a.x - /c.x", "Unknown topic /c"],
     ["/a.x - /b.z", "No such field: /b.z"],
     ["/a.inner * 2", "/a.inner is not a number, string or boolean; pick a field"],

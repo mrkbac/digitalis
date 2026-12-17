@@ -40,6 +40,7 @@ import { IAutocomplete } from "@digitalis/suite-base/components/Autocomplete/typ
 import { useStyles } from "@digitalis/suite-base/components/MessagePathSyntax/MessagePathInput.style";
 import {
   expressionOperandProblem,
+  firstOperandTopic,
   lastOperandStart,
 } from "@digitalis/suite-base/components/MessagePathSyntax/expressionInput";
 import {
@@ -350,13 +351,7 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
   const rosPath = useMemo(() => parseMessagePath(operandPath), [operandPath]);
 
   // Fields of other topics than the first take single indexes only: `/b.values[0]`, not `[:]`
-  const firstTopic = useMemo(
-    () =>
-      operandStart > 0
-        ? parseMessagePath(path.slice(0, path.indexOf(" ")).replace(/^[(+-]+/, ""))?.topicName
-        : undefined,
-    [path, operandStart],
-  );
+  const firstTopic = useMemo(() => firstOperandTopic(path), [path]);
   const operandNoMultiSlices =
     noMultiSlices === true ||
     (firstTopic != undefined && rosPath != undefined && rosPath.topicName !== firstTopic);

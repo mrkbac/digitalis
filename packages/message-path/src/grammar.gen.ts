@@ -660,6 +660,14 @@ const grammar: Grammar = {
         messagePath: d[1],
       }),
     },
+    {
+      name: "primary",
+      symbols: ["quotedString", "messagePath"],
+      postprocess: (d, _loc, reject) =>
+        d[1].length === 0
+          ? reject
+          : { kind: "path", topicName: d[0].value, topicNameRepr: d[0].repr, messagePath: d[1] },
+    },
     { name: "position", symbols: [], postprocess: (_d, loc) => loc },
     { name: "expressionTopic$ebnf$1", symbols: ["slashID"] },
     {

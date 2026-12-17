@@ -67,6 +67,8 @@ const CORPUS = [
   "/a.flag == true",
   "  /a.x - /a.y  ",
   "/a.x >= $limit",
+  '"/my topic".x - /b.y',
+  '/a.s == "/not a topic"',
 ];
 
 describe("expressions", () => {
@@ -212,6 +214,10 @@ describe("expressions", () => {
     expect(evaluate("/t.big + 2", message)).toBe(9007199254740995n);
     expect(evaluate("/t.big + 0.5", message)).toBe(Number(9007199254740993n) + 0.5);
     expect(evaluate("/t.big / 2", message)).toBe(Number(9007199254740993n) / 2);
+    expect(evaluate("/t.big ** 2", message)).toBe(9007199254740993n ** 2n);
+    // Huge exponents become floats instead of throwing
+    expect(evaluate("/t.big ** 100000000000", message)).toBe(Infinity);
+    expect(evaluate("/t.one ** 100000000000", { one: 1n })).toBe(1);
     expect(evaluate("/t.missing + 1", message)).toBeUndefined();
     expect(evaluate("/t.s + 1", message)).toBeUndefined();
   });
@@ -262,6 +268,11 @@ describe("expressions", () => {
       { topicName: "/b", path: ["v", 2, "w"] },
     ]);
     expect(evaluate(path, { x: 5 })).toBeUndefined();
+    expect(evaluate('"/my topic".x - /b.y.z', { x: 5 }, { "/b.y.z": 3 })).toBe(2);
+    expect(parseMessagePath('/b.x - "/my topic".x')?.topicName).toBe("/b");
+    expect(topicArgsOf(parseMessagePath('/b.x - "/my topic".x')!)).toEqual([
+      { topicName: "/my topic", path: ["x"] },
+    ]);
     expect(topicArgsOf(parseMessagePath(path)!)).toEqual([{ topicName: "/b", path: ["y", "z"] }]);
     expect(topicArgsOf(parseMessagePath("(/a.x - /a.y).@sub(/c.v)")!)).toEqual([
       { topicName: "/c", path: ["v"] },

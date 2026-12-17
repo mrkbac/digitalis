@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import {
+  isNumericStructure,
+  parseMessagePath,
   expressionPaths,
   MessagePath,
   MessagePathStructureItemMessage,
@@ -17,7 +19,25 @@ import { stringifyMessagePath } from "./stringifyRosPath";
  * operands; spaces inside filters, quotes and modifier arguments (`.@mul(2, 3)`) do not.
  */
 export function lastOperandStart(path: string): number {
+  return scanOperands(path).start;
+}
+
+/**
+ * Topic of the first operand of an expression whose last operand is being typed, e.g. `/a` in
+ * `(/a.x - /b.`; undefined if the last operand is the first one.
+ */
+export function firstOperandTopic(path: string): string | undefined {
+  const { start, groups } = scanOperands(path);
+  if (start === 0) {
+    return undefined;
+  }
+  // Complete the expression with a number for the operand being typed
+  return parseMessagePath(`${path.slice(0, start)}0${")".repeat(groups)}`)?.topicName;
+}
+
+function scanOperands(path: string): { start: number; groups: number } {
   let start = 0;
+  let groups = 0; // open grouping parentheses
   let quote: string | undefined;
   let nesting = 0; // brackets, braces and modifier arguments
   for (let i = 0; i < path.length; i++) {
@@ -40,16 +60,19 @@ export function lastOperandStart(path: string): number {
         nesting++;
       } else {
         start = i + 1;
+        groups++;
       }
     } else if (char === ")") {
       if (nesting > 0) {
         nesting--;
+      } else {
+        groups = Math.max(0, groups - 1);
       }
     } else if (char === " " && nesting === 0) {
       start = i + 1;
     }
   }
-  return start;
+  return { start, groups };
 }
 
 /**
@@ -84,6 +107,10 @@ export function expressionOperandProblem(
     const element = structureItem.structureType === "array" ? structureItem.next : structureItem;
     if (element.structureType !== "primitive") {
       return `${stringifyMessagePath(operand)} is not a number, string or boolean; pick a field`;
+    }
+    // Other topics are paired by their numeric values only (int64 becomes a float)
+    if (operand.topicName !== path.topicName && !isNumericStructure(element)) {
+      return `${stringifyMessagePath(operand)}: fields of other topics must be numbers`;
     }
   }
   return undefined;

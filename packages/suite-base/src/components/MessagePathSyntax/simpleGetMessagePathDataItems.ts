@@ -93,7 +93,10 @@ export function simpleGetMessagePathDataItems(
   return results;
 }
 
-/** Items of a path that starts with an expression: only modifiers may follow it. */
+/**
+ * Items of a path that starts with an expression: only modifiers may follow it. Not
+ * `forEachExpressionValue`: calling it from here made plain paths 4% slower in Plot benchmarks.
+ */
 function expressionItems(
   filledInPath: Immutable<MessagePath>,
   message: unknown,

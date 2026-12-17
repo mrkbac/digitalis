@@ -105,7 +105,7 @@ const QUATERNION_STRUCTURE = messageStructure("lichtblick.modifier.Quaternion", 
   "w",
 ]);
 
-function isNumericStructure(item: MessagePathStructureItem | undefined): boolean {
+export function isNumericStructure(item: MessagePathStructureItem | undefined): boolean {
   return (
     item?.structureType === "primitive" &&
     item.primitiveType !== "string" &&

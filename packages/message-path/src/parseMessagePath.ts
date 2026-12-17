@@ -118,21 +118,14 @@ export function mapExpressionPaths(
 }
 
 function hasStreamModifier(expression: MessagePathExpression): boolean {
-  switch (expression.kind) {
-    case "path":
-      return expression.messagePath.some(isStreamModifier);
-    case "unary":
-      return hasStreamModifier(expression.operand);
-    case "binary":
-      return hasStreamModifier(expression.left) || hasStreamModifier(expression.right);
-    case "modified":
-      return (
-        expression.modifiers.some(isStreamModifier) || hasStreamModifier(expression.expression)
-      );
-    case "literal":
-    case "variable":
-      return false;
+  for (const node of expressionNodes(expression)) {
+    const parts =
+      node.kind === "path" ? node.messagePath : node.kind === "modified" ? node.modifiers : [];
+    if (parts.some(isStreamModifier)) {
+      return true;
+    }
   }
+  return false;
 }
 
 /**
