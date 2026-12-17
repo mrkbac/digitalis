@@ -11,11 +11,9 @@ const OPTIONS: OpenFilePickerOptions = {
 
 /** What the browser does when the user picks `files` (or cancels, with undefined) */
 function answerPicker(files: File[] | undefined): { input: () => HTMLInputElement } {
-  let clicked: HTMLInputElement | undefined;
-  vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(function (
+  const click = vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(function (
     this: HTMLInputElement,
   ) {
-    clicked = this;
     expect(this.isConnected).toBe(true);
     if (files) {
       Object.defineProperty(this, "files", { value: files });
@@ -24,7 +22,7 @@ function answerPicker(files: File[] | undefined): { input: () => HTMLInputElemen
       this.dispatchEvent(new Event("cancel"));
     }
   });
-  return { input: () => clicked! };
+  return { input: () => click.mock.contexts[0] as HTMLInputElement };
 }
 
 describe("showOpenFilePicker", () => {
