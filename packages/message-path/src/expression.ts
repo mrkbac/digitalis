@@ -117,7 +117,11 @@ export function expressionTopicArgs(
         }
         for (const part of node.messagePath) {
           if (part.type === "modifier") {
-            result.push(...part.args.filter(isTopicArg));
+            for (const arg of part.args) {
+              if (isTopicArg(arg)) {
+                result.push(arg);
+              }
+            }
           }
         }
         break;
@@ -131,7 +135,11 @@ export function expressionTopicArgs(
       case "modified":
         visit(node.expression);
         for (const modifier of node.modifiers) {
-          result.push(...modifier.args.filter(isTopicArg));
+          for (const arg of modifier.args) {
+            if (isTopicArg(arg)) {
+              result.push(arg);
+            }
+          }
         }
         break;
       case "literal":

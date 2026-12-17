@@ -12,7 +12,6 @@ import {
   MessagePath,
   MessagePathExpression,
   MessagePathExpressionPart,
-  MessagePathModifier,
   ResolveTopicArg,
   sliceIndexRange,
 } from "@digitalis/message-path";
@@ -38,8 +37,8 @@ export function simpleGetMessagePathDataItems(
   const resolveTopicArg = topicArgs?.resolverAt(message.receiveTime);
   // An expression is always the first part. Kept apart from `traverse`: running both through it
   // made plain paths about 10% slower.
-  const [first] = filledInPath.messagePath;
-  if (first?.type === "expression") {
+  const [firstPart] = filledInPath.messagePath;
+  if (firstPart?.type === "expression") {
     return expressionItems(filledInPath, message.message, resolveTopicArg);
   }
 
@@ -117,9 +116,7 @@ function expressionItems(
         break;
       }
       value =
-        modifier.type === "modifier"
-          ? applyModifier(value, modifier as MessagePathModifier, resolveTopicArg)
-          : undefined;
+        modifier.type === "modifier" ? applyModifier(value, modifier, resolveTopicArg) : undefined;
     }
     if (value != undefined) {
       results.push(value);

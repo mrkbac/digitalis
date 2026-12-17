@@ -490,7 +490,6 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
   ]);
 
   const operandAutocomplete = useMemo((): AutocompleteState => {
-    const path = operandPath;
     if (disableAutocomplete) {
       return {
         autocompleteItems: [],
@@ -498,13 +497,13 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
         autocompleteRange: { start: 0, end: Infinity },
       };
     } else if (autocompleteType === "topicName") {
-      // If the path is empty, return topic names only to show the full list of topics. Otherwise,
+      // If the operand is empty, return topic names only to show the full list of topics. Otherwise,
       // use the full set of topic names and field paths to autocomplete
       return {
-        autocompleteItems: path
+        autocompleteItems: operandPath
           ? topicNamesAndFieldsAutocompleteItems
           : topicNamesAutocompleteItems,
-        autocompleteFilterText: path,
+        autocompleteFilterText: operandPath,
         autocompleteRange: { start: 0, end: Infinity },
       };
     } else if (autocompleteType === "messagePath" && topic && rosPath) {
@@ -543,10 +542,10 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
 
       const structure = topic.schemaName != undefined ? structures[topic.schemaName] : undefined;
       const modifierAutocomplete =
-        getModifierNameAutocomplete(path, rosPath, structureTraversalResult, {
+        getModifierNameAutocomplete(operandPath, rosPath, structureTraversalResult, {
           supportsStreamModifiers,
         }) ??
-        getModifierResultFieldAutocomplete(path, rosPath, structure, {
+        getModifierResultFieldAutocomplete(operandPath, rosPath, structure, {
           validTypes,
           noMultiSlices: operandNoMultiSlices,
         });
@@ -581,7 +580,7 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
           // names you can complete it with. Kind of an edge case, and this doesn't work
           // ideally (because it will remove your existing filter if you actually select
           // the autocomplete item), but it's easy to do for now, and nice to have.
-          autocompleteFilterText: path
+          autocompleteFilterText: operandPath
             .substring(rosPath.topicNameRepr.length)
             .replace(/\{[^}]*\}/g, ""),
         };

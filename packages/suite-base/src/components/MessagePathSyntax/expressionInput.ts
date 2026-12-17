@@ -81,8 +81,8 @@ export function expressionOperandProblem(
     if (!valid || structureItem == undefined) {
       return `No such field: ${stringifyMessagePath(operand)}`;
     }
-    const element = structureItem?.structureType === "array" ? structureItem.next : structureItem;
-    if (element?.structureType !== "primitive") {
+    const element = structureItem.structureType === "array" ? structureItem.next : structureItem;
+    if (element.structureType !== "primitive") {
       return `${stringifyMessagePath(operand)} is not a number, string or boolean; pick a field`;
     }
   }

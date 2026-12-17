@@ -340,13 +340,13 @@ export const traverseStructure = (
           return { valid: false, msgPathPart, structureItem };
         }
       }
-      //eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
     } else if (msgPathPart.type === "modifier") {
       const next = modifierResultStructure(msgPathPart, structureItem);
       if (!next) {
         return { valid: false, msgPathPart, structureItem };
       }
       structureItem = next;
+      //eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
     } else if (msgPathPart.type === "expression") {
       // Operands are checked against their own topics, see `expressionOperandProblem`
       structureItem = expressionResultStructure(msgPathPart.expression);
