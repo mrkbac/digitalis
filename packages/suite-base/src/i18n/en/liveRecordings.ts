@@ -3,14 +3,15 @@
 export const liveRecordings = {
   allowFolder: "Allow access",
   budget: "{{used}} of {{budget}}",
-  budgetHint: "Space used in browser storage. The oldest recordings are deleted when it's full.",
+  budgetHint:
+    "Space used in browser storage. The oldest recordings are deleted when it's full, unless a folder is picked.",
   chooseFolder: "Save to folder…",
   close: "Close",
   folderName: "Folder: {{name}}",
   delete: "Delete",
   download: "Download",
   folderHint:
-    "Finished recordings stay in browser storage. Pick a folder to move them there instead, for more space.",
+    "Finished recordings stay in browser storage, where clearing site data deletes them. Pick a folder to move them there instead.",
   folderInUse: "Finished recordings are moved to the folder {{name}}.",
   folderNeedsAccess: "Allow access to the folder {{name}} to move finished recordings there.",
   liveSession: "Live session",

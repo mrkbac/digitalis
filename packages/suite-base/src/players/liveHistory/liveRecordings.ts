@@ -188,10 +188,14 @@ export async function listLiveRecordings(): Promise<LiveRecording[]> {
 
 /**
  * Delete the oldest finished recordings in browser storage until they fit `budgetBytes`. Never
- * touches a recording that is being written.
+ * touches a recording that is being written, nor any while a folder is picked: those wait in browser
+ * storage until the folder can be written again (after a browser restart it needs "Allow access").
+ * Returns the names of the recordings it deleted.
  */
-/** Returns the names of the recordings it deleted. */
 export async function evictLiveRecordings(budgetBytes: number): Promise<string[]> {
+  if (await getRecordingFolder()) {
+    return [];
+  }
   const recordings = (await listDirectory(await browserDirectory(), "browser")).sort((a, b) =>
     a.name.localeCompare(b.name),
   );
@@ -258,9 +262,13 @@ export async function moveLiveRecordingsToFolder(): Promise<void> {
         if (!lock) {
           return;
         }
+        const source = await rec.file();
         const target = await folder.getFileHandle(rec.name, { create: true });
-        await (await rec.file()).stream().pipeTo(await target.createWritable());
-        await rec.remove();
+        await source.stream().pipeTo(await target.createWritable());
+        // Only a complete copy may replace the browser one.
+        if ((await target.getFile()).size === source.size) {
+          await rec.remove();
+        }
       },
     );
   }

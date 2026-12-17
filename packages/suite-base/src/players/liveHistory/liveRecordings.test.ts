@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import "fake-indexeddb/auto";
+
 import {
+  chooseRecordingFolder,
   evictLiveRecordings,
+  forgetRecordingFolder,
   liveMachine,
   liveRecordingLockName,
   liveRecordingName,
@@ -81,6 +85,18 @@ describe("evictLiveRecordings", () => {
     held = [liveRecordingLockName("live-2026-01-01T00-00-00.mcap")];
     await evictLiveRecordings(100);
     expect([...files.keys()]).toEqual(["live-2026-01-01T00-00-00.mcap", "notes.txt"]);
+  });
+
+  it("deletes nothing while a folder is picked, even one it can't write to yet", async () => {
+    vi.stubGlobal("window", { showDirectoryPicker: async () => ({ name: "recordings" }) });
+    await chooseRecordingFolder();
+    try {
+      expect(await evictLiveRecordings(0)).toEqual([]);
+      expect(files.size).toBe(4);
+    } finally {
+      await forgetRecordingFolder();
+      vi.unstubAllGlobals();
+    }
   });
 });
 
