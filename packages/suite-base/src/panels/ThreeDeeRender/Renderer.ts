@@ -785,10 +785,13 @@ export class Renderer extends EventEmitter<RendererEvents> {
     // A complete tree holds the whole history, so it is right at any time. Otherwise transforms
     // from the future of the new time must go.
     const movedBack = this.currentTime < oldTimeNs && !this.transformTree.isComplete();
+    // A seek that didn't move the playhead (e.g. a subscription change while paused) delivers the
+    // frames this panel already shows: keep the decoded video instead of decoding its GOP again
+    const keepVideo = this.currentTime === oldTimeNs;
 
     // One tree update for the clear and the static transforms put back
     this.#batchTransformTreeUpdates(() => {
-      this.clear({ clearTransforms: movedBack, preserveStaticTransforms: movedBack });
+      this.clear({ clearTransforms: movedBack, preserveStaticTransforms: movedBack, keepVideo });
       if (movedBack) {
         this.#reapplyStaticTransforms();
       }
@@ -975,15 +978,18 @@ export class Renderer extends EventEmitter<RendererEvents> {
    * Order to clear ImageMode renderables or not. Defaults to true. Not relevant in 3D panel.
    * @param {boolean} params.clearImageModeExtension - whether to reset ImageMode renderables in clear.
    * @param {boolean} params.preserveStaticTransforms - whether to preserve the static transform cache during a transform tree clear.
+   * @param {boolean} params.keepVideo - the playhead didn't move: image extensions keep their video decoders.
    */
   public clear({
     clearTransforms,
     clearImageModeExtension = true,
     preserveStaticTransforms = false,
+    keepVideo = false,
   }: {
     clearTransforms?: boolean;
     clearImageModeExtension?: boolean;
     preserveStaticTransforms?: boolean;
+    keepVideo?: boolean;
   } = {}): void {
     this.#clearSubscriptionQueues();
     if (clearTransforms === true) {
@@ -1000,7 +1006,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
       if (!clearImageModeExtension && extension === this.#imageModeExtension) {
         continue;
       }
-      extension.removeAllRenderables();
+      extension.removeAllRenderables({ keepVideo });
     }
     // A selection whose renderable was just removed would keep the scene dimmed with nothing lit
     if (this.#selectedRenderable && !this.#isInScene(this.#selectedRenderable.renderable)) {
