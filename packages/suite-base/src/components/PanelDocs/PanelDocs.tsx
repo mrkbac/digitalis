@@ -351,7 +351,7 @@ const useStyles = makeStyles()((theme) => ({
     boxSizing: "border-box",
   },
   narrowNav: { width: "100%", borderRight: "none" },
-  narrowSearch: { flex: 1, paddingRight: 0 },
+  narrowSearch: { paddingRight: 0 },
   back: { position: "absolute", top: theme.spacing(1), left: theme.spacing(1) },
   narrowMain: { paddingTop: theme.spacing(7) },
   nav: {
@@ -361,7 +361,8 @@ const useStyles = makeStyles()((theme) => ({
     flexDirection: "column",
     borderRight: `1px solid ${theme.palette.divider}`,
   },
-  search: { padding: theme.spacing(2, 2, 1) },
+  // flex: in a row with the narrow window's close button, it still takes the whole width
+  search: { flex: 1, padding: theme.spacing(2, 2, 1) },
   list: { overflowY: "auto", flex: 1 },
   main: { flex: 1, overflowY: "auto", padding: theme.spacing(2, 3, 3), position: "relative" },
   close: { position: "absolute", top: theme.spacing(1), right: theme.spacing(1) },

@@ -55,7 +55,9 @@ const useStyles = makeStyles()((theme) => ({
     display: "flex",
     flex: "auto",
     minHeight: 0,
-    // Too narrow for settings beside the panel (a phone): the panel on top, the settings below.
+    // Too narrow for settings beside the panel: the panel on top, the settings below. The embed's
+    // own width, not the window's: 560px is the 280px settings plus a panel as wide as them, so a
+    // guide demo in a 600-870px window stacks too rather than squeeze the panel.
     "@container (max-width: 559.95px)": { flexDirection: "column" },
   },
   settings: {

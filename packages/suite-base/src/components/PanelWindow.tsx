@@ -75,8 +75,19 @@ type WindowActions = {
 };
 export const PanelWindowContext = createContext<WindowActions | undefined>(undefined);
 
+// A type change replaces the dock panel, but must keep its already-open browser window.
+const replacementWindows = new Map<
+  string,
+  {
+    child: Window;
+    mode: "popout" | "pip";
+    cleanup: () => void;
+  }
+>();
+
 // Popped-out windows, so the workspace keeps the tiled layout (and their panels) while one is open.
-const openWindows = new Set<object>();
+// A window handed to a replacing panel (Change panel) counts until that panel takes it over.
+let openWindowCount = 0;
 const openWindowListeners = new Set<() => void>();
 const subscribeOpenWindows = (listener: () => void) => {
   openWindowListeners.add(listener);
@@ -89,18 +100,11 @@ const notifyOpenWindows = () => {
 };
 /** Whether any panel shows in a window of its own (popout or picture-in-picture). */
 export function useAnyPanelWindowOpen(): boolean {
-  return useSyncExternalStore(subscribeOpenWindows, () => openWindows.size > 0);
+  return useSyncExternalStore(
+    subscribeOpenWindows,
+    () => openWindowCount + replacementWindows.size > 0,
+  );
 }
-
-// A type change replaces the dock panel, but must keep its already-open browser window.
-const replacementWindows = new Map<
-  string,
-  {
-    child: Window;
-    mode: "popout" | "pip";
-    cleanup: () => void;
-  }
->();
 
 /** Mirror global/library CSS, including styles loaded by panels added after the window opens. */
 function copyStyles(source: Document, target: Document): () => void {
@@ -436,11 +440,10 @@ export function PanelWindow({ children, title }: PropsWithChildren<{ title: stri
     if (!target) {
       return;
     }
-    const key = {};
-    openWindows.add(key);
+    openWindowCount++;
     notifyOpenWindows();
     return () => {
-      openWindows.delete(key);
+      openWindowCount--;
       notifyOpenWindows();
     };
   }, [target]);
