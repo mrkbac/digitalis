@@ -12,6 +12,7 @@ import { fromNanoSec } from "@foxglove/rostime";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ComponentProps, useState } from "react";
 
+import { AppSetting } from "@digitalis/suite-base/AppSetting";
 import {
   MessagePipelineContext,
   useMessagePipeline,
@@ -52,9 +53,12 @@ function Inspector({
     />
   );
 }
+let timeFormat = "TOD";
 function AppConfig({ children }: { children: React.ReactNode }): React.JSX.Element {
   return (
-    <AppConfigurationContext.Provider value={makeMockAppConfiguration()}>
+    <AppConfigurationContext.Provider
+      value={makeMockAppConfiguration([[AppSetting.TIME_FORMAT, timeFormat]])}
+    >
       {children}
     </AppConfigurationContext.Provider>
   );
@@ -86,6 +90,7 @@ function setup({
   playerId = `player-${++players}`,
   initial,
   identity,
+  startNs = 0n,
   endNs = 10_000_000_000n,
   panels = 1,
   name = "example.mcap",
@@ -93,6 +98,7 @@ function setup({
   urls,
 }: {
   live?: boolean;
+  startNs?: bigint;
   endNs?: bigint;
   panels?: number;
   name?: string;
@@ -111,7 +117,7 @@ function setup({
     <MockMessagePipelineProvider
       name={name}
       urlState={urls && { sourceId: "remote-file", parameters: { urls } }}
-      startTime={fromNanoSec(0n)}
+      startTime={fromNanoSec(startNs)}
       endTime={fromNanoSec(endNs)}
       topics={[
         { name: "/camera", schemaName: "Image" },
@@ -225,6 +231,23 @@ describe("summary copy", () => {
     const summary = await copiedSummary();
     expect(summary).toContain("Source: https://example.com/a.mcap · https://example.com/b.mcap\n");
     expect(summary).not.toMatch(/secret|sig=/);
+  });
+
+  it("leaves login details and the fragment out of URLs and plain names", async () => {
+    setup({ name: "https://user:pass@example.com/a.mcap?sig=one#frag\nlocal.mcap?x#frag" });
+    const summary = await copiedSummary();
+    expect(summary).toContain("Source: https://example.com/a.mcap · local.mcap\n");
+    expect(summary).not.toMatch(/user|pass|sig|frag/);
+  });
+
+  it("shows recording times as raw seconds alone in seconds mode", async () => {
+    timeFormat = "SEC";
+    const startNs = 1_700_000_000_000_000_000n;
+    setup({ startNs, endNs: startNs + 10_000_000_000n });
+    const summary = await copiedSummary();
+    timeFormat = "TOD";
+    expect(summary).toMatch(/^Start: 1700000000\.000000000\b/m);
+    expect(summary).toContain("End: 1700000010.000000000\n");
   });
 
   it("labels live counts as observed and leaves out the end", async () => {

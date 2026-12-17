@@ -190,6 +190,16 @@ const useScans = create<{
   inspections: NO_SCANS,
 }));
 
+/** A source for display and copying: login details, query (signed tokens) and fragment left out */
+function withoutSecrets(source: string): string {
+  try {
+    const url = new URL(source);
+    return `${url.protocol}//${url.host}${url.pathname}`;
+  } catch {
+    return source.split(/[?#]/)[0]!;
+  }
+}
+
 export function RecordingInspector({
   config,
   saveConfig,
@@ -199,7 +209,7 @@ export function RecordingInspector({
 }): React.JSX.Element {
   const { t } = useTranslation("dataSourceInfo");
   const { classes, cx } = useStyles();
-  const { formatDate, formatTime } = useAppTimeFormat();
+  const { formatDate, formatTime, timeFormat } = useAppTimeFormat();
   const copyTopicTitle = usePanelButtonTitle(SOURCE_INFO_BUTTONS.copyTopicName);
   const topics = useMessagePipeline(selectSortedTopics);
   const getPipeline = useMessagePipelineGetter();
@@ -422,10 +432,9 @@ export function RecordingInspector({
   const estimatedSizes = [...inspections.values()].some((data) => data.estimatedBytes);
   const filename = name?.split("?")[0]?.split(/[\\/]/).at(-1);
   const displayName = filename == undefined || filename === "" ? "Data source info" : filename;
-  // Without query strings: a signed URL's token must not end up in copied text. Remote sources
-  // join their URLs with commas, which a query may hold too, so strip each URL before joining.
+  // Remote sources join their URLs with commas, which a query may hold too: strip each before joining
   const sourceName = (typeof urls === "string" ? [urls] : (urls ?? name?.split("\n")))
-    ?.map((source) => source.split("?")[0])
+    ?.map(withoutSecrets)
     .join(" · ");
   const rows = tree
     ? topicTreeRows(filtered, collapsed, (left, right, leftKind, rightKind) => {
@@ -495,7 +504,9 @@ export function RecordingInspector({
     isAbsoluteTime(time)
       ? {
           label,
-          value: `${formatDate(time)} ${formatTime(time)}`,
+          // Seconds mode shows the raw stamp, which a date beside it would only contradict
+          value:
+            timeFormat === "SEC" ? formatTimeRaw(time) : `${formatDate(time)} ${formatTime(time)}`,
           sinceMs: ago ? toMillis(time) : undefined,
           copy: formatTimeRaw(time),
         }
@@ -712,7 +723,7 @@ export function RecordingInspector({
             <Typography variant="caption" color="textSecondary">
               {inspections.size > 0
                 ? `${measuredCount.toLocaleString()} measured messages · ${inspections.size}/${topics.length} topics`
-                : "Summary loaded · scan to inspect activity"}
+                : "Scan a topic or the full recording to see its activity"}
             </Typography>
           </div>
           {showActivity && inspections.size > 0 && (
