@@ -21,7 +21,7 @@ Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reach
 ## 2026-12-16
 
 - Ask the agent to undo one or more of its edits to the current layout. [#780](https://github.com/mrkbac/digitalis/pull/780)
-- Reopen saved live sessions and local recordings by link in a browser with access to the files. [#783](https://github.com/mrkbac/digitalis/pull/783)
+- Reopen saved live sessions, and recordings in catalog folders, by link in a browser with access to them. Other local files can't be reopened by link. [#783](https://github.com/mrkbac/digitalis/pull/783)
 - Browser agents ask before replacing an open data source and keep their tools available across switches. [#779](https://github.com/mrkbac/digitalis/pull/779) [#781](https://github.com/mrkbac/digitalis/pull/781)
 - In the installed app, drag pop-out windows by the title bar without covering the panel toolbar. [#777](https://github.com/mrkbac/digitalis/pull/777)
 
