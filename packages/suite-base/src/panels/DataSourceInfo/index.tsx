@@ -5,7 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Time, subtract, toSec } from "@foxglove/rostime";
+import { Time, subtract, toMillis, toSec } from "@foxglove/rostime";
 import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
@@ -63,6 +63,7 @@ import { PanelIconButton, usePanelButtonTitle } from "@digitalis/suite-base/comp
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { ContextMenu } from "@digitalis/suite-base/components/TopicList/ContextMenu";
+import { useAppTimeFormat } from "@digitalis/suite-base/hooks";
 import { isRecordingSource, PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import { Topic } from "@digitalis/suite-base/players/types";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
@@ -72,6 +73,7 @@ import {
   LiveTopicRates,
 } from "@digitalis/suite-base/util/LiveTopicRates";
 import { formatDuration } from "@digitalis/suite-base/util/formatTime";
+import { formatTimeRaw, isAbsoluteTime } from "@digitalis/suite-base/util/time";
 import { toError } from "@digitalis/suite-base/util/toError";
 
 import { CompareView } from "./CompareView";
@@ -83,6 +85,7 @@ import {
   SchemaFields,
 } from "./InspectionViews";
 import { SourceActions } from "./SourceActions";
+import { SourceSummary, SummaryRow } from "./SourceSummary";
 import { SOURCE_INFO_BUTTONS } from "./buttons";
 import { useStyles } from "./index.style";
 import { aggregateBuckets, BUCKET_COUNT, inspectSourceTopics, TopicInspection } from "./inspection";
@@ -92,6 +95,8 @@ import { namespaceTotals, topicTreeRows } from "./topicTree";
 
 const selectMetadata = (ctx: MessagePipelineContext) => ctx.getMetadata;
 const selectDatatypes = (ctx: MessagePipelineContext) => ctx.datatypes;
+const selectSourceUrls = (ctx: MessagePipelineContext) =>
+  ctx.playerState.urlState?.parameters?.urls;
 
 type SortKey =
   | "topic"
@@ -185,6 +190,13 @@ const useScans = create<{
   inspections: NO_SCANS,
 }));
 
+/** A source for display and copying: login details, query (signed tokens) and fragment left out */
+function withoutSecrets(source: string): string {
+  // Only `scheme://` sources are URLs: a file name like `session:one.mcap` also parses as one
+  const url = /^[a-z][\w+.-]*:\/\//i.test(source) ? URL.parse(source) : undefined;
+  return url ? `${url.protocol}//${url.host}${url.pathname}` : source.split(/[?#]/)[0]!;
+}
+
 export function RecordingInspector({
   config,
   saveConfig,
@@ -194,6 +206,7 @@ export function RecordingInspector({
 }): React.JSX.Element {
   const { t } = useTranslation("dataSourceInfo");
   const { classes, cx } = useStyles();
+  const { formatDate, formatTime, timeFormat } = useAppTimeFormat();
   const copyTopicTitle = usePanelButtonTitle(SOURCE_INFO_BUTTONS.copyTopicName);
   const topics = useMessagePipeline(selectSortedTopics);
   const getPipeline = useMessagePipelineGetter();
@@ -248,6 +261,7 @@ export function RecordingInspector({
   const start = useMessagePipeline(selectStartTime);
   const end = useMessagePipeline(selectEndTime);
   const name = useMessagePipeline(selectPlayerName);
+  const urls = useMessagePipeline(selectSourceUrls);
   const capabilities = useMessagePipeline(selectPlayerCapabilities);
   const seek = useMessagePipeline(selectSeekPlayback);
   const pause = useMessagePipeline(selectPausePlayback);
@@ -415,6 +429,10 @@ export function RecordingInspector({
   const estimatedSizes = [...inspections.values()].some((data) => data.estimatedBytes);
   const filename = name?.split("?")[0]?.split(/[\\/]/).at(-1);
   const displayName = filename == undefined || filename === "" ? "Data source info" : filename;
+  // Remote sources join their URLs with commas, which a query may hold too: strip each before joining
+  const sourceName = (typeof urls === "string" ? [urls] : (urls ?? name?.split("\n")))
+    ?.map(withoutSecrets)
+    .join(" · ");
   const rows = tree
     ? topicTreeRows(filtered, collapsed, (left, right, leftKind, rightKind) => {
         const groupValue = (group: readonly Topic[], kind: "namespace" | "topic") => {
@@ -477,6 +495,19 @@ export function RecordingInspector({
 
   // A scan belongs to one alignment: stop it when the offset changes, and on unmount
   useEffect(() => () => controller.current?.abort(), [cacheKey]);
+
+  /** Wall-clock date and time (raw for relative clocks), copied as raw `sec.nsec` */
+  const timeRow = (label: string, time: Time, { ago = false } = {}): SummaryRow =>
+    isAbsoluteTime(time)
+      ? {
+          label,
+          // Seconds mode shows the raw stamp, which a date beside it would only contradict
+          value:
+            timeFormat === "SEC" ? formatTimeRaw(time) : `${formatDate(time)} ${formatTime(time)}`,
+          sinceMs: ago ? toMillis(time) : undefined,
+          copy: formatTimeRaw(time),
+        }
+      : { label, value: formatTimeRaw(time) };
 
   /** `again`: scan topics that already have results, replacing them */
   const scan = async (names: string[], { again = false } = {}) => {
@@ -595,38 +626,48 @@ export function RecordingInspector({
             </Button>
           </div>
         </header>
-        <div className={classes.metrics}>
-          {[
-            ["Duration", formatDuration(subtract(end, start)), "Full recording span"],
-            [
-              isRecording ? "Messages" : "Observed messages",
-              allCountsKnown ? total.toLocaleString() : `${total.toLocaleString()} known`,
-              `${durationSeconds > 0 ? (total / durationSeconds).toLocaleString(undefined, { maximumFractionDigits: 1 }) : "—"} messages / second`,
-            ],
-            [
-              "Topics",
-              topics.length.toLocaleString(),
-              `${schemas.length} ${schemas.length === 1 ? "schema" : "schemas"} · ${channelCount > 0 ? channelCount : "—"} channels`,
-            ],
-            [
-              "File size",
-              fileBytes != undefined ? formatByteSize(fileBytes) : "—",
-              fileBytes != undefined && durationSeconds > 0
-                ? `${(((fileBytes / durationSeconds) * 3600) / 1e9).toFixed(2)} GB/h · ${(fileBytes / durationSeconds / 1e6).toFixed(2)} MB/s`
-                : "Indexed MCAP sources",
-            ],
-          ].map(([label, value, detail]) => (
-            <div className={classes.metric} key={label}>
-              <Typography variant="overline" color="textSecondary">
-                {label}
-              </Typography>
-              <Typography variant="h6">{value}</Typography>
-              <Typography variant="caption" color="textSecondary">
-                {detail}
-              </Typography>
-            </div>
-          ))}
-        </div>
+        <SourceSummary
+          rows={[
+            ...(sourceName && sourceName !== displayName
+              ? [{ label: "Source", value: sourceName, wide: true }]
+              : []),
+            timeRow("Start", start, { ago: true }),
+            ...(isRecording ? [timeRow("End", end)] : []),
+            {
+              label: "Duration",
+              value: formatDuration(subtract(end, start)),
+              copy: formatTimeRaw(subtract(end, start)),
+            },
+            {
+              label: isRecording ? "Messages" : "Observed",
+              value: allCountsKnown ? total.toLocaleString() : `${total.toLocaleString()} known`,
+              detail:
+                durationSeconds > 0
+                  ? `${(total / durationSeconds).toLocaleString(undefined, { maximumFractionDigits: 1 })}/s`
+                  : undefined,
+              copy: String(total),
+            },
+            {
+              label: "Topics",
+              value: topics.length.toLocaleString(),
+              detail: `${schemas.length} ${schemas.length === 1 ? "schema" : "schemas"}${channelCount > 0 ? ` · ${channelCount} channels` : ""}`,
+              copy: String(topics.length),
+            },
+            ...(fileBytes != undefined
+              ? [
+                  {
+                    label: "Size",
+                    value: formatByteSize(fileBytes),
+                    detail:
+                      durationSeconds > 0
+                        ? `${(((fileBytes / durationSeconds) * 3600) / 1e9).toFixed(2)} GB/h`
+                        : undefined,
+                    copy: String(fileBytes),
+                  },
+                ]
+              : []),
+          ]}
+        />
         <SourceActions comparing={comparing} />
         {!isRecording && (
           <Alert severity="info">
@@ -679,26 +720,18 @@ export function RecordingInspector({
             <Typography variant="caption" color="textSecondary">
               {inspections.size > 0
                 ? `${measuredCount.toLocaleString()} measured messages · ${inspections.size}/${topics.length} topics`
-                : "Summary loaded · scan to inspect activity"}
+                : "Scan a topic or the full recording to see its activity"}
             </Typography>
           </div>
-          {showActivity && (
-            <>
-              {inspections.size > 0 ? (
-                <ActivityChart
-                  label="Recording"
-                  buckets={aggregate}
-                  start={start}
-                  end={end}
-                  variant="overview"
-                  onSeek={seek ? seekTo : undefined}
-                />
-              ) : (
-                <div className={classes.emptyChart}>
-                  Scan a topic or the full recording to reveal its activity
-                </div>
-              )}
-            </>
+          {showActivity && inspections.size > 0 && (
+            <ActivityChart
+              label="Recording"
+              buckets={aggregate}
+              start={start}
+              end={end}
+              variant="overview"
+              onSeek={seek ? seekTo : undefined}
+            />
           )}
         </section>
         <Tabs
