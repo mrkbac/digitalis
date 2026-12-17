@@ -64,9 +64,7 @@ export function remapVirtualSubscriptions(
 
   // A modifier argument read by a virtual topic pairs with that topic's inputs
   const sourcePairs = (pairsWith: string[] | undefined) =>
-    pairsWith?.some((topic) => inputsByOutputTopic.has(topic)) === true
-      ? [...new Set(pairsWith.flatMap((topic) => sourceInputs(topic)))]
-      : pairsWith;
+    pairsWith && [...new Set(pairsWith.flatMap((topic) => sourceInputs(topic)))];
 
   return mergeSubscriptions(
     payloadInputsPairs.flatMap(([subscription, topics]): SubscribePayload[] => {
