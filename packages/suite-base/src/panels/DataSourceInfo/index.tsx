@@ -95,6 +95,8 @@ import { namespaceTotals, topicTreeRows } from "./topicTree";
 
 const selectMetadata = (ctx: MessagePipelineContext) => ctx.getMetadata;
 const selectDatatypes = (ctx: MessagePipelineContext) => ctx.datatypes;
+const selectSourceUrls = (ctx: MessagePipelineContext) =>
+  ctx.playerState.urlState?.parameters?.urls;
 
 type SortKey =
   | "topic"
@@ -252,6 +254,7 @@ export function RecordingInspector({
   const start = useMessagePipeline(selectStartTime);
   const end = useMessagePipeline(selectEndTime);
   const name = useMessagePipeline(selectPlayerName);
+  const urls = useMessagePipeline(selectSourceUrls);
   const capabilities = useMessagePipeline(selectPlayerCapabilities);
   const seek = useMessagePipeline(selectSeekPlayback);
   const pause = useMessagePipeline(selectPausePlayback);
@@ -419,11 +422,10 @@ export function RecordingInspector({
   const estimatedSizes = [...inspections.values()].some((data) => data.estimatedBytes);
   const filename = name?.split("?")[0]?.split(/[\\/]/).at(-1);
   const displayName = filename == undefined || filename === "" ? "Data source info" : filename;
-  // Without query strings: a signed URL's token must not end up in copied text. Several remote
-  // URLs come comma-joined, and a query may hold commas: each query runs to the next URL.
-  const sourceName = name
-    ?.replace(/\?.*?(?=,[a-z][\w+.-]*:\/\/|$)/gim, "")
-    .split("\n")
+  // Without query strings: a signed URL's token must not end up in copied text. Remote sources
+  // join their URLs with commas, which a query may hold too, so strip each URL before joining.
+  const sourceName = (typeof urls === "string" ? [urls] : (urls ?? name?.split("\n")))
+    ?.map((source) => source.split("?")[0])
     .join(" · ");
   const rows = tree
     ? topicTreeRows(filtered, collapsed, (left, right, leftKind, rightKind) => {

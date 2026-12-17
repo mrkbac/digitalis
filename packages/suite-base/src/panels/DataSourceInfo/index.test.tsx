@@ -90,6 +90,7 @@ function setup({
   panels = 1,
   name = "example.mcap",
   files,
+  urls,
 }: {
   live?: boolean;
   endNs?: bigint;
@@ -98,6 +99,7 @@ function setup({
   playerId?: string;
   initial?: ComponentProps<typeof Inspector>["initial"];
   identity?: string;
+  urls?: string[];
   files?: { identity: string; topicPrefix: string; startSec: number; endSec: number }[];
 } = {}) {
   vi.mocked(useMessagePipeline).mockImplementation((selector) =>
@@ -108,6 +110,7 @@ function setup({
   return render(
     <MockMessagePipelineProvider
       name={name}
+      urlState={urls && { sourceId: "remote-file", parameters: { urls } }}
       startTime={fromNanoSec(0n)}
       endTime={fromNanoSec(endNs)}
       topics={[
@@ -213,13 +216,15 @@ describe("summary copy", () => {
     expect(summary).not.toContain("secret");
   });
 
-  it("keeps every comma-joined remote recording without its query", async () => {
-    setup({
-      name: "https://example.com/a.mcap?sig=one,two,https://example.com/b.mcap?sig=three",
-    });
+  it("keeps every remote recording without its query, even one holding a URL", async () => {
+    const urls = [
+      "https://example.com/a.mcap?redirect=x,https://example.com/path&token=secret",
+      "https://example.com/b.mcap?sig=two",
+    ];
+    setup({ name: urls.join(), urls });
     const summary = await copiedSummary();
-    expect(summary).toContain("Source: https://example.com/a.mcap,https://example.com/b.mcap\n");
-    expect(summary).not.toMatch(/one|two|three/);
+    expect(summary).toContain("Source: https://example.com/a.mcap · https://example.com/b.mcap\n");
+    expect(summary).not.toMatch(/secret|sig=/);
   });
 
   it("labels live counts as observed and leaves out the end", async () => {
