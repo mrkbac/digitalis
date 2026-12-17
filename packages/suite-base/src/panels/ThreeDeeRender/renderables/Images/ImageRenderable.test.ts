@@ -1027,12 +1027,17 @@ describe("ImageRenderable error handling", () => {
     expect(renderable.getDecodedImage()).toBe(shown);
   });
 
-  it("keeps painting while decoding stays slower than playback", async () => {
-    const renderable = new ImageRenderable(mockUserData.topic, mockRenderer, { ...mockUserData });
+  /** A video player whose every decode advances the mocked clock by `decodeMs` */
+  function useSlowVideoPlayer(
+    renderable: ImageRenderable,
+    decodeMs: number,
+    onDecode?: (clock: number) => void,
+  ) {
     let clock = 0;
     vi.spyOn(performance, "now").mockImplementation(() => clock);
     const decode = vi.fn(async (_data: Uint8Array, timestampMicros: number) => {
-      clock += 40; // each decode takes longer than the 33 ms between frames
+      clock += decodeMs;
+      onDecode?.(clock);
       return createDecodedVideoFrame(timestampMicros);
     });
     renderable.videoPlayer = {
@@ -1046,30 +1051,55 @@ describe("ImageRenderable error handling", () => {
     } as unknown as ImageRenderable["videoPlayer"];
     const createImageBitmapSpy = vi.fn(async () => new ImageBitmap());
     self.createImageBitmap = createImageBitmapSpy;
-    const onDecoded = vi.fn();
-
-    // A new frame arrives before each decode finishes, so every frame but the very last has a
-    // newer one queued.
-    renderable.setImage(createH265Frame(h265Keyframe, { sec: 0, nsec: 0 }), undefined, onDecoded);
-    for (let i = 1; i < 12; i++) {
-      renderable.setImage(
-        createH265Frame(h265DeltaFrame, { sec: 0, nsec: i * 33_333_333 }),
-        undefined,
-        onDecoded,
+    const painted = () =>
+      (createImageBitmapSpy.mock.calls as unknown as [VideoFrame][]).map(
+        ([frame]) => frame.timestamp,
       );
+    return { decode, painted };
+  }
+
+  it("keeps painting while decoding stays slower than playback", async () => {
+    const renderable = new ImageRenderable(mockUserData.topic, mockRenderer, { ...mockUserData });
+    const onDecoded = vi.fn();
+    // Playback delivers one frame per 33 ms render tick, and each decode takes longer than that
+    let next = 1;
+    const { decode, painted } = useSlowVideoPlayer(renderable, 40, (clock) => {
+      while (next < 12 && next * 33.4 <= clock) {
+        renderable.setImage(
+          createH265Frame(h265DeltaFrame, { sec: 0, nsec: next++ * 33_333_333 }),
+          undefined,
+          onDecoded,
+        );
+        renderable.flushPendingDecodes();
+      }
+    });
+
+    renderable.setImage(createH265Frame(h265Keyframe, { sec: 0, nsec: 0 }), undefined, onDecoded);
+    renderable.flushPendingDecodes();
+    await renderable.settleVideoDecodes();
+
+    expect(decode).toHaveBeenCalledTimes(12);
+    // Painted about every 100 ms of decoding, not only at the end of the backlog
+    expect(painted().length).toBeGreaterThan(2);
+    expect(painted().length).toBeLessThan(12);
+    expect(painted()[0]).toBeLessThan(11 * 33_333);
+    expect(onDecoded.mock.calls.length).toBe(painted().length);
+  });
+
+  it("shows only the target of a seek backfill's GOP, however slow decoding is", async () => {
+    const renderable = new ImageRenderable(mockUserData.topic, mockRenderer, { ...mockUserData });
+    const { decode, painted } = useSlowVideoPlayer(renderable, 40);
+
+    // The backfill delivers the keyframe and every frame up to the target in one tick
+    renderable.setImage(createH265Frame(h265Keyframe, { sec: 0, nsec: 0 }));
+    for (let i = 1; i < 12; i++) {
+      renderable.setImage(createH265Frame(h265DeltaFrame, { sec: 0, nsec: i * 33_333_333 }));
     }
     renderable.flushPendingDecodes();
     await renderable.settleVideoDecodes();
 
     expect(decode).toHaveBeenCalledTimes(12);
-    const painted = (createImageBitmapSpy.mock.calls as unknown as [VideoFrame][]).map(
-      ([frame]) => frame.timestamp,
-    );
-    // Painted about every 100 ms of decoding, not only at the end of the backlog
-    expect(painted.length).toBeGreaterThan(2);
-    expect(painted.length).toBeLessThan(12);
-    expect(painted[0]).toBeLessThan(11 * 33_333);
-    expect(onDecoded.mock.calls.length).toBe(painted.length);
+    expect(painted()).toEqual([366_666]);
   });
 
   it("shows the target when a seek backfill resends the target frame", async () => {

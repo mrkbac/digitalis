@@ -153,7 +153,8 @@ const MAX_VIDEO_FRAME_HISTORY_BYTES = 256 * 1024 * 1024;
 /**
  * Longest a video decode backlog goes without painting. Frames with a newer frame queued are
  * decoded without a bitmap; on a machine that decodes slower than playback that would be every
- * frame, so one is painted at least this often.
+ * frame, so one is painted at least this often. Only the last frame of a render tick's batch
+ * qualifies: a batch's earlier frames (a seek backfill's GOP) are never shown.
  */
 const MIN_VIDEO_PAINT_INTERVAL_MS = 100;
 
@@ -162,6 +163,8 @@ type PendingVideoDecode = {
   resizeWidth?: number;
   onDecoded?: () => void;
   seq: number;
+  // Last frame of the batch queued in one render tick; only these are painted while lagging
+  batchEnd?: boolean;
 };
 
 type PreparedIncomingVideoFrame = {
@@ -627,6 +630,10 @@ export class ImageRenderable extends Renderable<ImageUserData> {
    * an intermediate that does not need a GPU upload.
    */
   public flushPendingDecodes(): void {
+    const batchEnd = this.#pendingVideoDecodeQueue.at(-1);
+    if (batchEnd) {
+      batchEnd.batchEnd = true;
+    }
     if (this.#pendingVideoDecodeQueue.length > 0 && this.#activeVideoDecode == undefined) {
       this.#activeVideoDecode = this.#drainPendingVideoDecodes().finally(() => {
         this.#activeVideoDecode = undefined;
@@ -671,11 +678,13 @@ export class ImageRenderable extends Renderable<ImageUserData> {
       // Comparing with the newest queued frame (not the momentary queue length) is robust to
       // frames being fed incrementally across multiple drain passes during playback.
       // When decoding stays slower than playback there is always a newer frame, so still paint
-      // every MIN_VIDEO_PAINT_INTERVAL_MS: the picture keeps moving instead of freezing.
+      // every MIN_VIDEO_PAINT_INTERVAL_MS: the picture keeps moving instead of freezing. That
+      // only applies to the last frame of each tick's batch: frames batched with a newer one
+      // (a seek backfill's GOP, also while paused) are decoded but never shown.
       const now = performance.now();
       const skipRender =
         pendingDecode.seq < this.#lastQueuedVideoSeq &&
-        now - lastPaintAt < MIN_VIDEO_PAINT_INTERVAL_MS;
+        (pendingDecode.batchEnd !== true || now - lastPaintAt < MIN_VIDEO_PAINT_INTERVAL_MS);
       if (!skipRender) {
         lastPaintAt = now;
       }
