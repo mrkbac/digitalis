@@ -292,6 +292,31 @@ describe("ImageMode dropped image topic", () => {
   });
 });
 
+describe("ImageMode overlay dropped as the image", () => {
+  // Paused, no other message arrives: the overlay's last image must become the image
+  it("shows the overlay's last image right away", () => {
+    const { imageMode } = imageModeWithTopics(
+      { imageTopic: "/camera_front/image", overlays: { "/camera_rear/image": { visible: true } } },
+      ["/camera_front/image", "/camera_rear/image"],
+    );
+    const sub = imageMode
+      .getSubscriptions()
+      .find((s) => s.type === "schema" && s.schemaNames.has("foxglove.RawImage"))!.subscription;
+    sub.handler(rawImage("/camera_front/image") as never);
+    sub.handler(rawImage("/camera_rear/image") as never);
+
+    imageMode.handleDropPath({
+      path: "/camera_rear/image",
+      topicName: "/camera_rear/image",
+      rootSchemaName: "foxglove.RawImage",
+      isTopic: true,
+      isLeaf: false,
+    });
+
+    expect(imageMode.messageState().image?.topic).toBe("/camera_rear/image");
+  });
+});
+
 describe("ImageMode image geometry", () => {
   const calibration = {
     topic: "/calibration",

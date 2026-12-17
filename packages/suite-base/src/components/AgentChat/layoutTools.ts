@@ -750,26 +750,44 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
       if (errors.length > 0) {
         throw new Error(`Not changed: ${errors.join("; ")}. ${SETTINGS_HINT}`);
       }
-      const tree = deps.getSettingsTree(id);
-      const before = tree && settingsTreeLines(tree.nodes).join("\n");
-      // New keys go first and alone, so a change of known keys can't hide that they did nothing
       const fresh = Object.entries(config).filter(([key]) => added.includes(key));
       const known = Object.entries(config).filter(([key]) => !added.includes(key));
-      let ignored = false;
-      if (fresh.length > 0 && before != undefined) {
-        actions.savePanelConfigs({ configs: [{ id, config: Object.fromEntries(fresh) }] });
-        const after = await settledTree(() => deps.getSettingsTree(id), tree, signal);
-        // The panel ignored the new entries: its own format differs from what the model wrote.
-        ignored = after != undefined && settingsTreeLines(after.nodes).join("\n") === before;
-      }
-      const saved = ignored ? known : Object.entries(config);
-      const removed = ignored ? added.map((key) => [key, undefined]) : [];
-      if (saved.length + removed.length > 0) {
+      const tree = deps.getSettingsTree(id);
+      // Known keys go first and only once: a key that only shows with one of them (a sliding
+      // window's width) can show, and nothing written over them while waiting is undone.
+      if (known.length > 0 || tree == undefined) {
         actions.savePanelConfigs({
-          configs: [{ id, config: Object.fromEntries([...saved, ...removed]) }],
+          configs: [
+            { id, config: Object.fromEntries(tree == undefined ? [...known, ...fresh] : known) },
+          ],
         });
       }
-      if (ignored) {
+      if (fresh.length === 0 || tree == undefined) {
+        return `Updated ${id}.`;
+      }
+      const layoutId = actions.getCurrentLayoutState().selectedLayout?.id;
+      const stillHere = () =>
+        actions.getCurrentLayoutState().selectedLayout?.id === layoutId &&
+        layoutData().configById[id] != undefined;
+      const shown =
+        known.length > 0 ? await settledTree(() => deps.getSettingsTree(id), tree, signal) : tree;
+      if (!stillHere()) {
+        throw new Error(
+          `Not all saved: the layout changed while ${id} took the other keys. Send ${added.join(", ")} again.`,
+        );
+      }
+      const before = shown && settingsTreeLines(shown.nodes).join("\n");
+      actions.savePanelConfigs({ configs: [{ id, config: Object.fromEntries(fresh) }] });
+      const after = await settledTree(() => deps.getSettingsTree(id), shown, signal);
+      // The panel ignored the new entries: its own format differs from what the model wrote.
+      if (after != undefined && settingsTreeLines(after.nodes).join("\n") === before) {
+        if (stillHere()) {
+          const live = { ...layoutData().configById[id] };
+          for (const key of added) {
+            delete live[key];
+          }
+          actions.savePanelConfigs({ configs: [{ id, config: live, override: true }] });
+        }
         const kept = known.length > 0 ? " The other keys were saved." : "";
         throw new Error(
           `Undone ${added.join(", ")}: new top-level keys that ${panelTitle(id)} doesn't read (its settings didn't change after setting them).${kept} get_panel_docs lists its raw config keys. ${SETTINGS_HINT}`,

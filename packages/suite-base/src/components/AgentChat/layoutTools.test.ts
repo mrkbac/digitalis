@@ -511,6 +511,14 @@ function fakePanel() {
         label: "View",
         fields: {
           distance: { label: "Distance", input: "number", min: 0, value: config().distance },
+          // Shows only from a distance, like a sliding window's width
+          ...(config().distance > 25 && {
+            far: {
+              label: "Far",
+              input: "number" as const,
+              value: (config() as { far?: number }).far,
+            },
+          }),
         },
       },
       layers: {
@@ -539,9 +547,19 @@ function fakePanel() {
   let tree = draw();
   const actions = {
     getCurrentLayoutState: () => ({ selectedLayout: { id: "l", data: layout } }),
-    savePanelConfigs: vi.fn(({ configs }: { configs: { config: Record<string, unknown> }[] }) => {
-      save(configs[0]!.config);
-    }),
+    savePanelConfigs: vi.fn(
+      ({ configs }: { configs: { config: Record<string, unknown>; override?: boolean }[] }) => {
+        const [{ config: change, override = false }] = configs as [
+          { config: Record<string, unknown>; override?: boolean },
+        ];
+        if (override) {
+          layout.configById["3D!c"] = change;
+          tree = draw();
+        } else {
+          save(change);
+        }
+      },
+    ),
   } as unknown as CurrentLayoutActions;
   const tools = createLayoutTools({
     actions,
@@ -636,8 +654,14 @@ describe("changing panels through their settings", () => {
     ).rejects.toThrow(
       /^Undone planes: new top-level keys that .* doesn't read .* The other keys were saved\..*change_settings/,
     );
-    // Only the new key is undone: a known key sent with it stays
-    expect(config()).toMatchObject({ planes: undefined, distance: 30 });
+    // Only the new key is undone, gone from the config: a known key sent with it stays
+    expect(config()).not.toHaveProperty("planes");
+    expect(config().distance).toBe(30);
+
+    // A new key that shows only once a known key sent with it is set stays
+    await run("update_panel_config", { panel_id: "3D!c", config: { distance: 20 } });
+    await run("update_panel_config", { panel_id: "3D!c", config: { distance: 40, far: 5 } });
+    expect(config()).toMatchObject({ distance: 40, far: 5 });
 
     // Entries of a known key stay even when the panel doesn't draw them (yet), like a topic
     // whose messages haven't loaded.

@@ -406,11 +406,20 @@ export class MessageHandler {
     }
 
     if ("imageTopic" in newConfig && this.#config.imageTopic !== newConfig.imageTopic) {
+      // An overlay that becomes the image keeps its last message: paused, no other one arrives
+      const promote = (overlays: Map<string, MessageEvent<AnyImage>> | undefined) => {
+        const topic = newConfig.imageTopic;
+        const image = topic == undefined ? undefined : overlays?.get(topic);
+        if (topic != undefined) {
+          overlays?.delete(topic);
+        }
+        return image;
+      };
       for (const item of this.#tree.values()) {
         this.#treeBytes -= imageBytes(item.image);
-        item.image = undefined;
+        item.image = promote(item.overlaysByTopic);
       }
-      this.#lastReceivedMessages.image = undefined;
+      this.#lastReceivedMessages.image = promote(this.#lastReceivedMessages.overlaysByTopic);
       changed = true;
     }
 
