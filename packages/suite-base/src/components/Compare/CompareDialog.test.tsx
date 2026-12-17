@@ -58,7 +58,12 @@ async function pickElsewhere(
 }
 
 describe("CompareDialog", () => {
+  // "Add files" shows only where the browser has the picker (the module itself is mocked above)
+  beforeEach(() => {
+    vi.stubGlobal("showOpenFilePicker", vi.fn());
+  });
   afterEach(() => {
+    vi.unstubAllGlobals();
     act(() => {
       useCompareDialog.getState().hide();
     });

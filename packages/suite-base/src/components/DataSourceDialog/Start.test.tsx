@@ -464,7 +464,8 @@ describe("Start Component", () => {
     setup();
 
     expect(screen.queryByText("openLocalFiles")).not.toBeInTheDocument();
-    expect(screen.queryByText("compareRecordings")).not.toBeInTheDocument();
+    // Compare can still add remote recordings
+    expect(screen.getByText("compareRecordings")).toBeInTheDocument();
   });
 
   it("shows the first recents and expands to all", () => {

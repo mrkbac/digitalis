@@ -15,7 +15,7 @@ import {
   clampLeftSidebarPercentage,
 } from "@digitalis/suite-base/components/Sidebars/utils";
 import Stack from "@digitalis/suite-base/components/Stack";
-import { useIsPhone } from "@digitalis/suite-base/hooks/useIsPhone";
+import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 
 import { NewSidebar } from "./NewSidebar";
 
@@ -73,9 +73,9 @@ export default function Sidebars<LeftKey extends string, RightKey extends string
     setRightSidebarSize,
   } = props;
   const { classes, cx } = useStyles();
-  // A phone shows a sidebar as a page over the panels; the panels keep running under it.
-  const isPhone = useIsPhone();
-  const sidebarClass = cx(classes.sidebar, { [classes.phoneSidebar]: isPhone });
+  // A narrow window shows a sidebar as a page over the panels, which keep running under it.
+  const narrow = useNarrowWindow();
+  const sidebarClass = cx(classes.sidebar, { [classes.narrowSidebar]: narrow });
 
   // A selected tab can disappear (e.g. Attachments when the next recording has none). The
   // sidebar then shows its first tab instead of closing in a state the toggle can't reopen.
@@ -133,7 +133,7 @@ export default function Sidebars<LeftKey extends string, RightKey extends string
             />
           </ErrorBoundary>
         </div>,
-        !isPhone && (
+        !narrow && (
           <ResizeHandle
             key="lefthandle"
             onResize={resizeLeft}
@@ -151,7 +151,7 @@ export default function Sidebars<LeftKey extends string, RightKey extends string
         <ErrorBoundary>{children as React.JSX.Element}</ErrorBoundary>
       </div>
       {rightSidebarOpen && [
-        !isPhone && (
+        !narrow && (
           <ResizeHandle
             key="righthandle"
             onResize={resizeRight}

@@ -52,7 +52,7 @@ import {
   useWorkspaceStore,
 } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
-import { useIsPhone } from "@digitalis/suite-base/hooks/useIsPhone";
+import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import { Player, PlayerPresence } from "@digitalis/suite-base/players/types";
 import { usePostBroadcast } from "@digitalis/suite-base/util/broadcast/useBroadcast";
@@ -255,8 +255,8 @@ export default function PlaybackControls({
   ]);
 
   const disableControls = presence === PlayerPresence.ERROR;
-  // A phone keeps what fits in one row: time, transport and speed. Editing tools stay on desktop.
-  const isPhone = useIsPhone();
+  // A narrow window keeps time, transport and speed; the editing tools need room.
+  const narrow = useNarrowWindow();
 
   return (
     <>
@@ -271,18 +271,19 @@ export default function PlaybackControls({
         <div className={classes.scrubberWrapper}>
           <Scrubber onSeek={seekInCut} />
         </div>
-        {exportSource && !isPhone && <TrimBar />}
-        {/* On a phone the time takes the first row and the buttons wrap to a second one. */}
+        {exportSource && (!narrow || cutActive) && <TrimBar />}
+        {/* In a narrow window the time takes the first row and the buttons wrap to a second. */}
         <Stack
           direction="row"
           alignItems="center"
           flex={1}
           gap={1}
-          flexWrap={isPhone ? "wrap" : undefined}
+          flexWrap={narrow ? "wrap" : undefined}
         >
-          <Stack direction="row" alignItems="center" flex={isPhone ? "1 0 100%" : 1} gap={0.5}>
+          <Stack direction="row" alignItems="center" flex={narrow ? "1 0 100%" : 1} gap={0.5}>
             <DataSourceInfoButton disabled={disableControls} />
-            {exportSource && !isPhone && (
+            {/* An active cut limits playback: keep its button so it can be seen and cleared */}
+            {exportSource && (!narrow || cutActive) && (
               <HoverableIconButton
                 size="small"
                 title={editingCut ? t("hideCutHandles") : t("cutRecording")}
@@ -338,16 +339,22 @@ export default function PlaybackControls({
             />
           </Stack>
           <Stack direction="row" flex={1} alignItems="center" justifyContent="flex-end" gap={0.5}>
-            {!isPhone && <SyncInstanceToggle />}
-            {!isPhone && <ScrubPreviewMenu />}
-            {!hasLiveHistory && !isPhone && (
-              <HoverableIconButton
-                size="small"
-                title="Loop playback"
-                color={repeat ? "primary" : "inherit"}
-                onClick={toggleRepeat}
-                icon={repeat ? <RepeatOnIcon fontSize="small" /> : <RepeatIcon fontSize="small" />}
-              />
+            {!narrow && (
+              <>
+                <SyncInstanceToggle />
+                <ScrubPreviewMenu />
+                {!hasLiveHistory && (
+                  <HoverableIconButton
+                    size="small"
+                    title="Loop playback"
+                    color={repeat ? "primary" : "inherit"}
+                    onClick={toggleRepeat}
+                    icon={
+                      repeat ? <RepeatOnIcon fontSize="small" /> : <RepeatIcon fontSize="small" />
+                    }
+                  />
+                )}
+              </>
             )}
             <PlaybackSpeedControls />
           </Stack>

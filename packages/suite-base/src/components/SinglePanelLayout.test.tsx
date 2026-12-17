@@ -23,7 +23,7 @@ import { PanelStateContextProvider } from "@digitalis/suite-base/providers/Panel
 import WorkspaceContextProvider from "@digitalis/suite-base/providers/WorkspaceContextProvider";
 import { makeMockAppConfiguration } from "@digitalis/suite-base/util/makeMockAppConfiguration";
 
-import PhonePanels from "./PhonePanels";
+import SinglePanelLayout from "./SinglePanelLayout";
 
 function textPanel(type: string): PanelInfo {
   return {
@@ -43,7 +43,7 @@ const catalog: PanelCatalog = {
   getPanelByType: (type) => panels.find((info) => info.type === type),
 };
 
-// Panel B sits in the second tab of a Tab panel: the phone lists it all the same.
+// Panel B sits in the second tab of a Tab panel: it gets a tab all the same.
 const layoutData: Partial<LayoutData> = {
   layout: { panels: ["A!1", "Tab!t"] },
   configById: {
@@ -82,7 +82,7 @@ function Wrapper({ children }: React.PropsWithChildren) {
   );
 }
 
-describe("PhonePanels", () => {
+describe("SinglePanelLayout", () => {
   beforeEach(() => {
     localStorage.clear();
     // jsdom can't parse the panels' @container CSS
@@ -93,7 +93,7 @@ describe("PhonePanels", () => {
     render(
       <>
         <SavedLayoutSpy />
-        <PhonePanels />
+        <SinglePanelLayout />
       </>,
       { wrapper: Wrapper },
     );
@@ -107,7 +107,7 @@ describe("PhonePanels", () => {
     fireEvent.click(tabs[1]!);
 
     await screen.findByText("B content");
-    expect(localStorage.getItem("digitalis.phone.shownPanel")).toBe('"B!1"');
+    expect(localStorage.getItem("digitalis.singlePanelLayout.shown")).toBe('"B!1"');
     expect(savedLayout).toEqual(layoutData.layout);
   });
 });

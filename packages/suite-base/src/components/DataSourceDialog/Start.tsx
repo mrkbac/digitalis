@@ -59,7 +59,7 @@ import {
 } from "@digitalis/suite-base/context/PlayerSelectionContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
-import { useIsPhone } from "@digitalis/suite-base/hooks/useIsPhone";
+import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 import { splitRecentTitle } from "@digitalis/suite-base/util/recentSources";
 
@@ -104,7 +104,7 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
   const { timeZone } = useAppTimeFormat();
   const { dialogActions, sidebarActions } = useWorkspaceActions();
   const folder = useCatalogFolder();
-  const isPhone = useIsPhone();
+  const narrow = useNarrowWindow();
 
   const [query, setQuery] = useState("");
   const [view, setView] = useState<View>("all");
@@ -195,11 +195,11 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
   const showRecents =
     (view === "all" || view === "recent") &&
     (filteredRecents.length > 0 || (searching && recentSources.length > 0));
-  // A phone connects to robots rather than opening a folder of recordings: no folder prompt there.
+  // The folder prompt would fill a narrow window (a phone has no folders of recordings anyway).
   const showOverview =
     view === "all" &&
     sources.find((source) => source.id === DEFAULT_CATALOG)?.hidden !== true &&
-    !(isPhone && folder.name == undefined);
+    !(narrow && folder.name == undefined);
 
   // Enter in the search box opens the first recent listed, else the first catalog row as sorted.
   const topRecent = showRecents && query.trim() !== "" ? visibleRecents[0] : undefined;

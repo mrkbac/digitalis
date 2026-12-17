@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { Tab, Tabs } from "@mui/material";
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { makeStyles } from "tss-react/mui";
 
-import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
-import { selectPlayerPresence } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import PanelLayout, { panelTitle } from "@digitalis/suite-base/components/PanelLayout";
 import {
   LayoutState,
@@ -13,7 +11,6 @@ import {
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import { useLocalStorage } from "@digitalis/suite-base/hooks/useLocalStorage";
-import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import { PANEL_TITLE_CONFIG_KEY, getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 import { getAllPanelIds, isContainerPanel } from "@digitalis/suite-base/util/tabLayout";
 
@@ -48,48 +45,11 @@ const useStyles = makeStyles()((theme) => ({
 const selectLayoutData = (state: LayoutState) => state.selectedLayout?.data;
 
 /**
- * Keeps the screen on while `active`: a phone held up next to a robot must not dim mid-run. The
- * browser drops the lock whenever the page is hidden, so it is asked for again on return.
+ * The layout in a narrow window: one panel at a time, with a tab bar at the bottom (in thumb reach
+ * on a phone) for every panel, those inside Tab panels too. Hidden panels stop, so only what is
+ * shown subscribes to data.
  */
-function useScreenWakeLock({ active }: { active: boolean }): void {
-  useEffect(() => {
-    if (!active || !("wakeLock" in navigator)) {
-      return undefined;
-    }
-    let lock: WakeLockSentinel | undefined;
-    let stopped = false;
-    const request = () => {
-      if (document.visibilityState !== "visible") {
-        return;
-      }
-      navigator.wakeLock
-        .request("screen")
-        .then((sentinel) => {
-          if (stopped) {
-            void sentinel.release();
-          } else {
-            lock = sentinel;
-          }
-        })
-        // Denied (e.g. battery saver): the screen just dims as usual.
-        .catch(() => {});
-    };
-    request();
-    document.addEventListener("visibilitychange", request);
-    return () => {
-      stopped = true;
-      document.removeEventListener("visibilitychange", request);
-      void lock?.release();
-    };
-  }, [active]);
-}
-
-/**
- * The phone UI of the layout: one panel at a time, filling the screen, with a tab bar at the bottom
- * (in thumb reach) to switch between every panel of the layout, those inside Tab panels included.
- * Panels not shown stop after a moment, so the phone subscribes only to what it shows.
- */
-export default function PhonePanels(): React.JSX.Element {
+export default function SinglePanelLayout(): React.JSX.Element {
   const { classes } = useStyles();
   const panelCatalog = usePanelCatalog();
   const data = useCurrentLayoutSelector(selectLayoutData);
@@ -106,13 +66,10 @@ export default function PhonePanels(): React.JSX.Element {
   );
   // Kept across reloads and reconnects, which remount the panels.
   const [chosenId, setChosenId] = useLocalStorage<string | undefined>(
-    "digitalis.phone.shownPanel",
+    "digitalis.singlePanelLayout.shown",
     undefined,
   );
   const shownId = panels.find((panel) => panel.id === chosenId)?.id ?? panels[0]?.id;
-  useScreenWakeLock({
-    active: useMessagePipeline(selectPlayerPresence) === PlayerPresence.PRESENT,
-  });
 
   return (
     <>

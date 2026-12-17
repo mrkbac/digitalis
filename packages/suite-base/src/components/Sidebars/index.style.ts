@@ -18,7 +18,7 @@ export const useStyles = makeStyles()((theme) => ({
     gridTemplate: "minmax(0, 1fr) / minmax(0, 1fr)",
     overflow: "hidden",
   },
-  phoneSidebar: {
+  narrowSidebar: {
     position: "absolute",
     inset: 0,
     // The inline width is the desktop split.

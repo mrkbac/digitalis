@@ -211,9 +211,12 @@ function FileRow(props: FileRowProps): React.JSX.Element {
             {emptyHint}
           </Typography>
         )}
-        <Button size="small" startIcon={<AddIcon />} onClick={onPick}>
-          {t("addFiles")}
-        </Button>
+        {/* showOpenFilePicker() is missing on phones, tablets, Safari and Firefox */}
+        {"showOpenFilePicker" in window && (
+          <Button size="small" startIcon={<AddIcon />} onClick={onPick}>
+            {t("addFiles")}
+          </Button>
+        )}
         <Tooltip title={t("addFromHint")}>
           <Button size="small" startIcon={<AddIcon />} onClick={onPickElsewhere}>
             {t("addFrom")}

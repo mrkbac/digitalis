@@ -587,10 +587,7 @@ const selectedLayoutTreeSelector = (state: LayoutState) => state.selectedLayout?
 
 function ignoreLayoutChange() {}
 
-/**
- * The current layout. With `onlyPanelId` (the phone UI) it shows just that panel, filling the
- * area, and leaves the saved layout as it is.
- */
+/** The current layout; with `onlyPanelId`, just that panel, never writing the saved layout. */
 export default function PanelLayout({ onlyPanelId }: { onlyPanelId?: string }): React.JSX.Element {
   const { classes } = useStyles();
   const { changePanelLayout } = useCurrentLayoutActions();

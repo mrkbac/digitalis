@@ -66,8 +66,8 @@ export function OpenUrlInput({
   const { dialogActions } = useWorkspaceActions();
   const showCompare = useShowCompareDialog();
   const picking = useSourcePick((state) => state.pick != undefined);
-  // Opening and comparing files use showOpenFilePicker(), which phones, tablets, Safari and Firefox
-  // lack: there the buttons would do nothing.
+  // Opening local files uses showOpenFilePicker(), which phones, tablets, Safari and Firefox lack:
+  // there the button would do nothing. Compare can still add remote recordings.
   const canPickFiles = "showOpenFilePicker" in window;
 
   const [error, setError] = useState<string | undefined>();
@@ -284,7 +284,7 @@ export function OpenUrlInput({
           </Button>
         )}
         {/* Already picking a recording for a comparison: starting another would drop its rows */}
-        {!picking && canPickFiles && (
+        {!picking && (
           <Button className={classes.button} variant="outlined" size="small" onClick={showCompare}>
             {t("compareRecordings")}
           </Button>

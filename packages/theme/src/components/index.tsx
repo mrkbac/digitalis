@@ -394,12 +394,6 @@ export const components: Components<Theme> = {
           outline: "1px solid currentColor",
           outlineOffset: -1,
         },
-        // A finger needs a bigger target than the drawn icon (often 20px in toolbars): extend what
-        // a tap hits, not the layout. Buttons stay apart: a neighbor's extra 6px ends before the
-        // middle of a button.
-        "@media (pointer: coarse)": {
-          "&::after": { content: '""', position: "absolute", inset: -6 },
-        },
       }),
     },
   },

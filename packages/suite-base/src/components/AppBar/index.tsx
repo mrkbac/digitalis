@@ -31,7 +31,7 @@ import {
 } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import { useAppConfigurationValue } from "@digitalis/suite-base/hooks";
-import { useIsPhone } from "@digitalis/suite-base/hooks/useIsPhone";
+import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { parseColor } from "@digitalis/suite-base/util/parseColor";
 import { customTypography } from "@digitalis/theme";
 
@@ -168,8 +168,8 @@ export function AppBar(props: AppBarProps): React.JSX.Element {
   const { leftInset, onDoubleClick } = props;
   const { classes, cx, theme } = useStyles();
   const { t } = useTranslation("appBar");
-  // Arranging panels and windows is desktop work; a phone shows one panel at a time.
-  const isPhone = useIsPhone();
+  // A narrow window shows one panel at a time: no arranging panels or windows there.
+  const narrow = useNarrowWindow();
 
   const [enableMemoryUseIndicator = false] = useAppConfigurationValue<boolean>(
     AppSetting.ENABLE_MEMORY_USE_INDICATOR,
@@ -231,7 +231,7 @@ export function AppBar(props: AppBarProps): React.JSX.Element {
                   setAppMenuEl(undefined);
                 }}
               />
-              {!isPhone && (
+              {!narrow && (
                 <>
                   <AppBarIconButton
                     className={cx({ "Mui-selected": panelMenuOpen })}
