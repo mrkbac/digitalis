@@ -382,6 +382,63 @@ describe("CurrentLayoutProvider", () => {
     expect(config()).toEqual({ "ExamplePanel!1": { foo: "changed" } });
   });
 
+  it("takes a rename of the open layout without losing its undo history", async () => {
+    mockLayoutManager.getLayouts.mockImplementation(async () => [
+      {
+        id: "example",
+        name: "Test layout",
+        data: { data: TEST_LAYOUT },
+        permission: "CREATOR_WRITE",
+      },
+    ]);
+    mockLayoutManager.getLayout.mockResolvedValue({
+      id: "example",
+      name: "Test layout",
+      baseline: { data: TEST_LAYOUT, updatedAt: new Date(10).toISOString() },
+    });
+    mockLayoutManager.updateLayout.mockImplementation(async () => ({
+      id: "example",
+      name: "Test layout",
+      baseline: { data: TEST_LAYOUT, updatedAt: new Date(10).toISOString() },
+    }));
+    mockUserProfile.getUserProfile.mockResolvedValue({ currentLayoutId: "example" });
+    const { result } = renderTest({ mockLayoutManager, mockUserProfile });
+    await act(async () => {
+      await result.current.childMounted;
+    });
+    const config = () => result.current.layoutState.selectedLayout?.data?.configById;
+    await waitFor(() => {
+      expect(config()).toEqual({});
+    });
+    for (const foo of ["initial", "changed"]) {
+      act(() => {
+        result.current.actions.savePanelConfigs({
+          configs: [{ id: "ExamplePanel!1", config: { foo } }],
+        });
+      });
+    }
+    const data = result.current.layoutState.selectedLayout?.data;
+
+    // The layout menu's rename: only the name is stored, and the change event carries it.
+    act(() => {
+      mockLayoutManager.on.mock.calls
+        .filter(([name]) => name === "change")
+        .forEach(([, listener]) => {
+          (listener as (event: unknown) => void)({
+            type: "change",
+            updatedLayout: { id: "example", name: "Renamed", baseline: { data: TEST_LAYOUT } },
+          });
+        });
+    });
+    expect(result.current.layoutState.selectedLayout?.name).toBe("Renamed");
+    expect(result.current.layoutState.selectedLayout?.data).toBe(data);
+    expect(mockLayoutManager.getLayout).toHaveBeenCalledTimes(1);
+    act(() => {
+      result.current.actions.undoLayoutChange();
+    });
+    expect(config()).toEqual({ "ExamplePanel!1": { foo: "initial" } });
+  });
+
   it("remounts a panel whose config undo or redo replaces, but not on its own saves", async () => {
     mockLayoutManager.getLayouts.mockImplementation(async () => [
       {

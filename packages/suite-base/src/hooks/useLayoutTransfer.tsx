@@ -142,8 +142,7 @@ export function useLayoutTransfer(): UseLayoutTransfer {
     }
 
     const layout = await layoutManager.getLayout(selectedLayout.id);
-    // The stored name: an agent renames the open layout without reopening it.
-    const name = (layout?.name ?? selectedLayout.name)?.trim() ?? "";
+    const name = selectedLayout.name?.trim() ?? "";
     const layoutName = name.length > 0 ? name : "lichtblick-layout";
     const content =
       JSON.stringify(encodeLayoutTrust(selectedLayout.data, layout ?? {}), undefined, 2) ?? "";
