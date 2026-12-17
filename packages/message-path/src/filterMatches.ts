@@ -5,10 +5,12 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { MessagePathFilter } from "@digitalis/message-path";
-import { Immutable } from "@digitalis/suite";
+import { MessagePathFilter } from "./types";
 
-export function filterMatches(filter: Immutable<MessagePathFilter>, value: unknown): boolean {
+export function filterMatches(
+  filter: Readonly<Omit<MessagePathFilter, "path">> & { readonly path: readonly string[] },
+  value: unknown,
+): boolean {
   if (typeof filter.value === "object") {
     throw new Error("filterMatches only works on paths where global variables have been filled in");
   }

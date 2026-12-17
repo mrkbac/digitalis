@@ -17,6 +17,7 @@
 import * as _ from "lodash-es";
 
 import {
+  expressionResultStructure,
   modifierResultStructure,
   MessagePathFilter,
   quoteFieldNameIfNeeded,
@@ -346,6 +347,9 @@ export const traverseStructure = (
         return { valid: false, msgPathPart, structureItem };
       }
       structureItem = next;
+    } else if (msgPathPart.type === "expression") {
+      // Operands are checked against their own topics, see `expressionOperandProblem`
+      structureItem = expressionResultStructure(msgPathPart.expression);
     } else {
       assertNever(
         msgPathPart,

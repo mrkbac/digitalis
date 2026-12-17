@@ -19,13 +19,17 @@ import React, { useCallback, useMemo } from "react";
 
 import { filterMap } from "@digitalis/den/collection";
 import {
+  expressionNodes,
+  expressionResultStructure,
   quoteTopicNameIfNeeded,
   parseMessagePath,
   FLOAT64_STRUCTURE,
   MessagePath,
   MessagePathModifier,
+  MessagePathPart,
   MessagePathStructureItem,
   modifierResultStructure,
+  messagePathSyntaxError,
   modifierSuggestions,
   PrimitiveType,
   STREAM_MODIFIERS,
@@ -34,6 +38,10 @@ import * as PanelAPI from "@digitalis/suite-base/PanelAPI";
 import { Autocomplete } from "@digitalis/suite-base/components/Autocomplete/Autocomplete";
 import { IAutocomplete } from "@digitalis/suite-base/components/Autocomplete/types";
 import { useStyles } from "@digitalis/suite-base/components/MessagePathSyntax/MessagePathInput.style";
+import {
+  expressionOperandProblem,
+  lastOperandStart,
+} from "@digitalis/suite-base/components/MessagePathSyntax/expressionInput";
 import {
   MessagePathInputBaseProps,
   StructureTraversalResult,
@@ -70,38 +78,50 @@ export function getFirstInvalidVariableFromRosPath(
 ): { variableName: string; loc: number } | undefined {
   const { messagePath } = rosPath;
   const globalVars = Object.keys(globalVariables);
-  return messagePath
-    .flatMap((path) => {
-      const messagePathParts = [];
-      if (
-        path.type === "filter" &&
-        typeof path.value === "object" &&
-        !globalVars.includes(path.value.variableName)
-      ) {
-        const [variableName, loc] = [path.value.variableName, path.valueLoc];
-        messagePathParts.push({ variableName, loc });
-      } else if (path.type === "modifier") {
-        for (const arg of path.args) {
-          if (
-            typeof arg === "object" &&
-            "variableName" in arg &&
-            !globalVars.includes(arg.variableName)
-          ) {
-            messagePathParts.push({ variableName: arg.variableName, loc: arg.startLoc });
-          }
-        }
-      } else if (path.type === "slice") {
-        if (typeof path.start === "object" && !globalVars.includes(path.start.variableName)) {
-          const [variableName, loc] = [path.start.variableName, path.start.startLoc];
-          messagePathParts.push({ variableName, loc });
-        }
-        if (typeof path.end === "object" && !globalVars.includes(path.end.variableName)) {
-          const [variableName, loc] = [path.end.variableName, path.end.startLoc];
-          messagePathParts.push({ variableName, loc });
+  const variablesOf = (path: MessagePathPart): { variableName: string; loc: number }[] => {
+    if (path.type === "expression") {
+      return [...expressionNodes(path.expression)].flatMap((node) =>
+        node.kind === "variable"
+          ? globalVars.includes(node.variableName)
+            ? []
+            : [{ variableName: node.variableName, loc: node.startLoc }]
+          : node.kind === "path"
+            ? node.messagePath.flatMap(variablesOf)
+            : [],
+      );
+    }
+    const messagePathParts = [];
+    if (
+      path.type === "filter" &&
+      typeof path.value === "object" &&
+      !globalVars.includes(path.value.variableName)
+    ) {
+      const [variableName, loc] = [path.value.variableName, path.valueLoc];
+      messagePathParts.push({ variableName, loc });
+    } else if (path.type === "modifier") {
+      for (const arg of path.args) {
+        if (
+          typeof arg === "object" &&
+          "variableName" in arg &&
+          !globalVars.includes(arg.variableName)
+        ) {
+          messagePathParts.push({ variableName: arg.variableName, loc: arg.startLoc });
         }
       }
-      return messagePathParts;
-    })
+    } else if (path.type === "slice") {
+      if (typeof path.start === "object" && !globalVars.includes(path.start.variableName)) {
+        const [variableName, loc] = [path.start.variableName, path.start.startLoc];
+        messagePathParts.push({ variableName, loc });
+      }
+      if (typeof path.end === "object" && !globalVars.includes(path.end.variableName)) {
+        const [variableName, loc] = [path.end.variableName, path.end.startLoc];
+        messagePathParts.push({ variableName, loc });
+      }
+    }
+    return messagePathParts;
+  };
+  return messagePath
+    .flatMap(variablesOf)
     .find(({ variableName }) => !tryToSetDefaultGlobalVar(variableName, setGlobalVariables));
 }
 
@@ -251,6 +271,12 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
     validTypes,
   });
 
+  // In an expression like `/a.x - /a.`, the operand at the end completes like a path of its own
+  const operandStart = useMemo(() => lastOperandStart(path), [path]);
+  const operandPath = path.slice(operandStart);
+  const wholePath = useMemo(() => parseMessagePath(path), [path]);
+  const isExpression = wholePath?.messagePath[0]?.type === "expression";
+
   const onChangeProp = props.onChange;
   const propsIndex = props.index;
 
@@ -285,7 +311,7 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
       const completeEnd = path.slice(autocompleteRange.end);
 
       // Check if accepting this completion would result in a path to a non-complex field.
-      const completedPath = completeStart + rawValue + completeEnd;
+      const completedPath = (completeStart + rawValue + completeEnd).slice(operandStart);
       const completedField = structureItemsByPath.get(completedPath);
       const isSimpleField = completedField?.structureType === "primitive";
 
@@ -318,10 +344,22 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
         autocomplete.blur();
       }
     },
-    [path, structureItemsByPath, validTypes, onChangeProp],
+    [path, operandStart, structureItemsByPath, validTypes, onChangeProp],
   );
 
-  const rosPath = useMemo(() => parseMessagePath(path), [path]);
+  const rosPath = useMemo(() => parseMessagePath(operandPath), [operandPath]);
+
+  // Fields of other topics than the first take single indexes only: `/b.values[0]`, not `[:]`
+  const firstTopic = useMemo(
+    () =>
+      operandStart > 0
+        ? parseMessagePath(path.slice(0, path.indexOf(" ")).replace(/^[(+-]+/, ""))?.topicName
+        : undefined,
+    [path, operandStart],
+  );
+  const operandNoMultiSlices =
+    noMultiSlices === true ||
+    (firstTopic != undefined && rosPath != undefined && rosPath.topicName !== firstTopic);
 
   const topicsByName = useMemo(() => {
     const map = new Map(topics.map((topic) => [topic.name, topic]));
@@ -358,11 +396,34 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
   }, [structures, rosPath?.messagePath, topic]);
 
   const invalidGlobalVariablesVariable = useMemo(() => {
-    if (!rosPath) {
+    // Locations count from the start of what was parsed
+    const checked = isExpression ? wholePath : rosPath;
+    const offset = isExpression ? 0 : operandStart;
+    if (!checked) {
       return undefined;
     }
-    return getFirstInvalidVariableFromRosPath(rosPath, globalVariables, setGlobalVariables);
-  }, [globalVariables, rosPath, setGlobalVariables]);
+    const invalid = getFirstInvalidVariableFromRosPath(
+      checked,
+      globalVariables,
+      setGlobalVariables,
+    );
+    return invalid && { ...invalid, loc: invalid.loc + offset };
+  }, [globalVariables, rosPath, wholePath, isExpression, operandStart, setGlobalVariables]);
+
+  const expressionProblemText = useMemo(() => {
+    if (!wholePath || !isExpression) {
+      return undefined;
+    }
+    const problem = expressionOperandProblem(wholePath, topicsByName, structures);
+    if (problem != undefined) {
+      return problem;
+    }
+    const [part] = wholePath.messagePath;
+    return part?.type === "expression" &&
+      validTerminatingStructureItem(expressionResultStructure(part.expression), validTypes)
+      ? undefined
+      : `The expression must give ${validTypes?.join(" or ") ?? "a value"}`;
+  }, [wholePath, isExpression, topicsByName, structures, validTypes]);
 
   const topicNamesAutocompleteItems = useMemo(
     () =>
@@ -398,6 +459,9 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
   }, [structureItemsByPath, topicNamesAutocompleteItems, validTopics]);
 
   const autocompleteType = useMemo(() => {
+    if (isExpression && expressionProblemText == undefined) {
+      return invalidGlobalVariablesVariable ? "globalVariables" : undefined;
+    }
     if (!rosPath) {
       return "topicName";
     } else if (!topic) {
@@ -415,9 +479,18 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
     }
 
     return undefined;
-  }, [invalidGlobalVariablesVariable, structureTraversalResult, validTypes, rosPath, topic]);
+  }, [
+    isExpression,
+    expressionProblemText,
+    invalidGlobalVariablesVariable,
+    structureTraversalResult,
+    validTypes,
+    rosPath,
+    topic,
+  ]);
 
-  const { autocompleteItems, autocompleteFilterText, autocompleteRange } = useMemo(() => {
+  const operandAutocomplete = useMemo((): AutocompleteState => {
+    const path = operandPath;
     if (disableAutocomplete) {
       return {
         autocompleteItems: [],
@@ -473,7 +546,10 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
         getModifierNameAutocomplete(path, rosPath, structureTraversalResult, {
           supportsStreamModifiers,
         }) ??
-        getModifierResultFieldAutocomplete(path, rosPath, structure, { validTypes, noMultiSlices });
+        getModifierResultFieldAutocomplete(path, rosPath, structure, {
+          validTypes,
+          noMultiSlices: operandNoMultiSlices,
+        });
       if (modifierAutocomplete) {
         return modifierAutocomplete;
       } else {
@@ -489,7 +565,7 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
               : filterMap(
                   messagePathsForStructure(structure, {
                     validTypes,
-                    noMultiSlices,
+                    noMultiSlices: operandNoMultiSlices,
                     messagePath: rosPath.messagePath,
                   }),
                   // The message itself has path "", which is not a completion
@@ -513,10 +589,12 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
     } else if (invalidGlobalVariablesVariable) {
       return {
         autocompleteItems: Object.keys(globalVariables).map((key) => `$${key}`),
+        // Relative to the operand like the other ranges
         autocompleteRange: {
-          start: invalidGlobalVariablesVariable.loc,
+          start: invalidGlobalVariablesVariable.loc - operandStart,
           end:
-            invalidGlobalVariablesVariable.loc +
+            invalidGlobalVariablesVariable.loc -
+            operandStart +
             invalidGlobalVariablesVariable.variableName.length +
             1,
         },
@@ -535,16 +613,25 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
     topic,
     rosPath,
     invalidGlobalVariablesVariable,
-    path,
+    operandPath,
+    operandStart,
     topicNamesAndFieldsAutocompleteItems,
     topicNamesAutocompleteItems,
     structureTraversalResult,
     structures,
     validTypes,
-    noMultiSlices,
+    operandNoMultiSlices,
     globalVariables,
     supportsStreamModifiers,
   ]);
+  const { autocompleteItems, autocompleteFilterText } = operandAutocomplete;
+  const autocompleteRange = useMemo(
+    () => ({
+      start: operandAutocomplete.autocompleteRange.start + operandStart,
+      end: operandAutocomplete.autocompleteRange.end + operandStart,
+    }),
+    [operandAutocomplete.autocompleteRange, operandStart],
+  );
 
   const orderedAutocompleteItems = useMemo(() => {
     if (prioritizedDatatype == undefined) {
@@ -559,16 +646,32 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
     return result;
   }, [autocompleteItems, prioritizedDatatype, topicsByName]);
 
-  const usesUnsupportedModifier = rosPath
-    ? (!supportsMathModifiers && rosPath.messagePath.some((part) => part.type === "modifier")) ||
-      (rosPath.modifier != undefined &&
+  const checkedPath = isExpression ? wholePath : rosPath;
+  const usesUnsupportedModifier = checkedPath
+    ? (!supportsMathModifiers &&
+        checkedPath.messagePath.some(
+          (part) => part.type === "modifier" || part.type === "expression",
+        )) ||
+      (checkedPath.modifier != undefined &&
         (!supportsStreamModifiers ||
-          !STREAM_MODIFIERS.includes(rosPath.modifier) ||
-          getInvalidModifierAfter(rosPath) != undefined))
+          !STREAM_MODIFIERS.includes(checkedPath.modifier) ||
+          getInvalidModifierAfter(checkedPath) != undefined))
     : !supportsMathModifiers && path.includes(".@");
+
+  const errorText = useMemo(
+    () =>
+      path.length === 0
+        ? undefined
+        : (messagePathSyntaxError(path) ??
+          (isExpression && !supportsMathModifiers
+            ? "Expressions are not supported here"
+            : expressionProblemText)),
+    [path, isExpression, supportsMathModifiers, expressionProblemText],
+  );
 
   const hasError =
     usesUnsupportedModifier ||
+    errorText != undefined ||
     (autocompleteType != undefined && !disableAutocomplete && path.length > 0);
 
   return (
@@ -586,6 +689,7 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
         onSelect(value, autocomplete, autocompleteType, autocompleteRange);
       }}
       hasError={hasError}
+      errorText={errorText}
       placeholder={
         placeholder != undefined && placeholder !== "" ? placeholder : "/some/topic.msgs[0].field"
       }

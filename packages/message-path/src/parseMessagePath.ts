@@ -18,9 +18,10 @@ import { Grammar, Parser } from "nearley";
 
 import grammar from "./grammar.gen";
 import { STREAM_MODIFIERS } from "./modifiers";
-import { MessagePath, MessagePathModifier, MessagePathPart } from "./types";
+import { MessagePath, MessagePathExpression, MessagePathModifier, MessagePathPart } from "./types";
 
 const grammarObj = Grammar.fromCompiled(grammar);
+const expressionGrammar = Grammar.fromCompiled({ ...grammar, ParserStart: "expressionMain" });
 
 function quoteIfNeeded(name: string, pattern: RegExp): string {
   return pattern.test(name) ? name : `"${name.replace(/[\\"]/g, (char) => `\\${char}`)}"`;
@@ -56,10 +57,160 @@ const parseMessagePath = (path: string): MessagePath | undefined => {
   return result;
 };
 
-function parseUncached(path: string): MessagePath | undefined {
-  const parser = new Parser(grammarObj);
+/** Each node of an expression, parents before children, in reading order */
+export function* expressionNodes(
+  expression: MessagePathExpression,
+): Generator<MessagePathExpression> {
+  yield expression;
+  switch (expression.kind) {
+    case "unary":
+      yield* expressionNodes(expression.operand);
+      break;
+    case "binary":
+      yield* expressionNodes(expression.left);
+      yield* expressionNodes(expression.right);
+      break;
+    case "modified":
+      yield* expressionNodes(expression.expression);
+      break;
+    case "path":
+    case "literal":
+    case "variable":
+      break;
+  }
+}
+
+/** Each path read by an expression, in reading order */
+export function* expressionPaths(
+  expression: MessagePathExpression,
+): Generator<Extract<MessagePathExpression, { kind: "path" }>> {
+  for (const node of expressionNodes(expression)) {
+    if (node.kind === "path") {
+      yield node;
+    }
+  }
+}
+
+/** A copy of `expression` with each path replaced by `fn(path)` */
+export function mapExpressionPaths(
+  expression: MessagePathExpression,
+  fn: (
+    path: Extract<MessagePathExpression, { kind: "path" }>,
+  ) => Extract<MessagePathExpression, { kind: "path" }>,
+): MessagePathExpression {
+  switch (expression.kind) {
+    case "path":
+      return fn(expression);
+    case "unary":
+      return { ...expression, operand: mapExpressionPaths(expression.operand, fn) };
+    case "binary":
+      return {
+        ...expression,
+        left: mapExpressionPaths(expression.left, fn),
+        right: mapExpressionPaths(expression.right, fn),
+      };
+    case "modified":
+      return { ...expression, expression: mapExpressionPaths(expression.expression, fn) };
+    case "literal":
+    case "variable":
+      return expression;
+  }
+}
+
+function hasStreamModifier(expression: MessagePathExpression): boolean {
+  switch (expression.kind) {
+    case "path":
+      return expression.messagePath.some(isStreamModifier);
+    case "unary":
+      return hasStreamModifier(expression.operand);
+    case "binary":
+      return hasStreamModifier(expression.left) || hasStreamModifier(expression.right);
+    case "modified":
+      return (
+        expression.modifiers.some(isStreamModifier) || hasStreamModifier(expression.expression)
+      );
+    case "literal":
+    case "variable":
+      return false;
+  }
+}
+
+/**
+ * Why `expression` is not a valid path, if it is not. Its first topic is the path's topic; other
+ * topics may only be read as plain fields, like modifier arguments.
+ */
+export function expressionProblem(expression: MessagePathExpression): string | undefined {
+  const paths = [...expressionPaths(expression)];
+  const topicName = paths[0]?.topicName;
+  if (topicName == undefined) {
+    return "An expression must read at least one topic";
+  }
+  for (const path of paths) {
+    if (
+      path.topicName !== topicName &&
+      (path.messagePath[0]?.type !== "name" ||
+        path.messagePath.some(
+          (part) =>
+            !(
+              (part.type === "name" && part.name !== "") ||
+              (part.type === "slice" && typeof part.start === "number" && part.start === part.end)
+            ),
+        ))
+    ) {
+      return `${path.topicNameRepr}: fields of other topics than ${paths[0]!.topicNameRepr} must be plain fields like ${path.topicNameRepr}.field or ${path.topicNameRepr}.values[0]`;
+    }
+  }
+  if (hasStreamModifier(expression)) {
+    return "Time-series modifiers like .@derivative go after the whole expression: (a - b).@derivative";
+  }
+  return undefined;
+}
+
+/** Parse `path` as an expression like `/a.x - /a.y`, once it failed to parse as a plain path. */
+function parseExpression(path: string): MessagePath | undefined {
+  const expression = feed<MessagePathExpression>(expressionGrammar, path);
+  if (!expression) {
+    return undefined;
+  }
+  if (expression.kind === "path") {
+    // A plain path with surrounding spaces or parentheses
+    const { topicName, topicNameRepr, messagePath } = expression;
+    return { topicName, topicNameRepr, messagePath, modifier: undefined };
+  }
+  // `(a - b).@derivative`: the modifiers after the outer parentheses apply to the whole result
+  const outer = expression.kind === "modified" ? expression : undefined;
+  const inner = outer?.expression ?? expression;
+  if (expressionProblem(inner) != undefined) {
+    return undefined;
+  }
+  return {
+    topicName: expressionPaths(inner).next().value!.topicName,
+    topicNameRepr: "",
+    messagePath: [
+      {
+        type: "expression",
+        expression: inner,
+        repr: (outer ? path.slice(0, outer.end) : path).trim(),
+      },
+      ...(outer?.modifiers ?? []),
+    ],
+    // Same keys as a plain path, so readers of paths see one object shape
+    modifier: undefined,
+  };
+}
+
+/** The first parse of `text`, or undefined if it does not parse (nearley throws then). */
+function feed<T>(grammarToUse: Grammar, text: string): T | undefined {
   try {
-    const result: MessagePath | undefined = parser.feed(path).results[0];
+    return new Parser(grammarToUse).feed(text).results[0] as T | undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function parseUncached(path: string): MessagePath | undefined {
+  try {
+    const result = feed<MessagePath>(grammarObj, path) ?? parseExpression(path);
     // A time-series modifier like `.@derivative` is computed across messages. At most one is
     // allowed, and only modifiers may follow it. Inputs check that those are scalar.
     const parts = result?.messagePath ?? [];
@@ -84,6 +235,48 @@ function parseUncached(path: string): MessagePath | undefined {
     console.error("Error parsing message path", err);
     return undefined;
   }
+}
+
+// A binary operator touching a neighbor, outside filters, modifier arguments and quotes
+const UNSPACED_OPERATOR = /\S(?:\*\*|[*%+]|[=!<>]=|[<>])|(?:\*\*|[*%+]|[=!<>]=|[<>])\S/;
+
+/**
+ * Why `path` does not parse, for showing next to the input; undefined if it parses. The parser
+ * keeps no other error state, so this parses again.
+ */
+export function messagePathSyntaxError(path: string): string | undefined {
+  if (parseMessagePath(path) != undefined) {
+    return undefined;
+  }
+  const parser = new Parser(expressionGrammar);
+  let offset: number | undefined;
+  try {
+    parser.feed(path);
+  } catch (err: unknown) {
+    offset = (err as { offset?: number }).offset ?? 0;
+  }
+  // After an error the parser has no results
+  const expression =
+    offset == undefined ? (parser.results[0] as MessagePathExpression | undefined) : undefined;
+  const STREAM_ORDER =
+    "Only modifiers may follow a time-series modifier like .@derivative, and only one is allowed";
+  if (expression?.kind === "path") {
+    return STREAM_ORDER;
+  }
+  if (expression) {
+    return (
+      expressionProblem(expression.kind === "modified" ? expression.expression : expression) ??
+      STREAM_ORDER
+    );
+  }
+  const unquoted = path.replace(/(["'`])(?:(?!\1)[^\\]|\\.)*\1|\{[^}]*\}|@\w*\([^)]*\)/g, "x");
+  if (UNSPACED_OPERATOR.test(unquoted)) {
+    return "Put spaces around operators, like /a.x - /a.y";
+  }
+  if (offset == undefined || offset >= path.length) {
+    return "Incomplete path";
+  }
+  return `Unexpected "${path[offset]}" at column ${offset + 1}`;
 }
 
 export { parseMessagePath };

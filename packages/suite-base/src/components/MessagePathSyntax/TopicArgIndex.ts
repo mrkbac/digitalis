@@ -13,22 +13,29 @@ import { Immutable, MessageEvent, Time } from "@digitalis/suite";
 
 /** One field of a topic over time, sorted by receive time once read */
 type Column = {
-  path: readonly string[];
+  path: readonly (string | number)[];
   secs: number[];
   nsecs: number[];
   values: number[];
   sorted: boolean;
 };
 
-const keyOf = (arg: Immutable<MessagePathTopicArg>) => [arg.topicName, ...arg.path].join(".");
+const keyOf = (arg: Immutable<MessagePathTopicArg>) =>
+  arg.topicName +
+  arg.path.map((part) => (typeof part === "number" ? `[${part}]` : `.${part}`)).join("");
 
-function readField(message: unknown, path: readonly string[]): number {
+function readField(message: unknown, path: readonly (string | number)[]): number {
   let value = message;
-  for (const name of path) {
+  for (const part of path) {
     if (typeof value !== "object" || value == undefined) {
       return Number.NaN;
     }
-    value = (value as Record<string, unknown>)[name];
+    if (typeof part === "number") {
+      const array = value as ArrayLike<unknown>;
+      value = array[part < 0 ? array.length + part : part];
+    } else {
+      value = (value as Record<string, unknown>)[part];
+    }
   }
   return typeof value === "number" || typeof value === "bigint" ? Number(value) : Number.NaN;
 }

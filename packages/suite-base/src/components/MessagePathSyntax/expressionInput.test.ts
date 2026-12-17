@@ -1,0 +1,59 @@
+// SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
+// SPDX-License-Identifier: MPL-2.0
+
+import { parseMessagePath } from "@digitalis/message-path";
+
+import { expressionOperandProblem, lastOperandStart } from "./expressionInput";
+import { messagePathStructures } from "./messagePathsForDatatype";
+
+describe("lastOperandStart", () => {
+  it.each([
+    ["/a.x", 0],
+    ["/a.x.@mul(2, 3)", 0],
+    ["/a{b == 1}.x", 0],
+    ['"/my topic".x', 0],
+    ["/a.x - /a.", 7],
+    ["/a.x - ", 7],
+    ["(/a.x - /a.y) * (/b.", 17],
+    ["/a.x * 2 - /a.q.@mul(2, /b.", 11],
+    ['/a.s == "x y', 8],
+  ])("finds the operand in %s at %d", (path, start) => {
+    expect(lastOperandStart(path)).toBe(start);
+  });
+});
+
+describe("expressionOperandProblem", () => {
+  const topics = new Map([
+    ["/a", { name: "/a", schemaName: "msg" }],
+    ["/b", { name: "/b", schemaName: "msg" }],
+  ]);
+  const structures = messagePathStructures(
+    new Map([
+      [
+        "msg",
+        {
+          definitions: [
+            { name: "x", type: "float64" },
+            { name: "list", type: "float64", isArray: true },
+            { name: "inner", type: "inner" },
+          ],
+        },
+      ],
+      ["inner", { definitions: [{ name: "y", type: "float64" }] }],
+    ]),
+  );
+  const problem = (path: string) =>
+    expressionOperandProblem(parseMessagePath(path)!, topics, structures);
+
+  it.each([
+    ["/a.x - /b.x", undefined],
+    ["/a.list * 2", undefined],
+    ["/a.list[:] - /a.x", undefined],
+    ["/a.x", undefined], // no expression
+    ["/a.x - /c.x", "Unknown topic /c"],
+    ["/a.x - /b.z", "No such field: /b.z"],
+    ["/a.inner * 2", "/a.inner is not a number, string or boolean; pick a field"],
+  ])("checks %s", (path, expected) => {
+    expect(problem(path)).toBe(expected);
+  });
+});

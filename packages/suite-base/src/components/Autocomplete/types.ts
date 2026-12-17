@@ -8,6 +8,8 @@ export type AutocompleteProps = {
   disabled?: boolean;
   filterText?: string;
   hasError?: boolean;
+  /** Why the value is invalid, shown on hover */
+  errorText?: string;
   items: readonly string[];
   onChange?: (event: React.SyntheticEvent, text: string) => void;
   onSelect: (value: string, autocomplete: IAutocomplete) => void;

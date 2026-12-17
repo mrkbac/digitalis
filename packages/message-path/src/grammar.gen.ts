@@ -7,6 +7,25 @@ function id(d: any[]): any {
   return d[0];
 }
 
+const ESCAPES: Record<string, string> = {
+  "\\": "\\",
+  '"': '"',
+  "'": "'",
+  "/": "/",
+  b: "\b",
+  f: "\f",
+  n: "\n",
+  r: "\r",
+  t: "\t",
+};
+
+// `_` may only separate digits: `0x_1` and `0x1_` are invalid.
+function radixInteger(prefix: string, digits: string, reject: object): bigint | object {
+  return digits.endsWith("_") || digits.includes("__")
+    ? reject
+    : BigInt(prefix + digits.replace(/_/g, ""));
+}
+
 interface NearleyToken {
   value: any;
   [key: string]: any;
@@ -221,6 +240,7 @@ const grammar: Grammar = {
       postprocess: (d) => ({ value: d[0] + d[1].join(""), repr: d[0] + d[1].join("") }),
     },
     { name: "topicName", symbols: ["quotedString"], postprocess: id },
+    { name: "topicName", symbols: ["backtickName"], postprocess: id },
     { name: "slashID$ebnf$1", symbols: ["id"], postprocess: id },
     { name: "slashID$ebnf$1", symbols: [], postprocess: () => null },
     {
@@ -263,6 +283,42 @@ const grammar: Grammar = {
         repr: `"${d[1].join("").replace(/[\\"]/g, (char) => `\\${char}`)}"`,
       }),
     },
+    { name: "backtickName$ebnf$1$subexpression$1", symbols: [/[^`]/] },
+    {
+      name: "backtickName$ebnf$1$subexpression$1$string$1",
+      symbols: [{ literal: "`" }, { literal: "`" }],
+      postprocess: (d) => d.join(""),
+    },
+    {
+      name: "backtickName$ebnf$1$subexpression$1",
+      symbols: ["backtickName$ebnf$1$subexpression$1$string$1"],
+      postprocess: () => "`",
+    },
+    { name: "backtickName$ebnf$1", symbols: ["backtickName$ebnf$1$subexpression$1"] },
+    { name: "backtickName$ebnf$1$subexpression$2", symbols: [/[^`]/] },
+    {
+      name: "backtickName$ebnf$1$subexpression$2$string$1",
+      symbols: [{ literal: "`" }, { literal: "`" }],
+      postprocess: (d) => d.join(""),
+    },
+    {
+      name: "backtickName$ebnf$1$subexpression$2",
+      symbols: ["backtickName$ebnf$1$subexpression$2$string$1"],
+      postprocess: () => "`",
+    },
+    {
+      name: "backtickName$ebnf$1",
+      symbols: ["backtickName$ebnf$1", "backtickName$ebnf$1$subexpression$2"],
+      postprocess: (d) => d[0].concat([d[1]]),
+    },
+    {
+      name: "backtickName",
+      symbols: [{ literal: "`" }, "backtickName$ebnf$1", { literal: "`" }],
+      postprocess: (d) => {
+        const value = d[1].join("");
+        return { value, repr: `\`${value.replace(/`/g, "``")}\`` };
+      },
+    },
     { name: "messagePath$ebnf$1", symbols: [] },
     {
       name: "messagePath$ebnf$1",
@@ -298,6 +354,11 @@ const grammar: Grammar = {
     {
       name: "name",
       symbols: ["quotedString"],
+      postprocess: (d) => ({ type: "name", name: d[0].value, repr: d[0].repr }),
+    },
+    {
+      name: "name",
+      symbols: ["backtickName"],
       postprocess: (d) => ({ type: "name", name: d[0].value, repr: d[0].repr }),
     },
     { name: "sliceVal", symbols: ["integer"], postprocess: (d) => Number(d[0].value) },
@@ -482,6 +543,288 @@ const grammar: Grammar = {
       postprocess: (d) => d[0].concat([d[1]]),
     },
     { name: "_", symbols: ["_$ebnf$1"], postprocess: () => null },
+    { name: "expressionMain", symbols: ["_", "expression", "_"], postprocess: (d) => d[1] },
+    { name: "expression", symbols: ["comparison"], postprocess: id },
+    {
+      name: "comparison",
+      symbols: ["additive", "__", "comparisonOperator", "__", "additive"],
+      postprocess: (d) => ({ kind: "binary", op: d[2], left: d[0], right: d[4] }),
+    },
+    { name: "comparison", symbols: ["additive"], postprocess: id },
+    { name: "additive$subexpression$1", symbols: [{ literal: "+" }] },
+    { name: "additive$subexpression$1", symbols: [{ literal: "-" }] },
+    {
+      name: "additive",
+      symbols: ["additive", "__", "additive$subexpression$1", "__", "multiplicative"],
+      postprocess: (d) => ({ kind: "binary", op: d[2][0], left: d[0], right: d[4] }),
+    },
+    { name: "additive", symbols: ["multiplicative"], postprocess: id },
+    { name: "multiplicative$subexpression$1", symbols: [{ literal: "*" }] },
+    { name: "multiplicative$subexpression$1", symbols: [{ literal: "/" }] },
+    { name: "multiplicative$subexpression$1", symbols: [{ literal: "%" }] },
+    {
+      name: "multiplicative",
+      symbols: ["multiplicative", "__", "multiplicative$subexpression$1", "__", "unary"],
+      postprocess: (d) => ({ kind: "binary", op: d[2][0], left: d[0], right: d[4] }),
+    },
+    { name: "multiplicative", symbols: ["unary"], postprocess: id },
+    { name: "unary$subexpression$1", symbols: [{ literal: "-" }] },
+    { name: "unary$subexpression$1", symbols: [{ literal: "+" }] },
+    {
+      name: "unary",
+      symbols: ["unary$subexpression$1", "_", "unary"],
+      postprocess: (d) => ({ kind: "unary", op: d[0][0], operand: d[2] }),
+    },
+    { name: "unary", symbols: ["power"], postprocess: id },
+    {
+      name: "power$string$1",
+      symbols: [{ literal: "*" }, { literal: "*" }],
+      postprocess: (d) => d.join(""),
+    },
+    {
+      name: "power",
+      symbols: ["primary", "__", "power$string$1", "__", "unary"],
+      postprocess: (d) => ({ kind: "binary", op: "**", left: d[0], right: d[4] }),
+    },
+    { name: "power", symbols: ["primary"], postprocess: id },
+    {
+      name: "primary",
+      symbols: ["number"],
+      postprocess: (d) => ({ kind: "literal", value: d[0] }),
+    },
+    {
+      name: "primary",
+      symbols: ["stringLiteral"],
+      postprocess: (d) => ({ kind: "literal", value: d[0] }),
+    },
+    {
+      name: "primary$string$1",
+      symbols: [{ literal: "t" }, { literal: "r" }, { literal: "u" }, { literal: "e" }],
+      postprocess: (d) => d.join(""),
+    },
+    {
+      name: "primary",
+      symbols: ["primary$string$1"],
+      postprocess: () => ({ kind: "literal", value: true }),
+    },
+    {
+      name: "primary$string$2",
+      symbols: [
+        { literal: "f" },
+        { literal: "a" },
+        { literal: "l" },
+        { literal: "s" },
+        { literal: "e" },
+      ],
+      postprocess: (d) => d.join(""),
+    },
+    {
+      name: "primary",
+      symbols: ["primary$string$2"],
+      postprocess: () => ({ kind: "literal", value: false }),
+    },
+    {
+      name: "primary",
+      symbols: ["variable"],
+      postprocess: (d) => ({ kind: "variable", ...d[0].value }),
+    },
+    { name: "primary$ebnf$1", symbols: [] },
+    {
+      name: "primary$ebnf$1",
+      symbols: ["primary$ebnf$1", "modifier"],
+      postprocess: (d) => d[0].concat([d[1]]),
+    },
+    {
+      name: "primary",
+      symbols: [
+        { literal: "(" },
+        "_",
+        "expression",
+        "_",
+        { literal: ")" },
+        "position",
+        "primary$ebnf$1",
+      ],
+      postprocess: (d) =>
+        d[6].length === 0
+          ? d[2]
+          : { kind: "modified", expression: d[2], modifiers: d[6], end: d[5] },
+    },
+    {
+      name: "primary",
+      symbols: ["expressionTopic", "messagePath"],
+      postprocess: (d) => ({
+        kind: "path",
+        topicName: d[0].value,
+        topicNameRepr: d[0].repr,
+        messagePath: d[1],
+      }),
+    },
+    { name: "position", symbols: [], postprocess: (_d, loc) => loc },
+    { name: "expressionTopic$ebnf$1", symbols: ["slashID"] },
+    {
+      name: "expressionTopic$ebnf$1",
+      symbols: ["expressionTopic$ebnf$1", "slashID"],
+      postprocess: (d) => d[0].concat([d[1]]),
+    },
+    {
+      name: "expressionTopic",
+      symbols: ["expressionTopic$ebnf$1"],
+      postprocess: (d) => ({ value: d[0].join(""), repr: d[0].join("") }),
+    },
+    { name: "expressionTopic$ebnf$2", symbols: [] },
+    {
+      name: "expressionTopic$ebnf$2",
+      symbols: ["expressionTopic$ebnf$2", /[a-zA-Z0-9_-]/],
+      postprocess: (d) => d[0].concat([d[1]]),
+    },
+    { name: "expressionTopic$ebnf$3", symbols: [] },
+    {
+      name: "expressionTopic$ebnf$3",
+      symbols: ["expressionTopic$ebnf$3", "slashID"],
+      postprocess: (d) => d[0].concat([d[1]]),
+    },
+    {
+      name: "expressionTopic",
+      symbols: [/[a-zA-Z_]/, "expressionTopic$ebnf$2", "expressionTopic$ebnf$3"],
+      postprocess: (d, _loc, reject) => {
+        const head = d[0] + d[1].join("");
+        if (["true", "false", "null", "and", "or", "not"].includes(head)) {
+          return reject;
+        }
+        const value = head + d[2].join("");
+        return { value, repr: value };
+      },
+    },
+    { name: "expressionTopic", symbols: ["backtickName"], postprocess: id },
+    { name: "number", symbols: ["decimalDigits"], postprocess: (d) => BigInt(d[0]) },
+    { name: "number$ebnf$1", symbols: ["decimalDigits"], postprocess: id },
+    { name: "number$ebnf$1", symbols: [], postprocess: () => null },
+    { name: "number$ebnf$2", symbols: ["exponent"], postprocess: id },
+    { name: "number$ebnf$2", symbols: [], postprocess: () => null },
+    {
+      name: "number",
+      symbols: ["number$ebnf$1", { literal: "." }, /[0-9]/, "digitsTail", "number$ebnf$2"],
+      postprocess: (d) => Number(`${d[0] ?? "0"}.${d[2]}${d[3]}${d[4] ?? ""}`),
+    },
+    {
+      name: "number",
+      symbols: ["decimalDigits", "exponent"],
+      postprocess: (d) => Number(d[0] + d[1]),
+    },
+    { name: "number$ebnf$3", symbols: [] },
+    {
+      name: "number$ebnf$3",
+      symbols: ["number$ebnf$3", /[0-9a-fA-F_]/],
+      postprocess: (d) => d[0].concat([d[1]]),
+    },
+    {
+      name: "number",
+      symbols: [{ literal: "0" }, /[xX]/, /[0-9a-fA-F]/, "number$ebnf$3"],
+      postprocess: (d, _l, reject) => radixInteger("0x", d[2] + d[3].join(""), reject),
+    },
+    { name: "number$ebnf$4", symbols: [] },
+    {
+      name: "number$ebnf$4",
+      symbols: ["number$ebnf$4", /[01_]/],
+      postprocess: (d) => d[0].concat([d[1]]),
+    },
+    {
+      name: "number",
+      symbols: [{ literal: "0" }, /[bB]/, /[01]/, "number$ebnf$4"],
+      postprocess: (d, _l, reject) => radixInteger("0b", d[2] + d[3].join(""), reject),
+    },
+    { name: "number$ebnf$5", symbols: [] },
+    {
+      name: "number$ebnf$5",
+      symbols: ["number$ebnf$5", /[0-7_]/],
+      postprocess: (d) => d[0].concat([d[1]]),
+    },
+    {
+      name: "number",
+      symbols: [{ literal: "0" }, /[oO]/, /[0-7]/, "number$ebnf$5"],
+      postprocess: (d, _l, reject) => radixInteger("0o", d[2] + d[3].join(""), reject),
+    },
+    { name: "decimalDigits", symbols: [{ literal: "0" }], postprocess: () => "0" },
+    { name: "decimalDigits", symbols: [/[1-9]/, "digitsTail"], postprocess: (d) => d[0] + d[1] },
+    { name: "digitsTail$ebnf$1", symbols: [] },
+    {
+      name: "digitsTail$ebnf$1$subexpression$1$ebnf$1",
+      symbols: [{ literal: "_" }],
+      postprocess: id,
+    },
+    { name: "digitsTail$ebnf$1$subexpression$1$ebnf$1", symbols: [], postprocess: () => null },
+    {
+      name: "digitsTail$ebnf$1$subexpression$1",
+      symbols: ["digitsTail$ebnf$1$subexpression$1$ebnf$1", /[0-9]/],
+    },
+    {
+      name: "digitsTail$ebnf$1",
+      symbols: ["digitsTail$ebnf$1", "digitsTail$ebnf$1$subexpression$1"],
+      postprocess: (d) => d[0].concat([d[1]]),
+    },
+    {
+      name: "digitsTail",
+      symbols: ["digitsTail$ebnf$1"],
+      postprocess: (d) => d[0].map((x) => x[1]).join(""),
+    },
+    { name: "exponent$ebnf$1", symbols: [/[+-]/], postprocess: id },
+    { name: "exponent$ebnf$1", symbols: [], postprocess: () => null },
+    {
+      name: "exponent",
+      symbols: [/[eE]/, "exponent$ebnf$1", /[0-9]/, "digitsTail"],
+      postprocess: (d) => `e${d[1] ?? ""}${d[2]}${d[3]}`,
+    },
+    { name: "stringLiteral$ebnf$1", symbols: [] },
+    { name: "stringLiteral$ebnf$1$subexpression$1", symbols: ["doubleQuotedChar"] },
+    { name: "stringLiteral$ebnf$1$subexpression$1", symbols: ["escapedChar"] },
+    {
+      name: "stringLiteral$ebnf$1",
+      symbols: ["stringLiteral$ebnf$1", "stringLiteral$ebnf$1$subexpression$1"],
+      postprocess: (d) => d[0].concat([d[1]]),
+    },
+    {
+      name: "stringLiteral",
+      symbols: [{ literal: '"' }, "stringLiteral$ebnf$1", { literal: '"' }],
+      postprocess: (d) => d[1].map((x) => x[0]).join(""),
+    },
+    { name: "stringLiteral$ebnf$2", symbols: [] },
+    { name: "stringLiteral$ebnf$2$subexpression$1", symbols: ["singleQuotedChar"] },
+    { name: "stringLiteral$ebnf$2$subexpression$1", symbols: ["escapedChar"] },
+    {
+      name: "stringLiteral$ebnf$2",
+      symbols: ["stringLiteral$ebnf$2", "stringLiteral$ebnf$2$subexpression$1"],
+      postprocess: (d) => d[0].concat([d[1]]),
+    },
+    {
+      name: "stringLiteral",
+      symbols: [{ literal: "'" }, "stringLiteral$ebnf$2", { literal: "'" }],
+      postprocess: (d) => d[1].map((x) => x[0]).join(""),
+    },
+    { name: "doubleQuotedChar", symbols: [/[^"\\\n]/], postprocess: id },
+    { name: "singleQuotedChar", symbols: [/[^'\\\n]/], postprocess: id },
+    {
+      name: "escapedChar",
+      symbols: [{ literal: "\\" }, /[\\"'/bfnrt]/],
+      postprocess: (d) => ESCAPES[d[1]],
+    },
+    {
+      name: "escapedChar$string$1",
+      symbols: [{ literal: "\\" }, { literal: "u" }],
+      postprocess: (d) => d.join(""),
+    },
+    {
+      name: "escapedChar",
+      symbols: ["escapedChar$string$1", /[0-9a-fA-F]/, /[0-9a-fA-F]/, /[0-9a-fA-F]/, /[0-9a-fA-F]/],
+      postprocess: (d) => String.fromCharCode(parseInt(d.slice(1).join(""), 16)),
+    },
+    { name: "__$ebnf$1", symbols: [{ literal: " " }] },
+    {
+      name: "__$ebnf$1",
+      symbols: ["__$ebnf$1", { literal: " " }],
+      postprocess: (d) => d[0].concat([d[1]]),
+    },
+    { name: "__", symbols: ["__$ebnf$1"], postprocess: () => null },
   ],
   ParserStart: "main",
 };

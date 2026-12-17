@@ -16,7 +16,7 @@
 
 import { Parser } from "nearley";
 
-import { topicArgsOf } from "./modifiers";
+import { topicArgsOf } from "./expression";
 import { parseMessagePath } from "./parseMessagePath";
 import { OperatorType } from "./types";
 
