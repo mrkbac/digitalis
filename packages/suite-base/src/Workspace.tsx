@@ -76,6 +76,7 @@ import { PanelGuide } from "@digitalis/suite-base/components/PanelDocs/PanelGuid
 import PanelLayout from "@digitalis/suite-base/components/PanelLayout";
 import PanelSettings from "@digitalis/suite-base/components/PanelSettings";
 import { COMPACT_PANELS_ATTRIBUTE } from "@digitalis/suite-base/components/PanelToolbar/constants";
+import PhonePanels from "@digitalis/suite-base/components/PhonePanels";
 import PlaybackControls from "@digitalis/suite-base/components/PlaybackControls";
 import Sidebars from "@digitalis/suite-base/components/Sidebars";
 import { SidebarItem } from "@digitalis/suite-base/components/Sidebars/types";
@@ -100,6 +101,7 @@ import useAlertCount from "@digitalis/suite-base/hooks/useAlertCount";
 import { useDefaultWebLaunchPreference } from "@digitalis/suite-base/hooks/useDefaultWebLaunchPreference";
 import useElectronFilesToOpen from "@digitalis/suite-base/hooks/useElectronFilesToOpen";
 import { useHandleFiles } from "@digitalis/suite-base/hooks/useHandleFiles";
+import { useIsPhone } from "@digitalis/suite-base/hooks/useIsPhone";
 import { useLayoutTransfer } from "@digitalis/suite-base/hooks/useLayoutTransfer";
 import { useSaveSessionBeforeReload } from "@digitalis/suite-base/hooks/useSaveSessionBeforeReload";
 import useSeekTimeFromCLI from "@digitalis/suite-base/hooks/useSeekTimeFromCLI";
@@ -205,6 +207,17 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
 
   const { enqueueSnackbar } = useSnackbar();
   const { dialogActions, sidebarActions } = useWorkspaceActions();
+
+  // A phone shows a sidebar as a page over the panels, so it starts on the panels.
+  const isPhone = useIsPhone();
+  const wasPhone = useRef(false);
+  useEffect(() => {
+    if (isPhone && !wasPhone.current) {
+      sidebarActions.left.setOpen(false);
+      sidebarActions.right.setOpen(false);
+    }
+    wasPhone.current = isPhone;
+  }, [isPhone, sidebarActions]);
 
   const { handleFiles } = useHandleFiles({
     availableSources,
@@ -823,7 +836,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
           {/* capturePanel.ts finds the layout area by this test id to lay out a clip's stage. */}
           <div ref={setLayoutArea} className={classes.layoutArea}>
             <Stack key={playerId} data-testid="workspace-panels">
-              <PanelLayout />
+              {isPhone ? <PhonePanels /> : <PanelLayout />}
             </Stack>
             {/* Over the layout, remounted with its panels for the same reason */}
             <OneOffPanelHost key={`one-off:${playerId}`} />

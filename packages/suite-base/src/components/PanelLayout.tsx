@@ -114,7 +114,11 @@ const DOCKVIEW_THEME: DockviewTheme = {
 };
 
 /** The tab title of a panel: its custom title, else the title of its panel type. */
-function panelTitle(panelId: string, customTitle: unknown, panelCatalog: PanelCatalog): string {
+export function panelTitle(
+  panelId: string,
+  customTitle: unknown,
+  panelCatalog: PanelCatalog,
+): string {
   if (typeof customTitle === "string" && customTitle !== "") {
     return customTitle;
   }
@@ -581,11 +585,22 @@ const selectedLayoutExistsSelector = (state: LayoutState) =>
   state.selectedLayout?.data != undefined;
 const selectedLayoutTreeSelector = (state: LayoutState) => state.selectedLayout?.data?.layout;
 
-export default function PanelLayout(): React.JSX.Element {
+function ignoreLayoutChange() {}
+
+/**
+ * The current layout. With `onlyPanelId` (the phone UI) it shows just that panel, filling the
+ * area, and leaves the saved layout as it is.
+ */
+export default function PanelLayout({ onlyPanelId }: { onlyPanelId?: string }): React.JSX.Element {
   const { classes } = useStyles();
   const { changePanelLayout } = useCurrentLayoutActions();
   const layoutExists = useCurrentLayoutSelector(selectedLayoutExistsSelector);
-  const layout = useCurrentLayoutSelector(selectedLayoutTreeSelector);
+  const savedLayout = useCurrentLayoutSelector(selectedLayoutTreeSelector);
+  const onlyPanelLayout = useMemo(
+    () => (onlyPanelId == undefined ? undefined : { panels: [onlyPanelId] }),
+    [onlyPanelId],
+  );
+  const layout = onlyPanelLayout ?? savedLayout;
   const registeredExtensions = useExtensionCatalog((state) => state.installedExtensions);
   const { installingProgress } = useInstallingExtensionsStore();
 
@@ -613,7 +628,7 @@ export default function PanelLayout(): React.JSX.Element {
     return (
       <UnconnectedPanelLayout
         layout={layout}
-        onChange={onChange}
+        onChange={onlyPanelLayout ? ignoreLayoutChange : onChange}
         loadingComponent={loadingComponent}
       />
     );

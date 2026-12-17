@@ -421,6 +421,7 @@ export const mainConfig =
   <html>
     <head>
       <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
       <meta name="apple-mobile-web-app-capable" content="yes">
       <title>${params.product.name}</title>
       <link rel="manifest" href="manifest.webmanifest" />
@@ -434,7 +435,7 @@ export const mainConfig =
           margin: 0;
         }
         #root {
-          height: 100vh;
+          height: 100dvh;
           background-color: ${palette.light.background?.default};
           color: ${palette.light.text?.primary};
         }

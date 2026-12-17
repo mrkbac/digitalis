@@ -36,6 +36,10 @@ export default function GlobalCss(): React.JSX.Element {
           outline: "none",
           overflow: "hidden",
           zIndex: 0,
+          // Keep clear of the notch and home indicator (the page draws under them: viewport-fit=cover)
+          padding:
+            "env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)",
+          boxSizing: "border-box",
         },
       }}
     />

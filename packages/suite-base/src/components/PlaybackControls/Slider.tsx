@@ -36,6 +36,9 @@ const useStyles = makeStyles()((theme) => ({
     position: "relative",
     alignItems: "center",
     cursor: "pointer",
+    // A finger dragging along the timeline seeks; without this the browser takes it as a scroll
+    // and cancels the drag.
+    touchAction: "none",
   },
   rootDisabled: {
     label: "Slider-rootDisabled",

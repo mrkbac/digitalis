@@ -18,6 +18,14 @@ export const useStyles = makeStyles()((theme) => ({
     gridTemplate: "minmax(0, 1fr) / minmax(0, 1fr)",
     overflow: "hidden",
   },
+  phoneSidebar: {
+    position: "absolute",
+    inset: 0,
+    // The inline width is the desktop split.
+    width: "100% !important",
+    zIndex: 2,
+    backgroundColor: theme.palette.background.paper,
+  },
   resizeHandle: {
     flex: "none",
     width: 1,

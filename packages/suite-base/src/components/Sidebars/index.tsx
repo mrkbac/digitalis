@@ -15,6 +15,7 @@ import {
   clampLeftSidebarPercentage,
 } from "@digitalis/suite-base/components/Sidebars/utils";
 import Stack from "@digitalis/suite-base/components/Stack";
+import { useIsPhone } from "@digitalis/suite-base/hooks/useIsPhone";
 
 import { NewSidebar } from "./NewSidebar";
 
@@ -71,7 +72,10 @@ export default function Sidebars<LeftKey extends string, RightKey extends string
     rightSidebarSize,
     setRightSidebarSize,
   } = props;
-  const { classes } = useStyles();
+  const { classes, cx } = useStyles();
+  // A phone shows a sidebar as a page over the panels; the panels keep running under it.
+  const isPhone = useIsPhone();
+  const sidebarClass = cx(classes.sidebar, { [classes.phoneSidebar]: isPhone });
 
   // A selected tab can disappear (e.g. Attachments when the next recording has none). The
   // sidebar then shows its first tab instead of closing in a state the toggle can't reopen.
@@ -108,9 +112,15 @@ export default function Sidebars<LeftKey extends string, RightKey extends string
 
   // The children keep their place in the tree so they don't remount when a sidebar opens or closes.
   return (
-    <Stack direction="row" fullHeight overflow="hidden" data-testid="sidebars-wrapper">
+    <Stack
+      direction="row"
+      fullHeight
+      overflow="hidden"
+      position="relative"
+      data-testid="sidebars-wrapper"
+    >
       {leftSidebarOpen && [
-        <div key="leftbar" className={classes.sidebar} style={{ width: `${leftWidth}%` }}>
+        <div key="leftbar" className={sidebarClass} style={{ width: `${leftWidth}%` }}>
           <ErrorBoundary>
             <NewSidebar<LeftKey>
               anchor="left"
@@ -123,33 +133,37 @@ export default function Sidebars<LeftKey extends string, RightKey extends string
             />
           </ErrorBoundary>
         </div>,
-        <ResizeHandle
-          key="lefthandle"
-          onResize={resizeLeft}
-          onResizeEnd={() => {
-            // A click without movement keeps the saved size
-            if (latest.current.dragLeft != undefined) {
-              setLeftSidebarSize(latest.current.dragLeft);
-            }
-            setDragLeft(undefined);
-          }}
-        />,
+        !isPhone && (
+          <ResizeHandle
+            key="lefthandle"
+            onResize={resizeLeft}
+            onResizeEnd={() => {
+              // A click without movement keeps the saved size
+              if (latest.current.dragLeft != undefined) {
+                setLeftSidebarSize(latest.current.dragLeft);
+              }
+              setDragLeft(undefined);
+            }}
+          />
+        ),
       ]}
       <div key="children" className={classes.children}>
         <ErrorBoundary>{children as React.JSX.Element}</ErrorBoundary>
       </div>
       {rightSidebarOpen && [
-        <ResizeHandle
-          key="righthandle"
-          onResize={resizeRight}
-          onResizeEnd={() => {
-            if (latest.current.dragRight != undefined) {
-              setRightSidebarSize(latest.current.dragRight);
-            }
-            setDragRight(undefined);
-          }}
-        />,
-        <div key="rightbar" className={classes.sidebar} style={{ width: `${rightWidth}%` }}>
+        !isPhone && (
+          <ResizeHandle
+            key="righthandle"
+            onResize={resizeRight}
+            onResizeEnd={() => {
+              if (latest.current.dragRight != undefined) {
+                setRightSidebarSize(latest.current.dragRight);
+              }
+              setDragRight(undefined);
+            }}
+          />
+        ),
+        <div key="rightbar" className={sidebarClass} style={{ width: `${rightWidth}%` }}>
           <ErrorBoundary>
             <NewSidebar<RightKey>
               anchor="right"

@@ -52,6 +52,7 @@ import {
   useWorkspaceStore,
 } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import { useIsPhone } from "@digitalis/suite-base/hooks/useIsPhone";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import { Player, PlayerPresence } from "@digitalis/suite-base/players/types";
 import { usePostBroadcast } from "@digitalis/suite-base/util/broadcast/useBroadcast";
@@ -254,6 +255,8 @@ export default function PlaybackControls({
   ]);
 
   const disableControls = presence === PlayerPresence.ERROR;
+  // A phone keeps what fits in one row: time, transport and speed. Editing tools stay on desktop.
+  const isPhone = useIsPhone();
 
   return (
     <>
@@ -268,11 +271,18 @@ export default function PlaybackControls({
         <div className={classes.scrubberWrapper}>
           <Scrubber onSeek={seekInCut} />
         </div>
-        {exportSource && <TrimBar />}
-        <Stack direction="row" alignItems="center" flex={1} gap={1}>
-          <Stack direction="row" alignItems="center" flex={1} gap={0.5}>
+        {exportSource && !isPhone && <TrimBar />}
+        {/* On a phone the time takes the first row and the buttons wrap to a second one. */}
+        <Stack
+          direction="row"
+          alignItems="center"
+          flex={1}
+          gap={1}
+          flexWrap={isPhone ? "wrap" : undefined}
+        >
+          <Stack direction="row" alignItems="center" flex={isPhone ? "1 0 100%" : 1} gap={0.5}>
             <DataSourceInfoButton disabled={disableControls} />
-            {exportSource && (
+            {exportSource && !isPhone && (
               <HoverableIconButton
                 size="small"
                 title={editingCut ? t("hideCutHandles") : t("cutRecording")}
@@ -328,9 +338,9 @@ export default function PlaybackControls({
             />
           </Stack>
           <Stack direction="row" flex={1} alignItems="center" justifyContent="flex-end" gap={0.5}>
-            <SyncInstanceToggle />
-            <ScrubPreviewMenu />
-            {!hasLiveHistory && (
+            {!isPhone && <SyncInstanceToggle />}
+            {!isPhone && <ScrubPreviewMenu />}
+            {!hasLiveHistory && !isPhone && (
               <HoverableIconButton
                 size="small"
                 title="Loop playback"

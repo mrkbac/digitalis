@@ -66,6 +66,9 @@ export function OpenUrlInput({
   const { dialogActions } = useWorkspaceActions();
   const showCompare = useShowCompareDialog();
   const picking = useSourcePick((state) => state.pick != undefined);
+  // Opening and comparing files use showOpenFilePicker(), which phones, tablets, Safari and Firefox
+  // lack: there the buttons would do nothing.
+  const canPickFiles = "showOpenFilePicker" in window;
 
   const [error, setError] = useState<string | undefined>();
   // Source picked from the ⋯ menu; undefined detects it from the input
@@ -268,18 +271,20 @@ export function OpenUrlInput({
         >
           {t("open")}
         </Button>
-        <Button
-          className={classes.button}
-          variant="outlined"
-          size="small"
-          onClick={() => {
-            dialogActions.dataSource.open("file");
-          }}
-        >
-          {t("openLocalFiles")}
-        </Button>
+        {canPickFiles && (
+          <Button
+            className={classes.button}
+            variant="outlined"
+            size="small"
+            onClick={() => {
+              dialogActions.dataSource.open("file");
+            }}
+          >
+            {t("openLocalFiles")}
+          </Button>
+        )}
         {/* Already picking a recording for a comparison: starting another would drop its rows */}
-        {!picking && (
+        {!picking && canPickFiles && (
           <Button className={classes.button} variant="outlined" size="small" onClick={showCompare}>
             {t("compareRecordings")}
           </Button>
