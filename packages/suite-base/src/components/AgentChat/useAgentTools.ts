@@ -55,7 +55,7 @@ export function useAgentTools({ vision }: { vision: boolean }): AgentTool[] {
   const layoutManager = useLayoutManager();
   const panelState = useContext(PanelStateContext);
   const { setSelectedPanelIds } = useSelectedPanels();
-  const { openPanelSettings } = useWorkspaceActions();
+  const { openPanelSettings, sidebarActions } = useWorkspaceActions();
   const scriptStates = useUserScriptState((store) => store.state.scriptStates);
   const scriptStatesRef = useLatest(scriptStates);
   const { recentSources, selectRecent, selectSource, getSelectionCount } = usePlayerSelection();
@@ -100,6 +100,7 @@ export function useAgentTools({ vision }: { vision: boolean }): AgentTool[] {
               openPanelSettings();
               useSettingsHighlight.getState().show(id, path);
             },
+            sidebarActions,
           }),
         ],
         layoutActions,
@@ -119,6 +120,7 @@ export function useAgentTools({ vision }: { vision: boolean }): AgentTool[] {
       selectSource,
       getSelectionCount,
       setSelectedPanelIds,
+      sidebarActions,
       subscribePipeline,
       timeZoneRef,
       vision,
