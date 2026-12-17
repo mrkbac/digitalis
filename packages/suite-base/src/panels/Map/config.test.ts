@@ -234,6 +234,8 @@ describe("buildSettingsTree", () => {
     ["/speed.data.@mul($scale)", "Variables"],
     ["/speed.items[$i].data", "Variables"],
     ["/speed.items[:]{id==$id}.data", "Variables"],
+    ["/speed.data.@derivative", "@derivative works across messages"],
+    ["/speed.data.@derivative.@mul($scale)", "@derivative works across messages"],
   ])("rejects %s in the color value path, which the track can't evaluate", (colorPath, error) => {
     const tree = buildSettingsTree(
       normalizeConfig({ topicStyles: { "/gps": { colorBy: "path", colorPath } } }),

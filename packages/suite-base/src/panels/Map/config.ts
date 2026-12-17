@@ -140,10 +140,14 @@ export function normalizeConfig(initial: unknown): Config {
 }
 
 /**
- * Why the track can't be colored by `path`. The track's values are read per topic over the whole
- * recording, so other topics' fields (`.@sub(/other.x)`) and `$variables` can't be evaluated.
+ * Why the track can't be colored by `path`. Each fix is colored by one message's value, read per
+ * topic over the whole recording, so time-series modifiers (`.@derivative`), other topics' fields
+ * (`.@sub(/other.x)`) and `$variables` can't be evaluated.
  */
 export function unsupportedColorPath(path: MessagePath): string | undefined {
+  if (path.modifier != undefined) {
+    return `@${path.modifier} works across messages and can't color the track; use a per-message value`;
+  }
   if (topicArgsOf(path).length > 0) {
     return "Fields of other topics can't color the track; use a field of this path's own topic";
   }
