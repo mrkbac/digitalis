@@ -1106,6 +1106,49 @@ describe("ImageRenderable error handling", () => {
     expect(painted[0].timestamp).toBe(33333);
   });
 
+  it("keeps the shown frame through a seek that doesn't move the playhead", async () => {
+    // A subscription change while paused re-seeks to the same time and every panel gets the
+    // frame's GOP again. The picture on screen is that GOP's last frame: don't decode it again.
+    const renderable = new ImageRenderable(mockUserData.topic, mockRenderer, { ...mockUserData });
+    vi.spyOn(renderable, "update").mockImplementation(() => undefined);
+    const player = {
+      isInitialized: vi.fn().mockReturnValue(true),
+      init: vi.fn().mockResolvedValue(undefined),
+      decode: vi.fn(async (_data: Uint8Array, timestampMicros: number) => {
+        player.lastImageBitmapTimestampMicros = timestampMicros;
+        return createDecodedVideoFrame(timestampMicros);
+      }),
+      codedSize: vi.fn(),
+      resetForSeek: vi.fn(),
+      lastImageBitmap: undefined,
+      lastImageBitmapTimestampMicros: undefined as number | undefined,
+    };
+    renderable.videoPlayer = player as unknown as ImageRenderable["videoPlayer"];
+    self.createImageBitmap = vi.fn(async () => new ImageBitmap());
+    const sendGop = async (lastNsec: number) => {
+      renderable.setImage(createH265Frame(h265Keyframe, { sec: 1, nsec: 0 }));
+      for (let nsec = 100_000_000; nsec <= lastNsec; nsec += 100_000_000) {
+        renderable.setImage(createH265Frame(h265DeltaFrame, { sec: 1, nsec }));
+      }
+      renderable.flushPendingDecodes();
+      await renderable.settleVideoDecodes();
+    };
+
+    await sendGop(300_000_000);
+    expect(player.decode).toHaveBeenCalledTimes(4);
+    player.resetForSeek.mockClear();
+
+    renderable.keepVideoThroughSeek();
+    await sendGop(300_000_000);
+    expect(player.decode).toHaveBeenCalledTimes(4);
+    expect(player.resetForSeek).not.toHaveBeenCalled();
+
+    // A GOP that ends elsewhere (e.g. the messages moved) still decodes
+    renderable.keepVideoThroughSeek();
+    await sendGop(200_000_000);
+    expect(player.decode).toHaveBeenCalledTimes(7);
+  });
+
   it("forgets the last bitmap's timestamp when the codec changes", () => {
     const renderable = new ImageRenderable(mockUserData.topic, mockRenderer, { ...mockUserData });
     const player = {

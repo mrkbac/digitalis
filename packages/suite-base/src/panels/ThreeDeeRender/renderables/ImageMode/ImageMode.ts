@@ -366,13 +366,16 @@ export class ImageMode
     );
   }
 
-  public override removeAllRenderables(): void {
+  public override removeAllRenderables(options?: { keepVideo?: boolean }): void {
     // To avoid flickering while seeking or changing subscriptions, we avoid clearing the
     // ImageRenderable for a short timeout. When a new image message arrives, we cancel the timeout,
     // so the old image will continue displaying until the new one has been decoded.
-    this.imageRenderable?.resetVideoForSeek();
-    for (const overlay of this.#overlays.values()) {
-      overlay.resetVideoForSeek();
+    for (const renderable of [this.imageRenderable, ...this.#overlays.values()]) {
+      if (options?.keepVideo === true) {
+        renderable?.keepVideoThroughSeek();
+      } else {
+        renderable?.resetVideoForSeek();
+      }
     }
     this.#removeImageTimeout ??= setTimeout(() => {
       this.#removeImageTimeout = undefined;

@@ -102,9 +102,10 @@ export class SceneExtension<
 
   /**
    * Called when seeking or a new data source is loaded. The base class implementation removes all
-   * `renderables` and calls `updateSettingsTree()`.
+   * `renderables` and calls `updateSettingsTree()`. `keepVideo`: the seek didn't move the playhead,
+   * so extensions that decode video may keep their decoders (see ImageRenderable.keepVideoThroughSeek).
    */
-  public removeAllRenderables(): void {
+  public removeAllRenderables(_options?: { keepVideo?: boolean }): void {
     for (const renderable of this.renderables.values()) {
       renderable.dispose();
       this.remove(renderable);

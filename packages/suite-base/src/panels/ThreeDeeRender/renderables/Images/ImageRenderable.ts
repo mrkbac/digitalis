@@ -249,6 +249,8 @@ export class ImageRenderable extends Renderable<ImageUserData> {
   #lastQueuedVideoMessageTime: bigint | undefined;
   #waitingForVideoKeyframe = false;
   #canReplayVideoGop = false;
+  // Set by keepVideoThroughSeek: the next queued batch may re-deliver the frame already shown
+  #mayRedeliverShownFrame = false;
   // Resolves when the in-flight video decode drain (started by `flushPendingDecodes`) settles.
   // Used to gate the panel's frame barrier on a seek so the cursor parks until the seek frame
   // is actually decoded and painted, instead of resuming play before the image is ready.
@@ -627,6 +629,16 @@ export class ImageRenderable extends Renderable<ImageUserData> {
    * an intermediate that does not need a GPU upload.
    */
   public flushPendingDecodes(): void {
+    if (this.#mayRedeliverShownFrame && this.#pendingVideoDecodeQueue.length > 0) {
+      this.#mayRedeliverShownFrame = false;
+      const target = this.#pendingVideoDecodeQueue.at(-1)!.image as CompressedVideo;
+      if (this.decodedImageTime === toNanoSec(target.timestamp)) {
+        // The batch (a backfilled GOP) ends at the frame on screen, which the decoder already
+        // holds: decoding it again would only redraw the same picture
+        this.#pendingVideoDecodeQueue.length = 0;
+        return;
+      }
+    }
     if (this.#pendingVideoDecodeQueue.length > 0 && this.#activeVideoDecode == undefined) {
       this.#activeVideoDecode = this.#drainPendingVideoDecodes().finally(() => {
         this.#activeVideoDecode = undefined;
@@ -644,9 +656,19 @@ export class ImageRenderable extends Renderable<ImageUserData> {
   }
 
   /**
+   * A seek that didn't move the playhead: keep the decoder, and drop the next queued batch if it
+   * ends at the frame already shown. Anything else decodes as usual (a GOP that jumps back resets
+   * the decoder itself).
+   */
+  public keepVideoThroughSeek(): void {
+    this.#mayRedeliverShownFrame = true;
+  }
+
+  /**
    * Reset decoder state for an external seek and force keyframe-gated decode on next frames.
    */
   public resetVideoForSeek(): void {
+    this.#mayRedeliverShownFrame = false;
     this.videoPlayer?.resetForSeek();
     this.#waitingForVideoKeyframe = true;
     this.#canReplayVideoGop = true;
