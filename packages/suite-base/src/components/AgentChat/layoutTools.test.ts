@@ -3,7 +3,7 @@
 
 import { SettingsTree } from "@digitalis/suite";
 import { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline";
-import { CurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { CurrentLayoutActions, LayoutID } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
 import { PanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import { setPanelDropConfig } from "@digitalis/suite-base/services/messagePathDragging/panelDropRegistry";
@@ -53,13 +53,21 @@ function setup(layout: LayoutData = data) {
   // A layout history like the app's: closing a panel adds a step, undo moves between steps.
   const history = { entries: [{ data: layout, savedAt: 0 }], index: 0, loading: false };
   // Saved layouts like the app's: opening one starts its own history.
-  const saved = [{ id: "l", name: "Main", data: layout }];
+  const saved: { id: string; name: string; data: LayoutData; permission?: string }[] = [
+    { id: "l", name: "Main", data: layout, permission: "CREATOR_WRITE" },
+  ];
   let selectedId = "l";
   const layoutManager = {
     getLayout: async () => undefined,
-    getLayouts: async () => saved,
+    // A fresh list each read, as the app's
+    getLayouts: async () => [...saved],
     saveNewLayout: vi.fn(async ({ name, data: savedData }: { name: string; data: LayoutData }) => {
-      const created = { id: `new${saved.length}`, name, data: savedData };
+      const created = {
+        id: `new${saved.length}`,
+        name,
+        data: savedData,
+        permission: "CREATOR_WRITE",
+      };
       saved.push(created);
       return created;
     }),
@@ -147,6 +155,7 @@ function setup(layout: LayoutData = data) {
     history,
     layoutManager,
     run,
+    saved,
     showSetting,
     sidebars,
     tools,
@@ -756,6 +765,56 @@ describe("layouts", () => {
       'Renamed it to "Detail".',
     );
     await expect(run("list_layouts", {})).resolves.toBe("Overview (l) (open)\nDetail (new1)");
+  });
+
+  it("stores no other layout's data when the user opens another one while panels set up", async () => {
+    vi.useFakeTimers();
+    const { actions, layoutManager, run } = setup();
+    const running = run("create_layout", { name: "D", layout: { paths: ["/a.x"] } });
+    await vi.advanceTimersByTimeAsync(100);
+    actions.setSelectedLayoutId("l" as LayoutID);
+    await vi.advanceTimersByTimeAsync(5_000);
+    const result = (await running) as string;
+    vi.useRealTimers();
+    expect(layoutManager.updateLayout).not.toHaveBeenCalled();
+    expect(result).toContain("Another layout was opened before its panels were set up");
+  });
+
+  it("refuses tab layouts in a panel spec, with or without paths", async () => {
+    const { layoutManager, run } = setup();
+    const tabs = { tabs: [{ title: "A", layout: { panels: ["Plot!x"] } }] };
+    for (const spec of [
+      { panel_type: "Tab", config: tabs },
+      { paths: ["/a"], config: tabs },
+    ]) {
+      await expect(run("create_layout", { name: "D", layout: spec })).rejects.toThrow(
+        "takes tab titles only",
+      );
+    }
+    expect(layoutManager.saveNewLayout).not.toHaveBeenCalled();
+  });
+
+  it("refuses a rename while a layout loads, and asks before renaming a shared one", async () => {
+    const { history, layoutManager, run, saved, tools } = setup();
+    history.loading = true;
+    await expect(run("rename_layout", { name: "X" })).rejects.toThrow("still loading");
+    history.loading = false;
+
+    const rename = tools.find((tool) => tool.name === "rename_layout")!;
+    expect(rename.confirm!({ name: "Overview" })).toEqual({
+      summary: 'Rename the layout "Main" to "Overview"',
+    });
+    // Shared after the tools last read the layouts: the rename is refused until the user is asked.
+    saved.push({ id: "s", name: "Team", data, permission: "ORG_WRITE" });
+    expect(rename.confirm!({ layout: "team", name: "T" })?.ask).toBeUndefined();
+    await expect(run("rename_layout", { layout: "team", name: "T" })).rejects.toThrow(
+      '"Team" is shared',
+    );
+    expect(rename.confirm!({ layout: "team", name: "T" })).toEqual({
+      summary: 'Rename the layout "Team" to "T", for everyone it is shared with',
+      ask: true,
+    });
+    expect(layoutManager.updateLayout).not.toHaveBeenCalled();
   });
 
   it("opens and closes the sidebars, asking first", async () => {
