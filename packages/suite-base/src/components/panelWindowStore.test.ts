@@ -65,4 +65,25 @@ describe("panelWindowStore", () => {
     });
     expect(result.current).toBe(false);
   });
+
+  it("keeps a window handed to another panel listed while the old panel lets go", () => {
+    const { result } = renderHook(() => useAnyPanelWindowOpen());
+    const child = new EventTarget() as Window;
+    let releaseOld = (): void => {};
+    let releaseNew = (): void => {};
+    act(() => {
+      releaseOld = hostPanelWindow(child); // the old panel shows in it
+      waitForPanelWindow(child); // handed to a replacing panel
+      releaseOld(); // the old panel unmounts
+    });
+    expect(result.current).toBe(true);
+    act(() => {
+      releaseNew = hostPanelWindow(child); // the replacing panel shows in it
+    });
+    expect(result.current).toBe(true);
+    act(() => {
+      releaseNew();
+    });
+    expect(result.current).toBe(false);
+  });
 });

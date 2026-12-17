@@ -5,7 +5,21 @@ import { useSyncExternalStore } from "react";
 // Windows that need the tiled layout: the workspace keeps it (and their panels) while any is listed.
 // "waiting": opened for a panel that hasn't taken it yet (a Change panel replacement, a monitor
 // setup window). It turns "hosted" when the panel shows in it, so it never drops out in between.
-const panelWindows = new Map<Window, "waiting" | "hosted">();
+// Each listing is its own object: a cleanup removes only its own, never a newer one for the same
+// window (the panel a window is handed from lets go after the window is listed as waiting).
+type Listing = { state: "waiting" | "hosted" };
+const panelWindows = new Map<Window, Listing>();
+const list = (child: Window, state: Listing["state"]): (() => void) => {
+  const listing = { state };
+  panelWindows.set(child, listing);
+  notifyOpenWindows();
+  return () => {
+    if (panelWindows.get(child) === listing) {
+      panelWindows.delete(child);
+      notifyOpenWindows();
+    }
+  };
+};
 const openWindowListeners = new Set<() => void>();
 const subscribeOpenWindows = (listener: () => void) => {
   openWindowListeners.add(listener);
@@ -26,14 +40,10 @@ export function useAnyPanelWindowOpen(): boolean {
  * for giving the window up before then.
  */
 export function waitForPanelWindow(child: Window): () => void {
-  panelWindows.set(child, "waiting");
-  notifyOpenWindows();
+  const unlist = list(child, "waiting");
   const cancel = () => {
     child.removeEventListener("pagehide", cancel);
-    if (panelWindows.get(child) === "waiting") {
-      panelWindows.delete(child);
-      notifyOpenWindows();
-    }
+    unlist();
   };
   child.addEventListener("pagehide", cancel);
   return cancel;
@@ -41,10 +51,5 @@ export function waitForPanelWindow(child: Window): () => void {
 
 /** Lists a window a panel shows in, until the returned cleanup runs. */
 export function hostPanelWindow(child: Window): () => void {
-  panelWindows.set(child, "hosted");
-  notifyOpenWindows();
-  return () => {
-    panelWindows.delete(child);
-    notifyOpenWindows();
-  };
+  return list(child, "hosted");
 }
