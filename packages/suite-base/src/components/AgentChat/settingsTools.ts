@@ -49,6 +49,15 @@ export function settingsRow(
   return settingsRow(node.children ?? {}, rest);
 }
 
+/** The value a field or visibility row shows, or undefined for a group or no row */
+export function settingsRowValue(row: SettingsRow | undefined): unknown {
+  return row?.kind === "field"
+    ? row.field.value
+    : row?.kind === "visible"
+      ? row.node.visible
+      : undefined;
+}
+
 /** The buttons of a node, e.g. "Add grid" on a 3D panel's custom layers */
 export function nodeActions(
   node: Immutable<SettingsTreeNode>,
