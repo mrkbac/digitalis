@@ -419,10 +419,11 @@ export function RecordingInspector({
   const estimatedSizes = [...inspections.values()].some((data) => data.estimatedBytes);
   const filename = name?.split("?")[0]?.split(/[\\/]/).at(-1);
   const displayName = filename == undefined || filename === "" ? "Data source info" : filename;
-  // Without query strings: a signed URL's token must not end up in copied text
+  // Without query strings: a signed URL's token must not end up in copied text. Several remote
+  // URLs come comma-joined, and a query may hold commas: each query runs to the next URL.
   const sourceName = name
-    ?.split("\n")
-    .map((line) => line.split("?")[0])
+    ?.replace(/\?.*?(?=,[a-z][\w+.-]*:\/\/|$)/gim, "")
+    .split("\n")
     .join(" · ");
   const rows = tree
     ? topicTreeRows(filtered, collapsed, (left, right, leftKind, rightKind) => {

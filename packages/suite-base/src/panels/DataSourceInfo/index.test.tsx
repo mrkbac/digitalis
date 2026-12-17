@@ -213,6 +213,15 @@ describe("summary copy", () => {
     expect(summary).not.toContain("secret");
   });
 
+  it("keeps every comma-joined remote recording without its query", async () => {
+    setup({
+      name: "https://example.com/a.mcap?sig=one,two,https://example.com/b.mcap?sig=three",
+    });
+    const summary = await copiedSummary();
+    expect(summary).toContain("Source: https://example.com/a.mcap,https://example.com/b.mcap\n");
+    expect(summary).not.toMatch(/one|two|three/);
+  });
+
   it("labels live counts as observed and leaves out the end", async () => {
     setup({ live: true });
     const summary = await copiedSummary();
