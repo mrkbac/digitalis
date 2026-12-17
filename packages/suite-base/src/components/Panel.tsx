@@ -76,7 +76,12 @@ import { OpenSiblingPanel, PanelConfig, SaveConfig } from "@digitalis/suite-base
 import { shortcutKeyHandlers } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { getPanelIdForType, getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 import { getSiblingGroup } from "@digitalis/suite-base/util/layoutTree";
-import { findLayoutTree, isContainerPanel, isTabPanel } from "@digitalis/suite-base/util/tabLayout";
+import {
+  findLayoutTree,
+  getAllPanelIds,
+  isContainerPanel,
+  isTabPanel,
+} from "@digitalis/suite-base/util/tabLayout";
 
 const MAX_PANEL_LOGS = 1000;
 const LOG_SEVERITY: Record<PanelLogLevel, number> = { debug: 0, info: 1, warn: 2, error: 3 };
@@ -446,12 +451,24 @@ export default function Panel<
       },
       [childId, setLocalMessagePathDropConfig],
     );
-    useEffect(
-      () => () => {
-        clearPanelDrop(childId);
-      },
-      [childId],
-    );
+    // A drop queued for this panel (open_in_panel) waits for the remount when the panel unmounts
+    // before it has loaded, e.g. as the next new panel reshapes the layout. Closed, or its layout
+    // left (a copy holds the same panel ids), it goes too.
+    useEffect(() => {
+      const layoutId = getCurrentLayoutState().selectedLayout?.id;
+      return () => {
+        const { selectedLayout } = getCurrentLayoutState();
+        if (
+          selectedLayout?.id === layoutId &&
+          selectedLayout?.data != undefined &&
+          getAllPanelIds(selectedLayout.data).includes(childId)
+        ) {
+          setPanelDropConfig(childId, undefined);
+        } else {
+          clearPanelDrop(childId);
+        }
+      };
+    }, [childId, getCurrentLayoutState]);
 
     // We use two separate sets of key handlers because the panel context and exitFullScreen
     // change often and invalidate our key handlers during user interactions.

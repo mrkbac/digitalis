@@ -624,6 +624,49 @@ describe("ThreeDeeRender", () => {
     expect(rendererCall?.interfaceMode).toBe(initialState.interfaceMode);
   });
 
+  it("keeps a drop that lands as soon as the panel registers for drops", async () => {
+    // A drop queued for a new panel (open_in_panel) is handed over on registration
+    const order: string[] = [];
+    mockedRenderer.mockImplementationOnce(function () {
+      const renderer = createMockRenderer({
+        setTopics: vi.fn((topics?: readonly Topic[]) => {
+          if (topics != undefined) {
+            order.push("topics");
+          }
+        }),
+        handleDrop: vi.fn(() => {
+          order.push("drop");
+          renderer.config = { ...renderer.config, dropped: true };
+          renderer.emit("configChange", renderer);
+        }),
+      });
+      return renderer as unknown as Renderer;
+    });
+    const context = createMockContext({
+      unstable_setMessagePathDropConfig: (config) => {
+        config?.handleDrop([]);
+      },
+    });
+    const props = setup({ interfaceMode: "image" }, context);
+
+    await act(async () => {
+      render(<ThreeDeeRender {...props} />);
+    });
+    // The recording's topics arrive in a later render than the renderer
+    expect(order).toEqual([]);
+    act(() => {
+      context.onRender!(
+        { topics: [RenderStateBuilder.topic({ name: "/camera_rear/image" })] },
+        vi.fn(),
+      );
+    });
+
+    const renderer = mockedRenderer.mock.results[0]!.value as Renderer;
+    expect(renderer.config).toMatchObject({ dropped: true });
+    // The image topic picker knows the topics by then, so it can pick the dropped topic's calibration
+    expect(order.slice(0, 2)).toEqual(["topics", "drop"]);
+  });
+
   it("renders with custom camera models", () => {
     const mockCameraModelBuilder = (info: any) => ({
       width: info.width,

@@ -2484,13 +2484,11 @@ export class Renderer extends EventEmitter<RendererEvents> {
   };
 
   public handleDrop = (paths: readonly DraggedMessagePath[]): void => {
-    this.updateConfig((draft) => {
-      for (const path of paths) {
-        for (const extension of this.sceneExtensions.values()) {
-          extension.updateConfigForDropPath(draft, path);
-        }
+    for (const path of paths) {
+      for (const extension of this.sceneExtensions.values()) {
+        extension.handleDropPath(path);
       }
-    });
+    }
     const topics = paths
       .filter((path) => this.#isShowableTopic(path))
       .map((path) => path.topicName);

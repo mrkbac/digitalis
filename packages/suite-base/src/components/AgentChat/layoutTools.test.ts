@@ -1,6 +1,8 @@
 /** @vitest-environment jsdom */
 // SPDX-License-Identifier: MPL-2.0
 
+import * as _ from "lodash-es";
+
 import { SettingsTree } from "@digitalis/suite";
 import { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline";
 import { CurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
@@ -539,6 +541,10 @@ function fakePanel() {
   const config = () =>
     layout.configById["3D!c"]! as { distance: number; layers: Record<string, Layer> };
   const save = (change: Record<string, unknown>) => {
+    // Like the reducer: an unchanged config stays the same object, and nothing redraws
+    if (Object.entries(change).every(([key, value]) => _.isEqual(config()[key as never], value))) {
+      return;
+    }
     layout.configById["3D!c"] = { ...config(), ...change };
     tree = draw();
   };
@@ -568,6 +574,14 @@ function fakePanel() {
         label: "View",
         fields: {
           distance: { label: "Distance", input: "number", min: 0, value: config().distance },
+          // Shows only from a distance, like a sliding window's width
+          ...(config().distance > 25 && {
+            far: {
+              label: "Far",
+              input: "number" as const,
+              value: (config() as { far?: number }).far,
+            },
+          }),
         },
       },
       layers: {
@@ -596,9 +610,19 @@ function fakePanel() {
   let tree = draw();
   const actions = {
     getCurrentLayoutState: () => ({ selectedLayout: { id: "l", data: layout } }),
-    savePanelConfigs: vi.fn(({ configs }: { configs: { config: Record<string, unknown> }[] }) => {
-      save(configs[0]!.config);
-    }),
+    savePanelConfigs: vi.fn(
+      ({ configs }: { configs: { config: Record<string, unknown>; override?: boolean }[] }) => {
+        const [{ config: change, override = false }] = configs as [
+          { config: Record<string, unknown>; override?: boolean },
+        ];
+        if (override) {
+          layout.configById["3D!c"] = change;
+          tree = draw();
+        } else {
+          save(change);
+        }
+      },
+    ),
   } as unknown as CurrentLayoutActions;
   const tools = createLayoutTools({
     actions,
@@ -849,7 +873,7 @@ describe("changing panels through their settings", () => {
   });
 
   it("refuses raw config of another kind, and undoes keys the panel doesn't read", async () => {
-    const { run, config } = fakePanel();
+    const { run, config, tools } = fakePanel();
     await expect(
       run("update_panel_config", { panel_id: "3D!c", config: { distance: "far" } }),
     ).rejects.toThrow('distance is a number like 20, not "far"');
@@ -857,10 +881,39 @@ describe("changing panels through their settings", () => {
     await expect(
       run("update_panel_config", {
         panel_id: "3D!c",
-        config: { planes: { plane: { type: "grid", size: [10, 10] } } },
+        config: { planes: { plane: { type: "grid", size: [10, 10] } }, distance: 30 },
       }),
-    ).rejects.toThrow("Undone");
-    expect(config()).toMatchObject({ planes: undefined });
+    ).rejects.toThrow(
+      /^Undone planes: new top-level keys that .* doesn't read .* The other keys were saved\..*change_settings/,
+    );
+    // Only the new key is undone, gone from the config: a known key sent with it stays
+    expect(config()).not.toHaveProperty("planes");
+    expect(config().distance).toBe(30);
+
+    // A new key that shows only once a known key sent with it is set stays
+    await run("update_panel_config", { panel_id: "3D!c", config: { distance: 20 } });
+    await run("update_panel_config", { panel_id: "3D!c", config: { distance: 40, far: 5 } });
+    expect(config()).toMatchObject({ distance: 40, far: 5 });
+
+    // Known values that don't change redraw nothing: the new key goes in without waiting
+    await run("update_panel_config", { panel_id: "3D!c", config: { distance: 30 } });
+    delete (config() as { far?: number }).far;
+    const start = Date.now();
+    await run("update_panel_config", { panel_id: "3D!c", config: { distance: 30, far: 6 } });
+    expect(Date.now() - start).toBeLessThan(1000);
+    expect(config()).toMatchObject({ distance: 30, far: 6 });
+
+    // Cancelled while the known keys redraw: they stay, the new key isn't written
+    delete (config() as { far?: number }).far;
+    const cancelled = new AbortController();
+    cancelled.abort();
+    await expect(
+      tools
+        .find((tool) => tool.name === "update_panel_config")!
+        .run({ panel_id: "3D!c", config: { distance: 50, far: 7 } }, cancelled.signal),
+    ).rejects.toThrow();
+    expect(config()).toMatchObject({ distance: 50 });
+    expect(config()).not.toHaveProperty("far");
 
     // Entries of a known key stay even when the panel doesn't draw them (yet), like a topic
     // whose messages haven't loaded.

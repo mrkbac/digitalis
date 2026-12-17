@@ -8,7 +8,6 @@
 import { toNanoSec } from "@foxglove/rostime";
 import * as _ from "lodash-es";
 import * as THREE from "three";
-import { Writable } from "ts-essentials";
 
 import { filterMap } from "@digitalis/den/collection";
 import { selectCameraModel, type ImageGeometry } from "@digitalis/den/image";
@@ -83,7 +82,7 @@ import { toError } from "@digitalis/suite-base/util/toError";
 import { ImageModeCamera } from "./ImageModeCamera";
 import { MessageHandler, MessageRenderState } from "./MessageHandler";
 import { ImageAnnotations } from "./annotations/ImageAnnotations";
-import type { AnyRendererSubscription, ImageModeConfig, RendererConfig } from "../../IRenderer";
+import type { AnyRendererSubscription, ImageModeConfig } from "../../IRenderer";
 import type { Renderer } from "../../Renderer";
 import { PartialMessageEvent, SceneExtension, onlyLastByTopicMessage } from "../../SceneExtension";
 import { SettingsTreeEntry } from "../../SettingsManager";
@@ -764,18 +763,19 @@ export class ImageMode
     return undefined;
   };
 
-  public override updateConfigForDropPath = (
-    draft: Writable<RendererConfig>,
-    path: DraggedMessagePath,
-  ): void => {
-    if (path.rootSchemaName == undefined) {
+  public override handleDropPath = (path: DraggedMessagePath): void => {
+    if (!path.isTopic || path.rootSchemaName == undefined) {
       return;
     }
     if (this.supportedImageSchemas.has(path.rootSchemaName)) {
-      draft.imageMode.imageTopic = path.topicName;
+      // As the image topic picker does: also picks the topic's calibration and resets the image
+      this.handleSettingsAction({
+        action: "update",
+        payload: { path: ["imageMode", "imageTopic"], input: "select", value: path.topicName },
+      });
     } else if (this.#annotations.supportedAnnotationSchemas.has(path.rootSchemaName)) {
-      draft.imageMode.annotations ??= {};
-      draft.imageMode.annotations[path.topicName] = { visible: true };
+      this.#annotations.showTopic(path.topicName);
+      this.updateSettingsTree();
     }
   };
 

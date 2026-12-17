@@ -770,25 +770,65 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
       if (isContainerPanel(id) && "tabs" in config) {
         checkTabs(current, config.tabs);
       }
-      const { errors, adds } = checkConfigChange(current, config, [PANEL_TITLE_CONFIG_KEY]);
+      const { errors, added } = checkConfigChange(current, config, [PANEL_TITLE_CONFIG_KEY]);
       if (errors.length > 0) {
         throw new Error(`Not changed: ${errors.join("; ")}. ${SETTINGS_HINT}`);
       }
+      const fresh = Object.entries(config).filter(([key]) => added.includes(key));
+      const known = Object.entries(config).filter(([key]) => !added.includes(key));
       const tree = deps.getSettingsTree(id);
-      const before = tree && settingsTreeLines(tree.nodes).join("\n");
-      actions.savePanelConfigs({ configs: [{ id, config }] });
-      if (adds && before != undefined) {
-        const after = await settledTree(() => deps.getSettingsTree(id), tree, signal);
-        if (after && settingsTreeLines(after.nodes).join("\n") === before) {
-          // The panel ignored the new entries: its own format differs from what the model wrote.
-          const previous = Object.fromEntries(
-            Object.keys(config).map((key) => [key, current[key]]),
-          );
-          actions.savePanelConfigs({ configs: [{ id, config: previous }] });
-          throw new Error(
-            `Undone: ${panelTitle(id)}'s settings didn't change, so it doesn't read these new keys. ${SETTINGS_HINT}`,
-          );
+      // Known keys go first and only once: a key that only shows with one of them (a sliding
+      // window's width) can show, and nothing written over them while waiting is undone.
+      if (known.length > 0 || tree == undefined) {
+        actions.savePanelConfigs({
+          configs: [
+            { id, config: Object.fromEntries(tree == undefined ? [...known, ...fresh] : known) },
+          ],
+        });
+      }
+      if (fresh.length === 0 || tree == undefined) {
+        return `Updated ${id}.`;
+      }
+      const layoutId = actions.getCurrentLayoutState().selectedLayout?.id;
+      const stillHere = () =>
+        actions.getCurrentLayoutState().selectedLayout?.id === layoutId &&
+        layoutData().configById[id] != undefined;
+      // The reducer keeps the config when the known values didn't change: nothing to redraw
+      const shown =
+        layoutData().configById[id] === current
+          ? tree
+          : await settledTree(() => deps.getSettingsTree(id), tree, signal);
+      signal.throwIfAborted();
+      if (!stillHere()) {
+        throw new Error(
+          `Not all saved: the layout changed while ${id} took the other keys. Send ${added.join(", ")} again.`,
+        );
+      }
+      // A key someone else set while waiting is theirs now
+      const live = layoutData().configById[id] ?? {};
+      const staged = fresh.filter(([key]) => !(key in live));
+      if (staged.length === 0) {
+        return `Updated ${id}; ${added.join(", ")} changed meanwhile and kept that value.`;
+      }
+      const before = shown && settingsTreeLines(shown.nodes).join("\n");
+      actions.savePanelConfigs({ configs: [{ id, config: Object.fromEntries(staged) }] });
+      const after = await settledTree(() => deps.getSettingsTree(id), shown, signal);
+      // The panel ignored the new entries: its own format differs from what the model wrote.
+      if (after != undefined && settingsTreeLines(after.nodes).join("\n") === before) {
+        if (stillHere()) {
+          const undone = { ...layoutData().configById[id] };
+          for (const [key, value] of staged) {
+            // Only what this call wrote: a later write to the key stays
+            if (undone[key] === value) {
+              delete undone[key];
+            }
+          }
+          actions.savePanelConfigs({ configs: [{ id, config: undone, override: true }] });
         }
+        const kept = known.length > 0 ? " The other keys were saved." : "";
+        throw new Error(
+          `Undone ${staged.map(([key]) => key).join(", ")}: new top-level keys that ${panelTitle(id)} doesn't read (its settings didn't change after setting them).${kept} get_panel_docs lists its raw config keys. ${SETTINGS_HINT}`,
+        );
       }
       return `Updated ${id}.`;
     },
