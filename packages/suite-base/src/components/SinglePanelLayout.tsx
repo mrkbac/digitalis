@@ -46,6 +46,12 @@ const useStyles = makeStyles()((theme) => ({
     alignItems: "center",
     paddingRight: theme.spacing(0.5),
     borderLeft: `1px solid ${theme.palette.divider}`,
+    // Thumb-sized and apart, like the playback buttons: the panel's controls sit next to All panels
+    "@media (pointer: coarse)": {
+      "& .MuiIconButton-root": { minWidth: 44, minHeight: 44 },
+      // The 44px box is the tap area: no extra area overlapping the neighbor
+      "& .MuiIconButton-root::after": { inset: 0 },
+    },
   },
   overview: {
     display: "grid",
@@ -97,7 +103,7 @@ export default function SinglePanelLayout(): React.JSX.Element {
   const { t } = useTranslation("addPanel");
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   // The catalog opens over the bar, which is always on screen (the + tab may be scrolled away)
-  const bar = useRef<HTMLDivElement>(null);
+  const [bar, setBar] = useState<HTMLDivElement | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [overviewOpen, setOverviewOpen] = useState(false);
   const panelCatalog = usePanelCatalog();
@@ -167,7 +173,7 @@ export default function SinglePanelLayout(): React.JSX.Element {
       <div className={classes.layout}>
         <PanelLayout onlyPanelId={shownId} />
       </div>
-      <div className={classes.bar} ref={bar}>
+      <div className={classes.bar} ref={setBar}>
         <Tabs
           className={classes.tabs}
           value={shownId ?? false}
@@ -205,7 +211,6 @@ export default function SinglePanelLayout(): React.JSX.Element {
           {/* The shown panel's settings, logs and actions */}
           <div ref={setSlot} />
           <IconButton
-            title={t("allPanels")}
             aria-label={t("allPanels")}
             onClick={() => {
               setOverviewOpen(true);
@@ -216,7 +221,7 @@ export default function SinglePanelLayout(): React.JSX.Element {
         </div>
       </div>
       <AddPanelMenu
-        anchorEl={bar.current ?? undefined}
+        anchorEl={bar ?? undefined}
         open={addOpen}
         handleClose={() => {
           setAddOpen(false);
