@@ -882,7 +882,7 @@ describe("layouts", () => {
     const read = layoutManager.getLayouts;
     layoutManager.getLayouts = async () => {
       // The user opens another layout while the list is read.
-      actions.setSelectedLayoutId("o");
+      actions.setSelectedLayoutId("o" as LayoutID);
       return await read();
     };
     await expect(run("rename_layout", { name: "Overview" })).resolves.toBe(
