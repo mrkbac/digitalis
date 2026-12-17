@@ -30,6 +30,7 @@ import { makeStyles } from "tss-react/mui";
 import { formatByteSize } from "@digitalis/den/format";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
+import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { formatDurationCompact } from "@digitalis/suite-base/util/formatTime";
 import { formatTimeAgo } from "@digitalis/suite-base/util/recentSources";
 
@@ -129,6 +130,11 @@ const useStyles = makeStyles()((theme) => ({
     flex: 1,
     minHeight: 0,
     paddingBottom: theme.spacing(2),
+  },
+  // A narrow window has no room beside the details: they take the whole width, and Close goes back.
+  detailsOnly: {
+    "& > :not(:last-child)": { display: "none" },
+    "& > :last-child": { width: "100%", borderLeft: "none", paddingLeft: 0 },
   },
   list: {
     flex: 1,
@@ -343,6 +349,7 @@ export default function Catalog({
         : undefined,
     [folder, selected],
   );
+  const narrowWindow = useNarrowWindow();
   // Below this width the full set of columns squeezes names to nothing.
   const [narrow, setNarrow] = useState(false);
   useEffect(() => {
@@ -359,6 +366,7 @@ export default function Catalog({
     };
   }, [showList, folder.name]);
   const compact = selected != undefined || narrow;
+  const detailsOnly = selected != undefined && narrowWindow;
   const topicTerm = /(?:^|\s)topic:(\S+)/i.exec(query)?.[1];
 
   const virtualizer = useVirtualizer({
@@ -613,7 +621,7 @@ export default function Catalog({
         </div>
       )}
       {errorAlert}
-      <Stack direction="row" className={classes.body}>
+      <Stack direction="row" className={cx(classes.body, { [classes.detailsOnly]: detailsOnly })}>
         {section === "events" ? (
           <CatalogEvents
             recordings={recordings}

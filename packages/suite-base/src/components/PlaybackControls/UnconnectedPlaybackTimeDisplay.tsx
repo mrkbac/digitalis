@@ -34,6 +34,7 @@ import { makeStyles } from "tss-react/mui";
 import CopyButton from "@digitalis/suite-base/components/CopyButton";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { IAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
+import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { ShareLinkAvailability } from "@digitalis/suite-base/hooks/useShareLink";
 import { playbackTime } from "@digitalis/suite-base/i18n/en/playbackTime";
 import { TimeDisplayMethod } from "@digitalis/suite-base/types/panels";
@@ -41,6 +42,7 @@ import clipboard from "@digitalis/suite-base/util/clipboard";
 import {
   format,
   formatHms,
+  formatTime,
   getValidatedTimeAndMethodFromString,
 } from "@digitalis/suite-base/util/formatTime";
 import { matchesCombo } from "@digitalis/suite-base/util/keyboardShortcuts";
@@ -410,7 +412,13 @@ export function UnconnectedPlaybackTimeDisplay({
     return undefined;
   }, [hasError, inputText, isEditing, isPlaying]);
 
-  const displayedText = isEditing ? inputText : currentTimeString;
+  // A narrow window has room for the clock time only; editing still starts from the full date.
+  const narrow = useNarrowWindow();
+  const shownTimeString =
+    narrow && appTimeFormat.timeFormat !== "SEC" && currentTime
+      ? formatTime(currentTime, timezone)
+      : currentTimeString;
+  const displayedText = isEditing ? inputText : shownTimeString;
 
   return (
     <Stack direction="row" alignItems="center" flexGrow={0} gap={0.5}>

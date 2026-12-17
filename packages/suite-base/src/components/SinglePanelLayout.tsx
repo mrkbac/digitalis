@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { Tab, Tabs } from "@mui/material";
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { makeStyles } from "tss-react/mui";
 
 import PanelLayout, { panelTitle } from "@digitalis/suite-base/components/PanelLayout";
@@ -79,7 +79,22 @@ export default function SinglePanelLayout(): React.JSX.Element {
     "digitalis.singlePanelLayout.shown",
     undefined,
   );
-  const shownId = panels.find((panel) => panel.id === chosenId)?.id ?? panels[0]?.id;
+  // "Change panel" swaps in a new id at the same place, and closing a panel shows its neighbor:
+  // when the chosen id is gone, keep the place it had.
+  const lastIndex = useRef(0);
+  const chosenIndex = panels.findIndex((panel) => panel.id === chosenId);
+  const shownIndex = Math.max(
+    chosenIndex !== -1 ? chosenIndex : Math.min(lastIndex.current, panels.length - 1),
+    0,
+  );
+  const shownId = panels[shownIndex]?.id;
+  useEffect(() => {
+    lastIndex.current = shownIndex;
+    // Remember the swapped-in panel across reloads too
+    if (chosenId != undefined && shownId != undefined && shownId !== chosenId) {
+      setChosenId(shownId);
+    }
+  }, [chosenId, setChosenId, shownId, shownIndex]);
 
   return (
     <>

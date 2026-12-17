@@ -16,6 +16,17 @@ export const useStyles = makeStyles()((theme) => ({
     zIndex: 100000,
     overflowX: "auto",
   },
+  // A narrow window keeps one row: the time field gives up width (ending in "…") before buttons do.
+  shrinkTime: {
+    minWidth: 0,
+    "& *": { minWidth: 0 },
+    // A plain block would let the text field keep its content width past the form.
+    "& form": { display: "flex" },
+    "& > :has(form), & form > *": { flexGrow: 1 },
+    // The copy and format buttons are hidden until the field is tapped: give their room to the time.
+    "& form:not(:focus-within) button": { display: "none" },
+    "& input": { textOverflow: "ellipsis" },
+  },
   scrubberWrapper: {
     position: "sticky",
     top: 0,

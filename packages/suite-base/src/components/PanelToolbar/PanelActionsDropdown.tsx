@@ -27,6 +27,7 @@ import ChangePanelMenu from "@digitalis/suite-base/components/PanelToolbar/Chang
 import ToolbarIconButton from "@digitalis/suite-base/components/PanelToolbar/ToolbarIconButton";
 import { PanelWindowContext } from "@digitalis/suite-base/components/PanelWindow";
 import { useCurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
 
 type Props = {
@@ -65,6 +66,9 @@ function PanelActionsDropdownComponent({ isUnknownPanel }: Props): React.JSX.Ele
 
   const panelContext = useContext(PanelContext);
   const panelWindow = useContext(PanelWindowContext);
+  // A narrow window shows one panel at a time: splitting, maximizing or popping it out has no room
+  const narrow = useNarrowWindow();
+  const canArrange = !isUnknownPanel && !narrow;
   const {
     getCurrentLayoutState: getCurrentLayout,
     closePanel,
@@ -189,7 +193,7 @@ function PanelActionsDropdownComponent({ isUnknownPanel }: Props): React.JSX.Ele
           {t("askAgent")}
         </MenuItem>
         <Divider variant="middle" />
-        {!isUnknownPanel && (
+        {canArrange && (
           <MenuItem
             onClick={(event) => {
               event.stopPropagation();
@@ -201,7 +205,7 @@ function PanelActionsDropdownComponent({ isUnknownPanel }: Props): React.JSX.Ele
             {t("splitRight")}
           </MenuItem>
         )}
-        {!isUnknownPanel && (
+        {canArrange && (
           <MenuItem
             onClick={(event) => {
               event.stopPropagation();
@@ -213,7 +217,7 @@ function PanelActionsDropdownComponent({ isUnknownPanel }: Props): React.JSX.Ele
             {t("splitDown")}
           </MenuItem>
         )}
-        {panelContext?.isFullscreen !== true && panelWindow?.isOpen !== true && (
+        {canArrange && panelContext?.isFullscreen !== true && panelWindow?.isOpen !== true && (
           <MenuItem
             onClick={(event) => {
               event.stopPropagation();
@@ -239,7 +243,7 @@ function PanelActionsDropdownComponent({ isUnknownPanel }: Props): React.JSX.Ele
             {t("returnToWorkspace")}
           </MenuItem>
         )}
-        {panelWindow?.isOpen === false && (
+        {canArrange && panelWindow?.isOpen === false && (
           <MenuItem
             onClick={(event) => {
               event.stopPropagation();
@@ -252,7 +256,7 @@ function PanelActionsDropdownComponent({ isUnknownPanel }: Props): React.JSX.Ele
             {t("openPopout")}
           </MenuItem>
         )}
-        {panelWindow?.isOpen === false && panelWindow.supportsPiP && (
+        {canArrange && panelWindow?.isOpen === false && panelWindow.supportsPiP && (
           <MenuItem
             onClick={(event) => {
               event.stopPropagation();

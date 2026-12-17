@@ -70,6 +70,8 @@ export default function ChangePanelMenu({
             name: "flip",
             options: { fallbackPlacements: ["right-start", "left-start"] },
           },
+          // On a phone neither side has room: shift it back on screen, over the parent menu.
+          { name: "preventOverflow", options: { altAxis: true, tether: false, padding: 8 } },
         ],
       }}
     >

@@ -272,15 +272,14 @@ export default function PlaybackControls({
           <Scrubber onSeek={seekInCut} />
         </div>
         {exportSource && (!narrow || cutActive) && <TrimBar />}
-        {/* In a narrow window the time takes the first row and the buttons wrap to a second. */}
-        <Stack
-          direction="row"
-          alignItems="center"
-          flex={1}
-          gap={1}
-          flexWrap={narrow ? "wrap" : undefined}
-        >
-          <Stack direction="row" alignItems="center" flex={narrow ? "1 0 100%" : 1} gap={0.5}>
+        <Stack direction="row" alignItems="center" flex={1} gap={narrow ? 0.5 : 1}>
+          <Stack
+            direction="row"
+            alignItems="center"
+            flex={1}
+            gap={0.5}
+            className={narrow ? classes.shrinkTime : undefined}
+          >
             <DataSourceInfoButton disabled={disableControls} />
             {/* An active cut limits playback: keep its button so it can be seen and cleared */}
             {exportSource && (!narrow || cutActive) && (
@@ -297,7 +296,7 @@ export default function PlaybackControls({
             <PlaybackTimeDisplay onSeek={seekInCut} onPause={pause} />
             {hasLiveHistory && <LiveHistoryControls play={play} seek={seek} />}
           </Stack>
-          <Stack direction="row" alignItems="center" gap={1}>
+          <Stack direction="row" alignItems="center" gap={narrow ? 0 : 1}>
             <HoverableIconButton
               disabled={disableControls}
               size="small"
@@ -338,7 +337,13 @@ export default function PlaybackControls({
               data-testid="seek-forward-button"
             />
           </Stack>
-          <Stack direction="row" flex={1} alignItems="center" justifyContent="flex-end" gap={0.5}>
+          <Stack
+            direction="row"
+            flex={narrow ? "none" : 1}
+            alignItems="center"
+            justifyContent="flex-end"
+            gap={0.5}
+          >
             {!narrow && (
               <>
                 <SyncInstanceToggle />

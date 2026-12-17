@@ -2,7 +2,7 @@
 
 // SPDX-License-Identifier: MPL-2.0
 
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 
 import { MessagePipelineProvider } from "@digitalis/suite-base/components/MessagePipeline";
@@ -10,6 +10,7 @@ import Panel from "@digitalis/suite-base/components/Panel";
 import AppConfigurationContext from "@digitalis/suite-base/context/AppConfigurationContext";
 import {
   LayoutState,
+  useCurrentLayoutActions,
   useCurrentLayoutSelector,
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
@@ -56,8 +57,10 @@ const layoutData: Partial<LayoutData> = {
 
 const selectSavedLayout = (state: LayoutState) => state.selectedLayout?.data?.layout;
 let savedLayout: unknown;
+let layoutActions: ReturnType<typeof useCurrentLayoutActions> | undefined;
 function SavedLayoutSpy() {
   savedLayout = useCurrentLayoutSelector(selectSavedLayout);
+  layoutActions = useCurrentLayoutActions();
   return undefined;
 }
 
@@ -109,5 +112,29 @@ describe("SinglePanelLayout", () => {
     await screen.findByText("B content");
     expect(localStorage.getItem("digitalis.singlePanelLayout.shown")).toBe('"B!1"');
     expect(savedLayout).toEqual(layoutData.layout);
+  });
+
+  it("keeps showing the same place when Change panel swaps the shown panel", async () => {
+    render(
+      <>
+        <SavedLayoutSpy />
+        <SinglePanelLayout />
+      </>,
+      { wrapper: Wrapper },
+    );
+    fireEvent.click(screen.getAllByRole("tab")[1]!);
+    await screen.findByText("B content");
+
+    act(() => {
+      layoutActions!.swapPanel({ originalId: "B!1", type: "A", config: {} });
+    });
+
+    // The new panel replaced B in the second tab, not the first panel of the layout
+    const tabs = screen.getAllByRole("tab");
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["A", "A"]);
+    expect(tabs[1]!.getAttribute("aria-selected")).toBe("true");
+    await waitFor(() => {
+      expect(localStorage.getItem("digitalis.singlePanelLayout.shown")).not.toBe('"B!1"');
+    });
   });
 });
