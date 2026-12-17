@@ -293,27 +293,42 @@ describe("ImageMode dropped image topic", () => {
 });
 
 describe("ImageMode overlay dropped as the image", () => {
-  // Paused, no other message arrives: the overlay's last image must become the image
-  it("shows the overlay's last image right away", () => {
+  // Paused, no other message arrives: images swap between the image and a visible overlay
+  it.each([false, true])("swaps the image and overlay images, synchronize %s", (synchronize) => {
+    const front = "/camera_front/image";
+    const rear = "/camera_rear/image";
     const { imageMode } = imageModeWithTopics(
-      { imageTopic: "/camera_front/image", overlays: { "/camera_rear/image": { visible: true } } },
-      ["/camera_front/image", "/camera_rear/image"],
+      {
+        synchronize,
+        imageTopic: front,
+        overlays: { [front]: { visible: true }, [rear]: { visible: true } },
+      },
+      [front, rear],
     );
     const sub = imageMode
       .getSubscriptions()
       .find((s) => s.type === "schema" && s.schemaNames.has("foxglove.RawImage"))!.subscription;
-    sub.handler(rawImage("/camera_front/image") as never);
-    sub.handler(rawImage("/camera_rear/image") as never);
+    sub.handler(rawImage(front) as never);
+    sub.handler(rawImage(rear) as never);
+    const drop = (topic: string) => {
+      imageMode.handleDropPath({
+        path: topic,
+        topicName: topic,
+        rootSchemaName: "foxglove.RawImage",
+        isTopic: true,
+        isLeaf: false,
+      });
+    };
 
-    imageMode.handleDropPath({
-      path: "/camera_rear/image",
-      topicName: "/camera_rear/image",
-      rootSchemaName: "foxglove.RawImage",
-      isTopic: true,
-      isLeaf: false,
-    });
+    drop(rear);
+    let state = imageMode.messageState();
+    expect(state.image?.topic).toBe(rear);
+    expect([...(state.overlaysByTopic?.keys() ?? [])]).toEqual([front]);
 
-    expect(imageMode.messageState().image?.topic).toBe("/camera_rear/image");
+    drop(front);
+    state = imageMode.messageState();
+    expect(state.image?.topic).toBe(front);
+    expect([...(state.overlaysByTopic?.keys() ?? [])]).toEqual([rear]);
   });
 });
 
