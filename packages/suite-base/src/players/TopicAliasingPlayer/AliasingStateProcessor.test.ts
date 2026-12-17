@@ -412,4 +412,21 @@ describe("StateProcessor", () => {
       mapped.progress.messageCache?.blocks[0],
     );
   });
+
+  it("maps the reading topics of modifier arguments to their sources", () => {
+    // Given `/a2` aliasing `/a`, and `/b` read as an argument of `/a2`
+    const processor = new AliasingStateProcessor(new Map([["/a", ["/a2"]]]));
+
+    // When subscribing
+    const subscriptions = processor.aliasSubscriptions([
+      { topic: "/a2", preloadType: "partial" },
+      { topic: "/b", preloadType: "partial", pairsWith: ["/a2", "/c"] },
+    ]);
+
+    // Then the player is told `/b` pairs with `/a`, the topic it reads
+    expect(subscriptions).toEqual([
+      { topic: "/a", preloadType: "partial" },
+      { topic: "/b", preloadType: "partial", pairsWith: ["/a", "/c"] },
+    ]);
+  });
 });

@@ -171,15 +171,19 @@ export function compileRows(
   return { compiled, invalid, enumNames };
 }
 
-/** One subscription per topic, with the union of the fields all rows on that topic read. */
+/**
+ * One subscription per topic, with the union of the fields all rows on that topic read, and of the
+ * topics it is a modifier argument for (`pairsWith`, so a seek backfills it as of the reader)
+ */
 export function subscriptionsFor(rows: readonly CompiledRow[]): SubscribePayload[] {
   // `undefined` fields: the whole message is needed
   const fieldsByTopic = new Map<string, Set<string> | undefined>();
-  const payloads = rows.flatMap((row) => [
+  const pairsByTopic = new Map<string, Set<string>>();
+  const payloads: SubscribePayload[] = rows.flatMap((row) => [
     { topic: row.path.topicName, fields: pathToSubscribePayload(row.path, "partial")?.fields },
     ...topicArgSubscribePayloads(row.path),
   ]);
-  for (const { topic, fields } of payloads) {
+  for (const { topic, fields, pairsWith } of payloads) {
     if (fields == undefined) {
       fieldsByTopic.set(topic, undefined);
     } else if (!fieldsByTopic.has(topic)) {
@@ -188,10 +192,17 @@ export function subscriptionsFor(rows: readonly CompiledRow[]): SubscribePayload
       const existing = fieldsByTopic.get(topic);
       fields.forEach((field) => existing?.add(field));
     }
+    for (const reader of pairsWith ?? []) {
+      pairsByTopic.set(topic, (pairsByTopic.get(topic) ?? new Set()).add(reader));
+    }
   }
-  return [...fieldsByTopic].map(([topic, fields]) =>
-    fields
-      ? { topic, preloadType: "partial", fields: [...fields].sort() }
-      : { topic, preloadType: "partial" },
-  );
+  return [...fieldsByTopic].map(([topic, fields]) => {
+    const pairs = pairsByTopic.get(topic);
+    return {
+      topic,
+      preloadType: "partial",
+      ...(fields && { fields: [...fields].sort() }),
+      ...(pairs && { pairsWith: [...pairs].sort() }),
+    };
+  });
 }

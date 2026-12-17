@@ -92,14 +92,20 @@ export class AliasingStateProcessor {
 
   public aliasSubscriptions = memoizeWeak(
     (subcriptions: SubscribePayload[]): SubscribePayload[] => {
+      const sources = (topic: string) => this.#inverseMapping.get(topic) ?? [topic];
       return subcriptions.flatMap((sub) => {
+        // The reading topics a modifier argument pairs with may be aliases, too
+        const aliased =
+          sub.pairsWith?.some((topic) => this.#inverseMapping.has(topic)) === true
+            ? { ...sub, pairsWith: [...new Set(sub.pairsWith.flatMap(sources))] }
+            : sub;
         const mappings = this.#inverseMapping.get(sub.topic);
         if (!mappings) {
-          return sub;
+          return aliased;
         }
 
         return mappings.map((topic) => ({
-          ...sub,
+          ...aliased,
           topic,
         }));
       });

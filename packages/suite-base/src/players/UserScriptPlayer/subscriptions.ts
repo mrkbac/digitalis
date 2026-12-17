@@ -62,13 +62,21 @@ export function remapVirtualSubscriptions(
     )
     .filter(([, topics]) => topics?.length !== 0);
 
+  // A modifier argument read by a virtual topic pairs with that topic's inputs
+  const sourcePairs = (pairsWith: string[] | undefined) =>
+    pairsWith?.some((topic) => inputsByOutputTopic.has(topic)) === true
+      ? [...new Set(pairsWith.flatMap((topic) => sourceInputs(topic)))]
+      : pairsWith;
+
   return mergeSubscriptions(
     payloadInputsPairs.flatMap(([subscription, topics]): SubscribePayload[] => {
       const preloadType = subscription.preloadType ?? "partial";
+      const pairsWith = sourcePairs(subscription.pairsWith);
+      const pairs = pairsWith && { pairsWith };
 
       // Leave the subscription unmodified if it is not a user script topic
       if (topics == undefined) {
-        return [subscription];
+        return [{ ...subscription, ...pairs }];
       }
 
       // Subscribe to all fields for all topics used by this user script
@@ -77,6 +85,7 @@ export function remapVirtualSubscriptions(
       return topics.map((v) => ({
         topic: v,
         preloadType,
+        ...pairs,
       }));
     }),
   );
