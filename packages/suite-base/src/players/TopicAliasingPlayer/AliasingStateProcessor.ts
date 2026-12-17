@@ -8,6 +8,7 @@
 import memoizeWeak from "memoize-weak";
 
 import { Immutable as Im, MessageEvent } from "@digitalis/suite";
+import { mergeSubscriptions } from "@digitalis/suite-base/components/MessagePipeline/subscriptions";
 import {
   MessageBlock,
   PlayerAlert,
@@ -92,17 +93,26 @@ export class AliasingStateProcessor {
 
   public aliasSubscriptions = memoizeWeak(
     (subcriptions: SubscribePayload[]): SubscribePayload[] => {
-      return subcriptions.flatMap((sub) => {
+      const sources = (topic: string) => this.#inverseMapping.get(topic) ?? [topic];
+      // An alias and its source may both be subscribed: one payload per topic, or the player keeps
+      // only the last (losing its `pairsWith` or fields)
+      const aliased = subcriptions.flatMap((sub) => {
+        // The reading topics a modifier argument pairs with may be aliases, too
+        const paired = sub.pairsWith
+          ? { ...sub, pairsWith: [...new Set(sub.pairsWith.flatMap(sources))] }
+          : sub;
         const mappings = this.#inverseMapping.get(sub.topic);
         if (!mappings) {
-          return sub;
+          return paired;
         }
 
         return mappings.map((topic) => ({
-          ...sub,
+          ...paired,
           topic,
         }));
       });
+      // Freshly built payloads, so dropping the readonly view is safe
+      return mergeSubscriptions(aliased) as SubscribePayload[];
     },
   );
 

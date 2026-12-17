@@ -187,4 +187,29 @@ describe("remapVirtualSubscriptions", () => {
     ];
     expect(call(subscriptions, inputsByOutputTopic)).toEqual(expected);
   });
+
+  it("carries modifier-argument pairing over to the input topics", () => {
+    // Given `/v` computed from `/a`, and `/w` computed from `/b`
+    const inputs = new Map([
+      ["/v", ["/a"]],
+      ["/w", ["/b"]],
+    ]);
+
+    // When `/w` and `/c` are read as arguments of `/v`
+    const subscriptions = remapVirtualSubscriptions(
+      [
+        { topic: "/v", preloadType: "partial" },
+        { topic: "/w", preloadType: "partial", pairsWith: ["/v"] },
+        { topic: "/c", preloadType: "partial", pairsWith: ["/v"] },
+      ],
+      inputs,
+    );
+
+    // Then their inputs pair with `/v`'s inputs
+    expect(subscriptions).toEqual([
+      { topic: "/a", preloadType: "partial" },
+      { topic: "/b", preloadType: "partial", pairsWith: ["/a"] },
+      { topic: "/c", preloadType: "partial", pairsWith: ["/a"] },
+    ]);
+  });
 });
