@@ -5,7 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Time, subtract, toSec } from "@foxglove/rostime";
+import { Time, subtract, toMillis, toSec } from "@foxglove/rostime";
 import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
@@ -63,6 +63,7 @@ import { PanelIconButton, usePanelButtonTitle } from "@digitalis/suite-base/comp
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { ContextMenu } from "@digitalis/suite-base/components/TopicList/ContextMenu";
+import { useAppTimeFormat } from "@digitalis/suite-base/hooks";
 import { isRecordingSource, PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import { Topic } from "@digitalis/suite-base/players/types";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
@@ -72,6 +73,8 @@ import {
   LiveTopicRates,
 } from "@digitalis/suite-base/util/LiveTopicRates";
 import { formatDuration } from "@digitalis/suite-base/util/formatTime";
+import { formatTimeAgo } from "@digitalis/suite-base/util/recentSources";
+import { formatTimeRaw, isAbsoluteTime } from "@digitalis/suite-base/util/time";
 import { toError } from "@digitalis/suite-base/util/toError";
 
 import { CompareView } from "./CompareView";
@@ -82,7 +85,8 @@ import {
   QosTable,
   SchemaFields,
 } from "./InspectionViews";
-import { SourceActions } from "./SourceActions";
+import { SourceActions, useNow } from "./SourceActions";
+import { SourceSummary, SummaryRow } from "./SourceSummary";
 import { SOURCE_INFO_BUTTONS } from "./buttons";
 import { useStyles } from "./index.style";
 import { aggregateBuckets, BUCKET_COUNT, inspectSourceTopics, TopicInspection } from "./inspection";
@@ -192,8 +196,10 @@ export function RecordingInspector({
   config: SourceInfoConfig;
   saveConfig: SaveConfig<SourceInfoConfig>;
 }): React.JSX.Element {
-  const { t } = useTranslation("dataSourceInfo");
+  const { t, i18n } = useTranslation("dataSourceInfo");
   const { classes, cx } = useStyles();
+  const { formatDate, formatTime } = useAppTimeFormat();
+  const now = useNow(10_000);
   const copyTopicTitle = usePanelButtonTitle(SOURCE_INFO_BUTTONS.copyTopicName);
   const topics = useMessagePipeline(selectSortedTopics);
   const getPipeline = useMessagePipelineGetter();
@@ -476,6 +482,17 @@ export function RecordingInspector({
 
   useEffect(() => () => controller.current?.abort(), []);
 
+  /** Wall-clock date and time (raw for relative clocks), copied as raw `sec.nsec` */
+  const timeRow = (label: string, time: Time, { ago = false } = {}): SummaryRow =>
+    isAbsoluteTime(time)
+      ? {
+          label,
+          value: `${formatDate(time)} ${formatTime(time)}`,
+          detail: ago ? formatTimeAgo(toMillis(time), now, i18n.language) : undefined,
+          copy: formatTimeRaw(time),
+        }
+      : { label, value: formatTimeRaw(time) };
+
   /** `again`: scan topics that already have results, replacing them */
   const scan = async (names: string[], { again = false } = {}) => {
     if (!start || !end || !isRecording || controller.current) {
@@ -590,38 +607,48 @@ export function RecordingInspector({
             </Button>
           </div>
         </header>
-        <div className={classes.metrics}>
-          {[
-            ["Duration", formatDuration(subtract(end, start)), "Full recording span"],
-            [
-              isRecording ? "Messages" : "Observed messages",
-              allCountsKnown ? total.toLocaleString() : `${total.toLocaleString()} known`,
-              `${durationSeconds > 0 ? (total / durationSeconds).toLocaleString(undefined, { maximumFractionDigits: 1 }) : "—"} messages / second`,
-            ],
-            [
-              "Topics",
-              topics.length.toLocaleString(),
-              `${schemas.length} ${schemas.length === 1 ? "schema" : "schemas"} · ${channelCount > 0 ? channelCount : "—"} channels`,
-            ],
-            [
-              "File size",
-              fileBytes != undefined ? formatByteSize(fileBytes) : "—",
-              fileBytes != undefined && durationSeconds > 0
-                ? `${(((fileBytes / durationSeconds) * 3600) / 1e9).toFixed(2)} GB/h · ${(fileBytes / durationSeconds / 1e6).toFixed(2)} MB/s`
-                : "Indexed MCAP sources",
-            ],
-          ].map(([label, value, detail]) => (
-            <div className={classes.metric} key={label}>
-              <Typography variant="overline" color="textSecondary">
-                {label}
-              </Typography>
-              <Typography variant="h6">{value}</Typography>
-              <Typography variant="caption" color="textSecondary">
-                {detail}
-              </Typography>
-            </div>
-          ))}
-        </div>
+        <SourceSummary
+          rows={[
+            ...(name && name !== displayName
+              ? [{ label: "Source", value: name.replace(/\n/g, " · "), wide: true }]
+              : []),
+            timeRow("Start", start, { ago: true }),
+            ...(isRecording ? [timeRow("End", end)] : []),
+            {
+              label: "Duration",
+              value: formatDuration(subtract(end, start)),
+              copy: formatTimeRaw(subtract(end, start)),
+            },
+            {
+              label: "Messages",
+              value: allCountsKnown ? total.toLocaleString() : `${total.toLocaleString()} known`,
+              detail:
+                durationSeconds > 0
+                  ? `${(total / durationSeconds).toLocaleString(undefined, { maximumFractionDigits: 1 })}/s`
+                  : undefined,
+              copy: String(total),
+            },
+            {
+              label: "Topics",
+              value: topics.length.toLocaleString(),
+              detail: `${schemas.length} ${schemas.length === 1 ? "schema" : "schemas"}${channelCount > 0 ? ` · ${channelCount} channels` : ""}`,
+              copy: String(topics.length),
+            },
+            ...(fileBytes != undefined
+              ? [
+                  {
+                    label: "Size",
+                    value: formatByteSize(fileBytes),
+                    detail:
+                      durationSeconds > 0
+                        ? `${(((fileBytes / durationSeconds) * 3600) / 1e9).toFixed(2)} GB/h`
+                        : undefined,
+                    copy: String(fileBytes),
+                  },
+                ]
+              : []),
+          ]}
+        />
         <SourceActions comparing={comparing} />
         {!isRecording && (
           <Alert severity="info">
@@ -677,23 +704,15 @@ export function RecordingInspector({
                 : "Summary loaded · scan to inspect activity"}
             </Typography>
           </div>
-          {showActivity && (
-            <>
-              {inspections.size > 0 ? (
-                <ActivityChart
-                  label="Recording"
-                  buckets={aggregate}
-                  start={start}
-                  end={end}
-                  variant="overview"
-                  onSeek={seek ? seekTo : undefined}
-                />
-              ) : (
-                <div className={classes.emptyChart}>
-                  Scan a topic or the full recording to reveal its activity
-                </div>
-              )}
-            </>
+          {showActivity && inspections.size > 0 && (
+            <ActivityChart
+              label="Recording"
+              buckets={aggregate}
+              start={start}
+              end={end}
+              variant="overview"
+              onSeek={seek ? seekTo : undefined}
+            />
           )}
         </section>
         <Tabs

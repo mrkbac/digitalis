@@ -17,8 +17,10 @@ import {
   useMessagePipeline,
 } from "@digitalis/suite-base/components/MessagePipeline";
 import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
+import AppConfigurationContext from "@digitalis/suite-base/context/AppConfigurationContext";
 import { IteratorResult } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import { makeMockAppConfiguration } from "@digitalis/suite-base/util/makeMockAppConfiguration";
 
 import { RecordingInspector } from "./index";
 import { saveScan, scanCacheKey } from "./scanCache";
@@ -48,6 +50,13 @@ function Inspector({
         setConfig((old) => ({ ...old, ...(typeof update === "function" ? update(old) : update) }));
       }}
     />
+  );
+}
+function AppConfig({ children }: { children: React.ReactNode }): React.JSX.Element {
+  return (
+    <AppConfigurationContext.Provider value={makeMockAppConfiguration()}>
+      {children}
+    </AppConfigurationContext.Provider>
   );
 }
 // Scans are kept per player for the session: a fresh player per test
@@ -130,6 +139,7 @@ function setup({
         <Inspector key={index} initial={initial} />
       ))}
     </MockMessagePipelineProvider>,
+    { wrapper: AppConfig },
   );
 }
 
@@ -142,6 +152,23 @@ it("filters topics by schema and preserves summary counts", () => {
   expect(screen.getByRole("button", { name: "/camera" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "/imu" })).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Scan 1 topic" })).toBeEnabled();
+});
+
+it("copies single summary values raw and the whole summary as lines", async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+  setup();
+  fireEvent.click(screen.getByRole("button", { name: "Copy duration" }));
+  await waitFor(() => {
+    expect(writeText).toHaveBeenLastCalledWith("10.000000000");
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Copy summary" }));
+  await waitFor(() => {
+    expect(writeText).toHaveBeenLastCalledWith(
+      expect.stringContaining("Duration: 0:00:10.000") as string,
+    );
+  });
+  expect(writeText.mock.calls.at(-1)?.[0]).toContain("Messages: 14 · 1.4/s");
 });
 
 it("scans a topic and seeks to the largest interval without starting playback", async () => {
@@ -279,6 +306,7 @@ it("uses a shared scan, displays timing details, and reuses completed results", 
     >
       <Inspector />
     </MockMessagePipelineProvider>,
+    { wrapper: AppConfig },
   );
   fireEvent.click(screen.getByRole("button", { name: "Scan 2 topics" }));
   await waitFor(() => {
@@ -319,6 +347,7 @@ it("keeps namespace totals visible when collapsed and sorts folders by their com
     >
       <Inspector />
     </MockMessagePipelineProvider>,
+    { wrapper: AppConfig },
   );
   fireEvent.click(screen.getByRole("button", { name: "Tree" }));
   fireEvent.click(screen.getByRole("button", { name: "Messages" }));
