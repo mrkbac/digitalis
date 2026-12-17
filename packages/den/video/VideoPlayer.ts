@@ -8,7 +8,19 @@
 import { Mutex } from "async-mutex";
 import EventEmitter from "eventemitter3";
 
-import { DEFAULT_TARGET_FRAME_WAIT_MS, VIDEO_CODECS, videoCodecFromCodecString } from "./codec";
+import {
+  DEFAULT_TARGET_FRAME_WAIT_MS,
+  VIDEO_CODECS,
+  VideoCodec,
+  videoCodecFromCodecString,
+} from "./codec";
+
+const CODEC_NAMES: Record<VideoCodec, string> = {
+  [VideoCodec.H264]: "H.264",
+  [VideoCodec.H265]: "H.265",
+  [VideoCodec.VP9]: "VP9",
+  [VideoCodec.AV1]: "AV1",
+};
 
 /** A single chunk of encoded video bitstream representing one frame. */
 export type EncodedVideoFrame = {
@@ -156,6 +168,21 @@ export class VideoPlayer extends EventEmitter<VideoPlayerEventTypes> {
         optimizeForLatency: true,
         hardwareAcceleration: "no-preference",
       };
+
+      // Some browsers lack a codec altogether (Firefox has no H.265). Say so plainly instead of the
+      // decoder's "Operation is not supported" on every frame.
+      const { supported } = await VideoDecoder.isConfigSupported(fallbackConfig);
+      if (supported !== true) {
+        const codec = videoCodecFromCodecString(decoderConfig.codec);
+        const name = codec == undefined ? decoderConfig.codec : CODEC_NAMES[codec];
+        this.emit(
+          "error",
+          new Error(
+            `This browser can't decode ${name} video. Try another browser, such as Chrome.`,
+          ),
+        );
+        return;
+      }
 
       if (this.#decoder.state === "closed") {
         this.emit("debug", "VideoDecoder is closed, creating a new one");
