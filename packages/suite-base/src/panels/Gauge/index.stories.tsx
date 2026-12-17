@@ -25,11 +25,17 @@ export default {
   ],
 };
 
-function makeFixture(value: number) {
+function makeFixture(value: number | bigint) {
   return {
     topics: [{ name: "/data", datatype: "foo_msgs/Bar" }],
     datatypes: new Map([
-      ["foo_msgs/Bar", { name: "Bar", definitions: [{ name: "value", type: "float32" }] }],
+      [
+        "foo_msgs/Bar",
+        {
+          name: "Bar",
+          definitions: [{ name: "value", type: typeof value === "bigint" ? "int64" : "float32" }],
+        },
+      ],
     ]),
     frame: {
       "/data": [
@@ -179,6 +185,14 @@ export const TooHigh: StoryObj = {
   },
 
   parameters: { panelSetup: { fixture: makeFixture(2) } },
+};
+
+export const Int64Value: StoryObj = {
+  render: function Story() {
+    return <GaugePanel overrideConfig={{ path: "/data.value", minValue: 0, maxValue: 100 }} />;
+  },
+
+  parameters: { panelSetup: { fixture: makeFixture(70n) } },
 };
 
 export const CustomRange: StoryObj = {
