@@ -31,6 +31,7 @@ import {
   looksLikeHost,
   splitRemoteRecordingUrlList,
 } from "@digitalis/suite-base/util/recentSources";
+import { canPickFiles } from "@digitalis/suite-base/util/showOpenFilePicker";
 import { useSourcePick } from "@digitalis/suite-base/util/sourcePick";
 
 /** id of the address bar, so the open-connection shortcut can focus it while the page is open. */
@@ -66,9 +67,6 @@ export function OpenUrlInput({
   const { dialogActions } = useWorkspaceActions();
   const showCompare = useShowCompareDialog();
   const picking = useSourcePick((state) => state.pick != undefined);
-  // Opening local files uses showOpenFilePicker(), which phones, tablets, Safari and Firefox lack:
-  // there the button would do nothing. Compare can still add remote recordings.
-  const canPickFiles = "showOpenFilePicker" in window;
 
   const [error, setError] = useState<string | undefined>();
   // Source picked from the ⋯ menu; undefined detects it from the input
@@ -271,7 +269,7 @@ export function OpenUrlInput({
         >
           {t("open")}
         </Button>
-        {canPickFiles && (
+        {canPickFiles() && (
           <Button
             className={classes.button}
             variant="outlined"

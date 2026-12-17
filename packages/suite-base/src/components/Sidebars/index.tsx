@@ -120,7 +120,11 @@ export default function Sidebars<LeftKey extends string, RightKey extends string
       data-testid="sidebars-wrapper"
     >
       {leftSidebarOpen && [
-        <div key="leftbar" className={sidebarClass} style={{ width: `${leftWidth}%` }}>
+        <div
+          key="leftbar"
+          className={sidebarClass}
+          style={narrow ? undefined : { width: `${leftWidth}%` }}
+        >
           <ErrorBoundary>
             <NewSidebar<LeftKey>
               anchor="left"
@@ -163,7 +167,11 @@ export default function Sidebars<LeftKey extends string, RightKey extends string
             }}
           />
         ),
-        <div key="rightbar" className={sidebarClass} style={{ width: `${rightWidth}%` }}>
+        <div
+          key="rightbar"
+          className={sidebarClass}
+          style={narrow ? undefined : { width: `${rightWidth}%` }}
+        >
           <ErrorBoundary>
             <NewSidebar<RightKey>
               anchor="right"

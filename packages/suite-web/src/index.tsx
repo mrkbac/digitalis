@@ -181,9 +181,6 @@ export async function main(): Promise<void> {
   const isChrome = chromeVersion !== 0;
 
   const canRender = canRenderApp();
-  // Every browser on iOS and iPadOS is WebKit, never "Chrome/": judge a browser by the APIs the app
-  // needs (the newest is Uint8Array.fromBase64), not by its name.
-  const hasRequiredApis = "fromBase64" in Uint8Array;
   const banner = (
     <CompatibilityBanner
       isChrome={isChrome}
@@ -224,7 +221,7 @@ export async function main(): Promise<void> {
   const root = createRoot(rootEl);
   root.render(
     <LogAfterRender>
-      {!hasRequiredApis && banner}
+      {banner}
       <WebRoot>
         <StudioApp />
       </WebRoot>

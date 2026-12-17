@@ -42,7 +42,7 @@ import {
   remoteCompareNames,
 } from "@digitalis/suite-base/util/compareSides";
 import { urlsOf } from "@digitalis/suite-base/util/recentSources";
-import showOpenFilePicker from "@digitalis/suite-base/util/showOpenFilePicker";
+import showOpenFilePicker, { canPickFiles } from "@digitalis/suite-base/util/showOpenFilePicker";
 import { useSourcePick } from "@digitalis/suite-base/util/sourcePick";
 
 import { SIDE_COLORS, sideLabel } from "./CompareContext";
@@ -211,8 +211,7 @@ function FileRow(props: FileRowProps): React.JSX.Element {
             {emptyHint}
           </Typography>
         )}
-        {/* showOpenFilePicker() is missing on phones, tablets, Safari and Firefox */}
-        {"showOpenFilePicker" in window && (
+        {canPickFiles() && (
           <Button size="small" startIcon={<AddIcon />} onClick={onPick}>
             {t("addFiles")}
           </Button>

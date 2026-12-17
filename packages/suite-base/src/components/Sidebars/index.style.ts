@@ -21,8 +21,6 @@ export const useStyles = makeStyles()((theme) => ({
   narrowSidebar: {
     position: "absolute",
     inset: 0,
-    // The inline width is the desktop split.
-    width: "100% !important",
     zIndex: 2,
     backgroundColor: theme.palette.background.paper,
   },
