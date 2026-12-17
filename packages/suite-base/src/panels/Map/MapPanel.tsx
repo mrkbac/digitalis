@@ -59,6 +59,7 @@ import {
   FOLLOW_MOVE_EVENT,
   normalizeConfig,
   shouldSaveView,
+  unsupportedColorPath,
 } from "./config";
 import {
   ARROW_IMAGE,
@@ -577,7 +578,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
     () =>
       filterMap(colorPathNames, (path) => {
         const parsed = parseMessagePath(path);
-        return parsed ? { path, parsed } : undefined;
+        return parsed && !unsupportedColorPath(parsed) ? { path, parsed } : undefined;
       }),
     [colorPathNames],
   );
