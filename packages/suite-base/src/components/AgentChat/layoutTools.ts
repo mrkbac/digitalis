@@ -23,6 +23,7 @@ import { Diagnostic } from "@digitalis/suite-base/players/UserScriptPlayer/types
 import { HISTORY_LIMIT } from "@digitalis/suite-base/providers/CurrentLayoutProvider/layoutHistory";
 import { defaultPlaybackConfig } from "@digitalis/suite-base/providers/CurrentLayoutProvider/reducers";
 import { ILayoutManager } from "@digitalis/suite-base/services/ILayoutManager";
+import { Layout, layoutIsShared } from "@digitalis/suite-base/services/ILayoutStorage";
 import {
   clearPanelDrop,
   dropOnFirstAcceptingPanel,
@@ -260,6 +261,18 @@ async function panelsOnScreen(ids: readonly string[], signal: AbortSignal): Prom
       throw new Error("The panels made for the clip didn't load");
     }
     await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+}
+
+/** A panel type's default config; undefined when its code fails to load */
+async function panelDefaults(info: PanelInfo | undefined): Promise<PanelConfig | undefined> {
+  if (info == undefined) {
+    return undefined;
+  }
+  try {
+    return (await info.module()).default.defaultConfig;
+  } catch {
+    return undefined;
   }
 }
 
@@ -1012,13 +1025,8 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
         : "None is in the layout. Once one is (open_in_panel or add_panel), get_panel_settings lists the rows of its settings (the settings below) with paths, values, value kinds and buttons.",
       "change_settings sets values, run_setting_action presses buttons such as adding a layer or series, show_setting points the user at a row. Use these over update_panel_config: they take exactly what the sidebar takes and refuse anything else.",
     ];
-    let defaults: PanelConfig | undefined;
-    try {
-      defaults = (await info.module()).default.defaultConfig;
-    } catch {
-      // A panel that fails to load still has its guide.
-    }
-    const keys = Object.entries(defaults ?? {}).map(
+    // A panel that fails to load still has its guide.
+    const keys = Object.entries((await panelDefaults(info)) ?? {}).map(
       ([key, value]) => `${key}: ${kindLabel(value)}`,
     );
     if (keys.length > 0) {
@@ -1543,9 +1551,17 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
   };
-  /** A saved layout by id or name, as list_layouts shows them */
-  const findLayout = async (written: string) => {
-    const layouts = await deps.layoutManager.getLayouts();
+  /**
+   * The saved layouts as last read: approvals are decided without waiting, so they name and judge
+   * layouts from this. Read when the tools are made and by every tool that reads the layouts.
+   */
+  let knownLayouts: readonly Layout[] = [];
+  const readLayouts = async (): Promise<readonly Layout[]> =>
+    (knownLayouts = await deps.layoutManager.getLayouts());
+  // ponytail: refreshed only by these tools; a layout shared from elsewhere since is caught in run.
+  void readLayouts().catch(() => undefined);
+  /** A layout by id or name, as list_layouts shows them, among `layouts` */
+  const layoutIn = (layouts: readonly Layout[], written: string): Layout => {
     const byName = layouts.filter(
       (layout) => layout.name.trim().toLowerCase() === written.trim().toLowerCase(),
     );
@@ -1557,8 +1573,18 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
     }
     return found;
   };
-  const currentLayoutName = (): string =>
-    actions.getCurrentLayoutState().selectedLayout?.name ?? "the open layout";
+  const findLayout = async (written: string) => layoutIn(await readLayouts(), written);
+  /** The layout `written` names (default the open one) as last read, for approvals */
+  const knownLayout = (written: string | undefined): Layout | undefined => {
+    const id = actions.getCurrentLayoutState().selectedLayout?.id;
+    try {
+      return written == undefined
+        ? knownLayouts.find((layout) => layout.id === id)
+        : layoutIn(knownLayouts, written);
+    } catch {
+      return undefined;
+    }
+  };
 
   const listLayouts: AgentTool = {
     name: "list_layouts",
@@ -1570,7 +1596,7 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
     },
     run: async () => {
       const current = actions.getCurrentLayoutState().selectedLayout?.id;
-      const layouts = await deps.layoutManager.getLayouts();
+      const layouts = await readLayouts();
       if (layouts.length === 0) {
         return "No saved layouts.";
       }
@@ -1594,18 +1620,16 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
    * the app counts keys a panel adds to a stored config as its setup, not as edits, and drops them:
    * the paths a panel takes once it loads, or settings changed later, would otherwise be lost.
    */
-  const withDefaults = async (type: string, config: PanelConfig): Promise<PanelConfig> => {
-    let defaults: PanelConfig | undefined;
-    try {
-      defaults = (await panelCatalog.getPanelByType(type)!.module()).default.defaultConfig;
-    } catch {
-      // A panel that fails to load fills its defaults when it does.
-    }
-    return { ...defaults, ...config };
-  };
+  const withDefaults = async (type: string, config: PanelConfig): Promise<PanelConfig> => ({
+    ...(await panelDefaults(panelCatalog.getPanelByType(type))),
+    ...config,
+  });
   const specPanel = async (spec: Record<string, unknown>): Promise<MadePanel> => {
     const given = spec.config == undefined ? undefined : (objectArg(spec, "config") as PanelConfig);
     const title = titleConfig(spec);
+    if (getTabs(given).some((tab) => tab.layout != undefined)) {
+      throw new Error(`A Tab panel in create_layout takes tab titles only. ${TABS_HELP}`);
+    }
     if (spec.paths != undefined) {
       const { id, type, config, drop } = await newPanel({
         paths: stringList(spec, "paths"),
@@ -1615,9 +1639,6 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
       return { id, config: await withDefaults(type, { ...config, ...given, ...title }), drop };
     }
     const type = typeArg(spec);
-    if (getTabs(given).some((tab) => tab.layout != undefined)) {
-      throw new Error(`A Tab panel in create_layout takes tab titles only. ${TABS_HELP}`);
-    }
     return {
       id: getPanelIdForType(type),
       config: await withDefaults(type, { ...given, ...title }),
@@ -1716,7 +1737,11 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
       const deadline = Date.now() + PANEL_SETUP_WAIT_MS;
       let last = layoutData();
       let settledSince = Date.now();
-      while (dropped.length > 0 && Date.now() < deadline && !signal.aborted) {
+      const stillOpen = () => {
+        const shown = actions.getCurrentLayoutState().selectedLayout;
+        return shown?.id === layout.id && shown.loading !== true;
+      };
+      while (dropped.length > 0 && Date.now() < deadline && stillOpen() && !signal.aborted) {
         await new Promise((resolve) => setTimeout(resolve, 100));
         const now = layoutData();
         if (now !== last) {
@@ -1726,15 +1751,21 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
           break;
         }
       }
-      if (dropped.length > 0) {
+      // Never another layout's data: only while this one is still open. A cancelled call still
+      // stores it: what the panels already took is this layout's own.
+      const stored = dropped.length === 0 || stillOpen();
+      if (dropped.length > 0 && stored) {
         // The first save after opening a layout counts as its load and is skipped, so the paths
         // the panels just took would never be stored: store them.
         await deps.layoutManager.updateLayout({ id: layout.id, data: layoutData() });
       }
       const waiting = dropped.filter(hasPendingDrop);
       const panels = made.length > 0 ? ` Panels: ${made.map(({ id }) => id).join(", ")}.` : "";
-      const later =
-        waiting.length > 0 ? ` ${waiting.join(", ")} take their paths once first shown.` : "";
+      const later = !stored
+        ? " Another layout was opened before its panels were set up: open it again and check them."
+        : waiting.length > 0
+          ? ` ${waiting.join(", ")} take their paths once first shown.`
+          : "";
       return `Created and opened the layout "${name}" (${layout.id}).${panels}${later} ${OPENED_UNDO_NOTE}`;
     },
   };
@@ -1752,7 +1783,7 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
       additionalProperties: false,
     },
     confirm: (input) => ({
-      summary: `Open the layout "${stringArg(input, "layout")}"`,
+      summary: `Open the layout "${knownLayout(stringArg(input, "layout"))?.name ?? stringArg(input, "layout")}"`,
     }),
     run: async (input, signal) => {
       const layout = await findLayout(stringArg(input, "layout"));
@@ -1761,6 +1792,14 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
     },
   };
 
+  /**
+   * The layout each rename_layout call was approved for, by its input: the approval wrappers pass
+   * the same input to confirm and run. A switch while the card waits must not move the rename.
+   */
+  const approvedRename = new WeakMap<
+    Record<string, unknown>,
+    { id: string | undefined; shared: boolean }
+  >();
   const renameLayout: AgentTool = {
     name: "rename_layout",
     keepsLayout: true,
@@ -1777,22 +1816,63 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
       required: ["name"],
       additionalProperties: false,
     },
-    confirm: (input) => ({
-      summary: `Rename the layout "${optionalString(input, "layout") ?? currentLayoutName()}" to "${stringArg(input, "name")}"`,
-    }),
+    confirm: (input) => {
+      const written = optionalString(input, "layout");
+      const layout = knownLayout(written);
+      const selected = actions.getCurrentLayoutState().selectedLayout;
+      const shown = selected?.name;
+      const shared = layout != undefined && layoutIsShared(layout);
+      approvedRename.set(input, {
+        id: layout?.id ?? (written == undefined ? selected?.id : undefined),
+        shared,
+      });
+      return {
+        summary: `Rename the layout "${layout?.name ?? written ?? shown ?? "open now"}" to "${stringArg(input, "name")}"${shared ? ", for everyone it is shared with" : ""}`,
+        // A shared layout's name changes for everyone: the user approves each one.
+        ...(shared && { ask: true as const }),
+      };
+    },
     run: async (input, signal) => {
       const name = stringArg(input, "name").trim().slice(0, 100);
       const written = optionalString(input, "layout");
-      const current = actions.getCurrentLayoutState().selectedLayout?.id;
-      const id = written == undefined ? current : (await findLayout(written)).id;
-      if (id == undefined) {
+      const selected = actions.getCurrentLayoutState().selectedLayout;
+      const current = selected?.id;
+      const layout =
+        written == undefined
+          ? (await readLayouts()).find((known) => known.id === current)
+          : await findLayout(written);
+      if (layout == undefined) {
         throw new Error("No layout is open; name the layout to rename");
       }
+      const id = layout.id;
+      const approved = approvedRename.get(input);
+      if (approved?.id != undefined && approved.id !== id) {
+        throw new Error(
+          `The layout to rename changed while waiting for approval (now "${layout.name}"). Call rename_layout again.`,
+        );
+      }
+      // Only what the approval card showed counts: a cache filled while it waited is no consent.
+      if (layoutIsShared(layout) && approved?.shared !== true) {
+        throw new Error(
+          `"${layout.name}" is shared: renaming it renames it for everyone, so the user approves it. Call rename_layout again.`,
+        );
+      }
+      // Read again after the awaits, and check, read and write with no await between: a layout
+      // opened meanwhile must not have its panels stored under this id, nor be closed for this one.
+      const now = actions.getCurrentLayoutState().selectedLayout;
+      if (id === current && now?.id !== id) {
+        throw new Error("Another layout was opened while renaming. Call rename_layout again.");
+      }
+      if (now?.id === id && now.loading === true) {
+        // Its data is still the previous layout's: it must not be stored under this id.
+        throw new Error("A layout is still loading. Try again once it shows.");
+      }
+      const open = now?.id === id;
       // The open layout's edits go along: its reopening reads the stored copy, and saving is debounced.
       const renamed = await deps.layoutManager.updateLayout(
-        id === current ? { id, name, data: layoutData() } : { id, name },
+        open ? { id, name, data: layoutData() } : { id, name },
       );
-      if (id !== current) {
+      if (!open) {
         return `Renamed it to "${name}".`;
       }
       // Reopened, as the layout menu does, so the app shows the new name.
