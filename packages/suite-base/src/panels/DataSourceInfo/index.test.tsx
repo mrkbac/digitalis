@@ -70,6 +70,8 @@ async function* iterator(): AsyncIterableIterator<IteratorResult> {
   }
 }
 
+const scannedIterator = vi.fn(iterator);
+
 function setup({
   live = false,
   playerId = `player-${++players}`,
@@ -77,6 +79,7 @@ function setup({
   identity,
   endNs = 10_000_000_000n,
   panels = 1,
+  files,
 }: {
   live?: boolean;
   endNs?: bigint;
@@ -84,10 +87,11 @@ function setup({
   playerId?: string;
   initial?: ComponentProps<typeof Inspector>["initial"];
   identity?: string;
+  files?: { identity: string; topicPrefix: string; startSec: number; endSec: number }[];
 } = {}) {
   vi.mocked(useMessagePipeline).mockImplementation((selector) =>
     actualUseMessagePipeline((ctx: MessagePipelineContext) =>
-      selector({ ...ctx, getBatchIterator: () => iterator() }),
+      selector({ ...ctx, getBatchIterator: () => scannedIterator() }),
     ),
   );
   return render(
@@ -110,20 +114,33 @@ function setup({
       pausePlayback={pause}
       playerId={playerId}
       activeData={
-        identity == undefined
-          ? undefined
-          : {
-              recordingFiles: [
-                {
-                  identity,
-                  library: "test",
-                  channels: [],
-                  schemaCount: 0,
-                  compression: [],
-                  attachments: [],
-                },
-              ],
+        files
+          ? {
+              recordingFiles: files.map(({ startSec, endSec, ...file }) => ({
+                ...file,
+                start: { sec: startSec, nsec: 0 },
+                end: { sec: endSec, nsec: 0 },
+                library: "test",
+                channels: [],
+                schemaCount: 0,
+                compression: [],
+                attachments: [],
+              })),
             }
+          : identity == undefined
+            ? undefined
+            : {
+                recordingFiles: [
+                  {
+                    identity,
+                    library: "test",
+                    channels: [],
+                    schemaCount: 0,
+                    compression: [],
+                    attachments: [],
+                  },
+                ],
+              }
       }
     >
       {Array.from({ length: panels }, (_, index) => (
@@ -176,6 +193,30 @@ it("keeps scan results for the source when the panel is opened again", async () 
   // The same player with a longer recording (it grew while indexing) needs a new scan
   setup({ playerId: "kept", endNs: 20_000_000_000n });
   expect(screen.getAllByText("0/2 scanned")).toHaveLength(2);
+});
+
+it("scans a compared recording again when its offset moves", async () => {
+  const compared = (shiftSec: number) => [
+    { identity: "file a.mcap 1 100", topicPrefix: "/a", startSec: 0, endSec: 600 },
+    { identity: "file b.mcap 1 100", topicPrefix: "/b", startSec: shiftSec, endSec: shiftSec + 60 },
+  ];
+  const endNs = 600_000_000_000n;
+  setup({ playerId: "compare", endNs, files: compared(0) }).unmount();
+  const { unmount } = setup({ playerId: "compare", endNs, files: compared(0) });
+  fireEvent.click(screen.getByRole("button", { name: "Scan 2 topics" }));
+  await waitFor(() => {
+    expect(screen.getByText("2/2 scanned")).toBeInTheDocument();
+  });
+  unmount();
+  scannedIterator.mockClear();
+  // Same player and range, B shifted by +30 s: the earlier results no longer line up
+  setup({ playerId: "compare", endNs, files: compared(30) });
+  expect(screen.getByText("0/2 scanned")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Scan 2 topics" }));
+  await waitFor(() => {
+    expect(screen.getByText("2/2 scanned")).toBeInTheDocument();
+  });
+  expect(scannedIterator).toHaveBeenCalled();
 });
 
 it("shows a scan in every Source info panel of the source", async () => {
