@@ -289,9 +289,19 @@ function toNumber(value: unknown): number | undefined {
   return typeof value === "number" ? value : typeof value === "bigint" ? Number(value) : undefined;
 }
 
-/** `+ - * % **` stay exact on two integers; anything with a float becomes a float. */
+const LIMIT_64 = 1n << 64n;
+
+/** Whether integer math on `x` stays cheap: at most 64 bits, as int64 and uint64 fields are */
+function fits64(x: bigint): boolean {
+  return x < LIMIT_64 && x > -LIMIT_64;
+}
+
+/**
+ * `+ - * % **` stay exact on two integers of at most 64 bits; anything bigger or with a float
+ * becomes a float. That bounds the work: a layout can't make huge integers grow per message.
+ */
 function arithmetic(op: MessagePathBinaryOperator, a: unknown, b: unknown): unknown {
-  if (typeof a === "bigint" && typeof b === "bigint" && op !== "/") {
+  if (typeof a === "bigint" && typeof b === "bigint" && op !== "/" && fits64(a) && fits64(b)) {
     switch (op) {
       case "+":
         return a + b;
@@ -307,7 +317,7 @@ function arithmetic(op: MessagePathBinaryOperator, a: unknown, b: unknown): unkn
         return r !== 0n && r < 0n !== b < 0n ? r + b : r;
       }
       case "**":
-        // Exact up to 64-bit exponents (at most 4096 bits); beyond that BigInt can throw RangeError
+        // Exact up to exponent 64, at most 4096 bits; beyond that BigInt can throw RangeError
         return b < 0n || b > 64n ? Number(a) ** Number(b) : a ** b;
     }
   }

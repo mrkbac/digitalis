@@ -222,6 +222,11 @@ describe("expressions", () => {
     // Huge exponents become floats instead of throwing
     expect(evaluate("/t.big ** 100000000000", message)).toBe(Infinity);
     expect(evaluate("/t.one ** 100000000000", { one: 1n })).toBe(1);
+    // Integers over 64 bits are computed as floats, so work per message stays bounded
+    expect(evaluate("(/t.big ** 64) ** 64", message)).toBe(Number(9007199254740993n ** 64n) ** 64);
+    expect(evaluate("/t.big * /t.big * /t.big", message)).toBe(
+      Number(9007199254740993n * 9007199254740993n) * Number(9007199254740993n),
+    );
     expect(evaluate("/t.missing + 1", message)).toBeUndefined();
     expect(evaluate("/t.s + 1", message)).toBeUndefined();
   });

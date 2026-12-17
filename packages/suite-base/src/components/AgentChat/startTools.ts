@@ -12,7 +12,7 @@ import {
   openCachedMcapReader,
 } from "@digitalis/mcap-core";
 import { loadDecompressHandlers, parseChannel } from "@digitalis/mcap-support";
-import { MessagePath, parseMessagePath } from "@digitalis/message-path";
+import { MessagePath } from "@digitalis/message-path";
 import {
   AgentCatalog,
   LIVE_CATALOG_KEY,
@@ -52,6 +52,7 @@ import {
   indexingNote,
   numberArg,
   optionalString,
+  parseToolPath,
   stringArg,
   stringList,
 } from "./tools";
@@ -643,13 +644,10 @@ export function createStartTools(deps: StartToolsDeps): AgentTool[] {
       if (targets.length === 0) {
         return "No recording matches.";
       }
-      const paths = stringList(input, "paths").map((text) => {
-        const parsed = parseMessagePath(text);
-        if (!parsed) {
-          throw new Error(`Not a valid message path: ${text}`);
-        }
-        return { text, parsed };
-      });
+      const paths = stringList(input, "paths").map((text) => ({
+        text,
+        parsed: parseToolPath(text),
+      }));
       const source = stringArg(input, "code");
       const code = await transpileAnalysis(source, signal);
       const decompressHandlers = await loadDecompressHandlers();
