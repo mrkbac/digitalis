@@ -17,6 +17,7 @@ import {
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import { useLocalStorage } from "@digitalis/suite-base/hooks/useLocalStorage";
+import { useBackCloses } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { PANEL_TITLE_CONFIG_KEY, getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 import { getLeafPanelIds } from "@digitalis/suite-base/util/tabLayout";
 
@@ -106,6 +107,12 @@ export default function SinglePanelLayout(): React.JSX.Element {
   const [bar, setBar] = useState<HTMLDivElement | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [overviewOpen, setOverviewOpen] = useState(false);
+  useBackCloses({
+    open: overviewOpen,
+    onClose: () => {
+      setOverviewOpen(false);
+    },
+  });
   const panelCatalog = usePanelCatalog();
   // Selected as a string, so config writes (a camera move, every frame) don't re-render the tabs.
   const selectTabs = useCallback(
