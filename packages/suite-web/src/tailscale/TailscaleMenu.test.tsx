@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // @vitest-environment jsdom
 
-import "@testing-library/jest-dom/vitest";
 import { MenuList } from "@mui/material";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
@@ -51,7 +50,7 @@ describe("Tailscale profile menu", () => {
     showMenu();
     expect(screen.getAllByRole("menuitem")).toHaveLength(1);
     fireEvent.click(screen.getByRole("menuitem", { name: "Sign out of Tailscale" }));
-    expect(screen.getByRole("dialog")).toHaveTextContent(openDialog.tailscaleLogoutPrompt);
+    expect(screen.getByRole("dialog").textContent).toContain(openDialog.tailscaleLogoutPrompt);
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(logout).not.toHaveBeenCalled();
   });
