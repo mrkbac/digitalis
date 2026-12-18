@@ -24,6 +24,7 @@ import { useHandleFiles } from "@digitalis/suite-base/hooks/useHandleFiles";
 import { useLayoutTransfer } from "@digitalis/suite-base/hooks/useLayoutTransfer";
 import { rememberPlaybackForReload } from "@digitalis/suite-base/hooks/useServiceWorkerUpdate";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
+import WorkspaceContextProvider from "@digitalis/suite-base/providers/WorkspaceContextProvider";
 import { useAppLaunch } from "@digitalis/suite-base/util/appLaunch";
 import { parseAppURLState } from "@digitalis/suite-base/util/appURLState";
 import { encodeSharedLayout } from "@digitalis/suite-base/util/shareLink";
@@ -129,7 +130,7 @@ vi.mock("@digitalis/suite-base/components/WorkspaceDialogs", () => ({
 // ── providers ─────────────────────────────────────────────────────────────────
 vi.mock("@digitalis/suite-base/providers/WorkspaceContextProvider", () => ({
   __esModule: true,
-  default: ({ children }: React.PropsWithChildren) => <>{children}</>,
+  default: vi.fn(({ children }: React.PropsWithChildren) => <>{children}</>),
 }));
 vi.mock("@digitalis/suite-base/providers/PanelStateContextProvider", () => ({
   PanelStateContextProvider: ({ children }: React.PropsWithChildren) => <>{children}</>,
@@ -353,6 +354,86 @@ describe("Workspace - alerts badge in leftSidebarItems", () => {
     // Then
     const leftItems = MockedSidebars.mock.lastCall?.[0]?.leftItems as Map<string, SidebarItem>;
     expect(leftItems.get("alerts")?.badge?.count).toBe(5);
+  });
+});
+
+describe("Workspace - Open screen", () => {
+  let presence: PlayerPresence;
+  beforeEach(() => {
+    vi.clearAllMocks();
+    presence = PlayerPresence.NOT_PRESENT;
+    (useMessagePipeline as Mock).mockImplementation(
+      (selector: (ctx: typeof mockPipelineContext) => unknown) =>
+        selector({
+          ...mockPipelineContext,
+          playerState: { ...mockPipelineContext.playerState, presence },
+        }),
+    );
+    (useMessagePipelineGetter as Mock).mockReturnValue(() => mockPipelineContext);
+    (useWorkspaceStore as Mock).mockImplementation(
+      (selector: (store: typeof mockWorkspaceStore) => unknown) => selector(mockWorkspaceStore),
+    );
+    (useWorkspaceActions as Mock).mockReturnValue(mockWorkspaceActions);
+    (usePlayerSelection as Mock).mockReturnValue({ availableSources: [], selectSource: vi.fn() });
+    (useAlertCount as Mock).mockReturnValue({ playerAlerts: [], sessionAlerts: [], alertCount: 0 });
+    (useHandleFiles as Mock).mockReturnValue({ handleFiles: vi.fn() });
+    (useAppConfigurationValue as Mock).mockReturnValue([false]);
+    (useEvents as Mock).mockImplementation(
+      (selector: (store: { eventsSupported: boolean; selectEvent: Mock }) => unknown) =>
+        selector({ eventsSupported: false, selectEvent: vi.fn() }),
+    );
+  });
+
+  const initialDataSourceDialog = () =>
+    (WorkspaceContextProvider as unknown as Mock).mock.lastCall?.[0]?.initialState?.dialogs
+      ?.dataSource as { open: boolean; item?: string };
+
+  it("starts on the Open screen, whatever an old 'don't show on startup' setting says", () => {
+    (useAppConfigurationValue as Mock).mockReturnValue([false]);
+    render(<Workspace deepLinks={["http://localhost/"]} />);
+    expect(initialDataSourceDialog()).toMatchObject({ open: true, item: "start" });
+  });
+
+  it("goes straight to the workspace for a link that opens a source", () => {
+    (parseAppURLState as Mock).mockReturnValue({ ds: "remote-file", dsParams: {} });
+    render(<Workspace deepLinks={["http://localhost/?ds=remote-file"]} />);
+    expect(initialDataSourceDialog()).toMatchObject({ open: false, item: undefined });
+    (parseAppURLState as Mock).mockReturnValue(undefined);
+  });
+
+  it("leaves the Open screen when a source opens and returns to it when the source closes", () => {
+    const { rerender } = render(<Workspace />);
+    expect(mockWorkspaceActions.dialogActions.dataSource.open).not.toHaveBeenCalled();
+
+    presence = PlayerPresence.INITIALIZING;
+    rerender(<Workspace />);
+    expect(mockWorkspaceActions.dialogActions.dataSource.close).toHaveBeenCalled();
+
+    presence = PlayerPresence.PRESENT;
+    rerender(<Workspace />);
+    expect(mockWorkspaceActions.dialogActions.dataSource.open).not.toHaveBeenCalled();
+
+    presence = PlayerPresence.NOT_PRESENT;
+    rerender(<Workspace />);
+    expect(mockWorkspaceActions.dialogActions.dataSource.open).toHaveBeenCalledExactlyOnceWith(
+      "start",
+    );
+  });
+
+  it("renders no panels behind the Open screen without a source", async () => {
+    MockedSidebars.mockImplementation(({ children }: React.PropsWithChildren) => <>{children}</>);
+    mockPanelLayoutMount.mockClear();
+    const openStore = {
+      ...mockWorkspaceStore,
+      dialogs: { ...mockWorkspaceStore.dialogs, dataSource: { open: true, item: "start" } },
+    };
+    (useWorkspaceStore as Mock).mockImplementation(
+      (selector: (store: typeof openStore) => unknown) => selector(openStore),
+    );
+    render(<Workspace />);
+    await act(async () => {});
+    expect(mockPanelLayoutMount).not.toHaveBeenCalled();
+    MockedSidebars.mockImplementation(() => undefined);
   });
 });
 

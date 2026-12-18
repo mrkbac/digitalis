@@ -37,7 +37,6 @@ import {
 } from "@digitalis/suite-base/components/Catalog/search";
 import { CatalogRecording } from "@digitalis/suite-base/components/Catalog/types";
 import { useCatalogFolder } from "@digitalis/suite-base/components/Catalog/useCatalogFolder";
-import DontShowThisAgainCheckbox from "@digitalis/suite-base/components/DataSourceDialog/DontShowThisAgainCheckbox";
 import {
   OpenUrlInput,
   START_ADDRESS_INPUT_ID,
@@ -95,6 +94,7 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
     removeRecent,
     togglePinRecent,
     clearRecents,
+    selectedSource,
   } = usePlayerSelection();
   const { classes } = useStyles();
   const { t } = useTranslation("openDialog");
@@ -475,7 +475,17 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
           {t("openPanelGuide")}
         </Button>
         <div className={classes.spacer} />
-        <DontShowThisAgainCheckbox />
+        {/* The workspace is a separate step: enter it without data to set up layouts. */}
+        <Button
+          size="small"
+          variant="outlined"
+          data-testid="open-empty-workspace"
+          onClick={() => {
+            dialogActions.dataSource.close();
+          }}
+        >
+          {t(selectedSource ? "backToWorkspace" : "openEmptyWorkspace")}
+        </Button>
         <Typography variant="caption" color="textSecondary">
           {t("version", { version: APP_CONFIG.version })}
         </Typography>

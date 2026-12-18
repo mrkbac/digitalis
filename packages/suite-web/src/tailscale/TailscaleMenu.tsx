@@ -4,6 +4,8 @@ import { MenuItem } from "@mui/material";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useConfirm } from "@digitalis/suite-base/hooks/useConfirm";
+
 import { useTailscaleAccount } from "./TailscaleAccount";
 
 export default function TailscaleMenu({ onClose }: { onClose: () => void }): React.JSX.Element {
@@ -13,9 +15,20 @@ export default function TailscaleMenu({ onClose }: { onClose: () => void }): Rea
     start();
   }, [start]);
 
+  // The menu stays open while asking: closing it would unmount this, and the question with it.
+  const [confirm, confirmModal] = useConfirm();
   function signOut() {
-    logout();
-    onClose();
+    void confirm({
+      title: t("tailscaleLogoutTitle"),
+      prompt: t("tailscaleLogoutPrompt"),
+      ok: t("tailscaleLogout"),
+      variant: "danger",
+    }).then((action) => {
+      if (action === "ok") {
+        logout();
+        onClose();
+      }
+    });
   }
 
   if (status?.error) {
@@ -26,6 +39,7 @@ export default function TailscaleMenu({ onClose }: { onClose: () => void }): Rea
         {status.error === "tailscaleStorageError" && (
           <MenuItem onClick={signOut}>{t("tailscaleLogout")}</MenuItem>
         )}
+        {confirmModal}
       </>
     );
   }
@@ -46,5 +60,10 @@ export default function TailscaleMenu({ onClose }: { onClose: () => void }): Rea
     return <MenuItem disabled>{t("tailscaleStarting")}</MenuItem>;
   }
 
-  return <MenuItem onClick={signOut}>{t("tailscaleLogout")}</MenuItem>;
+  return (
+    <>
+      <MenuItem onClick={signOut}>{t("tailscaleLogout")}</MenuItem>
+      {confirmModal}
+    </>
+  );
 }

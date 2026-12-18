@@ -117,8 +117,7 @@ test("loads local URDF meshes, materials and textures and reloads when folder gr
     { objText: obj, gltfText: gltf, robotText: robot, binary: [...positions, ...uvs] },
   );
   await page.goto("/");
-  await page.getByTestId("DataSourceDialog").waitFor();
-  await page.keyboard.press("Escape");
+  await page.getByTestId("open-empty-workspace").click();
   await expect(page.getByTestId("DataSourceDialog")).toBeHidden();
   const layout = {
     configById: {

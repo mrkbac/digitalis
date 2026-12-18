@@ -39,11 +39,6 @@ vi.mock("@digitalis/suite-base/hooks/useAppTimeFormat", () => ({
   useAppTimeFormat: () => ({ timeZone: undefined }),
 }));
 
-vi.mock("@digitalis/suite-base/components/DataSourceDialog/DontShowThisAgainCheckbox", () => ({
-  __esModule: true,
-  default: () => <div />,
-}));
-
 vi.mock("@digitalis/suite-base/components/Catalog/Catalog", () => ({
   __esModule: true,
   default: ({
@@ -196,6 +191,26 @@ describe("Start Component", () => {
 
   afterEach(() => {
     vi.clearAllMocks();
+  });
+
+  it("enters an empty workspace from the footer, or goes back to an open source", () => {
+    const close = vi.fn();
+    (useWorkspaceActions as Mock).mockReturnValue({
+      dialogActions: { dataSource: { open: mockOpenDialog, close } },
+    });
+    const { unmount } = setup();
+    fireEvent.click(screen.getByRole("button", { name: "openEmptyWorkspace" }));
+    expect(close).toHaveBeenCalledOnce();
+    unmount();
+
+    (usePlayerSelection as Mock).mockReturnValue({
+      ...(usePlayerSelection as Mock).mock.results[0]?.value,
+      selectedSource: wsSource,
+    });
+    render(<Start />);
+    expect(screen.queryByRole("button", { name: "openEmptyWorkspace" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "backToWorkspace" }));
+    expect(close).toHaveBeenCalledTimes(2);
   });
 
   it("lists recents by file name and opens them", () => {
