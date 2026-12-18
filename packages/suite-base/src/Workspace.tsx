@@ -183,7 +183,6 @@ function deepLinkUrlState(deepLink: string) {
   return parseAppURLState(url);
 }
 
-/** Keeps the active workspace mounted while applying file and protocol launch requests. */
 /**
  * Phone Back from the workspace returns to the Open screen instead of leaving the app. Its own
  * component rendered before the rest of the workspace: React runs effects children first, so a
@@ -201,6 +200,7 @@ function BackToOpenScreen({ workspaceShown }: { workspaceShown: boolean }): null
   return null;
 }
 
+/** Keeps the active workspace mounted while applying file and protocol launch requests. */
 function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
   const { classes } = useStyles();
   const containerRef = useRef<HTMLDivElement>(null);
