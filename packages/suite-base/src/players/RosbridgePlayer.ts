@@ -31,6 +31,7 @@ import ExtensionProxySocket, {
   needsExtensionProxy,
 } from "@digitalis/suite-base/players/FoxgloveWebSocketPlayer/ExtensionProxySocket";
 import {
+  FIRST_CONNECT_ATTEMPT,
   reconnectDelayMs,
   STABLE_CONNECTION_MS,
 } from "@digitalis/suite-base/players/LiveConnectionBackend";
@@ -132,7 +133,7 @@ export default class RosbridgePlayer implements Player {
   /** Ends the current connection now, as if it had closed, and reconnects. */
   #dropConnection?: () => void;
   /** Reconnects since the last successful connection, for the backoff. */
-  #reconnectAttempts = 0;
+  #reconnectAttempts = FIRST_CONNECT_ATTEMPT;
   /** When the current connection last received anything, for the dead-link check */
   #lastReceivedAtMs = 0;
   #id: string = randomUUID(); // Unique ID for this player.
@@ -284,6 +285,7 @@ export default class RosbridgePlayer implements Player {
       this.#rosClient = rosClient;
       this.#dropConnection = onClose;
       connectedAtMs = Date.now();
+      this.#reconnectAttempts = Math.max(0, this.#reconnectAttempts);
       this.#lastReceivedAtMs = Date.now();
 
       this.#setupPublishers();

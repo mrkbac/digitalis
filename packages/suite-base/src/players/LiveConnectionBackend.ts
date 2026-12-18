@@ -18,6 +18,13 @@ const RECONNECT_MAX_MS = 15_000;
 export const STABLE_CONNECTION_MS = 30_000;
 
 /**
+ * The attempt a new source starts at: until it first connects, it retries after 250 ms and 500 ms
+ * before the usual schedule, so a network that is still coming up (a VPN, a phone waking) is
+ * caught soon after. Its first connection moves it to 0.
+ */
+export const FIRST_CONNECT_ATTEMPT = -2;
+
+/**
  * Wait before reconnect attempt `attempt` (0 for the first after a drop): 1 s, doubling up to 15 s,
  * each cut by a random share of up to half, so clients that dropped together don't retry together.
  */

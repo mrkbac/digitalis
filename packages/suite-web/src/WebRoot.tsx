@@ -24,6 +24,7 @@ import {
 } from "@digitalis/suite-base";
 import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
 import { AppParametersInput } from "@digitalis/suite-base/context/AppParametersContext";
+import { loadFoxgloveWebSocketPlayer } from "@digitalis/suite-base/dataSources/playerModules";
 import { sharedI18nObject } from "@digitalis/suite-base/i18n";
 
 import LocalStorageAppConfiguration from "./services/LocalStorageAppConfiguration";
@@ -69,6 +70,15 @@ export function WebRoot(props: { children: React.JSX.Element }): React.JSX.Eleme
       prepareTransport: async (signal) => {
         const { prepareTailscaleTransport } = await import("./tailscale/TailscaleAccount");
         return await prepareTailscaleTransport(signal);
+      },
+      // The node takes seconds to start (a 7 MB download, then the control server), so the
+      // start page starts it while the user picks a recent. It stays up, signed in, for reopening.
+      prefetch: async () => {
+        const [{ startTailscale }] = await Promise.all([
+          import("./tailscale/TailscaleAccount"),
+          loadFoxgloveWebSocketPlayer(),
+        ]);
+        startTailscale();
       },
       LiveDevices: (deviceProps) => (
         <Suspense fallback={null}>

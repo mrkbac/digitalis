@@ -388,4 +388,27 @@ describe("PlayerManager", () => {
       vi.useRealTimers();
     }
   });
+
+  it("warms up connection sources among the latest recents once recents load", async () => {
+    const recentPrefetch = vi.fn().mockResolvedValue(undefined);
+    const otherPrefetch = vi.fn().mockResolvedValue(undefined);
+    const connection = (id: string, prefetch: () => Promise<unknown>): IDataSourceFactory => ({
+      ...source(id, () => undefined),
+      type: "connection",
+      prefetch,
+    });
+    storedRecents.recents = [
+      { id: "r1", type: "connection", sourceId: "recent", title: "ws://localhost:8765" },
+    ];
+    storedRecents.recentsLoaded = true;
+    try {
+      renderManager([connection("recent", recentPrefetch), connection("other", otherPrefetch)]);
+      await act(settle);
+      expect(recentPrefetch).toHaveBeenCalledTimes(1);
+      expect(otherPrefetch).not.toHaveBeenCalled();
+    } finally {
+      storedRecents.recents = [];
+      storedRecents.recentsLoaded = false;
+    }
+  });
 });

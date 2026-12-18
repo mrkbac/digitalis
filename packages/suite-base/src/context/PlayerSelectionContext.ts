@@ -96,7 +96,10 @@ export interface IDataSourceFactory {
     args: DataSourceFactoryInitializeArgs,
   ) => Player | undefined | Promise<Player | undefined>;
 
-  /** Starts loading what `initialize` needs, so opening the source later is fast. */
+  /**
+   * Starts loading what opening needs (code, a slow-starting transport), so opening the source
+   * later is fast.
+   */
   prefetch?: () => Promise<unknown>;
 }
 
