@@ -66,6 +66,7 @@ import {
   WorkspaceStoreSelectors,
 } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
+import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { usePanelDragHandle } from "@digitalis/suite-base/hooks/usePanelDragHandle";
 import { useMessagePathDrop } from "@digitalis/suite-base/services/messagePathDragging";
 import {
@@ -379,6 +380,8 @@ export default function Panel<
 
     // Inside a dock layout, maximize the group so its tabs and content expand together.
     const dock = useContext(DockPanelContext);
+    // A narrow window shows one panel at a time, which the bottom bar marks: no selection border.
+    const narrow = useNarrowWindow();
     const subscribeDockMaximized = useCallback(
       (onChange: () => void) => {
         const sub = dock?.containerApi.onDidMaximizedGroupChange(onChange);
@@ -726,7 +729,7 @@ export default function Panel<
                 hasFullscreenDescendant={hasFullscreenDescendant}
                 fullscreenState={fullscreenState}
                 sourceRect={fullscreenSourceRect}
-                selected={isSelected || (isDragging && isValidTarget && isOver)}
+                selected={(isSelected && !narrow) || (isDragging && isValidTarget && isOver)}
                 data-testid={cx("panel-mouseenter-container", childId)}
                 data-panel-id={childId}
                 ref={panelRootCallbackRef}
