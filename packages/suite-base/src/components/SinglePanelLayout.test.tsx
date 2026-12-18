@@ -384,7 +384,7 @@ describe("SinglePanelLayout", () => {
       const lifted = { ...touch, clientX: 5000 };
       fireEvent.touchEnd(tiles()[2]!, { touches: [], changedTouches: [lifted] });
       fireEvent.click(tiles()[2]!);
-      await screen.findByText("B content");
+      expect(await screen.findByText("B content")).toBeTruthy();
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 600));
       });
