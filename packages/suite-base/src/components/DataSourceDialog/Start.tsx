@@ -22,7 +22,7 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import { useImperativeHandle, useMemo, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useAgentStatus } from "@digitalis/suite-base/components/AgentChat/agentStatus";
@@ -116,6 +116,12 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
   // a spinner, then a hint. Another tap starts it over; the selection it replaces is dropped.
   const [opening, setOpening] = useState<{ id: string; slow: boolean }>();
   const openingSeq = useRef(0);
+  useEffect(
+    () => () => {
+      openingSeq.current++; // unmounted: a pending open's timer and result do nothing
+    },
+    [],
+  );
   const openRecent = (id: string) => {
     const seq = ++openingSeq.current;
     setOpening({ id, slow: false });

@@ -178,12 +178,12 @@ describe("FoxgloveWebSocketPlayer reconnect", () => {
     // Connected before: a reconnect attempt gets the full time
     close();
     while (MockWebSocket.lastInstance === first) {
-      await vi.advanceTimersByTimeAsync(100);
+      await vi.advanceTimersByTimeAsync(1);
     }
     const retry = MockWebSocket.lastInstance!;
-    await vi.advanceTimersByTimeAsync(FIRST_CONNECT_TIMEOUT_MS);
+    await vi.advanceTimersByTimeAsync(10_000 - 2);
     expect(retry.close).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(10_000);
+    await vi.advanceTimersByTimeAsync(2);
     expect(retry.close).toHaveBeenCalled();
   });
 
