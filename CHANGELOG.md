@@ -2,6 +2,16 @@
 
 Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reached the `licht` branch, in Europe/Berlin time.
 
+## 2026-12-18
+
+- Phones and narrow windows show one panel at a time without rearranging your desktop layout. The selected panel survives reloads and reconnects. [#790](https://github.com/mrkbac/digitalis/pull/790)
+- Switch panels from the bottom bar or open **All panels** to jump to any panel. [#792](https://github.com/mrkbac/digitalis/pull/792)
+- Tap **+** to add a panel or **More** to change it. The full-screen picker shows descriptions without hovering. [#792](https://github.com/mrkbac/digitalis/pull/792)
+- Open settings, topics, alerts, and panel guides as full-screen pages on phones. [#790](https://github.com/mrkbac/digitalis/pull/790) [#792](https://github.com/mrkbac/digitalis/pull/792)
+- Browse extensions on phones in a stacked list with readable descriptions and version details. [#809](https://github.com/mrkbac/digitalis/pull/809)
+- Drag the timeline to seek on touchscreens. Play and seek buttons now have 44 × 44 pixel tap targets. [#790](https://github.com/mrkbac/digitalis/pull/790)
+- On supported devices, Digitalis keeps the screen awake during playback and live viewing. Pause or hide the tab to let the screen dim again. [#790](https://github.com/mrkbac/digitalis/pull/790)
+
 ## 2026-12-17
 
 - Ask the agent to build a complete dashboard in one call, switch layouts, or rename them. [#786](https://github.com/mrkbac/digitalis/pull/786) [#789](https://github.com/mrkbac/digitalis/pull/789)
