@@ -21,7 +21,13 @@ export const useStyles = makeStyles()((theme) => ({
   },
   // A narrow window shows the dialog full screen: the grid takes the room between title and Done
   narrowPaper: NARROW_FULL_SCREEN_PAPER,
-  narrowGrid: { flex: 1, height: "auto" },
+  narrowGrid: {
+    flex: 1,
+    height: "auto",
+    paddingLeft: 0,
+    // A phone has no room to spare for the desktop's wide side margins
+    "& > div > section": { paddingInline: theme.spacing(2) },
+  },
   logo: {
     width: 212,
     height: "auto",
