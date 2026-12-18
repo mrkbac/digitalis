@@ -78,7 +78,10 @@ export class VideoPlayer extends EventEmitter<VideoPlayerEventTypes> {
   #newestCachedTimestampMicros: number | undefined;
   /** A late frame was cached into `lastVideoFrame` and not yet returned to a caller. */
   #hasUnclaimedLateFrame = false;
-  /** Bumped by close(), so an init() waiting on the codec check doesn't reopen a closed player */
+  /**
+   * Bumped by close() and resetForSeek(): an init() still waiting on the codec check then leaves
+   * the decoder alone (isInitialized() stays false) and drops a stale refusal.
+   */
   #generation = 0;
   /** Last decoded frame as an ImageBitmap; populated by callers after they paint a frame. */
   public lastImageBitmap: ImageBitmap | undefined;
@@ -177,7 +180,7 @@ export class VideoPlayer extends EventEmitter<VideoPlayerEventTypes> {
       // own catch shows it, and init() doesn't look like it succeeded.
       const { supported } = await VideoDecoder.isConfigSupported(fallbackConfig);
       if (generation !== this.#generation) {
-        return; // closed while the check ran
+        return; // closed or reset for a seek while the check ran
       }
       if (supported !== true) {
         const codec = videoCodecFromCodecString(decoderConfig.codec);
@@ -411,6 +414,7 @@ export class VideoPlayer extends EventEmitter<VideoPlayerEventTypes> {
    *
    */
   public resetForSeek(): void {
+    this.#generation++;
     if (this.#decoder.state === "configured") {
       this.#decoder.reset();
     }

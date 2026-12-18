@@ -145,6 +145,25 @@ describe("VideoPlayer", () => {
     expect(player.isInitialized()).toBe(false);
   });
 
+  it("drops a codec refusal that a seek made stale", async () => {
+    const { player, decoders } = setup();
+    let answer: (result: { supported: boolean }) => void = () => {};
+    (globalThis.VideoDecoder as unknown as { isConfigSupported: unknown }).isConfigSupported =
+      async () =>
+        await new Promise((resolve) => {
+          answer = resolve;
+        });
+
+    const pending = player.init({ codec: "hvc1.1.6.L93.B0" });
+    await Promise.resolve();
+    player.resetForSeek();
+    answer({ supported: false });
+
+    await expect(pending).resolves.toBeUndefined();
+    expect(decoders[0]?.state).toBe("unconfigured");
+    expect(player.isInitialized()).toBe(false);
+  });
+
   it("does not reopen a player closed while the codec check runs, but a later init works", async () => {
     const { player, decoders } = setup();
     let answer: (result: { supported: boolean }) => void = () => {};

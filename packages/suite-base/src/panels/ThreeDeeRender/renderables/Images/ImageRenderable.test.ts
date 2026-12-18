@@ -800,6 +800,31 @@ describe("ImageRenderable error handling", () => {
     expect(bitmap).toBe(lastImageBitmap);
   });
 
+  it("keeps the unsupported-codec error while placeholder frames are shown", async () => {
+    const renderable = new ImageRenderable(mockUserData.topic, mockRenderer, { ...mockUserData });
+    const message = "This browser can't decode H.265 video. Try another browser, such as Chrome.";
+    renderable.videoPlayer = {
+      isInitialized: vi.fn().mockReturnValue(false),
+      init: vi.fn().mockRejectedValue(new Error(message)),
+      codedSize: vi.fn(),
+      decoderConfig: vi.fn(),
+      resetForSeek: vi.fn(),
+      lastImageBitmap: undefined,
+      lastVideoFrame: undefined,
+    } as unknown as ImageRenderable["videoPlayer"];
+
+    await decodeAndSettle(renderable, h265Keyframe);
+    await decodeAndSettle(renderable, h265DeltaFrame, { sec: 0, nsec: 2 });
+    (console.error as Mock).mockClear();
+
+    expect(mockAdd).toHaveBeenCalledWith(
+      ["imageMode", "imageTopic"],
+      "CreateBitmap",
+      `Error decoding image: ${message}`,
+    );
+    expect(mockRemove).not.toHaveBeenCalledWith(["imageMode", "imageTopic"], "CreateBitmap");
+  });
+
   it("should reset the video player when a decode error is reported", () => {
     const renderable = new ImageRenderable(mockUserData.topic, mockRenderer, { ...mockUserData });
     const resetForSeek = vi.fn();
