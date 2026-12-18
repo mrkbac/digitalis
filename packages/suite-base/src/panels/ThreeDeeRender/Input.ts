@@ -9,6 +9,8 @@ import EventEmitter from "eventemitter3";
 import * as THREE from "three";
 
 const MAX_DIST = 1;
+/** A finger wobbles more than a mouse, so a tap may move this far and still count as a click */
+const TOUCH_MAX_DIST = 10;
 
 const tempVec2 = new THREE.Vector2();
 
@@ -50,6 +52,8 @@ export class Input extends EventEmitter<InputEvents> {
   public canvasSize: THREE.Vector2;
   readonly #resizeObserver: ResizeObserver;
   #startClientPos?: THREE.Vector2;
+  /** Pointers currently down; a gesture with more than one (a pinch) is never a click */
+  #pointersDown = new Set<number>();
   #cursorCoords = new THREE.Vector2();
   #worldSpaceCursorCoords?: THREE.Vector3;
   #raycaster = new THREE.Raycaster();
@@ -79,6 +83,7 @@ export class Input extends EventEmitter<InputEvents> {
     canvas.addEventListener("pointerdown", this.#onMouseDown);
     canvas.addEventListener("pointermove", this.#onMouseMove);
     canvas.addEventListener("pointerup", this.#onMouseUp);
+    canvas.addEventListener("pointercancel", this.#onPointerCancel);
     canvas.addEventListener("click", this.#onClick);
     canvas.addEventListener("wheel", this.#onWheel);
     canvas.addEventListener("touchstart", this.#onTouchStart, { passive: false });
@@ -96,6 +101,7 @@ export class Input extends EventEmitter<InputEvents> {
     canvas.removeEventListener("pointerdown", this.#onMouseDown);
     canvas.removeEventListener("pointermove", this.#onMouseMove);
     canvas.removeEventListener("pointerup", this.#onMouseUp);
+    canvas.removeEventListener("pointercancel", this.#onPointerCancel);
     canvas.removeEventListener("click", this.#onClick);
     canvas.removeEventListener("wheel", this.#onWheel);
     canvas.removeEventListener("touchstart", this.#onTouchStart);
@@ -139,8 +145,15 @@ export class Input extends EventEmitter<InputEvents> {
     }
   };
 
-  #onMouseDown = (event: MouseEvent): void => {
-    this.#startClientPos = new THREE.Vector2(event.offsetX, event.offsetY);
+  #onMouseDown = (event: PointerEvent): void => {
+    // A primary pointer starts a new gesture, so pointers released outside the canvas (whose
+    // pointerup never reached it) can't make later taps look like pinches
+    if (event.isPrimary) {
+      this.#pointersDown.clear();
+    }
+    this.#pointersDown.add(event.pointerId);
+    this.#startClientPos =
+      this.#pointersDown.size === 1 ? new THREE.Vector2(event.offsetX, event.offsetY) : undefined;
     this.#updateCursorCoords(event);
     this.emit("mousedown", this.#cursorCoords, this.#worldSpaceCursorCoords, event);
   };
@@ -150,12 +163,27 @@ export class Input extends EventEmitter<InputEvents> {
     this.emit("mousemove", this.#cursorCoords, this.#worldSpaceCursorCoords, event);
   };
 
-  #onMouseUp = (event: MouseEvent): void => {
+  #onMouseUp = (event: PointerEvent): void => {
+    this.#pointersDown.delete(event.pointerId);
     this.#updateCursorCoords(event);
     this.emit("mouseup", this.#cursorCoords, this.#worldSpaceCursorCoords, event);
+    // The touch handlers cancel the browser's own click (they keep the page from scrolling), so a
+    // tap becomes a click here
+    if (event.pointerType !== "mouse") {
+      this.#emitClick(event, TOUCH_MAX_DIST);
+    }
+  };
+
+  #onPointerCancel = (event: PointerEvent): void => {
+    this.#pointersDown.delete(event.pointerId);
+    this.#startClientPos = undefined;
   };
 
   #onClick = (event: MouseEvent): void => {
+    this.#emitClick(event, MAX_DIST);
+  };
+
+  #emitClick(event: MouseEvent, maxDist: number): void {
     if (!this.#startClientPos) {
       return;
     }
@@ -163,13 +191,13 @@ export class Input extends EventEmitter<InputEvents> {
     const dist = this.#startClientPos.distanceTo(tempVec2.set(event.offsetX, event.offsetY));
     this.#startClientPos = undefined;
 
-    if (dist > MAX_DIST) {
+    if (dist > maxDist) {
       return;
     }
 
     this.#updateCursorCoords(event);
     this.emit("click", this.#cursorCoords, this.#worldSpaceCursorCoords, event);
-  };
+  }
 
   #onWheel = (event: WheelEvent): void => {
     this.#updateCursorCoords(event);
@@ -177,10 +205,6 @@ export class Input extends EventEmitter<InputEvents> {
   };
 
   #onTouchStart = (event: TouchEvent): void => {
-    const touch = event.touches[0];
-    if (touch) {
-      this.#startClientPos = new THREE.Vector2(touch.clientX, touch.clientY);
-    }
     event.preventDefault();
   };
 

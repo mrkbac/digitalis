@@ -72,6 +72,8 @@ const COLOR = 0xffb300;
 const SELECTED_COLOR = 0x00e5ff;
 /** Grab radius around a vertex, in CSS pixels */
 const VERTEX_GRAB_RADIUS = 8;
+/** A fingertip covers more than a mouse pointer */
+const TOUCH_GRAB_RADIUS = 20;
 /** Max movement for a right-click to count as "finish" rather than a pan */
 const RIGHT_CLICK_SLOP = 4;
 // One GPU pick per sample, run when the line changes rather than every frame
@@ -733,9 +735,12 @@ export class MeasurementTool extends SceneExtension<Renderable, MeasurementToolE
     return tempVec3b.z >= -1 && tempVec3b.z <= 1;
   }
 
-  #findVertex(cursor: THREE.Vector2): { item: Measurement; index: number } | undefined {
+  #findVertex(
+    cursor: THREE.Vector2,
+    radius = VERTEX_GRAB_RADIUS,
+  ): { item: Measurement; index: number } | undefined {
     let best: { item: Measurement; index: number } | undefined;
-    let bestDist = VERTEX_GRAB_RADIUS;
+    let bestDist = radius;
     for (const item of this.#items) {
       if (!item.group.visible) {
         continue;
@@ -1025,7 +1030,10 @@ export class MeasurementTool extends SceneExtension<Renderable, MeasurementToolE
       return;
     }
     const rect = canvas.getBoundingClientRect();
-    const hit = this.#findVertex(tempVec2.set(event.clientX - rect.left, event.clientY - rect.top));
+    const hit = this.#findVertex(
+      tempVec2.set(event.clientX - rect.left, event.clientY - rect.top),
+      event.pointerType === "mouse" ? VERTEX_GRAB_RADIUS : TOUCH_GRAB_RADIUS,
+    );
     if (!hit) {
       return;
     }

@@ -4,7 +4,13 @@
 import { Divider, IconButton, Paper, Tooltip, Typography } from "@mui/material";
 import type { FeatureCollection } from "geojson";
 import { Marker } from "maplibre-gl";
-import type { IControl, Map as MapLibreMap, MapMouseEvent, PointLike } from "maplibre-gl";
+import type {
+  IControl,
+  Map as MapLibreMap,
+  MapMouseEvent,
+  MapTouchEvent,
+  PointLike,
+} from "maplibre-gl";
 import { RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { makeStyles } from "tss-react/mui";
@@ -48,6 +54,8 @@ import { MAP_SHORTCUTS } from "./shortcuts";
 
 /** Handles are picked within this many pixels of the pointer. */
 const HANDLE_PICK_PX = 8;
+/** A fingertip covers more than a mouse pointer, so a touch grabs handles from further away. */
+const TOUCH_PICK_PX = 20;
 
 /** Below this panel height the measuring tools fold into one button, so the column fits. */
 const FOLD_TOOLS_BELOW_PX = 380;
@@ -494,12 +502,15 @@ export function MapToolbar(props: Props): React.JSX.Element {
     };
 
     // Pick against the rendered handles, so hits match what is drawn (also on 3D terrain).
-    const pickHandle = (event: MapMouseEvent): Handle | undefined => {
+    const pickHandle = (
+      event: MapMouseEvent | MapTouchEvent,
+      radius = HANDLE_PICK_PX,
+    ): Handle | undefined => {
       const layers = MEASURE_HANDLE_LAYERS.filter((id) => map.getLayer(id) != undefined);
       const { x, y } = event.point;
       const box: [PointLike, PointLike] = [
-        [x - HANDLE_PICK_PX, y - HANDLE_PICK_PX],
-        [x + HANDLE_PICK_PX, y + HANDLE_PICK_PX],
+        [x - radius, y - radius],
+        [x + radius, y + radius],
       ];
       const hits = map.queryRenderedFeatures(box, { layers });
       const hit = hits.find((f) => f.properties.kind === "vertex") ?? hits[0];
@@ -527,13 +538,13 @@ export function MapToolbar(props: Props): React.JSX.Element {
     let drag: { id: number; index: number; moved: boolean } | undefined;
     let suppressClick = false;
 
-    const onMouseDown = (event: MapMouseEvent) => {
+    // Mouse and touch share one press/drag/release path; touch has no hover, so it only moves a drag
+    const onPress = (event: MapMouseEvent | MapTouchEvent, handle: Handle | undefined) => {
       suppressClick = false; // a drag past clickTolerance fires no click, so a set flag is stale
-      const handle = event.originalEvent.button === 0 ? pickHandle(event) : undefined;
       if (!handle) {
         return;
       }
-      event.preventDefault(); // keep the map from panning
+      event.preventDefault(); // keep the map from panning (and pinching, for touch)
       setSelectedId(handle.measurement);
       if (handle.kind === "mid") {
         const point: LngLat = [event.lngLat.lng, event.lngLat.lat];
@@ -551,7 +562,10 @@ export function MapToolbar(props: Props): React.JSX.Element {
       }
       canvas.style.cursor = "grabbing";
     };
-    const onMouseMove = (event: MapMouseEvent) => {
+    const onMouseDown = (event: MapMouseEvent) => {
+      onPress(event, event.originalEvent.button === 0 ? pickHandle(event) : undefined);
+    };
+    const onMouseMove = (event: MapMouseEvent | MapTouchEvent) => {
       const lngLat: LngLat = [event.lngLat.lng, event.lngLat.lat];
       if (drag) {
         const { id, index } = drag;
@@ -575,11 +589,24 @@ export function MapToolbar(props: Props): React.JSX.Element {
         setCursor({ lngLat, onFirst });
       }
     };
+    const onTouchMove = (event: MapTouchEvent) => {
+      if (drag) {
+        onMouseMove(event);
+      }
+    };
     const onMouseUp = () => {
       if (drag) {
         suppressClick = drag.moved;
         drag = undefined;
         canvas.style.cursor = "grab";
+      }
+    };
+    const onTouchStart = (event: MapTouchEvent) => {
+      // A second finger is a pinch, never a handle drag, and a finger landing mid-drag ends it
+      if (event.originalEvent.touches.length === 1) {
+        onPress(event, pickHandle(event, TOUCH_PICK_PX));
+      } else {
+        onMouseUp();
       }
     };
     const onClick = (event: MapMouseEvent) => {
@@ -701,6 +728,10 @@ export function MapToolbar(props: Props): React.JSX.Element {
     map.on("mousedown", onMouseDown);
     map.on("mousemove", onMouseMove);
     map.on("mouseup", onMouseUp);
+    map.on("touchstart", onTouchStart);
+    map.on("touchmove", onTouchMove);
+    map.on("touchend", onMouseUp);
+    map.on("touchcancel", onMouseUp);
     map.on("click", onClick);
     map.on("dblclick", onDblClick);
     map.on("contextmenu", onContextMenu);
@@ -711,6 +742,10 @@ export function MapToolbar(props: Props): React.JSX.Element {
       map.off("mousedown", onMouseDown);
       map.off("mousemove", onMouseMove);
       map.off("mouseup", onMouseUp);
+      map.off("touchstart", onTouchStart);
+      map.off("touchmove", onTouchMove);
+      map.off("touchend", onMouseUp);
+      map.off("touchcancel", onMouseUp);
       map.off("click", onClick);
       map.off("dblclick", onDblClick);
       map.off("contextmenu", onContextMenu);
