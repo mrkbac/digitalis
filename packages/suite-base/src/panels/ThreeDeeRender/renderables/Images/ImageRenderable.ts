@@ -766,14 +766,17 @@ export class ImageRenderable extends Renderable<ImageUserData> {
       this.#showingErrorImage = false;
 
       onDecoded?.();
-      this.removeError(DECODE_IMAGE_ERR_KEY);
+      if (this.decodedImageTime != undefined) {
+        // Only a real decode clears the error; a placeholder keeps saying why it is shown
+        this.removeError(DECODE_IMAGE_ERR_KEY);
+      }
       if (!skipRender) {
         this.renderer.queueAnimationFrame();
       }
     } catch (err) {
       log.error(err);
-      if (this.isDisposed()) {
-        return;
+      if (this.isDisposed() || this.#displayedImageSequenceNumber > seq) {
+        return; // a newer image is shown, so this error is stale
       }
       if (!this.#showingErrorImage) {
         await this.#setErrorImage(seq, onDecoded);
@@ -949,6 +952,9 @@ export class ImageRenderable extends Renderable<ImageUserData> {
 
     this.videoPlayer.resetForSeek();
     await this.videoPlayer.init(decoderConfig);
+    if (!this.videoPlayer.isInitialized()) {
+      return undefined; // closed or reset for another seek meanwhile
+    }
     const result = await this.videoPlayer.decodeFrames(
       gop.map((entry): EncodedVideoFrame => {
         const preparedFrame = prepareVideoFrame(entry.frame, undefined, this.#codec);
@@ -1048,6 +1054,10 @@ export class ImageRenderable extends Renderable<ImageUserData> {
               return replayBitmap ?? (await emptyVideoFrame(videoPlayer, resizeWidth));
             }
             await videoPlayer.init(decoderConfig);
+            if (!videoPlayer.isInitialized()) {
+              // Closed or reset for a seek meanwhile: keep waiting for a keyframe
+              return await emptyVideoFrame(videoPlayer, resizeWidth);
+            }
             this.#waitingForVideoKeyframe = false;
             this.#canReplayVideoGop = false;
           } else {

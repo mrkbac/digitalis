@@ -18,10 +18,7 @@ import { takeSourcePick } from "@digitalis/suite-base/util/sourcePick";
 import { CompareDialog } from "./CompareDialog";
 import { useCompareDialog } from "./compareDialogStore";
 
-vi.mock("@digitalis/suite-base/util/showOpenFilePicker", () => ({
-  default: vi.fn(),
-  canPickFiles: () => true,
-}));
+vi.mock("@digitalis/suite-base/util/showOpenFilePicker", () => ({ default: vi.fn() }));
 
 const file = (name: string) =>
   Object.defineProperty(new File([], name), "webkitRelativePath", { value: "" });
@@ -69,14 +66,13 @@ describe("CompareDialog", () => {
 
   it("fills the row the picker was opened from, even after a row before it was removed", async () => {
     let finishPick: (picked: File) => void = () => {};
-    vi.mocked(showOpenFilePicker).mockResolvedValue([
-      {
-        getFile: async () =>
-          await new Promise<File>((resolve) => {
-            finishPick = resolve;
-          }),
-      } as unknown as FileSystemFileHandle,
-    ]);
+    vi.mocked(showOpenFilePicker).mockReturnValue(
+      new Promise((resolve) => {
+        finishPick = (picked) => {
+          resolve([{ file: picked }]);
+        };
+      }),
+    );
     renderDialog();
     act(() => {
       useCompareDialog.getState().show({
@@ -114,7 +110,9 @@ describe("CompareDialog", () => {
     });
 
     const pickInto = async (index: number, picked: FileSystemFileHandle) => {
-      vi.mocked(showOpenFilePicker).mockResolvedValue([picked]);
+      vi.mocked(showOpenFilePicker).mockResolvedValue([
+        { file: await picked.getFile(), handle: picked },
+      ]);
       fireEvent.click(screen.getAllByText("Local files")[index]!);
       await act(async () => {});
     };

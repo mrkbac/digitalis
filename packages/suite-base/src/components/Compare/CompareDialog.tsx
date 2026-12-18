@@ -42,7 +42,7 @@ import {
   remoteCompareNames,
 } from "@digitalis/suite-base/util/compareSides";
 import { urlsOf } from "@digitalis/suite-base/util/recentSources";
-import showOpenFilePicker, { canPickFiles } from "@digitalis/suite-base/util/showOpenFilePicker";
+import showOpenFilePicker from "@digitalis/suite-base/util/showOpenFilePicker";
 import { useSourcePick } from "@digitalis/suite-base/util/sourcePick";
 
 import { SIDE_COLORS, sideLabel } from "./CompareContext";
@@ -211,11 +211,9 @@ function FileRow(props: FileRowProps): React.JSX.Element {
             {emptyHint}
           </Typography>
         )}
-        {canPickFiles() && (
-          <Button size="small" startIcon={<AddIcon />} onClick={onPick}>
-            {t("addFiles")}
-          </Button>
-        )}
+        <Button size="small" startIcon={<AddIcon />} onClick={onPick}>
+          {t("addFiles")}
+        </Button>
         <Tooltip title={t("addFromHint")}>
           <Button size="small" startIcon={<AddIcon />} onClick={onPickElsewhere}>
             {t("addFrom")}
@@ -333,7 +331,7 @@ function CompareDialogContent({ initial }: { initial: CompareDraft }): React.JSX
   );
 
   const pick = async (): Promise<File[]> => {
-    const handles = await showOpenFilePicker({
+    const picked = await showOpenFilePicker({
       multiple: true,
       types: [
         {
@@ -342,13 +340,12 @@ function CompareDialogContent({ initial }: { initial: CompareDraft }): React.JSX
         },
       ],
     });
-    return await Promise.all(
-      handles.map(async (handle) => {
-        const file = await handle.getFile();
+    return picked.map(({ file, handle }) => {
+      if (handle) {
         rememberHandle(file, handle);
-        return file;
-      }),
-    );
+      }
+      return file;
+    });
   };
   const pickInto = (apply: (picked: File[]) => void) => {
     pick()
@@ -558,32 +555,30 @@ function CompareDialogContent({ initial }: { initial: CompareDraft }): React.JSX
             >
               {t("addRecording")}
             </Button>
-            {canPickFiles() && (
-              <Tooltip title={t("addRecordingsHint")}>
-                <Button
-                  size="small"
-                  onClick={() => {
-                    // Each picked file becomes a recording of its own, filling empty rows first
-                    pickInto((picked) => {
-                      updateDraft((old) => {
-                        const sides = [...old.sides];
-                        for (const file of picked) {
-                          const empty = sides.findIndex((s) => s.files.length === 0);
-                          if (empty === -1) {
-                            sides.push(newSide([file]));
-                          } else {
-                            sides[empty] = { ...sides[empty]!, files: [file] };
-                          }
+            <Tooltip title={t("addRecordingsHint")}>
+              <Button
+                size="small"
+                onClick={() => {
+                  // Each picked file becomes a recording of its own, filling empty rows first
+                  pickInto((picked) => {
+                    updateDraft((old) => {
+                      const sides = [...old.sides];
+                      for (const file of picked) {
+                        const empty = sides.findIndex((s) => s.files.length === 0);
+                        if (empty === -1) {
+                          sides.push(newSide([file]));
+                        } else {
+                          sides[empty] = { ...sides[empty]!, files: [file] };
                         }
-                        return { ...old, sides };
-                      });
+                      }
+                      return { ...old, sides };
                     });
-                  }}
-                >
-                  {t("addRecordings")}
-                </Button>
-              </Tooltip>
-            )}
+                  });
+                }}
+              >
+                {t("addRecordings")}
+              </Button>
+            </Tooltip>
           </Stack>
           {(error != undefined || mixed || cookiesMixed) && (
             <Typography variant="body2" color="error">

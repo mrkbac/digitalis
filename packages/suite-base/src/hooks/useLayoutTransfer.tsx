@@ -110,7 +110,7 @@ export function useLayoutTransfer(): UseLayoutTransfer {
   );
 
   const importLayout = useCallbackWithToast(async () => {
-    const fileHandles = await showOpenFilePicker({
+    const picked = await showOpenFilePicker({
       multiple: true,
       excludeAcceptAllOption: false,
       types: [
@@ -123,16 +123,7 @@ export function useLayoutTransfer(): UseLayoutTransfer {
       ],
     });
 
-    if (fileHandles.length === 0) {
-      return;
-    }
-
-    await Promise.all(
-      fileHandles.map(async (fileHandle) => {
-        const file = await fileHandle.getFile();
-        return await parseAndInstallLayout(file);
-      }),
-    );
+    await Promise.all(picked.map(async ({ file }) => await parseAndInstallLayout(file)));
   }, [parseAndInstallLayout]);
 
   const exportLayout = useCallbackWithToast(async () => {

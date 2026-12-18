@@ -159,11 +159,7 @@ describe("useLayoutTransfer", () => {
 
     mockFile.text = async () => content;
 
-    (filePicker.default as Mock).mockResolvedValue([
-      {
-        getFile: async () => mockFile,
-      },
-    ]);
+    (filePicker.default as Mock).mockResolvedValue([{ file: mockFile }]);
 
     saveNewLayoutMock.mockResolvedValue({
       id: "123",
@@ -191,11 +187,7 @@ describe("useLayoutTransfer", () => {
 
     mockFile.text = async () => content;
 
-    (filePicker.default as Mock).mockResolvedValue([
-      {
-        getFile: async () => mockFile,
-      },
-    ]);
+    (filePicker.default as Mock).mockResolvedValue([{ file: mockFile }]);
 
     const { result } = renderHook(() => useLayoutTransfer());
 
