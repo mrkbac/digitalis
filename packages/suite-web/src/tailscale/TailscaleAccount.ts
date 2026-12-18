@@ -22,7 +22,8 @@ function update(next: SessionStatus) {
   }
 }
 
-function start() {
+/** Starts the origin's shared node, if not already running: the menu, device list and warm-up use it */
+export function startTailscale(): void {
   if (account && !status?.error) {
     return;
   }
@@ -72,7 +73,7 @@ export function useTailscaleAccount({ watchPeers = false } = {}): {
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [watchPeers, current?.state]);
-  return { status: current, start, logout };
+  return { status: current, start: startTailscale, logout };
 }
 
 /** A player owns its port. Closing a source leaves the profile menu signed in. */

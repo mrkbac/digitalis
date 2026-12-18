@@ -61,10 +61,7 @@ import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/use
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
-import { splitRecentTitle } from "@digitalis/suite-base/util/recentSources";
-
-// Number of recents listed on the All tab, unless searching
-const RECENTS_PREVIEW_COUNT = 5;
+import { RECENTS_PREVIEW_COUNT, splitRecentTitle } from "@digitalis/suite-base/util/recentSources";
 
 export type StartHandle = { focusAddress: () => void };
 

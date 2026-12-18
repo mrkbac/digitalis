@@ -3,7 +3,7 @@ import "fake-indexeddb/auto";
 
 import { deleteDB, openDB } from "idb";
 
-import { forgetProfile, openProfile } from "./profile";
+import { forgetProfile, hasProfile, openProfile } from "./profile";
 
 describe("Tailscale browser profile", () => {
   // Close connections even when an assertion fails, or deleteDB blocks.
@@ -18,6 +18,17 @@ describe("Tailscale browser profile", () => {
       profile.close();
     }
     await deleteDB("lichtblick-tailscale");
+  });
+
+  it("reports a saved identity only once one was written, and not after sign-out", async () => {
+    expect(await hasProfile()).toBe(false);
+    const profile = await open();
+    expect(await hasProfile()).toBe(false);
+    profile.storage.setState("profile", "example");
+    await profile.flush();
+    expect(await hasProfile()).toBe(true);
+    await profile.clear();
+    expect(await hasProfile()).toBe(false);
   });
 
   it("restores the most recent device state on reopen and removes it on sign-out", async () => {
