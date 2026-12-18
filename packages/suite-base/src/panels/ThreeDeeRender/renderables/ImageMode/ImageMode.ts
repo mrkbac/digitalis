@@ -107,6 +107,8 @@ const MISSING_SYNCHRONIZED_OVERLAY = "MISSING_SYNCHRONIZED_OVERLAY";
 
 const tempPanOffset = new THREE.Vector2();
 const tempWheelDelta = new THREE.Vector2();
+/** Zoom factor of a double tap on an unzoomed image */
+const DOUBLE_TAP_ZOOM = 2.5;
 
 export class ImageMode
   extends SceneExtension<ImageRenderable, ImageModeEventMap>
@@ -222,6 +224,30 @@ export class ImageMode
       this.#updateAnnotationsScale();
       this.#hasModifiedView = true;
       this.dispatchEvent({ type: "hasModifiedViewChanged" });
+      this.renderer.queueAnimationFrame();
+    });
+
+    // Two fingers pan with their midpoint and zoom around it
+    renderer.input.on("pinch", (centerCoords, scale, delta) => {
+      this.#camera.getPanOffset(tempPanOffset);
+      this.#camera.setPanOffset(tempPanOffset.add(delta));
+      this.#camera.updateZoomFromWheel(scale, centerCoords);
+      this.#updateAnnotationsScale();
+      this.#hasModifiedView = true;
+      this.dispatchEvent({ type: "hasModifiedViewChanged" });
+      this.renderer.queueAnimationFrame();
+    });
+
+    // Like photo viewers: double tap zooms in at the tap, or resets a zoomed or panned view
+    renderer.input.on("doubletap", (cursorCoords) => {
+      if (this.#hasModifiedView) {
+        this.resetViewModifications();
+      } else {
+        this.#camera.updateZoomFromWheel(DOUBLE_TAP_ZOOM, cursorCoords);
+        this.#updateAnnotationsScale();
+        this.#hasModifiedView = true;
+        this.dispatchEvent({ type: "hasModifiedViewChanged" });
+      }
       this.renderer.queueAnimationFrame();
     });
 

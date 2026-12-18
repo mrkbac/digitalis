@@ -34,6 +34,11 @@ export function listenForPan(
   });
 
   const onPointerDown = (event: PointerEvent) => {
+    // A second finger turns the drag into a pinch, which listenForPinch handles
+    if (!event.isPrimary && start) {
+      end(event);
+      return;
+    }
     // Every primary press starts a new gesture, so a press released outside the element can't
     // leave a stale start behind
     if (event.button !== 0 || !event.isPrimary) {

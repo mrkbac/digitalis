@@ -437,3 +437,32 @@ describe("ImageMode image geometry", () => {
     expect(cornerRayX(image)).toBeCloseTo(-320 / 500, 9);
   });
 });
+
+describe("ImageMode touch gestures", () => {
+  function inputHandler(renderer: Renderer, event: string) {
+    const { input } = renderer as unknown as { input: { on: ReturnType<typeof vi.fn> } };
+    const call = input.on.mock.calls.find(([name]) => name === event);
+    return call![1] as (...args: unknown[]) => void;
+  }
+
+  it("double tap zooms in, and resets a zoomed view", () => {
+    const renderer = makeRenderer({});
+    const imageMode = new TestImageMode(renderer);
+    const doubleTap = inputHandler(renderer, "doubletap");
+
+    doubleTap(new THREE.Vector2(20, 30));
+    expect(imageMode.hasModifiedView()).toBe(true);
+    doubleTap(new THREE.Vector2(20, 30));
+    expect(imageMode.hasModifiedView()).toBe(false);
+  });
+
+  it("pinch zooms and pans the view", () => {
+    const renderer = makeRenderer({});
+    const imageMode = new TestImageMode(renderer);
+
+    inputHandler(renderer, "pinch")(new THREE.Vector2(50, 50), 1.5, new THREE.Vector2(5, 0));
+    expect(imageMode.hasModifiedView()).toBe(true);
+    const { queueAnimationFrame } = renderer as unknown as { queueAnimationFrame: () => void };
+    expect(queueAnimationFrame).toHaveBeenCalled();
+  });
+});
