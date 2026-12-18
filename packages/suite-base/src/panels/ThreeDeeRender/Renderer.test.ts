@@ -1941,29 +1941,6 @@ describe("3D Renderer", () => {
     renderer.dispose();
   });
 
-  it("handles drop by updating config through extensions", () => {
-    // Given: A renderer instance
-    const renderer = new Renderer({ ...defaultRendererProps, canvas });
-    const paths: DraggedMessagePath[] = [
-      {
-        path: "/test/path",
-        isTopic: BasicBuilder.boolean(),
-        isLeaf: BasicBuilder.boolean(),
-        topicName: BasicBuilder.string(),
-        rootSchemaName: undefined,
-      },
-    ];
-    const updateConfigSpy = vi.spyOn(renderer, "updateConfig");
-
-    // When: Handling drop
-    renderer.handleDrop(paths);
-
-    // Then: Should update config
-    expect(updateConfigSpy).toHaveBeenCalled();
-
-    renderer.dispose();
-  });
-
   it("offers quick filters for supported topic types and converted schemas", () => {
     const renderer = new Renderer({ ...defaultRendererProps, canvas });
     renderer.setTopics([

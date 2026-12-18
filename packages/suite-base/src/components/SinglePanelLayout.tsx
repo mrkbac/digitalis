@@ -161,7 +161,7 @@ export default function SinglePanelLayout(): React.JSX.Element {
   const bottomBar = useMemo(() => ({ slot, shownId }), [slot, shownId]);
 
   // A panel added (here, from a link in another panel, …) is selected: show it once it's a tab.
-  const { selectedPanelIds } = useSelectedPanels();
+  const { selectedPanelIds, setSelectedPanelIds } = useSelectedPanels();
   const handledSelection = useRef(selectedPanelIds);
   useEffect(() => {
     if (selectedPanelIds === handledSelection.current) {
@@ -177,6 +177,16 @@ export default function SinglePanelLayout(): React.JSX.Element {
     }
   }, [panels, selectedPanelIds, setChosenId]);
 
+  // Showing a panel selects it too, as a click on a tiled panel does: the settings sidebar follows,
+  // and selecting the panel shown before shows it again.
+  const show = useCallback(
+    (id: string) => {
+      setChosenId(id);
+      setSelectedPanelIds([id]);
+    },
+    [setChosenId, setSelectedPanelIds],
+  );
+
   return (
     <NarrowToolbarSlotContext.Provider value={bottomBar}>
       <div className={classes.layout}>
@@ -188,7 +198,7 @@ export default function SinglePanelLayout(): React.JSX.Element {
           value={shownId ?? false}
           onChange={(_event, id: string) => {
             if (id !== ADD) {
-              setChosenId(id);
+              show(id);
             }
           }}
           variant="scrollable"
@@ -249,7 +259,7 @@ export default function SinglePanelLayout(): React.JSX.Element {
               key={id}
               className={cx(classes.tile, { [classes.tileSelected]: id === shownId })}
               onClick={() => {
-                setChosenId(id);
+                show(id);
                 setOverviewOpen(false);
               }}
             >

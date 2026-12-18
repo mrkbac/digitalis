@@ -106,12 +106,12 @@ export default React.memo<PanelToolbarProps>(function PanelToolbar({
     return (
       <>
         {(children != undefined || additionalIcons != undefined) && (
-          <header className={cx(classes.root, className)}>
-            {children != undefined ? (
-              <div className={classes.content}>{children}</div>
-            ) : (
-              additionalIcons
-            )}
+          <header
+            className={cx(classes.root, className)}
+            style={{ visibility: secondary ? "hidden" : undefined }}
+          >
+            {children != undefined && <div className={classes.content}>{children}</div>}
+            {additionalIcons}
           </header>
         )}
         {bar.slot != undefined &&

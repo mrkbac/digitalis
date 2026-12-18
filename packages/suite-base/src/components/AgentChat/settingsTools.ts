@@ -49,6 +49,15 @@ export function settingsRow(
   return settingsRow(node.children ?? {}, rest);
 }
 
+/** The value a field or visibility row shows, or undefined for a group or no row */
+export function settingsRowValue(row: SettingsRow | undefined): unknown {
+  return row?.kind === "field"
+    ? row.field.value
+    : row?.kind === "visible"
+      ? row.node.visible
+      : undefined;
+}
+
 /** The buttons of a node, e.g. "Add grid" on a 3D panel's custom layers */
 export function nodeActions(
   node: Immutable<SettingsTreeNode>,
@@ -208,7 +217,7 @@ export function checkConfigChange(
   current: Readonly<Record<string, unknown>>,
   change: Readonly<Record<string, unknown>>,
   alwaysAllowed: readonly string[],
-): { errors: string[]; adds: boolean } {
+): { errors: string[]; added: string[] } {
   const errors: string[] = [];
   const compare = (path: string, before: unknown, after: unknown): void => {
     const was = kindOf(before);
@@ -229,7 +238,7 @@ export function checkConfigChange(
       }
     }
   };
-  let adds = false;
+  const added: string[] = [];
   for (const [key, value] of Object.entries(change)) {
     if (alwaysAllowed.includes(key)) {
       continue;
@@ -237,10 +246,10 @@ export function checkConfigChange(
     if (key in current) {
       compare(key, current[key], value);
     } else {
-      adds = true;
+      added.push(key);
     }
   }
-  return { errors, adds };
+  return { errors, added };
 }
 
 /** Waits until the panel redraws its settings after a change, or SETTLE_MS passes */

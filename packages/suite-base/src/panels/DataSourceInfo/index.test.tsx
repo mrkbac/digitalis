@@ -12,13 +12,16 @@ import { fromNanoSec } from "@foxglove/rostime";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ComponentProps, useState } from "react";
 
+import { AppSetting } from "@digitalis/suite-base/AppSetting";
 import {
   MessagePipelineContext,
   useMessagePipeline,
 } from "@digitalis/suite-base/components/MessagePipeline";
 import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
+import AppConfigurationContext from "@digitalis/suite-base/context/AppConfigurationContext";
 import { IteratorResult } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
+import { makeMockAppConfiguration } from "@digitalis/suite-base/util/makeMockAppConfiguration";
 
 import { RecordingInspector } from "./index";
 import { saveScan, scanCacheKey } from "./scanCache";
@@ -50,6 +53,16 @@ function Inspector({
     />
   );
 }
+let timeFormat = "TOD";
+function AppConfig({ children }: { children: React.ReactNode }): React.JSX.Element {
+  return (
+    <AppConfigurationContext.Provider
+      value={makeMockAppConfiguration([[AppSetting.TIME_FORMAT, timeFormat]])}
+    >
+      {children}
+    </AppConfigurationContext.Provider>
+  );
+}
 // Scans are kept per player for the session: a fresh player per test
 let players = 0;
 const seek = vi.fn();
@@ -70,30 +83,41 @@ async function* iterator(): AsyncIterableIterator<IteratorResult> {
   }
 }
 
+const scannedIterator = vi.fn(iterator);
+
 function setup({
   live = false,
   playerId = `player-${++players}`,
   initial,
   identity,
+  startNs = 0n,
   endNs = 10_000_000_000n,
   panels = 1,
+  name = "example.mcap",
+  files,
+  urls,
 }: {
   live?: boolean;
+  startNs?: bigint;
   endNs?: bigint;
   panels?: number;
+  name?: string;
   playerId?: string;
   initial?: ComponentProps<typeof Inspector>["initial"];
   identity?: string;
+  urls?: string[];
+  files?: { identity: string; topicPrefix: string; startSec: number; endSec: number }[];
 } = {}) {
   vi.mocked(useMessagePipeline).mockImplementation((selector) =>
     actualUseMessagePipeline((ctx: MessagePipelineContext) =>
-      selector({ ...ctx, getBatchIterator: () => iterator() }),
+      selector({ ...ctx, getBatchIterator: () => scannedIterator() }),
     ),
   );
   return render(
     <MockMessagePipelineProvider
-      name="example.mcap"
-      startTime={fromNanoSec(0n)}
+      name={name}
+      urlState={urls && { sourceId: "remote-file", parameters: { urls } }}
+      startTime={fromNanoSec(startNs)}
       endTime={fromNanoSec(endNs)}
       topics={[
         { name: "/camera", schemaName: "Image" },
@@ -110,26 +134,40 @@ function setup({
       pausePlayback={pause}
       playerId={playerId}
       activeData={
-        identity == undefined
-          ? undefined
-          : {
-              recordingFiles: [
-                {
-                  identity,
-                  library: "test",
-                  channels: [],
-                  schemaCount: 0,
-                  compression: [],
-                  attachments: [],
-                },
-              ],
+        files
+          ? {
+              recordingFiles: files.map(({ startSec, endSec, ...file }) => ({
+                ...file,
+                start: { sec: startSec, nsec: 0 },
+                end: { sec: endSec, nsec: 0 },
+                library: "test",
+                channels: [],
+                schemaCount: 0,
+                compression: [],
+                attachments: [],
+              })),
             }
+          : identity == undefined
+            ? undefined
+            : {
+                recordingFiles: [
+                  {
+                    identity,
+                    library: "test",
+                    channels: [],
+                    schemaCount: 0,
+                    compression: [],
+                    attachments: [],
+                  },
+                ],
+              }
       }
     >
       {Array.from({ length: panels }, (_, index) => (
         <Inspector key={index} initial={initial} />
       ))}
     </MockMessagePipelineProvider>,
+    { wrapper: AppConfig },
   );
 }
 
@@ -142,6 +180,82 @@ it("filters topics by schema and preserves summary counts", () => {
   expect(screen.getByRole("button", { name: "/camera" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "/imu" })).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Scan 1 topic" })).toBeEnabled();
+});
+
+describe("summary copy", () => {
+  const original = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+  const writeText = vi.fn();
+  beforeEach(() => {
+    writeText.mockReset().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+  });
+  afterEach(() => {
+    if (original) {
+      Object.defineProperty(navigator, "clipboard", original);
+    } else {
+      Reflect.deleteProperty(navigator, "clipboard");
+    }
+  });
+  const copiedSummary = async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Copy summary" }));
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalled();
+    });
+    return String(writeText.mock.calls.at(-1)?.[0]);
+  };
+
+  it("copies single values raw and the whole summary as lines", async () => {
+    setup();
+    fireEvent.click(screen.getByRole("button", { name: "Copy duration" }));
+    await waitFor(() => {
+      expect(writeText).toHaveBeenLastCalledWith("10.000000000");
+    });
+    const summary = await copiedSummary();
+    expect(summary).toContain("Duration: 0:00:10.000");
+    expect(summary).toContain("Messages: 14 · 1.4/s");
+  });
+
+  it("leaves the query string out of the source", async () => {
+    setup({ name: "https://example.com/data/example.mcap?token=secret" });
+    const summary = await copiedSummary();
+    expect(summary).toContain("Source: https://example.com/data/example.mcap\n");
+    expect(summary).not.toContain("secret");
+  });
+
+  it("keeps every remote recording without its query, even one holding a URL", async () => {
+    const urls = [
+      "https://example.com/a.mcap?redirect=x,https://example.com/path&token=secret",
+      "https://example.com/b.mcap?sig=two",
+    ];
+    setup({ name: urls.join(), urls });
+    const summary = await copiedSummary();
+    expect(summary).toContain("Source: https://example.com/a.mcap · https://example.com/b.mcap\n");
+    expect(summary).not.toMatch(/secret|sig=/);
+  });
+
+  it("leaves login details and the fragment out of URLs and plain names", async () => {
+    setup({ name: "https://user:pass@example.com/a.mcap?sig=one#frag\nsession:one.mcap?x#frag" });
+    const summary = await copiedSummary();
+    expect(summary).toContain("Source: https://example.com/a.mcap · session:one.mcap\n");
+    expect(summary).not.toMatch(/user|pass|sig|frag/);
+  });
+
+  it("shows recording times as raw seconds alone in seconds mode", async () => {
+    timeFormat = "SEC";
+    const startNs = 1_700_000_000_000_000_000n;
+    setup({ startNs, endNs: startNs + 10_000_000_000n });
+    const summary = await copiedSummary();
+    timeFormat = "TOD";
+    expect(summary).toMatch(/^Start: 1700000000\.000000000\b/m);
+    expect(summary).toContain("End: 1700000010.000000000\n");
+  });
+
+  it("labels live counts as observed and leaves out the end", async () => {
+    setup({ live: true });
+    const summary = await copiedSummary();
+    expect(summary).toContain("Observed: 14");
+    expect(summary).not.toContain("End:");
+  });
 });
 
 it("scans a topic and seeks to the largest interval without starting playback", async () => {
@@ -176,6 +290,30 @@ it("keeps scan results for the source when the panel is opened again", async () 
   // The same player with a longer recording (it grew while indexing) needs a new scan
   setup({ playerId: "kept", endNs: 20_000_000_000n });
   expect(screen.getAllByText("0/2 scanned")).toHaveLength(2);
+});
+
+it("scans a compared recording again when its offset moves", async () => {
+  const compared = (shiftSec: number) => [
+    { identity: "file a.mcap 1 100", topicPrefix: "/a", startSec: 0, endSec: 600 },
+    { identity: "file b.mcap 1 100", topicPrefix: "/b", startSec: shiftSec, endSec: shiftSec + 60 },
+  ];
+  const endNs = 600_000_000_000n;
+  setup({ playerId: "compare", endNs, files: compared(0) }).unmount();
+  const { unmount } = setup({ playerId: "compare", endNs, files: compared(0) });
+  fireEvent.click(screen.getByRole("button", { name: "Scan 2 topics" }));
+  await waitFor(() => {
+    expect(screen.getByText("2/2 scanned")).toBeInTheDocument();
+  });
+  unmount();
+  scannedIterator.mockClear();
+  // Same player and range, B shifted by +30 s: the earlier results no longer line up
+  setup({ playerId: "compare", endNs, files: compared(30) });
+  expect(screen.getByText("0/2 scanned")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Scan 2 topics" }));
+  await waitFor(() => {
+    expect(screen.getByText("2/2 scanned")).toBeInTheDocument();
+  });
+  expect(scannedIterator).toHaveBeenCalled();
 });
 
 it("shows a scan in every Source info panel of the source", async () => {
@@ -279,6 +417,7 @@ it("uses a shared scan, displays timing details, and reuses completed results", 
     >
       <Inspector />
     </MockMessagePipelineProvider>,
+    { wrapper: AppConfig },
   );
   fireEvent.click(screen.getByRole("button", { name: "Scan 2 topics" }));
   await waitFor(() => {
@@ -319,6 +458,7 @@ it("keeps namespace totals visible when collapsed and sorts folders by their com
     >
       <Inspector />
     </MockMessagePipelineProvider>,
+    { wrapper: AppConfig },
   );
   fireEvent.click(screen.getByRole("button", { name: "Tree" }));
   fireEvent.click(screen.getByRole("button", { name: "Messages" }));

@@ -228,6 +228,24 @@ describe("buildSettingsTree", () => {
     const field = tree.topics?.children?.["/gps"]?.fields?.colorPath;
     expect(field).toMatchObject({ supportsMathModifiers: true, error: undefined });
   });
+
+  it.each([
+    ["/speed.data.@sub(/ref.data)", "Fields of other topics"],
+    ["/speed.data.@mul($scale)", "Variables"],
+    ["/speed.items[$i].data", "Variables"],
+    ["/speed.items[:]{id==$id}.data", "Variables"],
+    ["/speed.data.@derivative", "@derivative works across messages"],
+    ["/speed.data.@derivative.@mul($scale)", "@derivative works across messages"],
+  ])("rejects %s in the color value path, which the track can't evaluate", (colorPath, error) => {
+    const tree = buildSettingsTree(
+      normalizeConfig({ topicStyles: { "/gps": { colorBy: "path", colorPath } } }),
+      [{ name: "/gps", schemaName: "sensor_msgs/NavSatFix" }],
+      [],
+      new Map(),
+    );
+    const field = tree.topics?.children?.["/gps"]?.fields?.colorPath;
+    expect(field?.error).toContain(error);
+  });
 });
 
 describe("shouldSaveView", () => {

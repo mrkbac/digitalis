@@ -58,6 +58,22 @@ describe("scanCacheKey", () => {
     expect(scanCacheKey([])).toBeUndefined();
     expect(scanCacheKey([{ ...a, topicPrefix: "/x" }])).not.toBe(scanCacheKey([a]));
   });
+
+  it("changes when a compared file's offset moves its aligned time range", () => {
+    const side = (startSec: number) => ({
+      identity: "file b.mcap 1 200",
+      topicPrefix: "/b",
+      start: { sec: startSec, nsec: 0 },
+      end: { sec: startSec + 60, nsec: 0 },
+    });
+    expect(scanCacheKey([side(100)])).toBe(scanCacheKey([side(100)]));
+    expect(scanCacheKey([side(130)])).not.toBe(scanCacheKey([side(100)]));
+    // Uncompared files key on identity only, as before, so stored scans stay valid
+    const file = { identity: "file a.mcap 1 100" };
+    expect(scanCacheKey([{ ...file, start: { sec: 5, nsec: 0 } }])).toBe(
+      JSON.stringify([[file.identity, ""]]),
+    );
+  });
 });
 
 describe("inspectSourceTopics with a cache key", () => {

@@ -1027,12 +1027,17 @@ describe("ImageRenderable error handling", () => {
     expect(renderable.getDecodedImage()).toBe(shown);
   });
 
-  it("keeps painting while decoding stays slower than playback", async () => {
-    const renderable = new ImageRenderable(mockUserData.topic, mockRenderer, { ...mockUserData });
+  /** A video player whose every decode advances the mocked clock by `decodeMs` */
+  function useSlowVideoPlayer(
+    renderable: ImageRenderable,
+    decodeMs: number,
+    onDecode?: (clock: number) => void,
+  ) {
     let clock = 0;
     vi.spyOn(performance, "now").mockImplementation(() => clock);
     const decode = vi.fn(async (_data: Uint8Array, timestampMicros: number) => {
-      clock += 40; // each decode takes longer than the 33 ms between frames
+      clock += decodeMs;
+      onDecode?.(clock);
       return createDecodedVideoFrame(timestampMicros);
     });
     renderable.videoPlayer = {
@@ -1046,30 +1051,55 @@ describe("ImageRenderable error handling", () => {
     } as unknown as ImageRenderable["videoPlayer"];
     const createImageBitmapSpy = vi.fn(async () => new ImageBitmap());
     self.createImageBitmap = createImageBitmapSpy;
-    const onDecoded = vi.fn();
-
-    // A new frame arrives before each decode finishes, so every frame but the very last has a
-    // newer one queued.
-    renderable.setImage(createH265Frame(h265Keyframe, { sec: 0, nsec: 0 }), undefined, onDecoded);
-    for (let i = 1; i < 12; i++) {
-      renderable.setImage(
-        createH265Frame(h265DeltaFrame, { sec: 0, nsec: i * 33_333_333 }),
-        undefined,
-        onDecoded,
+    const painted = () =>
+      (createImageBitmapSpy.mock.calls as unknown as [VideoFrame][]).map(
+        ([frame]) => frame.timestamp,
       );
+    return { decode, painted };
+  }
+
+  it("keeps painting while decoding stays slower than playback", async () => {
+    const renderable = new ImageRenderable(mockUserData.topic, mockRenderer, { ...mockUserData });
+    const onDecoded = vi.fn();
+    // Playback delivers one frame per 33 ms render tick, and each decode takes longer than that
+    let next = 1;
+    const { decode, painted } = useSlowVideoPlayer(renderable, 40, (clock) => {
+      while (next < 12 && next * 33.4 <= clock) {
+        renderable.setImage(
+          createH265Frame(h265DeltaFrame, { sec: 0, nsec: next++ * 33_333_333 }),
+          undefined,
+          onDecoded,
+        );
+        renderable.flushPendingDecodes();
+      }
+    });
+
+    renderable.setImage(createH265Frame(h265Keyframe, { sec: 0, nsec: 0 }), undefined, onDecoded);
+    renderable.flushPendingDecodes();
+    await renderable.settleVideoDecodes();
+
+    expect(decode).toHaveBeenCalledTimes(12);
+    // Painted about every 100 ms of decoding, not only at the end of the backlog
+    expect(painted().length).toBeGreaterThan(2);
+    expect(painted().length).toBeLessThan(12);
+    expect(painted()[0]).toBeLessThan(11 * 33_333);
+    expect(onDecoded.mock.calls.length).toBe(painted().length);
+  });
+
+  it("shows only the target of a seek backfill's GOP, however slow decoding is", async () => {
+    const renderable = new ImageRenderable(mockUserData.topic, mockRenderer, { ...mockUserData });
+    const { decode, painted } = useSlowVideoPlayer(renderable, 40);
+
+    // The backfill delivers the keyframe and every frame up to the target in one tick
+    renderable.setImage(createH265Frame(h265Keyframe, { sec: 0, nsec: 0 }));
+    for (let i = 1; i < 12; i++) {
+      renderable.setImage(createH265Frame(h265DeltaFrame, { sec: 0, nsec: i * 33_333_333 }));
     }
     renderable.flushPendingDecodes();
     await renderable.settleVideoDecodes();
 
     expect(decode).toHaveBeenCalledTimes(12);
-    const painted = (createImageBitmapSpy.mock.calls as unknown as [VideoFrame][]).map(
-      ([frame]) => frame.timestamp,
-    );
-    // Painted about every 100 ms of decoding, not only at the end of the backlog
-    expect(painted.length).toBeGreaterThan(2);
-    expect(painted.length).toBeLessThan(12);
-    expect(painted[0]).toBeLessThan(11 * 33_333);
-    expect(onDecoded.mock.calls.length).toBe(painted.length);
+    expect(painted()).toEqual([366_666]);
   });
 
   it("shows the target when a seek backfill resends the target frame", async () => {
@@ -1104,6 +1134,66 @@ describe("ImageRenderable error handling", () => {
     expect(createImageBitmapSpy).toHaveBeenCalledTimes(1);
     const painted = createImageBitmapSpy.mock.calls[0] as unknown as [VideoFrame];
     expect(painted[0].timestamp).toBe(33333);
+  });
+
+  it("keeps the shown frame through a seek that doesn't move the playhead", async () => {
+    // A subscription change while paused re-seeks to the same time and every panel gets the
+    // frame's GOP again. The picture on screen is that GOP's last frame: don't decode it again.
+    const renderable = new ImageRenderable(mockUserData.topic, mockRenderer, { ...mockUserData });
+    vi.spyOn(renderable, "update").mockImplementation(() => undefined);
+    const player = {
+      isInitialized: vi.fn().mockReturnValue(true),
+      init: vi.fn().mockResolvedValue(undefined),
+      decode: vi.fn(async (_data: Uint8Array, timestampMicros: number) => {
+        player.lastImageBitmapTimestampMicros = timestampMicros;
+        return createDecodedVideoFrame(timestampMicros);
+      }),
+      codedSize: vi.fn(),
+      resetForSeek: vi.fn(),
+      lastImageBitmap: undefined,
+      lastImageBitmapTimestampMicros: undefined as number | undefined,
+    };
+    renderable.videoPlayer = player as unknown as ImageRenderable["videoPlayer"];
+    self.createImageBitmap = vi.fn(async () => new ImageBitmap());
+    const sendGop = async (lastNsec: number, sec = 1) => {
+      renderable.setImage(createH265Frame(h265Keyframe, { sec, nsec: 0 }));
+      for (let nsec = 100_000_000; nsec <= lastNsec; nsec += 100_000_000) {
+        renderable.setImage(createH265Frame(h265DeltaFrame, { sec, nsec }));
+      }
+      renderable.flushPendingDecodes();
+      await renderable.settleVideoDecodes();
+    };
+
+    await sendGop(300_000_000);
+    expect(player.decode).toHaveBeenCalledTimes(4);
+    player.resetForSeek.mockClear();
+
+    renderable.keepVideoThroughSeek();
+    await sendGop(300_000_000);
+    expect(player.decode).toHaveBeenCalledTimes(4);
+    expect(player.resetForSeek).not.toHaveBeenCalled();
+
+    // A GOP that ends elsewhere (e.g. the messages moved) still decodes
+    renderable.keepVideoThroughSeek();
+    await sendGop(200_000_000);
+    expect(player.decode).toHaveBeenCalledTimes(7);
+
+    // An empty flush uses up the hint: a later batch ending at the shown frame decodes
+    await sendGop(200_000_000, 2);
+    renderable.keepVideoThroughSeek();
+    renderable.flushPendingDecodes();
+    await sendGop(200_000_000, 2);
+    expect(player.decode).toHaveBeenCalledTimes(13);
+
+    // After the decoder was reset (e.g. reclaimed while paused), the same GOP must decode again
+    await sendGop(200_000_000, 3);
+    (renderable as unknown as { handleVideoPlayerError(err: Error): void }).handleVideoPlayerError(
+      new Error("reclaimed"),
+    );
+    (console.error as Mock).mockClear();
+    renderable.keepVideoThroughSeek();
+    await sendGop(200_000_000, 3);
+    expect(player.decode).toHaveBeenCalledTimes(19);
   });
 
   it("forgets the last bitmap's timestamp when the codec changes", () => {

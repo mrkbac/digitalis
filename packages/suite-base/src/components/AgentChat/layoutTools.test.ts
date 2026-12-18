@@ -1,9 +1,11 @@
 /** @vitest-environment jsdom */
 // SPDX-License-Identifier: MPL-2.0
 
+import * as _ from "lodash-es";
+
 import { SettingsTree } from "@digitalis/suite";
 import { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline";
-import { CurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { CurrentLayoutActions, LayoutID } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
 import { PanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import { setPanelDropConfig } from "@digitalis/suite-base/services/messagePathDragging/panelDropRegistry";
@@ -53,13 +55,21 @@ function setup(layout: LayoutData = data) {
   // A layout history like the app's: closing a panel adds a step, undo moves between steps.
   const history = { entries: [{ data: layout, savedAt: 0 }], index: 0, loading: false };
   // Saved layouts like the app's: opening one starts its own history.
-  const saved = [{ id: "l", name: "Main", data: layout }];
+  const saved: { id: string; name: string; data: LayoutData; permission?: string }[] = [
+    { id: "l", name: "Main", data: layout, permission: "CREATOR_WRITE" },
+  ];
   let selectedId = "l";
   const layoutManager = {
     getLayout: async () => undefined,
-    getLayouts: async () => saved,
+    // A fresh list each read, as the app's
+    getLayouts: async () => [...saved],
     saveNewLayout: vi.fn(async ({ name, data: savedData }: { name: string; data: LayoutData }) => {
-      const created = { id: `new${saved.length}`, name, data: savedData };
+      const created = {
+        id: `new${saved.length}`,
+        name,
+        data: savedData,
+        permission: "CREATOR_WRITE",
+      };
       saved.push(created);
       return created;
     }),
@@ -147,6 +157,7 @@ function setup(layout: LayoutData = data) {
     history,
     layoutManager,
     run,
+    saved,
     showSetting,
     sidebars,
     tools,
@@ -539,6 +550,10 @@ function fakePanel() {
   const config = () =>
     layout.configById["3D!c"]! as { distance: number; layers: Record<string, Layer> };
   const save = (change: Record<string, unknown>) => {
+    // Like the reducer: an unchanged config stays the same object, and nothing redraws
+    if (Object.entries(change).every(([key, value]) => _.isEqual(config()[key as never], value))) {
+      return;
+    }
     layout.configById["3D!c"] = { ...config(), ...change };
     tree = draw();
   };
@@ -551,7 +566,10 @@ function fakePanel() {
       } else if (action.action === "update") {
         const [, key, field] = action.payload.path;
         if (key === "distance") {
-          save({ distance: action.payload.value });
+          // Like a panel that drops a value it can't use, without saying so
+          if (action.payload.value !== 99) {
+            save({ distance: action.payload.value });
+          }
         } else if (key != undefined && field != undefined) {
           const layer = config().layers[key]!;
           save({
@@ -565,6 +583,14 @@ function fakePanel() {
         label: "View",
         fields: {
           distance: { label: "Distance", input: "number", min: 0, value: config().distance },
+          // Shows only from a distance, like a sliding window's width
+          ...(config().distance > 25 && {
+            far: {
+              label: "Far",
+              input: "number" as const,
+              value: (config() as { far?: number }).far,
+            },
+          }),
         },
       },
       layers: {
@@ -593,9 +619,19 @@ function fakePanel() {
   let tree = draw();
   const actions = {
     getCurrentLayoutState: () => ({ selectedLayout: { id: "l", data: layout } }),
-    savePanelConfigs: vi.fn(({ configs }: { configs: { config: Record<string, unknown> }[] }) => {
-      save(configs[0]!.config);
-    }),
+    savePanelConfigs: vi.fn(
+      ({ configs }: { configs: { config: Record<string, unknown>; override?: boolean }[] }) => {
+        const [{ config: change, override = false }] = configs as [
+          { config: Record<string, unknown>; override?: boolean },
+        ];
+        if (override) {
+          layout.configById["3D!c"] = change;
+          tree = draw();
+        } else {
+          save(change);
+        }
+      },
+    ),
   } as unknown as CurrentLayoutActions;
   const tools = createLayoutTools({
     actions,
@@ -758,6 +794,118 @@ describe("layouts", () => {
     await expect(run("list_layouts", {})).resolves.toBe("Overview (l) (open)\nDetail (new1)");
   });
 
+  it("stores no other layout's data when the user opens another one while panels set up", async () => {
+    vi.useFakeTimers();
+    const { actions, layoutManager, run } = setup();
+    const running = run("create_layout", { name: "D", layout: { paths: ["/a.x"] } });
+    await vi.advanceTimersByTimeAsync(100);
+    actions.setSelectedLayoutId("l" as LayoutID);
+    await vi.advanceTimersByTimeAsync(5_000);
+    const result = (await running) as string;
+    vi.useRealTimers();
+    expect(layoutManager.updateLayout).not.toHaveBeenCalled();
+    expect(result).toContain("Another layout was opened before its panels were set up");
+  });
+
+  it("still stores its own layout when the call is cancelled while panels set up", async () => {
+    vi.useFakeTimers();
+    const { layoutManager, tools } = setup();
+    const controller = new AbortController();
+    const running = tools
+      .find((tool) => tool.name === "create_layout")!
+      .run({ name: "D", layout: { paths: ["/a.x"] } }, controller.signal);
+    await vi.advanceTimersByTimeAsync(100);
+    controller.abort();
+    await vi.advanceTimersByTimeAsync(200);
+    const result = (await running) as string;
+    vi.useRealTimers();
+    expect(layoutManager.updateLayout).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "new1" }),
+    );
+    expect(result).not.toContain("Another layout was opened");
+  });
+
+  it("refuses tab layouts in a panel spec, with or without paths", async () => {
+    const { layoutManager, run } = setup();
+    const tabs = { tabs: [{ title: "A", layout: { panels: ["Plot!x"] } }] };
+    for (const spec of [
+      { panel_type: "Tab", config: tabs },
+      { paths: ["/a"], config: tabs },
+    ]) {
+      await expect(run("create_layout", { name: "D", layout: spec })).rejects.toThrow(
+        "takes tab titles only",
+      );
+    }
+    expect(layoutManager.saveNewLayout).not.toHaveBeenCalled();
+  });
+
+  it("refuses a rename while a layout loads, and asks before renaming a shared one", async () => {
+    const { history, layoutManager, run, saved, tools } = setup();
+    history.loading = true;
+    await expect(run("rename_layout", { name: "X" })).rejects.toThrow("still loading");
+    // Another saved layout's name changes without the loading layout's data.
+    saved.push({ id: "o", name: "Other", data, permission: "CREATOR_WRITE" });
+    await expect(run("rename_layout", { layout: "o", name: "Y" })).resolves.toBe(
+      'Renamed it to "Y".',
+    );
+    expect(layoutManager.updateLayout).toHaveBeenCalledWith({ id: "o", name: "Y" });
+    layoutManager.updateLayout.mockClear();
+    history.loading = false;
+
+    const rename = tools.find((tool) => tool.name === "rename_layout")!;
+    expect(rename.confirm!({ name: "Overview" })).toEqual({
+      summary: 'Rename the layout "Main" to "Overview"',
+    });
+    // Shared after the tools last read the layouts: the rename is refused until the user is asked.
+    saved.push({ id: "s", name: "Team", data, permission: "ORG_WRITE" });
+    const approvedStale = { layout: "team", name: "T" };
+    expect(rename.confirm!(approvedStale)?.ask).toBeUndefined();
+    await expect(run("rename_layout", { layout: "team", name: "T" })).rejects.toThrow(
+      '"Team" is shared',
+    );
+    // The layouts were read again since, but the approval never said it was shared.
+    await expect(run("rename_layout", approvedStale)).rejects.toThrow('"Team" is shared');
+    expect(rename.confirm!({ layout: "team", name: "T" })).toEqual({
+      summary: 'Rename the layout "Team" to "T", for everyone it is shared with',
+      ask: true,
+    });
+    expect(layoutManager.updateLayout).not.toHaveBeenCalled();
+  });
+
+  it("renames only the layout the approval was for", async () => {
+    const { layoutManager, run, tools } = setup();
+    const rename = tools.find((tool) => tool.name === "rename_layout")!;
+    const input = { name: "Overview" };
+    rename.confirm!(input);
+    // The user opens another layout while the approval card waits.
+    await run("create_layout", { name: "Other" });
+    await expect(run("rename_layout", input)).rejects.toThrow(
+      'changed while waiting for approval (now "Other")',
+    );
+    expect(layoutManager.updateLayout).not.toHaveBeenCalled();
+  });
+
+  it("stops a rename of the open layout when another one opens while it reads the layouts", async () => {
+    const { actions, layoutManager, run, saved } = setup();
+    saved.push({
+      id: "o",
+      name: "Other",
+      data: { ...data, configById: {} },
+      permission: "CREATOR_WRITE",
+    });
+    const read = layoutManager.getLayouts;
+    layoutManager.getLayouts = async () => {
+      // The user opens another layout while the list is read.
+      actions.setSelectedLayoutId("o" as LayoutID);
+      return await read();
+    };
+    await expect(run("rename_layout", { name: "Overview" })).rejects.toThrow(
+      "Another layout was opened while renaming",
+    );
+    expect(layoutManager.updateLayout).not.toHaveBeenCalled();
+    expect(vi.mocked(actions.setSelectedLayoutId)).toHaveBeenCalledTimes(1);
+  });
+
   it("opens and closes the sidebars, asking first", async () => {
     const { run, sidebars, tools } = setup();
     const tool = tools.find((t) => t.name === "set_sidebars")!;
@@ -797,6 +945,24 @@ describe("changing panels through their settings", () => {
     expect(config().layers.g1).toMatchObject({ size: 4, position: [1, 2, 0] });
   });
 
+  it("says when the panel didn't take a change instead of reporting it changed", async () => {
+    vi.useFakeTimers();
+    try {
+      const { run, config } = fakePanel();
+      const result = run("change_settings", {
+        panel_id: "3D!c",
+        changes: [{ path: ["view", "distance"], value: "99" }],
+      });
+      await vi.runAllTimersAsync();
+      await expect(result).resolves.toContain(
+        'Changed 0 settings of 3D.\nNot taken by the panel: ["view","distance"] still shows 20',
+      );
+      expect(config().distance).toBe(20);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("asks before pressing buttons whose effect Undo can't take back", () => {
     const { tools } = fakePanel();
     const confirm = tools.find((tool) => tool.name === "run_setting_action")!.confirm!;
@@ -828,7 +994,7 @@ describe("changing panels through their settings", () => {
   });
 
   it("refuses raw config of another kind, and undoes keys the panel doesn't read", async () => {
-    const { run, config } = fakePanel();
+    const { run, config, tools } = fakePanel();
     await expect(
       run("update_panel_config", { panel_id: "3D!c", config: { distance: "far" } }),
     ).rejects.toThrow('distance is a number like 20, not "far"');
@@ -836,10 +1002,39 @@ describe("changing panels through their settings", () => {
     await expect(
       run("update_panel_config", {
         panel_id: "3D!c",
-        config: { planes: { plane: { type: "grid", size: [10, 10] } } },
+        config: { planes: { plane: { type: "grid", size: [10, 10] } }, distance: 30 },
       }),
-    ).rejects.toThrow("Undone");
-    expect(config()).toMatchObject({ planes: undefined });
+    ).rejects.toThrow(
+      /^Undone planes: new top-level keys that .* doesn't read .* The other keys were saved\..*change_settings/,
+    );
+    // Only the new key is undone, gone from the config: a known key sent with it stays
+    expect(config()).not.toHaveProperty("planes");
+    expect(config().distance).toBe(30);
+
+    // A new key that shows only once a known key sent with it is set stays
+    await run("update_panel_config", { panel_id: "3D!c", config: { distance: 20 } });
+    await run("update_panel_config", { panel_id: "3D!c", config: { distance: 40, far: 5 } });
+    expect(config()).toMatchObject({ distance: 40, far: 5 });
+
+    // Known values that don't change redraw nothing: the new key goes in without waiting
+    await run("update_panel_config", { panel_id: "3D!c", config: { distance: 30 } });
+    delete (config() as { far?: number }).far;
+    const start = Date.now();
+    await run("update_panel_config", { panel_id: "3D!c", config: { distance: 30, far: 6 } });
+    expect(Date.now() - start).toBeLessThan(1000);
+    expect(config()).toMatchObject({ distance: 30, far: 6 });
+
+    // Cancelled while the known keys redraw: they stay, the new key isn't written
+    delete (config() as { far?: number }).far;
+    const cancelled = new AbortController();
+    cancelled.abort();
+    await expect(
+      tools
+        .find((tool) => tool.name === "update_panel_config")!
+        .run({ panel_id: "3D!c", config: { distance: 50, far: 7 } }, cancelled.signal),
+    ).rejects.toThrow();
+    expect(config()).toMatchObject({ distance: 50 });
+    expect(config()).not.toHaveProperty("far");
 
     // Entries of a known key stay even when the panel doesn't draw them (yet), like a topic
     // whose messages haven't loaded.

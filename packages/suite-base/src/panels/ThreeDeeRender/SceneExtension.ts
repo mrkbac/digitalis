@@ -7,14 +7,14 @@
 
 import * as _ from "lodash-es";
 import * as THREE from "three";
-import { DeepPartial, Writable } from "ts-essentials";
+import { DeepPartial } from "ts-essentials";
 
 import { SettingsTreeAction } from "@digitalis/suite";
 import { PanelContextMenuItem } from "@digitalis/suite-base/components/PanelContextMenu";
 import { DraggedMessagePath } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import type { MessageEvent } from "@digitalis/suite-base/players/types";
 
-import type { AnyRendererSubscription, RendererConfig } from "./IRenderer";
+import type { AnyRendererSubscription } from "./IRenderer";
 import { Path } from "./LayerErrors";
 import { Renderable } from "./Renderable";
 import type { Renderer } from "./Renderer";
@@ -102,9 +102,10 @@ export class SceneExtension<
 
   /**
    * Called when seeking or a new data source is loaded. The base class implementation removes all
-   * `renderables` and calls `updateSettingsTree()`.
+   * `renderables` and calls `updateSettingsTree()`. `keepVideo`: the seek didn't move the playhead,
+   * so extensions that decode video may keep their decoders (see ImageRenderable.keepVideoThroughSeek).
    */
-  public removeAllRenderables(): void {
+  public removeAllRenderables(_options?: { keepVideo?: boolean }): void {
     for (const renderable of this.renderables.values()) {
       renderable.dispose();
       this.remove(renderable);
@@ -182,13 +183,10 @@ export class SceneExtension<
     return undefined;
   };
 
-  /** Called when a Message Path is dropped on the panel. Allows the scene extension to update the config in response.
-   * All updates across all SceneExtensions will occur in one `updateConfig` call on the Renderer
+  /** Called when a Message Path is dropped on the panel. Change the config the way the matching
+   * settings sidebar row does, so the drop has the same side effects as picking it there.
    */
-  public updateConfigForDropPath = (
-    _draft: Writable<RendererConfig>,
-    _path: DraggedMessagePath,
-  ): void => {};
+  public handleDropPath = (_path: DraggedMessagePath): void => {};
 
   /**
    * Called before the Renderer renders a new frame. The base class implementation calls

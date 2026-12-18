@@ -76,7 +76,6 @@ import { PanelGuide } from "@digitalis/suite-base/components/PanelDocs/PanelGuid
 import PanelLayout from "@digitalis/suite-base/components/PanelLayout";
 import PanelSettings from "@digitalis/suite-base/components/PanelSettings";
 import { COMPACT_PANELS_ATTRIBUTE } from "@digitalis/suite-base/components/PanelToolbar/constants";
-import { useAnyPanelWindowOpen } from "@digitalis/suite-base/components/PanelWindow";
 import PlaybackControls from "@digitalis/suite-base/components/PlaybackControls";
 import Sidebars from "@digitalis/suite-base/components/Sidebars";
 import { SidebarItem } from "@digitalis/suite-base/components/Sidebars/types";
@@ -87,6 +86,7 @@ import { SyncAdapters } from "@digitalis/suite-base/components/SyncAdapters";
 import { TopicList } from "@digitalis/suite-base/components/TopicList/TopicList";
 import VariablesList from "@digitalis/suite-base/components/VariablesList";
 import { WorkspaceDialogs } from "@digitalis/suite-base/components/WorkspaceDialogs";
+import { useAnyPanelWindowOpen } from "@digitalis/suite-base/components/panelWindowStore";
 import { AllowedFileExtensions } from "@digitalis/suite-base/constants/allowedFileExtensions";
 import { EventsStore, useEvents } from "@digitalis/suite-base/context/EventsContext";
 import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";

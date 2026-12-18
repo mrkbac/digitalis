@@ -5,6 +5,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 
+import { CompareCopyContext } from "@digitalis/suite-base/components/Compare/ComparedPanel";
 import { MessagePipelineProvider } from "@digitalis/suite-base/components/MessagePipeline";
 import Panel from "@digitalis/suite-base/components/Panel";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
@@ -48,7 +49,27 @@ function textPanel(type: string): PanelInfo {
   };
 }
 
-const panels = [textPanel("A"), textPanel("B")];
+// A secondary compare copy, whose toolbar has controls and icons of its own
+const copyPanel: PanelInfo = {
+  type: "Copy",
+  title: "Copy",
+  module: async () => ({
+    default: Panel(
+      Object.assign(
+        () => (
+          <CompareCopyContext.Provider value={{ secondary: true }}>
+            <PanelToolbar additionalIcons={<button>Copy icon</button>}>
+              <span>Copy controls</span>
+            </PanelToolbar>
+          </CompareCopyContext.Provider>
+        ),
+        { panelType: "Copy", defaultConfig: {} },
+      ),
+    ),
+  }),
+};
+
+const panels = [textPanel("A"), textPanel("B"), copyPanel];
 const catalog: PanelCatalog = {
   getPanels: () => panels,
   getPanelByType: (type) => panels.find((info) => info.type === type),
@@ -69,10 +90,13 @@ const selectSavedLayout = (state: LayoutState) => state.selectedLayout?.data?.la
 let savedLayout: unknown;
 let layoutActions: ReturnType<typeof useCurrentLayoutActions> | undefined;
 let selectPanels: ((ids: string[]) => void) | undefined;
+let selectedIds: readonly string[] = [];
 function SavedLayoutSpy() {
   savedLayout = useCurrentLayoutSelector(selectSavedLayout);
   layoutActions = useCurrentLayoutActions();
-  selectPanels = useSelectedPanels().setSelectedPanelIds;
+  const selected = useSelectedPanels();
+  selectPanels = selected.setSelectedPanelIds;
+  selectedIds = selected.selectedPanelIds;
   return undefined;
 }
 
@@ -171,6 +195,62 @@ describe("SinglePanelLayout", () => {
     fireEvent.click(screen.getByTestId("panel-menu"));
     const items = await screen.findAllByRole("menuitem");
     expect(items[0]!.textContent).toBe("Panel settings");
+  });
+
+  it("selects the panel it shows, from a tab or the overview", async () => {
+    render(
+      <>
+        <SavedLayoutSpy />
+        <SinglePanelLayout />
+      </>,
+      { wrapper: Wrapper },
+    );
+    await screen.findByText("A content");
+    act(() => {
+      selectPanels!(["A!1"]);
+    });
+
+    // Selection stays in step, so the settings sidebar follows and selecting A shows A again
+    fireEvent.click(screen.getAllByRole("tab")[1]!);
+    await screen.findByText("B content");
+    expect(selectedIds).toEqual(["B!1"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "All panels" }));
+    fireEvent.click(await screen.findByRole("button", { name: "A" }));
+    await screen.findByText("A content");
+    expect(selectedIds).toEqual(["A!1"]);
+  });
+
+  it("keeps a secondary compare copy's toolbar hidden", async () => {
+    render(
+      <>
+        <SavedLayoutSpy />
+        <SinglePanelLayout />
+      </>,
+      { wrapper: Wrapper },
+    );
+    await screen.findByText("A content");
+    act(() => {
+      layoutActions!.swapPanel({ originalId: "A!1", type: "Copy", config: {} });
+    });
+    const controls = await screen.findByText("Copy controls");
+    expect(controls.closest("header")!.style.visibility).toBe("hidden");
+  });
+
+  it("keeps a panel's own icons next to its toolbar content", async () => {
+    render(
+      <>
+        <SavedLayoutSpy />
+        <SinglePanelLayout />
+      </>,
+      { wrapper: Wrapper },
+    );
+    await screen.findByText("A content");
+    act(() => {
+      layoutActions!.swapPanel({ originalId: "A!1", type: "Copy", config: {} });
+    });
+    const controls = await screen.findByText("Copy controls");
+    expect(controls.closest("header")!.textContent).toContain("Copy icon");
   });
 
   it("shows a panel once it's selected, e.g. a newly added one", async () => {

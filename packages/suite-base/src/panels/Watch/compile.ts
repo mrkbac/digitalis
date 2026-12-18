@@ -11,6 +11,7 @@ import {
 import { traverseStructure } from "@digitalis/suite-base/components/MessagePathSyntax/messagePathsForDatatype";
 import { resolveEnumNamesInPath } from "@digitalis/suite-base/components/MessagePathSyntax/resolveEnumNames";
 import { fillInGlobalVariablesInPath } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
+import { mergeSubscriptions } from "@digitalis/suite-base/components/MessagePipeline/subscriptions";
 import { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
 import { pathToSubscribePayload } from "@digitalis/suite-base/panels/Plot/utils/subscription";
 import { topicArgSubscribePayloads } from "@digitalis/suite-base/players/subscribePayloadFromMessagePath";
@@ -171,27 +172,20 @@ export function compileRows(
   return { compiled, invalid, enumNames };
 }
 
-/** One subscription per topic, with the union of the fields all rows on that topic read. */
+/**
+ * One subscription per topic, with the union of the fields all rows on that topic read, and of the
+ * topics it is a modifier argument for (`pairsWith`, so a seek backfills it as of the reader)
+ */
 export function subscriptionsFor(rows: readonly CompiledRow[]): SubscribePayload[] {
-  // `undefined` fields: the whole message is needed
-  const fieldsByTopic = new Map<string, Set<string> | undefined>();
-  const payloads = rows.flatMap((row) => [
-    { topic: row.path.topicName, fields: pathToSubscribePayload(row.path, "partial")?.fields },
-    ...topicArgSubscribePayloads(row.path),
-  ]);
-  for (const { topic, fields } of payloads) {
-    if (fields == undefined) {
-      fieldsByTopic.set(topic, undefined);
-    } else if (!fieldsByTopic.has(topic)) {
-      fieldsByTopic.set(topic, new Set(fields));
-    } else {
-      const existing = fieldsByTopic.get(topic);
-      fields.forEach((field) => existing?.add(field));
-    }
-  }
-  return [...fieldsByTopic].map(([topic, fields]) =>
-    fields
-      ? { topic, preloadType: "partial", fields: [...fields].sort() }
-      : { topic, preloadType: "partial" },
-  );
+  // Freshly built payloads, so dropping the readonly view is safe
+  return mergeSubscriptions(
+    rows.flatMap((row): SubscribePayload[] => [
+      {
+        topic: row.path.topicName,
+        preloadType: "partial",
+        fields: pathToSubscribePayload(row.path, "partial")?.fields,
+      },
+      ...topicArgSubscribePayloads(row.path),
+    ]),
+  ) as SubscribePayload[];
 }

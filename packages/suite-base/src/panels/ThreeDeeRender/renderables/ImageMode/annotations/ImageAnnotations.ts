@@ -215,6 +215,11 @@ export class ImageAnnotations extends THREE.Object3D {
     this.#context.updateSettingsTree();
   }
 
+  /** Turns on a topic's annotations, as its visibility toggle does */
+  public showTopic(topic: string): void {
+    this.#handleTopicVisibilityChange(topic as TopicName, true);
+  }
+
   #handleTopicVisibilityChange(
     topic: TopicName,
     visible: boolean, // eslint-disable-line @digitalis/no-boolean-parameters
