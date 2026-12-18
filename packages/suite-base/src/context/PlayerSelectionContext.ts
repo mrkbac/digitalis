@@ -155,9 +155,9 @@ export type RemoteFileSelection = { url: string; credentials?: RequestCredential
 export interface PlayerSelection {
   /**
    * Resolves whether this selection's player opened: false when it failed, or another selection
-   * or a close came after it. (Stand-ins in tests and stories may return nothing.)
+   * or a close came after it.
    */
-  selectSource: (sourceId: string, args?: DataSourceArgs) => void | Promise<boolean>;
+  selectSource: (sourceId: string, args?: DataSourceArgs) => Promise<boolean>;
   /** Close the current data source (disconnects live connections) */
   closeSource: () => void;
   /**
@@ -197,7 +197,7 @@ export interface PlayerSelection {
 }
 
 const PlayerSelectionContext = createContext<PlayerSelection>({
-  selectSource: () => {},
+  selectSource: async () => false,
   closeSource: () => {},
   selectRecent: () => {},
   removeRecent: () => {},

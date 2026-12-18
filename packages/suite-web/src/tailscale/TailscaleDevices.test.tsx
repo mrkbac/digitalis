@@ -9,7 +9,7 @@ import TailscaleDevices from "./TailscaleDevices";
 import type { SessionStatus } from "./worker";
 
 const start = vi.fn();
-const selectSource = vi.fn();
+const selectSource = vi.fn().mockResolvedValue(true);
 let status: SessionStatus;
 
 vi.mock("react-i18next", () => ({

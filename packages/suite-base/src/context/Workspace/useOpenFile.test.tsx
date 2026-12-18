@@ -37,7 +37,7 @@ describe("useOpenFile", () => {
   let selectSource: Mock;
 
   beforeEach(() => {
-    selectSource = vi.fn();
+    selectSource = vi.fn().mockResolvedValue(true);
     (usePlayerSelection as Mock).mockReturnValue({ selectSource });
   });
 

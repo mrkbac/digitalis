@@ -49,7 +49,7 @@ export default function TailscaleDevices({ query }: { query: string }): React.JS
 
   const customUrl = address ? customBridgeUrl(address) : undefined;
   function connect(url: string) {
-    selectSource("tailscale", { type: "connection", params: { url } });
+    void selectSource("tailscale", { type: "connection", params: { url } });
   }
 
   const filter = query.trim().toLowerCase();

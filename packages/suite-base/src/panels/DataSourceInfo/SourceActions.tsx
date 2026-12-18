@@ -200,7 +200,7 @@ function CompareActions({ comparing }: { comparing: boolean }): React.JSX.Elemen
               variant="text"
               title={t("mergeFilesHint")}
               onClick={() => {
-                selectSource(
+                void selectSource(
                   selectedSource.id,
                   mergeArgs(selectedSource, selectedRecordings, {
                     withCookies: selectedWithCookies === true,

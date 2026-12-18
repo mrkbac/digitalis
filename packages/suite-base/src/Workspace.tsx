@@ -184,6 +184,23 @@ function deepLinkUrlState(deepLink: string) {
 }
 
 /** Keeps the active workspace mounted while applying file and protocol launch requests. */
+/**
+ * Phone Back from the workspace returns to the Open screen instead of leaving the app. Its own
+ * component rendered before the rest of the workspace: React runs effects children first, so a
+ * sidebar or panel page shown together with the workspace (leaving the Open screen) would
+ * otherwise get the lower history entry and Back would skip it.
+ */
+function BackToOpenScreen({ workspaceShown }: { workspaceShown: boolean }): null {
+  const { dataSource } = useWorkspaceActions().dialogActions;
+  useBackCloses({
+    open: workspaceShown,
+    onClose: () => {
+      dataSource.open("start");
+    },
+  });
+  return null;
+}
+
 function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
   const { classes } = useStyles();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -295,14 +312,6 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
       dialogActions.dataSource.open("start");
     }
   }, [dialogActions.dataSource, playerPresence]);
-
-  // Phone Back from the workspace returns to the Open screen instead of leaving the app
-  useBackCloses({
-    open: !dataSourceDialog.open,
-    onClose: () => {
-      dialogActions.dataSource.open("start");
-    },
-  });
 
   useEffect(() => {
     // Focus on page load to enable keyboard interaction.
@@ -746,19 +755,15 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
         if (canSelect?.() === false) {
           return;
         }
-        const opened = selectSource(ds, {
+        void selectSource(ds, {
           type: "connection",
           params: dsParams,
           ...(urls != undefined && { urls }),
           // The link's layout is what the sender wants shown, not the sample's own.
           ...(installed && { keepLayout: true }),
-        });
-        // The link skipped the Open screen; if its source fails to open, go there after all.
-        void Promise.resolve(opened).then((ok) => {
-          if (
-            ok === false &&
-            getMessagePipeline().playerState.presence === PlayerPresence.NOT_PRESENT
-          ) {
+        }).then((opened) => {
+          // The link skipped the Open screen; if its source fails to open, go there after all.
+          if (!opened && getMessagePipeline().playerState.presence === PlayerPresence.NOT_PRESENT) {
             dialogActions.dataSource.open("start");
           }
         });
@@ -848,6 +853,8 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
 
   return (
     <PanelStateContextProvider>
+      {/* First child: its Back entry must sit under those of pages opened in the workspace */}
+      <BackToOpenScreen workspaceShown={!dataSourceDialog.open} />
       <DocumentDropListener onDrop={dropHandler} allowedExtensions={allowedDropExtensions} />
       <SyncAdapters />
       <KeyListener global keyDownHandlers={keyDownHandlers} />

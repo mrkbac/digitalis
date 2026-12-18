@@ -32,7 +32,7 @@ vi.mock("@digitalis/suite-base/components/MessagePipeline");
 
 function selectionWith(source: Pick<IDataSourceFactory, "id" | "type">): PlayerSelection {
   return {
-    selectSource: vi.fn(),
+    selectSource: vi.fn().mockResolvedValue(true),
     closeSource: vi.fn(),
     selectRecent: vi.fn(),
     removeRecent: vi.fn(),

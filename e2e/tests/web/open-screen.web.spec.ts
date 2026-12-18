@@ -94,3 +94,27 @@ test("on a phone, Back after playback rewrote the URL still returns to the Open 
 
   await expect(openScreen).toBeVisible();
 });
+
+test("on a phone, Back closes a sidebar shown with the workspace before leaving it", {
+  tag: "@regression",
+}, async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/");
+  const openScreen = page.getByTestId("DataSourceDialog");
+  await page.getByTestId("open-empty-workspace").click();
+  await page.getByTestId("left-sidebar-button").click();
+  await expect(page.getByTestId("sidebar-left")).toBeVisible();
+  // The sidebar comes back together with the workspace when the Open screen closes
+  await page.getByRole("button", { name: "Menu", exact: true }).first().click();
+  await page.getByRole("menuitem", { name: "Open…" }).click();
+  await expect(openScreen).toBeVisible();
+  await page.getByTestId("open-empty-workspace").click();
+  await expect(page.getByTestId("sidebar-left")).toBeVisible();
+
+  await page.goBack();
+  await expect(page.getByTestId("sidebar-left")).toBeHidden();
+  await expect(openScreen).toBeHidden();
+
+  await page.goBack();
+  await expect(openScreen).toBeVisible();
+});

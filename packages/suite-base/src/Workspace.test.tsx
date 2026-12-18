@@ -257,7 +257,7 @@ describe("Workspace - alerts badge in leftSidebarItems", () => {
     (useWorkspaceActions as Mock).mockReturnValue(mockWorkspaceActions);
     (usePlayerSelection as Mock).mockReturnValue({
       availableSources: [],
-      selectSource: vi.fn(),
+      selectSource: vi.fn().mockResolvedValue(true),
     });
     (useAlertCount as Mock).mockReturnValue({
       playerAlerts: [],
@@ -374,7 +374,10 @@ describe("Workspace - Open screen", () => {
       (selector: (store: typeof mockWorkspaceStore) => unknown) => selector(mockWorkspaceStore),
     );
     (useWorkspaceActions as Mock).mockReturnValue(mockWorkspaceActions);
-    (usePlayerSelection as Mock).mockReturnValue({ availableSources: [], selectSource: vi.fn() });
+    (usePlayerSelection as Mock).mockReturnValue({
+      availableSources: [],
+      selectSource: vi.fn().mockResolvedValue(true),
+    });
     (useAlertCount as Mock).mockReturnValue({ playerAlerts: [], sessionAlerts: [], alertCount: 0 });
     (useHandleFiles as Mock).mockReturnValue({ handleFiles: vi.fn() });
     (useAppConfigurationValue as Mock).mockReturnValue([false]);
@@ -453,7 +456,7 @@ describe("Workspace - Open screen", () => {
 });
 
 describe("Workspace - session-based MCAP resolution", () => {
-  const mockSelectSource = vi.fn();
+  const mockSelectSource = vi.fn().mockResolvedValue(true);
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -711,7 +714,7 @@ describe("Workspace - fetchLayoutFromUrl", () => {
     (useWorkspaceActions as Mock).mockReturnValue(mockWorkspaceActions);
     (usePlayerSelection as Mock).mockReturnValue({
       availableSources: [],
-      selectSource: vi.fn(),
+      selectSource: vi.fn().mockResolvedValue(true),
     });
     (useAlertCount as Mock).mockReturnValue({
       playerAlerts: [],
@@ -779,7 +782,7 @@ describe("Workspace - fetchLayoutFromUrl", () => {
     { allowed: false, applied: "neither" },
     { allowed: true, applied: "both" },
   ])("applies $applied of a guarded launch's source and layout", async ({ allowed }) => {
-    const selectSource = vi.fn();
+    const selectSource = vi.fn().mockResolvedValue(true);
     (usePlayerSelection as Mock).mockReturnValue({ availableSources: [], selectSource });
     global.fetch = vi.fn().mockResolvedValue({ ok: true, text: async () => "{}" });
     const view = render(<Workspace />);
@@ -979,7 +982,7 @@ describe("Workspace - fetchLayoutFromUrl", () => {
   });
 
   it("installs a share link's layout as untrusted and keeps it over a sample's", async () => {
-    const selectSource = vi.fn();
+    const selectSource = vi.fn().mockResolvedValue(true);
     (usePlayerSelection as Mock).mockReturnValue({ availableSources: [], selectSource });
     (parseAppURLState as Mock).mockReturnValue({ ds: "sample-demo" });
     const encoded = await encodeSharedLayout({ configById: {}, layout: "Plot!1" });
@@ -1024,7 +1027,7 @@ describe("Workspace - fetchLayoutFromUrl", () => {
   });
 
   it("only keeps the link's layout for the launch that installed it", async () => {
-    const selectSource = vi.fn();
+    const selectSource = vi.fn().mockResolvedValue(true);
     (usePlayerSelection as Mock).mockReturnValue({ availableSources: [], selectSource });
     const setConsumer = vi.fn();
     window.launchQueue = { setConsumer };
