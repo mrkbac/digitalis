@@ -95,6 +95,8 @@ export function ExtensionDetails({
               href={extension.homepage}
               target="_blank"
               underline="hover"
+              // A long id has no break point; let it wrap instead of running off a phone's edge
+              style={{ overflowWrap: "anywhere" }}
             >
               {extension.id}
             </Link>

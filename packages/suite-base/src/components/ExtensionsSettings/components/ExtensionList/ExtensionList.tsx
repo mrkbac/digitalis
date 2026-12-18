@@ -247,7 +247,7 @@ export default function ExtensionList({
       // No bulk selection on a phone: a checkbox column is what squeezed the fields to nothing
       return (
         <div>
-          <List disablePadding data-testid="extension-list-narrow">
+          <List disablePadding>
             {table.getRowModel().rows.map((row) => {
               const extension = row.original as ExtensionMarketplaceDetail;
               return (
