@@ -46,6 +46,7 @@ import { MessagePathDropConfig } from "@digitalis/suite-base/components/PanelExt
 import PanelLogs from "@digitalis/suite-base/components/PanelLogs";
 import { PanelOverlay, PanelOverlayProps } from "@digitalis/suite-base/components/PanelOverlay";
 import { PanelRoot } from "@digitalis/suite-base/components/PanelRoot";
+import { NarrowToolbarSlotContext } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import { PanelPlayerState } from "@digitalis/suite-base/components/PlayerStatus/PanelPlayerState";
 import { loadPanelLogsHeight, savePanelLogsHeight } from "@digitalis/suite-base/components/helpers";
 import {
@@ -66,6 +67,7 @@ import {
   WorkspaceStoreSelectors,
 } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
+import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { usePanelDragHandle } from "@digitalis/suite-base/hooks/usePanelDragHandle";
 import { useMessagePathDrop } from "@digitalis/suite-base/services/messagePathDragging";
 import {
@@ -379,6 +381,10 @@ export default function Panel<
 
     // Inside a dock layout, maximize the group so its tabs and content expand together.
     const dock = useContext(DockPanelContext);
+    // The bottom bar shows one panel at a time and marks it, and a quick panel fills a phone's
+    // screen: no selection border. A narrow window that tiles (a pop-out is open) keeps it.
+    const narrowWindow = useNarrowWindow();
+    const narrow = useContext(NarrowToolbarSlotContext) != undefined || (oneOff && narrowWindow);
     const subscribeDockMaximized = useCallback(
       (onChange: () => void) => {
         const sub = dock?.containerApi.onDidMaximizedGroupChange(onChange);
@@ -726,7 +732,7 @@ export default function Panel<
                 hasFullscreenDescendant={hasFullscreenDescendant}
                 fullscreenState={fullscreenState}
                 sourceRect={fullscreenSourceRect}
-                selected={isSelected || (isDragging && isValidTarget && isOver)}
+                selected={(isSelected && !narrow) || (isDragging && isValidTarget && isOver)}
                 data-testid={cx("panel-mouseenter-container", childId)}
                 data-panel-id={childId}
                 ref={panelRootCallbackRef}

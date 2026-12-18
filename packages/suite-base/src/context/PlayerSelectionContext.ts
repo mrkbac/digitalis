@@ -161,7 +161,8 @@ export interface PlayerSelection {
    * that opened is the one it asked for, or whether another selection came after it.
    */
   getSelectionCount?: () => number;
-  selectRecent: (recentId: string) => void;
+  /** Resolves once the recent opened, failed, or a later selection replaced it. */
+  selectRecent: (recentId: string) => Promise<void>;
   removeRecent: (recentId: string) => void;
   togglePinRecent: (recentId: string) => void;
   /** Remove all recent sources that are not pinned */
@@ -195,7 +196,7 @@ export interface PlayerSelection {
 const PlayerSelectionContext = createContext<PlayerSelection>({
   selectSource: () => {},
   closeSource: () => {},
-  selectRecent: () => {},
+  selectRecent: async () => {},
   removeRecent: () => {},
   togglePinRecent: () => {},
   clearRecents: () => {},

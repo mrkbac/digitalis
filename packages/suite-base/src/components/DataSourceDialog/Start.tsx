@@ -11,6 +11,7 @@ import PushPinIcon from "@mui/icons-material/PushPin";
 import PushPinOutlinedIcon from "@mui/icons-material/PushPinOutlined";
 import {
   Button,
+  CircularProgress,
   IconButton,
   List,
   ListItem,
@@ -21,7 +22,7 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import { useImperativeHandle, useMemo, useState } from "react";
+import { useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useAgentStatus } from "@digitalis/suite-base/components/AgentChat/agentStatus";
@@ -83,6 +84,9 @@ function catalogMatch(
   return recent.type === "file" ? catalogByName.get(recent.title) : undefined;
 }
 
+/** After this long opening a recent, it says so and offers another try. */
+const RECENT_SLOW_MS = 8000;
+
 /**
  * The start page: open anything (URL, files, folder), and search recent sources and the
  * recordings of a local folder in one place.
@@ -104,6 +108,32 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
   const narrow = useNarrowWindow();
 
   const [query, setQuery] = useState("");
+
+  // The recent being opened. Over a slow network (a VPN still connecting) that can take a while:
+  // a spinner, then a hint. Another tap starts it over; the selection it replaces is dropped.
+  const [opening, setOpening] = useState<{ id: string; slow: boolean }>();
+  const openingSeq = useRef(0);
+  useEffect(
+    () => () => {
+      openingSeq.current++; // unmounted: a pending open's timer and result do nothing
+    },
+    [],
+  );
+  const openRecent = (id: string) => {
+    const seq = ++openingSeq.current;
+    setOpening({ id, slow: false });
+    const timer = setTimeout(() => {
+      if (seq === openingSeq.current) {
+        setOpening({ id, slow: true });
+      }
+    }, RECENT_SLOW_MS);
+    void selectRecent(id).finally(() => {
+      clearTimeout(timer);
+      if (seq === openingSeq.current) {
+        setOpening(undefined);
+      }
+    });
+  };
   const [view, setView] = useState<View>("all");
   const [catalogSort, setCatalogSort] = useState(DEFAULT_CATALOG_SORT);
   useImperativeHandle(
@@ -209,7 +239,7 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
     : topRecording?.name;
   const openTopMatch = () => {
     if (topRecent) {
-      selectRecent(topRecent.id);
+      openRecent(topRecent.id);
     } else if (topRecording) {
       void folder.open(topRecording);
     }
@@ -380,8 +410,9 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
                   <ListItemButton
                     selected={recent.current === true}
                     style={{ gap: 12 }}
+                    aria-busy={opening?.id === recent.id}
                     onClick={() => {
-                      selectRecent(recent.id);
+                      openRecent(recent.id);
                     }}
                   >
                     {match && <RecordingThumbnail recording={match} />}
@@ -390,6 +421,16 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
                       <Typography variant="caption" noWrap color="textSecondary">
                         {summary}
                       </Typography>
+                    )}
+                    {opening?.id === recent.id && (
+                      <>
+                        {opening.slow && (
+                          <Typography variant="caption" color="warning.main">
+                            {t("recentSlow")}
+                          </Typography>
+                        )}
+                        <CircularProgress size={16} aria-label={t("openingRecent")} />
+                      </>
                     )}
                   </ListItemButton>
                 </ListItem>

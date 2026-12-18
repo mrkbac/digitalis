@@ -850,7 +850,7 @@ function createSelectRecentCallback(
   selectSource: (sourceId: string, dataSourceArgs: DataSourceArgs) => Promise<void>,
   enqueueSnackbar: ReturnType<typeof useSnackbar>["enqueueSnackbar"],
 ) {
-  return (recentId: string) => {
+  return async (recentId: string): Promise<void> => {
     // find the recent from the list and initialize
     const foundRecent = recents.find((value) => value.id === recentId);
     if (!foundRecent) {
@@ -862,11 +862,11 @@ function createSelectRecentCallback(
 
     switch (foundRecent.type) {
       case "connection": {
-        void selectSource(foundRecent.sourceId, connectionRecentArgs(foundRecent));
+        await selectSource(foundRecent.sourceId, connectionRecentArgs(foundRecent));
         break;
       }
       case "file": {
-        void selectSource(foundRecent.sourceId, recentArgs(foundRecent));
+        await selectSource(foundRecent.sourceId, recentArgs(foundRecent));
       }
     }
   };

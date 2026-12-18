@@ -305,7 +305,7 @@ export function useAppCommands(): {
             title: recent.title,
             detail: recent.label,
             run: () => {
-              selectRecent(recent.id);
+              void selectRecent(recent.id);
             },
           })),
       });
