@@ -191,7 +191,12 @@ function useDragToReorder(onMove: (id: string, targetId: string) => void) {
           end({ drop: false }); // a swipe: let it scroll
         }
       };
-      const onTouchEnd = () => {
+      const onTouchEnd = (event: TouchEvent) => {
+        // Where the finger lifted, though it may not have moved since the long press began
+        const touch = event.changedTouches[0];
+        if (touch) {
+          moveTo(touch.clientX, touch.clientY);
+        }
         end({ drop: true });
       };
       const onTouchCancel = () => {

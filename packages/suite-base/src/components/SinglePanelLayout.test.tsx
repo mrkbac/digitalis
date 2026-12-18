@@ -374,6 +374,22 @@ describe("SinglePanelLayout", () => {
       });
     });
 
+    it("leaves the next tap alone after a long press lifted off the tiles", async () => {
+      await openOverview();
+      const touch = { identifier: 1, target: tiles()[2]!, ...at(2) };
+      fireEvent.touchStart(tiles()[2]!, { touches: [touch], changedTouches: [touch] });
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 450));
+      });
+      const lifted = { ...touch, clientX: 5000 };
+      fireEvent.touchEnd(tiles()[2]!, { touches: [], changedTouches: [lifted] });
+      fireEvent.click(tiles()[2]!);
+      await screen.findByText("B content");
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 600));
+      });
+    });
+
     it("leaves the next click alone after a drag released off the tiles", async () => {
       await openOverview();
       drag(1, 0, { release: false });
