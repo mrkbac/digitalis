@@ -282,6 +282,8 @@ export default function PlayerManager(
   // Bumped on every selectSource/closeSource call, so a slow earlier selection can tell it was
   // superseded and won't apply its player or layout late.
   const selectionSeq = useRef(0);
+  // The selection whose player opened last: tells selectSource's caller whether its own opened.
+  const openedSeq = useRef(0);
   const pendingTransport = useRef<AbortController | undefined>(undefined);
   useEffect(() => () => pendingTransport.current?.abort(), []);
 
@@ -335,6 +337,12 @@ export default function PlayerManager(
       let args = requestedArgs;
       const seq = ++selectionSeq.current;
       pendingTransport.current?.abort();
+      const setPlayer = (opened: Player | undefined) => {
+        setBasePlayer(opened);
+        if (opened) {
+          openedSeq.current = seq;
+        }
+      };
 
       const foundSource = playerSources.find(
         (source) => (source.id === sourceId || source.legacyIds?.includes(sourceId)) ?? false,
@@ -420,7 +428,7 @@ export default function PlayerManager(
         }
         commitSelection();
 
-        setBasePlayer(initialized.player);
+        setPlayer(initialized.player);
         writeLastFile(undefined);
 
         // Show the sample in the layout made for it. Its id is remembered per source, so an
@@ -539,7 +547,7 @@ export default function PlayerManager(
             } else {
               commitSelection(undefined, undefined, { remoteFile });
             }
-            setBasePlayer(initialized.player);
+            setPlayer(initialized.player);
             writeLastFile(undefined);
 
             if (urls.length > 0) {
@@ -638,7 +646,7 @@ export default function PlayerManager(
               }
               commitSelection(files, compare);
 
-              setBasePlayer(initialized.player);
+              setPlayer(initialized.player);
 
               // Only handles can be reopened after a reload
               if (handles) {
@@ -680,9 +688,11 @@ export default function PlayerManager(
   // Opening on its own (restoring the last file) uses openSource and never satisfies a pick.
   const selectSource = useCallback(
     async (sourceId: string, args?: DataSourceArgs) => {
-      if (!takeSourcePick(sourceId, args)) {
-        await openSource(sourceId, args);
+      if (takeSourcePick(sourceId, args)) {
+        return true;
       }
+      await openSource(sourceId, args);
+      return openedSeq.current === selectionSeq.current;
     },
     [openSource],
   );
@@ -847,7 +857,7 @@ export default function PlayerManager(
  */
 function createSelectRecentCallback(
   recents: RecentRecord[],
-  selectSource: (sourceId: string, dataSourceArgs: DataSourceArgs) => Promise<void>,
+  selectSource: (sourceId: string, dataSourceArgs: DataSourceArgs) => Promise<unknown>,
   enqueueSnackbar: ReturnType<typeof useSnackbar>["enqueueSnackbar"],
 ) {
   return (recentId: string) => {

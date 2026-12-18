@@ -173,9 +173,6 @@ const selectWorkspaceRightSidebarItem = (store: WorkspaceContextStore) => store.
 const selectWorkspaceRightSidebarOpen = (store: WorkspaceContextStore) => store.sidebars.right.open;
 const selectWorkspaceRightSidebarSize = (store: WorkspaceContextStore) => store.sidebars.right.size;
 
-/** Marks the history entry pushed when a phone enters the workspace (see WorkspaceContent). */
-const WORKSPACE_STEP = "digitalisWorkspaceStep";
-
 /** The app state a launch link asks for (a PWA protocol launch carries it in `protocol`). */
 function deepLinkUrlState(deepLink: string) {
   const url = new URL(deepLink);
@@ -298,26 +295,6 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
       dialogActions.dataSource.open("start");
     }
   }, [dialogActions.dataSource, playerPresence]);
-
-  // On a phone, entering the workspace is a step in the browser history: Back returns to the Open
-  // screen instead of leaving the app.
-  const workspaceShown = !dataSourceDialog.open;
-  useEffect(() => {
-    if (!narrow || !workspaceShown) {
-      return;
-    }
-    const state = window.history.state as Record<string, unknown> | null;
-    if (state?.[WORKSPACE_STEP] !== true) {
-      window.history.pushState({ ...state, [WORKSPACE_STEP]: true }, "", window.location.href);
-    }
-    const onPopState = () => {
-      dialogActions.dataSource.open("start");
-    };
-    window.addEventListener("popstate", onPopState);
-    return () => {
-      window.removeEventListener("popstate", onPopState);
-    };
-  }, [narrow, workspaceShown, dialogActions.dataSource]);
 
   useEffect(() => {
     // Focus on page load to enable keyboard interaction.
@@ -761,12 +738,21 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
         if (canSelect?.() === false) {
           return;
         }
-        selectSource(ds, {
+        const opened = selectSource(ds, {
           type: "connection",
           params: dsParams,
           ...(urls != undefined && { urls }),
           // The link's layout is what the sender wants shown, not the sample's own.
           ...(installed && { keepLayout: true }),
+        });
+        // The link skipped the Open screen; if its source fails to open, go there after all.
+        void Promise.resolve(opened).then((ok) => {
+          if (
+            ok === false &&
+            getMessagePipeline().playerState.presence === PlayerPresence.NOT_PRESENT
+          ) {
+            dialogActions.dataSource.open("start");
+          }
         });
         selectEvent(dsParams?.eventId);
         // A guarded launch's layout comes only with its source.
@@ -793,7 +779,15 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
     if (shouldUpdate) {
       setUnappliedSourceArgs({ ds: undefined, dsParams: undefined, layoutUrl: undefined });
     }
-  }, [fetchLayoutFromUrl, selectEvent, selectSource, unappliedSourceArgs, setUnappliedSourceArgs]);
+  }, [
+    fetchLayoutFromUrl,
+    selectEvent,
+    selectSource,
+    unappliedSourceArgs,
+    setUnappliedSourceArgs,
+    getMessagePipeline,
+    dialogActions.dataSource,
+  ]);
 
   useSaveSessionBeforeReload();
   // An update reload resumes playback once it is back at the URL time, but only of the recording

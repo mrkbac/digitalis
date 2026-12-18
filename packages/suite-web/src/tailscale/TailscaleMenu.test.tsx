@@ -65,6 +65,21 @@ describe("Tailscale profile menu", () => {
     expect(close).toHaveBeenCalledOnce();
   });
 
+  it("keeps the question up when the status changes while asking", async () => {
+    const { rerender } = showMenu();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Sign out of Tailscale" }));
+    status = { state: "Starting", peers: [] };
+    rerender(
+      <MenuList>
+        <TailscaleMenu onClose={close} />
+      </MenuList>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Sign out of Tailscale" }));
+    await vi.waitFor(() => {
+      expect(logout).toHaveBeenCalledOnce();
+    });
+  });
+
   it("offers retry on failure and allows clearing a failed stored identity", async () => {
     status = { state: "Failed", peers: [], error: "tailscaleStorageError" };
     showMenu();

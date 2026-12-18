@@ -401,6 +401,21 @@ describe("Workspace - Open screen", () => {
     (parseAppURLState as Mock).mockReturnValue(undefined);
   });
 
+  it.each([
+    [false, 1],
+    [true, 0],
+  ])("a link whose source opened=%s shows the Open screen %i time(s)", async (opened, times) => {
+    (parseAppURLState as Mock).mockReturnValue({ ds: "remote-file", dsParams: {} });
+    (usePlayerSelection as Mock).mockReturnValue({
+      availableSources: [],
+      selectSource: vi.fn().mockResolvedValue(opened),
+    });
+    render(<Workspace deepLinks={["http://localhost/?ds=remote-file"]} />);
+    await act(async () => {});
+    expect(mockWorkspaceActions.dialogActions.dataSource.open).toHaveBeenCalledTimes(times);
+    (parseAppURLState as Mock).mockReturnValue(undefined);
+  });
+
   it("leaves the Open screen when a source opens and returns to it when the source closes", () => {
     const { rerender } = render(<Workspace />);
     expect(mockWorkspaceActions.dialogActions.dataSource.open).not.toHaveBeenCalled();
