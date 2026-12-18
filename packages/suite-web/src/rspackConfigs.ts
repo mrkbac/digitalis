@@ -13,9 +13,7 @@ import {
   rspack,
 } from "@rspack/core";
 import { ReactRefreshRspackPlugin } from "@rspack/plugin-react-refresh";
-import { readFileSync } from "fs";
 import { writeFile } from "fs/promises";
-import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
@@ -31,16 +29,11 @@ import {
 import * as palette from "@digitalis/theme/src/palette.ts";
 
 import { ASSET_LIST_FILE, type AssetList, HASHED_FILE, RUNTIME_CACHE_NAME } from "./assetCache.ts";
-// Match the worker runtime to the versioned static WASM across web deployments. The content hash
-// (HASHED_FILE) lets the service worker keep it, so starting the node needs no 7 MB download.
+// Match the worker runtime to the versioned static WASM across web deployments.
 const { version } = createRequire(import.meta.url)("@ai-ecoverse/wasm-tailscale/package.json") as {
   version: string;
 };
-const tailscaleWasm = fileURLToPath(import.meta.resolve("@ai-ecoverse/wasm-tailscale/main.wasm"));
-const tailscaleAsset = `tailscale/client-${version}.wasm.${createHash("sha256")
-  .update(readFileSync(tailscaleWasm))
-  .digest("hex")
-  .slice(0, 16)}.gz`;
+const tailscaleAsset = `tailscale/client-${version}.wasm.gz`;
 
 /**
  * Upper bound for the JS the web app loads before its first render: the entry chunk plus the
@@ -383,7 +376,7 @@ export const mainConfig =
         new rspack.CopyRspackPlugin({
           patterns: [
             {
-              from: tailscaleWasm,
+              from: fileURLToPath(import.meta.resolve("@ai-ecoverse/wasm-tailscale/main.wasm")),
               to: tailscaleAsset,
               transform: (input) => gzipSync(input),
             },

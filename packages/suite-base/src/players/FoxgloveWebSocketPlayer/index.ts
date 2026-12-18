@@ -31,7 +31,6 @@ import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
 import type { IteratorResult } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
 import {
   type LiveConnectionBackend,
-  FIRST_CONNECT_ATTEMPT,
   reconnectDelayMs,
   STABLE_CONNECTION_MS,
 } from "@digitalis/suite-base/players/LiveConnectionBackend";
@@ -208,7 +207,7 @@ export default class FoxgloveWebSocketPlayer implements Player {
   /* Flag indicating if the server publishes time messages */
   #serverPublishesTime = false;
   /** Reconnects since the last connection that got as far as serverInfo, for the backoff. */
-  #reconnectAttempts = FIRST_CONNECT_ATTEMPT;
+  #reconnectAttempts = 0;
   #linkCheckInterval?: ReturnType<typeof setInterval>;
   /** When the current silence was answered with a probe. */
   #linkProbedAtMs?: number;
@@ -351,7 +350,6 @@ export default class FoxgloveWebSocketPlayer implements Player {
       handlers: {
         open: () => {
           opened = true;
-          this.#reconnectAttempts = Math.max(0, this.#reconnectAttempts);
           if (this.#connectionAttemptTimeout != undefined) {
             clearTimeout(this.#connectionAttemptTimeout);
           }

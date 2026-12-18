@@ -441,22 +441,6 @@ describe("FoxgloveWebSocketPlayer reconnect", () => {
     }
   });
 
-  it("retries a source that never connected sooner, then backs off as usual", async () => {
-    vi.spyOn(Math, "random").mockReturnValue(0);
-    player.close();
-    player = new FoxgloveWebSocketPlayer({ url: "ws://localhost:8765", sourceId: "test" });
-    let previous = MockWebSocket.lastInstance;
-    for (const delay of [250, 500, 1_000, 2_000]) {
-      previous!.onclose?.({ code: 1006 }); // the network isn't up yet
-      (console.error as ReturnType<typeof vi.fn>).mockClear();
-      await vi.advanceTimersByTimeAsync(delay - 1);
-      expect(MockWebSocket.lastInstance).toBe(previous);
-      await vi.advanceTimersByTimeAsync(1);
-      expect(MockWebSocket.lastInstance).not.toBe(previous);
-      previous = MockWebSocket.lastInstance;
-    }
-  });
-
   it("fails an asset fetch while the next connection is still opening, sending nothing", async () => {
     await drop();
     const next = MockWebSocket.lastInstance!;
