@@ -28,6 +28,7 @@ import Stack from "@digitalis/suite-base/components/Stack";
 import TextMiddleTruncate from "@digitalis/suite-base/components/TextMiddleTruncate";
 import WssErrorModal from "@digitalis/suite-base/components/WssErrorModal";
 import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { useShareLink } from "@digitalis/suite-base/hooks/useShareLink";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import { recordingName } from "@digitalis/suite-base/util/compareSides";
@@ -83,6 +84,7 @@ export function DataSource(): React.JSX.Element {
   const playerPresence = useMessagePipeline(selectPlayerPresence);
   const playerAlerts = useMessagePipeline(selectPlayerAlerts) ?? [];
   const isLiveConnection = useMessagePipeline(selectIsLive);
+  const narrow = useNarrowWindow();
 
   const urlParameters = useMessagePipeline(selectUrlParameters);
   const { availability: shareAvailability, copyLink } = useShareLink();
@@ -122,7 +124,8 @@ export function DataSource(): React.JSX.Element {
               <TextMiddleTruncate text={playerDisplayName ?? `<${t("unknown")}>`} />
             </ButtonBase>
           </Tooltip>
-          {isLiveConnection && (
+          {/* A phone shows the time in the playback bar, and needs the room for the name */}
+          {isLiveConnection && !narrow && (
             <>
               <span>/</span>
               <EndTimestamp />

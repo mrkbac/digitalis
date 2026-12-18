@@ -16,6 +16,7 @@ import {
   useMessagePipeline,
   useMessagePipelineGetter,
 } from "@digitalis/suite-base/components/MessagePipeline";
+import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import {
   formatLiveHistoryWindow,
   LIVE_HISTORY_WINDOW_OPTIONS_SEC,
@@ -26,9 +27,15 @@ import { Player } from "@digitalis/suite-base/players/types";
 const useStyles = makeStyles()((theme) => ({
   liveButton: {
     minWidth: 0,
+    // A narrow bar squeezes the time instead: squeezed, the dot ran over the label
+    flexShrink: 0,
+    whiteSpace: "nowrap",
     paddingTop: 0,
     paddingBottom: 0,
     "&.Mui-disabled": { color: theme.palette.error.main },
+  },
+  dotOnly: {
+    "& .MuiButton-startIcon": { margin: 0 },
   },
 }));
 
@@ -49,7 +56,9 @@ export function LiveHistoryControls({
   play: NonNullable<Player["startPlayback"]>;
   seek: NonNullable<Player["seekPlayback"]>;
 }>): React.JSX.Element {
-  const { classes } = useStyles();
+  const { classes, cx } = useStyles();
+  // A phone's bar needs the room for the time: the red dot alone says live
+  const narrow = useNarrowWindow();
   const isLive = useMessagePipeline(selectIsLive);
   const getPipeline = useMessagePipelineGetter();
   const windowSec = useStore(liveHistorySettings, (state) => state.windowSec);
@@ -75,9 +84,10 @@ export function LiveHistoryControls({
         disabled={isLive}
         title={isLive ? "Showing live data" : "Jump to the newest data and follow it"}
         data-testid="live-button"
-        className={classes.liveButton}
+        aria-label="Live"
+        className={cx(classes.liveButton, { [classes.dotOnly]: narrow })}
       >
-        Live
+        {!narrow && "Live"}
       </Button>
       <HoverableIconButton
         size="small"
