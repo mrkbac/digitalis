@@ -63,8 +63,6 @@ import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 import { RECENTS_PREVIEW_COUNT, splitRecentTitle } from "@digitalis/suite-base/util/recentSources";
 
-// Number of recents listed on the All tab, unless searching
-
 export type StartHandle = { focusAddress: () => void };
 
 type View = "all" | "catalog" | "recent" | "recordings" | "live";
