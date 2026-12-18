@@ -55,9 +55,11 @@ export const useStyles = makeStyles()((theme) => ({
     "tbody tr:hover": {
       backgroundColor: theme.palette.action.hover,
     },
-    // Row actions only show on the hovered or focused row
-    "tbody tr:not(:hover):not(:focus-within) [data-measure-actions]": {
-      visibility: "hidden",
+    // Row actions only show on the hovered or focused row; without hover (touch) they always show
+    "@media (hover: hover)": {
+      "tbody tr:not(:hover):not(:focus-within) [data-measure-actions]": {
+        visibility: "hidden",
+      },
     },
   },
   groupStart: {
@@ -243,6 +245,13 @@ export const useStyles = makeStyles()((theme) => ({
     lineHeight: 1.4,
     cursor: "pointer",
     "&:hover": { color: theme.palette.text.primary, borderColor: theme.palette.text.secondary },
+    "@media (pointer: coarse)": {
+      minWidth: 40,
+      minHeight: 32,
+      display: "inline-flex",
+      alignItems: "center",
+      justifyContent: "center",
+    },
   },
   measureCard: {
     width: "auto",
