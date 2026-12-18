@@ -52,9 +52,46 @@ describe("useNarrowWindow", () => {
   });
 });
 
+/** The Navigation API's entry index and URLs, which jsdom lacks, following jsdom's history. */
+function mockNavigation(): void {
+  const urls = [window.location.href];
+  const entry = { index: 0 };
+  const { history } = window;
+  const pushState = history.pushState.bind(history);
+  const replaceState = history.replaceState.bind(history);
+  const go = history.go.bind(history);
+  vi.spyOn(history, "pushState").mockImplementation((state, unused, url) => {
+    pushState(state, unused, url);
+    urls.splice(++entry.index, urls.length, window.location.href);
+  });
+  vi.spyOn(history, "replaceState").mockImplementation((state, unused, url) => {
+    replaceState(state, unused, url);
+    urls[entry.index] = window.location.href;
+  });
+  vi.spyOn(history, "go").mockImplementation((delta = 0) => {
+    entry.index = Math.min(Math.max(entry.index + delta, 0), urls.length - 1);
+    go(delta);
+  });
+  vi.spyOn(history, "back").mockImplementation(() => {
+    history.go(-1);
+  });
+  vi.spyOn(history, "forward").mockImplementation(() => {
+    history.go(1);
+  });
+  vi.stubGlobal("navigation", {
+    currentEntry: entry,
+    entries: () => urls.map((url) => ({ url })),
+  });
+}
+
 describe("useBackCloses", () => {
+  beforeEach(() => {
+    mockNavigation();
+  });
+
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   /** A page that is open until `close` or its own onClose, as a dialog's state would be. */
@@ -107,6 +144,26 @@ describe("useBackCloses", () => {
     await settle();
     parent.close();
     await settle();
+  });
+
+  it("closes no page on Forward to the entry of a page closed another way", async () => {
+    mockViewport(375, 812, "coarse");
+    const parent = renderPage();
+    const child = renderPage();
+    child.close();
+    await settle();
+    act(() => {
+      window.history.forward();
+    });
+    await settle();
+    expect(parent.onClose).not.toHaveBeenCalled();
+    // Back from the parent still closes it
+    act(() => {
+      window.history.back();
+    });
+    await waitFor(() => {
+      expect(parent.onClose).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("removes its entry when closed another way, keeping the URL the app wrote meanwhile", async () => {

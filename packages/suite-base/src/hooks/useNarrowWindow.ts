@@ -30,7 +30,8 @@ export const NARROW_FULL_SCREEN_PAPER = {
   boxSizing: "border-box",
 } as const;
 
-type BackPage = { close: () => void };
+/** A full-screen page and the index of its history entry, where the Navigation API tells it. */
+type BackPage = { close: () => void; entry: number | undefined };
 /** Full-screen pages open with an entry in the history, oldest first. */
 const backPages: BackPage[] = [];
 /** History entries of pages closed some other way, still to be removed. */
@@ -40,19 +41,34 @@ let ownPops = 0;
 /** The URL to keep after removing entries: the app updates it (e.g. the playback time) meanwhile. */
 let urlToKeep: string | undefined;
 
+/** The Navigation API, where the browser has it. */
+function navigationApi(): Navigation | undefined {
+  return (window as { navigation?: Navigation }).navigation;
+}
+
 function onPopState(): void {
+  const nav = navigationApi();
+  const current = nav?.currentEntry?.index;
   if (ownPops > 0) {
     ownPops--;
-  } else {
-    // Back from the topmost page. The app rewrites the URL in place (replaceState), so the entry
-    // Back landed on has an older URL: keep the one the page's entry had.
-    // ponytail: only browsers with the Navigation API (Chrome, Android) can read it; elsewhere the
-    // URL is the older one until the app next writes it.
-    const nav = (window as { navigation?: Navigation }).navigation;
-    const index = nav?.currentEntry?.index;
-    urlToKeep =
-      nav && index != undefined ? (nav.entries()[index + 1]?.url ?? undefined) : undefined;
+  } else if (current == undefined) {
+    // ponytail: without the Navigation API, every traversal counts as Back from the topmost page,
+    // Forward included, and the URL stays the older one until the app next writes it.
     backPages.pop()?.close();
+  } else {
+    const top = backPages.at(-1)?.entry;
+    if (top != undefined && current > top) {
+      // Forward onto the entry of a page closed another way: back to the open page's entry
+      ownPops++;
+      window.history.go(top - current);
+      return;
+    }
+    // Back, maybe several entries at once. The app rewrites the URL in place (replaceState), so
+    // the entry Back landed on has an older URL: keep the one the entry left had.
+    urlToKeep = nav!.entries()[current + 1]?.url ?? undefined;
+    while ((backPages.at(-1)?.entry ?? -1) > current) {
+      backPages.pop()!.close();
+    }
   }
   if (urlToKeep != undefined) {
     window.history.replaceState(window.history.state, "", urlToKeep);
@@ -90,16 +106,17 @@ export function useBackCloses({ open, onClose }: { open: boolean; onClose: () =>
     if (!active) {
       return;
     }
+    if (backPages.length === 0) {
+      window.addEventListener("popstate", onPopState);
+    }
+    window.history.pushState(window.history.state, "", window.location.href);
     const page: BackPage = {
       close: () => {
         latestOnClose.current();
       },
+      entry: navigationApi()?.currentEntry?.index,
     };
-    if (backPages.length === 0) {
-      window.addEventListener("popstate", onPopState);
-    }
     backPages.push(page);
-    window.history.pushState(window.history.state, "", window.location.href);
     return () => {
       const index = backPages.indexOf(page);
       if (index === -1) {
