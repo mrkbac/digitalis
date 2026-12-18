@@ -50,7 +50,7 @@ export default {
 const playerSelection: PlayerSelection = {
   selectSource: () => {},
   closeSource: () => {},
-  selectRecent: () => {},
+  selectRecent: async () => {},
   removeRecent: () => {},
   togglePinRecent: () => {},
   clearRecents: () => {},

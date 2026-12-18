@@ -77,7 +77,7 @@ export function useRetrySource(): (() => void) | undefined {
   const currentId = recentSources.find((source) => source.current === true)?.id;
   const retry = useCallback(() => {
     if (currentId != undefined) {
-      selectRecent(currentId);
+      void selectRecent(currentId);
     }
   }, [currentId, selectRecent]);
   return currentId != undefined ? retry : undefined;

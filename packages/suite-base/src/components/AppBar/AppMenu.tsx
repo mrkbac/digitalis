@@ -154,7 +154,7 @@ export function AppMenu(props: AppMenuProps): React.JSX.Element {
           `recent-${recent.id}`,
           <RecentSourceLabel recent={recent} />,
           () => {
-            selectRecent(recent.id);
+            void selectRecent(recent.id);
           },
           { selected: recent.current },
         ),

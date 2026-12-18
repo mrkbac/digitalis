@@ -48,6 +48,8 @@ export const openDialog = {
   pin: "Pin",
   unpin: "Unpin",
   removeRecent: "Remove from recents",
+  openingRecent: "Opening…",
+  recentSlow: "Still connecting. Check the network, or tap to try again.",
   noRecents: "Files and connections you open show up here.",
   noRecentMatches: "No recent sources match this search.",
   searchHelpTitle: "Search and connect",

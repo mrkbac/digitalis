@@ -157,7 +157,7 @@ export function OpenUrlInput({
     // A typed URL picked for a comparison is just that URL: a matching recent's stored settings
     // (e.g. its cookies) only come with picking the recent itself
     if (!picking && recentMatch?.sourceId === source.id && extraFields.length === 0) {
-      selectRecent(recentMatch.id);
+      void selectRecent(recentMatch.id);
       return;
     }
     const sourceFields = source.formConfig?.fields ?? [];

@@ -106,7 +106,7 @@ const udpSource = {
 } as unknown as IDataSourceFactory;
 
 describe("Start Component", () => {
-  const mockSelectRecent = vi.fn();
+  const mockSelectRecent = vi.fn(async (_id: string) => {});
   const mockSelectSource = vi.fn();
   const mockRemoveRecent = vi.fn();
   const mockTogglePinRecent = vi.fn();
@@ -206,6 +206,41 @@ describe("Start Component", () => {
 
     expect(mockSelectRecent).toHaveBeenNthCalledWith(1, "recent-1");
     expect(mockSelectRecent).toHaveBeenNthCalledWith(2, "recent-2");
+  });
+
+  it("shows a recent opening, says when it is slow, and opens it again on another tap", async () => {
+    vi.useFakeTimers();
+    try {
+      let finish = () => {};
+      mockSelectRecent.mockImplementation(async () => {
+        await new Promise<void>((resolve) => {
+          finish = resolve;
+        });
+      });
+      setup();
+
+      fireEvent.click(screen.getByText("example.mcap"));
+      expect(screen.getByLabelText("openingRecent")).toBeInTheDocument();
+      expect(screen.queryByText("recentSlow")).not.toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(8000);
+      });
+      expect(screen.getByText("recentSlow")).toBeInTheDocument();
+
+      // Not swallowed: another tap tries again, and the hint starts over
+      fireEvent.click(screen.getByText("example.mcap"));
+      expect(mockSelectRecent).toHaveBeenCalledTimes(2);
+      expect(screen.queryByText("recentSlow")).not.toBeInTheDocument();
+
+      await act(async () => {
+        finish();
+      });
+      expect(screen.queryByLabelText("openingRecent")).not.toBeInTheDocument();
+    } finally {
+      mockSelectRecent.mockImplementation(async () => {});
+      vi.useRealTimers();
+    }
   });
 
   it("pins, unpins, removes and clears recents", () => {
