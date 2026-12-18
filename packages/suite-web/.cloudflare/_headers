@@ -30,7 +30,7 @@
 /*.ttf
     Cache-Control: public, max-age=31536000, immutable
 # The overlay network's runtime (7 MB) is named by its package version: a new one gets a new name
-/tailscale/*
+/tailscale/*.wasm.gz
     Cache-Control: public, max-age=31536000, immutable
 
 # The only unhashed scripts: the service worker and the scripts it imports must pick up new deploys

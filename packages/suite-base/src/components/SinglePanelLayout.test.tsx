@@ -355,6 +355,17 @@ describe("SinglePanelLayout", () => {
       fireEvent.click(tiles()[2]!);
       await screen.findByText("B content");
     });
+
+    it("leaves the next click alone after a drag released off the tiles", async () => {
+      await openOverview();
+      drag(1, 0, { release: false });
+      fireEvent.pointerMove(tiles()[1]!, { ...mouse, buttons: 1, clientX: 5000, clientY: 10 });
+      fireEvent.pointerUp(tiles()[1]!, { ...mouse, clientX: 5000, clientY: 10 });
+      expect(getPanelIds(savedLayout as never)).toEqual(["A!1", "A!2", "Tab!t"]);
+
+      fireEvent.click(tiles()[2]!);
+      await screen.findByText("B content");
+    });
   });
 
   it("draws no selection border in the bottom bar layout, but does in a narrow window that tiles", async () => {

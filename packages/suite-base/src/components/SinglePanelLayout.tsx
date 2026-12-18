@@ -146,13 +146,14 @@ function useDragToReorder(onMove: (id: string, targetId: string) => void) {
         if (!active) {
           return;
         }
-        if (drop && active.overId != undefined && active.overId !== active.id) {
-          onMoveRef.current(active.id, active.overId);
+        const overId = drop ? active.overId : undefined;
+        if (overId != undefined && overId !== active.id) {
+          onMoveRef.current(active.id, overId);
         }
         active = undefined;
         setDrag(undefined);
-        if (drop) {
-          // The release here also clicks the tile; a drag that ended elsewhere leaves clicks alone
+        if (overId != undefined) {
+          // A release on a tile (its own too) also clicks it; one elsewhere leaves clicks alone
           swallowClickUntil = performance.now() + 500;
         }
       };
