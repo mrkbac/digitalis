@@ -333,3 +333,28 @@ export function layoutsEqual(
       layoutsEqual(child, b.children[index], sizeTolerance),
   );
 }
+
+/**
+ * `node` with `panelId` moved to `targetId`'s place in layout order, the panels in between moving
+ * over by one. Every group keeps its place, size and number of panels; a group's shown tab stays
+ * the one at the same position.
+ */
+export function movePanelInOrder(node: LayoutNode, panelId: string, targetId: string): LayoutNode {
+  const order = getPanelIds(node);
+  const from = order.indexOf(panelId);
+  const to = order.indexOf(targetId);
+  if (from === -1 || to === -1 || from === to) {
+    return node;
+  }
+  order.splice(from, 1);
+  order.splice(to, 0, panelId);
+  let next = 0;
+  return (
+    mapGroups(node, (group) => {
+      const panels = order.slice(next, next + group.panels.length);
+      next += group.panels.length;
+      const activeIndex = group.active == undefined ? -1 : group.panels.indexOf(group.active);
+      return { ...group, panels, active: activeIndex === -1 ? group.active : panels[activeIndex] };
+    }) ?? node
+  );
+}
