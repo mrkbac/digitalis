@@ -146,6 +146,11 @@ export class Input extends EventEmitter<InputEvents> {
   };
 
   #onMouseDown = (event: PointerEvent): void => {
+    // A primary pointer starts a new gesture, so pointers released outside the canvas (whose
+    // pointerup never reached it) can't make later taps look like pinches
+    if (event.isPrimary) {
+      this.#pointersDown.clear();
+    }
     this.#pointersDown.add(event.pointerId);
     this.#startClientPos =
       this.#pointersDown.size === 1 ? new THREE.Vector2(event.offsetX, event.offsetY) : undefined;

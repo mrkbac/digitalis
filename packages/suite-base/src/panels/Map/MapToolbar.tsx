@@ -565,11 +565,6 @@ export function MapToolbar(props: Props): React.JSX.Element {
     const onMouseDown = (event: MapMouseEvent) => {
       onPress(event, event.originalEvent.button === 0 ? pickHandle(event) : undefined);
     };
-    const onTouchStart = (event: MapTouchEvent) => {
-      // A second finger is a pinch, never a handle drag
-      const single = event.originalEvent.touches.length === 1;
-      onPress(event, single ? pickHandle(event, TOUCH_PICK_PX) : undefined);
-    };
     const onMouseMove = (event: MapMouseEvent | MapTouchEvent) => {
       const lngLat: LngLat = [event.lngLat.lng, event.lngLat.lat];
       if (drag) {
@@ -604,6 +599,14 @@ export function MapToolbar(props: Props): React.JSX.Element {
         suppressClick = drag.moved;
         drag = undefined;
         canvas.style.cursor = "grab";
+      }
+    };
+    const onTouchStart = (event: MapTouchEvent) => {
+      // A second finger is a pinch, never a handle drag, and a finger landing mid-drag ends it
+      if (event.originalEvent.touches.length === 1) {
+        onPress(event, pickHandle(event, TOUCH_PICK_PX));
+      } else {
+        onMouseUp();
       }
     };
     const onClick = (event: MapMouseEvent) => {

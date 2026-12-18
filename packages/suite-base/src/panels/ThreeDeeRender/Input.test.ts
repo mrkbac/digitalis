@@ -45,11 +45,23 @@ describe("Input", () => {
     canvas.dispatchEvent(pointer("pointerdown", 10, { pointerType: "touch" }));
     canvas.dispatchEvent(pointer("pointerup", 60, { pointerType: "touch" }));
 
-    canvas.dispatchEvent(pointer("pointerdown", 10, { pointerType: "touch" }));
+    canvas.dispatchEvent(pointer("pointerdown", 10, { pointerType: "touch", isPrimary: true }));
     canvas.dispatchEvent(pointer("pointerdown", 80, { pointerType: "touch", pointerId: 2 }));
     canvas.dispatchEvent(pointer("pointerup", 80, { pointerType: "touch", pointerId: 2 }));
     canvas.dispatchEvent(pointer("pointerup", 10, { pointerType: "touch" }));
     expect(clicks).toBe(0);
+  });
+
+  it("still clicks after a pointer was released outside the canvas", () => {
+    canvas.dispatchEvent(pointer("pointerdown", 10, { pointerType: "mouse", isPrimary: true }));
+    // Its pointerup lands elsewhere and never reaches the canvas
+    canvas.dispatchEvent(
+      pointer("pointerdown", 10, { pointerType: "touch", pointerId: 2, isPrimary: true }),
+    );
+    canvas.dispatchEvent(
+      pointer("pointerup", 12, { pointerType: "touch", pointerId: 2, isPrimary: true }),
+    );
+    expect(clicks).toBe(1);
   });
 
   it("keeps mouse clicks on the native click event", () => {
