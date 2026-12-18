@@ -8,6 +8,7 @@ import { useState } from "react";
 import { CompareCopyContext } from "@digitalis/suite-base/components/Compare/ComparedPanel";
 import { MessagePipelineProvider } from "@digitalis/suite-base/components/MessagePipeline";
 import Panel from "@digitalis/suite-base/components/Panel";
+import PanelLayout from "@digitalis/suite-base/components/PanelLayout";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
 import AppConfigurationContext from "@digitalis/suite-base/context/AppConfigurationContext";
 import {
@@ -25,9 +26,16 @@ import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLa
 import ExtensionCatalogProvider from "@digitalis/suite-base/providers/ExtensionCatalogProvider/ExtensionCatalogProvider";
 import { PanelStateContextProvider } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import WorkspaceContextProvider from "@digitalis/suite-base/providers/WorkspaceContextProvider";
+import { getPanelIds } from "@digitalis/suite-base/util/layoutTree";
 import { makeMockAppConfiguration } from "@digitalis/suite-base/util/makeMockAppConfiguration";
 
 import SinglePanelLayout from "./SinglePanelLayout";
+
+let narrowWindow = false;
+vi.mock("@digitalis/suite-base/hooks/useNarrowWindow", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useNarrowWindow: () => narrowWindow,
+}));
 
 function textPanel(type: string): PanelInfo {
   return {
@@ -122,6 +130,10 @@ function Wrapper({ children }: React.PropsWithChildren) {
 }
 
 describe("SinglePanelLayout", () => {
+  afterEach(() => {
+    narrowWindow = false;
+  });
+
   beforeEach(() => {
     localStorage.clear();
     // jsdom can't parse the panels' @container CSS
@@ -267,5 +279,118 @@ describe("SinglePanelLayout", () => {
     });
     await screen.findByText("B content");
     expect(screen.getAllByRole("tab")[1]!.getAttribute("aria-selected")).toBe("true");
+  });
+
+  describe("overview drag to reorder", () => {
+    // jsdom has no layout: a tile's x is its index times 100
+    const tiles = () => [...document.querySelectorAll<HTMLElement>("[data-tile-id]")];
+    const ids = () => tiles().map((tile) => tile.dataset.tileId);
+    const at = (index: number) => ({ clientX: index * 100 + 50, clientY: 10 });
+    const mouse = { pointerType: "mouse", pointerId: 1 };
+
+    beforeEach(() => {
+      document.elementFromPoint = (x: number) => tiles()[Math.floor(x / 100)] ?? null;
+      HTMLElement.prototype.setPointerCapture = vi.fn();
+    });
+
+    async function openOverview() {
+      render(
+        <>
+          <SavedLayoutSpy />
+          <SinglePanelLayout />
+        </>,
+        { wrapper: Wrapper },
+      );
+      await screen.findByText("A content");
+      // A second panel in the root tree, beside A and the Tab panel (which holds B)
+      act(() => {
+        layoutActions!.changePanelLayout({
+          layout: {
+            direction: "row",
+            children: [{ panels: ["A!1"] }, { panels: ["A!2"] }, { panels: ["Tab!t"] }],
+          },
+        });
+      });
+      fireEvent.click(screen.getByRole("button", { name: "All panels" }));
+      await waitFor(() => {
+        expect(ids()).toEqual(["A!1", "A!2", "B!1"]);
+      });
+    }
+
+    function drag(from: number, to: number, { release = true } = {}) {
+      fireEvent.pointerDown(tiles()[from]!, { ...mouse, button: 0, buttons: 1, ...at(from) });
+      fireEvent.pointerMove(tiles()[from]!, { ...mouse, buttons: 1, ...at(to) });
+      if (release) {
+        fireEvent.pointerUp(tiles()[to]!, { ...mouse, ...at(to) });
+      }
+    }
+
+    it("moves a panel to the tile it's dropped on, keeping the shown panel", async () => {
+      await openOverview();
+      drag(1, 0);
+
+      expect(getPanelIds(savedLayout as never)).toEqual(["A!2", "A!1", "Tab!t"]);
+      expect(ids()).toEqual(["A!2", "A!1", "B!1"]);
+      // Still A!1 shown, though A!2 is first now
+      expect(localStorage.getItem("digitalis.singlePanelLayout.shown")).toBe('"A!1"');
+      // The release's click doesn't also open the tile
+      fireEvent.click(tiles()[0]!);
+      expect(tiles()).toHaveLength(3);
+    });
+
+    it("doesn't move a panel into another container", async () => {
+      await openOverview();
+      drag(0, 2); // A!1 onto B!1, which is inside the Tab panel
+      expect(getPanelIds(savedLayout as never)).toEqual(["A!1", "A!2", "Tab!t"]);
+    });
+
+    it("drops nothing for a drag released outside, and the next click opens a tile", async () => {
+      await openOverview();
+      drag(1, 0, { release: false });
+      // The button came up outside the window: the next move has no buttons pressed
+      fireEvent.pointerMove(tiles()[0]!, { ...mouse, buttons: 0, ...at(0) });
+      fireEvent.pointerUp(tiles()[2]!, { ...mouse, ...at(2) });
+      expect(getPanelIds(savedLayout as never)).toEqual(["A!1", "A!2", "Tab!t"]);
+
+      fireEvent.click(tiles()[2]!);
+      await screen.findByText("B content");
+    });
+  });
+
+  it("draws no selection border in the bottom bar layout, but does in a narrow window that tiles", async () => {
+    // A narrow window tiles while a pop-out is open: the selection must stay visible there
+    narrowWindow = true;
+    const selectedClass = (id: string) =>
+      document.querySelector(`[data-panel-id="${id}"]`)?.className.includes("rootSelected");
+
+    const { unmount } = render(
+      <>
+        <SavedLayoutSpy />
+        <SinglePanelLayout />
+      </>,
+      { wrapper: Wrapper },
+    );
+    await screen.findByText("A content");
+    act(() => {
+      selectPanels!(["A!1"]);
+    });
+    expect(selectedIds).toEqual(["A!1"]);
+    expect(selectedClass("A!1")).toBe(false);
+    unmount();
+
+    render(
+      <>
+        <SavedLayoutSpy />
+        <PanelLayout />
+      </>,
+      { wrapper: Wrapper },
+    );
+    await screen.findByText("A content");
+    act(() => {
+      selectPanels!(["A!1"]);
+    });
+    await waitFor(() => {
+      expect(selectedClass("A!1")).toBe(true);
+    });
   });
 });

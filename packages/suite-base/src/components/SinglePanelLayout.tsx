@@ -151,7 +151,10 @@ function useDragToReorder(onMove: (id: string, targetId: string) => void) {
         }
         active = undefined;
         setDrag(undefined);
-        swallowClickUntil = performance.now() + 500;
+        if (drop) {
+          // The release here also clicks the tile; a drag that ended elsewhere leaves clicks alone
+          swallowClickUntil = performance.now() + 500;
+        }
       };
       const press = (x: number, y: number) => {
         const id = tileAt(x, y);
@@ -201,8 +204,15 @@ function useDragToReorder(onMove: (id: string, targetId: string) => void) {
         if (event.pointerType !== "mouse") {
           return;
         }
+        // Released where no pointerup reached us (outside the window): no drop
+        if (event.buttons === 0) {
+          end({ drop: false });
+          return;
+        }
         if (!active && pending && movedFar(event.clientX, event.clientY, 5)) {
           start(pending.id);
+          // Moves and the release outside the overview still come here
+          container.setPointerCapture(event.pointerId);
         }
         if (active) {
           moveTo(event.clientX, event.clientY);
@@ -239,7 +249,9 @@ function useDragToReorder(onMove: (id: string, targetId: string) => void) {
         container.addEventListener(type, listener as EventListener, options);
       }
       return () => {
+        // The drawer closed mid-drag
         clearTimeout(pending?.timer);
+        setDrag(undefined);
         for (const [type, listener, options] of listeners) {
           container.removeEventListener(type, listener as EventListener, options);
         }
