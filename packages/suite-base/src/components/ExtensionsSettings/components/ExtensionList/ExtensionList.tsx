@@ -3,6 +3,9 @@
 import {
   Button,
   Checkbox,
+  List,
+  ListItem,
+  ListItemButton,
   Table,
   TableBody,
   TableCell,
@@ -46,6 +49,7 @@ import {
 import Stack from "@digitalis/suite-base/components/Stack";
 import { useExtensionCatalog } from "@digitalis/suite-base/context/ExtensionCatalogContext";
 import { ExtensionMarketplaceDetail } from "@digitalis/suite-base/context/ExtensionMarketplaceContext";
+import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { canInstallExtension } from "@digitalis/suite-base/util/canInstallExtension";
 import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
 
@@ -83,6 +87,20 @@ const useStyles = makeStyles()((theme) => ({
   row: {
     cursor: "pointer",
   },
+  // Phone: one entry per row, every field on its own line, nothing cut off
+  narrowItem: { display: "block" },
+  narrowEntry: {
+    flexDirection: "column",
+    alignItems: "stretch",
+    gap: theme.spacing(0.25),
+    paddingBlock: theme.spacing(1.5),
+    overflowWrap: "anywhere",
+  },
+  narrowAction: {
+    paddingInline: theme.spacing(2),
+    paddingBottom: theme.spacing(1.5),
+    "&:empty": { display: "none" },
+  },
 }));
 
 export default function ExtensionList({
@@ -93,6 +111,7 @@ export default function ExtensionList({
 }: Readonly<ExtensionListProps>): React.JSX.Element {
   const { t } = useTranslation("extensionsSettings");
   const { classes } = useStyles();
+  const narrow = useNarrowWindow();
   const installedExtensions = useExtensionCatalog((state) => state.installedExtensions);
   const uninstallExtension = useExtensionCatalog((state) => state.uninstallExtension);
   const { enqueueSnackbar } = useSnackbar();
@@ -154,7 +173,7 @@ export default function ExtensionList({
   // Rendered inline, not as a column `cell`: flexRender mounts `cell` as a component, so a new
   // closure (on every catalog or operation change) would remount the button and drop a click
   // that lands mid-update.
-  const renderActions = (extension: ExtensionMarketplaceDetail) => {
+  const renderActions = (extension: ExtensionMarketplaceDetail, size?: "large") => {
     const installed = isExtensionInstalled(extension.id);
     return (
       <ExtensionActionButton
@@ -163,10 +182,20 @@ export default function ExtensionList({
         onAction={installed ? handleUninstall : handleInstall}
         isOperating={isOperating(extension.id)}
         operationStatus={operationStatus}
+        size={size}
       />
     );
   };
 
+  const openDetails = (extension: ExtensionMarketplaceDetail) => {
+    const isInstalled =
+      installedExtensions?.some(
+        (installed) => installed.id === extension.id && installed.namespace === extension.namespace,
+      ) ?? false;
+    selectExtension({ installed: isInstalled, entry: extension });
+  };
+
+  const showActions = isDesktopApp() || !entries.some((entry) => canInstallExtension(entry));
   const columns = useMemo(() => {
     const all = columnHelper.columns([
       columnHelper.accessor("name", { header: "Name" }),
@@ -175,9 +204,8 @@ export default function ExtensionList({
       columnHelper.accessor("description", { header: "Description" }),
       columnHelper.display({ id: "actions", header: "Actions" }),
     ]);
-    const showActions = isDesktopApp() || !entries.some((entry) => canInstallExtension(entry));
     return showActions ? all : all.filter((column) => column.id !== "actions");
-  }, [entries]);
+  }, [showActions]);
 
   const table = useTable({
     features,
@@ -189,6 +217,23 @@ export default function ExtensionList({
     onRowSelectionChange: setRowSelection,
   });
 
+  const pagination = (
+    <TablePagination
+      component="div"
+      count={entries.length}
+      page={table.state.pagination.pageIndex}
+      rowsPerPage={table.state.pagination.pageSize}
+      // The page-size picker pushes the page arrows off a phone's width
+      rowsPerPageOptions={narrow ? [] : [5, 10, 20]}
+      onPageChange={(_event, page) => {
+        table.setPageIndex(page);
+      }}
+      onRowsPerPageChange={(event) => {
+        table.setPageSize(Number(event.target.value));
+      }}
+    />
+  );
+
   const renderComponent = () => {
     if (entries.length === 0 && filterText) {
       return generatePlaceholderList(t("noExtensionsFound"));
@@ -197,6 +242,51 @@ export default function ExtensionList({
     }
 
     const selectedInstalled = selectedExtensions.filter((ext) => isExtensionInstalled(ext.id));
+
+    if (narrow) {
+      // No bulk selection on a phone: a checkbox column is what squeezed the fields to nothing
+      return (
+        <div>
+          <List disablePadding data-testid="extension-list-narrow">
+            {table.getRowModel().rows.map((row) => {
+              const extension = row.original as ExtensionMarketplaceDetail;
+              return (
+                <ListItem key={row.id} disablePadding divider className={classes.narrowItem}>
+                  <ListItemButton
+                    className={classes.narrowEntry}
+                    data-testid="extension-list-entry"
+                    onClick={() => {
+                      openDetails(extension);
+                    }}
+                  >
+                    <Typography variant="subtitle1" style={{ fontWeight: 500 }}>
+                      {extension.name}
+                    </Typography>
+                    {extension.version && (
+                      <Typography variant="body2" color="textSecondary">
+                        v{extension.version}
+                      </Typography>
+                    )}
+                    {extension.publisher && (
+                      <Typography variant="body2" color="textSecondary">
+                        {extension.publisher}
+                      </Typography>
+                    )}
+                    {extension.description && (
+                      <Typography variant="body2">{extension.description}</Typography>
+                    )}
+                  </ListItemButton>
+                  <div className={classes.narrowAction}>
+                    {showActions && renderActions(extension, "large")}
+                  </div>
+                </ListItem>
+              );
+            })}
+          </List>
+          {pagination}
+        </div>
+      );
+    }
 
     return (
       <Stack gap={1}>
@@ -279,17 +369,7 @@ export default function ExtensionList({
                   className={classes.row}
                   data-testid="extension-list-entry"
                   onClick={() => {
-                    const extension = row.original as ExtensionMarketplaceDetail;
-                    const isInstalled =
-                      installedExtensions?.some(
-                        (installed) =>
-                          installed.id === extension.id &&
-                          installed.namespace === extension.namespace,
-                      ) ?? false;
-                    selectExtension({
-                      installed: isInstalled,
-                      entry: extension,
-                    });
+                    openDetails(row.original);
                   }}
                 >
                   <TableCell
@@ -316,19 +396,7 @@ export default function ExtensionList({
               ))}
             </TableBody>
           </Table>
-          <TablePagination
-            component="div"
-            count={entries.length}
-            page={table.state.pagination.pageIndex}
-            rowsPerPage={table.state.pagination.pageSize}
-            rowsPerPageOptions={[5, 10, 20]}
-            onPageChange={(_event, page) => {
-              table.setPageIndex(page);
-            }}
-            onRowsPerPageChange={(event) => {
-              table.setPageSize(Number(event.target.value));
-            }}
-          />
+          {pagination}
         </div>
       </Stack>
     );

@@ -19,6 +19,7 @@ import Stack from "@digitalis/suite-base/components/Stack";
 import TextContent from "@digitalis/suite-base/components/TextContent";
 import { ExtensionDetailsProps, OperationStatus } from "@digitalis/suite-base/components/types";
 import { useExtensionMarketplace } from "@digitalis/suite-base/context/ExtensionMarketplaceContext";
+import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { isValidUrl } from "@digitalis/suite-base/util/isValidURL";
 
 /**
@@ -37,6 +38,8 @@ export function ExtensionDetails({
   installed,
 }: Readonly<ExtensionDetailsProps>): React.ReactElement {
   const { classes } = useStylesExtensionDetails();
+  // Touch-size buttons on a phone
+  const buttonSize = useNarrowWindow() ? "large" : "small";
   const [isInstalled, setIsInstalled] = useState(installed);
   const [activeTab, setActiveTab] = useState<number>(0);
   const marketplace = useExtensionMarketplace();
@@ -73,7 +76,7 @@ export function ExtensionDetails({
         <Button
           className={classes.backButton}
           onClick={onClose}
-          size="small"
+          size={buttonSize}
           startIcon={<ChevronLeftIcon />}
         >
           Back
@@ -85,7 +88,7 @@ export function ExtensionDetails({
 
       <Stack gap={1} alignItems="flex-start">
         <Stack gap={0.5} paddingBottom={1}>
-          <Stack direction="row" gap={1} alignItems="baseline">
+          <Stack direction="row" flexWrap="wrap" gap={1} alignItems="baseline">
             <Link
               variant="body2"
               color="primary"
@@ -123,6 +126,7 @@ export function ExtensionDetails({
           onAction={isInstalled ? handleUninstall : handleInstall}
           isOperating={operationStatus !== OperationStatus.IDLE}
           operationStatus={operationStatus}
+          size={buttonSize}
         />
       </Stack>
 

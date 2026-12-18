@@ -45,6 +45,8 @@ export type ExtensionActionButtonProps = {
   installed: boolean;
   isOperating: boolean;
   operationStatus: OperationStatus;
+  /** Defaults to "small"; a phone list uses "large" for a touch-size target. */
+  size?: "small" | "large";
 };
 
 export const ExtensionActionsLabel = {
