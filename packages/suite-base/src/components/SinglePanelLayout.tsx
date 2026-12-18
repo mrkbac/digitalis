@@ -130,7 +130,8 @@ function useDragToReorder(onMove: (id: string, targetId: string) => void) {
       const tileAt = (x: number, y: number) =>
         document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-tile-id]")?.dataset.tileId;
       const start = (id: string) => {
-        active = { id };
+        // It starts over its own tile: a long press released in place also swallows its click
+        active = { id, overId: id };
         setDrag(active);
       };
       const moveTo = (x: number, y: number) => {

@@ -356,6 +356,24 @@ describe("SinglePanelLayout", () => {
       await screen.findByText("B content");
     });
 
+    it("doesn't open the tile after a long press released in place", async () => {
+      await openOverview();
+      const touch = { identifier: 1, target: tiles()[2]!, ...at(2) };
+      fireEvent.touchStart(tiles()[2]!, { touches: [touch], changedTouches: [touch] });
+      // Past the long press (400 ms)
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 450));
+      });
+      fireEvent.touchEnd(tiles()[2]!, { touches: [], changedTouches: [touch] });
+      fireEvent.click(tiles()[2]!);
+      expect(screen.queryByText("B content")).toBeNull();
+      expect(tiles()).toHaveLength(3);
+      // Let the button's touch ripple finish
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 600));
+      });
+    });
+
     it("leaves the next click alone after a drag released off the tiles", async () => {
       await openOverview();
       drag(1, 0, { release: false });
