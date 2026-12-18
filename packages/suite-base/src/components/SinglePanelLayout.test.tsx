@@ -49,7 +49,7 @@ function textPanel(type: string): PanelInfo {
   };
 }
 
-// A secondary compare copy, whose toolbar has controls of its own
+// A secondary compare copy, whose toolbar has controls and icons of its own
 const copyPanel: PanelInfo = {
   type: "Copy",
   title: "Copy",
@@ -58,7 +58,7 @@ const copyPanel: PanelInfo = {
       Object.assign(
         () => (
           <CompareCopyContext.Provider value={{ secondary: true }}>
-            <PanelToolbar>
+            <PanelToolbar additionalIcons={<button>Copy icon</button>}>
               <span>Copy controls</span>
             </PanelToolbar>
           </CompareCopyContext.Provider>
@@ -235,6 +235,22 @@ describe("SinglePanelLayout", () => {
     });
     const controls = await screen.findByText("Copy controls");
     expect(controls.closest("header")!.style.visibility).toBe("hidden");
+  });
+
+  it("keeps a panel's own icons next to its toolbar content", async () => {
+    render(
+      <>
+        <SavedLayoutSpy />
+        <SinglePanelLayout />
+      </>,
+      { wrapper: Wrapper },
+    );
+    await screen.findByText("A content");
+    act(() => {
+      layoutActions!.swapPanel({ originalId: "A!1", type: "Copy", config: {} });
+    });
+    const controls = await screen.findByText("Copy controls");
+    expect(controls.closest("header")!.textContent).toContain("Copy icon");
   });
 
   it("shows a panel once it's selected, e.g. a newly added one", async () => {
