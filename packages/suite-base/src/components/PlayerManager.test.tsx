@@ -92,7 +92,7 @@ describe("PlayerManager", () => {
         </PlayerManager>,
       );
       await act(async () => {
-        selection!.selectSource("ok", { type: "connection", params: { name: "r.mcap" } });
+        void selection!.selectSource("ok", { type: "connection", params: { name: "r.mcap" } });
       });
       expect(selection!.selectedRecordings).toEqual([file]);
       // Remembered with its handle, as a picked file is
@@ -100,7 +100,7 @@ describe("PlayerManager", () => {
 
       linkedRecording.handle = undefined;
       await act(async () => {
-        selection!.selectSource("ok", { type: "connection", params: { name: "gone.mcap" } });
+        void selection!.selectSource("ok", { type: "connection", params: { name: "gone.mcap" } });
       });
       expect(enqueueSnackbar).toHaveBeenLastCalledWith(
         expect.stringContaining("gone.mcap isn't a live session"),
@@ -130,13 +130,13 @@ describe("PlayerManager", () => {
 
     const files = [new File(["a"], "a.bag"), new File(["b"], "b.bag")];
     await act(async () => {
-      selection!.selectSource("ok", { type: "file", files });
+      void selection!.selectSource("ok", { type: "file", files });
     });
     expect(selection!.selectedSource).toBe(ok);
     expect(selection!.selectedRecordings).toBe(files);
 
     await act(async () => {
-      selection!.selectSource("failing", { type: "connection", params: { url: "x" } });
+      void selection!.selectSource("failing", { type: "connection", params: { url: "x" } });
     });
     expect(selection!.selectedSource).toBe(ok);
     expect(selection!.selectedRecordings).toBe(files);
@@ -309,11 +309,11 @@ describe("PlayerManager", () => {
 
     // When - another source is picked meanwhile, then the slow import finishes
     await act(async () => {
-      selection().selectSource("slow", { type: "file", files });
+      void selection().selectSource("slow", { type: "file", files });
       await settle();
     });
     await act(async () => {
-      selection().selectSource("fast", { type: "file", files });
+      void selection().selectSource("fast", { type: "file", files });
       await settle();
     });
     await act(async () => {
@@ -336,7 +336,7 @@ describe("PlayerManager", () => {
 
     // When
     await act(async () => {
-      selection().selectSource("slow", {
+      void selection().selectSource("slow", {
         type: "file",
         files: [new File(["a"], "a.bag"), new File(["b"], "b.bag")],
       });
@@ -380,7 +380,7 @@ describe("PlayerManager", () => {
 
       vi.useRealTimers();
       await act(async () => {
-        selection().selectSource("connection", { type: "connection", params: { url: "x" } });
+        void selection().selectSource("connection", { type: "connection", params: { url: "x" } });
         await settle();
       });
       expect(connectionPrefetch).toHaveBeenCalledTimes(1);

@@ -77,3 +77,20 @@ test("on a phone, Back from the workspace returns to the Open screen", {
   await expect(openScreen).toBeVisible();
   expect(new URL(page.url()).pathname).toBe("/");
 });
+
+test("on a phone, Back after playback rewrote the URL still returns to the Open screen", {
+  tag: "@regression",
+}, async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/");
+  const openScreen = page.getByTestId("DataSourceDialog");
+  await loadFiles({ mainWindow: page, filenames: "example.mcap" });
+  await expect(openScreen).toBeHidden();
+  // Playback keeps the URL's time current with replaceState
+  await page.keyboard.press("Space");
+  await expect.poll(() => new URL(page.url()).searchParams.has("time")).toBe(true);
+
+  await page.goBack();
+
+  await expect(openScreen).toBeVisible();
+});

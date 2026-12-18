@@ -79,7 +79,7 @@ export function useOpenFile(sources: readonly IDataSourceFactory[]): () => Promi
     }
     // Handles let the recording reopen from recents; browsers without them give plain files
     const handles = picked.flatMap(({ handle }) => (handle ? [handle] : []));
-    selectSource(
+    void selectSource(
       source.id,
       handles.length === picked.length
         ? { type: "file", handles }

@@ -103,7 +103,7 @@ import { useDefaultWebLaunchPreference } from "@digitalis/suite-base/hooks/useDe
 import useElectronFilesToOpen from "@digitalis/suite-base/hooks/useElectronFilesToOpen";
 import { useHandleFiles } from "@digitalis/suite-base/hooks/useHandleFiles";
 import { useLayoutTransfer } from "@digitalis/suite-base/hooks/useLayoutTransfer";
-import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
+import { useBackCloses, useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { useSaveSessionBeforeReload } from "@digitalis/suite-base/hooks/useSaveSessionBeforeReload";
 import { useScreenWakeLock } from "@digitalis/suite-base/hooks/useScreenWakeLock";
 import useSeekTimeFromCLI from "@digitalis/suite-base/hooks/useSeekTimeFromCLI";
@@ -295,6 +295,14 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
       dialogActions.dataSource.open("start");
     }
   }, [dialogActions.dataSource, playerPresence]);
+
+  // Phone Back from the workspace returns to the Open screen instead of leaving the app
+  useBackCloses({
+    open: !dataSourceDialog.open,
+    onClose: () => {
+      dialogActions.dataSource.open("start");
+    },
+  });
 
   useEffect(() => {
     // Focus on page load to enable keyboard interaction.
