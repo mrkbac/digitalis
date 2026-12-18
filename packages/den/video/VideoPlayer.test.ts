@@ -132,23 +132,40 @@ describe("VideoPlayer", () => {
     vi.restoreAllMocks();
   });
 
-  it("says plainly when the browser has no decoder for the codec", async () => {
+  it("rejects init with a plain message when the browser has no decoder for the codec", async () => {
     // Given a browser without H.265 (Firefox)
     const { player, decoders } = setup();
-    const unsupported = vi.fn(async () => ({ supported: false }));
-    (
-      globalThis.VideoDecoder as unknown as { isConfigSupported: typeof unsupported }
-    ).isConfigSupported = unsupported;
-    const errors: Error[] = [];
-    player.on("error", (err) => errors.push(err));
+    (globalThis.VideoDecoder as unknown as { isConfigSupported: unknown }).isConfigSupported =
+      async () => ({ supported: false });
 
-    await player.init({ codec: "hvc1.1.6.L93.B0" });
-
-    expect(errors.map((err) => err.message)).toEqual([
+    await expect(player.init({ codec: "hvc1.1.6.L93.B0" })).rejects.toThrow(
       "This browser can't decode H.265 video. Try another browser, such as Chrome.",
-    ]);
+    );
     expect(decoders[0]?.state).toBe("unconfigured");
     expect(player.isInitialized()).toBe(false);
+  });
+
+  it("does not reopen a player closed while the codec check runs, but a later init works", async () => {
+    const { player, decoders } = setup();
+    let answer: (result: { supported: boolean }) => void = () => {};
+    const decoderClass = globalThis.VideoDecoder as unknown as { isConfigSupported: unknown };
+    decoderClass.isConfigSupported = async () =>
+      await new Promise((resolve) => {
+        answer = resolve;
+      });
+
+    const pending = player.init({ codec: "avc1.42C01F" });
+    await Promise.resolve();
+    player.close();
+    answer({ supported: true });
+    await pending;
+
+    expect(decoders).toHaveLength(1);
+    expect(decoders[0]?.state).toBe("closed");
+
+    decoderClass.isConfigSupported = async () => ({ supported: true });
+    await player.init({ codec: "avc1.42C01F" });
+    expect(player.isInitialized()).toBe(true);
   });
 
   it("should return the target frame when it arrives before timeout", async () => {

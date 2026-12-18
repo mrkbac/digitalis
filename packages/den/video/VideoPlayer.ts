@@ -78,6 +78,8 @@ export class VideoPlayer extends EventEmitter<VideoPlayerEventTypes> {
   #newestCachedTimestampMicros: number | undefined;
   /** A late frame was cached into `lastVideoFrame` and not yet returned to a caller. */
   #hasUnclaimedLateFrame = false;
+  /** Bumped by close(), so an init() waiting on the codec check doesn't reopen a closed player */
+  #generation = 0;
   /** Last decoded frame as an ImageBitmap; populated by callers after they paint a frame. */
   public lastImageBitmap: ImageBitmap | undefined;
   /**
@@ -151,9 +153,10 @@ export class VideoPlayer extends EventEmitter<VideoPlayerEventTypes> {
    * Configures the VideoDecoder with the given VideoDecoderConfig. This must be called before
    * `decode()` or `decodeFrames()` will return a VideoFrame. If hardware-accelerated configuration
    * fails we fall back to a `no-preference` config so the decoder still functions on machines that
-   * lack hardware support for the codec.
+   * lack hardware support for the codec. Rejects when this browser has no decoder for the codec.
    */
   public async init(decoderConfig: VideoDecoderConfig): Promise<void> {
+    const generation = this.#generation;
     await this.#mutex.runExclusive(async () => {
       // optimizeForLatency lets the decoder emit frames as soon as they are ready instead of
       // waiting on a full flush, which means callers do not need to call flush() per chunk.
@@ -170,18 +173,18 @@ export class VideoPlayer extends EventEmitter<VideoPlayerEventTypes> {
       };
 
       // Some browsers lack a codec altogether (Firefox has no H.265). Say so plainly instead of the
-      // decoder's "Operation is not supported" on every frame.
+      // decoder's "Operation is not supported" on every frame. Thrown, not emitted: the caller's
+      // own catch shows it, and init() doesn't look like it succeeded.
       const { supported } = await VideoDecoder.isConfigSupported(fallbackConfig);
+      if (generation !== this.#generation) {
+        return; // closed while the check ran
+      }
       if (supported !== true) {
         const codec = videoCodecFromCodecString(decoderConfig.codec);
         const name = codec == undefined ? decoderConfig.codec : CODEC_NAMES[codec];
-        this.emit(
-          "error",
-          new Error(
-            `This browser can't decode ${name} video. Try another browser, such as Chrome.`,
-          ),
+        throw new Error(
+          `This browser can't decode ${name} video. Try another browser, such as Chrome.`,
         );
-        return;
       }
 
       if (this.#decoder.state === "closed") {
@@ -419,6 +422,7 @@ export class VideoPlayer extends EventEmitter<VideoPlayerEventTypes> {
    * configuration; a subsequent `init()` is required before more decoding.
    */
   public close(): void {
+    this.#generation++;
     if (this.#decoder.state !== "closed") {
       this.#decoder.close();
     }
