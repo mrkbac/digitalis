@@ -63,9 +63,9 @@ function onPopState(): void {
       window.history.go(top - current);
       return;
     }
-    // Back, maybe several entries at once. The app rewrites the URL in place (replaceState), so
-    // the entry Back landed on has an older URL: keep the one the entry left had.
-    urlToKeep = nav!.entries()[current + 1]?.url ?? undefined;
+    // Back, maybe several entries at once, from the topmost page's entry. The app rewrites the URL
+    // in place (replaceState), so the entry Back landed on has an older URL: keep the one left.
+    urlToKeep = top != undefined ? (nav!.entries()[top]?.url ?? undefined) : undefined;
     while ((backPages.at(-1)?.entry ?? -1) > current) {
       backPages.pop()!.close();
     }

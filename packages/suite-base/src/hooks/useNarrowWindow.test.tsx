@@ -166,6 +166,22 @@ describe("useBackCloses", () => {
     });
   });
 
+  it("keeps the newest URL on a Back over several pages at once", async () => {
+    mockViewport(375, 812, "coarse");
+    const parent = renderPage();
+    window.history.replaceState(undefined, "", "?time=10");
+    const child = renderPage();
+    window.history.replaceState(undefined, "", "?time=20");
+    act(() => {
+      window.history.go(-2);
+    });
+    await waitFor(() => {
+      expect(parent.onClose).toHaveBeenCalledTimes(1);
+    });
+    expect(child.onClose).toHaveBeenCalledTimes(1);
+    expect(window.location.search).toBe("?time=20");
+  });
+
   it("removes its entry when closed another way, keeping the URL the app wrote meanwhile", async () => {
     mockViewport(375, 812, "coarse");
     const lengths: number[] = [];
