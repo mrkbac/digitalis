@@ -31,6 +31,12 @@ export const useStyles = makeStyles<void, "error" | "warning">()((theme, _params
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
     minWidth: 0,
+    // A phone has no hover to show the rest in a tooltip: wrap instead
+    [theme.breakpoints.down("sm")]: {
+      whiteSpace: "normal",
+      overflowWrap: "break-word",
+      textAlign: "end",
+    },
   },
   fieldWrapper: {
     minWidth: 0,

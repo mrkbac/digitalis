@@ -143,8 +143,11 @@ export function PanelCatalog(props: Props): React.JSX.Element {
   // Not `autoFocus`: a surrounding MUI Menu focuses its list in a layout effect right after mount,
   // which takes focus back from the field. A passive effect runs after that.
   const searchInputRef = useRef<HTMLInputElement>(null);
+  // Not on a touch screen: its keyboard would cover half the list before anyone asked to search.
   useEffect(() => {
-    searchInputRef.current?.focus();
+    if (!window.matchMedia("(pointer: coarse)").matches) {
+      searchInputRef.current?.focus();
+    }
   }, []);
 
   const handleSearchChange = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {

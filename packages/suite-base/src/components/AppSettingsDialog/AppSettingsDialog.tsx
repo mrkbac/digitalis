@@ -39,6 +39,7 @@ import {
   WorkspaceContextStore,
 } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
 import { useAppConfigurationValue } from "@digitalis/suite-base/hooks/useAppConfigurationValue";
+import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
 
 import { LocalResourceFolders } from "./LocalResourceFolders";
@@ -80,6 +81,7 @@ export function AppSettingsDialog(
     useAppConfigurationValue<boolean>(AppSetting.ENABLE_MEMORY_USE_INDICATOR);
   const { classes, cx, theme } = useStyles();
   const smUp = useMediaQuery(theme.breakpoints.up("sm"));
+  const narrow = useNarrowWindow();
 
   // automatic updates are a desktop-only setting
   const supportsAppUpdates = isDesktopApp();
@@ -95,18 +97,28 @@ export function AppSettingsDialog(
   };
 
   return (
-    <Dialog {...props} fullWidth maxWidth="md" data-testid={`AppSettingsDialog--${activeTab}`}>
+    <Dialog
+      {...props}
+      fullWidth
+      maxWidth="md"
+      fullScreen={narrow}
+      classes={{ paper: narrow ? classes.narrowPaper : undefined }}
+      data-testid={`AppSettingsDialog--${activeTab}`}
+    >
       <DialogTitle className={classes.dialogTitle}>
         {t("settings")}
         <IconButton edge="end" onClick={handleClose}>
           <CloseIcon />
         </IconButton>
       </DialogTitle>
-      <div className={classes.layoutGrid}>
+      <div className={cx(classes.layoutGrid, { [classes.narrowGrid]: narrow })}>
         <Tabs
           classes={{ indicator: classes.indicator }}
           value={activeTab}
           orientation={smUp ? "vertical" : "horizontal"}
+          // A row of tabs wider than a phone scrolls instead of cutting the last ones off
+          variant={smUp ? "standard" : "scrollable"}
+          scrollButtons={false}
           onChange={handleTabChange}
         >
           <Tab className={classes.tab} label={t("general")} value="general" />

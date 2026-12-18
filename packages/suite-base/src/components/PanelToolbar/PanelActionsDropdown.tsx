@@ -32,6 +32,8 @@ import { PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
 
 type Props = {
   isUnknownPanel: boolean;
+  /** Puts Panel settings first in the menu: the narrow window's bottom bar has no room for a button */
+  openSettings?: () => void;
 };
 
 const useStyles = makeStyles()((theme) => ({
@@ -54,7 +56,7 @@ const useStyles = makeStyles()((theme) => ({
   },
 }));
 
-function PanelActionsDropdownComponent({ isUnknownPanel }: Props): React.JSX.Element {
+function PanelActionsDropdownComponent({ isUnknownPanel, openSettings }: Props): React.JSX.Element {
   const { classes, cx } = useStyles();
   const [menuAnchorEl, setMenuAnchorEl] = useState<undefined | HTMLElement>(undefined);
   const [subMenuAnchorEl, setSubmenuAnchorEl] = useState<undefined | HTMLElement>(undefined);
@@ -147,7 +149,13 @@ function PanelActionsDropdownComponent({ isUnknownPanel }: Props): React.JSX.Ele
         anchorEl={menuAnchorEl}
         open={menuOpen}
         onClose={handleMenuClose}
-        anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
+        // From the bottom bar it opens upward, so the bar stays visible and nothing is pushed off screen
+        anchorOrigin={
+          openSettings
+            ? { vertical: "top", horizontal: "right" }
+            : { vertical: "bottom", horizontal: "left" }
+        }
+        transformOrigin={openSettings ? { vertical: "bottom", horizontal: "right" } : undefined}
         slotProps={{
           list: {
             "aria-labelledby": "panel-menu-button",
@@ -155,6 +163,18 @@ function PanelActionsDropdownComponent({ isUnknownPanel }: Props): React.JSX.Ele
           },
         }}
       >
+        {openSettings && (
+          <MenuItem
+            onClick={() => {
+              handleMenuClose();
+              openSettings();
+            }}
+            onMouseEnter={handleSubmenuClose}
+            className={classes.menuItem}
+          >
+            {t("panelSettings")}
+          </MenuItem>
+        )}
         <MenuItem
           className={classes.menuItem}
           selected={changePanelOpen}
@@ -164,7 +184,8 @@ function PanelActionsDropdownComponent({ isUnknownPanel }: Props): React.JSX.Ele
           aria-expanded={changePanelOpen ? "true" : undefined}
           onClick={openSubmenu}
           onMouseDown={keepSubmenuFocus}
-          onMouseEnter={openSubmenu}
+          // A narrow window has no room beside the menu: the submenu covers it, so only a click opens it
+          onMouseEnter={narrow ? undefined : openSubmenu}
         >
           {t("changePanel")}
           <ChevronRightIcon className={classes.icon} fontSize="small" />
@@ -192,7 +213,8 @@ function PanelActionsDropdownComponent({ isUnknownPanel }: Props): React.JSX.Ele
         >
           {t("askAgent")}
         </MenuItem>
-        <Divider variant="middle" />
+        {/* Only between items: a narrow window has none of the arranging ones */}
+        {(canArrange || panelWindow?.isOpen === true) && <Divider variant="middle" />}
         {canArrange && (
           <MenuItem
             onClick={(event) => {

@@ -7,3 +7,4 @@
 
 export * from "./PanelCatalog";
 export * from "./types";
+export * from "./PanelCatalogDialog";
