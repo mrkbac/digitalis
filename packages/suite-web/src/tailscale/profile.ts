@@ -32,6 +32,16 @@ export async function forgetProfile(): Promise<void> {
   }
 }
 
+/** Whether a node identity is saved, i.e. starting the node signs in without asking */
+export async function hasProfile(): Promise<boolean> {
+  const db = await openDatabase();
+  try {
+    return (await db.count("profiles", "device")) > 0;
+  } finally {
+    db.close();
+  }
+}
+
 /** Go's reads are synchronous. Hydrate before starting the node and serialize its writes. */
 export async function openProfile(): Promise<{
   storage: { getState(id: string): string; setState(id: string, value: string): void };

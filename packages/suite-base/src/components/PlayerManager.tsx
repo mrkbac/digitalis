@@ -76,6 +76,7 @@ import {
 } from "@digitalis/suite-base/util/compareSides";
 import {
   connectionRecentArgs,
+  RECENTS_PREVIEW_COUNT,
   recentArgs,
   recentFileTitle,
   urlsOf,
@@ -92,9 +93,6 @@ const log = Logger.getLogger(__filename);
 const LAST_FILE_SOURCE_KEY = "lichtblick.lastFileSource";
 // `recentId` is the recent entry it was opened as; entries stored before it existed match by title
 type LastFileSource = { sourceId: string; title: string; recentId?: string };
-
-// The start page's recents preview: connections among these are warmed up on start
-const WARM_RECENTS = 5;
 
 // Reopening on reload is a convenience: blocked storage or a bad value must not break the app
 /** Starts loading a source's player code without waiting; a failure surfaces when it opens */
@@ -311,7 +309,7 @@ export default function PlayerManager(
   }, [playerSources]);
 
   // A connection among the latest recents is likely opened next: warm it up right away, while the
-  // user picks. Its prefetch may start a slow transport too (a tailnet node), not just its code.
+  // user picks (or a link opens a source). Its prefetch may start a slow transport too (a tailnet node), not just its code.
   const warmedRecents = useRef(false);
   useEffect(() => {
     if (!recentsLoaded || warmedRecents.current) {
@@ -320,7 +318,7 @@ export default function PlayerManager(
     warmedRecents.current = true;
     const ids = new Set(
       recents
-        .slice(0, WARM_RECENTS)
+        .slice(0, RECENTS_PREVIEW_COUNT)
         .flatMap((recent) => (recent.type === "connection" ? [recent.sourceId] : [])),
     );
     for (const source of playerSources) {
