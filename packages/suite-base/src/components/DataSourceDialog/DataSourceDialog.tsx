@@ -12,8 +12,9 @@ import { makeStyles } from "tss-react/mui";
 
 import { useMountedState } from "@digitalis/hooks";
 import { APP_BAR_HEIGHT } from "@digitalis/suite-base/components/AppBar/constants";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
+import { selectHasPlayer } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import Stack from "@digitalis/suite-base/components/Stack";
-import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectionContext";
 import {
   WorkspaceContextStore,
   useWorkspaceStore,
@@ -67,7 +68,7 @@ export function DataSourceDialog({
   }, [dialogActions.dataSource]);
   // Escape goes back to an open source or ends a pick. Without either, the Open screen stays: the
   // empty workspace is entered on purpose, from its footer button.
-  const hasSource = usePlayerSelection().selectedSource != undefined;
+  const hasSource = useMessagePipeline(selectHasPlayer);
   const onEscape = hasSource || pickLabel != undefined ? onModalClose : undefined;
 
   const prevActiveViewRef = useRef<DataSourceDialogItem | undefined>(undefined);

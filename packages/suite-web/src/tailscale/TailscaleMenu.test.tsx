@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // @vitest-environment jsdom
 
-import { MenuList } from "@mui/material";
+import { Menu, MenuList } from "@mui/material";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 import { openDialog } from "@digitalis/suite-base/i18n/en/openDialog";
@@ -36,6 +36,19 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("Tailscale profile menu", () => {
+  it("keeps the account menu open while tabbing through the question", () => {
+    const menuClose = vi.fn();
+    render(
+      <Menu open anchorEl={document.body} onClose={menuClose}>
+        <TailscaleMenu onClose={close} />
+      </Menu>,
+    );
+    fireEvent.click(screen.getByRole("menuitem", { name: "Sign out of Tailscale" }));
+    fireEvent.keyDown(screen.getByRole("button", { name: "Cancel" }), { key: "Tab" });
+    expect(menuClose).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
   it("starts the account client on open and links to Tailscale for sign-in", () => {
     status = { state: "NeedsLogin", peers: [], login: "https://login.tailscale.com/" };
     showMenu();

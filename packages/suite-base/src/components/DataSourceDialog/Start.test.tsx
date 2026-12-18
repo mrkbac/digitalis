@@ -31,6 +31,11 @@ vi.mock("@digitalis/suite-base/context/PlayerSelectionContext", () => ({
   usePlayerSelection: vi.fn(),
 }));
 
+let hasPlayer = false;
+vi.mock("@digitalis/suite-base/components/MessagePipeline", () => ({
+  useMessagePipeline: () => hasPlayer,
+}));
+
 vi.mock("@digitalis/suite-base/context/Workspace/useWorkspaceActions", () => ({
   useWorkspaceActions: vi.fn(),
 }));
@@ -203,14 +208,12 @@ describe("Start Component", () => {
     expect(close).toHaveBeenCalledOnce();
     unmount();
 
-    (usePlayerSelection as Mock).mockReturnValue({
-      ...(usePlayerSelection as Mock).mock.results[0]?.value,
-      selectedSource: wsSource,
-    });
+    hasPlayer = true;
     render(<Start />);
     expect(screen.queryByRole("button", { name: "openEmptyWorkspace" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "backToWorkspace" }));
     expect(close).toHaveBeenCalledTimes(2);
+    hasPlayer = false;
   });
 
   it("lists recents by file name and opens them", () => {

@@ -495,29 +495,29 @@ export default function PlayerManager(
         return;
       }
 
-      // A link names a local recording (`?ds=mcap-local-file&ds.name=<file>`): open its file as if
-      // picked, so it lands in recents and a reload reopens it.
-      const linkedName =
-        args.type === "connection" && foundSource.type === "file" ? args.params?.name : undefined;
-      if (linkedName != undefined) {
-        const { findLocalRecording } = await import(
-          "@digitalis/suite-base/components/Catalog/indexFolder"
-        );
-        const handle = await findLocalRecording(linkedName);
-        if (!isMounted() || seq !== selectionSeq.current) {
-          return;
-        }
-        if (!handle) {
-          enqueueSnackbar(
-            `${linkedName} isn't a live session this browser saved, or a file in a catalog folder it can still read. Open the file or its folder from the start page.`,
-            { variant: "error" },
-          );
-          return;
-        }
-        args = { type: "file", handles: [handle] };
-      }
-
       try {
+        // A link names a local recording (`?ds=mcap-local-file&ds.name=<file>`): open its file as if
+        // picked, so it lands in recents and a reload reopens it.
+        const linkedName =
+          args.type === "connection" && foundSource.type === "file" ? args.params?.name : undefined;
+        if (linkedName != undefined) {
+          const { findLocalRecording } = await import(
+            "@digitalis/suite-base/components/Catalog/indexFolder"
+          );
+          const handle = await findLocalRecording(linkedName);
+          if (!isMounted() || seq !== selectionSeq.current) {
+            return;
+          }
+          if (!handle) {
+            enqueueSnackbar(
+              `${linkedName} isn't a live session this browser saved, or a file in a catalog folder it can still read. Open the file or its folder from the start page.`,
+              { variant: "error" },
+            );
+            return;
+          }
+          args = { type: "file", handles: [handle] };
+        }
+
         switch (args.type) {
           case "connection": {
             const initialized = await initializePlayer({
@@ -691,8 +691,10 @@ export default function PlayerManager(
       if (takeSourcePick(sourceId, args)) {
         return true;
       }
-      await openSource(sourceId, args);
-      return openedSeq.current === selectionSeq.current;
+      const opening = openSource(sourceId, args);
+      const seq = selectionSeq.current; // openSource counted this selection before its first await
+      await opening;
+      return openedSeq.current === seq || seq !== selectionSeq.current;
     },
     [openSource],
   );

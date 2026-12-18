@@ -48,6 +48,8 @@ import {
 } from "@digitalis/suite-base/components/DataSourceDialog/SavedCatalogs";
 import { useStyles } from "@digitalis/suite-base/components/DataSourceDialog/index.style";
 import { LiveRecordingsList } from "@digitalis/suite-base/components/LiveRecordingsList";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
+import { selectHasPlayer } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import { usePanelGuideStore } from "@digitalis/suite-base/components/PanelDocs/PanelGuide";
 import { RecentSourceLabel } from "@digitalis/suite-base/components/RecentSourceLabel";
 import Stack from "@digitalis/suite-base/components/Stack";
@@ -94,8 +96,8 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
     removeRecent,
     togglePinRecent,
     clearRecents,
-    selectedSource,
   } = usePlayerSelection();
+  const hasPlayer = useMessagePipeline(selectHasPlayer);
   const { classes } = useStyles();
   const { t } = useTranslation("openDialog");
   const { timeZone } = useAppTimeFormat();
@@ -484,7 +486,7 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
             dialogActions.dataSource.close();
           }}
         >
-          {t(selectedSource ? "backToWorkspace" : "openEmptyWorkspace")}
+          {t(hasPlayer ? "backToWorkspace" : "openEmptyWorkspace")}
         </Button>
         <Typography variant="caption" color="textSecondary">
           {t("version", { version: APP_CONFIG.version })}

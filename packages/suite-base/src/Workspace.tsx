@@ -763,7 +763,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
           ...(installed && { keepLayout: true }),
         }).then((opened) => {
           // The link skipped the Open screen; if its source fails to open, go there after all.
-          if (!opened && getMessagePipeline().playerState.presence === PlayerPresence.NOT_PRESENT) {
+          if (!opened && lastPresence.current === PlayerPresence.NOT_PRESENT) {
             dialogActions.dataSource.open("start");
           }
         });
@@ -798,7 +798,6 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
     selectSource,
     unappliedSourceArgs,
     setUnappliedSourceArgs,
-    getMessagePipeline,
     dialogActions.dataSource,
   ]);
 

@@ -326,6 +326,35 @@ describe("PlayerManager", () => {
     expect(close).toHaveBeenCalled();
   });
 
+  it("resolves false only for the latest selection that opened nothing", async () => {
+    // Given - a slow source still loading, and one that opens no player
+    const loading = Promise.withResolvers<Player | undefined>();
+    const slow = source("slow", async () => await loading.promise);
+    const empty = source("empty", () => undefined);
+    const selection = renderManager([slow, empty]);
+    const files = [new File(["a"], "a.bag")];
+
+    // When - the slow selection is superseded by one that fails
+    let slowResult: Promise<boolean> | undefined;
+    let emptyResult: Promise<boolean> | undefined;
+    await act(async () => {
+      slowResult = selection().selectSource("slow", { type: "file", files });
+      await settle();
+    });
+    await act(async () => {
+      emptyResult = selection().selectSource("empty", { type: "file", files });
+      await settle();
+    });
+    await act(async () => {
+      loading.resolve({ close: vi.fn() } as unknown as Player);
+      await settle();
+    });
+
+    // Then - only the failed, still-latest selection reports a failure
+    await expect(emptyResult).resolves.toBe(false);
+    await expect(slowResult).resolves.toBe(true);
+  });
+
   it("closes a player whose import finished after the source was closed", async () => {
     // Given
     const loading = Promise.withResolvers<Player | undefined>();

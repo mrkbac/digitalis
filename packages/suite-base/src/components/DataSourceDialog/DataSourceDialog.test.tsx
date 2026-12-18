@@ -3,15 +3,15 @@
 
 import { fireEvent, render, screen } from "@testing-library/react";
 
-import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectionContext";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import { DataSourceDialog } from "./DataSourceDialog";
 
 const close = vi.fn();
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-vi.mock("@digitalis/suite-base/context/PlayerSelectionContext", () => ({
-  usePlayerSelection: vi.fn(),
+let hasPlayer = false;
+vi.mock("@digitalis/suite-base/components/MessagePipeline", () => ({
+  useMessagePipeline: () => hasPlayer,
 }));
 vi.mock("@digitalis/suite-base/context/Workspace/WorkspaceContext", () => ({
   useWorkspaceStore: () => ({ item: "start", catalogUrl: undefined }),
@@ -35,14 +35,14 @@ describe("DataSourceDialog Escape", () => {
     close.mockClear();
   });
 
-  it("stays on the Open screen without a source", () => {
-    vi.mocked(usePlayerSelection).mockReturnValue({ selectedSource: undefined } as never);
+  it("stays on the Open screen without an open player", () => {
+    hasPlayer = false;
     pressEscape();
     expect(close).not.toHaveBeenCalled();
   });
 
-  it("goes back to the workspace with a source open", () => {
-    vi.mocked(usePlayerSelection).mockReturnValue({ selectedSource: { id: "x" } } as never);
+  it("goes back to the workspace with a player open", () => {
+    hasPlayer = true;
     pressEscape();
     expect(close).toHaveBeenCalledOnce();
   });

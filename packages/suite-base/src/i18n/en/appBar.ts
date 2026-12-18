@@ -14,7 +14,7 @@ export const appBar = {
   logOut: "Log out",
   logOutTitle: "Log out?",
   logOutPrompt:
-    "{{name}} will be signed out on this device. The app reloads, which closes the open data source. Layouts saved to the server stay there.",
+    "{{name}} will be signed out on this device, and the app reloads. Layouts saved to the server stay there.",
   loadingAccount: "Loading account…",
   newWindow: "New window",
   saveMonitorSetup: "Save monitor setup on this computer",

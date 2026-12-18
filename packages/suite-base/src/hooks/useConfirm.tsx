@@ -95,6 +95,10 @@ function ConfirmModal(props: ConfirmModalProps) {
       }}
       maxWidth="xs"
       fullWidth
+      // Portaled, but React still bubbles its keys to whatever opened it: a Menu would close on Tab
+      onKeyDown={(event) => {
+        event.stopPropagation();
+      }}
     >
       <form
         onSubmit={(event) => {

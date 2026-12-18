@@ -154,8 +154,8 @@ export type RemoteFileSelection = { url: string; credentials?: RequestCredential
  */
 export interface PlayerSelection {
   /**
-   * Resolves whether this selection's player opened: false when it failed, or another selection
-   * or a close came after it.
+   * Resolves false when this selection opened no player and nothing replaced it (it failed); true
+   * once its player opened, a later selection or close superseded it, or a pick took it.
    */
   selectSource: (sourceId: string, args?: DataSourceArgs) => Promise<boolean>;
   /** Close the current data source (disconnects live connections) */
