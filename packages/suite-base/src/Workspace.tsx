@@ -79,12 +79,14 @@ import { COMPACT_PANELS_ATTRIBUTE } from "@digitalis/suite-base/components/Panel
 import PlaybackControls from "@digitalis/suite-base/components/PlaybackControls";
 import Sidebars from "@digitalis/suite-base/components/Sidebars";
 import { SidebarItem } from "@digitalis/suite-base/components/Sidebars/types";
+import SinglePanelLayout from "@digitalis/suite-base/components/SinglePanelLayout";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { StudioLogsSettings } from "@digitalis/suite-base/components/StudioLogsSettings/StudioLogsSettings";
 import { SyncAdapters } from "@digitalis/suite-base/components/SyncAdapters";
 import { TopicList } from "@digitalis/suite-base/components/TopicList/TopicList";
 import VariablesList from "@digitalis/suite-base/components/VariablesList";
 import { WorkspaceDialogs } from "@digitalis/suite-base/components/WorkspaceDialogs";
+import { useAnyPanelWindowOpen } from "@digitalis/suite-base/components/panelWindowStore";
 import { AllowedFileExtensions } from "@digitalis/suite-base/constants/allowedFileExtensions";
 import { EventsStore, useEvents } from "@digitalis/suite-base/context/EventsContext";
 import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
@@ -101,7 +103,9 @@ import { useDefaultWebLaunchPreference } from "@digitalis/suite-base/hooks/useDe
 import useElectronFilesToOpen from "@digitalis/suite-base/hooks/useElectronFilesToOpen";
 import { useHandleFiles } from "@digitalis/suite-base/hooks/useHandleFiles";
 import { useLayoutTransfer } from "@digitalis/suite-base/hooks/useLayoutTransfer";
+import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { useSaveSessionBeforeReload } from "@digitalis/suite-base/hooks/useSaveSessionBeforeReload";
+import { useScreenWakeLock } from "@digitalis/suite-base/hooks/useScreenWakeLock";
 import useSeekTimeFromCLI from "@digitalis/suite-base/hooks/useSeekTimeFromCLI";
 import {
   playerSourceKey,
@@ -194,6 +198,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
   const pause = useMessagePipeline(selectPausePlayback);
   const seek = useMessagePipeline(selectSeekPlayback);
   const isPlaying = useMessagePipeline(selectIsPlaying);
+  useScreenWakeLock({ active: isPlaying });
   const getMessagePipeline = useMessagePipelineGetter();
   const getTimeInfo = useCallback(
     () => getMessagePipeline().playerState.activeData ?? {},
@@ -205,6 +210,27 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
 
   const { enqueueSnackbar } = useSnackbar();
   const { dialogActions, sidebarActions } = useWorkspaceActions();
+
+  // A narrow window shows a sidebar as a page over the panels: it starts on the panels, and
+  // opening one sidebar closes the other, which would otherwise hide under it. The ref compares
+  // with the last render (sidebarActions also change with the data sources).
+  const narrow = useNarrowWindow();
+  // Swapping layouts would remount the panels and close their popped-out windows
+  const panelWindowOpen = useAnyPanelWindowOpen();
+  const lastSidebars = useRef({ narrow: false, left: false, right: false });
+  useEffect(() => {
+    const last = lastSidebars.current;
+    lastSidebars.current = { narrow, left: leftSidebarOpen, right: rightSidebarOpen };
+    if (!narrow) {
+      return;
+    }
+    if (!last.narrow) {
+      sidebarActions.left.setOpen(false);
+      sidebarActions.right.setOpen(false);
+    } else if (leftSidebarOpen && rightSidebarOpen) {
+      sidebarActions[last.left ? "left" : "right"].setOpen(false);
+    }
+  }, [narrow, leftSidebarOpen, rightSidebarOpen, sidebarActions]);
 
   const { handleFiles } = useHandleFiles({
     availableSources,
@@ -823,7 +849,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
           {/* capturePanel.ts finds the layout area by this test id to lay out a clip's stage. */}
           <div ref={setLayoutArea} className={classes.layoutArea}>
             <Stack key={playerId} data-testid="workspace-panels">
-              <PanelLayout />
+              {narrow && !panelWindowOpen ? <SinglePanelLayout /> : <PanelLayout />}
             </Stack>
             {/* Over the layout, remounted with its panels for the same reason */}
             <OneOffPanelHost key={`one-off:${playerId}`} />

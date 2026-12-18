@@ -18,6 +18,11 @@ const useStyles = makeStyles()((theme) => ({
       width: "1em",
       fontSize: "inherit",
     },
+    // A finger needs more than the ~18px drawn here: extend what a tap hits, not the layout. A
+    // neighbor's extra 6px ends before the middle of a button; the toolbar clips the overflow.
+    "@media (pointer: coarse)": {
+      "&::after": { content: '""', position: "absolute", inset: -6 },
+    },
   },
 }));
 

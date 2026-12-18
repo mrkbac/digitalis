@@ -31,6 +31,7 @@ import {
 } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import { useAppConfigurationValue } from "@digitalis/suite-base/hooks";
+import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { parseColor } from "@digitalis/suite-base/util/parseColor";
 import { customTypography } from "@digitalis/theme";
 
@@ -167,6 +168,8 @@ export function AppBar(props: AppBarProps): React.JSX.Element {
   const { leftInset, onDoubleClick } = props;
   const { classes, cx, theme } = useStyles();
   const { t } = useTranslation("appBar");
+  // A narrow window shows one panel at a time: no arranging panels or windows there.
+  const narrow = useNarrowWindow();
 
   const [enableMemoryUseIndicator = false] = useAppConfigurationValue<boolean>(
     AppSetting.ENABLE_MEMORY_USE_INDICATOR,
@@ -228,26 +231,30 @@ export function AppBar(props: AppBarProps): React.JSX.Element {
                   setAppMenuEl(undefined);
                 }}
               />
-              <AppBarIconButton
-                className={cx({ "Mui-selected": panelMenuOpen })}
-                color="inherit"
-                disabled={!hasCurrentLayout}
-                id="add-panel-button"
-                data-testid="AddPanelButton"
-                data-tourid="add-panel-button"
-                title={t("addPanel")}
-                aria-label="Add panel button"
-                aria-controls={panelMenuOpen ? "add-panel-menu" : undefined}
-                aria-haspopup="true"
-                aria-expanded={panelMenuOpen ? "true" : undefined}
-                onClick={(event) => {
-                  setPanelAnchorEl(event.currentTarget);
-                }}
-              >
-                <AddToQueueIcon />
-              </AppBarIconButton>
-              <OneOffPanelMenu disabled={!hasCurrentLayout} />
-              <MonitorSetupButtons disabled={!hasCurrentLayout} />
+              {!narrow && (
+                <>
+                  <AppBarIconButton
+                    className={cx({ "Mui-selected": panelMenuOpen })}
+                    color="inherit"
+                    disabled={!hasCurrentLayout}
+                    id="add-panel-button"
+                    data-testid="AddPanelButton"
+                    data-tourid="add-panel-button"
+                    title={t("addPanel")}
+                    aria-label="Add panel button"
+                    aria-controls={panelMenuOpen ? "add-panel-menu" : undefined}
+                    aria-haspopup="true"
+                    aria-expanded={panelMenuOpen ? "true" : undefined}
+                    onClick={(event) => {
+                      setPanelAnchorEl(event.currentTarget);
+                    }}
+                  >
+                    <AddToQueueIcon />
+                  </AppBarIconButton>
+                  <OneOffPanelMenu disabled={!hasCurrentLayout} />
+                  <MonitorSetupButtons disabled={!hasCurrentLayout} />
+                </>
+              )}
             </div>
           </div>
 

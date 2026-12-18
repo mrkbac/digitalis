@@ -118,6 +118,23 @@ export function getAllPanelIds(data: TreeData): string[] {
 }
 
 /**
+ * Every panel that is not a Tab or Stack panel, in layout order: a container's panels take its
+ * place.
+ */
+export function getLeafPanelIds(data: TreeData): string[] {
+  const visit = (tree: LayoutNode | undefined, ancestors: readonly string[]): string[] =>
+    getPanelIds(tree).flatMap((id) =>
+      isContainerPanel(id)
+        ? // A hand-edited file could nest a Tab panel in itself.
+          ancestors.includes(id)
+          ? []
+          : getTabs(data.configById[id]).flatMap((tab) => visit(tab.layout, [...ancestors, id]))
+        : [id],
+    );
+  return visit(data.layout, []);
+}
+
+/**
  * The panels on screen: the root tree and, recursively, the shown tab of each Tab panel and every
  * item of each Stack panel (scrolled out of view or not).
  */

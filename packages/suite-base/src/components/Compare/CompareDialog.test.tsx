@@ -18,7 +18,10 @@ import { takeSourcePick } from "@digitalis/suite-base/util/sourcePick";
 import { CompareDialog } from "./CompareDialog";
 import { useCompareDialog } from "./compareDialogStore";
 
-vi.mock("@digitalis/suite-base/util/showOpenFilePicker", () => ({ default: vi.fn() }));
+vi.mock("@digitalis/suite-base/util/showOpenFilePicker", () => ({
+  default: vi.fn(),
+  canPickFiles: () => true,
+}));
 
 const file = (name: string) =>
   Object.defineProperty(new File([], name), "webkitRelativePath", { value: "" });

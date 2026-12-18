@@ -28,6 +28,7 @@ import { useStyles } from "@digitalis/suite-base/components/PanelToolbar/PanelTo
 import ToolbarIconButton from "@digitalis/suite-base/components/PanelToolbar/ToolbarIconButton";
 import { PanelToolbarProps } from "@digitalis/suite-base/components/PanelToolbar/types";
 import { PanelWindowContext } from "@digitalis/suite-base/components/PanelWindow";
+import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { useDefaultPanelTitle } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import { PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
 
@@ -53,8 +54,11 @@ export default React.memo<PanelToolbarProps>(function PanelToolbar({
   } = panelContext ?? {};
   const panelWindow = useContext(PanelWindowContext);
   const oneOff = useContext(OneOffPanelContext);
-  // A one-off panel has no room to grow into: no fullscreen
-  const fixedSize = panelWindow?.isOpen === true || oneOff != undefined;
+  // A one-off panel, or the one panel of a narrow window, has no room to grow into: no fullscreen
+  const narrow = useNarrowWindow();
+  const fixedSize = panelWindow?.isOpen === true || oneOff != undefined || narrow;
+  // A narrow window shows one panel at a time: nowhere to drag a panel to
+  const canDrag = !isUnknownPanel && panelWindow?.isOpen !== true && !narrow;
   // The extra copies of a panel showing every compared recording keep their toolbar's space only
   const { secondary } = useContext(CompareCopyContext);
 
@@ -82,14 +86,10 @@ export default React.memo<PanelToolbarProps>(function PanelToolbar({
   // If we have children then we limit the drag area to the controls. Otherwise the entire
   // toolbar is draggable.
   const rootDragRef =
-    isUnknownPanel || panelWindow?.isOpen === true || children != undefined
-      ? undefined
-      : panelContext?.connectToolbarDragHandle;
+    !canDrag || children != undefined ? undefined : panelContext?.connectToolbarDragHandle;
 
   const controlsDragRef =
-    isUnknownPanel || panelWindow?.isOpen === true || children == undefined
-      ? undefined
-      : panelContext?.connectToolbarDragHandle;
+    !canDrag || children == undefined ? undefined : panelContext?.connectToolbarDragHandle;
 
   const [defaultPanelTitle] = useDefaultPanelTitle();
   const customPanelTitle =
@@ -108,19 +108,17 @@ export default React.memo<PanelToolbarProps>(function PanelToolbar({
         visibility: secondary ? "hidden" : undefined,
       }}
     >
-      {!isUnknownPanel &&
-        panelWindow?.isOpen !== true &&
-        panelContext?.connectToolbarDragHandle != undefined && (
-          // Every panel gets a visible grip, even when its toolbar is full of controls.
-          <span
-            className={classes.grip}
-            ref={panelContext.connectToolbarDragHandle}
-            title={t("dragToMovePanel")}
-            data-testid="panel-drag-grip"
-          >
-            <DragIndicatorIcon fontSize="inherit" />
-          </span>
-        )}
+      {canDrag && panelContext?.connectToolbarDragHandle != undefined && (
+        // Every panel gets a visible grip, even when its toolbar is full of controls.
+        <span
+          className={classes.grip}
+          ref={panelContext.connectToolbarDragHandle}
+          title={t("dragToMovePanel")}
+          data-testid="panel-drag-grip"
+        >
+          <DragIndicatorIcon fontSize="inherit" />
+        </span>
+      )}
       {children != undefined ? (
         // Custom toolbar content shrinks (and clips) instead of pushing the grip out of the panel.
         <div className={classes.content}>{children}</div>

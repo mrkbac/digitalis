@@ -5,6 +5,11 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+/** False on phones, tablets, Safari and Firefox, where a file-open button would do nothing. */
+export function canPickFiles(): boolean {
+  return "showOpenFilePicker" in window;
+}
+
 /**
  * A wrapper around window.showOpenFilePicker that returns an empty array instead of throwing when
  * the user cancels the file picker.

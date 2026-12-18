@@ -52,6 +52,7 @@ import {
   useWorkspaceStore,
 } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import { Player, PlayerPresence } from "@digitalis/suite-base/players/types";
 import { usePostBroadcast } from "@digitalis/suite-base/util/broadcast/useBroadcast";
@@ -254,6 +255,8 @@ export default function PlaybackControls({
   ]);
 
   const disableControls = presence === PlayerPresence.ERROR;
+  // A narrow window keeps time, transport and speed; the editing tools need room.
+  const narrow = useNarrowWindow();
 
   return (
     <>
@@ -268,11 +271,18 @@ export default function PlaybackControls({
         <div className={classes.scrubberWrapper}>
           <Scrubber onSeek={seekInCut} />
         </div>
-        {exportSource && <TrimBar />}
-        <Stack direction="row" alignItems="center" flex={1} gap={1}>
-          <Stack direction="row" alignItems="center" flex={1} gap={0.5}>
+        {exportSource && (!narrow || cutActive) && <TrimBar />}
+        <Stack direction="row" alignItems="center" flex={1} gap={narrow ? 0.5 : 1}>
+          <Stack
+            direction="row"
+            alignItems="center"
+            flex={1}
+            gap={0.5}
+            className={narrow ? classes.shrinkTime : undefined}
+          >
             <DataSourceInfoButton disabled={disableControls} />
-            {exportSource && (
+            {/* An active cut limits playback: keep its button so it can be seen and cleared */}
+            {exportSource && (!narrow || cutActive) && (
               <HoverableIconButton
                 size="small"
                 title={editingCut ? t("hideCutHandles") : t("cutRecording")}
@@ -286,7 +296,12 @@ export default function PlaybackControls({
             <PlaybackTimeDisplay onSeek={seekInCut} onPause={pause} />
             {hasLiveHistory && <LiveHistoryControls play={play} seek={seek} />}
           </Stack>
-          <Stack direction="row" alignItems="center" gap={1}>
+          <Stack
+            direction="row"
+            alignItems="center"
+            gap={narrow ? 0 : 1}
+            className={classes.transport}
+          >
             <HoverableIconButton
               disabled={disableControls}
               size="small"
@@ -327,17 +342,29 @@ export default function PlaybackControls({
               data-testid="seek-forward-button"
             />
           </Stack>
-          <Stack direction="row" flex={1} alignItems="center" justifyContent="flex-end" gap={0.5}>
-            <SyncInstanceToggle />
-            <ScrubPreviewMenu />
-            {!hasLiveHistory && (
-              <HoverableIconButton
-                size="small"
-                title="Loop playback"
-                color={repeat ? "primary" : "inherit"}
-                onClick={toggleRepeat}
-                icon={repeat ? <RepeatOnIcon fontSize="small" /> : <RepeatIcon fontSize="small" />}
-              />
+          <Stack
+            direction="row"
+            flex={narrow ? "none" : 1}
+            alignItems="center"
+            justifyContent="flex-end"
+            gap={0.5}
+          >
+            {!narrow && (
+              <>
+                <SyncInstanceToggle />
+                <ScrubPreviewMenu />
+                {!hasLiveHistory && (
+                  <HoverableIconButton
+                    size="small"
+                    title="Loop playback"
+                    color={repeat ? "primary" : "inherit"}
+                    onClick={toggleRepeat}
+                    icon={
+                      repeat ? <RepeatOnIcon fontSize="small" /> : <RepeatIcon fontSize="small" />
+                    }
+                  />
+                )}
+              </>
             )}
             <PlaybackSpeedControls />
           </Stack>

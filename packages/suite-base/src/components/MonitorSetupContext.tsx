@@ -15,6 +15,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 
+import { waitForPanelWindow } from "@digitalis/suite-base/components/panelWindowStore";
 import { LOCAL_STORAGE_MONITOR_SETUP } from "@digitalis/suite-base/constants/browserStorageKeys";
 import {
   LayoutState,
@@ -82,7 +83,10 @@ function WebMonitorSetupProvider({ children }: PropsWithChildren) {
     text: string;
     severity: "success" | "warning" | "error";
   }>();
-  const pending = useRef(new Map<string, { child: Window; bounds?: WindowBounds }>());
+  // Listed as waiting (waitForPanelWindow) so a narrow window keeps the layout that adopts them
+  const pending = useRef(
+    new Map<string, { child: Window; bounds?: WindowBounds; cancel: () => void }>(),
+  );
   const operation = useRef({ version: 0 });
   useEffect(() => {
     setSaved(readMonitorSetup(key));
@@ -91,7 +95,8 @@ function WebMonitorSetupProvider({ children }: PropsWithChildren) {
     const currentOperation = operation.current;
     return () => {
       currentOperation.version++;
-      waiting.forEach(({ child }) => {
+      waiting.forEach(({ child, cancel }) => {
+        cancel();
         child.close();
       });
       waiting.clear();
@@ -151,7 +156,8 @@ function WebMonitorSetupProvider({ children }: PropsWithChildren) {
           return;
         }
         const id = getPanelIdForType(TAB_PANEL_TYPE);
-        pending.current.set(id, { child });
+        const cancel = waitForPanelWindow(child);
+        pending.current.set(id, { child, cancel });
         try {
           addPanel({
             id,
@@ -163,6 +169,7 @@ function WebMonitorSetupProvider({ children }: PropsWithChildren) {
           });
         } catch {
           pending.current.delete(id);
+          cancel();
           child.close();
           setNotice({ text: t("monitorWindowBlocked"), severity: "error" });
         }
@@ -244,7 +251,8 @@ function WebMonitorSetupProvider({ children }: PropsWithChildren) {
               setNotice({ text: t("monitorWindowBlocked"), severity: "error" });
               continue;
             }
-            pending.current.set(item.panelId, { child });
+            const cancel = waitForPanelWindow(child);
+            pending.current.set(item.panelId, { child, cancel });
             try {
               // An existing panel may still be mounting; registration adopts the preopened window.
               if (!exists) {
@@ -255,6 +263,7 @@ function WebMonitorSetupProvider({ children }: PropsWithChildren) {
               }
             } catch {
               pending.current.delete(item.panelId);
+              cancel();
               child.close();
               setNotice({ text: t("monitorSetupRestoreFailed"), severity: "error" });
             }

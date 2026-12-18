@@ -31,6 +31,7 @@ import {
   looksLikeHost,
   splitRemoteRecordingUrlList,
 } from "@digitalis/suite-base/util/recentSources";
+import { canPickFiles } from "@digitalis/suite-base/util/showOpenFilePicker";
 import { useSourcePick } from "@digitalis/suite-base/util/sourcePick";
 
 /** id of the address bar, so the open-connection shortcut can focus it while the page is open. */
@@ -268,16 +269,18 @@ export function OpenUrlInput({
         >
           {t("open")}
         </Button>
-        <Button
-          className={classes.button}
-          variant="outlined"
-          size="small"
-          onClick={() => {
-            dialogActions.dataSource.open("file");
-          }}
-        >
-          {t("openLocalFiles")}
-        </Button>
+        {canPickFiles() && (
+          <Button
+            className={classes.button}
+            variant="outlined"
+            size="small"
+            onClick={() => {
+              dialogActions.dataSource.open("file");
+            }}
+          >
+            {t("openLocalFiles")}
+          </Button>
+        )}
         {/* Already picking a recording for a comparison: starting another would drop its rows */}
         {!picking && (
           <Button className={classes.button} variant="outlined" size="small" onClick={showCompare}>
