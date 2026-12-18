@@ -4,7 +4,11 @@
 import { STABLE_CONNECTION_MS } from "@digitalis/suite-base/players/LiveConnectionBackend";
 import { PlayerState } from "@digitalis/suite-base/players/types";
 
-import FoxgloveWebSocketPlayer, { LINK_PROBE_TIMEOUT_MS, LINK_SILENCE_MS } from "./index";
+import FoxgloveWebSocketPlayer, {
+  FIRST_CONNECT_TIMEOUT_MS,
+  LINK_PROBE_TIMEOUT_MS,
+  LINK_SILENCE_MS,
+} from "./index";
 
 class MockWebSocket {
   public static lastInstance: MockWebSocket | undefined;
@@ -156,6 +160,31 @@ describe("FoxgloveWebSocketPlayer reconnect", () => {
     player.close();
     vi.useRealTimers();
     delete (global as { WebSocket?: unknown }).WebSocket;
+  });
+
+  it("gives up on a hanging first attempt sooner than on a reconnect", async () => {
+    // Never connected: a network still coming up gets a new attempt soon
+    const fresh = new FoxgloveWebSocketPlayer({
+      url: "ws://localhost:8766",
+      sourceId: "foxglove-websocket",
+    });
+    const first = MockWebSocket.lastInstance!;
+    await vi.advanceTimersByTimeAsync(FIRST_CONNECT_TIMEOUT_MS - 1);
+    expect(first.close).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(first.close).toHaveBeenCalled();
+    fresh.close();
+
+    // Connected before: a reconnect attempt gets the full time
+    close();
+    while (MockWebSocket.lastInstance === first) {
+      await vi.advanceTimersByTimeAsync(100);
+    }
+    const retry = MockWebSocket.lastInstance!;
+    await vi.advanceTimersByTimeAsync(FIRST_CONNECT_TIMEOUT_MS);
+    expect(retry.close).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(retry.close).toHaveBeenCalled();
   });
 
   it("re-advertises publishers on the new connection", async () => {
