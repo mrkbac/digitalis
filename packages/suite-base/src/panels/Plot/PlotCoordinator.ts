@@ -23,6 +23,7 @@ import { Bounds1D } from "@digitalis/suite-base/components/TimeBasedChart/types"
 import { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
 import { MessageEvent, PlayerState, Topic } from "@digitalis/suite-base/players/types";
 import { Bounds } from "@digitalis/suite-base/types/Bounds";
+import type { PinchEvent } from "@digitalis/suite-base/util/listenForPinch";
 import { getContrastColor, getLineColor } from "@digitalis/suite-base/util/plotColors";
 
 import { OffscreenCanvasRenderer } from "./OffscreenCanvasRenderer";
@@ -798,10 +799,36 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
   public addInteractionEvent(ev: InteractionEvent): void {
     this.updateAction.interactionEvents ??= [];
     this.updateAction.interactionEvents.push(ev);
-    // panning moves both axes; a wheel zoom the axes of its mode, or the y axis under the cursor
+    // panning moves both axes (a scroll without deltaY only x); a wheel zoom the axes of its
+    // mode, or the y axis under the cursor
     this.yInteracted ||=
-      ev.type !== "wheel" || (ev.zoomMode ?? this.zoomMode) !== "x" || this.isOverYAxis(ev);
+      ev.type === "wheel"
+        ? (ev.zoomMode ?? this.zoomMode) !== "x" || this.isOverYAxis(ev)
+        : !(ev.type === "scroll" && ev.deltaY === 0);
     this.queueDispatchRender();
+  }
+
+  /**
+   * Two-finger touch gesture: zoom around the midpoint like the wheel does, and pan with it. An
+   * x-only zoom mode pans only x, so y stays fitted to the data while pinching along time.
+   */
+  public pinch(
+    { center, deltaX, deltaY, scale }: PinchEvent,
+    boundingClientRect: { left: number; top: number },
+  ): void {
+    this.addInteractionEvent({
+      type: "scroll",
+      deltaX: -deltaX,
+      deltaY: this.zoomMode === "x" ? 0 : -deltaY,
+    });
+    this.addInteractionEvent({
+      type: "wheel",
+      deltaY: scale > 1 ? -1 : 1,
+      span: 1 / scale,
+      clientX: center.x,
+      clientY: center.y,
+      boundingClientRect,
+    });
   }
 
   /** Whether a wheel event is beside the chart area, over a y axis (which it zooms in any mode) */
