@@ -53,6 +53,7 @@ import {
   HighlightChars,
   substringPositions,
 } from "@digitalis/suite-base/components/HighlightChars";
+import { InfoTooltip } from "@digitalis/suite-base/components/InfoTooltip";
 import { ContextInternal as MessagePipelineContextInternal } from "@digitalis/suite-base/components/MessagePipeline";
 import { DraggedMessagePath } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import { useStyles } from "@digitalis/suite-base/components/SettingsTreeEditor/NodeEditor.style";
@@ -739,8 +740,10 @@ function NodeEditorComponent(props: Readonly<NodeEditorProps>): React.JSX.Elemen
   const iconItem = useMemo(() => {
     if (props.settings?.error) {
       return (
-        <Tooltip
+        <InfoTooltip
           arrow
+          className={classes.statusIcon}
+          aria-label={props.settings.error}
           title={
             <Typography variant="subtitle2" className={classes.errorTooltip}>
               {props.settings.error}
@@ -754,14 +757,16 @@ function NodeEditorComponent(props: Readonly<NodeEditorProps>): React.JSX.Elemen
               marginRight: theme.spacing(0.5),
             }}
           />
-        </Tooltip>
+        </InfoTooltip>
       );
     }
 
     if (props.settings?.warning) {
       return (
-        <Tooltip
+        <InfoTooltip
           arrow
+          className={classes.statusIcon}
+          aria-label={props.settings.warning}
           title={<Typography variant="subtitle2">{props.settings.warning}</Typography>}
         >
           <WarningIcon
@@ -770,7 +775,7 @@ function NodeEditorComponent(props: Readonly<NodeEditorProps>): React.JSX.Elemen
             data-testid="node-warning-icon"
             style={{ marginRight: theme.spacing(0.5) }}
           />
-        </Tooltip>
+        </InfoTooltip>
       );
     }
 
@@ -808,6 +813,7 @@ function NodeEditorComponent(props: Readonly<NodeEditorProps>): React.JSX.Elemen
   }, [
     IconComponent,
     classes.errorTooltip,
+    classes.statusIcon,
     props.settings?.error,
     props.settings?.warning,
     nodeColor,

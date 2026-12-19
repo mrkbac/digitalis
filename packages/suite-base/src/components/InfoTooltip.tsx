@@ -12,11 +12,13 @@ type Props = {
   /** Accessible name, when the children are only an icon */
   "aria-label"?: string;
   placement?: TooltipProps["placement"];
+  arrow?: boolean;
 };
 
 /**
  * An explanation behind an ⓘ. Hover or focus shows it, like any tooltip; a click or tap shows it
  * too, so it works on a phone, where there is no hover. A click elsewhere or Escape hides it.
+ * A click on it does nothing else: it may sit in a clickable row.
  */
 export function InfoTooltip({
   title,
@@ -24,6 +26,7 @@ export function InfoTooltip({
   className,
   "aria-label": ariaLabel,
   placement,
+  arrow,
 }: Props): React.JSX.Element {
   const [open, setOpen] = useState(false);
   const hide = () => {
@@ -35,6 +38,7 @@ export function InfoTooltip({
         title={title}
         open={open}
         placement={placement}
+        arrow={arrow}
         onOpen={() => {
           setOpen(true);
         }}
@@ -48,7 +52,9 @@ export function InfoTooltip({
           tabIndex={0}
           aria-label={ariaLabel}
           aria-expanded={open}
-          onClick={() => {
+          onClick={(event) => {
+            // Explains the row it sits in, e.g. a settings node: a tap must not also toggle it
+            event.stopPropagation();
             setOpen(true);
           }}
           onKeyDown={(event) => {

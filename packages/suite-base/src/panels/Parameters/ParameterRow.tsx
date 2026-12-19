@@ -10,6 +10,7 @@ import { makeStyles } from "tss-react/mui";
 import { ParameterValue } from "@digitalis/suite";
 import CopyButton from "@digitalis/suite-base/components/CopyButton";
 import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
+import { NO_HOVER_MEDIA } from "@digitalis/suite-base/util/hoverMedia";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { customTypography } from "@digitalis/theme";
 
@@ -94,7 +95,12 @@ const useStyles = makeStyles<void, "actions">()((theme, _params, classes) => ({
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
   },
-  actions: { visibility: "hidden", display: "flex", alignItems: "center" },
+  actions: {
+    visibility: "hidden",
+    display: "flex",
+    alignItems: "center",
+    [NO_HOVER_MEDIA]: { visibility: "visible" },
+  },
 }));
 
 export type ParameterRowProps = {

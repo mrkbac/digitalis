@@ -137,6 +137,11 @@ export const useStyles = makeStyles()((theme) => ({
   nodeHeaderToggleVisible: {
     opacity: 1,
   },
+  // An error or warning icon: hover, focus or a tap shows its message
+  statusIcon: {
+    display: "inline-flex",
+    cursor: "help",
+  },
   errorTooltip: {
     whiteSpace: "pre-line",
     maxHeight: "15vh",

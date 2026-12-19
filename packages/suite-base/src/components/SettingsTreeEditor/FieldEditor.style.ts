@@ -38,6 +38,20 @@ export const useStyles = makeStyles<void, "error" | "warning">()((theme, _params
       textAlign: "end",
     },
   },
+  // A label with help: hover, focus or a tap shows it
+  fieldLabelHelp: {
+    minWidth: 0,
+    flex: "auto",
+    display: "flex",
+    justifyContent: "flex-end",
+    cursor: "help",
+    borderRadius: theme.shape.borderRadius,
+    "&:focus-visible": { outline: `1px solid ${theme.palette.primary.main}` },
+  },
+  statusIcon: {
+    display: "inline-flex",
+    cursor: "help",
+  },
   fieldWrapper: {
     minWidth: 0,
     maxWidth: "100%",

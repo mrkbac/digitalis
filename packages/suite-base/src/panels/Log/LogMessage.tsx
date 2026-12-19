@@ -21,6 +21,7 @@ import { makeStyles } from "tss-react/mui";
 import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
 import useLogStyles from "@digitalis/suite-base/panels/Log/useLogStyles";
 import { TimeDisplayMethod } from "@digitalis/suite-base/types/panels";
+import { NO_HOVER_MEDIA } from "@digitalis/suite-base/util/hoverMedia";
 import { customTypography } from "@digitalis/theme";
 
 import LevelToString from "./LevelToString";
@@ -70,6 +71,7 @@ const useStyles = makeStyles()((theme) => ({
   },
   copyButton: {
     visibility: "hidden",
+    [NO_HOVER_MEDIA]: { visibility: "visible" },
     position: "absolute",
     top: 0,
     right: 2,
