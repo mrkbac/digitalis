@@ -2,11 +2,17 @@
 
 // SPDX-License-Identifier: MPL-2.0
 
-import { MenuItem } from "@mui/material";
+import { MenuItem, Select } from "@mui/material";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 
-import { Dialog, Drawer, Menu, Popover } from "@digitalis/suite-base/components/BackClosable";
+import {
+  Dialog,
+  Drawer,
+  Menu,
+  Popover,
+  useBackClosesSelect,
+} from "@digitalis/suite-base/components/BackClosable";
 
 /** Every media query matches (a phone) or none does (a desktop window). */
 function stubWindow(size: "narrow" | "wide"): void {
@@ -134,6 +140,36 @@ describe("BackClosable", () => {
     back();
     await waitFor(() => {
       expect(closeMenu).toHaveBeenCalledOnce();
+    });
+    expect(closeDialog).not.toHaveBeenCalled();
+    back();
+    await waitFor(() => {
+      expect(closeDialog).toHaveBeenCalledOnce();
+    });
+  });
+
+  it("closes a select's menu in a dialog first, then the dialog", async () => {
+    stubWindow("narrow");
+    const closeDialog = vi.fn();
+    function WithSelect(): React.JSX.Element {
+      const select = useBackClosesSelect();
+      return (
+        <Dialog open onClose={closeDialog}>
+          <Select {...select} value="a" inputProps={{ "aria-label": "choice" }}>
+            <MenuItem value="a">option a</MenuItem>
+            <MenuItem value="b">option b</MenuItem>
+          </Select>
+        </Dialog>
+      );
+    }
+    render(<WithSelect />);
+    act(() => {
+      screen.getByRole("combobox").dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    });
+    screen.getByRole("listbox");
+    back();
+    await waitFor(() => {
+      expect(screen.queryByRole("listbox")).toBeNull();
     });
     expect(closeDialog).not.toHaveBeenCalled();
     back();

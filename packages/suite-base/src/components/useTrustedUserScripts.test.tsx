@@ -3,7 +3,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { render, renderHook, screen, waitFor } from "@testing-library/react";
+import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { webcrypto } from "node:crypto";
 
@@ -125,6 +125,30 @@ describe("useTrustedUserScripts", () => {
     await userEvent.click(screen.getByRole("button", { name: "Don’t run" }));
     expect(hook.result.current.prompt).toBeUndefined();
     expect(hook.result.current.scripts).toEqual({});
+  });
+
+  it("keeps scripts off when Back dismisses the prompt in a narrow window", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    try {
+      const { hook } = setup("ORG_READ");
+      await waitFor(() => {
+        expect(hook.result.current.prompt).toBeDefined();
+      });
+      act(() => {
+        window.history.back();
+      });
+      await waitFor(() => {
+        expect(hook.result.current.prompt).toBeUndefined();
+      });
+      expect(hook.result.current.scripts).toEqual({});
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 
