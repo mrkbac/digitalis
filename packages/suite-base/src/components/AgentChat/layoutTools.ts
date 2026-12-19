@@ -324,7 +324,7 @@ export function trackLayoutChanges(
    * theirs to take back. A layout before a change that is no longer a step (an edit folded into
    * the next within COALESCE_MS) falls back to the nearest earlier one that is.
    */
-  const plan = (requested: number): { index: number; keep: number } => {
+  const plan = (requested: number): { index: number; keep: number; applied: boolean[] } => {
     if (actions.getCurrentLayoutState().selectedLayout?.loading === true) {
       throw new Error("A layout is still loading. Try again once it shows.");
     }
@@ -341,10 +341,32 @@ export function trackLayoutChanges(
     if (changes.length === 0) {
       throw new Error("You have no changes left to undo.");
     }
-    for (let keep = Math.max(0, changes.length - requested); keep >= 0; keep--) {
-      const index = stepOf(changes[keep]!.before);
-      if (index >= 0 && index < now) {
-        return { index, keep };
+    // Undo as many as asked, or more when a step was folded into the next; else fewer, when the
+    // older ones were made in another layout (their steps are that layout's).
+    // Still applied: its layout is a step, or it was folded into the next change, which is. One the
+    // user undid and edited over is neither, and undoing back to it would undo their edit too.
+    const applied: boolean[] = [];
+    for (let k = changes.length - 1; k >= 0; k--) {
+      const step = stepOf(changes[k]!.after);
+      applied[k] =
+        (step >= 0 && step <= now) ||
+        (applied[k + 1] === true && changes[k]!.after === changes[k + 1]!.before);
+    }
+    const first = Math.max(0, changes.length - requested);
+    const goesBack = (keep: number) => {
+      const index = applied[keep] === true ? stepOf(changes[keep]!.before) : -1;
+      return index >= 0 && index < now ? { index, keep } : undefined;
+    };
+    for (let keep = first; keep >= 0; keep--) {
+      const found = goesBack(keep);
+      if (found) {
+        return { ...found, applied };
+      }
+    }
+    for (let keep = first + 1; keep < changes.length; keep++) {
+      const found = goesBack(keep);
+      if (found) {
+        return { ...found, applied };
       }
     }
     throw new Error(
@@ -383,8 +405,8 @@ export function trackLayoutChanges(
       };
     },
     run: async (input) => {
-      const { index, keep } = plan(requestedSteps(input));
-      const undone = changes.length - keep;
+      const { index, keep, applied } = plan(requestedSteps(input));
+      const undone = applied.slice(keep).filter(Boolean).length;
       actions.goToLayoutHistory(index);
       // It moves nothing while a layout loads: then the log stays as it was.
       if (actions.getLayoutHistory().index !== index) {
@@ -1832,11 +1854,10 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
         ...(shared && { ask: true as const }),
       };
     },
-    run: async (input, signal) => {
+    run: async (input) => {
       const name = stringArg(input, "name").trim().slice(0, 100);
       const written = optionalString(input, "layout");
-      const selected = actions.getCurrentLayoutState().selectedLayout;
-      const current = selected?.id;
+      const current = actions.getCurrentLayoutState().selectedLayout?.id;
       const layout =
         written == undefined
           ? (await readLayouts()).find((known) => known.id === current)
@@ -1857,27 +1878,10 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
           `"${layout.name}" is shared: renaming it renames it for everyone, so the user approves it. Call rename_layout again.`,
         );
       }
-      // Read again after the awaits, and check, read and write with no await between: a layout
-      // opened meanwhile must not have its panels stored under this id, nor be closed for this one.
-      const now = actions.getCurrentLayoutState().selectedLayout;
-      if (id === current && now?.id !== id) {
-        throw new Error("Another layout was opened while renaming. Call rename_layout again.");
-      }
-      if (now?.id === id && now.loading === true) {
-        // Its data is still the previous layout's: it must not be stored under this id.
-        throw new Error("A layout is still loading. Try again once it shows.");
-      }
-      const open = now?.id === id;
-      // The open layout's edits go along: its reopening reads the stored copy, and saving is debounced.
-      const renamed = await deps.layoutManager.updateLayout(
-        open ? { id, name, data: layoutData() } : { id, name },
-      );
-      if (!open) {
-        return `Renamed it to "${name}".`;
-      }
-      // Reopened, as the layout menu does, so the app shows the new name.
-      await openLayout(renamed.id, signal);
-      return `Renamed it to "${name}". ${OPENED_UNDO_NOTE}`;
+      // The name only: the open layout stays open with its undo history, and its edits keep saving
+      // themselves. Reopening it would remake the history and lose undo.
+      await deps.layoutManager.updateLayout({ id, name });
+      return `Renamed it to "${name}".`;
     },
   };
 

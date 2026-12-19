@@ -220,7 +220,8 @@ export default function CurrentLayoutProvider({
               loading: false,
               id: layout.id,
               data,
-              name: layout.name,
+              // A rename while the history loaded is newer than the name read before it.
+              name: layoutStateRef.current.selectedLayout?.name ?? layout.name,
               externalEdit: true,
             },
           });
@@ -295,6 +296,20 @@ export default function CurrentLayoutProvider({
   useEffect(() => {
     const listener: LayoutManagerEventTypes["change"] = (event) => {
       const { updatedLayout } = event;
+      const selected = layoutStateRef.current.selectedLayout;
+      if (
+        event.type === "change" &&
+        updatedLayout != undefined &&
+        updatedLayout.id === selected?.id &&
+        updatedLayout.name !== selected.name
+      ) {
+        // A rename: only the name changes, so undo history, data and loading stay as they are.
+        setLayoutState({
+          ...layoutStateRef.current,
+          selectedLayout: { ...selected, name: updatedLayout.name, externalEdit: false },
+        });
+        return;
+      }
       if (
         event.type === "revert" &&
         updatedLayout &&

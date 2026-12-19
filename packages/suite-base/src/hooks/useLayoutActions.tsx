@@ -51,13 +51,10 @@ export function useLayoutActions({
 
   const onRenameLayout = useCallbackWithToast(
     async (item: Layout, newName: string) => {
+      // The open layout takes its new name from the change event, keeping its undo history.
       await layoutManager.updateLayout({ id: item.id, name: newName });
-      if (item.id === currentLayoutId) {
-        // Reload so the shown layout picks up its new name.
-        setSelectedLayoutId(item.id);
-      }
     },
-    [currentLayoutId, layoutManager, setSelectedLayoutId],
+    [layoutManager],
   );
 
   const onDuplicateLayout = useCallbackWithToast(
