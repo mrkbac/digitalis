@@ -89,6 +89,11 @@ describe("evictLiveRecordings", () => {
     expect((await evictLiveRecordings(600)).deleted).toEqual(["live-2026-01-02T00-00-00.mcap"]);
   });
 
+  it("reserves at most one budget for the file being written", async () => {
+    // budget 600, active 5000 → cap 0 without a folder: everything finished goes, nothing more
+    expect((await evictLiveRecordings(600, 5000)).deleted).toHaveLength(3);
+  });
+
   it("never deletes a recording that is being written", async () => {
     held = [liveRecordingLockName("live-2026-01-01T00-00-00.mcap")];
     await evictLiveRecordings(100);
@@ -121,9 +126,14 @@ describe("evictLiveRecordings", () => {
       });
     });
 
+    it("keeps held recordings when the file being written is larger than the budget", async () => {
+      // cap 4 × 300 − min(5000, 300) = 900: everything fits
+      expect((await evictLiveRecordings(300, 5000)).deleted).toEqual([]);
+    });
+
     it("reserves the file being written once, after the multiplier", async () => {
-      // cap 4 × 300 − 400 = 800: only the oldest goes
-      expect((await evictLiveRecordings(300, 400)).deleted).toEqual([
+      // cap 4 × 250 − 200 = 800: only the oldest goes ((250 − 200) × 4 = 200 would take two)
+      expect((await evictLiveRecordings(250, 200)).deleted).toEqual([
         "live-2026-01-01T00-00-00.mcap",
       ]);
     });
