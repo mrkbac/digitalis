@@ -23,6 +23,8 @@ export const settingsEditor = {
   listVisible: "List visible",
   moveDown: "Move down",
   moveUp: "Move up",
+  noMatchingOptions: "No matches",
+  searchOptions: "Search…",
   searchPanelSettings: "Search panel settings…",
   showAll: "Show all",
   showNamespace: "Show all topics in {{namespace}}",

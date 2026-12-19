@@ -19,6 +19,19 @@ export const useStyles = makeStyles<void, "error" | "warning">()((theme, _params
       opacity: 1,
     },
   },
+  selectMenu: {
+    maxWidth: "calc(100vw - 32px)",
+  },
+  selectSearch: {
+    paddingBlock: theme.spacing(0.5),
+    lineHeight: "normal",
+    backgroundColor: theme.palette.background.paper,
+  },
+  // Topic names are long: wrap them instead of cutting them off on a narrow screen
+  selectOption: {
+    whiteSpace: "normal",
+    overflowWrap: "anywhere",
+  },
   caption: {
     gridColumn: "2 / span 1",
     marginRight: theme.spacing(0.5),

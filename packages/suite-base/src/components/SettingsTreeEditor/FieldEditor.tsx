@@ -7,9 +7,12 @@
 
 import CancelIcon from "@mui/icons-material/Cancel";
 import ErrorIcon from "@mui/icons-material/Error";
+import SearchIcon from "@mui/icons-material/Search";
 import WarningIcon from "@mui/icons-material/Warning";
 import {
   Autocomplete,
+  InputAdornment,
+  ListSubheader,
   MenuItem,
   Select,
   Slider,
@@ -18,8 +21,10 @@ import {
   ToggleButtonGroup,
   Tooltip,
   Typography,
+  useMediaQuery,
 } from "@mui/material";
-import React, { useCallback, useEffect, useMemo, useRef } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 
 import { Immutable, SettingsTreeFieldVec2, SettingsTreeFieldVec3 } from "@digitalis/suite";
 import MessagePathInput from "@digitalis/suite-base/components/MessagePathSyntax/MessagePathInput";
@@ -116,6 +121,190 @@ function CustomValueSelect({
   );
 }
 
+type SelectFieldOption = Immutable<{
+  label: string;
+  value: undefined | string | number;
+  disabled?: boolean;
+}>;
+
+/**
+ * The search at the top of a Select's list. Select gives each child an option's role and click
+ * handler; this takes none of them, so a tap into the search selects nothing.
+ */
+function SelectSearchHeader({
+  className,
+  children,
+}: {
+  className: string;
+  children: React.ReactNode;
+}): React.JSX.Element {
+  return (
+    <ListSubheader className={className} role="presentation">
+      {children}
+    </ListSubheader>
+  );
+}
+
+/** A list this long gets a search field, e.g. the topics of a single-topic panel. */
+const SEARCH_MIN_OPTIONS = 8;
+
+/** Whether every word of the query is in the label, in any order and case. */
+function matchesQuery(label: string, words: readonly string[]): boolean {
+  const lower = label.toLowerCase();
+  return words.every((word) => lower.includes(word));
+}
+
+/**
+ * A dropdown of fixed options. A long list gets a search field at its top, and a touch screen gets
+ * rows tall enough to tap.
+ */
+function SelectField({
+  actionHandler,
+  field,
+  path,
+}: {
+  actionHandler: (action: EditorSettingsTreeAction) => void;
+  field: Immutable<Extract<EditorSettingsTreeField, { input: "select" }>>;
+  path: readonly string[];
+}): React.JSX.Element {
+  const { classes, cx } = useStyles();
+  const { t } = useTranslation("settingsEditor");
+  // A phone opens the list to scroll it; its keyboard comes up only when the search is tapped
+  const coarse = useMediaQuery("(pointer: coarse)", { noSsr: true });
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+
+  // One type for the string and the number options
+  const options: readonly SelectFieldOption[] = field.options;
+  const selectedOption = options.find((option) => option.value === field.value);
+
+  const isEmpty = options.length === 0;
+  let selectValue = field.value;
+  if (selectedOption) {
+    // We can't pass value={undefined} or we get a React error "A component is changing an
+    // uncontrolled input to be controlled" when changing the value to be non-undefined.
+    selectValue ??= UNDEFINED_SENTINEL_VALUE;
+  } else {
+    selectValue = INVALID_SENTINEL_VALUE;
+  }
+
+  const searchable = options.length >= SEARCH_MIN_OPTIONS;
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const shown =
+    words.length === 0 ? options : options.filter((option) => matchesQuery(option.label, words));
+
+  const commit = (value: unknown) => {
+    actionHandler({
+      action: "update",
+      payload: {
+        path,
+        input: "select",
+        value:
+          value === UNDEFINED_SENTINEL_VALUE ? undefined : (value as undefined | string | string[]),
+      },
+    });
+  };
+  const close = () => {
+    setOpen(false);
+    setQuery("");
+  };
+
+  const hasError = !selectedOption && (!isEmpty || field.value != undefined);
+  return (
+    <Select
+      className={cx({ [classes.error]: hasError })}
+      size="small"
+      displayEmpty
+      fullWidth
+      disabled={field.disabled}
+      data-testid="FieldEditor-Select"
+      readOnly={field.readonly}
+      variant="filled"
+      value={selectValue}
+      open={open}
+      onOpen={() => {
+        setOpen(true);
+      }}
+      onClose={close}
+      renderValue={(_value) => {
+        // Use field.value rather than the passed-in value so we can render the value even when
+        // it was not present in the list of options.
+        const value = field.value;
+        return selectedOption?.label.trim() ?? value;
+      }}
+      onChange={(event) => {
+        commit(event.target.value);
+      }}
+      MenuProps={{
+        // With a mouse the search takes the focus, so typing filters at once
+        autoFocus: !searchable || coarse,
+        slotProps: {
+          list: { dense: !coarse },
+          paper: { className: classes.selectMenu },
+        },
+      }}
+    >
+      {searchable && (
+        <SelectSearchHeader className={classes.selectSearch}>
+          <TextField
+            size="small"
+            fullWidth
+            autoFocus={!coarse}
+            placeholder={t("searchOptions")}
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                // Enter picks the first match
+                event.preventDefault();
+                const first = shown.find((option) => option.disabled !== true);
+                if (first) {
+                  commit(first.value ?? UNDEFINED_SENTINEL_VALUE);
+                  close();
+                }
+              } else if (
+                event.key !== "Escape" &&
+                event.key !== "ArrowDown" &&
+                event.key !== "ArrowUp"
+              ) {
+                // The list would jump to an option starting with the typed letter
+                event.stopPropagation();
+              }
+            }}
+            slotProps={{
+              input: {
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <SearchIcon fontSize="small" />
+                  </InputAdornment>
+                ),
+              },
+            }}
+          />
+        </SelectSearchHeader>
+      )}
+      {shown.map(({ label, value = UNDEFINED_SENTINEL_VALUE, disabled }) => (
+        <MenuItem key={value} value={value} disabled={disabled} className={classes.selectOption}>
+          {label}
+        </MenuItem>
+      ))}
+      {/* The selected option stays an item while the search hides it, so the field still shows it */}
+      {selectedOption && !shown.includes(selectedOption) && (
+        <MenuItem
+          style={{ display: "none" }}
+          disabled
+          value={selectedOption.value ?? UNDEFINED_SENTINEL_VALUE}
+        />
+      )}
+      {isEmpty && <MenuItem disabled>No options</MenuItem>}
+      {!isEmpty && shown.length === 0 && <MenuItem disabled>{t("noMatchingOptions")}</MenuItem>}
+      {!selectedOption && <MenuItem style={{ display: "none" }} value={INVALID_SENTINEL_VALUE} />}
+    </Select>
+  );
+}
+
 function FieldInput({
   actionHandler,
   field,
@@ -125,7 +314,7 @@ function FieldInput({
   field: Immutable<EditorSettingsTreeField>;
   path: readonly string[];
 }): React.JSX.Element {
-  const { classes, cx } = useStyles();
+  const { classes } = useStyles();
 
   const handleMessagePathChange = useCallback(
     (value: string) => {
@@ -340,74 +529,11 @@ function FieldInput({
           validTopics={field.validTopics}
         />
       );
-    case "select": {
+    case "select":
       if ("allowCustomValue" in field) {
         return <CustomValueSelect actionHandler={actionHandler} field={field} path={path} />;
       }
-      const selectedOptionIndex = // use findIndex instead of find to avoid confusing TypeScript with union of arrays
-        field.options.findIndex((option) => option.value === field.value);
-      const selectedOption = field.options[selectedOptionIndex];
-
-      const isEmpty = field.options.length === 0;
-      let selectValue = field.value;
-      if (selectedOption) {
-        // We can't pass value={undefined} or we get a React error "A component is changing an
-        // uncontrolled input to be controlled" when changing the value to be non-undefined.
-        selectValue ??= UNDEFINED_SENTINEL_VALUE;
-      } else {
-        selectValue = INVALID_SENTINEL_VALUE;
-      }
-
-      const hasError = !selectedOption && (!isEmpty || field.value != undefined);
-      return (
-        <Select
-          className={cx({ [classes.error]: hasError })}
-          size="small"
-          displayEmpty
-          fullWidth
-          disabled={field.disabled}
-          data-testid="FieldEditor-Select"
-          readOnly={field.readonly}
-          variant="filled"
-          value={selectValue}
-          renderValue={(_value) => {
-            // Use field.value rather than the passed-in value so we can render the value even when
-            // it was not present in the list of options.
-            const value = field.value;
-            for (const option of field.options) {
-              if (option.value === value) {
-                return option.label.trim();
-              }
-            }
-            return value;
-          }}
-          onChange={(event) => {
-            actionHandler({
-              action: "update",
-              payload: {
-                path,
-                input: "select",
-                value:
-                  event.target.value === UNDEFINED_SENTINEL_VALUE
-                    ? undefined
-                    : (event.target.value as undefined | string | string[]),
-              },
-            });
-          }}
-          MenuProps={{ slotProps: { list: { dense: true } } }}
-        >
-          {field.options.map(({ label, value = UNDEFINED_SENTINEL_VALUE, disabled }) => (
-            <MenuItem key={value} value={value} disabled={disabled}>
-              {label}
-            </MenuItem>
-          ))}
-          {isEmpty && <MenuItem disabled>No options</MenuItem>}
-          {!selectedOption && (
-            <MenuItem style={{ display: "none" }} value={INVALID_SENTINEL_VALUE} />
-          )}
-        </Select>
-      );
-    }
+      return <SelectField actionHandler={actionHandler} field={field} path={path} />;
     case "gradient":
       return (
         <ColorGradientInput

@@ -365,6 +365,53 @@ describe("FieldEditor", () => {
         },
       });
     });
+    it("filters a long list with its search field, and Enter picks the first match", async () => {
+      const topics = [
+        "/front/image",
+        "/rear/image",
+        "/left/image",
+        "/right/image",
+        "/front/depth",
+        "/rear/depth",
+        "/left/depth",
+        "/right/depth",
+      ];
+      const options = topics.map((topic) => ({ label: topic, value: topic }));
+      const { props } = await renderComponent({
+        field: { input: "select", label, options, value: "/front/image" },
+      });
+
+      fireEvent.mouseDown(screen.getByRole("combobox"));
+      const search = await screen.findByPlaceholderText("Search…");
+      // A tap into the search selects nothing
+      fireEvent.click(search);
+      expect(props.actionHandler).not.toHaveBeenCalled();
+      fireEvent.change(search, { target: { value: "rear dep" } });
+      const shown = screen
+        .getAllByRole("option")
+        .filter((option) => option.style.display !== "none")
+        .map((option) => option.textContent);
+      expect(shown).toEqual(["/rear/depth"]);
+      // The selected option stays the field's value while the search hides it
+      expect(screen.getByRole("combobox", { hidden: true }).textContent).toBe("/front/image");
+
+      fireEvent.keyDown(search, { key: "Enter" });
+      expect(props.actionHandler).toHaveBeenCalledWith({
+        action: "update",
+        payload: { path: props.path, input: "select", value: "/rear/depth" },
+      });
+    });
+
+    it("shows no search field for a short list", async () => {
+      const options = [
+        { label: "A", value: "a" },
+        { label: "B", value: "b" },
+      ];
+      await renderComponent({ field: { input: "select", label, options, value: "a" } });
+      fireEvent.mouseDown(screen.getByRole("combobox"));
+      await screen.findByRole("listbox");
+      expect(screen.queryByPlaceholderText("Search…")).toBeNull();
+    });
   });
 
   describe("Vec3 input", () => {
