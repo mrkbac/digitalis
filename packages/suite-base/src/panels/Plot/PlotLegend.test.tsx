@@ -303,4 +303,49 @@ describe("PlotLegend", () => {
     expect(screen.getByText("5.5000")).toBeInTheDocument();
     vi.useRealTimers();
   });
+  describe("resize handle", () => {
+    // jsdom has no PointerEvent or pointer capture: a MouseEvent with a pointerId stands in.
+    function pointer(target: Element, type: string, clientX: number, pointerId = 1): void {
+      act(() => {
+        target.dispatchEvent(
+          Object.assign(new MouseEvent(type, { bubbles: true, clientX }), { pointerId }),
+        );
+      });
+    }
+
+    beforeEach(() => {
+      Element.prototype.setPointerCapture = vi.fn();
+      Element.prototype.releasePointerCapture = vi.fn();
+      Element.prototype.hasPointerCapture = vi.fn(() => true);
+    });
+
+    it("resizes a side legend by dragging, until the drag is cancelled", () => {
+      const saveConfig = vi.fn();
+      setup({ legendDisplay: "left", sidebarDimension: 200, saveConfig });
+      const handle = screen.getByTestId("plot-legend-resize");
+
+      pointer(handle, "pointerdown", 100);
+      pointer(handle, "pointermove", 130);
+      expect(saveConfig).toHaveBeenLastCalledWith({ sidebarDimension: 230 });
+
+      // The browser took the touch (e.g. for a system gesture): later moves don't resize
+      pointer(handle, "pointercancel", 130);
+      saveConfig.mockClear();
+      pointer(handle, "pointermove", 160);
+      expect(saveConfig).not.toHaveBeenCalled();
+    });
+
+    it("follows only the pointer that started the drag", () => {
+      const saveConfig = vi.fn();
+      setup({ legendDisplay: "left", sidebarDimension: 200, saveConfig });
+      const handle = screen.getByTestId("plot-legend-resize");
+
+      pointer(handle, "pointerdown", 100, 1);
+      pointer(handle, "pointermove", 150, 2);
+      pointer(handle, "pointerup", 150, 2);
+      expect(saveConfig).not.toHaveBeenCalled();
+      pointer(handle, "pointermove", 90, 1);
+      expect(saveConfig).toHaveBeenLastCalledWith({ sidebarDimension: 190 });
+    });
+  });
 });

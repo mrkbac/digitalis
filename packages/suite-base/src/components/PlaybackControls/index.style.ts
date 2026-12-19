@@ -3,6 +3,10 @@
 
 import { makeStyles } from "tss-react/mui";
 
+/** Playback bar content widths (px, inside its padding) below which the speed and then the step buttons give way to the time. */
+const HIDE_SPEED_BELOW = 406;
+const HIDE_STEP_BELOW = 356;
+
 export const useStyles = makeStyles()((theme) => ({
   root: {
     display: "flex",
@@ -15,6 +19,8 @@ export const useStyles = makeStyles()((theme) => ({
     borderTop: `1px solid ${theme.palette.divider}`,
     zIndex: 100000,
     overflowX: "auto",
+    // The controls below drop out by the bar's own width, also where it is narrow in a wide window.
+    containerType: "inline-size",
   },
   // A narrow window keeps one row: the time field gives up width (ending in "…") before buttons do.
   // A thumb-sized target each, so reaching for pause doesn't seek
@@ -27,17 +33,18 @@ export const useStyles = makeStyles()((theme) => ({
     // A plain block would let the text field keep its content width past the form.
     "& form": { display: "flex" },
     "& > :has(form), & form > *": { flexGrow: 1 },
-    // The copy and format buttons are hidden until the field is tapped: give their room to the time.
-    // Collapsed, not display: none, so the format menu (in a portal) can return focus on close.
-    "& form:not(:focus-within) button": {
-      width: 0,
-      minWidth: 0,
-      padding: 0,
-      margin: 0,
-      overflow: "hidden",
-      opacity: 0,
-    },
+    "& form button": { flexShrink: 0 },
+    // Copying is also in the format menu: the copy button only shows while the time is edited.
+    "& form:not(:focus-within) .copy-time": { display: "none" },
     "& input": { textOverflow: "ellipsis" },
+  },
+  // Too narrow for the whole clock time: speed (keys still change it), then stepping, give way.
+  speed: {
+    display: "flex",
+    [`@container (max-width: ${HIDE_SPEED_BELOW - 0.05}px)`]: { display: "none" },
+  },
+  step: {
+    [`@container (max-width: ${HIDE_STEP_BELOW - 0.05}px)`]: { display: "none" },
   },
   scrubberWrapper: {
     position: "sticky",

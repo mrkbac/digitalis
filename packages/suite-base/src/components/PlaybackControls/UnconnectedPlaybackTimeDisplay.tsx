@@ -105,6 +105,12 @@ const useStyles = makeStyles()((theme) => ({
         marginRight: theme.spacing(-1),
       },
     },
+    // A touch screen has no hover to reveal them (after the rule above, to win over it)
+    "@media (hover: none)": {
+      [`.${iconButtonClasses.root}`]: {
+        opacity: 1,
+      },
+    },
   },
   rowValue: {
     fontVariantNumeric: "tabular-nums",
@@ -440,6 +446,7 @@ export function UnconnectedPlaybackTimeDisplay({
                 endAdornment: (
                   <>
                     <CopyButton
+                      className="copy-time"
                       size="small"
                       iconSize="small"
                       color="inherit"
