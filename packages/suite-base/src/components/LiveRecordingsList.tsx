@@ -3,7 +3,7 @@
 
 import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
 import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
-import { Button, IconButton, TextField, Tooltip, Typography } from "@mui/material";
+import { IconButton, TextField, Tooltip, Typography } from "@mui/material";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
@@ -12,23 +12,23 @@ import { formatByteSize } from "@digitalis/den/format";
 import Catalog from "@digitalis/suite-base/components/Catalog/Catalog";
 import { CatalogRecording } from "@digitalis/suite-base/components/Catalog/types";
 import { useLiveCatalog } from "@digitalis/suite-base/components/Catalog/useLiveCatalog";
+import {
+  recordingFolderState,
+  RecordingFolderButtons,
+  refreshRecordingFolder,
+} from "@digitalis/suite-base/components/RecordingFolderButtons";
 import Stack from "@digitalis/suite-base/components/Stack";
 import {
   formatLiveHistoryMemory,
   liveHistorySettings,
 } from "@digitalis/suite-base/players/liveHistory/liveHistorySettings";
 import {
-  chooseRecordingFolder,
-  forgetRecordingFolder,
-  getRecordingFolder,
-  moveLiveRecordingsToFolder,
+  HELD_FOR_FOLDER_BUDGETS,
   parseLiveRecordingName,
   supportsLiveRecording,
   supportsRecordingFolder,
 } from "@digitalis/suite-base/players/liveHistory/liveRecordings";
 import { downloadFiles } from "@digitalis/suite-base/util/download";
-
-type FolderState = { name: string; permission: PermissionState } | undefined;
 
 const NO_LAST_OPENED: ReadonlyMap<string, number> = new Map();
 
@@ -56,34 +56,29 @@ export function LiveRecordingsList({
   const [localQuery, setLocalQuery] = useState("");
   const query = queryProp ?? localQuery;
   const onQueryChange = onQueryChangeProp ?? setLocalQuery;
-  const [folder, setFolder] = useState<FolderState>();
   const [error, setError] = useState<string>();
   const liveCatalog = useLiveCatalog(t("title"));
   const { rescan, recordingOf } = liveCatalog;
 
-  const refreshFolder = useCallback(async () => {
-    const handle = await getRecordingFolder();
-    setFolder(
-      handle && {
-        name: handle.name,
-        permission: await handle.queryPermission({ mode: "readwrite" }),
-      },
-    );
-  }, []);
-
-  useEffect(() => {
-    void refreshFolder().catch((err: unknown) => {
-      setError(String(err));
-    });
-  }, [refreshFolder]);
+  // The folder changed here or in Settings: recordings moved, or the folder's ones (dis)appear.
+  useEffect(
+    () =>
+      recordingFolderState.subscribe(() => {
+        void rescan?.();
+      }),
+    [rescan],
+  );
 
   const run = useCallback(
     (action: () => Promise<unknown>) => {
       setError(undefined);
       action()
         .then(async () => {
-          await refreshFolder();
           await rescan?.();
+        })
+        // The catalog header can pick a folder too.
+        .finally(() => {
+          void refreshRecordingFolder().catch(() => {});
         })
         .catch((err: unknown) => {
           if (!(err instanceof DOMException && err.name === "AbortError")) {
@@ -91,7 +86,7 @@ export function LiveRecordingsList({
           }
         });
     },
-    [refreshFolder, rescan],
+    [rescan],
   );
 
   const recordingActions = useCallback(
@@ -171,54 +166,18 @@ export function LiveRecordingsList({
           {status ?? (recordingNow !== "" ? t("recordingNow", { machines: recordingNow }) : "")}
         </Typography>
         {diskMiB > 0 && (
-          <Typography variant="caption" color="textSecondary" title={t("budgetHint")}>
+          <Typography
+            variant="caption"
+            color="textSecondary"
+            title={t("budgetHint", { factor: HELD_FOR_FOLDER_BUDGETS })}
+          >
             {t("budget", {
               used: formatByteSize(browserBytes),
               budget: formatLiveHistoryMemory(diskMiB),
             })}
           </Typography>
         )}
-        {supportsRecordingFolder() && folder && folder.permission !== "granted" && (
-          <Button
-            size="small"
-            color="inherit"
-            title={t("folderNeedsAccess", { name: folder.name })}
-            onClick={() => {
-              run(async () => {
-                await (await getRecordingFolder())?.requestPermission({ mode: "readwrite" });
-                await moveLiveRecordingsToFolder();
-              });
-            }}
-          >
-            {t("allowFolder")}
-          </Button>
-        )}
-        {supportsRecordingFolder() && (
-          <Button
-            size="small"
-            color="inherit"
-            title={folder ? t("folderInUse", { name: folder.name }) : t("folderHint")}
-            onClick={() => {
-              run(async () => {
-                await chooseRecordingFolder();
-                await moveLiveRecordingsToFolder();
-              });
-            }}
-          >
-            {folder ? t("folderName", { name: folder.name }) : t("chooseFolder")}
-          </Button>
-        )}
-        {folder && (
-          <Button
-            size="small"
-            color="inherit"
-            onClick={() => {
-              run(forgetRecordingFolder);
-            }}
-          >
-            {t("stopUsingFolder")}
-          </Button>
-        )}
+        {supportsRecordingFolder() && <RecordingFolderButtons onError={setError} />}
       </Stack>
       {error != undefined && (
         <Typography variant="body2" color="error">

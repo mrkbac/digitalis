@@ -1965,6 +1965,14 @@ export default class FoxgloveWebSocketPlayer implements Player {
             });
             this.#emitState();
           },
+          onHeldDeleted: (count) => {
+            this.#alerts.addAlert("liveRecording:folderAccess", {
+              severity: "warn",
+              message: `Deleted ${count} live recording(s) waiting for the recording folder`,
+              tip: "Browser storage was full and the recording folder can't be written. Allow access to the folder under Live recordings or in Settings, so finished recordings move there.",
+            });
+            this.#emitState();
+          },
         });
       } catch (error) {
         this.#recorderUnavailable = true;

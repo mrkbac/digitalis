@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import "fake-indexeddb/auto";
+
 import {
+  chooseRecordingFolder,
   evictLiveRecordings,
+  forgetRecordingFolder,
   liveMachine,
   liveRecordingLockName,
   liveRecordingName,
@@ -30,7 +34,9 @@ function fakeDirectory(sizes: Record<string, number>) {
       }
     },
     removeEntry: async (name: string) => {
-      files.delete(name);
+      if (!files.delete(name)) {
+        throw new DOMException("missing", "NotFoundError");
+      }
     },
   };
   return { files, directory };
@@ -38,10 +44,16 @@ function fakeDirectory(sizes: Record<string, number>) {
 
 describe("evictLiveRecordings", () => {
   let held: string[];
+  /** Locked by someone else (e.g. a move) between listing and deleting. */
+  let busy: string[];
+  /** Removed by someone else (e.g. moved) once its lock is taken, before it's deleted. */
+  let vanish: string[];
   let files: Map<string, number>;
 
   beforeEach(() => {
     held = [];
+    busy = [];
+    vanish = [];
     const fake = fakeDirectory({
       "live-2026-01-01T00-00-00.mcap": 400,
       "live-2026-01-02T00-00-00.mcap": 300,
@@ -61,9 +73,19 @@ describe("evictLiveRecordings", () => {
         query: async () => ({ held: held.map((name) => ({ name })) }),
         request: async (
           name: string,
-          _options: unknown,
-          callback: (lock: { name: string } | null) => Promise<unknown>,
-        ) => await callback(held.includes(name) ? null : { name }),
+          ...args:
+            | [(lock: { name: string } | null) => Promise<unknown>]
+            | [unknown, (lock: { name: string } | null) => Promise<unknown>]
+        ) => {
+          const callback = args.length === 1 ? args[0] : args[1];
+          // gone once its own lock is asked for: after listing, before removal
+          for (const gone of vanish) {
+            if (name === liveRecordingLockName(gone)) {
+              files.delete(gone);
+            }
+          }
+          return await callback([...held, ...busy].includes(name) ? null : { name });
+        },
       },
     });
   });
@@ -77,10 +99,86 @@ describe("evictLiveRecordings", () => {
     ]);
   });
 
+  it("deletes the next oldest when one can't be locked", async () => {
+    busy = [liveRecordingLockName("live-2026-01-01T00-00-00.mcap")];
+    expect((await evictLiveRecordings(600)).deleted).toEqual(["live-2026-01-02T00-00-00.mcap"]);
+  });
+
+  it("reserves at most one budget for the file being written", async () => {
+    // budget 600, active 5000 → cap 0 without a folder: everything finished goes, nothing more
+    expect((await evictLiveRecordings(600, 5000)).deleted).toHaveLength(3);
+  });
+
+  it("counts a recording that is already gone as freed, without reporting it deleted", async () => {
+    // moved to the folder after it was listed
+    vanish = ["live-2026-01-01T00-00-00.mcap"];
+    // cap 600: the 400 already left, so the remaining 500 fit
+    expect((await evictLiveRecordings(600)).deleted).toEqual([]);
+    expect(files.size).toBe(3);
+  });
+
   it("never deletes a recording that is being written", async () => {
     held = [liveRecordingLockName("live-2026-01-01T00-00-00.mcap")];
     await evictLiveRecordings(100);
     expect([...files.keys()]).toEqual(["live-2026-01-01T00-00-00.mcap", "notes.txt"]);
+  });
+
+  describe("while a folder is picked", () => {
+    beforeEach(async () => {
+      vi.stubGlobal("window", {
+        showDirectoryPicker: async () => ({ name: "recordings" }),
+      });
+      await chooseRecordingFolder();
+    });
+    afterEach(async () => {
+      await forgetRecordingFolder();
+      vi.unstubAllGlobals();
+    });
+
+    it("keeps recordings waiting for the folder up to the cap", async () => {
+      // 900 bytes fit 4 × 300
+      expect(await evictLiveRecordings(300)).toEqual({ deleted: [], held: true });
+      expect(files.size).toBe(4);
+    });
+
+    it("still deletes the oldest past the cap, so recording can go on", async () => {
+      // cap 4 × 100 = 400
+      expect(await evictLiveRecordings(100)).toEqual({
+        deleted: ["live-2026-01-01T00-00-00.mcap", "live-2026-01-02T00-00-00.mcap"],
+        held: true,
+      });
+    });
+
+    it("doesn't reserve the file being written again from the quota headroom", async () => {
+      // 900 finished + 100 active = usage 1000 of 1300: finished may take 900 + 300 − 300 = 900
+      // (under 4 × 300 − 100); subtracting the 100 again would leave 800 and delete the oldest
+      Object.assign(navigator.storage, { estimate: async () => ({ quota: 1300, usage: 1000 }) });
+      expect((await evictLiveRecordings(300, 100)).deleted).toEqual([]);
+    });
+
+    it("keeps one budget of the browser's quota free for recording", async () => {
+      // 900 recorded, 100 left of the quota: they may take 900 + 100 − 300 = 700, not 4 × 300
+      Object.assign(navigator.storage, { estimate: async () => ({ quota: 1200, usage: 1100 }) });
+      expect((await evictLiveRecordings(300)).deleted).toEqual(["live-2026-01-01T00-00-00.mcap"]);
+    });
+
+    it("never deletes sooner than without a folder, however full the quota", async () => {
+      Object.assign(navigator.storage, { estimate: async () => ({ quota: 1000, usage: 1000 }) });
+      // plain budget 600 still applies: only the oldest goes
+      expect((await evictLiveRecordings(600)).deleted).toEqual(["live-2026-01-01T00-00-00.mcap"]);
+    });
+
+    it("keeps held recordings when the file being written is larger than the budget", async () => {
+      // cap 4 × 300 − min(5000, 300) = 900: everything fits
+      expect((await evictLiveRecordings(300, 5000)).deleted).toEqual([]);
+    });
+
+    it("reserves the file being written once, after the multiplier", async () => {
+      // cap 4 × 250 − 200 = 800: only the oldest goes ((250 − 200) × 4 = 200 would take two)
+      expect((await evictLiveRecordings(250, 200)).deleted).toEqual([
+        "live-2026-01-01T00-00-00.mcap",
+      ]);
+    });
   });
 });
 
