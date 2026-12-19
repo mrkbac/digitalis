@@ -11,49 +11,91 @@ import type { LiveConnectionBackend } from "@digitalis/suite-base/players/LiveCo
 
 const KIND_TEXT = 1;
 const KIND_BINARY = 2;
-const CERT_HASH_FRAGMENT = /^#sha256=([0-9a-f]{64})$/i;
+/** A larger record length is a corrupt stream, not a message to buffer. */
+export const MAX_RECORD_BYTES = 512 * 1024 * 1024;
+const UNSUPPORTED =
+  "This browser does not support WebTransport. Use Chrome or Edge, or connect with a ws:// URL.";
 
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
 
 export function isWebTransportUrl(url: string): boolean {
-  return url.startsWith("https://");
+  return /^https:\/\//i.test(url);
 }
 
-/** Records of `[header][u32 LE length][payload]`, split from arbitrary chunks. */
+/**
+ * The certificate hash in a `#sha256=<hex>` URL fragment, as 64 hex digits optionally separated
+ * by colons (as browsers show fingerprints). Undefined without the fragment; throws for a bad hash.
+ */
+export function parseCertificateHash(fragment: string): Uint8Array<ArrayBuffer> | undefined {
+  if (!fragment.toLowerCase().startsWith("#sha256=")) {
+    return undefined;
+  }
+  const hex = fragment.slice("#sha256=".length).replaceAll(":", "");
+  if (!/^[0-9a-f]{64}$/i.test(hex)) {
+    throw new Error("The #sha256= certificate hash must be 64 hex digits");
+  }
+  return Uint8Array.fromHex(hex);
+}
+
+export class RecordLengthError extends Error {
+  public constructor(length: number) {
+    super(`WebTransport record of ${length} bytes exceeds the ${MAX_RECORD_BYTES} byte limit`);
+  }
+}
+
+/**
+ * Records of `[header][u32 LE length][payload]`, split from arbitrary chunks. Each byte is copied
+ * once, into its record's payload, however the stream splits it.
+ */
 export class RecordReader {
-  #headerSize: number;
-  #buffer = new Uint8Array(0);
+  #header: Uint8Array;
+  #headerFilled = 0;
+  #payload: Uint8Array<ArrayBuffer> | undefined;
+  #payloadFilled = 0;
 
   public constructor(headerSize: number) {
-    this.#headerSize = headerSize;
+    this.#header = new Uint8Array(headerSize);
   }
 
   /** The records completed by `chunk`, each its header prefix and its own payload buffer. */
   public push(chunk: Uint8Array): { header: Uint8Array; payload: ArrayBuffer }[] {
-    let buffer = chunk;
-    if (this.#buffer.byteLength > 0) {
-      buffer = new Uint8Array(this.#buffer.byteLength + chunk.byteLength);
-      buffer.set(this.#buffer);
-      buffer.set(chunk, this.#buffer.byteLength);
-    }
     const records = [];
-    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    const headerSize = this.#header.byteLength;
     let offset = 0;
-    while (buffer.byteLength - offset >= this.#headerSize) {
-      const length = view.getUint32(offset + this.#headerSize - 4, true);
-      const end = offset + this.#headerSize + length;
-      if (end > buffer.byteLength) {
-        break;
+    for (;;) {
+      if (this.#payload == undefined) {
+        const take = Math.min(headerSize - this.#headerFilled, chunk.byteLength - offset);
+        this.#header.set(chunk.subarray(offset, offset + take), this.#headerFilled);
+        this.#headerFilled += take;
+        offset += take;
+        if (this.#headerFilled < headerSize) {
+          return records;
+        }
+        const length = new DataView(this.#header.buffer).getUint32(headerSize - 4, true);
+        if (length > MAX_RECORD_BYTES) {
+          throw new RecordLengthError(length);
+        }
+        this.#payload = new Uint8Array(length);
+        this.#payloadFilled = 0;
+      }
+      const take = Math.min(
+        this.#payload.byteLength - this.#payloadFilled,
+        chunk.byteLength - offset,
+      );
+      this.#payload.set(chunk.subarray(offset, offset + take), this.#payloadFilled);
+      this.#payloadFilled += take;
+      offset += take;
+      if (this.#payloadFilled < this.#payload.byteLength) {
+        return records;
       }
       records.push({
-        header: buffer.slice(offset, offset + this.#headerSize - 4),
-        payload: buffer.slice(offset + this.#headerSize, end).buffer,
+        header: this.#header.slice(0, headerSize - 4),
+        payload: this.#payload.buffer,
       });
-      offset = end;
+      this.#payload = undefined;
+      this.#headerFilled = 0;
     }
-    this.#buffer = buffer.slice(offset);
-    return records;
   }
 }
 
@@ -80,24 +122,35 @@ export class WebTransportSocket implements IWebSocket {
   public onclose: ((event: unknown) => void) | undefined = undefined;
   public onmessage: ((event: { data: unknown }) => void) | undefined = undefined;
 
-  #transport: WebTransport;
+  #transport: WebTransport | undefined;
   #writer: WritableStreamDefaultWriter<Uint8Array> | undefined;
   #closed = false;
 
-  /** `url` is `https://host:port/`, with `#sha256=<hex>` for a server's self-signed certificate. */
+  /**
+   * `url` is `https://host:port/`, with `#sha256=<hex>` for a server's self-signed certificate.
+   * A browser without WebTransport, or a malformed hash, ends in a close that is not retried.
+   */
   public constructor(url: string) {
+    let hash;
     const parsed = new URL(url);
-    const hash = CERT_HASH_FRAGMENT.exec(parsed.hash)?.[1];
+    try {
+      hash = parseCertificateHash(parsed.hash);
+    } catch (error) {
+      this.#refuse((error as Error).message);
+      return;
+    }
+    if (typeof WebTransport === "undefined") {
+      this.#refuse(UNSUPPORTED);
+      return;
+    }
     parsed.hash = "";
     this.#transport = new WebTransport(
       parsed.href,
       hash != undefined
-        ? {
-            serverCertificateHashes: [{ algorithm: "sha-256", value: hexToBytes(hash) }],
-          }
+        ? { serverCertificateHashes: [{ algorithm: "sha-256", value: hash }] }
         : undefined,
     );
-    void this.#run();
+    void this.#run(this.#transport);
   }
 
   public send(data: string | ArrayBuffer | ArrayBufferView): void {
@@ -111,10 +164,18 @@ export class WebTransportSocket implements IWebSocket {
     this.#finish({ code: 1000, reason: "", wasClean: true });
   }
 
-  async #run(): Promise<void> {
+  /** Close without retrying, after the player has set its handlers. */
+  #refuse(reason: string): void {
+    queueMicrotask(() => {
+      this.onerror?.({ error: new Error(reason) });
+      this.#finish({ code: 1006, reason, wasClean: false, retryable: false });
+    });
+  }
+
+  async #run(transport: WebTransport): Promise<void> {
     try {
-      await this.#transport.ready;
-      const incoming = this.#transport.incomingBidirectionalStreams.getReader();
+      await transport.ready;
+      const incoming = transport.incomingBidirectionalStreams.getReader();
       const { value: control } = await incoming.read();
       incoming.releaseLock();
       if (control == undefined) {
@@ -126,8 +187,8 @@ export class WebTransportSocket implements IWebSocket {
       }
       this.onopen?.({});
       void this.#readControl(control.readable as ReadableStream<Uint8Array>).catch(this.#fail);
-      void this.#readSubscriptions().catch(this.#fail);
-      const info = await this.#transport.closed;
+      void this.#readSubscriptions(transport).catch(this.#fail);
+      const info = await transport.closed;
       this.#finish({
         code: info.closeCode ?? 1000,
         reason: info.reason ?? "",
@@ -152,10 +213,14 @@ export class WebTransportSocket implements IWebSocket {
     }
   }
 
-  async #readSubscriptions(): Promise<void> {
-    for await (const stream of this.#transport.incomingUnidirectionalStreams) {
-      // A reset stream (an unsubscribed topic) just ends its own reader
-      void this.#readSubscription(stream as ReadableStream<Uint8Array>).catch(() => {});
+  async #readSubscriptions(transport: WebTransport): Promise<void> {
+    for await (const stream of transport.incomingUnidirectionalStreams) {
+      // A reset stream (an unsubscribed topic) just ends its own reader; a corrupt one fails all
+      void this.#readSubscription(stream as ReadableStream<Uint8Array>).catch((error: unknown) => {
+        if (error instanceof RecordLengthError) {
+          this.#fail(error);
+        }
+      });
     }
   }
 
@@ -181,26 +246,18 @@ export class WebTransportSocket implements IWebSocket {
     this.#finish({ code: 1006, reason: "", wasClean: false });
   };
 
-  #finish(event: { code: number; reason: string; wasClean: boolean }): void {
+  #finish(event: { code: number; reason: string; wasClean: boolean; retryable?: boolean }): void {
     if (this.#closed) {
       return;
     }
     this.#closed = true;
     try {
-      this.#transport.close();
+      this.#transport?.close();
     } catch {
       // Already closed or failed
     }
     this.onclose?.(event);
   }
-}
-
-function hexToBytes(hex: string): Uint8Array<ArrayBuffer> {
-  const bytes = new Uint8Array(hex.length / 2);
-  for (let i = 0; i < bytes.length; i++) {
-    bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
-  }
-  return bytes;
 }
 
 export const webTransportBackend: LiveConnectionBackend = {

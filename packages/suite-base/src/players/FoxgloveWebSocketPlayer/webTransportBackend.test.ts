@@ -3,6 +3,9 @@
 import {
   encodeControlRecord,
   isWebTransportUrl,
+  MAX_RECORD_BYTES,
+  parseCertificateHash,
+  RecordLengthError,
   RecordReader,
   WebTransportSocket,
 } from "./webTransportBackend";
@@ -41,6 +44,47 @@ describe("RecordReader", () => {
   });
 });
 
+describe("RecordReader large records", () => {
+  it("reassembles a multi-megabyte record from small chunks", () => {
+    const payload = new Uint8Array(8 * 1024 * 1024);
+    for (let i = 0; i < payload.length; i++) {
+      payload[i] = i % 251;
+    }
+    const bytes = streamRecord(payload);
+    const reader = new RecordReader(4);
+    const records = [];
+    for (let offset = 0; offset < bytes.length; offset += 1200) {
+      records.push(...reader.push(bytes.subarray(offset, offset + 1200)));
+    }
+    expect(records).toHaveLength(1);
+    expect(new Uint8Array(records[0]!.payload)).toEqual(payload);
+  });
+
+  it("rejects a length above the limit before buffering it", () => {
+    const header = new Uint8Array(4);
+    new DataView(header.buffer).setUint32(0, MAX_RECORD_BYTES + 1, true);
+    expect(() => new RecordReader(4).push(header)).toThrow(RecordLengthError);
+  });
+});
+
+describe("parseCertificateHash", () => {
+  const hex = "ab".repeat(32);
+  it.each([
+    ["", undefined],
+    ["#other", undefined],
+    [`#sha256=${hex}`, Array(32).fill(0xab)],
+    [`#SHA256=${hex.toUpperCase()}`, Array(32).fill(0xab)],
+    [`#sha256=${Array(32).fill("AB").join(":")}`, Array(32).fill(0xab)],
+  ])("%s", (fragment, expected) => {
+    const hash = parseCertificateHash(fragment);
+    expect(hash == undefined ? undefined : [...hash]).toEqual(expected);
+  });
+
+  it.each(["#sha256=", "#sha256=abc", `#sha256=${"zz".repeat(32)}`])("rejects %s", (fragment) => {
+    expect(() => parseCertificateHash(fragment)).toThrow("64 hex digits");
+  });
+});
+
 describe("encodeControlRecord", () => {
   it("frames text and binary", () => {
     expect([...encodeControlRecord("hi")]).toEqual([1, 2, 0, 0, 0, 104, 105]);
@@ -54,6 +98,7 @@ describe("encodeControlRecord", () => {
 describe("isWebTransportUrl", () => {
   it.each([
     ["https://localhost:8766/", true],
+    ["HTTPS://localhost:8766/", true],
     ["wss://localhost:8765", false],
     ["ws://localhost:8765", false],
   ])("%s → %s", (url, expected) => {
@@ -188,6 +233,44 @@ describe("WebTransportSocket", () => {
     socket.close();
     expect(events).toHaveLength(1);
     expect(transport.closeCalls).toBe(1);
+  });
+
+  it.each([
+    ["the browser has no WebTransport", "https://localhost:8766/", "does not support WebTransport"],
+    ["the certificate hash is malformed", "https://localhost:8766/#sha256=abc", "64 hex digits"],
+  ])("refuses without retrying when %s", async (_case, url, message) => {
+    if (message.includes("support")) {
+      vi.stubGlobal("WebTransport", undefined);
+    }
+    const socket = new WebTransportSocket(url);
+    const events: unknown[] = [];
+    socket.onerror = (event) => events.push(event);
+    socket.onclose = (event) => events.push(event);
+    await vi.waitFor(() => {
+      expect(events).toHaveLength(2);
+    });
+    expect((events[0] as { error: Error }).error.message).toContain(message);
+    expect(events[1]).toMatchObject({ retryable: false, reason: expect.stringContaining(message) });
+  });
+
+  it("fails the session on a corrupt subscription stream", async () => {
+    const { events, transport } = await openSocket("https://localhost:8766/");
+    const header = new Uint8Array(4);
+    new DataView(header.buffer).setUint32(0, MAX_RECORD_BYTES + 1, true);
+    transport.uni!.enqueue(
+      new ReadableStream({
+        start: (controller) => {
+          controller.enqueue(header);
+        },
+      }),
+    );
+    await vi.waitFor(() => {
+      expect(events).toHaveLength(2);
+    });
+    expect((events[0] as { error: { error: Error } }).error.error).toBeInstanceOf(
+      RecordLengthError,
+    );
+    expect(events[1]).toEqual({ close: { code: 1006, reason: "", wasClean: false } });
   });
 
   it("reports a failed connection as an error and a close", async () => {
