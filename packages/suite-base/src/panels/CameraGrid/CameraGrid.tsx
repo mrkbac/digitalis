@@ -22,6 +22,11 @@ import {
   PanelContextMenuItem,
 } from "@digitalis/suite-base/components/PanelContextMenu";
 import { BuiltinPanelExtensionContext } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import {
+  PanelMenuItem,
+  toContextMenuItems,
+  usePanelMenuItems,
+} from "@digitalis/suite-base/components/PanelToolbar/panelMenuItems";
 import { useElementSize } from "@digitalis/suite-base/hooks/useElementSize";
 import {
   makeTrackpadScrollDetector,
@@ -34,6 +39,7 @@ import { fontMonospace } from "@digitalis/theme";
 
 import { GridRenderer } from "./GridRenderer";
 import { annotationTopicNames, tileAnnotationTopics } from "./annotations";
+import { CAMERA_GRID_BUTTONS } from "./buttons";
 import { autoColumns, imageKind, imageTopicNames } from "./layout";
 import { addAllTopics, buildSettingsTree, settingsReducer } from "./settings";
 import { CAMERA_GRID_SHORTCUTS } from "./shortcuts";
@@ -307,6 +313,7 @@ export function CameraGrid({
 }): React.JSX.Element {
   const { classes } = useStyles();
   const { t } = useTranslation("cameraGrid");
+  const { t: tButtons } = useTranslation("panelButtons");
   const [config, setConfig] = useState<CameraGridConfig>(() => ({
     ...DEFAULT_CONFIG,
     ...(context.initialState as Partial<CameraGridConfig> | undefined),
@@ -461,22 +468,40 @@ export function CameraGrid({
     pressedTopicRef.current = topic;
   }, []);
 
-  const getContextMenuItems = useCallback((): PanelContextMenuItem[] => {
-    const topic = pressedTopicRef.current ?? "";
-    const disabled = renderer.aspect(topic) == undefined;
-    const run = (action: (png: Promise<Blob>, fileName: string) => Promise<void>) => () => {
-      const exported = renderer.exportImage(topic);
-      if (exported) {
-        action(exported.png, exported.fileName).catch((error: unknown) => {
-          log.error(error);
-        });
-      }
-    };
-    return [
-      { type: "item", label: t("downloadImage"), disabled, onclick: run(downloadPng) },
-      { type: "item", label: t("copyImage"), disabled, onclick: run(copyPng) },
-    ];
-  }, [renderer, t]);
+  const imageMenuItems = useCallback(
+    (topic: string | undefined): PanelMenuItem[] => {
+      const disabled = topic == undefined || renderer.aspect(topic) == undefined;
+      const run = (action: (png: Promise<Blob>, fileName: string) => Promise<void>) => () => {
+        const exported = topic != undefined ? renderer.exportImage(topic) : undefined;
+        if (exported) {
+          action(exported.png, exported.fileName).catch((error: unknown) => {
+            log.error(error);
+          });
+        }
+      };
+      return [
+        { button: CAMERA_GRID_BUTTONS.downloadImage, disabled, onClick: run(downloadPng) },
+        { button: CAMERA_GRID_BUTTONS.copyImage, disabled, onClick: run(copyPng) },
+      ];
+    },
+    [renderer],
+  );
+
+  // Right-click acts on the camera under the cursor
+  const getContextMenuItems = useCallback(
+    (): PanelContextMenuItem[] =>
+      toContextMenuItems(imageMenuItems(pressedTopicRef.current), (button) =>
+        tButtons(`${button.id}.title`),
+      ),
+    [imageMenuItems, tButtons],
+  );
+
+  // The More menu, which touch reaches, acts on the camera shown alone, else the last one pressed
+  const getPanelMenuItems = useCallback(
+    () => imageMenuItems(shownTiles.length === 1 ? shownTiles[0]?.topic : pressedTopicRef.current),
+    [imageMenuItems, shownTiles],
+  );
+  usePanelMenuItems(getPanelMenuItems, context.panelElement);
 
   if (visibleTiles.length === 0) {
     return (

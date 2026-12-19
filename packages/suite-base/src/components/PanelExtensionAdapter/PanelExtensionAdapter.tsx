@@ -207,7 +207,12 @@ function PanelExtensionAdapter(
 
   const { capabilities, profile: dataSourceProfile, presence: playerPresence } = playerState;
 
-  const { openSiblingPanel, setMessagePathDropConfig, type: panelName } = usePanelContext();
+  const {
+    id: layoutPanelId,
+    openSiblingPanel,
+    setMessagePathDropConfig,
+    type: panelName,
+  } = usePanelContext();
 
   const [panelId] = useState(() => randomUUID());
   const isMounted = useMountedState();
@@ -1013,6 +1018,9 @@ function PanelExtensionAdapter(
     panelElement.style.width = "100%";
     panelElement.style.height = "100%";
     panelElement.style.overflow = "hidden";
+    // This root has no PanelContext; a comparison copy shares the outer data-panel-id, so name the
+    // instance here (usePanelMenuItems reads it).
+    panelElement.dataset.panelInstanceId = layoutPanelId;
     panelContainerRef.current.appendChild(panelElement);
 
     // All instances share panelId, and a panel's own cleanup can run after the next instance has
@@ -1111,6 +1119,7 @@ function PanelExtensionAdapter(
     };
   }, [
     initPanel,
+    layoutPanelId,
     panelId,
     partialExtensionContext,
     getMessagePipelineContext,
