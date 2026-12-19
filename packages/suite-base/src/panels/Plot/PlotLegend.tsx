@@ -37,9 +37,12 @@ type Props = Immutable<{
 }>;
 
 const useStyles = makeStyles<void, "grid">()(({ palette, spacing }, _params, classes) => ({
+  // Not clipped: the resize handle's hit area reaches over the plot beside the legend. It still
+  // shrinks to leave the plot room, its grid scrolling.
   root: {
     display: "flex",
-    overflow: "hidden",
+    minWidth: 0,
+    minHeight: 0,
   },
   rootFloating: {
     pointerEvents: "none",
@@ -99,12 +102,39 @@ const useStyles = makeStyles<void, "grid">()(({ palette, spacing }, _params, cla
     justifyItems: "flex-start",
   },
   dragHandle: {
+    position: "relative",
+    zIndex: 1,
+    flex: "none",
     userSelect: "none",
+    touchAction: "none",
     border: `0px solid ${palette.action.hover}`,
 
-    "&:hover": {
+    "&:hover, &:active": {
       borderColor: palette.action.selected,
     },
+    // A wider invisible hit area around the thin line, wider still for a finger
+    "&::before": {
+      content: "''",
+      position: "absolute",
+    },
+  },
+  dragHandleLeft: {
+    marginLeft: -6,
+    cursor: "ew-resize",
+    borderRightWidth: 2,
+    height: "100%",
+    width: 4,
+    "&::before": { inset: "0 -6px" },
+    "@media (pointer: coarse)": { "&::before": { inset: "0 -12px" } },
+  },
+  dragHandleTop: {
+    marginTop: -6,
+    cursor: "ns-resize",
+    borderBottomWidth: 2,
+    width: "100%",
+    height: 4,
+    "&::before": { inset: "-6px 0" },
+    "@media (pointer: coarse)": { "&::before": { inset: "-12px 0" } },
   },
 }));
 
@@ -134,11 +164,14 @@ function PlotLegendComponent(props: Props): React.JSX.Element {
   }, []);
   const { classes, cx } = useStyles();
 
-  const dragStart = useRef({ x: 0, y: 0, sidebarDimension: 0 });
+  // The pointer that drags the handle, while it does
+  const dragStart = useRef<{ pointerId: number; x: number; y: number; sidebarDimension: number }>(
+    undefined,
+  );
 
   const handlePointerMove = useCallback(
     (event: React.PointerEvent) => {
-      if (legendDisplay === "floating" || event.buttons !== 1) {
+      if (legendDisplay === "floating" || dragStart.current?.pointerId !== event.pointerId) {
         return;
       }
       const delta =
@@ -157,14 +190,30 @@ function PlotLegendComponent(props: Props): React.JSX.Element {
 
   const handlePointerDown = useCallback(
     (event: React.PointerEvent) => {
+      if (event.button !== 0) {
+        return;
+      }
+      event.preventDefault();
       event.currentTarget.setPointerCapture(event.pointerId);
-      dragStart.current = { x: event.clientX, y: event.clientY, sidebarDimension };
+      dragStart.current = {
+        pointerId: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        sidebarDimension,
+      };
     },
     [sidebarDimension],
   );
 
-  const handlePointerUp = useCallback((event: React.PointerEvent) => {
-    event.currentTarget.releasePointerCapture(event.pointerId);
+  // Up, cancel (the browser took the touch) or lost capture all end the drag.
+  const handlePointerEnd = useCallback((event: React.PointerEvent) => {
+    if (dragStart.current?.pointerId !== event.pointerId) {
+      return;
+    }
+    dragStart.current = undefined;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
   }, []);
 
   const savePaths = useCallback(
@@ -291,27 +340,16 @@ function PlotLegendComponent(props: Props): React.JSX.Element {
       </div>
       {legendDisplay !== "floating" && (
         <div
-          className={classes.dragHandle}
+          className={cx(
+            classes.dragHandle,
+            legendDisplay === "left" ? classes.dragHandleLeft : classes.dragHandleTop,
+          )}
+          data-testid="plot-legend-resize"
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          style={
-            legendDisplay === "left"
-              ? {
-                  marginLeft: -6,
-                  cursor: "ew-resize",
-                  borderRightWidth: 2,
-                  height: "100%",
-                  width: 4,
-                }
-              : {
-                  marginTop: -6,
-                  cursor: "ns-resize",
-                  borderBottomWidth: 2,
-                  width: "100%",
-                  height: 4,
-                }
-          }
+          onPointerUp={handlePointerEnd}
+          onPointerCancel={handlePointerEnd}
+          onLostPointerCapture={handlePointerEnd}
         />
       )}
     </div>
