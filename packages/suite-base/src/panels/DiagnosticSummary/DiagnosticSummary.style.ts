@@ -29,6 +29,9 @@ export const useStyles = makeStyles()((theme) => ({
     [`&:hover .${iconButtonClasses.root}`]: {
       visibility: "visible",
     },
+    "@media (hover: none)": {
+      [`.${iconButtonClasses.root}`]: { visibility: "visible" },
+    },
   },
   levelSince: {
     flex: "none",

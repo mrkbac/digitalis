@@ -94,7 +94,12 @@ const useStyles = makeStyles<void, "actions">()((theme, _params, classes) => ({
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
   },
-  actions: { visibility: "hidden", display: "flex", alignItems: "center" },
+  actions: {
+    visibility: "hidden",
+    display: "flex",
+    alignItems: "center",
+    "@media (hover: none)": { visibility: "visible" },
+  },
 }));
 
 export type ParameterRowProps = {

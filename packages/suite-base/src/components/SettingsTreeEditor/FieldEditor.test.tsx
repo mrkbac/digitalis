@@ -588,6 +588,20 @@ describe("FieldEditor", () => {
       expect(screen.getByTestId("FieldEditor-caption")).toHaveTextContent(caption);
     });
 
+    it("shows a field's help and warning on a tap, where there is no hover", async () => {
+      const warning = BasicBuilder.string();
+      const help = BasicBuilder.string();
+      await renderComponent({ field: { input: "string", label, help, warning } });
+      // No native title tooltip on top of the help tooltip
+      expect(screen.getByText(label)).not.toHaveAttribute("title");
+
+      fireEvent.click(screen.getByRole("button", { name: label }));
+      expect((await screen.findByRole("tooltip")).textContent).toBe(help);
+
+      fireEvent.click(screen.getByRole("button", { name: warning }));
+      expect(await screen.findByText(warning, { selector: "[role=tooltip] *" })).toBeTruthy();
+    });
+
     it("shows a warning unless there is an error", async () => {
       const warning = BasicBuilder.string();
       const { rerender, props } = await renderComponent({

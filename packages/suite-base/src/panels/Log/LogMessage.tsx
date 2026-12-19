@@ -70,6 +70,7 @@ const useStyles = makeStyles()((theme) => ({
   },
   copyButton: {
     visibility: "hidden",
+    "@media (hover: none)": { visibility: "visible" },
     position: "absolute",
     top: 0,
     right: 2,

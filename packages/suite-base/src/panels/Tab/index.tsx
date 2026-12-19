@@ -144,6 +144,7 @@ const useStyles = makeStyles()((theme) => ({
   },
   close: {
     visibility: "hidden",
+    "@media (hover: none)": { visibility: "visible" },
     borderRadius: theme.shape.borderRadius,
     fontSize: theme.typography.body2.fontSize,
 
