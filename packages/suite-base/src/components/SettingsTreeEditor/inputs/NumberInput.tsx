@@ -17,6 +17,9 @@ import { customTypography } from "@digitalis/theme";
 
 const Constants = {
   ScrubPrecision: 4,
+  /** How far the pointer moves sideways before a press becomes a scrub */
+  MouseDeadZonePx: 3,
+  TouchDeadZonePx: 8,
 } as const;
 
 const useStyles = makeStyles()((theme) => ({
@@ -42,6 +45,8 @@ const useStyles = makeStyles()((theme) => ({
       textAlign: "center",
       fontFamily: customTypography.fontMonospace,
       cursor: "ew-resize",
+      // A sideways drag scrubs the value; a vertical one still scrolls the settings
+      touchAction: "pan-y",
 
       "&::-webkit-outer-spin-button, &::-webkit-inner-spin-button": {
         appearance: "none",
@@ -117,32 +122,63 @@ export function NumberInput(
     [disabled, readOnly, min, max, onChange, precision],
   );
 
-  const isDragging = useRef(false);
+  // A scrub starts once the pointer has moved past a small dead zone, so a click or tap that
+  // wobbles a pixel focuses the field to type instead of changing the value.
+  const scrub = useRef<{ pointerId: number; startX: number; lastX: number; active: boolean }>(
+    undefined,
+  );
   const onPointerDown = useCallback(
-    (event: React.PointerEvent) => {
-      isDragging.current = true;
+    (event: React.PointerEvent<HTMLInputElement>) => {
+      if (disabled === true || readOnly === true || (event.button !== 0 && event.button !== -1)) {
+        return;
+      }
       event.currentTarget.setPointerCapture(event.pointerId);
+      scrub.current = {
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        lastX: event.clientX,
+        active: false,
+      };
       const scrubStart = latestValue.current ?? placeHolderValue ?? 0;
       scrubValue.current = Number.isFinite(scrubStart) ? scrubStart : 0;
     },
-    [latestValue, placeHolderValue],
+    [disabled, readOnly, latestValue, placeHolderValue],
   );
 
-  const onPointerUp = useCallback((event: React.PointerEvent) => {
-    isDragging.current = false;
-    event.currentTarget.releasePointerCapture(event.pointerId);
+  const onPointerEnd = useCallback((event: React.PointerEvent<HTMLInputElement>) => {
+    if (scrub.current?.pointerId !== event.pointerId) {
+      return;
+    }
+    scrub.current = undefined;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
   }, []);
 
   const onPointerMove = useCallback(
     (event: React.PointerEvent<HTMLInputElement>) => {
-      if (event.buttons !== 1 || !isDragging.current) {
+      const state = scrub.current;
+      if (state?.pointerId !== event.pointerId) {
+        return;
+      }
+      if (!state.active) {
+        const deadZone =
+          event.pointerType === "mouse" ? Constants.MouseDeadZonePx : Constants.TouchDeadZonePx;
+        if (Math.abs(event.clientX - state.startX) < deadZone) {
+          return;
+        }
+        state.active = true;
+        state.lastX = event.clientX;
+        // Scrubbing, not typing: no caret, and no keyboard popping up on a phone
+        event.currentTarget.blur();
         return;
       }
       event.preventDefault();
-      event.currentTarget.blur();
+      // Measured from clientX: touch pointers have no movementX in every browser (Safari)
+      const movement = event.clientX - state.lastX;
+      state.lastX = event.clientX;
       const scale = event.shiftKey ? 10 : 1;
-      const delta =
-        Math.sign(event.movementX) * Math.pow(Math.abs(event.movementX), 1.5) * 0.1 * step * scale;
+      const delta = Math.sign(movement) * Math.pow(Math.abs(movement), 1.5) * 0.1 * step * scale;
       scrubValue.current = _.round(scrubValue.current + delta, Constants.ScrubPrecision);
       updateValue(scrubValue.current);
     },
@@ -172,7 +208,9 @@ export function NumberInput(
           "aria-label": inputAriaLabel,
           step,
           onPointerDown,
-          onPointerUp,
+          onPointerUp: onPointerEnd,
+          onPointerCancel: onPointerEnd,
+          onLostPointerCapture: onPointerEnd,
           onPointerMove,
         },
         input: {
