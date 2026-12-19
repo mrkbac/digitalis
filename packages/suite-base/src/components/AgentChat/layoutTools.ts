@@ -322,7 +322,7 @@ export function trackLayoutChanges(
    * theirs to take back. A layout before a change that is no longer a step (an edit folded into
    * the next within COALESCE_MS) falls back to the nearest earlier one that is.
    */
-  const plan = (requested: number): { index: number; keep: number } => {
+  const plan = (requested: number): { index: number; keep: number; applied: boolean[] } => {
     if (actions.getCurrentLayoutState().selectedLayout?.loading === true) {
       throw new Error("A layout is still loading. Try again once it shows.");
     }
@@ -341,21 +341,30 @@ export function trackLayoutChanges(
     }
     // Undo as many as asked, or more when a step was folded into the next; else fewer, when the
     // older ones were made in another layout (their steps are that layout's).
+    // Still applied: its layout is a step, or it was folded into the next change, which is. One the
+    // user undid and edited over is neither, and undoing back to it would undo their edit too.
+    const applied: boolean[] = [];
+    for (let k = changes.length - 1; k >= 0; k--) {
+      const step = stepOf(changes[k]!.after);
+      applied[k] =
+        (step >= 0 && step <= now) ||
+        (applied[k + 1] === true && changes[k]!.after === changes[k + 1]!.before);
+    }
     const first = Math.max(0, changes.length - requested);
     const goesBack = (keep: number) => {
-      const index = stepOf(changes[keep]!.before);
+      const index = applied[keep] === true ? stepOf(changes[keep]!.before) : -1;
       return index >= 0 && index < now ? { index, keep } : undefined;
     };
     for (let keep = first; keep >= 0; keep--) {
       const found = goesBack(keep);
       if (found) {
-        return found;
+        return { ...found, applied };
       }
     }
     for (let keep = first + 1; keep < changes.length; keep++) {
       const found = goesBack(keep);
       if (found) {
-        return found;
+        return { ...found, applied };
       }
     }
     throw new Error(
@@ -394,8 +403,8 @@ export function trackLayoutChanges(
       };
     },
     run: async (input) => {
-      const { index, keep } = plan(requestedSteps(input));
-      const undone = changes.length - keep;
+      const { index, keep, applied } = plan(requestedSteps(input));
+      const undone = applied.slice(keep).filter(Boolean).length;
       actions.goToLayoutHistory(index);
       // It moves nothing while a layout loads: then the log stays as it was.
       if (actions.getLayoutHistory().index !== index) {

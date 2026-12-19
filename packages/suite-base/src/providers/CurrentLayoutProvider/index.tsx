@@ -220,7 +220,8 @@ export default function CurrentLayoutProvider({
               loading: false,
               id: layout.id,
               data,
-              name: layout.name,
+              // A rename while the history loaded is newer than the name read before it.
+              name: layoutStateRef.current.selectedLayout?.name ?? layout.name,
               externalEdit: true,
             },
           });

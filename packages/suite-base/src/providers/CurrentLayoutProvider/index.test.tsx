@@ -603,6 +603,51 @@ describe("CurrentLayoutProvider", () => {
     expect(result.current.layoutState.selectedLayout?.data?.globalVariables).toEqual({ step: 1 });
   });
 
+  it("keeps a rename that happens while the layout's history is loading", async () => {
+    let finishLoad: (value: undefined) => void = () => {};
+    vi.mocked(loadLayoutHistory).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishLoad = resolve;
+      }),
+    );
+    mockLayoutManager.getLayouts.mockImplementation(async () => [
+      {
+        id: "example",
+        name: "Test layout",
+        data: { data: TEST_LAYOUT },
+        permission: "CREATOR_WRITE",
+      },
+    ]);
+    mockLayoutManager.getLayout.mockResolvedValue({
+      id: "example",
+      name: "Test layout",
+      baseline: { data: TEST_LAYOUT, updatedAt: new Date(10).toISOString() },
+    });
+    mockUserProfile.getUserProfile.mockResolvedValue({ currentLayoutId: "example" });
+    const { result } = renderTest({ mockLayoutManager, mockUserProfile });
+    await waitFor(() => {
+      expect(loadLayoutHistory).toHaveBeenCalledWith("example");
+    });
+
+    act(() => {
+      mockLayoutManager.on.mock.calls
+        .filter(([name]) => name === "change")
+        .forEach(([, listener]) => {
+          (listener as (event: unknown) => void)({
+            type: "change",
+            updatedLayout: { id: "example", name: "Renamed", baseline: { data: TEST_LAYOUT } },
+          });
+        });
+    });
+    await act(async () => {
+      finishLoad(undefined);
+    });
+    await waitFor(() => {
+      expect(result.current.layoutState.selectedLayout?.loading).toBe(false);
+    });
+    expect(result.current.layoutState.selectedLayout?.name).toBe("Renamed");
+  });
+
   it("keeps a revert that happens while the layout's history is loading", async () => {
     let finishLoad: (value: undefined) => void = () => {};
     vi.mocked(loadLayoutHistory).mockReturnValueOnce(

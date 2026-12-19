@@ -749,6 +749,19 @@ describe("layouts", () => {
     expect(await run("get_layout", {})).toContain(gauge);
   });
 
+  it("skips a change the user undid and edited over when asked for more", async () => {
+    const { actions, history, run } = setup();
+    await run("close_panel", { panel_id: "Plot!a" });
+    // The user undoes it and edits instead: the agent's step leaves the history.
+    actions.goToLayoutHistory(history.index - 1);
+    actions.closePanel({ id: "3D!b" });
+    await run("close_panel", { panel_id: "Plot!a" });
+    await expect(run("undo_changes", { steps: 2 })).resolves.toBe("Undid 1 change.");
+    // The user's edit stays.
+    const layout = history.entries[history.index]!.data;
+    expect(Object.keys(layout.configById)).toEqual(["Plot!a"]);
+  });
+
   it("renames the open layout in place, so its changes can still be undone", async () => {
     const { actions, layoutManager, run } = setup();
     await run("close_panel", { panel_id: "Plot!a" });
