@@ -22,13 +22,15 @@ const itemsByPanel = new Map<string, GetItems>();
 
 /**
  * Lists the panel's actions in its More menu. `getItems` is called each time the menu opens, so
- * disabled states are current. Panels in their own React root pass an element inside the panel.
+ * disabled states are current. Panels in their own React root pass an element inside the panel;
+ * the extension adapter names its instance there, as a comparison copy shares the outer
+ * `data-panel-id`.
  */
 export function usePanelMenuItems(getItems: GetItems, element?: HTMLElement): void {
   const contextId = useContext(PanelContext)?.id;
   useEffect(() => {
-    const id =
-      contextId ?? element?.closest<HTMLElement>("[data-panel-id]")?.dataset.panelId ?? undefined;
+    const host = element?.closest<HTMLElement>("[data-panel-instance-id], [data-panel-id]");
+    const id = contextId ?? host?.dataset.panelInstanceId ?? host?.dataset.panelId;
     if (id == undefined) {
       return;
     }
