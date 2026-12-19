@@ -2,8 +2,27 @@
 
 Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reached the `licht` branch, in Europe/Berlin time.
 
+## 2026-12-19
+
+- Closing a source returns you to **Open**. Choose **Open empty workspace** to edit layouts without loading data. [#813](https://github.com/mrkbac/digitalis/pull/813)
+- Choose a **Recording folder** in **Live history** settings to save finished live recordings outside browser storage. [#794](https://github.com/mrkbac/digitalis/pull/794)
+- While folder access is pending, recordings can use up to four times the disk budget, subject to browser limits. An alert tells you if older recordings were deleted. [#794](https://github.com/mrkbac/digitalis/pull/794)
+- If live recording fails, the timeline limits seeking to history still available in memory. [#798](https://github.com/mrkbac/digitalis/pull/798)
+- Search settings dropdowns with eight or more options. Press Enter to select the first match. [#819](https://github.com/mrkbac/digitalis/pull/819)
+- Drag sideways to adjust numeric settings on touchscreens. Vertical swipes still scroll. [#818](https://github.com/mrkbac/digitalis/pull/818)
+- Renaming the current layout preserves its undo history. [#803](https://github.com/mrkbac/digitalis/pull/803)
+- Long-press and drag tiles in **All panels** to reorder panels within a tab without resizing the splits. [#810](https://github.com/mrkbac/digitalis/pull/810)
+- On phones, **Source info** fills the screen. Back closes it and keeps the recording open. [#810](https://github.com/mrkbac/digitalis/pull/810) [#817](https://github.com/mrkbac/digitalis/pull/817)
+- Finish a Map measurement, undo the last point, or delete the measurement using on-screen buttons. [#822](https://github.com/mrkbac/digitalis/pull/822)
+- On phones, recording names and details now fit on two lines. Touch drags work more reliably on the timeline and Plot legend. [#824](https://github.com/mrkbac/digitalis/pull/824)
+
 ## 2026-12-18
 
+- Open local files, import layouts, and compare recordings in Firefox and Safari, including on phones. [#796](https://github.com/mrkbac/digitalis/pull/796)
+- Digitalis starts Tailscale in advance for signed-in users with a recent connection. In Chrome, tapping a recent waited 0.4 ms for a running node versus 3.36 s for a cold start. These medians exclude connecting to the robot (200 ms round trip, 20 Mbit/s). [#814](https://github.com/mrkbac/digitalis/pull/814)
+- Pinch to zoom and pan with two fingers in Image and Plot. Double-tap an image to zoom in 2.5× or reset the view. [#812](https://github.com/mrkbac/digitalis/pull/812)
+- Tap to select objects or measure distances in 3D. Drag measurement points in 3D and Map. [#811](https://github.com/mrkbac/digitalis/pull/811)
+- On phones, Back closes the topmost settings page, panel picker, or guide first. [#797](https://github.com/mrkbac/digitalis/pull/797)
 - Phones and narrow windows show one panel at a time without rearranging your desktop layout. The selected panel survives reloads and reconnects. [#790](https://github.com/mrkbac/digitalis/pull/790)
 - Switch panels from the bottom bar or open **All panels** to jump to any panel. [#792](https://github.com/mrkbac/digitalis/pull/792)
 - Tap **+** to add a panel or **More** to change it. The full-screen picker shows descriptions without hovering. [#792](https://github.com/mrkbac/digitalis/pull/792)
