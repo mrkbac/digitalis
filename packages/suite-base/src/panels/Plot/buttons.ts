@@ -3,9 +3,12 @@
 import AddIcon from "@mui/icons-material/Add";
 import CenterFocusWeakIcon from "@mui/icons-material/CenterFocusWeak";
 import CloseIcon from "@mui/icons-material/Close";
+import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import CropSquareIcon from "@mui/icons-material/CropSquare";
+import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import FitScreenIcon from "@mui/icons-material/FitScreen";
 import FormatListBulletedIcon from "@mui/icons-material/FormatListBulleted";
+import ImageOutlinedIcon from "@mui/icons-material/ImageOutlined";
 import RestartAltIcon from "@mui/icons-material/RestartAlt";
 import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
 import ZoomInIcon from "@mui/icons-material/ZoomIn";
@@ -40,4 +43,12 @@ export const PLOT_BUTTONS = {
   addSeries: { id: "plotAddSeries", icon: AddIcon, placement: "inline" },
   seriesSettings: { id: "plotSeriesSettings", icon: SettingsOutlinedIcon, placement: "inline" },
   deleteSeries: { id: "plotDeleteSeries", icon: CloseIcon, placement: "inline" },
+  downloadCsv: { id: "plotDownloadCsv", icon: FileDownloadOutlinedIcon, placement: "menu" },
+  downloadVisibleCsv: {
+    id: "plotDownloadVisibleCsv",
+    icon: FileDownloadOutlinedIcon,
+    placement: "menu",
+  },
+  copyImage: { id: "plotCopyImage", icon: ContentCopyIcon, placement: "menu" },
+  savePng: { id: "plotSavePng", icon: ImageOutlinedIcon, placement: "menu" },
 } as const satisfies Record<string, PanelButton>;

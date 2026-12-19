@@ -10,6 +10,11 @@ import { useMountedState } from "@digitalis/hooks";
 import { Immutable } from "@digitalis/suite";
 import { useMessagePipelineGetter } from "@digitalis/suite-base/components/MessagePipeline";
 import { PanelContextMenuItem } from "@digitalis/suite-base/components/PanelContextMenu";
+import {
+  PanelMenuItem,
+  toContextMenuItems,
+  usePanelMenuItems,
+} from "@digitalis/suite-base/components/PanelToolbar/panelMenuItems";
 import { TimeBasedChartTooltipData } from "@digitalis/suite-base/components/TimeBasedChart/TimeBasedChartTooltipContent";
 import {
   TimelineInteractionStateStore,
@@ -17,6 +22,7 @@ import {
   useSetHoverValue,
   useTimelineInteractionState,
 } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
+import { PLOT_BUTTONS } from "@digitalis/suite-base/panels/Plot/buttons";
 import { PLOT_SHORTCUTS } from "@digitalis/suite-base/panels/Plot/shortcuts";
 import {
   ElementAtPixelArgs,
@@ -99,6 +105,7 @@ const usePlotInteractionHandlers = ({
   const getMessagePipelineState = useMessagePipelineGetter();
   const [focusedPath, setFocusedPath] = useState<undefined | string[]>(undefined);
   const { t } = useTranslation("plot");
+  const { t: tButtons } = useTranslation("panelButtons");
   /** x value and tooltip rows under the cursor, for "Copy values at cursor" */
   const cursorValuesRef = useRef<{ x?: number; items: TimeBasedChartTooltipData[] }>({
     items: [],
@@ -387,6 +394,28 @@ const usePlotInteractionHandlers = ({
     });
   }, [renderPng]);
 
+  // Also in the panel's More menu, which touch reaches without a right click
+  const getPanelMenuItems = useCallback(
+    (): PanelMenuItem[] => [
+      {
+        button: PLOT_BUTTONS.downloadCsv,
+        onClick: () => {
+          onDownloadCsvClick("all");
+        },
+      },
+      {
+        button: PLOT_BUTTONS.downloadVisibleCsv,
+        onClick: () => {
+          onDownloadCsvClick("visible");
+        },
+      },
+      { button: PLOT_BUTTONS.copyImage, onClick: onCopyPngClick },
+      { button: PLOT_BUTTONS.savePng, onClick: onSavePngClick },
+    ],
+    [onCopyPngClick, onDownloadCsvClick, onSavePngClick],
+  );
+  usePanelMenuItems(getPanelMenuItems);
+
   const getPanelContextMenuItems = useCallback(() => {
     // Read when the menu opens, while the cursor is still over the plot
     const cursorValues = cursorValuesRef.current;
@@ -405,33 +434,10 @@ const usePlotInteractionHandlers = ({
         },
       },
       { type: "divider" },
-      {
-        type: "item",
-        label: t("downloadCsv"),
-        onclick: () => {
-          onDownloadCsvClick("all");
-        },
-      },
-      {
-        type: "item",
-        label: t("downloadVisibleCsv"),
-        onclick: () => {
-          onDownloadCsvClick("visible");
-        },
-      },
-      {
-        type: "item",
-        label: t("copyImage"),
-        onclick: onCopyPngClick,
-      },
-      {
-        type: "item",
-        label: t("savePng"),
-        onclick: onSavePngClick,
-      },
+      ...toContextMenuItems(getPanelMenuItems(), (button) => tButtons(`${button.id}.title`)),
     ];
     return items;
-  }, [config.paths, onCopyPngClick, onDownloadCsvClick, onSavePngClick, t, xAxisMode]);
+  }, [config.paths, getPanelMenuItems, t, tButtons, xAxisMode]);
 
   return {
     onMouseMove,

@@ -5,6 +5,7 @@ import { WORLD } from "@digitalis/suite-base/components/PanelDocs/demoWorld/topi
 import { sharedI18nObject } from "@digitalis/suite-base/i18n";
 import { ALL_SUPPORTED_ANNOTATION_SCHEMAS } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/ImageMode/annotations/normalizeAnnotations";
 
+import { CAMERA_GRID_BUTTONS } from "./buttons";
 import { IMAGE_SCHEMAS } from "./layout";
 import { buildSettingsTree } from "./settings";
 import { DEFAULT_CONFIG, makeTile, type CameraGridConfig } from "./types";
@@ -17,6 +18,7 @@ const docs: PanelDocs = {
   intro: "Shows many camera topics side by side in one grid, with optional annotations.",
   schemas: [...IMAGE_SCHEMAS, ...ALL_SUPPORTED_ANNOTATION_SCHEMAS],
   openInSchemas: IMAGE_SCHEMAS,
+  buttons: Object.values(CAMERA_GRID_BUTTONS),
   // One example camera with an annotation topic, so the per-camera fields are listed too.
   settings: (config) =>
     buildSettingsTree(

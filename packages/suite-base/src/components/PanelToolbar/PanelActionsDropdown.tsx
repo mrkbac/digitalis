@@ -16,7 +16,7 @@
 
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
-import { Divider, MenuItem } from "@mui/material";
+import { Divider, ListItemIcon, ListItemText, MenuItem } from "@mui/material";
 import React, { MouseEvent, useCallback, useContext, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
@@ -30,6 +30,8 @@ import { PanelWindowContext } from "@digitalis/suite-base/components/PanelWindow
 import { useCurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
+
+import { panelMenuItems, type PanelMenuItem } from "./panelMenuItems";
 
 type Props = {
   isUnknownPanel: boolean;
@@ -61,7 +63,10 @@ function PanelActionsDropdownComponent({ isUnknownPanel, openSettings }: Props):
   const { classes, cx } = useStyles();
   const [menuAnchorEl, setMenuAnchorEl] = useState<undefined | HTMLElement>(undefined);
   const [subMenuAnchorEl, setSubmenuAnchorEl] = useState<undefined | HTMLElement>(undefined);
+  // The panel's own actions, read when the menu opens so their disabled states are current
+  const [panelItems, setPanelItems] = useState<readonly PanelMenuItem[]>([]);
   const { t } = useTranslation("panelToolbar");
+  const { t: tButtons } = useTranslation("panelButtons");
 
   const menuOpen = Boolean(menuAnchorEl);
   // The open submenu is the one anchored at its menu item.
@@ -79,6 +84,7 @@ function PanelActionsDropdownComponent({ isUnknownPanel, openSettings }: Props):
   } = useCurrentLayoutActions();
   const handleMenuClick = (event: React.MouseEvent<HTMLButtonElement>) => {
     setSubmenuAnchorEl(undefined);
+    setPanelItems(panelContext ? panelMenuItems(panelContext.id) : []);
     setMenuAnchorEl(event.currentTarget);
   };
 
@@ -176,6 +182,27 @@ function PanelActionsDropdownComponent({ isUnknownPanel, openSettings }: Props):
             {t("panelSettings")}
           </MenuItem>
         )}
+        {panelItems.map(({ button, disabled, onClick }) => {
+          const Icon = button.icon;
+          return (
+            <MenuItem
+              key={button.id}
+              disabled={disabled}
+              onClick={() => {
+                handleMenuClose();
+                onClick();
+              }}
+              onMouseEnter={handleSubmenuClose}
+              className={classes.menuItem}
+            >
+              <ListItemIcon>
+                <Icon fontSize="small" />
+              </ListItemIcon>
+              <ListItemText disableTypography>{tButtons(`${button.id}.title`)}</ListItemText>
+            </MenuItem>
+          );
+        })}
+        {panelItems.length > 0 && <Divider variant="middle" />}
         <MenuItem
           className={classes.menuItem}
           selected={changePanelOpen}

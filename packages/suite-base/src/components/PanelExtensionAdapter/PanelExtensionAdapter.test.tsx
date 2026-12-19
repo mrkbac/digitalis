@@ -51,7 +51,8 @@ describe("PanelExtensionAdapter", () => {
 
     const sig = Promise.withResolvers<void>();
     const initPanel = (context: PanelExtensionContext) => {
-      expect(context).toBeDefined();
+      // Names the instance from its PanelContext, which a comparison copy suffixes.
+      expect(context.panelElement.dataset.panelInstanceId).toBe("bar");
       sig.resolve();
     };
 

@@ -17,8 +17,11 @@ export type PanelButton = {
   /** Key in the panelButtons i18n namespace, which holds the title and the help text. */
   id: keyof typeof panelButtons;
   icon: ComponentType<{ fontSize?: "small" | "inherit" }>;
-  /** Where the panel draws it: its toolbar, a floating overlay toolbar, or inline in content. */
-  placement: "toolbar" | "overlay" | "inline";
+  /**
+   * Where the panel draws it: its toolbar, a floating overlay toolbar, inline in content, or an
+   * item in its More menu (listed with `usePanelMenuItems`).
+   */
+  placement: "toolbar" | "overlay" | "inline" | "menu";
   /** The shortcut that does the same; its key is appended to the title, e.g. "Box zoom (Z)". */
   shortcut?: KeyboardShortcut;
 };

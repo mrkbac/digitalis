@@ -5,12 +5,16 @@
 import { Time, toSec } from "@foxglove/rostime";
 import { BasicBuilder } from "@lichtblick/test-builders";
 import { act, renderHook } from "@testing-library/react";
+import { createElement } from "react";
 import type { Mock } from "vitest";
 
 import { debouncePromise } from "@digitalis/den/async";
 import { useMessagePipelineGetter } from "@digitalis/suite-base/components/MessagePipeline";
+import PanelContext from "@digitalis/suite-base/components/PanelContext";
 import { PanelContextMenuItem } from "@digitalis/suite-base/components/PanelContextMenu";
+import { panelMenuItems } from "@digitalis/suite-base/components/PanelToolbar/panelMenuItems";
 import { TimeBasedChartTooltipData } from "@digitalis/suite-base/components/TimeBasedChart/TimeBasedChartTooltipContent";
+import { PanelContextType } from "@digitalis/suite-base/components/types";
 import {
   useClearHoverValue,
   useSetHoverValue,
@@ -29,6 +33,7 @@ import { PlayerState } from "@digitalis/suite-base/players/types";
 import PlayerBuilder from "@digitalis/suite-base/testing/builders/PlayerBuilder";
 import PlotBuilder from "@digitalis/suite-base/testing/builders/PlotBuilder";
 import RosTimeBuilder from "@digitalis/suite-base/testing/builders/RosTimeBuilder";
+import { PanelConfig } from "@digitalis/suite-base/types/panels";
 import { downloadFiles } from "@digitalis/suite-base/util/download";
 import { PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
 
@@ -97,7 +102,11 @@ describe("usePlotInteractionHandlers", () => {
     shouldSync,
     subscriberId,
     playerState = { capabilities: [], activeData: { startTime: RosTimeBuilder.time() } },
-  }: Partial<UsePlotInteractionHandlersProps> & { playerState?: unknown } = {}) => {
+    panelId,
+  }: Partial<UsePlotInteractionHandlersProps> & {
+    playerState?: unknown;
+    panelId?: string;
+  } = {}) => {
     (useSetHoverValue as Mock).mockReturnValue(mockSetHoverValue);
     (useClearHoverValue as Mock).mockReturnValue(mockClearHoverValue);
     (useMessagePipelineGetter as Mock).mockReturnValueOnce(
@@ -126,7 +135,17 @@ describe("usePlotInteractionHandlers", () => {
     } as unknown as UsePlotInteractionHandlersProps;
 
     return {
-      ...renderHook(() => usePlotInteractionHandlers(props)),
+      ...renderHook(() => usePlotInteractionHandlers(props), {
+        wrapper:
+          panelId == undefined
+            ? undefined
+            : ({ children }) =>
+                createElement(
+                  PanelContext.Provider,
+                  { value: { id: panelId } as PanelContextType<PanelConfig> },
+                  children,
+                ),
+      }),
       props,
     };
   };
@@ -725,6 +744,24 @@ describe("usePlotInteractionHandlers", () => {
       expect(consoleErrorSpy).toHaveBeenCalledWith(error);
       expect(downloadCSV).not.toHaveBeenCalled();
       consoleErrorSpy.mockRestore();
+    });
+  });
+
+  describe("More menu", () => {
+    it("lists the exports, which need no cursor, in the panel's More menu", () => {
+      // Given a plot panel
+      setup({ panelId: "Plot!menu" });
+
+      // When its More menu opens
+      const ids = panelMenuItems("Plot!menu").map(({ button }) => button.id);
+
+      // Then it lists both CSV downloads and both image exports
+      expect(ids).toEqual([
+        "plotDownloadCsv",
+        "plotDownloadVisibleCsv",
+        "plotCopyImage",
+        "plotSavePng",
+      ]);
     });
   });
 
