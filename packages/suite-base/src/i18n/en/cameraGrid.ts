@@ -13,7 +13,8 @@ export const cameraGrid = {
   // Settings
   general: "General",
   columns: "Columns",
-  columnsHelp: "Fixed number of columns; leave empty to pick the layout with the largest images.",
+  columnsHelp:
+    "Fixed number of columns; leave empty to fit the panel: the largest images, stacked on a tall panel and side by side on a wide one.",
   columnsAuto: "Auto",
   showTopic: "Show topic",
   showTopicHelp: "Shows each camera's topic name over its image.",

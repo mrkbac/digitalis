@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { autoColumns, imageKind, imageTopicNames } from "./layout";
+import { autoColumns, fittedTracks, imageKind, imageTopicNames } from "./layout";
 
 describe("imageTopicNames", () => {
   it("keeps only image topics, sorted by name", () => {
@@ -59,5 +59,31 @@ describe("autoColumns", () => {
     // Tall (rotated) images fit more columns in the same panel.
     expect(autoColumns(4, 1600, 800, 16 / 9)).toBe(2);
     expect(autoColumns(4, 1600, 800, 9 / 16)).toBe(4);
+  });
+
+  it("stacks vertically on a portrait phone when images stay nearly as large", () => {
+    // Two columns would make each image only ~12% larger, but leave bands between the rows.
+    expect(autoColumns(4, 390, 575, 4 / 3)).toBe(1);
+    // Much larger images still win over the panel's shape.
+    expect(autoColumns(6, 430, 700, 4 / 3)).toBe(2);
+  });
+
+  it("spreads into one row on a landscape phone", () => {
+    expect(autoColumns(4, 844, 180, 4 / 3)).toBe(4);
+  });
+
+  it("never picks a column that only leaves cells empty", () => {
+    expect(autoColumns(4, 900, 600, 1)).not.toBe(3);
+  });
+});
+
+describe("fittedTracks", () => {
+  it("sizes cells to the images, minus the gaps", () => {
+    expect(fittedTracks(4, 1, 390, 575, 4 / 3, 1)).toEqual({ columnWidth: 190, rowHeight: 143 });
+    expect(fittedTracks(4, 2, 801, 601, 4 / 3, 1)).toEqual({ columnWidth: 400, rowHeight: 300 });
+  });
+
+  it("is undefined for an unmeasured panel", () => {
+    expect(fittedTracks(4, 2, 0, 0, 4 / 3, 1)).toBeUndefined();
   });
 });

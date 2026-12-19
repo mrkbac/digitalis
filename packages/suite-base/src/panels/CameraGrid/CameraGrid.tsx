@@ -40,7 +40,7 @@ import { fontMonospace } from "@digitalis/theme";
 import { GridRenderer } from "./GridRenderer";
 import { annotationTopicNames, tileAnnotationTopics } from "./annotations";
 import { CAMERA_GRID_BUTTONS } from "./buttons";
-import { autoColumns, imageKind, imageTopicNames } from "./layout";
+import { autoColumns, fittedTracks, imageKind, imageTopicNames } from "./layout";
 import { addAllTopics, buildSettingsTree, settingsReducer } from "./settings";
 import { CAMERA_GRID_SHORTCUTS } from "./shortcuts";
 import { CameraGridConfig, DEFAULT_CONFIG, TileConfig } from "./types";
@@ -48,6 +48,8 @@ import { CameraGridConfig, DEFAULT_CONFIG, TileConfig } from "./types";
 const log = Log.getLogger(__filename);
 
 const DEFAULT_ASPECT = 4 / 3;
+/** Space between tiles in CSS pixels, where their outlines meet as one divider line. */
+const TILE_GAP_PX = 1;
 
 /** Zoom per +/- key press, and pan per arrow key press in CSS pixels. */
 const KEY_ZOOM_FACTOR = 1.25;
@@ -73,7 +75,10 @@ const useStyles = makeStyles()((theme) => ({
     display: "grid",
     width: "100%",
     height: "100%",
-    gap: 1,
+    gap: TILE_GAP_PX,
+    // Cells fitted to their images leave the spare space around the grid, not between tiles
+    justifyContent: "center",
+    alignContent: "center",
   },
   tile: {
     position: "relative",
@@ -458,6 +463,10 @@ export function CameraGrid({
     ),
   );
   const rows = Math.ceil(shownTiles.length / columns);
+  // A maximized tile keeps the whole panel to pan its zoomed image in.
+  const tracks = maximizedTile
+    ? undefined
+    : fittedTracks(shownTiles.length, columns, width, height, aspect, TILE_GAP_PX);
 
   const toggleMaximize = useCallback((topic: string) => {
     setMaximizedTopic((current) => (current === topic ? undefined : topic));
@@ -547,8 +556,8 @@ export function CameraGrid({
         ref={gridRef}
         className={classes.grid}
         style={{
-          gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
-          gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
+          gridTemplateColumns: `repeat(${columns}, ${tracks ? `${tracks.columnWidth}px` : "minmax(0, 1fr)"})`,
+          gridTemplateRows: `repeat(${rows}, ${tracks ? `${tracks.rowHeight}px` : "minmax(0, 1fr)"})`,
         }}
       >
         {shownTiles.map((tile) => (

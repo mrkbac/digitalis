@@ -16,7 +16,7 @@ export type TileConfig = {
 
 export type CameraGridConfig = {
   tiles: TileConfig[];
-  /** Fixed column count; undefined picks the count that makes images largest. */
+  /** Fixed column count; undefined fits the panel (see autoColumns). */
   columns?: number;
   showLabels: boolean;
   showTimestamps: boolean;
