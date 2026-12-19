@@ -1,0 +1,69 @@
+/** @vitest-environment jsdom */
+// SPDX-License-Identifier: MPL-2.0
+
+import { fireEvent, render, screen } from "@testing-library/react";
+
+import { NumberInput } from "./NumberInput";
+
+beforeAll(() => {
+  // jsdom has no pointer capture
+  HTMLElement.prototype.setPointerCapture = () => {};
+  HTMLElement.prototype.releasePointerCapture = () => {};
+  HTMLElement.prototype.hasPointerCapture = () => true;
+});
+
+/** jsdom's PointerEvent drops pointerId, pointerType and clientX: set them on a plain event */
+function pointer(type: string, init: { x: number; pointerType?: string; pointerId?: number }) {
+  const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: init.x });
+  Object.assign(event, {
+    pointerId: init.pointerId ?? 1,
+    pointerType: init.pointerType ?? "touch",
+  });
+  return event;
+}
+
+function renderInput(value = 10) {
+  const onChange = vi.fn();
+  render(<NumberInput value={value} onChange={onChange} inputAriaLabel="Size" />);
+  return { input: screen.getByRole("spinbutton", { name: "Size" }), onChange };
+}
+
+describe("NumberInput scrub", () => {
+  it("scrubs with a touch drag, which has no movementX", () => {
+    const { input, onChange } = renderInput();
+    fireEvent(input, pointer("pointerdown", { x: 100 }));
+    fireEvent(input, pointer("pointermove", { x: 110 })); // past the dead zone: starts the scrub
+    fireEvent(input, pointer("pointermove", { x: 130 }));
+    fireEvent(input, pointer("pointermove", { x: 150 }));
+    fireEvent(input, pointer("pointerup", { x: 150 }));
+    expect(onChange).toHaveBeenCalled();
+    const values = onChange.mock.calls.map(([value]) => value as number);
+    expect(values.at(-1)).toBeGreaterThan(10);
+    // Increasing all the way, no jumps back
+    expect(values).toEqual([...values].sort((a, b) => a - b));
+  });
+
+  it("leaves the value alone for a tap that wobbles a few pixels", () => {
+    const { input, onChange } = renderInput();
+    fireEvent(input, pointer("pointerdown", { x: 100 }));
+    fireEvent(input, pointer("pointermove", { x: 104 }));
+    fireEvent(input, pointer("pointerup", { x: 104 }));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("stops when the browser cancels the pointer (it took the gesture)", () => {
+    const { input, onChange } = renderInput();
+    fireEvent(input, pointer("pointerdown", { x: 100 }));
+    fireEvent(input, pointer("pointercancel", { x: 100 }));
+    fireEvent(input, pointer("pointermove", { x: 200 }));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("scrubs down when dragged left with a mouse", () => {
+    const { input, onChange } = renderInput();
+    fireEvent(input, pointer("pointerdown", { x: 100, pointerType: "mouse" }));
+    fireEvent(input, pointer("pointermove", { x: 95, pointerType: "mouse" }));
+    fireEvent(input, pointer("pointermove", { x: 80, pointerType: "mouse" }));
+    expect(onChange.mock.calls.at(-1)?.[0]).toBeLessThan(10);
+  });
+});
