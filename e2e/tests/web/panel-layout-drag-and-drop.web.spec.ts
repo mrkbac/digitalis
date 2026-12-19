@@ -70,9 +70,9 @@ async function drag(
       );
     } catch (error) {
       await page.mouse.up();
-      // On a cold dev server the data source dialog can open again after the first Escape.
+      // On a cold dev server the Open screen can come back after the first click.
       if (await page.getByTestId("DataSourceDialog").isVisible()) {
-        await page.keyboard.press("Escape");
+        await page.getByTestId("open-empty-workspace").click();
       }
       throw error;
     }
@@ -146,8 +146,7 @@ test.describe("panel layout drag and drop", { tag: "@smoke" }, () => {
     await page.setViewportSize({ width: 1600, height: 1000 });
     await page.goto("/");
     const dialog = page.getByTestId("DataSourceDialog");
-    await dialog.waitFor();
-    await page.keyboard.press("Escape");
+    await page.getByTestId("open-empty-workspace").click();
     await expect(dialog).toBeHidden();
     await expect.poll(async () => await groups(page)).toEqual(["3D", "Image", "Raw Messages"]);
     await expect(page.getByTestId("mosaic-drag-handle")).toHaveCount(3, { timeout: 30_000 });

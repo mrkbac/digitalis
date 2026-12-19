@@ -153,7 +153,8 @@ const MAX_VIDEO_FRAME_HISTORY_BYTES = 256 * 1024 * 1024;
 /**
  * Longest a video decode backlog goes without painting. Frames with a newer frame queued are
  * decoded without a bitmap; on a machine that decodes slower than playback that would be every
- * frame, so one is painted at least this often.
+ * frame, so one is painted at least this often. Only the last frame of a render tick's batch
+ * qualifies: a batch's earlier frames (a seek backfill's GOP) are never shown.
  */
 const MIN_VIDEO_PAINT_INTERVAL_MS = 100;
 
@@ -162,6 +163,8 @@ type PendingVideoDecode = {
   resizeWidth?: number;
   onDecoded?: () => void;
   seq: number;
+  // Last frame of the batch queued in one render tick; only these are painted while lagging
+  batchEnd?: boolean;
 };
 
 type PreparedIncomingVideoFrame = {
@@ -249,6 +252,8 @@ export class ImageRenderable extends Renderable<ImageUserData> {
   #lastQueuedVideoMessageTime: bigint | undefined;
   #waitingForVideoKeyframe = false;
   #canReplayVideoGop = false;
+  // Set by keepVideoThroughSeek: the next queued batch may re-deliver the frame already shown
+  #mayRedeliverShownFrame = false;
   // Resolves when the in-flight video decode drain (started by `flushPendingDecodes`) settles.
   // Used to gate the panel's frame barrier on a seek so the cursor parks until the seek frame
   // is actually decoded and painted, instead of resuming play before the image is ready.
@@ -627,6 +632,26 @@ export class ImageRenderable extends Renderable<ImageUserData> {
    * an intermediate that does not need a GPU upload.
    */
   public flushPendingDecodes(): void {
+    if (this.#mayRedeliverShownFrame) {
+      this.#mayRedeliverShownFrame = false;
+      const target = this.#pendingVideoDecodeQueue.at(-1)?.image as CompressedVideo | undefined;
+      if (
+        target != undefined &&
+        !this.#waitingForVideoKeyframe &&
+        this.videoPlayer?.isInitialized() === true &&
+        this.decodedImageTime === toNanoSec(target.timestamp)
+      ) {
+        // The batch (a backfilled GOP) ends at the frame on screen, which the live decoder already
+        // holds: decoding it again would only redraw the same picture. After a decoder reset the
+        // GOP must be decoded, or playback would freeze until the next keyframe
+        this.#pendingVideoDecodeQueue.length = 0;
+        return;
+      }
+    }
+    const batchEnd = this.#pendingVideoDecodeQueue.at(-1);
+    if (batchEnd) {
+      batchEnd.batchEnd = true;
+    }
     if (this.#pendingVideoDecodeQueue.length > 0 && this.#activeVideoDecode == undefined) {
       this.#activeVideoDecode = this.#drainPendingVideoDecodes().finally(() => {
         this.#activeVideoDecode = undefined;
@@ -644,9 +669,19 @@ export class ImageRenderable extends Renderable<ImageUserData> {
   }
 
   /**
+   * A seek that didn't move the playhead: keep the decoder, and drop the next queued batch if it
+   * ends at the frame already shown. Anything else decodes as usual (a GOP that jumps back resets
+   * the decoder itself).
+   */
+  public keepVideoThroughSeek(): void {
+    this.#mayRedeliverShownFrame = true;
+  }
+
+  /**
    * Reset decoder state for an external seek and force keyframe-gated decode on next frames.
    */
   public resetVideoForSeek(): void {
+    this.#mayRedeliverShownFrame = false;
     this.videoPlayer?.resetForSeek();
     this.#waitingForVideoKeyframe = true;
     this.#canReplayVideoGop = true;
@@ -671,11 +706,13 @@ export class ImageRenderable extends Renderable<ImageUserData> {
       // Comparing with the newest queued frame (not the momentary queue length) is robust to
       // frames being fed incrementally across multiple drain passes during playback.
       // When decoding stays slower than playback there is always a newer frame, so still paint
-      // every MIN_VIDEO_PAINT_INTERVAL_MS: the picture keeps moving instead of freezing.
+      // every MIN_VIDEO_PAINT_INTERVAL_MS: the picture keeps moving instead of freezing. That
+      // only applies to the last frame of each tick's batch: frames batched with a newer one
+      // (a seek backfill's GOP, also while paused) are decoded but never shown.
       const now = performance.now();
       const skipRender =
         pendingDecode.seq < this.#lastQueuedVideoSeq &&
-        now - lastPaintAt < MIN_VIDEO_PAINT_INTERVAL_MS;
+        (pendingDecode.batchEnd !== true || now - lastPaintAt < MIN_VIDEO_PAINT_INTERVAL_MS);
       if (!skipRender) {
         lastPaintAt = now;
       }
@@ -729,14 +766,17 @@ export class ImageRenderable extends Renderable<ImageUserData> {
       this.#showingErrorImage = false;
 
       onDecoded?.();
-      this.removeError(DECODE_IMAGE_ERR_KEY);
+      if (this.decodedImageTime != undefined) {
+        // Only a real decode clears the error; a placeholder keeps saying why it is shown
+        this.removeError(DECODE_IMAGE_ERR_KEY);
+      }
       if (!skipRender) {
         this.renderer.queueAnimationFrame();
       }
     } catch (err) {
       log.error(err);
-      if (this.isDisposed()) {
-        return;
+      if (this.isDisposed() || this.#displayedImageSequenceNumber > seq) {
+        return; // a newer image is shown, so this error is stale
       }
       if (!this.#showingErrorImage) {
         await this.#setErrorImage(seq, onDecoded);
@@ -912,6 +952,9 @@ export class ImageRenderable extends Renderable<ImageUserData> {
 
     this.videoPlayer.resetForSeek();
     await this.videoPlayer.init(decoderConfig);
+    if (!this.videoPlayer.isInitialized()) {
+      return undefined; // closed or reset for another seek meanwhile
+    }
     const result = await this.videoPlayer.decodeFrames(
       gop.map((entry): EncodedVideoFrame => {
         const preparedFrame = prepareVideoFrame(entry.frame, undefined, this.#codec);
@@ -1011,6 +1054,10 @@ export class ImageRenderable extends Renderable<ImageUserData> {
               return replayBitmap ?? (await emptyVideoFrame(videoPlayer, resizeWidth));
             }
             await videoPlayer.init(decoderConfig);
+            if (!videoPlayer.isInitialized()) {
+              // Closed or reset for a seek meanwhile: keep waiting for a keyframe
+              return await emptyVideoFrame(videoPlayer, resizeWidth);
+            }
             this.#waitingForVideoKeyframe = false;
             this.#canReplayVideoGop = false;
           } else {

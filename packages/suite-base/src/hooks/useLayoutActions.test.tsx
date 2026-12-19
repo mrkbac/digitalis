@@ -79,7 +79,7 @@ describe("useLayoutActions", () => {
   });
 
   describe("onRenameLayout", () => {
-    it("renames the current layout and reloads it", async () => {
+    it("renames the current layout without reopening it, which would lose its undo history", async () => {
       const mockLayout = LayoutBuilder.layout({ permission: "CREATOR_WRITE" });
       (useCurrentLayoutSelector as Mock).mockReturnValue(mockLayout.id);
       const { result } = setup();
@@ -93,7 +93,7 @@ describe("useLayoutActions", () => {
         id: mockLayout.id,
         name: newName,
       });
-      expect(setSelectedLayoutIdMock).toHaveBeenCalledWith(mockLayout.id);
+      expect(setSelectedLayoutIdMock).not.toHaveBeenCalled();
     });
 
     it("renames another layout without switching to it", async () => {

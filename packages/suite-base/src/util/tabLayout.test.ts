@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { getFallbackPanelId, getVisiblePanelIds } from "@digitalis/suite-base/util/tabLayout";
+import {
+  getFallbackPanelId,
+  getLeafPanelIds,
+  getVisiblePanelIds,
+} from "@digitalis/suite-base/util/tabLayout";
 
 describe("getVisiblePanelIds", () => {
   it("includes root panels and only the shown tab of each Tab panel", () => {
@@ -87,5 +91,25 @@ describe("getFallbackPanelId", () => {
   it("skips hidden panels", () => {
     expect(getFallbackPanelId(withTab(1), "Raw!a", new Set(["Map!b"]))).toBe("Image!c");
     expect(getFallbackPanelId(withTab(1), undefined, new Set(["Plot!p"]))).toBe("Map!b");
+  });
+});
+
+describe("getLeafPanelIds", () => {
+  it("puts the panels of a Tab panel where the Tab panel is, and skips a self-nested one", () => {
+    const data = {
+      layout: {
+        direction: "row" as const,
+        children: [{ panels: ["Tab!t"] }, { panels: ["Plot!a"] }],
+      },
+      configById: {
+        "Tab!t": {
+          tabs: [
+            { title: "1", layout: { panels: ["Map!b", "Tab!t"] } },
+            { title: "2", layout: { panels: ["Image!c"] } },
+          ],
+        },
+      },
+    };
+    expect(getLeafPanelIds(data)).toEqual(["Map!b", "Image!c", "Plot!a"]);
   });
 });

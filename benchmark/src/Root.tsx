@@ -40,7 +40,6 @@ export function Root(): React.JSX.Element {
         defaults: {
           [AppSetting.LAUNCH_PREFERENCE]: LaunchPreferenceValue.WEB,
           [AppSetting.MESSAGE_RATE]: 240,
-          [AppSetting.SHOW_OPEN_DIALOG_ON_STARTUP]: false,
         },
       }),
   );

@@ -13,11 +13,16 @@ function pointer(
   type: string,
   clientX: number,
   clientY: number,
-  { buttons = type === "pointerup" ? 0 : 1 } = {},
+  {
+    buttons = type === "pointerup" ? 0 : 1,
+    pointerId = 1,
+    pointerType = "mouse",
+  }: { buttons?: number; pointerId?: number; pointerType?: string } = {},
 ): void {
   const event = new MouseEvent(type, { clientX, clientY, button: 0, buttons, bubbles: true });
-  Object.defineProperty(event, "pointerId", { value: 1 });
-  Object.defineProperty(event, "isPrimary", { value: true });
+  Object.defineProperty(event, "pointerId", { value: pointerId });
+  Object.defineProperty(event, "pointerType", { value: pointerType });
+  Object.defineProperty(event, "isPrimary", { value: pointerId === 1 });
   target.dispatchEvent(event);
 }
 
@@ -25,14 +30,15 @@ describe("usePanning", () => {
   function setup({ withCanvas = true, withCoordinator = true } = {}) {
     const canvasDiv = withCanvas ? document.createElement("div") : null;
     const addInteractionEvent = vi.fn();
+    const pinch = vi.fn();
     const coordinator = withCoordinator
-      ? ({ addInteractionEvent } as unknown as PlotCoordinator)
+      ? ({ addInteractionEvent, pinch } as unknown as PlotCoordinator)
       : undefined;
     const draggingRef = { current: false };
     const hook = renderHook(() => {
       usePanning(canvasDiv, coordinator, draggingRef);
     });
-    return { ...hook, canvasDiv: canvasDiv!, addInteractionEvent, draggingRef };
+    return { ...hook, canvasDiv: canvasDiv!, addInteractionEvent, pinch, draggingRef };
   }
 
   it("ignores moves below the threshold", () => {
@@ -63,6 +69,37 @@ describe("usePanning", () => {
     ]);
 
     // Reset after the click handler had a chance to see the drag
+    expect(draggingRef.current).toBe(true);
+    vi.runAllTimers();
+    expect(draggingRef.current).toBe(false);
+    vi.useRealTimers();
+  });
+
+  it("turns a one-finger pan into a pinch when a second finger touches down", () => {
+    vi.useFakeTimers();
+    const { canvasDiv, addInteractionEvent, pinch, draggingRef } = setup();
+    const touch = (type: string, pointerId: number, x: number, y: number) => {
+      pointer(canvasDiv, type, x, y, { pointerId, pointerType: "touch" });
+    };
+
+    touch("pointerdown", 1, 100, 100);
+    touch("pointermove", 1, 120, 100);
+    touch("pointerdown", 2, 220, 100);
+    // Spread the fingers: the first one stays, so the pan must not move on
+    touch("pointermove", 2, 320, 100);
+    touch("pointermove", 1, 120, 100);
+
+    expect(addInteractionEvent.mock.calls.map(([event]) => event)).toEqual([
+      { type: "panstart", deltaX: 20, deltaY: 0 },
+      { type: "panend" },
+    ]);
+    expect(pinch).toHaveBeenCalledTimes(2);
+    expect(pinch.mock.calls[0]![0]).toMatchObject({ center: { x: 220, y: 100 }, scale: 2 });
+    expect(pinch.mock.calls[0]![1]).toEqual({ left: 0, top: 0 });
+
+    // The click as the fingers lift must not seek
+    touch("pointerup", 2, 320, 100);
+    touch("pointerup", 1, 120, 100);
     expect(draggingRef.current).toBe(true);
     vi.runAllTimers();
     expect(draggingRef.current).toBe(false);

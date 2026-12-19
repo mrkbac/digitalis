@@ -23,8 +23,7 @@ async function returnToWorkspace(monitor: Page): Promise<void> {
 test.beforeEach(async ({ page }) => {
   // Given
   await page.goto("/");
-  await page.getByTestId("DataSourceDialog").waitFor();
-  await page.keyboard.press("Escape");
+  await page.getByTestId("open-empty-workspace").click();
   await expect(page.getByTestId("DataSourceDialog")).toBeHidden();
   await expect(page.getByTestId("panel-menu")).toHaveCount(3, { timeout: 15_000 });
 });
@@ -101,8 +100,7 @@ test("keeps ordinary pop-outs available when Document PiP is unsupported", {
     Object.defineProperty(window, "documentPictureInPicture", { value: undefined });
   });
   await page.reload();
-  await page.getByTestId("DataSourceDialog").waitFor();
-  await page.keyboard.press("Escape");
+  await page.getByTestId("open-empty-workspace").click();
   await expect(page.getByTestId("DataSourceDialog")).toBeHidden();
   await expect(page.getByTestId("panel-menu")).toHaveCount(3, { timeout: 15_000 });
   // When
@@ -298,12 +296,9 @@ test("creates a blank monitor from the top bar and restores its contents with on
     Object.defineProperty(window, "getScreenDetails", { configurable: true, value: undefined });
   });
   await page.reload();
+  // The Open screen is its own step; the layout tools wait for the workspace.
+  await page.getByTestId("open-empty-workspace").click();
   await page.getByTestId("AddPanelButton").waitFor();
-  const initialDialog = page.getByTestId("DataSourceDialog");
-  if (await initialDialog.isVisible()) {
-    await page.keyboard.press("Escape");
-    await expect(initialDialog).toBeHidden();
-  }
   // When New window is clicked, it opens directly without another panel picker.
   const opened = page.waitForEvent("popup");
   await page.getByTestId("new-window-button").click();
@@ -325,12 +320,9 @@ test("creates a blank monitor from the top bar and restores its contents with on
   await monitor.close();
   await expect(page.getByTestId("panel-menu")).toHaveCount(3);
   await page.reload();
+  // The Open screen is its own step; the layout tools wait for the workspace.
+  await page.getByTestId("open-empty-workspace").click();
   await page.getByTestId("AddPanelButton").waitFor();
-  const dialog = page.getByTestId("DataSourceDialog");
-  if (await dialog.isVisible()) {
-    await page.keyboard.press("Escape");
-    await expect(dialog).toBeHidden();
-  }
   await expect(page.getByTestId("restore-monitor-setup")).toBeEnabled();
   expect(page.context().pages()).toHaveLength(1);
   // Then a single Restore click reopens the monitor with its configured Image panel.

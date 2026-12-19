@@ -21,6 +21,11 @@ vi.mock("@digitalis/suite-base/util/isDesktopApp", () => ({
   default: vi.fn(),
 }));
 
+const narrowWindow = vi.hoisted(() => ({ value: false }));
+vi.mock("@digitalis/suite-base/hooks/useNarrowWindow", () => ({
+  useNarrowWindow: () => narrowWindow.value,
+}));
+
 vi.mock("@digitalis/suite-base/context/ExtensionCatalogContext", () => ({
   useExtensionCatalog: vi.fn(),
 }));
@@ -560,6 +565,49 @@ describe("ExtensionList Component", () => {
 
       expect(screen.getByText("Actions")).toBeInTheDocument();
       expect(screen.getAllByRole("button", { name: "Install" })).toHaveLength(2);
+    });
+  });
+
+  describe("narrow window", () => {
+    beforeEach(() => {
+      narrowWindow.value = true;
+    });
+    afterEach(() => {
+      narrowWindow.value = false;
+    });
+
+    it("stacks each field on its own line, with a touch-size action and no table", () => {
+      (isDesktopApp as Mock).mockReturnValue(true);
+      const entry = ExtensionBuilder.extensionMarketplaceDetail({
+        name: "Narrow",
+        id: "n",
+        namespace: mockNamespace,
+        version: "1.2.3",
+        publisher: "Publisher",
+        description: "A long description",
+      });
+      (useExtensionCatalog as Mock).mockImplementation((selector) =>
+        selector({ installedExtensions: [entry], uninstallExtension: vi.fn() }),
+      );
+
+      render(
+        <ExtensionList
+          namespace={mockNamespace}
+          entries={[entry]}
+          filterText=""
+          selectExtension={mockSelectExtension}
+        />,
+      );
+
+      expect(screen.queryByRole("table")).not.toBeInTheDocument();
+      expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+      for (const text of ["Narrow", "v1.2.3", "Publisher", "A long description"]) {
+        expect(screen.getByText(text)).toBeInTheDocument();
+      }
+      expect(screen.getByRole("button", { name: "Uninstall" })).toHaveClass("MuiButton-sizeLarge");
+
+      fireEvent.click(screen.getByText("Narrow"));
+      expect(mockSelectExtension).toHaveBeenCalledWith({ installed: true, entry });
     });
   });
 });

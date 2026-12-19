@@ -412,4 +412,39 @@ describe("StateProcessor", () => {
       mapped.progress.messageCache?.blocks[0],
     );
   });
+
+  it("maps the reading topics of modifier arguments to their sources", () => {
+    // Given `/a2` aliasing `/a`, and `/b` read as an argument of `/a2`
+    const processor = new AliasingStateProcessor(new Map([["/a", ["/a2"]]]));
+
+    // When subscribing
+    const subscriptions = processor.aliasSubscriptions([
+      { topic: "/a2", preloadType: "partial" },
+      { topic: "/b", preloadType: "partial", pairsWith: ["/a2", "/c"] },
+    ]);
+
+    // Then the player is told `/b` pairs with `/a`, the topic it reads
+    expect(subscriptions).toEqual([
+      { topic: "/a", preloadType: "partial" },
+      { topic: "/b", preloadType: "partial", pairsWith: ["/a", "/c"] },
+    ]);
+  });
+
+  it("keeps one payload per topic when an alias and its source are both subscribed", () => {
+    // Given `/b2` aliasing `/b`
+    const processor = new AliasingStateProcessor(new Map([["/b", ["/b2"]]]));
+
+    // When `/b2` is read as an argument of `/a`, and another panel reads `/b`
+    const subscriptions = processor.aliasSubscriptions([
+      { topic: "/a", preloadType: "partial" },
+      { topic: "/b2", preloadType: "partial", fields: ["y"], pairsWith: ["/a"] },
+      { topic: "/b", preloadType: "partial", fields: ["z"] },
+    ]);
+
+    // Then `/b` is subscribed once, keeping both the pairing and both fields
+    expect(subscriptions).toEqual([
+      { topic: "/a", preloadType: "partial" },
+      { topic: "/b", preloadType: "partial", fields: ["y", "z"], pairsWith: ["/a"] },
+    ]);
+  });
 });

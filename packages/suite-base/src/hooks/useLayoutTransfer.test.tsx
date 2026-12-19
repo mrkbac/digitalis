@@ -34,6 +34,11 @@ vi.mock("@digitalis/suite-base/hooks/useLayoutNavigation", () => ({
   useLayoutNavigation: vi.fn(),
 }));
 
+const mockCloseOpenScreen = vi.fn();
+vi.mock("@digitalis/suite-base/context/Workspace/useWorkspaceActions", () => ({
+  useWorkspaceActions: () => ({ dialogActions: { dataSource: { close: mockCloseOpenScreen } } }),
+}));
+
 vi.mock("@digitalis/suite-base/util/download");
 vi.mock("@digitalis/suite-base/util/showOpenFilePicker");
 
@@ -159,11 +164,7 @@ describe("useLayoutTransfer", () => {
 
     mockFile.text = async () => content;
 
-    (filePicker.default as Mock).mockResolvedValue([
-      {
-        getFile: async () => mockFile,
-      },
-    ]);
+    (filePicker.default as Mock).mockResolvedValue([{ file: mockFile }]);
 
     saveNewLayoutMock.mockResolvedValue({
       id: "123",
@@ -179,6 +180,8 @@ describe("useLayoutTransfer", () => {
 
     expect(saveNewLayoutMock).toHaveBeenCalled();
     expect(onSelectLayoutMock).toHaveBeenCalled();
+    // The imported layout shows: the Open screen gives way to the workspace.
+    expect(mockCloseOpenScreen).toHaveBeenCalled();
   });
 
   it("should not install a layout that fails validation", async () => {
@@ -191,11 +194,7 @@ describe("useLayoutTransfer", () => {
 
     mockFile.text = async () => content;
 
-    (filePicker.default as Mock).mockResolvedValue([
-      {
-        getFile: async () => mockFile,
-      },
-    ]);
+    (filePicker.default as Mock).mockResolvedValue([{ file: mockFile }]);
 
     const { result } = renderHook(() => useLayoutTransfer());
 

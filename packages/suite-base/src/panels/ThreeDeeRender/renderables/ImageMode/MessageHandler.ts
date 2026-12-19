@@ -406,11 +406,29 @@ export class MessageHandler {
     }
 
     if ("imageTopic" in newConfig && this.#config.imageTopic !== newConfig.imageTopic) {
+      // Paused, no other message arrives: an overlay that becomes the image keeps its last
+      // message, and the image before stays as an overlay when it is a visible one. Returns the
+      // bytes of the image dropped.
+      const swap = (slot: {
+        image?: MessageEvent<AnyImage>;
+        overlaysByTopic?: Map<string, MessageEvent<AnyImage>>;
+      }): number => {
+        const previous = slot.image;
+        const topic = newConfig.imageTopic;
+        slot.image = topic == undefined ? undefined : slot.overlaysByTopic?.get(topic);
+        if (topic != undefined) {
+          slot.overlaysByTopic?.delete(topic);
+        }
+        if (previous && newConfig.overlays?.[previous.topic]?.visible === true) {
+          (slot.overlaysByTopic ??= new Map()).set(previous.topic, previous);
+          return 0;
+        }
+        return imageBytes(previous);
+      };
       for (const item of this.#tree.values()) {
-        this.#treeBytes -= imageBytes(item.image);
-        item.image = undefined;
+        this.#treeBytes -= swap(item);
       }
-      this.#lastReceivedMessages.image = undefined;
+      swap(this.#lastReceivedMessages);
       changed = true;
     }
 

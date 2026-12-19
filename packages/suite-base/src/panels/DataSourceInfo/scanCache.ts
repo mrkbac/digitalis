@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { Time } from "@foxglove/rostime";
+
 import Log from "@digitalis/log";
 import { RecordingFileInfo } from "@digitalis/suite-base/players/types";
 import { createKeyValueStore } from "@digitalis/suite-base/util/idbKeyValueStore";
@@ -24,15 +26,29 @@ const store = createKeyValueStore("source-info-scans", "scans");
 /**
  * The key of the scans of these files, or undefined when any of them may still change (live,
  * being written or indexed) or the source has no files. The same files in any order match.
+ * Compared files also key on their aligned time range: every scanned time (first and last
+ * message, gaps, buckets) moves with the compare offset, so another alignment is another scan.
  */
 export function scanCacheKey(
-  files: readonly Pick<RecordingFileInfo, "identity" | "topicPrefix">[] | undefined,
+  files:
+    | readonly Pick<RecordingFileInfo, "identity" | "topicPrefix" | "start" | "end">[]
+    | undefined,
 ): string | undefined {
   if (!files || files.length === 0 || files.some((file) => file.identity == undefined)) {
     return undefined;
   }
-  // The prefix decides the topic names when recordings are compared
-  return JSON.stringify(files.map((file) => [file.identity, file.topicPrefix ?? ""]).sort());
+  const time = (stamp: Time | undefined) => (stamp ? `${stamp.sec}.${stamp.nsec}` : "");
+  return JSON.stringify(
+    files
+      .map((file) =>
+        // The prefix decides the topic names when recordings are compared. Uncompared files keep
+        // the key they had before alignment was part of it, so their stored scans stay valid.
+        file.topicPrefix == undefined
+          ? [file.identity, ""]
+          : [file.identity, file.topicPrefix, time(file.start), time(file.end)],
+      )
+      .sort(),
+  );
 }
 
 /** Stored scan results for `key`, or undefined (also when storage is unavailable) */

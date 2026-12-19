@@ -3,6 +3,9 @@
 import type { DataSourceArgs } from "@digitalis/suite-base/context/PlayerSelectionContext";
 import type { RecentRecord } from "@digitalis/suite-base/hooks/useIndexedDbRecents";
 
+/** Recents the start page shows before "show all"; connections among them are warmed up on start */
+export const RECENTS_PREVIEW_COUNT = 5;
+
 type FileRecent = Extract<RecentRecord, { type: "file" }>;
 
 type ConnectionRecent = Pick<

@@ -10,6 +10,7 @@ import { parseMessagePath } from "@digitalis/message-path";
 import { mergeSubscriptions } from "@digitalis/suite-base/components/MessagePipeline/subscriptions";
 import { SeriesConfigKey } from "@digitalis/suite-base/panels/Plot/builders/IDatasetsBuilder";
 import { IndexDatasetsBuilder } from "@digitalis/suite-base/panels/Plot/builders/IndexDatasetsBuilder";
+import { subscriptionsFor } from "@digitalis/suite-base/panels/Watch/compile";
 import {
   initialState,
   stateReducer,
@@ -168,5 +169,20 @@ describe("seeking with other topics' fields as modifier arguments", () => {
     // Then the series shows 10 - 3
     const result = await builder.getViewportDatasets();
     expect(result.datasetsByConfigIndex[0]?.data.map(({ y }) => y)).toEqual([7]);
+  });
+
+  it("backfills the argument topic as of the reading message (Watch)", async () => {
+    // Given a Watch row reading `/a` minus `/b`
+    const path = unwrap(parseMessagePath("/a.data[0].@sub(/b.data)"));
+
+    // When seeking with the subscriptions the Watch panel makes
+    const messages = await seekFrame(subscriptionsFor([{ id: "0", path, key: "0" }]));
+
+    // Then the frame holds `/b@1`, the message `/a@2` pairs with, besides the latest `/b@3`
+    expect(messages.map((event) => `${event.topic}@${event.receiveTime.sec}`)).toEqual([
+      "/b@1",
+      "/a@2",
+      "/b@3",
+    ]);
   });
 });

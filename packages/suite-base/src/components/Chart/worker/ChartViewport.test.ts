@@ -95,4 +95,22 @@ describe("ChartViewport", () => {
     expect(y!.min).toBeCloseTo(10);
     expect(y!.max).toBeCloseTo(110);
   });
+
+  it("zooms by a pinch's span around the pinch point instead of one wheel step", () => {
+    const { x, y } = chart.scales;
+    const rect = { left: 0, top: 0 };
+    // Fingers spread to twice their distance at the middle of the x axis: half the span
+    viewport.wheel({
+      clientX: (x!.left + x!.right) / 2,
+      clientY: (y!.top + y!.bottom) / 2,
+      deltaY: -1,
+      span: 0.5,
+      boundingClientRect: rect,
+    });
+
+    expect(x!.min).toBeCloseTo(25);
+    expect(x!.max).toBeCloseTo(75);
+    // The plot's x zoom mode leaves y alone
+    expect([y!.min, y!.max]).toEqual([0, 100]);
+  });
 });

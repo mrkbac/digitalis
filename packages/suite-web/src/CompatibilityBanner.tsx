@@ -23,6 +23,15 @@ import { createMuiTheme } from "@digitalis/theme";
 
 // First Chrome with every Baseline API we use (e.g. Uint8Array.fromBase64)
 const MINIMUM_CHROME_VERSION = 140;
+
+/**
+ * Whether the browser has the newest API the app needs. Feature checks, not the user agent: current
+ * Firefox and Safari (desktop, iPhone, iPad) run the app, and every browser on iOS is WebKit
+ * whatever its name. Features some browsers lack (file handles, H.265) degrade where they're used.
+ */
+function hasRequiredApis(): boolean {
+  return "fromBase64" in Uint8Array;
+}
 const BANNER_HEIGHT = 54;
 const BANNER_MOBILE_HEIGHT = 100;
 
@@ -83,20 +92,13 @@ const useStyles = makeStyles<void, "button" | "icon">()((theme, _params, classes
 }));
 
 function CompatibilityBannerBase({
-  isChrome,
   isDismissable,
   onDismiss,
 }: {
-  isChrome: boolean;
   isDismissable: boolean;
   onDismiss: () => void;
 }): React.JSX.Element {
   const { classes, cx } = useStyles();
-
-  const prompt = isChrome
-    ? "You’re using an outdated version of Chrome."
-    : "You’re using an unsupported browser.";
-  const fixText = isChrome ? "Update Chrome" : "Download Chrome";
 
   return (
     <div className={cx(classes.root, { [classes.fullscreen]: !isDismissable })}>
@@ -105,7 +107,8 @@ function CompatibilityBannerBase({
 
         <div>
           <Typography variant="subtitle2">
-            {prompt} {APP_CONFIG.productName} currently requires Chrome v{MINIMUM_CHROME_VERSION}+.
+            Your browser is missing features {APP_CONFIG.productName} needs. Update it, or use
+            Chrome {MINIMUM_CHROME_VERSION}+.
           </Typography>
         </div>
       </Stack>
@@ -120,7 +123,7 @@ function CompatibilityBannerBase({
           size="small"
           className={classes.button}
         >
-          {fixText}
+          Get Chrome
         </Button>
 
         {isDismissable && (
@@ -134,19 +137,20 @@ function CompatibilityBannerBase({
 }
 
 export function CompatibilityBanner({
-  isChrome,
-  currentVersion,
   isDismissable,
+  supported = hasRequiredApis(),
 }: {
-  isChrome: boolean;
-  currentVersion: number;
+  /** False when the app can't start: the banner then fills the page and can't be closed */
   isDismissable: boolean;
+  /** Stories set it; the app uses the feature check */
+  supported?: boolean;
 }): React.JSX.Element | null {
   const { classes } = useStyles();
   const muiTheme = createMuiTheme("dark");
   const [showBanner, setShowBanner] = useState(true);
 
-  if (!showBanner || currentVersion >= MINIMUM_CHROME_VERSION) {
+  // A dismissable banner means the app can start; when it can't, always say why
+  if (!showBanner || (isDismissable && supported)) {
     return null;
   }
 
@@ -154,7 +158,6 @@ export function CompatibilityBanner({
     <MuiThemeProvider theme={muiTheme}>
       <Portal>
         <CompatibilityBannerBase
-          isChrome={isChrome}
           isDismissable={isDismissable}
           onDismiss={() => {
             setShowBanner(false);

@@ -331,7 +331,7 @@ function CompareDialogContent({ initial }: { initial: CompareDraft }): React.JSX
   );
 
   const pick = async (): Promise<File[]> => {
-    const handles = await showOpenFilePicker({
+    const picked = await showOpenFilePicker({
       multiple: true,
       types: [
         {
@@ -340,13 +340,12 @@ function CompareDialogContent({ initial }: { initial: CompareDraft }): React.JSX
         },
       ],
     });
-    return await Promise.all(
-      handles.map(async (handle) => {
-        const file = await handle.getFile();
+    return picked.map(({ file, handle }) => {
+      if (handle) {
         rememberHandle(file, handle);
-        return file;
-      }),
-    );
+      }
+      return file;
+    });
   };
   const pickInto = (apply: (picked: File[]) => void) => {
     pick()
@@ -596,7 +595,7 @@ function CompareDialogContent({ initial }: { initial: CompareDraft }): React.JSX
           disabled={sideCount < 2 || source == undefined || cookiesMixed}
           onClick={() => {
             if (remoteSource) {
-              selectSource(remoteSource.id, {
+              void selectSource(remoteSource.id, {
                 type: "connection",
                 urls,
                 params: {
@@ -608,7 +607,7 @@ function CompareDialogContent({ initial }: { initial: CompareDraft }): React.JSX
               // With a handle for every file the comparison is kept in recents; dropped files have
               // none
               const handles = handlesOf(files);
-              selectSource(
+              void selectSource(
                 source!.id,
                 handles ? { type: "file", handles, compare } : { type: "file", files, compare },
               );

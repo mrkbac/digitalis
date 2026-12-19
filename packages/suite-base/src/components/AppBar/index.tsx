@@ -31,6 +31,7 @@ import {
 } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import { useAppConfigurationValue } from "@digitalis/suite-base/hooks";
+import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { parseColor } from "@digitalis/suite-base/util/parseColor";
 import { customTypography } from "@digitalis/theme";
 
@@ -162,11 +163,16 @@ export type AppBarProps = {
 const selectHasCurrentLayout = (state: LayoutState) => state.selectedLayout != undefined;
 const selectLeftSidebarOpen = (store: WorkspaceContextStore) => store.sidebars.left.open;
 const selectRightSidebarOpen = (store: WorkspaceContextStore) => store.sidebars.right.open;
+const selectOpenScreen = (store: WorkspaceContextStore) => store.dialogs.dataSource.open;
 
 export function AppBar(props: AppBarProps): React.JSX.Element {
   const { leftInset, onDoubleClick } = props;
   const { classes, cx, theme } = useStyles();
   const { t } = useTranslation("appBar");
+  // A narrow window shows one panel at a time: no arranging panels or windows there.
+  const narrow = useNarrowWindow();
+  // The Open screen has no panels: the layout tools wait for the workspace.
+  const openScreen = useWorkspaceStore(selectOpenScreen);
 
   const [enableMemoryUseIndicator = false] = useAppConfigurationValue<boolean>(
     AppSetting.ENABLE_MEMORY_USE_INDICATOR,
@@ -228,26 +234,30 @@ export function AppBar(props: AppBarProps): React.JSX.Element {
                   setAppMenuEl(undefined);
                 }}
               />
-              <AppBarIconButton
-                className={cx({ "Mui-selected": panelMenuOpen })}
-                color="inherit"
-                disabled={!hasCurrentLayout}
-                id="add-panel-button"
-                data-testid="AddPanelButton"
-                data-tourid="add-panel-button"
-                title={t("addPanel")}
-                aria-label="Add panel button"
-                aria-controls={panelMenuOpen ? "add-panel-menu" : undefined}
-                aria-haspopup="true"
-                aria-expanded={panelMenuOpen ? "true" : undefined}
-                onClick={(event) => {
-                  setPanelAnchorEl(event.currentTarget);
-                }}
-              >
-                <AddToQueueIcon />
-              </AppBarIconButton>
-              <OneOffPanelMenu disabled={!hasCurrentLayout} />
-              <MonitorSetupButtons disabled={!hasCurrentLayout} />
+              {!narrow && !openScreen && (
+                <>
+                  <AppBarIconButton
+                    className={cx({ "Mui-selected": panelMenuOpen })}
+                    color="inherit"
+                    disabled={!hasCurrentLayout}
+                    id="add-panel-button"
+                    data-testid="AddPanelButton"
+                    data-tourid="add-panel-button"
+                    title={t("addPanel")}
+                    aria-label="Add panel button"
+                    aria-controls={panelMenuOpen ? "add-panel-menu" : undefined}
+                    aria-haspopup="true"
+                    aria-expanded={panelMenuOpen ? "true" : undefined}
+                    onClick={(event) => {
+                      setPanelAnchorEl(event.currentTarget);
+                    }}
+                  >
+                    <AddToQueueIcon />
+                  </AppBarIconButton>
+                  <OneOffPanelMenu disabled={!hasCurrentLayout} />
+                  <MonitorSetupButtons disabled={!hasCurrentLayout} />
+                </>
+              )}
             </div>
           </div>
 
@@ -260,26 +270,28 @@ export function AppBar(props: AppBarProps): React.JSX.Element {
               <UpdateIndicator />
               {enableMemoryUseIndicator && <MemoryUseIndicator />}
               <Stack direction="row" alignItems="center" data-tourid="sidebar-button-group">
-                <AppBarIconButton
-                  title={
-                    <>
-                      {leftSidebarOpen ? t("hideLeftSidebar") : t("showLeftSidebar")}{" "}
-                      <kbd className={classes.keyEquivalent}>[</kbd>
-                    </>
-                  }
-                  aria-label={leftSidebarOpen ? t("hideLeftSidebar") : t("showLeftSidebar")}
-                  onClick={() => {
-                    sidebarActions.left.setOpen(!leftSidebarOpen);
-                  }}
-                  data-tourid="left-sidebar-button"
-                  data-testid="left-sidebar-button"
-                >
-                  {leftSidebarOpen ? (
-                    <ViewSidebarIcon className={classes.flipped} />
-                  ) : (
-                    <ViewSidebarOutlinedIcon className={classes.flipped} />
-                  )}
-                </AppBarIconButton>
+                {!openScreen && (
+                  <AppBarIconButton
+                    title={
+                      <>
+                        {leftSidebarOpen ? t("hideLeftSidebar") : t("showLeftSidebar")}{" "}
+                        <kbd className={classes.keyEquivalent}>[</kbd>
+                      </>
+                    }
+                    aria-label={leftSidebarOpen ? t("hideLeftSidebar") : t("showLeftSidebar")}
+                    onClick={() => {
+                      sidebarActions.left.setOpen(!leftSidebarOpen);
+                    }}
+                    data-tourid="left-sidebar-button"
+                    data-testid="left-sidebar-button"
+                  >
+                    {leftSidebarOpen ? (
+                      <ViewSidebarIcon className={classes.flipped} />
+                    ) : (
+                      <ViewSidebarOutlinedIcon className={classes.flipped} />
+                    )}
+                  </AppBarIconButton>
+                )}
                 <AppBarIconButton
                   title={
                     <>

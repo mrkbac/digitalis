@@ -262,6 +262,76 @@ describe("ImageMode topic selection", () => {
   });
 });
 
+describe("ImageMode dropped image topic", () => {
+  // A new panel takes its topic as a drop after it has auto-selected the first image topic
+  it("shows the dropped image topic with its calibration", () => {
+    const { renderer, imageMode, deliver } = imageModeWithTopics({}, [
+      "/camera_front/image",
+      "/camera_front/calibration",
+      "/camera_rear/image",
+      "/camera_rear/calibration",
+    ]);
+    expect(renderer.config.imageMode.imageTopic).toBe("/camera_front/image");
+
+    imageMode.handleDropPath({
+      path: "/camera_rear/image",
+      topicName: "/camera_rear/image",
+      rootSchemaName: "foxglove.RawImage",
+      isTopic: true,
+      isLeaf: false,
+    });
+    expect(renderer.config.imageMode).toMatchObject({
+      imageTopic: "/camera_rear/image",
+      calibrationTopic: "/camera_rear/calibration",
+    });
+    deliver("/camera_rear/image", "/camera_rear/calibration");
+
+    const state = imageMode.messageState();
+    expect(state.image?.topic).toBe("/camera_rear/image");
+    expect(state.cameraInfo).toBeDefined();
+  });
+});
+
+describe("ImageMode overlay dropped as the image", () => {
+  // Paused, no other message arrives: images swap between the image and a visible overlay
+  it.each([false, true])("swaps the image and overlay images, synchronize %s", (synchronize) => {
+    const front = "/camera_front/image";
+    const rear = "/camera_rear/image";
+    const { imageMode } = imageModeWithTopics(
+      {
+        synchronize,
+        imageTopic: front,
+        overlays: { [front]: { visible: true }, [rear]: { visible: true } },
+      },
+      [front, rear],
+    );
+    const sub = imageMode
+      .getSubscriptions()
+      .find((s) => s.type === "schema" && s.schemaNames.has("foxglove.RawImage"))!.subscription;
+    sub.handler(rawImage(front) as never);
+    sub.handler(rawImage(rear) as never);
+    const drop = (topic: string) => {
+      imageMode.handleDropPath({
+        path: topic,
+        topicName: topic,
+        rootSchemaName: "foxglove.RawImage",
+        isTopic: true,
+        isLeaf: false,
+      });
+    };
+
+    drop(rear);
+    let state = imageMode.messageState();
+    expect(state.image?.topic).toBe(rear);
+    expect([...(state.overlaysByTopic?.keys() ?? [])]).toEqual([front]);
+
+    drop(front);
+    state = imageMode.messageState();
+    expect(state.image?.topic).toBe(front);
+    expect([...(state.overlaysByTopic?.keys() ?? [])]).toEqual([rear]);
+  });
+});
+
 describe("ImageMode image geometry", () => {
   const calibration = {
     topic: "/calibration",
@@ -341,7 +411,7 @@ describe("ImageMode image geometry", () => {
     const image = imageMode.created.get("/mask")!;
     expect(cornerRayX(image)).not.toBeCloseTo(-320 / 500, 3);
 
-    // As a dropped image topic does: only the config changes
+    // As a layout edit does: only the config changes
     renderer.updateConfig((draft) => {
       draft.imageMode.imageTopic = "/image";
     });
@@ -365,5 +435,34 @@ describe("ImageMode image geometry", () => {
       payload: { path: ["imageMode", "imageGeometry"], input: "select", value: "rectified" },
     });
     expect(cornerRayX(image)).toBeCloseTo(-320 / 500, 9);
+  });
+});
+
+describe("ImageMode touch gestures", () => {
+  function inputHandler(renderer: Renderer, event: string) {
+    const { input } = renderer as unknown as { input: { on: ReturnType<typeof vi.fn> } };
+    const call = input.on.mock.calls.find(([name]) => name === event);
+    return call![1] as (...args: unknown[]) => void;
+  }
+
+  it("double tap zooms in, and resets a zoomed view", () => {
+    const renderer = makeRenderer({});
+    const imageMode = new TestImageMode(renderer);
+    const doubleTap = inputHandler(renderer, "doubletap");
+
+    doubleTap(new THREE.Vector2(20, 30));
+    expect(imageMode.hasModifiedView()).toBe(true);
+    doubleTap(new THREE.Vector2(20, 30));
+    expect(imageMode.hasModifiedView()).toBe(false);
+  });
+
+  it("pinch zooms and pans the view", () => {
+    const renderer = makeRenderer({});
+    const imageMode = new TestImageMode(renderer);
+
+    inputHandler(renderer, "pinch")(new THREE.Vector2(50, 50), 1.5, new THREE.Vector2(5, 0));
+    expect(imageMode.hasModifiedView()).toBe(true);
+    const { queueAnimationFrame } = renderer as unknown as { queueAnimationFrame: () => void };
+    expect(queueAnimationFrame).toHaveBeenCalled();
   });
 });

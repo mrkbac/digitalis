@@ -226,7 +226,7 @@ export function useLiveCatalog(name: string): LiveCatalog {
           const blob = await file.getFile();
           // Asked after the read: a source the user opened meanwhile wins.
           if (options?.canSelect?.() !== false) {
-            selectSource("mcap-local-file", { type: "file", files: [blob] });
+            void selectSource("mcap-local-file", { type: "file", files: [blob] });
           }
         }
       },

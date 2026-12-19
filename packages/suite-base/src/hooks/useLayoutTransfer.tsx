@@ -9,6 +9,7 @@ import {
   LayoutData,
   useCurrentLayoutActions,
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import useCallbackWithToast from "@digitalis/suite-base/hooks/useCallbackWithToast";
 import { useLayoutNavigation } from "@digitalis/suite-base/hooks/useLayoutNavigation";
 import { Layout } from "@digitalis/suite-base/services/ILayoutStorage";
@@ -47,6 +48,7 @@ export function useLayoutTransfer(): UseLayoutTransfer {
   const layoutManager = useLayoutManager();
   const { onSelectLayout } = useLayoutNavigation();
   const { getCurrentLayoutState } = useCurrentLayoutActions();
+  const { dialogActions } = useWorkspaceActions();
 
   const parseAndInstallLayout = useCallback(
     async (
@@ -103,14 +105,16 @@ export function useLayoutTransfer(): UseLayoutTransfer {
 
       signal?.throwIfAborted();
       void onSelectLayout(newLayout);
+      // An imported layout is there to be seen: leave the Open screen for the workspace.
+      dialogActions.dataSource.close();
 
       return newLayout;
     },
-    [isMounted, layoutManager, onSelectLayout],
+    [isMounted, layoutManager, onSelectLayout, dialogActions.dataSource],
   );
 
   const importLayout = useCallbackWithToast(async () => {
-    const fileHandles = await showOpenFilePicker({
+    const picked = await showOpenFilePicker({
       multiple: true,
       excludeAcceptAllOption: false,
       types: [
@@ -123,16 +127,7 @@ export function useLayoutTransfer(): UseLayoutTransfer {
       ],
     });
 
-    if (fileHandles.length === 0) {
-      return;
-    }
-
-    await Promise.all(
-      fileHandles.map(async (fileHandle) => {
-        const file = await fileHandle.getFile();
-        return await parseAndInstallLayout(file);
-      }),
-    );
+    await Promise.all(picked.map(async ({ file }) => await parseAndInstallLayout(file)));
   }, [parseAndInstallLayout]);
 
   const exportLayout = useCallbackWithToast(async () => {

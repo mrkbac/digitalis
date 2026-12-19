@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { DEFAULT_CONFIG, migrateConfig, parsePastedPaths } from "./config";
+import { settingsReducer } from "./settings";
 
 describe("migrateConfig", () => {
   it("returns the default for missing or invalid configs", () => {
@@ -52,6 +53,19 @@ describe("migrateConfig", () => {
     expect(rows.map((row) => row.path)).toEqual(["/a.x", "/b", "/c"]);
     expect(new Set(rows.map((row) => row.id)).size).toBe(3);
     expect(rows[1]!.id).toBe("x");
+  });
+
+  it("gives rows without an id the same id on every read, so settings edits find them", () => {
+    // Row 2 without an id finds its slot taken (row 0 deleted after the ids were saved)
+    const raw = { rows: [{ id: "row-1", path: "/a" }, { path: "/b" }, { path: "/c" }] };
+    const ids = migrateConfig(raw).rows.map((row) => row.id);
+    expect(new Set(ids).size).toBe(3);
+    expect(migrateConfig(raw).rows.map((row) => row.id)).toEqual(ids);
+    const renamed = settingsReducer(migrateConfig(raw), {
+      action: "update",
+      payload: { path: ["rows", ids[2]!, "label"], input: "string", value: "C" },
+    });
+    expect(renamed.rows[2]!.label).toBe("C");
   });
 
   it("keeps only positive stale thresholds", () => {

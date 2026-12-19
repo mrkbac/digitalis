@@ -21,6 +21,7 @@ export function ExtensionActionButton({
   onAction,
   isOperating,
   operationStatus,
+  size = "small",
 }: Readonly<ExtensionActionButtonProps>): React.ReactElement | undefined {
   if (!installed && !canInstallExtension(extension)) {
     return undefined;
@@ -31,7 +32,7 @@ export function ExtensionActionButton({
     : ExtensionOperationStatusLabel.INSTALLING;
   return (
     <Button
-      size="small"
+      size={size}
       color={installed ? "inherit" : "primary"}
       variant="contained"
       onClick={async (event) => {

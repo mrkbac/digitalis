@@ -143,6 +143,14 @@ const secToNs = (sec: number) => BigInt(Math.round(sec * 1e9));
 const readHeapUsage = (): HeapUsage | undefined =>
   (performance as { memory?: HeapUsage } | undefined)?.memory;
 
+/** An attempt that hasn't connected in this long is aborted and tried again. */
+const CONNECT_TIMEOUT_MS = 10_000;
+/**
+ * The first attempt's limit until a connection ever opened, doubling with each try up to
+ * CONNECT_TIMEOUT_MS. A connect over a slow relayed path still fits in it (a few round trips).
+ */
+export const FIRST_CONNECT_TIMEOUT_MS = 2500;
+
 /**
  * Nothing received for this long: ask the server for an answer. A dead mobile link can leave the
  * socket open (half-open) for minutes before the browser notices.
@@ -208,6 +216,8 @@ export default class FoxgloveWebSocketPlayer implements Player {
   #serverPublishesTime = false;
   /** Reconnects since the last connection that got as far as serverInfo, for the backoff. */
   #reconnectAttempts = 0;
+  /** Whether any connection opened yet; see {@link FIRST_CONNECT_TIMEOUT_MS}. */
+  #hasConnected = false;
   #linkCheckInterval?: ReturnType<typeof setInterval>;
   /** When the current silence was answered with a probe. */
   #linkProbedAtMs?: number;
@@ -330,12 +340,17 @@ export default class FoxgloveWebSocketPlayer implements Player {
 
     const ws = this.#transport.open(this.#url, subprotocols);
 
-    // Set a timeout to abort the connection if we are still not connected by then.
-    // This will abort hanging connection attempts that can for whatever reason not
-    // establish a connection with the server.
-    this.#connectionAttemptTimeout = setTimeout(() => {
-      this.#client?.close();
-    }, 10000);
+    // Abort an attempt that hangs and try again. Until a connection has opened, give up sooner: a
+    // network still coming up (a VPN waking on a phone) drops the first packets, and the browser
+    // would wait out TCP's own retransmits on that attempt while a new one gets through.
+    this.#connectionAttemptTimeout = setTimeout(
+      () => {
+        this.#client?.close();
+      },
+      this.#hasConnected
+        ? CONNECT_TIMEOUT_MS
+        : Math.min(CONNECT_TIMEOUT_MS, FIRST_CONNECT_TIMEOUT_MS * 2 ** this.#reconnectAttempts),
+    );
 
     // Browsers reject a mixed-content socket with an error before closing it: Chrome and Firefox
     // say "insecure" ("An insecure WebSocket connection may not be initiated…", "The operation is
@@ -350,6 +365,7 @@ export default class FoxgloveWebSocketPlayer implements Player {
       handlers: {
         open: () => {
           opened = true;
+          this.#hasConnected = true;
           if (this.#connectionAttemptTimeout != undefined) {
             clearTimeout(this.#connectionAttemptTimeout);
           }

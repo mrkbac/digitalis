@@ -5,6 +5,10 @@ import { useEffect } from "react";
 
 import { PlotCoordinator } from "@digitalis/suite-base/panels/Plot/PlotCoordinator";
 import { listenForPan } from "@digitalis/suite-base/util/listenForPan";
+import { listenForPinch } from "@digitalis/suite-base/util/listenForPinch";
+
+/** How long after the last pinch move a click is still part of the pinch */
+const PINCH_CLICK_GUARD_MS = 300;
 
 const usePanning = (
   canvasDiv: HTMLDivElement | null,
@@ -16,7 +20,18 @@ const usePanning = (
       return;
     }
 
-    return listenForPan(canvasDiv, 10, {
+    let pinchEndTimer: ReturnType<typeof setTimeout> | undefined;
+    const removePinchListeners = listenForPinch(canvasDiv, (event) => {
+      // The click when the fingers lift must not seek
+      draggingRef.current = true;
+      clearTimeout(pinchEndTimer);
+      pinchEndTimer = setTimeout(() => {
+        draggingRef.current = false;
+      }, PINCH_CLICK_GUARD_MS);
+      const rect = canvasDiv.getBoundingClientRect();
+      coordinator.pinch(event, { left: rect.left, top: rect.top });
+    });
+    const removePanListeners = listenForPan(canvasDiv, 10, {
       onStart: ({ deltaX, deltaY }) => {
         draggingRef.current = true;
         coordinator.addInteractionEvent({ type: "panstart", deltaX, deltaY });
@@ -33,6 +48,12 @@ const usePanning = (
         }, 0);
       },
     });
+    return () => {
+      // Reverse order, so each restores the touch-action the other found
+      removePanListeners();
+      removePinchListeners();
+      clearTimeout(pinchEndTimer);
+    };
   }, [canvasDiv, coordinator, draggingRef]);
 };
 

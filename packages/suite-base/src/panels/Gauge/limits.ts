@@ -2,9 +2,14 @@
 
 import { GaugeConfig } from "./types";
 
-/** A numeric reading from a number or numeric string; NaN for anything else, including "". */
+/**
+ * A numeric reading from a number, bigint (int64/uint64 fields) or numeric string; NaN for anything
+ * else, including "".
+ */
 export function toNumber(value: unknown): number {
-  return typeof value === "number" || (typeof value === "string" && value.trim() !== "")
+  return typeof value === "number" ||
+    typeof value === "bigint" ||
+    (typeof value === "string" && value.trim() !== "")
     ? Number(value)
     : NaN;
 }

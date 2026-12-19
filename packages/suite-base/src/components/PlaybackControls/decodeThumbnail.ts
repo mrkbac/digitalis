@@ -67,8 +67,12 @@ async function decodeVideoKeyframe(
   }
   const player = new VideoPlayer();
   try {
-    await player.init(prepared.decoderConfig);
-    if (!player.isInitialized()) {
+    // No thumbnail where this browser can't decode the codec; the image panel says why
+    const ready = await player.init(prepared.decoderConfig).then(
+      () => true,
+      () => false,
+    );
+    if (!ready || !player.isInitialized()) {
       return undefined;
     }
     const frame = await player.decode(prepared.data, 0, "key");

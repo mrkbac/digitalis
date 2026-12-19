@@ -11,6 +11,7 @@ import PushPinIcon from "@mui/icons-material/PushPin";
 import PushPinOutlinedIcon from "@mui/icons-material/PushPinOutlined";
 import {
   Button,
+  CircularProgress,
   IconButton,
   List,
   ListItem,
@@ -21,7 +22,7 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import { useImperativeHandle, useMemo, useState } from "react";
+import { useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useAgentStatus } from "@digitalis/suite-base/components/AgentChat/agentStatus";
@@ -37,7 +38,6 @@ import {
 } from "@digitalis/suite-base/components/Catalog/search";
 import { CatalogRecording } from "@digitalis/suite-base/components/Catalog/types";
 import { useCatalogFolder } from "@digitalis/suite-base/components/Catalog/useCatalogFolder";
-import DontShowThisAgainCheckbox from "@digitalis/suite-base/components/DataSourceDialog/DontShowThisAgainCheckbox";
 import {
   OpenUrlInput,
   START_ADDRESS_INPUT_ID,
@@ -49,6 +49,8 @@ import {
 } from "@digitalis/suite-base/components/DataSourceDialog/SavedCatalogs";
 import { useStyles } from "@digitalis/suite-base/components/DataSourceDialog/index.style";
 import { LiveRecordingsList } from "@digitalis/suite-base/components/LiveRecordingsList";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
+import { selectHasPlayer } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import { usePanelGuideStore } from "@digitalis/suite-base/components/PanelDocs/PanelGuide";
 import { RecentSourceLabel } from "@digitalis/suite-base/components/RecentSourceLabel";
 import Stack from "@digitalis/suite-base/components/Stack";
@@ -59,11 +61,9 @@ import {
 } from "@digitalis/suite-base/context/PlayerSelectionContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
+import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
-import { splitRecentTitle } from "@digitalis/suite-base/util/recentSources";
-
-// Number of recents listed on the All tab, unless searching
-const RECENTS_PREVIEW_COUNT = 5;
+import { RECENTS_PREVIEW_COUNT, splitRecentTitle } from "@digitalis/suite-base/util/recentSources";
 
 export type StartHandle = { focusAddress: () => void };
 
@@ -85,6 +85,9 @@ function catalogMatch(
   return recent.type === "file" ? catalogByName.get(recent.title) : undefined;
 }
 
+/** After this long opening a recent, it says so and offers another try. */
+const RECENT_SLOW_MS = 8000;
+
 /**
  * The start page: open anything (URL, files, folder), and search recent sources and the
  * recordings of a local folder in one place.
@@ -98,13 +101,41 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
     togglePinRecent,
     clearRecents,
   } = usePlayerSelection();
+  const hasPlayer = useMessagePipeline(selectHasPlayer);
   const { classes } = useStyles();
   const { t } = useTranslation("openDialog");
   const { timeZone } = useAppTimeFormat();
   const { dialogActions, sidebarActions } = useWorkspaceActions();
   const folder = useCatalogFolder();
+  const narrow = useNarrowWindow();
 
   const [query, setQuery] = useState("");
+
+  // The recent being opened. Over a slow network (a VPN still connecting) that can take a while:
+  // a spinner, then a hint. Another tap starts it over; the selection it replaces is dropped.
+  const [opening, setOpening] = useState<{ id: string; slow: boolean }>();
+  const openingSeq = useRef(0);
+  useEffect(
+    () => () => {
+      openingSeq.current++; // unmounted: a pending open's timer and result do nothing
+    },
+    [],
+  );
+  const openRecent = (id: string) => {
+    const seq = ++openingSeq.current;
+    setOpening({ id, slow: false });
+    const timer = setTimeout(() => {
+      if (seq === openingSeq.current) {
+        setOpening({ id, slow: true });
+      }
+    }, RECENT_SLOW_MS);
+    void selectRecent(id).finally(() => {
+      clearTimeout(timer);
+      if (seq === openingSeq.current) {
+        setOpening(undefined);
+      }
+    });
+  };
   const [view, setView] = useState<View>("all");
   const [catalogSort, setCatalogSort] = useState(DEFAULT_CATALOG_SORT);
   useImperativeHandle(
@@ -193,8 +224,11 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
   const showRecents =
     (view === "all" || view === "recent") &&
     (filteredRecents.length > 0 || (searching && recentSources.length > 0));
+  // The folder prompt would fill a narrow window (a phone has no folders of recordings anyway).
   const showOverview =
-    view === "all" && sources.find((source) => source.id === DEFAULT_CATALOG)?.hidden !== true;
+    view === "all" &&
+    sources.find((source) => source.id === DEFAULT_CATALOG)?.hidden !== true &&
+    !(narrow && folder.name == undefined);
 
   // Enter in the search box opens the first recent listed, else the first catalog row as sorted.
   const topRecent = showRecents && query.trim() !== "" ? visibleRecents[0] : undefined;
@@ -207,7 +241,7 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
     : topRecording?.name;
   const openTopMatch = () => {
     if (topRecent) {
-      selectRecent(topRecent.id);
+      openRecent(topRecent.id);
     } else if (topRecording) {
       void folder.open(topRecording);
     }
@@ -378,8 +412,9 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
                   <ListItemButton
                     selected={recent.current === true}
                     style={{ gap: 12 }}
+                    aria-busy={opening?.id === recent.id}
                     onClick={() => {
-                      selectRecent(recent.id);
+                      openRecent(recent.id);
                     }}
                   >
                     {match && <RecordingThumbnail recording={match} />}
@@ -388,6 +423,16 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
                       <Typography variant="caption" noWrap color="textSecondary">
                         {summary}
                       </Typography>
+                    )}
+                    {opening?.id === recent.id && (
+                      <>
+                        {opening.slow && (
+                          <Typography variant="caption" color="warning.main">
+                            {t("recentSlow")}
+                          </Typography>
+                        )}
+                        <CircularProgress size={16} aria-label={t("openingRecent")} />
+                      </>
                     )}
                   </ListItemButton>
                 </ListItem>
@@ -473,7 +518,17 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
           {t("openPanelGuide")}
         </Button>
         <div className={classes.spacer} />
-        <DontShowThisAgainCheckbox />
+        {/* The workspace is a separate step: enter it without data to set up layouts. */}
+        <Button
+          size="small"
+          variant="outlined"
+          data-testid="open-empty-workspace"
+          onClick={() => {
+            dialogActions.dataSource.close();
+          }}
+        >
+          {t(hasPlayer ? "backToWorkspace" : "openEmptyWorkspace")}
+        </Button>
         <Typography variant="caption" color="textSecondary">
           {t("version", { version: APP_CONFIG.version })}
         </Typography>

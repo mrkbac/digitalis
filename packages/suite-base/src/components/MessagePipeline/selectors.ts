@@ -6,7 +6,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline/types";
-import { Topic, TopicStats } from "@digitalis/suite-base/players/types";
+import { PlayerPresence, Topic, TopicStats } from "@digitalis/suite-base/players/types";
 
 // Cache the derived map keyed on the `sortedTopics` array reference. The pipeline store only
 // rebuilds `sortedTopics` (new reference) when the player's topics change, so the same map can be
@@ -62,6 +62,9 @@ export const selectRecordingFiles = (ctx: Ctx): ActiveData["recordingFiles"] | u
 export const selectLastSeekTime = (ctx: Ctx): ActiveData["lastSeekTime"] | undefined =>
   ctx.playerState.activeData?.lastSeekTime;
 export const selectPlayerPresence = (ctx: Ctx): PlayerState["presence"] => ctx.playerState.presence;
+/** A player is open or opening (a selected source whose player failed to open is not one) */
+export const selectHasPlayer = (ctx: Ctx): boolean =>
+  ctx.playerState.presence !== PlayerPresence.NOT_PRESENT;
 export const selectPlayerId = (ctx: Ctx): PlayerState["playerId"] => ctx.playerState.playerId;
 export const selectPlayerName = (ctx: Ctx): PlayerState["name"] => ctx.playerState.name;
 export const selectPlayerCapabilities = (ctx: Ctx): PlayerState["capabilities"] =>

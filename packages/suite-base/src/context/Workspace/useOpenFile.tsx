@@ -31,7 +31,7 @@ export function useOpenFile(sources: readonly IDataSourceFactory[]): () => Promi
   );
 
   return useCallback(async () => {
-    const filesHandle = await showOpenFilePicker({
+    const picked = await showOpenFilePicker({
       multiple: true,
       types: [
         {
@@ -42,19 +42,11 @@ export function useOpenFile(sources: readonly IDataSourceFactory[]): () => Promi
         },
       ],
     });
-    if (filesHandle.length === 0) {
+    if (picked.length === 0) {
       return;
     }
 
-    const processedFiles = await Promise.all(
-      filesHandle.map(async (handle) => {
-        const file = await handle.getFile();
-        return {
-          file,
-          extension: extname(file.name),
-        };
-      }),
-    );
+    const processedFiles = picked.map(({ file }) => ({ file, extension: extname(file.name) }));
 
     const uniqueExtensions = new Set(processedFiles.map(({ extension }) => extension));
     // The first source for a type wins, as with drag and drop: built-in sources come before the
@@ -85,6 +77,13 @@ export function useOpenFile(sources: readonly IDataSourceFactory[]): () => Promi
     if (source.supportsMultiFile !== true && processedFiles.length > 1) {
       throwErrorAndSnackbar(`Opening multiple ${extension} files at once is not supported.`);
     }
-    selectSource(source.id, { type: "file", handles: filesHandle });
+    // Handles let the recording reopen from recents; browsers without them give plain files
+    const handles = picked.flatMap(({ handle }) => (handle ? [handle] : []));
+    void selectSource(
+      source.id,
+      handles.length === picked.length
+        ? { type: "file", handles }
+        : { type: "file", files: picked.map(({ file }) => file) },
+    );
   }, [normalizeExtensionsArray, selectSource, sources]);
 }

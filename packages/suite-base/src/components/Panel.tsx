@@ -46,6 +46,7 @@ import { MessagePathDropConfig } from "@digitalis/suite-base/components/PanelExt
 import PanelLogs from "@digitalis/suite-base/components/PanelLogs";
 import { PanelOverlay, PanelOverlayProps } from "@digitalis/suite-base/components/PanelOverlay";
 import { PanelRoot } from "@digitalis/suite-base/components/PanelRoot";
+import { NarrowToolbarSlotContext } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import { PanelPlayerState } from "@digitalis/suite-base/components/PlayerStatus/PanelPlayerState";
 import { loadPanelLogsHeight, savePanelLogsHeight } from "@digitalis/suite-base/components/helpers";
 import {
@@ -66,6 +67,7 @@ import {
   WorkspaceStoreSelectors,
 } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
+import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { usePanelDragHandle } from "@digitalis/suite-base/hooks/usePanelDragHandle";
 import { useMessagePathDrop } from "@digitalis/suite-base/services/messagePathDragging";
 import {
@@ -76,7 +78,12 @@ import { OpenSiblingPanel, PanelConfig, SaveConfig } from "@digitalis/suite-base
 import { shortcutKeyHandlers } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { getPanelIdForType, getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 import { getSiblingGroup } from "@digitalis/suite-base/util/layoutTree";
-import { findLayoutTree, isContainerPanel, isTabPanel } from "@digitalis/suite-base/util/tabLayout";
+import {
+  findLayoutTree,
+  getAllPanelIds,
+  isContainerPanel,
+  isTabPanel,
+} from "@digitalis/suite-base/util/tabLayout";
 
 const MAX_PANEL_LOGS = 1000;
 const LOG_SEVERITY: Record<PanelLogLevel, number> = { debug: 0, info: 1, warn: 2, error: 3 };
@@ -374,6 +381,10 @@ export default function Panel<
 
     // Inside a dock layout, maximize the group so its tabs and content expand together.
     const dock = useContext(DockPanelContext);
+    // The bottom bar shows one panel at a time and marks it, and a quick panel fills a phone's
+    // screen: no selection border. A narrow window that tiles (a pop-out is open) keeps it.
+    const narrowWindow = useNarrowWindow();
+    const narrow = useContext(NarrowToolbarSlotContext) != undefined || (oneOff && narrowWindow);
     const subscribeDockMaximized = useCallback(
       (onChange: () => void) => {
         const sub = dock?.containerApi.onDidMaximizedGroupChange(onChange);
@@ -446,12 +457,24 @@ export default function Panel<
       },
       [childId, setLocalMessagePathDropConfig],
     );
-    useEffect(
-      () => () => {
-        clearPanelDrop(childId);
-      },
-      [childId],
-    );
+    // A drop queued for this panel (open_in_panel) waits for the remount when the panel unmounts
+    // before it has loaded, e.g. as the next new panel reshapes the layout. Closed, or its layout
+    // left (a copy holds the same panel ids), it goes too.
+    useEffect(() => {
+      const layoutId = getCurrentLayoutState().selectedLayout?.id;
+      return () => {
+        const { selectedLayout } = getCurrentLayoutState();
+        if (
+          selectedLayout?.id === layoutId &&
+          selectedLayout?.data != undefined &&
+          getAllPanelIds(selectedLayout.data).includes(childId)
+        ) {
+          setPanelDropConfig(childId, undefined);
+        } else {
+          clearPanelDrop(childId);
+        }
+      };
+    }, [childId, getCurrentLayoutState]);
 
     // We use two separate sets of key handlers because the panel context and exitFullScreen
     // change often and invalidate our key handlers during user interactions.
@@ -709,7 +732,7 @@ export default function Panel<
                 hasFullscreenDescendant={hasFullscreenDescendant}
                 fullscreenState={fullscreenState}
                 sourceRect={fullscreenSourceRect}
-                selected={isSelected || (isDragging && isValidTarget && isOver)}
+                selected={(isSelected && !narrow) || (isDragging && isValidTarget && isOver)}
                 data-testid={cx("panel-mouseenter-container", childId)}
                 data-panel-id={childId}
                 ref={panelRootCallbackRef}

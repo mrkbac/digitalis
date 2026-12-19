@@ -63,6 +63,40 @@ describe("findCalibrationTopic", () => {
     );
     expect(findCalibrationTopic("/image", ["/camera_info"])).toBeUndefined();
   });
+
+  it("matches the calibration under an image topic that is its camera's namespace", () => {
+    const cameraInfos = ["/cam/a/camera_info", "/cam/b/camera_info", "/cam/b/raw_calibration"];
+    expect(findCalibrationTopic("/cam/b", cameraInfos)).toBe("/cam/b/camera_info");
+  });
+
+  it("never picks another camera's calibration", () => {
+    const images = ["/cam/a", "/cam/b", "/cam/c/image"];
+    const cameraInfos = ["/cam/a/camera_info", "/cam/c/camera_info"];
+    expect(findCalibrationTopic("/cam/b", cameraInfos, images)).toBeUndefined();
+    expect(findCalibrationTopic("/cam/image", cameraInfos, images)).toBeUndefined();
+    expect(
+      nextCalibrationTopic({
+        imageTopic: "/cam/b",
+        prevImageTopic: "/cam/a",
+        prevCalibrationTopic: "/cam/a/camera_info",
+        calibrationTopics: cameraInfos,
+        imageTopics: images,
+      }),
+    ).toBeUndefined();
+  });
+
+  it("drops an automatic pick when the camera it belongs to appears later", () => {
+    // /cam/b auto-picked /cam/a/camera_info before the /cam/a image topic was advertised
+    expect(
+      nextCalibrationTopic({
+        imageTopic: "/other/image",
+        prevImageTopic: "/cam/b",
+        prevCalibrationTopic: "/cam/a/camera_info",
+        calibrationTopics: ["/cam/a/camera_info"],
+        imageTopics: ["/cam/a", "/cam/b", "/other/image"],
+      }),
+    ).toBeUndefined();
+  });
 });
 
 describe("nextCalibrationTopic", () => {

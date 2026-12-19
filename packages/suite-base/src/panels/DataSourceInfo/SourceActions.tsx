@@ -39,7 +39,7 @@ const selectTotalBytes = (ctx: MessagePipelineContext) =>
 const selectExportLiveHistory = (ctx: MessagePipelineContext) => ctx.exportLiveHistory;
 
 /** Wall-clock time that re-renders the caller every `intervalMs`. */
-function useNow(intervalMs: number): number {
+export function useNow(intervalMs: number): number {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const id = setInterval(() => {
@@ -200,7 +200,7 @@ function CompareActions({ comparing }: { comparing: boolean }): React.JSX.Elemen
               variant="text"
               title={t("mergeFilesHint")}
               onClick={() => {
-                selectSource(
+                void selectSource(
                   selectedSource.id,
                   mergeArgs(selectedSource, selectedRecordings, {
                     withCookies: selectedWithCookies === true,

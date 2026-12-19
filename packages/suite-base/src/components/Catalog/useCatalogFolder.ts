@@ -276,13 +276,13 @@ export function useCatalogFolder(slot?: string): CatalogBackend {
           if (!canSelect()) {
             return;
           }
-          selectSource("mcap-local-file", args);
+          void selectSource("mcap-local-file", args);
           break;
         }
         case "remote-file":
         case "foxglove-websocket":
           if (canSelect()) {
-            selectSource(source.type, {
+            void selectSource(source.type, {
               type: "connection",
               params: { url: source.url, name: recording.name },
             });

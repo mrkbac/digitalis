@@ -11,6 +11,7 @@ import {
   isLayoutNode,
   isMosaicNode,
   layoutsEqual,
+  movePanelInOrder,
   normalizeLayout,
   removePanels,
   replacePanel,
@@ -161,5 +162,35 @@ describe("layout validation", () => {
     expect(isMosaicNode({ direction: "row", first: "A!1", second: "B!1" })).toBe(true);
     expect(isMosaicNode({ direction: "row", first: "A!1" })).toBe(false);
     expect(isMosaicNode(threePanels)).toBe(false);
+  });
+});
+
+describe("movePanelInOrder", () => {
+  it("moves a panel to another's place, keeping every group's place and size", () => {
+    expect(movePanelInOrder(threePanels, "C!1", "A!1")).toEqual({
+      direction: "row",
+      children: [
+        { panels: ["C!1"] },
+        {
+          direction: "column",
+          children: [{ panels: ["A!1"] }, { panels: ["B!1"] }],
+          sizes: [30, 70],
+        },
+      ],
+      sizes: [60, 40],
+    });
+    expect(getPanelIds(movePanelInOrder(threePanels, "A!1", "C!1"))).toEqual(["B!1", "C!1", "A!1"]);
+  });
+
+  it("keeps a tabbed group's shown tab at its position", () => {
+    const tabs: LayoutNode = { panels: ["A!1", "B!1", "C!1"], active: "B!1" };
+    expect(movePanelInOrder(tabs, "C!1", "A!1")).toEqual({
+      panels: ["C!1", "A!1", "B!1"],
+      active: "A!1",
+    });
+  });
+
+  it("leaves the layout alone for a panel not in it", () => {
+    expect(movePanelInOrder(threePanels, "X!1", "A!1")).toBe(threePanels);
   });
 });

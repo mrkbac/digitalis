@@ -37,6 +37,7 @@ import { PanelHostContext } from "./PanelHostContext";
 import { PanelWindowWorkspace } from "./PanelWindowWorkspace";
 import Stack from "./Stack";
 import { WindowBounds } from "./monitorSetup";
+import { hostPanelWindow, waitForPanelWindow } from "./panelWindowStore";
 
 const useStyles = makeStyles()({
   // Installed app with window controls overlay: the OS title bar overlays the page.
@@ -80,7 +81,8 @@ const replacementWindows = new Map<
   {
     child: Window;
     mode: "popout" | "pip";
-    cleanup: () => void;
+    /** Stops watching the layout for it, when the replacing panel takes it over */
+    detach: () => void;
   }
 >();
 
@@ -299,8 +301,10 @@ export function PanelWindow({ children, title }: PropsWithChildren<{ title: stri
             existing ??
             (mode === "pip"
               ? await pip?.requestWindow({ width: 800, height: 600 })
-              : window.open(
-                  "about:blank",
+              : // An empty URL keeps the window's first document. "about:blank" starts a navigation that
+                // swaps it for a second one, and automation attached to the first then reads no title.
+                window.open(
+                  "",
                   "_blank",
                   bounds
                     ? `popup,left=${bounds.left},top=${bounds.top},width=${bounds.width},height=${bounds.height}`
@@ -414,11 +418,19 @@ export function PanelWindow({ children, title }: PropsWithChildren<{ title: stri
     [dock, layout, pip, target, title],
   );
 
+  useEffect(() => {
+    if (!target) {
+      return;
+    }
+    return hostPanelWindow(target);
+  }, [target]);
+
   const panelId = dock?.api.id;
   useEffect(() => {
     const replacement = panelId ? replacementWindows.get(panelId) : undefined;
     if (replacement && panelId) {
-      replacement.cleanup();
+      // Stays listed as waiting until this panel shows in it: no moment without a window
+      replacement.detach();
       actions.open(replacement.mode, undefined, replacement.child);
     }
   }, [actions, panelId]);
@@ -441,16 +453,18 @@ export function PanelWindow({ children, title }: PropsWithChildren<{ title: stri
           const after = layout.actions.getCurrentLayoutState().selectedLayout?.data?.configById;
           const newId = Object.keys(after ?? {}).find((id) => before?.[id] == undefined);
           if (newId) {
-            const cleanup = () => {
+            const cancelWaiting = waitForPanelWindow(child);
+            const detach = () => {
               replacementWindows.delete(newId);
               layout.removeLayoutStateListener(checkLayout);
               window.removeEventListener("pagehide", discard);
-              child.removeEventListener("pagehide", closedWhileLoading);
+              child.removeEventListener("pagehide", detach);
             };
             // Closing a pending window leaves its panel in the layout, as closing a claimed one does.
-            const closedWhileLoading = cleanup;
+            child.addEventListener("pagehide", detach);
             const discard = () => {
-              cleanup();
+              detach();
+              cancelWaiting();
               child.close();
             };
             const checkLayout = (state: LayoutState) => {
@@ -459,10 +473,9 @@ export function PanelWindow({ children, title }: PropsWithChildren<{ title: stri
                 discard();
               }
             };
-            replacementWindows.set(newId, { child, mode: windowModeRef.current, cleanup });
+            replacementWindows.set(newId, { child, mode: windowModeRef.current, detach });
             layout.addLayoutStateListener(checkLayout);
             window.addEventListener("pagehide", discard);
-            child.addEventListener("pagehide", closedWhileLoading);
             windowRef.current = undefined;
           }
         },

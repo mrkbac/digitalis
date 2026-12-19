@@ -38,7 +38,13 @@ export default class FoxgloveWebSocketDataSourceFactory implements IDataSourceFa
   public constructor(
     options?: Pick<
       IDataSourceFactory,
-      "id" | "displayName" | "hidden" | "prepareTransport" | "AccountMenuItems" | "LiveDevices"
+      | "id"
+      | "displayName"
+      | "hidden"
+      | "prepareTransport"
+      | "prefetch"
+      | "AccountMenuItems"
+      | "LiveDevices"
     >,
   ) {
     if (options) {

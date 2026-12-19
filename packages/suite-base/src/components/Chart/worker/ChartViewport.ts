@@ -29,6 +29,8 @@ export type WheelInput = {
   clientY: number;
   boundingClientRect: Pick<DOMRect, "left" | "top">;
   zoomMode?: AxisMode;
+  /** Span multiplier instead of one wheel step, e.g. from a pinch; below 1 zooms in */
+  span?: number;
 };
 
 function contains(
@@ -66,7 +68,7 @@ export class ChartViewport {
         ? scales.find((scale) => contains(scale, point))
         : undefined;
     const mode = event.zoomMode ?? zoom.mode ?? "xy";
-    const span = 1 + Math.sign(event.deltaY) * ZOOM_SPEED;
+    const span = event.span ?? 1 + Math.sign(event.deltaY) * ZOOM_SPEED;
     this.#transform(hoveredScale?.id, (axis, pixel) => {
       const anchor = point[axis];
       return hoveredScale || mode.includes(axis) ? anchor + (pixel - anchor) * span : pixel;

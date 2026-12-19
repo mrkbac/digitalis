@@ -96,7 +96,10 @@ export interface IDataSourceFactory {
     args: DataSourceFactoryInitializeArgs,
   ) => Player | undefined | Promise<Player | undefined>;
 
-  /** Starts loading what `initialize` needs, so opening the source later is fast. */
+  /**
+   * Starts loading what opening needs (code, a slow-starting transport), so opening the source
+   * later is fast.
+   */
   prefetch?: () => Promise<unknown>;
 }
 
@@ -150,7 +153,11 @@ export type RemoteFileSelection = { url: string; credentials?: RequestCredential
  * PlayerSelectionContext exposes the available data sources and a function to set the current data source
  */
 export interface PlayerSelection {
-  selectSource: (sourceId: string, args?: DataSourceArgs) => void;
+  /**
+   * Resolves false when this selection opened no player and nothing replaced it (it failed); true
+   * once its player opened, a later selection or close superseded it, or a pick took it.
+   */
+  selectSource: (sourceId: string, args?: DataSourceArgs) => Promise<boolean>;
   /** Close the current data source (disconnects live connections) */
   closeSource: () => void;
   /**
@@ -158,7 +165,8 @@ export interface PlayerSelection {
    * that opened is the one it asked for, or whether another selection came after it.
    */
   getSelectionCount?: () => number;
-  selectRecent: (recentId: string) => void;
+  /** Resolves once the recent opened, failed, or a later selection replaced it. */
+  selectRecent: (recentId: string) => Promise<void>;
   removeRecent: (recentId: string) => void;
   togglePinRecent: (recentId: string) => void;
   /** Remove all recent sources that are not pinned */
@@ -190,9 +198,9 @@ export interface PlayerSelection {
 }
 
 const PlayerSelectionContext = createContext<PlayerSelection>({
-  selectSource: () => {},
+  selectSource: async () => false,
   closeSource: () => {},
-  selectRecent: () => {},
+  selectRecent: async () => {},
   removeRecent: () => {},
   togglePinRecent: () => {},
   clearRecents: () => {},

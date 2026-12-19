@@ -24,8 +24,13 @@ import type { Mock } from "vitest";
 import { DockPanelContext } from "@digitalis/suite-base/components/DockPanelContext";
 import Panel from "@digitalis/suite-base/components/Panel";
 import PanelContext from "@digitalis/suite-base/components/PanelContext";
-import { useCurrentLayoutActions } from "@digitalis/suite-base/context/CurrentLayoutContext";
+import {
+  SelectedLayout,
+  useCurrentLayoutActions,
+} from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { PanelsActions } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
+import { defaultPlaybackConfig } from "@digitalis/suite-base/providers/CurrentLayoutProvider/reducers";
+import { queuePanelDrop } from "@digitalis/suite-base/services/messagePathDragging/panelDropRegistry";
 import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 
 type DummyConfig = { someString: string };
@@ -180,6 +185,111 @@ describe("Panel", () => {
       },
       // we do not expect a second save action
     ]);
+  });
+
+  it("keeps a queued drop while its panel stays in the layout", () => {
+    const childId = "Dummy!drop";
+    const handleDrop = vi.fn();
+    let loaded = false;
+    function DropPanel(): null {
+      const { setMessagePathDropConfig } = useContext(PanelContext)!;
+      useEffect(() => {
+        // Like the 3D panel, it takes drops once it has loaded
+        if (loaded) {
+          setMessagePathDropConfig({ getDropStatus: () => ({ canDrop: true }), handleDrop });
+        }
+      }, [setMessagePathDropConfig]);
+      return null;
+    }
+    DropPanel.panelType = "Dummy";
+    DropPanel.defaultConfig = {};
+    const DropTarget = Panel(DropPanel);
+    const paths = [
+      {
+        path: "/camera_rear/image",
+        topicName: "/camera_rear/image",
+        rootSchemaName: "sensor_msgs/msg/Image",
+        isTopic: true,
+        isLeaf: false,
+      },
+    ];
+    queuePanelDrop(childId, paths);
+    const mount = (layout: string) =>
+      render(
+        <PanelSetup fixture={{ layout: { panels: [layout] } }}>
+          <DropTarget childId={childId} />
+        </PanelSetup>,
+      );
+
+    // Unmounted before it loaded, as when another new panel reshapes the layout, then back
+    mount(childId).unmount();
+    loaded = true;
+    mount(childId).unmount();
+    expect(handleDrop).toHaveBeenCalledWith(paths);
+
+    // Closed before it loaded: its drop goes with it
+    loaded = false;
+    handleDrop.mockClear();
+    queuePanelDrop(childId, paths);
+    mount("Other!1").unmount();
+    loaded = true;
+    mount("Other!1").unmount();
+    expect(handleDrop).not.toHaveBeenCalled();
+  });
+
+  it("drops a queued drop when its layout is left before the panel loaded", () => {
+    const childId = "Dummy!drop2";
+    const handleDrop = vi.fn();
+    let loaded = false;
+    // MockCurrentLayoutProvider's own action: opens another layout
+    type MockActions = { setCurrentLayout: (layout: SelectedLayout) => void };
+    let setCurrentLayout: MockActions["setCurrentLayout"] = () => {};
+    function DropPanel(): null {
+      const { setMessagePathDropConfig } = useContext(PanelContext)!;
+      setCurrentLayout = (useCurrentLayoutActions() as unknown as MockActions).setCurrentLayout;
+      useEffect(() => {
+        if (loaded) {
+          setMessagePathDropConfig({ getDropStatus: () => ({ canDrop: true }), handleDrop });
+        }
+      }, [setMessagePathDropConfig]);
+      return null;
+    }
+    DropPanel.panelType = "Dummy";
+    DropPanel.defaultConfig = {};
+    const DropTarget = Panel(DropPanel);
+    queuePanelDrop(childId, [
+      {
+        path: "/camera_rear/image",
+        topicName: "/camera_rear/image",
+        rootSchemaName: "sensor_msgs/msg/Image",
+        isTopic: true,
+        isLeaf: false,
+      },
+    ]);
+    const mount = () =>
+      render(
+        <PanelSetup fixture={{ layout: { panels: [childId] } }}>
+          <DropTarget childId={childId} />
+        </PanelSetup>,
+      );
+
+    // A copy of the layout opens: it holds the same panel id, but the drop was for the original
+    const original = mount();
+    act(() => {
+      setCurrentLayout({
+        data: {
+          configById: {},
+          globalVariables: {},
+          userNodes: {},
+          playbackConfig: defaultPlaybackConfig,
+          layout: { panels: [childId] },
+        },
+      });
+    });
+    original.unmount();
+    loaded = true;
+    mount().unmount();
+    expect(handleDrop).not.toHaveBeenCalled();
   });
 
   it("does not rerender when another panel changes", () => {

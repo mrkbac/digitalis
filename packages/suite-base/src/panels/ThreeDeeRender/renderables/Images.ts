@@ -131,11 +131,19 @@ export class Images extends SceneExtension<ImageRenderable> {
     super.dispose();
   }
 
-  public override removeAllRenderables(): void {
+  public override removeAllRenderables(options?: { keepVideo?: boolean }): void {
     this.#recentPointCloudFrames.clear();
     // After a seek a depth cloud must not be colored with an image from before the seek (it can
     // be later than the new time), and the images (MBs each) go
     this.#latestColorImageByTopic.clear();
+    if (options?.keepVideo === true) {
+      // Same playhead: the backfill brings the same images, so a new renderable would only decode
+      // the video GOP again
+      for (const renderable of this.renderables.values()) {
+        renderable.keepVideoThroughSeek();
+      }
+      return;
+    }
     super.removeAllRenderables();
   }
 

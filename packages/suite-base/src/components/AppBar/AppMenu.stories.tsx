@@ -40,9 +40,9 @@ export default {
 
 // Connection
 const playerSelection: PlayerSelection = {
-  selectSource: () => {},
+  selectSource: async () => false,
   closeSource: () => {},
-  selectRecent: () => {},
+  selectRecent: async () => {},
   removeRecent: () => {},
   togglePinRecent: () => {},
   clearRecents: () => {},

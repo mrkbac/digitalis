@@ -22,6 +22,11 @@ export const useStyles = makeStyles()((theme) => ({
     alignItems: "center",
     gap: theme.spacing(1),
     minHeight: 30,
+    // A narrow screen scrolls the row sideways instead of breaking labels over two lines.
+    overflowX: "auto",
+    scrollbarWidth: "none",
+    "& > *": { flex: "none" },
+    "& .MuiToggleButton-root, & .MuiButton-root": { whiteSpace: "nowrap" },
   },
   recents: {
     flex: "none",
@@ -44,6 +49,8 @@ export const useStyles = makeStyles()((theme) => ({
     // Show pin/remove actions on hover; pinned items always show their pin
     "& .recent-action": { opacity: 0 },
     "&:hover .recent-action, &:focus-within .recent-action": { opacity: 1 },
+    // A touch screen has no hover to reveal them.
+    "@media (hover: none)": { "& .recent-action": { opacity: 1 } },
   },
   footer: {
     // Stays at the bottom however little the page above shows.

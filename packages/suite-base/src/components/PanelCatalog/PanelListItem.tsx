@@ -23,6 +23,7 @@ import { makeStyles } from "tss-react/mui";
 import { fuzzyPositions, HighlightChars } from "@digitalis/suite-base/components/HighlightChars";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { PanelInfo } from "@digitalis/suite-base/context/PanelCatalogContext";
+import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 
 import { setPanelDragData } from "./panelDrag";
 
@@ -81,6 +82,9 @@ export function PanelListItem(props: Props): React.JSX.Element {
   const { classes } = useStyles();
   const { t } = useTranslation("addPanel");
   const scrollRef = useRef<HTMLDivElement>(null);
+  // No hover, no room beside the list and no layout to drag into: the description goes under the
+  // title instead
+  const narrow = useNarrowWindow();
   // Dropping is handled by the panel layout, which reads the panel from the drag data.
   const handleDragStart = useCallback(
     (event: React.DragEvent) => {
@@ -131,17 +135,21 @@ export function PanelListItem(props: Props): React.JSX.Element {
       leaveDelay={0}
       slots={{ transition: Fade }}
       title={
-        <Stack paddingTop={0.25} style={{ width: 200 }}>
-          {panel.thumbnail != undefined && <img src={panel.thumbnail} alt={panel.title} />}
-          <Stack padding={1} gap={0.5}>
-            <Typography variant="body2" style={{ fontWeight: "bold" }}>
-              {panel.title}
-            </Typography>
-            <Typography variant="body2" style={{ opacity: 0.6 }}>
-              {panel.description}
-            </Typography>
+        narrow ? (
+          ""
+        ) : (
+          <Stack paddingTop={0.25} style={{ width: 200 }}>
+            {panel.thumbnail != undefined && <img src={panel.thumbnail} alt={panel.title} />}
+            <Stack padding={1} gap={0.5}>
+              <Typography variant="body2" style={{ fontWeight: "bold" }}>
+                {panel.title}
+              </Typography>
+              <Typography variant="body2" style={{ opacity: 0.6 }}>
+                {panel.description}
+              </Typography>
+            </Stack>
           </Stack>
-        </Stack>
+        )
       }
     >
       <ListItem dense disablePadding>
@@ -150,14 +158,14 @@ export function PanelListItem(props: Props): React.JSX.Element {
           className={classes.listItemButton}
           disabled={checked}
           ref={scrollRef}
-          draggable
+          draggable={!narrow}
           onDragStart={handleDragStart}
           onClick={onClickWithStopPropagation}
         >
           <ListItemIcon className={classes.icon}>
             <Icon fontSize="small" />
           </ListItemIcon>
-          <ListItemText>
+          <ListItemText secondary={narrow ? panel.description : undefined}>
             <span data-testid={`panel-menu-item ${panel.title}`}>
               <HighlightChars
                 str={targetString}
@@ -172,7 +180,7 @@ export function PanelListItem(props: Props): React.JSX.Element {
             </Typography>
           )}
 
-          <DragIndicatorIcon style={{ fontSize: 16 }} className={classes.dragIcon} />
+          {!narrow && <DragIndicatorIcon style={{ fontSize: 16 }} className={classes.dragIcon} />}
         </ListItemButton>
       </ListItem>
     </Tooltip>

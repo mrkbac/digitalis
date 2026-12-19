@@ -8,7 +8,19 @@
 import { Mutex } from "async-mutex";
 import EventEmitter from "eventemitter3";
 
-import { DEFAULT_TARGET_FRAME_WAIT_MS, VIDEO_CODECS, videoCodecFromCodecString } from "./codec";
+import {
+  DEFAULT_TARGET_FRAME_WAIT_MS,
+  VIDEO_CODECS,
+  VideoCodec,
+  videoCodecFromCodecString,
+} from "./codec";
+
+const CODEC_NAMES: Record<VideoCodec, string> = {
+  [VideoCodec.H264]: "H.264",
+  [VideoCodec.H265]: "H.265",
+  [VideoCodec.VP9]: "VP9",
+  [VideoCodec.AV1]: "AV1",
+};
 
 /** A single chunk of encoded video bitstream representing one frame. */
 export type EncodedVideoFrame = {
@@ -66,6 +78,11 @@ export class VideoPlayer extends EventEmitter<VideoPlayerEventTypes> {
   #newestCachedTimestampMicros: number | undefined;
   /** A late frame was cached into `lastVideoFrame` and not yet returned to a caller. */
   #hasUnclaimedLateFrame = false;
+  /**
+   * Bumped by close() and resetForSeek(): an init() still waiting on the codec check then leaves
+   * the decoder alone (isInitialized() stays false) and drops a stale refusal.
+   */
+  #generation = 0;
   /** Last decoded frame as an ImageBitmap; populated by callers after they paint a frame. */
   public lastImageBitmap: ImageBitmap | undefined;
   /**
@@ -139,9 +156,10 @@ export class VideoPlayer extends EventEmitter<VideoPlayerEventTypes> {
    * Configures the VideoDecoder with the given VideoDecoderConfig. This must be called before
    * `decode()` or `decodeFrames()` will return a VideoFrame. If hardware-accelerated configuration
    * fails we fall back to a `no-preference` config so the decoder still functions on machines that
-   * lack hardware support for the codec.
+   * lack hardware support for the codec. Rejects when this browser has no decoder for the codec.
    */
   public async init(decoderConfig: VideoDecoderConfig): Promise<void> {
+    const generation = this.#generation;
     await this.#mutex.runExclusive(async () => {
       // optimizeForLatency lets the decoder emit frames as soon as they are ready instead of
       // waiting on a full flush, which means callers do not need to call flush() per chunk.
@@ -156,6 +174,21 @@ export class VideoPlayer extends EventEmitter<VideoPlayerEventTypes> {
         optimizeForLatency: true,
         hardwareAcceleration: "no-preference",
       };
+
+      // Some browsers lack a codec altogether (Firefox has no H.265). Say so plainly instead of the
+      // decoder's "Operation is not supported" on every frame. Thrown, not emitted: the caller's
+      // own catch shows it, and init() doesn't look like it succeeded.
+      const { supported } = await VideoDecoder.isConfigSupported(fallbackConfig);
+      if (generation !== this.#generation) {
+        return; // closed or reset for a seek while the check ran
+      }
+      if (supported !== true) {
+        const codec = videoCodecFromCodecString(decoderConfig.codec);
+        const name = codec == undefined ? decoderConfig.codec : CODEC_NAMES[codec];
+        throw new Error(
+          `This browser can't decode ${name} video. Try another browser, such as Chrome.`,
+        );
+      }
 
       if (this.#decoder.state === "closed") {
         this.emit("debug", "VideoDecoder is closed, creating a new one");
@@ -381,6 +414,7 @@ export class VideoPlayer extends EventEmitter<VideoPlayerEventTypes> {
    *
    */
   public resetForSeek(): void {
+    this.#generation++;
     if (this.#decoder.state === "configured") {
       this.#decoder.reset();
     }
@@ -392,6 +426,7 @@ export class VideoPlayer extends EventEmitter<VideoPlayerEventTypes> {
    * configuration; a subsequent `init()` is required before more decoding.
    */
   public close(): void {
+    this.#generation++;
     if (this.#decoder.state !== "closed") {
       this.#decoder.close();
     }

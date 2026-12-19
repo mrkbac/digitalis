@@ -18,6 +18,12 @@ export const useStyles = makeStyles()((theme) => ({
     gridTemplate: "minmax(0, 1fr) / minmax(0, 1fr)",
     overflow: "hidden",
   },
+  narrowSidebar: {
+    position: "absolute",
+    inset: 0,
+    zIndex: 2,
+    backgroundColor: theme.palette.background.paper,
+  },
   resizeHandle: {
     flex: "none",
     width: 1,

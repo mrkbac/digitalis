@@ -57,6 +57,7 @@ function setup(options: SetupOptions = {}): MockDecoderHandle & {
   };
 
   class MockVideoDecoder implements MockDecoderInstance {
+    public static isConfigSupported = async () => ({ supported: true });
     public state: MockDecoderInstance["state"] = "unconfigured";
     public decodeQueueSize = 0;
     readonly #init: VideoDecoderInit;
@@ -131,6 +132,61 @@ describe("VideoPlayer", () => {
     vi.restoreAllMocks();
   });
 
+  it("rejects init with a plain message when the browser has no decoder for the codec", async () => {
+    // Given a browser without H.265 (Firefox)
+    const { player, decoders } = setup();
+    (globalThis.VideoDecoder as unknown as { isConfigSupported: unknown }).isConfigSupported =
+      async () => ({ supported: false });
+
+    await expect(player.init({ codec: "hvc1.1.6.L93.B0" })).rejects.toThrow(
+      "This browser can't decode H.265 video. Try another browser, such as Chrome.",
+    );
+    expect(decoders[0]?.state).toBe("unconfigured");
+    expect(player.isInitialized()).toBe(false);
+  });
+
+  it("drops a codec refusal that a seek made stale", async () => {
+    const { player, decoders } = setup();
+    let answer: (result: { supported: boolean }) => void = () => {};
+    (globalThis.VideoDecoder as unknown as { isConfigSupported: unknown }).isConfigSupported =
+      async () =>
+        await new Promise((resolve) => {
+          answer = resolve;
+        });
+
+    const pending = player.init({ codec: "hvc1.1.6.L93.B0" });
+    await Promise.resolve();
+    player.resetForSeek();
+    answer({ supported: false });
+
+    await expect(pending).resolves.toBeUndefined();
+    expect(decoders[0]?.state).toBe("unconfigured");
+    expect(player.isInitialized()).toBe(false);
+  });
+
+  it("does not reopen a player closed while the codec check runs, but a later init works", async () => {
+    const { player, decoders } = setup();
+    let answer: (result: { supported: boolean }) => void = () => {};
+    const decoderClass = globalThis.VideoDecoder as unknown as { isConfigSupported: unknown };
+    decoderClass.isConfigSupported = async () =>
+      await new Promise((resolve) => {
+        answer = resolve;
+      });
+
+    const pending = player.init({ codec: "avc1.42C01F" });
+    await Promise.resolve();
+    player.close();
+    answer({ supported: true });
+    await pending;
+
+    expect(decoders).toHaveLength(1);
+    expect(decoders[0]?.state).toBe("closed");
+
+    decoderClass.isConfigSupported = async () => ({ supported: true });
+    await player.init({ codec: "avc1.42C01F" });
+    expect(player.isInitialized()).toBe(true);
+  });
+
   it("should return the target frame when it arrives before timeout", async () => {
     // Given an HEVC-configured player with a tracking mock decoder
     const { player, outputFrames } = setup({ trackDecodes: true });
@@ -156,6 +212,7 @@ describe("VideoPlayer", () => {
     const outputFrames = new Map<number, (frame: VideoFrame) => void>();
 
     class MockVideoDecoder {
+      public static isConfigSupported = async () => ({ supported: true });
       public state: "configured" | "closed" | "unconfigured" = "unconfigured";
       readonly #init: VideoDecoderInit;
 
@@ -363,6 +420,7 @@ describe("VideoPlayer", () => {
     let output: VideoDecoderInit["output"] | undefined;
 
     class MockVideoDecoder {
+      public static isConfigSupported = async () => ({ supported: true });
       public state: "configured" | "closed" | "unconfigured" = "unconfigured";
       public decodeQueueSize = 0;
 
@@ -418,6 +476,7 @@ describe("VideoPlayer", () => {
     const errors: Error[] = [];
 
     class MockVideoDecoder {
+      public static isConfigSupported = async () => ({ supported: true });
       public state: "configured" | "closed" | "unconfigured" = "unconfigured";
       public decodeQueueSize = 0;
       readonly #init: VideoDecoderInit;
@@ -468,6 +527,7 @@ describe("VideoPlayer", () => {
   it("should abort pending decode on decoder error", async () => {
     // Given a decoder that immediately raises an EncodingError on decode()
     class MockVideoDecoder {
+      public static isConfigSupported = async () => ({ supported: true });
       public state: "configured" | "closed" | "unconfigured" = "unconfigured";
       public decodeQueueSize = 1;
       readonly #init: VideoDecoderInit;
@@ -516,6 +576,7 @@ describe("VideoPlayer", () => {
       .mockImplementationOnce(() => undefined);
 
     class MockVideoDecoder {
+      public static isConfigSupported = async () => ({ supported: true });
       public state: "configured" | "closed" | "unconfigured" = "unconfigured";
 
       public configure(config: VideoDecoderConfig): void {
@@ -567,6 +628,7 @@ describe("VideoPlayer", () => {
     let releaseFirstDecode: (() => void) | undefined;
 
     class MockVideoDecoder {
+      public static isConfigSupported = async () => ({ supported: true });
       public state: "configured" | "closed" | "unconfigured" = "unconfigured";
       public decodeQueueSize = 0;
       readonly #init: VideoDecoderInit;

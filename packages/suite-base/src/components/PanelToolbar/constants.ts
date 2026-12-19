@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { createContext } from "react";
+
 const PANEL_TOOLBAR_MIN_HEIGHT = 30;
 const COMPACT_PANEL_TOOLBAR_HEIGHT = 24;
 
@@ -39,3 +41,12 @@ export const FLOATING_TOOLBARS_STYLE = {
   "--panel-title-toolbar-space": "0px",
   "--panel-floating-toolbar-height": `var(--panel-toolbar-height, ${PANEL_TOOLBAR_MIN_HEIGHT}px)`,
 };
+
+/**
+ * Where a panel's controls go instead of its toolbar: the narrow window's bottom bar. The panel's
+ * name is in that bar already, so the panel gets no title row. Only the shown panel's controls go
+ * there: a panel switched away from keeps running for a moment (PanelLayout's host grace).
+ */
+export const NarrowToolbarSlotContext = createContext<
+  { slot: HTMLElement | null; shownId: string | undefined } | undefined
+>(undefined);

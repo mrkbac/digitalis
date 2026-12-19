@@ -12,6 +12,10 @@ import { PanelWindowWorkspace } from "@digitalis/suite-base/components/PanelWind
 import CurrentLayoutContext from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { PanelInfo, usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import useAddPanel from "@digitalis/suite-base/hooks/useAddPanel";
+import {
+  NARROW_FULL_SCREEN_PAPER,
+  useNarrowWindow,
+} from "@digitalis/suite-base/hooks/useNarrowWindow";
 
 import {
   OneOffPanelContext,
@@ -27,6 +31,15 @@ const useStyles = makeStyles()({
     height: "70vh",
     maxWidth: "calc(100vw - 32px)",
     display: "flex",
+  },
+  // A phone shows it as a page, not a popover a few pixels short of the edges
+  fullScreen: {
+    ...NARROW_FULL_SCREEN_PAPER,
+    width: "100%",
+    maxWidth: "none",
+    // Popover writes its position inline
+    top: "0 !important",
+    left: "0 !important",
   },
   body: {
     flex: 1,
@@ -52,7 +65,8 @@ function Opened({ type, anchorEl }: { type: string; anchorEl?: HTMLElement }): R
 }
 
 function Host({ info, anchorEl }: { info: PanelInfo; anchorEl?: HTMLElement }): ReactNode {
-  const { classes } = useStyles();
+  const { classes, cx } = useStyles();
+  const narrow = useNarrowWindow();
   const { type } = info;
   const layout = useGuaranteedContext(CurrentLayoutContext);
   const overlay = useMemo(() => oneOffLayout(layout, type, closeOneOffPanel), [layout, type]);
@@ -106,12 +120,13 @@ function Host({ info, anchorEl }: { info: PanelInfo; anchorEl?: HTMLElement }): 
             anchorReference: "anchorPosition",
             anchorPosition: { top: 48, left: window.innerWidth / 2 },
           })}
-      onClose={(event: { target?: EventTarget | null }, reason) => {
-        // Escape in a field or editor is the field's own (to clear it, or reset a draft)
+      onClose={(event: { target?: EventTarget | null; defaultPrevented?: boolean }, reason) => {
+        // Escape in a field or editor is the field's own (to clear it, or reset a draft), and so
+        // is one a control inside already handled (it calls preventDefault)
         if (
           reason === "escapeKeyDown" &&
-          event.target instanceof Element &&
-          event.target.closest(EDITABLE) != undefined
+          (event.defaultPrevented === true ||
+            (event.target instanceof Element && event.target.closest(EDITABLE) != undefined))
         ) {
           return;
         }
@@ -119,7 +134,7 @@ function Host({ info, anchorEl }: { info: PanelInfo; anchorEl?: HTMLElement }): 
       }}
       anchorOrigin={{ vertical: up ? "top" : "bottom", horizontal: "center" }}
       transformOrigin={{ vertical: up ? "bottom" : "top", horizontal: "center" }}
-      slotProps={{ paper: { className: classes.popover } }}
+      slotProps={{ paper: { className: cx(classes.popover, { [classes.fullScreen]: narrow }) } }}
     >
       {body}
     </Popover>
