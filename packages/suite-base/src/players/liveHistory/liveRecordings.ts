@@ -206,7 +206,11 @@ export async function evictLiveRecordings(
   activeBytes = 0,
 ): Promise<{ deleted: string[]; held: boolean }> {
   const held = (await getRecordingFolder()) != undefined;
-  const cap = (held ? budgetBytes * HELD_FOR_FOLDER_BUDGETS : budgetBytes) - activeBytes;
+  // The file being written reserves at most one budget (it rotates at half of one; more only if
+  // the budget was lowered meanwhile), so it can never push the cap below 0 or eat into the space
+  // held for the folder beyond that.
+  const reserve = Math.min(activeBytes, budgetBytes);
+  const cap = (held ? budgetBytes * HELD_FOR_FOLDER_BUDGETS : budgetBytes) - reserve;
   const recordings = (await listDirectory(await browserDirectory(), "browser")).sort((a, b) =>
     a.name.localeCompare(b.name),
   );
