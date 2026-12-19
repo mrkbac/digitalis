@@ -869,6 +869,13 @@ describe("NodeEditor Foxglove settings API", () => {
     });
   });
 
+  it("shows a node's error on a tap without toggling the node", async () => {
+    const { props } = setupFn({ settings: { label: "x", error: "bad input" } });
+    fireEvent.click(screen.getByRole("button", { name: "bad input" }));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("bad input");
+    expect(props.actionHandler).not.toHaveBeenCalled();
+  });
+
   it("shows the warning icon only without an error", () => {
     const { rerender, props } = setupFn({ settings: { label: "x", warning: "careful" } });
     expect(screen.getByTestId("node-warning-icon")).toBeInTheDocument();

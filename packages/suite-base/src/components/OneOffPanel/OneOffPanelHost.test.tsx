@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 // SPDX-License-Identifier: MPL-2.0
 
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useContext } from "react";
 
 import CurrentLayoutContext, {
@@ -156,5 +156,34 @@ describe("OneOffPanelHost", () => {
     // Escape nothing inside handled closes it
     fireEvent.keyDown(dialog, { key: "Escape" });
     expect(useOneOffPanels.getState().open).toBeUndefined();
+  });
+
+  it("closes on Back in a narrow window, leaving the source open under it", async () => {
+    // A phone: every media query of the narrow-window hook matches
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    try {
+      render(
+        <PanelSetup>
+          <OneOffPanelHost />
+        </PanelSetup>,
+      );
+      act(() => {
+        openOneOffPanel("CallService");
+      });
+      await screen.findByRole("dialog", { name: "Service Call" });
+      act(() => {
+        window.history.back();
+      });
+      await waitFor(() => {
+        expect(useOneOffPanels.getState().open).toBeUndefined();
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

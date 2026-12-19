@@ -27,6 +27,7 @@ import {
 import { usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import { LayoutNode } from "@digitalis/suite-base/types/layouts";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
+import { NO_HOVER_MEDIA } from "@digitalis/suite-base/util/hoverMedia";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { PANEL_TITLE_CONFIG_KEY, getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 import { getPanelIds } from "@digitalis/suite-base/util/layoutTree";
@@ -144,6 +145,7 @@ const useStyles = makeStyles()((theme) => ({
   },
   close: {
     visibility: "hidden",
+    [NO_HOVER_MEDIA]: { visibility: "visible" },
     borderRadius: theme.shape.borderRadius,
     fontSize: theme.typography.body2.fontSize,
 

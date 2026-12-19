@@ -14,6 +14,7 @@ import { PanelInfo, usePanelCatalog } from "@digitalis/suite-base/context/PanelC
 import useAddPanel from "@digitalis/suite-base/hooks/useAddPanel";
 import {
   NARROW_FULL_SCREEN_PAPER,
+  useBackCloses,
   useNarrowWindow,
 } from "@digitalis/suite-base/hooks/useNarrowWindow";
 
@@ -67,6 +68,8 @@ function Opened({ type, anchorEl }: { type: string; anchorEl?: HTMLElement }): R
 function Host({ info, anchorEl }: { info: PanelInfo; anchorEl?: HTMLElement }): ReactNode {
   const { classes, cx } = useStyles();
   const narrow = useNarrowWindow();
+  // A phone shows it as a page: Back closes it, not the source under it
+  useBackCloses({ open: true, onClose: closeOneOffPanel });
   const { type } = info;
   const layout = useGuaranteedContext(CurrentLayoutContext);
   const overlay = useMemo(() => oneOffLayout(layout, type, closeOneOffPanel), [layout, type]);

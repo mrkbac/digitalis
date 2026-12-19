@@ -22,6 +22,7 @@ import {
 import React, { useCallback, useEffect, useMemo, useRef } from "react";
 
 import { Immutable, SettingsTreeFieldVec2, SettingsTreeFieldVec3 } from "@digitalis/suite";
+import { InfoTooltip } from "@digitalis/suite-base/components/InfoTooltip";
 import MessagePathInput from "@digitalis/suite-base/components/MessagePathSyntax/MessagePathInput";
 import { useStyles } from "@digitalis/suite-base/components/SettingsTreeEditor/FieldEditor.style";
 import { LegendControls } from "@digitalis/suite-base/components/SettingsTreeEditor/inputs/LegendControls";
@@ -485,15 +486,28 @@ function FieldLabel({
     const labels = field.labels ?? ["X", "Y", "Z"].slice(0, field.input === "vec2" ? 2 : 3);
     return (
       <div className={classes.multiLabelWrapper}>
-        <Typography
-          title={field.help ?? field.label}
-          variant="subtitle2"
-          noWrap
-          color="textSecondary"
-          style={{ flex: "auto" }}
-        >
-          {field.label}
-        </Typography>
+        {field.help ? (
+          <InfoTooltip
+            className={classes.fieldLabelHelp}
+            title={<Typography variant="subtitle2">{field.help}</Typography>}
+            placement="top"
+            arrow
+          >
+            <Typography variant="subtitle2" noWrap color="textSecondary">
+              {field.label}
+            </Typography>
+          </InfoTooltip>
+        ) : (
+          <Typography
+            title={field.label}
+            variant="subtitle2"
+            noWrap
+            color="textSecondary"
+            style={{ flex: "auto" }}
+          >
+            {field.label}
+          </Typography>
+        )}
         {labels.map((label, index) => (
           <Typography
             key={label}
@@ -509,14 +523,23 @@ function FieldLabel({
       </div>
     );
   } else {
-    return (
-      <Typography
-        className={classes.fieldLabel}
-        title={field.help ?? field.label}
-        variant="subtitle2"
-      >
+    const label = (
+      <Typography className={classes.fieldLabel} title={field.label} variant="subtitle2">
         {field.label}
       </Typography>
+    );
+    // Help shows on hover, and on a tap where there is no hover
+    return field.help ? (
+      <InfoTooltip
+        className={classes.fieldLabelHelp}
+        title={<Typography variant="subtitle2">{field.help}</Typography>}
+        placement="top"
+        arrow
+      >
+        {label}
+      </InfoTooltip>
+    ) : (
+      label
     );
   }
 }
@@ -550,22 +573,26 @@ function FieldEditorComponent(props: Readonly<FieldEditorProps>): React.JSX.Elem
         data-testid="FieldEditor"
       >
         {props.field.error && (
-          <Tooltip
+          <InfoTooltip
+            className={classes.statusIcon}
             arrow
             placement="top"
+            aria-label={props.field.error}
             title={<Typography variant="subtitle2">{props.field.error}</Typography>}
           >
             <ErrorIcon color="error" fontSize="small" />
-          </Tooltip>
+          </InfoTooltip>
         )}
         {!props.field.error && props.field.warning && (
-          <Tooltip
+          <InfoTooltip
+            className={classes.statusIcon}
             arrow
             placement="top"
+            aria-label={props.field.warning}
             title={<Typography variant="subtitle2">{props.field.warning}</Typography>}
           >
             <WarningIcon color="warning" fontSize="small" data-testid="FieldEditor-warning" />
-          </Tooltip>
+          </InfoTooltip>
         )}
         <FieldLabel field={props.field} />
       </Stack>
