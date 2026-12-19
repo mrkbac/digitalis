@@ -14,33 +14,47 @@ import {
   useMessagePipelineSubscribe,
 } from "@digitalis/suite-base/components/MessagePipeline";
 
+const SPARK_WIDTH = 30;
+const SPARK_HEIGHT = 20;
+/** Samples kept for the sparkline, one per second. */
+const HISTORY = 30;
+
 const useStyles = makeStyles()((theme) => ({
+  // Fixed box + strict containment: changing the text relayouts only this box, never the app bar.
   root: {
     display: "flex",
     alignItems: "center",
-    gap: theme.spacing(1),
-    fontVariantNumeric: "tabular-nums",
-  },
-  // Fixed box + strict containment: changing the text relayouts only this box, never the app bar.
-  stat: {
+    gap: theme.spacing(0.5),
+    width: `calc(${SPARK_WIDTH}px + ${theme.spacing(0.5)} + 11ch)`,
+    height: "2.4em",
+    padding: theme.spacing(0, 0.5),
+    borderRadius: theme.shape.borderRadius,
     fontSize: theme.typography.caption.fontSize,
-    display: "flex",
-    alignItems: "center",
-    flexDirection: "column",
-    width: "6ch",
-    height: "2.2em",
+    fontVariantNumeric: "tabular-nums",
     overflow: "hidden",
     contain: "strict",
+    cursor: "default",
+    "&:hover": { backgroundColor: theme.palette.action.hover },
   },
-  label: {
-    fontWeight: "bold",
-    lineHeight: 1.1,
+  spark: { flex: "none", display: "block" },
+  lines: {
+    display: "flex",
+    flexDirection: "column",
+    minWidth: 0,
+    whiteSpace: "nowrap",
   },
-  text: {
-    lineHeight: 1.1,
-  },
+  line: { lineHeight: 1.15 },
+  unit: { color: theme.palette.text.secondary },
+  dim: { color: theme.palette.text.secondary },
   warn: { color: theme.palette.warning.main },
   bad: { color: theme.palette.error.main },
+  table: {
+    borderCollapse: "collapse",
+    fontVariantNumeric: "tabular-nums",
+    "& th": { textAlign: "left", fontWeight: "normal", paddingRight: theme.spacing(1.5) },
+    "& td": { textAlign: "right" },
+  },
+  note: { display: "block", marginTop: theme.spacing(0.5), opacity: 0.8 },
 }));
 
 type HeapInfo = { usedJSHeapSize: number; jsHeapSizeLimit: number };
@@ -56,6 +70,8 @@ type DebugStats = {
   maxFrameMs: number;
   /** Chrome-only `performance.memory`. */
   heap?: HeapInfo;
+  /** `maxFrameMs` of the last {@link HISTORY} samples, oldest first. */
+  history: readonly number[];
 };
 
 const SAMPLE_MS = 1000;
@@ -81,6 +97,7 @@ function useDebugStats(): DebugStats | undefined {
     let maxFrameMs = 0;
     let lastFrame = performance.now();
     let lastSample = lastFrame;
+    let history: number[] = [];
 
     let rafId = requestAnimationFrame(function onFrame(now) {
       frames++;
@@ -99,13 +116,16 @@ function useDebugStats(): DebugStats | undefined {
       if (!document.hidden) {
         const fps = (frames * 1000) / (now - lastSample);
         refreshFps = Math.max(refreshFps, fps);
+        // Include the frame still pending, or a full stall would read as 0 ms.
+        const sampleMaxMs = Math.max(maxFrameMs, now - lastFrame);
+        history = [...history.slice(1 - HISTORY), sampleMaxMs];
         setStats({
           fps,
           refreshFps,
           draws: (draws * 1000) / (now - lastSample),
-          // Include the frame still pending, or a full stall would read as 0 ms.
-          maxFrameMs: Math.max(maxFrameMs, now - lastFrame),
+          maxFrameMs: sampleMaxMs,
           heap: (performance as { memory?: HeapInfo }).memory,
+          history,
         });
       }
       frames = draws = maxFrameMs = 0;
@@ -133,92 +153,153 @@ function toMB(bytes: number): string {
   return Math.round(bytes / 1024 / 1024).toLocaleString();
 }
 
-function Stat(props: {
-  label: string;
-  value: string;
-  level?: "warn" | "bad";
-  tooltip: string;
-}): React.JSX.Element {
-  const { classes, cx } = useStyles();
-  return (
-    <Tooltip arrow={false} title={props.tooltip} placement="bottom">
-      <div className={classes.stat}>
-        <Typography className={classes.label} variant="caption">
-          {props.label}
-        </Typography>
-        <Typography
-          className={cx(classes.text, {
-            [classes.warn]: props.level === "warn",
-            [classes.bad]: props.level === "bad",
-          })}
-          variant="caption"
-        >
-          {props.value}
-        </Typography>
-      </div>
-    </Tooltip>
-  );
-}
+type Level = "warn" | "bad" | undefined;
 
-function level(value: number, warnAt: number, badAt: number): "warn" | "bad" | undefined {
+function level(value: number, warnAt: number, badAt: number): Level {
   return value >= badAt ? "bad" : value >= warnAt ? "warn" : undefined;
 }
 
-/** App bar debug readout: frame rate, worst frame and JS heap, colored when they look unhealthy. */
+const FRAME_WARN_MS = 50;
+const FRAME_BAD_MS = 200;
+
+/** Log scale from one 120 Hz frame (empty) to 256 ms (full), so both jank and stalls read. */
+function barHeight(ms: number): number {
+  const t = Math.log2(Math.max(ms, 8) / 8) / Math.log2(256 / 8);
+  return Math.max(1, Math.min(1, t) * SPARK_HEIGHT);
+}
+
+/** Worst frame per second over the last {@link HISTORY} seconds; the newest bar is on the right. */
+function Sparkline(props: { history: readonly number[] }): React.JSX.Element {
+  const { classes, theme } = useStyles();
+  const barWidth = SPARK_WIDTH / HISTORY;
+  const offset = HISTORY - props.history.length;
+  const colors = {
+    bad: theme.palette.error.main,
+    warn: theme.palette.warning.main,
+    ok: theme.palette.text.disabled,
+  };
+  return (
+    <svg
+      className={classes.spark}
+      width={SPARK_WIDTH}
+      height={SPARK_HEIGHT}
+      viewBox={`0 0 ${SPARK_WIDTH} ${SPARK_HEIGHT}`}
+      aria-hidden
+    >
+      <line
+        x1={0}
+        x2={SPARK_WIDTH}
+        y1={SPARK_HEIGHT - 0.5}
+        y2={SPARK_HEIGHT - 0.5}
+        stroke={theme.palette.divider}
+      />
+      {props.history.map((ms, i) => {
+        const h = barHeight(ms);
+        return (
+          <rect
+            key={i}
+            x={(offset + i) * barWidth}
+            y={SPARK_HEIGHT - h}
+            width={barWidth}
+            height={h}
+            fill={colors[level(ms, FRAME_WARN_MS, FRAME_BAD_MS) ?? "ok"]}
+          />
+        );
+      })}
+    </svg>
+  );
+}
+
+/**
+ * Compact app bar debug readout: a sparkline of the worst frame per second, plus frame rate, worst
+ * frame and JS heap, colored when they look unhealthy. The tooltip has the full breakdown.
+ */
 function MemoryUseIndicator(): React.JSX.Element {
   const stats = useDebugStats();
-  const { classes } = useStyles();
+  const { classes, cx } = useStyles();
 
-  // Always render every stat (placeholders until the first sample) so the app bar never shifts.
-  if (!stats) {
-    return (
-      <div className={classes.root}>
-        <Stat label="FPS" value="–" tooltip="" />
-        <Stat label="DRAW" value="–" tooltip="" />
-        <Stat label="MAX" value="–" tooltip="" />
-        {HAS_HEAP && <Stat label="MEM" value="–" tooltip="" />}
-      </div>
-    );
-  }
-
-  const heapPercent = stats.heap
+  const heapPercent = stats?.heap
     ? (stats.heap.usedJSHeapSize / stats.heap.jsHeapSizeLimit) * 100
     : undefined;
 
+  const fpsLevel: Level = !stats
+    ? undefined
+    : stats.fps < stats.refreshFps / 3
+      ? "bad"
+      : stats.fps < stats.refreshFps * 0.75
+        ? "warn"
+        : undefined;
+  const frameLevel = stats ? level(stats.maxFrameMs, FRAME_WARN_MS, FRAME_BAD_MS) : undefined;
+  const heapLevel = heapPercent != undefined ? level(heapPercent, 60, 85) : undefined;
+  const levelClass = (l: Level) => cx({ [classes.warn]: l === "warn", [classes.bad]: l === "bad" });
+
+  const tooltip = stats && (
+    <>
+      <table className={classes.table}>
+        <tbody>
+          <tr>
+            <th>Frame rate</th>
+            <td className={levelClass(fpsLevel)}>
+              {stats.fps.toFixed(0)} / {stats.refreshFps.toFixed(0)} fps
+            </td>
+          </tr>
+          <tr>
+            <th>Data redraws</th>
+            <td>{stats.draws.toFixed(0)} /s</td>
+          </tr>
+          <tr>
+            <th>Worst frame</th>
+            <td className={levelClass(frameLevel)}>{formatMs(stats.maxFrameMs)}</td>
+          </tr>
+          {stats.heap && heapPercent != undefined && (
+            <tr>
+              <th>JS heap</th>
+              <td className={levelClass(heapLevel)}>
+                {toMB(stats.heap.usedJSHeapSize)} / {toMB(stats.heap.jsHeapSizeLimit)} MB (
+                {heapPercent.toFixed(1)}%)
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+      <Typography variant="caption" className={classes.note}>
+        Numbers cover the last second. Graph: worst frame per second over the last {HISTORY}s.
+      </Typography>
+    </>
+  );
+
+  // Always render the same box (placeholders until the first sample) so the app bar never shifts.
   return (
-    <div className={classes.root}>
-      <Stat
-        label="FPS"
-        value={stats.fps.toFixed(0)}
-        level={
-          stats.fps < stats.refreshFps / 3
-            ? "bad"
-            : stats.fps < stats.refreshFps * 0.75
-              ? "warn"
-              : undefined
-        }
-        tooltip={`Browser frames in the last second (display refreshes at ~${stats.refreshFps.toFixed(0)}). Below that, frames are being dropped.`}
-      />
-      <Stat
-        label="DRAW"
-        value={stats.draws.toFixed(0)}
-        tooltip="Frames in the last second that showed new player data (0 while paused)"
-      />
-      <Stat
-        label="MAX"
-        value={formatMs(stats.maxFrameMs)}
-        level={level(stats.maxFrameMs, 50, 200)}
-        tooltip="Longest frame in the last second (stutter / main-thread block)"
-      />
-      {HAS_HEAP && stats.heap && heapPercent != undefined && (
-        <Stat
-          label="MEM"
-          value={`${heapPercent.toFixed(1)}%`}
-          level={level(heapPercent, 60, 85)}
-          tooltip={`JS heap used (MB): ${toMB(stats.heap.usedJSHeapSize)} / ${toMB(stats.heap.jsHeapSizeLimit)}`}
-        />
-      )}
-    </div>
+    <Tooltip
+      arrow={false}
+      title={tooltip ?? ""}
+      placement="bottom"
+      enterTouchDelay={0}
+      leaveTouchDelay={4000}
+    >
+      <div className={classes.root} data-testid="perf-indicator">
+        <Sparkline history={stats?.history ?? []} />
+        <div className={classes.lines}>
+          <span className={classes.line}>
+            <span className={levelClass(fpsLevel)}>{stats ? stats.fps.toFixed(0) : "–"}</span>
+            <span className={classes.unit}> fps</span>
+          </span>
+          <span className={cx(classes.line, classes.dim)}>
+            <span className={levelClass(frameLevel)}>
+              {stats ? formatMs(stats.maxFrameMs) : "–"}
+            </span>
+            {HAS_HEAP && (
+              <>
+                {" · "}
+                <span className={levelClass(heapLevel)}>
+                  {heapPercent != undefined ? `${heapPercent.toFixed(0)}%` : "–"}
+                </span>
+              </>
+            )}
+          </span>
+        </div>
+      </div>
+    </Tooltip>
   );
 }
 
