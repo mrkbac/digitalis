@@ -82,6 +82,14 @@ describe("watch conditions", () => {
     expect(() => watch({ path: "/a", compare: { op: ">", value: 2 } })).toThrow("/a.field");
   });
 
+  it("compares an expression on one topic, and refuses one that reads another topic", () => {
+    const sum = watch({ path: "/a.x + /a.y", compare: { op: ">", value: 5 } });
+    const [fired] = feed(event(1, { x: 2, y: 4 }));
+    expect(fired!.id).toBe(sum.id);
+    expect(fired!.pending?.count).toBe(1);
+    expect(() => watch({ path: "/a.x - /b.y" })).toThrow("/b, another topic");
+  });
+
   it("compares bigint fields exactly", () => {
     watch({ compare: { op: ">", value: 9007199254740992 } });
     watch({ compare: { op: "==", value: 9007199254740992 } });

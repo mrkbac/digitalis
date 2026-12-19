@@ -16,6 +16,15 @@
 # Compiled to grammar.gen.ts by `pnpm gen:grammar`.
 @preprocessor typescript
 
+@{%
+const ESCAPES: Record<string, string> = { "\\": "\\", '"': '"', "'": "'", "/": "/", b: "\b", f: "\f", n: "\n", r: "\r", t: "\t" };
+
+// `_` may only separate digits: `0x_1` and `0x1_` are invalid.
+function radixInteger(prefix: string, digits: string, reject: object): bigint | object {
+  return digits.endsWith("_") || digits.includes("__") ? reject : BigInt(prefix + digits.replace(/_/g, ""));
+}
+%}
+
 # A time-series modifier (e.g. `.@derivative`) and the modifiers after it are moved out of
 # `messagePath` by parseMessagePath.
 main -> topicName messagePath:?
@@ -62,6 +71,7 @@ comparisonOperator -> "==" {% () => "==" %}
 topicName -> slashID:+     {% (d) => ({ value: d[0].join(""), repr: d[0].join("") }) %}
            | id slashID:*  {% (d) => ({ value: d[0] + d[1].join(""), repr: d[0] + d[1].join("") }) %}
            | quotedString  {% id %}
+           | backtickName  {% id %}
 slashID -> "/" id:?
   {% (d) => d.join("") %}
 
@@ -79,6 +89,10 @@ quotedString ->
       repr: `"${d[1].join('').replace(/[\\"]/g, char => `\\${char}`)}"`
     })
   %}
+
+# Name in backticks like `a.b`; a doubled backtick stands for one, backslashes are literal.
+backtickName -> "`" ([^`] | "``" {% () => "`" %}):+ "`"
+  {% (d) => { const value = d[1].join(""); return { value, repr: `\`${value.replace(/`/g, "``")}\`` }; } %}
 
 ## `messagePath` part.
 
@@ -106,6 +120,7 @@ messagePathElement ->
 name ->
   id             {% (d) => ({ type: "name", name: d[0], repr: d[0] }) %}
   | quotedString {% (d) => ({ type: "name", name: d[0].value, repr: d[0].repr }) %}
+  | backtickName {% (d) => ({ type: "name", name: d[0].value, repr: d[0].repr }) %}
 
 # Slice part; can be a single array index `[0]` or multiple `[0:10]`, or even infinite `[:]`.
 sliceVal -> integer {% (d) => Number(d[0].value) %} | variable {% (d) => (d[0].value) %}
@@ -198,3 +213,100 @@ modifierArg -> integer {% (d) => ({ value: Number(d[0].value), repr: d[0].repr }
                 %}
 
 _ -> " ":* {% () => null %}
+
+## Expressions, e.g. `/motor.commanded - /motor.measured` or `/imu.status == "ready"`.
+# Parsed only when `main` fails, so every plain path keeps its meaning. Binary operators need
+# spaces around them: `-` and `/` are also part of names.
+# Return type: `MessagePathExpression`.
+expressionMain -> _ expression _ {% (d) => d[1] %}
+
+expression -> comparison {% id %}
+
+comparison -> additive __ comparisonOperator __ additive
+                {% (d) => ({ kind: "binary", op: d[2], left: d[0], right: d[4] }) %}
+            | additive {% id %}
+
+additive -> additive __ ("+" | "-") __ multiplicative
+              {% (d) => ({ kind: "binary", op: d[2][0], left: d[0], right: d[4] }) %}
+          | multiplicative {% id %}
+
+multiplicative -> multiplicative __ ("*" | "/" | "%") __ unary
+                    {% (d) => ({ kind: "binary", op: d[2][0], left: d[0], right: d[4] }) %}
+                | unary {% id %}
+
+# `-2 ** x` is `-(2 ** x)`; the exponent may be negative: `2 ** -1`.
+unary -> ("-" | "+") _ unary {% (d) => ({ kind: "unary", op: d[0][0], operand: d[2] }) %}
+       | power {% id %}
+
+power -> primary __ "**" __ unary {% (d) => ({ kind: "binary", op: "**", left: d[0], right: d[4] }) %}
+       | primary {% id %}
+
+primary -> number {% (d) => ({ kind: "literal", value: d[0] }) %}
+         | stringLiteral {% (d) => ({ kind: "literal", value: d[0] }) %}
+         | "true" {% () => ({ kind: "literal", value: true }) %}
+         | "false" {% () => ({ kind: "literal", value: false }) %}
+         | variable {% (d) => ({ kind: "variable", ...d[0].value }) %}
+         # `((a - b).@abs)` keeps its outer group (no modifiers), so the source up to `end` stays balanced
+         | "(" _ expression _ ")" position modifier:*
+             {%
+               (d) =>
+                 d[6].length === 0 && d[2].kind !== "modified"
+                   ? d[2]
+                   : { kind: "modified", expression: d[2], modifiers: d[6], end: d[5] }
+             %}
+         | expressionTopic messagePath
+             {% (d) => ({ kind: "path", topicName: d[0].value, topicNameRepr: d[0].repr, messagePath: d[1] }) %}
+         # `"/my topic".x`: a quoted topic needs a field, else it is a string
+         | quotedString messagePath
+             {%
+               (d, _loc, reject) =>
+                 d[1].length === 0
+                   ? reject
+                   : { kind: "path", topicName: d[0].value, topicNameRepr: d[0].repr, messagePath: d[1] }
+             %}
+
+# The current offset, e.g. the end of a parenthesized expression.
+position -> null {% (_d, loc) => loc %}
+
+# A topic in an expression: `/a/b`, `a/b` (not a keyword or number), or `my topic` in backticks.
+# Double quotes start a string unless a field follows, see `primary`.
+expressionTopic -> slashID:+ {% (d) => ({ value: d[0].join(""), repr: d[0].join("") }) %}
+                 | [a-zA-Z_] [a-zA-Z0-9_-]:* slashID:*
+                     {%
+                       (d, _loc, reject) => {
+                         const head = d[0] + d[1].join("");
+                         if (["true", "false", "null", "and", "or", "not"].includes(head)) {
+                           return reject;
+                         }
+                         const value = head + d[2].join("");
+                         return { value, repr: value };
+                       }
+                     %}
+                 | backtickName {% id %}
+
+# Number literal: decimal (`1_000`, `0.5`, `.5`, `1e-6`), or integer in hex, binary or octal
+# (`0xFF`, `0b1010`, `0o17`). Integers are exact bigints, the rest are floats.
+number -> decimalDigits {% (d) => BigInt(d[0]) %}
+        | decimalDigits:? "." [0-9] digitsTail exponent:?
+            {% (d) => Number(`${d[0] ?? "0"}.${d[2]}${d[3]}${d[4] ?? ""}`) %}
+        | decimalDigits exponent {% (d) => Number(d[0] + d[1]) %}
+        | "0" [xX] [0-9a-fA-F] [0-9a-fA-F_]:* {% (d, _l, reject) => radixInteger("0x", d[2] + d[3].join(""), reject) %}
+        | "0" [bB] [01] [01_]:* {% (d, _l, reject) => radixInteger("0b", d[2] + d[3].join(""), reject) %}
+        | "0" [oO] [0-7] [0-7_]:* {% (d, _l, reject) => radixInteger("0o", d[2] + d[3].join(""), reject) %}
+
+# Digits with `_` between them, no leading zeros: `0`, `12`, `1_000`.
+decimalDigits -> "0" {% () => "0" %}
+               | [1-9] digitsTail {% (d) => d[0] + d[1] %}
+digitsTail -> ("_":? [0-9]):* {% (d) => d[0].map((x) => x[1]).join("") %}
+exponent -> [eE] [+-]:? [0-9] digitsTail {% (d) => `e${d[1] ?? ""}${d[2]}${d[3]}` %}
+
+# String literal in single or double quotes, with JSON-style escapes (also `\'`).
+stringLiteral -> "\"" (doubleQuotedChar | escapedChar):* "\"" {% (d) => d[1].map((x) => x[0]).join("") %}
+               | "'" (singleQuotedChar | escapedChar):* "'" {% (d) => d[1].map((x) => x[0]).join("") %}
+doubleQuotedChar -> [^"\\\n] {% id %}
+singleQuotedChar -> [^'\\\n] {% id %}
+escapedChar -> "\\" [\\"'/bfnrt] {% (d) => ESCAPES[d[1]] %}
+             | "\\u" [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F]
+                 {% (d) => String.fromCharCode(parseInt(d.slice(1).join(""), 16)) %}
+
+__ -> " ":+ {% () => null %}

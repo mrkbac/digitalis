@@ -32,6 +32,15 @@ describe("subscription", () => {
       });
     });
 
+    it("subscribes to the fields an expression reads", () => {
+      expect(toPayload("/foo.a.x - /foo{mode==2}.b + /bar.c")).toEqual({
+        topic: "/foo",
+        preloadType: "full",
+        fields: ["header", "a", "mode", "b"],
+      });
+      expect(toPayload("/foo.@norm - 1")).toEqual({ topic: "/foo", preloadType: "full" });
+    });
+
     it("subscribes to one field", () => {
       expect(toPayload("/foo.bar")).toEqual({
         topic: "/foo",

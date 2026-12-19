@@ -5,7 +5,11 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { subscribePayloadFromMessagePath } from "@digitalis/suite-base/players/subscribePayloadFromMessagePath";
+import { parseMessagePath } from "@digitalis/message-path";
+import {
+  subscribePayloadFromMessagePath,
+  topicArgSubscribePayloads,
+} from "@digitalis/suite-base/players/subscribePayloadFromMessagePath";
 
 describe("subscribePayloadFromMessagePath", () => {
   it("handles whole topic paths", () => {
@@ -21,6 +25,17 @@ describe("subscribePayloadFromMessagePath", () => {
   it("handles nested field paths", () => {
     const result = subscribePayloadFromMessagePath("topic.field.subfield");
     expect(result).toEqual({ topic: "topic", fields: ["field"], preloadType: "partial" });
+  });
+
+  it("subscribes to the fields an expression reads", () => {
+    expect(subscribePayloadFromMessagePath("/topic.a - /topic.b.c * 2")).toEqual({
+      topic: "/topic",
+      fields: ["a", "b"],
+      preloadType: "partial",
+    });
+    expect(topicArgSubscribePayloads(parseMessagePath("/topic.a - /other.b.c"))).toEqual([
+      { topic: "/other", preloadType: "partial", fields: ["b"], pairsWith: ["/topic"] },
+    ]);
   });
 
   it("subscribes to the whole message when a modifier precedes the first field", () => {

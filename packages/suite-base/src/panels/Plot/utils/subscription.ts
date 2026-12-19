@@ -5,7 +5,12 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import type { MessagePath, MessagePathName } from "@digitalis/message-path";
+import {
+  expressionTopLevelFields,
+  type MessagePath,
+  type MessagePathExpression,
+  type MessagePathName,
+} from "@digitalis/message-path";
 import type { Immutable } from "@digitalis/suite";
 import type {
   SubscribePayload,
@@ -17,6 +22,18 @@ export function pathToSubscribePayload(
   preloadType: SubscriptionPreloadType,
 ): SubscribePayload | undefined {
   const { messagePath: parts, topicName: topic } = path;
+
+  if (parts[0]?.type === "expression") {
+    const fields = expressionTopLevelFields(
+      // Deeply readonly here; only read
+      parts[0].expression as MessagePathExpression,
+      topic,
+    );
+    // Always subscribe to the header so it is available for header stamp mode
+    return fields
+      ? { topic, preloadType, fields: [...new Set(["header", ...fields])] }
+      : { topic, preloadType };
+  }
 
   const firstFieldOrModifier = parts.find(
     (part) => part.type === "name" || part.type === "modifier",

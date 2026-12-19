@@ -1,0 +1,363 @@
+// SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
+// SPDX-License-Identifier: MPL-2.0
+
+import { Grammar, Parser } from "nearley";
+
+import {
+  evaluateExpression,
+  forEachExpressionValue,
+  expressionResultStructure,
+  expressionTopLevelFields,
+  topicArgsOf,
+} from "./expression";
+import grammar from "./grammar.gen";
+import { messagePathSyntaxError, parseMessagePath } from "./parseMessagePath";
+import { MessagePath, MessagePathExpression } from "./types";
+
+function expressionOf(path: string): MessagePathExpression {
+  const part = parseMessagePath(path)?.messagePath[0];
+  if (part?.type !== "expression") {
+    throw new Error(`not an expression: ${path}`);
+  }
+  return part.expression;
+}
+
+function evaluate(path: string, message: unknown, other: Record<string, number> = {}): unknown {
+  const parsed = parseMessagePath(path)!;
+  return evaluateExpression(
+    expressionOf(path),
+    parsed.topicName,
+    message,
+    (arg) => other[[arg.topicName, ...arg.path].join(".")],
+  );
+}
+
+const expressionGrammar = Grammar.fromCompiled({ ...grammar, ParserStart: "expressionMain" });
+
+// Expressions in the style of the newer message path syntax; all must parse, unambiguously
+const CORPUS = [
+  "/motor.commanded_speed - /motor.measured_speed",
+  "/motor.commanded_speed - /motor.measured_speed <= 2",
+  "/heading.degrees % 360",
+  "(/imu.ranges[0] + $offset) / 2",
+  "/plan.position.x[1:] - /plan.position.x[:-2]",
+  '/imu.status == "ready"',
+  "/imu.status != 'idle'",
+  "/wheel.speed * 3.6 - /cmd.throttle",
+  "- /a.x",
+  "-(/a.x)",
+  "+/a.x",
+  "-2 ** /a.x",
+  "/a.x ** -1",
+  "/a.x ** 2 ** 3",
+  "((/a.x))",
+  "/a.x * 0xFF",
+  "/a.x + 0b1010 + 0o17 + 0XfF_00",
+  "/a.x * 1_000_000",
+  "/a.x * 1e-6 + 2.5E+3 - .5 + 0.25",
+  "/diagnostics.status[:]{level==2}.code - 1",
+  "/a.`b.c` + `my topic`.`x``y`",
+  "/a.b-c - /a.d",
+  "a/b.c * 2",
+  "/a.q.@rpy.yaw - /a.offset",
+  "/a.x.@mul($k) + 1",
+  "(/a.x - /a.y).@abs",
+  "(/a.x - /a.y).@derivative",
+  "(/a.x - /a.y).@derivative.@abs",
+  '/a.name == "tab\\t \\"quoted\\" \\u00e9"',
+  "/a.flag == true",
+  "  /a.x - /a.y  ",
+  "/a.x >= $limit",
+  '"/my topic".x - /b.y',
+  '/a.s == "/not a topic"',
+];
+
+describe("expressions", () => {
+  it.each(CORPUS)("parses %s unambiguously", (path) => {
+    expect(parseMessagePath(path)).toBeDefined();
+    // Every parse means the same (plain-path filters already parse twice, identically)
+    const results: unknown[] = new Parser(expressionGrammar).feed(path).results;
+    expect(results.length).toBeGreaterThan(0);
+    for (const result of results) {
+      expect(result).toEqual(results[0]);
+    }
+  });
+
+  it.each([
+    "/a.x -/a.y", // operators need spaces on both sides
+    "/a.x *2",
+    "/a.x+ /a.y",
+    "1 + 2", // no topic
+    "/a.x - /b.y[0:2]", // other topics only as plain fields and single indexes
+    "/a.x - /b.y{z==1}",
+    "/a.x - /b[0]",
+    "/a.x - /b",
+    "/a.x.@derivative - 1", // time-series modifiers only after the whole expression
+    "(/a.x.@derivative) + 1",
+    "/a.x - ",
+    "(/a.x - /a.y",
+    "/a.x == true == false",
+    "/a.x * 0x",
+    "/a.x * 0x_1",
+    "/a.x * 1__0",
+    "/a.x * 01",
+    "/a.x - null",
+    "/a.x - and",
+  ])("rejects %s", (path) => {
+    expect(parseMessagePath(path)).toBeUndefined();
+  });
+
+  it("keeps plain paths unchanged", () => {
+    // Text that is also an expression still parses as the plain path it always was
+    expect(parseMessagePath("/a.b-c")).toEqual({
+      topicName: "/a",
+      topicNameRepr: "/a",
+      messagePath: [{ type: "name", name: "b-c", repr: "b-c" }],
+      modifier: null,
+    });
+    expect(parseMessagePath("/a.x.@derivative")?.modifier).toBe("derivative");
+    // Names may contain `-`, so a minus right before a topic is part of its name
+    expect(parseMessagePath("-/a.x")?.topicName).toBe("-/a");
+  });
+
+  it("parses backtick-quoted names in plain paths", () => {
+    expect(parseMessagePath("`my topic`.`a.b`.`c``d`")).toEqual({
+      topicName: "my topic",
+      topicNameRepr: "`my topic`",
+      messagePath: [
+        { type: "name", name: "a.b", repr: "`a.b`" },
+        { type: "name", name: "c`d", repr: "`c``d`" },
+      ],
+      modifier: null,
+    });
+  });
+
+  it("reads a path in parentheses as that path", () => {
+    expect(parseMessagePath(" (/a.x) ")).toEqual({
+      topicName: "/a",
+      topicNameRepr: "/a",
+      messagePath: [{ type: "name", name: "x", repr: "x" }],
+    });
+  });
+
+  it("builds the tree with precedence and associativity", () => {
+    const path = (name: string) => ({
+      kind: "path",
+      topicName: "/a",
+      topicNameRepr: "/a",
+      messagePath: [{ type: "name", name, repr: name }],
+    });
+    expect(expressionOf("/a.x + /a.y * /a.z")).toEqual({
+      kind: "binary",
+      op: "+",
+      left: path("x"),
+      right: { kind: "binary", op: "*", left: path("y"), right: path("z") },
+    });
+    expect(expressionOf("/a.x - /a.y - /a.z")).toMatchObject({
+      op: "-",
+      left: { op: "-", left: path("x"), right: path("y") },
+      right: path("z"),
+    });
+    expect(expressionOf("/a.x ** /a.y ** /a.z")).toMatchObject({
+      op: "**",
+      left: path("x"),
+      right: { op: "**", left: path("y"), right: path("z") },
+    });
+    expect(expressionOf("-2 ** /a.x")).toMatchObject({
+      kind: "unary",
+      op: "-",
+      operand: { kind: "binary", op: "**", left: { kind: "literal", value: 2n } },
+    });
+    expect(expressionOf("/a.x - /a.y < 2")).toMatchObject({
+      op: "<",
+      left: { op: "-" },
+      right: { kind: "literal", value: 2n },
+    });
+  });
+
+  it("reads number and string literals", () => {
+    const literal = (text: string) =>
+      (expressionOf(`/a.x == ${text}`) as { right: { value: unknown } }).right.value;
+    expect(literal("0xFF")).toBe(255n);
+    expect(literal("0b1010")).toBe(10n);
+    expect(literal("0o17")).toBe(15n);
+    expect(literal("1_000_000")).toBe(1000000n);
+    expect(literal("123456789012345678901234567890")).toBe(123456789012345678901234567890n);
+    expect(literal("1e-6")).toBe(1e-6);
+    expect(literal(".5")).toBe(0.5);
+    expect(literal("2.5E+3")).toBe(2500);
+    expect(literal('"a\\"b"')).toBe('a"b');
+    expect(literal("'it\\'s'")).toBe("it's");
+    expect(literal('"\\u00e9\\n"')).toBe("é\n");
+  });
+
+  it("keeps the source text and a trailing time-series modifier", () => {
+    const parsed = parseMessagePath(" (/a.x - /b.y).@derivative.@abs ")!;
+    expect(parsed.topicName).toBe("/a");
+    expect(parsed.topicNameRepr).toBe("");
+    expect(parsed.modifier).toBe("derivative");
+    expect(parsed.modifiersAfter).toMatchObject([{ name: "abs" }]);
+    expect(parsed.messagePath).toMatchObject([
+      { type: "expression", repr: "(/a.x - /b.y)", expression: { kind: "binary", op: "-" } },
+    ]);
+  });
+
+  it("evaluates arithmetic on one message", () => {
+    const message = { a: 7, b: 2, c: -30, big: 9007199254740993n, s: "ready" };
+    expect(evaluate("/t.a - /t.b", message)).toBe(5);
+    expect(evaluate("/t.a + /t.b * 3", message)).toBe(13);
+    expect(evaluate("(/t.a + /t.b) * 3", message)).toBe(27);
+    expect(evaluate("/t.a / /t.b", message)).toBe(3.5);
+    expect(evaluate("/t.c % 360", message)).toBe(330);
+    expect(evaluate("-/t.a ** 2", message)).toBe(-49);
+    expect(evaluate("/t.b ** -1", message)).toBe(0.5);
+    // Integers stay exact
+    expect(evaluate("/t.big + 2", message)).toBe(9007199254740995n);
+    expect(evaluate("/t.big + 0.5", message)).toBe(Number(9007199254740993n) + 0.5);
+    expect(evaluate("/t.big / 2", message)).toBe(Number(9007199254740993n) / 2);
+    expect(evaluate("/t.big ** 2", message)).toBe(9007199254740993n ** 2n);
+    expect(evaluate("/t.a % 1e20", message)).toBe(7);
+    expect(evaluate("/t.c % -360", message)).toBe(-30);
+    expect(evaluate("/t.big % -10", message)).toBe(-7n);
+    // Huge exponents become floats instead of throwing
+    expect(evaluate("/t.big ** 100000000000", message)).toBe(Infinity);
+    expect(evaluate("/t.one ** 100000000000", { one: 1n })).toBe(1);
+    // Integers over 64 bits are computed as floats, so work per message stays bounded
+    expect(evaluate("(/t.big ** 64) ** 64", message)).toBe(Number(9007199254740993n ** 64n) ** 64);
+    expect(evaluate("/t.big * /t.big * /t.big", message)).toBe(
+      Number(9007199254740993n * 9007199254740993n) * Number(9007199254740993n),
+    );
+    expect(evaluate("/t.missing + 1", message)).toBeUndefined();
+    expect(evaluate("/t.s + 1", message)).toBeUndefined();
+  });
+
+  it("compares a bigint and a float exactly", () => {
+    const message = { count: 9007199254740993n };
+    expect(evaluate("/t.count == 9007199254740992.0", message)).toBe(false);
+    expect(evaluate("/t.count > 9007199254740992.0", message)).toBe(true);
+    expect(evaluate("/t.count > 2.5", message)).toBe(true);
+  });
+
+  it("applies modifiers after an expression to the whole result, then gives each element", () => {
+    const values = (path: string, message: unknown) => {
+      const out: [unknown, number | undefined][] = [];
+      forEachExpressionValue(parseMessagePath(path)!, message, undefined, (value, index) =>
+        out.push([value, index]),
+      );
+      return out;
+    };
+    expect(values("(/t.v[:] * 2).@max", { v: [2, 4] })).toEqual([[8, undefined]]);
+    expect(values("(/t.v[:] * -1).@abs", { v: [2, 4] })).toEqual([
+      [2, 0],
+      [4, 1],
+    ]);
+  });
+
+  it("keeps the outer group in the source of a nested modified expression", () => {
+    const path = parseMessagePath("((/a.x - /a.y).@abs)")!;
+    const [part] = path.messagePath;
+    expect(part?.type === "expression" && part.repr).toBe("((/a.x - /a.y).@abs)");
+    expect(path.messagePath).toHaveLength(1);
+    expect(evaluate("((/a.x - /a.y).@abs)", { x: 1, y: 3 })).toBe(2);
+  });
+
+  it("evaluates comparisons", () => {
+    const message = { a: 7, b: 2, s: "ready", flag: true, big: 3n };
+    expect(evaluate('/t.s == "ready"', message)).toBe(true);
+    expect(evaluate("/t.s != 'ready'", message)).toBe(false);
+    expect(evaluate("/t.a - /t.b <= 5", message)).toBe(true);
+    expect(evaluate("/t.a - /t.b < 5", message)).toBe(false);
+    expect(evaluate("/t.flag == true", message)).toBe(true);
+    expect(evaluate("/t.big == 3", message)).toBe(true);
+    expect(evaluate("/t.big > 2.5", message)).toBe(true);
+    // Different types compare to no value
+    expect(evaluate('/t.a == "7"', message)).toBeUndefined();
+    expect(evaluate("/t.flag < true", message)).toBeUndefined();
+  });
+
+  it("evaluates element-wise over slices and arrays", () => {
+    const message = { x: [1, 4, 9, 16], y: new Float64Array([1, 2]) };
+    expect(evaluate("/t.x[1:] - /t.x[:-2]", message)).toEqual([3, 5, 7]);
+    expect(evaluate("/t.x[:] * 2", message)).toEqual([2, 8, 18, 32]);
+    expect(evaluate("/t.y * 2", message)).toEqual([2, 4]);
+    expect(evaluate("/t.x[0] + /t.x[-1]", message)).toBe(17);
+    expect(evaluate("/t.x[:] - /t.y", message)).toBeUndefined(); // lengths differ
+    expect(evaluate("-(/t.x[0:1])", message)).toEqual([-1, -4]);
+  });
+
+  it("applies filters, modifiers and variables in operands", () => {
+    const message = {
+      items: [
+        { id: 1, v: 10 },
+        { id: 2, v: 20 },
+      ],
+      q: { x: 0, y: 0, z: 0, w: 1 },
+    };
+    expect(evaluate("/t.items[:]{id==2}.v + 1", message)).toEqual([21]);
+    expect(evaluate("/t.items[0].v.@mul(3) - 1", message)).toBe(29);
+    expect(evaluate("(/t.items[0].v - /t.items[1].v).@abs * 2", message)).toBe(20);
+    expect(evaluate("/t.q.@rpy.yaw + 1", message)).toBe(1);
+  });
+
+  it("reads other topics like modifier arguments", () => {
+    const path = "/a.x * 2 - /b.y.z";
+    expect(evaluate(path, { x: 5 }, { "/b.y.z": 3 })).toBe(7);
+    expect(evaluate("/a.x - /b.v[-1]", { x: 5 }, { "/b.v.-1": 1 })).toBe(4);
+    expect(topicArgsOf(parseMessagePath("/a.x - /b.v[2].w")!)).toEqual([
+      { topicName: "/b", path: ["v", 2, "w"] },
+    ]);
+    expect(evaluate(path, { x: 5 })).toBeUndefined();
+    expect(evaluate('"/my topic".x - /b.y.z', { x: 5 }, { "/b.y.z": 3 })).toBe(2);
+    expect(parseMessagePath('/b.x - "/my topic".x')?.topicName).toBe("/b");
+    expect(topicArgsOf(parseMessagePath('/b.x - "/my topic".x')!)).toEqual([
+      { topicName: "/my topic", path: ["x"] },
+    ]);
+    expect(topicArgsOf(parseMessagePath(path)!)).toEqual([{ topicName: "/b", path: ["y", "z"] }]);
+    expect(topicArgsOf(parseMessagePath("(/a.x - /a.y).@sub(/c.v)")!)).toEqual([
+      { topicName: "/c", path: ["v"] },
+    ]);
+  });
+
+  it("knows the top-level fields an expression reads", () => {
+    const fields = (path: string) => {
+      const parsed: MessagePath = parseMessagePath(path)!;
+      return expressionTopLevelFields(expressionOf(path), parsed.topicName);
+    };
+    expect(fields("/a.x.y - /a{mode==2}.z + /b.w")).toEqual(["x", "mode", "z"]);
+    expect(fields("/a.@norm - 1")).toBeUndefined();
+  });
+
+  it("knows the structure of the result", () => {
+    expect(expressionResultStructure(expressionOf("/a.x - 1"))).toMatchObject({
+      primitiveType: "float64",
+    });
+    expect(expressionResultStructure(expressionOf("/a.x - 1 > 0"))).toMatchObject({
+      primitiveType: "bool",
+    });
+  });
+
+  it.each([
+    ["/a.x - /a.y", undefined],
+    ["/a.x", undefined],
+    ["/a.x *2", "Put spaces around operators, like /a.x - /a.y"],
+    ["/a.x==1", "Put spaces around operators, like /a.x - /a.y"],
+    [
+      "/a.x - /b.y[0:2]",
+      "/b: fields of other topics than /a must be plain fields like /b.field or /b.values[0]",
+    ],
+    ["1 + 2", "An expression must read at least one topic"],
+    [
+      "/a.x.@derivative - 1",
+      "Time-series modifiers like .@derivative go after the whole expression: (a - b).@derivative",
+    ],
+    [
+      "/a.x.@derivative.y",
+      "Only modifiers may follow a time-series modifier like .@derivative, and only one is allowed",
+    ],
+    ["(/a.x - /a.y", "Incomplete path"],
+    ["/a.x - #", 'Unexpected "#" at column 8'],
+    ["/a{x==1}.y - /a.z", undefined],
+  ])("explains why %s does not parse", (path, error) => {
+    expect(messagePathSyntaxError(path)).toBe(error);
+  });
+});

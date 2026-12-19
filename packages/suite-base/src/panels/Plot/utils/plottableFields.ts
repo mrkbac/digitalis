@@ -81,7 +81,10 @@ export function resolvePlotPaths(
   if (!parsed) {
     return undefined;
   }
-  if (parsed.modifier != undefined || parsed.messagePath.some((part) => part.type === "modifier")) {
+  if (
+    parsed.modifier != undefined ||
+    parsed.messagePath.some((part) => part.type === "modifier" || part.type === "expression")
+  ) {
     return [path];
   }
   const item = structureAt(parsed, structures, topics);
