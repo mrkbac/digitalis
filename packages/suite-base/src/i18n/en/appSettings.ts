@@ -33,10 +33,10 @@ export const appSettings = {
   liveRecordingDisk: "Record live sessions to disk",
   liveRecordingFolder: "Recording folder",
   liveRecordingFolderDescription:
-    "Finished recordings move to this folder, where clearing site data can't delete them. After a browser restart, allow access again.",
+    "Finished recordings move to this folder, where clearing site data can't delete them. After a browser restart, allow access again: until then they wait in browser storage, up to {{factor}} times the disk budget, and past that the oldest are deleted.",
   liveRecordingOff: "Off",
   liveRecordingDescription:
-    "Every live connection is recorded to an MCAP file in browser storage. When this much space is used, the oldest recordings are deleted, unless a recording folder is picked. Find them under Live recordings in the app menu.",
+    "Every live connection is recorded to an MCAP file in browser storage. When this much space is used, the oldest recordings are deleted; recordings waiting for a recording folder may use {{factor}} times this space first. Find them under Live recordings in the app menu.",
   memoryUseIndicatorDescription:
     "Show frame rate, worst frame time and JavaScript heap use in the app bar",
   openLinksIn: "Open links in",

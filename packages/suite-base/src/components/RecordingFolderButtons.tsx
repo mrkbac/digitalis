@@ -6,18 +6,16 @@ import { useTranslation } from "react-i18next";
 import { createStore, useStore } from "zustand";
 
 import { useConfirm } from "@digitalis/suite-base/hooks/useConfirm";
-import { liveHistorySettings } from "@digitalis/suite-base/players/liveHistory/liveHistorySettings";
 import {
   chooseRecordingFolder,
-  countLiveRecordingsOverBudget,
   forgetRecordingFolder,
   getRecordingFolder,
+  HELD_FOR_FOLDER_BUDGETS,
+  listLiveRecordings,
   moveLiveRecordingsToFolder,
 } from "@digitalis/suite-base/players/liveHistory/liveRecordings";
 
 type FolderState = { name: string; permission: PermissionState } | undefined;
-
-const MIB = 1024 * 1024;
 
 /**
  * The picked folder and its access, shared by every place the buttons show (Settings, the
@@ -27,7 +25,8 @@ export const recordingFolderState = createStore<{ folder: FolderState }>()(() =>
   folder: undefined,
 }));
 
-async function refresh(): Promise<void> {
+/** Re-read the picked folder into `recordingFolderState`, e.g. after another place picked one. */
+export async function refreshRecordingFolder(): Promise<void> {
   const handle = await getRecordingFolder();
   recordingFolderState.setState({
     folder: handle && {
@@ -54,7 +53,7 @@ export function RecordingFolderButtons({ onError, color = "inherit" }: Props): R
   const [confirm, confirmModal] = useConfirm();
 
   useEffect(() => {
-    void refresh().catch((err: unknown) => {
+    void refreshRecordingFolder().catch((err: unknown) => {
       onError(String(err));
     });
   }, [onError]);
@@ -62,17 +61,23 @@ export function RecordingFolderButtons({ onError, color = "inherit" }: Props): R
   const run = (action: () => Promise<unknown>) => {
     onError(undefined);
     action()
-      .then(refresh)
       .catch((err: unknown) => {
         if (!(err instanceof DOMException && err.name === "AbortError")) {
           onError(String(err));
         }
+      })
+      // Also after a failed move: the folder was picked or allowed before it.
+      .finally(() => {
+        void refreshRecordingFolder().catch(() => {});
       });
   };
 
   const stopUsing = async () => {
-    // Recordings held back for the folder count against the budget again once it's gone.
-    const count = await countLiveRecordingsOverBudget(liveHistorySettings.getState().diskMiB * MIB);
+    const picked = await getRecordingFolder();
+    // Without a folder, the disk budget applies to recordings still in browser storage again.
+    const count = (await listLiveRecordings()).filter(
+      (rec) => rec.location === "browser" && !rec.active,
+    ).length;
     if (
       count > 0 &&
       (await confirm({
@@ -84,7 +89,11 @@ export function RecordingFolderButtons({ onError, color = "inherit" }: Props): R
     ) {
       return;
     }
-    await forgetRecordingFolder();
+    // Another tab or place may have picked a different folder while the prompt was open.
+    const current = await getRecordingFolder();
+    if (picked && current && (await current.isSameEntry(picked))) {
+      await forgetRecordingFolder();
+    }
   };
 
   return (
@@ -93,7 +102,7 @@ export function RecordingFolderButtons({ onError, color = "inherit" }: Props): R
         <Button
           size="small"
           color={color}
-          title={t("folderNeedsAccess", { name: folder.name })}
+          title={t("folderNeedsAccess", { name: folder.name, factor: HELD_FOR_FOLDER_BUDGETS })}
           onClick={() => {
             run(async () => {
               await (await getRecordingFolder())?.requestPermission({ mode: "readwrite" });

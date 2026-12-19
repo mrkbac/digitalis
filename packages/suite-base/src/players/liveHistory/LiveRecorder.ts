@@ -11,7 +11,6 @@ import type { LiveRecorderWorker, RecorderChannel, RecorderMessage } from "./liv
 import type { ReadCursor } from "./liveRecordingFiles";
 import {
   evictLiveRecordings,
-  getRecordingFolder,
   liveMachine,
   liveRecordingName,
   liveSourceUrl,
@@ -351,11 +350,13 @@ export class LiveRecorder {
     if (budget <= 0) {
       return;
     }
-    const deleted = await evictLiveRecordings(Math.max(0, budget - this.#activeBytes)).catch(
-      () => [],
-    );
+    // Nothing is deleted if eviction fails, e.g. the folder couldn't be looked up; next time.
+    const { deleted, held } = await evictLiveRecordings(budget, this.#activeBytes).catch(() => ({
+      deleted: [],
+      held: false,
+    }));
     if (deleted.length > 0) {
-      if (await getRecordingFolder().catch(() => undefined)) {
+      if (held) {
         this.#onHeldDeleted(deleted.length);
       }
       // Evicted files can't be read back: the readable range now starts later

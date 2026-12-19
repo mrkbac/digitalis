@@ -45,7 +45,10 @@ import {
   liveHistorySettings,
   LIVE_RECORDING_DISK_OPTIONS_MIB,
 } from "@digitalis/suite-base/players/liveHistory/liveHistorySettings";
-import { supportsRecordingFolder } from "@digitalis/suite-base/players/liveHistory/liveRecordings";
+import {
+  HELD_FOR_FOLDER_BUDGETS,
+  supportsRecordingFolder,
+} from "@digitalis/suite-base/players/liveHistory/liveRecordings";
 import { LaunchPreferenceValue } from "@digitalis/suite-base/types/LaunchPreferenceValue";
 import { TimeDisplayMethod } from "@digitalis/suite-base/types/panels";
 import {
@@ -405,7 +408,9 @@ export function LiveHistorySettings(): React.ReactElement {
           </MenuItem>
         ))}
       </Select>
-      <FormHelperText>{t("liveRecordingDescription")}</FormHelperText>
+      <FormHelperText>
+        {t("liveRecordingDescription", { factor: HELD_FOR_FOLDER_BUDGETS })}
+      </FormHelperText>
       {supportsRecordingFolder() && (
         <>
           <FormLabel>{t("liveRecordingFolder")}</FormLabel>
@@ -413,7 +418,8 @@ export function LiveHistorySettings(): React.ReactElement {
             <RecordingFolderButtons color="primary" onError={setFolderError} />
           </Stack>
           <FormHelperText error={folderError != undefined}>
-            {folderError ?? t("liveRecordingFolderDescription")}
+            {folderError ??
+              t("liveRecordingFolderDescription", { factor: HELD_FOR_FOLDER_BUDGETS })}
           </FormHelperText>
         </>
       )}

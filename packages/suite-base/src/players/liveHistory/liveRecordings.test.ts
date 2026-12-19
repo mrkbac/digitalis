@@ -4,7 +4,6 @@ import "fake-indexeddb/auto";
 
 import {
   chooseRecordingFolder,
-  countLiveRecordingsOverBudget,
   evictLiveRecordings,
   forgetRecordingFolder,
   liveMachine,
@@ -43,10 +42,13 @@ function fakeDirectory(sizes: Record<string, number>) {
 
 describe("evictLiveRecordings", () => {
   let held: string[];
+  /** Locked by someone else (e.g. a move) between listing and deleting. */
+  let busy: string[];
   let files: Map<string, number>;
 
   beforeEach(() => {
     held = [];
+    busy = [];
     const fake = fakeDirectory({
       "live-2026-01-01T00-00-00.mcap": 400,
       "live-2026-01-02T00-00-00.mcap": 300,
@@ -68,7 +70,7 @@ describe("evictLiveRecordings", () => {
           name: string,
           _options: unknown,
           callback: (lock: { name: string } | null) => Promise<unknown>,
-        ) => await callback(held.includes(name) ? null : { name }),
+        ) => await callback([...held, ...busy].includes(name) ? null : { name }),
       },
     });
   });
@@ -80,6 +82,11 @@ describe("evictLiveRecordings", () => {
       "live-2026-01-03T00-00-00.mcap",
       "notes.txt",
     ]);
+  });
+
+  it("deletes the next oldest when one can't be locked", async () => {
+    busy = [liveRecordingLockName("live-2026-01-01T00-00-00.mcap")];
+    expect((await evictLiveRecordings(600)).deleted).toEqual(["live-2026-01-02T00-00-00.mcap"]);
   });
 
   it("never deletes a recording that is being written", async () => {
@@ -102,22 +109,24 @@ describe("evictLiveRecordings", () => {
 
     it("keeps recordings waiting for the folder up to the cap", async () => {
       // 900 bytes fit 4 × 300
-      expect(await evictLiveRecordings(300)).toEqual([]);
+      expect(await evictLiveRecordings(300)).toEqual({ deleted: [], held: true });
       expect(files.size).toBe(4);
     });
 
     it("still deletes the oldest past the cap, so recording can go on", async () => {
       // cap 4 × 100 = 400
-      expect(await evictLiveRecordings(100)).toEqual([
+      expect(await evictLiveRecordings(100)).toEqual({
+        deleted: ["live-2026-01-01T00-00-00.mcap", "live-2026-01-02T00-00-00.mcap"],
+        held: true,
+      });
+    });
+
+    it("reserves the file being written once, after the multiplier", async () => {
+      // cap 4 × 300 − 400 = 800: only the oldest goes
+      expect((await evictLiveRecordings(300, 400)).deleted).toEqual([
         "live-2026-01-01T00-00-00.mcap",
-        "live-2026-01-02T00-00-00.mcap",
       ]);
     });
-  });
-
-  it("counts what the budget deletes without a folder", async () => {
-    expect(await countLiveRecordingsOverBudget(600)).toBe(1);
-    expect(files.size).toBe(4);
   });
 });
 

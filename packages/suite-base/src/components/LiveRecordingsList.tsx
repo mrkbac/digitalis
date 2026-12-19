@@ -15,6 +15,7 @@ import { useLiveCatalog } from "@digitalis/suite-base/components/Catalog/useLive
 import {
   recordingFolderState,
   RecordingFolderButtons,
+  refreshRecordingFolder,
 } from "@digitalis/suite-base/components/RecordingFolderButtons";
 import Stack from "@digitalis/suite-base/components/Stack";
 import {
@@ -22,6 +23,7 @@ import {
   liveHistorySettings,
 } from "@digitalis/suite-base/players/liveHistory/liveHistorySettings";
 import {
+  HELD_FOR_FOLDER_BUDGETS,
   parseLiveRecordingName,
   supportsLiveRecording,
   supportsRecordingFolder,
@@ -73,6 +75,10 @@ export function LiveRecordingsList({
       action()
         .then(async () => {
           await rescan?.();
+        })
+        // The catalog header can pick a folder too.
+        .finally(() => {
+          void refreshRecordingFolder().catch(() => {});
         })
         .catch((err: unknown) => {
           if (!(err instanceof DOMException && err.name === "AbortError")) {
@@ -160,7 +166,11 @@ export function LiveRecordingsList({
           {status ?? (recordingNow !== "" ? t("recordingNow", { machines: recordingNow }) : "")}
         </Typography>
         {diskMiB > 0 && (
-          <Typography variant="caption" color="textSecondary" title={t("budgetHint")}>
+          <Typography
+            variant="caption"
+            color="textSecondary"
+            title={t("budgetHint", { factor: HELD_FOR_FOLDER_BUDGETS })}
+          >
             {t("budget", {
               used: formatByteSize(browserBytes),
               budget: formatLiveHistoryMemory(diskMiB),
