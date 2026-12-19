@@ -34,7 +34,9 @@ function fakeDirectory(sizes: Record<string, number>) {
       }
     },
     removeEntry: async (name: string) => {
-      files.delete(name);
+      if (!files.delete(name)) {
+        throw new DOMException("missing", "NotFoundError");
+      }
     },
   };
   return { files, directory };
@@ -44,11 +46,14 @@ describe("evictLiveRecordings", () => {
   let held: string[];
   /** Locked by someone else (e.g. a move) between listing and deleting. */
   let busy: string[];
+  /** Removed by someone else (e.g. moved) once its lock is taken, before it's deleted. */
+  let vanish: string[];
   let files: Map<string, number>;
 
   beforeEach(() => {
     held = [];
     busy = [];
+    vanish = [];
     const fake = fakeDirectory({
       "live-2026-01-01T00-00-00.mcap": 400,
       "live-2026-01-02T00-00-00.mcap": 300,
@@ -68,9 +73,16 @@ describe("evictLiveRecordings", () => {
         query: async () => ({ held: held.map((name) => ({ name })) }),
         request: async (
           name: string,
-          _options: unknown,
-          callback: (lock: { name: string } | null) => Promise<unknown>,
-        ) => await callback([...held, ...busy].includes(name) ? null : { name }),
+          ...args:
+            | [(lock: { name: string } | null) => Promise<unknown>]
+            | [unknown, (lock: { name: string } | null) => Promise<unknown>]
+        ) => {
+          const callback = args.length === 1 ? args[0] : args[1];
+          for (const gone of vanish) {
+            files.delete(gone);
+          }
+          return await callback([...held, ...busy].includes(name) ? null : { name });
+        },
       },
     });
   });
@@ -92,6 +104,14 @@ describe("evictLiveRecordings", () => {
   it("reserves at most one budget for the file being written", async () => {
     // budget 600, active 5000 → cap 0 without a folder: everything finished goes, nothing more
     expect((await evictLiveRecordings(600, 5000)).deleted).toHaveLength(3);
+  });
+
+  it("counts a recording that is already gone as freed, without reporting it deleted", async () => {
+    // moved to the folder after it was listed
+    vanish = ["live-2026-01-01T00-00-00.mcap"];
+    // cap 600: the 400 already left, so the remaining 500 fit
+    expect((await evictLiveRecordings(600)).deleted).toEqual([]);
+    expect(files.size).toBe(3);
   });
 
   it("never deletes a recording that is being written", async () => {
