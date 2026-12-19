@@ -111,6 +111,7 @@ import {
   ResolvedService,
 } from "./types";
 import { webSocketBackend } from "./webSocketBackend";
+import { isWebTransportUrl, webTransportBackend } from "./webTransportBackend";
 
 // FoxgloveClient emits this for an error event that carries no error
 const OPAQUE_SOCKET_ERROR = "WebSocket error";
@@ -308,7 +309,8 @@ export default class FoxgloveWebSocketPlayer implements Player {
     sourceId: string;
     transport?: LiveConnectionBackend;
   }) {
-    this.#transport = transport ?? webSocketBackend;
+    this.#transport =
+      transport ?? (isWebTransportUrl(url) ? webTransportBackend : webSocketBackend);
     this.#url = url;
     this.#name = url;
     this.#sourceId = sourceId;
