@@ -81,6 +81,8 @@ export type LiveRecording = {
 
 const folderStore = createKeyValueStore("lichtblick-live-recordings", "folder");
 const FOLDER_KEY = "folder";
+/** Web lock around changes of the picked folder, across tabs. */
+const FOLDER_LOCK = "lichtblick.live-recording-folder";
 
 /** Recording to disk needs the origin private file system and Web Locks. */
 export function supportsLiveRecording(): boolean {
@@ -109,12 +111,24 @@ export async function getRecordingFolder(): Promise<FileSystemDirectoryHandle | 
 /** Must be called from a user gesture (it opens the folder picker). */
 export async function chooseRecordingFolder(): Promise<FileSystemDirectoryHandle> {
   const folder = await window.showDirectoryPicker({ id: "lichtblick-live", mode: "readwrite" });
-  await folderStore.set(FOLDER_KEY, folder);
+  await navigator.locks.request(FOLDER_LOCK, async () => {
+    await folderStore.set(FOLDER_KEY, folder);
+  });
   return folder;
 }
 
-export async function forgetRecordingFolder(): Promise<void> {
-  await folderStore.set(FOLDER_KEY, undefined);
+/**
+ * Stop using the picked folder. With `ifStill`, only if that is still the picked one: checked and
+ * cleared as one step, so a folder picked meanwhile (e.g. in another tab) stays.
+ */
+export async function forgetRecordingFolder(ifStill?: FileSystemDirectoryHandle): Promise<void> {
+  await navigator.locks.request(FOLDER_LOCK, async () => {
+    const current = await getRecordingFolder();
+    if (ifStill && !(current && (await current.isSameEntry(ifStill)))) {
+      return;
+    }
+    await folderStore.set(FOLDER_KEY, undefined);
+  });
 }
 
 /** The picked folder if it can be written without asking; permission prompts need a gesture. */
@@ -224,17 +238,22 @@ export async function evictLiveRecordings(
       continue;
     }
     // Under the recording's lock, so a move to the folder can't be copying it meanwhile.
-    const removed = await navigator.locks
+    const result = await navigator.locks
       .request(liveRecordingLockName(rec.name), { ifAvailable: true }, async (lock) => {
         if (!lock) {
-          return false;
+          return "busy"; // e.g. being moved right now; the next one may go instead
         }
         await rec.remove();
-        return true;
+        return "removed";
       })
-      .catch(() => false); // e.g. opened by another tab right now; the next one may go instead
-    if (removed) {
+      // Already gone (moved or deleted meanwhile): its bytes are freed, but not by deleting it.
+      .catch((error: unknown) =>
+        error instanceof DOMException && error.name === "NotFoundError" ? "gone" : "failed",
+      );
+    if (result === "removed" || result === "gone") {
       total -= rec.sizeBytes;
+    }
+    if (result === "removed") {
       deleted.push(rec.name);
     }
   }
@@ -273,6 +292,11 @@ export async function moveLiveRecordingsToFolder(): Promise<void> {
     if (rec.active) {
       continue;
     }
+    // The folder this move started with may have been replaced or forgotten meanwhile.
+    const current = await getRecordingFolder();
+    if (!current || !(await current.isSameEntry(folder))) {
+      break;
+    }
     // Copy under the lock, so no recorder starts writing to the same name meanwhile.
     await navigator.locks.request(
       liveRecordingLockName(rec.name),
@@ -283,9 +307,10 @@ export async function moveLiveRecordingsToFolder(): Promise<void> {
         }
         const source = await rec.file();
         // A copy from an earlier, interrupted move: never delete it, only replace it.
+        // Only "not found" means absent: anything else (e.g. a directory of that name) is kept.
         const existed = await folder.getFileHandle(rec.name).then(
           () => true,
-          () => false,
+          (error: unknown) => !(error instanceof DOMException && error.name === "NotFoundError"),
         );
         const copied = await folder
           .getFileHandle(rec.name, { create: true })

@@ -74,10 +74,9 @@ export function RecordingFolderButtons({ onError, color = "inherit" }: Props): R
 
   const stopUsing = async () => {
     const picked = await getRecordingFolder();
-    // Without a folder, the disk budget applies to recordings still in browser storage again.
-    const count = (await listLiveRecordings()).filter(
-      (rec) => rec.location === "browser" && !rec.active,
-    ).length;
+    // Without a folder, the disk budget applies to recordings still in browser storage again,
+    // including the one being written once it finishes (its size isn't known yet).
+    const count = (await listLiveRecordings()).filter((rec) => rec.location === "browser").length;
     if (
       count > 0 &&
       (await confirm({
@@ -90,9 +89,8 @@ export function RecordingFolderButtons({ onError, color = "inherit" }: Props): R
       return;
     }
     // Another tab or place may have picked a different folder while the prompt was open.
-    const current = await getRecordingFolder();
-    if (picked && current && (await current.isSameEntry(picked))) {
-      await forgetRecordingFolder();
+    if (picked) {
+      await forgetRecordingFolder(picked);
     }
   };
 

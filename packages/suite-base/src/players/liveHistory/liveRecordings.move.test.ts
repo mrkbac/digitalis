@@ -31,7 +31,7 @@ function file(bytes: Uint8Array | typeof BROKEN) {
 }
 
 /** A directory of files; writes land only when the writable closes, like the real swap file. */
-function fakeDirectory(initial: Record<string, Uint8Array | typeof BROKEN>) {
+function fakeDirectory(initial: Record<string, Uint8Array | typeof BROKEN>, dirs: string[] = []) {
   const files = new Map(Object.entries(initial));
   const handle = (name: string) => ({
     kind: "file" as const,
@@ -55,6 +55,9 @@ function fakeDirectory(initial: Record<string, Uint8Array | typeof BROKEN>) {
       }
     },
     getFileHandle: async (name: string, options?: { create?: boolean }) => {
+      if (dirs.includes(name)) {
+        throw new DOMException("a directory", "TypeMismatchError");
+      }
       if (!files.has(name)) {
         if (options?.create !== true) {
           throw new DOMException("missing", "NotFoundError");
@@ -65,8 +68,12 @@ function fakeDirectory(initial: Record<string, Uint8Array | typeof BROKEN>) {
     },
     removeEntry: async (name: string) => {
       files.delete(name);
+      if (dirs.includes(name)) {
+        dirs.splice(dirs.indexOf(name), 1);
+      }
     },
     queryPermission: async () => "granted",
+    isSameEntry: async (other: unknown) => other === directory,
   };
   return { files, directory };
 }
@@ -74,8 +81,11 @@ function fakeDirectory(initial: Record<string, Uint8Array | typeof BROKEN>) {
 let browser: ReturnType<typeof fakeDirectory>;
 let folder: ReturnType<typeof fakeDirectory>;
 
+/** The picked folder as stored; a test may replace it mid-move. */
+let stored: unknown;
+
 vi.mock("@digitalis/suite-base/util/idbKeyValueStore", () => ({
-  createKeyValueStore: () => ({ get: async () => folder.directory }),
+  createKeyValueStore: () => ({ get: async () => stored }),
 }));
 
 const A = "live-2026-01-01T00-00-00.mcap";
@@ -103,6 +113,7 @@ describe("moveLiveRecordingsToFolder", () => {
   it("moves complete copies and removes the browser ones", async () => {
     browser = fakeDirectory({ [A]: WITH_CHUNK });
     folder = fakeDirectory({});
+    stored = folder.directory;
     await moveLiveRecordingsToFolder();
     expect([...browser.files.keys()]).toEqual([]);
     expect(folder.files.get(A)).toEqual(WITH_CHUNK);
@@ -111,6 +122,7 @@ describe("moveLiveRecordingsToFolder", () => {
   it("keeps a copy from an earlier move when a retry fails, and says what stayed behind", async () => {
     browser = fakeDirectory({ [A]: BROKEN });
     folder = fakeDirectory({ [A]: WITH_CHUNK });
+    stored = folder.directory;
     await expect(moveLiveRecordingsToFolder()).rejects.toThrow("1 recording(s)");
     expect(folder.files.get(A)).toEqual(WITH_CHUNK);
     expect(browser.files.has(A)).toBe(true);
@@ -119,8 +131,33 @@ describe("moveLiveRecordingsToFolder", () => {
   it("removes its own partial copy, and moves the rest", async () => {
     browser = fakeDirectory({ [A]: BROKEN, [B]: WITH_CHUNK });
     folder = fakeDirectory({});
+    stored = folder.directory;
     await expect(moveLiveRecordingsToFolder()).rejects.toThrow("1 recording(s)");
     expect([...folder.files.keys()]).toEqual([B]);
     expect([...browser.files.keys()]).toEqual([A]);
+  });
+
+  it("keeps an entry of that name it didn't create, e.g. a directory", async () => {
+    browser = fakeDirectory({ [A]: WITH_CHUNK });
+    const dirs = [A];
+    folder = fakeDirectory({}, dirs);
+    stored = folder.directory;
+    await expect(moveLiveRecordingsToFolder()).rejects.toThrow("1 recording(s)");
+    expect(dirs).toEqual([A]);
+    expect(browser.files.has(A)).toBe(true);
+  });
+
+  it("starts no more copies once the folder was replaced", async () => {
+    browser = fakeDirectory({ [A]: WITH_CHUNK, [B]: WITH_CHUNK });
+    folder = fakeDirectory({});
+    stored = folder.directory;
+    const firstCopy = folder.directory.getFileHandle.bind(folder.directory);
+    folder.directory.getFileHandle = async (name, options) => {
+      stored = fakeDirectory({}).directory; // picked elsewhere while A is copied
+      return await firstCopy(name, options);
+    };
+    await moveLiveRecordingsToFolder();
+    expect([...folder.files.keys()]).toEqual([A]);
+    expect([...browser.files.keys()]).toEqual([B]);
   });
 });
