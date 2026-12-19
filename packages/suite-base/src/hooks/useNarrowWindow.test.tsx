@@ -198,6 +198,33 @@ describe("useBackCloses", () => {
     expect(window.location.search).toBe("?time=4");
   });
 
+  it("closes only the topmost page after one page opened as another closed", async () => {
+    mockViewport(375, 812, "coarse");
+    // The Open screen closes as the workspace shows: the workspace pushes its entry before the
+    // Open screen's entry is removed
+    const openScreen = renderPage();
+    openScreen.close();
+    const workspace = renderPage();
+    await settle();
+    const menu = renderPage();
+    act(() => {
+      window.history.back();
+    });
+    await waitFor(() => {
+      expect(menu.onClose).toHaveBeenCalledTimes(1);
+    });
+    expect(workspace.onClose).not.toHaveBeenCalled();
+    menu.close();
+    await settle();
+    act(() => {
+      window.history.back();
+    });
+    await waitFor(() => {
+      expect(workspace.onClose).toHaveBeenCalledTimes(1);
+    });
+    expect(openScreen.onClose).not.toHaveBeenCalled();
+  });
+
   it("adds no history entry in a wide window", () => {
     mockViewport(1280, 800, "fine");
     const length = window.history.length;

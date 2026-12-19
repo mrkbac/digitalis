@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { CircularProgress, Popover } from "@mui/material";
+import { CircularProgress } from "@mui/material";
+// Not BackClosable's Popover: Back for quick panels is the host's own (useBackCloses).
+import Popover from "@mui/material/Popover";
 import { ReactNode, Suspense, useMemo } from "react";
 import { makeStyles } from "tss-react/mui";
 

@@ -1,15 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import CloseIcon from "@mui/icons-material/Close";
-import { Dialog, IconButton, Typography } from "@mui/material";
+import { IconButton, Typography } from "@mui/material";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import {
-  NARROW_FULL_SCREEN_PAPER,
-  useBackCloses,
-} from "@digitalis/suite-base/hooks/useNarrowWindow";
+import { Dialog } from "@digitalis/suite-base/components/BackClosable";
+import { NARROW_FULL_SCREEN_PAPER } from "@digitalis/suite-base/hooks/useNarrowWindow";
 
 const useStyles = makeStyles()((theme) => ({
   paper: NARROW_FULL_SCREEN_PAPER,
@@ -43,7 +41,6 @@ export function PanelCatalogDialog({
   const { classes } = useStyles();
   const { t } = useTranslation("panelToolbar");
   const titleId = useId();
-  useBackCloses({ open, onClose });
   return (
     <Dialog
       open={open}

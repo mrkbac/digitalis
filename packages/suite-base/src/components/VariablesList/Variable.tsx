@@ -11,7 +11,6 @@ import MoreVertIcon from "@mui/icons-material/MoreVert";
 import {
   Divider,
   IconButton,
-  Menu,
   MenuItem,
   ListItem,
   ListItemButton,
@@ -26,6 +25,7 @@ import React, { useMemo, useCallback, useState, useRef } from "react";
 import { makeStyles } from "tss-react/mui";
 
 import { VariableValue } from "@digitalis/suite";
+import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import CopyButton from "@digitalis/suite-base/components/CopyButton";
 import JsonInput from "@digitalis/suite-base/components/JsonInput";
 import Stack from "@digitalis/suite-base/components/Stack";

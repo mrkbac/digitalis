@@ -3,7 +3,6 @@
 
 import {
   Button,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogContentText,
@@ -13,7 +12,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import Logger from "@digitalis/log";
+import { Dialog } from "@digitalis/suite-base/components/BackClosable";
 import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
+import { useBackCloses } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { ILayoutManager } from "@digitalis/suite-base/services/ILayoutManager";
 import { Layout, layoutIsShared } from "@digitalis/suite-base/services/ILayoutStorage";
 import { UserScripts } from "@digitalis/suite-base/types/panels";
@@ -202,7 +203,18 @@ export function useTrustedUserScripts({
     scripts = userScripts;
   }
 
-  const prompt = pending?.layoutId === layoutId && pending != undefined && (
+  const prompting = pending?.layoutId === layoutId && pending != undefined;
+  const decline = () => {
+    if (pending != undefined) {
+      setDeclined({ layoutId: pending.layoutId, scripts: pending.scripts });
+      setPending(undefined);
+    }
+  };
+  // The prompt has no onClose, so Escape and clicks outside leave it open; Back declines instead of
+  // opening the screen behind it.
+  useBackCloses({ open: prompting, onClose: decline });
+
+  const prompt = prompting && (
     <Dialog open maxWidth="sm" fullWidth data-testid="trust-user-scripts">
       <DialogTitle>
         {layoutInfo?.source === "imported"
@@ -221,14 +233,7 @@ export function useTrustedUserScripts({
         </DialogContentText>
       </DialogContent>
       <DialogActions>
-        <Button
-          variant="outlined"
-          color="inherit"
-          onClick={() => {
-            setDeclined({ layoutId: pending.layoutId, scripts: pending.scripts });
-            setPending(undefined);
-          }}
-        >
+        <Button variant="outlined" color="inherit" onClick={decline}>
           {t("declineUserScripts")}
         </Button>
         <Button

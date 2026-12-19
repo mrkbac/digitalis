@@ -7,7 +7,6 @@
 
 import {
   Button,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogContentText,
@@ -16,6 +15,7 @@ import {
 } from "@mui/material";
 import { useTranslation } from "react-i18next";
 
+import { Dialog } from "@digitalis/suite-base/components/BackClosable";
 import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
 import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
 

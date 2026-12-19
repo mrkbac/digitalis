@@ -7,7 +7,6 @@ import {
   Divider,
   IconButton,
   ListItemText,
-  Menu,
   MenuItem,
   TextField,
   ToggleButton,
@@ -20,6 +19,7 @@ import { useMemo, useState } from "react";
 import { makeStyles } from "tss-react/mui";
 
 import { Immutable } from "@digitalis/suite";
+import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { usePrompt } from "@digitalis/suite-base/hooks/usePrompt";

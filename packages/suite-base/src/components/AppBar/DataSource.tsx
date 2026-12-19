@@ -7,11 +7,12 @@
 
 import CloseIcon from "@mui/icons-material/Close";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
-import { ButtonBase, IconButton, Menu, MenuItem, Tooltip } from "@mui/material";
+import { ButtonBase, IconButton, MenuItem, Tooltip } from "@mui/material";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
+import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import LichtblickLogoText from "@digitalis/suite-base/components/LichtblickLogoText";
 import {
   MessagePipelineContext,

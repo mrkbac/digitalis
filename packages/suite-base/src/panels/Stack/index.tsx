@@ -7,7 +7,7 @@ import ViewColumnOutlinedIcon from "@mui/icons-material/ViewColumnOutlined";
 import ViewModuleOutlinedIcon from "@mui/icons-material/ViewModuleOutlined";
 import WebAssetIcon from "@mui/icons-material/WebAsset";
 import WebAssetOffIcon from "@mui/icons-material/WebAssetOff";
-import { Button, Popover, Typography } from "@mui/material";
+import { Button, Typography } from "@mui/material";
 import {
   CSSProperties,
   DragEvent,
@@ -23,6 +23,7 @@ import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
 import { SettingsTreeAction } from "@digitalis/suite";
+import { Popover } from "@digitalis/suite-base/components/BackClosable";
 import { PanelVisibleContext } from "@digitalis/suite-base/components/DockPanelContext";
 import Panel from "@digitalis/suite-base/components/Panel";
 import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";

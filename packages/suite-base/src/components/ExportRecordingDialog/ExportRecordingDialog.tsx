@@ -11,7 +11,6 @@ import {
   Alert,
   Button,
   Checkbox,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
@@ -48,6 +47,7 @@ import {
   loadDecompressHandlers,
   readMessageTimes,
 } from "@digitalis/mcap-support";
+import { Dialog, useBackClosesSelect } from "@digitalis/suite-base/components/BackClosable";
 import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import { selectCurrentTime } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import { toError } from "@digitalis/suite-base/util/toError";
@@ -196,6 +196,7 @@ function ExportForm({
     () => new Map(rows.map((row) => [row.topic, { keep: true, rename: "", everyNth: 1 }])),
   );
   const [compression, setCompression] = useState<ExportCompression>("zstd");
+  const compressionSelect = useBackClosesSelect();
   const [includeAttachments, setIncludeAttachments] = useState(true);
   const [includeMetadata, setIncludeMetadata] = useState(true);
 
@@ -562,7 +563,7 @@ function ExportForm({
           select
           size="small"
           // No label: this theme draws labels above inputs, which breaks the footer's line.
-          slotProps={{ htmlInput: { "aria-label": t("compression") } }}
+          slotProps={{ htmlInput: { "aria-label": t("compression") }, select: compressionSelect }}
           value={compression}
           disabled={exporting}
           onChange={(event) => {

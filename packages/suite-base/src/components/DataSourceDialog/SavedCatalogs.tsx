@@ -7,7 +7,6 @@ import {
   ListItem,
   ListItemText,
   MenuItem,
-  Popover,
   Select,
   Switch,
   TextField,
@@ -15,6 +14,7 @@ import {
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Popover, useBackClosesSelect } from "@digitalis/suite-base/components/BackClosable";
 import Catalog from "@digitalis/suite-base/components/Catalog/Catalog";
 import { forgetCatalogFolder } from "@digitalis/suite-base/components/Catalog/indexFolder";
 import { CatalogBackend } from "@digitalis/suite-base/components/Catalog/types";
@@ -131,6 +131,7 @@ export function SavedCatalogs({
   const { t } = useTranslation("catalog");
   const [anchor, setAnchor] = useState<HTMLElement>();
   const [filter, setFilter] = useState("");
+  const catalogSelect = useBackClosesSelect();
   const shown = sources.filter((source) => source.hidden !== true);
   const active = shown.find((source) => source.id === selected);
   const activeId = active?.id ?? "";
@@ -149,6 +150,7 @@ export function SavedCatalogs({
     <>
       <Stack direction="row" alignItems="center" gap={1} flexWrap="wrap">
         <Select
+          {...catalogSelect}
           size="small"
           value={activeId}
           displayEmpty

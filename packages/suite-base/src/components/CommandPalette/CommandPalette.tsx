@@ -4,21 +4,14 @@
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import SearchIcon from "@mui/icons-material/Search";
-import {
-  Dialog,
-  Divider,
-  IconButton,
-  InputBase,
-  List,
-  ListItemButton,
-  Typography,
-} from "@mui/material";
+import { Divider, IconButton, InputBase, List, ListItemButton, Typography } from "@mui/material";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 import { create } from "zustand";
 
 import Logger from "@digitalis/log";
+import { Dialog } from "@digitalis/suite-base/components/BackClosable";
 import { HighlightChars } from "@digitalis/suite-base/components/HighlightChars";
 import KeyListener from "@digitalis/suite-base/components/KeyListener";
 import { APP_SHORTCUTS } from "@digitalis/suite-base/components/KeyboardShortcuts/appShortcuts";

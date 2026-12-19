@@ -5,11 +5,12 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Menu, PaperProps, PopoverPosition, PopoverReference } from "@mui/material";
+import { PaperProps, PopoverPosition, PopoverReference } from "@mui/material";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
+import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import { selectSortedTopics } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import { PanelCatalog, PanelCatalogDialog } from "@digitalis/suite-base/components/PanelCatalog";

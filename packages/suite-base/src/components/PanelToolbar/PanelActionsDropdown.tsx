@@ -16,12 +16,13 @@
 
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
-import { Divider, ListItemIcon, ListItemText, Menu, MenuItem } from "@mui/material";
+import { Divider, ListItemIcon, ListItemText, MenuItem } from "@mui/material";
 import React, { MouseEvent, useCallback, useContext, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
 import { useAgentStatus } from "@digitalis/suite-base/components/AgentChat/agentStatus";
+import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import PanelContext from "@digitalis/suite-base/components/PanelContext";
 import ChangePanelMenu from "@digitalis/suite-base/components/PanelToolbar/ChangePanelMenu";
 import ToolbarIconButton from "@digitalis/suite-base/components/PanelToolbar/ToolbarIconButton";

@@ -10,7 +10,6 @@ import {
   ListItemIcon,
   ListItemText,
   ListSubheader,
-  Menu,
   MenuItem,
   MenuItemProps,
   MenuProps,
@@ -22,6 +21,7 @@ import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
 import Log from "@digitalis/log";
+import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import { DraggedMessagePath } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import { useSelectedPanels } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { PanelInfo, usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";

@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from "@mui/material";
+import { Button, DialogActions, DialogContent, DialogTitle } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { create } from "zustand";
 
+import { Dialog } from "@digitalis/suite-base/components/BackClosable";
 import { LiveRecordingsList } from "@digitalis/suite-base/components/LiveRecordingsList";
 
 /** Whether the live recordings dialog is open, so the app menu can open it. */

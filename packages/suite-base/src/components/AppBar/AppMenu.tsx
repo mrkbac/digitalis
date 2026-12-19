@@ -5,12 +5,13 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Divider, ListSubheader, Menu, MenuItem, PaperProps } from "@mui/material";
+import { Divider, ListSubheader, MenuItem, PaperProps } from "@mui/material";
 import { useSnackbar } from "notistack";
 import { ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useStyles } from "@digitalis/suite-base/components/AppBar/AppMenu.style";
+import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import { useCommandPaletteStore } from "@digitalis/suite-base/components/CommandPalette/CommandPalette";
 import { LAYOUT_SHORTCUTS } from "@digitalis/suite-base/components/CommandPalette/layoutShortcuts";
 import { useShowCompareDialog } from "@digitalis/suite-base/components/Compare/compareDialogStore";

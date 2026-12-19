@@ -11,7 +11,6 @@ import FileDownloadIcon from "@mui/icons-material/FileDownload";
 import {
   Button,
   IconButton,
-  Dialog,
   DialogContent,
   DialogActions,
   DialogTitle,
@@ -21,6 +20,7 @@ import {
 import { useCallback, useMemo, useState } from "react";
 import { makeStyles } from "tss-react/mui";
 
+import { Dialog } from "@digitalis/suite-base/components/BackClosable";
 import CopyButton from "@digitalis/suite-base/components/CopyButton";
 import HoverableIconButton from "@digitalis/suite-base/components/HoverableIconButton";
 import Stack from "@digitalis/suite-base/components/Stack";

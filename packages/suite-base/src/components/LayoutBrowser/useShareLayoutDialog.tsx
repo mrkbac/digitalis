@@ -2,7 +2,6 @@
 
 import {
   Button,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
@@ -12,6 +11,7 @@ import {
 import { useCallback, useRef, useState } from "react";
 
 import { Schemas, cleanText } from "@digitalis/suite-base/api/organization/client";
+import { Dialog, useBackClosesSelect } from "@digitalis/suite-base/components/BackClosable";
 import Stack from "@digitalis/suite-base/components/Stack";
 
 const MAX_NAME_LENGTH = 200;
@@ -31,6 +31,7 @@ export function useShareLayoutDialog(): [
   const [params, setParams] = useState<OpenParams>();
   const [name, setName] = useState("");
   const [organizationId, setOrganizationId] = useState("");
+  const organizationSelect = useBackClosesSelect();
   const resolveRef = useRef<((result: ShareResult | undefined) => void) | undefined>(undefined);
 
   const open = useCallback(async (openParams: OpenParams) => {
@@ -84,6 +85,7 @@ export function useShareLayoutDialog(): [
             <TextField
               select
               label="Organization"
+              slotProps={{ select: organizationSelect }}
               value={organizationId}
               onChange={(event) => {
                 setOrganizationId(event.target.value);

@@ -4,7 +4,6 @@
 import {
   Button,
   CircularProgress,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
@@ -15,6 +14,7 @@ import { useTranslation } from "react-i18next";
 
 import { formatByteSize } from "@digitalis/den/format";
 import { useAsync } from "@digitalis/hooks";
+import { Dialog } from "@digitalis/suite-base/components/BackClosable";
 import CopyButton from "@digitalis/suite-base/components/CopyButton";
 import type { ExportSource } from "@digitalis/suite-base/components/ExportRecordingDialog/exportSource";
 import { downloadFiles } from "@digitalis/suite-base/util/download";

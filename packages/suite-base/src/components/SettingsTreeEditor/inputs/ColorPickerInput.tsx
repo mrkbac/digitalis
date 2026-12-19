@@ -6,10 +6,11 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import CancelIcon from "@mui/icons-material/Cancel";
-import { TextField, Popover, IconButton, inputBaseClasses, Tooltip } from "@mui/material";
+import { TextField, IconButton, inputBaseClasses, Tooltip } from "@mui/material";
 import { useCallback, MouseEvent, useState } from "react";
 import { makeStyles } from "tss-react/mui";
 
+import { Popover } from "@digitalis/suite-base/components/BackClosable";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { customTypography } from "@digitalis/theme";
 

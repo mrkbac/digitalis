@@ -51,6 +51,9 @@ function onPopState(): void {
   const current = nav?.currentEntry?.index;
   if (ownPops > 0) {
     ownPops--;
+    if (current != undefined) {
+      settleEntries(current);
+    }
   } else if (current == undefined) {
     // ponytail: without the Navigation API, every traversal counts as Back from the topmost page,
     // Forward included, and the URL stays the older one until the app next writes it.
@@ -76,6 +79,23 @@ function onPopState(): void {
   }
   if (backPages.length === 0) {
     window.removeEventListener("popstate", onPopState);
+  }
+}
+
+/**
+ * After removing entries, the open pages are at or below the entry left. A page opened while a
+ * closed page's entry was still to be removed (e.g. the Open screen closing as the workspace
+ * shows) pushed above it, so the removal took that page's own entry: it now owns the one below.
+ */
+function settleEntries(current: number): void {
+  let below = current + 1;
+  for (let i = backPages.length - 1; i >= 0; i--) {
+    const page = backPages[i]!;
+    if (page.entry == undefined) {
+      return;
+    }
+    below = Math.min(page.entry, below - 1);
+    page.entry = below;
   }
 }
 

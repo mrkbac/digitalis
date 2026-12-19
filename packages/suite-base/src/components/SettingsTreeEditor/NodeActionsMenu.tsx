@@ -7,7 +7,6 @@
 
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import {
-  Menu,
   MenuItem,
   IconButton,
   ListItemIcon,
@@ -18,6 +17,7 @@ import {
 } from "@mui/material";
 import { useCallback, useMemo, useState } from "react";
 
+import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import { NodeActionsMenuProps } from "@digitalis/suite-base/components/SettingsTreeEditor/types";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
