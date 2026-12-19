@@ -3,16 +3,14 @@
 
 import { fireEvent, render, screen } from "@testing-library/react";
 
+import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
+import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import { DataSourceDialog } from "./DataSourceDialog";
 
 const close = vi.fn();
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-let hasPlayer = false;
-vi.mock("@digitalis/suite-base/components/MessagePipeline", () => ({
-  useMessagePipeline: () => hasPlayer,
-}));
 vi.mock("@digitalis/suite-base/context/Workspace/WorkspaceContext", () => ({
   useWorkspaceStore: () => ({ item: "start", catalogUrl: undefined }),
 }));
@@ -21,10 +19,12 @@ vi.mock("@digitalis/suite-base/context/Workspace/useWorkspaceActions", () => ({
 }));
 vi.mock("./Start", () => ({ default: () => <div>start page</div> }));
 
-function pressEscape() {
+function pressEscape(presence: PlayerPresence) {
   render(
     <ThemeProvider isDark>
-      <DataSourceDialog />
+      <MockMessagePipelineProvider presence={presence}>
+        <DataSourceDialog />
+      </MockMessagePipelineProvider>
     </ThemeProvider>,
   );
   fireEvent.keyDown(screen.getByText("start page"), { key: "Escape" });
@@ -36,14 +36,12 @@ describe("DataSourceDialog Escape", () => {
   });
 
   it("stays on the Open screen without an open player", () => {
-    hasPlayer = false;
-    pressEscape();
+    pressEscape(PlayerPresence.NOT_PRESENT);
     expect(close).not.toHaveBeenCalled();
   });
 
   it("goes back to the workspace with a player open", () => {
-    hasPlayer = true;
-    pressEscape();
+    pressEscape(PlayerPresence.PRESENT);
     expect(close).toHaveBeenCalledOnce();
   });
 });

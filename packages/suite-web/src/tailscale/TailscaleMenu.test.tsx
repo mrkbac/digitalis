@@ -2,7 +2,7 @@
 // @vitest-environment jsdom
 
 import { Menu, MenuList } from "@mui/material";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 import { openDialog } from "@digitalis/suite-base/i18n/en/openDialog";
 
@@ -58,13 +58,15 @@ describe("Tailscale profile menu", () => {
     expect(link.getAttribute("rel")).toContain("noopener");
   });
 
-  it("shows sign-out without putting device connections in the account menu", () => {
+  it("shows sign-out without putting device connections in the account menu", async () => {
     status = { state: "Running", peers: [{ name: "device.example.ts.net", online: true }] };
     showMenu();
     expect(screen.getAllByRole("menuitem")).toHaveLength(1);
     fireEvent.click(screen.getByRole("menuitem", { name: "Sign out of Tailscale" }));
     expect(screen.getByRole("dialog").textContent).toContain(openDialog.tailscaleLogoutPrompt);
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    });
     expect(logout).not.toHaveBeenCalled();
   });
 
