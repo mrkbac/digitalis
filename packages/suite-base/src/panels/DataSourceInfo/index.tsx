@@ -26,7 +26,6 @@ import {
   TextField,
   ToggleButton,
   ToggleButtonGroup,
-  Tooltip,
   Typography,
 } from "@mui/material";
 import * as _ from "lodash-es";
@@ -39,6 +38,7 @@ import { quoteTopicNameIfNeeded } from "@digitalis/message-path";
 import CopyButton from "@digitalis/suite-base/components/CopyButton";
 import { PanelVisibleContext } from "@digitalis/suite-base/components/DockPanelContext";
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
+import { InfoTooltip } from "@digitalis/suite-base/components/InfoTooltip";
 import {
   MessagePipelineContext,
   useMessagePipeline,
@@ -1258,11 +1258,11 @@ export function RecordingInspector({
               <span>
                 {filtered.length} of {topics.length} topics
               </span>
-              <Tooltip
+              <InfoTooltip
                 title={`Each activity bar covers ${durationSeconds > 0 ? (durationSeconds / BUCKET_COUNT).toFixed(2) : "0"} seconds. Largest interval is the time between consecutive messages. Timing jitter is the population standard deviation of all intervals, including duplicate timestamps. Frequency range and median exclude zero intervals. Median uses up to 8,192 sampled intervals; ≈ marks sampled medians or estimated sizes. Namespace totals cover matching descendants; namespace Hz uses the full recording span.`}
               >
-                <span tabIndex={0}>About these metrics ⓘ</span>
-              </Tooltip>
+                About these metrics ⓘ
+              </InfoTooltip>
             </div>
           </>
         )}
