@@ -203,10 +203,27 @@ export async function listLiveRecordings(): Promise<LiveRecording[]> {
 /**
  * While a folder is picked, finished recordings that could not move there yet (after a browser
  * restart it needs "Allow access" again, or a move failed) wait in browser storage up to this many
- * times the budget before the oldest are deleted.
+ * times the budget before the oldest are deleted, and never past what leaves one budget of the
+ * browser's quota free for the recording being written.
  */
-// ponytail: fixed multiple of the budget; a share of navigator.storage.estimate() if users hit quota first
 export const HELD_FOR_FOLDER_BUDGETS = 4;
+
+/** Bytes the recordings may take while some wait for the folder: see HELD_FOR_FOLDER_BUDGETS. */
+async function heldCap(budgetBytes: number, recordingBytes: number): Promise<number> {
+  let estimate: StorageEstimate = {};
+  try {
+    estimate = await navigator.storage.estimate();
+  } catch {
+    // Unknown headroom: the multiple of the budget alone limits it.
+  }
+  const { quota, usage } = estimate;
+  const fits =
+    quota != undefined && usage != undefined
+      ? recordingBytes + quota - usage - budgetBytes
+      : Number.POSITIVE_INFINITY;
+  // Never below the plain budget: waiting for the folder doesn't delete sooner than no folder.
+  return Math.max(budgetBytes, Math.min(budgetBytes * HELD_FOR_FOLDER_BUDGETS, fits));
+}
 
 /**
  * Delete the oldest finished recordings in browser storage until they and `activeBytes` (the file
@@ -219,45 +236,48 @@ export async function evictLiveRecordings(
   budgetBytes: number,
   activeBytes = 0,
 ): Promise<{ deleted: string[]; held: boolean }> {
-  const held = (await getRecordingFolder()) != undefined;
-  // The file being written reserves at most one budget (it rotates at half of one; more only if
-  // the budget was lowered meanwhile), so it can never push the cap below 0 or eat into the space
-  // held for the folder beyond that.
-  const reserve = Math.min(activeBytes, budgetBytes);
-  const cap = (held ? budgetBytes * HELD_FOR_FOLDER_BUDGETS : budgetBytes) - reserve;
-  const recordings = (await listDirectory(await browserDirectory(), "browser")).sort((a, b) =>
-    a.name.localeCompare(b.name),
-  );
-  let total = recordings.reduce((sum, rec) => sum + rec.sizeBytes, 0);
-  const deleted: string[] = [];
-  for (const rec of recordings) {
-    if (total <= cap) {
-      break;
+  // Under the folder lock, so a folder picked meanwhile applies to the whole pass or none of it.
+  return await navigator.locks.request(FOLDER_LOCK, async () => {
+    const held = (await getRecordingFolder()) != undefined;
+    // The file being written reserves at most one budget (it rotates at half of one; more only if
+    // the budget was lowered meanwhile), so it can never push the cap below 0 or eat into the space
+    // held for the folder beyond that.
+    const reserve = Math.min(activeBytes, budgetBytes);
+    const recordings = (await listDirectory(await browserDirectory(), "browser")).sort((a, b) =>
+      a.name.localeCompare(b.name),
+    );
+    let total = recordings.reduce((sum, rec) => sum + rec.sizeBytes, 0);
+    const cap = (held ? await heldCap(budgetBytes, total) : budgetBytes) - reserve;
+    const deleted: string[] = [];
+    for (const rec of recordings) {
+      if (total <= cap) {
+        break;
+      }
+      if (rec.active) {
+        continue;
+      }
+      // Under the recording's lock, so a move to the folder can't be copying it meanwhile.
+      const result = await navigator.locks
+        .request(liveRecordingLockName(rec.name), { ifAvailable: true }, async (lock) => {
+          if (!lock) {
+            return "busy"; // e.g. being moved right now; the next one may go instead
+          }
+          await rec.remove();
+          return "removed";
+        })
+        // Already gone (moved or deleted meanwhile): its bytes are freed, but not by deleting it.
+        .catch((error: unknown) =>
+          error instanceof DOMException && error.name === "NotFoundError" ? "gone" : "failed",
+        );
+      if (result === "removed" || result === "gone") {
+        total -= rec.sizeBytes;
+      }
+      if (result === "removed") {
+        deleted.push(rec.name);
+      }
     }
-    if (rec.active) {
-      continue;
-    }
-    // Under the recording's lock, so a move to the folder can't be copying it meanwhile.
-    const result = await navigator.locks
-      .request(liveRecordingLockName(rec.name), { ifAvailable: true }, async (lock) => {
-        if (!lock) {
-          return "busy"; // e.g. being moved right now; the next one may go instead
-        }
-        await rec.remove();
-        return "removed";
-      })
-      // Already gone (moved or deleted meanwhile): its bytes are freed, but not by deleting it.
-      .catch((error: unknown) =>
-        error instanceof DOMException && error.name === "NotFoundError" ? "gone" : "failed",
-      );
-    if (result === "removed" || result === "gone") {
-      total -= rec.sizeBytes;
-    }
-    if (result === "removed") {
-      deleted.push(rec.name);
-    }
-  }
-  return { deleted, held };
+    return { deleted, held };
+  });
 }
 
 /**
