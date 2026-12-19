@@ -41,6 +41,9 @@ const log = Logger.getLogger(__filename);
 const LISTBOX_ID = "command-palette-listbox";
 const optionId = (index: number) => `command-palette-option-${index}`;
 
+// A touch screen with no mouse, so most likely no keyboard either
+const TOUCH_ONLY_QUERY = "@media (hover: none) and (pointer: coarse)";
+
 const useStyles = makeStyles()((theme) => ({
   paper: {
     alignSelf: "flex-start",
@@ -86,6 +89,10 @@ const useStyles = makeStyles()((theme) => ({
     padding: theme.spacing(0.75, 1.5),
     color: theme.palette.text.secondary,
   },
+  // Key hints mean nothing on a touch screen without a keyboard.
+  keyboardOnly: {
+    [TOUCH_ONLY_QUERY]: { display: "none" },
+  },
   empty: { padding: theme.spacing(2), color: theme.palette.text.secondary },
 }));
 
@@ -127,7 +134,7 @@ export function CommandPalette(): React.JSX.Element {
 
 /** The open palette: search input, ranked results and sub-menu breadcrumbs. */
 function CommandPaletteDialog({ onClose }: { onClose: () => void }): React.JSX.Element {
-  const { classes } = useStyles();
+  const { classes, cx } = useStyles();
   const { t } = useTranslation("commandPalette");
   const { commands: appCommands, queryCommands } = useAppCommands();
   const [recentIds, setRecentIds] = useState(loadRecentCommandIds);
@@ -346,7 +353,13 @@ function CommandPaletteDialog({ onClose }: { onClose: () => void }): React.JSX.E
                   <Typography variant="caption">{command.group}</Typography>
                 )}
                 {(command.shortcut ?? command.prefix) != undefined && (
-                  <kbd className={classes.kbd}>{command.shortcut ?? command.prefix}</kbd>
+                  <kbd
+                    className={cx(classes.kbd, {
+                      [classes.keyboardOnly]: command.prefix == undefined,
+                    })}
+                  >
+                    {command.shortcut ?? command.prefix}
+                  </kbd>
                 )}
                 {command.children && <ChevronRightIcon fontSize="small" />}
               </div>
@@ -354,8 +367,8 @@ function CommandPaletteDialog({ onClose }: { onClose: () => void }): React.JSX.E
           ))}
         </List>
       )}
-      <Divider />
-      <div className={classes.footer}>
+      <Divider className={classes.keyboardOnly} />
+      <div className={cx(classes.footer, classes.keyboardOnly)}>
         <Typography variant="caption">↑↓ {t("hintNavigate")}</Typography>
         <Typography variant="caption">↵ {t("hintRun")}</Typography>
         {results[selectedIndex]?.command.actions && (

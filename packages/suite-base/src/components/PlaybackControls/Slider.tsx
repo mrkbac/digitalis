@@ -105,25 +105,32 @@ export default function Slider(props: Props): React.JSX.Element {
     }
   }, [onHoverOut]);
 
-  const onPointerUp = useCallback((): void => {
-    setMouseDown(false);
-    if (!mouseInsideRef.current) {
-      onHoverOut?.();
-    }
-  }, [onHoverOut]);
+  // The pointer that drags, so another finger lifting doesn't end its drag
+  const dragPointerRef = useRef<number | undefined>(undefined);
 
-  const onPointerMove = useCallback(
-    (ev: React.PointerEvent | PointerEvent): void => {
-      if (mouseDownRef.current && ev.currentTarget !== window) {
-        // onPointerMove is used on the <div/> for hovering, and on the window for dragging. While
-        // dragging we only want to pay attention to the window events (otherwise we'd be handling
-        // each event twice).
+  // Up ends the drag; so does cancel (the browser took the touch, e.g. for a system gesture),
+  // losing the implicit touch capture, or the window losing focus. Without these, a drag that
+  // never sees its pointerup would keep seeking on every later hover.
+  const onPointerUp = useCallback(
+    (ev?: PointerEvent | FocusEvent): void => {
+      if (ev != undefined && "pointerId" in ev && ev.pointerId !== dragPointerRef.current) {
         return;
       }
+      dragPointerRef.current = undefined;
+      setMouseDown(false);
+      if (!mouseInsideRef.current) {
+        onHoverOut?.();
+      }
+    },
+    [onHoverOut],
+  );
+
+  // Shows the hovered value, and seeks to it while dragging.
+  const moveTo = useCallback(
+    (ev: React.PointerEvent | PointerEvent, { seek }: { seek: boolean }): void => {
       if (disabled) {
         return;
       }
-
       const val = getValueAtMouse(ev);
       if (elRef.current) {
         const elRect = elRef.current.getBoundingClientRect();
@@ -133,17 +140,37 @@ export default function Slider(props: Props): React.JSX.Element {
           clientY: elRect.y + elRect.height / 2,
         });
       }
-      if (!mouseDownRef.current) {
-        return;
+      if (seek) {
+        onChange(val);
       }
-      onChange(val);
     },
     [disabled, getValueAtMouse, onChange, onHoverOver],
   );
 
+  // Hovering over the <div/>. A drag follows the window's events instead, also outside the div.
+  const onPointerMove = useCallback(
+    (ev: React.PointerEvent): void => {
+      if (!mouseDownRef.current) {
+        moveTo(ev, { seek: false });
+      }
+    },
+    [moveTo],
+  );
+
+  const onDragMove = useCallback(
+    (ev: PointerEvent): void => {
+      // Only the pointer that started the drag, not another finger
+      if (ev.pointerId === dragPointerRef.current) {
+        moveTo(ev, { seek: true });
+      }
+    },
+    [moveTo],
+  );
+
   const onPointerDown = useCallback(
     (ev: React.PointerEvent<HTMLDivElement>): void => {
-      if (disabled) {
+      // A second finger during a drag must not seek or steal the drag
+      if (disabled || dragPointerRef.current != undefined) {
         return;
       }
       if (document.activeElement instanceof HTMLElement) {
@@ -151,6 +178,7 @@ export default function Slider(props: Props): React.JSX.Element {
       }
       ev.preventDefault();
       onChange(getValueAtMouse(ev));
+      dragPointerRef.current = ev.pointerId;
       setMouseDown(true);
     },
     [disabled, getValueAtMouse, onChange],
@@ -159,14 +187,20 @@ export default function Slider(props: Props): React.JSX.Element {
   useEffect(() => {
     if (mouseDown) {
       window.addEventListener("pointerup", onPointerUp);
-      window.addEventListener("pointermove", onPointerMove);
+      window.addEventListener("pointercancel", onPointerUp);
+      window.addEventListener("lostpointercapture", onPointerUp);
+      window.addEventListener("blur", onPointerUp);
+      window.addEventListener("pointermove", onDragMove);
       return () => {
         window.removeEventListener("pointerup", onPointerUp);
-        window.removeEventListener("pointermove", onPointerMove);
+        window.removeEventListener("pointercancel", onPointerUp);
+        window.removeEventListener("lostpointercapture", onPointerUp);
+        window.removeEventListener("blur", onPointerUp);
+        window.removeEventListener("pointermove", onDragMove);
       };
     }
     return undefined;
-  }, [mouseDown, onPointerMove, onPointerUp]);
+  }, [mouseDown, onDragMove, onPointerUp]);
 
   return (
     <div
