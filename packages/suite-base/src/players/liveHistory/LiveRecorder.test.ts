@@ -254,6 +254,27 @@ describe("LiveRecorder", () => {
     ]);
   });
 
+  it("has nothing to read back once recording failed", async () => {
+    const onError = vi.fn();
+    const recorder = new LiveRecorder({
+      profile: "",
+      source: { url: "ws://localhost:8765" },
+      onError,
+    });
+    recorder.record(channel, { sec: 1, nsec: 0 }, new Uint8Array(1));
+    await flush();
+    expect(recorder.startTime()).toEqual({ sec: 0, nsec: 1 });
+
+    remote.append.mockRejectedValueOnce(new Error("quota exceeded"));
+    recorder.record(channel, { sec: 2, nsec: 0 }, new Uint8Array(1));
+    await flush();
+
+    expect(onError).toHaveBeenCalled();
+    expect(recorder.failed()).toBe(true);
+    expect(recorder.startTime()).toBeUndefined();
+    await recorder.stop();
+  });
+
   it("stops reading back the files the budget deleted", async () => {
     const recorder = new LiveRecorder({
       profile: "",

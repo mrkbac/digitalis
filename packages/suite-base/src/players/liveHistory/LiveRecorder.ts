@@ -180,9 +180,12 @@ export class LiveRecorder {
     return this.#failed;
   }
 
-  /** Oldest receive time that can be read back; undefined while nothing is recorded. */
+  /**
+   * Oldest receive time that can be read back; undefined while nothing is recorded, and after a
+   * failure (the worker is gone, so nothing can be read back).
+   */
   public startTime(): Time | undefined {
-    return this.#startNs == undefined ? undefined : fromNanoSec(this.#startNs);
+    return this.#failed || this.#startNs == undefined ? undefined : fromNanoSec(this.#startNs);
   }
 
   /**
