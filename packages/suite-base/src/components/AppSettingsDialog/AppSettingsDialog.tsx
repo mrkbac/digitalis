@@ -9,7 +9,6 @@ import CloseIcon from "@mui/icons-material/Close";
 import {
   Button,
   Checkbox,
-  Dialog,
   DialogActions,
   DialogProps,
   DialogTitle,
@@ -30,6 +29,7 @@ import { AgentSettings } from "@digitalis/suite-base/components/AgentChat/AgentS
 import { useStyles } from "@digitalis/suite-base/components/AppSettingsDialog/AppSettingsDialog.style";
 import { APP_SETTINGS_ABOUT_ITEMS } from "@digitalis/suite-base/components/AppSettingsDialog/constants";
 import { AppSettingsTab } from "@digitalis/suite-base/components/AppSettingsDialog/types";
+import { Dialog } from "@digitalis/suite-base/components/BackClosable";
 import CopyButton from "@digitalis/suite-base/components/CopyButton";
 import LichtblickLogoText from "@digitalis/suite-base/components/LichtblickLogoText";
 import Stack from "@digitalis/suite-base/components/Stack";
@@ -39,7 +39,7 @@ import {
   WorkspaceContextStore,
 } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
 import { useAppConfigurationValue } from "@digitalis/suite-base/hooks/useAppConfigurationValue";
-import { useBackCloses, useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
+import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
 
 import { LocalResourceFolders } from "./LocalResourceFolders";
@@ -82,12 +82,6 @@ export function AppSettingsDialog(
   const { classes, cx, theme } = useStyles();
   const smUp = useMediaQuery(theme.breakpoints.up("sm"));
   const narrow = useNarrowWindow();
-  useBackCloses({
-    open: props.open,
-    onClose: () => {
-      props.onClose?.({}, "escapeKeyDown");
-    },
-  });
 
   // automatic updates are a desktop-only setting
   const supportsAppUpdates = isDesktopApp();

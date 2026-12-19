@@ -18,7 +18,6 @@ import {
   ListItemIcon,
   ListItemText,
   ListSubheader,
-  Menu,
   MenuItem,
   TextField,
   Typography,
@@ -28,6 +27,7 @@ import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
 import Logger from "@digitalis/log";
+import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import { useConfirm } from "@digitalis/suite-base/hooks/useConfirm";
 import { downloadTextFile } from "@digitalis/suite-base/util/download";
 

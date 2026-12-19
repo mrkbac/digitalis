@@ -5,9 +5,10 @@ import CheckIcon from "@mui/icons-material/Check";
 import HideImageOutlinedIcon from "@mui/icons-material/HideImageOutlined";
 import ImageIcon from "@mui/icons-material/Image";
 import ImageOutlinedIcon from "@mui/icons-material/ImageOutlined";
-import { Divider, ListItemIcon, ListItemText, ListSubheader, Menu, MenuItem } from "@mui/material";
+import { Divider, ListItemIcon, ListItemText, ListSubheader, MenuItem } from "@mui/material";
 import { useState } from "react";
 
+import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import HoverableIconButton from "@digitalis/suite-base/components/HoverableIconButton";
 
 import { PREVIEW_TOPIC_OFF } from "./scrubPreview";

@@ -1,9 +1,11 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { Autocomplete, Button, Popover, TextField } from "@mui/material";
+import { Autocomplete, Button, TextField } from "@mui/material";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+
+import { Popover } from "@digitalis/suite-base/components/BackClosable";
 
 import { useStyles } from "./TransformTree.style";
 

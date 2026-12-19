@@ -7,7 +7,6 @@ import {
   ListItem,
   ListItemText,
   MenuItem,
-  Popover,
   Select,
   Switch,
   TextField,
@@ -15,6 +14,7 @@ import {
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Popover } from "@digitalis/suite-base/components/BackClosable";
 import Catalog from "@digitalis/suite-base/components/Catalog/Catalog";
 import { forgetCatalogFolder } from "@digitalis/suite-base/components/Catalog/indexFolder";
 import { CatalogBackend } from "@digitalis/suite-base/components/Catalog/types";

@@ -2,7 +2,6 @@
 
 import {
   Button,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
@@ -12,6 +11,7 @@ import {
 import { useCallback, useRef, useState } from "react";
 
 import { Schemas, cleanText } from "@digitalis/suite-base/api/organization/client";
+import { Dialog } from "@digitalis/suite-base/components/BackClosable";
 import Stack from "@digitalis/suite-base/components/Stack";
 
 const MAX_NAME_LENGTH = 200;

@@ -14,8 +14,10 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { Dialog, DialogContent, DialogTitle, DialogActions, Button } from "@mui/material";
+import { DialogContent, DialogTitle, DialogActions, Button } from "@mui/material";
 import { useCallback, useEffect, useRef, useState } from "react";
+
+import { Dialog } from "@digitalis/suite-base/components/BackClosable";
 
 type ConfirmVariant = "danger" | "primary";
 type ConfirmAction = "ok" | "cancel";

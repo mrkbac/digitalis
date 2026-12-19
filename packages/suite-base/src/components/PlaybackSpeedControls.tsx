@@ -8,18 +8,12 @@
 import AddIcon from "@mui/icons-material/Add";
 import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
 import RemoveIcon from "@mui/icons-material/Remove";
-import {
-  IconButton,
-  Popover,
-  Slider,
-  ToggleButton,
-  ToggleButtonGroup,
-  Typography,
-} from "@mui/material";
+import { IconButton, Slider, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useLatest } from "@digitalis/hooks";
+import { Popover } from "@digitalis/suite-base/components/BackClosable";
 import HoverableIconButton from "@digitalis/suite-base/components/HoverableIconButton";
 import KeyListener from "@digitalis/suite-base/components/KeyListener";
 import { PLAYBACK_SHORTCUTS } from "@digitalis/suite-base/components/KeyboardShortcuts/appShortcuts";

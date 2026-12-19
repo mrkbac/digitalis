@@ -18,7 +18,6 @@ import {
   CircularProgress,
   Button,
   Collapse,
-  Dialog,
   IconButton,
   LinearProgress,
   Link,
@@ -47,6 +46,7 @@ import remarkGfm from "remark-gfm";
 import { keyframes } from "tss-react";
 import { makeStyles } from "tss-react/mui";
 
+import { Dialog } from "@digitalis/suite-base/components/BackClosable";
 import {
   MessagePipelineContext,
   useMessagePipeline,

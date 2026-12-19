@@ -11,7 +11,6 @@ import {
   Alert,
   Button,
   Checkbox,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
@@ -48,6 +47,7 @@ import {
   loadDecompressHandlers,
   readMessageTimes,
 } from "@digitalis/mcap-support";
+import { Dialog } from "@digitalis/suite-base/components/BackClosable";
 import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import { selectCurrentTime } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import { toError } from "@digitalis/suite-base/util/toError";

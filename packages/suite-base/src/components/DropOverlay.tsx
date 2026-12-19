@@ -14,9 +14,11 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { alpha, Dialog, Typography } from "@mui/material";
+import { alpha, Typography } from "@mui/material";
 import { PropsWithChildren } from "react";
 import { makeStyles } from "tss-react/mui";
+
+import { Dialog } from "@digitalis/suite-base/components/BackClosable";
 
 const useStyles = makeStyles()((theme) => ({
   outer: {

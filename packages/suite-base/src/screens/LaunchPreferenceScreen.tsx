@@ -8,7 +8,6 @@
 import {
   Button,
   Checkbox,
-  Dialog,
   DialogContent,
   DialogTitle,
   FormControlLabel,
@@ -20,6 +19,7 @@ import { makeStyles } from "tss-react/mui";
 
 import { useSessionStorageValue } from "@digitalis/hooks";
 import { AppSetting } from "@digitalis/suite-base/AppSetting";
+import { Dialog } from "@digitalis/suite-base/components/BackClosable";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
 import { useAppConfigurationValue } from "@digitalis/suite-base/hooks";

@@ -8,13 +8,13 @@ import {
   ListItemIcon,
   ListItemText,
   ListSubheader,
-  Menu,
   MenuItem,
 } from "@mui/material";
 import { useContext, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
+import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import { APP_SHORTCUTS } from "@digitalis/suite-base/components/KeyboardShortcuts/appShortcuts";
 import PanelContext from "@digitalis/suite-base/components/PanelContext";
 import { shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";

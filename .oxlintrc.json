@@ -227,6 +227,11 @@
             "message": "@mui/Box has performance implications. Use tss-react/mui instead."
           },
           {
+            "name": "@mui/material",
+            "importNames": ["Dialog", "Drawer", "Menu", "Popover"],
+            "message": "Import it from @digitalis/suite-base/components/BackClosable: on a phone, Back then closes it instead of acting on the page behind it."
+          },
+          {
             "name": "@digitalis/mcap-core",
             "importNames": ["McapIndexedReader"],
             "allowTypeImports": true,

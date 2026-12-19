@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { CircularProgress, IconButton, ListItemText, Menu, MenuItem, Tooltip } from "@mui/material";
+import { CircularProgress, IconButton, ListItemText, MenuItem, Tooltip } from "@mui/material";
 import { ReactElement, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
+
+import { Menu } from "@digitalis/suite-base/components/BackClosable";
 
 import { formatContext } from "./models";
 

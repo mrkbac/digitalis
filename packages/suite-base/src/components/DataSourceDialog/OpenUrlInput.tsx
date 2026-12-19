@@ -7,7 +7,6 @@ import {
   Button,
   IconButton,
   InputAdornment,
-  Menu,
   MenuItem,
   TextField,
   Tooltip,
@@ -16,6 +15,7 @@ import {
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import { useShowCompareDialog } from "@digitalis/suite-base/components/Compare/compareDialogStore";
 import { FormField } from "@digitalis/suite-base/components/DataSourceDialog/FormField";
 import { useStyles } from "@digitalis/suite-base/components/DataSourceDialog/OpenUrlInput.style";

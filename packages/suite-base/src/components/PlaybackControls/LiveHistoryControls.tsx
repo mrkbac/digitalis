@@ -5,11 +5,12 @@ import { compare } from "@foxglove/rostime";
 import CheckIcon from "@mui/icons-material/Check";
 import FiberManualRecordIcon from "@mui/icons-material/FiberManualRecord";
 import HistoryIcon from "@mui/icons-material/History";
-import { Button, ListItemIcon, ListItemText, Menu, MenuItem } from "@mui/material";
+import { Button, ListItemIcon, ListItemText, MenuItem } from "@mui/material";
 import { useState } from "react";
 import { makeStyles } from "tss-react/mui";
 import { useStore } from "zustand";
 
+import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import HoverableIconButton from "@digitalis/suite-base/components/HoverableIconButton";
 import {
   MessagePipelineContext,

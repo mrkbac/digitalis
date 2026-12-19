@@ -18,7 +18,6 @@ import WarningIcon from "@mui/icons-material/Warning";
 import {
   TextField,
   IconButton,
-  Menu,
   MenuItem,
   ListItemIcon,
   ListItemText,
@@ -31,6 +30,7 @@ import { useState, useCallback, useMemo, useEffect, MouseEvent, useRef } from "r
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
+import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import CopyButton from "@digitalis/suite-base/components/CopyButton";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { IAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";

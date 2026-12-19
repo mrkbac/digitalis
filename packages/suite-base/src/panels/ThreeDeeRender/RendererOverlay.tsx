@@ -11,7 +11,6 @@ import {
   IconButton,
   ListItemIcon,
   ListItemText,
-  Menu,
   MenuItem,
   Tooltip,
   useTheme,
@@ -22,6 +21,7 @@ import { makeStyles } from "tss-react/mui";
 
 import { useLongPress } from "@digitalis/hooks";
 import { LayoutActions } from "@digitalis/suite";
+import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import OverlayToolbar, {
   OverlayToolGroup,
   useIsShorterThan,

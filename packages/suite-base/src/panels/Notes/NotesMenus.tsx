@@ -10,7 +10,6 @@ import {
   ListItemIcon,
   Divider,
   ListItemText,
-  Menu,
   MenuItem,
   MenuList,
   Paper,
@@ -25,6 +24,8 @@ import type { SuggestionOptions } from "@tiptap/suggestion";
 import { useCallback, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
+
+import { Menu } from "@digitalis/suite-base/components/BackClosable";
 
 import type { SlashCommand } from "./slashCommands";
 
