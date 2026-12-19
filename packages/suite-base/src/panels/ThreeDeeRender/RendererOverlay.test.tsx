@@ -492,6 +492,24 @@ describe("<RendererOverlay /> download image button", () => {
     expect(onclick).toHaveBeenCalledTimes(1);
   });
 
+  it("triggers the Copy image context menu action in image mode", () => {
+    // Given an image with both export actions
+    const download = vi.fn();
+    const copy = vi.fn();
+    mockRenderer.getContextMenuItems.mockReturnValue([
+      { type: "item", label: "Download image", onclick: download },
+      { type: "item", label: "Copy image", onclick: copy },
+    ]);
+
+    // When the copy button is clicked
+    const { getByTestId } = renderOverlay("image");
+    fireEvent.click(getByTestId("copy-image-button"));
+
+    // Then only the copy action runs
+    expect(copy).toHaveBeenCalledTimes(1);
+    expect(download).not.toHaveBeenCalled();
+  });
+
   it("does nothing when the action is disabled", () => {
     const onclick = vi.fn();
     mockRenderer.getContextMenuItems.mockReturnValue([
@@ -507,6 +525,7 @@ describe("<RendererOverlay /> download image button", () => {
   it("is not shown in 3d mode", () => {
     const { queryByTestId } = renderOverlay("3d");
     expect(queryByTestId("download-image-button")).toBeNull();
+    expect(queryByTestId("copy-image-button")).toBeNull();
   });
 });
 

@@ -2,6 +2,7 @@
 
 import CenterFocusStrongIcon from "@mui/icons-material/CenterFocusStrong";
 import CenterFocusWeakIcon from "@mui/icons-material/CenterFocusWeak";
+import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import FitScreenIcon from "@mui/icons-material/FitScreen";
 import NearMeOutlinedIcon from "@mui/icons-material/NearMeOutlined";
@@ -63,5 +64,6 @@ export const THREE_DEE_BUTTONS = {
 export const IMAGE_BUTTONS = {
   inspect,
   download: { id: "imageDownload", icon: FileDownloadOutlinedIcon, placement: "overlay" },
+  copyImage: { id: "imageCopyImage", icon: ContentCopyIcon, placement: "overlay" },
   resetView: { id: "imageResetView", icon: ResetViewLabel, placement: "overlay" },
 } as const satisfies Record<string, PanelButton>;

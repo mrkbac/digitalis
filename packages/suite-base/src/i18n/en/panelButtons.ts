@@ -57,6 +57,19 @@ export const panelButtons = {
     help: "Opens the series in the settings sidebar: label, color, line style, timestamp.",
   },
   plotDeleteSeries: { title: "Delete series", help: "Removes the series from the plot." },
+  plotDownloadCsv: {
+    title: "Download plot data as CSV",
+    help: "Saves all data of the plotted series as a CSV file.",
+  },
+  plotDownloadVisibleCsv: {
+    title: "Download visible range as CSV",
+    help: "Saves only the values in the current view as a CSV file.",
+  },
+  plotCopyImage: {
+    title: "Copy image",
+    help: "Copies the plot with its legend to the clipboard as an image.",
+  },
+  plotSavePng: { title: "Save as PNG", help: "Saves the plot with its legend as a PNG file." },
   publishRepeat: {
     title: "Publish repeatedly",
     help: "Publishes continuously at the repeat rate until stopped.",
@@ -327,9 +340,21 @@ export const panelButtons = {
     title: "Download image",
     help: "Saves the current image as a PNG, rotated and flipped like the view, without annotations.",
   },
+  imageCopyImage: {
+    title: "Copy image",
+    help: "Copies the current image to the clipboard, rotated and flipped like the view, without annotations.",
+  },
   imageResetView: {
     title: "Reset view",
     help: "Shown after zooming or panning: fits the whole image again.",
+  },
+  cameraGridDownloadImage: {
+    title: "Download image",
+    help: "Saves a camera as a PNG: the maximized or only camera, else the last one selected.",
+  },
+  cameraGridCopyImage: {
+    title: "Copy image",
+    help: "Copies the camera that Download image saves to the clipboard.",
   },
   audioMute: { title: "Mute", help: "Mutes or unmutes playback without changing the volume." },
   callServiceRestoreRequest: {
