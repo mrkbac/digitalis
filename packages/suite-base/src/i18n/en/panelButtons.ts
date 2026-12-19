@@ -30,6 +30,18 @@ export const panelButtons = {
     title: "Clear all measurements",
     help: "Removes every measurement from the map.",
   },
+  mapFinishMeasurement: {
+    title: "Finish",
+    help: "In the result card while drawing: ends the measurement at its last point.",
+  },
+  mapUndoPoint: {
+    title: "Undo last point",
+    help: "In the result card while drawing: removes the point placed last.",
+  },
+  mapDeleteMeasurement: {
+    title: "Delete measurement",
+    help: "In the result card: removes the selected measurement from the map.",
+  },
   plotResetView: {
     title: "Reset view",
     help: "Shown after zooming or panning: returns to the default view.",
@@ -348,6 +360,10 @@ export const panelButtons = {
   sourceInfoCopyTopicName: {
     title: "Copy topic name",
     help: "Next to each topic: copies its name.",
+  },
+  sourceInfoTopicActions: {
+    title: "Open in panel",
+    help: "Next to each topic: opens it in a panel, or copies its name or schema. Same as the topic's context menu.",
   },
   messageEditorPresets: {
     title: "Presets",

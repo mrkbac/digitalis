@@ -980,6 +980,18 @@ export function RecordingInspector({
                                 title={copyTopicTitle}
                                 getText={() => topic.name}
                               />
+                              {/* The context menu's actions, for touch, which has no right-click */}
+                              <PanelIconButton
+                                button={SOURCE_INFO_BUTTONS.topicActions}
+                                className={classes.topicCopy}
+                                onClick={(event) => {
+                                  const rect = event.currentTarget.getBoundingClientRect();
+                                  setTopicMenu({
+                                    topic,
+                                    position: { left: rect.left, top: rect.bottom },
+                                  });
+                                }}
+                              />
                             </div>
                             <span className={classes.schemaLabel}>
                               {topic.schemaName ?? "No schema"}
