@@ -5,13 +5,14 @@ import AppsIcon from "@mui/icons-material/Apps";
 import { ButtonBase, IconButton, Tab, Tabs, Typography } from "@mui/material";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { keyframes } from "tss-react";
 import { makeStyles } from "tss-react/mui";
 
-import { useLatest } from "@digitalis/hooks";
 import { AddPanelMenu } from "@digitalis/suite-base/components/AppBar/AddPanelMenu";
 import { Drawer } from "@digitalis/suite-base/components/BackClosable";
 import PanelLayout, { panelTitle } from "@digitalis/suite-base/components/PanelLayout";
 import { NarrowToolbarSlotContext } from "@digitalis/suite-base/components/PanelToolbar/constants";
+import { LONG_PRESS_MS, useDragToReorder } from "@digitalis/suite-base/components/useDragToReorder";
 import {
   LayoutState,
   useCurrentLayoutActions,
@@ -23,6 +24,12 @@ import { useLocalStorage } from "@digitalis/suite-base/hooks/useLocalStorage";
 import { PANEL_TITLE_CONFIG_KEY, getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 import { getPanelIds, movePanelInOrder } from "@digitalis/suite-base/util/layoutTree";
 import { getLayoutTrees, getLeafPanelIds } from "@digitalis/suite-base/util/tabLayout";
+
+/** Tiles that can trade places with the lifted one wobble a little, inviting the drop. */
+const wobble = keyframes({
+  from: { rotate: "-0.8deg" },
+  to: { rotate: "0.8deg" },
+});
 
 const useStyles = makeStyles()((theme) => ({
   layout: {
@@ -64,6 +71,8 @@ const useStyles = makeStyles()((theme) => ({
     padding: theme.spacing(2, 2, "calc(16px + env(safe-area-inset-bottom))"),
     maxHeight: "70vh",
     overflowY: "auto",
+    // Tiles' offsets are measured against it while dragging
+    position: "relative",
   },
   tile: {
     flexDirection: "column",
@@ -71,19 +80,42 @@ const useStyles = makeStyles()((theme) => ({
     padding: theme.spacing(1.5, 1),
     borderRadius: theme.shape.borderRadius,
     border: `1px solid ${theme.palette.divider}`,
+    backgroundColor: theme.palette.background.paper,
     fontSize: theme.typography.caption.fontSize,
     textAlign: "center",
     overflowWrap: "anywhere",
     // A long press picks the tile up: no text selection or link menu meanwhile
     userSelect: "none",
     WebkitTouchCallout: "none",
+    transition: theme.transitions.create(["scale", "rotate", "box-shadow", "opacity"], {
+      duration: theme.transitions.duration.short,
+    }),
   },
-  tileDragged: {
-    opacity: 0.4,
+  // The finger rests on it: it sinks in while the long press charges up
+  tilePressing: {
+    scale: "0.94",
+    transitionDuration: `${LONG_PRESS_MS}ms`,
+    transitionTimingFunction: "ease-in",
   },
-  tileDropTarget: {
-    outline: `2px dashed ${theme.palette.primary.main}`,
-    outlineOffset: 2,
+  // Picked up: it pops out, tilts and follows the pointer above the others
+  tileLifted: {
+    zIndex: 2,
+    scale: "1.08",
+    rotate: "2deg",
+    boxShadow: theme.shadows[12],
+    borderColor: theme.palette.primary.main,
+    pointerEvents: "none",
+    transitionTimingFunction: "cubic-bezier(0.34, 1.56, 0.64, 1)",
+    "@media (prefers-reduced-motion: reduce)": { rotate: "none" },
+  },
+  tileWobbling: {
+    animation: `${wobble} 0.28s ease-in-out infinite alternate`,
+    "&:nth-of-type(2n)": { animationDelay: "-0.14s", animationDirection: "alternate-reverse" },
+    "@media (prefers-reduced-motion: reduce)": { animation: "none" },
+  },
+  // It can't go there (another container)
+  tileUnavailable: {
+    opacity: 0.35,
   },
   tileSelected: {
     borderColor: theme.palette.primary.main,
@@ -106,169 +138,6 @@ const useStyles = makeStyles()((theme) => ({
 }));
 
 const ADD = "add";
-
-/** How long a finger rests on a tile before it can be dragged; moving sooner scrolls. */
-const LONG_PRESS_MS = 400;
-
-/**
- * Drag a tile (`data-tile-id`) of the returned ref's element onto another to call `onMove`: by
- * touch after a long press, so a swipe still scrolls; by mouse right away. The click that ends a
- * drag is swallowed, so dropping doesn't also open the tile.
- */
-function useDragToReorder(onMove: (id: string, targetId: string) => void) {
-  const [drag, setDrag] = useState<{ id: string; overId?: string }>();
-  const onMoveRef = useLatest(onMove);
-  const ref = useCallback(
-    (container: HTMLElement | null) => {
-      if (!container) {
-        return;
-      }
-      let pending:
-        | { id: string; x: number; y: number; timer?: ReturnType<typeof setTimeout> }
-        | undefined;
-      let active: { id: string; overId?: string } | undefined;
-      let swallowClickUntil = 0;
-      const tileAt = (x: number, y: number) =>
-        document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-tile-id]")?.dataset.tileId;
-      const start = (id: string) => {
-        // It starts over its own tile: a long press released in place also swallows its click
-        active = { id, overId: id };
-        setDrag(active);
-      };
-      const moveTo = (x: number, y: number) => {
-        const overId = tileAt(x, y);
-        if (active && overId !== active.overId) {
-          active = { ...active, overId };
-          setDrag(active);
-        }
-      };
-      const end = ({ drop }: { drop: boolean }) => {
-        clearTimeout(pending?.timer);
-        pending = undefined;
-        if (!active) {
-          return;
-        }
-        const overId = drop ? active.overId : undefined;
-        if (overId != undefined && overId !== active.id) {
-          onMoveRef.current(active.id, overId);
-        }
-        active = undefined;
-        setDrag(undefined);
-        if (overId != undefined) {
-          // A release on a tile (its own too) also clicks it; one elsewhere leaves clicks alone
-          swallowClickUntil = performance.now() + 500;
-        }
-      };
-      const press = (x: number, y: number) => {
-        const id = tileAt(x, y);
-        return id == undefined ? undefined : { id, x, y };
-      };
-      const movedFar = (x: number, y: number, limit: number) =>
-        pending != undefined && Math.hypot(x - pending.x, y - pending.y) > limit;
-
-      const onTouchStart = (event: TouchEvent) => {
-        const touch = event.touches[0];
-        end({ drop: false });
-        if (event.touches.length !== 1 || !touch) {
-          return;
-        }
-        pending = press(touch.clientX, touch.clientY);
-        if (pending) {
-          const { id } = pending;
-          pending.timer = setTimeout(() => {
-            start(id);
-          }, LONG_PRESS_MS);
-        }
-      };
-      const onTouchMove = (event: TouchEvent) => {
-        const touch = event.touches[0];
-        if (!touch) {
-          return;
-        }
-        if (active) {
-          event.preventDefault(); // no scrolling while dragging
-          moveTo(touch.clientX, touch.clientY);
-        } else if (movedFar(touch.clientX, touch.clientY, 10)) {
-          end({ drop: false }); // a swipe: let it scroll
-        }
-      };
-      const onTouchEnd = (event: TouchEvent) => {
-        // Where the finger lifted, though it may not have moved since the long press began
-        const touch = event.changedTouches[0];
-        if (touch) {
-          moveTo(touch.clientX, touch.clientY);
-        }
-        end({ drop: true });
-      };
-      const onTouchCancel = () => {
-        end({ drop: false });
-      };
-      const onPointerDown = (event: PointerEvent) => {
-        if (event.pointerType === "mouse" && event.button === 0) {
-          pending = press(event.clientX, event.clientY);
-        }
-      };
-      const onPointerMove = (event: PointerEvent) => {
-        if (event.pointerType !== "mouse") {
-          return;
-        }
-        // Released where no pointerup reached us (outside the window): no drop
-        if (event.buttons === 0) {
-          end({ drop: false });
-          return;
-        }
-        if (!active && pending && movedFar(event.clientX, event.clientY, 5)) {
-          start(pending.id);
-          // Moves and the release outside the overview still come here
-          container.setPointerCapture(event.pointerId);
-        }
-        if (active) {
-          moveTo(event.clientX, event.clientY);
-        }
-      };
-      const onPointerUp = (event: PointerEvent) => {
-        if (event.pointerType === "mouse") {
-          end({ drop: true });
-        }
-      };
-      const onClick = (event: MouseEvent) => {
-        if (performance.now() < swallowClickUntil) {
-          event.preventDefault();
-          event.stopPropagation();
-        }
-      };
-      const onContextMenu = (event: Event) => {
-        if (pending || active) {
-          event.preventDefault(); // the long press, not a menu
-        }
-      };
-      const listeners: [string, (event: never) => void, AddEventListenerOptions?][] = [
-        ["touchstart", onTouchStart, { passive: true }],
-        ["touchmove", onTouchMove, { passive: false }],
-        ["touchend", onTouchEnd],
-        ["touchcancel", onTouchCancel],
-        ["pointerdown", onPointerDown],
-        ["pointermove", onPointerMove],
-        ["pointerup", onPointerUp],
-        ["click", onClick, { capture: true }],
-        ["contextmenu", onContextMenu],
-      ];
-      for (const [type, listener, options] of listeners) {
-        container.addEventListener(type, listener as EventListener, options);
-      }
-      return () => {
-        // The drawer closed mid-drag
-        clearTimeout(pending?.timer);
-        setDrag(undefined);
-        for (const [type, listener, options] of listeners) {
-          container.removeEventListener(type, listener as EventListener, options);
-        }
-      };
-    },
-    [onMoveRef],
-  );
-  return { ref, drag };
-}
 
 /**
  * The layout in a narrow window: one panel at a time, with a tab bar at the bottom (in thumb reach
@@ -360,28 +229,46 @@ export default function SinglePanelLayout(): React.JSX.Element {
   // Dragging a tile in the overview moves the panel there. Tiles of one layout tree only (the root,
   // or one tab of a Tab panel): another would move panels between containers.
   const { changePanelLayout, getCurrentLayoutState } = useCurrentLayoutActions();
-  const reorder = useDragToReorder((id, targetId) => {
-    const data = getCurrentLayoutState().selectedLayout?.data;
-    const found =
-      data &&
-      getLayoutTrees(data).find(({ tree }) => {
-        const ids = getPanelIds(tree);
-        return ids.includes(id) && ids.includes(targetId);
+  const treeWith = useCallback(
+    (id: string, targetId: string) => {
+      const data = getCurrentLayoutState().selectedLayout?.data;
+      return data
+        ? getLayoutTrees(data).find(({ tree }) => {
+            const ids = getPanelIds(tree);
+            return ids.includes(id) && ids.includes(targetId);
+          })
+        : undefined;
+    },
+    [getCurrentLayoutState],
+  );
+  const reorder = useDragToReorder({
+    canMove: (id, targetId) => treeWith(id, targetId)?.tree != undefined,
+    onMove: (id, targetId) => {
+      const found = treeWith(id, targetId);
+      if (found?.tree == undefined) {
+        return;
+      }
+      const { location } = found;
+      // Keep the shown panel shown: before any pick, the first one is
+      setChosenId(shownId);
+      changePanelLayout({
+        layout: movePanelInOrder(found.tree, id, targetId),
+        tab:
+          location.tabPanelId == undefined
+            ? undefined
+            : { panelId: location.tabPanelId, index: location.tabIndex },
       });
-    if (found?.tree == undefined) {
-      return;
-    }
-    const { location } = found;
-    // Keep the shown panel shown: before any pick, the first one is
-    setChosenId(shownId);
-    changePanelLayout({
-      layout: movePanelInOrder(found.tree, id, targetId),
-      tab:
-        location.tabPanelId == undefined
-          ? undefined
-          : { panelId: location.tabPanelId, index: location.tabIndex },
-    });
+    },
   });
+  // While dragging, the tiles show the order a drop would make
+  const tiles = useMemo(() => {
+    const order = reorder.drag?.order;
+    if (!order) {
+      return panels;
+    }
+    const byId = new Map(panels.map((panel) => [panel.id, panel]));
+    return order.flatMap((id) => byId.get(id) ?? []);
+  }, [panels, reorder.drag?.order]);
 
   return (
     <NarrowToolbarSlotContext.Provider value={bottomBar}>
@@ -450,15 +337,20 @@ export default function SinglePanelLayout(): React.JSX.Element {
         }}
       >
         <div className={classes.overview} ref={reorder.ref}>
-          {panels.map(({ id, title, Icon }) => (
+          {tiles.map(({ id, title, Icon }) => (
             <ButtonBase
               key={id}
               data-tile-id={id}
               className={cx(classes.tile, {
                 [classes.tileSelected]: id === shownId,
-                [classes.tileDragged]: reorder.drag?.id === id,
-                [classes.tileDropTarget]:
-                  reorder.drag != undefined && reorder.drag.overId === id && reorder.drag.id !== id,
+                [classes.tilePressing]: reorder.pressingId === id,
+                [classes.tileLifted]: reorder.drag?.id === id,
+                [classes.tileWobbling]:
+                  reorder.drag != undefined &&
+                  reorder.drag.id !== id &&
+                  reorder.drag.allowed.has(id),
+                [classes.tileUnavailable]:
+                  reorder.drag != undefined && !reorder.drag.allowed.has(id),
               })}
               onClick={() => {
                 show(id);
@@ -470,7 +362,7 @@ export default function SinglePanelLayout(): React.JSX.Element {
             </ButtonBase>
           ))}
           <ButtonBase
-            className={classes.tile}
+            className={cx(classes.tile, { [classes.tileUnavailable]: reorder.drag != undefined })}
             onClick={() => {
               setOverviewOpen(false);
               setAddOpen(true);
