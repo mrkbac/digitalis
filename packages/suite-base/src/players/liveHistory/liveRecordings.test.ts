@@ -78,8 +78,11 @@ describe("evictLiveRecordings", () => {
             | [unknown, (lock: { name: string } | null) => Promise<unknown>]
         ) => {
           const callback = args.length === 1 ? args[0] : args[1];
+          // gone once its own lock is asked for: after listing, before removal
           for (const gone of vanish) {
-            files.delete(gone);
+            if (name === liveRecordingLockName(gone)) {
+              files.delete(gone);
+            }
           }
           return await callback([...held, ...busy].includes(name) ? null : { name });
         },
@@ -144,6 +147,13 @@ describe("evictLiveRecordings", () => {
         deleted: ["live-2026-01-01T00-00-00.mcap", "live-2026-01-02T00-00-00.mcap"],
         held: true,
       });
+    });
+
+    it("doesn't reserve the file being written again from the quota headroom", async () => {
+      // 900 finished + 100 active = usage 1000 of 1300: finished may take 900 + 300 − 300 = 900
+      // (under 4 × 300 − 100); subtracting the 100 again would leave 800 and delete the oldest
+      Object.assign(navigator.storage, { estimate: async () => ({ quota: 1300, usage: 1000 }) });
+      expect((await evictLiveRecordings(300, 100)).deleted).toEqual([]);
     });
 
     it("keeps one budget of the browser's quota free for recording", async () => {

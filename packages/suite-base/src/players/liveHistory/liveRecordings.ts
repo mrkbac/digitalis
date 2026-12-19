@@ -208,8 +208,16 @@ export async function listLiveRecordings(): Promise<LiveRecording[]> {
  */
 export const HELD_FOR_FOLDER_BUDGETS = 4;
 
-/** Bytes the recordings may take while some wait for the folder: see HELD_FOR_FOLDER_BUDGETS. */
-async function heldCap(budgetBytes: number, recordingBytes: number): Promise<number> {
+/**
+ * Bytes the finished recordings may take while some wait for the folder: see
+ * HELD_FOR_FOLDER_BUDGETS. `reserve` (the file being written) comes off the budget limits once;
+ * the quota headroom already excludes it, since `usage` counts it.
+ */
+async function heldCap(
+  budgetBytes: number,
+  recordingBytes: number,
+  reserve: number,
+): Promise<number> {
   let estimate: StorageEstimate = {};
   try {
     estimate = await navigator.storage.estimate();
@@ -222,7 +230,10 @@ async function heldCap(budgetBytes: number, recordingBytes: number): Promise<num
       ? recordingBytes + quota - usage - budgetBytes
       : Number.POSITIVE_INFINITY;
   // Never below the plain budget: waiting for the folder doesn't delete sooner than no folder.
-  return Math.max(budgetBytes, Math.min(budgetBytes * HELD_FOR_FOLDER_BUDGETS, fits));
+  return Math.max(
+    budgetBytes - reserve,
+    Math.min(budgetBytes * HELD_FOR_FOLDER_BUDGETS - reserve, fits),
+  );
 }
 
 /**
@@ -247,7 +258,7 @@ export async function evictLiveRecordings(
       a.name.localeCompare(b.name),
     );
     let total = recordings.reduce((sum, rec) => sum + rec.sizeBytes, 0);
-    const cap = (held ? await heldCap(budgetBytes, total) : budgetBytes) - reserve;
+    const cap = held ? await heldCap(budgetBytes, total, reserve) : budgetBytes - reserve;
     const deleted: string[] = [];
     for (const rec of recordings) {
       if (total <= cap) {
