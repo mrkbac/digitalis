@@ -36,4 +36,12 @@ describe("InfoTooltip", () => {
     fireEvent.keyDown(trigger, { key: "Escape" });
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
   });
+
+  it("describes the trigger with the explanation and keeps the trigger's name", async () => {
+    render(<InfoTooltip title="How it is measured">About ⓘ</InfoTooltip>);
+    const trigger = screen.getByRole("button", { name: "About ⓘ" });
+    fireEvent.click(trigger);
+    const tooltip = await screen.findByRole("tooltip");
+    expect(trigger.getAttribute("aria-describedby")).toBe(tooltip.id);
+  });
 });

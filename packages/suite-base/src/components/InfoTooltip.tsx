@@ -39,6 +39,8 @@ export function InfoTooltip({
           setOpen(true);
         }}
         onClose={hide}
+        // The explanation describes the trigger, which keeps its own name (text or aria-label)
+        describeChild
         // A tap opens it (onClick), and it stays until the next tap elsewhere
         disableTouchListener
       >
