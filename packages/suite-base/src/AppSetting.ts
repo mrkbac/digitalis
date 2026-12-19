@@ -25,6 +25,5 @@ export enum AppSetting {
 
   // Miscellaneous
   LAUNCH_PREFERENCE = "launchPreference",
-  SHOW_OPEN_DIALOG_ON_STARTUP = "ui.open-dialog-startup",
   OPEN_FOXGLOVE_LINKS = "desktop.openFoxgloveLinks",
 }

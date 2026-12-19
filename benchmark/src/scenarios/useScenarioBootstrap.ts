@@ -44,7 +44,7 @@ export function useScenarioBootstrap(): void {
     }
     didSelectSourceRef.current = true;
 
-    selectSource(scenario.dataSource.factoryId, {
+    void selectSource(scenario.dataSource.factoryId, {
       type: "connection",
       params: scenario.dataSource.params,
     });

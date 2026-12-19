@@ -24,6 +24,7 @@ import { useHandleFiles } from "@digitalis/suite-base/hooks/useHandleFiles";
 import { useLayoutTransfer } from "@digitalis/suite-base/hooks/useLayoutTransfer";
 import { rememberPlaybackForReload } from "@digitalis/suite-base/hooks/useServiceWorkerUpdate";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
+import WorkspaceContextProvider from "@digitalis/suite-base/providers/WorkspaceContextProvider";
 import { useAppLaunch } from "@digitalis/suite-base/util/appLaunch";
 import { parseAppURLState } from "@digitalis/suite-base/util/appURLState";
 import { encodeSharedLayout } from "@digitalis/suite-base/util/shareLink";
@@ -129,7 +130,7 @@ vi.mock("@digitalis/suite-base/components/WorkspaceDialogs", () => ({
 // ── providers ─────────────────────────────────────────────────────────────────
 vi.mock("@digitalis/suite-base/providers/WorkspaceContextProvider", () => ({
   __esModule: true,
-  default: ({ children }: React.PropsWithChildren) => <>{children}</>,
+  default: vi.fn(({ children }: React.PropsWithChildren) => <>{children}</>),
 }));
 vi.mock("@digitalis/suite-base/providers/PanelStateContextProvider", () => ({
   PanelStateContextProvider: ({ children }: React.PropsWithChildren) => <>{children}</>,
@@ -256,7 +257,7 @@ describe("Workspace - alerts badge in leftSidebarItems", () => {
     (useWorkspaceActions as Mock).mockReturnValue(mockWorkspaceActions);
     (usePlayerSelection as Mock).mockReturnValue({
       availableSources: [],
-      selectSource: vi.fn(),
+      selectSource: vi.fn().mockResolvedValue(true),
     });
     (useAlertCount as Mock).mockReturnValue({
       playerAlerts: [],
@@ -356,8 +357,106 @@ describe("Workspace - alerts badge in leftSidebarItems", () => {
   });
 });
 
+describe("Workspace - Open screen", () => {
+  let presence: PlayerPresence;
+  beforeEach(() => {
+    vi.clearAllMocks();
+    presence = PlayerPresence.NOT_PRESENT;
+    (useMessagePipeline as Mock).mockImplementation(
+      (selector: (ctx: typeof mockPipelineContext) => unknown) =>
+        selector({
+          ...mockPipelineContext,
+          playerState: { ...mockPipelineContext.playerState, presence },
+        }),
+    );
+    (useMessagePipelineGetter as Mock).mockReturnValue(() => mockPipelineContext);
+    (useWorkspaceStore as Mock).mockImplementation(
+      (selector: (store: typeof mockWorkspaceStore) => unknown) => selector(mockWorkspaceStore),
+    );
+    (useWorkspaceActions as Mock).mockReturnValue(mockWorkspaceActions);
+    (usePlayerSelection as Mock).mockReturnValue({
+      availableSources: [],
+      selectSource: vi.fn().mockResolvedValue(true),
+    });
+    (useAlertCount as Mock).mockReturnValue({ playerAlerts: [], sessionAlerts: [], alertCount: 0 });
+    (useHandleFiles as Mock).mockReturnValue({ handleFiles: vi.fn() });
+    (useAppConfigurationValue as Mock).mockReturnValue([false]);
+    (useEvents as Mock).mockImplementation(
+      (selector: (store: { eventsSupported: boolean; selectEvent: Mock }) => unknown) =>
+        selector({ eventsSupported: false, selectEvent: vi.fn() }),
+    );
+  });
+
+  const initialDataSourceDialog = () =>
+    (WorkspaceContextProvider as unknown as Mock).mock.lastCall?.[0]?.initialState?.dialogs
+      ?.dataSource as { open: boolean; item?: string };
+
+  it("starts on the Open screen, whatever an old 'don't show on startup' setting says", () => {
+    (useAppConfigurationValue as Mock).mockReturnValue([false]);
+    render(<Workspace deepLinks={["http://localhost/"]} />);
+    expect(initialDataSourceDialog()).toMatchObject({ open: true, item: "start" });
+  });
+
+  it("goes straight to the workspace for a link that opens a source", () => {
+    (parseAppURLState as Mock).mockReturnValue({ ds: "remote-file", dsParams: {} });
+    render(<Workspace deepLinks={["http://localhost/?ds=remote-file"]} />);
+    expect(initialDataSourceDialog()).toMatchObject({ open: false, item: undefined });
+    (parseAppURLState as Mock).mockReturnValue(undefined);
+  });
+
+  it.each([
+    [false, 1],
+    [true, 0],
+  ])("a link whose source opened=%s shows the Open screen %i time(s)", async (opened, times) => {
+    (parseAppURLState as Mock).mockReturnValue({ ds: "remote-file", dsParams: {} });
+    (usePlayerSelection as Mock).mockReturnValue({
+      availableSources: [],
+      selectSource: vi.fn().mockResolvedValue(opened),
+    });
+    render(<Workspace deepLinks={["http://localhost/?ds=remote-file"]} />);
+    await act(async () => {});
+    expect(mockWorkspaceActions.dialogActions.dataSource.open).toHaveBeenCalledTimes(times);
+    (parseAppURLState as Mock).mockReturnValue(undefined);
+  });
+
+  it("leaves the Open screen when a source opens and returns to it when the source closes", () => {
+    const { rerender } = render(<Workspace />);
+    expect(mockWorkspaceActions.dialogActions.dataSource.open).not.toHaveBeenCalled();
+
+    presence = PlayerPresence.INITIALIZING;
+    rerender(<Workspace />);
+    expect(mockWorkspaceActions.dialogActions.dataSource.close).toHaveBeenCalled();
+
+    presence = PlayerPresence.PRESENT;
+    rerender(<Workspace />);
+    expect(mockWorkspaceActions.dialogActions.dataSource.open).not.toHaveBeenCalled();
+
+    presence = PlayerPresence.NOT_PRESENT;
+    rerender(<Workspace />);
+    expect(mockWorkspaceActions.dialogActions.dataSource.open).toHaveBeenCalledExactlyOnceWith(
+      "start",
+    );
+  });
+
+  it("renders no panels behind the Open screen without a source", async () => {
+    MockedSidebars.mockImplementation(({ children }: React.PropsWithChildren) => <>{children}</>);
+    mockPanelLayoutMount.mockClear();
+    const openStore = {
+      ...mockWorkspaceStore,
+      dialogs: { ...mockWorkspaceStore.dialogs, dataSource: { open: true, item: "start" } },
+    };
+    (useWorkspaceStore as Mock).mockImplementation(
+      (selector: (store: typeof openStore) => unknown) => selector(openStore),
+    );
+    render(<Workspace />);
+    await act(async () => {});
+    expect(mockPanelLayoutMount).not.toHaveBeenCalled();
+    MockedSidebars.mockImplementation(() => undefined);
+  });
+});
+
 describe("Workspace - session-based MCAP resolution", () => {
-  const mockSelectSource = vi.fn();
+  const mockSelectSource = vi.fn().mockResolvedValue(true);
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -615,7 +714,7 @@ describe("Workspace - fetchLayoutFromUrl", () => {
     (useWorkspaceActions as Mock).mockReturnValue(mockWorkspaceActions);
     (usePlayerSelection as Mock).mockReturnValue({
       availableSources: [],
-      selectSource: vi.fn(),
+      selectSource: vi.fn().mockResolvedValue(true),
     });
     (useAlertCount as Mock).mockReturnValue({
       playerAlerts: [],
@@ -683,7 +782,7 @@ describe("Workspace - fetchLayoutFromUrl", () => {
     { allowed: false, applied: "neither" },
     { allowed: true, applied: "both" },
   ])("applies $applied of a guarded launch's source and layout", async ({ allowed }) => {
-    const selectSource = vi.fn();
+    const selectSource = vi.fn().mockResolvedValue(true);
     (usePlayerSelection as Mock).mockReturnValue({ availableSources: [], selectSource });
     global.fetch = vi.fn().mockResolvedValue({ ok: true, text: async () => "{}" });
     const view = render(<Workspace />);
@@ -883,7 +982,7 @@ describe("Workspace - fetchLayoutFromUrl", () => {
   });
 
   it("installs a share link's layout as untrusted and keeps it over a sample's", async () => {
-    const selectSource = vi.fn();
+    const selectSource = vi.fn().mockResolvedValue(true);
     (usePlayerSelection as Mock).mockReturnValue({ availableSources: [], selectSource });
     (parseAppURLState as Mock).mockReturnValue({ ds: "sample-demo" });
     const encoded = await encodeSharedLayout({ configById: {}, layout: "Plot!1" });
@@ -928,7 +1027,7 @@ describe("Workspace - fetchLayoutFromUrl", () => {
   });
 
   it("only keeps the link's layout for the launch that installed it", async () => {
-    const selectSource = vi.fn();
+    const selectSource = vi.fn().mockResolvedValue(true);
     (usePlayerSelection as Mock).mockReturnValue({ availableSources: [], selectSource });
     const setConsumer = vi.fn();
     window.launchQueue = { setConsumer };

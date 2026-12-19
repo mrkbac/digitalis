@@ -38,7 +38,6 @@ import {
 } from "@digitalis/suite-base/components/Catalog/search";
 import { CatalogRecording } from "@digitalis/suite-base/components/Catalog/types";
 import { useCatalogFolder } from "@digitalis/suite-base/components/Catalog/useCatalogFolder";
-import DontShowThisAgainCheckbox from "@digitalis/suite-base/components/DataSourceDialog/DontShowThisAgainCheckbox";
 import {
   OpenUrlInput,
   START_ADDRESS_INPUT_ID,
@@ -50,6 +49,8 @@ import {
 } from "@digitalis/suite-base/components/DataSourceDialog/SavedCatalogs";
 import { useStyles } from "@digitalis/suite-base/components/DataSourceDialog/index.style";
 import { LiveRecordingsList } from "@digitalis/suite-base/components/LiveRecordingsList";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
+import { selectHasPlayer } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import { usePanelGuideStore } from "@digitalis/suite-base/components/PanelDocs/PanelGuide";
 import { RecentSourceLabel } from "@digitalis/suite-base/components/RecentSourceLabel";
 import Stack from "@digitalis/suite-base/components/Stack";
@@ -100,6 +101,7 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
     togglePinRecent,
     clearRecents,
   } = usePlayerSelection();
+  const hasPlayer = useMessagePipeline(selectHasPlayer);
   const { classes } = useStyles();
   const { t } = useTranslation("openDialog");
   const { timeZone } = useAppTimeFormat();
@@ -516,7 +518,17 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
           {t("openPanelGuide")}
         </Button>
         <div className={classes.spacer} />
-        <DontShowThisAgainCheckbox />
+        {/* The workspace is a separate step: enter it without data to set up layouts. */}
+        <Button
+          size="small"
+          variant="outlined"
+          data-testid="open-empty-workspace"
+          onClick={() => {
+            dialogActions.dataSource.close();
+          }}
+        >
+          {t(hasPlayer ? "backToWorkspace" : "openEmptyWorkspace")}
+        </Button>
         <Typography variant="caption" color="textSecondary">
           {t("version", { version: APP_CONFIG.version })}
         </Typography>

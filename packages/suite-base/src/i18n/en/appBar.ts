@@ -11,6 +11,10 @@ export const appBar = {
   quickPanels: "Quick panels: open one without adding it to the layout",
   logIn: "Log in",
   signInToServer: "Sign in to server",
+  logOut: "Log out",
+  logOutTitle: "Log out?",
+  logOutPrompt:
+    "{{name}} will be signed out on this device, and the app reloads. Layouts saved to the server stay there.",
   loadingAccount: "Loading account…",
   newWindow: "New window",
   saveMonitorSetup: "Save monitor setup on this computer",

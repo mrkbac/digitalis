@@ -172,7 +172,7 @@ export function OpenUrlInput({
     const defaults = Object.fromEntries(
       sourceFields.map((field) => [field.id, field.defaultValue]),
     );
-    selectSource(source.id, {
+    void selectSource(source.id, {
       type: "connection",
       params: { ...defaults, ...fieldValues, ...(urlField && !urls ? { url } : {}) },
       ...(urls && { urls }),

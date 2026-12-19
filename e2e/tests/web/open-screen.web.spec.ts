@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: MPL-2.0
+
+import { test, expect } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+
+import { loadFiles } from "../../fixtures/load-files";
+
+test("the Open screen is its own step, and closing a source returns to it", {
+  tag: "@smoke",
+}, async ({ page }) => {
+  // Given a fresh start: the Open screen, with no panels behind it
+  await page.goto("/");
+  const openScreen = page.getByTestId("DataSourceDialog");
+  await expect(openScreen).toBeVisible();
+  await expect(page.getByTestId("workspace-panels")).toHaveCount(0);
+  await expect(page.getByTestId("AddPanelButton")).toHaveCount(0);
+
+  // When Escape is pressed, Then the Open screen stays (the empty workspace is entered on purpose)
+  await page.keyboard.press("Escape");
+  await expect(openScreen).toBeVisible();
+
+  // When the empty workspace is opened, Then the layout is there to edit
+  await page.getByTestId("open-empty-workspace").click();
+  await expect(openScreen).toBeHidden();
+  await expect(page.getByTestId("panel-menu").first()).toBeVisible();
+  await expect(page.getByTestId("AddPanelButton")).toBeVisible();
+
+  // When a file is opened and then closed, Then the app returns to the Open screen
+  await page.getByRole("button", { name: "Open data…" }).first().click();
+  await expect(openScreen).toBeVisible();
+  await loadFiles({ mainWindow: page, filenames: "example.mcap" });
+  await expect(openScreen).toBeHidden();
+  await page.getByRole("button", { name: "Close data source" }).click();
+  await expect(openScreen).toBeVisible();
+  await expect(page.getByTestId("workspace-panels")).toHaveCount(0);
+});
+
+test("a link that opens a source skips the Open screen", { tag: "@regression" }, async ({
+  page,
+  baseURL,
+}) => {
+  const data = await readFile(path.resolve("e2e/fixtures/assets/protocol-example.mcap"));
+  await page.route("**/link-example.mcap", async (route) => {
+    await route.fulfill({ body: data, contentType: "application/octet-stream" });
+  });
+  // Records whether the Open screen ever showed, even for a frame.
+  await page.addInitScript(() => {
+    new MutationObserver(() => {
+      if (document.querySelector('[data-testid="DataSourceDialog"]')) {
+        (window as { openScreenShown?: boolean }).openScreenShown = true;
+      }
+    }).observe(document, { childList: true, subtree: true });
+  });
+
+  await page.goto(
+    `/?ds=remote-file&ds.url=${encodeURIComponent(new URL("/link-example.mcap", baseURL).href)}`,
+  );
+
+  await expect(page.getByRole("button", { name: "Close data source" })).toBeVisible();
+  expect(
+    await page.evaluate(() => (window as { openScreenShown?: boolean }).openScreenShown),
+  ).toBeUndefined();
+});
+
+test("on a phone, Back from the workspace returns to the Open screen", {
+  tag: "@regression",
+}, async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/");
+  const openScreen = page.getByTestId("DataSourceDialog");
+  await page.getByTestId("open-empty-workspace").click();
+  await expect(openScreen).toBeHidden();
+
+  await page.goBack();
+
+  await expect(openScreen).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe("/");
+});
+
+test("on a phone, Back after playback rewrote the URL still returns to the Open screen", {
+  tag: "@regression",
+}, async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/");
+  const openScreen = page.getByTestId("DataSourceDialog");
+  await loadFiles({ mainWindow: page, filenames: "example.mcap" });
+  await expect(openScreen).toBeHidden();
+  // Playback keeps the URL's time current with replaceState
+  await page.keyboard.press("Space");
+  await expect.poll(() => new URL(page.url()).searchParams.has("time")).toBe(true);
+
+  await page.goBack();
+
+  await expect(openScreen).toBeVisible();
+});
+
+test("on a phone, Back closes a sidebar shown with the workspace before leaving it", {
+  tag: "@regression",
+}, async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/");
+  const openScreen = page.getByTestId("DataSourceDialog");
+  await page.getByTestId("open-empty-workspace").click();
+  await page.getByTestId("left-sidebar-button").click();
+  await expect(page.getByTestId("sidebar-left")).toBeVisible();
+  // The sidebar comes back together with the workspace when the Open screen closes
+  await page.getByRole("button", { name: "Menu", exact: true }).first().click();
+  await page.getByRole("menuitem", { name: "Open…" }).click();
+  await expect(openScreen).toBeVisible();
+  await page.getByTestId("open-empty-workspace").click();
+  await expect(page.getByTestId("sidebar-left")).toBeVisible();
+
+  await page.goBack();
+  await expect(page.getByTestId("sidebar-left")).toBeHidden();
+  await expect(openScreen).toBeHidden();
+
+  await page.goBack();
+  await expect(openScreen).toBeVisible();
+});

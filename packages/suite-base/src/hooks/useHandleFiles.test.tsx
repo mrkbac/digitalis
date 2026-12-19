@@ -66,7 +66,7 @@ describe("useHandleFiles", () => {
     },
   ];
 
-  const selectSource = vi.fn();
+  const selectSource = vi.fn().mockResolvedValue(true);
   const isPlaying = BasicBuilder.boolean();
   const playerEvents = {
     play: vi.fn(),

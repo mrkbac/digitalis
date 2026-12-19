@@ -63,7 +63,7 @@ function openSample(args?: DataSourceArgs) {
     </PlayerManager>,
   );
   act(() => {
-    selection!.selectSource("sample-demo", args);
+    void selection!.selectSource("sample-demo", args);
   });
 }
 

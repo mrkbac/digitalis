@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // @vitest-environment jsdom
 
-import { MenuList } from "@mui/material";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { Menu, MenuList } from "@mui/material";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 import { openDialog } from "@digitalis/suite-base/i18n/en/openDialog";
 
@@ -36,6 +36,19 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("Tailscale profile menu", () => {
+  it("keeps the account menu open while tabbing through the question", () => {
+    const menuClose = vi.fn();
+    render(
+      <Menu open anchorEl={document.body} onClose={menuClose}>
+        <TailscaleMenu onClose={close} />
+      </Menu>,
+    );
+    fireEvent.click(screen.getByRole("menuitem", { name: "Sign out of Tailscale" }));
+    fireEvent.keyDown(screen.getByRole("button", { name: "Cancel" }), { key: "Tab" });
+    expect(menuClose).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
   it("starts the account client on open and links to Tailscale for sign-in", () => {
     status = { state: "NeedsLogin", peers: [], login: "https://login.tailscale.com/" };
     showMenu();
@@ -45,21 +58,53 @@ describe("Tailscale profile menu", () => {
     expect(link.getAttribute("rel")).toContain("noopener");
   });
 
-  it("shows sign-out without putting device connections in the account menu", () => {
+  it("shows sign-out without putting device connections in the account menu", async () => {
     status = { state: "Running", peers: [{ name: "device.example.ts.net", online: true }] };
     showMenu();
     expect(screen.getAllByRole("menuitem")).toHaveLength(1);
     fireEvent.click(screen.getByRole("menuitem", { name: "Sign out of Tailscale" }));
-    expect(logout).toHaveBeenCalledOnce();
+    expect(screen.getByRole("dialog").textContent).toContain(openDialog.tailscaleLogoutPrompt);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    });
+    expect(logout).not.toHaveBeenCalled();
   });
 
-  it("offers retry on failure and allows clearing a failed stored identity", () => {
+  it("signs out only after confirming", async () => {
+    showMenu();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Sign out of Tailscale" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sign out of Tailscale" }));
+    await vi.waitFor(() => {
+      expect(logout).toHaveBeenCalledOnce();
+    });
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the question up when the status changes while asking", async () => {
+    const { rerender } = showMenu();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Sign out of Tailscale" }));
+    status = { state: "Starting", peers: [] };
+    rerender(
+      <MenuList>
+        <TailscaleMenu onClose={close} />
+      </MenuList>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Sign out of Tailscale" }));
+    await vi.waitFor(() => {
+      expect(logout).toHaveBeenCalledOnce();
+    });
+  });
+
+  it("offers retry on failure and allows clearing a failed stored identity", async () => {
     status = { state: "Failed", peers: [], error: "tailscaleStorageError" };
     showMenu();
     fireEvent.click(screen.getByRole("menuitem", { name: "Retry Tailscale connection" }));
     expect(start).toHaveBeenCalledTimes(2);
     fireEvent.click(screen.getByRole("menuitem", { name: "Sign out of Tailscale" }));
-    expect(logout).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole("button", { name: "Sign out of Tailscale" }));
+    await vi.waitFor(() => {
+      expect(logout).toHaveBeenCalledOnce();
+    });
     expect(close).toHaveBeenCalledOnce();
   });
 });

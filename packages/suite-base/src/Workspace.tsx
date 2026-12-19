@@ -103,7 +103,7 @@ import { useDefaultWebLaunchPreference } from "@digitalis/suite-base/hooks/useDe
 import useElectronFilesToOpen from "@digitalis/suite-base/hooks/useElectronFilesToOpen";
 import { useHandleFiles } from "@digitalis/suite-base/hooks/useHandleFiles";
 import { useLayoutTransfer } from "@digitalis/suite-base/hooks/useLayoutTransfer";
-import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
+import { useBackCloses, useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { useSaveSessionBeforeReload } from "@digitalis/suite-base/hooks/useSaveSessionBeforeReload";
 import { useScreenWakeLock } from "@digitalis/suite-base/hooks/useScreenWakeLock";
 import useSeekTimeFromCLI from "@digitalis/suite-base/hooks/useSeekTimeFromCLI";
@@ -172,6 +172,33 @@ const selectWorkspaceLeftSidebarSize = (store: WorkspaceContextStore) => store.s
 const selectWorkspaceRightSidebarItem = (store: WorkspaceContextStore) => store.sidebars.right.item;
 const selectWorkspaceRightSidebarOpen = (store: WorkspaceContextStore) => store.sidebars.right.open;
 const selectWorkspaceRightSidebarSize = (store: WorkspaceContextStore) => store.sidebars.right.size;
+
+/** The app state a launch link asks for (a PWA protocol launch carries it in `protocol`). */
+function deepLinkUrlState(deepLink: string) {
+  const url = new URL(deepLink);
+  if (!isDesktopApp() && url.searchParams.has("protocol")) {
+    const protocolURL = pwaProtocolUrl(deepLink, new URL(window.location.href));
+    return protocolURL ? parseAppURLState(protocolURL) : undefined;
+  }
+  return parseAppURLState(url);
+}
+
+/**
+ * Phone Back from the workspace returns to the Open screen instead of leaving the app. Its own
+ * component rendered before the rest of the workspace: React runs effects children first, so a
+ * sidebar or panel page shown together with the workspace (leaving the Open screen) would
+ * otherwise get the lower history entry and Back would skip it.
+ */
+function BackToOpenScreen({ workspaceShown }: { workspaceShown: boolean }): null {
+  const { dataSource } = useWorkspaceActions().dialogActions;
+  useBackCloses({
+    open: workspaceShown,
+    onClose: () => {
+      dataSource.open("start");
+    },
+  });
+  return null;
+}
 
 /** Keeps the active workspace mounted while applying file and protocol launch requests. */
 function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
@@ -267,13 +294,22 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
 
   const [compactPanels = false] = useAppConfigurationValue<boolean>(AppSetting.COMPACT_PANELS);
 
-  // When a player is activated, hide the open dialog.
+  // Opening a source leaves the Open screen; closing one returns to it. A layout effect, so
+  // neither the old panels nor an empty workspace flash in between.
+  const lastPresence = useRef(playerPresence);
   useLayoutEffect(() => {
+    const last = lastPresence.current;
+    lastPresence.current = playerPresence;
     if (
       playerPresence === PlayerPresence.PRESENT ||
       playerPresence === PlayerPresence.INITIALIZING
     ) {
       dialogActions.dataSource.close();
+    } else if (
+      playerPresence === PlayerPresence.NOT_PRESENT &&
+      last !== PlayerPresence.NOT_PRESENT
+    ) {
+      dialogActions.dataSource.open("start");
     }
   }, [dialogActions.dataSource, playerPresence]);
 
@@ -509,15 +545,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
     if (launchedURL) {
       return parseAppURLState(launchedURL);
     }
-    if (!deepLink) {
-      return undefined;
-    }
-    const url = new URL(deepLink);
-    if (!isDesktopApp() && url.searchParams.has("protocol")) {
-      const protocolURL = pwaProtocolUrl(deepLink, new URL(window.location.href));
-      return protocolURL ? parseAppURLState(protocolURL) : undefined;
-    }
-    return parseAppURLState(url);
+    return deepLink ? deepLinkUrlState(deepLink) : undefined;
   }, [launchedURL, deepLink]);
 
   const [unappliedSourceArgs, setUnappliedSourceArgs] = useState<
@@ -727,12 +755,17 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
         if (canSelect?.() === false) {
           return;
         }
-        selectSource(ds, {
+        void selectSource(ds, {
           type: "connection",
           params: dsParams,
           ...(urls != undefined && { urls }),
           // The link's layout is what the sender wants shown, not the sample's own.
           ...(installed && { keepLayout: true }),
+        }).then((opened) => {
+          // The link skipped the Open screen; if its source fails to open, go there after all.
+          if (!opened && lastPresence.current === PlayerPresence.NOT_PRESENT) {
+            dialogActions.dataSource.open("start");
+          }
         });
         selectEvent(dsParams?.eventId);
         // A guarded launch's layout comes only with its source.
@@ -759,7 +792,14 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
     if (shouldUpdate) {
       setUnappliedSourceArgs({ ds: undefined, dsParams: undefined, layoutUrl: undefined });
     }
-  }, [fetchLayoutFromUrl, selectEvent, selectSource, unappliedSourceArgs, setUnappliedSourceArgs]);
+  }, [
+    fetchLayoutFromUrl,
+    selectEvent,
+    selectSource,
+    unappliedSourceArgs,
+    setUnappliedSourceArgs,
+    dialogActions.dataSource,
+  ]);
 
   useSaveSessionBeforeReload();
   // An update reload resumes playback once it is back at the URL time, but only of the recording
@@ -812,6 +852,8 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
 
   return (
     <PanelStateContextProvider>
+      {/* First child: its Back entry must sit under those of pages opened in the workspace */}
+      <BackToOpenScreen workspaceShown={!dataSourceDialog.open} />
       <DocumentDropListener onDrop={dropHandler} allowedExtensions={allowedDropExtensions} />
       <SyncAdapters />
       <KeyListener global keyDownHandlers={keyDownHandlers} />
@@ -848,9 +890,12 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
           {/* To ensure no stale player state remains, we unmount all panels when players change */}
           {/* capturePanel.ts finds the layout area by this test id to lay out a clip's stage. */}
           <div ref={setLayoutArea} className={classes.layoutArea}>
-            <Stack key={playerId} data-testid="workspace-panels">
-              {narrow && !panelWindowOpen ? <SinglePanelLayout /> : <PanelLayout />}
-            </Stack>
+            {/* The Open screen is its own step: without a source no workspace waits behind it. */}
+            {(!dataSourceDialog.open || playerPresence !== PlayerPresence.NOT_PRESENT) && (
+              <Stack key={playerId} data-testid="workspace-panels">
+                {narrow && !panelWindowOpen ? <SinglePanelLayout /> : <PanelLayout />}
+              </Stack>
+            )}
             {/* Over the layout, remounted with its panels for the same reason */}
             <OneOffPanelHost key={`one-off:${playerId}`} />
             {dataSourceDialog.open && layoutArea && (
@@ -881,10 +926,6 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
 }
 
 export default function Workspace(props: WorkspaceProps): React.JSX.Element {
-  const [showOpenDialogOnStartup = true] = useAppConfigurationValue<boolean>(
-    AppSetting.SHOW_OPEN_DIALOG_ON_STARTUP,
-  );
-
   const isPlayerPresent = useMessagePipeline(selectPlayerIsPresent);
 
   // `?catalog=<url>` opens on that catalog's recordings.
@@ -893,13 +934,18 @@ export default function Workspace(props: WorkspaceProps): React.JSX.Element {
       ? undefined
       : (new URL(window.location.href).searchParams.get("catalog") ?? undefined),
   );
-  const initialItem: undefined | DataSourceDialogItem = isPlayerPresent
-    ? undefined
-    : catalogUrl != undefined
-      ? "demo"
-      : showOpenDialogOnStartup
-        ? "start"
-        : undefined;
+  // A link that opens a source goes straight to the workspace; everything else starts on the
+  // Open screen. (The old "don't show on startup" setting is ignored.)
+  const [opensSource] = useState(() => {
+    const deepLink = props.deepLinks?.[0];
+    try {
+      return deepLink != undefined && deepLinkUrlState(deepLink)?.ds != undefined;
+    } catch {
+      return false;
+    }
+  });
+  const initialItem: undefined | DataSourceDialogItem =
+    isPlayerPresent || opensSource ? undefined : catalogUrl != undefined ? "demo" : "start";
 
   const initialState: Pick<WorkspaceContextStore, "dialogs"> = {
     dialogs: {

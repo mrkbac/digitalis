@@ -24,7 +24,7 @@ const file = (name: string) =>
   Object.defineProperty(new File([], name), "webkitRelativePath", { value: "" });
 
 const selection = {
-  selectSource: vi.fn(),
+  selectSource: vi.fn().mockResolvedValue(true),
   availableSources: [
     { id: "mcap", type: "file", supportsCompare: true, supportedFileTypes: [".mcap"] },
     { id: "remote", type: "connection", supportedFileTypes: [".bag", ".mcap"] },

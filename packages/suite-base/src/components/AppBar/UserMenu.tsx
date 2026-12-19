@@ -6,6 +6,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { ListSubheader, Menu, MenuItem, PaperProps } from "@mui/material";
+import { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
@@ -15,6 +16,7 @@ import {
   useOrganization,
 } from "@digitalis/suite-base/context/OrganizationContext";
 import type { IDataSourceFactory } from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { useConfirm } from "@digitalis/suite-base/hooks/useConfirm";
 
 const useStyles = makeStyles()({
   menuList: {
@@ -51,34 +53,44 @@ export function UserMenu({
   const { classes } = useStyles();
   const { t } = useTranslation("appBar");
   const loginLabel = t(accountSources.length > 0 ? "signInToServer" : "logIn");
-  const organizationItems = useOrganizationMenuItems(handleClose, loginLabel);
+  // The modal lives outside the menu, which closes when log out is picked.
+  const [confirm, confirmModal] = useConfirm();
+  const organizationItems = useOrganizationMenuItems(handleClose, loginLabel, confirm, t);
   return (
-    <Menu
-      anchorEl={anchorEl}
-      id="user-menu"
-      open={open}
-      onClose={handleClose}
-      slotProps={{
-        list: {
-          className: classes.menuList,
-          dense: true,
-        },
-        paper: {
-          "data-tourid": "user-menu",
-        } as Partial<PaperProps & { "data-tourid"?: string }>,
-      }}
-    >
-      {organizationItems}
-      {open &&
-        accountSources.map(({ id, AccountMenuItems }) =>
-          AccountMenuItems ? <AccountMenuItems key={id} onClose={handleClose} /> : undefined,
-        )}
-    </Menu>
+    <>
+      {confirmModal}
+      <Menu
+        anchorEl={anchorEl}
+        id="user-menu"
+        open={open}
+        onClose={handleClose}
+        slotProps={{
+          list: {
+            className: classes.menuList,
+            dense: true,
+          },
+          paper: {
+            "data-tourid": "user-menu",
+          } as Partial<PaperProps & { "data-tourid"?: string }>,
+        }}
+      >
+        {organizationItems}
+        {open &&
+          accountSources.map(({ id, AccountMenuItems }) =>
+            AccountMenuItems ? <AccountMenuItems key={id} onClose={handleClose} /> : undefined,
+          )}
+      </Menu>
+    </>
   );
 }
 
 /** Menu items for the organization status; empty when there is nothing to show. */
-function useOrganizationMenuItems(onClose: () => void, loginLabel: string): React.JSX.Element[] {
+function useOrganizationMenuItems(
+  onClose: () => void,
+  loginLabel: string,
+  confirm: ReturnType<typeof useConfirm>[0],
+  t: TFunction<"appBar">,
+): React.JSX.Element[] {
   const organization = useOrganization();
   switch (organization.status) {
     case "disabled":
@@ -137,10 +149,19 @@ function useOrganizationMenuItems(onClose: () => void, loginLabel: string): Reac
           key="logout"
           onClick={() => {
             onClose();
-            logout();
+            void confirm({
+              title: t("logOutTitle"),
+              prompt: t("logOutPrompt", { name: session.user.displayName }),
+              ok: t("logOut"),
+              variant: "danger",
+            }).then((action) => {
+              if (action === "ok") {
+                logout();
+              }
+            });
           }}
         >
-          Log out
+          {t("logOut")}
         </MenuItem>,
       ];
     }
