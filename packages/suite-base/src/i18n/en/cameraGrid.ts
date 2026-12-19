@@ -42,6 +42,4 @@ export const cameraGrid = {
   syncAnnotationsHelp: "Only draw annotations whose timestamp matches the image.",
 
   // Context menu
-  downloadImage: "Download image",
-  copyImage: "Copy image",
 };

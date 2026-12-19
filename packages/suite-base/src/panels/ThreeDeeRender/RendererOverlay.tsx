@@ -392,12 +392,14 @@ export const RendererOverlay = memo(function RendererOverlay(
   const measureTitle = usePanelButtonTitle(THREE_DEE_BUTTONS.measure);
   const measureFramesTitle = usePanelButtonTitle(THREE_DEE_BUTTONS.measureFrames);
   const downloadTitle = usePanelButtonTitle(IMAGE_BUTTONS.download);
+  const copyImageTitle = usePanelButtonTitle(IMAGE_BUTTONS.copyImage);
   const resetViewTitle = usePanelButtonTitle(IMAGE_BUTTONS.resetView);
   const publishLabel = props.publishActive ? t("clickToCancel") : publishTitle;
   const perspectiveLabel = t(props.perspective ? "switchTo2DCamera" : "switchTo3DCamera");
   const perspectiveKey = shortcutLabel(THREE_DEE_SHORTCUTS, "3d.togglePerspective");
   const ResetViewLabel = IMAGE_BUTTONS.resetView.icon;
   const DownloadIcon = IMAGE_BUTTONS.download.icon;
+  const CopyImageIcon = IMAGE_BUTTONS.copyImage.icon;
   const PerspectiveIcon = THREE_DEE_BUTTONS.perspective.icon;
   const ZoomToDataIcon = THREE_DEE_BUTTONS.zoomToData.icon;
   const MeasureFramesIcon = THREE_DEE_BUTTONS.measureFrames.icon;
@@ -494,15 +496,24 @@ export const RendererOverlay = memo(function RendererOverlay(
     return renderer?.getContextMenuItems() ?? [];
   }, [renderer]);
 
-  // Same action as the "Download image" context menu item, surfaced as a toolbar button
+  // The image's context menu items, surfaced as toolbar buttons that touch reaches too
+  const runContextMenuItem = useCallback(
+    (label: string) => {
+      const item = getContextMenuItems().find(
+        (menuItem) => menuItem.type === "item" && menuItem.label === label,
+      );
+      if (item?.type === "item" && item.disabled !== true) {
+        item.onclick();
+      }
+    },
+    [getContextMenuItems],
+  );
   const onDownloadImage = useCallback(() => {
-    const item = getContextMenuItems().find(
-      (menuItem) => menuItem.type === "item" && menuItem.label === t("downloadImage"),
-    );
-    if (item?.type === "item" && item.disabled !== true) {
-      item.onclick();
-    }
-  }, [getContextMenuItems, t]);
+    runContextMenuItem(t("downloadImage"));
+  }, [runContextMenuItem, t]);
+  const onCopyImage = useCallback(() => {
+    runContextMenuItem(t("copyImage"));
+  }, [runContextMenuItem, t]);
 
   // Below this canvas height the measuring buttons fold into one, so the column fits.
   const foldMeasureTools = useIsShorterThan(props.canvas, 300);
@@ -528,17 +539,30 @@ export const RendererOverlay = memo(function RendererOverlay(
               timezone={props.timezone}
               toolbarItems={
                 props.interfaceMode === "image" ? (
-                  <Tooltip placement="left" title={downloadTitle}>
-                    <IconButton
-                      data-testid="download-image-button"
-                      aria-label={downloadTitle}
-                      className={classes.iconButton}
-                      size="small"
-                      onClick={onDownloadImage}
-                    >
-                      <DownloadIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
+                  <>
+                    <Tooltip placement="left" title={downloadTitle}>
+                      <IconButton
+                        data-testid="download-image-button"
+                        aria-label={downloadTitle}
+                        className={classes.iconButton}
+                        size="small"
+                        onClick={onDownloadImage}
+                      >
+                        <DownloadIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
+                    <Tooltip placement="left" title={copyImageTitle}>
+                      <IconButton
+                        data-testid="copy-image-button"
+                        aria-label={copyImageTitle}
+                        className={classes.iconButton}
+                        size="small"
+                        onClick={onCopyImage}
+                      >
+                        <CopyImageIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
+                  </>
                 ) : (
                   <>
                     <Tooltip

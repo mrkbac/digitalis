@@ -7,11 +7,18 @@ import { Menu } from "@mui/material";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom/vitest";
+import { useCallback } from "react";
 
 import { useAgentStatus } from "@digitalis/suite-base/components/AgentChat/agentStatus";
+import type { PanelButton } from "@digitalis/suite-base/components/PanelButton";
 import { PanelCatalog } from "@digitalis/suite-base/components/PanelCatalog";
 import PanelContext from "@digitalis/suite-base/components/PanelContext";
 import { PanelActionsDropdown } from "@digitalis/suite-base/components/PanelToolbar/PanelActionsDropdown";
+import {
+  PanelMenuItem,
+  panelMenuItems,
+  usePanelMenuItems,
+} from "@digitalis/suite-base/components/PanelToolbar/panelMenuItems";
 import { PanelContextType } from "@digitalis/suite-base/components/types";
 import PanelCatalogContext, {
   PanelCatalog as PanelCatalogType,
@@ -134,5 +141,73 @@ describe("ask the agent", () => {
     // Then the agent gets a draft naming the panel and its id, and the menu closes
     expect(useAgentStatus.getState().draft).toBe('About the panel "Overview" (Tab!a): ');
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+});
+
+describe("panel actions", () => {
+  const button = {
+    id: "plotSavePng",
+    icon: () => <svg />,
+    placement: "menu",
+  } as const satisfies PanelButton;
+
+  function Actions({ items }: { items: readonly PanelMenuItem[] }): React.JSX.Element {
+    const getItems = useCallback(() => items, [items]);
+    usePanelMenuItems(getItems);
+    return <PanelActionsDropdown isUnknownPanel={false} />;
+  }
+
+  it("lists the panel's own actions and runs one when clicked", async () => {
+    // Given a panel that lists an action in its More menu
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    render(
+      <Providers>
+        <Actions items={[{ button, onClick }]} />
+      </Providers>,
+    );
+
+    // When the menu opens and the action is clicked
+    await user.click(screen.getByTestId("panel-menu"));
+    await user.click(screen.getByRole("menuitem", { name: "Save as PNG" }));
+
+    // Then the action runs and the menu closes
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
+  it("shows a disabled action as disabled", async () => {
+    // Given a panel whose action can't run yet
+    const user = userEvent.setup();
+    render(
+      <Providers>
+        <Actions items={[{ button, onClick: vi.fn(), disabled: true }]} />
+      </Providers>,
+    );
+
+    // When the menu opens
+    await user.click(screen.getByTestId("panel-menu"));
+
+    // Then the action is listed but disabled
+    expect(screen.getByRole("menuitem", { name: "Save as PNG" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+  });
+
+  it("forgets the actions of a panel that unmounted", () => {
+    // Given a panel that listed an action
+    const { unmount } = render(
+      <Providers>
+        <Actions items={[{ button, onClick: vi.fn() }]} />
+      </Providers>,
+    );
+    expect(panelMenuItems("Tab!a")).toHaveLength(1);
+
+    // When it unmounts
+    unmount();
+
+    // Then its actions are gone
+    expect(panelMenuItems("Tab!a")).toEqual([]);
   });
 });
