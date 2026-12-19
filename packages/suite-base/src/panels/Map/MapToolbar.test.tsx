@@ -4,10 +4,137 @@
 
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { Map as MapLibreMap, MapMouseEvent } from "maplibre-gl";
+import "@testing-library/jest-dom/vitest";
 
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
-import { CursorCoordinates } from "./MapToolbar";
+import { CursorCoordinates, MapToolbar } from "./MapToolbar";
+
+vi.mock("maplibre-gl", () => ({
+  Marker: class {
+    #at: [number, number] = [0, 0];
+    #element = document.createElement("div");
+    public setLngLat(at: [number, number]) {
+      this.#at = at;
+      return this;
+    }
+    public getLngLat() {
+      return { lng: this.#at[0], lat: this.#at[1] };
+    }
+    public getElement() {
+      return this.#element;
+    }
+    public addTo() {
+      return this;
+    }
+    public remove() {}
+  },
+}));
+
+/** A map that hosts the toolbar and lets the test click points onto it. */
+function fakeMap() {
+  const listeners = new Map<string, Set<(event: unknown) => void>>();
+  const container = document.createElement("div");
+  document.body.append(container);
+  const map = {
+    on: (type: string, listener: (event: unknown) => void) => {
+      listeners.set(type, (listeners.get(type) ?? new Set()).add(listener));
+    },
+    off: (type: string, listener: (event: unknown) => void) => {
+      listeners.get(type)?.delete(listener);
+    },
+    addControl: (control: { onAdd: () => HTMLElement }) => {
+      container.append(control.onAdd());
+    },
+    hasControl: () => false,
+    removeControl: vi.fn(),
+    getCanvasContainer: () => container,
+    getContainer: () => container,
+    doubleClickZoom: { enable: vi.fn(), disable: vi.fn() },
+    getLayer: () => undefined,
+    getTerrain: () => undefined,
+    queryTerrainElevation: () => undefined,
+    queryRenderedFeatures: () => [],
+    project: () => ({ dist: () => 1000 }),
+  };
+  const click = (lng: number, lat: number) => {
+    act(() => {
+      for (const listener of listeners.get("click") ?? []) {
+        listener({ lngLat: { lng, lat }, point: { x: lng, y: lat }, originalEvent: {} });
+      }
+    });
+  };
+  return { map: map as unknown as MapLibreMap, click };
+}
+
+describe("MapToolbar result card", () => {
+  function setup() {
+    const { map, click } = fakeMap();
+    const setMeasureData = vi.fn();
+    render(
+      <ThemeProvider isDark>
+        <MapToolbar
+          map={map}
+          units="metric"
+          showCoordinates={false}
+          setMeasureData={setMeasureData}
+          measuringRef={{ current: false }}
+          onFitToData={undefined}
+        />
+      </ThemeProvider>,
+    );
+    // jsdom has no layout, so the tools are folded into one button
+    fireEvent.click(screen.getByRole("button", { name: "Measuring tools" }));
+    fireEvent.click(screen.getByRole("button", { name: "Measure distance and area" }));
+    return { click, setMeasureData };
+  }
+
+  /** Points of the drawn measurements, from the data last handed to the map. */
+  function drawnPoints(setMeasureData: ReturnType<typeof vi.fn>): number {
+    const data = setMeasureData.mock.lastCall?.[0] as
+      | { features: { properties: { kind?: string } }[] }
+      | undefined;
+    return data?.features.filter((f) => f.properties.kind === "vertex").length ?? 0;
+  }
+
+  it("finishes, undoes the last point, and deletes the measurement from its buttons", () => {
+    // Given a distance measurement with three points being drawn
+    const { click, setMeasureData } = setup();
+    click(0, 0);
+    click(0.001, 0);
+    click(0.001, 0.001);
+    expect(drawnPoints(setMeasureData)).toBe(3);
+
+    // When Undo last point is pressed
+    fireEvent.click(screen.getByRole("button", { name: "Undo last point (Backspace)" }));
+
+    // Then the last point is gone
+    expect(drawnPoints(setMeasureData)).toBe(2);
+
+    // When Finish is pressed
+    fireEvent.click(screen.getByRole("button", { name: "Finish (Enter)" }));
+
+    // Then drawing ends: the next click starts a new measurement, the card offers only Delete
+    expect(screen.queryByRole("button", { name: "Finish (Enter)" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Undo last point (Backspace)" })).toBeNull();
+
+    // When Delete measurement is pressed
+    fireEvent.click(screen.getByRole("button", { name: "Delete measurement (Delete)" }));
+
+    // Then the measurement is removed
+    expect(drawnPoints(setMeasureData)).toBe(0);
+    expect(screen.queryByRole("button", { name: "Delete measurement (Delete)" })).toBeNull();
+  });
+
+  it("can't finish a measurement of one point", () => {
+    // Given a measurement with its first point
+    const { click } = setup();
+    click(0, 0);
+
+    // Then Finish waits for a second point
+    expect(screen.getByRole("button", { name: "Finish (Enter)" })).toBeDisabled();
+  });
+});
 
 describe("CursorCoordinates", () => {
   it("updates once per frame, adds the slope when the cursor rests, and copies from a button", async () => {

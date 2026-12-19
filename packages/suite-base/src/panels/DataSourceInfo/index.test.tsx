@@ -9,7 +9,7 @@
 import "@testing-library/jest-dom/vitest";
 import "fake-indexeddb/auto";
 import { fromNanoSec } from "@foxglove/rostime";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ComponentProps, useState } from "react";
 
 import { AppSetting } from "@digitalis/suite-base/AppSetting";
@@ -29,6 +29,12 @@ import { saveScan, scanCacheKey } from "./scanCache";
 vi.mock("@digitalis/suite-base/components/PanelToolbar", () => ({
   __esModule: true,
   default: () => <div />,
+}));
+// The topic menu needs the layout; the test checks only which topic it opens for
+vi.mock("@digitalis/suite-base/components/TopicList/ContextMenu", () => ({
+  ContextMenu: ({ messagePaths }: { messagePaths: { path: string }[] }) => (
+    <div role="menu" aria-label={`Menu for ${messagePaths.map(({ path }) => path).join(", ")}`} />
+  ),
 }));
 vi.mock("@digitalis/suite-base/components/MessagePipeline", async () => ({
   ...(await vi.importActual("@digitalis/suite-base/components/MessagePipeline")),
@@ -180,6 +186,18 @@ it("filters topics by schema and preserves summary counts", () => {
   expect(screen.getByRole("button", { name: "/camera" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "/imu" })).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Scan 1 topic" })).toBeEnabled();
+});
+
+it("opens a topic's context menu from its button, which touch reaches", () => {
+  // Given the topic table
+  setup();
+
+  // When a topic's Open in panel button is clicked
+  const row = screen.getByRole("button", { name: "/imu" }).closest("tr")!;
+  fireEvent.click(within(row).getByRole("button", { name: "Open in panel" }));
+
+  // Then the topic's menu opens, as on a right-click
+  expect(screen.getByRole("menu", { name: "Menu for /imu" })).toBeInTheDocument();
 });
 
 describe("summary copy", () => {

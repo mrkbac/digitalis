@@ -2,12 +2,18 @@
 
 import AddLocationAltOutlinedIcon from "@mui/icons-material/AddLocationAltOutlined";
 import ChangeHistoryIcon from "@mui/icons-material/ChangeHistory";
+import CheckIcon from "@mui/icons-material/Check";
+import DeleteForeverOutlinedIcon from "@mui/icons-material/DeleteForeverOutlined";
 import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
 import FitScreenIcon from "@mui/icons-material/FitScreen";
 import HeightIcon from "@mui/icons-material/Height";
 import StraightenIcon from "@mui/icons-material/Straighten";
+import UndoIcon from "@mui/icons-material/Undo";
 
 import type { PanelButton } from "@digitalis/suite-base/components/PanelButton";
+import { shortcutById } from "@digitalis/suite-base/util/keyboardShortcuts";
+
+import { MAP_SHORTCUTS } from "./shortcuts";
 
 export const MAP_BUTTONS = {
   zoomToData: { id: "mapZoomToData", icon: FitScreenIcon, placement: "overlay" },
@@ -17,4 +23,23 @@ export const MAP_BUTTONS = {
   angle: { id: "mapMeasureAngle", icon: ChangeHistoryIcon, placement: "overlay" },
   point: { id: "mapPinPoints", icon: AddLocationAltOutlinedIcon, placement: "overlay" },
   clearAll: { id: "mapClearMeasurements", icon: DeleteOutlinedIcon, placement: "overlay" },
+  // In the measurement's result card
+  finishMeasurement: {
+    id: "mapFinishMeasurement",
+    icon: CheckIcon,
+    placement: "inline",
+    shortcut: shortcutById(MAP_SHORTCUTS, "map.finish"),
+  },
+  undoPoint: {
+    id: "mapUndoPoint",
+    icon: UndoIcon,
+    placement: "inline",
+    shortcut: shortcutById(MAP_SHORTCUTS, "map.deleteLastPoint"),
+  },
+  deleteMeasurement: {
+    id: "mapDeleteMeasurement",
+    icon: DeleteForeverOutlinedIcon,
+    placement: "inline",
+    shortcut: shortcutById(MAP_SHORTCUTS, "map.deleteMeasurement"),
+  },
 } as const satisfies Record<string, PanelButton>;
