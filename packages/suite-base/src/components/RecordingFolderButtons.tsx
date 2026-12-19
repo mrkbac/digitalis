@@ -25,15 +25,21 @@ export const recordingFolderState = createStore<{ folder: FolderState }>()(() =>
   folder: undefined,
 }));
 
+let refreshGeneration = 0;
+
 /** Re-read the picked folder into `recordingFolderState`, e.g. after another place picked one. */
 export async function refreshRecordingFolder(): Promise<void> {
+  // Refreshes may finish out of order; only the latest may write, so an older one can't bring
+  // back a folder that was forgotten or replaced meanwhile.
+  const generation = ++refreshGeneration;
   const handle = await getRecordingFolder();
-  recordingFolderState.setState({
-    folder: handle && {
-      name: handle.name,
-      permission: await handle.queryPermission({ mode: "readwrite" }),
-    },
-  });
+  const folder = handle && {
+    name: handle.name,
+    permission: await handle.queryPermission({ mode: "readwrite" }),
+  };
+  if (generation === refreshGeneration) {
+    recordingFolderState.setState({ folder });
+  }
 }
 
 type Props = {

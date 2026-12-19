@@ -146,6 +146,18 @@ describe("evictLiveRecordings", () => {
       });
     });
 
+    it("keeps one budget of the browser's quota free for recording", async () => {
+      // 900 recorded, 100 left of the quota: they may take 900 + 100 − 300 = 700, not 4 × 300
+      Object.assign(navigator.storage, { estimate: async () => ({ quota: 1200, usage: 1100 }) });
+      expect((await evictLiveRecordings(300)).deleted).toEqual(["live-2026-01-01T00-00-00.mcap"]);
+    });
+
+    it("never deletes sooner than without a folder, however full the quota", async () => {
+      Object.assign(navigator.storage, { estimate: async () => ({ quota: 1000, usage: 1000 }) });
+      // plain budget 600 still applies: only the oldest goes
+      expect((await evictLiveRecordings(600)).deleted).toEqual(["live-2026-01-01T00-00-00.mcap"]);
+    });
+
     it("keeps held recordings when the file being written is larger than the budget", async () => {
       // cap 4 × 300 − min(5000, 300) = 900: everything fits
       expect((await evictLiveRecordings(300, 5000)).deleted).toEqual([]);
