@@ -2,7 +2,7 @@
 
 import { LiveRecorder } from "./LiveRecorder";
 import { liveHistorySettings } from "./liveHistorySettings";
-import { evictLiveRecordings, getRecordingFolder } from "./liveRecordings";
+import { evictLiveRecordings } from "./liveRecordings";
 
 const calls: string[] = [];
 let fileSize = 0;
@@ -35,8 +35,7 @@ vi.mock("@foxglove/comlink", () => ({
 }));
 vi.mock("./liveRecordings", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./liveRecordings")>()),
-  evictLiveRecordings: vi.fn(async (): Promise<string[]> => []),
-  getRecordingFolder: vi.fn(async () => undefined),
+  evictLiveRecordings: vi.fn(async () => ({ deleted: [] as string[], held: false })),
   moveLiveRecordingsToFolder: vi.fn(async () => {}),
 }));
 
@@ -207,7 +206,7 @@ describe("LiveRecorder", () => {
     await flush();
     await vi.advanceTimersByTimeAsync(60_000);
 
-    expect(evictLiveRecordings).toHaveBeenLastCalledWith(924 * MIB);
+    expect(evictLiveRecordings).toHaveBeenLastCalledWith(1024 * MIB, 100 * MIB);
     await recorder.stop();
   });
 
@@ -261,14 +260,14 @@ describe("LiveRecorder", () => {
       source: { url: "ws://localhost:8765" },
       onError: () => {},
     });
-    vi.mocked(evictLiveRecordings).mockResolvedValue(["old.mcap"]);
+    vi.mocked(evictLiveRecordings).mockResolvedValue({ deleted: ["old.mcap"], held: false });
     recorder.record(channel, { sec: 1, nsec: 0 }, new Uint8Array(1));
     await flush();
     await recorder.close();
 
     expect(remote.dropFiles).toHaveBeenLastCalledWith(["old.mcap"]);
     expect(recorder.startTime()).toEqual({ sec: 0, nsec: 5 });
-    vi.mocked(evictLiveRecordings).mockResolvedValue([]);
+    vi.mocked(evictLiveRecordings).mockResolvedValue({ deleted: [], held: false });
     await recorder.stop();
   });
 
@@ -280,17 +279,13 @@ describe("LiveRecorder", () => {
       onError: () => {},
       onHeldDeleted,
     });
-    vi.mocked(getRecordingFolder).mockResolvedValue({
-      name: "recordings",
-    } as FileSystemDirectoryHandle);
-    vi.mocked(evictLiveRecordings).mockResolvedValue(["old.mcap"]);
+    vi.mocked(evictLiveRecordings).mockResolvedValue({ deleted: ["old.mcap"], held: true });
     recorder.record(channel, { sec: 1, nsec: 0 }, new Uint8Array(1));
     await flush();
     await recorder.close();
 
     expect(onHeldDeleted).toHaveBeenCalledWith(1);
-    vi.mocked(evictLiveRecordings).mockResolvedValue([]);
-    vi.mocked(getRecordingFolder).mockResolvedValue(undefined);
+    vi.mocked(evictLiveRecordings).mockResolvedValue({ deleted: [], held: false });
     await recorder.stop();
   });
 });
