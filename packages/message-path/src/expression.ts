@@ -1,0 +1,558 @@
+// SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
+// SPDX-License-Identifier: MPL-2.0
+
+import { filterMatches } from "./filterMatches";
+import {
+  applyModifier,
+  FLOAT64_STRUCTURE,
+  isTopicArg,
+  modifierResultStructure,
+  ResolveTopicArg,
+} from "./modifiers";
+import { expressionNodes } from "./parseMessagePath";
+import {
+  MessagePathBinaryOperator,
+  MessagePathExpression,
+  MessagePathModifierArg,
+  MessagePathPart,
+  MessagePathStructureItem,
+  MessagePathTopicArg,
+} from "./types";
+
+/** Index range `[first, last]` of a slice from `start` to `end` (inclusive, negative from the end). */
+export function sliceIndexRange(
+  start: number,
+  end: number,
+  length: number,
+): { first: number; last: number } {
+  const first = Math.max(0, start < 0 ? length + start : start);
+  const last = Math.min(length - 1, end < 0 ? length + end : end);
+  return { first, last };
+}
+
+const BOOL_STRUCTURE: MessagePathStructureItem = {
+  structureType: "primitive",
+  primitiveType: "bool",
+  datatype: "",
+};
+const STRING_STRUCTURE: MessagePathStructureItem = {
+  structureType: "primitive",
+  primitiveType: "string",
+  datatype: "",
+};
+
+const COMPARISONS: ReadonlySet<MessagePathBinaryOperator> = new Set([
+  "==",
+  "!=",
+  "<",
+  "<=",
+  ">",
+  ">=",
+]);
+
+/** Structure of each value an expression yields: a comparison yields booleans, the rest numbers. */
+export function expressionResultStructure(
+  expression: MessagePathExpression,
+): MessagePathStructureItem {
+  if (expression.kind === "binary" && COMPARISONS.has(expression.op)) {
+    return BOOL_STRUCTURE;
+  }
+  if (expression.kind === "literal") {
+    return typeof expression.value === "string"
+      ? STRING_STRUCTURE
+      : typeof expression.value === "boolean"
+        ? BOOL_STRUCTURE
+        : FLOAT64_STRUCTURE;
+  }
+  return FLOAT64_STRUCTURE;
+}
+
+/**
+ * Structure of each item of a path that starts with an expression, after the modifiers in and
+ * after it, or why a modifier does not fit, e.g. `.@length` on a number. `isArray`: whether the
+ * expression gives an array, which only the schema tells.
+ */
+export function expressionPathStructure(
+  path: { readonly messagePath: readonly MessagePathPart[] },
+  { isArray }: { isArray: boolean },
+): MessagePathStructureItem | string {
+  const [first, ...modifiers] = path.messagePath;
+  if (first?.type !== "expression") {
+    return "Not an expression";
+  }
+  // Grouped modifiers inside, `(a - b).@abs + 1`, take a number or an array
+  for (const node of expressionNodes(first.expression)) {
+    if (node.kind !== "modified") {
+      continue;
+    }
+    for (const input of [FLOAT64_STRUCTURE, arrayOf(FLOAT64_STRUCTURE)]) {
+      const problem = modifiersProblem(node.modifiers, input);
+      if (typeof problem !== "string") {
+        break;
+      }
+      if (input.structureType === "array") {
+        return problem;
+      }
+    }
+  }
+  const result = expressionResultStructure(first.expression);
+  const item = modifiersProblem(modifiers, isArray ? arrayOf(result) : result);
+  // An array gives one item per element
+  return typeof item !== "string" && item.structureType === "array" ? item.next : item;
+}
+
+function arrayOf(next: MessagePathStructureItem): MessagePathStructureItem {
+  return { structureType: "array", next, datatype: "" };
+}
+
+/** Structure after `parts` (modifiers) from `input`, or which of them does not fit */
+function modifiersProblem(
+  parts: readonly MessagePathPart[],
+  input: MessagePathStructureItem,
+): MessagePathStructureItem | string {
+  let item = input;
+  for (const part of parts) {
+    const next = part.type === "modifier" ? modifierResultStructure(part, item) : undefined;
+    if (!next) {
+      return part.type === "modifier"
+        ? `.@${part.repr} is unknown or does not fit ${item.structureType === "array" ? "an array" : "a number"}`
+        : "Only modifiers may follow an expression";
+    }
+    item = next;
+  }
+  return item;
+}
+
+/**
+ * Fields of the message an expression on `topicName` reads at the top level, e.g. `["a", "b"]` for
+ * `/t.a.x - /t.b`. Undefined if it reads the whole message (an operand starting with a modifier).
+ */
+export function expressionTopLevelFields(
+  expression: MessagePathExpression,
+  topicName: string,
+): string[] | undefined {
+  const fields = new Set<string>();
+  const visit = (node: MessagePathExpression): boolean => {
+    switch (node.kind) {
+      case "path": {
+        if (node.topicName !== topicName) {
+          return true;
+        }
+        for (const part of node.messagePath) {
+          if (part.type === "filter") {
+            if (part.path[0] != undefined) {
+              fields.add(part.path[0]);
+            }
+          } else if (part.type === "name") {
+            fields.add(part.name);
+            return true;
+          } else {
+            return false;
+          }
+        }
+        return false; // the whole message
+      }
+      case "unary":
+        return visit(node.operand);
+      case "binary":
+        return visit(node.left) && visit(node.right);
+      case "modified":
+        return visit(node.expression);
+      case "literal":
+      case "variable":
+        return true;
+    }
+  };
+  return visit(expression) ? [...fields] : undefined;
+}
+
+/** Plain fields of other topics an expression on `topicName` reads, e.g. `/b.x` in `/a.x - /b.x` */
+export function expressionTopicArgs(
+  expression: MessagePathExpression,
+  topicName: string,
+): MessagePathTopicArg[] {
+  const result: MessagePathTopicArg[] = [];
+  for (const node of expressionNodes(expression)) {
+    if (node.kind === "path" && node.topicName !== topicName) {
+      result.push({ topicName: node.topicName, path: topicArgPath(node.messagePath) });
+    }
+    const parts =
+      node.kind === "path" ? node.messagePath : node.kind === "modified" ? node.modifiers : [];
+    for (const part of parts) {
+      if (part.type === "modifier") {
+        for (const arg of part.args) {
+          if (isTopicArg(arg)) {
+            result.push(arg);
+          }
+        }
+      }
+    }
+  }
+  return result;
+}
+
+/**
+ * Fields of other topics read by `path`, e.g. `/b.data` in `/a.data.@sub(/b.data)` or in
+ * `/a.data - /b.data`. Modifiers after a time-series modifier are computed across samples, where no
+ * message is there to pair with.
+ */
+export function topicArgsOf(path: {
+  readonly topicName: string;
+  readonly messagePath: readonly (
+    | { readonly type: "modifier"; readonly args: readonly MessagePathModifierArg[] }
+    // Deeply readonly in callers; only read here
+    | { readonly type: "expression"; readonly expression: object }
+    | { readonly type: Exclude<MessagePathPart["type"], "modifier" | "expression"> }
+  )[];
+}): Readonly<MessagePathTopicArg>[] {
+  return path.messagePath.flatMap((part) =>
+    part.type === "modifier"
+      ? part.args.filter(isTopicArg)
+      : part.type === "expression"
+        ? expressionTopicArgs(part.expression as MessagePathExpression, path.topicName)
+        : [],
+  );
+}
+
+/** Field names and single indexes of a path on another topic, see `expressionProblem` */
+function topicArgPath(parts: readonly MessagePathPart[]): (string | number)[] {
+  return parts.map((part) =>
+    part.type === "name"
+      ? part.name
+      : part.type === "slice" && typeof part.start === "number"
+        ? part.start
+        : "",
+  );
+}
+
+type Evaluate = (message: unknown, resolveTopicArg: ResolveTopicArg | undefined) => unknown;
+
+function isArrayLike(value: unknown): value is ArrayLike<unknown> {
+  return Array.isArray(value) || (ArrayBuffer.isView(value) && !(value instanceof DataView));
+}
+
+/** A slice that can select more than one element, e.g. `[:]` but not `[0]` */
+function isRange(part: MessagePathPart): boolean {
+  return part.type === "slice" && part.start !== part.end;
+}
+
+/** Follow `parts` from `value`; values of a range slice are pushed to `out`. */
+function walk(
+  value: unknown,
+  parts: readonly MessagePathPart[],
+  index: number,
+  resolveTopicArg: ResolveTopicArg | undefined,
+  out: unknown[] | undefined,
+): unknown {
+  let current = value;
+  for (let i = index; i < parts.length; i++) {
+    if (current == undefined) {
+      return undefined;
+    }
+    const part = parts[i]!;
+    switch (part.type) {
+      case "name":
+        current = (current as Record<string, unknown>)[part.name];
+        break;
+      case "filter":
+        if (!filterMatches(part, current)) {
+          return undefined;
+        }
+        break;
+      case "modifier":
+        current = applyModifier(current, part, resolveTopicArg);
+        break;
+      case "slice": {
+        const { start, end } = part;
+        if (!isArrayLike(current) || typeof start !== "number" || typeof end !== "number") {
+          return undefined;
+        }
+        const { first, last } = sliceIndexRange(start, end, current.length);
+        if (start === end) {
+          current = first === last ? current[first] : undefined;
+          break;
+        }
+        for (let k = first; k <= last; k++) {
+          walk(current[k], parts, i + 1, resolveTopicArg, out);
+        }
+        return undefined;
+      }
+      case "expression":
+        return undefined;
+    }
+  }
+  out?.push(current);
+  return current;
+}
+
+function toNumber(value: unknown): number | undefined {
+  return typeof value === "number" ? value : typeof value === "bigint" ? Number(value) : undefined;
+}
+
+const LIMIT_64 = 1n << 64n;
+
+/** Whether integer math on `x` stays cheap: at most 64 bits, as int64 and uint64 fields are */
+function fits64(x: bigint): boolean {
+  return x < LIMIT_64 && x > -LIMIT_64;
+}
+
+/**
+ * `+ - * % **` stay exact on two integers of at most 64 bits; anything bigger or with a float
+ * becomes a float. That bounds the work: a layout can't make huge integers grow per message.
+ */
+function arithmetic(op: MessagePathBinaryOperator, a: unknown, b: unknown): unknown {
+  if (typeof a === "bigint" && typeof b === "bigint" && op !== "/" && fits64(a) && fits64(b)) {
+    switch (op) {
+      case "+":
+        return a + b;
+      case "-":
+        return a - b;
+      case "*":
+        return a * b;
+      case "%": {
+        if (b === 0n) {
+          return undefined;
+        }
+        const r = a % b;
+        return r !== 0n && r < 0n !== b < 0n ? r + b : r;
+      }
+      case "**":
+        // Exact up to exponent 64, at most 4096 bits; beyond that BigInt can throw RangeError
+        return b < 0n || b > 64n ? Number(a) ** Number(b) : a ** b;
+    }
+  }
+  const x = toNumber(a);
+  const y = toNumber(b);
+  if (x == undefined || y == undefined) {
+    return undefined;
+  }
+  switch (op) {
+    case "+":
+      return x + y;
+    case "-":
+      return x - y;
+    case "*":
+      return x * y;
+    case "/":
+      return x / y;
+    case "%": {
+      // Takes the sign of the divisor, so angles wrap into [0, 360): `-30 % 360` is 330. Adding
+      // the divisor only when needed keeps small remainders of huge divisors exact.
+      const r = x % y;
+      return r !== 0 && r < 0 !== y < 0 ? r + y : r;
+    }
+    case "**":
+      return x ** y;
+  }
+  return undefined;
+}
+
+/** Comparisons need two numbers, two strings or two booleans; ordering not booleans. */
+function compare(op: MessagePathBinaryOperator, a: unknown, b: unknown): boolean | undefined {
+  const x = toNumber(a);
+  const y = toNumber(b);
+  let order: number;
+  if (x != undefined && y != undefined) {
+    if (Number.isNaN(x) || Number.isNaN(y)) {
+      return op === "!=";
+    }
+    // Relational operators compare a bigint and a number exactly, without rounding the bigint
+    const p = a as number | bigint;
+    const q = b as number | bigint;
+    order = p < q ? -1 : p > q ? 1 : 0;
+  } else if (typeof a === "string" && typeof b === "string") {
+    order = a < b ? -1 : a > b ? 1 : 0;
+  } else if (typeof a === "boolean" && typeof b === "boolean") {
+    if (op !== "==" && op !== "!=") {
+      return undefined;
+    }
+    order = a === b ? 0 : 1;
+  } else {
+    return undefined;
+  }
+  switch (op) {
+    case "==":
+      return order === 0;
+    case "!=":
+      return order !== 0;
+    case "<":
+      return order < 0;
+    case "<=":
+      return order <= 0;
+    case ">":
+      return order > 0;
+    case ">=":
+      return order >= 0;
+  }
+  return undefined;
+}
+
+function binary(op: MessagePathBinaryOperator, a: unknown, b: unknown): unknown {
+  return COMPARISONS.has(op) ? compare(op, a, b) : arithmetic(op, a, b);
+}
+
+/** Apply `fn` to scalars, or element-wise when either side is an array (a scalar applies to each). */
+function elementWise(a: unknown, b: unknown, fn: (x: unknown, y: unknown) => unknown): unknown {
+  const aArray = isArrayLike(a);
+  const bArray = isArrayLike(b);
+  if (!aArray && !bArray) {
+    return a == undefined || b == undefined ? undefined : fn(a, b);
+  }
+  if (aArray && bArray && a.length !== b.length) {
+    return undefined;
+  }
+  const length = aArray ? a.length : (b as ArrayLike<unknown>).length;
+  const result = new Array<unknown>(length);
+  for (let i = 0; i < length; i++) {
+    const x = aArray ? a[i] : a;
+    const y = bArray ? b[i] : b;
+    result[i] = x == undefined || y == undefined ? undefined : fn(x, y);
+  }
+  return result;
+}
+
+function negate(value: unknown): unknown {
+  if (typeof value === "bigint") {
+    return -value;
+  }
+  const x = toNumber(value);
+  return x == undefined ? undefined : -x;
+}
+
+function compileNode(node: MessagePathExpression, topicName: string): Evaluate {
+  switch (node.kind) {
+    case "literal": {
+      const { value } = node;
+      return () => value;
+    }
+    case "variable":
+      // Variables are filled in before evaluation
+      return () => undefined;
+    case "path": {
+      const parts = node.messagePath;
+      if (node.topicName !== topicName) {
+        const arg: MessagePathTopicArg = {
+          topicName: node.topicName,
+          path: topicArgPath(parts),
+        };
+        return (_message, resolveTopicArg) => resolveTopicArg?.(arg);
+      }
+      if (parts.some(isRange)) {
+        return (message, resolveTopicArg) => {
+          const out: unknown[] = [];
+          walk(message, parts, 0, resolveTopicArg, out);
+          return out;
+        };
+      }
+      return (message, resolveTopicArg) => walk(message, parts, 0, resolveTopicArg, undefined);
+    }
+    case "unary": {
+      const operand = compileNode(node.operand, topicName);
+      if (node.op === "+") {
+        return (message, resolveTopicArg) => {
+          const value = operand(message, resolveTopicArg);
+          return isArrayLike(value) ? Array.from(value, toNumber) : toNumber(value);
+        };
+      }
+      return (message, resolveTopicArg) => {
+        const value = operand(message, resolveTopicArg);
+        return isArrayLike(value) ? Array.from(value, negate) : negate(value);
+      };
+    }
+    case "binary": {
+      const left = compileNode(node.left, topicName);
+      const right = compileNode(node.right, topicName);
+      const { op } = node;
+      const fn = (x: unknown, y: unknown) => binary(op, x, y);
+      return (message, resolveTopicArg) =>
+        elementWise(left(message, resolveTopicArg), right(message, resolveTopicArg), fn);
+    }
+    case "modified": {
+      const inner = compileNode(node.expression, topicName);
+      const { modifiers } = node;
+      return (message, resolveTopicArg) => {
+        let value = inner(message, resolveTopicArg);
+        for (const modifier of modifiers) {
+          if (value == undefined) {
+            return undefined;
+          }
+          value = applyModifier(value, modifier, resolveTopicArg);
+        }
+        return value;
+      };
+    }
+  }
+}
+
+const compiled = new WeakMap<MessagePathExpression, Evaluate>();
+
+/**
+ * Evaluate an expression of a path on `topicName` for one of its messages. Returns a number, bigint,
+ * string or boolean, an array of them (element-wise over slices or array fields), or undefined when
+ * there is no value. Compiled once per expression object; global variables must be filled in.
+ */
+export function evaluateExpression(
+  expression: MessagePathExpression,
+  topicName: string,
+  message: unknown,
+  resolveTopicArg?: ResolveTopicArg,
+): unknown {
+  let evaluate = compiled.get(expression);
+  if (!evaluate) {
+    evaluate = compileNode(expression, topicName);
+    compiled.set(expression, evaluate);
+  }
+  return evaluate(message, resolveTopicArg);
+}
+
+/**
+ * Call `fn` with each value of a path that starts with an expression, after the modifiers that
+ * follow it: once per element of an array result (`/t.x[:] * 2`, with its index), like a slice.
+ * Values that come out undefined are skipped.
+ */
+export function forEachExpressionValue(
+  path: {
+    readonly topicName: string;
+    readonly messagePath: readonly MessagePathPart[];
+  },
+  message: unknown,
+  resolveTopicArg: ResolveTopicArg | undefined,
+  fn: (value: unknown, index: number | undefined) => void,
+): void {
+  const parts = path.messagePath;
+  const first = parts[0];
+  if (first?.type !== "expression") {
+    return;
+  }
+  // Modifiers apply to the whole result, so `(/a.v[:] * 2).@max` reduces the array
+  const result = afterModifiers(
+    evaluateExpression(first.expression, path.topicName, message, resolveTopicArg),
+    parts,
+    resolveTopicArg,
+  );
+  if (!isArrayLike(result)) {
+    if (result != undefined) {
+      fn(result, undefined);
+    }
+    return;
+  }
+  for (let i = 0; i < result.length; i++) {
+    if (result[i] != undefined) {
+      fn(result[i], i);
+    }
+  }
+}
+
+/** `value` after the modifiers that follow the expression at `parts[0]` */
+function afterModifiers(
+  value: unknown,
+  parts: readonly MessagePathPart[],
+  resolveTopicArg: ResolveTopicArg | undefined,
+): unknown {
+  let current = value;
+  for (let i = 1; i < parts.length && current != undefined; i++) {
+    const part = parts[i]!;
+    current = part.type === "modifier" ? applyModifier(current, part, resolveTopicArg) : undefined;
+  }
+  return current;
+}

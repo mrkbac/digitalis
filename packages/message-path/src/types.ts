@@ -67,7 +67,11 @@ type MessagePathVariable = { variableName: string; startLoc: number };
  * A field of another topic, e.g. `/other.data` in `/topic.data.@sub(/other.data)`. Evaluated with
  * the value from that topic's message received last at or before the modified message.
  */
-export type MessagePathTopicArg = { topicName: string; path: readonly string[] };
+export type MessagePathTopicArg = {
+  topicName: string;
+  /** Field names, and array indexes (negative from the end) as numbers */
+  path: readonly (string | number)[];
+};
 
 /**
  * A modifier argument: a number, a field path relative to the modified value, a variable, or a
@@ -88,18 +92,63 @@ export type MessagePathModifier = {
   repr: string;
 };
 
+export type MessagePathBinaryOperator = OperatorType | "+" | "-" | "*" | "/" | "%" | "**";
+
+/**
+ * An expression over fields, e.g. `/motor.commanded - /motor.measured`. Operands on the path's own
+ * topic read the current message; operands on other topics are plain field paths read like
+ * `MessagePathTopicArg`s.
+ */
+export type MessagePathExpression =
+  | {
+      kind: "literal";
+      /** Undefined for an unset variable, which yields no value */
+      value: number | bigint | string | boolean | undefined;
+    }
+  | { kind: "variable"; variableName: string; startLoc: number }
+  | {
+      kind: "path";
+      topicName: string;
+      topicNameRepr: string;
+      messagePath: MessagePathPart[];
+    }
+  | { kind: "unary"; op: "-" | "+"; operand: MessagePathExpression }
+  | {
+      kind: "binary";
+      op: MessagePathBinaryOperator;
+      left: MessagePathExpression;
+      right: MessagePathExpression;
+    }
+  | {
+      /** `(a - b).@abs` */
+      kind: "modified";
+      expression: MessagePathExpression;
+      modifiers: MessagePathModifier[];
+      /** Offset just after the closing parenthesis */
+      end: number;
+    };
+
+/** The whole expression of a path; always its first part. */
+export type MessagePathExpressionPart = {
+  type: "expression";
+  expression: MessagePathExpression;
+  /** Original spelling, without a trailing time-series modifier */
+  repr: string;
+};
+
 export type MessagePathPart =
   | MessagePathName
   | MessagePathSlice
   | MessagePathFilter
-  | MessagePathModifier;
+  | MessagePathModifier
+  | MessagePathExpressionPart;
 
 export type MessagePath = {
-  /** Referenced topic name */
+  /** Referenced topic name; for an expression the first topic it reads */
   topicName: string;
   /**
    * Original spelling of the topic name in the input message path (for accurate reproduction in
-   * autocomplete and string length)
+   * autocomplete and string length). Empty for an expression, whose part holds the whole text.
    */
   topicNameRepr: string;
   messagePath: MessagePathPart[];

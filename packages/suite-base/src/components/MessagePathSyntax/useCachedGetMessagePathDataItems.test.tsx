@@ -132,6 +132,58 @@ describe("useCachedGetMessagePathDataItems", () => {
       ]);
     });
 
+    it("evaluates expressions, one item per element of an array result", () => {
+      const messages: MessageEvent[] = [
+        {
+          topic: "/some/topic",
+          receiveTime: { sec: 0, nsec: 0 },
+          message: { point: { x: 3, y: 4 }, values: [1, 2] },
+          schemaName: "datatype",
+          sizeInBytes: 0,
+        },
+      ];
+      const topics: Topic[] = [{ name: "/some/topic", schemaName: "some_datatype" }];
+      const datatypes: RosDatatypes = new Map(
+        Object.entries({
+          some_datatype: {
+            definitions: [
+              { name: "point", type: "point_datatype" },
+              { name: "values", type: "float64", isArray: true },
+            ],
+          },
+          point_datatype: {
+            definitions: [
+              { name: "x", type: "float64" },
+              { name: "y", type: "float64" },
+            ],
+          },
+        }),
+      );
+      const items = (path: string) => addValuesWithPathsToItems(messages, path, topics, datatypes);
+
+      expect(items("/some/topic.point.y - /some/topic.point.x")).toEqual([
+        [{ value: 1, path: "/some/topic.point.y - /some/topic.point.x", constantName: undefined }],
+      ]);
+      expect(items("/some/topic.point.x > 2")).toEqual([
+        [{ value: true, path: "/some/topic.point.x > 2", constantName: undefined }],
+      ]);
+      expect(items("/some/topic.values[:] * 10")).toEqual([
+        [
+          { value: 10, path: "(/some/topic.values[:] * 10)[0]", constantName: undefined },
+          { value: 20, path: "(/some/topic.values[:] * 10)[1]", constantName: undefined },
+        ],
+      ]);
+      expect(items("(/some/topic.point.x - /some/topic.point.y).@abs")).toEqual([
+        [
+          {
+            value: 1,
+            path: "(/some/topic.point.x - /some/topic.point.y).@abs",
+            constantName: undefined,
+          },
+        ],
+      ]);
+    });
+
     it("traverses down the path for every item", () => {
       const messages: MessageEvent[] = [
         {
@@ -739,6 +791,19 @@ describe("fillInGlobalVariablesInPath", () => {
     expect(filled.messagePath[0]).toEqual(
       expect.objectContaining({ args: [2, ["width"], 1.5, NaN] }),
     );
+  });
+
+  it("fills in global variables in expressions", () => {
+    const filled = fillInGlobalVariablesInPath(parseMessagePath("/foo.x * $scale + /foo.y[$i]")!, {
+      scale: 2,
+      i: 1,
+    });
+    expect(filled.messagePath[0]).toMatchObject({
+      expression: {
+        left: { right: { kind: "literal", value: 2 } },
+        right: { messagePath: [{ name: "y" }, { start: 1, end: 1 }] },
+      },
+    });
   });
 
   it("fills in global variables in slices", () => {

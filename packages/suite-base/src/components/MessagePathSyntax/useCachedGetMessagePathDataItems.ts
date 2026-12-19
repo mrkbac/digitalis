@@ -21,12 +21,17 @@ import { filterMap } from "@digitalis/den/collection";
 import { useDeepMemo, useShallowMemo } from "@digitalis/hooks";
 import {
   applyModifier,
+  forEachExpressionValue,
+  filterMatches,
+  sliceIndexRange,
   quoteTopicNameIfNeeded,
   parseMessagePath,
   MessagePathStructureItem,
   MessagePathStructureItemMessage,
   MessagePath,
+  MessagePathExpression,
   MessagePathModifier,
+  MessagePathPart,
 } from "@digitalis/message-path";
 import { Immutable } from "@digitalis/suite";
 import * as PanelAPI from "@digitalis/suite-base/PanelAPI";
@@ -41,11 +46,9 @@ import {
 } from "@digitalis/suite-base/util/enums";
 
 import type { TopicArgIndex } from "./TopicArgIndex";
-import { filterMatches } from "./filterMatches";
 import { TypicalFilterNames } from "./isTypicalFilterName";
 import { messagePathStructures } from "./messagePathsForDatatype";
 import { resolveEnumNamesInPath } from "./resolveEnumNames";
-import { sliceIndexRange } from "./simpleGetMessagePathDataItems";
 
 type ValueInMapRecord<T> = T extends Map<unknown, infer I> ? I : never;
 
@@ -201,41 +204,82 @@ export function fillInGlobalVariablesInPath(
       return Number(globalVariables[arg.variableName]);
     }),
   });
-  return {
-    ...rosPath,
-    messagePath: rosPath.messagePath.map((messagePathPart) => {
-      if (messagePathPart.type === "slice") {
-        const start =
-          typeof messagePathPart.start === "object"
-            ? Number(globalVariables[messagePathPart.start.variableName])
-            : messagePathPart.start;
-        const end =
-          typeof messagePathPart.end === "object"
-            ? Number(globalVariables[messagePathPart.end.variableName])
-            : messagePathPart.end;
-
-        return {
-          ...messagePathPart,
-          start: isNaN(start) ? 0 : start,
-          end: isNaN(end) ? Infinity : end,
-        };
-      } else if (messagePathPart.type === "filter" && typeof messagePathPart.value === "object") {
-        let value;
-        const variable = globalVariables[messagePathPart.value.variableName];
-        if (
+  const fillInExpression = (expression: MessagePathExpression): MessagePathExpression => {
+    switch (expression.kind) {
+      case "variable": {
+        const variable = globalVariables[expression.variableName];
+        const value =
           typeof variable === "number" ||
           typeof variable === "string" ||
           typeof variable === "boolean"
-        ) {
-          value = variable;
-        }
-        return { ...messagePathPart, value };
-      } else if (messagePathPart.type === "modifier") {
-        return fillInModifier(messagePathPart);
+            ? variable
+            : undefined;
+        return { kind: "literal", value };
       }
+      case "path":
+        return {
+          ...expression,
+          messagePath: expression.messagePath.map(fillInPart),
+        };
+      case "unary":
+        return { ...expression, operand: fillInExpression(expression.operand) };
+      case "binary":
+        return {
+          ...expression,
+          left: fillInExpression(expression.left),
+          right: fillInExpression(expression.right),
+        };
+      case "modified":
+        return {
+          ...expression,
+          expression: fillInExpression(expression.expression),
+          modifiers: expression.modifiers.map(fillInModifier),
+        };
+      case "literal":
+        return expression;
+    }
+  };
+  function fillInPart(messagePathPart: MessagePathPart): MessagePathPart {
+    if (messagePathPart.type === "slice") {
+      const start =
+        typeof messagePathPart.start === "object"
+          ? Number(globalVariables[messagePathPart.start.variableName])
+          : messagePathPart.start;
+      const end =
+        typeof messagePathPart.end === "object"
+          ? Number(globalVariables[messagePathPart.end.variableName])
+          : messagePathPart.end;
 
-      return messagePathPart;
-    }),
+      return {
+        ...messagePathPart,
+        start: isNaN(start) ? 0 : start,
+        end: isNaN(end) ? Infinity : end,
+      };
+    } else if (messagePathPart.type === "filter" && typeof messagePathPart.value === "object") {
+      let value;
+      const variable = globalVariables[messagePathPart.value.variableName];
+      if (
+        typeof variable === "number" ||
+        typeof variable === "string" ||
+        typeof variable === "boolean"
+      ) {
+        value = variable;
+      }
+      return { ...messagePathPart, value };
+    } else if (messagePathPart.type === "modifier") {
+      return fillInModifier(messagePathPart);
+    } else if (messagePathPart.type === "expression") {
+      return {
+        ...messagePathPart,
+        expression: fillInExpression(messagePathPart.expression),
+      };
+    }
+
+    return messagePathPart;
+  }
+  return {
+    ...rosPath,
+    messagePath: rosPath.messagePath.map(fillInPart),
     modifiersAfter: rosPath.modifiersAfter?.map(fillInModifier),
   };
 }
@@ -379,6 +423,19 @@ export function getMessagePathDataItems(
         `Unknown pathItem.type ${pathItem.type} for structureType: ${structureItem?.structureType}`,
       );
     }
+  }
+  // An expression is always the first part, followed only by modifiers. Kept apart from
+  // `traverse` so plain paths keep their speed.
+  const [first, ...modifiers] = filledInPath.messagePath;
+  if (first?.type === "expression") {
+    const suffix = modifiers
+      .map((part) => (part.type === "modifier" ? `.@${part.repr}` : ""))
+      .join("");
+    forEachExpressionValue(filledInPath, message.message, resolveTopicArg, (value, index) => {
+      const path = index == undefined ? first.repr : `(${first.repr})[${index}]`;
+      queriedData.push({ value, path: path + suffix, constantName: undefined });
+    });
+    return queriedData;
   }
   const structure: MessagePathStructureItemMessage | undefined =
     // If the topic has no schema, we can at least allow accessing the root message

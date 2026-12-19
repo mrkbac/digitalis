@@ -79,7 +79,9 @@ export type PlotXAxisVal =
  * @returns true if the series config is a reference line
  */
 export function isReferenceLinePlotPathType(path: Immutable<PlotPath>): boolean {
-  return !Number.isNaN(Number.parseFloat(path.value));
+  // The whole value: `2 * /a.x` is an expression, not a line at 2
+  const value = path.value.trim();
+  return value !== "" && !Number.isNaN(Number(value));
 }
 
 /**

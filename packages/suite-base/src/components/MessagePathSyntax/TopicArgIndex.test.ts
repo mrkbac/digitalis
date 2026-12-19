@@ -31,6 +31,22 @@ describe("TopicArgIndex", () => {
     expect(valueAt(99)).toBe(4);
   });
 
+  it("reads array elements, negative indexes from the end", () => {
+    const first = { topicName: "/req", path: ["data", 0] };
+    const last = { topicName: "/req", path: ["data", -1] };
+    const field = { topicName: "/req", path: ["data", "0"] };
+    const index = TopicArgIndex.forPaths([parseMessagePath("/a.x - /req.data[0] - /req.data[-1]")]);
+    index.setArgs([first, last, field]);
+    index.add([at(1, [3, 4, 5])]);
+    const resolve = index.resolverAt({ sec: 1, nsec: 0 });
+    expect(resolve(first)).toBe(3);
+    expect(resolve(last)).toBe(5);
+    // A field named "0" has a column of its own
+    expect(index.tracks(field)).toBe(true);
+    index.add([at(2, { 0: 7 })]);
+    expect(index.resolverAt({ sec: 2, nsec: 0 })(field)).toBe(7);
+  });
+
   it("drops non-numeric values and keeps tracked fields on setArgs", () => {
     const index = new TopicArgIndex();
     index.setArgs([arg]);
@@ -104,5 +120,21 @@ describe("TopicArgIndex", () => {
     expect(valueAt(2)).toBe(1);
     expect(valueAt(4)).toBe(3);
     expect(valueAt(6)).toBe(6);
+  });
+
+  it("keeps a dotted field name apart from nested fields", () => {
+    const index = TopicArgIndex.forPaths([parseMessagePath('/a.x + /b."x.y" - /b.x.y')]);
+    index.add([
+      {
+        topic: "/b",
+        schemaName: "",
+        receiveTime: { sec: 1, nsec: 0 },
+        sizeInBytes: 0,
+        message: { "x.y": 7, x: { y: 3 } },
+      },
+    ]);
+    const resolve = index.resolverAt({ sec: 2, nsec: 0 });
+    expect(resolve({ topicName: "/b", path: ["x.y"] })).toBe(7);
+    expect(resolve({ topicName: "/b", path: ["x", "y"] })).toBe(3);
   });
 });

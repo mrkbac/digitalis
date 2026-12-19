@@ -4,7 +4,6 @@
 import {
   MessagePathModifier,
   MessagePathModifierArg,
-  MessagePathPart,
   MessagePathStructureItem,
   MessagePathStructureItemMessage,
   MessagePathTopicArg,
@@ -15,22 +14,6 @@ export type ResolveTopicArg = (arg: Readonly<MessagePathTopicArg>) => number | u
 
 export function isTopicArg(arg: MessagePathModifierArg): arg is Readonly<MessagePathTopicArg> {
   return typeof arg === "object" && "topicName" in arg;
-}
-
-/**
- * Fields of other topics read by the per-message modifiers of `path`, e.g. `/b.data` in
- * `.@sub(/b.data)`. Modifiers after a time-series modifier are computed across samples, where no
- * message is there to pair with.
- */
-export function topicArgsOf(path: {
-  readonly messagePath: readonly (
-    | { readonly type: "modifier"; readonly args: readonly MessagePathModifierArg[] }
-    | { readonly type: Exclude<MessagePathPart["type"], "modifier"> }
-  )[];
-}): Readonly<MessagePathTopicArg>[] {
-  return path.messagePath.flatMap((part) =>
-    part.type === "modifier" ? part.args.filter(isTopicArg) : [],
-  );
 }
 
 /**
@@ -122,7 +105,7 @@ const QUATERNION_STRUCTURE = messageStructure("lichtblick.modifier.Quaternion", 
   "w",
 ]);
 
-function isNumericStructure(item: MessagePathStructureItem | undefined): boolean {
+export function isNumericStructure(item: MessagePathStructureItem | undefined): boolean {
   return (
     item?.structureType === "primitive" &&
     item.primitiveType !== "string" &&

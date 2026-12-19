@@ -243,8 +243,26 @@ describe("MessagePathInput Component", () => {
       true,
     ],
     ["/t.x.@delta.@integral", { supportsMathModifiers: true, supportsStreamModifiers: true }, true],
+    ["/t.x - /t.x * 2", {}, true],
+    ["/t.x - /t.x * 2", { supportsMathModifiers: true }, false],
+    ["/t.x - /u.x", { supportsMathModifiers: true }, false],
+    ["/t.x - /u.y", { supportsMathModifiers: true }, true],
+    ["/t.x - /nope.x", { supportsMathModifiers: true }, true],
+    ["/t.x - /t", { supportsMathModifiers: true }, true],
+    ["/t.x >= 2", { supportsMathModifiers: true }, false],
+    ["/t.x >= 2", { supportsMathModifiers: true, validTypes: ["float64"] }, true],
+    ["/t.x *2", { supportsMathModifiers: true }, true],
+    ["(/t.x - /u.x).@delta", { supportsMathModifiers: true }, true],
+    ["(/t.x - /u.x).@delta", { supportsMathModifiers: true, supportsStreamModifiers: true }, false],
+    ["(/t.x)", {}, false],
+    ["(/t.x - /t.x).@abs", { supportsMathModifiers: true }, false],
+    ["(/t.x - /t.x).@ab", { supportsMathModifiers: true }, true],
+    ["/t.x + (/t.x + 1).@mul($nope)", { supportsMathModifiers: true }, true],
   ])("flags %s as invalid with %p: %p", (path, props, invalid) => {
-    mockTopics = [{ name: "/t", schemaName: "msg" }];
+    mockTopics = [
+      { name: "/t", schemaName: "msg" },
+      { name: "/u", schemaName: "msg" },
+    ];
     mockDatatypes = new Map([["msg", { definitions: [{ name: "x", type: "float64" }] }]]);
 
     renderComponent({ path, ...props });
@@ -300,6 +318,33 @@ describe("MessagePathInput Component", () => {
 
       const options = await screen.findAllByRole("option");
       expect(options.map((option) => option.textContent)).toEqual(["/b"]);
+    });
+
+    it("completes the operand at the end of an expression", async () => {
+      mockTopics = [{ name: "/t", schemaName: "msg" }];
+      mockDatatypes = new Map([
+        [
+          "msg",
+          {
+            definitions: [
+              { name: "speed", type: "float64" },
+              { name: "limit", type: "float64" },
+            ],
+          },
+        ],
+      ]);
+      const onChange = vi.fn();
+
+      renderComponent({ path: "/t.speed - /t.li", supportsMathModifiers: true, onChange });
+      const input = screen.getByRole("combobox");
+      expect(input.closest("[title]")?.getAttribute("title")).toBe("No such field: /t.li");
+      fireEvent.click(input);
+      fireEvent.focus(input);
+
+      const options = await screen.findAllByRole("option");
+      expect(options.map((option) => option.textContent)).toEqual([".limit"]);
+      fireEvent.click(options[0]!);
+      expect(onChange).toHaveBeenCalledWith("/t.speed - /t.limit");
     });
 
     it("should resolve to 'topicName' when typing partial topic name", async () => {

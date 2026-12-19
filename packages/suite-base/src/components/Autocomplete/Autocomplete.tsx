@@ -180,6 +180,7 @@ export function Autocomplete(
           data-testid="autocomplete-textfield"
           placeholder={placeholder}
           className={cx({ [classes.inputError]: hasError })}
+          title={props.errorText}
           size="small"
         />
       )}

@@ -4,7 +4,7 @@ import { compare as compareTime, Time, toDate } from "@foxglove/rostime";
 import { useEffect } from "react";
 import { create } from "zustand";
 
-import { MessagePath, parseMessagePath } from "@digitalis/message-path";
+import { MessagePath } from "@digitalis/message-path";
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
 import {
   MessagePipelineContext,
@@ -13,7 +13,7 @@ import {
 } from "@digitalis/suite-base/components/MessagePipeline";
 import { MessageEvent } from "@digitalis/suite-base/players/types";
 
-import { compact } from "./tools";
+import { compact, parseToolPath } from "./tools";
 
 export const COMPARE_OPS = [">", ">=", "<", "<=", "==", "!="] as const;
 export type Compare = { op: (typeof COMPARE_OPS)[number]; value: number | string | boolean };
@@ -184,10 +184,7 @@ export const useWatches = create<WatchState>()(() => ({ watches: [], nextId: 1, 
 export function addWatch(
   input: Pick<Watch, "path" | "compare" | "repeat" | "cooldownS" | "instruction" | "after">,
 ): Watch {
-  const parsed = parseMessagePath(input.path);
-  if (!parsed) {
-    throw new Error(`Not a valid message path: ${input.path}`);
-  }
+  const parsed = parseToolPath(input.path);
   if (parsed.modifier != undefined || (parsed.modifiersAfter?.length ?? 0) > 0) {
     throw new Error(`Watches can't apply time-series modifiers like @derivative: ${input.path}`);
   }
@@ -201,7 +198,10 @@ export function addWatch(
     throw new Error(`Watches can't use $variables; put the value in the path: ${input.path}`);
   }
   // A whole message never equals or exceeds a number: the watch would wait forever.
-  if (input.compare && !parsed.messagePath.some((part) => part.type === "name")) {
+  if (
+    input.compare &&
+    !parsed.messagePath.some((part) => part.type === "name" || part.type === "expression")
+  ) {
     throw new Error(
       `${input.path} gives whole messages, which op can't compare: add the field, e.g. ${parsed.topicName}.field`,
     );

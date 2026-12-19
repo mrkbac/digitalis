@@ -5,7 +5,12 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { MessagePath, parseMessagePath, topicArgsOf } from "@digitalis/message-path";
+import {
+  expressionTopLevelFields,
+  MessagePath,
+  parseMessagePath,
+  topicArgsOf,
+} from "@digitalis/message-path";
 import { Immutable } from "@digitalis/suite";
 
 import { SubscriptionPreloadType, SubscribePayload } from "./types";
@@ -23,6 +28,22 @@ export function subscribePayloadFromMessagePath(
 
   if (!parsedPath) {
     return undefined;
+  }
+
+  const [first] = parsedPath.messagePath;
+  if (first?.type === "expression") {
+    const fields = expressionTopLevelFields(first.expression, parsedPath.topicName);
+    const payload: SubscribePayload = {
+      topic: parsedPath.topicName,
+      preloadType: preloadType ?? "partial",
+    };
+    if (fields) {
+      payload.fields = fields;
+    }
+    if (samplingRequest) {
+      payload.samplingRequest = samplingRequest;
+    }
+    return payload;
   }
 
   // A modifier before the first field (e.g. `/topic.@product(width, height)`) reads arbitrary
@@ -76,7 +97,8 @@ export function topicArgSubscribePayloads(
     ? topicArgsOf(path).map(({ topicName, path: fields }) => ({
         topic: topicName,
         preloadType,
-        fields: [fields[0]!],
+        // The first part is always a field name
+        fields: [String(fields[0]!)],
         pairsWith: [path.topicName],
       }))
     : [];
