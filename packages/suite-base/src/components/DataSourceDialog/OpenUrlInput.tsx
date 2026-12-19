@@ -128,6 +128,7 @@ export function OpenUrlInput({
     (catalogUrl.protocol === "https:" || catalogUrl.protocol === "http:");
   // Extra fields only show for a picked source, so a detected one opens with their defaults
   const extraFields = fields.filter((field) => field.id !== "url");
+  const urlDescription = fields.find((field) => field.id === "url")?.description;
   const hasFieldErrors = Object.values(fieldErrors).some((err) => err != undefined);
 
   const pick = (next: IDataSourceFactory | undefined) => {
@@ -323,6 +324,11 @@ export function OpenUrlInput({
           ))}
         </Menu>
       </Stack>
+      {urlDescription != undefined && (
+        <Typography variant="caption" color="textSecondary">
+          {urlDescription}
+        </Typography>
+      )}
       {extraFields.length > 0 && (
         <Stack direction="row" gap={1} key={picked?.id}>
           {extraFields.map((field) => (

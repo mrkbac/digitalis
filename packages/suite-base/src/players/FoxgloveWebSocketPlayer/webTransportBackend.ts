@@ -20,7 +20,7 @@ const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
 
 export function isWebTransportUrl(url: string): boolean {
-  return /^https:\/\//i.test(url);
+  return URL.parse(url)?.protocol === "https:";
 }
 
 /**
@@ -186,7 +186,10 @@ export class WebTransportSocket implements IWebSocket {
         return;
       }
       this.onopen?.({});
-      void this.#readControl(control.readable as ReadableStream<Uint8Array>).catch(this.#fail);
+      // Without the control stream no response can arrive, so its end ends the session
+      this.#readControl(control.readable as ReadableStream<Uint8Array>).then(() => {
+        this.#fail(new Error("WebTransport control stream ended"));
+      }, this.#fail);
       void this.#readSubscriptions(transport).catch(this.#fail);
       const info = await transport.closed;
       this.#finish({

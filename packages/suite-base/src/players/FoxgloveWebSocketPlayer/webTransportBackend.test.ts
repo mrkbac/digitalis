@@ -99,6 +99,8 @@ describe("isWebTransportUrl", () => {
   it.each([
     ["https://localhost:8766/", true],
     ["HTTPS://localhost:8766/", true],
+    [" https://localhost:8766/", true],
+    ["not a url", false],
     ["wss://localhost:8765", false],
     ["ws://localhost:8765", false],
   ])("%s → %s", (url, expected) => {
@@ -251,6 +253,18 @@ describe("WebTransportSocket", () => {
     });
     expect((events[0] as { error: Error }).error.message).toContain(message);
     expect(events[1]).toMatchObject({ retryable: false, reason: expect.stringContaining(message) });
+  });
+
+  it("fails the session when the control stream ends", async () => {
+    const { events, transport } = await openSocket("https://localhost:8766/");
+    transport.control!.close();
+    await vi.waitFor(() => {
+      expect(events).toHaveLength(2);
+    });
+    expect((events[0] as { error: { error: Error } }).error.error.message).toContain(
+      "control stream ended",
+    );
+    expect(events[1]).toEqual({ close: { code: 1006, reason: "", wasClean: false } });
   });
 
   it("fails the session on a corrupt subscription stream", async () => {
