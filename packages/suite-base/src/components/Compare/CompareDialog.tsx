@@ -8,7 +8,6 @@ import LayersIcon from "@mui/icons-material/Layers";
 import {
   Button,
   Chip,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
@@ -21,6 +20,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
+import { Dialog } from "@digitalis/suite-base/components/BackClosable";
 import Stack from "@digitalis/suite-base/components/Stack";
 import {
   DataSourceArgs,

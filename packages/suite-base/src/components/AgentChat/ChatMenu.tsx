@@ -8,19 +8,12 @@ import LogoutIcon from "@mui/icons-material/Logout";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import ReceiptLongOutlinedIcon from "@mui/icons-material/ReceiptLongOutlined";
 import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
-import {
-  Divider,
-  IconButton,
-  ListItemIcon,
-  ListItemText,
-  Menu,
-  MenuItem,
-  Tooltip,
-} from "@mui/material";
+import { Divider, IconButton, ListItemIcon, ListItemText, MenuItem, Tooltip } from "@mui/material";
 import { useSnackbar } from "notistack";
 import { ReactElement, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import clipboard from "@digitalis/suite-base/util/clipboard";
 

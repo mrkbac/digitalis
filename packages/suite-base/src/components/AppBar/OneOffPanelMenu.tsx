@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import HandymanOutlinedIcon from "@mui/icons-material/HandymanOutlined";
-import { ListItemIcon, ListItemText, Menu, MenuItem } from "@mui/material";
+import { ListItemIcon, ListItemText, MenuItem } from "@mui/material";
 import { useContext, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import { openOneOffPanel } from "@digitalis/suite-base/components/OneOffPanel/oneOffPanels";
 import PanelCatalogContext from "@digitalis/suite-base/context/PanelCatalogContext";
 

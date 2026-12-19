@@ -5,13 +5,14 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Alert, Button, Dialog } from "@mui/material";
+import { Alert, Button } from "@mui/material";
 import { useCallback, useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
 import { useMountedState } from "@digitalis/hooks";
 import { APP_BAR_HEIGHT } from "@digitalis/suite-base/components/AppBar/constants";
+import { Dialog } from "@digitalis/suite-base/components/BackClosable";
 import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import { selectHasPlayer } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import Stack from "@digitalis/suite-base/components/Stack";
@@ -21,6 +22,7 @@ import {
 } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import { SAMPLES_CATALOG_URL } from "@digitalis/suite-base/dataSources/constants";
+import { useBackCloses } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { useSourcePick } from "@digitalis/suite-base/util/sourcePick";
 
 import { CatalogUrlView } from "./CatalogUrlView";
@@ -66,10 +68,18 @@ export function DataSourceDialog({
   const onModalClose = useCallback(() => {
     dialogActions.dataSource.close();
   }, [dialogActions.dataSource]);
-  // Escape goes back to an open source or ends a pick. Without either, the Open screen stays: the
-  // empty workspace is entered on purpose, from its footer button.
+  // Escape (and Back in a narrow window) goes back to an open source or ends a pick. Without
+  // either, the Open screen stays: the empty workspace is entered on purpose, from its footer
+  // button.
   const hasSource = useMessagePipeline(selectHasPlayer);
   const onEscape = hasSource || pickLabel != undefined ? onModalClose : undefined;
+
+  // Back from the sample catalog returns to the start view. Registered here, after the page's
+  // own Dialog (a child, whose effects run first), so that Back closes the catalog first.
+  const backToStart = useCallback(() => {
+    dialogActions.dataSource.open("start");
+  }, [dialogActions.dataSource]);
+  useBackCloses({ open: activeView === "demo", onClose: backToStart });
 
   const prevActiveViewRef = useRef<DataSourceDialogItem | undefined>(undefined);
   useLayoutEffect(() => {
@@ -136,9 +146,7 @@ export function DataSourceDialog({
         {activeView === "demo" ? (
           <CatalogUrlView
             url={catalogUrl ?? SAMPLES_CATALOG_URL}
-            onBack={() => {
-              dialogActions.dataSource.open("start");
-            }}
+            onBack={backToStart}
             onOpened={onModalClose}
           />
         ) : (

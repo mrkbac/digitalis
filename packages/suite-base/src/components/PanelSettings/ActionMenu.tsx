@@ -6,10 +6,11 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import MoreVertIcon from "@mui/icons-material/MoreVert";
-import { IconButton, Menu, MenuItem } from "@mui/material";
+import { IconButton, MenuItem } from "@mui/material";
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import { useStyles } from "@digitalis/suite-base/components/PanelSettings/ActionMenu.style";
 import { ActionMenuProps } from "@digitalis/suite-base/components/PanelSettings/types";
 

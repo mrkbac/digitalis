@@ -14,7 +14,6 @@ import {
   IconButton,
   ListItemButton,
   ListItemText,
-  Menu,
   MenuItem,
   SvgIcon,
   TextField,
@@ -31,6 +30,7 @@ import React, {
 } from "react";
 
 import { useMountedState } from "@digitalis/hooks";
+import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
 import useCallbackWithToast from "@digitalis/suite-base/hooks/useCallbackWithToast";
 import { useConfirm } from "@digitalis/suite-base/hooks/useConfirm";

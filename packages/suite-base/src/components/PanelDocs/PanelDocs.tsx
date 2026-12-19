@@ -5,7 +5,6 @@ import CloseIcon from "@mui/icons-material/Close";
 import {
   Button,
   Chip,
-  Dialog,
   IconButton,
   LinearProgress,
   List,
@@ -22,6 +21,7 @@ import { makeStyles } from "tss-react/mui";
 import { useAsync } from "@digitalis/hooks";
 import Log from "@digitalis/log";
 import type { Immutable, SettingsTreeNodes } from "@digitalis/suite";
+import { Dialog } from "@digitalis/suite-base/components/BackClosable";
 import { PanelButton, PanelButtonPreview } from "@digitalis/suite-base/components/PanelButton";
 import { useHighlightStyles } from "@digitalis/suite-base/components/SettingsTreeEditor/settingsHighlight";
 import Stack from "@digitalis/suite-base/components/Stack";
@@ -29,7 +29,6 @@ import { PanelInfo, usePanelCatalog } from "@digitalis/suite-base/context/PanelC
 import type { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
 import {
   NARROW_FULL_SCREEN_PAPER,
-  useBackCloses,
   useNarrowWindow,
 } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import type { DocumentedNodes } from "@digitalis/suite-base/panels/shared/documentedSettings";
@@ -964,7 +963,6 @@ export function PanelGuideDialog(): React.JSX.Element {
   const { t: tButtons } = useTranslation("panelButtons");
   const { t: tShortcuts } = useTranslation("keyboardShortcuts");
   const hide = usePanelGuideStore((state) => state.hide);
-  useBackCloses({ open: true, onClose: hide });
   const show = usePanelGuideStore((state) => state.show);
   const selectedType = usePanelGuideStore((state) => state.panelType);
   const panelCatalog = usePanelCatalog();

@@ -6,7 +6,6 @@ import {
   Button,
   Checkbox,
   FormControlLabel,
-  Menu,
   MenuItem,
   ToggleButton,
   ToggleButtonGroup,
@@ -15,6 +14,7 @@ import {
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
 import { NumberInput } from "@digitalis/suite-base/components/SettingsTreeEditor/inputs/NumberInput";
 import {

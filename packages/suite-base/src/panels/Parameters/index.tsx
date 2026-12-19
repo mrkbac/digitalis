@@ -27,7 +27,6 @@ import {
   InputBase,
   ListItemIcon,
   ListItemText,
-  Menu,
   MenuItem,
   Switch,
   ToggleButton,
@@ -39,6 +38,7 @@ import { ReactElement, useCallback, useEffect, useMemo, useRef, useState } from 
 import { makeStyles } from "tss-react/mui";
 
 import { ParameterValue } from "@digitalis/suite";
+import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
 import {
   MessagePipelineContext,

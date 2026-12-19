@@ -2,13 +2,14 @@
 
 import AddIcon from "@mui/icons-material/Add";
 import AppsIcon from "@mui/icons-material/Apps";
-import { ButtonBase, Drawer, IconButton, Tab, Tabs, Typography } from "@mui/material";
+import { ButtonBase, IconButton, Tab, Tabs, Typography } from "@mui/material";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
 import { useLatest } from "@digitalis/hooks";
 import { AddPanelMenu } from "@digitalis/suite-base/components/AppBar/AddPanelMenu";
+import { Drawer } from "@digitalis/suite-base/components/BackClosable";
 import PanelLayout, { panelTitle } from "@digitalis/suite-base/components/PanelLayout";
 import { NarrowToolbarSlotContext } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import {
@@ -19,7 +20,6 @@ import {
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import { useLocalStorage } from "@digitalis/suite-base/hooks/useLocalStorage";
-import { useBackCloses } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { PANEL_TITLE_CONFIG_KEY, getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 import { getPanelIds, movePanelInOrder } from "@digitalis/suite-base/util/layoutTree";
 import { getLayoutTrees, getLeafPanelIds } from "@digitalis/suite-base/util/tabLayout";
@@ -283,12 +283,6 @@ export default function SinglePanelLayout(): React.JSX.Element {
   const [bar, setBar] = useState<HTMLDivElement | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [overviewOpen, setOverviewOpen] = useState(false);
-  useBackCloses({
-    open: overviewOpen,
-    onClose: () => {
-      setOverviewOpen(false);
-    },
-  });
   const panelCatalog = usePanelCatalog();
   // Selected as a string, so config writes (a camera move, every frame) don't re-render the tabs.
   const selectTabs = useCallback(

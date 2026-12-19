@@ -5,12 +5,13 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { ListSubheader, Menu, MenuItem, PaperProps } from "@mui/material";
+import { ListSubheader, MenuItem, PaperProps } from "@mui/material";
 import { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
 import { isSafeUrl } from "@digitalis/suite-base/api/organization/client";
+import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import {
   OrganizationState,
   useOrganization,

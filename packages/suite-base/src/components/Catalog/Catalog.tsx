@@ -30,7 +30,7 @@ import { makeStyles } from "tss-react/mui";
 import { formatByteSize } from "@digitalis/den/format";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
-import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
+import { useBackCloses, useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { formatDurationCompact } from "@digitalis/suite-base/util/formatTime";
 import { formatTimeAgo } from "@digitalis/suite-base/util/recentSources";
 
@@ -367,6 +367,13 @@ export default function Catalog({
   }, [showList, folder.name]);
   const compact = selected != undefined || narrow;
   const detailsOnly = selected != undefined && narrowWindow;
+  // There the details are a page of their own: Back returns to the results.
+  useBackCloses({
+    open: detailsOnly,
+    onClose: () => {
+      setSelectedId(undefined);
+    },
+  });
   // The details hide the results there: searching goes back to them.
   const [detailsQuery, setDetailsQuery] = useState(query);
   if (query !== detailsQuery) {

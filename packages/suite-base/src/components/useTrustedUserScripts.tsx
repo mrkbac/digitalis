@@ -3,7 +3,6 @@
 
 import {
   Button,
-  Dialog,
   DialogActions,
   DialogContent,
   DialogContentText,
@@ -13,6 +12,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import Logger from "@digitalis/log";
+import { Dialog } from "@digitalis/suite-base/components/BackClosable";
 import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
 import { ILayoutManager } from "@digitalis/suite-base/services/ILayoutManager";
 import { Layout, layoutIsShared } from "@digitalis/suite-base/services/ILayoutStorage";
