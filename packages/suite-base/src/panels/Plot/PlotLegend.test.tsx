@@ -347,5 +347,18 @@ describe("PlotLegend", () => {
       pointer(handle, "pointermove", 90, 1);
       expect(saveConfig).toHaveBeenLastCalledWith({ sidebarDimension: 190 });
     });
+
+    it("keeps the drag when a second finger presses the handle", () => {
+      const saveConfig = vi.fn();
+      setup({ legendDisplay: "left", sidebarDimension: 200, saveConfig });
+      const handle = screen.getByTestId("plot-legend-resize");
+
+      pointer(handle, "pointerdown", 100, 1);
+      pointer(handle, "pointerdown", 300, 2);
+      pointer(handle, "pointermove", 350, 2);
+      expect(saveConfig).not.toHaveBeenCalled();
+      pointer(handle, "pointermove", 130, 1);
+      expect(saveConfig).toHaveBeenLastCalledWith({ sidebarDimension: 230 });
+    });
   });
 });

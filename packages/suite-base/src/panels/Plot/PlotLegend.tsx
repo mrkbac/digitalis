@@ -190,7 +190,8 @@ function PlotLegendComponent(props: Props): React.JSX.Element {
 
   const handlePointerDown = useCallback(
     (event: React.PointerEvent) => {
-      if (event.button !== 0) {
+      // A second finger during a drag must not take it over
+      if (event.button !== 0 || dragStart.current != undefined) {
         return;
       }
       event.preventDefault();

@@ -169,7 +169,8 @@ export default function Slider(props: Props): React.JSX.Element {
 
   const onPointerDown = useCallback(
     (ev: React.PointerEvent<HTMLDivElement>): void => {
-      if (disabled) {
+      // A second finger during a drag must not seek or steal the drag
+      if (disabled || dragPointerRef.current != undefined) {
         return;
       }
       if (document.activeElement instanceof HTMLElement) {

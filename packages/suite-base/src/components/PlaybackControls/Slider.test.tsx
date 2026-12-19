@@ -84,4 +84,15 @@ describe("Slider", () => {
     windowPointer("pointermove", { pointerId: 2, clientX: 300 });
     expect(onChange).toHaveBeenLastCalledWith(0.3);
   });
+
+  it("keeps the drag when a second finger touches the slider", () => {
+    const { slider, onChange } = setup();
+    pointer(slider, "pointerdown", { pointerId: 1, clientX: 100 });
+    onChange.mockClear();
+    pointer(slider, "pointerdown", { pointerId: 2, clientX: 900 });
+    windowPointer("pointermove", { pointerId: 2, clientX: 800 });
+    expect(onChange).not.toHaveBeenCalled();
+    windowPointer("pointermove", { pointerId: 1, clientX: 300 });
+    expect(onChange).toHaveBeenLastCalledWith(0.3);
+  });
 });
