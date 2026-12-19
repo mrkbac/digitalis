@@ -47,9 +47,12 @@ export const useTopicListStyles = makeStyles<void, TreeClasses>()((theme, _, cla
     boxShadow: `0 1px 0 0 ${theme.palette.action.selected}`,
     userSelect: "none",
 
-    // Transparent rather than hidden so keyboard users can still tab to it
-    [`:not(:hover, :focus-within) .${classes.hoverButton}`]: {
-      opacity: 0,
+    // Transparent rather than hidden so keyboard users can still tab to it. Touch can't hover,
+    // so there it stays visible: it is touch's only way to the row's context menu.
+    "@media (hover: hover)": {
+      [`:not(:hover, :focus-within) .${classes.hoverButton}`]: {
+        opacity: 0,
+      },
     },
     [`:not(:hover) .${classes.dragHandle}`]: {
       visibility: "hidden",

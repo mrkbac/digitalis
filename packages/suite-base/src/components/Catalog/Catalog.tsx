@@ -68,6 +68,8 @@ const CatalogMap = lazy(async () => await import("./CatalogMap"));
 
 const ROW_HEIGHT = 52;
 const NARROW_LIST_WIDTH = 900;
+// Below this width (a phone) even the compact columns leave no room for names: rows stack instead.
+const STACKED_LIST_WIDTH = 640;
 const COLUMNS = `${THUMB_WIDTH}px minmax(0, 1fr) 210px 120px 100px 120px 80px`;
 // With the details pane open (it lists messages and topics) or in a narrow window, those columns
 // make room for names.
@@ -110,6 +112,24 @@ const useStyles = makeStyles()((theme) => ({
   },
   compactRow: {
     gridTemplateColumns: COMPACT_COLUMNS,
+  },
+  // Name on top, start · duration · size below.
+  stackedRow: {
+    gridTemplateColumns: `${THUMB_WIDTH}px minmax(0, 1fr)`,
+    gap: theme.spacing(1.5),
+  },
+  stackedCaption: {
+    display: "flex",
+    minWidth: 0,
+    whiteSpace: "pre",
+    "& > :first-of-type": { overflow: "hidden", textOverflow: "ellipsis" },
+    "& > :last-of-type": { flexShrink: 0 },
+  },
+  stackedSort: {
+    display: "flex",
+    flexWrap: "wrap",
+    columnGap: theme.spacing(2),
+    minWidth: 0,
   },
   headRow: {
     borderBottom: `1px solid ${theme.palette.divider}`,
@@ -352,13 +372,16 @@ export default function Catalog({
   const narrowWindow = useNarrowWindow();
   // Below this width the full set of columns squeezes names to nothing.
   const [narrow, setNarrow] = useState(false);
+  const [stacked, setStacked] = useState(false);
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) {
       return;
     }
     const observer = new ResizeObserver(([entry]) => {
-      setNarrow((entry?.contentRect.width ?? Infinity) < NARROW_LIST_WIDTH);
+      const width = entry?.contentRect.width ?? Infinity;
+      setNarrow(width < NARROW_LIST_WIDTH);
+      setStacked(width < STACKED_LIST_WIDTH);
     });
     observer.observe(el);
     return () => {
@@ -729,6 +752,16 @@ export default function Catalog({
                   </Stack>
                 )}
               </div>
+            ) : stacked ? (
+              <div className={cx(classes.row, classes.headRow, classes.stackedRow)}>
+                <span />
+                <div className={classes.stackedSort}>
+                  {sortLabel("name", t("name"))}
+                  {sortLabel("start", t("start"))}
+                  {sortLabel("duration", t("duration"))}
+                  {sortLabel("size", t("size"))}
+                </div>
+              </div>
             ) : (
               <div className={cx(classes.row, classes.headRow, { [classes.compactRow]: compact })}>
                 <span />
@@ -799,11 +832,15 @@ export default function Catalog({
                   ]
                     .filter(Boolean)
                     .join(" · ");
+                  const duration =
+                    r.start && r.end ? formatDurationCompact(subtract(r.end, r.start)) : "–";
+                  const size = r.size != undefined ? formatByteSize(r.size) : "–";
                   return (
                     <ButtonBase
                       key={r.id}
                       className={cx(classes.row, classes.bodyRow, {
                         [classes.compactRow]: compact,
+                        [classes.stackedRow]: stacked,
                         [classes.selectedRow]: r.id === selectedId,
                       })}
                       style={{ transform: `translateY(${item.start}px)` }}
@@ -829,21 +866,41 @@ export default function Catalog({
                             </Tooltip>
                           )}
                         </Stack>
-                        {caption !== "" && (
-                          <Typography variant="caption" noWrap color="textSecondary">
-                            {caption}
+                        {stacked ? (
+                          // The start gives way (ending in "…") before duration and size do.
+                          <Typography
+                            variant="caption"
+                            color="textSecondary"
+                            className={classes.stackedCaption}
+                            title={recordingCaption(r, timeZone)}
+                          >
+                            <span>{formatStart(r, timeZone)}</span>
+                            <span>
+                              {" · "}
+                              {duration} · {size}
+                            </span>
                           </Typography>
+                        ) : (
+                          caption !== "" && (
+                            <Typography variant="caption" noWrap color="textSecondary">
+                              {caption}
+                            </Typography>
+                          )
                         )}
                       </Stack>
-                      <Typography variant="body2" noWrap>
-                        {formatStart(r, timeZone)}
-                      </Typography>
-                      <Typography variant="body2" className={classes.numeric}>
-                        {r.start && r.end ? formatDurationCompact(subtract(r.end, r.start)) : "–"}
-                      </Typography>
-                      <Typography variant="body2" className={classes.numeric}>
-                        {r.size != undefined ? formatByteSize(r.size) : "–"}
-                      </Typography>
+                      {!stacked && (
+                        <>
+                          <Typography variant="body2" noWrap>
+                            {formatStart(r, timeZone)}
+                          </Typography>
+                          <Typography variant="body2" className={classes.numeric}>
+                            {duration}
+                          </Typography>
+                          <Typography variant="body2" className={classes.numeric}>
+                            {size}
+                          </Typography>
+                        </>
+                      )}
                       {!compact && (
                         <>
                           <Typography variant="body2" className={classes.numeric}>

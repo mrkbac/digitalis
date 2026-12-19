@@ -312,6 +312,7 @@ export default function PlaybackControls({
                 seekBackwardAction();
               }}
               data-testid="seek-backward-button"
+              className={classes.step}
             />
             <HoverableIconButton
               disabled={disableControls}
@@ -340,6 +341,7 @@ export default function PlaybackControls({
                 seekForwardAction();
               }}
               data-testid="seek-forward-button"
+              className={classes.step}
             />
           </Stack>
           <Stack
@@ -366,7 +368,9 @@ export default function PlaybackControls({
                 )}
               </>
             )}
-            <PlaybackSpeedControls />
+            <div className={classes.speed}>
+              <PlaybackSpeedControls />
+            </div>
           </Stack>
         </Stack>
         {exportOpen && exportSource && (

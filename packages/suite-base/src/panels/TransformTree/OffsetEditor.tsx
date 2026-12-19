@@ -9,12 +9,12 @@ import {
   MenuItem,
   ToggleButton,
   ToggleButtonGroup,
-  Tooltip,
 } from "@mui/material";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
+import { InfoTooltip } from "@digitalis/suite-base/components/InfoTooltip";
 import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
 import { NumberInput } from "@digitalis/suite-base/components/SettingsTreeEditor/inputs/NumberInput";
 import {
@@ -55,11 +55,13 @@ const roundTo = (values: Readonly<Vec3>, digits: number): Vec3 =>
 export function RotationConventionInfo({ text }: { text: string }): React.JSX.Element {
   const { classes } = useStyles();
   return (
-    <Tooltip title={<span className={classes.multiline}>{text}</span>}>
-      <span className={classes.infoIcon} role="img" aria-label={text}>
-        <InfoOutlinedIcon style={{ fontSize: 16 }} />
-      </span>
-    </Tooltip>
+    <InfoTooltip
+      title={<span className={classes.multiline}>{text}</span>}
+      className={classes.infoIcon}
+      aria-label={text}
+    >
+      <InfoOutlinedIcon style={{ fontSize: 16 }} />
+    </InfoTooltip>
   );
 }
 

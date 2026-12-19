@@ -20,7 +20,11 @@ import OverlayToolbar, {
   OverlayToolGroup,
   useIsShorterThan,
 } from "@digitalis/suite-base/components/OverlayToolbar";
-import { PanelButton, usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
+import {
+  PanelButton,
+  PanelIconButton,
+  usePanelButtonTitle,
+} from "@digitalis/suite-base/components/PanelButton";
 import { PANEL_FLOATING_TOOLBAR_HEIGHT } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import { useLocalStorage } from "@digitalis/suite-base/hooks/useLocalStorage";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
@@ -126,6 +130,12 @@ const useStyles = makeStyles()((theme) => ({
     padding: theme.spacing(0.75, 1.25),
     pointerEvents: "auto",
     maxWidth: 280,
+  },
+  resultActions: {
+    display: "flex",
+    gap: theme.spacing(0.5),
+    marginTop: theme.spacing(0.5),
+    marginLeft: theme.spacing(-0.75),
   },
   coordinates: {
     padding: theme.spacing(0.25, 1),
@@ -475,6 +485,49 @@ export function MapToolbar(props: Props): React.JSX.Element {
     };
   }, [hasTerrain, map, measurements.length]);
 
+  // Edits shared by the map gestures, the keys, and the result card's buttons
+  const update = useCallback((id: number, change: (m: Measurement) => Measurement | undefined) => {
+    setMeasurements((prev) =>
+      prev.flatMap((m) => {
+        if (m.id !== id) {
+          return [m];
+        }
+        const next = change(m);
+        return next && next.points.length > 0 ? [next] : [];
+      }),
+    );
+  }, []);
+  const finish = useCallback(
+    (id: number) => {
+      update(id, (m) => ({ ...m, status: "done" }));
+      setCursor(undefined);
+    },
+    [update],
+  );
+  const removePoint = useCallback(
+    (id: number, index: number) => {
+      update(id, (m) => {
+        const points = m.points.filter((_point, i) => i !== index);
+        const { maxPoints } = TOOL_RULES[m.tool];
+        return {
+          ...m,
+          points,
+          closed: m.closed && points.length >= 3,
+          status: maxPoints != undefined && points.length < maxPoints ? "drawing" : m.status,
+        };
+      });
+    },
+    [update],
+  );
+  const deleteMeasurement = useCallback(
+    (id: number) => {
+      update(id, () => undefined);
+      setSelectedId(undefined);
+      setCursor(undefined);
+    },
+    [update],
+  );
+
   useEffect(() => {
     if (!tool) {
       return;
@@ -485,21 +538,6 @@ export function MapToolbar(props: Props): React.JSX.Element {
 
     const selected = () =>
       stateRef.current.measurements.find((m) => m.id === stateRef.current.selectedId);
-    const update = (id: number, change: (m: Measurement) => Measurement | undefined) => {
-      setMeasurements((prev) =>
-        prev.flatMap((m) => {
-          if (m.id !== id) {
-            return [m];
-          }
-          const next = change(m);
-          return next && next.points.length > 0 ? [next] : [];
-        }),
-      );
-    };
-    const finish = (id: number) => {
-      update(id, (m) => ({ ...m, status: "done" }));
-      setCursor(undefined);
-    };
 
     // Pick against the rendered handles, so hits match what is drawn (also on 3D terrain).
     const pickHandle = (
@@ -521,18 +559,6 @@ export function MapToolbar(props: Props): React.JSX.Element {
             index: Number(hit.properties.i),
           }
         : undefined;
-    };
-    const removePoint = (id: number, index: number) => {
-      update(id, (m) => {
-        const points = m.points.filter((_point, i) => i !== index);
-        const { maxPoints } = TOOL_RULES[m.tool];
-        return {
-          ...m,
-          points,
-          closed: m.closed && points.length >= 3,
-          status: maxPoints != undefined && points.length < maxPoints ? "drawing" : m.status,
-        };
-      });
     };
 
     let drag: { id: number; index: number; moved: boolean } | undefined;
@@ -715,8 +741,7 @@ export function MapToolbar(props: Props): React.JSX.Element {
           if (!current) {
             return;
           }
-          update(current.id, () => undefined);
-          setSelectedId(undefined);
+          deleteMeasurement(current.id);
           break;
         default:
           return;
@@ -751,7 +776,7 @@ export function MapToolbar(props: Props): React.JSX.Element {
       map.off("contextmenu", onContextMenu);
       window.removeEventListener("keydown", onKey, true);
     };
-  }, [map, stateRef, tool]);
+  }, [deleteMeasurement, finish, map, removePoint, stateRef, tool, update]);
 
   const selected = measurements.find((m) => m.id === selectedId);
 
@@ -992,6 +1017,34 @@ export function MapToolbar(props: Props): React.JSX.Element {
               <Typography variant="caption" color="textSecondary" style={{ display: "block" }}>
                 {hint} Drag to move, right-click to delete.
               </Typography>
+            )}
+            {selected && (
+              // The keys' and double-click's actions, for touch and for discovery
+              <div className={classes.resultActions}>
+                {selected.status === "drawing" && (
+                  <>
+                    <PanelIconButton
+                      button={MAP_BUTTONS.finishMeasurement}
+                      disabled={selected.points.length < 2}
+                      onClick={() => {
+                        finish(selected.id);
+                      }}
+                    />
+                    <PanelIconButton
+                      button={MAP_BUTTONS.undoPoint}
+                      onClick={() => {
+                        removePoint(selected.id, selected.points.length - 1);
+                      }}
+                    />
+                  </>
+                )}
+                <PanelIconButton
+                  button={MAP_BUTTONS.deleteMeasurement}
+                  onClick={() => {
+                    deleteMeasurement(selected.id);
+                  }}
+                />
+              </div>
             )}
           </Paper>
         )}
