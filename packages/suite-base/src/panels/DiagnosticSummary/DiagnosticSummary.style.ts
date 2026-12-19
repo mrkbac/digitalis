@@ -9,8 +9,6 @@ import {
 } from "@mui/material";
 import { makeStyles } from "tss-react/mui";
 
-import { NO_HOVER_MEDIA } from "@digitalis/suite-base/util/hoverMedia";
-
 export const useStyles = makeStyles()((theme) => ({
   listItemButton: {
     padding: 0,
@@ -31,7 +29,7 @@ export const useStyles = makeStyles()((theme) => ({
     [`&:hover .${iconButtonClasses.root}`]: {
       visibility: "visible",
     },
-    [NO_HOVER_MEDIA]: {
+    "@media (hover: none)": {
       [`.${iconButtonClasses.root}`]: { visibility: "visible" },
     },
   },

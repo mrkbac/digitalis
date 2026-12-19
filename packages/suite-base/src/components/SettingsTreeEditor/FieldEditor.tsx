@@ -524,7 +524,12 @@ function FieldLabel({
     );
   } else {
     const label = (
-      <Typography className={classes.fieldLabel} title={field.label} variant="subtitle2">
+      <Typography
+        className={classes.fieldLabel}
+        // The help tooltip covers it; a native title would show on top
+        title={field.help ? undefined : field.label}
+        variant="subtitle2"
+      >
         {field.label}
       </Typography>
     );

@@ -545,6 +545,8 @@ describe("FieldEditor", () => {
       const warning = BasicBuilder.string();
       const help = BasicBuilder.string();
       await renderComponent({ field: { input: "string", label, help, warning } });
+      // No native title tooltip on top of the help tooltip
+      expect(screen.getByText(label)).not.toHaveAttribute("title");
 
       fireEvent.click(screen.getByRole("button", { name: label }));
       expect((await screen.findByRole("tooltip")).textContent).toBe(help);

@@ -33,7 +33,11 @@ export function InfoTooltip({
     setOpen(false);
   };
   return (
-    <ClickAwayListener onClickAway={hide}>
+    <ClickAwayListener
+      onClickAway={hide}
+      mouseEvent={open ? "onClick" : false}
+      touchEvent={open ? "onTouchEnd" : false}
+    >
       <Tooltip
         title={title}
         open={open}
