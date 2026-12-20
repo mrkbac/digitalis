@@ -71,6 +71,14 @@ describe("PointRaster", () => {
       ],
       radii: [1, 0],
     },
+    // Points covering only their own pixel draw the same either way and don't count
+    {
+      sets: [
+        [100, 3],
+        [60_000, 1],
+      ],
+      radii: [1, 0],
+    },
   ])("uses one strategy for all sets: $sets", ({ sets, radii }) => {
     const renderer = new THREE.WebGPURenderer();
     const scene = new THREE.Scene();

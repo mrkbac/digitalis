@@ -603,7 +603,9 @@ export function releaseRasterData(points: RasterPoints): void {
  * sets drawn together. Splatting visits each point's footprint twice (depth and color passes);
  * searching visits the largest footprint around every screen pixel. A 262k-point scan on a phone's
  * 3.4M pixels splats instead of searching 25 taps around each pixel, and a few large points don't
- * make many small ones search.
+ * make many small ones search. Sets whose points cover only their own pixel draw the same either
+ * way, so they don't count: many of them don't make larger points search and lose their edges
+ * behind a nearer small point's center.
  */
 export function splatsFootprints(
   sets: readonly { drawCount: number }[],
@@ -614,7 +616,9 @@ export function splatsFootprints(
   let maxReach = 0;
   for (const [index, { drawCount }] of sets.entries()) {
     const reach = reaches[index]!;
-    splatWork += 2 * drawCount * (2 * reach + 1) ** 2;
+    if (reach > 0) {
+      splatWork += 2 * drawCount * (2 * reach + 1) ** 2;
+    }
     maxReach = Math.max(maxReach, reach);
   }
   return splatWork <= pixels * (2 * maxReach + 1) ** 2;

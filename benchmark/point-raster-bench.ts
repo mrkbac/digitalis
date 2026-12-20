@@ -43,11 +43,12 @@ const MIME: Record<string, string> = {
 };
 
 async function serve(dir: string): Promise<{ url: string; close: () => void }> {
-  const root = path.resolve(dir);
+  const root = fs.realpathSync(path.resolve(dir));
   const server = http.createServer((req, res) => {
     const pathname = decodeURIComponent(new URL(req.url ?? "/", "http://localhost").pathname);
     let file = path.join(root, pathname);
-    const relative = path.relative(root, file);
+    // Resolved, so a link can't lead out of the build either
+    const relative = path.relative(root, fs.existsSync(file) ? fs.realpathSync(file) : file);
     const outside =
       relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative);
     if (outside || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {

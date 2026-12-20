@@ -374,6 +374,8 @@ export class Renderer extends EventEmitter<RendererEvents> {
   #historyRepaintTimer: ReturnType<typeof setTimeout> | undefined;
   readonly #motionResolution = new MotionResolution();
   #cameraRestTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Counts camera rests, so a frame of an earlier move doesn't count toward the next one */
+  #cameraRests = 0;
   /** Display refresh interval, estimated from animation frame timestamps */
   #refreshMs = 1000 / 60;
   #lastFrameTime: number | undefined;
@@ -2151,6 +2153,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
 
   #onCameraRest = (): void => {
     this.#cameraRestTimer = undefined;
+    this.#cameraRests++;
     if (this.#motionResolution.rest() && !this.#disposed) {
       this.#applyPixelRatio();
       this.queueAnimationFrame();
@@ -2173,9 +2176,14 @@ export class Renderer extends EventEmitter<RendererEvents> {
       return;
     }
     const device = (this.gl.backend as { device?: GPUDevice | null }).device;
+    const move = this.#cameraRests;
     void device?.queue.onSubmittedWorkDone().then(() => {
       const frameMs = performance.now() - drawStart;
-      if (!this.#disposed && this.#motionResolution.frameDone(frameMs, interval, this.#refreshMs)) {
+      if (
+        !this.#disposed &&
+        move === this.#cameraRests &&
+        this.#motionResolution.frameDone(frameMs, interval, this.#refreshMs)
+      ) {
         this.#applyPixelRatio();
         this.queueAnimationFrame();
       }

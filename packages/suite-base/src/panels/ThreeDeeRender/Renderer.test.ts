@@ -698,6 +698,52 @@ describe("3D Renderer", () => {
     vi.useRealTimers();
   });
 
+  it("doesn't count a frame of an earlier camera move toward the next one", async () => {
+    // Given: three slow frames whose GPU work finishes only after the camera rested and moved again
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const visible = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    const pixelRatio = vi.spyOn(window, "devicePixelRatio", "get").mockReturnValue(3);
+    let now = 1000;
+    const nowSpy = vi.spyOn(performance, "now").mockImplementation(() => now);
+    const renderer = new Renderer({ ...defaultRendererProps, canvas });
+    await renderer.ready;
+    const finishes: (() => void)[] = [];
+    (renderer.gl.backend as unknown as { device: unknown }).device = {
+      limits: { maxStorageBufferBindingSize: 1 << 30 },
+      queue: {
+        onSubmittedWorkDone: async () => {
+          await new Promise<void>((resolve) => finishes.push(resolve));
+        },
+      },
+    };
+    renderer.on("startFrame", () => {
+      now += 50;
+    });
+    for (let frame = 0; frame < 3; frame++) {
+      renderer.emit("cameraMove", renderer);
+      renderer.animationFrame(frame * 50);
+    }
+    vi.advanceTimersByTime(200);
+    renderer.emit("cameraMove", renderer);
+
+    // When
+    for (const finish of finishes.splice(0)) {
+      finish();
+    }
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    // Then
+    expect(renderer.getPixelRatio()).toBe(3);
+
+    renderer.dispose();
+    nowSpy.mockRestore();
+    pixelRatio.mockRestore();
+    visible.mockRestore();
+    vi.useRealTimers();
+  });
+
   it("skips resize and drawing while the canvas is empty", async () => {
     // Given: a panel collapsed to 0 wide, e.g. while another panel is fullscreen
     const visible = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
