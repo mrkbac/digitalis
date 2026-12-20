@@ -2,6 +2,13 @@
 
 Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reached the `licht` branch, in Europe/Berlin time.
 
+## 2026-12-20
+
+- On phones, Back closes the open dialog, menu, or popover instead of switching to **Open**. Back on **Open** returns to the current recording. [#823](https://github.com/mrkbac/digitalis/pull/823)
+- Long-press a panel on Android to open its context menu. Plot and Camera Grid also list their export and copy actions in the **More** menu, so iOS and mouse users can reach them without right-clicking. [#821](https://github.com/mrkbac/digitalis/pull/821)
+- Copy the current frame from Image with the new **Copy image** button. [#821](https://github.com/mrkbac/digitalis/pull/821)
+- Tap a settings label to show its help, or an error icon to show its message. On touchscreens, row actions that a mouse reveals on hover, such as copy in Parameters and Log, stay visible. [#820](https://github.com/mrkbac/digitalis/pull/820)
+
 ## 2026-12-19
 
 - Closing a source returns you to **Open**. Choose **Open empty workspace** to edit layouts without loading data. [#813](https://github.com/mrkbac/digitalis/pull/813)
