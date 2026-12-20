@@ -367,6 +367,11 @@ export function useDragToReorder({
           end({ drop: true });
         }
       };
+      const onPointerCancel = (event: PointerEvent) => {
+        if (event.pointerType === "mouse") {
+          end({ drop: false });
+        }
+      };
       const onClick = (event: MouseEvent) => {
         if (performance.now() < swallowClickUntil) {
           event.preventDefault();
@@ -386,6 +391,7 @@ export function useDragToReorder({
         ["pointerdown", onPointerDown],
         ["pointermove", onPointerMove],
         ["pointerup", onPointerUp],
+        ["pointercancel", onPointerCancel],
         ["click", onClick, { capture: true }],
         ["contextmenu", onContextMenu],
       ];
