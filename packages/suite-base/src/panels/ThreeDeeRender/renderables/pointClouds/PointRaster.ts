@@ -237,11 +237,8 @@ export class PointRaster {
       const index = drawn.length;
       const r = Math.max(0.5, (points.pointSize * pixelRatio) / 2);
       const reach = Math.min(MAX_RADIUS, Math.ceil(r - 0.5));
-      const side = 2 * reach + 1;
-      // Write the footprints when that's fewer writes than one search tap per screen pixel.
-      // ponytail: ignores how far other sets already widen the search; good enough to keep sparse
-      // large points from costing a full-screen (2r+1)² search
-      const splatted = points.drawCount * side * side <= width * height;
+      // ponytail: ignores how far other sets already widen the search
+      const splatted = splatsFootprints(points.drawCount, width * height);
       splat.push(splatted ? reach : -1);
       this.#r2.push(r * r);
       if (!splatted) {
@@ -589,6 +586,17 @@ export function releaseRasterData(points: RasterPoints): void {
   passes?.depth.dispose();
   passes?.color.dispose();
   points.rasterData = undefined;
+}
+
+/**
+ * Whether writing each point's footprint is cheaper than searching it around every pixel. Both
+ * visit footprint-sized squares: the depth and color passes one per point, the resolve pass one
+ * per screen pixel. So splatting wins while there are fewer than half as many points as pixels,
+ * whatever the footprint: a 262k-point scan on a phone's 3.4M pixels splats instead of searching
+ * 25 taps around each pixel.
+ */
+export function splatsFootprints(points: number, pixels: number): boolean {
+  return 2 * points <= pixels;
 }
 
 function isInside(object: THREE.Object3D, ancestors: ReadonlySet<THREE.Object3D>): boolean {

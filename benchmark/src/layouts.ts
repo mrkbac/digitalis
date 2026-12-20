@@ -10,6 +10,7 @@ import { migratePanelsState } from "@digitalis/suite-base/services/migrateLayout
 
 import DefaultMultipleThreeDee from "./layouts/DefaultMultipleThreeDee.json";
 import Empty from "./layouts/Empty.json";
+import LidarScanThreeDee from "./layouts/LidarScanThreeDee.json";
 import PointcloudMultipleThreeDee from "./layouts/PointcloudMultipleThreeDee.json";
 import PointcloudRawMessageAnd3d from "./layouts/PointcloudRawMessageAnd3d.json";
 import SinewaveSinglePlot from "./layouts/SinewaveSinglePlot.json";
@@ -35,6 +36,7 @@ function makeLayoutData(
 const LAYOUTS: Record<string, LayoutData> = {
   multipleThreeDee: makeLayoutData(DefaultMultipleThreeDee),
   empty: makeLayoutData(Empty),
+  lidarScan: makeLayoutData(LidarScanThreeDee),
   sinewave: makeLayoutData(SinewaveSinglePlot),
   pointCloudRawMessage: makeLayoutData(PointcloudRawMessageAnd3d),
   pointCloudMultipleThreeDee: makeLayoutData(PointcloudMultipleThreeDee),

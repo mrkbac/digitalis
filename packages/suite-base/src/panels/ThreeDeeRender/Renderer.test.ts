@@ -656,6 +656,48 @@ describe("3D Renderer", () => {
     }
   });
 
+  it("draws at a lower resolution while slow frames move the camera, and sharp once it rests", async () => {
+    // Given: a phone-like pixel ratio, and frames that take 50 ms until the GPU finishes them
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const visible = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    const pixelRatio = vi.spyOn(window, "devicePixelRatio", "get").mockReturnValue(3);
+    let now = 1000;
+    const nowSpy = vi.spyOn(performance, "now").mockImplementation(() => now);
+    const renderer = new Renderer({ ...defaultRendererProps, canvas });
+    await renderer.ready;
+    (renderer.gl.backend as unknown as { device: unknown }).device = {
+      limits: { maxStorageBufferBindingSize: 1 << 30 },
+      queue: { onSubmittedWorkDone: async () => {} },
+    };
+    renderer.on("startFrame", () => {
+      now += 50;
+    });
+    expect(renderer.getPixelRatio()).toBe(3);
+
+    // When: the camera moves for a few frames
+    for (let frame = 0; frame < 4; frame++) {
+      renderer.emit("cameraMove", renderer);
+      renderer.animationFrame(frame * 50);
+      await Promise.resolve();
+      await Promise.resolve();
+    }
+
+    // Then: a third of the pixels per frame (sqrt(1/3) of the pixel ratio, in eighths)
+    expect(renderer.getPixelRatio()).toBe(1.5);
+
+    // When: the camera rests
+    vi.advanceTimersByTime(200);
+
+    // Then
+    expect(renderer.getPixelRatio()).toBe(3);
+
+    renderer.dispose();
+    nowSpy.mockRestore();
+    pixelRatio.mockRestore();
+    visible.mockRestore();
+    vi.useRealTimers();
+  });
+
   it("skips resize and drawing while the canvas is empty", async () => {
     // Given: a panel collapsed to 0 wide, e.g. while another panel is fullscreen
     const visible = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");

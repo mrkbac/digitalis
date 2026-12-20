@@ -19,6 +19,16 @@ window.onerror = (...args) => {
 };
 
 async function main() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("bench") === "point-raster") {
+    const { runPointRasterBench } = await import("./gpu/pointRasterBench");
+    const result = await runPointRasterBench(params).catch((error: unknown) => ({
+      error: String(error),
+    }));
+    (window as { benchResult?: unknown }).benchResult = result;
+    console.log(JSON.stringify(result));
+    return;
+  }
   const { overwriteFetch, waitForFonts } = await import("@digitalis/suite-base");
   overwriteFetch();
   // consider moving waitForFonts into App to display an app loading screen
