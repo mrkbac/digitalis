@@ -16,7 +16,7 @@ Run a dev or prod build and open a benchmark URL from `benchmarks.txt`.
 
 ```sh
 pnpm benchmark:build:prod
-node benchmark/point-raster-bench.ts --dir benchmark/.webpack --base-dir <base build>/benchmark/.webpack
+pnpm benchmark:point-raster --dir benchmark/.webpack --base-dir <base build>/benchmark/.webpack
 ```
 
 Without a GPU, WebGPU runs on SwiftShader (on the CPU): compare builds on one machine, never against fixed numbers. `?scenario=lidarscan` opens the same scan in the full app to try it by hand.

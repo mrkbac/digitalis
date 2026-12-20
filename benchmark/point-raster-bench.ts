@@ -4,7 +4,7 @@
 // scan (benchmark/src/gpu/pointRasterBench.ts), in Chromium with WebGPU at a phone's screen size.
 //
 //   pnpm benchmark:build:prod
-//   node benchmark/point-raster-bench.ts [--dir benchmark/.webpack] [--base-dir <other build>]
+//   pnpm benchmark:point-raster [--dir benchmark/.webpack] [--base-dir <other build>]
 //     [--width 412 --height 915 --dpr 3] [--size 1.5] [--rounds 3] [--executable <chromium>]
 //
 // With --base-dir, runs both builds in alternating rounds and prints head/base ratios. Without a
