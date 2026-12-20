@@ -4,8 +4,6 @@ import { useEffect, useState } from "react";
 
 import { useOptionalMessagePipelineGetter } from "@digitalis/suite-base/components/MessagePipeline";
 
-import { hasThumbnail, loadTopicThumbnail, recordingTopicRates } from "./topicPreviews";
-
 export type TopicPreviews = {
   /** Messages per second, for a recording only */
   rates: ReadonlyMap<string, number>;
@@ -42,12 +40,19 @@ export function useTopicPreviews({
       return;
     }
     const source = getPipeline();
-    const imageTopics = new Set(
-      topicsKey.split("\n").filter((topic) => hasThumbnail(source, topic)),
-    );
-    setPreviews({ rates: recordingTopicRates(source), imageTopics, thumbnails: new Map() });
     const run = { isCancelled: false };
     void (async () => {
+      // Image decoding is loaded with the first open list, not with the app
+      const { hasThumbnail, loadTopicThumbnail, recordingTopicRates } = await import(
+        "./topicPreviews"
+      );
+      if (run.isCancelled) {
+        return;
+      }
+      const imageTopics = new Set(
+        topicsKey.split("\n").filter((topic) => hasThumbnail(source, topic)),
+      );
+      setPreviews({ rates: recordingTopicRates(source), imageTopics, thumbnails: new Map() });
       for (const topic of imageTopics) {
         const thumbnail = await loadTopicThumbnail(source, topic);
         if (run.isCancelled) {

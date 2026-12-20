@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { BasicBuilder } from "@lichtblick/test-builders";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Mock } from "vitest";
 
@@ -239,7 +239,10 @@ describe("FieldEditor", () => {
       await user.click(screen.getByRole("combobox"));
 
       const image = screen.getByRole("option", { name: /^\/camera\/image\/compressed/ });
-      expect(image).toHaveTextContent(/30 Hz$/);
+      // The rates load with the open list
+      await waitFor(() => {
+        expect(image).toHaveTextContent(/30 Hz$/);
+      });
       expect(image.querySelector("span:empty")).toBeInTheDocument();
       const lidar = screen.getByRole("option", { name: /^\/lidar\/points/ });
       expect(lidar).toHaveTextContent(/0\.5 Hz$/);
