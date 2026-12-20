@@ -35,6 +35,7 @@ const useStyles = makeStyles()((theme) => ({
     contain: "strict",
     cursor: "default",
     "&:hover": { backgroundColor: theme.palette.action.hover },
+    "&:focus-visible": { outline: `1px solid ${theme.palette.primary.main}` },
   },
   spark: { flex: "none", display: "block" },
   lines: {
@@ -130,11 +131,23 @@ function useDebugStats(): DebugStats | undefined {
       }
       frames = draws = maxFrameMs = 0;
       lastSample = now;
+      // The pending frame's gap so far is in this sample; the next one counts only the rest.
+      lastFrame = Math.max(lastFrame, now);
     }, SAMPLE_MS);
+
+    // Frames pause while hidden; start fresh on return so the hidden time isn't read as a stall.
+    const onVisibilityChange = () => {
+      if (!document.hidden) {
+        lastFrame = lastSample = performance.now();
+        frames = draws = maxFrameMs = 0;
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
 
     return () => {
       cancelAnimationFrame(rafId);
       clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       unsubscribe();
     };
   }, [subscribe]);
@@ -277,7 +290,7 @@ function MemoryUseIndicator(): React.JSX.Element {
       enterTouchDelay={0}
       leaveTouchDelay={4000}
     >
-      <div className={classes.root} data-testid="perf-indicator">
+      <div className={classes.root} data-testid="perf-indicator" tabIndex={0}>
         <Sparkline history={stats?.history ?? []} />
         <div className={classes.lines}>
           <span className={classes.line}>
