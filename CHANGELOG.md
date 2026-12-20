@@ -4,10 +4,10 @@ Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reach
 
 ## 2026-12-20
 
-- On phones, Back closes the open dialog, menu, or popover instead of switching to **Open**. Back on **Open** returns to the current recording. [#823](https://github.com/mrkbac/digitalis/pull/823)
-- Long-press a panel on Android to open its context menu. Plot and Camera Grid also list their export and copy actions in the **More** menu, so iOS and mouse users can reach them without right-clicking. [#821](https://github.com/mrkbac/digitalis/pull/821)
+- On phones, Back closes the open dialog, menu, or popover instead of switching to **Open**. From the sample catalog, Back returns to the **Open** start view. From there, Back returns to the current recording. [#823](https://github.com/mrkbac/digitalis/pull/823)
+- Long-press Plot, Camera Grid, or Image on Android to open its context menu. Plot's CSV downloads, **Copy image**, and **Save as PNG**, and Camera Grid's **Download image** and **Copy image**, are now also in the **More** menu, so iOS and mouse users can reach them without right-clicking. **Copy values at cursor** stays in the context menu. [#821](https://github.com/mrkbac/digitalis/pull/821)
 - Copy the current frame from Image with the new **Copy image** button. [#821](https://github.com/mrkbac/digitalis/pull/821)
-- Tap a settings label to show its help, or an error icon to show its message. On touchscreens, row actions that a mouse reveals on hover, such as copy in Parameters and Log, stay visible. [#820](https://github.com/mrkbac/digitalis/pull/820)
+- Tap a settings field label to show its help, or an error icon to show its message. On touchscreens, row actions that a mouse reveals on hover, such as copy in Parameters and Log, stay visible. [#820](https://github.com/mrkbac/digitalis/pull/820)
 
 ## 2026-12-19
 
