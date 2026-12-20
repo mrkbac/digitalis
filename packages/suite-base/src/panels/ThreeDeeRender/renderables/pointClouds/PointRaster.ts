@@ -117,6 +117,8 @@ export class PointRaster {
   readonly #splat: number[] = [];
   /** Per drawn set: footprint radius² in device pixels */
   readonly #r2: number[] = [];
+  /** Per drawn set: pixels its footprint reaches from the point's pixel */
+  readonly #reach: number[] = [];
   readonly #passes: SetPasses[] = [];
   /** Camera layers the screen buffers were last rasterized for */
   public preparedLayers = -1;
@@ -238,21 +240,23 @@ export class PointRaster {
     });
     // One strategy for every set: a splatted footprint can replace the center a searched set's
     // pixels look for, leaving its edges empty
-    let totalPoints = 0;
+    const r2 = this.#r2;
+    const reaches = this.#reach;
+    reaches.length = 0;
     for (const points of drawn) {
-      totalPoints += points.drawCount;
-    }
-    const splatted = splatsFootprints(totalPoints, width * height);
-    for (const [index, points] of drawn.entries()) {
       const r = Math.max(0.5, (points.pointSize * pixelRatio) / 2);
-      const reach = Math.min(MAX_RADIUS, Math.ceil(r - 0.5));
+      r2.push(r * r);
+      reaches.push(Math.min(MAX_RADIUS, Math.ceil(r - 0.5)));
+    }
+    const splatted = splatsFootprints(drawn, reaches, width * height);
+    for (const [index, points] of drawn.entries()) {
+      const reach = reaches[index]!;
       splat.push(splatted ? reach : -1);
-      this.#r2.push(r * r);
       if (!splatted) {
         radius = Math.max(radius, reach);
       }
       // A splatted point already covers its footprint; the search accepts it only at its own pixel
-      infoFloats[index * 4] = splatted ? 0 : r * r;
+      infoFloats[index * 4] = splatted ? 0 : r2[index]!;
       info[index * 4 + 1] = points.encoding === "srgb" ? 1 : 0;
       info[index * 4 + 2] = points.id;
       info[index * 4 + 3] = points.square ? 1 : 0;
@@ -595,14 +599,25 @@ export function releaseRasterData(points: RasterPoints): void {
 }
 
 /**
- * Whether writing each point's footprint is cheaper than searching it around every pixel, for the
- * points of all sets drawn together. Both visit footprint-sized squares: the depth and color
- * passes one per point, the resolve pass one per screen pixel. So splatting wins while there are
- * fewer than half as many points as pixels, whatever the footprint: a 262k-point scan on a phone's
- * 3.4M pixels splats instead of searching 25 taps around each pixel.
+ * Whether writing each point's footprint is less work than searching around every pixel, for all
+ * sets drawn together. Splatting visits each point's footprint twice (depth and color passes);
+ * searching visits the largest footprint around every screen pixel. A 262k-point scan on a phone's
+ * 3.4M pixels splats instead of searching 25 taps around each pixel, and a few large points don't
+ * make many small ones search.
  */
-export function splatsFootprints(points: number, pixels: number): boolean {
-  return 2 * points <= pixels;
+export function splatsFootprints(
+  sets: readonly { drawCount: number }[],
+  reaches: readonly number[],
+  pixels: number,
+): boolean {
+  let splatWork = 0;
+  let maxReach = 0;
+  for (const [index, { drawCount }] of sets.entries()) {
+    const reach = reaches[index]!;
+    splatWork += 2 * drawCount * (2 * reach + 1) ** 2;
+    maxReach = Math.max(maxReach, reach);
+  }
+  return splatWork <= pixels * (2 * maxReach + 1) ** 2;
 }
 
 function isInside(object: THREE.Object3D, ancestors: ReadonlySet<THREE.Object3D>): boolean {

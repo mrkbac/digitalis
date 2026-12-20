@@ -27,34 +27,61 @@ function splatRadius(points: RasterPoints): number {
 
 describe("splatsFootprints", () => {
   it("splats a lidar scan on a high-DPI phone screen", () => {
-    // 262k points on 1236x2745 pixels (412x915 CSS pixels at a pixel ratio of 3)
-    expect(splatsFootprints(262_144, 1236 * 2745)).toBe(true);
+    // 262k points reaching 2 pixels on 1236x2745 pixels (412x915 CSS pixels at a pixel ratio of 3):
+    // 2 * 262144 * 25 = 13.1M splat taps vs 3.39M * 25 = 84.8M search taps
+    expect(splatsFootprints([{ drawCount: 262_144 }], [2], 1236 * 2745)).toBe(true);
   });
 
   it("searches when there are more than half as many points as pixels", () => {
-    expect(splatsFootprints(2_000_000, 1236 * 2745)).toBe(false);
-    expect(splatsFootprints(501, 1000)).toBe(false);
-    expect(splatsFootprints(500, 1000)).toBe(true);
+    expect(splatsFootprints([{ drawCount: 2_000_000 }], [2], 1236 * 2745)).toBe(false);
+    expect(splatsFootprints([{ drawCount: 501 }], [1], 1000)).toBe(false);
+    expect(splatsFootprints([{ drawCount: 500 }], [1], 1000)).toBe(true);
+  });
+
+  it("doesn't let a few large points make many small ones search", () => {
+    // 2 * (289 + 1.1M) = 2.2M splat taps vs 1920x1080 * 289 = 599M search taps
+    const sets = [{ drawCount: 1 }, { drawCount: 1_100_000 }];
+    expect(splatsFootprints(sets, [8, 0], 1920 * 1080)).toBe(true);
   });
 });
 
 describe("PointRaster", () => {
   // The fake renderer's drawing buffer is 100x100 at a pixel ratio of 1
   it.each([
-    { counts: [1000, 3000], splats: true },
+    {
+      sets: [
+        [1000, 5],
+        [3000, 5],
+      ],
+      radii: [2, 2],
+    },
     // The small set alone would splat, but its footprints would hide the other set's centers
-    { counts: [1000, 6000], splats: false },
-  ])("uses one strategy for all sets: $counts", ({ counts, splats }) => {
+    {
+      sets: [
+        [1000, 5],
+        [6000, 5],
+      ],
+      radii: [0, 0],
+    },
+    // A searched frame would lose the large points' edges where a nearer small point is centered
+    {
+      sets: [
+        [100, 3],
+        [6000, 1],
+      ],
+      radii: [1, 0],
+    },
+  ])("uses one strategy for all sets: $sets", ({ sets, radii }) => {
     const renderer = new THREE.WebGPURenderer();
     const scene = new THREE.Scene();
     const raster = new PointRaster(renderer, scene, { logDepth: false });
-    const sets = counts.map((count) => makePoints(count, 5));
-    scene.add(...sets);
+    const points = sets.map(([count, size]) => makePoints(count!, size!));
+    scene.add(...points);
     scene.updateMatrixWorld();
 
     raster.prepare(new THREE.PerspectiveCamera());
 
-    expect(sets.map(splatRadius)).toEqual(counts.map(() => (splats ? 2 : 0)));
+    expect(points.map(splatRadius)).toEqual(radii);
     raster.dispose();
   });
 });
