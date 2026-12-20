@@ -540,6 +540,9 @@ test.describe("native window resizing", () => {
           const spareY = grid.bottom - grid.top - (tiles.bottom - tiles.top);
           expect(Math.abs(tiles.left - grid.left - spareX / 2)).toBeLessThan(2);
           expect(Math.abs(tiles.top - grid.top - spareY / 2)).toBeLessThan(2);
+          // Inside the grid, not overflowing it
+          expect(spareX).toBeGreaterThan(-2);
+          expect(spareY).toBeGreaterThan(-2);
           expect(Math.min(spareX, spareY)).toBeLessThan(4);
         } else {
           expect(Math.abs(size.right - size.width)).toBeLessThan(2);
