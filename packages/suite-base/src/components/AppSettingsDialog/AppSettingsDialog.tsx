@@ -61,6 +61,8 @@ import {
 const ExtensionsSettings = lazy(
   async () => await import("@digitalis/suite-base/components/ExtensionsSettings"),
 );
+// Lazy so the changelog text and markdown renderer load only when the tab opens.
+const Changelog = lazy(async () => await import("@digitalis/suite-base/components/Changelog"));
 
 const selectWorkspaceInitialActiveTab = (store: WorkspaceContextStore) =>
   store.dialogs.preferences.initialTab;
@@ -125,6 +127,7 @@ export function AppSettingsDialog(
           <Tab className={classes.tab} label={t("agent")} value="agent" />
           <Tab className={classes.tab} label={t("extensions")} value="extensions" />
           <Tab className={classes.tab} label={t("advanced")} value="advanced" />
+          <Tab className={classes.tab} label={t("whatsNew")} value="changelog" />
           <Tab className={classes.tab} label={t("about")} value="about" />
         </Tabs>
         <Stack direction="row" fullHeight overflowY="auto" style={{ scrollbarGutter: "stable" }}>
@@ -198,6 +201,18 @@ export function AppSettingsDialog(
                 label={t("memoryUseIndicatorDescription")}
               />
             </Stack>
+          </section>
+
+          <section
+            className={cx(classes.tabPanel, {
+              [classes.tabPanelActive]: activeTab === "changelog",
+            })}
+          >
+            {activeTab === "changelog" && (
+              <Suspense>
+                <Changelog />
+              </Suspense>
+            )}
           </section>
 
           <section

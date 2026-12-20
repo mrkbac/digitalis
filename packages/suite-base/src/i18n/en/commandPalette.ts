@@ -83,6 +83,7 @@ export const commandPalette = {
 
   panelGuide: "Open panel guide",
   about: "About {{appName}}",
+  whatsNew: "What's new",
   version: "Version {{version}}",
   keyboardShortcuts: "Keyboard shortcuts…",
 };

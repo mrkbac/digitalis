@@ -100,16 +100,18 @@ describe("AppMenu", () => {
     expect(mockHandleClose).toHaveBeenCalled();
   });
 
-  it("opens settings, extensions and about", () => {
+  it("opens settings, extensions, what's new and about", () => {
     renderAppMenu();
 
     fireEvent.click(screen.getByText("settings"));
     fireEvent.click(screen.getByText("extensions"));
+    fireEvent.click(screen.getByText("whatsNew"));
     fireEvent.click(screen.getByText("about"));
 
     expect(mockDialogActions.preferences.open).toHaveBeenNthCalledWith(1);
     expect(mockDialogActions.preferences.open).toHaveBeenNthCalledWith(2, "extensions");
-    expect(mockDialogActions.preferences.open).toHaveBeenNthCalledWith(3, "about");
+    expect(mockDialogActions.preferences.open).toHaveBeenNthCalledWith(3, "changelog");
+    expect(mockDialogActions.preferences.open).toHaveBeenNthCalledWith(4, "about");
   });
 
   it("opens the command palette", () => {

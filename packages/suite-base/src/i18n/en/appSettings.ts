@@ -70,4 +70,5 @@ export const appSettings = {
   settings: "Settings",
   timestampFormat: "Timestamp format",
   webApp: "Web app",
+  whatsNew: "What's new",
 };
