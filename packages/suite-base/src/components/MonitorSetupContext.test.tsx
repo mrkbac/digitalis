@@ -130,6 +130,8 @@ it("opens a blank window immediately and adds an empty persistent Tab container"
   );
   fireEvent.click(screen.getByTestId("new-window-button"));
   expect(windowOpen).toHaveBeenCalledWith("", "_blank", "popup,width=1000,height=700");
+  // Named before its panel mounts, which can take seconds on a busy page
+  expect(target.document.title).toBe("New window");
   expect(onAction).toHaveBeenCalledWith(
     expect.objectContaining({
       type: "ADD_PANEL",

@@ -155,6 +155,8 @@ function WebMonitorSetupProvider({ children }: PropsWithChildren) {
           setNotice({ text: t("monitorWindowBlocked"), severity: "error" });
           return;
         }
+        // The panel may mount seconds later on a busy page; name the window right away
+        child.document.title = t("newWindow");
         const id = getPanelIdForType(TAB_PANEL_TYPE);
         const cancel = waitForPanelWindow(child);
         pending.current.set(id, { child, cancel });
@@ -250,6 +252,10 @@ function WebMonitorSetupProvider({ children }: PropsWithChildren) {
             if (!child) {
               setNotice({ text: t("monitorWindowBlocked"), severity: "error" });
               continue;
+            }
+            const savedTitle = item.configs[item.panelId]?.[PANEL_TITLE_CONFIG_KEY];
+            if (typeof savedTitle === "string") {
+              child.document.title = savedTitle;
             }
             const cancel = waitForPanelWindow(child);
             pending.current.set(item.panelId, { child, cancel });
