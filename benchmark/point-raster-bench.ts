@@ -47,7 +47,10 @@ async function serve(dir: string): Promise<{ url: string; close: () => void }> {
   const server = http.createServer((req, res) => {
     const pathname = decodeURIComponent(new URL(req.url ?? "/", "http://localhost").pathname);
     let file = path.join(root, pathname);
-    if (!file.startsWith(root) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+    const relative = path.relative(root, file);
+    const outside =
+      relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative);
+    if (outside || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
       file = path.join(root, "index.html");
     }
     res.writeHead(200, { "content-type": MIME[path.extname(file)] ?? "application/octet-stream" });
@@ -105,12 +108,15 @@ async function runOnce(url: string): Promise<Result> {
   }
 }
 
-/** Runs once more when SwiftShader's adapter wasn't ready */
+/** Runs again when SwiftShader's adapter wasn't ready; throws after the last failed attempt */
 async function run(url: string): Promise<Result> {
   for (let attempt = 0; ; attempt++) {
     const result = await runOnce(url);
-    if (result.error == undefined || attempt === 3) {
+    if (result.error == undefined) {
       return result;
+    }
+    if (attempt === 3) {
+      throw new Error(`Benchmark failed: ${String(result.error)}`);
     }
   }
 }

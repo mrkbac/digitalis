@@ -2,6 +2,7 @@
 
 import * as rostime from "@foxglove/rostime";
 
+import Log from "@digitalis/log";
 import { MessageEvent } from "@digitalis/suite";
 import {
   Player,
@@ -12,6 +13,8 @@ import {
 import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 
 import { BenchmarkPlayerBase } from "./BenchmarkPlayerBase";
+
+const log = Log.getLogger(__filename);
 
 export const LIDAR_SCAN_TOPIC = "lidar_scan";
 const RINGS = 128;
@@ -76,6 +79,8 @@ export function makeLidarScan(stamp: rostime.Time): Record<string, unknown> {
 export class LidarScanPlayer extends BenchmarkPlayerBase implements Player {
   readonly #datatypes: RosDatatypes = new Map();
   readonly #stamp = rostime.fromDate(new Date());
+  /** The last state delivery: the pipeline rejects a state sent before the last one rendered */
+  #delivered: Promise<void> = Promise.resolve();
 
   protected async run(): Promise<void> {
     await this.#emit([]);
@@ -85,7 +90,7 @@ export class LidarScanPlayer extends BenchmarkPlayerBase implements Player {
     if (!subscriptions.some(({ topic }) => topic === LIDAR_SCAN_TOPIC)) {
       return;
     }
-    void this.#emit([
+    this.#emit([
       {
         receiveTime: this.#stamp,
         topic: LIDAR_SCAN_TOPIC,
@@ -93,10 +98,22 @@ export class LidarScanPlayer extends BenchmarkPlayerBase implements Player {
         schemaName: "foxglove.PointCloud",
         sizeInBytes: RINGS * AZIMUTHS * STRIDE,
       },
-    ]);
+    ]).catch((error: unknown) => {
+      log.error(error);
+    });
   }
 
   async #emit(messages: MessageEvent[]): Promise<void> {
+    // After a failed delivery too, so a later scan still arrives
+    this.#delivered = this.#delivered
+      .catch(() => {})
+      .then(async () => {
+        await this.#deliver(messages);
+      });
+    await this.#delivered;
+  }
+
+  async #deliver(messages: MessageEvent[]): Promise<void> {
     const topics: Topic[] = [{ name: LIDAR_SCAN_TOPIC, schemaName: "foxglove.PointCloud" }];
     await this.listener?.({
       profile: undefined,

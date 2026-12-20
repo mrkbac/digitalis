@@ -234,11 +234,18 @@ export class PointRaster {
         }
         return;
       }
-      const index = drawn.length;
+      drawn.push(points);
+    });
+    // One strategy for every set: a splatted footprint can replace the center a searched set's
+    // pixels look for, leaving its edges empty
+    let totalPoints = 0;
+    for (const points of drawn) {
+      totalPoints += points.drawCount;
+    }
+    const splatted = splatsFootprints(totalPoints, width * height);
+    for (const [index, points] of drawn.entries()) {
       const r = Math.max(0.5, (points.pointSize * pixelRatio) / 2);
       const reach = Math.min(MAX_RADIUS, Math.ceil(r - 0.5));
-      // ponytail: ignores how far other sets already widen the search
-      const splatted = splatsFootprints(points.drawCount, width * height);
       splat.push(splatted ? reach : -1);
       this.#r2.push(r * r);
       if (!splatted) {
@@ -249,8 +256,7 @@ export class PointRaster {
       info[index * 4 + 1] = points.encoding === "srgb" ? 1 : 0;
       info[index * 4 + 2] = points.id;
       info[index * 4 + 3] = points.square ? 1 : 0;
-      drawn.push(points);
-    });
+    }
     this.#setInfo.needsUpdate = true;
     this.#radius.value = radius;
     this.#drawnSets = drawn.length;
@@ -589,11 +595,11 @@ export function releaseRasterData(points: RasterPoints): void {
 }
 
 /**
- * Whether writing each point's footprint is cheaper than searching it around every pixel. Both
- * visit footprint-sized squares: the depth and color passes one per point, the resolve pass one
- * per screen pixel. So splatting wins while there are fewer than half as many points as pixels,
- * whatever the footprint: a 262k-point scan on a phone's 3.4M pixels splats instead of searching
- * 25 taps around each pixel.
+ * Whether writing each point's footprint is cheaper than searching it around every pixel, for the
+ * points of all sets drawn together. Both visit footprint-sized squares: the depth and color
+ * passes one per point, the resolve pass one per screen pixel. So splatting wins while there are
+ * fewer than half as many points as pixels, whatever the footprint: a 262k-point scan on a phone's
+ * 3.4M pixels splats instead of searching 25 taps around each pixel.
  */
 export function splatsFootprints(points: number, pixels: number): boolean {
   return 2 * points <= pixels;
