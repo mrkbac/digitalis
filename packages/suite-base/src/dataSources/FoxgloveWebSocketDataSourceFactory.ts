@@ -9,7 +9,7 @@ import {
   IDataSourceFactory,
   DataSourceFactoryInitializeArgs,
 } from "@digitalis/suite-base/context/PlayerSelectionContext";
-import { validateWebSocketUrl } from "@digitalis/suite-base/dataSources/constants";
+import { validateFoxgloveUrl } from "@digitalis/suite-base/dataSources/constants";
 import { loadFoxgloveWebSocketPlayer } from "@digitalis/suite-base/dataSources/playerModules";
 import { Player } from "@digitalis/suite-base/players/types";
 
@@ -25,7 +25,9 @@ export default class FoxgloveWebSocketDataSourceFactory implements IDataSourceFa
         id: "url",
         label: "WebSocket URL",
         defaultValue: "ws://localhost:8765",
-        validate: validateWebSocketUrl,
+        description:
+          "Or https://host:port/#sha256=<certificate hash> for WebTransport, which keeps small topics flowing on weak links.",
+        validate: validateFoxgloveUrl,
       },
     ],
   };
