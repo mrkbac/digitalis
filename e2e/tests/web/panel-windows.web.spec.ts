@@ -298,7 +298,8 @@ test("creates a blank monitor from the top bar and restores its contents with on
   await page.reload();
   // The Open screen is its own step; the layout tools wait for the workspace.
   await page.getByTestId("open-empty-workspace").click();
-  await page.getByTestId("AddPanelButton").waitFor();
+  // As in beforeEach: the reloaded layout mounts its panels well after the toolbar appears
+  await expect(page.getByTestId("panel-menu")).toHaveCount(3, { timeout: 15_000 });
   // When New window is clicked, it opens directly without another panel picker.
   const opened = page.waitForEvent("popup");
   await page.getByTestId("new-window-button").click();
@@ -330,7 +331,8 @@ test("creates a blank monitor from the top bar and restores its contents with on
   await page.getByTestId("restore-monitor-setup").click();
   const returned = await restored;
   await expect(returned).toHaveTitle("New window");
-  await expect(returned.getByTestId("panel-menu")).toHaveCount(2);
+  // The restored panel mounts once the reloaded layout has, which can take seconds on CI
+  await expect(returned.getByTestId("panel-menu")).toHaveCount(2, { timeout: 15_000 });
   await expect(returned.getByTestId("empty-drop-target")).toHaveCount(0);
   await returned.close();
 });

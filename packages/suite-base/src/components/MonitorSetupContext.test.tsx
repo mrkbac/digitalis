@@ -130,6 +130,8 @@ it("opens a blank window immediately and adds an empty persistent Tab container"
   );
   fireEvent.click(screen.getByTestId("new-window-button"));
   expect(windowOpen).toHaveBeenCalledWith("", "_blank", "popup,width=1000,height=700");
+  // Named before its panel mounts, which can take seconds on a busy page
+  expect(target.document.title).toBe("New window");
   expect(onAction).toHaveBeenCalledWith(
     expect.objectContaining({
       type: "ADD_PANEL",
@@ -273,7 +275,8 @@ it.each(["missing", "child", "root", "nested"])(
     if (location === "nested") {
       child = makeChild();
     }
-    const windowOpen = vi.spyOn(window, "open").mockReturnValue(makeChild());
+    const target = makeChild();
+    const windowOpen = vi.spyOn(window, "open").mockReturnValue(target);
     const onAction = vi.fn();
     renderThemed(
       <MockCurrentLayoutProvider
@@ -304,6 +307,9 @@ it.each(["missing", "child", "root", "nested"])(
       fireEvent.click(screen.getByTestId("restore-monitor-setup"));
     });
     expect(windowOpen).toHaveBeenCalledTimes(location === "child" || location === "nested" ? 0 : 1);
+    // No custom title: an opened window is titled by its panel type before it mounts
+    const opened = location === "missing" || location === "root";
+    expect(target.document.title).toBe(opened ? "Tab" : "");
     const expectedActions =
       location !== "missing"
         ? []
