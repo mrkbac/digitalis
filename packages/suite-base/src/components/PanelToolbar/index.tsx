@@ -30,6 +30,7 @@ import ToolbarIconButton from "@digitalis/suite-base/components/PanelToolbar/Too
 import { NarrowToolbarSlotContext } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import { PanelToolbarProps } from "@digitalis/suite-base/components/PanelToolbar/types";
 import { PanelWindowContext } from "@digitalis/suite-base/components/PanelWindow";
+import { TextWithTopics } from "@digitalis/suite-base/components/TopicName";
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { useDefaultPanelTitle } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import { PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
@@ -147,7 +148,7 @@ export default React.memo<PanelToolbarProps>(function PanelToolbar({
       ) : (
         title && (
           <Typography noWrap variant="body2" color="textSecondary" style={{ flex: "auto" }}>
-            {title}
+            <TextWithTopics text={title} />
           </Typography>
         )
       )}

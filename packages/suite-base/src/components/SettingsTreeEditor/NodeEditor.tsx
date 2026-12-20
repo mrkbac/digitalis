@@ -75,6 +75,7 @@ import {
   SelectVisibilityFilterValue,
 } from "@digitalis/suite-base/components/SettingsTreeEditor/types";
 import Stack from "@digitalis/suite-base/components/Stack";
+import { TopicName } from "@digitalis/suite-base/components/TopicName";
 import { useMessagePathDrag } from "@digitalis/suite-base/services/messagePathDragging";
 
 import { FieldEditor } from "./FieldEditor";
@@ -587,6 +588,7 @@ function NodeEditorComponent(props: Readonly<NodeEditorProps>): React.JSX.Elemen
               actionHandler={actionHandler}
               defaultOpen={entry.settings.defaultExpansionState !== "collapsed"}
               displayLabel={entry.label}
+              isTopic
               filter={filter}
               focusedPath={focusedPath}
               indent={depth}
@@ -601,6 +603,7 @@ function NodeEditorComponent(props: Readonly<NodeEditorProps>): React.JSX.Elemen
             key={`namespace:${entry.key}`}
             actionHandler={actionHandler}
             defaultOpen={false}
+            isTopic
             indent={depth}
             path={makeStablePath(props.path, `namespace:${entry.key}`)}
             settings={{
@@ -634,6 +637,7 @@ function NodeEditorComponent(props: Readonly<NodeEditorProps>): React.JSX.Elemen
         unfilteredSettings={unfilteredSettings?.children?.[key]}
         path={makeStablePath(props.path, key)}
         indent={indent + 1}
+        isTopic={topicTreeEnabled}
         reorderContext={child.reorderable === false ? undefined : childReorderContext}
       />
     ));
@@ -646,6 +650,7 @@ function NodeEditorComponent(props: Readonly<NodeEditorProps>): React.JSX.Elemen
     props.path,
     childReorderContext,
     indent,
+    topicTreeEnabled,
     state.textFilter,
     state.visibilityFilter,
     state.topicQuickFilter,
@@ -927,7 +932,11 @@ function NodeEditorComponent(props: Readonly<NodeEditorProps>): React.JSX.Elemen
               ref={dragItem ? nodeDragRef : undefined}
               data-testid={dragItem ? "settings-node-drag-source" : undefined}
             >
-              <HighlightChars str={label} indices={substringPositions(label, filter)} />
+              {props.isTopic === true && visible ? (
+                <TopicName name={label} indices={substringPositions(label, filter)} />
+              ) : (
+                <HighlightChars str={label} indices={substringPositions(label, filter)} />
+              )}
             </Typography>
           )}
         </div>

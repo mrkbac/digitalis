@@ -2,3 +2,5 @@
 
 export { TopicName } from "./TopicName";
 export { topicSegmentColor } from "./topicSegmentColor";
+export { MessagePathName } from "./MessagePathName";
+export { TextWithTopics } from "./TextWithTopics";

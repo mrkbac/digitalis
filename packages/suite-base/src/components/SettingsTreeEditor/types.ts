@@ -131,6 +131,8 @@ export type NodeEditorProps = {
   unfilteredSettings?: Immutable<EditorSettingsTreeNode>;
   reorderContext?: ChildReorderContext;
   displayLabel?: string;
+  /** The label is a topic name, or one namespace of it, and is drawn with colored segments. */
+  isTopic?: boolean;
   indent?: number;
   topicNamespace?: {
     topics: readonly TopicVisibility[];

@@ -10,6 +10,9 @@ import { fireEvent, userEvent, waitFor, within } from "storybook/test";
 import { Meta, StoryObj } from "storybook-react-rsbuild";
 
 import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
+import PanelCatalogContext, {
+  PanelCatalog,
+} from "@digitalis/suite-base/context/PanelCatalogContext";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import { TopicStats } from "@digitalis/suite-base/players/types";
 import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
@@ -20,6 +23,11 @@ const topics = [
   { name: "/topic_1", schemaName: "std_msgs/String" },
   { name: "/topic_2", schemaName: "std_msgs/String" },
 ];
+
+const emptyPanelCatalog: PanelCatalog = {
+  getPanels: () => [],
+  getPanelByType: () => undefined,
+};
 
 const topicStats = new Map<string, TopicStats>([
   [
@@ -51,7 +59,9 @@ export default {
   render: (args) => (
     <MockMessagePipelineProvider {...args}>
       <MockCurrentLayoutProvider>
-        <TopicList />
+        <PanelCatalogContext.Provider value={emptyPanelCatalog}>
+          <TopicList />
+        </PanelCatalogContext.Provider>
       </MockCurrentLayoutProvider>
     </MockMessagePipelineProvider>
   ),
@@ -72,6 +82,25 @@ async function findAllByTextContent(canvasElement: HTMLElement, str: string, cou
 type Story = StoryObj<typeof MockMessagePipelineProvider>;
 
 export const Default: Story = {};
+
+export const ColoredTopicNames: Story = {
+  args: {
+    topics: [
+      "/camera/front/image_raw",
+      "/camera/front/camera_info",
+      "/camera/rear/image_raw",
+      "/lidar/front/points",
+      "/lidar/rear/points",
+      "/odom",
+      "/tf",
+    ].map((name) => ({ name, schemaName: "std_msgs/String" })),
+  },
+  play: async ({ canvasElement }) => {
+    for (const input of await within(canvasElement).findAllByTestId("topic-filter")) {
+      await userEvent.type(input, "front");
+    }
+  },
+};
 
 export const Empty: Story = {
   args: { topics: [] },

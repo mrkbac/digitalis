@@ -20,6 +20,7 @@ import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipe
 import { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline/types";
 import { DraggedMessagePath } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import Stack from "@digitalis/suite-base/components/Stack";
+import { TopicName } from "@digitalis/suite-base/components/TopicName";
 import { Topic } from "@digitalis/suite-base/players/types";
 import { useMessagePathDrag } from "@digitalis/suite-base/services/messagePathDragging";
 import { shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
@@ -145,14 +146,14 @@ export function TopicRow({
       {/* Extra Stack wrapper to enable growing without the  */}
       <Stack flex="auto" alignItems="flex-start" overflow="hidden">
         <Typography variant="body2" noWrap className={classes.textContent}>
-          <HighlightChars
-            str={label ?? topic.name}
+          <TopicName
+            name={label ?? topic.name}
             indices={topicResult.positions}
-            offset={topic.name.length - (label ?? topic.name).length}
+            offset={Array.from(topic.name).length - Array.from(label ?? topic.name).length}
           />
           {topic.aliasedFromName != undefined && (
             <Typography variant="caption" className={classes.aliasedTopicName}>
-              from {topic.aliasedFromName}
+              from <TopicName name={topic.aliasedFromName} />
             </Typography>
           )}
         </Typography>

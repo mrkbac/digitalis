@@ -50,6 +50,7 @@ import {
 import { Dialog, useBackClosesSelect } from "@digitalis/suite-base/components/BackClosable";
 import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import { selectCurrentTime } from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import { TopicName } from "@digitalis/suite-base/components/TopicName";
 import { toError } from "@digitalis/suite-base/util/toError";
 
 import { useStyles } from "./ExportRecordingDialog.style";
@@ -486,7 +487,9 @@ function ExportForm({
                           }}
                         />
                       </TableCell>
-                      <TableCell className={classes.wrap}>{row.topic}</TableCell>
+                      <TableCell className={classes.wrap}>
+                        <TopicName name={row.topic} />
+                      </TableCell>
                       <TableCell className={classes.wrap}>{row.schemaName}</TableCell>
                       <TableCell align="right" className={classes.count}>
                         {edit.keep && inRange === 0 ? (
