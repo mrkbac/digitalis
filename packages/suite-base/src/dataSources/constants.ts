@@ -8,9 +8,18 @@ export const SAMPLES_CATALOG_URL =
 
 /** Form validator for the ws:// / wss:// URL field of WebSocket data sources. */
 export function validateWebSocketUrl(newValue: string): Error | undefined {
+  return validateUrl(newValue, ["ws:", "wss:"]);
+}
+
+/** Form validator for a Foxglove bridge URL: a WebSocket, or https:// for WebTransport. */
+export function validateFoxgloveUrl(newValue: string): Error | undefined {
+  return validateUrl(newValue, ["ws:", "wss:", "https:"]);
+}
+
+function validateUrl(newValue: string, protocols: string[]): Error | undefined {
   try {
     const url = new URL(newValue);
-    if (url.protocol !== "ws:" && url.protocol !== "wss:") {
+    if (!protocols.includes(url.protocol)) {
       return new Error(`Invalid protocol: ${url.protocol}`);
     }
     return undefined;

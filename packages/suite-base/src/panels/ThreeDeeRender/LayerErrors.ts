@@ -79,11 +79,13 @@ export class LayerErrors extends EventEmitter<LayerErrorEvents> {
     // Create the error map if it does not already exist
     node.errorsById ??= new Map();
 
-    // Log the first error message per path+id.
+    // Most errors are transient: after a seek, frames render while backfill is still delivering
+    // transforms, so an error can clear and come back many times. Keep the console at debug level;
+    // errors that persist reach the panel's own log through `reportPersistentErrors`.
     const prevErrorMessage = node.errorsById.get(errorId);
     if (prevErrorMessage == undefined) {
       this.emit("add", path, errorId);
-      log.warn(`[${path.join(" > ")}] ${errorMessage}`);
+      log.debug(`[${path.join(" > ")}] ${errorMessage}`);
     }
 
     // Add or update the error
@@ -205,6 +207,14 @@ export function reportPersistentErrors(
     );
   };
   errors.on("add", onAdd);
+  // Errors raised before this subscribed (e.g. while the renderer was constructed) get the same grace
+  const visit = (node: NodeError) => {
+    for (const errorId of node.errorsById?.keys() ?? []) {
+      onAdd(node.path, errorId);
+    }
+    node.children?.forEach(visit);
+  };
+  visit(errors.errors);
   return () => {
     errors.off("add", onAdd);
     for (const timeout of pending.values()) {

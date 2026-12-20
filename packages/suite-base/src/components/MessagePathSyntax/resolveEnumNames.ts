@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import {
+  mapExpressionPaths,
   MessagePath,
   MessagePathFilter,
   MessagePathStructureItem,
@@ -40,6 +41,19 @@ export function resolveEnumNamesInPath(
   enumValues: EnumValues,
   schemaName: string | undefined,
 ): MessagePath {
+  const expressionPart = path.messagePath[0];
+  if (expressionPart?.type === "expression") {
+    // Filters of operands on the path's own topic, like `/a.items[:]{kind==CAR}.v * 2`
+    const expression = mapExpressionPaths(expressionPart.expression, (operand) =>
+      operand.topicName === path.topicName
+        ? { ...operand, ...resolveEnumNamesInPath(operand, structures, enumValues, schemaName) }
+        : operand,
+    );
+    return {
+      ...path,
+      messagePath: [{ ...expressionPart, expression }, ...path.messagePath.slice(1)],
+    };
+  }
   if (!path.messagePath.some((part) => part.type === "filter" && part.isEnum === true)) {
     return path;
   }
@@ -54,6 +68,7 @@ export function resolveEnumNamesInPath(
         item = item?.structureType === "array" ? item.next : undefined;
         break;
       case "modifier":
+      case "expression":
         // The schema does not describe modifier results
         item = undefined;
         break;

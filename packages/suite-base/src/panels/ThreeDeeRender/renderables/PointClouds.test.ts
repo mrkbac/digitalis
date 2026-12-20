@@ -215,8 +215,6 @@ describe("PointCloudHistoryRenderable missing transform error", () => {
     vi.mocked(updatePose).mockReturnValueOnce(false).mockReturnValue(true);
     renderable.startFrame(0n, "map", "map");
     expect(errors.hasError(path, MISSING_TRANSFORM)).toBe(true);
-    expect(console.warn).toHaveBeenCalledTimes(1);
-    vi.mocked(console.warn).mockClear();
 
     // both resolve: the error clears
     renderable.startFrame(0n, "map", "map");
@@ -238,8 +236,6 @@ describe("PointCloudHistoryRenderable invalid cloud error", () => {
     } as unknown as Renderer);
     renderable.updatePointCloud(warning, undefined, settings, 1n);
     expect(events).toEqual(["add"]);
-    expect(console.warn).toHaveBeenCalledTimes(1);
-    vi.mocked(console.warn).mockClear();
 
     renderable.updatePointCloud(makeCloud(), undefined, settings, 2n);
     expect(events).toEqual(["add", "remove"]);

@@ -282,18 +282,50 @@ describe("SinglePanelLayout", () => {
   });
 
   describe("overview drag to reorder", () => {
-    // jsdom has no layout: a tile's x is its index times 100
+    // jsdom has no layout: a tile's x is its index times 100, in a list 300 wide and 100 high
     const tiles = () => [...document.querySelectorAll<HTMLElement>("[data-tile-id]")];
+    const restores: (() => void)[] = [];
+    function stub<K extends keyof HTMLElement>(key: K, get: (el: HTMLElement) => unknown) {
+      const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, key);
+      Object.defineProperty(HTMLElement.prototype, key, {
+        configurable: true,
+        get(this: HTMLElement) {
+          return get(this);
+        },
+      });
+      restores.push(() => {
+        Object.defineProperty(HTMLElement.prototype, key, original!);
+      });
+    }
     const ids = () => tiles().map((tile) => tile.dataset.tileId);
     const at = (index: number) => ({ clientX: index * 100 + 50, clientY: 10 });
     const mouse = { pointerType: "mouse", pointerId: 1 };
 
     beforeEach(() => {
-      document.elementFromPoint = (x: number) => tiles()[Math.floor(x / 100)] ?? null;
       HTMLElement.prototype.setPointerCapture = vi.fn();
+      stub("offsetLeft", (el) => Math.max(tiles().indexOf(el), 0) * 100);
+      stub("offsetTop", () => 0);
+      stub("offsetWidth", () => 100);
+      stub("offsetHeight", () => 20);
+      // The list is the element holding the tiles
+      const spy = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+        this: Element,
+      ) {
+        return this.querySelector("[data-tile-id]")
+          ? new DOMRect(0, 0, 300, 100)
+          : new DOMRect(0, 0, 0, 0);
+      });
+      restores.push(() => {
+        spy.mockRestore();
+      });
+    });
+    afterEach(() => {
+      for (const restore of restores.splice(0)) {
+        restore();
+      }
     });
 
-    async function openOverview() {
+    async function openOverview(rootPanels = ["A!1", "A!2", "Tab!t"]) {
       render(
         <>
           <SavedLayoutSpy />
@@ -307,13 +339,13 @@ describe("SinglePanelLayout", () => {
         layoutActions!.changePanelLayout({
           layout: {
             direction: "row",
-            children: [{ panels: ["A!1"] }, { panels: ["A!2"] }, { panels: ["Tab!t"] }],
+            children: rootPanels.map((id) => ({ panels: [id] })),
           },
         });
       });
       fireEvent.click(screen.getByRole("button", { name: "All panels" }));
       await waitFor(() => {
-        expect(ids()).toEqual(["A!1", "A!2", "B!1"]);
+        expect(ids()).toEqual(rootPanels.map((id) => (id === "Tab!t" ? "B!1" : id)));
       });
     }
 
@@ -336,6 +368,41 @@ describe("SinglePanelLayout", () => {
       // The release's click doesn't also open the tile
       fireEvent.click(tiles()[0]!);
       expect(tiles()).toHaveLength(3);
+    });
+
+    it("shows the new order while dragging, and puts it back for a release outside", async () => {
+      await openOverview();
+      drag(1, 0, { release: false });
+      // A!2 already sits first, before the drop
+      expect(ids()).toEqual(["A!2", "A!1", "B!1"]);
+      expect(getPanelIds(savedLayout as never)).toEqual(["A!1", "A!2", "Tab!t"]);
+
+      fireEvent.pointerMove(tiles()[0]!, { ...mouse, buttons: 1, clientX: 5000, clientY: 10 });
+      fireEvent.pointerUp(tiles()[0]!, { ...mouse, clientX: 5000, clientY: 10 });
+      expect(ids()).toEqual(["A!1", "A!2", "B!1"]);
+      expect(getPanelIds(savedLayout as never)).toEqual(["A!1", "A!2", "Tab!t"]);
+    });
+
+    it("keeps the order over a tile of another container, and dims that tile", async () => {
+      await openOverview();
+      drag(0, 1, { release: false });
+      expect(ids()).toEqual(["A!2", "A!1", "B!1"]);
+      fireEvent.pointerMove(tiles()[1]!, { ...mouse, buttons: 1, ...at(2) });
+      expect(ids()).toEqual(["A!2", "A!1", "B!1"]);
+      expect(tiles()[2]!.className).toMatch(/tileUnavailable/);
+      expect(tiles()[0]!.className).not.toMatch(/tileUnavailable/);
+
+      fireEvent.pointerUp(tiles()[2]!, { ...mouse, ...at(2) });
+      expect(getPanelIds(savedLayout as never)).toEqual(["A!2", "A!1", "Tab!t"]);
+    });
+
+    it("keeps a tile of another container in place when dragging past it", async () => {
+      await openOverview(["A!1", "Tab!t", "A!2"]);
+      drag(0, 2, { release: false });
+      expect(ids()).toEqual(["A!2", "B!1", "A!1"]);
+      fireEvent.pointerUp(tiles()[2]!, { ...mouse, ...at(2) });
+      expect(getPanelIds(savedLayout as never)).toEqual(["A!2", "Tab!t", "A!1"]);
+      expect(ids()).toEqual(["A!2", "B!1", "A!1"]);
     });
 
     it("doesn't move a panel into another container", async () => {

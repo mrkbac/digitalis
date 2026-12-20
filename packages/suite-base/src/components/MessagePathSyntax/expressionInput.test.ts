@@ -1,0 +1,88 @@
+// SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
+// SPDX-License-Identifier: MPL-2.0
+
+import { parseMessagePath } from "@digitalis/message-path";
+
+import { checkExpressionPath, firstOperandTopic, lastOperandStart } from "./expressionInput";
+import { messagePathStructures } from "./messagePathsForDatatype";
+
+describe("lastOperandStart", () => {
+  it.each([
+    ["/a.x", 0],
+    ["/a.x.@mul(2, 3)", 0],
+    ["/a{b == 1}.x", 0],
+    ['"/my topic".x', 0],
+    ["/a.x - /a.", 7],
+    ["/a.x - ", 7],
+    ["(/a.x - /a.y) * (/b.", 17],
+    ["/a.x * 2 - /a.q.@mul(2, /b.", 11],
+    ['/a.s == "x y', 8],
+  ])("finds the operand in %s at %d", (path, start) => {
+    expect(lastOperandStart(path)).toBe(start);
+  });
+});
+
+describe("firstOperandTopic", () => {
+  it.each([
+    ["/a.x", undefined],
+    ["/a.x - /b.", "/a"],
+    ["(/a.x - /b.", "/a"],
+    ["`my topic`.x * 2 - /b.", "my topic"],
+    ['"/my topic".x - /b.', "/my topic"],
+    ["- /b.", undefined],
+    ["(/a.x - /a.y) * (/b.", "/a"],
+  ])("finds the first topic of %s", (path, topic) => {
+    expect(firstOperandTopic(path)).toBe(topic);
+  });
+});
+
+describe("checkExpressionPath", () => {
+  const topics = new Map([
+    ["/a", { name: "/a", schemaName: "msg" }],
+    ["/b", { name: "/b", schemaName: "msg" }],
+  ]);
+  const structures = messagePathStructures(
+    new Map([
+      [
+        "msg",
+        {
+          definitions: [
+            { name: "x", type: "float64" },
+            { name: "s", type: "string" },
+            { name: "flag", type: "bool" },
+            { name: "list", type: "float64", isArray: true },
+            { name: "inner", type: "inner" },
+          ],
+        },
+      ],
+      ["inner", { definitions: [{ name: "y", type: "float64" }] }],
+    ]),
+  );
+  const problem = (path: string) => {
+    const check = checkExpressionPath(parseMessagePath(path)!, topics, structures);
+    return check && "problem" in check ? check.problem : undefined;
+  };
+
+  it.each([
+    ["/a.x - /b.x", undefined],
+    ["/a.list * 2", undefined],
+    ["/a.list[:] - /a.x", undefined],
+    ["/a.x", undefined], // no expression
+    ['/a.s == "go"', undefined],
+    ["/a.s == /a.s", undefined],
+    ["/a.x != /b.flag", "/b.flag: fields of other topics must be numbers"],
+    ["/a.s == /b.s", "/b.s: fields of other topics must be numbers"],
+    ["/a.x - /c.x", "Unknown topic /c"],
+    ["/a.x - /b.z", "No such field: /b.z"],
+    ["/a.inner * 2", "/a.inner is not a number, string or boolean; pick a field"],
+    ["/a.x - /b.list", "/b.list: pick one element of another topic's array, like /b.list[0]"],
+    ["/a.x - /b.list[0]", undefined],
+    ["(/a.x - /a.x).@abs", undefined],
+    ["(/a.list[:] * 2).@max", undefined],
+    ["(/a.x - /a.x).@ab", ".@ab is unknown or does not fit a number"],
+    ["(/a.x - /a.x).@length", ".@length is unknown or does not fit a number"],
+    ["(/a.x - /a.x).@ab + 1", ".@ab is unknown or does not fit an array"],
+  ])("checks %s", (path, expected) => {
+    expect(problem(path)).toBe(expected);
+  });
+});

@@ -28,6 +28,7 @@ import { SaveConfig } from "@digitalis/suite-base/types/panels";
 import { localResourceFolders } from "@digitalis/suite-base/util/localResourceFolders";
 
 import { RendererConfig } from "./IRenderer";
+import { NodeError } from "./LayerErrors";
 import { Renderer } from "./Renderer";
 import { ThreeDeeRender } from "./ThreeDeeRender";
 import { DEFAULT_CAMERA_STATE } from "./camera";
@@ -90,6 +91,7 @@ const createMockRenderer = (overrides?: Record<string, any>) => {
       errors: {
         on: vi.fn(),
         off: vi.fn(),
+        errors: new NodeError([]),
       },
     },
     getDropStatus: vi.fn(),

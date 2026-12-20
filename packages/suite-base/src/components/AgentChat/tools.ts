@@ -3,7 +3,7 @@
 import { add, fromSec, subtract, Time, toDate, toSec } from "@foxglove/rostime";
 
 import { formatByteSize } from "@digitalis/den/format";
-import { MessagePath, parseMessagePath } from "@digitalis/message-path";
+import { MessagePath, parseMessagePath, topicArgsOf } from "@digitalis/message-path";
 import { Immutable } from "@digitalis/suite";
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
 import { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline";
@@ -79,6 +79,24 @@ export const BATCH_BYTES = 16 * 1024 * 1024;
  * images and point clouds keep theirs.
  * ponytail: shallow estimate, enough for message fields like `data`; recurse if nested blobs show up.
  */
+/**
+ * Parse a path for a tool that reads one topic. Fields of other topics (`/a.x - /b.y`,
+ * `.@sub(/b.y)`) need pairing by time, which these tools don't do: they would give no values.
+ */
+export function parseToolPath(path: string): MessagePath {
+  const parsed = parseMessagePath(path);
+  if (!parsed) {
+    throw new Error(`Not a valid message path: ${path}`);
+  }
+  const other = topicArgsOf(parsed)[0];
+  if (other) {
+    throw new Error(
+      `${path} reads ${other.topicName}, another topic, which this tool can't pair by time: read each topic's field as its own path`,
+    );
+  }
+  return parsed;
+}
+
 export function approxBytes(value: unknown): number {
   if (ArrayBuffer.isView(value)) {
     return value.byteLength;
@@ -374,14 +392,6 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
     }
   }
 
-  function parsePath(path: string) {
-    const parsed = parseMessagePath(path);
-    if (!parsed) {
-      throw new Error(`Not a valid message path: ${path}`);
-    }
-    return parsed;
-  }
-
   const overview: AgentTool = {
     name: "get_overview",
     description:
@@ -512,7 +522,7 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
       additionalProperties: false,
     },
     run: async (input, signal) => {
-      const parsed = parsePath(stringArg(input, "path"));
+      const parsed = parseToolPath(stringArg(input, "path"));
       const data = activeData();
       const startS = Math.max(0, numberArg(input, "start_s") ?? 0);
       const endS = numberArg(input, "end_s") ?? toSec(subtract(data.endTime, data.startTime));
@@ -606,7 +616,7 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
       additionalProperties: false,
     },
     run: async (input, signal) => {
-      const parsed = parsePath(stringArg(input, "path"));
+      const parsed = parseToolPath(stringArg(input, "path"));
       const time = requiredNumber(input, "time_s");
       const event = await getPipeline().getMessageAtTime(parsed.topicName, abs(time), signal);
       if (!event) {
@@ -772,7 +782,7 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
       if (paths.length === 0) {
         throw new Error("paths must list at least one message path");
       }
-      const parsed = paths.map(parsePath);
+      const parsed = paths.map((path) => parseToolPath(path));
       const deadline = AbortSignal.any([signal, AbortSignal.timeout(ANALYSIS_TIMEOUT_MS)]);
       // Before reading any data, so code that doesn't compile fails at once.
       const code = await transpileAnalysis(stringArg(input, "code"), deadline);

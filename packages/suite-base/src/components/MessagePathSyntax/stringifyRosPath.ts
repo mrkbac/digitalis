@@ -37,6 +37,8 @@ function stringifyMessagePathPart(part: Immutable<MessagePathPart>): string {
       return sliceToString(part);
     case "modifier":
       return `.@${part.repr}`;
+    case "expression":
+      return part.repr;
   }
   return "";
 }

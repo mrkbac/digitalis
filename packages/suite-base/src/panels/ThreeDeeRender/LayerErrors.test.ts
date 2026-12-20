@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { BasicBuilder } from "@lichtblick/test-builders";
-import type { Mock } from "vitest";
 
 import { LayerErrors, reportPersistentErrors } from "./LayerErrors";
 
@@ -17,10 +16,6 @@ describe("LayerErrors", () => {
     vi.clearAllMocks();
   });
 
-  afterEach(() => {
-    (console.warn as Mock).mockClear();
-  });
-
   describe("Error Management", () => {
     it("should emit update event when error is added", () => {
       const updateHandler = vi.fn();
@@ -32,8 +27,8 @@ describe("LayerErrors", () => {
 
       expect(updateHandler).toHaveBeenCalledWith(path, errorId, errorMessage);
 
-      // LayerErrors logs warnings for new errors
-      expect(console.warn).toHaveBeenCalledWith(`[${path.join(" > ")}] ${errorMessage}`);
+      // New errors stay off the console's warning level; persistent ones reach the panel log
+      expect(console.warn).not.toHaveBeenCalled();
     });
 
     it("should emit remove event when error is removed", () => {
@@ -141,7 +136,17 @@ describe("LayerErrors", () => {
 describe("reportPersistentErrors", () => {
   afterEach(() => {
     vi.useRealTimers();
-    (console.warn as Mock).mockClear(); // LayerErrors warns once per new error
+  });
+
+  it("also reports errors raised before it subscribed", () => {
+    vi.useFakeTimers();
+    const errors = new LayerErrors();
+    errors.addToTopic("/early", "missing", "Missing URL");
+    const report = vi.fn();
+    const unsubscribe = reportPersistentErrors(errors, report, () => 5n);
+    vi.advanceTimersByTime(3000);
+    expect(report).toHaveBeenCalledWith(["topics", "/early"], "missing", "Missing URL", 5n);
+    unsubscribe();
   });
 
   it("reports only errors still active after the grace period", () => {

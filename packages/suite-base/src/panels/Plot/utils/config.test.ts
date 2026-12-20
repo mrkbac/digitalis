@@ -27,6 +27,8 @@ describe("isReferenceLinePlotPathType", () => {
     ".y",
     '/tf{child_frame_id=="base_link"}',
     '"topic with spaces"."field with spaces"',
+    "2 * /foo.a",
+    "1.5x",
   ])("returns false for '%s'", (value) => {
     expect(
       isReferenceLinePlotPathType({ value, enabled: true, timestampMethod: "receiveTime" }),

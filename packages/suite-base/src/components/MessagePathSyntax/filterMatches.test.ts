@@ -3,10 +3,8 @@
 
 import { BasicBuilder } from "@lichtblick/test-builders";
 
-import { MessagePathFilter, OperatorType } from "@digitalis/message-path";
+import { filterMatches, MessagePathFilter, OperatorType } from "@digitalis/message-path";
 import { Immutable } from "@digitalis/suite";
-
-import { filterMatches } from "./filterMatches";
 
 describe("filterMatches", () => {
   function setup(overrides: Partial<MessagePathFilter> = {}): Immutable<MessagePathFilter> {

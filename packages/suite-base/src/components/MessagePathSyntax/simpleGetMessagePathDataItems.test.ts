@@ -25,6 +25,21 @@ describe("simpleGetMessagePathDataItems", () => {
     expect(simpleGetMessagePathDataItems(message, parseMessagePath("/bar")!)).toEqual([]);
   });
 
+  it("evaluates expressions, one item per element of an array result", () => {
+    const message: MessageEvent = {
+      topic: "/foo",
+      receiveTime: { sec: 0, nsec: 0 },
+      sizeInBytes: 0,
+      schemaName: "datatype",
+      message: { a: 5, b: 2, list: new Float32Array([1, 2]) },
+    };
+    const items = (path: string) => simpleGetMessagePathDataItems(message, parseMessagePath(path)!);
+    expect(items("/foo.a - /foo.b")).toEqual([3]);
+    expect(items("/foo.list * 2")).toEqual([2, 4]);
+    expect(items("/foo.missing - 1")).toEqual([]);
+    expect(items("/bar.a - 1")).toEqual([]);
+  });
+
   it("supports TypedArray messages", () => {
     const message: MessageEvent = {
       topic: "/foo",
