@@ -325,7 +325,7 @@ describe("SinglePanelLayout", () => {
       }
     });
 
-    async function openOverview() {
+    async function openOverview(rootPanels = ["A!1", "A!2", "Tab!t"]) {
       render(
         <>
           <SavedLayoutSpy />
@@ -339,13 +339,13 @@ describe("SinglePanelLayout", () => {
         layoutActions!.changePanelLayout({
           layout: {
             direction: "row",
-            children: [{ panels: ["A!1"] }, { panels: ["A!2"] }, { panels: ["Tab!t"] }],
+            children: rootPanels.map((id) => ({ panels: [id] })),
           },
         });
       });
       fireEvent.click(screen.getByRole("button", { name: "All panels" }));
       await waitFor(() => {
-        expect(ids()).toEqual(["A!1", "A!2", "B!1"]);
+        expect(ids()).toEqual(rootPanels.map((id) => (id === "Tab!t" ? "B!1" : id)));
       });
     }
 
@@ -394,6 +394,15 @@ describe("SinglePanelLayout", () => {
 
       fireEvent.pointerUp(tiles()[2]!, { ...mouse, ...at(2) });
       expect(getPanelIds(savedLayout as never)).toEqual(["A!2", "A!1", "Tab!t"]);
+    });
+
+    it("keeps a tile of another container in place when dragging past it", async () => {
+      await openOverview(["A!1", "Tab!t", "A!2"]);
+      drag(0, 2, { release: false });
+      expect(ids()).toEqual(["A!2", "B!1", "A!1"]);
+      fireEvent.pointerUp(tiles()[2]!, { ...mouse, ...at(2) });
+      expect(getPanelIds(savedLayout as never)).toEqual(["A!2", "Tab!t", "A!1"]);
+      expect(ids()).toEqual(["A!2", "B!1", "A!1"]);
     });
 
     it("doesn't move a panel into another container", async () => {

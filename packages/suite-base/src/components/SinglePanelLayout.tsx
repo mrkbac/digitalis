@@ -175,6 +175,7 @@ export default function SinglePanelLayout(): React.JSX.Element {
       })),
     [tabsJson, panelCatalog],
   );
+  const tileIds = useMemo(() => new Set(panels.map((panel) => panel.id)), [panels]);
   // Kept across reloads and reconnects, which remount the panels.
   const [chosenId, setChosenId] = useLocalStorage<string | undefined>(
     "digitalis.singlePanelLayout.shown",
@@ -252,7 +253,8 @@ export default function SinglePanelLayout(): React.JSX.Element {
       // Keep the shown panel shown: before any pick, the first one is
       setChosenId(shownId);
       changePanelLayout({
-        layout: movePanelInOrder(found.tree, id, targetId),
+        // Only tiles shift: a Tab panel between them keeps its place, and its tiles theirs
+        layout: movePanelInOrder(found.tree, id, targetId, (other) => tileIds.has(other)),
         tab:
           location.tabPanelId == undefined
             ? undefined

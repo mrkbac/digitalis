@@ -3,6 +3,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
 import { useLatest } from "@digitalis/hooks";
+import { moveInOrder } from "@digitalis/suite-base/util/layoutTree";
 
 /** How long a finger rests on a tile before it can be dragged; moving sooner scrolls. */
 export const LONG_PRESS_MS = 400;
@@ -69,12 +70,6 @@ const center = (rect: DOMRect): Point => ({
   x: rect.left + rect.width / 2,
   y: rect.top + rect.height / 2,
 });
-
-function moveInOrder(order: readonly string[], id: string, targetId: string): string[] {
-  const next = order.filter((other) => other !== id);
-  next.splice(order.indexOf(targetId), 0, id);
-  return next;
-}
 
 const prefersReducedMotion = () =>
   typeof window.matchMedia === "function" &&
@@ -260,7 +255,9 @@ export function useDragToReorder({
         // Gaps and tiles of other containers keep the order it has
         if (overId != undefined && overId !== active.id && active.allowed.has(overId)) {
           snapshot();
-          active.order = moveInOrder(active.order, active.id, overId);
+          active.order = moveInOrder(active.order, active.id, overId, (other) =>
+            active.allowed.has(other),
+          );
           publish(active);
           vibrate(HAPTIC_STEP_MS);
         }
