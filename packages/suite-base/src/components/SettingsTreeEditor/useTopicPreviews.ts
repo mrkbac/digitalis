@@ -40,13 +40,15 @@ export function useTopicPreviews({
       return;
     }
     const source = getPipeline();
-    const run = { isCancelled: false };
+    let cancelled = false;
+    // A function, so checks after each await see a cleanup that ran meanwhile
+    const isCancelled = () => cancelled;
     void (async () => {
       // Image decoding is loaded with the first open list, not with the app
       const { hasThumbnail, loadTopicThumbnail, recordingTopicRates } = await import(
         "./topicPreviews"
       );
-      if (run.isCancelled) {
+      if (isCancelled()) {
         return;
       }
       const imageTopics = new Set(
@@ -55,7 +57,7 @@ export function useTopicPreviews({
       setPreviews({ rates: recordingTopicRates(source), imageTopics, thumbnails: new Map() });
       for (const topic of imageTopics) {
         const thumbnail = await loadTopicThumbnail(source, topic);
-        if (run.isCancelled) {
+        if (isCancelled()) {
           return;
         }
         if (thumbnail != undefined) {
@@ -67,7 +69,7 @@ export function useTopicPreviews({
       }
     })();
     return () => {
-      run.isCancelled = true;
+      cancelled = true;
     };
   }, [getPipeline, isOpen, topicsKey]);
 
