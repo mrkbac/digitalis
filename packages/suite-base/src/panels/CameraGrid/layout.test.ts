@@ -86,4 +86,8 @@ describe("fittedTracks", () => {
   it("is undefined for an unmeasured panel", () => {
     expect(fittedTracks(4, 2, 0, 0, 4 / 3, 1)).toBeUndefined();
   });
+
+  it("is undefined when a track would be under a pixel wide", () => {
+    expect(fittedTracks(8, 8, 10, 600, 4 / 3, 1)).toBeUndefined();
+  });
 });

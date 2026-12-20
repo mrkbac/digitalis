@@ -128,5 +128,8 @@ export function fittedTracks(
     return undefined;
   }
   const size = imageSize(count, columns, innerWidth, innerHeight, aspect);
-  return { columnWidth: Math.floor(size.width), rowHeight: Math.floor(size.height) };
+  const columnWidth = Math.floor(size.width);
+  const rowHeight = Math.floor(size.height);
+  // Too small to show: flexible tracks instead of zero-width tiles
+  return columnWidth < 1 || rowHeight < 1 ? undefined : { columnWidth, rowHeight };
 }

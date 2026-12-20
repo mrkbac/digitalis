@@ -463,10 +463,12 @@ export function CameraGrid({
     ),
   );
   const rows = Math.ceil(shownTiles.length / columns);
-  // A maximized tile keeps the whole panel to pan its zoomed image in.
-  const tracks = maximizedTile
-    ? undefined
-    : fittedTracks(shownTiles.length, columns, width, height, aspect, TILE_GAP_PX);
+  // A maximized tile keeps the whole panel to pan its zoomed image in, and a Fill tile wants the
+  // whole cell to crop into.
+  const tracks =
+    maximizedTile || shownTiles.some((tile) => tile.fit === "fill")
+      ? undefined
+      : fittedTracks(shownTiles.length, columns, width, height, aspect, TILE_GAP_PX);
 
   const toggleMaximize = useCallback((topic: string) => {
     setMaximizedTopic((current) => (current === topic ? undefined : topic));
