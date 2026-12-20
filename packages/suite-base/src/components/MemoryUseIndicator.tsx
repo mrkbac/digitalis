@@ -111,7 +111,7 @@ function useDebugStats(): DebugStats | undefined {
       rafId = requestAnimationFrame(onFrame);
     });
 
-    const interval = setInterval(() => {
+    const sample = () => {
       const now = performance.now();
       // Hidden tabs pause frames; a sample then would read as a false stall.
       if (!document.hidden) {
@@ -133,13 +133,18 @@ function useDebugStats(): DebugStats | undefined {
       lastSample = now;
       // The pending frame's gap so far is in this sample; the next one counts only the rest.
       lastFrame = Math.max(lastFrame, now);
-    }, SAMPLE_MS);
+    };
+    let interval = setInterval(sample, SAMPLE_MS);
 
-    // Frames pause while hidden; start fresh on return so the hidden time isn't read as a stall.
+    // Frames pause while hidden; start fresh on return (new history, full first window) so the
+    // hidden time reads neither as a stall nor as a short window with an inflated frame rate.
     const onVisibilityChange = () => {
       if (!document.hidden) {
         lastFrame = lastSample = performance.now();
         frames = draws = maxFrameMs = 0;
+        history = [];
+        clearInterval(interval);
+        interval = setInterval(sample, SAMPLE_MS);
       }
     };
     document.addEventListener("visibilitychange", onVisibilityChange);
