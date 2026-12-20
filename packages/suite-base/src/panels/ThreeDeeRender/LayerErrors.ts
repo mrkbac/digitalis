@@ -207,6 +207,14 @@ export function reportPersistentErrors(
     );
   };
   errors.on("add", onAdd);
+  // Errors raised before this subscribed (e.g. while the renderer was constructed) get the same grace
+  const visit = (node: NodeError) => {
+    for (const errorId of node.errorsById?.keys() ?? []) {
+      onAdd(node.path, errorId);
+    }
+    node.children?.forEach(visit);
+  };
+  visit(errors.errors);
   return () => {
     errors.off("add", onAdd);
     for (const timeout of pending.values()) {

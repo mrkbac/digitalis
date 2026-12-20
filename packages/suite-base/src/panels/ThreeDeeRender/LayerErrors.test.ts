@@ -138,6 +138,17 @@ describe("reportPersistentErrors", () => {
     vi.useRealTimers();
   });
 
+  it("also reports errors raised before it subscribed", () => {
+    vi.useFakeTimers();
+    const errors = new LayerErrors();
+    errors.addToTopic("/early", "missing", "Missing URL");
+    const report = vi.fn();
+    const unsubscribe = reportPersistentErrors(errors, report, () => 5n);
+    vi.advanceTimersByTime(3000);
+    expect(report).toHaveBeenCalledWith(["topics", "/early"], "missing", "Missing URL", 5n);
+    unsubscribe();
+  });
+
   it("reports only errors still active after the grace period", () => {
     vi.useFakeTimers();
     const errors = new LayerErrors();
