@@ -24,8 +24,13 @@ export function toFrame(message: unknown): CompressedFrame | undefined {
 export async function renderThumbnail(frame: CompressedFrame): Promise<string> {
   // The format string is not a reliable MIME type (e.g. "rgb8; jpeg compressed bgr8"); browsers
   // sniff the actual content.
-  const bitmap = await createImageBitmap(new Blob([new Uint8Array(frame.data)]), {
-    resizeWidth: THUMBNAIL_WIDTH,
+  return await imageToThumbnail(new Blob([new Uint8Array(frame.data)]), THUMBNAIL_WIDTH);
+}
+
+/** Scale an image down to a JPEG data URL `width` pixels wide. */
+export async function imageToThumbnail(image: ImageBitmapSource, width: number): Promise<string> {
+  const bitmap = await createImageBitmap(image, {
+    resizeWidth: width,
     resizeQuality: "medium",
   });
   const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);

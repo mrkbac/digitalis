@@ -10,9 +10,11 @@ import type { Mock } from "vitest";
 
 import "@testing-library/jest-dom/vitest";
 
+import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
 import { FieldEditor } from "@digitalis/suite-base/components/SettingsTreeEditor/FieldEditor";
 import { FieldEditorProps } from "@digitalis/suite-base/components/SettingsTreeEditor/types";
 import useGlobalVariables from "@digitalis/suite-base/hooks/useGlobalVariables";
+import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 
 vi.mock("@digitalis/suite-base/hooks/useGlobalVariables");
 
@@ -204,6 +206,44 @@ describe("FieldEditor", () => {
         /^\/camera\/image\/compressed$/,
       );
       expect(screen.queryByRole("option", { name: "/lidar/points" })).not.toBeInTheDocument();
+    });
+
+    it("shows a recording's topic rates and keeps room for an image topic's frame", async () => {
+      const user = userEvent.setup();
+      render(
+        <MockMessagePipelineProvider
+          capabilities={[PLAYER_CAPABILITIES.playbackControl]}
+          topics={[
+            { name: "/camera/image/compressed", schemaName: "sensor_msgs/msg/CompressedImage" },
+            { name: "/lidar/points", schemaName: "sensor_msgs/msg/PointCloud2" },
+          ]}
+          startTime={{ sec: 0, nsec: 0 }}
+          endTime={{ sec: 10, nsec: 0 }}
+          topicStats={
+            new Map([
+              [
+                "/camera/image/compressed",
+                {
+                  numMessages: 301,
+                  firstMessageTime: { sec: 0, nsec: 0 },
+                  lastMessageTime: { sec: 10, nsec: 0 },
+                },
+              ],
+              ["/lidar/points", { numMessages: 5 }],
+            ])
+          }
+        >
+          <FieldEditor actionHandler={vi.fn()} path={["root"]} field={field} />
+        </MockMessagePipelineProvider>,
+      );
+      await user.click(screen.getByRole("combobox"));
+
+      const image = screen.getByRole("option", { name: /^\/camera\/image\/compressed/ });
+      expect(image).toHaveTextContent(/30 Hz$/);
+      expect(image.querySelector("span:empty")).toBeInTheDocument();
+      const lidar = screen.getByRole("option", { name: /^\/lidar\/points/ });
+      expect(lidar).toHaveTextContent(/0\.5 Hz$/);
+      expect(lidar.querySelector("span:empty")).not.toBeInTheDocument();
     });
 
     it("keeps the open list's scroll position when the tree rebuilds its options", async () => {

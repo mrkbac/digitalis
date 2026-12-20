@@ -47,6 +47,7 @@ import {
   useHighlightStyles,
   useIsHighlighted,
 } from "./settingsHighlight";
+import { useTopicPreviews } from "./useTopicPreviews";
 
 /** Used to allow both undefined and empty string in select inputs. */
 const UNDEFINED_SENTINEL_VALUE = randomUUID();
@@ -54,6 +55,11 @@ const UNDEFINED_SENTINEL_VALUE = randomUUID();
 const INVALID_SENTINEL_VALUE = randomUUID();
 
 type SelectOption = EditorSettingsTreeFieldCustomSelect["options"][number];
+
+/** A topic's message rate, e.g. "30 Hz" or "0.5 Hz". */
+function formatRate(hz: number): string {
+  return `${hz >= 10 ? Math.round(hz) : Number(hz.toPrecision(2))} Hz`;
+}
 
 /** Whether every word of the query is in the label, in any order and case. */
 function matchesQuery(label: string, words: readonly string[]): boolean {
@@ -78,6 +84,11 @@ function CustomValueSelect({
 }): React.JSX.Element {
   const { classes, cx } = useStyles();
   const rootRef = useRef<HTMLDivElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
+  const topics = field.options.flatMap((option) =>
+    option.value != undefined ? [option.value] : [],
+  );
+  const { rates, imageTopics, thumbnails } = useTopicPreviews({ topics, isOpen });
   const foundOption = field.options.find((option) => option.value === field.value);
   const selectedOption = useMemo(
     () => foundOption,
@@ -129,11 +140,30 @@ function CustomValueSelect({
         const words = inputValue.trim().toLowerCase().split(/\s+/).filter(Boolean);
         return options.filter((option) => matchesQuery(option.label, words));
       }}
-      renderOption={({ key, ...props }, option) => (
-        <li key={key} {...props} className={cx(props.className, classes.selectOption)}>
-          {option.value === option.label ? <TopicName name={option.label} /> : option.label}
-        </li>
-      )}
+      onOpen={() => {
+        setIsOpen(true);
+      }}
+      onClose={() => {
+        setIsOpen(false);
+      }}
+      renderOption={({ key, ...props }, option) => {
+        const thumbnail = option.value != undefined ? thumbnails.get(option.value) : undefined;
+        const rate = option.value != undefined ? rates.get(option.value) : undefined;
+        return (
+          <li key={key} {...props} className={cx(props.className, classes.topicOption)}>
+            {thumbnail != undefined ? (
+              <img className={classes.topicThumbnail} src={thumbnail} alt="" />
+            ) : (
+              option.value != undefined &&
+              imageTopics.has(option.value) && <span className={classes.topicThumbnail} />
+            )}
+            <span className={classes.selectOption}>
+              {option.value === option.label ? <TopicName name={option.label} /> : option.label}
+            </span>
+            {rate != undefined && <span className={classes.topicRate}>{formatRate(rate)}</span>}
+          </li>
+        );
+      }}
       slotProps={{
         clearIndicator: { size: "small", className: classes.clearIndicator },
         // The list may be wider than the field, so whole topic names fit

@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: MPL-2.0
+
+import { subtract, Time } from "@foxglove/rostime";
+import type { RawImage } from "@foxglove/schemas";
+
+import { imageToThumbnail, toFrame } from "@digitalis/suite-base/components/Catalog/thumbnail";
+import type { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline";
+import { imageKind } from "@digitalis/suite-base/panels/CameraGrid/layout";
+import { decodeRawImage } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/decodeImage";
+import type { Image as RosImage } from "@digitalis/suite-base/panels/ThreeDeeRender/ros";
+import { isRecordingSource } from "@digitalis/suite-base/players/constants";
+import { calculateStaticItemFrequency } from "@digitalis/suite-base/util/calculateStaticItemFrequency";
+
+/** Width of a topic's still frame in a topic picker, in pixels: twice its shown size, for HiDPI. */
+const THUMBNAIL_WIDTH = 96;
+
+type PreviewSource = Pick<
+  MessagePipelineContext,
+  "playerState" | "sortedTopics" | "getBatchIterator"
+>;
+
+/**
+ * Message rate of each topic of a recording, from its message count and time span. Empty for a
+ * live source, whose rates only count what has been subscribed so far.
+ */
+export function recordingTopicRates(source: PreviewSource): ReadonlyMap<string, number> {
+  const { capabilities, activeData } = source.playerState;
+  const rates = new Map<string, number>();
+  if (!activeData || !isRecordingSource(capabilities)) {
+    return rates;
+  }
+  const duration: Time = subtract(activeData.endTime, activeData.startTime);
+  for (const [topic, stats] of activeData.topicStats) {
+    const rate = calculateStaticItemFrequency(
+      stats.numMessages,
+      stats.firstMessageTime,
+      stats.lastMessageTime,
+      duration,
+    );
+    if (rate != undefined) {
+      rates.set(topic, rate);
+    }
+  }
+  return rates;
+}
+
+/** A small JPEG data URL of an image message, or undefined for a schema without a still frame. */
+export async function imageMessageToThumbnail(
+  message: unknown,
+  schemaName: string,
+): Promise<string | undefined> {
+  const kind = imageKind(schemaName);
+  if (kind === "compressed-ros" || kind === "compressed-foxglove") {
+    const frame = toFrame(message);
+    // The format field is not a reliable MIME type; the browser sniffs the bytes
+    return frame
+      ? await imageToThumbnail(new Blob([new Uint8Array(frame.data)]), THUMBNAIL_WIDTH)
+      : undefined;
+  }
+  if (kind === "raw-ros" || kind === "raw-foxglove") {
+    const image = message as RosImage | RawImage;
+    if (image.width === 0 || image.height === 0) {
+      return undefined;
+    }
+    const pixels = new Uint8ClampedArray(image.width * image.height * 4);
+    decodeRawImage(image, {}, pixels);
+    return await imageToThumbnail(
+      new ImageData(pixels, image.width, image.height),
+      THUMBNAIL_WIDTH,
+    );
+  }
+  // A video frame needs the keyframes before it: no still frame
+  return undefined;
+}
+
+/** Whether a topic of a recording has still frames: an image topic other than video. */
+export function hasThumbnail(source: PreviewSource, topic: string): boolean {
+  const { capabilities, activeData } = source.playerState;
+  const schemaName = source.sortedTopics.find((entry) => entry.name === topic)?.schemaName;
+  const kind = schemaName != undefined ? imageKind(schemaName) : undefined;
+  return (
+    activeData != undefined &&
+    isRecordingSource(capabilities) &&
+    kind != undefined &&
+    kind !== "video"
+  );
+}
+
+/** Still frames by player and topic: reopening a picker shows them without reading again. */
+const thumbnailCache = new Map<string, Promise<string | undefined>>();
+
+/**
+ * A still frame of an image topic in a recording: its first message from the playhead on. Undefined
+ * for a live source, a topic that isn't an image, or when reading or decoding fails.
+ */
+export async function loadTopicThumbnail(
+  source: PreviewSource,
+  topic: string,
+): Promise<string | undefined> {
+  const { activeData, playerId } = source.playerState;
+  const schemaName = source.sortedTopics.find((entry) => entry.name === topic)?.schemaName;
+  if (!activeData || schemaName == undefined || !hasThumbnail(source, topic)) {
+    return undefined;
+  }
+  const key = `${playerId}\n${topic}`;
+  let thumbnail = thumbnailCache.get(key);
+  if (!thumbnail) {
+    thumbnail = readThumbnail(source, topic, schemaName, activeData.currentTime);
+    thumbnailCache.set(key, thumbnail);
+  }
+  return await thumbnail;
+}
+
+async function readThumbnail(
+  source: PreviewSource,
+  topic: string,
+  schemaName: string,
+  start: Time,
+): Promise<string | undefined> {
+  const iterator = source.getBatchIterator(topic, { start });
+  if (!iterator) {
+    return undefined;
+  }
+  try {
+    for await (const result of iterator) {
+      if (result.type === "message-event") {
+        return await imageMessageToThumbnail(result.msgEvent.message, schemaName);
+      }
+    }
+    return undefined;
+  } catch {
+    // A frame is only a hint: a topic that can't be read or decoded just shows none
+    return undefined;
+  } finally {
+    await iterator.return?.();
+  }
+}

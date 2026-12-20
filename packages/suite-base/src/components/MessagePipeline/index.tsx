@@ -60,6 +60,15 @@ export function useMessagePipelineGetter(): () => MessagePipelineContext {
   return useCallback(() => store.getState().public, [store]);
 }
 
+/**
+ * Like `useMessagePipelineGetter`, for components that are also shown without a data source (e.g.
+ * on a docs page): undefined there.
+ */
+export function useOptionalMessagePipelineGetter(): (() => MessagePipelineContext) | undefined {
+  const store = useContext(ContextInternal);
+  return useMemo(() => (store ? () => store.getState().public : undefined), [store]);
+}
+
 export function useMessagePipeline<T>(selector: (arg0: MessagePipelineContext) => T): T {
   const store = useGuaranteedContext(ContextInternal);
   return useStoreWithEqualityFn(
