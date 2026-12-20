@@ -11,6 +11,7 @@ import {
   isLayoutNode,
   isMosaicNode,
   layoutsEqual,
+  moveInOrder,
   movePanelInOrder,
   normalizeLayout,
   removePanels,
@@ -192,5 +193,21 @@ describe("movePanelInOrder", () => {
 
   it("leaves the layout alone for a panel not in it", () => {
     expect(movePanelInOrder(threePanels, "X!1", "A!1")).toBe(threePanels);
+  });
+});
+
+describe("moveInOrder", () => {
+  it("moves over only the movable entries in between", () => {
+    expect(moveInOrder(["A!1", "Tab!t", "A!2"], "A!1", "A!2", (id) => id !== "Tab!t")).toEqual([
+      "A!2",
+      "Tab!t",
+      "A!1",
+    ]);
+    expect(moveInOrder(["A!1", "B!1", "A!2", "A!3"], "A!3", "A!1", (id) => id !== "B!1")).toEqual([
+      "A!3",
+      "B!1",
+      "A!1",
+      "A!2",
+    ]);
   });
 });
