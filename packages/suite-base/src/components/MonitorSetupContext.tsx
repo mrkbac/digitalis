@@ -23,8 +23,13 @@ import {
   useCurrentLayoutSelector,
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
+import PanelCatalogContext from "@digitalis/suite-base/context/PanelCatalogContext";
 import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
-import { getPanelIdForType, PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
+import {
+  getPanelIdForType,
+  getPanelTypeFromId,
+  PANEL_TITLE_CONFIG_KEY,
+} from "@digitalis/suite-base/util/layout";
 import {
   getAllPanelIds,
   findLayoutTree,
@@ -74,6 +79,8 @@ function WebMonitorSetupProvider({ children }: PropsWithChildren) {
   } = useCurrentLayoutActions();
   const layoutManager = useLayoutManager();
   const { t } = useTranslation("appBar");
+  // Optional: titles fall back to the panel type where no catalog is provided
+  const panelCatalog = useContext(PanelCatalogContext);
   const key = `${LOCAL_STORAGE_MONITOR_SETUP}${layoutId ?? ""}`;
   const [saved, setSaved] = useState(() => readMonitorSetup(key));
   const [panels, setPanels] = useState(new Map<string, MonitorPanel>());
@@ -253,10 +260,13 @@ function WebMonitorSetupProvider({ children }: PropsWithChildren) {
               setNotice({ text: t("monitorWindowBlocked"), severity: "error" });
               continue;
             }
+            // The panel's tab title: its custom title, else its panel type's
             const savedTitle = item.configs[item.panelId]?.[PANEL_TITLE_CONFIG_KEY];
-            if (typeof savedTitle === "string") {
-              child.document.title = savedTitle;
-            }
+            const type = getPanelTypeFromId(item.panelId);
+            child.document.title =
+              typeof savedTitle === "string" && savedTitle !== ""
+                ? savedTitle
+                : (panelCatalog?.getPanelByType(type)?.title ?? type);
             const cancel = waitForPanelWindow(child);
             pending.current.set(item.panelId, { child, cancel });
             try {
@@ -315,6 +325,7 @@ function WebMonitorSetupProvider({ children }: PropsWithChildren) {
       layoutId,
       layoutReady,
       layoutManager,
+      panelCatalog,
       panels,
       register,
       removePanel,
