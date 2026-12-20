@@ -5,6 +5,8 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import ArrowDownIcon from "@mui/icons-material/ArrowDropDown";
+import ArrowRightIcon from "@mui/icons-material/ArrowRight";
 import CancelIcon from "@mui/icons-material/Cancel";
 import ErrorIcon from "@mui/icons-material/Error";
 import SearchIcon from "@mui/icons-material/Search";
@@ -46,6 +48,12 @@ import {
   useHighlightStyles,
   useIsHighlighted,
 } from "./settingsHighlight";
+import {
+  buildTopicPickerRows,
+  filterTopicPickerRows,
+  matchesQuery,
+  TopicPickerRow,
+} from "./topicPickerRows";
 
 /** Used to allow both undefined and empty string in select inputs. */
 const UNDEFINED_SENTINEL_VALUE = randomUUID();
@@ -54,7 +62,15 @@ const INVALID_SENTINEL_VALUE = randomUUID();
 
 type SelectOption = EditorSettingsTreeFieldCustomSelect["options"][number];
 
-/** Searchable select that also commits typed text (Enter or blur), e.g. a topic not yet published. */
+type TopicRow = TopicPickerRow<Immutable<SelectOption>>;
+
+/** Each level of the topic tree indents its rows by this much, as the 3D panel's topic list does. */
+const TOPIC_TREE_INDENT_PX = 16;
+
+/**
+ * Searchable topic select that also commits typed text (Enter or blur), e.g. a topic not yet
+ * published. Its list is a tree of topic namespaces, like the 3D panel's topic list.
+ */
 function CustomValueSelect({
   actionHandler,
   field,
@@ -66,13 +82,30 @@ function CustomValueSelect({
   >;
   path: readonly string[];
 }): React.JSX.Element {
-  const { classes } = useStyles();
-  const foundOption = field.options.find((option) => option.value === field.value);
-  const selectedOption = useMemo(
-    () => foundOption,
+  const { classes, cx } = useStyles();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
+  const rows = useMemo(() => buildTopicPickerRows(field.options), [field.options]);
+  const foundRow = rows.find((row) => row.type === "option" && row.option.value === field.value);
+  const foundOption = foundRow?.type === "option" ? foundRow.option : undefined;
+  const selectedRow = useMemo(
+    () => foundRow,
     // eslint-disable-next-line react-hooks/exhaustive-deps -- options are rebuilt on every tree update; a new `value` object makes MUI scroll the open list back to it
     [foundOption?.value, foundOption?.label, foundOption?.disabled],
   );
+
+  // The field shows the selected topic until the user types: that text isn't a search
+  const selectedLabel = foundOption?.label ?? (typeof field.value === "string" ? field.value : "");
+  const searchOf = (inputValue: string) => (inputValue === selectedLabel ? "" : inputValue.trim());
+
+  // A long topic shows its end, which tells similar topics apart, while the field isn't focused
+  const showInputEnd = useCallback(() => {
+    const input = rootRef.current?.querySelector("input");
+    if (input && input !== document.activeElement) {
+      input.scrollLeft = input.scrollWidth;
+    }
+  }, []);
+  useEffect(showInputEnd, [showInputEnd, field.value]);
 
   const commit = (value: string | undefined) => {
     if (value !== field.value) {
@@ -85,38 +118,107 @@ function CustomValueSelect({
     const match = field.options.find((option) => option.label.trim() === trimmed);
     commit(match ? match.value : trimmed === "" ? undefined : trimmed);
   };
+  const toggleNamespace = (key: string) => {
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(key)) {
+        next.add(key);
+      }
+      return next;
+    });
+  };
 
   return (
-    <Autocomplete<Immutable<SelectOption>, false, false, true>
+    <Autocomplete<TopicRow, false, false, true>
+      ref={rootRef}
       data-testid="FieldEditor-CustomValueSelect"
-      className={classes.autocomplete}
+      className={cx(classes.autocomplete, classes.topicField)}
       size="small"
       freeSolo
       selectOnFocus
       handleHomeEndKeys
       disabled={field.disabled}
       readOnly={field.readonly}
-      value={selectedOption ?? (typeof field.value === "string" ? field.value : null)}
-      options={field.options}
-      getOptionLabel={(option) => (typeof option === "string" ? option : option.label)}
-      getOptionDisabled={(option) => option.disabled === true}
-      isOptionEqualToValue={(option, value) =>
-        typeof value !== "string" && option.value === value.value
+      value={selectedRow ?? (typeof field.value === "string" ? field.value : null)}
+      options={rows}
+      getOptionLabel={(row) =>
+        typeof row === "string" ? row : row.type === "option" ? row.option.label : row.key
       }
+      // Namespaces only fold: the arrow keys skip them
+      getOptionDisabled={(row) => row.type === "namespace" || row.option.disabled === true}
+      isOptionEqualToValue={(row, value) =>
+        typeof value !== "string" &&
+        row.type === "option" &&
+        value.type === "option" &&
+        row.option.value === value.option.value
+      }
+      filterOptions={(options, { inputValue }) =>
+        filterTopicPickerRows(options, searchOf(inputValue), collapsed)
+      }
+      // MUI keys rows by label, which a topic shares with the namespace of its subtopics
+      renderOption={({ key: _key, ...props }, row, { inputValue }) => {
+        if (row.type === "namespace") {
+          const isOpen = !collapsed.has(row.key) || searchOf(inputValue) !== "";
+          return (
+            <li
+              key={`namespace:${row.key}`}
+              {...props}
+              aria-label={row.key}
+              className={cx(props.className, classes.topicNamespace)}
+              style={{ paddingLeft: 4 + row.depth * TOPIC_TREE_INDENT_PX }}
+              onClick={() => {
+                toggleNamespace(row.key);
+              }}
+            >
+              {isOpen ? <ArrowDownIcon fontSize="small" /> : <ArrowRightIcon fontSize="small" />}
+              {row.text}
+            </li>
+          );
+        }
+        return (
+          <li
+            key={`option:${row.option.value ?? row.option.label}`}
+            {...props}
+            aria-label={row.option.label}
+            className={cx(props.className, classes.selectOption)}
+            style={{ paddingLeft: 8 + row.depth * TOPIC_TREE_INDENT_PX }}
+          >
+            {row.text}
+          </li>
+        );
+      }}
       slotProps={{
         clearIndicator: { size: "small", className: classes.clearIndicator },
+        // The list may be wider than the field, so whole topic names fit
+        popper: {
+          placement: "bottom-start",
+          className: classes.topicPopper,
+          style: { width: "max-content" },
+          modifiers: [
+            {
+              name: "minWidthOfField",
+              enabled: true,
+              phase: "beforeWrite",
+              requires: ["computeStyles"],
+              fn: ({ state }) => {
+                state.styles.popper!.minWidth = `${state.rects.reference.width}px`;
+              },
+            },
+          ],
+        },
       }}
       clearIcon={<CancelIcon fontSize="small" />}
       renderInput={(params) => <TextField {...params} variant="filled" size="small" />}
       onChange={(_event, value) => {
         if (typeof value === "string") {
           commitText(value);
-        } else {
-          commit(value?.value);
+        } else if (value?.type !== "namespace") {
+          commit(value?.option.value);
         }
       }}
       onBlur={(event) => {
         commitText((event.target as HTMLInputElement).value);
+        requestAnimationFrame(showInputEnd);
       }}
     />
   );
@@ -148,12 +250,6 @@ function SelectSearchHeader({
 
 /** A list this long gets a search field, e.g. the topics of a single-topic panel. */
 const SEARCH_MIN_OPTIONS = 8;
-
-/** Whether every word of the query is in the label, in any order and case. */
-function matchesQuery(label: string, words: readonly string[]): boolean {
-  const lower = label.toLowerCase();
-  return words.every((word) => lower.includes(word));
-}
 
 /**
  * A dropdown of fixed options. A long list gets a search field at its top, and a touch screen gets

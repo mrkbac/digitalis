@@ -32,6 +32,27 @@ export const useStyles = makeStyles<void, "error" | "warning">()((theme, _params
     whiteSpace: "normal",
     overflowWrap: "anywhere",
   },
+  // The field scrolls to the end of a long topic, so an ellipsis there would hide that end
+  topicField: {
+    "& .MuiAutocomplete-input": { textOverflow: "clip" },
+  },
+  topicPopper: {
+    maxWidth: "min(36rem, calc(100vw - 16px))",
+  },
+  // A namespace row folds its topics: clickable, though the arrow keys skip it as a disabled option
+  topicNamespace: {
+    gap: theme.spacing(0.25),
+    color: theme.palette.text.secondary,
+    whiteSpace: "normal",
+    overflowWrap: "anywhere",
+
+    '&&.MuiAutocomplete-option[aria-disabled="true"]': {
+      opacity: 1,
+      pointerEvents: "auto",
+      cursor: "pointer",
+    },
+    "& > svg": { flex: "none" },
+  },
   caption: {
     gridColumn: "2 / span 1",
     marginRight: theme.spacing(0.5),

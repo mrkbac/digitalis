@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { BasicBuilder } from "@lichtblick/test-builders";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Mock } from "vitest";
 
@@ -192,6 +192,40 @@ describe("FieldEditor", () => {
       expect(props.actionHandler).toHaveBeenLastCalledWith({
         action: "update",
         payload: { path: props.path, input: "select", value: undefined },
+      });
+    });
+
+    it("lists topics by their name below a shared namespace, which folds on click", async () => {
+      const { user, props } = await renderComponent({
+        field: {
+          ...field,
+          value: "/lidar/points",
+          options: [...options, { label: "/camera/image/raw", value: "/camera/image/raw" }],
+        },
+      });
+      await user.click(screen.getByRole("combobox"));
+
+      const namespace = screen.getByRole("option", { name: "/camera/image" });
+      const compressed = screen.getByRole("option", { name: "/camera/image/compressed" });
+      expect(compressed).toHaveTextContent(/^compressed$/);
+
+      expect(within(namespace).getByTestId("ArrowDropDownIcon")).toBeInTheDocument();
+
+      await user.click(namespace);
+      expect(props.actionHandler).not.toHaveBeenCalled();
+      expect(
+        within(screen.getByRole("option", { name: "/camera/image" })).getByTestId("ArrowRightIcon"),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("option", { name: "/camera/image/compressed" }),
+      ).not.toBeInTheDocument();
+      expect(screen.getByRole("option", { name: "/lidar/points" })).toBeInTheDocument();
+
+      await user.click(screen.getByRole("option", { name: "/camera/image" }));
+      await user.click(screen.getByRole("option", { name: "/camera/image/raw" }));
+      expect(props.actionHandler).toHaveBeenLastCalledWith({
+        action: "update",
+        payload: { path: props.path, input: "select", value: "/camera/image/raw" },
       });
     });
 
