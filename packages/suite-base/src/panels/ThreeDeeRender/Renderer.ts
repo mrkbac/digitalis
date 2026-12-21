@@ -2176,7 +2176,8 @@ export class Renderer extends EventEmitter<RendererEvents> {
 
   /** Times a frame drawn while the camera moves, from its draw until the GPU finished it */
   #measureMotionFrame(interval: number): void {
-    if (!this.#cameraRestTimer) {
+    // A frame drawn outside an animation frame has no interval to cap a stall after its draw
+    if (!this.#cameraRestTimer || !Number.isFinite(interval)) {
       return;
     }
     const device = (this.gl.backend as { device?: GPUDevice | null }).device;

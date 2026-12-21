@@ -732,6 +732,40 @@ describe("3D Renderer", () => {
     visible.mockRestore();
   });
 
+  it("doesn't measure frames drawn outside an animation frame", async () => {
+    // Given: slow GPU work, drawn synchronously (no frame timestamp to cap a stall after the draw)
+    const visible = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    const pixelRatio = vi.spyOn(window, "devicePixelRatio", "get").mockReturnValue(3);
+    let now = 1000;
+    const nowSpy = vi.spyOn(performance, "now").mockImplementation(() => now);
+    const renderer = new Renderer({ ...defaultRendererProps, canvas });
+    await renderer.ready;
+    (renderer.gl.backend as unknown as { device: unknown }).device = {
+      limits: { maxStorageBufferBindingSize: 1 << 30 },
+      queue: {
+        onSubmittedWorkDone: async () => {
+          now += 50;
+        },
+      },
+    };
+
+    // When
+    for (let frame = 0; frame < 4; frame++) {
+      renderer.emit("cameraMove", renderer);
+      renderer.animationFrame();
+      await Promise.resolve();
+      await Promise.resolve();
+    }
+
+    // Then
+    expect(renderer.getPixelRatio()).toBe(3);
+
+    renderer.dispose();
+    nowSpy.mockRestore();
+    pixelRatio.mockRestore();
+    visible.mockRestore();
+  });
+
   it("doesn't count a frame of an earlier camera move toward the next one", async () => {
     // Given: three slow frames whose GPU work finishes only after the camera rested and moved again
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
