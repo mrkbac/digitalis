@@ -77,7 +77,7 @@ describe("stringifyRosPath", () => {
             : typeof value === "bigint"
               ? `${value}n`
               : value,
-        ),
+        ) ?? "null",
       );
     expect(semantics(reparsed?.messagePath)).toEqual(semantics(parsed.messagePath));
   });
