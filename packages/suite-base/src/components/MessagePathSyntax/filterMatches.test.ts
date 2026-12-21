@@ -3,7 +3,12 @@
 
 import { BasicBuilder } from "@lichtblick/test-builders";
 
-import { filterMatches, MessagePathFilter, OperatorType } from "@digitalis/message-path";
+import {
+  filterMatches,
+  MessagePathFilter,
+  OperatorType,
+  parseMessagePath,
+} from "@digitalis/message-path";
 import { Immutable } from "@digitalis/suite";
 
 describe("filterMatches", () => {
@@ -98,6 +103,40 @@ describe("filterMatches", () => {
     it("returns false for invalid operator", () => {
       const filter = setup({ value: BasicBuilder.number(), operator: "invalid" as any });
       expect(filterMatches(filter, { a: BasicBuilder.number() })).toBe(false);
+    });
+  });
+
+  describe("not, and, or and null", () => {
+    function matches(filterText: string, value: unknown): boolean {
+      const part = parseMessagePath(`/t{${filterText}}`)?.messagePath[0];
+      if (part?.type !== "filter") {
+        throw new Error(`not a filter: ${filterText}`);
+      }
+      return filterMatches(part, value);
+    }
+
+    it.each([
+      ['status=="ok" or status=="warn"', { status: "warn" }, true],
+      ['status=="ok" or status=="warn"', { status: "error" }, false],
+      ["a==1 and b==2", { a: 1, b: 2 }, true],
+      ["a==1 and b==2", { a: 1, b: 3 }, false],
+      ["not enabled", { enabled: false }, true],
+      ["not enabled", { enabled: true }, false],
+      ["not enabled", {}, true],
+      ["not a==1", { a: 2 }, true],
+      // `and` binds tighter than `or`, parentheses group
+      ["a==1 or a==2 and b==1", { a: 1, b: 0 }, true],
+      ["(a==1 or a==2) and b==1", { a: 1, b: 0 }, false],
+      ["x==null", {}, true],
+      ["x==null", { x: null }, true],
+      ["x==null", { x: 0 }, false],
+      ["x.y==null", { x: 5 }, true],
+      ["x != null", { x: 0 }, true],
+      ["x != null", {}, false],
+      ["x>null", { x: 1 }, false],
+      ["x == 1", { x: 1 }, true],
+    ])("{%s} on %j is %s", (filterText, value, expected) => {
+      expect(matches(filterText, value)).toBe(expected);
     });
   });
 });

@@ -59,5 +59,11 @@ describe("subscribePayloadFromMessagePath", () => {
       fields: ["field", "a", "c"],
       preloadType: "partial",
     });
+    // Every field of a filter with `not`, `and` and `or`
+    expect(subscribePayloadFromMessagePath("topic{a==1 or not b.c}.field")).toEqual({
+      topic: "topic",
+      fields: ["field", "a", "b"],
+      preloadType: "partial",
+    });
   });
 });

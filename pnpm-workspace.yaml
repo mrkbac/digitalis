@@ -57,6 +57,9 @@ overrides:
   "utif>pako": ^2.2.0
   # tar 7.5.22+ has an UnpackSync hang (fixed only in 8.x, outside app-builder-lib's ^7.5.7).
   "tar@>=7.5.22 <8": 7.5.21
+  # plist <5.0.1: GHSA-rwwr-mcmf-whxp. electron-builder's macOS packaging only calls parse/build,
+  # which plist 5 keeps; it is ESM-only, which Node >= 22 loads through require().
+  "plist@<5.0.1": 5.2.2
 
 patchedDependencies:
   "@foxglove/ulog@2.3.2": patches/@foxglove__ulog@2.3.2.patch

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { filterMatches } from "./filterMatches";
+import { filterComparisons, filterMatches } from "./filterMatches";
 import {
   applyModifier,
   FLOAT64_STRUCTURE,
@@ -50,11 +50,18 @@ const COMPARISONS: ReadonlySet<MessagePathBinaryOperator> = new Set([
   ">=",
 ]);
 
-/** Structure of each value an expression yields: a comparison yields booleans, the rest numbers. */
+/**
+ * Structure of each value an expression yields: a comparison, `not`, `and` and `or` yield booleans,
+ * the rest numbers.
+ */
 export function expressionResultStructure(
   expression: MessagePathExpression,
 ): MessagePathStructureItem {
-  if (expression.kind === "binary" && COMPARISONS.has(expression.op)) {
+  if (
+    (expression.kind === "binary" &&
+      (COMPARISONS.has(expression.op) || expression.op === "and" || expression.op === "or")) ||
+    (expression.kind === "unary" && expression.op === "not")
+  ) {
     return BOOL_STRUCTURE;
   }
   if (expression.kind === "literal") {
@@ -140,8 +147,10 @@ export function expressionTopLevelFields(
         }
         for (const part of node.messagePath) {
           if (part.type === "filter") {
-            if (part.path[0] != undefined) {
-              fields.add(part.path[0]);
+            for (const { path } of filterComparisons(part)) {
+              if (path[0] != undefined) {
+                fields.add(path[0]);
+              }
             }
           } else if (part.type === "name") {
             fields.add(part.name);
@@ -387,8 +396,30 @@ function compare(op: MessagePathBinaryOperator, a: unknown, b: unknown): boolean
   return undefined;
 }
 
+/** A boolean, or a number that is true when not 0; anything else has no truth value */
+function truth(value: unknown): boolean | undefined {
+  if (typeof value === "boolean") {
+    return value;
+  }
+  const x = toNumber(value);
+  return x == undefined ? undefined : x !== 0 && !Number.isNaN(x);
+}
+
 function binary(op: MessagePathBinaryOperator, a: unknown, b: unknown): unknown {
+  if (op === "and" || op === "or") {
+    const x = truth(a);
+    const y = truth(b);
+    return x == undefined || y == undefined ? undefined : op === "and" ? x && y : x || y;
+  }
   return COMPARISONS.has(op) ? compare(op, a, b) : arithmetic(op, a, b);
+}
+
+/** Whether `value` is missing (`== null`) or present (`!= null`), element-wise over an array */
+function nullCheck(value: unknown, op: MessagePathBinaryOperator): unknown {
+  const isMissing = op === "==";
+  return isArrayLike(value)
+    ? Array.from(value, (x) => (x == undefined) === isMissing)
+    : (value == undefined) === isMissing;
 }
 
 /** Apply `fn` to scalars, or element-wise when either side is an array (a scalar applies to each). */
@@ -448,6 +479,16 @@ function compileNode(node: MessagePathExpression, topicName: string): Evaluate {
     }
     case "unary": {
       const operand = compileNode(node.operand, topicName);
+      if (node.op === "not") {
+        const not = (x: unknown) => {
+          const t = truth(x);
+          return t == undefined ? undefined : !t;
+        };
+        return (message, resolveTopicArg) => {
+          const value = operand(message, resolveTopicArg);
+          return isArrayLike(value) ? Array.from(value, not) : not(value);
+        };
+      }
       if (node.op === "+") {
         return (message, resolveTopicArg) => {
           const value = operand(message, resolveTopicArg);
@@ -460,9 +501,15 @@ function compileNode(node: MessagePathExpression, topicName: string): Evaluate {
       };
     }
     case "binary": {
+      const { op } = node;
+      // `x == null` is true when `x` is missing, `x != null` when it is present
+      // eslint-disable-next-line @digitalis/strict-equality
+      if (node.right.kind === "literal" && node.right.value === null) {
+        const left = compileNode(node.left, topicName);
+        return (message, resolveTopicArg) => nullCheck(left(message, resolveTopicArg), op);
+      }
       const left = compileNode(node.left, topicName);
       const right = compileNode(node.right, topicName);
-      const { op } = node;
       const fn = (x: unknown, y: unknown) => binary(op, x, y);
       return (message, resolveTopicArg) =>
         elementWise(left(message, resolveTopicArg), right(message, resolveTopicArg), fn);

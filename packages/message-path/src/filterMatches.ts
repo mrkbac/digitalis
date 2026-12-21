@@ -7,26 +7,79 @@
 
 import { MessagePathFilter } from "./types";
 
-export function filterMatches(
-  filter: Readonly<Omit<MessagePathFilter, "path">> & { readonly path: readonly string[] },
-  value: unknown,
-): boolean {
-  if (typeof filter.value === "object") {
+type FilterVariable = { variableName: string; startLoc: number };
+
+/** Whether a filter value is a `$variable`, which is filled in before matching */
+export function isFilterVariable(value: MessagePathFilter["value"]): value is FilterVariable {
+  // eslint-disable-next-line @digitalis/strict-equality
+  return typeof value === "object" && value !== null;
+}
+
+/** The comparisons of `filter`: itself, or those it combines with `not`, `and` and `or` */
+export function filterComparisons(filter: MessagePathFilter): MessagePathFilter[] {
+  return filter.logic ? filter.logic.operands.flatMap(filterComparisons) : [filter];
+}
+
+/** A copy of `filter` with each comparison replaced by `fn(comparison)` */
+export function mapFilterComparisons(
+  filter: MessagePathFilter,
+  fn: (comparison: MessagePathFilter) => MessagePathFilter,
+): MessagePathFilter {
+  const { logic } = filter;
+  return logic
+    ? {
+        ...filter,
+        logic: { ...logic, operands: logic.operands.map((op) => mapFilterComparisons(op, fn)) },
+      }
+    : fn(filter);
+}
+
+type ReadonlyFilter = Readonly<Omit<MessagePathFilter, "path" | "logic">> & {
+  readonly path: readonly string[];
+  readonly logic?: { readonly op: string; readonly operands: readonly ReadonlyFilter[] };
+};
+
+/** The field at `path` in `value`, or undefined if it is missing */
+function fieldAt(value: unknown, path: readonly string[]): unknown {
+  let current = value;
+  for (const name of path) {
+    if (typeof current !== "object" || current == undefined) {
+      return undefined;
+    }
+    current = (current as Record<string, unknown>)[name];
+  }
+  return current;
+}
+
+export function filterMatches(filter: ReadonlyFilter, value: unknown): boolean {
+  const { logic } = filter;
+  if (logic) {
+    const results = logic.operands.map((operand) =>
+      // A bare field combined with `not`, `and` or `or` is true when set and not false, 0 or empty
+      operand.logic == undefined && operand.operator == undefined
+        ? Boolean(fieldAt(value, operand.path))
+        : filterMatches(operand, value),
+    );
+    return logic.op === "not"
+      ? results[0] !== true
+      : logic.op === "and"
+        ? results.every(Boolean)
+        : results.some(Boolean);
+  }
+  if (isFilterVariable(filter.value)) {
     throw new Error("filterMatches only works on paths where global variables have been filled in");
   }
   // Unresolved enum names match nothing, see `resolveEnumFilter`
-  if (filter.value == undefined || filter.isEnum === true) {
+  // eslint-disable-next-line @digitalis/strict-equality
+  if (filter.value === undefined || filter.isEnum === true) {
     return false;
   }
-  let currentValue = value;
-  for (const name of filter.path) {
-    if (typeof currentValue !== "object" || currentValue == undefined) {
-      return false;
-    }
-    currentValue = (currentValue as Record<string, unknown>)[name];
-    if (currentValue == undefined) {
-      return false;
-    }
+  const currentValue = fieldAt(value, filter.path);
+  // eslint-disable-next-line @digitalis/strict-equality
+  if (filter.value === null) {
+    return filter.operator === "=="
+      ? currentValue == undefined
+      : filter.operator === "!=" && currentValue != undefined;
   }
 
   // Test equality using non strict operators so we can be forgiving for comparing booleans with integers,
