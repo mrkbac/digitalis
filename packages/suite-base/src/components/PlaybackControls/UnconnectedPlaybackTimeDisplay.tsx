@@ -30,6 +30,7 @@ import { useState, useCallback, useMemo, useEffect, MouseEvent, useRef } from "r
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
+import { useLatest } from "@digitalis/hooks";
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import CopyButton from "@digitalis/suite-base/components/CopyButton";
 import Stack from "@digitalis/suite-base/components/Stack";
@@ -147,6 +148,8 @@ type TimeFormatRow = {
   value: string;
 };
 
+const NO_ROWS: readonly TimeFormatRow[] = [];
+
 function timeFormatRows(
   currentTime: Time,
   startTime: Time | undefined,
@@ -173,12 +176,19 @@ function PlaybackTimeMethodMenu({
   timeFormat,
   rows,
   setTimeFormat,
+  onShow,
+  onHidden,
   shareLink = "none",
   copyLink,
 }: {
   timeFormat: TimeDisplayMethod;
-  rows: TimeFormatRow[];
+  /** Only needed while the menu is shown, between `onShow` and `onHidden` */
+  rows: readonly TimeFormatRow[];
   setTimeFormat: (format: TimeDisplayMethod) => Promise<void>;
+  /** Called when the menu opens */
+  onShow: () => void;
+  /** Called once the menu has finished closing */
+  onHidden: () => void;
 } & Pick<PlaybackTimeDisplayMethodProps, "shareLink" | "copyLink">): React.JSX.Element {
   const { classes } = useStyles();
   const { t } = useTranslation("playbackTime");
@@ -211,6 +221,7 @@ function PlaybackTimeMethodMenu({
   };
 
   const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
+    onShow();
     setAnchorEl(event.currentTarget);
   };
 
@@ -241,6 +252,7 @@ function PlaybackTimeMethodMenu({
             dense: true,
             "aria-labelledby": "playback-time-display-toggle-button",
           },
+          transition: { onExited: onHidden },
         }}
         anchorOrigin={{
           vertical: "top",
@@ -364,6 +376,64 @@ export function UnconnectedPlaybackTimeDisplay({
   const [inputText, setInputText] = useState<string | undefined>(currentTimeString ?? undefined);
   const [hasError, setHasError] = useState<boolean>(false);
 
+  // The copy button and the format menu sit inside the field, which shows a new time on every
+  // playback tick. They are kept the same elements between ticks so they don't render again: the
+  // copy button reads the time when clicked, and the menu gets its rows only while it is shown.
+  const latestCurrentTimeString = useLatest(currentTimeString);
+  const getCurrentTimeString = useCallback(
+    () => latestCurrentTimeString.current ?? "",
+    [latestCurrentTimeString],
+  );
+  const [isMenuShown, setIsMenuShown] = useState(false);
+  const showMenu = useCallback(() => {
+    setIsMenuShown(true);
+  }, []);
+  const hideMenu = useCallback(() => {
+    setIsMenuShown(false);
+  }, []);
+  const menuRows = useMemo(
+    () =>
+      isMenuShown && currentTime
+        ? timeFormatRows(currentTime, startTime, timeOfDayString ?? "", timeRawString ?? "")
+        : NO_ROWS,
+    [isMenuShown, currentTime, startTime, timeOfDayString, timeRawString],
+  );
+  const { timeFormat, setTimeFormat } = appTimeFormat;
+  const endAdornment = useMemo(
+    () => (
+      <>
+        <CopyButton
+          className="copy-time"
+          size="small"
+          iconSize="small"
+          color="inherit"
+          aria-label={t("copyCurrentTime")}
+          getText={getCurrentTimeString}
+        />
+        <PlaybackTimeMethodMenu
+          timeFormat={timeFormat}
+          setTimeFormat={setTimeFormat}
+          onShow={showMenu}
+          onHidden={hideMenu}
+          shareLink={shareLink}
+          copyLink={copyLink}
+          rows={menuRows}
+        />
+      </>
+    ),
+    [
+      copyLink,
+      getCurrentTimeString,
+      hideMenu,
+      menuRows,
+      setTimeFormat,
+      shareLink,
+      showMenu,
+      t,
+      timeFormat,
+    ],
+  );
+
   const onSubmit = useCallback(
     (e: React.SyntheticEvent) => {
       e.preventDefault();
@@ -443,30 +513,7 @@ export function UnconnectedPlaybackTimeDisplay({
               htmlInput: { size: displayedText ? displayedText.length : undefined },
               input: {
                 startAdornment: hasError ? <WarningIcon color="error" /> : undefined,
-                endAdornment: (
-                  <>
-                    <CopyButton
-                      className="copy-time"
-                      size="small"
-                      iconSize="small"
-                      color="inherit"
-                      aria-label={t("copyCurrentTime")}
-                      getText={() => currentTimeString ?? ""}
-                    />
-                    <PlaybackTimeMethodMenu
-                      timeFormat={appTimeFormat.timeFormat}
-                      setTimeFormat={appTimeFormat.setTimeFormat}
-                      shareLink={shareLink}
-                      copyLink={copyLink}
-                      rows={timeFormatRows(
-                        currentTime,
-                        startTime,
-                        timeOfDayString ?? "",
-                        timeRawString ?? "",
-                      )}
-                    />
-                  </>
-                ),
+                endAdornment,
               },
             }}
             onFocus={(e) => {
