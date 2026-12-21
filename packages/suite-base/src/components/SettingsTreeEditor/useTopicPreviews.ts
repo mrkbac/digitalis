@@ -41,11 +41,13 @@ export function useTopicPreviews({
     }
     const source = getPipeline();
     let cancelled = false;
+    // Closing the list releases its frame reads, so a read still running stops
+    const releases: (() => void)[] = [];
     // A function, so checks after each await see a cleanup that ran meanwhile
     const isCancelled = () => cancelled;
     void (async () => {
       // Image decoding is loaded with the first open list, not with the app
-      const { hasThumbnail, loadTopicThumbnail, recordingTopicRates } = await import(
+      const { acquireTopicThumbnail, hasThumbnail, recordingTopicRates } = await import(
         "./topicPreviews"
       );
       if (isCancelled()) {
@@ -56,7 +58,9 @@ export function useTopicPreviews({
       );
       setPreviews({ rates: recordingTopicRates(source), imageTopics, thumbnails: new Map() });
       for (const topic of imageTopics) {
-        const thumbnail = await loadTopicThumbnail(source, topic);
+        const { thumbnail: load, release } = acquireTopicThumbnail(source, topic);
+        releases.push(release);
+        const thumbnail = await load;
         if (isCancelled()) {
           return;
         }
@@ -70,6 +74,9 @@ export function useTopicPreviews({
     })();
     return () => {
       cancelled = true;
+      for (const release of releases) {
+        release();
+      }
     };
   }, [getPipeline, isOpen, topicsKey]);
 

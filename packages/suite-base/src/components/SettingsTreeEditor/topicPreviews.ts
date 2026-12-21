@@ -8,11 +8,15 @@ import type { MessagePipelineContext } from "@digitalis/suite-base/components/Me
 import { imageKind } from "@digitalis/suite-base/panels/CameraGrid/layout";
 import { decodeRawImage } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/decodeImage";
 import type { Image as RosImage } from "@digitalis/suite-base/panels/ThreeDeeRender/ros";
+import type { IteratorResult } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
 import { isRecordingSource } from "@digitalis/suite-base/players/constants";
 import { calculateStaticItemFrequency } from "@digitalis/suite-base/util/calculateStaticItemFrequency";
 
 /** Width of a topic's still frame in a topic picker, in pixels: twice its shown size, for HiDPI. */
 const THUMBNAIL_WIDTH = 96;
+
+/** Raw images are decoded at full size on the main thread: larger ones (past 4K) get no frame. */
+const MAX_RAW_PIXELS = 3840 * 2160;
 
 type PreviewSource = Pick<
   MessagePipelineContext,
@@ -59,7 +63,7 @@ export async function imageMessageToThumbnail(
   }
   if (kind === "raw-ros" || kind === "raw-foxglove") {
     const image = message as RosImage | RawImage;
-    if (image.width === 0 || image.height === 0) {
+    if (image.width === 0 || image.height === 0 || image.width * image.height > MAX_RAW_PIXELS) {
       return undefined;
     }
     const pixels = new Uint8ClampedArray(image.width * image.height * 4);
@@ -86,41 +90,87 @@ export function hasThumbnail(source: PreviewSource, topic: string): boolean {
   );
 }
 
-/** Still frames by player and topic: reopening a picker shows them without reading again. */
-const thumbnailCache = new Map<string, Promise<string | undefined>>();
+type ThumbnailLoad = {
+  thumbnail: Promise<string | undefined>;
+  /** Open pickers waiting for or showing this frame */
+  consumers: number;
+  isSettled: boolean;
+  /** Ends the read; undefined once the frame is read or when there was nothing to read */
+  stop?: () => void;
+};
+
+/**
+ * Still frames by player and topic: reopening a picker shows them without reading again. Only
+ * frames that were found stay: a topic without one is read again next time, e.g. after a seek.
+ */
+const thumbnailLoads = new Map<string, ThumbnailLoad>();
 
 /**
  * A still frame of an image topic in a recording: its first message from the playhead on. Undefined
- * for a live source, a topic that isn't an image, or when reading or decoding fails.
+ * for a live source, a topic that isn't an image, or when reading or decoding fails. Call `release`
+ * when the picker no longer needs it: the last release ends a read still running.
  */
-export async function loadTopicThumbnail(
+export function acquireTopicThumbnail(
   source: PreviewSource,
   topic: string,
-): Promise<string | undefined> {
+): { thumbnail: Promise<string | undefined>; release: () => void } {
   const { activeData, playerId } = source.playerState;
   const schemaName = source.sortedTopics.find((entry) => entry.name === topic)?.schemaName;
   if (!activeData || schemaName == undefined || !hasThumbnail(source, topic)) {
-    return undefined;
+    return { thumbnail: Promise.resolve(undefined), release: () => {} };
+  }
+  // Frames of a previous data source are never shown again
+  for (const [otherKey, otherLoad] of thumbnailLoads) {
+    if (!otherKey.startsWith(`${playerId}\n`) && otherLoad.consumers === 0) {
+      thumbnailLoads.delete(otherKey);
+    }
   }
   const key = `${playerId}\n${topic}`;
-  let thumbnail = thumbnailCache.get(key);
-  if (!thumbnail) {
-    thumbnail = readThumbnail(source, topic, schemaName, activeData.currentTime);
-    thumbnailCache.set(key, thumbnail);
+  let load = thumbnailLoads.get(key);
+  if (!load) {
+    const iterator = source.getBatchIterator(topic, { start: activeData.currentTime });
+    const newLoad: ThumbnailLoad = {
+      thumbnail: iterator ? readThumbnail(iterator, schemaName) : Promise.resolve(undefined),
+      consumers: 0,
+      isSettled: false,
+      stop: iterator ? () => void iterator.return?.() : undefined,
+    };
+    void newLoad.thumbnail.then((thumbnail) => {
+      newLoad.isSettled = true;
+      newLoad.stop = undefined;
+      if (thumbnail == undefined && thumbnailLoads.get(key) === newLoad) {
+        thumbnailLoads.delete(key);
+      }
+    });
+    thumbnailLoads.set(key, newLoad);
+    load = newLoad;
   }
-  return await thumbnail;
+  const acquired = load;
+  acquired.consumers++;
+  let isReleased = false;
+  return {
+    thumbnail: acquired.thumbnail,
+    release: () => {
+      if (isReleased) {
+        return;
+      }
+      isReleased = true;
+      acquired.consumers--;
+      if (acquired.consumers === 0 && !acquired.isSettled) {
+        // Nobody waits for this frame anymore: end the read and start over next time
+        if (thumbnailLoads.get(key) === acquired) {
+          thumbnailLoads.delete(key);
+        }
+        acquired.stop?.();
+      }
+    },
+  };
 }
 
 async function readThumbnail(
-  source: PreviewSource,
-  topic: string,
+  iterator: AsyncIterableIterator<Readonly<IteratorResult>>,
   schemaName: string,
-  start: Time,
 ): Promise<string | undefined> {
-  const iterator = source.getBatchIterator(topic, { start });
-  if (!iterator) {
-    return undefined;
-  }
   try {
     for await (const result of iterator) {
       if (result.type === "message-event") {

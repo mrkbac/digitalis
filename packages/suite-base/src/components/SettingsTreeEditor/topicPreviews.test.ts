@@ -4,7 +4,7 @@ import type { MessagePipelineContext } from "@digitalis/suite-base/components/Me
 import type { IteratorResult } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 
-import { hasThumbnail, loadTopicThumbnail, recordingTopicRates } from "./topicPreviews";
+import { acquireTopicThumbnail, hasThumbnail, recordingTopicRates } from "./topicPreviews";
 
 vi.mock("@digitalis/suite-base/components/Catalog/thumbnail", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -19,14 +19,16 @@ let playerCount = 0;
 function makeSource({
   capabilities = RECORDING,
   getBatchIterator = () => undefined,
+  // A new player for each test, so the frame cache doesn't carry over
+  playerId = `player-${++playerCount}`,
 }: {
   capabilities?: string[];
   getBatchIterator?: MessagePipelineContext["getBatchIterator"];
+  playerId?: string;
 } = {}) {
   return {
     playerState: {
-      // A new player for each test, so the frame cache doesn't carry over
-      playerId: `player-${++playerCount}`,
+      playerId,
       presence: "present",
       progress: {},
       capabilities,
@@ -98,45 +100,124 @@ describe("hasThumbnail", () => {
   });
 });
 
-describe("loadTopicThumbnail", () => {
+/** A read that waits for a message until it is ended, like one over a long stretch without frames. */
+function pendingRead() {
+  let finish: (() => void) | undefined;
+  const end = vi.fn();
+  const iterator: AsyncIterableIterator<Readonly<IteratorResult>> = {
+    next: async () =>
+      await new Promise((resolve) => {
+        finish = () => {
+          resolve({ done: true, value: undefined });
+        };
+      }),
+    return: async () => {
+      end();
+      finish?.();
+      return { done: true as const, value: undefined };
+    },
+    [Symbol.asyncIterator]() {
+      return iterator;
+    },
+  };
+  return { iterator, end };
+}
+
+const FRAME = { data: new Uint8Array([1, 2, 3]), format: "jpeg" };
+const TOPIC = "/camera/front/image_raw";
+
+describe("acquireTopicThumbnail", () => {
   it("renders the first message from the playhead, once per player and topic", async () => {
-    const getBatchIterator = vi.fn(() =>
-      messages({ data: new Uint8Array([1, 2, 3]), format: "jpeg" }),
-    );
+    const getBatchIterator = vi.fn(() => messages(FRAME));
     const source = makeSource({ getBatchIterator });
 
-    expect(await loadTopicThumbnail(source, "/camera/front/image_raw")).toBe(
+    expect(await acquireTopicThumbnail(source, TOPIC).thumbnail).toBe(
       "data:image/jpeg;base64,AAAA",
     );
-    expect(await loadTopicThumbnail(source, "/camera/front/image_raw")).toBe(
+    expect(await acquireTopicThumbnail(source, TOPIC).thumbnail).toBe(
       "data:image/jpeg;base64,AAAA",
     );
     expect(getBatchIterator).toHaveBeenCalledTimes(1);
-    expect(getBatchIterator).toHaveBeenCalledWith("/camera/front/image_raw", {
-      start: { sec: 4, nsec: 0 },
-    });
+    expect(getBatchIterator).toHaveBeenCalledWith(TOPIC, { start: { sec: 4, nsec: 0 } });
   });
 
   it("gives no frame for a topic without image messages or a failing read", async () => {
     const empty = makeSource({ getBatchIterator: () => messages() });
-    expect(await loadTopicThumbnail(empty, "/camera/front/image_raw")).toBeUndefined();
+    expect(await acquireTopicThumbnail(empty, TOPIC).thumbnail).toBeUndefined();
 
     // oxlint-disable-next-line require-yield -- the read fails before its first message
     async function* failing(): AsyncIterableIterator<Readonly<IteratorResult>> {
       throw new Error("read failed");
     }
     const broken = makeSource({ getBatchIterator: () => failing() });
-    expect(await loadTopicThumbnail(broken, "/camera/front/image_raw")).toBeUndefined();
+    expect(await acquireTopicThumbnail(broken, TOPIC).thumbnail).toBeUndefined();
+  });
+
+  it("reads again for a topic that had no frame, e.g. after a seek", async () => {
+    const getBatchIterator = vi
+      .fn<MessagePipelineContext["getBatchIterator"]>()
+      .mockReturnValueOnce(messages())
+      .mockReturnValueOnce(messages(FRAME));
+    const source = makeSource({ getBatchIterator });
+
+    expect(await acquireTopicThumbnail(source, TOPIC).thumbnail).toBeUndefined();
+    expect(await acquireTopicThumbnail(source, TOPIC).thumbnail).toBe(
+      "data:image/jpeg;base64,AAAA",
+    );
+    expect(getBatchIterator).toHaveBeenCalledTimes(2);
+  });
+
+  it("ends a running read when its last picker releases it, and reads again next time", async () => {
+    const read = pendingRead();
+    const getBatchIterator = vi
+      .fn<MessagePipelineContext["getBatchIterator"]>()
+      .mockReturnValueOnce(read.iterator)
+      .mockReturnValueOnce(messages(FRAME));
+    const source = makeSource({ getBatchIterator });
+
+    const first = acquireTopicThumbnail(source, TOPIC);
+    const second = acquireTopicThumbnail(source, TOPIC);
+    first.release();
+    // Another picker still waits for the frame
+    expect(read.end).not.toHaveBeenCalled();
+
+    second.release();
+    second.release();
+    expect(read.end).toHaveBeenCalledTimes(1);
+    expect(await first.thumbnail).toBeUndefined();
+
+    expect(await acquireTopicThumbnail(source, TOPIC).thumbnail).toBe(
+      "data:image/jpeg;base64,AAAA",
+    );
+    expect(getBatchIterator).toHaveBeenCalledTimes(2);
+  });
+
+  it("drops the frames of a previous data source", async () => {
+    const getBatchIterator = vi.fn(() => messages(FRAME));
+    const previous = makeSource({ getBatchIterator, playerId: "previous-player" });
+    const shown = acquireTopicThumbnail(previous, TOPIC);
+    await shown.thumbnail;
+    shown.release();
+    // Kept while the same source is open
+    const reopened = acquireTopicThumbnail(previous, TOPIC);
+    await reopened.thumbnail;
+    reopened.release();
+    expect(getBatchIterator).toHaveBeenCalledTimes(1);
+
+    await acquireTopicThumbnail(makeSource({ getBatchIterator }), TOPIC).thumbnail;
+    // Back on the previous player, its frame was dropped and is read again
+    await acquireTopicThumbnail(previous, TOPIC).thumbnail;
+    expect(getBatchIterator).toHaveBeenCalledTimes(3);
   });
 
   it("reads nothing for a topic that isn't an image or on a live source", async () => {
     const getBatchIterator = vi.fn(() => messages({}));
-    expect(await loadTopicThumbnail(makeSource({ getBatchIterator }), "/odom")).toBeUndefined();
     expect(
-      await loadTopicThumbnail(
-        makeSource({ capabilities: LIVE, getBatchIterator }),
-        "/camera/front/image_raw",
-      ),
+      await acquireTopicThumbnail(makeSource({ getBatchIterator }), "/odom").thumbnail,
+    ).toBeUndefined();
+    expect(
+      await acquireTopicThumbnail(makeSource({ capabilities: LIVE, getBatchIterator }), TOPIC)
+        .thumbnail,
     ).toBeUndefined();
     expect(getBatchIterator).not.toHaveBeenCalled();
   });
