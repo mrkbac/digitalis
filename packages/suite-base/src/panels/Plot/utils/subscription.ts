@@ -7,8 +7,10 @@
 
 import {
   expressionTopLevelFields,
+  filterComparisons,
   type MessagePath,
   type MessagePathExpression,
+  type MessagePathFilter,
   type MessagePathName,
 } from "@digitalis/message-path";
 import type { Immutable } from "@digitalis/suite";
@@ -60,13 +62,13 @@ export function pathToSubscribePayload(
       break;
     }
 
-    const { path: filterPath } = part;
-    const field = filterPath[0];
-    if (field == undefined) {
-      continue;
+    // Deeply readonly here; only read
+    for (const { path: filterPath } of filterComparisons(part as MessagePathFilter)) {
+      const field = filterPath[0];
+      if (field != undefined) {
+        fields.add(field);
+      }
     }
-
-    fields.add(field);
   }
 
   return {

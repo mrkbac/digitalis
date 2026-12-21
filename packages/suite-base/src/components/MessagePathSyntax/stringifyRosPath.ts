@@ -82,11 +82,51 @@ function slicePartToString(slicePart: Immutable<SlicePart>): string {
 }
 
 function filterToString(filter: Immutable<MessagePathFilter>): string {
-  if (filter.logic != undefined || isFilterVariable(filter.value)) {
+  if (filter.logic != undefined) {
+    // From the operands, not `repr`: filled-in variables must change the string
+    return `{${logicToString(filter)}}`;
+  }
+  if (isFilterVariable(filter.value)) {
     return `{${filter.repr}}`;
   }
 
   return `{${filter.path.join(".")}${filter.operator}${
     typeof filter.value === "bigint" ? filter.value.toString() : JSON.stringify(filter.value)
   }}`;
+}
+
+const PRECEDENCE = { or: 0, and: 1, not: 2 };
+
+/**
+ * A filter inside `not`, `and` or `or`, in parentheses where it binds looser than needed:
+ * `minPrecedence` is that of the operator it is an operand of, one more on the right of `and` and
+ * `or` (they group from the left).
+ */
+function logicToString(filter: Immutable<MessagePathFilter>, minPrecedence = 0): string {
+  const { logic } = filter;
+  if (logic == undefined) {
+    return comparisonToString(filter);
+  }
+  const precedence = PRECEDENCE[logic.op];
+  const text =
+    logic.op === "not"
+      ? `not ${logicToString(logic.operands[0]!, precedence)}`
+      : `${logicToString(logic.operands[0]!, precedence)} ${logic.op} ${logicToString(logic.operands[1]!, precedence + 1)}`;
+  return precedence < minPrecedence ? `(${text})` : text;
+}
+
+function comparisonToString(filter: Immutable<MessagePathFilter>): string {
+  const field = filter.path.join(".");
+  if (filter.operator == undefined) {
+    return field; // a bare field, a truth test
+  }
+  const { value } = filter;
+  const valueText = isFilterVariable(value)
+    ? `$${value.variableName}`
+    : typeof value === "bigint"
+      ? value.toString()
+      : filter.isEnum === true && typeof value === "string"
+        ? value
+        : JSON.stringify(value);
+  return `${field}${filter.operator}${valueText}`;
 }

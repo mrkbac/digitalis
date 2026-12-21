@@ -48,4 +48,37 @@ describe("stringifyRosPath", () => {
       stringifyMessagePath(fillInGlobalVariablesInPath(parseMessagePath(path)!, globalVariables)),
     ).toEqual(expected);
   });
+
+  it("writes compound filters from their current values, so a variable change shows", () => {
+    const parsed = parseMessagePath("/topic.items[:]{id==$id and enabled}.value")!;
+    const one = stringifyMessagePath(fillInGlobalVariablesInPath(parsed, { id: 1 }));
+    const two = stringifyMessagePath(fillInGlobalVariablesInPath(parsed, { id: 2 }));
+    expect(one).toEqual("/topic.items[:]{id==1 and enabled}.value");
+    expect(two).toEqual("/topic.items[:]{id==2 and enabled}.value");
+  });
+
+  it.each([
+    "/t{id==$id and enabled}.v",
+    '/t{(a==1 or b=="x") and not c}.v',
+    "/t{a==1 or (b==2 and c)}.v",
+    "/t{not (a==1 or b!=null)}.v",
+    "/t{a == 1 and (b and (c or d))}.v",
+    "/t{a==1 or b==2 or c==3}.v",
+    "/t{state==MOVING or not done}.v",
+    "/t{x==null}.v",
+  ])("keeps the meaning of %s", (path) => {
+    const parsed = parseMessagePath(path)!;
+    const reparsed = parseMessagePath(stringifyMessagePath(parsed));
+    const semantics = (filter: unknown): unknown =>
+      JSON.parse(
+        JSON.stringify(filter, (key, value: unknown) =>
+          ["repr", "nameLoc", "valueLoc", "startLoc"].includes(key)
+            ? undefined
+            : typeof value === "bigint"
+              ? `${value}n`
+              : value,
+        ),
+      );
+    expect(semantics(reparsed?.messagePath)).toEqual(semantics(parsed.messagePath));
+  });
 });

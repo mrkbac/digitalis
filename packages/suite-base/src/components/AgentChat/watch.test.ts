@@ -109,6 +109,13 @@ describe("watch conditions", () => {
     expect(() => watch({ path: "/a.list[$i].x" })).toThrow("$variables");
   });
 
+  it("refuses enum names, which it can't look up and which would match wrongly under not", () => {
+    expect(() => watch({ path: "/a{not state==MOVING}.x" })).toThrow("enum");
+    expect(() => watch({ path: "/a.items[:]{kind==CAR or level>2}.x" })).toThrow("enum");
+    expect(() => watch({ path: "/a.items[:]{not kind==CAR}.v * 2" })).toThrow("enum");
+    expect(useWatches.getState().watches).toEqual([]);
+  });
+
   it("ignores messages from before the watch was set", () => {
     watch({ path: "/a", after: { sec: 105, nsec: 0 } });
     expect(feed(event(5, {}))[0]!.pending).toBeUndefined();

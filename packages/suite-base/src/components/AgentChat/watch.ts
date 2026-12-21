@@ -4,7 +4,12 @@ import { compare as compareTime, Time, toDate } from "@foxglove/rostime";
 import { useEffect } from "react";
 import { create } from "zustand";
 
-import { filterComparisons, isFilterVariable, MessagePath } from "@digitalis/message-path";
+import {
+  expressionPaths,
+  filterComparisons,
+  isFilterVariable,
+  MessagePath,
+} from "@digitalis/message-path";
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
 import {
   MessagePipelineContext,
@@ -197,6 +202,21 @@ export function addWatch(
   );
   if (usesVariable) {
     throw new Error(`Watches can't use $variables; put the value in the path: ${input.path}`);
+  }
+  // Watches don't look enum names up in the schema; unresolved, one never matches, so under `not`
+  // it would match every message.
+  const operandParts = parsed.messagePath.flatMap((part) =>
+    part.type === "expression"
+      ? [...expressionPaths(part.expression)].flatMap((operand) => operand.messagePath)
+      : [part],
+  );
+  const enumComparison = operandParts
+    .flatMap((part) => (part.type === "filter" ? filterComparisons(part) : []))
+    .find((comparison) => comparison.isEnum === true);
+  if (enumComparison) {
+    throw new Error(
+      `Watches can't look up enum names (${enumComparison.repr}); put the number in the path: ${input.path}`,
+    );
   }
   // A whole message never equals or exceeds a number: the watch would wait forever.
   if (
