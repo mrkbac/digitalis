@@ -371,9 +371,6 @@ importers:
       '@tiptap/suggestion':
         specifier: 3.35.2
         version: 3.35.2(@floating-ui/dom@1.8.0)(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)
-      events:
-        specifier: 3.3.0
-        version: 3.3.0
       geotiff:
         specifier: 3.0.5
         version: 3.0.5
@@ -429,9 +426,6 @@ importers:
       '@foxglove/crc':
         specifier: 1.0.1
         version: 1.0.1
-      '@foxglove/electron-socket':
-        specifier: 2.1.1
-        version: 2.1.1
       '@foxglove/embed':
         specifier: 0.111.0
         version: 0.111.0
@@ -441,9 +435,6 @@ importers:
       '@foxglove/message-definition':
         specifier: 0.5.0
         version: 0.5.0
-      '@foxglove/ros1':
-        specifier: 3.0.1
-        version: 3.0.1
       '@foxglove/rosbag':
         specifier: 0.4.2
         version: 0.4.2
@@ -486,9 +477,6 @@ importers:
       '@foxglove/wasm-lz4':
         specifier: 1.1.1
         version: 1.1.1
-      '@foxglove/xmlrpc':
-        specifier: 1.4.0
-        version: 1.4.0
       '@lichtblick/suite-upstream':
         specifier: npm:@lichtblick/suite@1.31.0
         version: '@lichtblick/suite@1.31.0'
@@ -1772,19 +1760,11 @@ packages:
   '@foxglove/crc@1.0.1':
     resolution: {integrity: sha512-8XeHQma6qxTcVNEnEl433hhdfTUhp4tj3sN+0bIL5+YKpBghQxp3f/sgKQpo4PNMnVB13SliC4wtT9ecNqECjQ==}
 
-  '@foxglove/electron-socket@2.1.1':
-    resolution: {integrity: sha512-qDMf2r3Tht5csxCrr+M4Ob7uY2ucuvBsCrwC4N4PW/9ZHE/McQEDjmrNsYJ250eq5grEGZxiYvhkGeRBj5H+Bw==}
-    peerDependencies:
-      electron: '>=12'
-
   '@foxglove/embed@0.111.0':
     resolution: {integrity: sha512-lYIN+O4cVRq6Q5CLHFm0dTfZW+YW50NHDhp1uZLotvN1UHNE9qcDZs8MCRqSl4yTZ7UjH/kou8atNHIElLoZpw==}
 
   '@foxglove/extension@3.6.0':
     resolution: {integrity: sha512-/Ct124FICMRZtjR3hFMxZRCl0cQxZfAEXAW8vdx28zRS14YMZ6SHLN2wVxWvs5GM3XTGsDV4Q4wjmC3xkljI1g==}
-
-  '@foxglove/just-fetch@1.3.1':
-    resolution: {integrity: sha512-14HBAXjTlKFUbJaQTdmaleS8p56+OP0Tu2YviM6NVHTHh++AQ4dP/+BTJznRb1zGvMNLwzOkCLr0X5tyzuhz8A==}
 
   '@foxglove/message-definition@0.5.0':
     resolution: {integrity: sha512-B/2GvWn4wRSsPDywcmy6uNXgAfZRhiOAnmy3qAaS6MHVqiHQqs/RoDsoW6Gw9sXSweJpeH5qAqAihvm1pR9Thg==}
@@ -1795,11 +1775,6 @@ packages:
   '@foxglove/omgidl-serialization@1.2.5':
     resolution: {integrity: sha512-GJ0h8WVqwv9t6RbZO51R7ZVOXB/DjJliYLjCb7Rj5ej5Clsx5qi3REj/iBEFHVYiPCGuaLfDCb9EXnwnzaJlUw==}
     engines: {node: '>= 14'}
-
-  '@foxglove/ros1@3.0.1':
-    resolution: {integrity: sha512-E+nNwC5z/s1QhLC4eEzxSYVL5tRXYu1uNv5RtSu5ky/cOAABspYReJ5ISv+7lqGRa3H4oO3gZuJBcf3X1SZINg==}
-    engines: {node: '>= 14'}
-    hasBin: true
 
   '@foxglove/ros2idl-parser@0.3.6':
     resolution: {integrity: sha512-0AylhR3tVbN5zEyD8jm/hbQjTfFo+qQ13CQZmC0pWkmaXbz39tfxR8xT3IVUOBZqexyQUSEyyojKMhSrE+mv+A==}
@@ -1857,9 +1832,6 @@ packages:
 
   '@foxglove/wasm-zstd@1.0.1':
     resolution: {integrity: sha512-hqKTO45Sl+kSq9SDqM9xi5L+GncjFEZIJgYEkGTlpJXTfhy1Gf+a+3epWMcE0tLUKmzM77dtu8snape/J+7ueQ==}
-
-  '@foxglove/xmlrpc@1.4.0':
-    resolution: {integrity: sha512-DeVRciMYcU053vaJQT/hokhq/BLGqtdYcEFcb6z6+fcVh+p60u/eDIFof94Q6tE/6cWGHxtCAGnmWRzPIuavMg==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -2025,9 +1997,6 @@ packages:
 
   '@kurkle/color@0.6.6':
     resolution: {integrity: sha512-Bd1NjGyoe27ExXRIBu13YymFP6k/wFxpUkX97Z3RlofLFV43nECB2G8vETZzcZzz2Ct2oRzwYElX65lxyi5UNg==}
-
-  '@leichtgewicht/ip-codec@2.0.5':
-    resolution: {integrity: sha512-Vo+PSpZG2/fmgmiNzYK9qWRh8h/CHrwD0mo1h1DzL4yzHNSfWYujGTYsWGreD000gcgmZ7K4Ys6Tx9TxtsKdDw==}
 
   '@lichtblick/message-definition@1.0.0':
     resolution: {integrity: sha512-7/PLENDjYSmZuGp79Cis2tOCrqTGtUTrNtObycqEZKB87OBekSxTGdO5uA6KLNHxKcRftbtXAX+YF5xa/RaxLA==}
@@ -2206,22 +2175,6 @@ packages:
     peerDependencies:
       '@emnapi/core': ^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3
       '@emnapi/runtime': ^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3
-
-  '@oozcitak/dom@2.0.2':
-    resolution: {integrity: sha512-GjpKhkSYC3Mj4+lfwEyI1dqnsKTgwGy48ytZEhm4A/xnH/8z9M3ZVXKr/YGQi3uCLs1AEBS+x5T2JPiueEDW8w==}
-    engines: {node: '>=20.0'}
-
-  '@oozcitak/infra@2.0.2':
-    resolution: {integrity: sha512-2g+E7hoE2dgCz/APPOEK5s3rMhJvNxSMBrP+U+j1OWsIbtSpWxxlUjq1lU8RIsFJNYv7NMlnVsCuHcUzJW+8vA==}
-    engines: {node: '>=20.0'}
-
-  '@oozcitak/url@3.0.0':
-    resolution: {integrity: sha512-ZKfET8Ak1wsLAiLWNfFkZc/BraDccuTJKR6svTYc7sVjbR+Iu0vtXdiDMY4o6jaFl5TW2TlS7jbLl4VovtAJWQ==}
-    engines: {node: '>=20.0'}
-
-  '@oozcitak/util@10.0.0':
-    resolution: {integrity: sha512-hAX0pT/73190NLqBPPWSdBVGtbY6VOhWYK3qqHqtXQ1gK7kS2yz4+ivsN07hpJ6I3aeMtKP6J6npsEKOAzuTLA==}
-    engines: {node: '>=20.0'}
 
   '@oxc-parser/binding-android-arm-eabi@0.127.0':
     resolution: {integrity: sha512-0LC7ye4hvqbIKxAzThzvswgHLFu2AURKzYLeSVvLdu2TBOYWQDmHnTqPLeA597BcUCxiLqLsS4CJ5uoI5WYWCQ==}
@@ -4082,9 +4035,6 @@ packages:
     resolution: {integrity: sha512-tjwM5exMg6BGRI+kNmTntNsvdZS1X8BFYS6tnJ2hdH0kVxM6/eVZ2xy+FqStSWvYmtfFMDLIxurorHwDKfDz5Q==}
     engines: {node: '>=18'}
 
-  byte-base64@1.1.0:
-    resolution: {integrity: sha512-56cXelkJrVMdCY9V/3RfDxTh4VfMFCQ5km7B7GkIGfo4bcPL9aACyJLB0Ms3Ezu5rsHmLB2suis96z4fLM03DA==}
-
   call-bind-apply-helpers@1.0.2:
     resolution: {integrity: sha512-Sp1ablJ0ivDkSzjcaJdxEunN5/XvksFJ2sMBFfq6x0ryhQV/2b/KwFe21cMpmHtPOSij8K99/wSfoEuTObmuMQ==}
     engines: {node: '>= 0.4'}
@@ -4303,10 +4253,6 @@ packages:
     resolution: {integrity: sha512-sMvBIXiGMnhkCaWz2R06FwF/27MNlS+Tqvi17foO9UhnUg3XGZccKjxsvEqQFAQYMSSZmN5SxYzUYlQ0DOJJ3g==}
     engines: {node: '>=0.10'}
 
-  data-uri-to-buffer@4.0.1:
-    resolution: {integrity: sha512-0R9ikRb668HB7QDxT1vkpuUBtqc53YyAwMwGeUFKRojY/NWKvdZ+9UYtRfGmhqNbRkTSVpMbmyhXipFFv2cb/A==}
-    engines: {node: '>= 12'}
-
   data-urls@8.0.0:
     resolution: {integrity: sha512-JQUCCK+/CAGbGGx618PlFZMXH81Jtj7t73CHv9dd/zVWvxgGT2zLFRjnKb+Ng46GIwcy+f7f88qd4duqllK+WQ==}
     engines: {node: ^22.14.0 || >=24.0.0}
@@ -4393,10 +4339,6 @@ packages:
 
   discontinuous-range@1.0.0:
     resolution: {integrity: sha512-c68LpLbO+7kP/b1Hr1qs8/BJ09F5khZGTxqxZuhzxpmwJKOgRFHJWIb9/KmqnqHhLdO55aOxFH/EGBvUQbL/RQ==}
-
-  dns-packet@5.6.1:
-    resolution: {integrity: sha512-l4gcSouhcgIKRvyy99RNVOgxXiicE+2jZoNmaNmZ6JXiGajBOJAesk1OBlJuM5k2c+eudGdLxDqXuPCKIj6kpw==}
-    engines: {node: '>=6'}
 
   dockview-core@8.11.1:
     resolution: {integrity: sha512-i/SeMMke/i08MdFO9DvQNR06dZNGBIzP/V3oKw8lhxaZDltjUkv97ch6RKSmMbIb54X4Dr3Edotcc+p+nUwfZw==}
@@ -4632,15 +4574,8 @@ packages:
   eventemitter2@6.4.9:
     resolution: {integrity: sha512-JEPTiaOt9f04oa6NOkc4aH+nVp5I3wEjpHbIPqfgCdD5v5bUzy7xQqwcVO2aDQgOWhI28da57HksMrzK9HlRxg==}
 
-  eventemitter3@4.0.7:
-    resolution: {integrity: sha512-8guHBZCwKnFhYdHr2ysuRWErTwhoN2X8XELRlrRwpmfeY2jjuUN4taQMsULKUVo1K4DvZl+0pgfyoysHxvmvEw==}
-
   eventemitter3@5.0.4:
     resolution: {integrity: sha512-mlsTRyGaPBjPedk6Bvw+aqbsXDtoAyAzm5MO7JgU+yVRyMQ5O8bD4Kcci7BS85f93veegeCPkL8R4GLClnjLFw==}
-
-  events@3.3.0:
-    resolution: {integrity: sha512-mQw+2fkQbALzQ7V0MY0IqdnXNOeTtP4r0lN9z7AAawCXgqea7bDii20AYrIBrFd/Hx0M2Ocz6S111CaFkUcb0Q==}
-    engines: {node: '>=0.8.x'}
 
   expect-type@1.4.0:
     resolution: {integrity: sha512-KfYbmpRm0VbLjEvVa9yGwCi9GI34xvi7A/HXYWQO65CSD2u3MczUJSuwXKFIxlGsgBQizV9q5J9NHj4VG0n+pA==}
@@ -4687,10 +4622,6 @@ packages:
     peerDependenciesMeta:
       picomatch:
         optional: true
-
-  fetch-blob@3.2.0:
-    resolution: {integrity: sha512-7yAQpD2UMJzLi1Dqv7qFYnPbaPx7ZfFK6PiIxQ4PfkGPyNyl2Ugx+a/umUonmKqjhM4DnfbMvdX6otXq83soQQ==}
-    engines: {node: ^12.20 || >= 14.13}
 
   fflate@0.8.3:
     resolution: {integrity: sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA==}
@@ -4746,10 +4677,6 @@ packages:
     resolution: {integrity: sha512-jGtjZLVw6OXvfwqxrxYBc+x+CxmOcMT/KjZagmkrYCQTEtQxJPablRqZPFSNq75drNsHsadjb1djIsE9KE705w==}
     engines: {node: ^20.12.0 || >=22}
     hasBin: true
-
-  formdata-polyfill@4.0.10:
-    resolution: {integrity: sha512-buewHzMvYL29jdeQTVILecSaZKnt/RJWjoZCF5OW60Z67/GmSLBkOFM7qh1PI3zFNtJbaZL5eQu1vLfazOwj4g==}
-    engines: {node: '>=12.20.0'}
 
   fs-extra@11.4.1:
     resolution: {integrity: sha512-KYAb4c9BJQI6QqGKthV68OHe0badztdXJWKo0WtBA9IuCFPTKvE5ZdUBglP833aMjhaSPNO4A5j/EkzZtGlKjA==}
@@ -4991,10 +4918,6 @@ packages:
 
   intervals-fn@3.0.3:
     resolution: {integrity: sha512-8jHsv7lOAIWJLp1gl2PGRj6bvmEhp8XbtMe3oH1CHsaC63hGFlmiV6RsATLe9U/jtZpdLF+OXIbA0hvoyyrOzw==}
-
-  ipaddr.js@2.4.0:
-    resolution: {integrity: sha512-9VGk3HGanVE6JoZXHiCpnGy5X0jYDnN4EA4lntFPj+1vIWlFhIylq2CrrCOJH9EAhc5CYhq18F2Av2tgoAPsYQ==}
-    engines: {node: '>= 10'}
 
   is-alphabetical@2.0.1:
     resolution: {integrity: sha512-FWyyY60MeTNyeSRpkM2Iry0G9hpr7/9kD40mD/cGQEuilcZYS4okz8SN2Q6rLCJ8gbCt6fN+rC+6tMGS99LaxQ==}
@@ -5645,18 +5568,9 @@ packages:
   no-case@3.0.4:
     resolution: {integrity: sha512-fgAN3jGAh+RoxUGZHTSOLJIqUc2wmoBwGR4tbpNAKmmovFoWq0OdRkb0VkldReO2a2iBT/OEulG9XSUc10r3zg==}
 
-  node-domexception@1.0.0:
-    resolution: {integrity: sha512-/jKZoMpw0F8GRwl4/eLROPA3cfcXtLApP0QzLmUT/HuPCZWyB7IY9ZrMeKw2O/nFIqPQB3PVM9aYm0F312AXDQ==}
-    engines: {node: '>=10.5.0'}
-    deprecated: Use your platform's native DOMException instead
-
   node-exports-info@1.6.2:
     resolution: {integrity: sha512-kXs9Go0cah0qHVV2v389IXQLdLCeE1xfFtjOAF+iobu0OIoG1pje8At2vMHyaPMiPMnG/LWP50twML21eMcAag==}
     engines: {node: '>= 0.4'}
-
-  node-fetch@3.3.2:
-    resolution: {integrity: sha512-dRB78srN/l6gqWulah9SrxeYnxeddIG30+GOqK/9OlLVyLg3HPnr6SqOWTWOXKRwC2eGYCkZ59NNuSgvSrpgOA==}
-    engines: {node: ^12.20.0 || ^14.13.1 || >=16.0.0}
 
   node-gyp-build-optional-packages@5.1.1:
     resolution: {integrity: sha512-+P72GAjVAbTxjjwUmwjVrqrdZROD4nf8KgpBoDxqXXTiYZZt/ud60dE5yvCSr9lRO8e8yv6kgJIC0K0PfZFVQw==}
@@ -6296,10 +6210,6 @@ packages:
     resolution: {integrity: sha512-x/+Cz4YrimQxQccJf5mKEbIa1NzeCRNI5Ecl/ekmlYaampdNLPalVyIcCZNNH3MvmqBugV5TMYZXv0ljslUlaw==}
     engines: {node: '>= 0.4'}
 
-  sax@1.6.0:
-    resolution: {integrity: sha512-6R3J5M4AcbtLUdZmRv2SygeVaM7IhrLXu9BmnOGmmACak8fiUtOsYNWUS4uK7upbmHIBbLBeFeI//477BKLBzA==}
-    engines: {node: '>=11.0.0'}
-
   saxes@6.0.0:
     resolution: {integrity: sha512-xAg7SOnEhrm5zI3puOOKyy1OMcMlIJZYNJY7xLBwSze0UjhPLnWfj2GF2EpT0jmzaJKIWKHLsaSSajf35bcYnA==}
     engines: {node: '>=v12.22.7'}
@@ -6936,10 +6846,6 @@ packages:
     resolution: {integrity: sha512-3hu+tD8YzSLGuFYtPRb48vdhKMi0KQV5sn+uWr8+7dMEq/2G/dtLrdDinkLjqq5TIbIBjYJ4Ax/n3YiaW7QM8A==}
     engines: {node: 20 || >=22}
 
-  web-streams-polyfill@3.3.3:
-    resolution: {integrity: sha512-d2JWLCivmZYTSIoge9MsgFCZrt571BikcWGYkjC1khllbTeDlGqZ2D8vD8E/lJa8WGWbb7Plm8/XJYV7IJHZZw==}
-    engines: {node: '>= 8'}
-
   web-worker@1.5.0:
     resolution: {integrity: sha512-RiMReJrTAiA+mBjGONMnjVDP2u3p9R1vkcGz6gDIrOMT3oGuYwX2WRMYI9ipkphSuE5XKEhydbhNEJh4NY9mlw==}
 
@@ -7069,10 +6975,6 @@ packages:
 
   xml-utils@1.10.2:
     resolution: {integrity: sha512-RqM+2o1RYs6T8+3DzDSoTRAUfrvaejbVHcp3+thnAtDKo8LskR+HomLajEy5UjTz24rpka7AxVBRR3g2wTUkJA==}
-
-  xmlbuilder2@4.0.3:
-    resolution: {integrity: sha512-bx8Q1STctnNaaDymWnkfQLKofs0mGNN7rLLapJlGuV3VlvegD7Ls4ggMjE3aUSWItCCzU0PEv45lI87iSigiCA==}
-    engines: {node: '>=20.0'}
 
   xmlchars@2.2.0:
     resolution: {integrity: sha512-JZnDKK8B0RCDw84FNdDAIpZK+JuJw+s7Lz8nksI7SIuU3UXJJslUthsi+uWBUYOwPFwW7W7PRLRfUKpxjtjFCw==}
@@ -8180,18 +8082,9 @@ snapshots:
 
   '@foxglove/crc@1.0.1': {}
 
-  '@foxglove/electron-socket@2.1.1':
-    dependencies:
-      dns-packet: 5.6.1
-      eventemitter3: 4.0.7
-
   '@foxglove/embed@0.111.0': {}
 
   '@foxglove/extension@3.6.0': {}
-
-  '@foxglove/just-fetch@1.3.1':
-    dependencies:
-      node-fetch: 3.3.2
 
   '@foxglove/message-definition@0.5.0': {}
 
@@ -8203,15 +8096,6 @@ snapshots:
     dependencies:
       '@foxglove/cdr': 3.5.1
       '@foxglove/message-definition': 0.5.0
-
-  '@foxglove/ros1@3.0.1':
-    dependencies:
-      '@foxglove/message-definition': 0.5.0
-      '@foxglove/rosmsg': 5.0.5
-      '@foxglove/rosmsg-serialization': 2.1.3
-      '@foxglove/xmlrpc': 1.4.0
-      eventemitter3: 5.0.4
-      ipaddr.js: 2.4.0
 
   '@foxglove/ros2idl-parser@0.3.6':
     dependencies:
@@ -8285,13 +8169,6 @@ snapshots:
   '@foxglove/wasm-lz4@1.1.1': {}
 
   '@foxglove/wasm-zstd@1.0.1': {}
-
-  '@foxglove/xmlrpc@1.4.0':
-    dependencies:
-      '@foxglove/just-fetch': 1.3.1
-      byte-base64: 1.1.0
-      sax: 1.6.0
-      xmlbuilder2: 4.0.3
 
   '@humanfs/core@0.19.2':
     dependencies:
@@ -8464,8 +8341,6 @@ snapshots:
       tslib: 2.9.1
 
   '@kurkle/color@0.6.6': {}
-
-  '@leichtgewicht/ip-codec@2.0.5': {}
 
   '@lichtblick/message-definition@1.0.0': {}
 
@@ -8660,23 +8535,6 @@ snapshots:
       '@emnapi/runtime': 2.0.0-beta.3
       '@tybys/wasm-util': 0.10.3
     optional: true
-
-  '@oozcitak/dom@2.0.2':
-    dependencies:
-      '@oozcitak/infra': 2.0.2
-      '@oozcitak/url': 3.0.0
-      '@oozcitak/util': 10.0.0
-
-  '@oozcitak/infra@2.0.2':
-    dependencies:
-      '@oozcitak/util': 10.0.0
-
-  '@oozcitak/url@3.0.0':
-    dependencies:
-      '@oozcitak/infra': 2.0.2
-      '@oozcitak/util': 10.0.0
-
-  '@oozcitak/util@10.0.0': {}
 
   '@oxc-parser/binding-android-arm-eabi@0.127.0':
     optional: true
@@ -10131,8 +9989,6 @@ snapshots:
     dependencies:
       run-applescript: 7.1.0
 
-  byte-base64@1.1.0: {}
-
   call-bind-apply-helpers@1.0.2:
     dependencies:
       es-errors: 1.3.0
@@ -10332,8 +10188,6 @@ snapshots:
 
   cytoscape@3.35.0: {}
 
-  data-uri-to-buffer@4.0.1: {}
-
   data-urls@8.0.0:
     dependencies:
       whatwg-mimetype: 5.0.0
@@ -10413,10 +10267,6 @@ snapshots:
       dequal: 2.0.3
 
   discontinuous-range@1.0.0: {}
-
-  dns-packet@5.6.1:
-    dependencies:
-      '@leichtgewicht/ip-codec': 2.0.5
 
   dockview-core@8.11.1: {}
 
@@ -10759,11 +10609,7 @@ snapshots:
 
   eventemitter2@6.4.9: {}
 
-  eventemitter3@4.0.7: {}
-
   eventemitter3@5.0.4: {}
-
-  events@3.3.0: {}
 
   expect-type@1.4.0: {}
 
@@ -10792,11 +10638,6 @@ snapshots:
   fdir@6.5.0(picomatch@4.0.7):
     optionalDependencies:
       picomatch: 4.0.7
-
-  fetch-blob@3.2.0:
-    dependencies:
-      node-domexception: 1.0.0
-      web-streams-polyfill: 3.3.3
 
   fflate@0.8.3: {}
 
@@ -10860,10 +10701,6 @@ snapshots:
       zod: 4.6.7
     transitivePeerDependencies:
       - '@clack/prompts'
-
-  formdata-polyfill@4.0.10:
-    dependencies:
-      fetch-blob: 3.2.0
 
   fs-extra@11.4.1:
     dependencies:
@@ -11127,8 +10964,6 @@ snapshots:
   intervals-fn@3.0.3:
     dependencies:
       ramda: 0.25.0
-
-  ipaddr.js@2.4.0: {}
 
   is-alphabetical@2.0.1: {}
 
@@ -11992,20 +11827,12 @@ snapshots:
       lower-case: 2.0.2
       tslib: 2.9.1
 
-  node-domexception@1.0.0: {}
-
   node-exports-info@1.6.2:
     dependencies:
       array.prototype.flatmap: 1.3.3
       es-errors: 1.3.0
       object.entries: 1.1.9
       semver: 6.3.2
-
-  node-fetch@3.3.2:
-    dependencies:
-      data-uri-to-buffer: 4.0.1
-      fetch-blob: 3.2.0
-      formdata-polyfill: 4.0.10
 
   node-gyp-build-optional-packages@5.1.1:
     dependencies:
@@ -12866,8 +12693,6 @@ snapshots:
       es-errors: 1.3.0
       is-regex: 1.2.1
 
-  sax@1.6.0: {}
-
   saxes@6.0.0:
     dependencies:
       xmlchars: 2.2.0
@@ -13515,8 +13340,6 @@ snapshots:
 
   walk-up-path@4.0.0: {}
 
-  web-streams-polyfill@3.3.3: {}
-
   web-worker@1.5.0: {}
 
   webidl-conversions@8.0.1: {}
@@ -13718,13 +13541,6 @@ snapshots:
   xml-name-validator@5.0.0: {}
 
   xml-utils@1.10.2: {}
-
-  xmlbuilder2@4.0.3:
-    dependencies:
-      '@oozcitak/dom': 2.0.2
-      '@oozcitak/infra': 2.0.2
-      '@oozcitak/util': 10.0.0
-      js-yaml: 4.3.2
 
   xmlchars@2.2.0: {}
 

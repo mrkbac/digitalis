@@ -175,8 +175,6 @@ export function makeConfig(
       },
       // Node built-ins imported by dependencies
       fallback: {
-        // xmlbuilder2 subclasses EventEmitter at load
-        events: localRequire.resolve("events"),
         // Only reached by Node-only code paths (sql.js, sax, TypeScript, wasm decoders)
         path: false,
         stream: false,
@@ -202,17 +200,6 @@ export function makeConfig(
           // would try to bundle. The worker URL is set explicitly instead.
           test: /maplibre-gl\.mjs$/,
           parser: { url: false },
-        },
-        {
-          // xmlbuilder2 (via @foxglove/xmlrpc) imports domainToASCII/domainToUnicode from Node's
-          // "url". An alias, not a fallback: the npm "url" package (used by geotiff) resolves first
-          // and lacks those exports.
-          test: /[\\/]node_modules[\\/]@oozcitak[\\/]url[\\/]/,
-          resolve: {
-            alias: {
-              url$: _nodeFileURLToPath(new URL("src/util/shims/url.ts", dirHref)),
-            },
-          },
         },
         {
           ...swcRule({ isDev, refresh: isServe }),
@@ -262,8 +249,8 @@ export function makeConfig(
     },
     plugins: [
       new rspack.ProvidePlugin({
-        // Some dependencies call Buffer without importing it (@foxglove/wasm-zstd, wasm-lz4,
-        // xmlrpc, @oozcitak/infra). Our own code must not rely on this.
+        // Some dependencies call Buffer without importing it (@foxglove/wasm-zstd, wasm-lz4).
+        // Our own code must not rely on this.
         Buffer: ["buffer", "Buffer"],
       }),
       new rspack.DefinePlugin({

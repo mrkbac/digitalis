@@ -50,8 +50,7 @@ const HEAVY_MODULES = [
   },
   {
     name: "a player implementation",
-    module:
-      /\/players\/(Ros1Player|RosbridgePlayer|VelodynePlayer|FoxgloveWebSocketPlayer)(\/|\.tsx?$|$)/,
+    module: /\/players\/(RosbridgePlayer|FoxgloveWebSocketPlayer)(\/|\.tsx?$|$)/,
     allowIn: [/\/suite-base\/src\/(players|dataSources)\//],
   },
 ];

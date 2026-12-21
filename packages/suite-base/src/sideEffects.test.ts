@@ -5,11 +5,10 @@ import path from "node:path";
 
 import packageJson from "../package.json";
 
-// package.json `sideEffects` lets the bundler drop modules whose exports are unused (e.g. the ROS 1
-// and Velodyne data sources in the web build). A module that does work at import time (registers a
-// schema, patches a global, sets a worker URL) and is not listed there may be silently dropped, or
-// skipped when one of its re-exports is used. This finds modules with top-level statements and
-// requires each to be listed.
+// package.json `sideEffects` lets the bundler drop modules whose exports are unused. A
+// module that does work at import time (registers a schema, patches a global, sets a worker URL) and
+// is not listed there may be silently dropped, or skipped when one of its re-exports is used. This
+// finds modules with top-level statements and requires each to be listed.
 
 const SRC = import.meta.dirname;
 

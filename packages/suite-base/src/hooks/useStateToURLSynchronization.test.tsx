@@ -158,11 +158,11 @@ describe("useStateToURLSynchronization", () => {
       selector({
         playerState: {
           capabilities: [],
-          urlState: { sourceId: "velodyne-device", parameters: undefined },
+          urlState: { sourceId: "example-device", parameters: undefined },
         },
       }),
     );
-    const selection = selectionWith({ id: "velodyne-device", type: "connection" });
+    const selection = selectionWith({ id: "example-device", type: "connection" });
     const wrapper = ({ children }: { children: ReactNode }) => (
       <PlayerSelectionContext.Provider value={selection}>
         <EventsProvider>{children}</EventsProvider>
@@ -171,7 +171,7 @@ describe("useStateToURLSynchronization", () => {
     renderHook(useStateToURLSynchronization, { wrapper });
 
     const written = new URL(spy.mock.calls[spy.mock.calls.length - 1]![2] as string);
-    expect(written.searchParams.get("ds")).toBe("velodyne-device");
+    expect(written.searchParams.get("ds")).toBe("example-device");
   });
   it.each([
     ["no player yet", { capabilities: [] }],

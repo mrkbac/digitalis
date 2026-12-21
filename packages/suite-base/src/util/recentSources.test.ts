@@ -105,7 +105,6 @@ describe("detectConnection", () => {
       "remote-file",
       "https://example.com/a.bag,https://example.com/b.bag",
     ],
-    ["http://localhost:11311", "ros1-socket", "http://localhost:11311"],
   ])("%s -> %s", (input, sourceId, url) => {
     expect(detectConnection(input)).toEqual({ sourceId, url });
   });
@@ -133,7 +132,6 @@ describe("looksLikeHost", () => {
   it("builds the default URL per source", () => {
     expect(hostUrl("robot.local", "foxglove-websocket")).toBe("ws://robot.local:8765");
     expect(hostUrl("robot.local", "rosbridge-websocket")).toBe("ws://robot.local:9090");
-    expect(hostUrl("robot.local", "ros1-socket")).toBe("http://robot.local:11311");
   });
 });
 
