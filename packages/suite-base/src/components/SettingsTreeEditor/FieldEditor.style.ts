@@ -36,6 +36,25 @@ export const useStyles = makeStyles<void, "error" | "warning">()((theme, _params
   topicField: {
     "& .MuiAutocomplete-input": { textOverflow: "clip" },
   },
+  topicOption: {
+    gap: theme.spacing(1),
+  },
+  topicThumbnail: {
+    flex: "none",
+    width: 48,
+    height: 30,
+    objectFit: "cover",
+    borderRadius: theme.shape.borderRadius,
+    backgroundColor: theme.palette.action.hover,
+  },
+  topicRate: {
+    flex: "none",
+    marginLeft: "auto",
+    paddingLeft: theme.spacing(2),
+    color: theme.palette.text.secondary,
+    fontSize: theme.typography.caption.fontSize,
+    fontFeatureSettings: "'tnum'",
+  },
   topicPopper: {
     maxWidth: "min(36rem, calc(100vw - 16px))",
   },
