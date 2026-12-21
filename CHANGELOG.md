@@ -2,15 +2,24 @@
 
 Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reached the `licht` branch, in Europe/Berlin time.
 
+## 2026-12-21
+
+- Open **What's new** from the app menu or the command palette to read this changelog in Settings. [#835](https://github.com/mrkbac/digitalis/pull/835)
+- Orbiting and panning 3D stays smooth with large point clouds on high-DPI screens. While the camera moves and frames fall behind, the panel draws at a lower resolution and sharpens again when the camera stops. In a software-rendered benchmark of a 262,000-point scan at phone size (pixel ratio 3), median frame time while orbiting fell from 2,570 ms to 921 ms at full resolution and to 257 ms at reduced resolution. At 1280 × 800 and pixel ratio 1, it fell from 502 ms to 219 ms. [#834](https://github.com/mrkbac/digitalis/pull/834)
+- Topic pickers in panel settings show whole topic names, with each name segment in a consistent color. Search matches every word anywhere in the topic. [#836](https://github.com/mrkbac/digitalis/pull/836)
+
 ## 2026-12-20
 
 - Combine fields with arithmetic and comparisons in message paths, such as `/a.x - /b.y`, `(/a.values[0] + $offset) / 2` or `/a.status == "ready"`. This works wherever math modifiers already do, including Plot, Raw Messages, Gauge, Indicator, State Transitions, and Map. Fields of other topics use their latest message at or before the current one. In a benchmark with 50 series and 20,000 messages each, plain paths stayed as fast as before (median 88.9 ms versus 91.4 ms), and 50 expression series took 105 ms. [#791](https://github.com/mrkbac/digitalis/pull/791)
 - Connect to a Foxglove bridge over WebTransport by entering an `https://` URL. Each subscription gets its own stream, so a large camera topic on a weak link no longer holds up smaller topics. Add `#sha256=<hash>` to the URL to trust a short-lived self-signed certificate. [#816](https://github.com/mrkbac/digitalis/pull/816)
 - On phones, long-press a tile in **All panels** to lift it. Other tiles slide aside as you drag, the list scrolls at its edges, and Android vibrates on each step. [#829](https://github.com/mrkbac/digitalis/pull/829)
+- Camera Grid fits its automatic layout to the panel's shape. Cameras stack in a column on an upright phone and spread out in a row on a wide panel, without black bands between tiles. [#830](https://github.com/mrkbac/digitalis/pull/830)
+- The performance readout in the app bar is now a compact box with fps, worst frame time, heap use, and a 30-second sparkline of the slowest frames. Hover or tap it for the full breakdown. [#828](https://github.com/mrkbac/digitalis/pull/828)
 - On phones, Back closes the open dialog, menu, or popover instead of switching to **Open**. From the sample catalog, Back returns to the **Open** start view. From there, Back returns to the current recording. [#823](https://github.com/mrkbac/digitalis/pull/823)
 - Long-press Plot, Camera Grid, or Image on Android to open its context menu. Plot's CSV downloads, **Copy image**, and **Save as PNG**, and Camera Grid's **Download image** and **Copy image**, are now also in the **More** menu, so iOS and mouse users can reach them without right-clicking. **Copy values at cursor** stays in the context menu. [#821](https://github.com/mrkbac/digitalis/pull/821)
 - Copy the current frame from Image with the new **Copy image** button. [#821](https://github.com/mrkbac/digitalis/pull/821)
 - Tap a settings field label to show its help, or an error icon to show its message. On touchscreens, row actions that a mouse reveals on hover, such as copy in Parameters and Log, stay visible. [#820](https://github.com/mrkbac/digitalis/pull/820)
+- Reopening a sidebar shows the tab it was closed from. Windows opened with **New window** or **Restore monitor setup** show their title right away. [#833](https://github.com/mrkbac/digitalis/pull/833) [#831](https://github.com/mrkbac/digitalis/pull/831)
 - 3D no longer floods the browser console with "Missing transform" warnings while seeking. Errors that last longer than three seconds still reach the panel log. [#827](https://github.com/mrkbac/digitalis/pull/827)
 
 ## 2026-12-19
