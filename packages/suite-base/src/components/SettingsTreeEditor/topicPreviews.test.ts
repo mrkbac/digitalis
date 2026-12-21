@@ -4,7 +4,12 @@ import type { MessagePipelineContext } from "@digitalis/suite-base/components/Me
 import type { IteratorResult } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 
-import { acquireTopicThumbnail, hasThumbnail, recordingTopicRates } from "./topicPreviews";
+import {
+  acquireTopicThumbnail,
+  cachedTopicThumbnail,
+  hasThumbnail,
+  recordingTopicRates,
+} from "./topicPreviews";
 
 vi.mock("@digitalis/suite-base/components/Catalog/thumbnail", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -100,10 +105,16 @@ describe("hasThumbnail", () => {
   });
 });
 
-/** A read that waits for a message until it is ended, like one over a long stretch without frames. */
-function pendingRead() {
+/**
+ * A read that waits for a message until it is ended, like one over a long stretch without frames.
+ * With `isEndWaiting`, ending it waits for the pending message too, like a user script's topic.
+ */
+function pendingRead({ isEndWaiting = false }: { isEndWaiting?: boolean } = {}) {
   let finish: (() => void) | undefined;
   const end = vi.fn();
+  const finishRead = () => {
+    finish?.();
+  };
   const iterator: AsyncIterableIterator<Readonly<IteratorResult>> = {
     next: async () =>
       await new Promise((resolve) => {
@@ -113,14 +124,16 @@ function pendingRead() {
       }),
     return: async () => {
       end();
-      finish?.();
+      if (!isEndWaiting) {
+        finish?.();
+      }
       return { done: true as const, value: undefined };
     },
     [Symbol.asyncIterator]() {
       return iterator;
     },
   };
-  return { iterator, end };
+  return { iterator, end, finishRead };
 }
 
 const FRAME = { data: new Uint8Array([1, 2, 3]), format: "jpeg" };
@@ -190,6 +203,36 @@ describe("acquireTopicThumbnail", () => {
       "data:image/jpeg;base64,AAAA",
     );
     expect(getBatchIterator).toHaveBeenCalledTimes(2);
+  });
+
+  it("starts no second read of a topic while a released one still ends", async () => {
+    const read = pendingRead({ isEndWaiting: true });
+    const getBatchIterator = vi
+      .fn<MessagePipelineContext["getBatchIterator"]>()
+      .mockReturnValueOnce(read.iterator)
+      .mockReturnValueOnce(messages(FRAME));
+    const source = makeSource({ getBatchIterator });
+
+    acquireTopicThumbnail(source, TOPIC).release();
+    const reopened = acquireTopicThumbnail(source, TOPIC);
+    const closedAgain = acquireTopicThumbnail(source, TOPIC);
+    closedAgain.release();
+    await Promise.resolve();
+    expect(getBatchIterator).toHaveBeenCalledTimes(1);
+
+    read.finishRead();
+    expect(await reopened.thumbnail).toBe("data:image/jpeg;base64,AAAA");
+    expect(getBatchIterator).toHaveBeenCalledTimes(2);
+  });
+
+  it("gives a frame already read without waiting, and none before", async () => {
+    const source = makeSource({ getBatchIterator: () => messages(FRAME) });
+    expect(cachedTopicThumbnail(source, TOPIC)).toBeUndefined();
+
+    const shown = acquireTopicThumbnail(source, TOPIC);
+    expect(cachedTopicThumbnail(source, TOPIC)).toBeUndefined();
+    await shown.thumbnail;
+    expect(cachedTopicThumbnail(source, TOPIC)).toBe("data:image/jpeg;base64,AAAA");
   });
 
   it("drops the frames of a previous data source", async () => {

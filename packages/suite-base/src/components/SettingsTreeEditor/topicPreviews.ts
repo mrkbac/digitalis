@@ -92,10 +92,14 @@ export function hasThumbnail(source: PreviewSource, topic: string): boolean {
 
 type ThumbnailLoad = {
   thumbnail: Promise<string | undefined>;
+  /** The frame, once read */
+  value?: string;
   /** Open pickers waiting for or showing this frame */
   consumers: number;
   isSettled: boolean;
-  /** Ends the read; undefined once the frame is read or when there was nothing to read */
+  /** Released by every picker before its read ended: the read is being ended */
+  isStopping: boolean;
+  /** Ends the read; undefined before it starts, once it ended, or when there is nothing to read */
   stop?: () => void;
 };
 
@@ -104,6 +108,15 @@ type ThumbnailLoad = {
  * frames that were found stay: a topic without one is read again next time, e.g. after a seek.
  */
 const thumbnailLoads = new Map<string, ThumbnailLoad>();
+
+function thumbnailKey(source: PreviewSource, topic: string): string {
+  return `${source.playerState.playerId}\n${topic}`;
+}
+
+/** A topic's still frame if it was read already, so a reopened picker shows it right away. */
+export function cachedTopicThumbnail(source: PreviewSource, topic: string): string | undefined {
+  return thumbnailLoads.get(thumbnailKey(source, topic))?.value;
+}
 
 /**
  * A still frame of an image topic in a recording: its first message from the playhead on. Undefined
@@ -114,9 +127,8 @@ export function acquireTopicThumbnail(
   source: PreviewSource,
   topic: string,
 ): { thumbnail: Promise<string | undefined>; release: () => void } {
-  const { activeData, playerId } = source.playerState;
-  const schemaName = source.sortedTopics.find((entry) => entry.name === topic)?.schemaName;
-  if (!activeData || schemaName == undefined || !hasThumbnail(source, topic)) {
+  const { playerId } = source.playerState;
+  if (!hasThumbnail(source, topic)) {
     return { thumbnail: Promise.resolve(undefined), release: () => {} };
   }
   // Frames of a previous data source are never shown again
@@ -125,25 +137,11 @@ export function acquireTopicThumbnail(
       thumbnailLoads.delete(otherKey);
     }
   }
-  const key = `${playerId}\n${topic}`;
+  const key = thumbnailKey(source, topic);
   let load = thumbnailLoads.get(key);
-  if (!load) {
-    const iterator = source.getBatchIterator(topic, { start: activeData.currentTime });
-    const newLoad: ThumbnailLoad = {
-      thumbnail: iterator ? readThumbnail(iterator, schemaName) : Promise.resolve(undefined),
-      consumers: 0,
-      isSettled: false,
-      stop: iterator ? () => void iterator.return?.() : undefined,
-    };
-    void newLoad.thumbnail.then((thumbnail) => {
-      newLoad.isSettled = true;
-      newLoad.stop = undefined;
-      if (thumbnail == undefined && thumbnailLoads.get(key) === newLoad) {
-        thumbnailLoads.delete(key);
-      }
-    });
-    thumbnailLoads.set(key, newLoad);
-    load = newLoad;
+  if (!load || load.isStopping) {
+    load = startThumbnailLoad(source, topic, load);
+    thumbnailLoads.set(key, load);
   }
   const acquired = load;
   acquired.consumers++;
@@ -158,13 +156,54 @@ export function acquireTopicThumbnail(
       acquired.consumers--;
       if (acquired.consumers === 0 && !acquired.isSettled) {
         // Nobody waits for this frame anymore: end the read and start over next time
-        if (thumbnailLoads.get(key) === acquired) {
-          thumbnailLoads.delete(key);
-        }
+        acquired.isStopping = true;
         acquired.stop?.();
       }
     },
   };
+}
+
+/**
+ * Reads a topic's still frame. A read being ended may wait for its pending message (a user
+ * script's topic does), so a new read starts only once the previous one has ended.
+ */
+function startThumbnailLoad(
+  source: PreviewSource,
+  topic: string,
+  previous: ThumbnailLoad | undefined,
+): ThumbnailLoad {
+  const key = thumbnailKey(source, topic);
+  const { activeData } = source.playerState;
+  const schemaName = source.sortedTopics.find((entry) => entry.name === topic)?.schemaName;
+  const load: ThumbnailLoad = {
+    thumbnail: Promise.resolve(undefined),
+    consumers: 0,
+    isSettled: false,
+    isStopping: false,
+  };
+  const read = async (): Promise<string | undefined> => {
+    const iterator =
+      activeData && schemaName != undefined && !load.isStopping
+        ? source.getBatchIterator(topic, { start: activeData.currentTime })
+        : undefined;
+    if (!iterator || schemaName == undefined) {
+      return undefined;
+    }
+    load.stop = () => void iterator.return?.();
+    return await readThumbnail(iterator, schemaName);
+  };
+  load.thumbnail = previous ? previous.thumbnail.then(read) : read();
+  void load.thumbnail.then((thumbnail) => {
+    load.isSettled = true;
+    load.value = thumbnail;
+    load.stop = undefined;
+    // A frame that arrived while its read was being ended is kept all the same
+    load.isStopping = false;
+    if (thumbnail == undefined && thumbnailLoads.get(key) === load) {
+      thumbnailLoads.delete(key);
+    }
+  });
+  return load;
 }
 
 async function readThumbnail(

@@ -47,16 +47,23 @@ export function useTopicPreviews({
     const isCancelled = () => cancelled;
     void (async () => {
       // Image decoding is loaded with the first open list, not with the app
-      const { acquireTopicThumbnail, hasThumbnail, recordingTopicRates } = await import(
-        "./topicPreviews"
-      );
+      const { acquireTopicThumbnail, cachedTopicThumbnail, hasThumbnail, recordingTopicRates } =
+        await import("./topicPreviews");
       if (isCancelled()) {
         return;
       }
       const imageTopics = new Set(
         topicsKey.split("\n").filter((topic) => hasThumbnail(source, topic)),
       );
-      setPreviews({ rates: recordingTopicRates(source), imageTopics, thumbnails: new Map() });
+      // Frames read before show right away, not after the topics above them have loaded
+      const thumbnails = new Map<string, string>();
+      for (const topic of imageTopics) {
+        const thumbnail = cachedTopicThumbnail(source, topic);
+        if (thumbnail != undefined) {
+          thumbnails.set(topic, thumbnail);
+        }
+      }
+      setPreviews({ rates: recordingTopicRates(source), imageTopics, thumbnails });
       for (const topic of imageTopics) {
         const { thumbnail: load, release } = acquireTopicThumbnail(source, topic);
         releases.push(release);
