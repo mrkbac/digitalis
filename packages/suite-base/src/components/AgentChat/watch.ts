@@ -4,7 +4,14 @@ import { compare as compareTime, Time, toDate } from "@foxglove/rostime";
 import { useEffect } from "react";
 import { create } from "zustand";
 
-import { MessagePath } from "@digitalis/message-path";
+import {
+  expressionNodes,
+  expressionPaths,
+  filterComparisons,
+  isFilterVariable,
+  MessagePathModifierArg,
+  MessagePath,
+} from "@digitalis/message-path";
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
 import {
   MessagePipelineContext,
@@ -188,14 +195,46 @@ export function addWatch(
   if (parsed.modifier != undefined || (parsed.modifiersAfter?.length ?? 0) > 0) {
     throw new Error(`Watches can't apply time-series modifiers like @derivative: ${input.path}`);
   }
-  // Variables need filling in per message, which watches don't do: the path would throw.
-  const usesVariable = parsed.messagePath.some(
-    (part) =>
-      (part.type === "filter" && typeof part.value === "object") ||
-      (part.type === "slice" && (typeof part.start === "object" || typeof part.end === "object")),
+  // The path's own parts and those of each path an expression reads
+  const operandParts = parsed.messagePath.flatMap((part) =>
+    part.type === "expression"
+      ? [...expressionPaths(part.expression)].flatMap((operand) => operand.messagePath)
+      : [part],
   );
+  // Variables need filling in per message, which watches don't do: the path would throw or never
+  // match.
+  const isVariableArg = (arg: MessagePathModifierArg) =>
+    typeof arg === "object" && "variableName" in arg;
+  const expressionNodeList = parsed.messagePath.flatMap((part) =>
+    part.type === "expression" ? [...expressionNodes(part.expression)] : [],
+  );
+  const usesVariable =
+    operandParts.some(
+      (part) =>
+        (part.type === "filter" &&
+          filterComparisons(part).some((comparison) => isFilterVariable(comparison.value))) ||
+        (part.type === "slice" &&
+          (typeof part.start === "object" || typeof part.end === "object")) ||
+        (part.type === "modifier" && part.args.some(isVariableArg)),
+    ) ||
+    expressionNodeList.some(
+      (node) =>
+        node.kind === "variable" ||
+        (node.kind === "modified" &&
+          node.modifiers.some((modifier) => modifier.args.some(isVariableArg))),
+    );
   if (usesVariable) {
     throw new Error(`Watches can't use $variables; put the value in the path: ${input.path}`);
+  }
+  // Watches don't look enum names up in the schema; unresolved, one never matches, so under `not`
+  // it would match every message.
+  const enumComparison = operandParts
+    .flatMap((part) => (part.type === "filter" ? filterComparisons(part) : []))
+    .find((comparison) => comparison.isEnum === true);
+  if (enumComparison) {
+    throw new Error(
+      `Watches can't look up enum names (${enumComparison.repr}); put the number in the path: ${input.path}`,
+    );
   }
   // A whole message never equals or exceeds a number: the watch would wait forever.
   if (

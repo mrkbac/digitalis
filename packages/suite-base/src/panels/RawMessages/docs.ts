@@ -33,6 +33,8 @@ const docs: PanelDocs = {
       intro: "Narrow a long array to the items you care about.",
       steps: [
         "Add a filter to the path, e.g. `/diagnostics.status[:]{level==2}`.",
+        "Combine conditions with `and`, `or`, `not`, e.g. `{level==1 or level==2}`.",
+        "Match a missing field with `{name==null}`.",
         "Or click **Filter on this value** next to a value.",
       ],
       demo: {

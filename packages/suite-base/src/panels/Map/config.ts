@@ -7,7 +7,12 @@
 
 import { produce } from "immer";
 
-import { MessagePath, parseMessagePath, topicArgsOf } from "@digitalis/message-path";
+import {
+  filterComparisons,
+  MessagePath,
+  parseMessagePath,
+  topicArgsOf,
+} from "@digitalis/message-path";
 import { SettingsTreeAction, Topic } from "@digitalis/suite";
 import { topicSelectField } from "@digitalis/suite-base/components/SettingsTreeEditor/types";
 import { PLOTABLE_ROS_TYPES } from "@digitalis/suite-base/panels/shared/constants";
@@ -156,7 +161,7 @@ export function unsupportedColorPath(path: MessagePath): string | undefined {
     part.type === "slice"
       ? isVariable(part.start) || isVariable(part.end)
       : part.type === "filter"
-        ? isVariable(part.value)
+        ? filterComparisons(part).some((comparison) => isVariable(comparison.value))
         : part.type === "modifier" &&
           part.args.some((arg) => isVariable(arg) && "variableName" in arg),
   );

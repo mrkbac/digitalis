@@ -18,6 +18,7 @@ import * as _ from "lodash-es";
 
 import {
   expressionResultStructure,
+  filterComparisons,
   modifierResultStructure,
   MessagePathFilter,
   quoteFieldNameIfNeeded,
@@ -316,28 +317,40 @@ export const traverseStructure = (
       }
       structureItem = structureItem.next;
     } else if (msgPathPart.type === "filter") {
-      // A filter without a field compares the value itself, e.g. `.@norm{<=30}`
-      if (msgPathPart.path.length === 0 && msgPathPart.value != undefined) {
+      // A filter without a field compares the value itself, e.g. `.@norm{<=30}`. `null` is a value.
+      if (
+        msgPathPart.logic == undefined &&
+        msgPathPart.path.length === 0 &&
+        // eslint-disable-next-line @digitalis/strict-equality
+        msgPathPart.value !== undefined
+      ) {
         if (structureItem.structureType !== "primitive") {
           return { valid: false, msgPathPart, structureItem };
         }
         continue;
       }
-      if (
-        structureItem.structureType !== "message" ||
-        msgPathPart.path.length === 0 ||
-        msgPathPart.value == undefined
-      ) {
-        return { valid: false, msgPathPart, structureItem };
-      }
-      let currentItem: MessagePathStructureItem | undefined = structureItem;
-      for (const name of msgPathPart.path) {
-        if (currentItem.structureType !== "message") {
+      for (const comparison of filterComparisons(msgPathPart)) {
+        // Inside `not`, `and` and `or` a bare field is a truth test
+        const complete =
+          // eslint-disable-next-line @digitalis/strict-equality
+          comparison.value !== undefined ||
+          (msgPathPart.logic != undefined && comparison.operator == undefined);
+        if (
+          structureItem.structureType !== "message" ||
+          comparison.path.length === 0 ||
+          !complete
+        ) {
           return { valid: false, msgPathPart, structureItem };
         }
-        currentItem = currentItem.nextByName[name];
-        if (currentItem == undefined) {
-          return { valid: false, msgPathPart, structureItem };
+        let currentItem: MessagePathStructureItem | undefined = structureItem;
+        for (const name of comparison.path) {
+          if (currentItem.structureType !== "message") {
+            return { valid: false, msgPathPart, structureItem };
+          }
+          currentItem = currentItem.nextByName[name];
+          if (currentItem == undefined) {
+            return { valid: false, msgPathPart, structureItem };
+          }
         }
       }
     } else if (msgPathPart.type === "modifier") {
