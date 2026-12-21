@@ -195,6 +195,17 @@ describe("FieldEditor", () => {
       });
     });
 
+    it("shows whole topic names and matches every word of the query", async () => {
+      const { user } = await renderComponent({ field });
+
+      await user.type(screen.getByRole("combobox"), "compressed CAMERA");
+
+      expect(screen.getByRole("option", { name: "/camera/image/compressed" })).toHaveTextContent(
+        /^\/camera\/image\/compressed$/,
+      );
+      expect(screen.queryByRole("option", { name: "/lidar/points" })).not.toBeInTheDocument();
+    });
+
     it("keeps the open list's scroll position when the tree rebuilds its options", async () => {
       const selected = { ...field, value: "/camera/image/compressed" };
       const { user, props, rerender } = await renderComponent({ field: selected });
