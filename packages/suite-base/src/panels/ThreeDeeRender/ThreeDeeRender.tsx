@@ -1254,6 +1254,10 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
   }, [measureActive, renderer]);
 
   const [publishActive, setPublishActive] = useState(false);
+  // Advertise the publish topics only once the user arms the publish tool, so panels that never
+  // publish don't show up as publishers. Advertising on arm (not on submit) gives subscribers
+  // time to connect before the first message goes out.
+  const [publishArmed, setPublishArmed] = useState(false);
   useEffect(() => {
     if (renderer?.publishClickTool.publishClickType !== config.publish.type) {
       renderer?.publishClickTool.setPublishClickType(config.publish.type);
@@ -1271,6 +1275,9 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
   }, [config.publish.poseTopic, config.publish.pointTopic, config.publish.poseEstimateTopic]);
 
   useEffect(() => {
+    if (!publishArmed) {
+      return;
+    }
     const datatypes =
       context.dataSourceProfile === "ros2" ? PublishRos2Datatypes : PublishRos1Datatypes;
     context.advertise?.(publishTopics.goal, "geometry_msgs/PoseStamped", { datatypes });
@@ -1284,13 +1291,14 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
       context.unadvertise?.(publishTopics.point);
       context.unadvertise?.(publishTopics.pose);
     };
-  }, [publishTopics, context, context.dataSourceProfile]);
+  }, [publishArmed, publishTopics, context, context.dataSourceProfile]);
 
   const latestPublishConfig = useLatest(config.publish);
 
   useEffect(() => {
     const onStart = () => {
       setPublishActive(true);
+      setPublishArmed(true);
     };
     const onSubmit = (event: PublishClickEventMap["foxglove.publish-submit"]) => {
       const frameId = renderer?.followFrameId;
