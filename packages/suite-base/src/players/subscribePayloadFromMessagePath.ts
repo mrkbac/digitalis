@@ -7,6 +7,7 @@
 
 import {
   expressionTopLevelFields,
+  filterComparisons,
   MessagePath,
   parseMessagePath,
   topicArgsOf,
@@ -70,8 +71,12 @@ export function subscribePayloadFromMessagePath(
     if (element === firstField) {
       break;
     }
-    if (element.type === "filter" && element.path[0] != undefined) {
-      fields.add(element.path[0]);
+    if (element.type === "filter") {
+      for (const comparison of filterComparisons(element)) {
+        if (comparison.path[0] != undefined) {
+          fields.add(comparison.path[0]);
+        }
+      }
     }
   }
   const payload: SubscribePayload = {
