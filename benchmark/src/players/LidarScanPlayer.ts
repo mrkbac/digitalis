@@ -72,6 +72,9 @@ export function makeLidarScan(stamp: rostime.Time): Record<string, unknown> {
   };
 }
 
+// One array for every state: panels are set up again when the capabilities change identity
+const CAPABILITIES: string[] = [];
+
 /**
  * Sends a single lidar scan whenever the topic's subscription changes (a remounted panel subscribes
  * again), and nothing in between, like a paused recording
@@ -120,7 +123,7 @@ export class LidarScanPlayer extends BenchmarkPlayerBase implements Player {
       presence: PlayerPresence.PRESENT,
       name: "lidarscan",
       playerId: "lidarscan",
-      capabilities: [],
+      capabilities: CAPABILITIES,
       progress: {},
       urlState: { sourceId: "lidarscan" },
       activeData: {
