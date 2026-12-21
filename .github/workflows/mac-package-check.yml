@@ -1,0 +1,26 @@
+name: mac-package-check
+
+on:
+  push:
+    branches: [bugfix/plist-audit-mac-check]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: pnpm run desktop:build:prod
+      - run: pnpm run package:darwin
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - run: |
+          ls -la dist
+          plutil -lint dist/mac-universal/*.app/Contents/Info.plist
+          plutil -p dist/mac-universal/*.app/Contents/Info.plist | head -40
+          lipo -archs dist/mac-universal/*.app/Contents/MacOS/*
+          codesign -dv dist/mac-universal/*.app 2>&1 || true
