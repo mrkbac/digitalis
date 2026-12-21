@@ -70,6 +70,10 @@ const CORPUS = [
   "/a.x >= $limit",
   '"/my topic".x - /b.y',
   '/a.s == "/not a topic"',
+  "/a.x > 1 and /a.y < 2 or not /a.flag",
+  "not (/a.x == 1)",
+  "/a.x == null",
+  '/a.items[:]{s=="ok" or not (n > 1 and m==null)}.v * 2',
 ];
 
 describe("expressions", () => {
@@ -102,7 +106,9 @@ describe("expressions", () => {
     "/a.x * 1__0",
     "/a.x * 01",
     "/a.x - null",
+    "null == /a.x",
     "/a.x - and",
+    "/a.x and",
   ])("rejects %s", (path) => {
     expect(parseMessagePath(path)).toBeUndefined();
   });
@@ -275,6 +281,29 @@ describe("expressions", () => {
     expect(evaluate("/t.flag < true", message)).toBeUndefined();
   });
 
+  it("evaluates not, and, or and null checks", () => {
+    const message = { a: 7, b: 0, flag: true, x: [1, 0] };
+    expect(evaluate("/t.a > 5 and /t.flag", message)).toBe(true);
+    expect(evaluate("/t.a > 9 or /t.b", message)).toBe(false);
+    expect(evaluate("not /t.b", message)).toBe(true);
+    // `not` binds looser than comparisons, `and` tighter than `or`
+    expect(evaluate("not /t.a == 7", message)).toBe(false);
+    expect(evaluate("/t.flag or /t.flag and /t.b", message)).toBe(true);
+    expect(evaluate("not /t.x", message)).toEqual([false, true]);
+    expect(evaluate("/t.missing == null", message)).toBe(true);
+    expect(evaluate("/t.a != null", message)).toBe(true);
+    expect(evaluate("/t.a == null", message)).toBe(false);
+    // Strings and missing fields have no truth value
+    expect(evaluate('/t.flag and "x"', message)).toBeUndefined();
+    expect(evaluate("/t.flag and /t.missing", message)).toBeUndefined();
+    expect(expressionResultStructure(expressionOf("not /t.a"))).toMatchObject({
+      primitiveType: "bool",
+    });
+    expect(expressionResultStructure(expressionOf("/t.a or /t.b"))).toMatchObject({
+      primitiveType: "bool",
+    });
+  });
+
   it("evaluates element-wise over slices and arrays", () => {
     const message = { x: [1, 4, 9, 16], y: new Float64Array([1, 2]) };
     expect(evaluate("/t.x[1:] - /t.x[:-2]", message)).toEqual([3, 5, 7]);
@@ -297,6 +326,8 @@ describe("expressions", () => {
     expect(evaluate("/t.items[0].v.@mul(3) - 1", message)).toBe(29);
     expect(evaluate("(/t.items[0].v - /t.items[1].v).@abs * 2", message)).toBe(20);
     expect(evaluate("/t.q.@rpy.yaw + 1", message)).toBe(1);
+    expect(evaluate("/t.items[:]{id==1 or v>15}.v + 1", message)).toEqual([11, 21]);
+    expect(evaluate("/t.items[:]{not id==1}.v + 1", message)).toEqual([21]);
   });
 
   it("reads other topics like modifier arguments", () => {
@@ -324,6 +355,7 @@ describe("expressions", () => {
       return expressionTopLevelFields(expressionOf(path), parsed.topicName);
     };
     expect(fields("/a.x.y - /a{mode==2}.z + /b.w")).toEqual(["x", "mode", "z"]);
+    expect(fields("/a{mode==2 or not on}.z - 1")).toEqual(["mode", "on", "z"]);
     expect(fields("/a.@norm - 1")).toBeUndefined();
   });
 
