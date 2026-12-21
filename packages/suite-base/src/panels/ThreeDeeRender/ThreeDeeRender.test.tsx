@@ -697,6 +697,40 @@ describe("ThreeDeeRender", () => {
     expect(rendererCall?.customCameraModels).toBe(customCameraModels);
   });
 
+  it("advertises click-to-publish topics only once the publish tool is armed", async () => {
+    // GIVEN a renderer whose publish tool dispatches events to listeners
+    const publishListeners = new Map<string, () => void>();
+    const renderer = createMockRenderer();
+    renderer.publishClickTool.addEventListener = vi.fn((type: string, listener: () => void) => {
+      publishListeners.set(type, listener);
+    });
+    mockedRenderer.mockImplementationOnce(function () {
+      return renderer as unknown as Renderer;
+    });
+    const props = setup();
+
+    // WHEN the panel mounts
+    const view = render(<ThreeDeeRender {...props} />);
+    await waitFor(() => {
+      expect(publishListeners.has("foxglove.publish-start")).toBe(true);
+    });
+
+    // THEN nothing is advertised
+    expect(props.context.advertise).not.toHaveBeenCalled();
+
+    // WHEN the user arms the publish tool
+    act(() => {
+      publishListeners.get("foxglove.publish-start")!();
+    });
+
+    // THEN the publish topics are advertised
+    expect(props.context.advertise).toHaveBeenCalledTimes(3);
+
+    // AND they are unadvertised on unmount
+    view.unmount();
+    expect(props.context.unadvertise).toHaveBeenCalledTimes(3);
+  });
+
   describe("seek render barrier", () => {
     function deferred<T>() {
       let resolve!: (value: T | PromiseLike<T>) => void;
