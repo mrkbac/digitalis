@@ -117,6 +117,8 @@ export class PointRaster {
   readonly #splat: number[] = [];
   /** Per drawn set: footprint radius² in device pixels */
   readonly #r2: number[] = [];
+  /** Per drawn set: pixels its footprint reaches from the point's pixel */
+  readonly #reach: number[] = [];
   readonly #passes: SetPasses[] = [];
   /** Camera layers the screen buffers were last rasterized for */
   public preparedLayers = -1;
@@ -234,26 +236,31 @@ export class PointRaster {
         }
         return;
       }
-      const index = drawn.length;
+      drawn.push(points);
+    });
+    // One strategy for every set: a splatted footprint can replace the center a searched set's
+    // pixels look for, leaving its edges empty
+    const r2 = this.#r2;
+    const reaches = this.#reach;
+    reaches.length = 0;
+    for (const points of drawn) {
       const r = Math.max(0.5, (points.pointSize * pixelRatio) / 2);
-      const reach = Math.min(MAX_RADIUS, Math.ceil(r - 0.5));
-      const side = 2 * reach + 1;
-      // Write the footprints when that's fewer writes than one search tap per screen pixel.
-      // ponytail: ignores how far other sets already widen the search; good enough to keep sparse
-      // large points from costing a full-screen (2r+1)² search
-      const splatted = points.drawCount * side * side <= width * height;
+      r2.push(r * r);
+      reaches.push(Math.min(MAX_RADIUS, Math.ceil(r - 0.5)));
+    }
+    const splatted = splatsFootprints(drawn, reaches, width * height);
+    for (const [index, points] of drawn.entries()) {
+      const reach = reaches[index]!;
       splat.push(splatted ? reach : -1);
-      this.#r2.push(r * r);
       if (!splatted) {
         radius = Math.max(radius, reach);
       }
       // A splatted point already covers its footprint; the search accepts it only at its own pixel
-      infoFloats[index * 4] = splatted ? 0 : r * r;
+      infoFloats[index * 4] = splatted ? 0 : r2[index]!;
       info[index * 4 + 1] = points.encoding === "srgb" ? 1 : 0;
       info[index * 4 + 2] = points.id;
       info[index * 4 + 3] = points.square ? 1 : 0;
-      drawn.push(points);
-    });
+    }
     this.#setInfo.needsUpdate = true;
     this.#radius.value = radius;
     this.#drawnSets = drawn.length;
@@ -589,6 +596,32 @@ export function releaseRasterData(points: RasterPoints): void {
   passes?.depth.dispose();
   passes?.color.dispose();
   points.rasterData = undefined;
+}
+
+/**
+ * Whether writing each point's footprint is less work than searching around every pixel, for all
+ * sets drawn together. Splatting visits each point's footprint twice (depth and color passes);
+ * searching visits the largest footprint around every screen pixel. A 262k-point scan on a phone's
+ * 3.4M pixels splats instead of searching 25 taps around each pixel, and a few large points don't
+ * make many small ones search. Sets whose points cover only their own pixel draw the same either
+ * way, so they don't count: many of them don't make larger points search and lose their edges
+ * behind a nearer small point's center.
+ */
+export function splatsFootprints(
+  sets: readonly { drawCount: number }[],
+  reaches: readonly number[],
+  pixels: number,
+): boolean {
+  let splatWork = 0;
+  let maxReach = 0;
+  for (const [index, { drawCount }] of sets.entries()) {
+    const reach = reaches[index]!;
+    if (reach > 0) {
+      splatWork += 2 * drawCount * (2 * reach + 1) ** 2;
+    }
+    maxReach = Math.max(maxReach, reach);
+  }
+  return splatWork <= pixels * (2 * maxReach + 1) ** 2;
 }
 
 function isInside(object: THREE.Object3D, ancestors: ReadonlySet<THREE.Object3D>): boolean {

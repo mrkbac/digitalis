@@ -57,6 +57,7 @@ import {
 } from "./IRenderer";
 import { Input } from "./Input";
 import { ModelCache } from "./ModelCache";
+import { MotionResolution } from "./MotionResolution";
 import { PickableLabelPool } from "./PickableLabelPool";
 import { PickedRenderable, PickResult, Picker } from "./Picker";
 import type { Renderable } from "./Renderable";
@@ -248,6 +249,8 @@ function settingsPathOf(object: THREE.Object3D): Path | undefined {
  */
 const FRAME_DRAW_BUDGET_MS = 4;
 const drawFrame = { time: -1, spentMs: 0 };
+/** The camera is at rest once it hasn't moved for this long: draw at full resolution again */
+const CAMERA_REST_MS = 150;
 
 export class Renderer extends EventEmitter<RendererEvents> {
   public readonly interfaceMode: InterfaceMode;
@@ -369,6 +372,15 @@ export class Renderer extends EventEmitter<RendererEvents> {
   /** Advances three's node frame; once per drawn frame (see stopThreeAnimationLoop) */
   #advanceNodeFrame = (): void => {};
   #historyRepaintTimer: ReturnType<typeof setTimeout> | undefined;
+  readonly #motionResolution = new MotionResolution();
+  #cameraRestTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Counts camera rests, so a frame of an earlier move doesn't count toward the next one */
+  #cameraRests = 0;
+  /** Display refresh interval, estimated from animation frame timestamps */
+  #refreshMs = 1000 / 60;
+  #lastFrameTime: number | undefined;
+  /** When the last frame started drawing, after its scene updates */
+  #sceneDrawStart = 0;
   #historyRepaintPending = false;
   #cameraSyncError: undefined | string;
   #devicePixelRatioMediaQuery?: MediaQueryList;
@@ -429,7 +441,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
     this.gl.autoClear = false;
     this.gl.info.autoReset = false;
     this.gl.sortObjects = true;
-    this.gl.setPixelRatio(this.ownerWindow.devicePixelRatio);
+    this.#applyPixelRatio();
 
     let width = canvas.width;
     let height = canvas.height;
@@ -469,6 +481,8 @@ export class Renderer extends EventEmitter<RendererEvents> {
     this.#scene.add(this.#dirLight);
     this.#scene.add(this.#hemiLight);
     this.updateSceneRenderSettings();
+
+    this.on("cameraMove", this.#onCameraMove);
 
     this.input = new Input(canvas, () => this.cameraHandler.getActiveCamera());
     this.input.on("resize", (size) => {
@@ -719,6 +733,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
       this.#animationFrame = undefined;
     }
     clearTimeout(this.#historyRepaintTimer);
+    clearTimeout(this.#cameraRestTimer);
     log.warn(`Disposing renderer`);
     this.#devicePixelRatioMediaQuery?.removeEventListener("change", this.#onDevicePixelRatioChange);
     this.#canvas.ownerDocument.removeEventListener("visibilitychange", this.#onVisibilityChange);
@@ -1895,6 +1910,10 @@ export class Renderer extends EventEmitter<RendererEvents> {
       }
     }
     const drawStart = performance.now();
+    const interval =
+      time != undefined && this.#lastFrameTime != undefined ? time - this.#lastFrameTime : Infinity;
+    this.#lastFrameTime = time;
+    this.#estimateRefresh(interval);
     // Cancel any requestAnimationFrame (rAF) that `queueAnimationFrame()` scheduled. When this runs synchronously (e.g. a
     // seek's `handleSeek`/`clear` queued a frame and the render-if-requested effect then calls us
     // directly in the same tick) the queued rAF would otherwise fire on the next tick and paint a
@@ -1905,7 +1924,9 @@ export class Renderer extends EventEmitter<RendererEvents> {
     }
     if (!this.#rendering) {
       try {
-        this.#frameHandler(this.currentTime);
+        if (this.#frameHandler(this.currentTime)) {
+          this.#measureMotionFrame(interval);
+        }
       } finally {
         // A throwing frame must not block every later one
         this.#rendering = false;
@@ -1945,7 +1966,8 @@ export class Renderer extends EventEmitter<RendererEvents> {
     return await this.#fetchAsset(uri, options);
   }
 
-  #frameHandler = (currentTime: bigint): void => {
+  /** Returns whether it drew */
+  #frameHandler = (currentTime: bigint): boolean => {
     this.#rendering = true;
     this.setCurrentTime(currentTime);
     this.#batchTransformTreeUpdates(() => {
@@ -1981,6 +2003,8 @@ export class Renderer extends EventEmitter<RendererEvents> {
     }
 
     if (draw) {
+      // Only the draw's own cost shrinks with the resolution, not the scene updates before it
+      this.#sceneDrawStart = performance.now();
       if (this.sharedMap) {
         this.sharedMap.render(renderFrameId, fixedFrameId);
       } else {
@@ -1997,6 +2021,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
     }
 
     this.gl.info.reset();
+    return draw;
   };
 
   #drawScene = (): void => {
@@ -2114,13 +2139,70 @@ export class Renderer extends EventEmitter<RendererEvents> {
     }
   }
 
+  /** Draws at the device pixel ratio, lowered while the camera moves (see MotionResolution) */
+  #applyPixelRatio(): void {
+    const devicePixelRatio = this.ownerWindow.devicePixelRatio;
+    this.#motionResolution.setDevicePixelRatio(devicePixelRatio);
+    this.gl.setPixelRatio(devicePixelRatio * this.#motionResolution.scale());
+  }
+
+  #onCameraMove = (): void => {
+    if (this.#motionResolution.move()) {
+      this.#applyPixelRatio();
+      this.queueAnimationFrame();
+    }
+    clearTimeout(this.#cameraRestTimer);
+    this.#cameraRestTimer = setTimeout(this.#onCameraRest, CAMERA_REST_MS);
+  };
+
+  #onCameraRest = (): void => {
+    this.#cameraRestTimer = undefined;
+    this.#cameraRests++;
+    if (this.#motionResolution.rest() && !this.#disposed) {
+      this.#applyPixelRatio();
+      this.queueAnimationFrame();
+    }
+  };
+
+  /**
+   * Back-to-back animation frames come one refresh apart. The estimate creeps up slowly, so it
+   * follows a display that drops its refresh rate (e.g. a phone saving power).
+   */
+  #estimateRefresh(interval: number): void {
+    if (interval > 4 && interval < 40) {
+      this.#refreshMs = Math.min(this.#refreshMs * 1.002, interval);
+    }
+  }
+
+  /** Times a frame drawn while the camera moves, from its draw until the GPU finished it */
+  #measureMotionFrame(interval: number): void {
+    // A frame drawn outside an animation frame has no interval to cap a stall after its draw
+    if (!this.#cameraRestTimer || !Number.isFinite(interval)) {
+      return;
+    }
+    const device = (this.gl.backend as { device?: GPUDevice | null }).device;
+    const move = this.#cameraRests;
+    const drawStart = this.#sceneDrawStart;
+    void device?.queue.onSubmittedWorkDone().then(() => {
+      const frameMs = performance.now() - drawStart;
+      if (
+        !this.#disposed &&
+        move === this.#cameraRests &&
+        this.#motionResolution.frameDone(frameMs, interval, this.#refreshMs)
+      ) {
+        this.#applyPixelRatio();
+        this.queueAnimationFrame();
+      }
+    });
+  }
+
   #resizeHandler = (size: THREE.Vector2): void => {
     // A collapsed panel (e.g. while another one is fullscreen) keeps its last size: a 0-sized
     // WebGPU canvas fails validation. The next real resize repaints it.
     if (size.width === 0 || size.height === 0) {
       return;
     }
-    this.gl.setPixelRatio(this.ownerWindow.devicePixelRatio);
+    this.#applyPixelRatio();
     this.gl.setSize(size.width, size.height);
     this.sharedMap?.map.setPixelRatio(this.ownerWindow.devicePixelRatio);
     this.sharedMap?.map.resize();

@@ -147,6 +147,24 @@ describe("useAppCommands", () => {
     },
   );
 
+  it("opens what's new in settings", () => {
+    const openPreferences = vi.fn();
+    vi.mocked(useWorkspaceActions).mockReturnValue({
+      dialogActions: {
+        openFile: { open: vi.fn() },
+        dataSource: { open: vi.fn() },
+        preferences: { open: openPreferences },
+      },
+      sidebarActions: { left: { selectItem: vi.fn() } },
+      openPanelSettings,
+    } as unknown as ReturnType<typeof useWorkspaceActions>);
+    const { result } = renderHook(() => useAppCommands());
+
+    result.current.commands.find((command) => command.id === "help.whatsNew")!.run!();
+
+    expect(openPreferences).toHaveBeenCalledWith("changelog");
+  });
+
   it("opens settings for a revealed panel", async () => {
     await pick("panel.settings", "Plot!c");
     expect(openPanelSettings).toHaveBeenCalledTimes(1);

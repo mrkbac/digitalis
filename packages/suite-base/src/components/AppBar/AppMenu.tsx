@@ -196,6 +196,9 @@ export function AppMenu(props: AppMenuProps): React.JSX.Element {
       {item("demo", t("exploreSampleData"), () => {
         dialogActions.dataSource.open("demo");
       })}
+      {item("whats-new", t("whatsNew"), () => {
+        dialogActions.preferences.open("changelog");
+      })}
       {item("about", t("about"), () => {
         dialogActions.preferences.open("about");
       })}

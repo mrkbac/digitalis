@@ -32,6 +32,13 @@ const SCENARIOS: readonly Scenario[] = [
     autoStart: true,
   },
   {
+    // One large scan, no playback: the panel draws only when the camera moves (see orbit-bench)
+    id: "lidarscan",
+    layout: "lidarScan",
+    dataSource: { factoryId: "lidarscan" },
+    pipeline: "synthetic",
+  },
+  {
     id: "transform",
     layout: "multipleThreeDee",
     dataSource: { factoryId: "transform" },

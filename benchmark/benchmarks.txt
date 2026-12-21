@@ -3,3 +3,5 @@ http://localhost:8080/?ds=pointcloud
 http://localhost:8080/?ds=pointcloud
 http://localhost:8080/?ds=transform
 http://localhost:8080/?ds=transformpreloading
+http://localhost:8080/?scenario=lidarscan
+http://localhost:8080/?bench=point-raster
