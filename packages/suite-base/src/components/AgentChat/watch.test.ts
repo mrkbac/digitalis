@@ -109,6 +109,12 @@ describe("watch conditions", () => {
     expect(() => watch({ path: "/a.list[$i].x" })).toThrow("$variables");
   });
 
+  it("refuses $variables inside expression operands, which would throw on each message", () => {
+    expect(() => watch({ path: "/a.items[:]{not id==$id}.v * 2" })).toThrow("$variables");
+    expect(() => watch({ path: "/a.items[$i].v * 2" })).toThrow("$variables");
+    expect(useWatches.getState().watches).toEqual([]);
+  });
+
   it("refuses enum names, which it can't look up and which would match wrongly under not", () => {
     expect(() => watch({ path: "/a{not state==MOVING}.x" })).toThrow("enum");
     expect(() => watch({ path: "/a.items[:]{kind==CAR or level>2}.x" })).toThrow("enum");

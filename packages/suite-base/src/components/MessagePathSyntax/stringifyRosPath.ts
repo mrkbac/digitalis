@@ -7,6 +7,7 @@
 
 import {
   isFilterVariable,
+  MessagePathExpression,
   MessagePathFilter,
   MessagePathPart,
   MessagePath,
@@ -24,12 +25,19 @@ type Slice = {
  * Return the string representation of the ros path
  */
 export function stringifyMessagePath(path: Immutable<MessagePath>): string {
-  return (
-    path.topicNameRepr +
-    path.messagePath.map(stringifyMessagePathPart).join("") +
+  const [first, ...rest] = path.messagePath;
+  const after =
+    rest.map(stringifyMessagePathPart).join("") +
     (path.modifier ? `.@${path.modifier}` : "") +
-    (path.modifiersAfter ?? []).map(stringifyMessagePathPart).join("")
-  );
+    (path.modifiersAfter ?? []).map(stringifyMessagePathPart).join("");
+  const head =
+    first?.type === "expression"
+      ? // Modifiers after an expression apply to all of it: `(a - b).@abs`
+        expressionToString(first.expression, after === "" ? 0 : PRIMARY)
+      : first
+        ? stringifyMessagePathPart(first)
+        : "";
+  return path.topicNameRepr + head + after;
 }
 
 function stringifyMessagePathPart(part: Immutable<MessagePathPart>): string {
@@ -43,7 +51,7 @@ function stringifyMessagePathPart(part: Immutable<MessagePathPart>): string {
     case "modifier":
       return `.@${part.repr}`;
     case "expression":
-      return part.repr;
+      return expressionToString(part.expression);
   }
   return "";
 }
@@ -90,9 +98,33 @@ function filterToString(filter: Immutable<MessagePathFilter>): string {
     return `{${filter.repr}}`;
   }
 
-  return `{${filter.path.join(".")}${filter.operator}${
-    typeof filter.value === "bigint" ? filter.value.toString() : JSON.stringify(filter.value)
-  }}`;
+  return `{${filter.path.join(".")}${filter.operator}${filterValueToString(filter.value)}}`;
+}
+
+/**
+ * A filter value as the filter grammar reads it: numbers without exponents, strings in quotes
+ * they don't contain (it has no escapes; a string with both kinds of quotes can't be written).
+ */
+function filterValueToString(value: Immutable<MessagePathFilter["value"]>): string {
+  // A $variable not filled in
+  if (typeof value === "object" && value != undefined) {
+    return `$${value.variableName}`;
+  }
+  if (typeof value === "string") {
+    return value.includes('"') ? `'${value}'` : `"${value}"`;
+  }
+  if (typeof value === "number") {
+    if (Number.isInteger(value)) {
+      return BigInt(value).toString();
+    }
+    // Only fractions below 1e-6 have an exponent; NaN and Infinity have no literal
+    const match = /^(-?)(\d)(?:\.(\d+))?e-(\d+)$/.exec(String(value));
+    if (match) {
+      const [, sign, lead, rest = "", exponent] = match;
+      return `${sign}0.${"0".repeat(Number(exponent) - 1)}${lead}${rest}`;
+    }
+  }
+  return String(value);
 }
 
 const PRECEDENCE = { or: 0, and: 1, not: 2 };
@@ -121,12 +153,89 @@ function comparisonToString(filter: Immutable<MessagePathFilter>): string {
     return field; // a bare field, a truth test
   }
   const { value } = filter;
-  const valueText = isFilterVariable(value)
-    ? `$${value.variableName}`
-    : typeof value === "bigint"
-      ? value.toString()
-      : filter.isEnum === true && typeof value === "string"
-        ? value
-        : JSON.stringify(value);
+  const valueText =
+    filter.isEnum === true && typeof value === "string" ? value : filterValueToString(value);
   return `${field}${filter.operator}${valueText}`;
+}
+
+// How tightly expression operators bind, as in the expression grammar
+const EXPRESSION_PRECEDENCE: Record<string, number> = {
+  or: 0,
+  and: 1,
+  not: 2,
+  "==": 3,
+  "!=": 3,
+  "<": 3,
+  "<=": 3,
+  ">": 3,
+  ">=": 3,
+  "+": 4,
+  "-": 4,
+  "*": 5,
+  "/": 5,
+  "%": 5,
+  unary: 6,
+  "**": 7,
+};
+const COMPARISON = 3;
+const UNARY = 6;
+const PRIMARY = 8;
+
+/**
+ * An expression from its parsed tree, not `repr`, so filled-in variables change the string; in
+ * parentheses where it binds looser than `minPrecedence`.
+ */
+function expressionToString(
+  expression: Immutable<MessagePathExpression>,
+  minPrecedence = 0,
+): string {
+  let precedence = PRIMARY;
+  let text: string;
+  switch (expression.kind) {
+    case "literal": {
+      const { value } = expression;
+      if (typeof value === "number") {
+        // Keep a number a float: `2` would read back as an exact integer. NaN, Infinity and an
+        // unset variable (undefined) have no literal.
+        const digits = String(Math.abs(value));
+        text = /^\d+$/.test(digits) ? `${digits}.0` : digits;
+        if (value < 0) {
+          text = `-${text}`;
+          precedence = UNARY;
+        }
+      } else {
+        text = typeof value === "string" ? JSON.stringify(value)! : String(value);
+      }
+      break;
+    }
+    case "variable":
+      text = `$${expression.variableName}`;
+      break;
+    case "path":
+      text =
+        expression.topicNameRepr + expression.messagePath.map(stringifyMessagePathPart).join("");
+      break;
+    case "unary":
+      precedence = expression.op === "not" ? EXPRESSION_PRECEDENCE.not! : UNARY;
+      // A space keeps `- /a.x` from reading as the topic `-/a`
+      text = `${expression.op} ${expressionToString(expression.operand, precedence)}`;
+      break;
+    case "binary": {
+      precedence = EXPRESSION_PRECEDENCE[expression.op]!;
+      // Comparisons take sums on both sides, `**` a primary on the left and groups from the right;
+      // the others group from the left.
+      const [left, right] =
+        precedence === COMPARISON
+          ? [COMPARISON + 1, COMPARISON + 1]
+          : expression.op === "**"
+            ? [PRIMARY, UNARY]
+            : [precedence, precedence + 1];
+      text = `${expressionToString(expression.left, left)} ${expression.op} ${expressionToString(expression.right, right)}`;
+      break;
+    }
+    case "modified":
+      text = `(${expressionToString(expression.expression)})${expression.modifiers.map(stringifyMessagePathPart).join("")}`;
+      break;
+  }
+  return precedence < minPrecedence ? `(${text})` : text;
 }

@@ -193,8 +193,14 @@ export function addWatch(
   if (parsed.modifier != undefined || (parsed.modifiersAfter?.length ?? 0) > 0) {
     throw new Error(`Watches can't apply time-series modifiers like @derivative: ${input.path}`);
   }
+  // The path's own parts and those of each path an expression reads
+  const operandParts = parsed.messagePath.flatMap((part) =>
+    part.type === "expression"
+      ? [...expressionPaths(part.expression)].flatMap((operand) => operand.messagePath)
+      : [part],
+  );
   // Variables need filling in per message, which watches don't do: the path would throw.
-  const usesVariable = parsed.messagePath.some(
+  const usesVariable = operandParts.some(
     (part) =>
       (part.type === "filter" &&
         filterComparisons(part).some((comparison) => isFilterVariable(comparison.value))) ||
@@ -205,11 +211,6 @@ export function addWatch(
   }
   // Watches don't look enum names up in the schema; unresolved, one never matches, so under `not`
   // it would match every message.
-  const operandParts = parsed.messagePath.flatMap((part) =>
-    part.type === "expression"
-      ? [...expressionPaths(part.expression)].flatMap((operand) => operand.messagePath)
-      : [part],
-  );
   const enumComparison = operandParts
     .flatMap((part) => (part.type === "filter" ? filterComparisons(part) : []))
     .find((comparison) => comparison.isEnum === true);

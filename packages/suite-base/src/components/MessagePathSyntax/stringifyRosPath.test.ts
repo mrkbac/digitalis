@@ -57,6 +57,18 @@ describe("stringifyRosPath", () => {
     expect(two).toEqual("/topic.items[:]{id==2 and enabled}.value");
   });
 
+  /** `value` without the parser's source positions; numbers and bigints compare by value */
+  const semantics = (value: unknown): unknown =>
+    JSON.parse(
+      JSON.stringify(value, (key, item: unknown) =>
+        ["repr", "nameLoc", "valueLoc", "startLoc", "end"].includes(key)
+          ? undefined
+          : typeof item === "bigint" || typeof item === "number"
+            ? `#${String(Number.isInteger(item) ? BigInt(item) : item)}`
+            : item,
+      ) ?? "null",
+    );
+
   it.each([
     "/t{id==$id and enabled}.v",
     '/t{(a==1 or b=="x") and not c}.v',
@@ -66,19 +78,63 @@ describe("stringifyRosPath", () => {
     "/t{a==1 or b==2 or c==3}.v",
     "/t{state==MOVING or not done}.v",
     "/t{x==null}.v",
+    "/t{x==0.0000001 and on}.v",
+    "/t{x==-0.0000123 and on}.v",
+    "/t{x==123456789012345678901234567890 and on}.v",
+    "/t{x==-9007199254740993 and on}.v",
+    "/t{x==123456789012345678901.5 and on}.v",
+    `/t{label=='a"b' and on}.v`,
+    `/t{label=="it's" and on}.v`,
+    String.raw`/t{label=="a\b" and on}.v`,
+    "/t{x==0.0000001}.v",
+    `/t{label=='a"b'}.v`,
+    "/a.x - (/a.y - /a.z)",
+    "(/a.x + 1) * 2 % 3",
+    "-(/a.x ** 2)",
+    "-(/a.x)",
+    "-$k * /a.x",
+    "(-2) ** /a.x",
+    "2 ** -/a.x",
+    "not /a.ok and /a.x > 1 or /a.y == null",
+    "not (/a.ok or /a.b) and (/a.x == 1) == true",
+    "(/a.x - /a.y).@abs * 2",
+    "(/a.x - /a.y).@abs",
+    "(/a.x - /a.y).@derivative",
+    String.raw`/a.s == 'it\'s "q"\n'`,
+    "/a.x * 0.0000001 + 1e21 - 0x10",
+    "/a.items[:]{not id==1 or id==$id}.v * $k + `my topic`.x",
   ])("keeps the meaning of %s", (path) => {
     const parsed = parseMessagePath(path)!;
     const reparsed = parseMessagePath(stringifyMessagePath(parsed));
-    const semantics = (filter: unknown): unknown =>
-      JSON.parse(
-        JSON.stringify(filter, (key, value: unknown) =>
-          ["repr", "nameLoc", "valueLoc", "startLoc"].includes(key)
-            ? undefined
-            : typeof value === "bigint"
-              ? `${value}n`
-              : value,
-        ) ?? "null",
-      );
-    expect(semantics(reparsed?.messagePath)).toEqual(semantics(parsed.messagePath));
+    expect(semantics(reparsed)).toEqual(semantics(parsed));
+  });
+
+  it.each([
+    { variables: { x: 0.0000001 }, expected: "/t{a==0.0000001 and b==0.0000001}.v" },
+    { variables: { x: 1e21 }, expected: "/t{a==0.0000001 and b==1000000000000000000000}.v" },
+    { variables: { x: -1.5e-9 }, expected: "/t{a==0.0000001 and b==-0.0000000015}.v" },
+    { variables: { x: `a"b` }, expected: `/t{a==0.0000001 and b=='a"b'}.v` },
+    { variables: { x: "it's" }, expected: `/t{a==0.0000001 and b=="it's"}.v` },
+  ])("writes filled-in variables so they parse back: $expected", ({ variables, expected }) => {
+    const parsed = parseMessagePath("/t{a==0.0000001 and b==$x}.v")!;
+    const filled = fillInGlobalVariablesInPath(parsed, variables);
+    const text = stringifyMessagePath(filled);
+    expect(text).toEqual(expected);
+    expect(semantics(parseMessagePath(text))).toEqual(semantics(filled));
+  });
+
+  it("writes expressions from their current values, so a variable change shows", () => {
+    const parsed = parseMessagePath("/a.items[:]{id==$id and on}.v * $k")!;
+    const write = (variables: Record<string, number>) =>
+      stringifyMessagePath(fillInGlobalVariablesInPath(parsed, variables));
+    expect(write({ id: 1, k: 2 })).toEqual("/a.items[:]{id==1 and on}.v * 2.0");
+    expect(write({ id: 2, k: 2 })).toEqual("/a.items[:]{id==2 and on}.v * 2.0");
+    expect(write({ id: 1, k: -2 })).toEqual("/a.items[:]{id==1 and on}.v * -2.0");
+    expect(
+      stringifyMessagePath(fillInGlobalVariablesInPath(parseMessagePath("$k ** /a.x")!, { k: -2 })),
+    ).toEqual("(-2.0) ** /a.x");
+    expect(
+      stringifyMessagePath(fillInGlobalVariablesInPath(parseMessagePath("-$k * /a.x")!, { k: -2 })),
+    ).toEqual("- -2.0 * /a.x");
   });
 });
