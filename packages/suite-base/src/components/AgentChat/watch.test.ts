@@ -112,6 +112,9 @@ describe("watch conditions", () => {
   it("refuses $variables inside expression operands, which would throw on each message", () => {
     expect(() => watch({ path: "/a.items[:]{not id==$id}.v * 2" })).toThrow("$variables");
     expect(() => watch({ path: "/a.items[$i].v * 2" })).toThrow("$variables");
+    expect(() => watch({ path: "/a.x > $limit and /a.enabled" })).toThrow("$variables");
+    expect(() => watch({ path: "/a.x.@mul($k)" })).toThrow("$variables");
+    expect(() => watch({ path: "(/a.x - /a.y).@mul($k)" })).toThrow("$variables");
     expect(useWatches.getState().watches).toEqual([]);
   });
 
