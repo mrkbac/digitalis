@@ -7,7 +7,7 @@ import { Heap } from "heap-js";
 import { ChunkCursor, type ChunkMessageIndexCache } from "./ChunkCursor.ts";
 import McapByteReader from "./McapByteReader.ts";
 import { MCAP_MAGIC } from "./constants.ts";
-import { parseMagic, parseRecord } from "./parse.ts";
+import { type ChunkRecordsOwnership, parseMagic, parseRecord } from "./parse.ts";
 import type {
   AttachmentIndex,
   Channel,
@@ -887,14 +887,23 @@ export class McapIndexedReader<TReadOptions = unknown> {
     chunkIndex: ChunkIndex,
     options: { validateCrcs: boolean; readOptions?: TReadOptions },
   ): Promise<DataView> {
-    const chunk = await this.#readChunk(chunkIndex, options);
-    let buffer = chunk.records;
-    if (chunk.compression !== "" && buffer.byteLength > 0) {
+    const chunkData = await this.#readChunkBytes(chunkIndex, options);
+    // No await from here on: `records` is a view of the bytes just read, which saves copying the
+    // whole compressed chunk, and nothing else runs before it is decompressed or copied.
+    const chunk = this.#parseChunk(chunkIndex, chunkData, options, "borrow");
+    let buffer: Uint8Array;
+    if (chunk.compression !== "" && chunk.records.byteLength > 0) {
       const decompress = this.#decompressHandlers?.[chunk.compression];
       if (!decompress) {
         throw this.#errorWithLibrary(`Unsupported compression ${chunk.compression}`);
       }
-      buffer = decompress(buffer, chunk.uncompressedSize);
+      buffer = decompress(chunk.records, chunk.uncompressedSize);
+      if (buffer.buffer === chunkData.buffer) {
+        // a handler that hands its input back
+        buffer = buffer.slice();
+      }
+    } else {
+      buffer = chunk.records.slice();
     }
     return this.#checkedView(chunk, buffer, options);
   }
@@ -903,15 +912,35 @@ export class McapIndexedReader<TReadOptions = unknown> {
     chunkIndex: ChunkIndex,
     options: { validateCrcs: boolean; readOptions?: TReadOptions },
   ): Promise<TypedMcapRecords["Chunk"]> {
-    const chunkData = await this.#readable.read(
+    return this.#parseChunk(
+      chunkIndex,
+      await this.#readChunkBytes(chunkIndex, options),
+      options,
+      "copy",
+    );
+  }
+
+  async #readChunkBytes(
+    chunkIndex: ChunkIndex,
+    options: { readOptions?: TReadOptions },
+  ): Promise<Uint8Array> {
+    return await this.#readable.read(
       chunkIndex.chunkStartOffset,
       chunkIndex.chunkLength,
       options.readOptions,
     );
+  }
+
+  #parseChunk(
+    chunkIndex: ChunkIndex,
+    chunkData: Uint8Array,
+    options: { validateCrcs: boolean },
+    chunkRecords: ChunkRecordsOwnership,
+  ): TypedMcapRecords["Chunk"] {
     const chunkReader = new McapByteReader(
       new DataView(chunkData.buffer, chunkData.byteOffset, chunkData.byteLength),
     );
-    const chunkRecord = parseRecord(chunkReader, options.validateCrcs);
+    const chunkRecord = parseRecord(chunkReader, options.validateCrcs, chunkRecords);
     if (chunkRecord?.type !== "Chunk") {
       throw this.#errorWithLibrary(
         `Chunk start offset ${
