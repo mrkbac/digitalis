@@ -4,7 +4,7 @@ import { compare as compareTime, Time, toDate } from "@foxglove/rostime";
 import { useEffect } from "react";
 import { create } from "zustand";
 
-import { MessagePath } from "@digitalis/message-path";
+import { filterComparisons, isFilterVariable, MessagePath } from "@digitalis/message-path";
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
 import {
   MessagePipelineContext,
@@ -191,7 +191,8 @@ export function addWatch(
   // Variables need filling in per message, which watches don't do: the path would throw.
   const usesVariable = parsed.messagePath.some(
     (part) =>
-      (part.type === "filter" && typeof part.value === "object") ||
+      (part.type === "filter" &&
+        filterComparisons(part).some((comparison) => isFilterVariable(comparison.value))) ||
       (part.type === "slice" && (typeof part.start === "object" || typeof part.end === "object")),
   );
   if (usesVariable) {

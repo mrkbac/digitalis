@@ -806,6 +806,18 @@ describe("fillInGlobalVariablesInPath", () => {
     });
   });
 
+  it("fills in global variables in filters with not, and, or", () => {
+    const filled = fillInGlobalVariablesInPath(parseMessagePath("/foo{a==$x or not b==$y}")!, {
+      x: 3,
+    });
+    expect(filled.messagePath[0]).toMatchObject({
+      logic: {
+        op: "or",
+        operands: [{ value: 3 }, { logic: { op: "not", operands: [{ value: undefined }] } }],
+      },
+    });
+  });
+
   it("fills in global variables in slices", () => {
     expect(
       fillInGlobalVariablesInPath(

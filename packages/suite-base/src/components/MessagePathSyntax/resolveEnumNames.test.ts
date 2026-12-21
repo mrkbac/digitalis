@@ -74,6 +74,11 @@ describe("resolveEnumNamesInPath", () => {
     expect(query("/robot.arms[:]{gripper==OPEN}.id", message)).toEqual([1]);
   });
 
+  it("resolves enum names inside not, and, or", () => {
+    expect(query("/robot.arms[:]{id==2 or gripper==OPEN}.id", message)).toEqual([1, 2]);
+    expect(query("/robot.arms[:]{not gripper==OPEN}.id", message)).toEqual([2]);
+  });
+
   it("matches nothing for unknown names and never treats quoted strings as enums", () => {
     expect(query("/robot{status==STOPPED}.status", message)).toEqual([]);
     expect(query("/robot{name==MOVING}.status", message)).toEqual([]);

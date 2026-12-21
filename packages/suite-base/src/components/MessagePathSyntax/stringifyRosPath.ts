@@ -5,7 +5,12 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { MessagePathFilter, MessagePathPart, MessagePath } from "@digitalis/message-path";
+import {
+  isFilterVariable,
+  MessagePathFilter,
+  MessagePathPart,
+  MessagePath,
+} from "@digitalis/message-path";
 import { Immutable } from "@digitalis/suite";
 
 type SlicePart = number | { variableName: string; startLoc: number };
@@ -77,7 +82,7 @@ function slicePartToString(slicePart: Immutable<SlicePart>): string {
 }
 
 function filterToString(filter: Immutable<MessagePathFilter>): string {
-  if (typeof filter.value === "object") {
+  if (filter.logic != undefined || isFilterVariable(filter.value)) {
     return `{${filter.repr}}`;
   }
 
