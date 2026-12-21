@@ -26,6 +26,21 @@ describe("PanelTitle", () => {
     expect(coloredSegments(container)).toEqual(["camera.front"]);
   });
 
+  it("keeps a current topic with a space in its name whole", () => {
+    // Given / When
+    const { container } = render(
+      <ThemeProvider isDark>
+        <MockMessagePipelineProvider topics={[{ name: "/camera/front left", schemaName: "msg" }]}>
+          <PanelTitle title="/camera/front left" />
+        </MockMessagePipelineProvider>
+      </ThemeProvider>,
+    );
+
+    // Then
+    expect(container.textContent).toBe("/camera/front left");
+    expect(coloredSegments(container)).toEqual(["camera", "front left"]);
+  });
+
   it("reads titles as message paths without a player", () => {
     // Given / When
     const { container } = render(

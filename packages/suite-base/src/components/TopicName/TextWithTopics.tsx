@@ -17,6 +17,10 @@ type Props = {
  * drawn as a colored topic or message path. Other words stay plain.
  */
 export function TextWithTopics({ text, topicNames }: Props): React.JSX.Element {
+  // A topic may contain spaces ("/camera front"), so a title that is a whole topic stays whole
+  if (topicNames?.has(text) === true) {
+    return <TopicName name={text} />;
+  }
   return (
     <>
       {text.split(/(\s+)/).map((word, index) => {
