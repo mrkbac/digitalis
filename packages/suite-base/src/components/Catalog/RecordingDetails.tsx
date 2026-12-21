@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
 import Stack from "@digitalis/suite-base/components/Stack";
+import { TopicName } from "@digitalis/suite-base/components/TopicName";
 
 import { PreviewPlayer } from "./PreviewPlayer";
 import { PreviewFrame } from "./preview";
@@ -125,7 +126,7 @@ export function RecordingDetails({
         {topics.map((topic) => (
           <div key={topic.name} className={classes.topic}>
             <Typography variant="body2" noWrap title={topic.name}>
-              {topic.name}
+              <TopicName name={topic.name} />
             </Typography>
             <Typography variant="body2" className={classes.numeric}>
               {topic.messages?.toLocaleString() ?? "–"}

@@ -63,6 +63,7 @@ import { PanelIconButton, usePanelButtonTitle } from "@digitalis/suite-base/comp
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { ContextMenu } from "@digitalis/suite-base/components/TopicList/ContextMenu";
+import { TopicName } from "@digitalis/suite-base/components/TopicName";
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks";
 import { isRecordingSource, PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import { Topic } from "@digitalis/suite-base/players/types";
@@ -971,7 +972,7 @@ export function RecordingInspector({
                                 }}
                                 aria-expanded={selected === topic.name}
                               >
-                                {topic.name}
+                                <TopicName name={topic.name} />
                               </button>
                               <CopyButton
                                 size="small"
@@ -1001,7 +1002,7 @@ export function RecordingInspector({
                             </span>
                             {topic.aliasedFromName && (
                               <span className={classes.schemaLabel}>
-                                from {topic.aliasedFromName}
+                                from <TopicName name={topic.aliasedFromName} />
                               </span>
                             )}
                             {qos[0] && (
@@ -1135,7 +1136,9 @@ export function RecordingInspector({
                             <td colSpan={6}>
                               <div className={classes.heading}>
                                 <div>
-                                  <Typography variant="subtitle2">{topic.name}</Typography>
+                                  <Typography variant="subtitle2">
+                                    <TopicName name={topic.name} />
+                                  </Typography>
                                   <Typography variant="caption" color="textSecondary">
                                     Topic details · times relative to recording start
                                   </Typography>
@@ -1305,7 +1308,7 @@ export function RecordingInspector({
                 .map((channel) => (
                   <details className={classes.details} key={`${fileIndex}:${channel.id}`}>
                     <summary>
-                      {channel.topic}{" "}
+                      <TopicName name={channel.topic} />{" "}
                       <Typography component="span" variant="caption" color="textSecondary">
                         {" "}
                         · channel {channel.id}

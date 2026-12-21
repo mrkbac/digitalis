@@ -29,6 +29,7 @@ import { makeStyles } from "tss-react/mui";
 
 import { formatByteSize } from "@digitalis/den/format";
 import Stack from "@digitalis/suite-base/components/Stack";
+import { TopicName } from "@digitalis/suite-base/components/TopicName";
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
 import { useBackCloses, useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { formatDurationCompact } from "@digitalis/suite-base/util/formatTime";
@@ -570,7 +571,7 @@ export default function Catalog({
             <MenuItem value="">{t("gpsTopicAuto")}</MenuItem>
             {gpsTopics.map((topic) => (
               <MenuItem key={topic} value={topic}>
-                {topic}
+                <TopicName name={topic} />
               </MenuItem>
             ))}
           </Select>

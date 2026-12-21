@@ -15,9 +15,17 @@ export type AutocompleteProps = {
   onSelect: (value: string, autocomplete: IAutocomplete) => void;
   placeholder?: string;
   readOnly?: boolean;
+  /** Draws an item in the list, e.g. with colored topic names; defaults to its plain text. */
+  renderItem?: AutocompleteItemRenderer;
   value?: string;
   variant?: TextFieldProps["variant"];
 };
+
+/** `indices` are the code point positions of the item that match the filter text. */
+export type AutocompleteItemRenderer = (
+  item: string,
+  indices: ReadonlySet<number>,
+) => React.ReactNode;
 
 export interface IAutocomplete {
   setSelectionRange(selectionStart: number, selectionEnd: number): void;

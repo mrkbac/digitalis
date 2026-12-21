@@ -90,6 +90,12 @@ describe("handleDropNode", () => {
   });
 });
 
+/** Matches a node's label even when its topic segments are split over colored spans. */
+const headingLabel =
+  (text: string) =>
+  (_content: string, element: Element | null): boolean =>
+    element?.tagName === "H6" && element.textContent === text;
+
 describe("topic name tree", () => {
   it("compacts single-child paths and keeps filters when switching between tree and list", async () => {
     const user = userEvent.setup();
@@ -111,30 +117,34 @@ describe("topic name tree", () => {
 
     const tree = screen.getByRole("button", { name: "Group topics by name" });
     await user.click(tree);
-    expect(screen.getByText("/camera/front")).toBeInTheDocument();
-    expect(screen.getByText("/robot/state")).toBeInTheDocument();
-    expect(screen.queryByText("image")).not.toBeInTheDocument();
+    expect(screen.getByText(headingLabel("/camera/front"))).toBeInTheDocument();
+    expect(screen.getByText(headingLabel("/robot/state"))).toBeInTheDocument();
+    expect(screen.queryByText(headingLabel("image"))).not.toBeInTheDocument();
+    // Visible topics and their namespaces get colored segments
+    expect(
+      screen.getByText(headingLabel("/robot/state")).querySelectorAll("span[style]"),
+    ).toHaveLength(2);
 
     const branch = screen.getByRole("button", { name: "/camera/front" });
     act(() => {
       branch.focus();
     });
     await user.keyboard("{Enter}");
-    expect(screen.getByText("image")).toBeInTheDocument();
+    expect(screen.getByText(headingLabel("image"))).toBeInTheDocument();
 
     const pointClouds = screen.getByRole("button", { name: "Point clouds" });
     await user.click(pointClouds);
     expect(pointClouds).toHaveAttribute("aria-pressed", "true");
-    expect(screen.queryByText("image")).not.toBeInTheDocument();
-    expect(screen.getByText("points")).toBeInTheDocument();
+    expect(screen.queryByText(headingLabel("image"))).not.toBeInTheDocument();
+    expect(screen.getByText(headingLabel("points"))).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Hidden" }));
     await user.type(screen.getByRole("searchbox"), "/camera/front");
-    expect(screen.queryByText("image")).not.toBeInTheDocument();
-    expect(screen.getByText("points")).toBeInTheDocument();
+    expect(screen.queryByText(headingLabel("image"))).not.toBeInTheDocument();
+    expect(screen.getByText(headingLabel("points"))).toBeInTheDocument();
     await user.click(tree);
-    expect(screen.queryByText("/camera/front/image")).not.toBeInTheDocument();
-    expect(screen.getByText("/camera/front/points")).toBeInTheDocument();
+    expect(screen.queryByText(headingLabel("/camera/front/image"))).not.toBeInTheDocument();
+    expect(screen.getByText(headingLabel("/camera/front/points"))).toBeInTheDocument();
     expect(screen.getByRole("searchbox")).toHaveValue("/camera/front");
     expect(pointClouds).toHaveAttribute("aria-pressed", "true");
   });

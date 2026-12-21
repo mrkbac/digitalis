@@ -47,6 +47,7 @@ import {
   StructureTraversalResult,
 } from "@digitalis/suite-base/components/MessagePathSyntax/types";
 import { useStructuredItemsByPath } from "@digitalis/suite-base/components/MessagePathSyntax/useStructureItemsByPath";
+import { MessagePathName } from "@digitalis/suite-base/components/TopicName";
 import useGlobalVariables, {
   GlobalVariables,
 } from "@digitalis/suite-base/hooks/useGlobalVariables";
@@ -132,6 +133,11 @@ type AutocompleteState = {
   autocompleteFilterText: string;
   autocompleteRange: { start: number; end: number };
 };
+
+// Topic and topic-plus-field completions show their topic in color
+const renderMessagePathItem = (item: string, indices: ReadonlySet<number>) => (
+  <MessagePathName path={item} indices={indices} />
+);
 
 /** The first modifier after a time-series modifier that does not map a number to a number. */
 function getInvalidModifierAfter(rosPath: MessagePath): MessagePathModifier | undefined {
@@ -679,6 +685,7 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
       items={orderedAutocompleteItems}
       disabled={props.disabled}
       readOnly={props.readOnly}
+      renderItem={autocompleteType === "topicName" ? renderMessagePathItem : undefined}
       filterText={autocompleteFilterText}
       value={path}
       onChange={onChange}

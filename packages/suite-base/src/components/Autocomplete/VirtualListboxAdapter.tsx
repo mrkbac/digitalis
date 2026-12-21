@@ -11,6 +11,7 @@ import { FzfResultItem } from "fzf";
 import React, { useMemo, useRef } from "react";
 import { makeStyles } from "tss-react/mui";
 
+import { AutocompleteItemRenderer } from "@digitalis/suite-base/components/Autocomplete/types";
 import { HighlightChars } from "@digitalis/suite-base/components/HighlightChars";
 
 const Constants = Object.freeze({
@@ -63,6 +64,7 @@ export type ListboxAdapterChild = [
   React.HTMLAttributes<HTMLLIElement>,
   FzfResultItem,
   AutocompleteRenderOptionState,
+  AutocompleteItemRenderer | undefined,
 ];
 
 /**
@@ -117,7 +119,7 @@ export function VirtualListboxAdapter(
       >
         <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
           {virtualizer.getVirtualItems().map((virtualRow) => {
-            const [optProps, item, opt] = options[virtualRow.index]!;
+            const [optProps, item, opt, renderItem] = options[virtualRow.index]!;
             return (
               <div
                 key={virtualRow.key}
@@ -137,7 +139,11 @@ export function VirtualListboxAdapter(
                     [classes.itemHighlighted]: opt.selected,
                   })}
                 >
-                  <HighlightChars str={item.item} indices={item.positions} />
+                  {renderItem ? (
+                    renderItem(item.item, item.positions)
+                  ) : (
+                    <HighlightChars str={item.item} indices={item.positions} />
+                  )}
                 </span>
               </div>
             );
