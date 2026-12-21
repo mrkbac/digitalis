@@ -235,6 +235,20 @@ describe("acquireTopicThumbnail", () => {
     expect(cachedTopicThumbnail(source, TOPIC)).toBe("data:image/jpeg;base64,AAAA");
   });
 
+  it("keeps the frames of compared sides apart on the same player", async () => {
+    const readSideA = vi.fn(() => messages(FRAME));
+    const readSideB = vi.fn(() => messages(FRAME));
+    // Each side reads its own recording's topic of that name
+    const sideA = makeSource({ getBatchIterator: readSideA, playerId: "compare-player" });
+    const sideB = makeSource({ getBatchIterator: readSideB, playerId: "compare-player" });
+
+    await acquireTopicThumbnail(sideA, TOPIC).thumbnail;
+    expect(cachedTopicThumbnail(sideB, TOPIC)).toBeUndefined();
+    await acquireTopicThumbnail(sideB, TOPIC).thumbnail;
+    expect(readSideA).toHaveBeenCalledTimes(1);
+    expect(readSideB).toHaveBeenCalledTimes(1);
+  });
+
   it("drops the frames of a previous data source", async () => {
     const getBatchIterator = vi.fn(() => messages(FRAME));
     const previous = makeSource({ getBatchIterator, playerId: "previous-player" });

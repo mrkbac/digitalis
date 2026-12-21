@@ -104,10 +104,24 @@ type ThumbnailLoad = {
 };
 
 /**
- * Still frames by player and topic: reopening a picker shows them without reading again. Only
- * frames that were found stay: a topic without one is read again next time, e.g. after a seek.
+ * Still frames by reader, then player and topic: reopening a picker shows them without reading
+ * again. Only frames that were found stay: a topic without one is read again next time, e.g. after
+ * a seek. Each compared side reads its own recording's topics through its own reader, so the same
+ * topic name on one player keeps a frame per side.
  */
-const thumbnailLoads = new Map<string, ThumbnailLoad>();
+const thumbnailLoadsByReader = new WeakMap<
+  PreviewSource["getBatchIterator"],
+  Map<string, ThumbnailLoad>
+>();
+
+function thumbnailLoadsOf(source: PreviewSource): Map<string, ThumbnailLoad> {
+  let loads = thumbnailLoadsByReader.get(source.getBatchIterator);
+  if (!loads) {
+    loads = new Map();
+    thumbnailLoadsByReader.set(source.getBatchIterator, loads);
+  }
+  return loads;
+}
 
 function thumbnailKey(source: PreviewSource, topic: string): string {
   return `${source.playerState.playerId}\n${topic}`;
@@ -115,7 +129,8 @@ function thumbnailKey(source: PreviewSource, topic: string): string {
 
 /** A topic's still frame if it was read already, so a reopened picker shows it right away. */
 export function cachedTopicThumbnail(source: PreviewSource, topic: string): string | undefined {
-  return thumbnailLoads.get(thumbnailKey(source, topic))?.value;
+  return thumbnailLoadsByReader.get(source.getBatchIterator)?.get(thumbnailKey(source, topic))
+    ?.value;
 }
 
 /**
@@ -131,6 +146,7 @@ export function acquireTopicThumbnail(
   if (!hasThumbnail(source, topic)) {
     return { thumbnail: Promise.resolve(undefined), release: () => {} };
   }
+  const thumbnailLoads = thumbnailLoadsOf(source);
   // Frames of a previous data source are never shown again
   for (const [otherKey, otherLoad] of thumbnailLoads) {
     if (!otherKey.startsWith(`${playerId}\n`) && otherLoad.consumers === 0) {
@@ -173,6 +189,7 @@ function startThumbnailLoad(
   previous: ThumbnailLoad | undefined,
 ): ThumbnailLoad {
   const key = thumbnailKey(source, topic);
+  const thumbnailLoads = thumbnailLoadsOf(source);
   const { activeData } = source.playerState;
   const schemaName = source.sortedTopics.find((entry) => entry.name === topic)?.schemaName;
   const load: ThumbnailLoad = {
