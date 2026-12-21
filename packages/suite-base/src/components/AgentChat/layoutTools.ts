@@ -33,6 +33,7 @@ import {
 import { LayoutDropPosition, LayoutNode } from "@digitalis/suite-base/types/layouts";
 import { PanelConfig } from "@digitalis/suite-base/types/panels";
 import { DEFAULT_STUDIO_SCRIPT_PREFIX } from "@digitalis/suite-base/util/constants";
+import delay from "@digitalis/suite-base/util/delay";
 import {
   getPanelIdForType,
   getPanelTypeFromId,
@@ -260,7 +261,7 @@ async function panelsOnScreen(ids: readonly string[], signal: AbortSignal): Prom
     if (Date.now() > deadline) {
       throw new Error("The panels made for the clip didn't load");
     }
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await delay(100);
   }
 }
 
@@ -1020,7 +1021,7 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
       // Compiling happens in the script player's worker; its diagnostics arrive in the store.
       const deadline = Date.now() + COMPILE_WAIT_MS;
       while (deps.getScriptDiagnostics(id) === before && Date.now() < deadline && !signal.aborted) {
-        await new Promise((resolve) => setTimeout(resolve, 200));
+        await delay(200);
       }
       const diagnostics = deps.getScriptDiagnostics(id);
       if (diagnostics == undefined || diagnostics === before) {
@@ -1570,7 +1571,7 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
       if (signal.aborted || Date.now() > deadline) {
         throw new Error("The layout didn't open. list_layouts shows which one is open.");
       }
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      await delay(50);
     }
   };
   /**
@@ -1764,7 +1765,7 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
         return shown?.id === layout.id && shown.loading !== true;
       };
       while (dropped.length > 0 && Date.now() < deadline && stillOpen() && !signal.aborted) {
-        await new Promise((resolve) => setTimeout(resolve, 100));
+        await delay(100);
         const now = layoutData();
         if (now !== last) {
           last = now;
