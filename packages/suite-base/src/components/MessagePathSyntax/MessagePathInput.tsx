@@ -20,6 +20,8 @@ import React, { useCallback, useMemo } from "react";
 import { filterMap } from "@digitalis/den/collection";
 import {
   expressionNodes,
+  filterComparisons,
+  isFilterVariable,
   quoteTopicNameIfNeeded,
   parseMessagePath,
   FLOAT64_STRUCTURE,
@@ -94,13 +96,12 @@ export function getFirstInvalidVariableFromRosPath(
       );
     }
     const messagePathParts = [];
-    if (
-      path.type === "filter" &&
-      typeof path.value === "object" &&
-      !globalVars.includes(path.value.variableName)
-    ) {
-      const [variableName, loc] = [path.value.variableName, path.valueLoc];
-      messagePathParts.push({ variableName, loc });
+    if (path.type === "filter") {
+      for (const { value, valueLoc } of filterComparisons(path)) {
+        if (isFilterVariable(value) && !globalVars.includes(value.variableName)) {
+          messagePathParts.push({ variableName: value.variableName, loc: valueLoc });
+        }
+      }
     } else if (path.type === "modifier") {
       for (const arg of path.args) {
         if (
@@ -515,6 +516,7 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
         structureTraversalResult &&
         !structureTraversalResult.valid &&
         structureTraversalResult.msgPathPart?.type === "filter" &&
+        structureTraversalResult.msgPathPart.logic == undefined &&
         structureTraversalResult.structureItem?.structureType === "message"
       ) {
         const { msgPathPart } = structureTraversalResult;
