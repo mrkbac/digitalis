@@ -134,12 +134,12 @@ type AutocompleteState = {
   autocompleteRange: { start: number; end: number };
 };
 
-/** The first modifier after a time-series modifier that does not map a number to a number. */
 // Topic and topic-plus-field completions show their topic in color
 const renderMessagePathItem = (item: string, indices: ReadonlySet<number>) => (
   <MessagePathName path={item} indices={indices} />
 );
 
+/** The first modifier after a time-series modifier that does not map a number to a number. */
 function getInvalidModifierAfter(rosPath: MessagePath): MessagePathModifier | undefined {
   return rosPath.modifiersAfter?.find(
     (modifier) => modifierResultStructure(modifier, FLOAT64_STRUCTURE) !== FLOAT64_STRUCTURE,

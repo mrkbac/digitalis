@@ -24,8 +24,9 @@ export function MessagePathName({
   indices = EMPTY_INDICES,
   className,
 }: Props): React.JSX.Element {
-  const repr = parseMessagePath(path)?.topicNameRepr ?? "";
-  if (repr === "" || !path.startsWith(repr)) {
+  const parsed = parseMessagePath(path);
+  const repr = parsed?.topicNameRepr ?? "";
+  if (parsed == undefined || repr === "" || !path.startsWith(repr)) {
     return (
       <span className={className}>
         <HighlightChars str={path} indices={indices} />
@@ -39,7 +40,12 @@ export function MessagePathName({
   return (
     <span className={className}>
       {quote && <HighlightChars str={quote} indices={indices} />}
-      <TopicName name={topic} indices={indices} offset={quote.length} />
+      <TopicName
+        name={topic}
+        colorName={parsed.topicName}
+        indices={indices}
+        offset={quote.length}
+      />
       {quote && <HighlightChars str={quote} indices={indices} offset={restStart - 1} />}
       <HighlightChars str={path.slice(repr.length)} indices={indices} offset={restStart} />
     </span>

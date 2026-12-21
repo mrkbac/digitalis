@@ -6,6 +6,7 @@ import { render } from "@testing-library/react";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import { MessagePathName } from "./MessagePathName";
+import { TopicName } from "./TopicName";
 
 function renderPath(props: React.ComponentProps<typeof MessagePathName>) {
   return render(
@@ -37,6 +38,24 @@ describe("MessagePathName", () => {
     // Then
     expect(container.textContent).toBe('"/camera/front left".data');
     expect(coloredSegments(container)).toEqual(["camera", "front left"]);
+  });
+
+  it("colors an escaped quoted topic like the topic itself", () => {
+    // Given: the topic /a"b/c, spelled "/a\"b/c" in a message path
+    const colors = (container: HTMLElement) =>
+      [...container.querySelectorAll<HTMLElement>("span[style]")].map((el) => el.style.color);
+    const sidebar = render(
+      <ThemeProvider isDark={false}>
+        <TopicName name='/a"b/c' />
+      </ThemeProvider>,
+    ).container;
+
+    // When
+    const { container } = renderPath({ path: '"/a\\"b/c".x' });
+
+    // Then
+    expect(container.textContent).toBe('"/a\\"b/c".x');
+    expect(colors(container)).toEqual(colors(sidebar));
   });
 
   it("shows text that isn't a message path as it is", () => {

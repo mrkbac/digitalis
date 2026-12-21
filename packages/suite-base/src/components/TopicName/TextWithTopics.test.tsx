@@ -22,4 +22,18 @@ describe("TextWithTopics", () => {
       [...container.querySelectorAll<HTMLElement>("span[style]")].map((el) => el.textContent),
     ).toEqual(["cmd_vel"]);
   });
+
+  it("keeps a known topic whole instead of reading it as a path with a field", () => {
+    // Given / When
+    const { container } = render(
+      <ThemeProvider isDark>
+        <TextWithTopics text="/camera.front" topicNames={new Set(["/camera.front"])} />
+      </ThemeProvider>,
+    );
+
+    // Then
+    expect(
+      [...container.querySelectorAll<HTMLElement>("span[style]")].map((el) => el.textContent),
+    ).toEqual(["camera.front"]);
+  });
 });

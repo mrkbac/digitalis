@@ -1002,7 +1002,7 @@ export function RecordingInspector({
                             </span>
                             {topic.aliasedFromName && (
                               <span className={classes.schemaLabel}>
-                                from {topic.aliasedFromName}
+                                from <TopicName name={topic.aliasedFromName} />
                               </span>
                             )}
                             {qos[0] && (

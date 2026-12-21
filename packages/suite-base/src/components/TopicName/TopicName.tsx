@@ -33,6 +33,13 @@ type Props = {
   indices?: ReadonlySet<number>;
   /** Added to each index before the lookup, for when `name` is a suffix of the matched string. */
   offset?: number;
+  /**
+   * The decoded name to pick colors from, when `name` is an escaped spelling of it such as the
+   * inside of a quoted message path topic. Segments still split on the same slashes.
+   */
+  colorName?: string;
+  /** False draws the name in the surrounding text color, e.g. for a disabled row. */
+  colored?: boolean;
   className?: string;
 };
 
@@ -44,11 +51,14 @@ export function TopicName({
   name,
   indices = EMPTY_INDICES,
   offset = 0,
+  colorName = name,
+  colored = true,
   className,
 }: Props): React.JSX.Element {
   const { classes } = useStyles();
   const mode = useTheme().palette.mode;
   const segments = name.split("/");
+  const colorSegments = colorName.split("/");
   // Code point position of each segment's first character in `name`
   let start = offset;
   return (
@@ -60,7 +70,7 @@ export function TopicName({
           // Segments repeat (e.g. two empty ones in "//"), so their place is their identity
           <Fragment key={index}>
             {index > 0 && (
-              <span className={classes.separator}>
+              <span className={colored ? classes.separator : undefined}>
                 <HighlightChars
                   str="/"
                   indices={indices}
@@ -70,7 +80,13 @@ export function TopicName({
               </span>
             )}
             {segment !== "" && (
-              <span style={{ color: topicSegmentColor(segment, mode) }}>
+              <span
+                style={
+                  colored
+                    ? { color: topicSegmentColor(colorSegments[index] ?? segment, mode) }
+                    : undefined
+                }
+              >
                 <HighlightChars
                   str={segment}
                   indices={indices}

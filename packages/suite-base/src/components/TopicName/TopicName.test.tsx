@@ -89,6 +89,30 @@ describe("TopicName", () => {
     expect(marked(container)).toEqual(["x"]);
   });
 
+  it("draws every part in the surrounding color when not colored", () => {
+    // Given / When
+    const { container } = renderTopicName({ name: "/camera/front", colored: false });
+
+    // Then
+    expect(container.textContent).toBe("/camera/front");
+    expect(container.querySelectorAll("[style], [class*=separator]")).toHaveLength(0);
+  });
+
+  it("takes colors from colorName and text from name", () => {
+    // Given
+    const colors = (props: React.ComponentProps<typeof TopicName>) =>
+      [...renderTopicName(props).container.querySelectorAll<HTMLElement>("span[style]")].map(
+        (el) => el.style.color,
+      );
+
+    // When
+    const escaped = colors({ name: '/a\\"b/c', colorName: '/a"b/c' });
+    const decoded = colors({ name: '/a"b/c' });
+
+    // Then
+    expect(escaped).toEqual(decoded);
+  });
+
   it.each(["dark", "light"] as const)(
     "keeps 4.5:1 contrast on the hovered, focused and selected rows it is shown on (%s)",
     (mode) => {
