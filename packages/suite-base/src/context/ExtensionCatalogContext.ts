@@ -59,7 +59,6 @@ export type UseInstallingExtensionsStateProps = {
 };
 
 export type ExtensionCatalog = Immutable<{
-  downloadExtension: (url: string) => Promise<Uint8Array>;
   installExtensions: (
     namespace: Namespace,
     extensions: ExtensionData[],

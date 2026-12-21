@@ -58,7 +58,6 @@ import { PLOTABLE_ROS_TYPES } from "@digitalis/suite-base/panels/shared/constant
 import { PlayerPresence, Topic } from "@digitalis/suite-base/players/types";
 import { PanelConfig } from "@digitalis/suite-base/types/panels";
 import clipboard from "@digitalis/suite-base/util/clipboard";
-import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
 import { shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
 import {
   PANEL_TITLE_CONFIG_KEY,
@@ -310,16 +309,14 @@ export function useAppCommands(): {
           })),
       });
     }
-    if (!isDesktopApp()) {
-      push(t("groupOpen"), {
-        id: "open.new-tab",
-        title: t("newTab"),
-        keywords: ["window"],
-        run: () => {
-          window.open(window.location.origin + window.location.pathname, "_blank", "noopener");
-        },
-      });
-    }
+    push(t("groupOpen"), {
+      id: "open.new-tab",
+      title: t("newTab"),
+      keywords: ["window"],
+      run: () => {
+        window.open(window.location.origin + window.location.pathname, "_blank", "noopener");
+      },
+    });
 
     // ---- Layout ----
     push(

@@ -23,6 +23,23 @@ describe("URDF settings", () => {
     expect(fields.axisScale).toBeUndefined();
   });
 
+  it("offers file paths only to a layout that already uses one", () => {
+    const sources = (sourceType: "url" | "filePath") =>
+      customUrdfSettingsNode({ sourceType }, [], [], [], {}).fields!.sourceType;
+    expect(sources("url")).toMatchObject({
+      options: [{ value: "url" }, { value: "param" }, { value: "topic" }],
+    });
+    expect(sources("filePath")).toMatchObject({
+      value: "filePath",
+      options: [
+        { value: "url" },
+        { value: "filePath", disabled: true },
+        { value: "param" },
+        { value: "topic" },
+      ],
+    });
+  });
+
   it("offers joint states topics in joint states mode", () => {
     // When
     const fields = urdfSettingsNode(

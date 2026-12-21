@@ -56,7 +56,7 @@ export function AppMenu(props: AppMenuProps): React.JSX.Element {
   const { t: tCommands } = useTranslation("commandPalette");
   const layoutActions = useCurrentLayoutActions();
 
-  // Only the web build registers a service worker (not desktop or the dev server). Check the
+  // Only production builds register a service worker (not the dev server). Check the
   // registration, not `controller`: a hard reload or the very first load runs uncontrolled.
   const [hasServiceWorker, setHasServiceWorker] = useState(false);
   useEffect(() => {

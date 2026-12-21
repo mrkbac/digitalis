@@ -8,8 +8,6 @@
 import Brightness5Icon from "@mui/icons-material/Brightness5";
 import ComputerIcon from "@mui/icons-material/Computer";
 import DarkModeIcon from "@mui/icons-material/DarkMode";
-import QuestionAnswerOutlinedIcon from "@mui/icons-material/QuestionAnswerOutlined";
-import WebIcon from "@mui/icons-material/Web";
 import {
   Autocomplete,
   Checkbox,
@@ -32,7 +30,6 @@ import { useStore } from "zustand";
 
 import { filterMap } from "@digitalis/den/collection";
 import { AppSetting } from "@digitalis/suite-base/AppSetting";
-import OsContextSingleton from "@digitalis/suite-base/OsContextSingleton";
 import { RecordingFolderButtons } from "@digitalis/suite-base/components/RecordingFolderButtons";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks";
@@ -49,7 +46,6 @@ import {
   HELD_FOR_FOLDER_BUDGETS,
   supportsRecordingFolder,
 } from "@digitalis/suite-base/players/liveHistory/liveRecordings";
-import { LaunchPreferenceValue } from "@digitalis/suite-base/types/LaunchPreferenceValue";
 import { TimeDisplayMethod } from "@digitalis/suite-base/types/panels";
 import {
   formatTime,
@@ -269,48 +265,6 @@ export function TimeFormat({
   );
 }
 
-export function LaunchDefault(): React.ReactElement {
-  const { classes } = useStyles();
-  const { t } = useTranslation("appSettings");
-  const [preference, setPreference] = useAppConfigurationValue<string | undefined>(
-    AppSetting.LAUNCH_PREFERENCE,
-  );
-  let sanitizedPreference: LaunchPreferenceValue;
-  switch (preference) {
-    case LaunchPreferenceValue.WEB:
-    case LaunchPreferenceValue.DESKTOP:
-    case LaunchPreferenceValue.ASK:
-      sanitizedPreference = preference;
-      break;
-    default:
-      sanitizedPreference = LaunchPreferenceValue.WEB;
-  }
-
-  return (
-    <Stack>
-      <FormLabel>{t("openLinksIn")}:</FormLabel>
-      <ToggleButtonGroup
-        color="primary"
-        size="small"
-        fullWidth
-        exclusive
-        value={sanitizedPreference}
-        onChange={(_, value?: string) => value != undefined && void setPreference(value)}
-      >
-        <ToggleButton value={LaunchPreferenceValue.WEB} className={classes.toggleButton}>
-          <WebIcon /> {t("webApp")}
-        </ToggleButton>
-        <ToggleButton value={LaunchPreferenceValue.DESKTOP} className={classes.toggleButton}>
-          <ComputerIcon /> {t("desktopApp")}
-        </ToggleButton>
-        <ToggleButton value={LaunchPreferenceValue.ASK} className={classes.toggleButton}>
-          <QuestionAnswerOutlinedIcon /> {t("askEachTime")}
-        </ToggleButton>
-      </ToggleButtonGroup>
-    </Stack>
-  );
-}
-
 export function MessageFramerate(): React.ReactElement {
   const { t } = useTranslation("appSettings");
   const [messageRate, setMessageRate] = useAppConfigurationValue<number>(AppSetting.MESSAGE_RATE);
@@ -480,76 +434,5 @@ export function StepSize(): React.ReactElement {
         helperText={isStepSizeInvalid ? "Step size will default to 100ms" : " "}
       ></TextField>
     </Stack>
-  );
-}
-
-export function AutoUpdate(): React.ReactElement {
-  const [updatesEnabled = false, setUpdatedEnabled] = useAppConfigurationValue<boolean>(
-    AppSetting.UPDATES_ENABLED,
-  );
-
-  const { classes } = useStyles();
-
-  return (
-    <>
-      <FormLabel>Updates:</FormLabel>
-      <FormControlLabel
-        className={classes.formControlLabel}
-        control={
-          <Checkbox
-            className={classes.checkbox}
-            checked={updatesEnabled}
-            onChange={(_event, checked) => void setUpdatedEnabled(checked)}
-          />
-        }
-        label="Automatically install updates"
-      />
-    </>
-  );
-}
-
-export function OpenFoxgloveLinks(): React.ReactElement {
-  const { t } = useTranslation("appSettings");
-  const [enabled = false, setEnabled] = useAppConfigurationValue<boolean>(
-    AppSetting.OPEN_FOXGLOVE_LINKS,
-  );
-  const { classes } = useStyles();
-
-  return (
-    <Stack>
-      <FormControlLabel
-        className={classes.formControlLabel}
-        control={
-          <Checkbox
-            className={classes.checkbox}
-            checked={enabled}
-            onChange={(_event, checked) => void setEnabled(checked)}
-          />
-        }
-        label={t("openFoxgloveLinks")}
-      />
-      <FormHelperText>{t("openFoxgloveLinksDescription")}</FormHelperText>
-    </Stack>
-  );
-}
-
-export function RosPackagePath(): React.ReactElement {
-  const [rosPackagePath, setRosPackagePath] = useAppConfigurationValue<string>(
-    AppSetting.ROS_PACKAGE_PATH,
-  );
-
-  const rosPackagePathPlaceholder = useMemo(
-    () => OsContextSingleton?.getEnvVar("ROS_PACKAGE_PATH"),
-    [],
-  );
-
-  return (
-    <TextField
-      fullWidth
-      label="ROS_PACKAGE_PATH"
-      placeholder={rosPackagePathPlaceholder}
-      value={rosPackagePath ?? ""}
-      onChange={(event) => void setRosPackagePath(event.target.value)}
-    />
   );
 }

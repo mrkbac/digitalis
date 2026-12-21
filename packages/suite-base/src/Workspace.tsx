@@ -99,8 +99,6 @@ import {
 } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
 import { useAppConfigurationValue } from "@digitalis/suite-base/hooks";
 import useAlertCount from "@digitalis/suite-base/hooks/useAlertCount";
-import { useDefaultWebLaunchPreference } from "@digitalis/suite-base/hooks/useDefaultWebLaunchPreference";
-import useElectronFilesToOpen from "@digitalis/suite-base/hooks/useElectronFilesToOpen";
 import { useHandleFiles } from "@digitalis/suite-base/hooks/useHandleFiles";
 import { useLayoutTransfer } from "@digitalis/suite-base/hooks/useLayoutTransfer";
 import { useBackCloses, useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
@@ -121,7 +119,6 @@ import { useAppLaunch } from "@digitalis/suite-base/util/appLaunch";
 import { parseAppURLState } from "@digitalis/suite-base/util/appURLState";
 import useBroadcast from "@digitalis/suite-base/util/broadcast/useBroadcast";
 import { proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
-import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
 import { shortcutKeyHandlers } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { basename, extname } from "@digitalis/suite-base/util/path";
 import { pwaProtocolUrl } from "@digitalis/suite-base/util/pwaProtocolUrl";
@@ -176,7 +173,7 @@ const selectWorkspaceRightSidebarSize = (store: WorkspaceContextStore) => store.
 /** The app state a launch link asks for (a PWA protocol launch carries it in `protocol`). */
 function deepLinkUrlState(deepLink: string) {
   const url = new URL(deepLink);
-  if (!isDesktopApp() && url.searchParams.has("protocol")) {
+  if (url.searchParams.has("protocol")) {
     const protocolURL = pwaProtocolUrl(deepLink, new URL(window.location.href));
     return protocolURL ? parseAppURLState(protocolURL) : undefined;
   }
@@ -286,8 +283,6 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
   // Keys the panel tree below so it remounts when the player changes
   const playerId = useMessagePipeline(selectPlayerId);
 
-  useDefaultWebLaunchPreference();
-
   useStructureItemsStoreManager();
 
   const [enableDebugMode = false] = useAppConfigurationValue<boolean>(AppSetting.SHOW_DEBUG_PANELS);
@@ -320,15 +315,6 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
     }
   }, []);
 
-  // files the main thread told us to open
-  const filesToOpen = useElectronFilesToOpen();
-
-  useEffect(() => {
-    if (filesToOpen && filesToOpen.length > 0) {
-      void handleFilesRef.current(Array.from(filesToOpen));
-    }
-  }, [filesToOpen]);
-
   const [launchedURL, setLaunchedURL] = useState<URL>();
   const initialLaunchURL = useRef(props.deepLinks?.[0]);
   const layoutRequest = useRef<AbortController>(undefined);
@@ -336,9 +322,6 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
 
   // One consumer handles both file and protocol launches; focus-existing never reloads the app.
   useEffect(() => {
-    if (isDesktopApp()) {
-      return;
-    }
     const initialProtocolURL = initialLaunchURL.current
       ? pwaProtocolUrl(initialLaunchURL.current, new URL(window.location.href))
       : undefined;
@@ -642,8 +625,6 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
 
   // A share link carries its layout in the fragment (see util/shareLink). Install it once, then
   // drop the fragment so a reload or a newly copied link doesn't reinstall a stale copy.
-  // The fragment comes with the launch link: the page URL on the web, the `lichtblick://` link
-  // on desktop.
   useEffect(() => {
     const encoded = sharedLinkLayout;
     if (encoded == undefined) {
@@ -833,15 +814,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
 
   useSeekTimeFromCLI();
 
-  const appBar = useMemo(
-    () => (
-      <AppBarComponent
-        leftInset={props.appBarLeftInset}
-        onDoubleClick={props.onAppBarDoubleClick}
-      />
-    ),
-    [AppBarComponent, props.appBarLeftInset, props.onAppBarDoubleClick],
-  );
+  const appBar = useMemo(() => <AppBarComponent />, [AppBarComponent]);
 
   useBroadcast({
     play,

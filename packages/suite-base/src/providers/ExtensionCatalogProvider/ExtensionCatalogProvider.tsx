@@ -25,17 +25,12 @@ import {
   removeExtensionData,
 } from "@digitalis/suite-base/providers/ExtensionCatalogProvider/utils";
 import { buildContributionPoints } from "@digitalis/suite-base/providers/helpers/buildContributionPoints";
-import {
-  IExtensionLoader,
-  TypeExtensionLoader,
-} from "@digitalis/suite-base/services/extension/IExtensionLoader";
+import { IExtensionLoader } from "@digitalis/suite-base/services/extension/IExtensionLoader";
 import { Namespace } from "@digitalis/suite-base/types";
 import { ExtensionInfo } from "@digitalis/suite-base/types/Extensions";
 import { InstalledMessageConverter } from "@digitalis/suite-base/types/messageConverters";
 import { cloudiniMessageConverter } from "@digitalis/suite-base/util/cloudini";
 import { dracoMessageConverters } from "@digitalis/suite-base/util/draco";
-import { proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
-import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
 
 const log = Logger.getLogger(__filename);
 
@@ -91,11 +86,6 @@ function createExtensionRegistryStore(
       const updatedExtensions = new Set(get().loadedExtensions);
       updatedExtensions.delete(extensionId);
       set({ loadedExtensions: updatedExtensions });
-    };
-
-    const downloadExtension = async (url: string) => {
-      const res = await proxiedFetch(url);
-      return new Uint8Array(await res.arrayBuffer());
     };
 
     const installExtensions = async (namespace: Namespace, extensions: ExtensionData[]) => {
@@ -338,11 +328,7 @@ function createExtensionRegistryStore(
     };
 
     const uninstallExtension = async (namespace: Namespace, id: string) => {
-      const loaderType: TypeExtensionLoader = isDesktopApp() ? "filesystem" : "browser";
-
-      const namespaceLoader = loaders.find(
-        (loader) => loader.namespace === namespace && loader.type === loaderType,
-      );
+      const namespaceLoader = loaders.find((loader) => loader.namespace === namespace);
       if (!namespaceLoader) {
         throw new Error("No extension loader found for namespace " + namespace);
       }
@@ -387,7 +373,6 @@ function createExtensionRegistryStore(
     };
 
     return {
-      downloadExtension,
       installExtensions: async (namespace, extensions) =>
         await enqueue(async () => await installExtensions(namespace, extensions)),
       isExtensionInstalled,

@@ -171,14 +171,6 @@ it("reports a storage failure without losing open windows", async () => {
   expect(open).not.toHaveBeenCalled();
 });
 
-it("has no monitor controls or browser calls in desktop mode", () => {
-  vi.stubGlobal("desktopBridge", {});
-  const windowOpen = vi.spyOn(window, "open");
-  renderThemed(<Wrapper />);
-  expect(screen.queryByTestId("new-window-button")).toBeNull();
-  expect(windowOpen).not.toHaveBeenCalled();
-});
-
 it("opens during the click and does not reposition after a departed workspace permission resolves", async () => {
   localStorage.setItem(
     `${LOCAL_STORAGE_MONITOR_SETUP}mock-layout`,

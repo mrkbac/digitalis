@@ -106,19 +106,6 @@ it("preserves remote package lookup when no granted package matches", async () =
   expect(local).toHaveBeenCalledWith(asset.uri, undefined);
 });
 
-it("keeps desktop package lookup independent of browser grants", async () => {
-  vi.stubGlobal("desktopBridge", {});
-  const asset = { uri: "package://robot/mesh.stl", data: new Uint8Array([3]) };
-  const local = vi.spyOn(localResourceFolders, "fetchAsset");
-  const player = Object.assign(new FakePlayer(), { fetchAsset: vi.fn().mockResolvedValue(asset) });
-  const store = createMessagePipelineStore({
-    promisesToWaitForRef: { current: [] },
-    initialPlayer: player,
-  });
-  expect(await store.getState().public.fetchAsset(asset.uri)).toBe(asset);
-  expect(local).not.toHaveBeenCalled();
-});
-
 it("explains how to grant access to a missing ROS package", async () => {
   const store = createMessagePipelineStore({
     promisesToWaitForRef: { current: [] },

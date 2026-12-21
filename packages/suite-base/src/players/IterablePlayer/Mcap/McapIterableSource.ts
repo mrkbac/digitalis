@@ -758,7 +758,7 @@ export class McapIterableSource implements ISerializedIterableSource {
           : {
               severity: "info",
               message: "This file is still being written; showing it as it was when opened.",
-              tip: "To follow it as it grows, open it with Open file or drag and drop in a Chromium-based browser or the desktop app.",
+              tip: "To follow it as it grows, open it with Open file or drag and drop in a Chromium-based browser.",
             },
         ...liveRecoveryAlerts(this.#recovery),
         ...conflictAlerts(this.#recovery),

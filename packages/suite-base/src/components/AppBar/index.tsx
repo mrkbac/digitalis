@@ -95,14 +95,14 @@ const useStyles = makeStyles<void, "avatar">()((theme, _params, classes) => {
     startInner: {
       display: "flex",
       alignItems: "center",
-      ...NOT_DRAGGABLE_STYLE, // make buttons clickable for desktop app
+      ...NOT_DRAGGABLE_STYLE, // keep buttons clickable in the draggable title bar
     },
     middle: {
       gridArea: "middle",
       justifySelf: "center",
       overflow: "hidden",
       maxWidth: "100%",
-      ...NOT_DRAGGABLE_STYLE, // make buttons clickable for desktop app
+      ...NOT_DRAGGABLE_STYLE, // keep buttons clickable in the draggable title bar
     },
     end: {
       gridArea: "end",
@@ -113,7 +113,7 @@ const useStyles = makeStyles<void, "avatar">()((theme, _params, classes) => {
     endInner: {
       display: "flex",
       alignItems: "center",
-      ...NOT_DRAGGABLE_STYLE, // make buttons clickable for desktop app
+      ...NOT_DRAGGABLE_STYLE, // keep buttons clickable in the draggable title bar
     },
     keyEquivalent: {
       fontFamily: customTypography.fontMonospace,
@@ -155,18 +155,12 @@ const useStyles = makeStyles<void, "avatar">()((theme, _params, classes) => {
   };
 });
 
-export type AppBarProps = {
-  leftInset?: number;
-  onDoubleClick?: () => void;
-};
-
 const selectHasCurrentLayout = (state: LayoutState) => state.selectedLayout != undefined;
 const selectLeftSidebarOpen = (store: WorkspaceContextStore) => store.sidebars.left.open;
 const selectRightSidebarOpen = (store: WorkspaceContextStore) => store.sidebars.right.open;
 const selectOpenScreen = (store: WorkspaceContextStore) => store.dialogs.dataSource.open;
 
-export function AppBar(props: AppBarProps): React.JSX.Element {
-  const { leftInset, onDoubleClick } = props;
+export function AppBar(): React.JSX.Element {
   const { classes, cx, theme } = useStyles();
   const { t } = useTranslation("appBar");
   // A narrow window shows one panel at a time: no arranging panels or windows there.
@@ -202,7 +196,7 @@ export function AppBar(props: AppBarProps): React.JSX.Element {
 
   return (
     <>
-      <AppBarContainer onDoubleClick={onDoubleClick} leftInset={leftInset}>
+      <AppBarContainer>
         <div className={classes.toolbar}>
           <div className={classes.start}>
             <div className={classes.startInner}>

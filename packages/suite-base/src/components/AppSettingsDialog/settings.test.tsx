@@ -10,7 +10,7 @@ import type { Mock } from "vitest";
 import { useAppConfigurationValue } from "@digitalis/suite-base/hooks/useAppConfigurationValue";
 import { liveHistorySettings } from "@digitalis/suite-base/players/liveHistory/liveHistorySettings";
 
-import { AutoUpdate, LiveHistorySettings, StepSize } from "./settings";
+import { LiveHistorySettings, StepSize } from "./settings";
 
 vi.mock("@digitalis/suite-base/hooks/useAppConfigurationValue", () => ({
   useAppConfigurationValue: vi.fn(),
@@ -38,24 +38,6 @@ describe("StepSize component", () => {
     fireEvent.change(input, { target: { value: "250" } });
 
     expect(mockSetStepSize).toHaveBeenCalledWith(250);
-  });
-});
-
-describe("AutoUpdate component", () => {
-  it("should render update.enable as false by default", () => {
-    (useAppConfigurationValue as Mock).mockReturnValue([undefined, vi.fn()]);
-
-    render(<AutoUpdate />);
-    const input: HTMLInputElement = screen.getByRole("checkbox");
-    expect(input.checked).toBe(false);
-  });
-
-  it("should render a checked checkbox when update.enable is true", () => {
-    (useAppConfigurationValue as Mock).mockReturnValue([true, vi.fn()]);
-
-    render(<AutoUpdate />);
-    const input: HTMLInputElement = screen.getByRole("checkbox");
-    expect(input.checked).toBe(true);
   });
 });
 

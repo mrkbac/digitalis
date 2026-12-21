@@ -310,7 +310,7 @@ export type ServiceWorkerUpdate = {
  * Before reloading it saves the session (setSaveSessionBeforeReload); the reload restores it:
  * layout (local storage), data source and time (URL), the open file (session storage, see
  * PlayerManager) and whether it was playing (takeResumePlayback).
- * No-op where no service worker is registered (desktop, dev server).
+ * No-op where no service worker is registered (dev server).
  */
 export function useServiceWorkerUpdate(): ServiceWorkerUpdate | undefined {
   const [waiting, setWaiting] = useState<ServiceWorker | undefined>();

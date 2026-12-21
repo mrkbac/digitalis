@@ -47,9 +47,6 @@ export function ExtensionDetails({
   const changelog = extension.changelog;
 
   const { handleInstall, handleUninstall, operationStatus } = useExtensionOperations({
-    onInstallSuccess: () => {
-      setIsInstalled(true);
-    },
     onUninstallSuccess: () => {
       setIsInstalled(false);
     },

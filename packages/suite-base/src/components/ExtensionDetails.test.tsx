@@ -11,16 +11,12 @@ import { useSnackbar } from "notistack";
 import type { Mock } from "vitest";
 
 import { ExtensionDetails } from "@digitalis/suite-base/components/ExtensionDetails";
-import {
-  ExtensionData,
-  useExtensionCatalog,
-} from "@digitalis/suite-base/context/ExtensionCatalogContext";
+import { useExtensionCatalog } from "@digitalis/suite-base/context/ExtensionCatalogContext";
 import {
   ExtensionMarketplaceDetail,
   useExtensionMarketplace,
 } from "@digitalis/suite-base/context/ExtensionMarketplaceContext";
 import ExtensionBuilder from "@digitalis/suite-base/testing/builders/ExtensionBuilder";
-import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
 
 vi.mock("notistack", () => ({
   useSnackbar: vi.fn(),
@@ -34,11 +30,8 @@ vi.mock("@digitalis/suite-base/context/ExtensionMarketplaceContext", () => ({
   useExtensionMarketplace: vi.fn(),
 }));
 
-vi.mock("@digitalis/suite-base/util/isDesktopApp", () => ({ default: vi.fn() }));
-
 describe("ExtensionDetails Component", () => {
   const mockEnqueueSnackbar = vi.fn();
-  const mockDownloadExtension = vi.fn();
   const mockInstallExtensions = vi.fn();
   const mockUninstallExtension = vi.fn();
   const mockGetMarkdown = vi.fn();
@@ -51,7 +44,6 @@ describe("ExtensionDetails Component", () => {
     (useSnackbar as Mock).mockReturnValue({ enqueueSnackbar: mockEnqueueSnackbar });
     (useExtensionCatalog as Mock).mockImplementation((selector) => {
       const mockExtensionCatalog = {
-        downloadExtension: mockDownloadExtension,
         installExtensions: mockInstallExtensions,
         uninstallExtension: mockUninstallExtension,
         refreshExtensions: vi.fn(),
@@ -103,33 +95,8 @@ describe("ExtensionDetails Component", () => {
     expect(mockOnClose).toHaveBeenCalledTimes(1);
   });
 
-  describe("download and install process", () => {
-    it("handles the download and install process successfully on desktop app", async () => {
-      (isDesktopApp as Mock).mockReturnValue(true);
-
-      mockDownloadExtension.mockResolvedValue(new Uint8Array());
-      mockInstallExtensions.mockResolvedValue({});
-
-      render(<ExtensionDetails extension={mockExtension} onClose={() => {}} installed={false} />);
-
-      const installButton = screen.getByText("Install");
-      fireEvent.click(installButton);
-
-      await waitFor(() => {
-        expect(mockDownloadExtension).toHaveBeenCalledWith(mockExtension.foxe);
-        expect(mockInstallExtensions).toHaveBeenCalledWith("local", [
-          { buffer: expect.any(Uint8Array) },
-        ] as ExtensionData[]);
-        expect(mockEnqueueSnackbar).toHaveBeenCalledWith(
-          `${mockExtension.name} installed successfully`,
-          { variant: "success" },
-        );
-      });
-    });
-
-    it("displays an error message when not on desktop app", async () => {
-      (isDesktopApp as Mock).mockReturnValue(false);
-
+  describe("installing and documentation", () => {
+    it("explains how to install a marketplace extension", async () => {
       render(<ExtensionDetails extension={mockExtension} onClose={() => {}} installed={false} />);
 
       const installButton = screen.getByText("Install");
@@ -137,17 +104,14 @@ describe("ExtensionDetails Component", () => {
 
       await waitFor(() => {
         expect(mockEnqueueSnackbar).toHaveBeenCalledWith(
-          "Download the desktop app to use marketplace extensions.",
+          "Marketplace extensions can't be installed from here. Download the .foxe file and drop it on the app.",
           { variant: "error" },
         );
-        expect(mockDownloadExtension).not.toHaveBeenCalled();
         expect(mockInstallExtensions).not.toHaveBeenCalled();
       });
     });
 
     it("displays readme correctly", async () => {
-      (isDesktopApp as Mock).mockReturnValue(true);
-
       const readmeContent = BasicBuilder.string();
       mockExtension.readme = readmeContent;
 
@@ -163,8 +127,6 @@ describe("ExtensionDetails Component", () => {
     });
 
     it("displays message indicating readme is not found when readme is undefined", async () => {
-      (isDesktopApp as Mock).mockReturnValue(true);
-
       mockExtension.readme = undefined;
 
       render(<ExtensionDetails extension={mockExtension} onClose={() => {}} installed={true} />);
@@ -179,8 +141,6 @@ describe("ExtensionDetails Component", () => {
     });
 
     it("displays changelog correctly", async () => {
-      (isDesktopApp as Mock).mockReturnValue(true);
-
       const changelogContent = BasicBuilder.string();
       mockExtension.changelog = changelogContent;
 
@@ -196,8 +156,6 @@ describe("ExtensionDetails Component", () => {
     });
 
     it("displays message indicating changelog is not found when changelog is undefined", async () => {
-      (isDesktopApp as Mock).mockReturnValue(true);
-
       mockExtension.changelog = undefined;
 
       render(<ExtensionDetails extension={mockExtension} onClose={() => {}} installed={true} />);
@@ -211,24 +169,7 @@ describe("ExtensionDetails Component", () => {
       });
     });
 
-    it("displays an error message when the download and install process fails on desktop app", async () => {
-      (isDesktopApp as Mock).mockReturnValue(true);
-
-      mockDownloadExtension.mockRejectedValue(new Error("Download failed"));
-
-      render(<ExtensionDetails extension={mockExtension} onClose={() => {}} installed={false} />);
-
-      const installButton = screen.getByText("Install");
-      fireEvent.click(installButton);
-
-      await waitFor(() => {
-        expect(mockEnqueueSnackbar).toHaveBeenCalledWith("Download failed", { variant: "error" });
-      });
-    });
-
     it("hides install button when foxe URL is undefined", async () => {
-      (isDesktopApp as Mock).mockReturnValue(true);
-
       const extensionWithoutFoxe = { ...mockExtension, foxe: undefined };
 
       render(
@@ -237,48 +178,6 @@ describe("ExtensionDetails Component", () => {
 
       const installButton = screen.queryByText("Install");
       expect(installButton).not.toBeInTheDocument();
-    });
-
-    it("still reports a completed install after the component unmounts", async () => {
-      // Given
-      (isDesktopApp as Mock).mockReturnValue(true);
-
-      // Add delays to ensure unmount happens during the async operation
-      mockDownloadExtension.mockImplementation(
-        async () =>
-          await new Promise((resolve) =>
-            setTimeout(() => {
-              resolve(new Uint8Array());
-            }, 100),
-          ),
-      );
-      mockInstallExtensions.mockImplementation(
-        async () => await new Promise((resolve) => setTimeout(resolve, 100)),
-      );
-
-      const { unmount } = render(
-        <ExtensionDetails extension={mockExtension} onClose={() => {}} installed={false} />,
-      );
-
-      const installButton = screen.getByText("Install");
-      fireEvent.click(installButton);
-
-      // When
-      // Unmount before the async operation completes
-      unmount();
-
-      // Then
-      await waitFor(() => {
-        expect(mockDownloadExtension).toHaveBeenCalled();
-        expect(mockInstallExtensions).toHaveBeenCalled();
-      });
-      await mockInstallExtensions.mock.results[0]?.value;
-
-      // The install finished, so it is still announced
-      expect(mockEnqueueSnackbar).toHaveBeenCalledWith(
-        `${mockExtension.name} installed successfully`,
-        { variant: "success" },
-      );
     });
   });
 

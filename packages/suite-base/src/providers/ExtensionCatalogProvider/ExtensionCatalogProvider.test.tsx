@@ -29,7 +29,6 @@ import { ExtensionInfo } from "@digitalis/suite-base/types/Extensions";
 import { InstalledMessageConverter } from "@digitalis/suite-base/types/messageConverters";
 import { CLOUDINI_SCHEMA, cloudiniMessageConverter } from "@digitalis/suite-base/util/cloudini";
 import { dracoMessageConverters } from "@digitalis/suite-base/util/draco";
-import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
 
 import ExtensionCatalogProvider from "./ExtensionCatalogProvider";
 
@@ -37,8 +36,6 @@ import ExtensionCatalogProvider from "./ExtensionCatalogProvider";
 function extensionConverters(catalog: Pick<ExtensionCatalog, "installedMessageConverters">) {
   return catalog.installedMessageConverters?.filter(({ extensionId }) => extensionId != undefined);
 }
-
-vi.mock("@digitalis/suite-base/util/isDesktopApp", () => ({ default: vi.fn() }));
 
 describe("ExtensionCatalogProvider", () => {
   beforeEach(() => {
@@ -717,7 +714,6 @@ describe("ExtensionCatalogProvider", () => {
 
     it("should return a failure result when all loaders fail to install the extension", async () => {
       // Given: a loader whose installExtension always rejects
-      (isDesktopApp as Mock).mockReturnValue(false);
       const loader = createMockLoader({
         namespace: "local",
         type: "browser",
@@ -773,53 +769,29 @@ describe("ExtensionCatalogProvider", () => {
       ).rejects.toThrow(`No extension loader found for namespace ${invalidNamespace}`);
     });
 
-    it.each([
-      {
-        description: "browser loader (local namespace)",
-        isDesktop: false,
-        loaderType: "browser" as const,
-        namespace: "local" as Namespace,
-      },
-      {
-        description: "filesystem loader (local namespace)",
-        isDesktop: true,
-        loaderType: "filesystem" as const,
-        namespace: "local" as Namespace,
-      },
-    ])(
-      "should call uninstallExtension with correct parameter for $description",
-      async ({ isDesktop, loaderType, namespace }) => {
-        (isDesktopApp as Mock).mockReturnValue(isDesktop);
+    it("should call the loader's uninstallExtension with the extension id", async () => {
+      const extensionInfo = ExtensionBuilder.extensionInfo({ namespace: "local" });
+      const uninstallFn = vi.fn().mockResolvedValue(undefined);
+      const loader = createMockLoader({
+        namespace: "local",
+        type: "browser",
+        getExtensions: vi.fn().mockResolvedValue([extensionInfo]),
+        uninstallExtension: uninstallFn,
+      });
+      const { result } = await setup({ loadersOverride: [loader] });
+      await waitFor(() => {
+        expect(result.current.installedExtensions).toHaveLength(1);
+      });
 
-        const extensionInfo = ExtensionBuilder.extensionInfo({ namespace });
-        const uninstallFn = vi.fn().mockResolvedValue(undefined);
-        const loader: IExtensionLoader = {
-          type: loaderType,
-          namespace,
-          getExtension: vi.fn(),
-          getExtensions: vi.fn().mockResolvedValue([extensionInfo]),
-          installExtension: vi.fn().mockResolvedValue(extensionInfo),
-          loadExtension: vi.fn(),
-          uninstallExtension: uninstallFn,
-        };
+      await act(async () => {
+        await result.current.uninstallExtension("local", extensionInfo.id);
+      });
 
-        const { result } = await setup({ loadersOverride: [loader] });
-
-        await waitFor(() => {
-          expect(result.current.installedExtensions).toHaveLength(1);
-        });
-
-        await act(async () => {
-          await result.current.uninstallExtension(namespace, extensionInfo.id);
-        });
-
-        expect(uninstallFn).toHaveBeenCalledWith(extensionInfo.id);
-      },
-    );
+      expect(uninstallFn).toHaveBeenCalledWith(extensionInfo.id);
+    });
 
     it("should retain extension data and reject when uninstallExtension throws", async () => {
       // Given
-      (isDesktopApp as Mock).mockReturnValue(false);
       vi.spyOn(console, "warn").mockImplementation(() => {});
 
       const extensionInfo = ExtensionBuilder.extensionInfo({ namespace: "local" });
@@ -864,7 +836,6 @@ describe("ExtensionCatalogProvider", () => {
 
     it("should do nothing when the extension id is not found in installedExtensions", async () => {
       // Given: a loader with no extensions, so installedExtensions is empty after mount
-      (isDesktopApp as Mock).mockReturnValue(false);
       const uninstallFn = vi.fn();
       const loader = createMockLoader({
         namespace: "local",
@@ -1087,28 +1058,6 @@ describe("ExtensionCatalogProvider", () => {
       // Then
       expect(result.current.isExtensionInstalled(extensionId)).toBe(true);
       expect(result.current.loadedExtensions.has(extensionId)).toBe(true);
-    });
-  });
-
-  describe("downloadExtension", () => {
-    it("should download an extension and return a Uint8Array", async () => {
-      // Given
-      const bytes = new Uint8Array([BasicBuilder.number(), BasicBuilder.number()]);
-      const url = BasicBuilder.string();
-      global.fetch = vi.fn().mockResolvedValue({
-        arrayBuffer: vi.fn().mockResolvedValue(bytes.buffer),
-      });
-      const { result } = await setup();
-
-      // When
-      let downloaded: Uint8Array | undefined;
-      await act(async () => {
-        downloaded = await result.current.downloadExtension(url);
-      });
-
-      // Then
-      expect(global.fetch).toHaveBeenCalledWith(url, {});
-      expect(downloaded).toEqual(bytes);
     });
   });
 
