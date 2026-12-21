@@ -20,6 +20,7 @@ import {
 } from "@digitalis/suite";
 import { MessagePathInputStoryFixture } from "@digitalis/suite-base/components/MessagePathSyntax/fixture";
 import SettingsTreeEditor from "@digitalis/suite-base/components/SettingsTreeEditor";
+import { topicSelectField } from "@digitalis/suite-base/components/SettingsTreeEditor/types";
 import Stack from "@digitalis/suite-base/components/Stack";
 import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 
@@ -186,6 +187,25 @@ const SelectValidWithEmptyStringSettings: SettingsTreeNodes = {
     },
   },
 };
+const CAMERA_TOPICS = ["front", "left", "rear", "right"].flatMap((camera) =>
+  ["image_raw", "throttled/image_raw", "throttled/image_raw/compressed"].map(
+    (variant) => `/sensors/camera/${camera}/${variant}`,
+  ),
+);
+
+const TopicPickerSettings: SettingsTreeNodes = {
+  general: {
+    fields: {
+      topic: topicSelectField({
+        label: "Topic",
+        input: "select",
+        value: CAMERA_TOPICS[0],
+        options: CAMERA_TOPICS.map((topic) => ({ label: topic, value: topic })),
+      }),
+    },
+  },
+};
+
 const SelectInvalidWithUndefinedSettings: SettingsTreeNodes = {
   general: {
     fields: {
@@ -1016,6 +1036,17 @@ export const Vec3: StoryObj = {
 async function clickSelect(): Promise<void> {
   await userEvent.click(document.querySelector(".MuiSelect-select")!);
 }
+
+export const TopicPicker: StoryObj = {
+  render: function Story() {
+    return <Wrapper nodes={TopicPickerSettings} />;
+  },
+
+  play: async ({ canvasElement }) => {
+    const picker = await within(canvasElement).findByTestId("FieldEditor-CustomValueSelect");
+    await userEvent.click(within(picker).getByRole("combobox"));
+  },
+};
 
 export const SelectInvalidWithUndefined: StoryObj = {
   render: function Story() {

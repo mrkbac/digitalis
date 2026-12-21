@@ -298,7 +298,8 @@ test("creates a blank monitor from the top bar and restores its contents with on
   await page.reload();
   // The Open screen is its own step; the layout tools wait for the workspace.
   await page.getByTestId("open-empty-workspace").click();
-  await page.getByTestId("AddPanelButton").waitFor();
+  // As in beforeEach: the reloaded layout mounts its panels well after the toolbar appears
+  await expect(page.getByTestId("panel-menu")).toHaveCount(3, { timeout: 15_000 });
   // When New window is clicked, it opens directly without another panel picker.
   const opened = page.waitForEvent("popup");
   await page.getByTestId("new-window-button").click();
@@ -330,7 +331,8 @@ test("creates a blank monitor from the top bar and restores its contents with on
   await page.getByTestId("restore-monitor-setup").click();
   const returned = await restored;
   await expect(returned).toHaveTitle("New window");
-  await expect(returned.getByTestId("panel-menu")).toHaveCount(2);
+  // The restored panel mounts once the reloaded layout has, which can take seconds on CI
+  await expect(returned.getByTestId("panel-menu")).toHaveCount(2, { timeout: 15_000 });
   await expect(returned.getByTestId("empty-drop-target")).toHaveCount(0);
   await returned.close();
 });
@@ -506,8 +508,12 @@ test.describe("native window resizing", () => {
         await cdp.send("Browser.setWindowBounds", { windowId, bounds: { width, height } });
         const size = await monitor.evaluate(async () => {
           await (window as Window & { resized?: Promise<void> }).resized;
-          const canvas = document.querySelector("canvas")!;
+          const canvases = [...document.querySelectorAll("canvas")];
+          const canvas = canvases[0];
           const rect = canvas.getBoundingClientRect();
+          // Camera Grid tiles hug their images inside the grid: measure all of them in it
+          const rects = canvases.map((el) => el.getBoundingClientRect());
+          const grid = canvas.parentElement!.parentElement!.getBoundingClientRect();
           return {
             width: innerWidth,
             height: innerHeight,
@@ -518,10 +524,32 @@ test.describe("native window resizing", () => {
             canvasWidth: rect.width,
             canvasHeight: rect.height,
             ratio: devicePixelRatio,
+            grid: { left: grid.left, top: grid.top, right: grid.right, bottom: grid.bottom },
+            tiles: {
+              left: Math.min(...rects.map((r) => r.left)),
+              top: Math.min(...rects.map((r) => r.top)),
+              right: Math.max(...rects.map((r) => r.right)),
+              bottom: Math.max(...rects.map((r) => r.bottom)),
+            },
           };
         });
-        expect(Math.abs(size.right - size.width)).toBeLessThan(2);
-        expect(Math.abs(size.bottom - size.height)).toBeLessThan(2);
+        if (panelName === "Camera Grid") {
+          const { grid, tiles } = size;
+          expect(Math.abs(grid.right - size.width)).toBeLessThan(2);
+          expect(Math.abs(grid.bottom - size.height)).toBeLessThan(2);
+          // Centered, and touching the grid's sides or its top and bottom (tracks round down)
+          const spareX = grid.right - grid.left - (tiles.right - tiles.left);
+          const spareY = grid.bottom - grid.top - (tiles.bottom - tiles.top);
+          expect(Math.abs(tiles.left - grid.left - spareX / 2)).toBeLessThan(2);
+          expect(Math.abs(tiles.top - grid.top - spareY / 2)).toBeLessThan(2);
+          // Inside the grid, not overflowing it
+          expect(spareX).toBeGreaterThan(-2);
+          expect(spareY).toBeGreaterThan(-2);
+          expect(Math.min(spareX, spareY)).toBeLessThan(4);
+        } else {
+          expect(Math.abs(size.right - size.width)).toBeLessThan(2);
+          expect(Math.abs(size.bottom - size.height)).toBeLessThan(2);
+        }
         expect(Math.abs(size.bufferWidth - size.canvasWidth * size.ratio)).toBeLessThan(2);
         expect(Math.abs(size.bufferHeight - size.canvasHeight * size.ratio)).toBeLessThan(2);
       }

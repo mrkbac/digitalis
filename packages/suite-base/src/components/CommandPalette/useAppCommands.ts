@@ -797,6 +797,14 @@ export function useAppCommands(): {
         },
       },
       {
+        id: "help.whatsNew",
+        title: t("whatsNew"),
+        keywords: ["changelog", "release notes", "news"],
+        run: () => {
+          dialogActions.preferences.open("changelog");
+        },
+      },
+      {
         id: "help.shortcuts",
         title: t("keyboardShortcuts"),
         keywords: ["hotkeys", "keys", "keybindings"],

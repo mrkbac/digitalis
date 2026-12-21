@@ -32,6 +32,13 @@ export const useStyles = makeStyles<void, "error" | "warning">()((theme, _params
     whiteSpace: "normal",
     overflowWrap: "anywhere",
   },
+  // The field scrolls to the end of a long topic, so an ellipsis there would hide that end
+  topicField: {
+    "& .MuiAutocomplete-input": { textOverflow: "clip" },
+  },
+  topicPopper: {
+    maxWidth: "min(36rem, calc(100vw - 16px))",
+  },
   caption: {
     gridColumn: "2 / span 1",
     marginRight: theme.spacing(0.5),

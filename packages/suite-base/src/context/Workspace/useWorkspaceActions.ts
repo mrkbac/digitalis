@@ -189,7 +189,10 @@ export function useWorkspaceActions(): WorkspaceActions {
         left: {
           selectItem: (selectedLeftSidebarItem: undefined | LeftSidebarItemKey) => {
             set((draft) => {
-              draft.sidebars.left.item = selectedLeftSidebarItem;
+              // Closing keeps the last tab, so the toggle reopens the sidebar where it was.
+              if (selectedLeftSidebarItem != undefined) {
+                draft.sidebars.left.item = selectedLeftSidebarItem;
+              }
               draft.sidebars.left.open = selectedLeftSidebarItem != undefined;
             });
           },
@@ -218,7 +221,10 @@ export function useWorkspaceActions(): WorkspaceActions {
         right: {
           selectItem: (selectedRightSidebarItem: undefined | RightSidebarItemKey) => {
             set((draft) => {
-              draft.sidebars.right.item = selectedRightSidebarItem;
+              // Closing keeps the last tab, so the toggle reopens the sidebar where it was.
+              if (selectedRightSidebarItem != undefined) {
+                draft.sidebars.right.item = selectedRightSidebarItem;
+              }
               draft.sidebars.right.open = selectedRightSidebarItem != undefined;
             });
           },

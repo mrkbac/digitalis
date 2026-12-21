@@ -118,6 +118,12 @@ export const Advanced: StoryObj = {
   },
 };
 
+export const WhatsNew: StoryObj = {
+  render: () => {
+    return <AppSettingsDialog open activeTab="changelog" />;
+  },
+};
+
 export const About: StoryObj = {
   render: () => {
     return <AppSettingsDialog open activeTab="about" />;

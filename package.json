@@ -32,6 +32,7 @@
     "web:serve": "rspack serve --mode development --config packages/suite-web/rspack.config.ts",
     "benchmark:serve": "rspack serve --mode development --config benchmark/rspack.config.ts",
     "benchmark:build:prod": "rspack build --mode production --config benchmark/rspack.config.ts",
+    "benchmark:point-raster": "node benchmark/point-raster-bench.ts",
     "gen:organization-api": "openapi-typescript packages/suite-base/src/api/organization/openapi.yaml -o packages/suite-base/src/api/organization/schema.gen.ts && biome format --write packages/suite-base/src/api/organization/schema.gen.ts",
     "gen:grammar": "(echo '// @ts-nocheck' && pnpm -C packages/message-path exec nearleyc src/grammar.ne) > packages/message-path/src/grammar.gen.ts && biome format --write packages/message-path/src/grammar.gen.ts",
     "license-check": "vitest run --project ci && node ci/license-check.ts",

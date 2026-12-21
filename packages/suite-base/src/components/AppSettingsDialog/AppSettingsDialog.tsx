@@ -20,7 +20,7 @@ import {
   Typography,
   useMediaQuery,
 } from "@mui/material";
-import { lazy, MouseEvent, Suspense, SyntheticEvent, useState } from "react";
+import { lazy, MouseEvent, Suspense, SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { AppSetting } from "@digitalis/suite-base/AppSetting";
@@ -56,24 +56,24 @@ import {
   TimeFormat,
   TimezoneSettings,
 } from "./settings";
+import { useActiveTab } from "./useActiveTab";
 
 // Lazy so the extension list (data grid, markdown) stays out of the startup bundle.
 const ExtensionsSettings = lazy(
   async () => await import("@digitalis/suite-base/components/ExtensionsSettings"),
 );
+// Lazy so the changelog text and markdown renderer load only when the tab opens.
+const Changelog = lazy(async () => await import("@digitalis/suite-base/components/Changelog"));
 
-const selectWorkspaceInitialActiveTab = (store: WorkspaceContextStore) =>
-  store.dialogs.preferences.initialTab;
+const selectPreferencesRequest = (store: WorkspaceContextStore) => store.dialogs.preferences;
 
 export function AppSettingsDialog(
   props: DialogProps & { activeTab?: AppSettingsTab },
 ): React.JSX.Element {
   const { t } = useTranslation("appSettings");
   const { activeTab: _activeTab } = props;
-  const initialActiveTab = useWorkspaceStore(selectWorkspaceInitialActiveTab);
-  const [activeTab, setActiveTab] = useState<AppSettingsTab>(
-    _activeTab ?? initialActiveTab ?? "general",
-  );
+  const preferencesRequest = useWorkspaceStore(selectPreferencesRequest);
+  const [activeTab, setActiveTab] = useActiveTab(preferencesRequest, _activeTab);
   const [debugModeEnabled = false, setDebugModeEnabled] = useAppConfigurationValue<boolean>(
     AppSetting.SHOW_DEBUG_PANELS,
   );
@@ -125,6 +125,7 @@ export function AppSettingsDialog(
           <Tab className={classes.tab} label={t("agent")} value="agent" />
           <Tab className={classes.tab} label={t("extensions")} value="extensions" />
           <Tab className={classes.tab} label={t("advanced")} value="advanced" />
+          <Tab className={classes.tab} label={t("whatsNew")} value="changelog" />
           <Tab className={classes.tab} label={t("about")} value="about" />
         </Tabs>
         <Stack direction="row" fullHeight overflowY="auto" style={{ scrollbarGutter: "stable" }}>
@@ -198,6 +199,18 @@ export function AppSettingsDialog(
                 label={t("memoryUseIndicatorDescription")}
               />
             </Stack>
+          </section>
+
+          <section
+            className={cx(classes.tabPanel, {
+              [classes.tabPanelActive]: activeTab === "changelog",
+            })}
+          >
+            {activeTab === "changelog" && (
+              <Suspense>
+                <Changelog />
+              </Suspense>
+            )}
           </section>
 
           <section

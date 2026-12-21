@@ -38,6 +38,7 @@ import {
   FieldEditorProps,
 } from "@digitalis/suite-base/components/SettingsTreeEditor/types";
 import Stack from "@digitalis/suite-base/components/Stack";
+import { TopicName } from "@digitalis/suite-base/components/TopicName";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
 import { ColorGradientInput, ColorPickerInput, NumberInput, VecInput } from "./inputs";
@@ -54,7 +55,16 @@ const INVALID_SENTINEL_VALUE = randomUUID();
 
 type SelectOption = EditorSettingsTreeFieldCustomSelect["options"][number];
 
-/** Searchable select that also commits typed text (Enter or blur), e.g. a topic not yet published. */
+/** Whether every word of the query is in the label, in any order and case. */
+function matchesQuery(label: string, words: readonly string[]): boolean {
+  const lower = label.toLowerCase();
+  return words.every((word) => lower.includes(word));
+}
+
+/**
+ * Searchable topic select that also commits typed text (Enter or blur), e.g. a topic not yet
+ * published. Its list shows whole topic names with each segment colored by name.
+ */
 function CustomValueSelect({
   actionHandler,
   field,
@@ -66,13 +76,23 @@ function CustomValueSelect({
   >;
   path: readonly string[];
 }): React.JSX.Element {
-  const { classes } = useStyles();
+  const { classes, cx } = useStyles();
+  const rootRef = useRef<HTMLDivElement>(null);
   const foundOption = field.options.find((option) => option.value === field.value);
   const selectedOption = useMemo(
     () => foundOption,
     // eslint-disable-next-line react-hooks/exhaustive-deps -- options are rebuilt on every tree update; a new `value` object makes MUI scroll the open list back to it
     [foundOption?.value, foundOption?.label, foundOption?.disabled],
   );
+
+  // A long topic shows its end, which tells similar topics apart, while the field isn't focused
+  const showInputEnd = useCallback(() => {
+    const input = rootRef.current?.querySelector("input");
+    if (input && input !== document.activeElement) {
+      input.scrollLeft = input.scrollWidth;
+    }
+  }, []);
+  useEffect(showInputEnd, [showInputEnd, field.value]);
 
   const commit = (value: string | undefined) => {
     if (value !== field.value) {
@@ -88,8 +108,9 @@ function CustomValueSelect({
 
   return (
     <Autocomplete<Immutable<SelectOption>, false, false, true>
+      ref={rootRef}
       data-testid="FieldEditor-CustomValueSelect"
-      className={classes.autocomplete}
+      className={cx(classes.autocomplete, classes.topicField)}
       size="small"
       freeSolo
       selectOnFocus
@@ -103,8 +124,35 @@ function CustomValueSelect({
       isOptionEqualToValue={(option, value) =>
         typeof value !== "string" && option.value === value.value
       }
+      // Every word of the query, anywhere in the topic, e.g. "rear comp"
+      filterOptions={(options, { inputValue }) => {
+        const words = inputValue.trim().toLowerCase().split(/\s+/).filter(Boolean);
+        return options.filter((option) => matchesQuery(option.label, words));
+      }}
+      renderOption={({ key, ...props }, option) => (
+        <li key={key} {...props} className={cx(props.className, classes.selectOption)}>
+          {option.value === option.label ? <TopicName name={option.label} /> : option.label}
+        </li>
+      )}
       slotProps={{
         clearIndicator: { size: "small", className: classes.clearIndicator },
+        // The list may be wider than the field, so whole topic names fit
+        popper: {
+          placement: "bottom-start",
+          className: classes.topicPopper,
+          style: { width: "max-content" },
+          modifiers: [
+            {
+              name: "minWidthOfField",
+              enabled: true,
+              phase: "beforeWrite",
+              requires: ["computeStyles"],
+              fn: ({ state }) => {
+                state.styles.popper!.minWidth = `${state.rects.reference.width}px`;
+              },
+            },
+          ],
+        },
       }}
       clearIcon={<CancelIcon fontSize="small" />}
       renderInput={(params) => <TextField {...params} variant="filled" size="small" />}
@@ -117,6 +165,7 @@ function CustomValueSelect({
       }}
       onBlur={(event) => {
         commitText((event.target as HTMLInputElement).value);
+        requestAnimationFrame(showInputEnd);
       }}
     />
   );
@@ -148,12 +197,6 @@ function SelectSearchHeader({
 
 /** A list this long gets a search field, e.g. the topics of a single-topic panel. */
 const SEARCH_MIN_OPTIONS = 8;
-
-/** Whether every word of the query is in the label, in any order and case. */
-function matchesQuery(label: string, words: readonly string[]): boolean {
-  const lower = label.toLowerCase();
-  return words.every((word) => lower.includes(word));
-}
 
 /**
  * A dropdown of fixed options. A long list gets a search field at its top, and a touch screen gets

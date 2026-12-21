@@ -23,6 +23,11 @@ declare module "*.png" {
   export default Path;
 }
 
+declare module "*.md" {
+  const content: string;
+  export default content;
+}
+
 declare module "*.template" {
   const content: string;
   export default content;

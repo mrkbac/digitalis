@@ -219,6 +219,28 @@ describe("useWorkspaceActions", () => {
       expect(store.getState().sidebars.left.open).toBe(false);
     });
 
+    it("reopens the left sidebar on the tab it was closed from", () => {
+      // GIVEN
+      const { result, store } = renderUseWorkspaceActions({
+        sidebars: {
+          left: { item: "layouts", open: true, size: undefined },
+          right: { item: undefined, open: false, size: undefined },
+        },
+      });
+
+      // WHEN closed with the sidebar's close button, then reopened with the toggle
+      act(() => {
+        result.current.sidebarActions.left.selectItem(undefined);
+      });
+      act(() => {
+        result.current.sidebarActions.left.setOpen(true);
+      });
+
+      // THEN
+      expect(store.getState().sidebars.left.item).toBe("layouts");
+      expect(store.getState().sidebars.left.open).toBe(true);
+    });
+
     it("sets left sidebar size", () => {
       // GIVEN
       const { result, store } = renderUseWorkspaceActions();
@@ -248,6 +270,28 @@ describe("useWorkspaceActions", () => {
 
       // THEN
       expect(store.getState().sidebars.right.item).toBe("variables");
+      expect(store.getState().sidebars.right.open).toBe(true);
+    });
+
+    it("reopens the right sidebar on the tab it was closed from", () => {
+      // GIVEN
+      const { result, store } = renderUseWorkspaceActions({
+        sidebars: {
+          left: { item: undefined, open: false, size: undefined },
+          right: { item: "performance", open: true, size: undefined },
+        },
+      });
+
+      // WHEN closed with the sidebar's close button, then reopened with the toggle
+      act(() => {
+        result.current.sidebarActions.right.selectItem(undefined);
+      });
+      act(() => {
+        result.current.sidebarActions.right.setOpen(true);
+      });
+
+      // THEN
+      expect(store.getState().sidebars.right.item).toBe("performance");
       expect(store.getState().sidebars.right.open).toBe(true);
     });
 

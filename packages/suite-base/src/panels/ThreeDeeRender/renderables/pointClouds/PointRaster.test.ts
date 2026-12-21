@@ -1,0 +1,95 @@
+/** @jest-environment jsdom */
+
+// SPDX-License-Identifier: MPL-2.0
+
+import * as THREE from "three/webgpu";
+
+import { PointRaster, splatsFootprints } from "./PointRaster";
+import { RasterPoints } from "./RasterPoints";
+
+vi.mock(
+  "three/webgpu",
+  async () => await (await import("../../testing/fakeWebGPURenderer")).mockThreeWebGPU(),
+);
+
+function makePoints(count: number, pointSize: number): RasterPoints {
+  const points = new RasterPoints("points");
+  points.setArrays(new Float32Array(count * 3), new Uint8Array(count * 4));
+  points.drawCount = count;
+  points.pointSize = pointSize;
+  return points;
+}
+
+/** Footprint radius the set's depth and color passes write (0 when the resolve pass searches) */
+function splatRadius(points: RasterPoints): number {
+  return (points.rasterData as { splatRadius: { value: number } }).splatRadius.value;
+}
+
+describe("splatsFootprints", () => {
+  it("splats a lidar scan on a high-DPI phone screen", () => {
+    // 262k points reaching 2 pixels on 1236x2745 pixels (412x915 CSS pixels at a pixel ratio of 3):
+    // 2 * 262144 * 25 = 13.1M splat taps vs 3.39M * 25 = 84.8M search taps
+    expect(splatsFootprints([{ drawCount: 262_144 }], [2], 1236 * 2745)).toBe(true);
+  });
+
+  it("searches when there are more than half as many points as pixels", () => {
+    expect(splatsFootprints([{ drawCount: 2_000_000 }], [2], 1236 * 2745)).toBe(false);
+    expect(splatsFootprints([{ drawCount: 501 }], [1], 1000)).toBe(false);
+    expect(splatsFootprints([{ drawCount: 500 }], [1], 1000)).toBe(true);
+  });
+
+  it("doesn't let a few large points make many small ones search", () => {
+    // 2 * (289 + 1.1M) = 2.2M splat taps vs 1920x1080 * 289 = 599M search taps
+    const sets = [{ drawCount: 1 }, { drawCount: 1_100_000 }];
+    expect(splatsFootprints(sets, [8, 0], 1920 * 1080)).toBe(true);
+  });
+});
+
+describe("PointRaster", () => {
+  // The fake renderer's drawing buffer is 100x100 at a pixel ratio of 1
+  it.each([
+    {
+      sets: [
+        [1000, 5],
+        [3000, 5],
+      ],
+      radii: [2, 2],
+    },
+    // The small set alone would splat, but its footprints would hide the other set's centers
+    {
+      sets: [
+        [1000, 5],
+        [6000, 5],
+      ],
+      radii: [0, 0],
+    },
+    // A searched frame would lose the large points' edges where a nearer small point is centered
+    {
+      sets: [
+        [100, 3],
+        [6000, 1],
+      ],
+      radii: [1, 0],
+    },
+    // Points covering only their own pixel draw the same either way and don't count
+    {
+      sets: [
+        [100, 3],
+        [60_000, 1],
+      ],
+      radii: [1, 0],
+    },
+  ])("uses one strategy for all sets: $sets", ({ sets, radii }) => {
+    const renderer = new THREE.WebGPURenderer();
+    const scene = new THREE.Scene();
+    const raster = new PointRaster(renderer, scene, { logDepth: false });
+    const points = sets.map(([count, size]) => makePoints(count!, size!));
+    scene.add(...points);
+    scene.updateMatrixWorld();
+
+    raster.prepare(new THREE.PerspectiveCamera());
+
+    expect(points.map(splatRadius)).toEqual(radii);
+    raster.dispose();
+  });
+});
