@@ -1119,6 +1119,7 @@ describe("McapIndexedReader", () => {
       const inputs: Uint8Array[] = [];
       const reader = await McapIndexedReader.Initialize({
         readable,
+        decompressInput: "view",
         decompressHandlers: {
           rev: (data) => {
             inputs.push(data);
@@ -1135,11 +1136,28 @@ describe("McapIndexedReader", () => {
       expect(inputs[0]!.buffer).toBe(chunkRead.buffer);
     });
 
-    it("keeps its own copy when the handler returns the bytes it was given", async () => {
+    it("gives the handler its own copy unless asked for a view", async () => {
+      // TempBuffer.read() returns views of the recording itself
+      const recording = new TempBuffer(await writeCompressed());
+      const before = recording.get().slice();
+      const reader = await McapIndexedReader.Initialize({
+        readable: recording,
+        decompressHandlers: { rev: (data) => data.reverse() },
+      });
+
+      for (let pass = 0; pass < 2; pass++) {
+        const messages = await collect(reader.readMessages());
+        expect(messages.map((message) => message.data[0])).toEqual([7, 8, 9]);
+      }
+      expect(recording.get()).toEqual(before);
+    });
+
+    it("keeps its own copy when a handler given a view returns part of it", async () => {
       // makeReadable overwrites its buffer on the next read
       const readable = makeReadable(await writeCompressed());
       const reader = await McapIndexedReader.Initialize({
         readable,
+        decompressInput: "view",
         decompressHandlers: { rev: (data) => data.reverse() },
       });
 

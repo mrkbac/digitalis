@@ -63,6 +63,13 @@ export type ChunkDataCache = ChunkMessageIndexCache & {
   readonly readAhead?: ChunkReadAhead;
 };
 
+/**
+ * What a decompress handler is given. "copy": the reader's own copy of the chunk, which the handler
+ * may change or keep. "view": the bytes as the readable returned them, which saves a copy of every
+ * compressed chunk; only for handlers that neither change their input nor keep it after returning.
+ */
+export type DecompressInput = "copy" | "view";
+
 type McapIndexedReaderArgs<TReadOptions = unknown> = {
   readable: IReadable<TReadOptions>;
   chunkIndexes: ChunkIndex[];
@@ -70,6 +77,7 @@ type McapIndexedReaderArgs<TReadOptions = unknown> = {
   metadataIndexes: MetadataIndex[];
   statistics: Statistics | undefined;
   decompressHandlers?: DecompressHandlers;
+  decompressInput?: DecompressInput;
   channelsById: Map<number, Channel>;
   schemasById: Map<number, Schema>;
   summaryOffsetsByOpcode: ReadonlyMap<number, TypedMcapRecords["SummaryOffset"]>;
@@ -115,6 +123,7 @@ export class McapIndexedReader<TReadOptions = unknown> {
 
   #readable: IReadable<TReadOptions>;
   #decompressHandlers?: DecompressHandlers;
+  #decompressInput: DecompressInput;
   #chunkCache?: ChunkDataCache;
   /** Chunks being loaded ahead, by chunk start offset; undefined if that load failed */
   #loadingAhead = new Map<bigint, Promise<DataView | undefined>>();
@@ -133,6 +142,7 @@ export class McapIndexedReader<TReadOptions = unknown> {
     this.#metadataIndexes = args.metadataIndexes;
     this.#statistics = args.statistics;
     this.#decompressHandlers = args.decompressHandlers;
+    this.#decompressInput = args.decompressInput ?? "copy";
     this.#chunkCache = args.chunkCache;
     this.#channelsById = args.channelsById;
     this.#schemasById = args.schemasById;
@@ -263,6 +273,7 @@ export class McapIndexedReader<TReadOptions = unknown> {
   public static async Initialize<TReadOptions = unknown>({
     readable,
     decompressHandlers,
+    decompressInput,
     chunkCache,
     readOptions,
   }: {
@@ -273,6 +284,8 @@ export class McapIndexedReader<TReadOptions = unknown> {
      * compression will be called to decompress the chunk data.
      */
     decompressHandlers?: DecompressHandlers;
+    /** See {@link DecompressInput}. Defaults to "copy". */
+    decompressInput?: DecompressInput;
     /**
      * Decompressed chunk data by chunk start offset, shared across calls to `readMessages()` (and
      * across readers of the same file). Consulted before a chunk is read and decompressed, and
@@ -517,6 +530,7 @@ export class McapIndexedReader<TReadOptions = unknown> {
       metadataIndexes,
       statistics,
       decompressHandlers,
+      decompressInput,
       channelsById,
       schemasById,
       summaryOffsetsByOpcode,
@@ -888,9 +902,14 @@ export class McapIndexedReader<TReadOptions = unknown> {
     options: { validateCrcs: boolean; readOptions?: TReadOptions },
   ): Promise<DataView> {
     const chunkData = await this.#readChunkBytes(chunkIndex, options);
-    // No await from here on: `records` is a view of the bytes just read, which saves copying the
-    // whole compressed chunk, and nothing else runs before it is decompressed or copied.
-    const chunk = this.#parseChunk(chunkIndex, chunkData, options, "borrow");
+    // No await from here on: with "view", `records` is a view of the bytes just read, which saves
+    // copying the whole compressed chunk, and nothing else runs before it is decompressed or copied.
+    const chunk = this.#parseChunk(
+      chunkIndex,
+      chunkData,
+      options,
+      this.#decompressInput === "view" ? "borrow" : "copy",
+    );
     let buffer: Uint8Array;
     if (chunk.compression !== "" && chunk.records.byteLength > 0) {
       const decompress = this.#decompressHandlers?.[chunk.compression];
@@ -903,7 +922,7 @@ export class McapIndexedReader<TReadOptions = unknown> {
         buffer = buffer.slice();
       }
     } else {
-      buffer = chunk.records.slice();
+      buffer = this.#decompressInput === "view" ? chunk.records.slice() : chunk.records;
     }
     return this.#checkedView(chunk, buffer, options);
   }
