@@ -23,6 +23,8 @@ import {
   applyModifier,
   forEachExpressionValue,
   filterMatches,
+  isFilterVariable,
+  mapFilterComparisons,
   sliceIndexRange,
   quoteTopicNameIfNeeded,
   parseMessagePath,
@@ -255,17 +257,22 @@ export function fillInGlobalVariablesInPath(
         start: isNaN(start) ? 0 : start,
         end: isNaN(end) ? Infinity : end,
       };
-    } else if (messagePathPart.type === "filter" && typeof messagePathPart.value === "object") {
-      let value;
-      const variable = globalVariables[messagePathPart.value.variableName];
-      if (
-        typeof variable === "number" ||
-        typeof variable === "string" ||
-        typeof variable === "boolean"
-      ) {
-        value = variable;
-      }
-      return { ...messagePathPart, value };
+    } else if (messagePathPart.type === "filter") {
+      return mapFilterComparisons(messagePathPart, (comparison) => {
+        if (!isFilterVariable(comparison.value)) {
+          return comparison;
+        }
+        let value;
+        const variable = globalVariables[comparison.value.variableName];
+        if (
+          typeof variable === "number" ||
+          typeof variable === "string" ||
+          typeof variable === "boolean"
+        ) {
+          value = variable;
+        }
+        return { ...comparison, value };
+      });
     } else if (messagePathPart.type === "modifier") {
       return fillInModifier(messagePathPart);
     } else if (messagePathPart.type === "expression") {

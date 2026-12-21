@@ -23,6 +23,14 @@ const ESCAPES: Record<string, string> = { "\\": "\\", '"': '"', "'": "'", "/": "
 function radixInteger(prefix: string, digits: string, reject: object): bigint | object {
   return digits.endsWith("_") || digits.includes("__") ? reject : BigInt(prefix + digits.replace(/_/g, ""));
 }
+
+// Words that are never a bare field or enum name in filters, nor a topic in expressions.
+const KEYWORDS = ["true", "false", "null", "and", "or", "not"];
+
+// A filter combining `operands` with `not`, `and` or `or`; `repr` is its exact source text.
+function logicFilter(op: string, operands: object[], repr: string, loc: number) {
+  return { type: "filter", path: [], nameLoc: loc, valueLoc: loc, repr, logic: { op, operands } };
+}
 %}
 
 # A time-series modifier (e.g. `.@derivative`) and the modifiers after it are moved out of
@@ -114,6 +122,7 @@ messagePath -> messagePathElement:* ".":?
 messagePathElement ->
   "." name slice:? filter:? {% (d) => [d[1], d[2], d[3]].filter(x => x !== null) %}
   | filter {% id %}
+  | logicFilter {% id %}
   | modifier {% id %}
 
 # Name part is just an id, e.g. `field`.
@@ -172,9 +181,69 @@ filter -> "{" simplePath:? "}"
               })
             %}
 
-# Bare enum constant name like `MOVING`, case-sensitive. `true` and `false` are booleans.
+# Bare enum constant name like `MOVING`, case-sensitive. `true`, `false` and `null` are values.
 enumName -> [a-zA-Z_] [a-zA-Z0-9_]:*
-  {% (d, _loc, reject) => { const name = d[0] + d[1].join(""); return name === "true" || name === "false" ? reject : name; } %}
+  {% (d, _loc, reject) => { const name = d[0] + d[1].join(""); return KEYWORDS.slice(0, 3).includes(name) ? reject : name; } %}
+
+# Filter with `not`, `and`, `or` (in that precedence), parentheses or `null`, e.g.
+# `{status=="ok" or not enabled}`. Spaces may go around comparison operators here. A bare field is a
+# truth test. A single plain comparison like `{a==1}` is left to the rules above.
+logicFilter -> "{" filterOr "}"
+  {%
+    (d, _loc, reject) => {
+      const f = d[1];
+      if (f.logic == undefined && (f.operator == undefined || f.value !== null)) {
+        // Unless spaced like `{a == 1}` or in parentheses, a plain comparison or bare field
+        const head = f.path.join(".") + f.operator;
+        const plain = f.operator == undefined || (f.repr.startsWith(head) && f.repr[head.length] !== " ");
+        if (plain) {
+          return reject;
+        }
+      }
+      return f;
+    }
+  %}
+
+filterOr -> filterOr filterSpace "or" filterSpace filterAnd
+              {% (d, loc) => logicFilter("or", [d[0], d[4]], d[0].repr + d[1] + "or" + d[3] + d[4].repr, loc) %}
+          | filterAnd {% id %}
+
+filterAnd -> filterAnd filterSpace "and" filterSpace filterNot
+               {% (d, loc) => logicFilter("and", [d[0], d[4]], d[0].repr + d[1] + "and" + d[3] + d[4].repr, loc) %}
+           | filterNot {% id %}
+
+filterNot -> "not" filterSpace filterNot {% (d, loc) => logicFilter("not", [d[2]], "not" + d[1] + d[2].repr, loc) %}
+           | filterAtom {% id %}
+
+filterAtom -> simplePath filterSpace:? comparisonOperator filterSpace:? position filterValue
+                {%
+                  (d, loc) => ({
+                    type: "filter",
+                    path: d[0],
+                    operator: d[2],
+                    value: d[5].value,
+                    ...(d[5].isEnum ? { isEnum: true } : {}),
+                    nameLoc: loc,
+                    valueLoc: d[4],
+                    repr: d[0].join(".") + (d[1] ?? "") + d[2] + (d[3] ?? "") + d[5].repr,
+                  })
+                %}
+            # A bare field, a truth test
+            | simplePath
+                {%
+                  (d, loc, reject) =>
+                    d[0].length === 1 && KEYWORDS.includes(d[0][0])
+                      ? reject
+                      : { type: "filter", path: d[0], nameLoc: loc, valueLoc: loc, repr: d[0].join(".") }
+                %}
+            | "(" filterSpace:? filterOr filterSpace:? ")"
+                {% (d) => ({ ...d[2], repr: `(${d[1] ?? ""}${d[2].repr}${d[3] ?? ""})` }) %}
+
+filterValue -> value {% id %}
+             | enumName {% (d) => ({ value: d[0], repr: d[0], isEnum: true }) %}
+             | "null" {% () => ({ value: null, repr: "null" }) %}
+
+filterSpace -> " ":+ {% (d) => d[0].join("") %}
 
 ## Modifiers.
 # Per-message modifier, e.g. `.@abs`, `.@mul(2, $scale)` or `.@product(width, height)`. The name may be
@@ -220,10 +289,23 @@ _ -> " ":* {% () => null %}
 # Return type: `MessagePathExpression`.
 expressionMain -> _ expression _ {% (d) => d[1] %}
 
-expression -> comparison {% id %}
+expression -> logicalOr {% id %}
+
+# `not` binds looser than comparisons: `not /a.x == 1` is `not (/a.x == 1)`.
+logicalOr -> logicalOr __ "or" __ logicalAnd {% (d) => ({ kind: "binary", op: "or", left: d[0], right: d[4] }) %}
+           | logicalAnd {% id %}
+
+logicalAnd -> logicalAnd __ "and" __ logicalNot {% (d) => ({ kind: "binary", op: "and", left: d[0], right: d[4] }) %}
+            | logicalNot {% id %}
+
+logicalNot -> "not" __ logicalNot {% (d) => ({ kind: "unary", op: "not", operand: d[2] }) %}
+            | comparison {% id %}
 
 comparison -> additive __ comparisonOperator __ additive
                 {% (d) => ({ kind: "binary", op: d[2], left: d[0], right: d[4] }) %}
+            # `x == null`: whether `x` is missing
+            | additive __ ("==" | "!=") __ "null"
+                {% (d) => ({ kind: "binary", op: d[2][0], left: d[0], right: { kind: "literal", value: null } }) %}
             | additive {% id %}
 
 additive -> additive __ ("+" | "-") __ multiplicative
@@ -275,7 +357,7 @@ expressionTopic -> slashID:+ {% (d) => ({ value: d[0].join(""), repr: d[0].join(
                      {%
                        (d, _loc, reject) => {
                          const head = d[0] + d[1].join("");
-                         if (["true", "false", "null", "and", "or", "not"].includes(head)) {
+                         if (KEYWORDS.includes(head)) {
                            return reject;
                          }
                          const value = head + d[2].join("");
