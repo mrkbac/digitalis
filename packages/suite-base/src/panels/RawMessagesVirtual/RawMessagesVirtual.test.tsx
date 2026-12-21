@@ -29,6 +29,33 @@ vi.mock("@digitalis/suite-base/panels/RawMessagesCommon/useSharedRawMessagesLogi
   useSharedRawMessagesLogic: vi.fn((args) => mockUseSharedRawMessagesLogic(args)),
 }));
 
+const renderCounts = vi.hoisted(() => ({ toolbar: 0, stepButton: 0 }));
+
+vi.mock(import("@digitalis/suite-base/components/PanelToolbar"), async (importOriginal) => {
+  const actual = await importOriginal();
+  const PanelToolbar = actual.default;
+  return {
+    ...actual,
+    default: (props: React.ComponentProps<typeof PanelToolbar>) => {
+      renderCounts.toolbar++;
+      return <PanelToolbar {...props} />;
+    },
+  };
+});
+
+vi.mock(import("@digitalis/suite-base/components/PanelButton"), async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    usePanelButtonTitle: (button: Parameters<typeof actual.usePanelButtonTitle>[0]) => {
+      if (button.id.endsWith("PreviousMessage")) {
+        renderCounts.stepButton++;
+      }
+      return actual.usePanelButtonTitle(button);
+    },
+  };
+});
+
 type MessageDataItem = ReturnType<typeof useMessageDataItem>[number];
 
 function createMockSharedLogic(
@@ -103,7 +130,7 @@ function renderComponent(configOverrides: Partial<RawMessagesVirtualPanelConfig>
 
   const saveConfig = vi.fn();
 
-  const ui: React.ReactElement = (
+  const createUi = (): React.ReactElement => (
     <ThemeProvider isDark>
       <MockPanelContextProvider>
         <PanelSetup>
@@ -116,7 +143,8 @@ function renderComponent(configOverrides: Partial<RawMessagesVirtualPanelConfig>
   );
 
   return {
-    ...render(ui),
+    ...render(createUi()),
+    createUi,
     config: rawMessageConfig,
     saveConfig,
   };
@@ -380,6 +408,49 @@ describe("Given RawMessagesVirtual", () => {
       // At least some keys should be rendered (virtualization may not show all)
       expect(visibleKeys.length).toBeGreaterThan(0);
       expect(screen.getByTitle("Expand all")).toBeInTheDocument();
+    });
+  });
+
+  describe("When a new message arrives during playback", () => {
+    it("Then shows it without rendering the toolbar or the step buttons again", () => {
+      // Given
+      const topicName = "/imu";
+      const schemaName = "sensor_msgs/msg/Imu";
+      const logic = createMockSharedLogic({
+        topic: { name: topicName, schemaName },
+        rootStructureItem: { structureType: "message", nextByName: {}, datatype: schemaName },
+        baseItem: createMockMessageDataItem({
+          topic: topicName,
+          schemaName,
+          message: { value: 1 },
+          receiveTime: { sec: 10, nsec: 0 },
+        }),
+        canStep: true,
+        canStepPrevious: true,
+        canStepNext: true,
+      });
+      mockUseSharedRawMessagesLogic.mockReturnValue(logic);
+      const { rerender, createUi } = renderComponent({ topicPath: topicName });
+      expect(screen.getByText(/@ 10\.0+ sec/)).toBeInTheDocument();
+      const before = { ...renderCounts };
+      expect(before.toolbar).toBeGreaterThan(0);
+      expect(before.stepButton).toBeGreaterThan(0);
+
+      // When
+      mockUseSharedRawMessagesLogic.mockReturnValue({
+        ...logic,
+        baseItem: createMockMessageDataItem({
+          topic: topicName,
+          schemaName,
+          message: { value: 2 },
+          receiveTime: { sec: 11, nsec: 0 },
+        }),
+      });
+      rerender(createUi());
+
+      // Then
+      expect(screen.getByText(/@ 11\.0+ sec/)).toBeInTheDocument();
+      expect(renderCounts).toEqual(before);
     });
   });
 

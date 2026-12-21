@@ -5,6 +5,7 @@ import type { Time } from "@foxglove/rostime";
 import { add as addTime, compare, subtract as subtractTime } from "@foxglove/rostime";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { useLatest } from "@digitalis/hooks";
 import Logger from "@digitalis/log";
 import { parseMessagePath, MessagePath, MessagePathStructureItem } from "@digitalis/message-path";
 import { useDataSourceInfo } from "@digitalis/suite-base/PanelAPI";
@@ -299,8 +300,11 @@ export function useSharedRawMessagesLogic({
     [pausePlayback, seekPlayback],
   );
 
+  // Read through a ref: a new message on every playback tick must not replace the callback.
+  const latestMessageEvent = useLatest(currMessageEvent);
   const onStepPrevious = useCallback(() => {
-    const prevAnchorTime = currMessageEvent?.receiveTime ?? selectCurrentTime(getPipelineState());
+    const prevAnchorTime =
+      latestMessageEvent.current?.receiveTime ?? selectCurrentTime(getPipelineState());
     if (!canStepPrevious || prevAnchorTime == undefined) {
       return;
     }
@@ -309,7 +313,7 @@ export function useSharedRawMessagesLogic({
         (await getMessageAtTime(topic.name, subtractTime(prevAnchorTime, ONE_NANOSECOND)))
           ?.receiveTime,
     );
-  }, [canStepPrevious, currMessageEvent, getMessageAtTime, getPipelineState, seekTo, topic]);
+  }, [canStepPrevious, getMessageAtTime, getPipelineState, latestMessageEvent, seekTo, topic]);
 
   const onStepNext = useCallback(() => {
     const currentTime = selectCurrentTime(getPipelineState());
