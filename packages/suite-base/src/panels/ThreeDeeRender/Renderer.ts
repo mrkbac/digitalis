@@ -379,6 +379,8 @@ export class Renderer extends EventEmitter<RendererEvents> {
   /** Display refresh interval, estimated from animation frame timestamps */
   #refreshMs = 1000 / 60;
   #lastFrameTime: number | undefined;
+  /** When the last frame started drawing, after its scene updates */
+  #sceneDrawStart = 0;
   #historyRepaintPending = false;
   #cameraSyncError: undefined | string;
   #devicePixelRatioMediaQuery?: MediaQueryList;
@@ -1923,7 +1925,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
     if (!this.#rendering) {
       try {
         if (this.#frameHandler(this.currentTime)) {
-          this.#measureMotionFrame(drawStart, interval);
+          this.#measureMotionFrame(interval);
         }
       } finally {
         // A throwing frame must not block every later one
@@ -2001,6 +2003,8 @@ export class Renderer extends EventEmitter<RendererEvents> {
     }
 
     if (draw) {
+      // Only the draw's own cost shrinks with the resolution, not the scene updates before it
+      this.#sceneDrawStart = performance.now();
       if (this.sharedMap) {
         this.sharedMap.render(renderFrameId, fixedFrameId);
       } else {
@@ -2170,13 +2174,14 @@ export class Renderer extends EventEmitter<RendererEvents> {
     }
   }
 
-  /** Times a frame drawn while the camera moves until the GPU finished it */
-  #measureMotionFrame(drawStart: number, interval: number): void {
+  /** Times a frame drawn while the camera moves, from its draw until the GPU finished it */
+  #measureMotionFrame(interval: number): void {
     if (!this.#cameraRestTimer) {
       return;
     }
     const device = (this.gl.backend as { device?: GPUDevice | null }).device;
     const move = this.#cameraRests;
+    const drawStart = this.#sceneDrawStart;
     void device?.queue.onSubmittedWorkDone().then(() => {
       const frameMs = performance.now() - drawStart;
       if (
