@@ -24,6 +24,7 @@ import {
 } from "./dataSources";
 import { LAYOUTS } from "./layouts";
 import {
+  LidarScanPlayer,
   PointcloudPlayer,
   SinewavePlayer,
   TransformPlayer,
@@ -54,6 +55,7 @@ export function Root(): React.JSX.Element {
         LAYOUTS.pointCloudMultipleThreeDee,
       ),
       new SyntheticDataSourceFactory("sinewave", SinewavePlayer, LAYOUTS.sinewave),
+      new SyntheticDataSourceFactory("lidarscan", LidarScanPlayer, LAYOUTS.lidarScan),
       new SyntheticDataSourceFactory("transform", TransformPlayer, LAYOUTS.multipleThreeDee),
       new SyntheticDataSourceFactory(
         "transformpreloading",
