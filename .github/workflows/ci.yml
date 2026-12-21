@@ -46,7 +46,6 @@ jobs:
               check pnpm run lint:knip
               check pnpm run build:packages
               check pnpm run web:build:prod
-              check pnpm run desktop:build:prod
               check pnpm run benchmark:build:prod
               # last: advisories change without our code changing
               check pnpm audit --audit-level high

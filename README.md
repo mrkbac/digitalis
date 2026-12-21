@@ -1,7 +1,7 @@
 <h1 align="center">Digitalis</h1>
 
 <p align="center">
-Visualization and diagnosis for robotics, in your browser or as a desktop app on Linux, Windows, and macOS.
+Visualization and diagnosis for robotics, in your browser.
 </p>
 
 <p align="center">
@@ -37,26 +37,10 @@ pnpm install
 ```
 
 ```sh
-pnpm web:serve        # web app on http://localhost:8080
-
-pnpm desktop:serve    # desktop: dev server, then in a second terminal
-pnpm desktop:start    # launch Electron
+pnpm web:serve        # dev server on http://localhost:8080
+pnpm web:build:prod   # production build in web/.webpack
+pnpm clean            # remove build output
 ```
-
-On Ubuntu, if the desktop app has GPU issues, run it with `LIBGL_ALWAYS_SOFTWARE=1 pnpm desktop:start`.
-
-### Production builds
-
-```sh
-pnpm web:build:prod                 # output in web/.webpack
-pnpm desktop:build:prod             # then one of:
-pnpm package:linux                  # .deb and .tar.gz in dist/
-pnpm package:darwin
-pnpm package:win
-pnpm clean                          # remove build output
-```
-
-The Linux `.tar.gz` does not install system libraries. Installing Chrome usually brings them; otherwise launch from a terminal and install whatever library it names (typically `libgtk-3-0 libnss3 libasound2 libgbm1 libxtst6`).
 
 ## :pencil: License
 
