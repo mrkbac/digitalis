@@ -65,6 +65,14 @@ describe("subscription", () => {
       });
     });
 
+    it("subscribes to every field a compound filter reads", () => {
+      expect(toPayload("/foo{baz==2 or not (fox and mode!=null)}.bar")).toEqual({
+        topic: "/foo",
+        preloadType: "full",
+        fields: ["header", "bar", "baz", "fox", "mode"],
+      });
+    });
+
     it("should ignore filters that come later", () => {
       expect(toPayload("/foo{fox==3}.bar{blah==2}")).toEqual({
         topic: "/foo",
