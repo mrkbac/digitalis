@@ -2,6 +2,10 @@
 
 Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reached the `licht` branch, in Europe/Berlin time.
 
+## 2026-12-23
+
+- Playback uses less of the main thread. The time field in the playback bar no longer renders again on every tick, only its text changes: with one idle panel, script time while playing dropped from 16% to 8.5% in a headless test build. [#859](https://github.com/mrkbac/digitalis/pull/859)
+
 ## 2026-12-22
 
 - The assistant can fill a Watch panel with many values in one step and look up live messages by time. It says when it shows only part of what you asked for. In the topic list, **Open in** offers **Watch** for topics and fields, including several at once. [#857](https://github.com/mrkbac/digitalis/pull/857)
