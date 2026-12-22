@@ -82,6 +82,62 @@ type Props = {
   onSeek: (seekTo: Time) => void;
 };
 
+type PlayheadSliderProps = {
+  onHoverOver: (event: HoverOverEvent) => void;
+  onHoverOut: () => void;
+  onChange: (fraction: number) => void;
+};
+
+/**
+ * The slider with the playhead. Only this reads the current time, so a playback tick re-renders
+ * the playhead and not the whole scrubber with its tooltip and overlays.
+ */
+function PlayheadSlider(props: PlayheadSliderProps): React.JSX.Element {
+  const { classes } = useStyles();
+
+  const startTime = useMessagePipeline(selectStartTime);
+  const currentTime = useMessagePipeline(selectCurrentTime);
+  const endTime = useMessagePipeline(selectEndTime);
+
+  const renderSlider = useCallback(
+    (val?: number) => {
+      if (val == undefined) {
+        return undefined;
+      }
+      return <div className={classes.marker} style={{ left: `${val * 100}%` }} />;
+    },
+    [classes.marker],
+  );
+
+  const duration = startTime && endTime ? toSec(subtractTimes(endTime, startTime)) : 0;
+  const fraction =
+    currentTime && startTime && duration > 0
+      ? toSec(subtractTimes(currentTime, startTime)) / duration
+      : undefined;
+
+  return (
+    <Slider
+      disabled={startTime == undefined || endTime == undefined}
+      fraction={fraction}
+      onHoverOver={props.onHoverOver}
+      onHoverOut={props.onHoverOut}
+      onChange={props.onChange}
+      renderSlider={renderSlider}
+    />
+  );
+}
+
+/**
+ * The loaded ranges under the track. They follow the read-ahead during playback, so this reads
+ * them itself and the scrubber doesn't render again with each change.
+ */
+function LoadedRanges(): React.JSX.Element {
+  const presence = useMessagePipeline(selectPlayerPresence);
+  const ranges = useMessagePipeline(selectRanges);
+  const loading = presence === PlayerPresence.INITIALIZING || presence === PlayerPresence.BUFFERING;
+  return <ProgressPlot loading={loading} availableRanges={ranges} />;
+}
+
 export default function Scrubber(props: Props): React.JSX.Element {
   const { onSeek } = props;
   const { classes, cx } = useStyles();
@@ -90,10 +146,7 @@ export default function Scrubber(props: Props): React.JSX.Element {
   const postBroadcast = usePostBroadcast();
 
   const startTime = useMessagePipeline(selectStartTime);
-  const currentTime = useMessagePipeline(selectCurrentTime);
   const endTime = useMessagePipeline(selectEndTime);
-  const presence = useMessagePipeline(selectPlayerPresence);
-  const ranges = useMessagePipeline(selectRanges);
 
   const setHoverValue = useSetHoverValue();
   const sliderRef = useRef<HTMLDivElement>(null);
@@ -159,25 +212,7 @@ export default function Scrubber(props: Props): React.JSX.Element {
   // Clean up the hover value when we are unmounted -- important for storybook.
   useEffect(() => onHoverOut, [onHoverOut]);
 
-  const renderSlider = useCallback(
-    (val?: number) => {
-      if (val == undefined) {
-        return undefined;
-      }
-      return <div className={classes.marker} style={{ left: `${val * 100}%` }} />;
-    },
-    [classes.marker],
-  );
-
-  const min = startTime && toSec(startTime);
-  const max = endTime && toSec(endTime);
   const duration = startTime && endTime ? toSec(subtractTimes(endTime, startTime)) : 0;
-  const fraction =
-    currentTime && startTime && duration > 0
-      ? toSec(subtractTimes(currentTime, startTime)) / duration
-      : undefined;
-
-  const loading = presence === PlayerPresence.INITIALIZING || presence === PlayerPresence.BUFFERING;
 
   const popperRef = React.useRef<PopperInstance>(null);
 
@@ -244,7 +279,7 @@ export default function Scrubber(props: Props): React.JSX.Element {
       >
         <div className={cx(classes.track, { [classes.trackDisabled]: !startTime })} />
         <Stack position="absolute" flex="auto" fullWidth style={{ height: 6 }}>
-          <ProgressPlot loading={loading} availableRanges={ranges} />
+          <LoadedRanges />
         </Stack>
         <Stack
           ref={sliderRef}
@@ -254,14 +289,7 @@ export default function Scrubber(props: Props): React.JSX.Element {
           flex={1}
           data-testid="playback-slider"
         >
-          <Slider
-            disabled={min == undefined || max == undefined}
-            fraction={fraction}
-            onHoverOver={onHoverOver}
-            onHoverOut={onHoverOut}
-            onChange={onChange}
-            renderSlider={renderSlider}
-          />
+          <PlayheadSlider onHoverOver={onHoverOver} onHoverOut={onHoverOut} onChange={onChange} />
         </Stack>
         <PanelTimeRangeOverlay duration={duration} />
         <CompareTimelineOverlay />

@@ -16,6 +16,7 @@
 
 import { subtract, Time, toSec } from "@foxglove/rostime";
 import { Typography } from "@mui/material";
+import { useMemo } from "react";
 import { makeStyles } from "tss-react/mui";
 
 import { AppSetting } from "@digitalis/suite-base/AppSetting";
@@ -61,6 +62,20 @@ export default function PlaybackTimeDisplay(props: Props): React.JSX.Element {
   const { classes } = useStyles();
   const { availability, copyLink } = useShareLink();
 
+  // Whole seconds: the same element for all the playback ticks within one
+  const elapsedNow = startTime && currentTime ? elapsedText(startTime, currentTime) : undefined;
+  const elapsedTotal = startTime && endTime ? elapsedText(startTime, endTime) : undefined;
+  const elapsed = useMemo(
+    () =>
+      elapsedNow != undefined &&
+      elapsedTotal != undefined && (
+        <Typography variant="body2" className={classes.elapsed} data-testid="PlaybackTime-elapsed">
+          {elapsedNow} / {elapsedTotal}
+        </Typography>
+      ),
+    [classes.elapsed, elapsedNow, elapsedTotal],
+  );
+
   return (
     <>
       <UnconnectedPlaybackTimeDisplay
@@ -75,11 +90,7 @@ export default function PlaybackTimeDisplay(props: Props): React.JSX.Element {
         shareLink={availability}
         copyLink={copyLink}
       />
-      {startTime && endTime && currentTime && (
-        <Typography variant="body2" className={classes.elapsed} data-testid="PlaybackTime-elapsed">
-          {elapsedText(startTime, currentTime)} / {elapsedText(startTime, endTime)}
-        </Typography>
-      )}
+      {elapsed}
     </>
   );
 }
