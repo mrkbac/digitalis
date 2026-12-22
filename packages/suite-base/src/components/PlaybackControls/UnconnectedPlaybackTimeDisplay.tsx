@@ -516,6 +516,10 @@ export function UnconnectedPlaybackTimeDisplay({
     if (input.value !== text) {
       input.value = text;
     }
+    // Keep the attribute in step as React does for a controlled input: selectors match on it.
+    if (input.defaultValue !== text) {
+      input.defaultValue = text;
+    }
     // Approximate width for browsers without `field-sizing` support.
     if (text.length === 0) {
       input.removeAttribute("size");
