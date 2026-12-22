@@ -11,7 +11,7 @@ Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reach
 - Watch keeps the frame rate up while many values flash. In a test with 26 rows updating at 20 Hz, uncapped frame rates rose from 58–95 fps to 222–255 fps. [#858](https://github.com/mrkbac/digitalis/pull/858)
 - Digitalis now runs only in the browser, where you can install it as an app. The Electron desktop app is removed, along with the native ROS 1 and Velodyne connections that only it supported. ROS 1 bags, Rosbridge, and Velodyne scans in 3D still work. [#853](https://github.com/mrkbac/digitalis/pull/853) [#854](https://github.com/mrkbac/digitalis/pull/854)
 - Links always open in the browser, and **Open links in** is gone from Settings. URDF layers that point to a local file path now show an error that says what to use instead. [#856](https://github.com/mrkbac/digitalis/pull/856)
-- The **Log** panel does less layout work while it follows the playhead. Rows are added and measured in blocks of eight instead of one per message: layout and style time dropped by about 20% in a headless test build at 50 messages per second. [#862](https://github.com/mrkbac/digitalis/pull/862)
+- The **Log** panel does less layout work while it follows the playhead of a recording. Rows are added and measured in blocks of eight instead of one per message: layout and style time dropped by about 20% in a headless test build with a recording at 50 messages per second. On a live connection the newest row is still added per message, and only rows leaving at the top go in blocks. [#862](https://github.com/mrkbac/digitalis/pull/862)
 
 ## 2026-12-21
 
