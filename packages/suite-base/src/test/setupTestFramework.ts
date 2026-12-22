@@ -35,58 +35,36 @@ beforeEach(() => {
   setupMockSendNotification();
 });
 
-// intercept console.error and console.warn calls to fail tests if they are called
-// the user can indicate they expect the call to happen by checking the mock.calls
-// and then clearing the mock via mockClear()
-//
-// We assign rather than spy to expose the mock for the user
-const origError = console.error;
-const origWarn = console.warn;
-const consoleErrorMock = (console.error = vi.fn());
-const consoleWarnMock = (console.warn = vi.fn());
-
 beforeAll(async () => {
   await initI18n();
 });
 
-beforeEach(() => {
-  consoleErrorMock.mockClear();
-  consoleWarnMock.mockClear();
-});
+// Fail every test that calls console.error or console.warn. A test that expects the call checks
+// the mock's calls and then clears it with mockClear().
+for (const method of ["error", "warn"] as const) {
+  const original = console[method];
+  // Assigned rather than spied on, so tests can reach the mock as console.error / console.warn
+  const mock = (console[method] = vi.fn<(...data: unknown[]) => void>());
 
-afterEach(() => {
-  const calls = consoleErrorMock.mock.calls;
+  beforeEach(() => {
+    mock.mockClear();
+  });
 
-  if (calls.length > 0) {
-    // show the user the error messages so they can track them down
-    for (const call of calls) {
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
-      origError(...call);
+  afterEach(() => {
+    const calls = mock.mock.calls;
+    if (calls.length > 0) {
+      // Show the messages so they can be tracked down
+      for (const call of calls) {
+        original(...call);
+      }
+      throw new Error(
+        `console.${method} was called in the test.\n\n
+If this is expected, check the call values via console.${method}.mock.calls and
+clear with console.${method}.mockClear()`,
+      );
     }
-    throw new Error(
-      `console.error was called in the test.\n\n
-If this is expected, check the call values via console.error.mock.calls and
-clear with console.error.mockClear()`,
-    );
-  }
-});
-
-afterEach(() => {
-  const calls = consoleWarnMock.mock.calls;
-
-  if (calls.length > 0) {
-    // show the user the warnings so they can track them down
-    for (const call of calls) {
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
-      origWarn(...call);
-    }
-    throw new Error(
-      `console.warn was called in the test.\n\n
-If this is expected, check the call values via console.warn.mock.calls and
-clear with console.warn.mockClear()`,
-    );
-  }
-});
+  });
+}
 
 // If sendNotification was called during a test the test must also call expectCalledDuringTest()
 // to indicate they expected notifications
