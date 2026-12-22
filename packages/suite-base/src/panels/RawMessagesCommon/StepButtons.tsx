@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { IconButton } from "@mui/material";
+import { memo } from "react";
 
 import { PanelButton, usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
 import { useStylesMetadata } from "@digitalis/suite-base/panels/RawMessagesCommon/index.style";
@@ -35,7 +36,7 @@ function StepButton(props: {
   );
 }
 
-export function StepButtons({ stepping }: { stepping: MessageStepping }): React.JSX.Element {
+function StepButtonsComponent({ stepping }: { stepping: MessageStepping }): React.JSX.Element {
   return (
     <>
       <StepButton
@@ -53,3 +54,5 @@ export function StepButtons({ stepping }: { stepping: MessageStepping }): React.
     </>
   );
 }
+
+export const StepButtons = memo(StepButtonsComponent);

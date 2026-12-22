@@ -23,13 +23,17 @@ const mockPipeline = {
   getMessageAtTime: vi.fn(),
 };
 
+function getMockPipeline() {
+  return mockPipeline;
+}
+
 // Minimal mocks for deps the hook uses
 vi.mock("@digitalis/suite-base/PanelAPI", () => ({
   useDataSourceInfo: () => ({ topics: mockTopics, datatypes: new Map() }),
 }));
 vi.mock("@digitalis/suite-base/components/MessagePipeline", () => ({
   useMessagePipeline: (selector: (ctx: typeof mockPipeline) => unknown) => selector(mockPipeline),
-  useMessagePipelineGetter: () => () => mockPipeline,
+  useMessagePipelineGetter: () => getMockPipeline,
 }));
 vi.mock(
   "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems",
@@ -203,6 +207,29 @@ describe("given useSharedRawMessagesLogic", () => {
         nsec: 999_999_999,
       });
       expect(mockPipeline.pausePlayback).toHaveBeenCalled();
+    });
+
+    it("then keeps the step callbacks across new messages and steps back from the newest", async () => {
+      mockPipeline.getMessageAtTime.mockResolvedValue(messageAt(at(4)));
+      const { result, rerender } = setup({ config: { topicPath: TOPIC } });
+      const { onStepPrevious, onStepNext } = result.current;
+
+      mockMatches = [{ messageEvent: messageAt(at(5)), queriedData: [{ value: {} }] }];
+      rerender();
+
+      expect(result.current.onStepPrevious).toBe(onStepPrevious);
+      expect(result.current.onStepNext).toBe(onStepNext);
+
+      act(() => {
+        onStepPrevious();
+      });
+
+      await waitFor(() => {
+        expect(mockPipeline.getMessageAtTime).toHaveBeenCalledWith(TOPIC, {
+          sec: 4,
+          nsec: 999_999_999,
+        });
+      });
     });
 
     it("then steps forward to the first message after the playhead", async () => {
