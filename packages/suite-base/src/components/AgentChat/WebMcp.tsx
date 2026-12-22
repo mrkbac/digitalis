@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 
 import Logger from "@digitalis/log";
 import { useConfirm } from "@digitalis/suite-base/hooks/useConfirm";
+import delay from "@digitalis/suite-base/util/delay";
 
 import DomAgentBridge from "./DomAgentBridge";
 import { toolInput } from "./openrouter";
@@ -122,7 +123,7 @@ export function windowModelContext(
     // Only while none are offered (between withdrawing and offering them again): a misspelled
     // name fails at once.
     for (const end = Date.now() + REREGISTER_WAIT_MS; tools.size === 0 && Date.now() < end; ) {
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      await delay(50);
     }
     return await get(name).execute(input, { signal: new AbortController().signal });
   };

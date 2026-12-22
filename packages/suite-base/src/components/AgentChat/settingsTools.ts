@@ -8,6 +8,7 @@ import {
   SettingsTreeNodeActionItem,
   SettingsTreeNodes,
 } from "@digitalis/suite";
+import delay from "@digitalis/suite-base/util/delay";
 
 /*
  * The agent changes panels the way the settings sidebar does: through the settings tree each panel
@@ -260,7 +261,7 @@ export async function settledTree(
 ): Promise<Immutable<SettingsTree> | undefined> {
   const deadline = Date.now() + SETTLE_MS;
   while (getTree() === before && Date.now() < deadline && signal?.aborted !== true) {
-    await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+    await delay(POLL_MS);
   }
   return getTree();
 }
