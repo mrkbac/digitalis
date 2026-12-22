@@ -24,7 +24,6 @@ import {
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
 import PanelCatalogContext from "@digitalis/suite-base/context/PanelCatalogContext";
-import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
 import {
   getPanelIdForType,
   getPanelTypeFromId,
@@ -68,7 +67,7 @@ const selectLayoutId = (state: LayoutState) => state.selectedLayout?.id;
 const selectLayoutReady = (state: LayoutState) => state.selectedLayout?.data != undefined;
 
 /** Local window placement stays outside portable/synced layout data. Nothing reopens without a click. */
-function WebMonitorSetupProvider({ children }: PropsWithChildren) {
+export function MonitorSetupProvider({ children }: PropsWithChildren): ReactNode {
   const layoutId = useCurrentLayoutSelector(selectLayoutId);
   const layoutReady = useCurrentLayoutSelector(selectLayoutReady);
   const {
@@ -356,9 +355,4 @@ function WebMonitorSetupProvider({ children }: PropsWithChildren) {
       </Snackbar>
     </MonitorSetupContext.Provider>
   );
-}
-
-/** Keep desktop outside the web window-management lifecycle. */
-export function MonitorSetupProvider({ children }: PropsWithChildren): ReactNode {
-  return isDesktopApp() ? children : <WebMonitorSetupProvider>{children}</WebMonitorSetupProvider>;
 }

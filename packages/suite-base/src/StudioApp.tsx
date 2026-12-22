@@ -5,7 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Fragment, Suspense, useEffect, useMemo } from "react";
+import { Suspense, useEffect, useMemo } from "react";
 
 import { IdbLayoutStorage } from "@digitalis/suite-base/IdbLayoutStorage";
 import {
@@ -31,7 +31,6 @@ import CurrentLayoutProvider from "./providers/CurrentLayoutProvider";
 import ExtensionCatalogProvider from "./providers/ExtensionCatalogProvider/ExtensionCatalogProvider";
 import ExtensionMarketplaceProvider from "./providers/ExtensionMarketplaceProvider";
 import PanelCatalogProvider from "./providers/PanelCatalogProvider";
-import { LaunchPreference } from "./screens/LaunchPreference";
 
 // Suppress context menu for the entire app except on inputs & textareas.
 function contextMenuHandler(event: MouseEvent) {
@@ -44,17 +43,8 @@ function contextMenuHandler(event: MouseEvent) {
 }
 
 export function StudioApp(): React.JSX.Element {
-  const {
-    dataSources,
-    extensionLoaders,
-    layoutLoaders,
-    deepLinks,
-    enableLaunchPreferenceScreen,
-    organizationApiUrl,
-    AppBarComponent,
-    appBarLeftInset,
-    onAppBarDoubleClick,
-  } = useSharedRootContext();
+  const { dataSources, extensionLoaders, deepLinks, organizationApiUrl, AppBarComponent } =
+    useSharedRootContext();
 
   const layoutStorage = useMemo(() => new IdbLayoutStorage(), []);
   const organization = useOrganizationSession(organizationApiUrl);
@@ -73,7 +63,7 @@ export function StudioApp(): React.JSX.Element {
       remote={remoteStorage}
       remoteFavorites={remoteStorage}
     />,
-    <CurrentLayoutProvider loaders={layoutLoaders} />,
+    <CurrentLayoutProvider />,
     // Alerts provider also must come before other, dependent contexts.
     <AlertsContextProvider />,
     <TimelineInteractionStateProvider />,
@@ -84,8 +74,6 @@ export function StudioApp(): React.JSX.Element {
     <EventsProvider />,
     /* eslint-enable react/jsx-key */
   ];
-
-  const MaybeLaunchPreference = enableLaunchPreferenceScreen === true ? LaunchPreference : Fragment;
 
   useEffect(() => {
     document.addEventListener("contextmenu", contextMenuHandler);
@@ -102,21 +90,14 @@ export function StudioApp(): React.JSX.Element {
   }
 
   return (
-    <MaybeLaunchPreference>
-      <MultiProvider providers={providers}>
-        <DocumentTitleAdapter />
-        <SendNotificationToastAdapter />
-        <Suspense fallback={<></>}>
-          <PanelCatalogProvider>
-            <Workspace
-              deepLinks={deepLinks}
-              AppBarComponent={AppBarComponent}
-              appBarLeftInset={appBarLeftInset}
-              onAppBarDoubleClick={onAppBarDoubleClick}
-            />
-          </PanelCatalogProvider>
-        </Suspense>
-      </MultiProvider>
-    </MaybeLaunchPreference>
+    <MultiProvider providers={providers}>
+      <DocumentTitleAdapter />
+      <SendNotificationToastAdapter />
+      <Suspense fallback={<></>}>
+        <PanelCatalogProvider>
+          <Workspace deepLinks={deepLinks} AppBarComponent={AppBarComponent} />
+        </PanelCatalogProvider>
+      </Suspense>
+    </MultiProvider>
   );
 }

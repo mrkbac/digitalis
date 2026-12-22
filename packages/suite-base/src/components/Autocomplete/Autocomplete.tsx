@@ -85,6 +85,7 @@ export function Autocomplete(
     onSelect: onSelectCallback,
     placeholder,
     readOnly,
+    renderItem,
     variant = "filled",
   }: AutocompleteProps = props;
 
@@ -191,7 +192,12 @@ export function Autocomplete(
         //
         // The final as ReactNode cast is to appease the expected return type of renderOption because
         // it does not understand that our ListboxAdapter needs a tuple and not a ReactNode
-        return [optProps, option, state] satisfies ListboxAdapterChild as React.ReactNode;
+        return [
+          optProps,
+          option,
+          state,
+          renderItem,
+        ] satisfies ListboxAdapterChild as React.ReactNode;
       }}
       size="small"
       value={value ?? null}

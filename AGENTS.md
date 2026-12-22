@@ -23,13 +23,6 @@ pnpm install
 - Type check (from contributing guide): `pnpm typecheck` (runs [tsrs](https://github.com/oxc-project/tsrs), a Rust port of the TypeScript 7 compiler with the same diagnostics)
 - Build internal packages: `pnpm build:packages`
 
-Desktop app development (run in separate terminals):
-
-```sh
-pnpm desktop:serve
-pnpm desktop:start
-```
-
 Web app development:
 
 ```sh
@@ -41,7 +34,6 @@ E2E tests: `pnpm test:e2e:web`
 ## Monorepo Map
 
 - `packages/suite-base/`: Shared core UI and logic
-- `packages/suite-desktop/`: Electron app (`rspack.config.ts`, `electronBuilderConfig.js`, entry points in `src/entry/`)
 - `packages/suite-web/`: Web app / PWA (`rspack.config.ts`, `src/entrypoint.tsx`, Cloudflare Pages `_headers`/`_redirects` in `.cloudflare/`); builds to `web/.webpack`
 - `packages/suite/`: Extension API types
 - `e2e/`: Playwright end-to-end tests
@@ -55,7 +47,7 @@ E2E tests: `pnpm test:e2e:web`
 - Use `tss-react/mui` patterns for styling instead of ad-hoc styling approaches.
 - Keep component structure consistent with the contributing guide (`index.tsx`, component file, `types.ts`, `constants.ts`, `*.style.ts`, tests).
 - New source files start with `// SPDX-License-Identifier: MPL-2.0` (oxlint adds it). Keep existing copyright lines in other files as they are.
-- If changing UI behavior, validate in both desktop and web modes when relevant.
+- If changing UI behavior, validate it in the running web app.
 
 ## UI Consistency
 
@@ -147,6 +139,5 @@ Panel thumbnails (`thumbnail.svg`, 280x200) are drawn by `ci/panel-thumbnails.ts
 - Package scripts and workspace configuration: [package.json](package.json)
 - Package-specific notes:
   - [packages/suite-base/README.md](packages/suite-base/README.md)
-  - [packages/suite-desktop/README.md](packages/suite-desktop/README.md)
   - [packages/suite-web/README.md](packages/suite-web/README.md)
   - [packages/suite/README.md](packages/suite/README.md)

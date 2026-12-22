@@ -8,7 +8,6 @@
 import AppsIcon from "@mui/icons-material/Apps";
 import FilePresentOutlinedIcon from "@mui/icons-material/FilePresentOutlined";
 import InsertDriveFileOutlinedIcon from "@mui/icons-material/InsertDriveFileOutlined";
-import QrCodeScannerIcon from "@mui/icons-material/QrCodeScanner";
 import SchemaOutlinedIcon from "@mui/icons-material/SchemaOutlined";
 
 import { RegisteredIconNames } from "@digitalis/suite-base/types/Icons";
@@ -19,7 +18,6 @@ const icons: {
 } = {
   FileASPX: <FilePresentOutlinedIcon fontSize="small" />,
   Flow: <SchemaOutlinedIcon fontSize="small" />,
-  GenericScan: <QrCodeScannerIcon fontSize="small" />,
   OpenFile: <InsertDriveFileOutlinedIcon fontSize="small" />,
   ROS: <AppsIcon fontSize="small" />,
 };

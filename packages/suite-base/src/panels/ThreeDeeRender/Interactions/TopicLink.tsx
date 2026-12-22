@@ -21,6 +21,7 @@ import React from "react";
 
 import type { LayoutActions } from "@digitalis/suite";
 import Stack from "@digitalis/suite-base/components/Stack";
+import { TopicName } from "@digitalis/suite-base/components/TopicName";
 
 type Props = {
   topic: string;
@@ -53,7 +54,9 @@ export default function TopicLink({
       paddingInlineStart={1}
       paddingBlock={0}
     >
-      <Typography variant="body2">{topic}</Typography>
+      <Typography variant="body2">
+        <TopicName name={topic} />
+      </Typography>
       <Stack direction="row" padding={0}>
         {onShowTopicSettings && (
           <IconButton

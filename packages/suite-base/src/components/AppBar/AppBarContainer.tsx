@@ -6,15 +6,10 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { AppBar as MuiAppBar } from "@mui/material";
-import { CSSProperties, PropsWithChildren, useCallback, useMemo } from "react";
+import { PropsWithChildren } from "react";
 import { makeStyles } from "tss-react/mui";
 
 import { APP_BAR_HEIGHT } from "./constants";
-
-type Props = PropsWithChildren<{
-  leftInset?: number;
-  onDoubleClick?: () => void;
-}>;
 
 const useStyles = makeStyles()((theme) => {
   return {
@@ -29,36 +24,21 @@ const useStyles = makeStyles()((theme) => {
       // Installed PWA with window controls overlay: keep clear of the OS window controls.
       paddingLeft: "env(titlebar-area-x, 0)",
       paddingRight: "calc(100% - env(titlebar-area-x) - env(titlebar-area-width))",
-      WebkitAppRegion: "drag", // make custom window title bar draggable for desktop app
+      WebkitAppRegion: "drag", // drag the installed app by its title bar
     },
   };
 });
 
-export function AppBarContainer(props: Props): React.JSX.Element {
-  const { children, leftInset, onDoubleClick } = props;
+export function AppBarContainer(props: PropsWithChildren): React.JSX.Element {
+  const { children } = props;
   const { classes } = useStyles();
-
-  // Leave space for system window controls on the right on Windows.
-  // Use hard-coded padding for Mac because it looks better than env(titlebar-area-x).
-  const extraStyle = useMemo<CSSProperties>(() => ({ paddingLeft: leftInset }), [leftInset]);
-
-  const handleDoubleClick = useCallback(
-    (event: React.MouseEvent) => {
-      event.stopPropagation();
-      event.preventDefault();
-      onDoubleClick?.();
-    },
-    [onDoubleClick],
-  );
 
   return (
     <MuiAppBar
       className={classes.root}
-      style={extraStyle}
       position="relative"
       color="inherit"
       elevation={0}
-      onDoubleClick={handleDoubleClick}
       data-tourid="app-bar"
     >
       {children}

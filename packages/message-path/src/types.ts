@@ -33,13 +33,23 @@ export type OperatorType = "==" | "!=" | "<=" | ">=" | "<" | ">";
 export type MessagePathFilter = {
   type: "filter";
   path: string[];
-  value?: number | string | bigint | boolean | { variableName: string; startLoc: number };
+  /** `null` matches a missing field with `==`, a present one with `!=` */
+  value?: number | string | bigint | boolean | null | { variableName: string; startLoc: number };
   nameLoc: number;
   valueLoc: number;
   repr: string; // the original string representation of the filter
-  operator: OperatorType;
+  /**
+   * Missing for a bare field like `{enabled}`: incomplete on its own (matches nothing), a truth
+   * test inside `not`, `and` or `or`.
+   */
+  operator?: OperatorType;
   /** `value` is a bare enum constant name like `MOVING`, to be resolved against the schema */
   isEnum?: boolean;
+  /**
+   * Combines other filters, e.g. `{a==1 or not b}`; `path` is then empty and `value` unset.
+   * `not` has one operand, `and` and `or` two.
+   */
+  logic?: { op: "and" | "or" | "not"; operands: MessagePathFilter[] };
 };
 
 export type MessagePathName = {
@@ -92,7 +102,16 @@ export type MessagePathModifier = {
   repr: string;
 };
 
-export type MessagePathBinaryOperator = OperatorType | "+" | "-" | "*" | "/" | "%" | "**";
+export type MessagePathBinaryOperator =
+  | OperatorType
+  | "+"
+  | "-"
+  | "*"
+  | "/"
+  | "%"
+  | "**"
+  | "and"
+  | "or";
 
 /**
  * An expression over fields, e.g. `/motor.commanded - /motor.measured`. Operands on the path's own
@@ -102,8 +121,8 @@ export type MessagePathBinaryOperator = OperatorType | "+" | "-" | "*" | "/" | "
 export type MessagePathExpression =
   | {
       kind: "literal";
-      /** Undefined for an unset variable, which yields no value */
-      value: number | bigint | string | boolean | undefined;
+      /** Undefined for an unset variable, which yields no value; `null` only in `== null`, `!= null` */
+      value: number | bigint | string | boolean | null | undefined;
     }
   | { kind: "variable"; variableName: string; startLoc: number }
   | {
@@ -112,7 +131,7 @@ export type MessagePathExpression =
       topicNameRepr: string;
       messagePath: MessagePathPart[];
     }
-  | { kind: "unary"; op: "-" | "+"; operand: MessagePathExpression }
+  | { kind: "unary"; op: "-" | "+" | "not"; operand: MessagePathExpression }
   | {
       kind: "binary";
       op: MessagePathBinaryOperator;

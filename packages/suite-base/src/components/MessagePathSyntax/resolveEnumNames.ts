@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import {
+  filterComparisons,
   mapExpressionPaths,
+  mapFilterComparisons,
   MessagePath,
   MessagePathFilter,
   MessagePathStructureItem,
@@ -54,7 +56,13 @@ export function resolveEnumNamesInPath(
       messagePath: [{ ...expressionPart, expression }, ...path.messagePath.slice(1)],
     };
   }
-  if (!path.messagePath.some((part) => part.type === "filter" && part.isEnum === true)) {
+  if (
+    !path.messagePath.some(
+      (part) =>
+        part.type === "filter" &&
+        filterComparisons(part).some((comparison) => comparison.isEnum === true),
+    )
+  ) {
     return path;
   }
   let item: MessagePathStructureItem | undefined =
@@ -73,7 +81,9 @@ export function resolveEnumNamesInPath(
         item = undefined;
         break;
       case "filter":
-        return part.isEnum === true ? resolveEnumFilter(part, item, enumValues) : part;
+        return mapFilterComparisons(part, (comparison) =>
+          comparison.isEnum === true ? resolveEnumFilter(comparison, item, enumValues) : comparison,
+        );
     }
     return part;
   });

@@ -75,10 +75,6 @@ vi.mock("./providers/PanelCatalogProvider", () => ({
   default: ({ children }: any) => <div data-testid="panel-catalog-provider">{children}</div>,
 }));
 
-vi.mock("./screens/LaunchPreference", () => ({
-  LaunchPreference: ({ children }: any) => <div data-testid="launch-preference">{children}</div>,
-}));
-
 vi.mock("@digitalis/suite-base/IdbLayoutStorage", () => ({
   IdbLayoutStorage: vi.fn().mockImplementation(function () {
     return {
@@ -115,7 +111,6 @@ describe("StudioApp", () => {
     dataSources: [],
     extensionLoaders: [],
     deepLinks: [],
-    enableLaunchPreferenceScreen: false,
     AppBarComponent: undefined,
   };
 
@@ -196,24 +191,6 @@ describe("StudioApp", () => {
     });
 
     expect(screen.getByTestId("app-bar-component")).toBeInTheDocument();
-  });
-
-  it("should render LaunchPreference when enableLaunchPreferenceScreen is true", () => {
-    renderWithContext({
-      ...mockSharedRootContext,
-      enableLaunchPreferenceScreen: true,
-    });
-
-    expect(screen.getByTestId("launch-preference")).toBeInTheDocument();
-  });
-
-  it("should not render LaunchPreference when enableLaunchPreferenceScreen is false", () => {
-    renderWithContext({
-      ...mockSharedRootContext,
-      enableLaunchPreferenceScreen: false,
-    });
-
-    expect(screen.queryByTestId("launch-preference")).not.toBeInTheDocument();
   });
 
   it("should create providers array with correct count", () => {

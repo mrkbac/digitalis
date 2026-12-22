@@ -96,11 +96,6 @@ export default defineConfig({
         setupFiles: [suiteBaseSetup],
         restoreMocks: true,
       }),
-      project("suite-desktop", {
-        root: "packages/suite-desktop",
-        include: ["src/**/*.test.{ts,tsx}"],
-        setupFiles: ["src/test/setup.ts"],
-      }),
       project("hooks", {
         root: "packages/hooks",
         include: ["src/**/*.test.{ts,tsx}"],

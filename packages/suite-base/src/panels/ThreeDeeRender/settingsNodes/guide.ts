@@ -191,7 +191,7 @@ function layerNodes(): DocumentedNodes {
     grid: gridSettingsNode({}, []),
     urdf: merged(
       "URDF",
-      ...(["url", "filePath", "topic", "param"] as const).map((sourceType) =>
+      ...(["url", "topic", "param"] as const).map((sourceType) =>
         customUrdfSettingsNode(
           { sourceType, controlMode: "jointStates", showAxis: true },
           [],

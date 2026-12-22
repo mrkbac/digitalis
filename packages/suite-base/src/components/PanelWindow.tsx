@@ -28,7 +28,6 @@ import CurrentLayoutContext, {
   LayoutState,
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
-import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
 import { getAllPanelIds } from "@digitalis/suite-base/util/tabLayout";
 
 import { DockPanelContext, PanelVisibleContext } from "./DockPanelContext";
@@ -485,7 +484,7 @@ export function PanelWindow({ children, title }: PropsWithChildren<{ title: stri
 
   const register = setup?.register;
   useEffect(() => {
-    if (!register || !dock || parent?.isOpen === true || isDesktopApp()) {
+    if (!register || !dock || parent?.isOpen === true) {
       return;
     }
     return register(dock.api.id, {
@@ -498,7 +497,7 @@ export function PanelWindow({ children, title }: PropsWithChildren<{ title: stri
   }, [actions, dock, parent?.isOpen, register]);
 
   // A Tab panel can contain several panels; all of them share its one floating window.
-  if (isDesktopApp() || parent?.isOpen === true) {
+  if (parent?.isOpen === true) {
     return children;
   }
   return (

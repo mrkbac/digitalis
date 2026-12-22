@@ -31,6 +31,23 @@ describe("LidarScanPlayer", () => {
     renders.shift()!();
   });
 
+  // Panels are set up again whenever the capabilities change identity, which subscribes again
+  it("keeps one capabilities array across states", async () => {
+    const states: PlayerState[] = [];
+    const player = new LidarScanPlayer();
+    player.setListener(async (state) => {
+      states.push(state);
+    });
+
+    player.setSubscriptions([{ topic: LIDAR_SCAN_TOPIC }]);
+    player.setSubscriptions([{ topic: LIDAR_SCAN_TOPIC }]);
+
+    await vi.waitFor(() => {
+      expect(states.length).toBeGreaterThanOrEqual(2);
+    });
+    expect(states[1]!.capabilities).toBe(states[0]!.capabilities);
+  });
+
   it("still sends a later scan after a delivery failed", async () => {
     const states: PlayerState[] = [];
     let calls = 0;

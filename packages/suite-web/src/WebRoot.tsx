@@ -47,7 +47,6 @@ export function WebRoot(props: { children: React.JSX.Element }): React.JSX.Eleme
   );
 
   const url = new URL(globalThis.location.href);
-  const [isProtocolLaunch] = useState(() => url.searchParams.has("protocol"));
   const [extensionLoaders] = useState<IExtensionLoader[]>(() => [new WebExtensionLoader()]);
 
   const layout = url.searchParams.get("layout");
@@ -105,7 +104,6 @@ export function WebRoot(props: { children: React.JSX.Element }): React.JSX.Eleme
 
   return (
     <SharedRoot
-      enableLaunchPreferenceScreen={!isProtocolLaunch}
       deepLinks={[globalThis.location.href]}
       dataSources={dataSources}
       appConfiguration={appConfiguration}

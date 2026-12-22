@@ -43,12 +43,10 @@ import {
 } from "@digitalis/suite-base/providers/CurrentLayoutProvider/constants";
 import useUpdateSharedPanelState from "@digitalis/suite-base/providers/CurrentLayoutProvider/hooks/useUpdateSharedPanelState";
 import { LayoutHistory } from "@digitalis/suite-base/providers/CurrentLayoutProvider/layoutHistory";
-import { loadDefaultLayouts } from "@digitalis/suite-base/providers/CurrentLayoutProvider/loadDefaultLayouts";
 import {
   findFavoriteLayout,
   pruneSharedPanelState,
 } from "@digitalis/suite-base/providers/CurrentLayoutProvider/utils";
-import { LayoutLoader } from "@digitalis/suite-base/services/ILayoutLoader";
 import { LayoutManagerEventTypes } from "@digitalis/suite-base/services/ILayoutManager";
 import {
   deleteLayoutHistory,
@@ -76,10 +74,7 @@ function isPageReload(): boolean {
  */
 export default function CurrentLayoutProvider({
   children,
-  loaders = [],
-}: React.PropsWithChildren<{
-  loaders?: readonly LayoutLoader[];
-}>): React.JSX.Element {
+}: React.PropsWithChildren): React.JSX.Element {
   const { enqueueSnackbar } = useSnackbar();
   const { getUserProfile, setUserProfile } = useUserProfileStorage();
   const layoutManager = useLayoutManager();
@@ -386,9 +381,6 @@ export default function CurrentLayoutProvider({
 
     // For some reason, this needs to go before the setSelectedLayoutId, probably some initialization
     const { currentLayoutId } = await getUserProfile();
-
-    // Try to load default layouts, before checking to add the fallback "Default".
-    await loadDefaultLayouts(layoutManager, loaders);
 
     // Wait for layout manager to finish any ongoing operations (e.g. fetching remote layouts)
     if (layoutManager.isBusy()) {

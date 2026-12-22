@@ -24,7 +24,6 @@ import { lazy, MouseEvent, Suspense, SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { AppSetting } from "@digitalis/suite-base/AppSetting";
-import OsContextSingleton from "@digitalis/suite-base/OsContextSingleton";
 import { AgentSettings } from "@digitalis/suite-base/components/AgentChat/AgentSettings";
 import { useStyles } from "@digitalis/suite-base/components/AppSettingsDialog/AppSettingsDialog.style";
 import { APP_SETTINGS_ABOUT_ITEMS } from "@digitalis/suite-base/components/AppSettingsDialog/constants";
@@ -40,19 +39,14 @@ import {
 } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
 import { useAppConfigurationValue } from "@digitalis/suite-base/hooks/useAppConfigurationValue";
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
-import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
 
 import { LocalResourceFolders } from "./LocalResourceFolders";
 import {
-  AutoUpdate,
   ColorSchemeSettings,
   CompactPanelsSettings,
-  LaunchDefault,
   MessageFramerate,
   StepSize,
   LiveHistorySettings,
-  OpenFoxgloveLinks,
-  RosPackagePath,
   TimeFormat,
   TimezoneSettings,
 } from "./settings";
@@ -82,9 +76,6 @@ export function AppSettingsDialog(
   const { classes, cx, theme } = useStyles();
   const smUp = useMediaQuery(theme.breakpoints.up("sm"));
   const narrow = useNarrowWindow();
-
-  // automatic updates are a desktop-only setting
-  const supportsAppUpdates = isDesktopApp();
 
   const handleTabChange = (_event: SyntheticEvent, newValue: AppSettingsTab) => {
     setActiveTab(newValue);
@@ -142,11 +133,7 @@ export function AppSettingsDialog(
               <MessageFramerate />
               <StepSize />
               <LiveHistorySettings />
-              {supportsAppUpdates && <AutoUpdate />}
-              {!isDesktopApp() && <LaunchDefault />}
-              {/* macOS can't register foxglove:// without declaring it for everyone, see main/settings.ts */}
-              {isDesktopApp() && OsContextSingleton?.platform !== "darwin" && <OpenFoxgloveLinks />}
-              {isDesktopApp() ? <RosPackagePath /> : <LocalResourceFolders />}
+              <LocalResourceFolders />
             </Stack>
           </section>
 

@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { Immutable } from "@digitalis/suite";
 import Stack from "@digitalis/suite-base/components/Stack";
 import TextMiddleTruncate from "@digitalis/suite-base/components/TextMiddleTruncate";
+import { TopicName } from "@digitalis/suite-base/components/TopicName";
 import { RecordingFileInfo, TopicStats } from "@digitalis/suite-base/players/types";
 
 import { compareRecordings } from "./compareRecordings";
@@ -80,7 +81,9 @@ export function CompareView({
             {shown.map((row) => (
               <tr key={row.topic}>
                 <td className={classes.topic}>
-                  <code>{row.topic}</code>
+                  <code>
+                    <TopicName name={row.topic} />
+                  </code>
                 </td>
                 {row.cells.map((cell, index) => (
                   <td key={index} className={classes.numeric}>

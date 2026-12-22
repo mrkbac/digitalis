@@ -20,6 +20,8 @@ import React, { useCallback, useMemo } from "react";
 import { filterMap } from "@digitalis/den/collection";
 import {
   expressionNodes,
+  filterComparisons,
+  isFilterVariable,
   quoteTopicNameIfNeeded,
   parseMessagePath,
   FLOAT64_STRUCTURE,
@@ -47,6 +49,7 @@ import {
   StructureTraversalResult,
 } from "@digitalis/suite-base/components/MessagePathSyntax/types";
 import { useStructuredItemsByPath } from "@digitalis/suite-base/components/MessagePathSyntax/useStructureItemsByPath";
+import { MessagePathName } from "@digitalis/suite-base/components/TopicName";
 import useGlobalVariables, {
   GlobalVariables,
 } from "@digitalis/suite-base/hooks/useGlobalVariables";
@@ -93,13 +96,12 @@ export function getFirstInvalidVariableFromRosPath(
       );
     }
     const messagePathParts = [];
-    if (
-      path.type === "filter" &&
-      typeof path.value === "object" &&
-      !globalVars.includes(path.value.variableName)
-    ) {
-      const [variableName, loc] = [path.value.variableName, path.valueLoc];
-      messagePathParts.push({ variableName, loc });
+    if (path.type === "filter") {
+      for (const { value, valueLoc } of filterComparisons(path)) {
+        if (isFilterVariable(value) && !globalVars.includes(value.variableName)) {
+          messagePathParts.push({ variableName: value.variableName, loc: valueLoc });
+        }
+      }
     } else if (path.type === "modifier") {
       for (const arg of path.args) {
         if (
@@ -132,6 +134,11 @@ type AutocompleteState = {
   autocompleteFilterText: string;
   autocompleteRange: { start: number; end: number };
 };
+
+// Topic and topic-plus-field completions show their topic in color
+const renderMessagePathItem = (item: string, indices: ReadonlySet<number>) => (
+  <MessagePathName path={item} indices={indices} />
+);
 
 /** The first modifier after a time-series modifier that does not map a number to a number. */
 function getInvalidModifierAfter(rosPath: MessagePath): MessagePathModifier | undefined {
@@ -509,6 +516,7 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
         structureTraversalResult &&
         !structureTraversalResult.valid &&
         structureTraversalResult.msgPathPart?.type === "filter" &&
+        structureTraversalResult.msgPathPart.logic == undefined &&
         structureTraversalResult.structureItem?.structureType === "message"
       ) {
         const { msgPathPart } = structureTraversalResult;
@@ -679,6 +687,7 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
       items={orderedAutocompleteItems}
       disabled={props.disabled}
       readOnly={props.readOnly}
+      renderItem={autocompleteType === "topicName" ? renderMessagePathItem : undefined}
       filterText={autocompleteFilterText}
       value={path}
       onChange={onChange}

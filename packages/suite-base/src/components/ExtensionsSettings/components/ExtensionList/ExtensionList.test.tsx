@@ -15,11 +15,6 @@ import { generatePlaceholderList } from "@digitalis/suite-base/components/Extens
 import { useExtensionCatalog } from "@digitalis/suite-base/context/ExtensionCatalogContext";
 import { ExtensionMarketplaceDetail } from "@digitalis/suite-base/context/ExtensionMarketplaceContext";
 import ExtensionBuilder from "@digitalis/suite-base/testing/builders/ExtensionBuilder";
-import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
-
-vi.mock("@digitalis/suite-base/util/isDesktopApp", () => ({
-  default: vi.fn(),
-}));
 
 const narrowWindow = vi.hoisted(() => ({ value: false }));
 vi.mock("@digitalis/suite-base/hooks/useNarrowWindow", () => ({
@@ -181,15 +176,15 @@ describe("ExtensionList Component", () => {
 
   it("keeps the action button element when the catalog updates", () => {
     // Given an installed extension
-    (isDesktopApp as Mock).mockReturnValue(true);
-    let installed: Immutable<ExtensionMarketplaceDetail>[] = [mockEntries[0]!];
+    const entry = { ...mockEntries[0]!, foxe: undefined };
+    let installed: Immutable<ExtensionMarketplaceDetail>[] = [entry];
     (useExtensionCatalog as Mock).mockImplementation((selector) =>
       selector({ installedExtensions: installed, uninstallExtension: vi.fn() }),
     );
     const renderList = () => (
       <ExtensionList
         namespace={mockNamespace}
-        entries={mockEntries}
+        entries={[entry]}
         filterText=""
         selectExtension={mockSelectExtension}
       />
@@ -198,12 +193,11 @@ describe("ExtensionList Component", () => {
     const button = screen.getByRole("button", { name: "Uninstall" });
 
     // When a refresh replaces the catalog entries
-    installed = [{ ...mockEntries[0]! }];
+    installed = [{ ...entry }];
     rerender(renderList());
 
     // Then a click already in progress still lands on the same element
     const after = screen.getByRole("button", { name: "Uninstall" });
-    (isDesktopApp as Mock).mockReset();
     expect(after).toBe(button);
   });
 
@@ -427,30 +421,12 @@ describe("ExtensionList Component", () => {
   });
 
   describe("Actions column renderCell", () => {
-    beforeEach(() => {
-      (isDesktopApp as Mock).mockReturnValue(true);
-    });
-
-    it("renders an Install button for an extension that is not installed", () => {
-      // Given
-      const entry = ExtensionBuilder.extensionMarketplaceDetail({
-        namespace: "org",
-      });
-
-      // When
-      render(
-        <ExtensionList namespace="org" entries={[entry]} filterText="" selectExtension={vi.fn()} />,
-      );
-
-      // Then
-      expect(screen.getByRole("button", { name: "Install" })).toBeInTheDocument();
-    });
-
     it("renders an Uninstall button for an extension that is installed", () => {
       // Given
-      const entry = ExtensionBuilder.extensionMarketplaceDetail({
-        namespace: "org",
-      });
+      const entry = {
+        ...ExtensionBuilder.extensionMarketplaceDetail({ namespace: "org" }),
+        foxe: undefined,
+      };
 
       (useExtensionCatalog as Mock).mockImplementation((selector) => {
         const mockState = {
@@ -551,20 +527,11 @@ describe("ExtensionList Component", () => {
       expect(rowNames()).toEqual(["ext-10", "ext-11"]);
     });
 
-    it("hides the actions column on web when extensions are installable", () => {
-      (isDesktopApp as Mock).mockReturnValue(false);
+    it("hides the actions column when extensions are installable", () => {
       renderList();
 
       expect(screen.queryByText("Actions")).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Install" })).not.toBeInTheDocument();
-    });
-
-    it("shows the actions column on desktop", () => {
-      (isDesktopApp as Mock).mockReturnValue(true);
-      renderList();
-
-      expect(screen.getByText("Actions")).toBeInTheDocument();
-      expect(screen.getAllByRole("button", { name: "Install" })).toHaveLength(2);
     });
   });
 
@@ -577,15 +544,17 @@ describe("ExtensionList Component", () => {
     });
 
     it("stacks each field on its own line, with a touch-size action and no table", () => {
-      (isDesktopApp as Mock).mockReturnValue(true);
-      const entry = ExtensionBuilder.extensionMarketplaceDetail({
-        name: "Narrow",
-        id: "n",
-        namespace: mockNamespace,
-        version: "1.2.3",
-        publisher: "Publisher",
-        description: "A long description",
-      });
+      const entry = {
+        ...ExtensionBuilder.extensionMarketplaceDetail({
+          name: "Narrow",
+          id: "n",
+          namespace: mockNamespace,
+          version: "1.2.3",
+          publisher: "Publisher",
+          description: "A long description",
+        }),
+        foxe: undefined,
+      };
       (useExtensionCatalog as Mock).mockImplementation((selector) =>
         selector({ installedExtensions: [entry], uninstallExtension: vi.fn() }),
       );

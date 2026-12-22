@@ -31,7 +31,10 @@ vi.mock("@digitalis/suite-base/PanelAPI", () => ({
 vi.mock("@digitalis/suite-base/components/MessagePipeline", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@digitalis/suite-base/components/MessagePipeline")>()),
   useMessagePipeline: vi.fn((selector: (ctx: unknown) => unknown) =>
-    selector({ playerState: { presence: mockPresence.current, capabilities: [] } }),
+    selector({
+      playerState: { presence: mockPresence.current, capabilities: [] },
+      sortedTopics: [],
+    }),
   ),
 }));
 

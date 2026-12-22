@@ -13,7 +13,6 @@
 
 export { SharedRoot } from "./SharedRoot";
 export { StudioApp } from "./StudioApp";
-export type { NetworkInterface, OsContext } from "./OsContext";
 export type { IAppConfiguration, AppConfigurationValue } from "./context/AppConfigurationContext";
 export { AppConfigurationListeners } from "./context/AppConfigurationContext";
 export { migratePanelsState } from "./services/migrateLayout";
@@ -29,24 +28,19 @@ export type {
   TypeExtensionLoader,
   InstallExtensionProps,
 } from "./services/extension/IExtensionLoader";
-export type { LayoutLoader } from "./services/ILayoutLoader";
-export type { LayoutInfo } from "./types/layouts";
 export type { LayoutData } from "./context/CurrentLayoutContext";
 export type { ExtensionInfo } from "./types/Extensions";
 export { AppSetting } from "./AppSetting";
 export { default as FoxgloveWebSocketDataSourceFactory } from "./dataSources/FoxgloveWebSocketDataSourceFactory";
 export { default as Ros1LocalBagDataSourceFactory } from "./dataSources/Ros1LocalBagDataSourceFactory";
-export { default as Ros1SocketDataSourceFactory } from "./dataSources/Ros1SocketDataSourceFactory";
 export { default as Ros2LocalBagDataSourceFactory } from "./dataSources/Ros2LocalBagDataSourceFactory";
 export { default as RosbridgeDataSourceFactory } from "./dataSources/RosbridgeDataSourceFactory";
 export { default as CsvLocalDataSourceFactory } from "./dataSources/CsvLocalDataSourceFactory";
 export { default as UlogLocalDataSourceFactory } from "./dataSources/UlogLocalDataSourceFactory";
 export { default as RemoteDataSourceFactory } from "./dataSources/RemoteDataSourceFactory";
-export { default as VelodyneDataSourceFactory } from "./dataSources/VelodyneDataSourceFactory";
 export { default as McapLocalDataSourceFactory } from "./dataSources/McapLocalDataSourceFactory";
 export { default as SampleBoreasDataSourceFactory } from "./dataSources/SampleBoreasDataSourceFactory";
-export { LaunchPreferenceValue } from "@digitalis/suite-base/types/LaunchPreferenceValue";
-export { AppBar, type AppBarProps } from "./components/AppBar";
+export { AppBar } from "./components/AppBar";
 export { useWorkspaceActions } from "./context/Workspace/useWorkspaceActions";
 export { WebExtensionLoader } from "./services/extension/WebExtensionLoader";
 export { LOCAL_STORAGE_APP_CONFIGURATION } from "./constants/browserStorageKeys";

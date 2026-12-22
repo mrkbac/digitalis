@@ -650,6 +650,98 @@ describe("parseRosPath", () => {
     expect(parseMessagePath("/t{ok==true}")?.messagePath[0]).not.toHaveProperty("isEnum");
   });
 
+  it("parses not, and, or, parentheses and null in filters", () => {
+    const filter = (path: string) => parseMessagePath(path)?.messagePath.at(-1);
+    const leaf = (name: string, value: unknown) => expect.objectContaining({ path: [name], value });
+    // `not` binds tighter than `and`, `and` tighter than `or`
+    expect(filter("/t.items[:]{a==1 or b==2 and not c}")).toEqual({
+      type: "filter",
+      path: [],
+      nameLoc: 12,
+      valueLoc: 12,
+      repr: "a==1 or b==2 and not c",
+      logic: {
+        op: "or",
+        operands: [
+          leaf("a", 1n),
+          expect.objectContaining({
+            logic: {
+              op: "and",
+              operands: [
+                leaf("b", 2n),
+                expect.objectContaining({
+                  logic: {
+                    op: "not",
+                    operands: [
+                      { type: "filter", path: ["c"], nameLoc: 33, valueLoc: 33, repr: "c" },
+                    ],
+                  },
+                }),
+              ],
+            },
+          }),
+        ],
+      },
+    });
+    expect(filter("/t{(a==1 or b==2) and c}")).toMatchObject({
+      repr: "(a==1 or b==2) and c",
+      logic: {
+        op: "and",
+        operands: [{ repr: "(a==1 or b==2)", logic: { op: "or" } }, { path: ["c"] }],
+      },
+    });
+    expect(filter('/t{s == "ok" or s==MOVING or n>=$min}')).toMatchObject({
+      logic: {
+        operands: [
+          {
+            logic: {
+              operands: [
+                { value: "ok", repr: 's == "ok"' },
+                { value: "MOVING", isEnum: true },
+              ],
+            },
+          },
+          { operator: ">=", value: { variableName: "min" }, valueLoc: 32 },
+        ],
+      },
+    });
+    expect(filter("/t.a{x==null}")).toEqual({
+      type: "filter",
+      path: ["x"],
+      operator: "==",
+      value: null,
+      nameLoc: 5,
+      valueLoc: 8,
+      repr: "x==null",
+    });
+    expect(filter("/t.a{x.y != null}")).toMatchObject({
+      path: ["x", "y"],
+      operator: "!=",
+      value: null,
+    });
+    // A single plain comparison and a bare field parse as before
+    expect(filter("/t{a==1}")).not.toHaveProperty("logic");
+    expect(filter("/t{a}")).toEqual({
+      type: "filter",
+      path: ["a"],
+      value: undefined,
+      nameLoc: 3,
+      valueLoc: 3,
+      repr: "a",
+    });
+    for (const invalid of [
+      "/t{a==1 or}",
+      "/t{not}",
+      "/t{a==1 and or b}",
+      "/t{(a==1}",
+      "/t{a==1 orb==2}",
+      "/t{nota}",
+    ]) {
+      const part = parseMessagePath(invalid)?.messagePath.at(-1);
+      expect(part != undefined && "logic" in part).toBe(false);
+    }
+  });
+
   it("returns undefined for invalid strings", () => {
     expect(parseMessagePath("[100]")).toBeUndefined();
     expect(parseMessagePath("[-100]")).toBeUndefined();

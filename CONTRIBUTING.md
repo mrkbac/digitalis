@@ -2,7 +2,7 @@
 
 Welcome, and thank you for your interest in contributing to Digitalis! We value your contributions and want to make the contributing experience enjoyable and rewarding for you.
 
-Digitalis is an integrated visualization and diagnosis tool for robotics, built primarily with **TypeScript** and **React**. It is available as a desktop app (Electron) and a web app.
+Digitalis is an integrated visualization and diagnosis tool for robotics, built primarily with **TypeScript** and **React**. It runs in the browser.
 
 ## Table of Contents
 
@@ -75,11 +75,6 @@ cd digitalis
 2. **Launch the development environment:**
 
    ```sh
-   # Desktop app (run in separate terminals):
-   pnpm desktop:serve        # Start the Rspack dev server
-   pnpm desktop:start        # Launch Electron (wait for desktop:serve to finish)
-
-   # Web app:
    pnpm web:serve            # Available at http://localhost:8080
    ```
 
@@ -108,14 +103,6 @@ pnpm test:watch
 pnpm test:e2e:web
 ```
 
-### Advanced: remote Rspack + Electron
-
-```sh
-# Running Rspack and Electron on different machines on the same network
-pnpm desktop:serve --host 192.168.xxx.yyy
-pnpm dlx electron@22.1.0 .webpack
-```
-
 ---
 
 ## Project Structure
@@ -127,7 +114,6 @@ lichtblick/
 ├── packages/
 │   ├── suite/             # Core application logic
 │   ├── suite-base/        # Shared base components, panels, and players
-│   ├── suite-desktop/     # Electron app: build config, main/preload/renderer
 │   ├── suite-web/         # Web app (PWA): build config, entry point
 │   ├── theme/             # Theming and styling
 │   ├── hooks/             # Shared React hooks
@@ -216,7 +202,7 @@ panels/
 - Write clean, well-documented TypeScript code.
 - Follow the [Code Style & Standards](#art-code-style--standards) and [Component Structure](#component-structure).
 - Add or update unit tests for your changes.
-- If your change affects the UI, verify it in both **web** and **desktop** modes.
+- If your change affects the UI, verify it in the running web app.
 
 ### 3. Validate locally
 
@@ -396,7 +382,6 @@ The following checks run automatically on every PR:
 | **lint**        | License check, dedup check, TypeScript type checking, oxlint, unused exports, dependency checks |
 | **packages**    | Build all internal packages                                                                     |
 | **web**         | Production web build                                                                            |
-| **desktop**     | Production desktop build                                                                        |
 | **benchmark**   | Production benchmark build                                                                      |
 | **test**        | Full unit test suite                                                                            |
 | **e2e-web**     | Web E2E tests                                                                                   |
@@ -414,7 +399,6 @@ When opening a PR, fill in the template provided:
 ### Required checklist
 
 - [ ] The **web version** was tested and is running correctly
-- [ ] The **desktop version** was tested and is running correctly
 - [ ] Changes are covered by **unit tests**
 - [ ] Files `constants.ts`, `types.ts`, and `*.style.ts` have been checked — relevant code snippets have been relocated appropriately
 
@@ -433,10 +417,9 @@ When opening a PR, fill in the template provided:
 **What CodeRabbit checks:**
 
 - Code style and best practices
-- Security issues (especially in Electron/IPC and web code)
+- Security issues (especially in web code)
 - TypeScript type safety and unused code
 - Test quality and coverage
-- Platform-specific concerns (web vs. desktop compatibility)
 - Performance and accessibility
 
 **How it works:**
@@ -461,8 +444,8 @@ If you want a fresh review of an existing PR, comment:
 Open an [issue](https://github.com/mrkbac/digitalis/issues/new) with:
 
 - Version
-- Platform (OS, browser, desktop)
-- Data source type (e.g., MCAP file, ROS 1/2 native, rosbridge)
+- Platform (OS, browser)
+- Data source type (e.g., MCAP file, ROS bag, rosbridge)
 - Steps to reproduce
 - Expected vs. actual behavior
 

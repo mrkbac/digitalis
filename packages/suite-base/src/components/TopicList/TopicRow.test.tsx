@@ -158,3 +158,18 @@ describe("TopicRow navigation buttons", () => {
     expect(screen.getByRole("button", { name: "Next message" })).toBeEnabled();
   });
 });
+
+describe("TopicRow topic name", () => {
+  it("shows the topic name with colored segments", () => {
+    // Given / When
+    setup({ topicName: "/camera/front/image_raw" });
+
+    // Then
+    const name = screen.getByText(
+      (_content, element) => element?.tagName === "P" && element.textContent.startsWith("/camera"),
+    );
+    expect(
+      [...name.querySelectorAll<HTMLElement>("span[style]")].map((el) => el.textContent),
+    ).toEqual(["camera", "front", "image_raw"]);
+  });
+});

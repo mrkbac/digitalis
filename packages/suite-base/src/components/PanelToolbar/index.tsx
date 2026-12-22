@@ -34,6 +34,7 @@ import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { useDefaultPanelTitle } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import { PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
 
+import { PanelTitle } from "./PanelTitle";
 import { PanelToolbarControls } from "./PanelToolbarControls";
 
 // Panel toolbar should be added to any panel that's part of the
@@ -147,7 +148,7 @@ export default React.memo<PanelToolbarProps>(function PanelToolbar({
       ) : (
         title && (
           <Typography noWrap variant="body2" color="textSecondary" style={{ flex: "auto" }}>
-            {title}
+            <PanelTitle title={title} />
           </Typography>
         )
       )}

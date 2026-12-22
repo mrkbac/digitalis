@@ -7,13 +7,7 @@
 
 import { useMemo, useState } from "react";
 
-import {
-  SharedRoot,
-  IDataSourceFactory,
-  AppSetting,
-  LaunchPreferenceValue,
-  StudioApp,
-} from "@digitalis/suite-base";
+import { SharedRoot, IDataSourceFactory, AppSetting, StudioApp } from "@digitalis/suite-base";
 import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
 import { AppParametersInput } from "@digitalis/suite-base/context/AppParametersContext";
 
@@ -39,7 +33,6 @@ export function Root(): React.JSX.Element {
     () =>
       new MemoryAppConfiguration({
         defaults: {
-          [AppSetting.LAUNCH_PREFERENCE]: LaunchPreferenceValue.WEB,
           [AppSetting.MESSAGE_RATE]: 240,
         },
       }),
@@ -81,7 +74,6 @@ export function Root(): React.JSX.Element {
 
   return (
     <SharedRoot
-      enableLaunchPreferenceScreen={false}
       deepLinks={[url.href]}
       appParameters={appParameters}
       dataSources={dataSources}

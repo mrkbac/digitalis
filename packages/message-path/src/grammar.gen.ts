@@ -26,6 +26,14 @@ function radixInteger(prefix: string, digits: string, reject: object): bigint | 
     : BigInt(prefix + digits.replace(/_/g, ""));
 }
 
+// Words that are never a bare field or enum name in filters, nor a topic in expressions.
+const KEYWORDS = ["true", "false", "null", "and", "or", "not"];
+
+// A filter combining `operands` with `not`, `and` or `or`; `repr` is its exact source text.
+function logicFilter(op: string, operands: object[], repr: string, loc: number) {
+  return { type: "filter", path: [], nameLoc: loc, valueLoc: loc, repr, logic: { op, operands } };
+}
+
 interface NearleyToken {
   value: any;
   [key: string]: any;
@@ -345,6 +353,7 @@ const grammar: Grammar = {
       postprocess: (d) => [d[1], d[2], d[3]].filter((x) => x !== null),
     },
     { name: "messagePathElement", symbols: ["filter"], postprocess: id },
+    { name: "messagePathElement", symbols: ["logicFilter"], postprocess: id },
     { name: "messagePathElement", symbols: ["modifier"], postprocess: id },
     {
       name: "name",
@@ -461,9 +470,132 @@ const grammar: Grammar = {
       symbols: [/[a-zA-Z_]/, "enumName$ebnf$1"],
       postprocess: (d, _loc, reject) => {
         const name = d[0] + d[1].join("");
-        return name === "true" || name === "false" ? reject : name;
+        return KEYWORDS.slice(0, 3).includes(name) ? reject : name;
       },
     },
+    {
+      name: "logicFilter",
+      symbols: [{ literal: "{" }, "filterOr", { literal: "}" }],
+      postprocess: (d, _loc, reject) => {
+        const f = d[1];
+        if (f.logic == undefined && (f.operator == undefined || f.value !== null)) {
+          // Unless spaced like `{a == 1}` or in parentheses, a plain comparison or bare field
+          const head = f.path.join(".") + f.operator;
+          const plain =
+            f.operator == undefined || (f.repr.startsWith(head) && f.repr[head.length] !== " ");
+          if (plain) {
+            return reject;
+          }
+        }
+        return f;
+      },
+    },
+    {
+      name: "filterOr$string$1",
+      symbols: [{ literal: "o" }, { literal: "r" }],
+      postprocess: (d) => d.join(""),
+    },
+    {
+      name: "filterOr",
+      symbols: ["filterOr", "filterSpace", "filterOr$string$1", "filterSpace", "filterAnd"],
+      postprocess: (d, loc) =>
+        logicFilter("or", [d[0], d[4]], d[0].repr + d[1] + "or" + d[3] + d[4].repr, loc),
+    },
+    { name: "filterOr", symbols: ["filterAnd"], postprocess: id },
+    {
+      name: "filterAnd$string$1",
+      symbols: [{ literal: "a" }, { literal: "n" }, { literal: "d" }],
+      postprocess: (d) => d.join(""),
+    },
+    {
+      name: "filterAnd",
+      symbols: ["filterAnd", "filterSpace", "filterAnd$string$1", "filterSpace", "filterNot"],
+      postprocess: (d, loc) =>
+        logicFilter("and", [d[0], d[4]], d[0].repr + d[1] + "and" + d[3] + d[4].repr, loc),
+    },
+    { name: "filterAnd", symbols: ["filterNot"], postprocess: id },
+    {
+      name: "filterNot$string$1",
+      symbols: [{ literal: "n" }, { literal: "o" }, { literal: "t" }],
+      postprocess: (d) => d.join(""),
+    },
+    {
+      name: "filterNot",
+      symbols: ["filterNot$string$1", "filterSpace", "filterNot"],
+      postprocess: (d, loc) => logicFilter("not", [d[2]], "not" + d[1] + d[2].repr, loc),
+    },
+    { name: "filterNot", symbols: ["filterAtom"], postprocess: id },
+    { name: "filterAtom$ebnf$1", symbols: ["filterSpace"], postprocess: id },
+    { name: "filterAtom$ebnf$1", symbols: [], postprocess: () => null },
+    { name: "filterAtom$ebnf$2", symbols: ["filterSpace"], postprocess: id },
+    { name: "filterAtom$ebnf$2", symbols: [], postprocess: () => null },
+    {
+      name: "filterAtom",
+      symbols: [
+        "simplePath",
+        "filterAtom$ebnf$1",
+        "comparisonOperator",
+        "filterAtom$ebnf$2",
+        "position",
+        "filterValue",
+      ],
+      postprocess: (d, loc) => ({
+        type: "filter",
+        path: d[0],
+        operator: d[2],
+        value: d[5].value,
+        ...(d[5].isEnum ? { isEnum: true } : {}),
+        nameLoc: loc,
+        valueLoc: d[4],
+        repr: d[0].join(".") + (d[1] ?? "") + d[2] + (d[3] ?? "") + d[5].repr,
+      }),
+    },
+    {
+      name: "filterAtom",
+      symbols: ["simplePath"],
+      postprocess: (d, loc, reject) =>
+        d[0].length === 1 && KEYWORDS.includes(d[0][0])
+          ? reject
+          : { type: "filter", path: d[0], nameLoc: loc, valueLoc: loc, repr: d[0].join(".") },
+    },
+    { name: "filterAtom$ebnf$3", symbols: ["filterSpace"], postprocess: id },
+    { name: "filterAtom$ebnf$3", symbols: [], postprocess: () => null },
+    { name: "filterAtom$ebnf$4", symbols: ["filterSpace"], postprocess: id },
+    { name: "filterAtom$ebnf$4", symbols: [], postprocess: () => null },
+    {
+      name: "filterAtom",
+      symbols: [
+        { literal: "(" },
+        "filterAtom$ebnf$3",
+        "filterOr",
+        "filterAtom$ebnf$4",
+        { literal: ")" },
+      ],
+      postprocess: (d) => ({ ...d[2], repr: `(${d[1] ?? ""}${d[2].repr}${d[3] ?? ""})` }),
+    },
+    { name: "filterValue", symbols: ["value"], postprocess: id },
+    {
+      name: "filterValue",
+      symbols: ["enumName"],
+      postprocess: (d) => ({ value: d[0], repr: d[0], isEnum: true }),
+    },
+    {
+      name: "filterValue$string$1",
+      symbols: [{ literal: "n" }, { literal: "u" }, { literal: "l" }, { literal: "l" }],
+      postprocess: (d) => d.join(""),
+    },
+    {
+      name: "filterValue",
+      symbols: ["filterValue$string$1"],
+      postprocess: () => ({ value: null, repr: "null" }),
+    },
+    { name: "filterSpace$ebnf$1", symbols: [{ literal: " " }] },
+    {
+      name: "filterSpace$ebnf$1",
+      symbols: ["filterSpace$ebnf$1", { literal: " " }],
+      postprocess: (d) => d[0].concat([d[1]]),
+    },
+    { name: "filterSpace", symbols: ["filterSpace$ebnf$1"], postprocess: (d) => d[0].join("") },
     {
       name: "modifier$string$1",
       symbols: [{ literal: "." }, { literal: "@" }],
@@ -544,11 +676,71 @@ const grammar: Grammar = {
     },
     { name: "_", symbols: ["_$ebnf$1"], postprocess: () => null },
     { name: "expressionMain", symbols: ["_", "expression", "_"], postprocess: (d) => d[1] },
-    { name: "expression", symbols: ["comparison"], postprocess: id },
+    { name: "expression", symbols: ["logicalOr"], postprocess: id },
+    {
+      name: "logicalOr$string$1",
+      symbols: [{ literal: "o" }, { literal: "r" }],
+      postprocess: (d) => d.join(""),
+    },
+    {
+      name: "logicalOr",
+      symbols: ["logicalOr", "__", "logicalOr$string$1", "__", "logicalAnd"],
+      postprocess: (d) => ({ kind: "binary", op: "or", left: d[0], right: d[4] }),
+    },
+    { name: "logicalOr", symbols: ["logicalAnd"], postprocess: id },
+    {
+      name: "logicalAnd$string$1",
+      symbols: [{ literal: "a" }, { literal: "n" }, { literal: "d" }],
+      postprocess: (d) => d.join(""),
+    },
+    {
+      name: "logicalAnd",
+      symbols: ["logicalAnd", "__", "logicalAnd$string$1", "__", "logicalNot"],
+      postprocess: (d) => ({ kind: "binary", op: "and", left: d[0], right: d[4] }),
+    },
+    { name: "logicalAnd", symbols: ["logicalNot"], postprocess: id },
+    {
+      name: "logicalNot$string$1",
+      symbols: [{ literal: "n" }, { literal: "o" }, { literal: "t" }],
+      postprocess: (d) => d.join(""),
+    },
+    {
+      name: "logicalNot",
+      symbols: ["logicalNot$string$1", "__", "logicalNot"],
+      postprocess: (d) => ({ kind: "unary", op: "not", operand: d[2] }),
+    },
+    { name: "logicalNot", symbols: ["comparison"], postprocess: id },
     {
       name: "comparison",
       symbols: ["additive", "__", "comparisonOperator", "__", "additive"],
       postprocess: (d) => ({ kind: "binary", op: d[2], left: d[0], right: d[4] }),
+    },
+    {
+      name: "comparison$subexpression$1$string$1",
+      symbols: [{ literal: "=" }, { literal: "=" }],
+      postprocess: (d) => d.join(""),
+    },
+    { name: "comparison$subexpression$1", symbols: ["comparison$subexpression$1$string$1"] },
+    {
+      name: "comparison$subexpression$1$string$2",
+      symbols: [{ literal: "!" }, { literal: "=" }],
+      postprocess: (d) => d.join(""),
+    },
+    { name: "comparison$subexpression$1", symbols: ["comparison$subexpression$1$string$2"] },
+    {
+      name: "comparison$string$1",
+      symbols: [{ literal: "n" }, { literal: "u" }, { literal: "l" }, { literal: "l" }],
+      postprocess: (d) => d.join(""),
+    },
+    {
+      name: "comparison",
+      symbols: ["additive", "__", "comparison$subexpression$1", "__", "comparison$string$1"],
+      postprocess: (d) => ({
+        kind: "binary",
+        op: d[2][0],
+        left: d[0],
+        right: { kind: "literal", value: null },
+      }),
     },
     { name: "comparison", symbols: ["additive"], postprocess: id },
     { name: "additive$subexpression$1", symbols: [{ literal: "+" }] },
@@ -697,7 +889,7 @@ const grammar: Grammar = {
       symbols: [/[a-zA-Z_]/, "expressionTopic$ebnf$2", "expressionTopic$ebnf$3"],
       postprocess: (d, _loc, reject) => {
         const head = d[0] + d[1].join("");
-        if (["true", "false", "null", "and", "or", "not"].includes(head)) {
+        if (KEYWORDS.includes(head)) {
           return reject;
         }
         const value = head + d[2].join("");

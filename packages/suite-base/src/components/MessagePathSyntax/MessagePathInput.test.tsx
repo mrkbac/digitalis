@@ -320,6 +320,38 @@ describe("MessagePathInput Component", () => {
       expect(options.map((option) => option.textContent)).toEqual(["/b"]);
     });
 
+    it("colors topic segments in topic suggestions but not in field suggestions", async () => {
+      // Given
+      mockTopics = [{ name: "/camera/front", schemaName: "custom/Type" }];
+      mockDatatypes = new Map([
+        [
+          "custom/Type",
+          { definitions: [{ name: "value", type: "float64", isArray: false, isComplex: false }] },
+        ],
+      ]);
+      const colored = (option: HTMLElement) =>
+        [...option.querySelectorAll<HTMLElement>("span[style]")].map((el) => el.textContent);
+
+      // When
+      const { unmount } = renderComponent({ path: "" });
+      fireEvent.focus(screen.getByRole("combobox"));
+      const [topicOption] = await screen.findAllByRole("option");
+
+      // Then
+      expect(topicOption!.textContent).toBe("/camera/front");
+      expect(colored(topicOption!)).toEqual(["camera", "front"]);
+
+      // When
+      unmount();
+      renderComponent({ path: "/camera/front.", validTypes: ["primitive"] });
+      fireEvent.focus(screen.getByRole("combobox"));
+      const [fieldOption] = await screen.findAllByRole("option");
+
+      // Then
+      expect(fieldOption!.textContent).toBe(".value");
+      expect(colored(fieldOption!)).toEqual([]);
+    });
+
     it("completes the operand at the end of an expression", async () => {
       mockTopics = [{ name: "/t", schemaName: "msg" }];
       mockDatatypes = new Map([

@@ -9,14 +9,13 @@ import {
   useCurrentLayoutActions,
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { formatKeyboardShortcut } from "@digitalis/suite-base/util/formatKeyboardShortcut";
-import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
 
 export type LayoutShortcut = {
   /** Command palette id. */
   id: string;
   /** Key in the commandPalette i18n namespace. */
   titleKey: "undoLayoutChange" | "redoLayoutChange" | "reopenClosedPanel";
-  /** Shortcut as shown to the user, undefined when this build has none. */
+  /** Shortcut as shown to the user, undefined when it has none. */
   shortcut: () => string | undefined;
   matches: (event: KeyboardEvent) => boolean;
   run: (actions: CurrentLayoutActions) => void;
@@ -53,9 +52,9 @@ export const LAYOUT_SHORTCUTS: readonly LayoutShortcut[] = [
   {
     id: "layout.reopen-panel",
     titleKey: "reopenClosedPanel",
-    // Browsers keep Cmd/Ctrl+Shift+T for reopening tabs, so only the desktop app binds it.
-    shortcut: () => (isDesktopApp() ? formatKeyboardShortcut("T", ["Meta", "Shift"]) : undefined),
-    matches: (event) => isDesktopApp() && mod(event) && event.shiftKey && key(event, "t"),
+    // Browsers keep Cmd/Ctrl+Shift+T for reopening tabs, so this has no shortcut.
+    shortcut: () => undefined,
+    matches: () => false,
     run: (actions) => {
       actions.reopenClosedPanel();
     },

@@ -148,7 +148,7 @@ const BasicSettings: SettingsTreeNodes = {
         value: "",
         help: `URL pointing to a Unified Robot Description Format (URDF) XML file.
 For ROS users, we also support package:// URLs
-(loaded from the local filesystem) in our desktop app.`,
+(loaded from the local filesystem).`,
       },
     },
   },

@@ -28,7 +28,7 @@ const selectSourceId = (ctx: MessagePipelineContext) => ctx.playerState.urlState
 const selectSelectedEventId = (store: EventsStore) => store.selectedEventId;
 
 /**
- * - `none`: nothing to share (no source, or the app isn't served over http, e.g. desktop)
+ * - `none`: nothing to share (no source, or the app isn't served over http)
  * - `local`: the source is local files, which a link can't reopen
  * - `link`: copyLink copies a working link
  */

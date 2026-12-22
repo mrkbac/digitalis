@@ -2,11 +2,7 @@
 
 // SPDX-License-Identifier: MPL-2.0
 
-import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
-
 import { LAYOUT_SHORTCUTS } from "./layoutShortcuts";
-
-vi.mock("@digitalis/suite-base/util/isDesktopApp", () => ({ default: vi.fn(() => false) }));
 
 const match = (init: KeyboardEventInit) =>
   LAYOUT_SHORTCUTS.find((s) => s.matches(new KeyboardEvent("keydown", init)))?.id;
@@ -20,10 +16,7 @@ describe("LAYOUT_SHORTCUTS", () => {
     expect(match({ key: "z" })).toBeUndefined();
   });
 
-  it("binds reopen closed panel only in the desktop app", () => {
-    const reopen = { key: "t", metaKey: true, shiftKey: true };
-    expect(match(reopen)).toBeUndefined();
-    vi.mocked(isDesktopApp).mockReturnValue(true);
-    expect(match(reopen)).toBe("layout.reopen-panel");
+  it("leaves the browser's reopen tab shortcut alone", () => {
+    expect(match({ key: "t", metaKey: true, shiftKey: true })).toBeUndefined();
   });
 });

@@ -120,7 +120,6 @@ export function formatTimeAgo(timestamp: number, now: number, locale?: string): 
 const DEFAULT_PORTS: Record<string, number> = {
   "foxglove-websocket": 8765,
   "rosbridge-websocket": 9090,
-  "ros1-socket": 11311,
 };
 
 const RECORDING_NAME = /\.(mcap|bag|db3|ulg|ulog|foxe)$/i;
@@ -143,7 +142,7 @@ export function looksLikeHost(input: string): boolean {
 /** URL for connecting to a bare host with a source, on that source's default port. */
 export function hostUrl(host: string, sourceId: string): string {
   const port = DEFAULT_PORTS[sourceId] ?? DEFAULT_PORTS["foxglove-websocket"]!;
-  return `${sourceId === "ros1-socket" ? "http" : "ws"}://${host.trim()}:${port}`;
+  return `ws://${host.trim()}:${port}`;
 }
 
 /**
@@ -179,10 +178,6 @@ export function detectConnection(input: string): { sourceId: string; url: string
       const pathname = parsed.pathname.toLowerCase();
       if (REMOTE_FILE_EXTENSIONS.some((ext) => pathname.endsWith(ext))) {
         return { sourceId: "remote-file", url };
-      }
-      // 11311 is the ROS 1 master default port
-      if (parsed.port === "11311") {
-        return { sourceId: "ros1-socket", url };
       }
       return undefined;
     }

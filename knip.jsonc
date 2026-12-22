@@ -54,8 +54,6 @@
         "src/**/*.build.tsx",
         "src/components/PanelDocs/staticDocs.setup.ts",
         "src/test/mocks/{MockSvg.tsx,fileMock.ts}",
-        // Injected by rspack.ts (resolve.fallback)
-        "src/util/shims/url.ts",
         // Monaco's TypeScript modules, aliased in rspack.ts
         "src/panels/UserScriptEditor/monacoTypescript{,Libs}.ts"
       ],
@@ -63,23 +61,12 @@
       "ignoreDependencies": [
         // ProvidePlugin
         "buffer",
-        // resolve.fallback
-        "events",
         "@svgr/webpack",
         "css-loader",
         "style-loader",
         // Loaded by `@tiptap/react/menus`; @tiptap/react lists it only as optional
         "@tiptap/extension-bubble-menu"
       ]
-    },
-    "packages/suite-desktop": {
-      "entry": [
-        // Bundled by rspack.config.ts
-        "src/entry/*.{ts,tsx}",
-        "src/test/setup.ts"
-      ],
-      // Rspack configs build on suite-base's makeConfig, which owns the loaders
-      "rspack": false
     },
     "packages/suite-web": {
       "entry": [

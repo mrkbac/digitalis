@@ -60,11 +60,6 @@ const playerSelection: PlayerSelection = {
       title: "Boreas-2021-09-02-11-42-long-sample-recording-name.mcap",
     },
     {
-      id: "2222",
-      title: "http://localhost:11311",
-      label: "ROS 1",
-    },
-    {
       id: "3333",
       title: "ws://localhost:9090/",
       label: "Rosbridge (ROS 1 & 2)",
@@ -73,11 +68,6 @@ const playerSelection: PlayerSelection = {
       id: "4444",
       title: "ws://localhost:8765",
       label: "Foxglove WebSocket",
-    },
-    {
-      id: "5555",
-      title: "2369",
-      label: "Velodyne Lidar",
     },
     {
       id: "6666",

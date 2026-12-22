@@ -31,18 +31,13 @@ reviews:
   path_instructions:
     - path: "packages/**"
       instructions: |
-        Check compatibility with each package’s consumers. Shared packages must support both
-        the desktop and web apps. Keep platform-specific APIs in their respective packages.
+        Check compatibility with each package’s consumers. The app only runs
+        in browsers: flag Node.js-only APIs in shared packages.
         Pay attention to exports — breaking changes affect all consumers.
-
-    - path: "{desktop,packages/suite-desktop}/**"
-      instructions: |
-        Electron desktop app code. Check for security issues common in Electron (contextIsolation,
-        nodeIntegration, remote module usage). Ensure IPC communication is properly validated.
 
     - path: "{web,packages/suite-web}/**"
       instructions: |
-        Web app code. Flag any Node.js-only APIs or Electron-specific imports.
+        Web app code. Flag any Node.js-only APIs.
 
     - path: "e2e/**"
       instructions: |

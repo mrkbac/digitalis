@@ -8,8 +8,7 @@ Supported desktop Chromium browsers can register the installed HTTPS app for
 `web+lichtblick://open` links. The browser may ask the user to approve handling
 these links; registration and OS integration depend on the browser/platform.
 Safari, Firefox and mobile browsers should use ordinary HTTPS app links instead.
-The Electron app continues to use `lichtblick://`; a PWA cannot register that
-unprefixed custom scheme.
+A PWA cannot register an unprefixed custom scheme such as `lichtblick://`.
 
 Use the existing app query parameters, for example:
 

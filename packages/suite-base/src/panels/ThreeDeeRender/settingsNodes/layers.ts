@@ -21,7 +21,6 @@ import type {
   DocumentedNode,
   DocumentedNodes,
 } from "@digitalis/suite-base/panels/shared/documentedSettings";
-import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
 
 import type { LayerSettingsGrid } from "../renderables/Grids";
 import type { LayerSettingsMap } from "../renderables/Maps";
@@ -160,7 +159,6 @@ export const CUSTOM_URDF_DEFAULTS: LayerSettingsCustomUrdf = {
   layerId: URDF_LAYER_ID,
   sourceType: "url",
   url: "",
-  filePath: "",
   parameter: "",
   topic: "",
   framePrefix: "",
@@ -311,7 +309,10 @@ export function customUrdfSettingsNode(
       value: sourceType,
       options: [
         { label: "URL", value: "url" },
-        { label: "File path (Desktop only)", value: "filePath", disabled: !isDesktopApp() },
+        // Only in layouts saved by the former desktop app
+        ...(sourceType === "filePath"
+          ? [{ label: "File path (not supported)", value: "filePath", disabled: true }]
+          : []),
         { label: "Parameter", value: "param" },
         { label: "Topic", value: "topic" },
       ],
@@ -324,16 +325,6 @@ export function customUrdfSettingsNode(
             placeholder: "package://",
             help: "package:// URL or http(s) URL pointing to a Unified Robot Description Format (URDF) XML file",
             value: config.url ?? CUSTOM_URDF_DEFAULTS.url,
-          }
-        : undefined,
-    filePath:
-      sourceType === "filePath"
-        ? {
-            label: "File path",
-            input: "string",
-            help: "Absolute file path (desktop app only)",
-            value: config.filePath ?? CUSTOM_URDF_DEFAULTS.filePath,
-            disabled: !isDesktopApp(),
           }
         : undefined,
     topic:
