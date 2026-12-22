@@ -7,7 +7,7 @@ import { Heap } from "heap-js";
 import { ChunkCursor, type ChunkMessageIndexCache } from "./ChunkCursor.ts";
 import McapByteReader from "./McapByteReader.ts";
 import { MCAP_MAGIC } from "./constants.ts";
-import { parseMagic, parseRecord } from "./parse.ts";
+import { type ChunkRecordsOwnership, parseMagic, parseRecord } from "./parse.ts";
 import type {
   AttachmentIndex,
   Channel,
@@ -63,6 +63,13 @@ export type ChunkDataCache = ChunkMessageIndexCache & {
   readonly readAhead?: ChunkReadAhead;
 };
 
+/**
+ * What a decompress handler is given. "copy": the reader's own copy of the chunk, which the handler
+ * may change or keep. "view": the bytes as the readable returned them, which saves a copy of every
+ * compressed chunk; only for handlers that neither change their input nor keep it after returning.
+ */
+export type DecompressInput = "copy" | "view";
+
 type McapIndexedReaderArgs<TReadOptions = unknown> = {
   readable: IReadable<TReadOptions>;
   chunkIndexes: ChunkIndex[];
@@ -70,6 +77,7 @@ type McapIndexedReaderArgs<TReadOptions = unknown> = {
   metadataIndexes: MetadataIndex[];
   statistics: Statistics | undefined;
   decompressHandlers?: DecompressHandlers;
+  decompressInput?: DecompressInput;
   channelsById: Map<number, Channel>;
   schemasById: Map<number, Schema>;
   summaryOffsetsByOpcode: ReadonlyMap<number, TypedMcapRecords["SummaryOffset"]>;
@@ -115,6 +123,7 @@ export class McapIndexedReader<TReadOptions = unknown> {
 
   #readable: IReadable<TReadOptions>;
   #decompressHandlers?: DecompressHandlers;
+  #decompressInput: DecompressInput;
   #chunkCache?: ChunkDataCache;
   /** Chunks being loaded ahead, by chunk start offset; undefined if that load failed */
   #loadingAhead = new Map<bigint, Promise<DataView | undefined>>();
@@ -133,6 +142,7 @@ export class McapIndexedReader<TReadOptions = unknown> {
     this.#metadataIndexes = args.metadataIndexes;
     this.#statistics = args.statistics;
     this.#decompressHandlers = args.decompressHandlers;
+    this.#decompressInput = args.decompressInput ?? "copy";
     this.#chunkCache = args.chunkCache;
     this.#channelsById = args.channelsById;
     this.#schemasById = args.schemasById;
@@ -263,6 +273,7 @@ export class McapIndexedReader<TReadOptions = unknown> {
   public static async Initialize<TReadOptions = unknown>({
     readable,
     decompressHandlers,
+    decompressInput,
     chunkCache,
     readOptions,
   }: {
@@ -273,6 +284,8 @@ export class McapIndexedReader<TReadOptions = unknown> {
      * compression will be called to decompress the chunk data.
      */
     decompressHandlers?: DecompressHandlers;
+    /** See {@link DecompressInput}. Defaults to "copy". */
+    decompressInput?: DecompressInput;
     /**
      * Decompressed chunk data by chunk start offset, shared across calls to `readMessages()` (and
      * across readers of the same file). Consulted before a chunk is read and decompressed, and
@@ -517,6 +530,7 @@ export class McapIndexedReader<TReadOptions = unknown> {
       metadataIndexes,
       statistics,
       decompressHandlers,
+      decompressInput,
       channelsById,
       schemasById,
       summaryOffsetsByOpcode,
@@ -887,14 +901,28 @@ export class McapIndexedReader<TReadOptions = unknown> {
     chunkIndex: ChunkIndex,
     options: { validateCrcs: boolean; readOptions?: TReadOptions },
   ): Promise<DataView> {
-    const chunk = await this.#readChunk(chunkIndex, options);
-    let buffer = chunk.records;
-    if (chunk.compression !== "" && buffer.byteLength > 0) {
+    const chunkData = await this.#readChunkBytes(chunkIndex, options);
+    // No await from here on: with "view", `records` is a view of the bytes just read, which saves
+    // copying the whole compressed chunk, and nothing else runs before it is decompressed or copied.
+    const chunk = this.#parseChunk(
+      chunkIndex,
+      chunkData,
+      options,
+      this.#decompressInput === "view" ? "borrow" : "copy",
+    );
+    let buffer: Uint8Array;
+    if (chunk.compression !== "" && chunk.records.byteLength > 0) {
       const decompress = this.#decompressHandlers?.[chunk.compression];
       if (!decompress) {
         throw this.#errorWithLibrary(`Unsupported compression ${chunk.compression}`);
       }
-      buffer = decompress(buffer, chunk.uncompressedSize);
+      buffer = decompress(chunk.records, chunk.uncompressedSize);
+      if (buffer.buffer === chunkData.buffer) {
+        // a handler that hands its input back; a Node Buffer's slice() is a view, so copy explicitly
+        buffer = new Uint8Array(buffer);
+      }
+    } else {
+      buffer = this.#decompressInput === "view" ? new Uint8Array(chunk.records) : chunk.records;
     }
     return this.#checkedView(chunk, buffer, options);
   }
@@ -903,15 +931,35 @@ export class McapIndexedReader<TReadOptions = unknown> {
     chunkIndex: ChunkIndex,
     options: { validateCrcs: boolean; readOptions?: TReadOptions },
   ): Promise<TypedMcapRecords["Chunk"]> {
-    const chunkData = await this.#readable.read(
+    return this.#parseChunk(
+      chunkIndex,
+      await this.#readChunkBytes(chunkIndex, options),
+      options,
+      "copy",
+    );
+  }
+
+  async #readChunkBytes(
+    chunkIndex: ChunkIndex,
+    options: { readOptions?: TReadOptions },
+  ): Promise<Uint8Array> {
+    return await this.#readable.read(
       chunkIndex.chunkStartOffset,
       chunkIndex.chunkLength,
       options.readOptions,
     );
+  }
+
+  #parseChunk(
+    chunkIndex: ChunkIndex,
+    chunkData: Uint8Array,
+    options: { validateCrcs: boolean },
+    chunkRecords: ChunkRecordsOwnership,
+  ): TypedMcapRecords["Chunk"] {
     const chunkReader = new McapByteReader(
       new DataView(chunkData.buffer, chunkData.byteOffset, chunkData.byteLength),
     );
-    const chunkRecord = parseRecord(chunkReader, options.validateCrcs);
+    const chunkRecord = parseRecord(chunkReader, options.validateCrcs, chunkRecords);
     if (chunkRecord?.type !== "Chunk") {
       throw this.#errorWithLibrary(
         `Chunk start offset ${

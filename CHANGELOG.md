@@ -5,6 +5,7 @@ Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reach
 ## 2026-12-22
 
 - The **Log** panel does less layout work while it follows the playhead. Rows are added and measured in blocks of eight instead of one per message: layout and style time dropped by about 20% in a headless test build at 50 messages per second. [#862](https://github.com/mrkbac/digitalis/pull/862)
+- Recordings with large compressed messages, such as point clouds and images, buffer a little faster after a seek: the reader skips one copy of every compressed chunk. [#855](https://github.com/mrkbac/digitalis/pull/855)
 
 ## 2026-12-19
 

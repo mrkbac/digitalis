@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import type { ChunkCache } from "./ChunkCache.ts";
-import { McapIndexedReader } from "./McapIndexedReader.ts";
+import { type DecompressInput, McapIndexedReader } from "./McapIndexedReader.ts";
 import type { DecompressHandlers, IReadable } from "./types.ts";
 
 /**
@@ -14,6 +14,7 @@ import type { DecompressHandlers, IReadable } from "./types.ts";
 export async function openCachedMcapReader(args: {
   readable: IReadable;
   decompressHandlers?: DecompressHandlers;
+  decompressInput?: DecompressInput;
   chunkCache: ChunkCache;
 }): Promise<McapIndexedReader> {
   return await McapIndexedReader.Initialize(args);
