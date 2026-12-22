@@ -5,6 +5,7 @@ Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reach
 ## 2026-12-22
 
 - The **State Transitions** panel does less work while playing. Its toolbar, tooltip and chart wrapper no longer render again on every playback tick, only the playback bar moves: script time dropped from about 37% to 27% in a headless test build with five series. [#860](https://github.com/mrkbac/digitalis/pull/860)
+- Recordings with large compressed messages, such as point clouds and images, buffer a little faster after a seek: the reader skips one copy of every compressed chunk. [#855](https://github.com/mrkbac/digitalis/pull/855)
 
 ## 2026-12-19
 

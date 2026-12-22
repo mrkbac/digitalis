@@ -89,7 +89,13 @@ async function tryCreateIndexedReader(
 ): Promise<IndexedReaderResult> {
   let reader: McapIndexedReader;
   try {
-    reader = await openCachedMcapReader({ readable, decompressHandlers, chunkCache });
+    reader = await openCachedMcapReader({
+      readable,
+      decompressHandlers,
+      // loadDecompressHandlers' handlers copy their input into wasm memory and leave it unchanged
+      decompressInput: "view",
+      chunkCache,
+    });
   } catch (err: unknown) {
     return { status: "recover", error: toError(err) };
   }
