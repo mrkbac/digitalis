@@ -9,11 +9,23 @@ import { PropsWithChildren, useEffect } from "react";
 import { usePublishPanelTimeRange } from "@digitalis/suite-base/PanelAPI";
 import Panel from "@digitalis/suite-base/components/Panel";
 import { PanelTimeRange } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
+import { Topic } from "@digitalis/suite-base/players/types";
 import EventsProvider from "@digitalis/suite-base/providers/EventsProvider";
 import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
 
 import Scrubber from "./Scrubber";
+
+const eventsOverlayRenders = vi.hoisted(() => ({ count: 0 }));
+vi.mock("./EventsOverlay", async (importOriginal) => {
+  const { EventsOverlay } = await importOriginal<typeof import("./EventsOverlay")>();
+  return {
+    EventsOverlay: () => {
+      eventsOverlayRenders.count++;
+      return <EventsOverlay />;
+    },
+  };
+});
 
 vi.mock("@digitalis/suite-base/hooks/useElementSize", () => ({
   useElementSize: () => ({ ref: undefined, width: 100 }),
@@ -100,5 +112,48 @@ describe("Scrubber focused panel range", () => {
 
     rerender(<TestWorkspace firstRange={{ min: 20, max: 35 }} showSecond={false} />);
     expect(range()).toBeNull();
+  });
+});
+
+describe("Scrubber playhead", () => {
+  function Playback({ currentSec }: { currentSec: number }) {
+    return (
+      <PanelSetup
+        fixture={{
+          topics: TOPICS,
+          // New ranges with every state, as the read-ahead moves during playback
+          progress: { fullyLoadedFractionRanges: [{ start: 0, end: (currentSec - 1000) / 100 }] },
+          activeData: {
+            startTime: START_TIME,
+            currentTime: { sec: currentSec, nsec: 0 },
+            endTime: END_TIME,
+          },
+        }}
+      >
+        {scrubber}
+      </PanelSetup>
+    );
+  }
+  // One object each for the whole playback, as players send them
+  const START_TIME = { sec: 1000, nsec: 0 };
+  const END_TIME = { sec: 1100, nsec: 0 };
+  const TOPICS: Topic[] = [];
+  // The same element in every render, so only the pipeline's state can render the scrubber again
+  const scrubber = (
+    <EventsProvider>
+      <Scrubber onSeek={vi.fn()} />
+    </EventsProvider>
+  );
+
+  it("moves with the current time without rendering the rest of the scrubber", () => {
+    const { rerender } = render(<Playback currentSec={1025} />);
+    const playhead = () =>
+      screen.getByTestId("playback-slider").querySelector<HTMLElement>("[style*='left']");
+    expect(playhead()).toHaveStyle({ left: "25%" });
+
+    const rendersBefore = eventsOverlayRenders.count;
+    rerender(<Playback currentSec={1050} />);
+    expect(playhead()).toHaveStyle({ left: "50%" });
+    expect(eventsOverlayRenders.count).toBe(rendersBefore);
   });
 });

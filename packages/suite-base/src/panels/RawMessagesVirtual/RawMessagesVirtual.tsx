@@ -76,9 +76,16 @@ const RawMessagesVirtual = (props: PropsRawMessagesVirtual): React.JSX.Element =
     config,
     saveConfig,
   });
-  const stepping = { canStepPrevious, canStepNext, onStepPrevious, onStepNext };
+  // Stable while playing so the memoized step buttons skip the message ticks.
+  const stepping = useMemo(
+    () => ({ canStepPrevious, canStepNext, onStepPrevious, onStepNext }),
+    [canStepPrevious, canStepNext, onStepPrevious, onStepNext],
+  );
 
   const [search, setSearch] = useState<string | undefined>();
+  const onToggleSearch = useCallback(() => {
+    setSearch((old) => (old == undefined ? "" : undefined));
+  }, []);
 
   const valueRenderer = useValueRenderer({
     datatypes,
@@ -304,9 +311,7 @@ const RawMessagesVirtual = (props: PropsRawMessagesVirtual): React.JSX.Element =
         showFullMessageForDiff={showFullMessageForDiff}
         topicPath={topicPath}
         searchOpen={search != undefined}
-        onToggleSearch={() => {
-          setSearch((old) => (old == undefined ? "" : undefined));
-        }}
+        onToggleSearch={onToggleSearch}
       />
       {search != undefined && (
         <div className={toolbarClasses.diffOptions}>

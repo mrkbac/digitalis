@@ -9,9 +9,52 @@ import userEvent from "@testing-library/user-event";
 import { composeStories } from "storybook-react-rsbuild";
 import type { Mock } from "vitest";
 
+import { MessageEvent } from "@digitalis/suite-base/players/types";
+import PanelSetup, { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
+
+import Watch from ".";
+import { DEFAULT_CONFIG, WatchConfig } from "./config";
 import * as stories from "./index.stories";
 
 const { Default, Empty, Stale } = composeStories(stories);
+
+const datatypes: Fixture["datatypes"] = new Map([
+  [
+    "example/State",
+    {
+      definitions: [
+        { name: "speed", type: "float64" },
+        { name: "label", type: "string" },
+      ],
+    },
+  ],
+]);
+
+/** The panel after one message; rerender with the next `sec` to send another. */
+function watchAt(
+  sec: number,
+  message: { speed: number; label: string },
+  rows: WatchConfig["rows"],
+): React.JSX.Element {
+  const event: MessageEvent = {
+    topic: "/state",
+    receiveTime: { sec, nsec: 0 },
+    schemaName: "example/State",
+    sizeInBytes: 0,
+    message,
+  };
+  return (
+    <PanelSetup
+      fixture={{
+        datatypes,
+        topics: [{ name: "/state", schemaName: "example/State" }],
+        frame: { "/state": [event] },
+      }}
+    >
+      <Watch overrideConfig={{ ...DEFAULT_CONFIG, sparklines: true, flashChanges: true, rows }} />
+    </PanelSetup>
+  );
+}
 
 describe("Watch", () => {
   it("shows the latest value of each row", async () => {
@@ -74,6 +117,76 @@ describe("Watch", () => {
       expect(canvas.height).toBe(Math.round(16 * window.devicePixelRatio));
       (console.error as Mock).mockClear();
     } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("restarts one opacity-only flash per row instead of piling them up", async () => {
+    const animation = { currentTime: 300, play: vi.fn() };
+    const animate = vi.fn(() => animation);
+    HTMLElement.prototype.animate = animate as unknown as HTMLElement["animate"];
+    try {
+      const rows = [
+        { id: "a", path: "/state.speed" },
+        { id: "b", path: "/state.label" },
+      ];
+      const { rerender } = render(watchAt(1, { speed: 1, label: "same" }, rows));
+      await screen.findByText("1");
+      expect(animate).not.toHaveBeenCalled(); // the first value is not a change
+
+      rerender(watchAt(2, { speed: 2, label: "same" }, rows));
+      await screen.findByText("2");
+      expect(animate).toHaveBeenCalledTimes(1);
+      expect(animate.mock.contexts[0]).toBe(
+        screen.getAllByTestId("watch-row")[0]!.querySelector("[data-flash]"),
+      );
+      const [keyframes] = animate.mock.calls[0] as unknown as [Keyframe[]];
+      expect(keyframes).toEqual([{ opacity: 1 }, { opacity: 0 }]);
+
+      rerender(watchAt(3, { speed: 3, label: "same" }, rows));
+      await screen.findByText("3");
+      expect(animate).toHaveBeenCalledTimes(1);
+      expect(animation.currentTime).toBe(0);
+      expect(animation.play).toHaveBeenCalledTimes(1);
+    } finally {
+      Reflect.deleteProperty(HTMLElement.prototype, "animate");
+    }
+  });
+
+  it("only touches the sparkline canvas of rows with a trend", async () => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        #callback: ResizeObserverCallback;
+        public constructor(callback: ResizeObserverCallback) {
+          this.#callback = callback;
+        }
+        public observe() {
+          this.#callback(
+            [{ contentRect: { width: 60, height: 16 } } as ResizeObserverEntry],
+            this as unknown as ResizeObserver,
+          );
+        }
+        public disconnect() {}
+      },
+    );
+    const getContext = vi.spyOn(HTMLCanvasElement.prototype, "getContext");
+    try {
+      const rows = [
+        { id: "a", path: "/state.speed" },
+        { id: "b", path: "/state.label" },
+      ];
+      const { rerender } = render(watchAt(1, { speed: 1, label: "one" }, rows));
+      await screen.findByText('"one"');
+      rerender(watchAt(2, { speed: 2, label: "two" }, rows));
+      await screen.findByText('"two"');
+      const [speedCanvas, labelCanvas] = screen
+        .getAllByTestId("watch-row")
+        .map((row) => row.querySelector("canvas"));
+      expect(getContext.mock.contexts).toContain(speedCanvas);
+      expect(getContext.mock.contexts).not.toContain(labelCanvas);
+    } finally {
+      getContext.mockRestore();
       vi.unstubAllGlobals();
     }
   });

@@ -3,7 +3,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import { IAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
@@ -14,6 +14,18 @@ import {
   formatElapsed,
   formatIsoUtc,
 } from "./UnconnectedPlaybackTimeDisplay";
+
+const copyButtonRenders = vi.hoisted(() => ({ count: 0 }));
+vi.mock("@digitalis/suite-base/components/CopyButton", async (importOriginal) => {
+  const { default: CopyButton } =
+    await importOriginal<typeof import("@digitalis/suite-base/components/CopyButton")>();
+  return {
+    default: (props: Parameters<typeof CopyButton>[0]) => {
+      copyButtonRenders.count++;
+      return <CopyButton {...props} />;
+    },
+  };
+});
 
 const appTimeFormat: IAppTimeFormat = {
   formatDate: () => "",
@@ -164,5 +176,68 @@ describe("time format menu", () => {
 
     expect(setTimeFormat).not.toHaveBeenCalled();
     expect(screen.getByRole("menu")).toBeTruthy();
+  });
+});
+
+describe("playback ticks", () => {
+  function display(nsec: number) {
+    return (
+      <ThemeProvider isDark={false}>
+        <UnconnectedPlaybackTimeDisplay
+          appTimeFormat={appTimeFormat}
+          startTime={START_TIME}
+          currentTime={{ sec: 2, nsec }}
+          endTime={END_TIME}
+          onSeek={onSeek}
+          onPause={onPause}
+          isPlaying
+        />
+      </ThemeProvider>
+    );
+  }
+  // Stable between ticks, as the app passes them
+  const START_TIME = { sec: 1, nsec: 0 };
+  const END_TIME = { sec: 3, nsec: 0 };
+  const onSeek = () => {};
+  const onPause = () => {};
+
+  it("shows the new time without rendering the copy button and the closed menu again", async () => {
+    const copy = vi.spyOn(clipboard, "copy").mockResolvedValue();
+    const { rerender } = render(display(5));
+    const rendersBefore = copyButtonRenders.count;
+
+    rerender(display(6));
+    expect(screen.getByRole<HTMLInputElement>("textbox").value).toBe("2.000000006");
+    expect(copyButtonRenders.count).toBe(rendersBefore);
+    expect(screen.queryByRole("menu")).toBeNull();
+
+    // The copy button still copies the time shown now
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText("Copy current time"));
+    });
+    expect(copy).toHaveBeenLastCalledWith("2.000000006");
+  });
+
+  it("keeps the open menu's values at the current time", () => {
+    const { rerender } = render(display(5));
+    fireEvent.click(screen.getByTestId("playback-time-display-toggle-button"));
+    expect(screen.getByText("2000000005")).toBeTruthy();
+
+    rerender(display(6));
+    expect(screen.getByText("2000000006")).toBeTruthy();
+    expect(screen.getByText("0:00:01.000000006")).toBeTruthy();
+  });
+
+  it("shows the current values when the menu is opened again", async () => {
+    const { rerender } = render(display(5));
+    fireEvent.click(screen.getByTestId("playback-time-display-toggle-button"));
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    await waitFor(() => {
+      expect(screen.queryByRole("menu")).toBeNull();
+    });
+
+    rerender(display(7));
+    fireEvent.click(screen.getByTestId("playback-time-display-toggle-button"));
+    expect(screen.getByText("2000000007")).toBeTruthy();
   });
 });

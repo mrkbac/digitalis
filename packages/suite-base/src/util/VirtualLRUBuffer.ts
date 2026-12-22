@@ -88,7 +88,12 @@ export default class VirtualLRUBuffer {
     while (position < range.end) {
       const { blockIndex, positionInBlock, remainingBytesInBlock } =
         this.#calculatePosition(position);
-      copy(source, this.#getBlock(blockIndex), positionInBlock, position - targetStart);
+      const sourceStart = position - targetStart;
+      const count = Math.min(remainingBytesInBlock, range.end - position);
+      this.#getBlock(blockIndex).set(
+        source.subarray(sourceStart, sourceStart + count),
+        positionInBlock,
+      );
       position += remainingBytesInBlock;
     }
 
@@ -122,7 +127,11 @@ export default class VirtualLRUBuffer {
         this.#calculatePosition(position);
       // Note that these calls to `_getBlock` will never cause any eviction, since we verified using
       // the `VirtualLRUBuffer#hasData` precondition that all these buffers exist already.
-      copy(this.#getBlock(blockIndex), result, position - start, positionInBlock);
+      const count = Math.min(remainingBytesInBlock, end - position);
+      result.set(
+        this.#getBlock(blockIndex).subarray(positionInBlock, positionInBlock + count),
+        position - start,
+      );
       position += remainingBytesInBlock;
     }
     return result;
@@ -178,26 +187,5 @@ export default class VirtualLRUBuffer {
     const positionInBlock = position - blockIndex * this.#blockSize;
     const remainingBytesInBlock = this.#getBlock(blockIndex).byteLength - positionInBlock;
     return { blockIndex, positionInBlock, remainingBytesInBlock };
-  }
-}
-
-/**
- * Copy part of a Uint8Array into another Uint8Array
- * @param source Source to copy from
- * @param target Destination to copy to
- * @param targetStart Index to start copying bytes to in `target`
- * @param sourceStart Index to start copying bytes from in `source`
- * @param sourceEnd Index to stop copying bytes from in `source`
- */
-function copy(
-  source: Uint8Array,
-  target: Uint8Array,
-  targetStart: number,
-  sourceStart: number,
-  sourceEnd?: number,
-): void {
-  const count = (sourceEnd ?? source.byteLength) - sourceStart;
-  for (let i = 0; i < count; i++) {
-    target[targetStart + i] = source[sourceStart + i]!;
   }
 }

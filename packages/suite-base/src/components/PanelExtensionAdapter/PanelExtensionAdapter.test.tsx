@@ -39,10 +39,14 @@ import { BuiltinPanelExtensionContext } from "./types";
 // Message range reads, so tests can see which ones are open. A stable callback, like the real hook.
 const mockRange = vi.hoisted(() => {
   const cancel = vi.fn();
-  return { cancel, subscribe: vi.fn((_args: { topic: string }) => cancel) };
+  // The adapter calls the hook once each time it renders
+  return { cancel, subscribe: vi.fn((_args: { topic: string }) => cancel), adapterRenders: 0 };
 });
 vi.mock("./useSubscribeMessageRange", () => ({
-  useSubscribeMessageRange: () => mockRange.subscribe,
+  useSubscribeMessageRange: () => {
+    mockRange.adapterRenders++;
+    return mockRange.subscribe;
+  },
 }));
 
 describe("PanelExtensionAdapter", () => {
@@ -1467,6 +1471,42 @@ describe("PanelExtensionAdapter", () => {
     ]);
 
     mockRAF.mockRestore();
+  });
+
+  it("does not render again after handing a frame to the panel", async () => {
+    const frames: { currentTime?: Time; adapterRenders: number }[] = [];
+    const initPanel = (context: PanelExtensionContext) => {
+      context.watch("currentTime");
+      context.onRender = (renderState, done) => {
+        frames.push({
+          currentTime: renderState.currentTime,
+          adapterRenders: mockRange.adapterRenders,
+        });
+        done();
+      };
+    };
+    const config = {};
+    const saveConfig = () => {};
+    const pauseFrame = () => () => {};
+    const Wrapper = ({ currentTime }: { currentTime: Time }) => (
+      <ThemeProvider isDark>
+        <MockPanelContextProvider>
+          <PanelSetup fixture={{ activeData: { currentTime } }} pauseFrame={pauseFrame}>
+            <PanelExtensionAdapter config={config} saveConfig={saveConfig} initPanel={initPanel} />
+          </PanelSetup>
+        </MockPanelContextProvider>
+      </ThemeProvider>
+    );
+
+    const { rerender } = render(<Wrapper currentTime={{ sec: 1, nsec: 0 }} />);
+    await act(async () => {});
+    for (const sec of [2, 3]) {
+      rerender(<Wrapper currentTime={{ sec, nsec: 0 }} />);
+      await act(async () => {});
+      expect(frames.at(-1)?.currentTime).toEqual({ sec, nsec: 0 });
+      // The frame changed none of the adapter's own states, so nothing is left to render
+      expect(mockRange.adapterRenders).toBe(frames.at(-1)?.adapterRenders);
+    }
   });
 
   it("ignores subscriptions after panel unmount", async () => {

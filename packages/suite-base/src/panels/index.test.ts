@@ -5,6 +5,8 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { getBuiltin } from "./index";
+
 describe("built-in panel thumbnails", () => {
   it("are valid standalone SVG, which an <img> needs to show them", () => {
     const files = fs.globSync("*/thumbnail.svg", { cwd: import.meta.dirname });
@@ -15,5 +17,12 @@ describe("built-in panel thumbnails", () => {
       return doc.querySelector("parsererror") != undefined;
     });
     expect(invalid).toEqual([]);
+  });
+});
+
+describe("getBuiltin", () => {
+  it("offers Watch for several topics and fields at once", () => {
+    const watch = getBuiltin(((key: string) => key) as never).find(({ type }) => type === "Watch");
+    expect(watch?.openIn).toEqual({ kind: "path", multiple: true });
   });
 });

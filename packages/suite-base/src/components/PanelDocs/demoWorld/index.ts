@@ -22,6 +22,7 @@ import type {
 } from "@digitalis/suite-base/components/PanelDocs/demoPlayer";
 import type { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 import { basicDatatypes } from "@digitalis/suite-base/util/basicDatatypes";
+import delay from "@digitalis/suite-base/util/delay";
 
 import { WORLD } from "./topics";
 
@@ -85,7 +86,7 @@ async function callService(service: string, request: unknown): Promise<unknown> 
   if (service !== WORLD.lightsService) {
     throw new Error(`Service "${service}" does not exist`);
   }
-  await new Promise((resolve) => setTimeout(resolve, 300));
+  await delay(300);
   const on = (request as { data?: unknown }).data === true;
   return { success: true, message: on ? "Lights on" : "Lights off" };
 }
