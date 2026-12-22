@@ -80,8 +80,9 @@ function TablePanel({ config, saveConfig }: Props) {
     });
   }, [setMessagePathDropConfig, saveConfig]);
 
-  return (
-    <Stack flex="auto" overflow="hidden" position="relative">
+  // The panel renders on every message; the toolbar is the same element until the path changes.
+  const toolbar = React.useMemo(
+    () => (
       <PanelToolbar className={classes.toolbar}>
         <MessagePathInput
           index={0}
@@ -90,6 +91,13 @@ function TablePanel({ config, saveConfig }: Props) {
           onChange={onTopicPathChange}
         />
       </PanelToolbar>
+    ),
+    [classes.toolbar, onTopicPathChange, topicPath],
+  );
+
+  return (
+    <Stack flex="auto" overflow="hidden" position="relative">
+      {toolbar}
       {topicPath.length === 0 && <EmptyState>No topic selected</EmptyState>}
       {topicPath.length !== 0 && cachedMessages.length === 0 && (
         <EmptyState>Waiting for next message…</EmptyState>

@@ -11,6 +11,19 @@ import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import Table from "./Table";
 
+const iconButtonRenders = vi.hoisted(() => ({ count: 0 }));
+vi.mock("@digitalis/suite-base/components/PanelButton", async (importOriginal) => {
+  const original =
+    await importOriginal<typeof import("@digitalis/suite-base/components/PanelButton")>();
+  return {
+    ...original,
+    PanelIconButton: (props: Parameters<typeof original.PanelIconButton>[0]) => {
+      iconButtonRenders.count++;
+      return <original.PanelIconButton {...props} />;
+    },
+  };
+});
+
 const EMPTY_STATE_TEXT = /Cannot render primitive values in a table/;
 
 function renderTable(value: unknown, accessorPath = "") {
@@ -202,6 +215,58 @@ describe("Table", () => {
       // Then
       expect(screen.getByText(`${nestedValue}`)).toBeInTheDocument();
       expect(screen.queryByTestId("expand-cell-nested-0")).not.toBeInTheDocument();
+    });
+  });
+
+  describe("new messages", () => {
+    const message = (seq: number) =>
+      Array.from({ length: 25 }, (_, index) => ({ index, value: seq * 100 + index }));
+    const table = (seq: number) => (
+      <ThemeProvider isDark={false}>
+        <Table value={message(seq)} accessorPath="" />
+      </ThemeProvider>
+    );
+
+    it("shows the new values without rendering the row and page buttons again", () => {
+      // Given
+      const { container, rerender } = render(table(1));
+      const rendersBefore = iconButtonRenders.count;
+
+      // When
+      rerender(table(2));
+
+      // Then
+      expect(getColumnText(container, 2).slice(0, 2)).toEqual(["200", "201"]);
+      expect(iconButtonRenders.count).toBe(rendersBefore);
+    });
+
+    it("keeps the buttons working on the newest message", () => {
+      // Given
+      const { container, rerender } = render(table(1));
+      rerender(table(2));
+
+      // When
+      fireEvent.click(getButtonByIcon("KeyboardArrowRightIcon"));
+      rerender(table(3));
+
+      // Then
+      expect(screen.getByText("2 of 3")).toBeInTheDocument();
+      expect(getColumnText(container, 2)[0]).toBe("310");
+      expect(getButtonByIcon("KeyboardArrowLeftIcon")).toBeEnabled();
+
+      // When
+      fireEvent.click(screen.getByTestId("expand-row-0"));
+      rerender(table(4));
+
+      // Then
+      expect(screen.getByTestId("expand-row-0")).toHaveAttribute(
+        "title",
+        expect.stringContaining("Collapse"),
+      );
+      expect(screen.getByTestId("expand-row-1")).toHaveAttribute(
+        "title",
+        expect.stringContaining("Expand"),
+      );
     });
   });
 

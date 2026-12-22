@@ -2,6 +2,10 @@
 
 Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reached the `licht` branch, in Europe/Berlin time.
 
+## 2026-12-22
+
+- The **Table** panel keeps up with fast topics. Its toolbar, the expand buttons and the page controls no longer render again on every message, only the cells do: script time dropped from about 41% to 25% in a headless test build with 40 rows at 50 messages per second. [#861](https://github.com/mrkbac/digitalis/pull/861)
+
 ## 2026-12-19
 
 - Closing a source returns you to **Open**. Choose **Open empty workspace** to edit layouts without loading data. [#813](https://github.com/mrkbac/digitalis/pull/813)
