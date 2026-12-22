@@ -72,15 +72,6 @@
         "@tiptap/extension-bubble-menu"
       ]
     },
-    "packages/suite-desktop": {
-      "entry": [
-        // Bundled by rspack.config.ts
-        "src/entry/*.{ts,tsx}",
-        "src/test/setup.ts"
-      ],
-      // Rspack configs build on suite-base's makeConfig, which owns the loaders
-      "rspack": false
-    },
     "packages/suite-web": {
       "entry": [
         // Bundled by rspack.config.ts

@@ -25,10 +25,6 @@ updates:
       emotion:
         patterns:
           - "@emotion/*"
-      electron:
-        patterns:
-          - "electron"
-          - "electron-*"
       vitest:
         patterns:
           - "vitest"
