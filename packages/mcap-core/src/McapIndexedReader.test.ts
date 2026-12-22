@@ -1169,6 +1169,26 @@ describe("McapIndexedReader", () => {
 
       expect(data).toEqual([7, 8, 9]);
     });
+
+    it("keeps its own copy when a handler given a view returns a Node Buffer of it", async () => {
+      // Buffer.slice() is a view, so a real copy is needed
+      const readable = makeReadable(await writeCompressed());
+      const reader = await McapIndexedReader.Initialize({
+        readable,
+        decompressInput: "view",
+        decompressHandlers: {
+          rev: (data) => Buffer.from(data.buffer, data.byteOffset, data.byteLength).reverse(),
+        },
+      });
+
+      const data: number[] = [];
+      for await (const message of reader.readMessages()) {
+        data.push(message.data[0]!);
+        await readable.read(0n, await readable.size());
+      }
+
+      expect(data).toEqual([7, 8, 9]);
+    });
   });
 
   it("handles multiple messages at same timestamp", async () => {

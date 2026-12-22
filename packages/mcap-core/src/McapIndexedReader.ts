@@ -918,11 +918,11 @@ export class McapIndexedReader<TReadOptions = unknown> {
       }
       buffer = decompress(chunk.records, chunk.uncompressedSize);
       if (buffer.buffer === chunkData.buffer) {
-        // a handler that hands its input back
-        buffer = buffer.slice();
+        // a handler that hands its input back; a Node Buffer's slice() is a view, so copy explicitly
+        buffer = new Uint8Array(buffer);
       }
     } else {
-      buffer = this.#decompressInput === "view" ? chunk.records.slice() : chunk.records;
+      buffer = this.#decompressInput === "view" ? new Uint8Array(chunk.records) : chunk.records;
     }
     return this.#checkedView(chunk, buffer, options);
   }
