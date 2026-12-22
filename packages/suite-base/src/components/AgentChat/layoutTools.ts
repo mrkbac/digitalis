@@ -598,6 +598,9 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
       };
     });
   };
+  /** Says which of the asked for paths a new panel left out; empty when none */
+  const notShownNote = (id: string, notShown: number) =>
+    notShown > 0 ? ` ${id} shows one path at a time; ${notShown} not added.` : "";
   const typeTitle = (type: string | undefined) =>
     type == undefined ? "panel" : (panelCatalog.getPanelByType(type)?.title ?? type);
   /**
@@ -739,8 +742,7 @@ export function createLayoutTools(deps: LayoutToolDeps): AgentTool[] {
       if (drop) {
         queuePanelDrop(id, drop);
       }
-      const note = notShown > 0 ? ` It shows one path at a time; ${notShown} not added.` : "";
-      return `Opened a ${typeTitle(type)} panel ${id}.${note}`;
+      return `Opened a ${typeTitle(type)} panel ${id}.${notShownNote(id, notShown)}`;
     },
   };
 
@@ -1637,6 +1639,8 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
     id: string;
     config?: PanelConfig;
     drop?: DraggedMessagePath[];
+    /** How many of its paths the panel can't show */
+    notShown?: number;
   };
   /**
    * A new panel's config over its defaults. The layout is stored with every key the panel has, as
@@ -1654,12 +1658,17 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
       throw new Error(`A Tab panel in create_layout takes tab titles only. ${TABS_HELP}`);
     }
     if (spec.paths != undefined) {
-      const { id, type, config, drop } = await newPanel({
+      const { id, type, config, drop, notShown } = await newPanel({
         paths: stringList(spec, "paths"),
         panelType: optionalString(spec, "panel_type"),
         title: optionalString(spec, "title"),
       });
-      return { id, config: await withDefaults(type, { ...config, ...given, ...title }), drop };
+      return {
+        id,
+        config: await withDefaults(type, { ...config, ...given, ...title }),
+        drop,
+        notShown,
+      };
     }
     const type = typeArg(spec);
     return {
@@ -1787,9 +1796,10 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
       const later = !stored
         ? " Another layout was opened before its panels were set up: open it again and check them."
         : waiting.length > 0
-          ? ` ${waiting.join(", ")} take their paths once first shown.`
+          ? ` ${waiting.join(", ")} did not take their paths: in a hidden tab they do once shown; otherwise the panel can't be given these paths, so check get_panel_settings.`
           : "";
-      return `Created and opened the layout "${name}" (${layout.id}).${panels}${later} ${OPENED_UNDO_NOTE}`;
+      const left = made.map(({ id, notShown }) => notShownNote(id, notShown ?? 0)).join("");
+      return `Created and opened the layout "${name}" (${layout.id}).${panels}${left}${later} ${OPENED_UNDO_NOTE}`;
     },
   };
 
