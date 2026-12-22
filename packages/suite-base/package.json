@@ -116,7 +116,7 @@
     "cytoscape": "3.35.0",
     "cytoscape-dagre": "4.1.0",
     "dockview-react": "8.11.1",
-    "dompurify": "3.5.1",
+    "dompurify": "3.5.2",
     "eventemitter3": "5.0.4",
     "fake-indexeddb": "6.2.9",
     "fzf": "0.5.2",
