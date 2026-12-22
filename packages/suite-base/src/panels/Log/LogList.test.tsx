@@ -19,7 +19,7 @@ import { NormalizedLogMessage } from "@digitalis/suite-base/panels/Log/types";
 import TimelineInteractionStateProvider from "@digitalis/suite-base/providers/TimelineInteractionStateProvider";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
-import LogList, { LogListApi, LogListProps } from "./LogList";
+import LogList, { LogListApi, LogListProps, rowsToRender } from "./LogList";
 import { PlayheadLogList } from "./index";
 
 function createMockLogMessage(
@@ -40,6 +40,43 @@ function createMockLogMessage(
 vi.mock("@digitalis/suite-base/hooks", () => ({
   useAppTimeFormat: vi.fn(),
 }));
+
+describe("rowsToRender", () => {
+  const range = (startIndex: number, endIndex: number, count = 100) => ({
+    startIndex,
+    endIndex,
+    overscan: 3,
+    count,
+  });
+
+  it("widens the visible rows and the overscan to whole blocks of eight", () => {
+    // Visible 10..20, overscan 3: rows 7..23 are needed, blocks 0..7, 8..15 and 16..23 hold them
+    expect(rowsToRender(range(10, 20))).toEqual(Array.from({ length: 24 }, (_, i) => i));
+  });
+
+  it("stops at the first and the last row", () => {
+    expect(rowsToRender(range(0, 2, 5))).toEqual([0, 1, 2, 3, 4]);
+    expect(rowsToRender(range(0, 0, 0))).toEqual([]);
+  });
+
+  it("changes the rows when a block boundary is crossed, not on every row scrolled", () => {
+    let changes = 0;
+    let previous = rowsToRender(range(16, 26)).join();
+    for (let scrolled = 1; scrolled <= 16; scrolled++) {
+      const rows = rowsToRender(range(16 + scrolled, 26 + scrolled));
+      // Always holds the visible rows and the overscan
+      expect(rows[0]).toBeLessThanOrEqual(16 + scrolled - 3);
+      expect(rows.at(-1)).toBeGreaterThanOrEqual(26 + scrolled + 3);
+      if (rows.join() !== previous) {
+        changes++;
+        previous = rows.join();
+      }
+    }
+    // Needed rows start at 13 + scrolled and end at 29 + scrolled: the first passes a multiple of
+    // eight at 3 and 11 rows scrolled, and the end passes one (32, 40) at the same two steps.
+    expect(changes).toBe(2);
+  });
+});
 
 describe("LogList Component", () => {
   let originalClientHeight: PropertyDescriptor | undefined;
