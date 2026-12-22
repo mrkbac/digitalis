@@ -660,20 +660,24 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
       // Taken once: a live source's start moves while this reads.
       const origin = activeData().startTime;
       const live = !isRecordingSource(playerState.capabilities);
+      // Another source opened meanwhile has its own times: never mix the two in one answer.
+      const checkSource = () => {
+        if (getPipeline().playerState.playerId !== playerState.playerId) {
+          throw new Error("Another data source was opened while looking the message up");
+        }
+      };
       let event = await getMessageAtTime(parsed.topicName, abs(time, origin), signal);
       if (!event && live && time >= 0) {
         const recentS = Math.max(0, time - LIVE_LOOKBACK_S);
         for (const startS of new Set([recentS, 0])) {
-          // Another source opened meanwhile has its own times: never answer from it.
-          if (getPipeline().playerState.playerId !== playerState.playerId) {
-            throw new Error("Another data source was opened while looking the message up");
-          }
+          checkSource();
           // Stop ends the wait at once, also while a read from disk is pending.
           event ??= await abortable(
             lastInHistory(parsed.topicName, { startS, endS: time, origin }, signal),
             signal,
           );
         }
+        checkSource();
       }
       if (!event) {
         return `No message on ${parsed.topicName} at or before ${time} s${live ? " in the history kept of this live source" : ""}.`;

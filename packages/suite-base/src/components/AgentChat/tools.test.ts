@@ -282,6 +282,17 @@ describe("get_message_at", () => {
     expect(getBatchIterator).toHaveBeenCalledTimes(1);
   });
 
+  it("gives no answer when another source was opened while the last read ran", async () => {
+    const { context, events, getBatchIterator, run } = setup({ live: true });
+    getBatchIterator.mockImplementationOnce(() =>
+      (async function* () {
+        yield { type: "message-event" as const, msgEvent: events[42]! };
+        Object.assign(context, { playerState: { ...context.playerState, playerId: "other" } });
+      })(),
+    );
+    await expect(run("/odom.speed", 42)).rejects.toThrow("Another data source was opened");
+  });
+
   it("says when a live source has no message or no history", async () => {
     const { events, run } = setup({ live: true });
     events.splice(0, 10);
