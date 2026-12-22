@@ -15,46 +15,14 @@
 //   You may not use this file except in compliance with the License.
 import * as Comlink from "@foxglove/comlink";
 
+import { sharedWorkerBaseApi } from "@digitalis/suite-base/players/UserScriptPlayer/sharedWorkerBaseApi";
 import generateRosLib from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/generateRosLib";
 import transform from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/transform";
 import { transpileAnalysis } from "@digitalis/suite-base/players/UserScriptPlayer/transformerWorker/transpileAnalysis";
-import { enforceFetchIsBlocked, inSharedWorker } from "@digitalis/suite-base/util/workers";
-
-// Errors are queued until the main thread registers its handler with onError()
-let unsentErrors: string[] = [];
-let sendError = (message: string) => {
-  unsentErrors.push(message);
-};
-(global as unknown as SharedWorkerGlobalScope).onerror = (event: ErrorEvent) => {
-  sendError(String(event.error));
-};
-(global as unknown as SharedWorkerGlobalScope).onunhandledrejection = (
-  event: PromiseRejectionEvent,
-) => {
-  sendError(String(event.reason instanceof Error ? event.reason.message : event.reason));
-};
-
-if (!inSharedWorker()) {
-  // In Chrome, web workers currently (as of March 2020) inherit their Content Security Policy from
-  // their associated page, ignoring any policy in the headers of their source file. SharedWorkers
-  // use the headers from their source files, though, and we use a CSP to prohibit user scripts
-  // workers from making web requests (using enforceFetchIsBlocked, below.)
-  // https://bugs.chromium.org/p/chromium/issues/detail?id=1012640
-  throw new Error("Not in a SharedWorker.");
-}
+import { enforceFetchIsBlocked } from "@digitalis/suite-base/util/workers";
 
 const api = {
-  onError(handler: (message: string) => void): void {
-    sendError = handler;
-    for (const message of unsentErrors) {
-      handler(message);
-    }
-    unsentErrors = [];
-  },
-  // Shared workers need to be closed "from the inside" -- they have no terminate() method.
-  close(): void {
-    global.close();
-  },
+  ...sharedWorkerBaseApi(),
   transform: enforceFetchIsBlocked(transform),
   generateRosLib,
   transpileAnalysis,
