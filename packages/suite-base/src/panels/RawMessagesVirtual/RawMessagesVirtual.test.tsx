@@ -6,6 +6,7 @@
 import "@testing-library/jest-dom/vitest";
 import { BasicBuilder } from "@lichtblick/test-builders";
 import { render, screen } from "@testing-library/react";
+import { memo } from "react";
 
 import { AppSetting } from "@digitalis/suite-base/AppSetting";
 import { useMessageDataItem } from "@digitalis/suite-base/components/MessagePathSyntax/useMessageDataItem";
@@ -36,10 +37,11 @@ vi.mock(import("@digitalis/suite-base/components/PanelToolbar"), async (importOr
   const PanelToolbar = actual.default;
   return {
     ...actual,
-    default: (props: React.ComponentProps<typeof PanelToolbar>) => {
+    // Memoized like the real toolbar, so it counts the renders the toolbar itself would do
+    default: memo((props: React.ComponentProps<typeof PanelToolbar>) => {
       renderCounts.toolbar++;
       return <PanelToolbar {...props} />;
-    },
+    }),
   };
 });
 
