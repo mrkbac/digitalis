@@ -2,11 +2,19 @@
 
 Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reached the `licht` branch, in Europe/Berlin time.
 
+## 2026-12-22
+
+- Digitalis now runs only in the browser, where you can install it as an app. The Electron desktop app is removed, along with the native ROS 1 and Velodyne connections that only it supported. ROS 1 bags, Rosbridge, and Velodyne scans in 3D still work. [#853](https://github.com/mrkbac/digitalis/pull/853) [#854](https://github.com/mrkbac/digitalis/pull/854)
+- Links always open in the browser, and **Open links in** is gone from Settings. URDF layers that point to a local file path now show an error that says what to use instead. [#856](https://github.com/mrkbac/digitalis/pull/856)
+
 ## 2026-12-21
 
 - Open **What's new** from the app menu or the command palette to read this changelog in Settings. [#835](https://github.com/mrkbac/digitalis/pull/835)
 - Orbiting and panning 3D stays smooth with large point clouds on high-DPI screens. While the camera moves and frames fall behind, the panel draws at a lower resolution and sharpens again when the camera stops. In a software-rendered benchmark of a 262,000-point scan at phone size (pixel ratio 3), median frame time while orbiting fell from 2,570 ms to 921 ms at full resolution and to 257 ms at reduced resolution. At 1280 × 800 and pixel ratio 1, it fell from 502 ms to 219 ms. [#834](https://github.com/mrkbac/digitalis/pull/834)
-- Topic pickers in panel settings show whole topic names, with each name segment in a consistent color. Search matches every word anywhere in the topic. [#836](https://github.com/mrkbac/digitalis/pull/836)
+- Topic names are colored by segment throughout the app, including the Topics sidebar, path suggestions, panel titles, and **Source info**. The same segment always has the same color, with readable contrast in light and dark themes. [#836](https://github.com/mrkbac/digitalis/pull/836) [#838](https://github.com/mrkbac/digitalis/pull/838)
+- Topic pickers in panel settings show whole topic names, and search matches every word anywhere in the topic. With a recording open, each topic also shows its message rate, and image topics show a still frame from the playhead. [#836](https://github.com/mrkbac/digitalis/pull/836) [#837](https://github.com/mrkbac/digitalis/pull/837) [#839](https://github.com/mrkbac/digitalis/pull/839)
+- Message path filters and expressions support `and`, `or`, `not`, parentheses, and `null` checks, such as `{status=="ok" or status=="warn"}` or `{field==null}`. [#840](https://github.com/mrkbac/digitalis/pull/840)
+- 3D and Image advertise the goal, point, and pose estimate topics only after you first use the publish tool, so they no longer appear as publishers on live connections before then. [#841](https://github.com/mrkbac/digitalis/pull/841)
 
 ## 2026-12-20
 
