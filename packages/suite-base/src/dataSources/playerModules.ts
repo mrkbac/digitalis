@@ -8,9 +8,7 @@
 
 import type * as IterablePlayerModules from "@digitalis/suite-base/dataSources/iterablePlayerModules";
 import type FoxgloveWebSocketPlayer from "@digitalis/suite-base/players/FoxgloveWebSocketPlayer";
-import type Ros1Player from "@digitalis/suite-base/players/Ros1Player";
 import type RosbridgePlayer from "@digitalis/suite-base/players/RosbridgePlayer";
-import type VelodynePlayer from "@digitalis/suite-base/players/VelodynePlayer";
 
 export const loadIterablePlayer = async (): Promise<typeof IterablePlayerModules> =>
   await import("@digitalis/suite-base/dataSources/iterablePlayerModules");
@@ -20,9 +18,3 @@ export const loadFoxgloveWebSocketPlayer = async (): Promise<typeof FoxgloveWebS
 
 export const loadRosbridgePlayer = async (): Promise<typeof RosbridgePlayer> =>
   (await import("@digitalis/suite-base/players/RosbridgePlayer")).default;
-
-export const loadRos1Player = async (): Promise<typeof Ros1Player> =>
-  (await import("@digitalis/suite-base/players/Ros1Player")).default;
-
-export const loadVelodynePlayer = async (): Promise<typeof VelodynePlayer> =>
-  (await import("@digitalis/suite-base/players/VelodynePlayer")).default;

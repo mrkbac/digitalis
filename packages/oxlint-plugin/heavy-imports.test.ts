@@ -30,8 +30,8 @@ ruleTester.run("heavy-imports", plugin.rules["heavy-imports"], {
     },
     { filename: "/repo/packages/suite-base/src/components/Foo.test.tsx", code: `import "three";` },
     {
-      filename: "/repo/packages/suite-base/src/dataSources/Ros1SocketDataSourceFactory.ts",
-      code: `import Ros1Player from "@digitalis/suite-base/players/Ros1Player";`,
+      filename: "/repo/packages/suite-base/src/dataSources/RosbridgeDataSourceFactory.ts",
+      code: `import RosbridgePlayer from "@digitalis/suite-base/players/RosbridgePlayer";`,
     },
   ],
   invalid: [
@@ -55,7 +55,7 @@ ruleTester.run("heavy-imports", plugin.rules["heavy-imports"], {
     },
     {
       filename: SHARED,
-      code: `import Ros1Player from "@digitalis/suite-base/players/Ros1Player";`,
+      code: `import RosbridgePlayer from "@digitalis/suite-base/players/RosbridgePlayer";`,
       errors,
     },
   ],
