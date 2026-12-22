@@ -57,6 +57,7 @@ export function createWatchTools(
       "Wake yourself when incoming data matches, to act then with any tool.",
       'Fires on any value `path` yields: a topic (any message), or a filter ("/topic{field>2}"); `op` + `value` compare the values.',
       `repeat false fires once; true at most once per cooldown_s (default ${DEFAULT_COOLDOWN_S}), with matches in between summarized.`,
+      "It shows the user nothing: to let them see live values, open a Watch panel with open_in_panel.",
       "For past data in a recording use get_messages instead.",
     ].join(" "),
     inputSchema: {
@@ -158,7 +159,9 @@ export function createWatchTools(
     },
     run: async (input) => {
       const id = requiredNumber(input, "id");
-      return cancelWatch(id) ? `Watch #${id} cancelled.` : `No watch #${id}.`;
+      return cancelWatch(id)
+        ? `Watch #${id} cancelled.`
+        : `No watch #${id}: it already ended, or the user cancelled it.`;
     },
   };
 

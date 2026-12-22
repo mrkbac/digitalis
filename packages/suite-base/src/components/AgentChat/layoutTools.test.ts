@@ -487,6 +487,14 @@ describe("layout tools", () => {
     expect(actions.addPanel).not.toHaveBeenCalled();
   });
 
+  it("opens a panel with every path when its type shows several, and says what one left out", async () => {
+    const { run } = setup();
+    const several = await run("open_in_panel", { paths: ["/a.x", "/a.y"], panel_type: "Plot" });
+    expect(several).not.toContain("not added");
+    const one = await run("open_in_panel", { paths: ["/a.x", "/a.y"], panel_type: "Table" });
+    expect(one).toContain("shows one path at a time; 1 not added");
+  });
+
   it("names the panels it opens", async () => {
     const { actions, run } = setup();
     await run("open_in_panel", { paths: ["/a.x"], panel_type: "Plot", title: " Speed " });
@@ -732,8 +740,24 @@ describe("layouts", () => {
     vi.useRealTimers();
     // The app skips storing the first save after opening, so the panels' setup is stored here.
     expect(layoutManager.updateLayout).toHaveBeenCalledWith({ id: "new1", data: created });
-    expect(result).toContain(`Panels: ${plot}, ${gauge}, ${view}. ${view} take their paths`);
+    expect(result).toContain(
+      `Panels: ${plot}, ${gauge}, ${view}. ${view} did not take their paths`,
+    );
     expect(result).toContain("undo_changes takes back changes made in it from now on");
+  });
+
+  it("says which paths a panel of the new layout left out", async () => {
+    vi.useFakeTimers();
+    const { layoutManager, run } = setup();
+    const running = run("create_layout", {
+      name: "D",
+      layout: { paths: ["/a.x", "/a.y", "/a.z"], panel_type: "RawMessages" },
+    });
+    await vi.advanceTimersByTimeAsync(6_000);
+    const result = await running;
+    vi.useRealTimers();
+    const [id] = Object.keys(layoutManager.saveNewLayout.mock.calls[0]![0].data.configById);
+    expect(result).toContain(`${id} shows one path at a time; 2 not added.`);
   });
 
   it("saves nothing when one panel of the tree is wrong", async () => {

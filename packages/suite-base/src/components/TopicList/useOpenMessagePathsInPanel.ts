@@ -88,6 +88,8 @@ export function getDefaultPanelType(offered: readonly PanelInfo[]): string {
   return (
     DEFAULT_PREFERENCE.find((type) => types.includes(type)) ??
     offered.find((panel) => panel.openIn?.kind === "topic")?.type ??
+    // Raw Messages shows one path: several go to a panel that shows them all
+    ["RawMessages", "Watch"].find((type) => types.includes(type)) ??
     "RawMessages"
   );
 }

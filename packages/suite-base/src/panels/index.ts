@@ -421,6 +421,7 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
   {
     title: t("watch"),
     type: "Watch",
+    openIn: { kind: "path", multiple: true },
     icon: VisibilityOutlinedIcon,
     description: t("watchDescription"),
     thumbnail: watchThumbnail,

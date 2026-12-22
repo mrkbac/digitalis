@@ -9,6 +9,7 @@ import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/
 import { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline";
 import { isRecordingSource } from "@digitalis/suite-base/players/constants";
 import {
+  MessageEvent,
   PlayerAlert,
   PlayerStateActiveData,
   RecordingFileInfo,
@@ -71,6 +72,8 @@ const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 200;
 /** run_analysis stops after this, reading included */
 export const ANALYSIS_TIMEOUT_MS = 60_000;
+/** What finish() returns, as JSON, when the code collected nothing */
+const EMPTY_RESULTS: ReadonlySet<string> = new Set(["{}", "[]", "null", "undefined", '""']);
 export const BATCH_ITEMS = 1000;
 export const BATCH_BYTES = 16 * 1024 * 1024;
 
@@ -198,6 +201,9 @@ export function capText(text: string, hint = "narrow the time range or the messa
 export const TIME_S = "Seconds since recording start";
 
 export const round = (n: number): number => Math.round(n * 1000) / 1000;
+
+/** How far back get_message_at first looks in a live source's history, before all of it */
+const LIVE_LOOKBACK_S = 10;
 
 const REMOTE_SOURCE = "remote-file";
 
@@ -602,6 +608,37 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
     },
   };
 
+  /**
+   * The latest message in a live source's kept history from `startS` to `endS`. Live players have no
+   * indexed lookup, so this reads the range.
+   */
+  async function lastInHistory(
+    topic: string,
+    { startS, endS, origin }: { startS: number; endS: number; origin: Time },
+    signal: AbortSignal,
+  ): Promise<MessageEvent | undefined> {
+    const iterator = getPipeline().getBatchIterator(topic, {
+      start: abs(startS, origin),
+      end: abs(endS, origin),
+      liveHistory: true,
+    });
+    if (!iterator) {
+      throw new Error("This live source keeps no history to look a message up in");
+    }
+    let last: MessageEvent | undefined;
+    try {
+      for await (const result of iterator) {
+        signal.throwIfAborted();
+        if (result.type === "message-event") {
+          last = result.msgEvent;
+        }
+      }
+    } finally {
+      await iterator.return?.();
+    }
+    return last;
+  }
+
   const messageAt: AgentTool = {
     name: "get_message_at",
     description:
@@ -618,9 +655,19 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
     run: async (input, signal) => {
       const parsed = parseToolPath(stringArg(input, "path"));
       const time = requiredNumber(input, "time_s");
-      const event = await getPipeline().getMessageAtTime(parsed.topicName, abs(time), signal);
+      const { getMessageAtTime, playerState } = getPipeline();
+      // Taken once: a live source's start moves while this reads.
+      const origin = activeData().startTime;
+      const live = !isRecordingSource(playerState.capabilities);
+      let event = await getMessageAtTime(parsed.topicName, abs(time, origin), signal);
+      if (!event && live && time >= 0) {
+        const recentS = Math.max(0, time - LIVE_LOOKBACK_S);
+        for (const startS of new Set([recentS, 0])) {
+          event ??= await lastInHistory(parsed.topicName, { startS, endS: time, origin }, signal);
+        }
+      }
       if (!event) {
-        return "No message at or before that time (or this source can't look one up).";
+        return `No message on ${parsed.topicName} at or before ${time} s${live ? " in the history kept of this live source" : ""}.`;
       }
       const values = simpleGetMessagePathDataItems(event, parsed);
       if (values.every((v) => v == undefined)) {
@@ -628,7 +675,7 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
       }
       const value = values.length === 1 ? values[0] : values;
       return capText(
-        `t=${rel(event.receiveTime)} s: ${JSON.stringify(compact(value), undefined, 1)}`,
+        `t=${rel(event.receiveTime, origin)} s: ${JSON.stringify(compact(value), undefined, 1)}`,
         "use a field path instead of the whole message",
       );
     },
@@ -756,8 +803,9 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
     name: "run_analysis",
     description: [
       "Run your own JavaScript over every value of some message paths in a time range, for questions the other tools can't answer:",
-      "counting events, durations above a threshold, distances, correlations between topics.",
-      "`code` is TypeScript or JavaScript, with no imports or exports. It defines `function process(value, path, t)`, called for each value (t: seconds since start),",
+      "counting events, durations above a threshold, distances, correlations between topics, listing every name in a long array.",
+      "`code` is TypeScript or JavaScript, with no imports or exports. It defines `function process(value, path, t)`, called for each value (t: seconds since start):",
+      "a path with [:] or a filter calls it once per matching item, not with an array of them;",
       "and `function finish()`, whose JSON-serializable return value is the result. Keep state in top-level variables.",
       "Values come path by path, each in time order. The code runs sandboxed: no network, no DOM, 60 s at most.",
     ].join(" "),
@@ -790,6 +838,8 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
       const startS = Math.max(0, numberArg(input, "start_s") ?? 0);
       const endS = numberArg(input, "end_s") ?? toSec(subtract(data.endTime, data.startTime));
       let read = 0;
+      let passed = 0;
+      let first: AnalysisItem | undefined;
       async function* items(): AsyncGenerator<AnalysisItem[]> {
         for (const [i, path] of parsed.entries()) {
           const iterator = getPipeline().getBatchIterator(path.topicName, {
@@ -820,7 +870,10 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
               read++;
               const t = rel(result.msgEvent.receiveTime, data.startTime);
               for (const value of simpleGetMessagePathDataItems(result.msgEvent, path)) {
-                batch.push({ path: paths[i]!, t, value });
+                const item = { path: paths[i]!, t, value };
+                passed++;
+                first ??= item;
+                batch.push(item);
                 batchBytes += approxBytes(value);
                 // A path like /samples[:] can give a million values from one message, and a
                 // whole image message is megabytes: cap a batch by both.
@@ -840,8 +893,13 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
         }
       }
       const result = await runInSandbox(code, items(), signal, ANALYSIS_TIMEOUT_MS);
+      // An empty result is often code that expects another shape: show what it was given.
+      const hint =
+        first && EMPTY_RESULTS.has(result)
+          ? `\nIf that's unexpected, check the code against what process() got first: value ${JSON.stringify(compact(first.value))}, path ${first.path}, t ${first.t}`
+          : "";
       return capText(
-        `${read} messages read. Result: ${result}`,
+        `${read} messages read, process() called for ${passed} values. Result: ${result}${hint}`,
         "return a smaller result from finish()",
       );
     },
