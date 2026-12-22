@@ -45,6 +45,17 @@ describe("VirtualLRUBuffer", () => {
       expect([...vb.slice(0, 10), ...vb.slice(10, 20), ...vb.slice(20, 25)]).toEqual(expected);
     });
 
+    it("leaves the bytes around the copied range as they were", () => {
+      const vb = new VirtualLRUBuffer({ size: 30, blockSize: 10 });
+      vb.copyFrom(new Uint8Array(30).fill(9), 0);
+      // Ends before the end of the second block
+      vb.copyFrom(Uint8Array.from([1, 2, 3, 4, 5, 6]), 7);
+      //                <--------- block 1 -------->  <--------- block 2 -------->
+      const expected = [9, 9, 9, 9, 9, 9, 9, 1, 2, 3, 4, 5, 6, 9, 9, 9, 9, 9, 9, 9];
+      expect([...vb.slice(0, 20)]).toEqual(expected);
+      expect([...vb.slice(20, 30)]).toEqual(new Array(10).fill(9));
+    });
+
     it("lets you copy a buffer spread over three blocks", () => {
       const vb = new VirtualLRUBuffer({ size: 25, blockSize: 10 });
       vb.copyFrom(Buffer.from(new Array(25).fill(0)), 0);
@@ -82,6 +93,17 @@ describe("VirtualLRUBuffer", () => {
       vb.copyFrom(Buffer.from([5, 6, 7, 8]), 18);
       expect([...vb.slice(8, 12)]).toEqual([1, 2, 3, 4]);
       expect([...vb.slice(18, 22)]).toEqual([5, 6, 7, 8]);
+    });
+
+    it("returns only the requested bytes of the blocks a slice starts and ends in", () => {
+      const vb = new VirtualLRUBuffer({ size: 30, blockSize: 10 });
+      vb.copyFrom(
+        Uint8Array.from({ length: 30 }, (_, i) => i),
+        0,
+      );
+      const slice = vb.slice(7, 23);
+      expect(slice.byteLength).toBe(16);
+      expect([...slice]).toEqual(Array.from({ length: 16 }, (_, i) => i + 7));
     });
 
     it("lets you slice a buffer spread over three blocks", () => {

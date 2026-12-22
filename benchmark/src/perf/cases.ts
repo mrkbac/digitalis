@@ -19,6 +19,7 @@ import { parseChannel } from "@digitalis/mcap-support";
 import { Transform } from "@digitalis/suite-base/panels/ThreeDeeRender/transforms/Transform";
 import { TransformTree } from "@digitalis/suite-base/panels/ThreeDeeRender/transforms/TransformTree";
 import { McapIterableSource } from "@digitalis/suite-base/players/IterablePlayer/Mcap/McapIterableSource";
+import VirtualLRUBuffer from "@digitalis/suite-base/util/VirtualLRUBuffer";
 
 export type Metrics = Record<string, number>;
 
@@ -310,6 +311,29 @@ export const cases: Record<string, (ctx: CaseContext) => Promise<Metrics>> = {
         ((performance.now() - t0) * 1000) / (passes * data.length);
     }
     return metrics;
+  },
+
+  // The cache of a recording opened by URL: downloaded pieces are copied in, and the reader takes
+  // chunk-sized reads out, most of them across two of its 10 MiB blocks
+  "remote cache": async () => {
+    const MIB = 1024 * 1024;
+    const SIZE = 200 * MIB;
+    const READ_SIZE = 4 * MIB + 4096;
+    const buffer = new VirtualLRUBuffer({ size: SIZE, blockSize: 10 * MIB });
+    const downloaded = Uint8Array.from({ length: 256 * 1024 }, (_, i) => i & 0xff);
+    let checksum = 0;
+    const t0 = performance.now();
+    for (let offset = 0; offset < SIZE; offset += downloaded.byteLength) {
+      buffer.copyFrom(downloaded, offset);
+    }
+    for (let offset = 0; offset + READ_SIZE <= SIZE; offset += READ_SIZE) {
+      checksum += buffer.slice(offset, offset + READ_SIZE)[READ_SIZE - 1]!;
+    }
+    const ms = performance.now() - t0;
+    if (checksum === 0) {
+      throw new Error("remote cache: read no data");
+    }
+    return { "remote cache fill + read (ms)": ms };
   },
 
   transforms: async () => {
