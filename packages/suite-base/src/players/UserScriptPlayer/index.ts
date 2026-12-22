@@ -86,14 +86,6 @@ const TOPIC_CONVERTER_ALERT_PREFIX = "topic-converter:";
 // again, so its alert would not come back. Cleared when the converted blocks are dropped.
 const TOPIC_CONVERTER_FAILED_ALERT_PREFIX = "topic-converter-failed:";
 
-// TypeScript's built-in lib only accepts strings for the scriptURL. However, webpack only
-// understands `new URL()` to properly build the worker entry point:
-// https://github.com/webpack/webpack/issues/13043
-declare let SharedWorker: {
-  prototype: SharedWorker;
-  new (scriptURL: URL, options?: string | WorkerOptions): SharedWorker;
-};
-
 type UserScriptActions = {
   setUserScriptDiagnostics: (scriptId: string, diagnostics: readonly Diagnostic[]) => void;
   addUserScriptLogs: (scriptId: string, logs: readonly UserScriptLog[]) => void;
