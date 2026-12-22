@@ -222,7 +222,7 @@ describe("get_message_at", () => {
     const found = createAgentTools(() => context).find((t) => t.name === "get_message_at")!;
     const run = async (path: string, time: number) =>
       await found.run({ path, time_s: time }, new AbortController().signal);
-    return { events, getBatchIterator, run };
+    return { context, events, getBatchIterator, run, tool: found };
   }
 
   it("uses the indexed lookup of a recording", async () => {
@@ -246,6 +246,40 @@ describe("get_message_at", () => {
     const { events, run } = setup({ live: true });
     events.splice(5);
     expect(await run("/odom.speed", 50)).toBe("t=4 s: 4");
+  });
+
+  it("ends at once on Stop while a read is pending", async () => {
+    const { getBatchIterator, tool: messageAt } = setup({ live: true });
+    let started = () => {};
+    const reading = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    getBatchIterator.mockImplementation(() =>
+      (async function* () {
+        started();
+        await new Promise(() => {});
+        yield* [];
+      })(),
+    );
+    const controller = new AbortController();
+    const running = messageAt.run({ path: "/odom.speed", time_s: 42 }, controller.signal);
+    await reading;
+    controller.abort(new Error("Stopped"));
+    await expect(running).rejects.toThrow("Stopped");
+    expect(getBatchIterator).toHaveBeenCalledTimes(1);
+  });
+
+  it("doesn't look further back in another source opened meanwhile", async () => {
+    const { context, events, getBatchIterator, run } = setup({ live: true });
+    events.splice(5);
+    getBatchIterator.mockImplementationOnce(() =>
+      (async function* () {
+        Object.assign(context, { playerState: { ...context.playerState, playerId: "other" } });
+        yield* [];
+      })(),
+    );
+    await expect(run("/odom.speed", 50)).rejects.toThrow("Another data source was opened");
+    expect(getBatchIterator).toHaveBeenCalledTimes(1);
   });
 
   it("says when a live source has no message or no history", async () => {

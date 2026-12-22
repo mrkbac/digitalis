@@ -15,6 +15,7 @@ import {
   RecordingFileInfo,
 } from "@digitalis/suite-base/players/types";
 import { isTypedArray } from "@digitalis/suite-base/types/isTypedArray";
+import { abortable } from "@digitalis/suite-base/util/abortable";
 
 import { AnalysisItem, runInSandbox, transpileAnalysis } from "./sandbox";
 
@@ -663,7 +664,15 @@ export function createAgentTools(getPipeline: () => MessagePipelineContext): Age
       if (!event && live && time >= 0) {
         const recentS = Math.max(0, time - LIVE_LOOKBACK_S);
         for (const startS of new Set([recentS, 0])) {
-          event ??= await lastInHistory(parsed.topicName, { startS, endS: time, origin }, signal);
+          // Another source opened meanwhile has its own times: never answer from it.
+          if (getPipeline().playerState.playerId !== playerState.playerId) {
+            throw new Error("Another data source was opened while looking the message up");
+          }
+          // Stop ends the wait at once, also while a read from disk is pending.
+          event ??= await abortable(
+            lastInHistory(parsed.topicName, { startS, endS: time, origin }, signal),
+            signal,
+          );
         }
       }
       if (!event) {
