@@ -16,7 +16,7 @@
 
 import { compare } from "@foxglove/rostime";
 import { Fab } from "@mui/material";
-import { elementScroll, useVirtualizer } from "@tanstack/react-virtual";
+import { Range, elementScroll, useVirtualizer } from "@tanstack/react-virtual";
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 
 import { Time } from "@digitalis/suite";
@@ -59,6 +59,26 @@ export type LogListProps = {
   onHover?: (item: NormalizedLogMessage | undefined) => void;
   apiRef?: React.Ref<LogListApi>;
 };
+
+/** Rows enter and leave the list in blocks of this many. */
+const ROW_BLOCK = 8;
+
+/**
+ * The rows to render: the visible ones and the overscan, widened to whole blocks. Following the
+ * playhead scrolls by one row per message; with blocks, rows are added and measured once per
+ * block instead of once per message.
+ */
+export function rowsToRender(range: Range): number[] {
+  const start = Math.max(
+    Math.floor((range.startIndex - range.overscan) / ROW_BLOCK) * ROW_BLOCK,
+    0,
+  );
+  const end = Math.min(
+    Math.ceil((range.endIndex + range.overscan + 1) / ROW_BLOCK) * ROW_BLOCK,
+    range.count,
+  );
+  return Array.from({ length: Math.max(end - start, 0) }, (_, i) => start + i);
+}
 
 /**
  * Virtualized list of log messages that follows the playhead: the row nearest the current time
@@ -107,6 +127,7 @@ function LogList({
     getScrollElement: () => scrollRef.current,
     estimateSize: () => 14,
     overscan: 3,
+    rangeExtractor: rowsToRender,
     getItemKey,
     measureElement: (element) => element.getBoundingClientRect().height,
     // Avoids "ResizeObserver loop" errors while the list scrolls
