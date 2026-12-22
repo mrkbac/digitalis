@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { alpha } from "@mui/material/styles";
 import { makeStyles } from "tss-react/mui";
 
 import { fontMonospace } from "@digitalis/theme";
@@ -17,6 +18,7 @@ export const useStyles = makeStyles()((theme) => ({
   list: { flex: "auto", overflow: "auto", minHeight: 0 },
   row: {
     position: "relative",
+    isolation: "isolate", // keeps the flash overlay between the row's background and its text
     display: "flex",
     alignItems: "center",
     gap: theme.spacing(1),
@@ -35,6 +37,14 @@ export const useStyles = makeStyles()((theme) => ({
     "&[data-stale='true'] [data-age]": { color: theme.palette.warning.main },
     // The editor needs the whole row; the hover actions would cover it
     "&[data-editing='true'] [data-actions]": { display: "none" },
+  },
+  flash: {
+    position: "absolute",
+    inset: 0,
+    zIndex: -1,
+    opacity: 0,
+    pointerEvents: "none",
+    backgroundColor: alpha(theme.palette.primary.main, 0.2),
   },
   dropTarget: { boxShadow: `inset 0 2px 0 ${theme.palette.primary.main}` },
   expandButton: { padding: 0, margin: theme.spacing(0, -0.5) },
