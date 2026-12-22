@@ -252,6 +252,7 @@ describe("playback ticks", () => {
     );
 
     expect(input.value).toBe("12.000000007");
+    expect(input.getAttribute("value")).toBe("12.000000007");
     expect(input.size).toBe("12.000000007".length);
     expect(textFieldRenders.count).toBe(rendersBefore);
   });
