@@ -4,7 +4,7 @@
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import KeyboardArrowRightIcon from "@mui/icons-material/KeyboardArrowRight";
 import { IconButton, Tooltip } from "@mui/material";
-import { alpha, useTheme } from "@mui/material/styles";
+import { useTheme } from "@mui/material/styles";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -153,12 +153,13 @@ function PathEditor({
  * force a layout per row right after the row's text changed */
 type CanvasSize = { width: number; height: number };
 
+/** Returns whether the canvas now shows a line; pass that back as `hasLine` for the next draw. */
 function drawSparkline(
   canvas: HTMLCanvasElement,
   size: CanvasSize,
   values: readonly number[],
-  color: string,
-): void {
+  { color, hasLine }: { color: string; hasLine: boolean },
+): boolean {
   const dpr = window.devicePixelRatio;
   const width = Math.round(size.width * dpr);
   const height = Math.round(size.height * dpr);
@@ -166,13 +167,18 @@ function drawSparkline(
     canvas.width = width;
     canvas.height = height;
   }
+  // Clearing an empty canvas still makes the browser composite it again: rows without a trend
+  // (text values) would pay for it on every message
+  if (values.length < 2 && !hasLine) {
+    return false;
+  }
   const ctx = canvas.getContext("2d");
   if (!ctx) {
-    return;
+    return false;
   }
   ctx.clearRect(0, 0, width, height);
   if (values.length < 2) {
-    return;
+    return false;
   }
   let min = Infinity;
   let max = -Infinity;
@@ -198,6 +204,31 @@ function drawSparkline(
   ctx.strokeStyle = color;
   ctx.lineWidth = dpr;
   ctx.stroke();
+  return true;
+}
+
+/**
+ * Fades the row's flash overlay out from the start. Only opacity is animated, so the browser fades
+ * it without repainting the row. Values can change faster than a flash fades: restarting the one
+ * animation keeps a row from piling up unfinished ones.
+ */
+function restartFlash(
+  overlay: HTMLElement,
+  animation: Animation | undefined,
+): Animation | undefined {
+  if (animation) {
+    animation.currentTime = 0;
+    animation.play();
+    return animation;
+  }
+  // jsdom has no Web Animations
+  if (typeof overlay.animate !== "function") {
+    return undefined;
+  }
+  return overlay.animate([{ opacity: 1 }, { opacity: 0 }], {
+    duration: FLASH_MS,
+    easing: "ease-out",
+  });
 }
 
 export const WatchRowView = memo(function WatchRowViewInner({
@@ -249,8 +280,11 @@ export const WatchRowView = memo(function WatchRowViewInner({
   const rootRef = useRef<HTMLDivElement>(null);
   const valueRef = useRef<HTMLSpanElement>(null);
   const sparkRef = useRef<HTMLCanvasElement>(null);
+  const sparkHasLine = useRef(false);
   const sparkSize = useRef<CanvasSize | undefined>(undefined);
   const ageRef = useRef<HTMLSpanElement>(null);
+  const flashRef = useRef<HTMLDivElement>(null);
+  const flashAnimation = useRef<Animation | undefined>(undefined);
   // The expanded tree renders with React; it is only shown for the rows being inspected
   const [treeValue, setTreeValue] = useState<{ value: unknown; text: string }>();
   const hadValue = useRef(false);
@@ -260,7 +294,6 @@ export const WatchRowView = memo(function WatchRowViewInner({
     decimals.current = 0;
   }, [row.path]);
 
-  const flashColor = alpha(theme.palette.primary.main, 0.2);
   const lineColor = theme.palette.primary.main;
 
   // Stale rows are marked even when the age column is hidden
@@ -311,27 +344,19 @@ export const WatchRowView = memo(function WatchRowViewInner({
       valueEl.textContent = text;
       valueEl.title = text;
       // Flash changes, but not the first value after adding a row or seeking
-      if (
-        flashChanges &&
-        hadValue.current &&
-        value != undefined &&
-        typeof root.animate === "function"
-      ) {
-        root.animate([{ backgroundColor: flashColor }, { backgroundColor: "transparent" }], {
-          duration: FLASH_MS,
-          easing: "ease-out",
-        });
+      if (flashChanges && hadValue.current && value != undefined && flashRef.current) {
+        flashAnimation.current = restartFlash(flashRef.current, flashAnimation.current);
       }
     }
     hadValue.current = value != undefined;
     root.dataset.error = String(error != undefined);
     root.dataset.expandable = String(isExpandable(value));
     if (sparkRef.current && sparkSize.current) {
-      drawSparkline(
+      sparkHasLine.current = drawSparkline(
         sparkRef.current,
         sparkSize.current,
         state ? historyValues(state) : [],
-        lineColor,
+        { color: lineColor, hasLine: sparkHasLine.current },
       );
     }
     if (expanded) {
@@ -340,17 +365,7 @@ export const WatchRowView = memo(function WatchRowViewInner({
       );
     }
     paintAge();
-  }, [
-    enumNames,
-    expanded,
-    flashChanges,
-    flashColor,
-    lineColor,
-    paintAge,
-    row.id,
-    row.precision,
-    store,
-  ]);
+  }, [enumNames, expanded, flashChanges, lineColor, paintAge, row.id, row.precision, store]);
 
   useLayoutEffect(() => {
     painters.set(row.id, (what = "all") => {
@@ -440,6 +455,7 @@ export const WatchRowView = memo(function WatchRowViewInner({
         onDragOver={onDragOver}
         onDrop={onDrop}
       >
+        <div ref={flashRef} data-flash className={classes.flash} />
         <IconButton
           data-expand
           size="small"
