@@ -5,6 +5,7 @@ Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reach
 ## 2026-12-22
 
 - The **Table** panel keeps up with fast topics. Its toolbar, the expand buttons and the page controls no longer render again on every message, only the cells do: script time dropped from about 41% to 25% in a headless test build with 40 rows at 50 messages per second. [#861](https://github.com/mrkbac/digitalis/pull/861)
+- Recordings with large compressed messages, such as point clouds and images, buffer a little faster after a seek: the reader skips one copy of every compressed chunk. [#855](https://github.com/mrkbac/digitalis/pull/855)
 
 ## 2026-12-19
 
