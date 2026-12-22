@@ -20,7 +20,6 @@ export const useStyles = makeStyles()((theme) => ({
     position: "relative",
     // Text sizes follow the gauge's width.
     containerType: "inline-size",
-    transform: "scale(1)", // Work around a Safari bug: https://bugs.webkit.org/show_bug.cgi?id=231849
   },
   track: {
     position: "absolute",
