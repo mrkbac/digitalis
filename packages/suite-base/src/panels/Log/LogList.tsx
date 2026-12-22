@@ -65,8 +65,9 @@ const ROW_BLOCK = 8;
 
 /**
  * The rows to render: the visible ones and the overscan, widened to whole blocks. Following the
- * playhead scrolls by one row per message; with blocks, rows are added and measured once per
- * block instead of once per message.
+ * playhead of a recording scrolls by one row per message; with blocks, rows are added and measured
+ * once per block instead of once per message. A live list ends at its newest row, so the end is
+ * limited by the count and each message still adds one row there; only the start moves in blocks.
  */
 export function rowsToRender(range: Range): number[] {
   const start = Math.max(
