@@ -1086,6 +1086,111 @@ describe("McapIndexedReader", () => {
     }
   });
 
+  describe("compressed chunks", () => {
+    async function writeCompressed(): Promise<Uint8Array> {
+      const tempBuffer = new TempBuffer();
+      const writer = new McapWriter({
+        writable: tempBuffer,
+        compressChunk: (data) => ({ compression: "rev", compressedData: data.slice().reverse() }),
+      });
+      await writer.start({ library: "", profile: "" });
+      const channelId = await writer.registerChannel({
+        topic: "test",
+        schemaId: 0,
+        messageEncoding: "",
+        metadata: new Map(),
+      });
+      for (const [sequence, byte] of [7, 8, 9].entries()) {
+        await writer.addMessage({
+          channelId,
+          sequence,
+          logTime: BigInt(sequence),
+          publishTime: 0n,
+          data: new Uint8Array([byte]),
+        });
+      }
+      await writer.end();
+      return tempBuffer.get();
+    }
+
+    it("hands the bytes it read to the decompress handler without copying them", async () => {
+      const readable = makeReadable(await writeCompressed());
+      const read = vi.spyOn(readable, "read");
+      const inputs: Uint8Array[] = [];
+      const reader = await McapIndexedReader.Initialize({
+        readable,
+        decompressInput: "view",
+        decompressHandlers: {
+          rev: (data) => {
+            inputs.push(data);
+            return data.slice().reverse();
+          },
+        },
+      });
+
+      const messages = await collect(reader.readMessages());
+
+      expect(messages.map((message) => message.data[0])).toEqual([7, 8, 9]);
+      expect(inputs).toHaveLength(1);
+      const chunkRead = await read.mock.results.at(-1)!.value;
+      expect(inputs[0]!.buffer).toBe(chunkRead.buffer);
+    });
+
+    it("gives the handler its own copy unless asked for a view", async () => {
+      // TempBuffer.read() returns views of the recording itself
+      const recording = new TempBuffer(await writeCompressed());
+      const before = recording.get().slice();
+      const reader = await McapIndexedReader.Initialize({
+        readable: recording,
+        decompressHandlers: { rev: (data) => data.reverse() },
+      });
+
+      for (let pass = 0; pass < 2; pass++) {
+        const messages = await collect(reader.readMessages());
+        expect(messages.map((message) => message.data[0])).toEqual([7, 8, 9]);
+      }
+      expect(recording.get()).toEqual(before);
+    });
+
+    it("keeps its own copy when a handler given a view returns part of it", async () => {
+      // makeReadable overwrites its buffer on the next read
+      const readable = makeReadable(await writeCompressed());
+      const reader = await McapIndexedReader.Initialize({
+        readable,
+        decompressInput: "view",
+        decompressHandlers: { rev: (data) => data.reverse() },
+      });
+
+      const data: number[] = [];
+      for await (const message of reader.readMessages()) {
+        data.push(message.data[0]!);
+        await readable.read(0n, await readable.size());
+      }
+
+      expect(data).toEqual([7, 8, 9]);
+    });
+
+    it("keeps its own copy when a handler given a view returns a Node Buffer of it", async () => {
+      // Buffer.slice() is a view, so a real copy is needed
+      const readable = makeReadable(await writeCompressed());
+      const reader = await McapIndexedReader.Initialize({
+        readable,
+        decompressInput: "view",
+        decompressHandlers: {
+          rev: (data) => Buffer.from(data.buffer, data.byteOffset, data.byteLength).reverse(),
+        },
+      });
+
+      const data: number[] = [];
+      for await (const message of reader.readMessages()) {
+        data.push(message.data[0]!);
+        await readable.read(0n, await readable.size());
+      }
+
+      expect(data).toEqual([7, 8, 9]);
+    });
+  });
+
   it("handles multiple messages at same timestamp", async () => {
     const tempBuffer = new TempBuffer();
     const writer = new McapWriter({ writable: tempBuffer });

@@ -28,12 +28,20 @@ export function parseMagic(reader: McapByteReader): McapMagic | undefined {
 }
 
 /**
+ * Whether a parsed chunk's `records` are a copy or a view of the reader's buffer. A view saves
+ * copying the whole chunk, for a caller that owns the buffer or is done with `records` before the
+ * buffer can change.
+ */
+export type ChunkRecordsOwnership = "copy" | "borrow";
+
+/**
  * Parse a MCAP record from the given reader
  */
 // NOTE: internal function in the hot path, (de)structuring  args would be wasteful, acceptable perf/clarity tradeoff
 export function parseRecord(
   reader: McapByteReader,
   validateCrcs = false,
+  chunkRecords: ChunkRecordsOwnership = "copy",
 ): TypedMcapRecord | undefined {
   const RECORD_HEADER_SIZE = 1 /*opcode*/ + 8; /*record content length*/
   if (reader.bytesRemaining() < RECORD_HEADER_SIZE) {
@@ -72,7 +80,7 @@ export function parseRecord(
       result = parseMessage(reader, recordLengthNum);
       break;
     case Opcode.CHUNK:
-      result = parseChunk(reader, recordLengthNum);
+      result = parseChunk(reader, recordLengthNum, chunkRecords);
       break;
     case Opcode.MESSAGE_INDEX:
       result = parseMessageIndex(reader);
@@ -215,7 +223,11 @@ function parseMessage(reader: McapByteReader, recordLength: number): TypedMcapRe
   };
 }
 
-function parseChunk(reader: McapByteReader, recordLength: number): TypedMcapRecord {
+function parseChunk(
+  reader: McapByteReader,
+  recordLength: number,
+  chunkRecords: ChunkRecordsOwnership,
+): TypedMcapRecord {
   const start = reader.offset;
   const startTime = reader.uint64();
   const endTime = reader.uint64();
@@ -228,7 +240,10 @@ function parseChunk(reader: McapByteReader, recordLength: number): TypedMcapReco
   if (recordsByteLength + prefixSize > recordLength) {
     throw new Error("Chunk records length exceeds remaining record size");
   }
-  const records = reader.u8ArrayCopy(recordsByteLength);
+  const records =
+    chunkRecords === "borrow"
+      ? reader.u8ArrayBorrow(recordsByteLength)
+      : reader.u8ArrayCopy(recordsByteLength);
   return {
     type: "Chunk",
     messageStartTime: startTime,
