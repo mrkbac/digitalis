@@ -4,6 +4,10 @@ Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reach
 
 ## 2026-12-22
 
+- The assistant can fill a Watch panel with many values in one step and look up live messages by time. It says when it shows only part of what you asked for. In the topic list, **Open in** offers **Watch** for topics and fields, including several at once. [#857](https://github.com/mrkbac/digitalis/pull/857)
+- Playback uses less CPU in every layout. The playback bar now renders about 16 components per tick instead of 55. In a test with one Plot panel, main-thread script time fell from 23.6% to 12.4% of one core. 3D, Image, extension, and Raw Messages panels also skip repeated renders during playback. [#848](https://github.com/mrkbac/digitalis/pull/848) [#851](https://github.com/mrkbac/digitalis/pull/851) [#852](https://github.com/mrkbac/digitalis/pull/852)
+- Recordings opened by URL use much less CPU in the background reader. Over 10 seconds of playback in a test, reader CPU time fell from 4.4 s to about 2 s. [#849](https://github.com/mrkbac/digitalis/pull/849)
+- Watch keeps the frame rate up while many values flash. In a test with 26 rows updating at 20 Hz, uncapped frame rates rose from 58–95 fps to 222–255 fps. [#858](https://github.com/mrkbac/digitalis/pull/858)
 - Digitalis now runs only in the browser, where you can install it as an app. The Electron desktop app is removed, along with the native ROS 1 and Velodyne connections that only it supported. ROS 1 bags, Rosbridge, and Velodyne scans in 3D still work. [#853](https://github.com/mrkbac/digitalis/pull/853) [#854](https://github.com/mrkbac/digitalis/pull/854)
 - Links always open in the browser, and **Open links in** is gone from Settings. URDF layers that point to a local file path now show an error that says what to use instead. [#856](https://github.com/mrkbac/digitalis/pull/856)
 
