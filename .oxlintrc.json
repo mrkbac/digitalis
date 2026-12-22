@@ -284,21 +284,15 @@
   },
   "overrides": [
     {
-      // Node-side code (build configs, Electron main/preload, scripts, e2e) may use Node built-ins
+      // Node-side code (build configs, scripts, e2e) may use Node built-ins
       "files": [
         "benchmark/**",
         "ci/**",
         "e2e/**",
         "packages/suite-web/rspack.config.ts",
-        "packages/suite-desktop/rspack.config.ts",
-        "packages/suite-desktop/electronBuilderConfig.js",
         "vitest.config.mts",
         "packages/oxlint-plugin/**",
         "packages/suite-base/rspack.ts",
-        "packages/suite-desktop/src/main/**",
-        "packages/suite-desktop/src/preload/**",
-        "packages/suite-desktop/src/common/resolveInside.ts",
-        "packages/suite-desktop/src/afterPack.ts",
         "packages/suite-web/src/rspackConfigs.ts"
       ],
       "rules": {

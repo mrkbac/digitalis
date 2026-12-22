@@ -9,7 +9,7 @@ labels: "bug"
 
 - Version:
 - Platform:
-- Data source (e.g. bag file, mcap file, rosbridge, ROS 1/2 native):
+- Data source (e.g. bag file, mcap file, rosbridge, Foxglove WebSocket):
 
 **Steps To Reproduce**
 <!--- Include the minimum possible code, example data, or screenshots to reproduce the problem. -->

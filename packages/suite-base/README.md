@@ -1,6 +1,6 @@
 # @digitalis/suite-base
 
-Core components and logic shared by the web and desktop apps.
+Core components and logic of the web app, shared with the benchmarks.
 
 ## Quick start
 
