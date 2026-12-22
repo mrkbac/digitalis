@@ -21,7 +21,9 @@ import * as _ from "lodash-es";
 import React, {
   ComponentProps,
   MouseEvent,
+  createContext,
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -108,6 +110,18 @@ export type Props = {
   plugins?: ChartOptions["plugins"];
   currentTime?: number;
 };
+
+/** Playback time in seconds since the start, for the playback bar alone. */
+const PlaybackTimeContext = createContext<number | undefined>(undefined);
+
+function PlaybackBar(props: { scales: RpcScales | undefined; className: string }) {
+  const currentTime = useContext(PlaybackTimeContext);
+  return (
+    <VerticalBarWrapper scales={props.scales} xValue={currentTime}>
+      <div className={props.className} />
+    </VerticalBarWrapper>
+  );
+}
 
 // Create a chart with any y-axis but with an x-axis that shows playback time since the
 // start of the bag, and which is kept in sync with other instances of this
@@ -239,10 +253,10 @@ export default function TimeBasedChart(props: Props): React.JSX.Element {
   // some callbacks don't need to re-create when the current scales change, so we keep a ref
   const currentScalesRef = useRef<RpcScales | undefined>(undefined);
 
-  const onResetZoom = () => {
+  const onResetZoom = useCallback(() => {
     setHasUserPannedOrZoomed(false);
     setGlobalBounds(undefined);
-  };
+  }, [setGlobalBounds]);
 
   const [hasVerticalExclusiveZoom, setHasVerticalExclusiveZoom] = useState<boolean>(false);
   const [hasBothAxesZoom, setHasBothAxesZoom] = useState<boolean>(false);
@@ -680,21 +694,108 @@ export default function TimeBasedChart(props: Props): React.JSX.Element {
     return isSynced ? syncedGlobalBounds?.userInteraction === true : hasUserPannedOrZoomed;
   }, [syncedGlobalBounds?.userInteraction, hasUserPannedOrZoomed, isSynced]);
 
-  // We don't memo this since each option itself is memo'd and this is just convenience to pass to
-  // the component.
-  const chartProps: ChartComponentProps = {
-    type: "scatter",
-    width,
-    height,
-    isBoundsReset: globalBounds == undefined,
-    options,
-    data: provided?.data,
-    onClick: props.onClick,
-    onScalesUpdate,
-    onStartRender,
-    onFinishRender,
-    onHover,
-  };
+  const scales = currentScalesRef.current;
+  const chartData = provided?.data;
+  const isBoundsReset = globalBounds == undefined;
+  const onClick = props.onClick;
+  const isTooltipShown = activeTooltip != undefined;
+  const playbackBarClass = cx(classes.bar, classes.playbackBar);
+  // A playback tick moves only the playback bar, which reads the time from context. Everything
+  // else is the same element between ticks, so the tooltip, the hover bar and the chart don't
+  // render again.
+  const content = useMemo(
+    () => (
+      <Stack direction="row" fullWidth fullHeight>
+        <Tooltip
+          arrow={false}
+          classes={{ tooltip: classes.tooltip }}
+          open={isTooltipShown}
+          placement="right"
+          title={tooltipContent ?? <></>}
+          disableInteractive
+          followCursor
+          slots={{ transition: Fade }}
+          slotProps={{ transition: { timeout: 0 } }}
+        >
+          <Stack direction="row" style={{ width }}>
+            {/* minHeight: the playback and hover bars span the whole chart when it's taller than the
+              panel and scrolls (State Transitions with many rows) */}
+            <div className={classes.root} style={{ minHeight: height }} onDoubleClick={onResetZoom}>
+              <HoverBar componentId={componentId} isPlaybackSeconds scales={scales}>
+                <div
+                  className={classes.bar}
+                  style={{ backgroundColor: theme.palette.warning.main }}
+                />
+              </HoverBar>
+              <PlaybackBar scales={scales} className={playbackBarClass} />
+
+              <div ref={canvasContainer} onMouseMove={onMouseMove} onMouseOut={onMouseOut}>
+                <ChartComponent
+                  type="scatter"
+                  width={width}
+                  height={height}
+                  isBoundsReset={isBoundsReset}
+                  options={options}
+                  data={chartData}
+                  onClick={onClick}
+                  onScalesUpdate={onScalesUpdate}
+                  onStartRender={onStartRender}
+                  onFinishRender={onFinishRender}
+                  onHover={onHover}
+                />
+              </div>
+
+              {showReset && (
+                <div
+                  className={classes.resetZoomButton}
+                  style={{ paddingBottom: theme.spacing(resetButtonPaddingBottom) }}
+                >
+                  <Button
+                    variant="contained"
+                    color="inherit"
+                    title="(shortcut: double-click)"
+                    onClick={onResetZoom}
+                  >
+                    Reset view
+                  </Button>
+                </div>
+              )}
+              <KeyListener global keyDownHandlers={keyDownHandlers} keyUpHandlers={keyUphandlers} />
+            </div>
+          </Stack>
+        </Tooltip>
+      </Stack>
+    ),
+    [
+      chartData,
+      classes.bar,
+      classes.resetZoomButton,
+      classes.root,
+      classes.tooltip,
+      componentId,
+      height,
+      isBoundsReset,
+      isTooltipShown,
+      keyDownHandlers,
+      keyUphandlers,
+      onClick,
+      onFinishRender,
+      onHover,
+      onMouseMove,
+      onMouseOut,
+      onResetZoom,
+      onScalesUpdate,
+      onStartRender,
+      options,
+      playbackBarClass,
+      resetButtonPaddingBottom,
+      scales,
+      showReset,
+      theme,
+      tooltipContent,
+      width,
+    ],
+  );
 
   // avoid rendering if width/height are 0 - usually on initial mount
   // so we don't trigger onFinishRender if we know we will immediately resize
@@ -702,56 +803,5 @@ export default function TimeBasedChart(props: Props): React.JSX.Element {
     return <></>;
   }
 
-  return (
-    <Stack direction="row" fullWidth fullHeight>
-      <Tooltip
-        arrow={false}
-        classes={{ tooltip: classes.tooltip }}
-        open={activeTooltip != undefined}
-        placement="right"
-        title={tooltipContent ?? <></>}
-        disableInteractive
-        followCursor
-        slots={{ transition: Fade }}
-        slotProps={{ transition: { timeout: 0 } }}
-      >
-        <Stack direction="row" style={{ width }}>
-          {/* minHeight: the playback and hover bars span the whole chart when it's taller than the
-              panel and scrolls (State Transitions with many rows) */}
-          <div className={classes.root} style={{ minHeight: height }} onDoubleClick={onResetZoom}>
-            <HoverBar componentId={componentId} isPlaybackSeconds scales={currentScalesRef.current}>
-              <div
-                className={classes.bar}
-                style={{ backgroundColor: theme.palette.warning.main }}
-              />
-            </HoverBar>
-            <VerticalBarWrapper scales={currentScalesRef.current} xValue={currentTime}>
-              <div className={cx(classes.bar, classes.playbackBar)} />
-            </VerticalBarWrapper>
-
-            <div ref={canvasContainer} onMouseMove={onMouseMove} onMouseOut={onMouseOut}>
-              <ChartComponent {...chartProps} />
-            </div>
-
-            {showReset && (
-              <div
-                className={classes.resetZoomButton}
-                style={{ paddingBottom: theme.spacing(resetButtonPaddingBottom) }}
-              >
-                <Button
-                  variant="contained"
-                  color="inherit"
-                  title="(shortcut: double-click)"
-                  onClick={onResetZoom}
-                >
-                  Reset view
-                </Button>
-              </div>
-            )}
-            <KeyListener global keyDownHandlers={keyDownHandlers} keyUpHandlers={keyUphandlers} />
-          </div>
-        </Stack>
-      </Tooltip>
-    </Stack>
-  );
+  return <PlaybackTimeContext.Provider value={currentTime}>{content}</PlaybackTimeContext.Provider>;
 }
