@@ -51,7 +51,6 @@ import { useExtensionCatalog } from "@digitalis/suite-base/context/ExtensionCata
 import { ExtensionMarketplaceDetail } from "@digitalis/suite-base/context/ExtensionMarketplaceContext";
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { canInstallExtension } from "@digitalis/suite-base/util/canInstallExtension";
-import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
 
 const features = tableFeatures({
   rowSortingFeature,
@@ -195,7 +194,7 @@ export default function ExtensionList({
     selectExtension({ installed: isInstalled, entry: extension });
   };
 
-  const showActions = isDesktopApp() || !entries.some((entry) => canInstallExtension(entry));
+  const showActions = !entries.some((entry) => canInstallExtension(entry));
   const columns = useMemo(() => {
     const all = columnHelper.columns([
       columnHelper.accessor("name", { header: "Name" }),

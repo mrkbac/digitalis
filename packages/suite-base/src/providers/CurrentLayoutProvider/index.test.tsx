@@ -154,7 +154,7 @@ function renderTest({
             <SnackbarProvider>
               <LayoutManagerContext.Provider value={mockLayoutManager}>
                 <UserProfileStorageContext.Provider value={mockUserProfile}>
-                  <CurrentLayoutProvider loaders={[]}>
+                  <CurrentLayoutProvider>
                     {children}
                     {siblings}
                   </CurrentLayoutProvider>
@@ -959,7 +959,13 @@ describe("CurrentLayoutProvider", () => {
       ];
     });
 
-    const { result, all } = renderTest({
+    mockLayoutManager.getLayout.mockImplementation(async (id) => ({
+      id,
+      name: "Selected",
+      baseline: { data: TEST_LAYOUT, savedAt: undefined },
+    }));
+
+    const { result } = renderTest({
       mockLayoutManager,
       mockUserProfile,
       mockAppParameters,
@@ -969,11 +975,12 @@ describe("CurrentLayoutProvider", () => {
       await result.current.childMounted;
     });
 
-    const selectedLayout = all.find((item) => item.layoutState.selectedLayout?.id)?.layoutState
-      .selectedLayout?.id;
-
-    expect(selectedLayout).toBeDefined();
-    expect(selectedLayout).toBe("layout2");
+    await waitFor(() => {
+      expect(result.current.layoutState.selectedLayout).toMatchObject({
+        id: "layout2",
+        loading: false,
+      });
+    });
     // A ?layout= override is session-only and must not be persisted to the user profile.
     expect(mockUserProfile.setUserProfile).not.toHaveBeenCalled();
   });
@@ -997,7 +1004,13 @@ describe("CurrentLayoutProvider", () => {
       ];
     });
 
-    const { result, all } = renderTest({
+    mockLayoutManager.getLayout.mockImplementation(async (id) => ({
+      id,
+      name: "Selected",
+      baseline: { data: TEST_LAYOUT, savedAt: undefined },
+    }));
+
+    const { result } = renderTest({
       mockLayoutManager,
       mockUserProfile,
       mockAppParameters,
@@ -1007,10 +1020,12 @@ describe("CurrentLayoutProvider", () => {
       await result.current.childMounted;
     });
 
-    const selectedLayout = all.find((item) => item.layoutState.selectedLayout?.id)?.layoutState
-      .selectedLayout?.id;
-
-    expect(selectedLayout).toBe("org");
+    await waitFor(() => {
+      expect(result.current.layoutState.selectedLayout).toMatchObject({
+        id: "org",
+        loading: false,
+      });
+    });
   });
 
   it("should show a message to the user if the defaultLayout from app parameter is not found", async () => {

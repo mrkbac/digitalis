@@ -27,12 +27,11 @@ export type UseExtensionSettingsHook = {
 };
 
 export type UseExtensionOperationsOptions = {
-  onInstallSuccess?: (extensionId: string) => void;
   onUninstallSuccess?: (extensionId: string) => void;
 };
 
 export type UseExtensionOperationsReturnHook = {
-  handleInstall: (extension: Immutable<ExtensionMarketplaceDetail>) => Promise<void>;
+  handleInstall: () => Promise<void>;
   handleUninstall: (extension: Immutable<ExtensionMarketplaceDetail>) => Promise<void>;
   operationStatus: OperationStatus;
   operatingExtensionId: string | undefined;

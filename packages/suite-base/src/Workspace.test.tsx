@@ -173,13 +173,6 @@ vi.mock("@digitalis/suite-base/hooks/useAlertCount", () => ({
   __esModule: true,
   default: vi.fn(),
 }));
-vi.mock("@digitalis/suite-base/hooks/useDefaultWebLaunchPreference", () => ({
-  useDefaultWebLaunchPreference: vi.fn(),
-}));
-vi.mock("@digitalis/suite-base/hooks/useElectronFilesToOpen", () => ({
-  __esModule: true,
-  default: vi.fn().mockReturnValue(undefined),
-}));
 vi.mock("@digitalis/suite-base/hooks/useHandleFiles", () => ({
   useHandleFiles: vi.fn(),
 }));
@@ -987,8 +980,8 @@ describe("Workspace - fetchLayoutFromUrl", () => {
     (parseAppURLState as Mock).mockReturnValue({ ds: "sample-demo" });
     const encoded = await encodeSharedLayout({ configById: {}, layout: "Plot!1" });
 
-    // A desktop deep link: the fragment comes with the launch link, not the page URL.
-    render(<Workspace deepLinks={[`lichtblick://open?ds=sample-demo#layout=${encoded}`]} />);
+    // The fragment comes with the launch link, not the page URL.
+    render(<Workspace deepLinks={[`http://localhost/?ds=sample-demo#layout=${encoded}`]} />);
 
     await waitFor(() => {
       expect(mockParseAndInstallLayout).toHaveBeenCalledWith(
@@ -1018,7 +1011,7 @@ describe("Workspace - fetchLayoutFromUrl", () => {
     ]);
     const encoded = await encodeSharedLayout({ configById: {} });
 
-    render(<Workspace deepLinks={[`lichtblick://open#layout=${encoded}`]} />);
+    render(<Workspace deepLinks={[`http://localhost/#layout=${encoded}`]} />);
 
     await waitFor(() => {
       expect(mockDeleteLayout).toHaveBeenCalledWith({ id: "old-id" });
@@ -1037,7 +1030,7 @@ describe("Workspace - fetchLayoutFromUrl", () => {
     const encoded = await encodeSharedLayout({ configById: {} });
 
     const view = render(
-      <Workspace deepLinks={[`lichtblick://open?ds=sample-demo#layout=${encoded}`]} />,
+      <Workspace deepLinks={[`http://localhost/?ds=sample-demo#layout=${encoded}`]} />,
     );
     await waitFor(() => {
       expect(selectSource).toHaveBeenCalledTimes(1);

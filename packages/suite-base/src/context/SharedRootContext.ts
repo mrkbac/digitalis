@@ -7,11 +7,9 @@
 
 import { createContext, useContext } from "react";
 
-import { AppBarProps } from "@digitalis/suite-base/components/AppBar";
 import { IAppConfiguration } from "@digitalis/suite-base/context/AppConfigurationContext";
 import { AppParametersInput } from "@digitalis/suite-base/context/AppParametersContext";
 import { IDataSourceFactory } from "@digitalis/suite-base/context/PlayerSelectionContext";
-import { LayoutLoader } from "@digitalis/suite-base/services/ILayoutLoader";
 import { IExtensionLoader } from "@digitalis/suite-base/services/extension/IExtensionLoader";
 
 interface ISharedRootContext {
@@ -20,14 +18,10 @@ interface ISharedRootContext {
   appParameters?: AppParametersInput;
   dataSources: IDataSourceFactory[];
   extensionLoaders: readonly IExtensionLoader[];
-  layoutLoaders?: readonly LayoutLoader[];
   /** Organization API to sign in to for shared layouts; none when undefined. */
   organizationApiUrl?: string;
-  enableLaunchPreferenceScreen?: boolean;
   enableGlobalCss?: boolean;
-  AppBarComponent?: (props: AppBarProps) => React.JSX.Element;
-  appBarLeftInset?: number;
-  onAppBarDoubleClick?: () => void;
+  AppBarComponent?: () => React.JSX.Element;
 }
 
 const SharedRootContext = createContext<ISharedRootContext>({

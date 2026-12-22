@@ -3,8 +3,6 @@
 
 import { useMemo, useSyncExternalStore } from "react";
 
-import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
-
 // https://developer.mozilla.org/en-US/docs/Web/API/BeforeInstallPromptEvent (Chromium only)
 type BeforeInstallPromptEvent = Event & {
   prompt(): Promise<{ outcome: "accepted" | "dismissed" }>;
@@ -40,15 +38,13 @@ const subscribe = (listener: () => void) => {
 
 /**
  * Returns a function that shows the browser's "Install app" dialog, or undefined when the app
- * can't be installed right now (already installed, unsupported browser, desktop app).
+ * can't be installed right now (already installed, unsupported browser).
  */
 export function useInstallPrompt(): (() => void) | undefined {
   const event = useSyncExternalStore(subscribe, () => deferredPrompt);
   const installed =
-    isDesktopApp() ||
     window.matchMedia("(display-mode: standalone), (display-mode: window-controls-overlay)")
-      .matches ||
-    (navigator as Navigator & { standalone?: boolean }).standalone === true;
+      .matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
   return useMemo(
     () =>
       event && !installed

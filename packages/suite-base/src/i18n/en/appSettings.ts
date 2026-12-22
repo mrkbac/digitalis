@@ -9,14 +9,12 @@ export const appSettings = {
   about: "About",
   advanced: "Advanced",
   agent: "Agent",
-  askEachTime: "Ask each time",
   colorScheme: "Color scheme",
   compactPanels: "Compact panels",
   compactPanelsDescription:
     "Panel toolbars that only show a title are hidden until you point at the panel, and the others are smaller, so panels get more room.",
   dark: "Dark",
   debugModeDescription: "Enable panels and features for debugging {{appName}}",
-  desktopApp: "Desktop app",
   displayTimestampsIn: "Display timestamps in",
   extensions: "Extensions",
   followSystem: "Follow system",
@@ -39,10 +37,6 @@ export const appSettings = {
     "Every live connection is recorded to an MCAP file in browser storage. When this much space is used, the oldest recordings are deleted; recordings waiting for a recording folder may use {{factor}} times this space first. Find them under Live recordings in the app menu.",
   memoryUseIndicatorDescription:
     "Show frame rate, worst frame time and JavaScript heap use in the app bar",
-  openLinksIn: "Open links in",
-  openFoxgloveLinks: "Open foxglove:// links",
-  openFoxgloveLinksDescription:
-    "Also handle foxglove://open links, so links shared for Foxglove open here. Takes effect after a restart. Turning it off does not unregister the app.",
   ros: "ROS",
   localResourceFolders: "Local resource folders",
   localResourceFoldersDescription:
@@ -69,6 +63,5 @@ export const appSettings = {
     "Local resource folder is unavailable; select it again in Settings",
   settings: "Settings",
   timestampFormat: "Timestamp format",
-  webApp: "Web app",
   whatsNew: "What's new",
 };

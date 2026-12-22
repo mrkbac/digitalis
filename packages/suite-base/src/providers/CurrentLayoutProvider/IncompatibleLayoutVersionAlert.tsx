@@ -11,39 +11,24 @@ import {
   DialogContent,
   DialogContentText,
   DialogTitle,
-  Link,
 } from "@mui/material";
 import { useTranslation } from "react-i18next";
 
 import { Dialog } from "@digitalis/suite-base/components/BackClosable";
-import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
-import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
 
 type Props = {
-  isDesktop?: boolean;
   onClose: () => void;
 };
 
 export function IncompatibleLayoutVersionAlert(props: Props): React.JSX.Element {
-  const { isDesktop, onClose } = props;
+  const { onClose } = props;
   const { t } = useTranslation("incompatibleLayoutVersion");
-
-  const showDesktopText = isDesktop ?? isDesktopApp();
 
   return (
     <Dialog open onClose={onClose}>
       <DialogTitle>{t("title")}</DialogTitle>
       <DialogContent>
-        {showDesktopText && (
-          <DialogContentText>
-            {t("desktopText")}
-            <Link target="_blank" href={`${APP_CONFIG.repositoryUrl}/releases`}>
-              {`${APP_CONFIG.repositoryUrl}/releases`}
-            </Link>
-            .
-          </DialogContentText>
-        )}
-        {!showDesktopText && <DialogContentText>{t("webText")}</DialogContentText>}
+        <DialogContentText>{t("webText")}</DialogContentText>
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} variant="contained">

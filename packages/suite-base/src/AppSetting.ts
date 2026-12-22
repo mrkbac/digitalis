@@ -11,19 +11,11 @@ export enum AppSetting {
   TIMEZONE = "timezone",
   TIME_FORMAT = "time.format",
   MESSAGE_RATE = "messageRate",
-  UPDATES_ENABLED = "updates.enabled",
   DEFAULT_STEP_SIZE = "stepSize",
   PLAYBACK_PREVIEW_TOPIC = "playback.previewTopic",
   COMPACT_PANELS = "ui.compactPanels",
 
-  // ROS
-  ROS_PACKAGE_PATH = "ros.ros_package_path",
-
   // Advanced
   SHOW_DEBUG_PANELS = "showDebugPanels",
   ENABLE_MEMORY_USE_INDICATOR = "dev.memory-use-indicator",
-
-  // Miscellaneous
-  LAUNCH_PREFERENCE = "launchPreference",
-  OPEN_FOXGLOVE_LINKS = "desktop.openFoxgloveLinks",
 }

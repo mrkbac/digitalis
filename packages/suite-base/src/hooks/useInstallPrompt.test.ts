@@ -87,15 +87,6 @@ describe("useInstallPrompt", () => {
     expect(result.current).toBeUndefined();
   });
 
-  it("suppresses installation in the desktop app", () => {
-    vi.stubGlobal("desktopBridge", {});
-    const { result } = renderHook(() => useInstallPrompt());
-    act(() => {
-      window.dispatchEvent(Object.assign(new Event("beforeinstallprompt"), { prompt: vi.fn() }));
-    });
-    expect(result.current).toBeUndefined();
-  });
-
   it("suppresses installation in a standalone Safari app", () => {
     vi.stubGlobal("navigator", { standalone: true });
     const { result } = renderHook(() => useInstallPrompt());

@@ -7,30 +7,16 @@
 
 import { Time, toRFC3339String } from "@foxglove/rostime";
 import { BasicBuilder } from "@lichtblick/test-builders";
-import type { MockedFunction } from "vitest";
 
 import {
   AppURLState,
   updateAppURLState,
   parseAppURLState,
 } from "@digitalis/suite-base/util/appURLState";
-import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
-
-vi.mock("@digitalis/suite-base/util/isDesktopApp", () => ({
-  __esModule: true,
-  default: vi.fn(),
-}));
-
-const mockIsDesktop = isDesktopApp as MockedFunction<typeof isDesktopApp>;
 
 describe("app state url parser", () => {
-  // Note that the foxglove URL here is different from actual foxglove URLs because Node's URL parser
-  // interprets lichtblick:// URLs differently than the browser does.
-  describe.each([
-    { isDesktop: true, urlBuilder: () => new URL("lichtblick://host/open") },
-    { isDesktop: false, urlBuilder: () => new URL("https://studio.foxglove.dev/") },
-  ])("url tests", ({ isDesktop, urlBuilder }) => {
-    beforeEach(() => mockIsDesktop.mockReturnValue(isDesktop));
+  describe("url tests", () => {
+    const urlBuilder = () => new URL("https://studio.foxglove.dev/");
     it("rejects non data state urls", () => {
       expect(parseAppURLState(urlBuilder())).toBeUndefined();
     });
@@ -318,13 +304,12 @@ describe("updateAppURLState", () => {
   });
 });
 
-// The desktop app rewrites opt-in `foxglove://open?…` links to `lichtblick://open?…` without
-// touching the query, so Foxglove's documented arguments must parse as-is.
+// Links written for Foxglove use its documented arguments, so those must parse as-is.
 describe("parseAppURLState with Foxglove link arguments", () => {
   it("keeps a websocket source", () => {
     expect(
       parseAppURLState(
-        new URL("lichtblick://open?ds=foxglove-websocket&ds.url=ws%3A%2F%2Flocalhost%3A8765"),
+        new URL("https://example.com/?ds=foxglove-websocket&ds.url=ws%3A%2F%2Flocalhost%3A8765"),
       ),
     ).toEqual({ ds: "foxglove-websocket", dsParams: { url: "ws://localhost:8765" } });
   });
@@ -333,7 +318,7 @@ describe("parseAppURLState with Foxglove link arguments", () => {
     expect(
       parseAppURLState(
         new URL(
-          "lichtblick://open?ds=remote-file&ds.url=https%3A%2F%2Fexample.com%2Fa.mcap" +
+          "https://example.com/?ds=remote-file&ds.url=https%3A%2F%2Fexample.com%2Fa.mcap" +
             "&ds.url=https%3A%2F%2Fexample.com%2Fb.mcap&time=2024-01-02T03%3A04%3A05Z",
         ),
       ),

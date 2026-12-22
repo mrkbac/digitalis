@@ -25,7 +25,6 @@ import type {
 } from "@digitalis/suite-base/util/CachedFilelike.types";
 import FetchReader from "@digitalis/suite-base/util/FetchReader";
 import { proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
-import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
 
 // Bytes fetched from each end of the file when opening it
 const EDGE_BYTES = 64 * 1024;
@@ -189,15 +188,10 @@ export default class BrowserHttpReader implements FileReader {
       );
     }
     if (response.headers.get("accept-ranges") !== "bytes") {
-      let errMsg =
-        "Support for HTTP Range requests was not detected on the remote file.\n\nConfirm the resource has an 'Accept-Ranges: bytes' header.";
-
-      if (!isDesktopApp()) {
-        errMsg +=
-          "\n\nSometimes this is due to a CORS configuration error on the server. Make sure CORS is enabled with Access-Control-Allow-Origin, and that Access-Control-Expose-Headers includes Accept-Ranges.";
-      }
-
-      throw new Error(errMsg);
+      throw new Error(
+        "Support for HTTP Range requests was not detected on the remote file.\n\nConfirm the resource has an 'Accept-Ranges: bytes' header." +
+          "\n\nSometimes this is due to a CORS configuration error on the server. Make sure CORS is enabled with Access-Control-Allow-Origin, and that Access-Control-Expose-Headers includes Accept-Ranges.",
+      );
     }
     const size = response.headers.get("content-length");
     if (size == undefined) {
@@ -217,7 +211,7 @@ export default class BrowserHttpReader implements FileReader {
    * no-cors reads (Cross-Origin-Resource-Policy).
    */
   async #openError(error: unknown): Promise<Error> {
-    if (isDesktopApp() || !(error instanceof TypeError)) {
+    if (!(error instanceof TypeError)) {
       return new Error(`Fetching remote file failed. ${error}`);
     }
     const controller = new AbortController();

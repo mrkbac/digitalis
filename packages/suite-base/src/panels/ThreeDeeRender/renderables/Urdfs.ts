@@ -127,9 +127,9 @@ export type LayerSettingsUrdf = BaseSettings &
 export type LayerSettingsCustomUrdf = CustomLayerSettings &
   UrdfRobotOptions & {
     layerId: "foxglove.Urdf";
+    /** "filePath" only in layouts saved by the former desktop app; browsers can't read paths */
     sourceType: "url" | "filePath" | "param" | "topic";
     url?: string;
-    filePath?: string;
     parameter?: string;
     topic?: string;
     framePrefix: string;
@@ -756,7 +756,7 @@ export class Urdfs extends SceneExtension<UrdfRenderable> {
       const renderable = this.renderables.get(instanceId);
       let urdf = renderable?.userData.urdf;
 
-      if (field === "url" || field === "filePath") {
+      if (field === "url") {
         this.#debouncedLoadUrdf({ instanceId, urdf: undefined });
       } else if (field === "parameter") {
         urdf = this.renderer.parameters?.get(action.payload.value as string) as string | undefined;
@@ -992,7 +992,6 @@ export class Urdfs extends SceneExtension<UrdfRenderable> {
     const settingsPath = isTopicOrParam ? ["topics", instanceId] : ["layers", instanceId];
     const sourceType = (settings as Partial<LayerSettingsCustomUrdf>).sourceType;
     const url = (settings as Partial<LayerSettingsCustomUrdf>).url;
-    const filePath = (settings as Partial<LayerSettingsCustomUrdf>).filePath;
     const parameter = (settings as Partial<LayerSettingsCustomUrdf>).parameter;
     const topic = (settings as Partial<LayerSettingsCustomUrdf>).topic;
     const framePrefix = (settings as Partial<LayerSettingsCustomUrdf>).framePrefix;
@@ -1060,12 +1059,11 @@ export class Urdfs extends SceneExtension<UrdfRenderable> {
           this.renderer.settings.errors.add(path, VALID_SRC_ERR, `Invalid URDF URL: "${url}"`);
         }
       } else if (sourceType === "filePath") {
-        if (filePath != undefined) {
-          this.#fetchUrdf(instanceId, `file://${filePath}`);
-        } else {
-          const errMsg = `Invalid File Path: "${filePath}"`;
-          this.renderer.settings.errors.add(path, VALID_SRC_ERR, errMsg);
-        }
+        this.renderer.settings.errors.add(
+          path,
+          VALID_SRC_ERR,
+          "File paths are not supported. Use a package:// URL and select its folder in the app settings.",
+        );
       } else if (sourceType === "param") {
         this.renderer.settings.errors.add(path, VALID_SRC_ERR, `Invalid Parameter: "${parameter}"`);
       } else if (sourceType === "topic") {
@@ -1079,8 +1077,6 @@ export class Urdfs extends SceneExtension<UrdfRenderable> {
     let baseUrl: string | undefined;
     if (sourceType === "url") {
       baseUrl = renderable.userData.referenceUrl ?? url;
-    } else if (sourceType === "filePath") {
-      baseUrl = renderable.userData.referenceUrl ?? `file://${filePath}`;
     }
 
     // Parse the URDF

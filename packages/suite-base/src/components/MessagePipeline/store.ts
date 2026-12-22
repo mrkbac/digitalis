@@ -25,7 +25,6 @@ import {
   SubscribePayload,
 } from "@digitalis/suite-base/players/types";
 import { proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
-import isDesktopApp from "@digitalis/suite-base/util/isDesktopApp";
 import { localResourceFolders } from "@digitalis/suite-base/util/localResourceFolders";
 import { toError } from "@digitalis/suite-base/util/toError";
 
@@ -191,7 +190,7 @@ export function createMessagePipelineStore({
         const { protocol } = new URL(uri);
         const player = get().player;
 
-        if (!isDesktopApp() && (protocol === "package:" || protocol === "local-asset:")) {
+        if (protocol === "package:" || protocol === "local-asset:") {
           const asset = await localResourceFolders.fetchAsset(uri, options);
           if (asset) {
             return asset;
@@ -199,8 +198,6 @@ export function createMessagePipelineStore({
         }
 
         if (protocol === "package:") {
-          // For the desktop app, package:// is registered as a supported schema for builtin _fetch_ calls.
-          const canBuiltinFetchPkgUri = isDesktopApp();
           const pkgPath = uri.slice("package://".length);
           const pkgName = pkgPath.split("/")[0];
 
@@ -214,9 +211,7 @@ export function createMessagePipelineStore({
             }
           }
           let fallbackUrl: string | undefined;
-          if (canBuiltinFetchPkgUri) {
-            fallbackUrl = uri;
-          } else if (
+          if (
             pkgName &&
             options?.referenceUrl != undefined &&
             !options.referenceUrl.startsWith("package://") &&

@@ -57,7 +57,10 @@ test("loads, restores, reloads, and forgets a disk extension", { tag: "@smoke" }
   await expect(page.locator("html")).toHaveAttribute("data-disk-extension-version", "1");
   await expect(page.getByRole("cell", { name: "Disk test", exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.locator("html")).toHaveAttribute("data-disk-extension-version", "1");
+  // Extensions load after the app starts, which can take over 5 s from the dev server on a busy CPU
+  await expect(page.locator("html")).toHaveAttribute("data-disk-extension-version", "1", {
+    timeout: 20_000,
+  });
   await page.evaluate(async () => {
     const directory = await (await navigator.storage.getDirectory()).getDirectoryHandle(
       "test-extension",

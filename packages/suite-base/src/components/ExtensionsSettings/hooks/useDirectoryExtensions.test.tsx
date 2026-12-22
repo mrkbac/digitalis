@@ -36,7 +36,7 @@ function loader(): IExtensionLoader {
   };
 }
 
-it("has no folder controls for desktop or unsupported browsers", () => {
+it("has no folder controls for unsupported browsers", () => {
   // Given
   mocks.loaders = [];
   // When

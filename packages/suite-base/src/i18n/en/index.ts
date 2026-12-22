@@ -17,7 +17,6 @@ export * from "./commandPalette";
 export * from "./compare";
 export * from "./dataSourceInfo";
 export * from "./diagnostics";
-export * from "./desktopWindow";
 export * from "./exportRecording";
 export * from "./extensionsSettings";
 export * from "./gauge";
