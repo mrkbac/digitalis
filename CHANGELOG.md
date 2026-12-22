@@ -2,6 +2,10 @@
 
 Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reached the `licht` branch, in Europe/Berlin time.
 
+## 2026-12-22
+
+- Playback uses less of the main thread. The time field in the playback bar no longer renders again on every tick, only its text changes: with one idle panel, script time while playing dropped from 16% to 8.5% in a headless test build. [#859](https://github.com/mrkbac/digitalis/pull/859)
+
 ## 2026-12-19
 
 - Closing a source returns you to **Open**. Choose **Open empty workspace** to edit layouts without loading data. [#813](https://github.com/mrkbac/digitalis/pull/813)

@@ -26,7 +26,15 @@ import {
   iconButtonClasses,
   inputBaseClasses,
 } from "@mui/material";
-import { useState, useCallback, useMemo, useEffect, MouseEvent, useRef } from "react";
+import {
+  useState,
+  useCallback,
+  useMemo,
+  useEffect,
+  useLayoutEffect,
+  MouseEvent,
+  useRef,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
@@ -496,54 +504,84 @@ export function UnconnectedPlaybackTimeDisplay({
       : currentTimeString;
   const displayedText = isEditing ? inputText : shownTimeString;
 
+  // A playback tick changes only the text. The field's elements stay the same between ticks so
+  // that they don't render again, and the text is written to the input directly.
+  const inputRef = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => {
+    const input = inputRef.current;
+    if (!input) {
+      return;
+    }
+    const text = displayedText ?? "";
+    if (input.value !== text) {
+      input.value = text;
+    }
+    // Approximate width for browsers without `field-sizing` support.
+    if (text.length === 0) {
+      input.removeAttribute("size");
+    } else if (input.size !== text.length) {
+      input.size = text.length;
+    }
+  });
+  const latest = useLatest({ currentTimeString, onPause, onSubmit });
+  const field = useMemo(
+    () => (
+      <form
+        onSubmit={(e) => {
+          latest.current.onSubmit(e);
+        }}
+        style={{ width: "100%" }}
+      >
+        <TextField
+          className={cx(classes.textField, { [classes.textFieldError]: hasError })}
+          aria-label="Playback Time Method"
+          data-testid="PlaybackTime-text"
+          inputRef={inputRef}
+          error={hasError}
+          variant="filled"
+          size="small"
+          slotProps={{
+            input: {
+              startAdornment: hasError ? <WarningIcon color="error" /> : undefined,
+              endAdornment,
+            },
+          }}
+          onFocus={(e) => {
+            latest.current.onPause();
+            setHasError(false);
+            setIsEditing(true);
+            setInputText(latest.current.currentTimeString);
+            edited.current = false;
+            // After the full timestamp replaces a narrow window's clock time, or it unselects
+            const input = e.target;
+            requestAnimationFrame(() => {
+              if (document.activeElement === input) {
+                input.select();
+              }
+            });
+          }}
+          onBlur={(e) => {
+            // Leaving the field unedited (e.g. tabbing to the copy button) must not seek: the
+            // displayed time is rounded, so re-parsing it would move playback.
+            if (edited.current) {
+              latest.current.onSubmit(e);
+            }
+            setIsEditing(false);
+          }}
+          onChange={(event) => {
+            setInputText(event.target.value);
+            edited.current = true;
+          }}
+        />
+      </form>
+    ),
+    [classes.textField, classes.textFieldError, cx, endAdornment, hasError, latest],
+  );
+
   return (
     <Stack direction="row" alignItems="center" flexGrow={0} gap={0.5}>
       {currentTime ? (
-        <form onSubmit={onSubmit} style={{ width: "100%" }}>
-          <TextField
-            className={cx(classes.textField, { [classes.textFieldError]: hasError })}
-            aria-label="Playback Time Method"
-            data-testid="PlaybackTime-text"
-            value={displayedText}
-            error={hasError}
-            variant="filled"
-            size="small"
-            slotProps={{
-              // Approximate width for browsers without `field-sizing` support.
-              htmlInput: { size: displayedText ? displayedText.length : undefined },
-              input: {
-                startAdornment: hasError ? <WarningIcon color="error" /> : undefined,
-                endAdornment,
-              },
-            }}
-            onFocus={(e) => {
-              onPause();
-              setHasError(false);
-              setIsEditing(true);
-              setInputText(currentTimeString);
-              edited.current = false;
-              // After the full timestamp replaces a narrow window's clock time, or it unselects
-              const input = e.target;
-              requestAnimationFrame(() => {
-                if (document.activeElement === input) {
-                  input.select();
-                }
-              });
-            }}
-            onBlur={(e) => {
-              // Leaving the field unedited (e.g. tabbing to the copy button) must not seek: the
-              // displayed time is rounded, so re-parsing it would move playback.
-              if (edited.current) {
-                onSubmit(e);
-              }
-              setIsEditing(false);
-            }}
-            onChange={(event) => {
-              setInputText(event.target.value);
-              edited.current = true;
-            }}
-          />
-        </form>
+        field
       ) : (
         <TextField
           className={cx(classes.textField, "Mui-disabled")}
