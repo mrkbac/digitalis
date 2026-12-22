@@ -231,6 +231,11 @@ function PanelExtensionAdapter(
   const isPanelInitializedRef = useRef(false);
 
   const [slowRender, setSlowRender] = useState(false);
+  // What `slowRender` and `error` hold. The render effect sets both for every frame, nearly always
+  // to the value they have, and React renders this component once more to find that nothing
+  // changed. With these the effect sets a state only when it changes.
+  const slowRenderRef = useRef(false);
+  const hasErrorRef = useRef(false);
   const setDefaultPanelTitle = useSetDefaultPanelTitle();
   const { setAlert, clearSessionAlert: clearAlert } = useAlertsActions();
 
@@ -437,7 +442,10 @@ function PanelExtensionAdapter(
     // messages, which count as handed out, and before building the state, which commits what it
     // hands out (variables, preview time, seek).
     if (renderingRef.current != undefined) {
-      setSlowRender(true);
+      if (!slowRenderRef.current) {
+        slowRenderRef.current = true;
+        setSlowRender(true);
+      }
       skippedRenderRef.current = true;
       return;
     }
@@ -475,7 +483,10 @@ function PanelExtensionAdapter(
     // Clear any conversions that were forced.
     forceConversion.clear();
 
-    setSlowRender(false);
+    if (slowRenderRef.current) {
+      slowRenderRef.current = false;
+      setSlowRender(false);
+    }
     // Only visible panels hold the next frame: a hidden panel's batch render must not stall playback.
     const resumeFrame = visible ? pauseFrame(panelId) : () => {};
 
@@ -489,7 +500,10 @@ function PanelExtensionAdapter(
     // An object: TypeScript doesn't see the done callback set it before the catch reads it
     const render = { done: false };
     try {
-      setError(undefined);
+      if (hasErrorRef.current) {
+        hasErrorRef.current = false;
+        setError(undefined);
+      }
       renderFn(renderState, () => {
         // ignore any additional done calls from the panel
         if (render.done) {
@@ -504,6 +518,7 @@ function PanelExtensionAdapter(
         }
       });
     } catch (e: unknown) {
+      hasErrorRef.current = true;
       setError(toError(e));
       // A render that threw never calls done: release the frame, or every panel waits for the
       // frame timeout
@@ -1010,6 +1025,7 @@ function PanelExtensionAdapter(
     setRenderFn(undefined);
     renderingRef.current = undefined;
     undelivered.reset();
+    slowRenderRef.current = false;
     setSlowRender(false);
 
     setBuildRenderState(() => initRenderStateBuilder());
