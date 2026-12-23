@@ -7,8 +7,6 @@ export enum AllowedFileExtensions {
   BAG = ".bag",
   MCAP = ".mcap",
   DB3 = ".db3",
-  ULG = ".ulg",
-  ULOG = ".ulog",
   CSV = ".csv",
   TSV = ".tsv",
 }

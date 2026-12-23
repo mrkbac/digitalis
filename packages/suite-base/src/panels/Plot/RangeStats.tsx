@@ -5,92 +5,73 @@ import { Fragment, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
-import { Immutable } from "@digitalis/suite";
 import { DeltaMarker } from "@digitalis/suite-base/panels/shared/types";
 import { customTypography } from "@digitalis/theme";
 
 import type { PlotCoordinator } from "./PlotCoordinator";
-import { CsvDataset } from "./builders/IDatasetsBuilder";
+import { RangeStat } from "./utils/rangeStats";
 
-export type RangeStat = {
-  configIndex: number;
-  count: number;
-  min: number;
-  max: number;
-  mean: number;
-  rms: number;
-  std: number;
-};
+/** Shortest time between updates: the view moves on every frame while playing */
+const MIN_UPDATE_INTERVAL_MS = 250;
 
-/** Statistics of each series' samples with min <= x <= max. Series without samples are left out. */
-export function computeRangeStats(
-  datasets: Immutable<CsvDataset[]>,
-  min: number,
-  max: number,
+/**
+ * Statistics of the samples between the two measure markers, or in the visible x range until both
+ * are set. Updated as the view or its data changes.
+ */
+function useRangeStats(
+  coordinator: PlotCoordinator,
+  xA: number | undefined,
+  xB: number | undefined,
 ): RangeStat[] {
-  const stats: RangeStat[] = [];
-  for (const dataset of datasets) {
-    let count = 0;
-    let sum = 0;
-    let sumSquares = 0;
-    let lo = Infinity;
-    let hi = -Infinity;
-    for (const { x, y } of dataset.data) {
-      if (x < min || x > max || !Number.isFinite(y)) {
-        continue;
-      }
-      count += 1;
-      sum += y;
-      sumSquares += y * y;
-      lo = Math.min(lo, y);
-      hi = Math.max(hi, y);
-    }
-    if (count === 0) {
-      continue;
-    }
-    const mean = sum / count;
-    stats.push({
-      configIndex: dataset.configIndex,
-      count,
-      min: lo,
-      max: hi,
-      mean,
-      rms: Math.sqrt(sumSquares / count),
-      // Population standard deviation; clamp rounding noise below zero.
-      std: Math.sqrt(Math.max(0, sumSquares / count - mean * mean)),
-    });
-  }
-  return stats;
-}
-
-/** Range statistics between the two measure markers, recomputed when a marker moves. */
-export function useRangeStats(
-  coordinator: PlotCoordinator | undefined,
-  markerA: DeltaMarker | undefined,
-  markerB: DeltaMarker | undefined,
-): RangeStat[] | undefined {
-  const [stats, setStats] = useState<RangeStat[] | undefined>();
-  const xA = markerA?.xValue;
-  const xB = markerB?.xValue;
+  const [stats, setStats] = useState<RangeStat[]>([]);
 
   useEffect(() => {
-    setStats(undefined);
-    if (!coordinator || xA == undefined || xB == undefined) {
-      return;
-    }
-    let cancelled = false;
-    void coordinator
-      .getCsvData()
-      .then((datasets) => {
-        if (!cancelled) {
-          setStats(computeRangeStats(datasets, Math.min(xA, xB), Math.max(xA, xB)));
-        }
-      })
-      .catch((err: unknown) => {
-        console.error(err);
-      });
+    const range =
+      xA != undefined && xB != undefined
+        ? { min: Math.min(xA, xB), max: Math.max(xA, xB) }
+        : undefined;
+    let isCancelled = false;
+    let isBusy = false;
+    let isStale = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const update = () => {
+      if (isBusy) {
+        isStale = true;
+        return;
+      }
+      isBusy = true;
+      isStale = false;
+      coordinator
+        .getRangeStats(range)
+        .then((newStats) => {
+          if (!isCancelled) {
+            setStats(newStats);
+          }
+        })
+        .catch((err: unknown) => {
+          console.error(err);
+        })
+        .finally(() => {
+          if (isCancelled) {
+            return;
+          }
+          timer = setTimeout(() => {
+            isBusy = false;
+            if (isStale) {
+              update();
+            }
+          }, MIN_UPDATE_INTERVAL_MS);
+        });
+    };
+
+    setStats([]);
+    update();
+    coordinator.on("xScaleChanged", update);
     return () => {
-      cancelled = true;
+      isCancelled = true;
+      clearTimeout(timer);
+      coordinator.off("xScaleChanged", update);
     };
   }, [coordinator, xA, xB]);
 
@@ -100,7 +81,6 @@ export function useRangeStats(
 const useStyles = makeStyles()((theme) => ({
   root: {
     marginTop: theme.spacing(0.5),
-    pointerEvents: "auto",
     backgroundColor: theme.palette.background.paper,
     border: `1px solid ${theme.palette.divider}`,
     borderRadius: theme.shape.borderRadius,
@@ -108,13 +88,16 @@ const useStyles = makeStyles()((theme) => ({
     padding: theme.spacing(1, 1.5),
     opacity: 0.95,
     display: "grid",
-    gridTemplateColumns: "max-content repeat(6, max-content)",
+    gridTemplateColumns: "max-content repeat(7, max-content)",
     columnGap: theme.spacing(1.5),
     rowGap: theme.spacing(0.25),
     fontFamily: customTypography.fontMonospace,
     fontSize: theme.typography.caption.fontSize,
     lineHeight: theme.typography.caption.lineHeight,
   },
+  // Text can be selected, but until both markers are set a click must reach the chart
+  interactive: { pointerEvents: "auto" },
+  title: { opacity: 0.8 },
   header: {
     opacity: 0.8,
     textAlign: "right",
@@ -146,21 +129,43 @@ export const formatStat = (value: number): string =>
     : value.toFixed(4);
 
 export function RangeStatsTable({
-  stats,
+  coordinator,
+  markerA,
+  markerB,
   labelsByConfigIndex,
   colorsByConfigIndex,
 }: {
-  stats: RangeStat[];
+  coordinator: PlotCoordinator;
+  markerA: DeltaMarker | undefined;
+  markerB: DeltaMarker | undefined;
   labelsByConfigIndex: Record<string, string>;
   colorsByConfigIndex: Record<string, string>;
-}): React.JSX.Element {
-  const { classes } = useStyles();
+}): React.JSX.Element | undefined {
+  const { classes, cx } = useStyles();
   const { t } = useTranslation("plot");
-  const columns = [t("count"), t("min"), t("max"), t("mean"), t("rms"), t("stdDev")];
+  const stats = useRangeStats(coordinator, markerA?.xValue, markerB?.xValue);
+  const isBetweenMarkers = markerA != undefined && markerB != undefined;
+  const columns = [
+    t("count"),
+    t("min"),
+    t("max"),
+    t("peakToPeak"),
+    t("mean"),
+    t("rms"),
+    t("stdDev"),
+  ];
 
+  if (stats.length === 0) {
+    return undefined;
+  }
   return (
-    <div className={classes.root} data-testid="plot-range-stats">
-      <div />
+    <div
+      className={cx(classes.root, isBetweenMarkers && classes.interactive)}
+      data-testid="plot-range-stats"
+    >
+      <div className={classes.title}>
+        {isBetweenMarkers ? t("betweenMarkers") : t("visibleRange")}
+      </div>
       {columns.map((column) => (
         <div key={column} className={classes.header}>
           {column}
@@ -176,11 +181,13 @@ export function RangeStatsTable({
             {labelsByConfigIndex[stat.configIndex]}
           </div>
           <div className={classes.value}>{stat.count}</div>
-          {[stat.min, stat.max, stat.mean, stat.rms, stat.std].map((value, idx) => (
-            <div key={idx} className={classes.value}>
-              {formatStat(value)}
-            </div>
-          ))}
+          {[stat.min, stat.max, stat.max - stat.min, stat.mean, stat.rms, stat.std].map(
+            (value, idx) => (
+              <div key={idx} className={classes.value}>
+                {formatStat(value)}
+              </div>
+            ),
+          )}
         </Fragment>
       ))}
     </div>
