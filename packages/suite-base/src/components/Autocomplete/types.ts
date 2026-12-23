@@ -10,6 +10,8 @@ export type AutocompleteProps = {
   hasError?: boolean;
   /** Why the value is invalid, shown on hover */
   errorText?: string;
+  /** What to know about a value that is not invalid, shown on hover; ignored with an error */
+  warningText?: string;
   items: readonly string[];
   onChange?: (event: React.SyntheticEvent, text: string) => void;
   onSelect: (value: string, autocomplete: IAutocomplete) => void;
