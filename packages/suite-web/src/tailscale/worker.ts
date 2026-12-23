@@ -15,6 +15,8 @@ export type SessionStatus = {
   // name is a dialable DNS name or IP; label is the optional display-only hostname.
   peers: { name: string; label?: string; online?: boolean }[];
   login?: string;
+  /** Login name of the signed-in Tailscale user */
+  user?: string;
   error?: "tailscaleFailed" | "tailscaleStorageError";
 };
 type Command = "refreshPeers" | "start" | { port: MessagePort } | "release" | "logout";
@@ -54,7 +56,12 @@ function confirmRunning() {
   void profile?.flush().then(
     () => {
       if (!signedOut && nodeState === "Running") {
-        update({ state: "Running", login: undefined, error: undefined });
+        update({
+          state: "Running",
+          user: profile?.userName(),
+          login: undefined,
+          error: undefined,
+        });
       }
     },
     () => {
@@ -123,7 +130,7 @@ async function start() {
       if (state === "Running") {
         confirmRunning();
       } else {
-        update({ state });
+        update({ state, user: state === "NeedsLogin" ? undefined : profile?.userName() });
         if (state === "NeedsLogin") {
           ipn.login();
         }
@@ -163,7 +170,13 @@ async function logout() {
     await forgetProfile();
   }
   profile?.close();
-  update({ state: "LoggedOut", peers: [], login: undefined, error: undefined });
+  update({
+    state: "LoggedOut",
+    peers: [],
+    user: undefined,
+    login: undefined,
+    error: undefined,
+  });
   scope.close();
 }
 

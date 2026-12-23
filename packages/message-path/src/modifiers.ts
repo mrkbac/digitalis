@@ -66,6 +66,18 @@ const STREAM = defineModifiers<unknown>()({
 
 export const STREAM_MODIFIERS: readonly string[] = Object.keys(STREAM);
 
+/** `.@max_age(0.5)` limits the age of other topics' values, see `topicArgMaxAge`. */
+export const MAX_AGE = "max_age";
+
+/** Modifiers that change how other topics' values in the path are looked up, not the value. */
+const TOPICS = defineModifiers<unknown>()({
+  [MAX_AGE]: {
+    help: "Leaves out values where another topic's value is older than this many seconds.",
+    example: "/a.x.@sub(/b.x).@max_age(0.5)",
+    suggest: ["max_age(1)"],
+  },
+});
+
 /** Intrinsic Euler orders of the quaternion-to-Euler modifiers. */
 type EulerOrder = "rpy" | "ypr" | "yrp";
 
@@ -389,6 +401,7 @@ export const MODIFIERS_BY_KIND = {
   arithmetic: ARITHMETIC,
   reducer: REDUCERS,
   structural: STRUCTURAL,
+  topics: TOPICS,
   stream: STREAM,
 } as const satisfies Record<string, Readonly<Record<string, ModifierDocs>>>;
 
@@ -427,6 +440,9 @@ export function modifierResultStructure(
 ): MessagePathStructureItem | undefined {
   const { name } = modifier;
   const hasArgs = modifier.args.length > 0;
+  if (name === MAX_AGE) {
+    return modifier.args.length === 1 ? (input ?? FLOAT64_STRUCTURE) : undefined;
+  }
   const isElementWise =
     (own(SCALAR, name) != undefined && !hasArgs) ||
     (own(ARITHMETIC, name) != undefined && (hasArgs || name === "round"));
@@ -450,7 +466,7 @@ export function modifierResultStructure(
   return structural?.fits(input) === true ? structural.result : undefined;
 }
 
-const SUGGESTIONS = [SCALAR, ARITHMETIC, REDUCERS, STRUCTURAL].flatMap((modifiers) =>
+const SUGGESTIONS = [SCALAR, ARITHMETIC, REDUCERS, STRUCTURAL, TOPICS].flatMap((modifiers) =>
   Object.entries<ModifierDocs>(modifiers).flatMap(([name, { suggest }]) => suggest ?? [name]),
 );
 
@@ -632,6 +648,10 @@ export function applyModifier(
     args.push(resolved);
   }
 
+  if (name === MAX_AGE) {
+    // Applied where the other topics' values are looked up
+    return args.length === 1 ? value : undefined;
+  }
   const scalarFn = own(SCALAR, name)?.fn;
   if (scalarFn && args.length === 0) {
     return mapNumeric(value, scalarFn);

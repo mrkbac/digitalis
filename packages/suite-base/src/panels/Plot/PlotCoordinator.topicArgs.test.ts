@@ -123,4 +123,64 @@ describe("PlotCoordinator with topics using each other's values", () => {
     coordinator.destroy();
     builder.destroy();
   });
+
+  it("places a playhead dot on each series of a plot over a path", async () => {
+    // GIVEN a primary and a secondary-axis series, and one out of view
+    const renderer = new OffscreenCanvasRenderer({} as OffscreenCanvas, { name: "dark" } as Theme);
+    const x = { min: 0, max: 10, left: 0, right: 100 };
+    (renderer.updateDatasets as Mock).mockResolvedValue({
+      x,
+      y: { min: 0, max: 10, top: 0, bottom: 100 },
+      y2: { min: 0, max: 100, top: 0, bottom: 100 },
+    });
+    const getPointsAt = vi.fn().mockResolvedValue([
+      { x: 5, y: 2 },
+      { x: 5, y: 20 },
+      { x: 50, y: 2 },
+    ]);
+    const builder = {
+      handlePlayerState: () => ({ range: { min: 0, max: 10 }, datasetsChanged: true }),
+      setSeries: vi.fn(),
+      getViewportDatasets: vi.fn().mockResolvedValue({
+        datasetsByConfigIndex: [],
+        pathsWithMismatchedDataLengths: new Set(),
+      }),
+      getCsvData: vi.fn(),
+      getPointsAt,
+    };
+    const coordinator = new PlotCoordinator(renderer, builder, vi.fn());
+    const onPoints = vi.fn();
+    coordinator.on("playheadPointsChanged", onPoints);
+    const path = { enabled: true, timestampMethod: "receiveTime", color: "#ff0000" } as const;
+    coordinator.handleConfig(
+      PlotBuilder.config({
+        xAxisVal: "custom",
+        paths: [
+          { ...path, value: "/a.y" },
+          { ...path, value: "/a.z", axis: "secondary" },
+          { ...path, value: "/a.w" },
+        ],
+      }),
+      "dark",
+      {},
+    );
+
+    // WHEN the current time moves
+    const currentTime = { sec: 7, nsec: 0 };
+    coordinator.handlePlayerState(
+      PlayerBuilder.playerState({
+        activeData: PlayerBuilder.activeData({ currentTime, messages: [] }),
+      }),
+    );
+
+    // THEN each dot sits at the series' point on its own y axis
+    await vi.waitFor(() => {
+      expect(onPoints).toHaveBeenLastCalledWith([
+        { configIndex: 0, color: "#ff0000", left: 50, top: 80 },
+        { configIndex: 1, color: "#ff0000", left: 50, top: 80 },
+      ]);
+    });
+    expect(getPointsAt).toHaveBeenLastCalledWith(currentTime);
+    coordinator.destroy();
+  });
 });

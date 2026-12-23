@@ -45,7 +45,8 @@ const docs: PanelDocs = {
     },
     {
       title: "Plot one value against another",
-      intro: "Draw a robot's path, or any value as a function of another.",
+      intro:
+        "Draw a robot's path, or any value as a function of another. A dot marks the playhead.",
       steps: [
         "Open **Settings › X Axis**.",
         "Set **Value** to **Path (accumulated)**.",
@@ -95,7 +96,7 @@ const docs: PanelDocs = {
         ["Math", "Add a modifier to change values, e.g. `.@mul(3.6)` turns m/s into km/h."],
         [
           "Other topics",
-          "Use another topic's field as an argument, e.g. `/a.data.@sub(/b.data)`. Each message uses the value received last at or before it. Points with no number from it yet, or a non-numeric one, are left out.",
+          "Use another topic's field as an argument, e.g. `/a.data.@sub(/b.data)`. Each message uses the value received last at or before it. Points with no number from it yet, or a non-numeric one, are left out. End the path in `.@max_age(0.5)` to also leave out points whose value from it is more than 0.5 s old.",
         ],
       ],
     },
