@@ -31,6 +31,8 @@ type MessagePathFieldExtras = {
   supportsMessagePathFunctions?: boolean;
   /** Allow time-series functions like @delta or @derivative. Defaults to false. */
   supportsTimeSeriesMessagePathFunctions?: boolean;
+  /** Accept a plain number too, e.g. for a reference line. Defaults to false. */
+  supportsNumbers?: boolean;
 };
 
 export type EditorSettingsTreeFieldMessagePath = SettingsTreeFieldMessagePath &

@@ -247,7 +247,8 @@ describe("MessagePathInput Component", () => {
     ["/t.x - /t.x * 2", { supportsMathModifiers: true }, false],
     ["/t.x - /u.x", { supportsMathModifiers: true }, false],
     ["/t.x - /u.y", { supportsMathModifiers: true }, true],
-    ["/t.x - /nope.x", { supportsMathModifiers: true }, true],
+    ["/t.x - /nope.x", { supportsMathModifiers: true }, false],
+    ["/nope.y - /t.y", { supportsMathModifiers: true }, true],
     ["/t.x - /t", { supportsMathModifiers: true }, true],
     ["/t.x >= 2", { supportsMathModifiers: true }, false],
     ["/t.x >= 2", { supportsMathModifiers: true, validTypes: ["float64"] }, true],
@@ -270,6 +271,101 @@ describe("MessagePathInput Component", () => {
     expect(screen.getByTestId("autocomplete-textfield").className.includes("inputError")).toBe(
       invalid,
     );
+  });
+
+  describe("why a path is marked", () => {
+    const DIAGNOSTIC = '/robot/io/status.status[:]{name=="io_node"}.values[:]{key=="LIMIT/valid"}';
+    const PLOT_TYPES = ["float64", "string", "message"];
+    const datatypes = new Map([
+      ["diag", { definitions: [{ name: "status", type: "status", isArray: true }] }],
+      [
+        "status",
+        {
+          definitions: [
+            { name: "name", type: "string" },
+            { name: "values", type: "keyValue", isArray: true },
+          ],
+        },
+      ],
+      [
+        "keyValue",
+        {
+          definitions: [
+            { name: "key", type: "string" },
+            { name: "value", type: "string" },
+          ],
+        },
+      ],
+    ]);
+    const topic = { name: "/robot/io/status", schemaName: "diag" };
+    const marked = (propsOverride: Partial<MessagePathInputBaseProps>) => {
+      renderComponent({ validTypes: PLOT_TYPES, ...propsOverride });
+      const field = screen.getByTestId("autocomplete-textfield");
+      return {
+        state: field.className.includes("inputError")
+          ? "error"
+          : field.className.includes("inputWarning")
+            ? "warning"
+            : undefined,
+        reason: field.getAttribute("title") ?? undefined,
+      };
+    };
+
+    beforeEach(() => {
+      mockTopics = [topic];
+      mockDatatypes = datatypes;
+    });
+
+    it("accepts a string field behind slices and filters", () => {
+      expect(marked({ path: `${DIAGNOSTIC}.value` })).toEqual({});
+    });
+
+    it("warns when the topic is not in the data", () => {
+      mockTopics = [{ name: "/other", schemaName: "diag" }];
+      expect(marked({ path: `${DIAGNOSTIC}.value` })).toEqual({
+        state: "warning",
+        reason: "Topic /robot/io/status is not in the current data",
+      });
+    });
+
+    it("warns when the schema is not loaded", () => {
+      mockDatatypes = new Map();
+      expect(marked({ path: `${DIAGNOSTIC}.value` })).toEqual({
+        state: "warning",
+        reason: "The schema diag is not loaded, so the fields can't be checked",
+      });
+    });
+
+    it("does not mark valid syntax before a data source has topics", () => {
+      mockTopics = [];
+      mockDatatypes = new Map();
+      expect(marked({ path: `${DIAGNOSTIC}.value` })).toEqual({});
+    });
+
+    it.each(["42", "-1.5", "1e3", " .5 "])("accepts the number %s where supported", (path) => {
+      expect(marked({ path, supportsNumbers: true })).toEqual({});
+    });
+
+    it.each([
+      ["/robot/io/status.status[", "Incomplete path"],
+      [`${DIAGNOSTIC}.vale`, "No such field: .vale"],
+      ["/robot/io/status.stat[:].name", "No such field: .stat"],
+      ["/robot/io/status.status.name", "Pick an element before .name, like [0] or [:]"],
+      ["/robot/io/status.status[0].name[0]", "Only arrays can be indexed with [ ]"],
+      [
+        '/robot/io/status.status[:]{nme=="a"}.name',
+        'The filter {nme=="a"} does not fit this field',
+      ],
+      ["/robot/io/status.status", "A value of type array can't be used here"],
+      ["/robot/io/status.status[$i].name", "Unknown variable $i"],
+      ["/robot/io/status.status.@length", "Modifiers like .@abs are not supported here"],
+      [
+        "/robot/io/status.status[0].name.@delta",
+        "Time-series modifiers like .@delta are not supported here",
+      ],
+    ])("explains the error in %s", (path, reason) => {
+      expect(marked({ path })).toEqual({ state: "error", reason });
+    });
   });
 
   describe("autoComplete logic", () => {

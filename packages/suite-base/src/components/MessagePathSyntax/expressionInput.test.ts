@@ -40,6 +40,7 @@ describe("checkExpressionPath", () => {
   const topics = new Map([
     ["/a", { name: "/a", schemaName: "msg" }],
     ["/b", { name: "/b", schemaName: "msg" }],
+    ["/d", { name: "/d", schemaName: "later" }],
   ]);
   const structures = messagePathStructures(
     new Map([
@@ -62,6 +63,10 @@ describe("checkExpressionPath", () => {
     const check = checkExpressionPath(parseMessagePath(path)!, topics, structures);
     return check && "problem" in check ? check.problem : undefined;
   };
+  const unchecked = (path: string) => {
+    const check = checkExpressionPath(parseMessagePath(path)!, topics, structures);
+    return check && "unchecked" in check ? check.unchecked : undefined;
+  };
 
   it.each([
     ["/a.x - /b.x", undefined],
@@ -72,7 +77,8 @@ describe("checkExpressionPath", () => {
     ["/a.s == /a.s", undefined],
     ["/a.x != /b.flag", "/b.flag: fields of other topics must be numbers"],
     ["/a.s == /b.s", "/b.s: fields of other topics must be numbers"],
-    ["/a.x - /c.x", "Unknown topic /c"],
+    ["/a.x - /c.x", undefined], // can't be checked, see below
+    ["/c.x - /a.z", "No such field: /a.z"],
     ["/a.x - /b.z", "No such field: /b.z"],
     ["/a.inner * 2", "/a.inner is not a number, string or boolean; pick a field"],
     ["/a.x - /b.list", "/b.list: pick one element of another topic's array, like /b.list[0]"],
@@ -84,5 +90,12 @@ describe("checkExpressionPath", () => {
     ["(/a.x - /a.x).@ab + 1", ".@ab is unknown or does not fit an array"],
   ])("checks %s", (path, expected) => {
     expect(problem(path)).toBe(expected);
+  });
+  it.each([
+    ["/a.x - /b.x", undefined],
+    ["/a.x - /c.x", "Topic /c is not in the current data"],
+    ["/a.x - /d.x", "The schema later is not loaded, so the fields can't be checked"],
+  ])("says what is missing to check %s", (path, expected) => {
+    expect(unchecked(path)).toBe(expected);
   });
 });

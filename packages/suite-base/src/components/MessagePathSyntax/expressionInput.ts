@@ -77,26 +77,46 @@ function scanOperands(path: string): { start: number; groups: number } {
   return { start, groups };
 }
 
+export function missingTopicText({ topicNameRepr }: MessagePath): string {
+  return `Topic ${topicNameRepr} is not in the current data`;
+}
+
+export function missingSchemaText(schemaName: string): string {
+  return `The schema ${schemaName} is not loaded, so the fields can't be checked`;
+}
+
 /**
  * Why an expression path does not fit its topics, e.g. an unknown field or modifier, or the
- * structure of each item it gives. Undefined if `path` is no expression.
+ * structure of each item it gives. `unchecked` says what is missing to tell: a topic or its schema.
+ * Undefined if `path` is no expression.
  */
 export function checkExpressionPath(
   path: MessagePath,
   topicsByName: ReadonlyMap<string, Topic>,
   structures: Record<string, MessagePathStructureItemMessage>,
-): { problem: string } | { structure: MessagePathStructureItem } | undefined {
+):
+  | { problem: string }
+  | { unchecked: string }
+  | { structure: MessagePathStructureItem }
+  | undefined {
   const [part] = path.messagePath;
   if (part?.type !== "expression") {
     return undefined;
   }
   let isArray = false;
+  // Kept until the end, so an error in another operand is reported first
+  let unchecked: string | undefined;
   for (const operand of expressionPaths(part.expression)) {
     const topic = topicsByName.get(operand.topicName);
     if (!topic) {
-      return { problem: `Unknown topic ${operand.topicNameRepr}` };
+      unchecked ??= missingTopicText(operand);
+      continue;
     }
     if (topic.schemaName == undefined) {
+      continue;
+    }
+    if (structures[topic.schemaName] == undefined) {
+      unchecked ??= missingSchemaText(topic.schemaName);
       continue;
     }
     const { valid, structureItem } = traverseStructure(
@@ -126,6 +146,9 @@ export function checkExpressionPath(
     ) {
       isArray = true;
     }
+  }
+  if (unchecked != undefined) {
+    return { unchecked };
   }
   const structure = expressionPathStructure(path, { isArray });
   return typeof structure === "string" ? { problem: structure } : { structure };
