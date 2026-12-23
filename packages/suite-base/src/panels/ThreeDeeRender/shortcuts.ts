@@ -34,7 +34,11 @@ export const THREE_DEE_SHORTCUTS = [
     id: "3d.pan",
     titleKey: "moveCamera",
     keys: [{ key: "w" }, { key: "a" }, { key: "s" }, { key: "d" }],
-    mouse: [{ action: "drag" }, { action: "two-finger-scroll" }],
+    mouse: [
+      { action: "drag" },
+      { action: "drag", button: "middle" },
+      { action: "two-finger-scroll" },
+    ],
   },
   {
     id: "3d.screenSpacePan",
@@ -53,14 +57,17 @@ export const THREE_DEE_SHORTCUTS = [
     ],
     mouse: [
       { action: "drag", button: "right" },
+      { action: "drag", shift: true },
+      { action: "two-finger-scroll", shift: true },
       { action: "two-finger-scroll", alt: true },
+      { action: "two-finger-twist" },
     ],
   },
   {
     id: "3d.zoom",
     titleKey: "zoomCamera",
     keys: [],
-    mouse: [{ action: "scroll" }, { action: "pinch" }, { action: "drag", button: "middle" }],
+    mouse: [{ action: "scroll" }, { action: "pinch" }],
   },
   { id: "3d.dropTopic", titleKey: "dropTopicToShow", keys: [], mouse: [{ action: "drop" }] },
   ...INSPECT_SHORTCUTS,
