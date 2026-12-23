@@ -249,10 +249,15 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
   const narrow = useNarrowWindow();
   // Swapping layouts would remount the panels and close their popped-out windows
   const panelWindowOpen = useAnyPanelWindowOpen();
-  const lastSidebars = useRef({ narrow: false, left: false, right: false });
+  const lastSidebars = useRef({ narrow: false, left: false, right: false, dataSourceDialog });
   useEffect(() => {
     const last = lastSidebars.current;
-    lastSidebars.current = { narrow, left: leftSidebarOpen, right: rightSidebarOpen };
+    lastSidebars.current = {
+      narrow,
+      left: leftSidebarOpen,
+      right: rightSidebarOpen,
+      dataSourceDialog,
+    };
     if (!narrow) {
       return;
     }
@@ -261,8 +266,15 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
       sidebarActions.right.setOpen(false);
     } else if (leftSidebarOpen && rightSidebarOpen) {
       sidebarActions[last.left ? "left" : "right"].setOpen(false);
+    } else if (
+      dataSourceDialog.open &&
+      dataSourceDialog !== last.dataSourceDialog &&
+      rightSidebarOpen
+    ) {
+      // The right sidebar shows on the Open screen too and would hide it (the left one doesn't)
+      sidebarActions.right.setOpen(false);
     }
-  }, [narrow, leftSidebarOpen, rightSidebarOpen, sidebarActions]);
+  }, [narrow, leftSidebarOpen, rightSidebarOpen, dataSourceDialog, sidebarActions]);
 
   const { handleFiles } = useHandleFiles({
     availableSources,
