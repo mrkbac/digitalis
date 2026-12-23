@@ -14,7 +14,7 @@ import type { Bounds1D } from "@digitalis/suite-base/components/TimeBasedChart/t
 import type { PlayerState } from "@digitalis/suite-base/players/types";
 
 import type { Dataset } from "../types";
-import type { PlotTimestampMethod, RollingFunction } from "../utils/config";
+import type { PlotDrawAs, PlotTimestampMethod, RollingFunction } from "../utils/config";
 import { OriginalValue } from "../utils/datum";
 import { RangeStat } from "../utils/rangeStats";
 
@@ -61,6 +61,8 @@ export type SeriesItem = {
   smoothing?: number;
   /** What that window computes; the average if unset */
   rollingFunction?: RollingFunction;
+  /** Color the background instead of drawing a line (timestamp plots) */
+  drawAs?: PlotDrawAs;
   /** Own x-value path (path x-axis plots). Must be on the same topic as `parsed`. */
   xParsed?: MessagePath;
 };

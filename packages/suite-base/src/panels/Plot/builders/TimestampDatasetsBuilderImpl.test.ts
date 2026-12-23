@@ -264,6 +264,21 @@ describe("TimestampDatasetsBuilderImpl", () => {
     });
   });
 
+  it("gives a shading series spans instead of points", () => {
+    // GIVEN a condition that turns true at 2 s, and a series that goes on until 9 s
+    const builder = build([seriesItem("0", { drawAs: "shade" }), seriesItem("1")]);
+    const other = "1" as SeriesConfigKey;
+    builder.applyAction({ type: "append-full", series: key, items: items([1, 2], (x) => x - 1) });
+    builder.applyAction({ type: "append-full", series: other, items: items([1, 9]) });
+
+    const [shading, line] = builder.getViewportDatasets(viewport).datasetsByConfigIndex;
+
+    expect(shading!.data).toEqual([]);
+    expect(shading!.shadeSpans).toMatchObject([{ start: 2, end: 9 }]);
+    expect(line!.data).toHaveLength(2);
+    expect(line!.shadeSpans).toBeUndefined();
+  });
+
   it("unwraps angles, also before a derivative and across gaps", () => {
     // GIVEN an angle turning 1 rad/s, wrapped to -pi..pi, with a gap
     const wrapped = (x: number) => (x === 5 ? NaN : Math.atan2(Math.sin(x), Math.cos(x)));

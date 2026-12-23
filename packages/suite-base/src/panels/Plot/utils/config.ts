@@ -14,6 +14,9 @@ export type BasePlotPath = {
   enabled: boolean;
 };
 
+/** "shade" colors where the value isn't 0 (false), "shadeByValue" gives each value its own color */
+export type PlotDrawAs = "line" | "shade" | "shadeByValue";
+
 /**
  * What a series' rolling window computes for each sample. "outliers" replaces samples far from the
  * window's median with that median.
@@ -38,6 +41,8 @@ export type PlotPath = BasePlotPath & {
   xValue?: string;
   /** Trailing rolling window in samples for timestamp plots. 0 or unset disables it. */
   smoothing?: number;
+  /** Time plots: color the background instead of drawing a line; a line if unset */
+  drawAs?: PlotDrawAs;
   /** What the window computes; the average if unset */
   rollingFunction?: RollingFunction;
   /** Reference lines only: "x" draws a vertical line at the value instead of a horizontal one. */

@@ -676,6 +676,7 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
         interpolation: path.interpolation ?? "linear",
         yAxisID: path.axis === "secondary" ? "y2" : "y",
         smoothing: path.smoothing ?? 0,
+        drawAs: path.drawAs,
         rollingFunction: path.rollingFunction,
         xParsed,
         timestampParsed,
