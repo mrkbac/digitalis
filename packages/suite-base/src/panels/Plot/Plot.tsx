@@ -63,6 +63,7 @@ import { getLineColor } from "@digitalis/suite-base/util/plotColors";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
 import { BoxZoomOverlay } from "./BoxZoomOverlay";
+import { PlayheadDots } from "./PlayheadDots";
 import { useStyles } from "./Plot.style";
 import { PlotCoordinator } from "./PlotCoordinator";
 import { PlotLegend, sameValues } from "./PlotLegend";
@@ -515,6 +516,7 @@ const Plot = (props: PlotProps): React.JSX.Element => {
               hoverComponentId={subscriberId}
               xAxisIsPlaybackTime={xAxisIsPlaybackTime}
             />
+            <PlayheadDots coordinator={coordinator} />
             <DeltaMarkerBars
               coordinator={coordinator}
               active={deltaMeasureMode.active}

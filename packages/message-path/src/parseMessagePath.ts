@@ -205,9 +205,18 @@ function parseUncached(path: string): MessagePath | undefined {
   try {
     const result = feed<MessagePath>(grammarObj, path) ?? parseExpression(path);
     // A time-series modifier like `.@derivative` is computed across messages. At most one is
-    // allowed, and only modifiers may follow it. Inputs check that those are scalar.
+    // allowed (two if the first is `.@unwrap`), and only modifiers may follow it. Inputs check that those are scalar.
     const parts = result?.messagePath ?? [];
-    const index = parts.findIndex(isStreamModifier);
+    const firstIndex = parts.findIndex(isStreamModifier);
+    const next = parts[firstIndex + 1];
+    const first = parts[firstIndex];
+    const isUnwrapFirst =
+      first?.type === "modifier" &&
+      first.name === "unwrap" &&
+      next?.type === "modifier" &&
+      next.name !== "unwrap" &&
+      isStreamModifier(next);
+    const index = isUnwrapFirst ? firstIndex + 1 : firstIndex;
     const stream = parts[index];
     if (result && stream?.type === "modifier") {
       const after: MessagePathModifier[] = [];
@@ -218,10 +227,13 @@ function parseUncached(path: string): MessagePath | undefined {
         after.push(part);
       }
       result.modifier = stream.name;
+      if (isUnwrapFirst) {
+        result.unwrapFirst = true;
+      }
       if (after.length > 0) {
         result.modifiersAfter = after;
       }
-      result.messagePath = parts.slice(0, index);
+      result.messagePath = parts.slice(0, firstIndex);
     }
     return result;
   } catch (err: unknown) {
@@ -252,7 +264,7 @@ export function messagePathSyntaxError(path: string): string | undefined {
   const expression =
     offset == undefined ? (parser.results[0] as MessagePathExpression | undefined) : undefined;
   const STREAM_ORDER =
-    "Only modifiers may follow a time-series modifier like .@derivative, and only one is allowed";
+    "Only modifiers may follow a time-series modifier like .@derivative, and only one is allowed (after .@unwrap, one more)";
   if (expression?.kind === "path") {
     return STREAM_ORDER;
   }

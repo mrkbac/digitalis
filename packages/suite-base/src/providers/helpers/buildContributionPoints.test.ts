@@ -70,6 +70,29 @@ describe("buildContributionPoints", () => {
     delete (globalThis as any).panel;
   });
 
+  it("says when an extension that takes React from the app needs an older version", async () => {
+    const consoleErrorMock = vi.spyOn(console, "error").mockImplementation(() => {});
+    const extensionInfo = ExtensionBuilder.extensionInfo({ displayName: "Old panel" });
+    // How React 18's JSX runtime starts when a bundler leaves `react` external
+    const source = `
+      const React = require("react");
+      const owner = React.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED.ReactCurrentOwner;
+      module.exports = { activate: () => {} };
+    `;
+
+    const result = await buildContributionPoints(extensionInfo, source);
+
+    expect(result.panels).toEqual({});
+    expect(sendNotification).toHaveBeenCalledWith(
+      `Extension "Old panel" was built for an older React version and can't run here`,
+      expect.any(Error),
+      "user",
+      "error",
+    );
+    consoleErrorMock.mockRestore();
+    expectNotified();
+  });
+
   it("should warn when trying to register a duplicate panel", async () => {
     const logWarnMock = vi.spyOn(console, "warn").mockImplementation(() => {});
     const extensionInfo = ExtensionBuilder.extensionInfo();

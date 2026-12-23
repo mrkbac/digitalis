@@ -32,6 +32,7 @@ import {
   EarlierRange,
   IDatasetsBuilder,
   PlotAnalysis,
+  PlotPoint,
   SeriesConfigKey,
   SeriesItem,
   Viewport,
@@ -58,6 +59,8 @@ import {
   PlotPath,
   yBound,
 } from "./utils/config";
+import { getPixelForXValue } from "./utils/getPixelForXValue";
+import { getPixelForYValue } from "./utils/getPixelForYValue";
 import { RangeStat } from "./utils/rangeStats";
 import { getSeriesTimestamp } from "./utils/seriesTimestamp";
 import { pathToSubscribePayload } from "./utils/subscription";
@@ -141,9 +144,15 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
   };
   private latestXScale?: Scale;
   private latestYScale?: YScale;
+  private latestY2Scale?: YScale;
+  /** Where each series is at the current time, by config index (plots over a path) */
+  private playheadPoints: readonly (PlotPoint | undefined)[] = [];
+  /** Current time, for `playheadPoints` */
+  private currentTime?: Immutable<Time>;
   private queueDispatchRender = debouncePromise(this.dispatchRender.bind(this));
   private queueDispatchDownsample = debouncePromise(this.dispatchDownsample.bind(this));
   private queueDerivedValues = debouncePromise(this.dispatchDerivedValues.bind(this));
+  private queuePlayheadPoints = debouncePromise(this.dispatchPlayheadPoints.bind(this));
   /** Bumped on seeks and series changes so legend lookups started before them are dropped */
   private derivedGeneration = 0;
   private queueDatasetsRender = debouncePromise(this.dispatchDatasetsRender.bind(this));
@@ -274,6 +283,10 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
 
     // after the builder has this frame's data
     this.queueDerivedValues();
+    if (this.currentTime == undefined || compareTime(currentTime, this.currentTime) !== 0) {
+      this.currentTime = currentTime;
+      this.queuePlayheadPoints();
+    }
 
     if (!handlePlayerStateResult) {
       this.datasetRange = undefined;
@@ -402,6 +415,44 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
     if (changed) {
       this.emit("currentValuesChanged", this.currentValuesByConfigIndex);
     }
+  }
+
+  /** Look up where the series are at the current time and place their playhead dots */
+  private async dispatchPlayheadPoints(): Promise<void> {
+    const time = this.currentTime;
+    if (this.isDestroyed() || !this.datasetsBuilder.getPointsAt || !time) {
+      return;
+    }
+    const { series } = this;
+    let points: readonly (PlotPoint | undefined)[];
+    try {
+      points = await this.datasetsBuilder.getPointsAt(time);
+    } catch (error: unknown) {
+      log.error("Failed to read the points at the current time", error);
+      return;
+    }
+    // Series changed while waiting: the config indices may be off, and a newer lookup is queued
+    if (this.isDestroyed() || series !== this.series) {
+      return;
+    }
+    this.playheadPoints = points;
+    this.emitPlayheadPoints();
+  }
+
+  private emitPlayheadPoints(): void {
+    if (!this.datasetsBuilder.getPointsAt) {
+      return;
+    }
+    const placed = filterMap(this.series, ({ configIndex, color, enabled, yAxisID }) => {
+      const point = enabled ? this.playheadPoints[configIndex] : undefined;
+      const left = getPixelForXValue(this.latestXScale, point?.x);
+      const top = getPixelForYValue(
+        yAxisID === "y2" ? this.latestY2Scale : this.latestYScale,
+        point?.y,
+      );
+      return left != undefined && top != undefined ? { configIndex, color, left, top } : undefined;
+    });
+    this.emit("playheadPointsChanged", placed);
   }
 
   /**
@@ -703,6 +754,7 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
       this.updateAction.resetHeldYRange = true;
     }
     this.series = newSeries;
+    this.playheadPoints = [];
 
     this.currentValuesByConfigIndex = newCurrentValuesByConfigIndex;
     this.currentValueTimesByConfigIndex = newCurrentValueTimesByConfigIndex;
@@ -716,6 +768,7 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
     this.queueDispatchDownsample();
     this.derivedGeneration += 1;
     this.queueDerivedValues();
+    this.queuePlayheadPoints();
   }
 
   public setGlobalBounds(bounds: Immutable<Bounds1D> | undefined): void {
@@ -1124,6 +1177,7 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
     this.queueDatasetsRender(datasets);
     // preloaded data may have just reached the current time
     this.queueDerivedValues();
+    this.queuePlayheadPoints();
   }
 
   /** Render the provided datasets */
@@ -1138,8 +1192,10 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
     }
     this.latestXScale = scales.x;
     this.latestYScale = scales.y;
+    this.latestY2Scale = scales.y2;
     this.emit("xScaleChanged", this.latestXScale);
     this.emit("yScaleChanged", this.latestYScale);
+    this.emitPlayheadPoints();
   }
 
   private cancelTopicSubscription(topic: string): void {

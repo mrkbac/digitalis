@@ -18,6 +18,7 @@ import { Bounds1D } from "@digitalis/suite-base/components/TimeBasedChart/types"
 import {
   CsvDataset,
   GetViewportDatasetsResult,
+  PlotPoint,
   SeriesConfigKey,
   SeriesItem,
   Viewport,
@@ -313,6 +314,31 @@ export class CustomDatasetsBuilderImpl {
 
   public getRangeStats(xRange: Immutable<Bounds1D>): RangeStat[] {
     return computeRangeStats(this.getCsvData(xRange), xRange);
+  }
+
+  /**
+   * The point each enabled series is at when `time` is reached, by config index: that of its
+   * message received last at or before it. A message with several values has no single position.
+   */
+  public getPointsAt(time: Immutable<Time>): (PlotPoint | undefined)[] {
+    const out: (PlotPoint | undefined)[] = [];
+    for (const series of this.#seriesByKey.values()) {
+      if (!series.config.enabled) {
+        continue;
+      }
+      this.#pair(series);
+      const { points } = series;
+      const row = points.receiveUpperBound(time) - 1;
+      if (row < 0 || (row > 0 && points.sameReceive(row - 1, row))) {
+        continue;
+      }
+      const x = points.x[row]!;
+      const y = points.y[row]!;
+      if (Number.isFinite(x) && Number.isFinite(y)) {
+        out[series.config.configIndex] = { x, y };
+      }
+    }
+    return out;
   }
 
   public getCsvData(xRange?: Immutable<Bounds1D>): CsvDataset[] {

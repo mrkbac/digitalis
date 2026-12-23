@@ -5,7 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { ListSubheader, MenuItem, PaperProps } from "@mui/material";
+import { Divider, ListSubheader, MenuItem, PaperProps } from "@mui/material";
 import { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
@@ -21,7 +21,12 @@ import { useConfirm } from "@digitalis/suite-base/hooks/useConfirm";
 
 const useStyles = makeStyles()({
   menuList: {
-    minWidth: 200,
+    // Fixed: account items load after the menu is placed, and growing then pushes it off screen
+    width: 280,
+
+    "& .MuiMenuItem-root": {
+      whiteSpace: "normal",
+    },
   },
 });
 
@@ -76,6 +81,7 @@ export function UserMenu({
         }}
       >
         {organizationItems}
+        {organizationItems.length > 0 && accountSources.length > 0 && <Divider />}
         {open &&
           accountSources.map(({ id, AccountMenuItems }) =>
             AccountMenuItems ? <AccountMenuItems key={id} onClose={handleClose} /> : undefined,

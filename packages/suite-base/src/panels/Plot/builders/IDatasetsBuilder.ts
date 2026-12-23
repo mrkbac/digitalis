@@ -26,6 +26,9 @@ type CsvDatum = {
   value: OriginalValue;
 };
 
+/** A position in plot values */
+export type PlotPoint = { x: number; y: number };
+
 type Size = { width: number; height: number };
 
 /**
@@ -189,6 +192,9 @@ interface IDatasetsBuilder {
    * modifiers, moving average), by config index. The legend shows it instead of the raw value.
    */
   getDerivedValuesAt?(x: number): Promise<readonly unknown[]>;
+
+  /** Optional: the point each series is at when `time` is reached, by config index (sparse). */
+  getPointsAt?(time: Immutable<Time>): Promise<readonly (PlotPoint | undefined)[]>;
 
   /** Optional: the x span of the data of the enabled series; undefined without data */
   getDataXRange?(): Promise<Bounds1D | undefined>;

@@ -5,7 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { applyModifier, MessagePathModifier, STREAM_MODIFIERS } from "@digitalis/message-path";
+import { applyModifier, MessagePath, STREAM_MODIFIERS, unwrapAngle } from "@digitalis/message-path";
 import { Immutable } from "@digitalis/suite";
 import {
   MAX_POINTS,
@@ -40,12 +40,16 @@ type DeriveState = {
   prevX: number;
   prevY: number;
   integral: number;
+  /** last unwrapped angle, kept across gaps so turns are not lost */
+  unwrapped?: number;
   /** moving-average ring over the stream-modified values */
   ring: Float64Array;
   ringHead: number;
   ringCount: number;
   ringSum: number;
 };
+
+type StreamModifiers = Pick<MessagePath, "modifier" | "unwrapFirst" | "modifiersAfter">;
 
 type Derived = {
   key: string;
@@ -160,15 +164,19 @@ function deriveRows(
   to: number,
   out: Float64Array,
   state: DeriveState,
-  modifier: string | undefined,
-  modifiersAfter: Immutable<MessagePathModifier[]>,
+  { modifier, unwrapFirst, modifiersAfter = [] }: Immutable<StreamModifiers>,
 ): void {
+  const isUnwrapped = unwrapFirst === true || modifier === "unwrap";
   const windowSize = state.ring.length;
   for (let i = from; i < to; i++) {
     const x = points.x[i]!;
     let y = points.y[i]!;
     if (modifier != undefined) {
       const valid = !Number.isNaN(x) && !Number.isNaN(y);
+      if (isUnwrapped && Number.isFinite(y)) {
+        y = unwrapAngle(y, state.unwrapped);
+        state.unwrapped = y;
+      }
       let result = Number.NaN;
       if (valid) {
         switch (modifier) {
@@ -188,6 +196,9 @@ function deriveRows(
               state.integral += ((y + state.prevY) / 2) * (x - state.prevX);
             }
             result = state.integral;
+            break;
+          case "unwrap":
+            result = y;
             break;
         }
       }
@@ -574,7 +585,7 @@ export class TimestampDatasetsBuilderImpl {
     if (ys === points.y) {
       return (i) => points.value(i);
     }
-    const hasModifier = this.#streamModifier(series) != undefined;
+    const hasModifier = this.#streamModifiers(series).modifier != undefined;
     return (i) => {
       const y = ys[i]!;
       if (Number.isNaN(y)) {
@@ -584,9 +595,11 @@ export class TimestampDatasetsBuilderImpl {
     };
   }
 
-  #streamModifier(series: Series): string | undefined {
-    const { modifier } = series.config.parsed;
-    return modifier != undefined && STREAM_MODIFIERS.includes(modifier) ? modifier : undefined;
+  #streamModifiers(series: Series): Immutable<StreamModifiers> {
+    const { modifier, unwrapFirst, modifiersAfter } = series.config.parsed;
+    return modifier != undefined && STREAM_MODIFIERS.includes(modifier)
+      ? { modifier, unwrapFirst, modifiersAfter }
+      : {};
   }
 
   /**
@@ -595,15 +608,14 @@ export class TimestampDatasetsBuilderImpl {
    * is dropped when current rows are reset or reordered.
    */
   #getY(series: Series): Float64Array {
-    const modifier = this.#streamModifier(series);
-    const { modifiersAfter = [] } = series.config.parsed;
+    const modifiers = this.#streamModifiers(series);
     const smoothing = Math.round(series.config.smoothing ?? 0);
-    if (modifier == undefined && smoothing <= 1) {
+    if (modifiers.modifier == undefined && smoothing <= 1) {
       series.derived = undefined;
       return series.points.y;
     }
 
-    const key = JSON.stringify([modifier, modifiersAfter, smoothing]) ?? "";
+    const key = JSON.stringify([modifiers, smoothing]) ?? "";
     const { points, fullLength } = series;
     let derived = series.derived;
     if (derived == undefined || derived.key !== key) {
@@ -615,15 +627,7 @@ export class TimestampDatasetsBuilderImpl {
       y.set(derived.y.subarray(0, Math.max(derived.upTo, derived.current?.upTo ?? 0)));
       derived.y = y;
     }
-    deriveRows(
-      points,
-      derived.upTo,
-      fullLength,
-      derived.y,
-      derived.state,
-      modifier,
-      modifiersAfter,
-    );
+    deriveRows(points, derived.upTo, fullLength, derived.y, derived.state, modifiers);
     if (derived.upTo !== fullLength) {
       derived.upTo = fullLength;
       derived.current = undefined;
@@ -635,15 +639,7 @@ export class TimestampDatasetsBuilderImpl {
       derived.current = { upTo: fullLength, state: cloneDeriveState(derived.state) };
     }
     const { current } = derived;
-    deriveRows(
-      points,
-      current.upTo,
-      points.length,
-      derived.y,
-      current.state,
-      modifier,
-      modifiersAfter,
-    );
+    deriveRows(points, current.upTo, points.length, derived.y, current.state, modifiers);
     current.upTo = points.length;
     return derived.y;
   }

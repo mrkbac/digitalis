@@ -264,6 +264,37 @@ describe("TimestampDatasetsBuilderImpl", () => {
     });
   });
 
+  it("unwraps angles, also before a derivative and across gaps", () => {
+    // GIVEN an angle turning 1 rad/s, wrapped to -pi..pi, with a gap
+    const wrapped = (x: number) => (x === 5 ? NaN : Math.atan2(Math.sin(x), Math.cos(x)));
+    const builder = build([
+      seriesItem("0", { path: "/topic.value.@unwrap" }),
+      seriesItem("1", { path: "/topic.value.@unwrap.@derivative" }),
+    ]);
+    for (const series of ["0", "1"] as SeriesConfigKey[]) {
+      builder.applyAction({ type: "append-full", series, items: items(range(0, 10), wrapped) });
+      builder.getViewportDatasets(viewport);
+      builder.applyAction({
+        type: "append-current",
+        series,
+        items: items(range(10, 20), wrapped),
+      });
+    }
+
+    // THEN it grows steadily and its derivative has no spikes
+    const [angle, rate] = builder.getCsvData().map(({ data }) => data.map(({ y }) => y));
+    expect(angle).toHaveLength(20);
+    expect(angle![5]).toBeNaN();
+    expect(angle!.map((y) => Math.round(y * 1e6) / 1e6)).toEqual(
+      range(0, 20).map((x) => (x === 5 ? NaN : x)),
+    );
+    const rates = rate!.filter((y) => !Number.isNaN(y));
+    expect(rates).toHaveLength(17);
+    for (const y of rates) {
+      expect(y).toBeCloseTo(1);
+    }
+  });
+
   it("averages each sample with the samples before it", () => {
     // GIVEN five samples smoothed over 3 samples
     const builder = build([seriesItem("0", { smoothing: 3 })]);
