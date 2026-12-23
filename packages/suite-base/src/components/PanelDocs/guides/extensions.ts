@@ -20,7 +20,7 @@ const docs: PanelDocs = {
     },
     {
       title: "Try your own extension",
-      intro: "Loads your build folder, so you don't need to package it.",
+      intro: "Loads your build folder, so you don't need to package it. Needs Chrome or Edge.",
       steps: [
         "Build the extension.",
         "Choose **Extensions…** in the app menu.",

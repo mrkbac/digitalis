@@ -37,6 +37,7 @@ const docs: PanelDocs = {
         "Open **Agent** in the right sidebar.",
         "Click **Add a server (OpenAI, Ollama, LM Studio…)**.",
         "Type the **Base URL** and pick a model that supports tool calls.",
+        "Click **Save**.",
       ],
     },
   ],

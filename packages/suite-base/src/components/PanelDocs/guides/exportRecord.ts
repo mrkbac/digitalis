@@ -35,7 +35,8 @@ const docs: PanelDocs = {
     },
     {
       title: "Keep live recordings in a folder",
-      intro: "Clearing site data deletes recordings in the browser, but not in a folder.",
+      intro:
+        "Clearing site data doesn't delete these. Needs Chrome or Edge. In other browsers, download them as MCAP.",
       steps: [
         "Choose **Live recordings…** in the app menu.",
         "Click **Save to folder…** and pick a folder.",

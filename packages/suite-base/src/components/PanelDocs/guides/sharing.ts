@@ -3,11 +3,12 @@
 import type { PanelDocs } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
 
 const docs: PanelDocs = {
-  intro: "Send a link that opens the same data, time and layout, or link to Digitalis yourself.",
+  intro: "Send a link that opens the same data and layout, or link to Digitalis yourself.",
   tasks: [
     {
       title: "Share what you see",
-      intro: "For recordings from a URL and for live connections.",
+      intro:
+        "For recordings from a URL and live connections. A live link opens the connection, not the moment.",
       steps: [
         "Open the menu next to the time in the playback bar.",
         "Choose **Copy link to this moment**.",

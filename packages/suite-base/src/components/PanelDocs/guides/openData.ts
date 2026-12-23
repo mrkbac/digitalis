@@ -9,7 +9,7 @@ const docs: PanelDocs = {
       title: "Open a file from your computer",
       steps: [
         "Choose **Open local file(s)…** in the app menu.",
-        "Pick one or more files of the same type. They open as one recording.",
+        "Pick a file. Several MCAP, ROS 2 bag or CSV files open as one recording.",
         "Or drop the files onto the window.",
       ],
     },
@@ -53,13 +53,12 @@ const docs: PanelDocs = {
     {
       title: "Files from a URL",
       items: [
+        ["Loading", "Only the parts you look at are downloaded."],
+        ["Range requests", "The server must support them, or the file doesn't open."],
+        ["Access", "The server must allow requests from `https://digitalis.marko.im` (CORS)."],
         [
-          "Loading",
-          "Only the parts you look at are downloaded, if the server allows range requests.",
-        ],
-        [
-          "Server setup",
-          "The server must allow requests from `https://digitalis.marko.im` (CORS).",
+          "Headers",
+          "Set `Access-Control-Expose-Headers` to `Accept-Ranges, Content-Range` on the server.",
         ],
       ],
     },

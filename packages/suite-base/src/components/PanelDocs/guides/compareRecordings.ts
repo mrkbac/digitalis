@@ -25,8 +25,7 @@ const docs: PanelDocs = {
       title: "Overlay two camera images",
       steps: [
         "Open the recordings picker in the panel's toolbar.",
-        "Choose **All recordings**.",
-        "Pick a layout, e.g. **Swipe**.",
+        "Pick a layout for all recordings, e.g. **Swipe**.",
       ],
     },
   ],

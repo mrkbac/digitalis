@@ -9,7 +9,7 @@ const docs: PanelDocs = {
       title: "Jump to a time",
       steps: [
         "Click the time in the playback bar.",
-        "Type or paste a time in the format shown.",
+        "Type or paste a time in the format shown, then click outside the field.",
         "Or click the timeline.",
       ],
     },

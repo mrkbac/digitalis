@@ -24,8 +24,8 @@ const docs: PanelDocs = {
     {
       title: "Copy a topic or path",
       steps: [
-        "Open the topic's menu.",
-        "Choose **Copy topic name**, **Copy schema name** or **Copy message path**.",
+        "Open a topic's menu and choose **Copy topic name** or **Copy schema name**.",
+        "Or open a field's menu and choose **Copy message path**.",
       ],
     },
   ],
