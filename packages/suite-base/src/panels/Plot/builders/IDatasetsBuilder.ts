@@ -16,6 +16,7 @@ import type { PlayerState } from "@digitalis/suite-base/players/types";
 import type { Dataset } from "../types";
 import type { PlotTimestampMethod } from "../utils/config";
 import { OriginalValue } from "../utils/datum";
+import { RangeStat } from "../utils/rangeStats";
 
 type CsvDatum = {
   x: number;
@@ -194,6 +195,9 @@ interface IDatasetsBuilder {
 
   /** All data, or only the samples whose x is within `xRange` (filtered where the data lives). */
   getCsvData(xRange?: Immutable<Bounds1D>): Promise<CsvDataset[]>;
+
+  /** Statistics of the enabled series over the samples whose x is within `xRange`. */
+  getRangeStats(xRange: Immutable<Bounds1D>): Promise<RangeStat[]>;
 }
 
 export type { IDatasetsBuilder };

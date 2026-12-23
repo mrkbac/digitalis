@@ -58,6 +58,7 @@ import {
   PlotPath,
   yBound,
 } from "./utils/config";
+import { RangeStat } from "./utils/rangeStats";
 import { getSeriesTimestamp } from "./utils/seriesTimestamp";
 import { pathToSubscribePayload } from "./utils/subscription";
 
@@ -864,6 +865,19 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
       return [];
     }
     return await this.datasetsBuilder.getCsvData(xRange);
+  }
+
+  /**
+   * Statistics of each series over `xRange`, or over the visible x range (empty until the chart has
+   * drawn an x axis).
+   */
+  public async getRangeStats(
+    xRange: Immutable<Bounds1D> | undefined = this.latestXScale,
+  ): Promise<RangeStat[]> {
+    if (this.isDestroyed() || !xRange) {
+      return [];
+    }
+    return await this.datasetsBuilder.getRangeStats({ min: xRange.min, max: xRange.max });
   }
 
   /** The latest value of each series, as last emitted with "currentValuesChanged". */

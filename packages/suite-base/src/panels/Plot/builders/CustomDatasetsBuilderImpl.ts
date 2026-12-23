@@ -26,6 +26,7 @@ import { DataItem, PointColumns } from "./columns";
 import { buildDatasetStyle } from "./utils";
 import { Dataset } from "../types";
 import { OriginalValue } from "../utils/datum";
+import { computeRangeStats, RangeStat } from "../utils/rangeStats";
 
 export type ValueItem = {
   /** Set when the series has its own x path; otherwise x comes from the panel's x-axis path. */
@@ -308,6 +309,10 @@ export class CustomDatasetsBuilderImpl {
     }
 
     return { datasetsByConfigIndex: datasets, pathsWithMismatchedDataLengths };
+  }
+
+  public getRangeStats(xRange: Immutable<Bounds1D>): RangeStat[] {
+    return computeRangeStats(this.getCsvData(xRange), xRange);
   }
 
   public getCsvData(xRange?: Immutable<Bounds1D>): CsvDataset[] {

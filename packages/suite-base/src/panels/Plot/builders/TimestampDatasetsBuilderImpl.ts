@@ -28,6 +28,7 @@ import { buildDatasetStyle, isDerivedSeries } from "./utils";
 import { Dataset } from "../types";
 import { AnalysisColumns, computeHistogram, computeSpectrum } from "../utils/analysis";
 import { Datum, OriginalValue } from "../utils/datum";
+import { computeRangeStats, RangeStat } from "../utils/rangeStats";
 
 const EMPTY_PATHS: ReadonlySet<string> = new Set();
 
@@ -527,6 +528,10 @@ export class TimestampDatasetsBuilderImpl {
     }
     // A single sample still needs a span to show
     return min === max ? { min: min - 0.5, max: max + 0.5 } : { min, max };
+  }
+
+  public getRangeStats(xRange: Immutable<Bounds1D>): RangeStat[] {
+    return computeRangeStats(this.getCsvData(xRange), xRange);
   }
 
   public getCsvData(xRange?: Immutable<Bounds1D>): CsvDataset[] {
