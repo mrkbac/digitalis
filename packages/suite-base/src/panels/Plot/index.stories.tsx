@@ -324,6 +324,23 @@ export const Shading: StoryObj = {
   },
 };
 
+export const VisibleRangeStatistics: StoryObj = {
+  render: function Story() {
+    return <PlotWrapper config={exampleConfig} />;
+  },
+
+  name: "visible range statistics",
+
+  parameters: {
+    colorScheme: "light",
+  },
+
+  play: async () => {
+    await userEvent.click(await screen.findByTestId("plot-measure-mode-toggle"));
+    await screen.findByTestId("plot-range-stats");
+  },
+};
+
 export const DeltaMeasureMode: StoryObj = {
   render: function Story() {
     // A single series keeps the demo predictable: clicks reliably snap to this one line instead

@@ -45,7 +45,8 @@ const docs: PanelDocs = {
     },
     {
       title: "Plot one value against another",
-      intro: "Draw a robot's path, or any value as a function of another.",
+      intro:
+        "Draw a robot's path, or any value as a function of another. A dot marks the playhead.",
       steps: [
         "Open **Settings › X Axis**.",
         "Set **Value** to **Path (accumulated)**.",
@@ -85,7 +86,8 @@ const docs: PanelDocs = {
       intro: "Average out sensor noise so the trend shows. The smoothed line lags a little.",
       steps: [
         "Open the series in **Settings › Series**.",
-        "Set **Moving average (samples)** to 5.",
+        "Set **Rolling window (samples)** to 5.",
+        "Set **Rolling function** to show the RMS or standard deviation, or to replace outliers.",
       ],
       demo: {
         paths: [series(DEMO_SPEED, { smoothing: 5, label: "Smoothed" }), series(DEMO_SPEED)],
@@ -105,8 +107,12 @@ const docs: PanelDocs = {
         ["Message path", "A topic and the field to plot: `/odom.twist.twist.linear.x`."],
         ["Math", "Add a modifier to change values, e.g. `.@mul(3.6)` turns m/s into km/h."],
         [
+          "Unwrap angles",
+          "`.@unwrap` removes the jumps where an angle in radians wraps around, e.g. `.@unwrap.@derivative` for a turn rate.",
+        ],
+        [
           "Other topics",
-          "Use another topic's field as an argument, e.g. `/a.data.@sub(/b.data)`. Each message uses the value received last at or before it. Points with no number from it yet, or a non-numeric one, are left out.",
+          "Use another topic's field as an argument, e.g. `/a.data.@sub(/b.data)`. Each message uses the value received last at or before it. Points with no number from it yet, or a non-numeric one, are left out. End the path in `.@max_age(0.5)` to also leave out points whose value from it is more than 0.5 s old.",
         ],
       ],
     },

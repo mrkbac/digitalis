@@ -14,8 +14,9 @@ import type { Bounds1D } from "@digitalis/suite-base/components/TimeBasedChart/t
 import type { PlayerState } from "@digitalis/suite-base/players/types";
 
 import type { Dataset } from "../types";
-import type { PlotDrawAs, PlotTimestampMethod } from "../utils/config";
+import type { PlotDrawAs, PlotTimestampMethod, RollingFunction } from "../utils/config";
 import { OriginalValue } from "../utils/datum";
+import { RangeStat } from "../utils/rangeStats";
 
 type CsvDatum = {
   x: number;
@@ -24,6 +25,9 @@ type CsvDatum = {
   headerStamp?: Time;
   value: OriginalValue;
 };
+
+/** A position in plot values */
+export type PlotPoint = { x: number; y: number };
 
 type Size = { width: number; height: number };
 
@@ -53,8 +57,10 @@ export type SeriesItem = {
   interpolation?: "linear" | "step";
   /** chart.js scale id: "y" (primary) or "y2" (secondary) */
   yAxisID?: "y" | "y2";
-  /** Moving-average window in samples (timestamp plots); 0 disables it. */
+  /** Rolling window in samples (timestamp plots); 0 disables it. */
   smoothing?: number;
+  /** What that window computes; the average if unset */
+  rollingFunction?: RollingFunction;
   /** Color the background instead of drawing a line (timestamp plots) */
   drawAs?: PlotDrawAs;
   /** Own x-value path (path x-axis plots). Must be on the same topic as `parsed`. */
@@ -191,11 +197,17 @@ interface IDatasetsBuilder {
    */
   getDerivedValuesAt?(x: number): Promise<readonly unknown[]>;
 
+  /** Optional: the point each series is at when `time` is reached, by config index (sparse). */
+  getPointsAt?(time: Immutable<Time>): Promise<readonly (PlotPoint | undefined)[]>;
+
   /** Optional: the x span of the data of the enabled series; undefined without data */
   getDataXRange?(): Promise<Bounds1D | undefined>;
 
   /** All data, or only the samples whose x is within `xRange` (filtered where the data lives). */
   getCsvData(xRange?: Immutable<Bounds1D>): Promise<CsvDataset[]>;
+
+  /** Statistics of the enabled series over the samples whose x is within `xRange`. */
+  getRangeStats(xRange: Immutable<Bounds1D>): Promise<RangeStat[]>;
 }
 
 export type { IDatasetsBuilder };
