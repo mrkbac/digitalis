@@ -20,7 +20,6 @@ import {
   RosbridgeDataSourceFactory,
   SampleBoreasDataSourceFactory,
   SharedRoot,
-  UlogLocalDataSourceFactory,
 } from "@digitalis/suite-base";
 import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
 import { AppParametersInput } from "@digitalis/suite-base/context/AppParametersContext";
@@ -96,7 +95,6 @@ export function WebRoot(props: { children: React.JSX.Element }): React.JSX.Eleme
       ),
     }),
     new RosbridgeDataSourceFactory(),
-    new UlogLocalDataSourceFactory(),
     new CsvLocalDataSourceFactory(),
     new SampleBoreasDataSourceFactory(),
     new McapLocalDataSourceFactory(),

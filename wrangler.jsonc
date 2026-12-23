@@ -1,0 +1,14 @@
+{
+  // Hosts the web app as a Cloudflare Worker. `ci/pages-build.sh` fills the assets directory; the same
+  // script serves the Pages project, which ignores this file.
+  // Domains are managed in the dashboard: listing one here would detach the ones that aren't listed.
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "digitalis",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "web/.webpack",
+    "not_found_handling": "single-page-application"
+  },
+  "preview_urls": true,
+  "previews": {}
+}

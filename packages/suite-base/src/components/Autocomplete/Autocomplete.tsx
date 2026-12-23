@@ -30,6 +30,7 @@ import {
   IAutocomplete,
 } from "@digitalis/suite-base/components/Autocomplete/types";
 
+import { HighlightedInput } from "./HighlightedInput";
 import { ListboxAdapterChild, VirtualListboxAdapter } from "./VirtualListboxAdapter";
 
 function itemToFzfResult<T>(item: T): FzfResultItem<T> {
@@ -86,6 +87,7 @@ export function Autocomplete(
     placeholder,
     readOnly,
     renderItem,
+    renderValue,
     variant = "filled",
   }: AutocompleteProps = props;
 
@@ -176,12 +178,24 @@ export function Autocomplete(
       renderInput={(params) => (
         <TextField
           {...params}
+          slotProps={
+            renderValue
+              ? {
+                  ...params.slotProps,
+                  input: { ...params.slotProps.input, inputComponent: HighlightedInput },
+                  htmlInput: { ...params.slotProps.htmlInput, renderValue },
+                }
+              : params.slotProps
+          }
           variant={variant}
           inputRef={inputRef}
           data-testid="autocomplete-textfield"
           placeholder={placeholder}
-          className={cx({ [classes.inputError]: hasError })}
-          title={props.errorText}
+          className={cx({
+            [classes.inputError]: hasError,
+            [classes.inputWarning]: !hasError && props.warningText != undefined,
+          })}
+          title={hasError ? props.errorText : props.warningText}
           size="small"
         />
       )}

@@ -101,7 +101,7 @@ it("renders the static panel guide", async () => {
     "docs/index.html": render(
       undefined,
       undefined,
-      `What each ${product} panel does and how to use it.`,
+      `How to use ${product}: message paths, functions and every panel.`,
     ),
     "llms.txt": llmsText(entries, product, rootPackage.homepage),
   };
@@ -122,8 +122,12 @@ it("renders the static panel guide", async () => {
     // Only a template for the pages above; don't deploy it.
     fs.rmSync(`${out}/docs/_shell.html`);
   }
+  // Generated from the functions themselves (message-path's modifiers.ts)
+  expect(files["docs/message-paths.html"]).toContain(".@derivative");
+  expect(files["docs/connect-to-a-robot.html"]).toContain("Tailscale");
   expect(files["docs/plot.html"]).toContain("Plot one value against another");
   // The browser hydrates with the real product name; the tests' one would mismatch on every page.
   expect(files["docs/plot.html"]).not.toContain("TestApp");
   expect(files["docs/plot.html"]).toMatch(/<style data-emotion="mui [^"]+">\S/);
-});
+  // Renders every page, which takes longer than the default 5 s on a busy machine.
+}, 60_000);

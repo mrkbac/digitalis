@@ -14,6 +14,7 @@ describe("stringifyRosPath", () => {
   const paths = [
     "/some0/nice_topic.with[99].stuff[0]",
     "/some0/nice_topic.with[99].stuff[0].@derivative",
+    "/topic.yaw.@unwrap.@derivative.@abs",
     "some0/nice_topic.with[99].stuff[0]",
     "some_nice_topic",
     String.raw`"/foo/bar".baz`,

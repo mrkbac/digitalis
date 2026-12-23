@@ -11,7 +11,7 @@ import * as _ from "lodash-es";
 import { pushAll } from "@digitalis/den/collection";
 import { ComlinkWrap } from "@digitalis/den/worker";
 import { MessagePath } from "@digitalis/message-path";
-import { Immutable, MessageEvent } from "@digitalis/suite";
+import { Immutable, MessageEvent, Time } from "@digitalis/suite";
 import { TopicArgIndex } from "@digitalis/suite-base/components/MessagePathSyntax/TopicArgIndex";
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
 import { Bounds1D } from "@digitalis/suite-base/components/TimeBasedChart/types";
@@ -30,11 +30,13 @@ import {
   HandlePlayerStateResult,
   IDatasetsBuilder,
   MessageRangeOptions,
+  PlotPoint,
   SeriesItem,
   Viewport,
 } from "./IDatasetsBuilder";
 import { buildCurrentSeriesActions, buildFullSeriesActions, mergeAppends } from "./utils";
 import { resolveChartDatum } from "../utils/datum";
+import { RangeStat } from "../utils/rangeStats";
 
 type CustomDatasetsSeriesItem = {
   config: Immutable<SeriesItem>;
@@ -239,9 +241,19 @@ export class CustomDatasetsBuilder implements IDatasetsBuilder {
     return await this.#call(async (remote) => await remote.getViewportDatasets(viewport));
   }
 
+  public async getPointsAt(time: Immutable<Time>): Promise<readonly (PlotPoint | undefined)[]> {
+    await this.#flushPendingDispatch();
+    return await this.#call(async (remote) => await remote.getPointsAt(time));
+  }
+
   public async getCsvData(xRange?: Immutable<Bounds1D>): Promise<CsvDataset[]> {
     await this.#flushPendingDispatch();
     return await this.#call(async (remote) => await remote.getCsvData(xRange));
+  }
+
+  public async getRangeStats(xRange: Immutable<Bounds1D>): Promise<RangeStat[]> {
+    await this.#flushPendingDispatch();
+    return await this.#call(async (remote) => await remote.getRangeStats(xRange));
   }
 
   /** Send queued updates to the worker so reads see the latest series and data */

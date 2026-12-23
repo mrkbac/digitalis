@@ -8,6 +8,7 @@
 import { parseMessagePath } from "@digitalis/message-path";
 import { MessageEvent } from "@digitalis/suite";
 
+import { TopicArgIndex } from "./TopicArgIndex";
 import { simpleGetMessagePathDataItems } from "./simpleGetMessagePathDataItems";
 
 describe("simpleGetMessagePathDataItems", () => {
@@ -172,5 +173,21 @@ describe("simpleGetMessagePathDataItems", () => {
     expect(get("/foo.samples[:].@abs")).toEqual([1, 2, 3]);
     // Modifiers that do not apply drop the item
     expect(get("/foo.image.@abs")).toEqual([]);
+  });
+
+  it("drops items paired with a value older than the path's max_age", () => {
+    const message = (topic: string, sec: number, x: number): MessageEvent => ({
+      topic,
+      receiveTime: { sec, nsec: 0 },
+      sizeInBytes: 0,
+      schemaName: "datatype",
+      message: { x },
+    });
+    const path = parseMessagePath("(/a.x - /b.x).@max_age(2)")!;
+    const topicArgs = TopicArgIndex.forPaths([path]);
+    topicArgs.add([message("/b", 1, 10)]);
+
+    expect(simpleGetMessagePathDataItems(message("/a", 3, 15), path, topicArgs)).toEqual([5]);
+    expect(simpleGetMessagePathDataItems(message("/a", 4, 15), path, topicArgs)).toEqual([]);
   });
 });

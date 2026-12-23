@@ -264,6 +264,52 @@ describe("TimestampDatasetsBuilderImpl", () => {
     });
   });
 
+  it("gives a shading series spans instead of points", () => {
+    // GIVEN a condition that turns true at 2 s, and a series that goes on until 9 s
+    const builder = build([seriesItem("0", { drawAs: "shade" }), seriesItem("1")]);
+    const other = "1" as SeriesConfigKey;
+    builder.applyAction({ type: "append-full", series: key, items: items([1, 2], (x) => x - 1) });
+    builder.applyAction({ type: "append-full", series: other, items: items([1, 9]) });
+
+    const [shading, line] = builder.getViewportDatasets(viewport).datasetsByConfigIndex;
+
+    expect(shading!.data).toEqual([]);
+    expect(shading!.shadeSpans).toMatchObject([{ start: 2, end: 9 }]);
+    expect(line!.data).toHaveLength(2);
+    expect(line!.shadeSpans).toBeUndefined();
+  });
+
+  it("unwraps angles, also before a derivative and across gaps", () => {
+    // GIVEN an angle turning 1 rad/s, wrapped to -pi..pi, with a gap
+    const wrapped = (x: number) => (x === 5 ? NaN : Math.atan2(Math.sin(x), Math.cos(x)));
+    const builder = build([
+      seriesItem("0", { path: "/topic.value.@unwrap" }),
+      seriesItem("1", { path: "/topic.value.@unwrap.@derivative" }),
+    ]);
+    for (const series of ["0", "1"] as SeriesConfigKey[]) {
+      builder.applyAction({ type: "append-full", series, items: items(range(0, 10), wrapped) });
+      builder.getViewportDatasets(viewport);
+      builder.applyAction({
+        type: "append-current",
+        series,
+        items: items(range(10, 20), wrapped),
+      });
+    }
+
+    // THEN it grows steadily and its derivative has no spikes
+    const [angle, rate] = builder.getCsvData().map(({ data }) => data.map(({ y }) => y));
+    expect(angle).toHaveLength(20);
+    expect(angle![5]).toBeNaN();
+    expect(angle!.map((y) => Math.round(y * 1e6) / 1e6)).toEqual(
+      range(0, 20).map((x) => (x === 5 ? NaN : x)),
+    );
+    const rates = rate!.filter((y) => !Number.isNaN(y));
+    expect(rates).toHaveLength(17);
+    for (const y of rates) {
+      expect(y).toBeCloseTo(1);
+    }
+  });
+
   it("averages each sample with the samples before it", () => {
     // GIVEN five samples smoothed over 3 samples
     const builder = build([seriesItem("0", { smoothing: 3 })]);
@@ -273,6 +319,78 @@ describe("TimestampDatasetsBuilderImpl", () => {
     const data = builder.getCsvData()[0]!.data;
     expect(data.map((item) => item.y)).toEqual([1, 1.5, 2, 3, 4]);
     expect(data.map((item) => item.value)).toEqual([1, 1.5, 2, 3, 4]);
+  });
+
+  it.each(["rms", "stdDev", "outliers"] as const)(
+    "computes the rolling %s from each window's samples",
+    (rollingFunction) => {
+      // GIVEN noisy samples far from zero, with a spike and a gap
+      const curve = (x: number) =>
+        x === 150 ? NaN : 5e6 + Math.sin(x * 12.9898) + (x % 17 === 0 ? 1e4 : 0);
+      for (const size of [4, 5]) {
+        const builder = build([seriesItem("0", { smoothing: size, rollingFunction })]);
+        for (let start = 0; start < 250; start += 50) {
+          builder.applyAction({
+            type: "append-full",
+            series: key,
+            items: items(range(start, start + 50), curve),
+          });
+          builder.getViewportDatasets(viewport);
+        }
+        builder.applyAction({
+          type: "append-current",
+          series: key,
+          items: items(range(250, 300), curve),
+        });
+
+        // WHEN compared with computing every window from scratch
+        const median = (values: number[]) => {
+          const sorted = values.toSorted((a, b) => a - b);
+          const mid = sorted.length / 2;
+          return (sorted[Math.ceil(mid) - 1]! + sorted[Math.floor(mid)]!) / 2;
+        };
+        const expected = range(0, 300).map((x) => {
+          if (x === 150) {
+            return NaN;
+          }
+          const start = Math.max(x - size + 1, x > 150 ? 151 : 0);
+          const values = range(start, x + 1).map(curve);
+          const mean = values.reduce((sum, y) => sum + y, 0) / values.length;
+          switch (rollingFunction) {
+            case "rms":
+              return Math.sqrt(values.reduce((sum, y) => sum + y * y, 0) / values.length);
+            case "stdDev":
+              return values.length > 1
+                ? Math.sqrt(values.reduce((sum, y) => sum + (y - mean) ** 2, 0) / values.length)
+                : NaN;
+            case "outliers": {
+              const mid = median(values);
+              const spread = median(values.map((y) => Math.abs(y - mid)));
+              return Math.abs(curve(x) - mid) > 3 * 1.4826 * spread ? mid : curve(x);
+            }
+          }
+        });
+
+        // THEN they match
+        const ys = builder.getCsvData()[0]!.data.map(({ y }) => y);
+        expect(ys).toHaveLength(300);
+        const errors = ys.map((y, x) => Math.abs(y - expected[x]!));
+        expect(errors.map(Number.isNaN)).toEqual(expected.map(Number.isNaN));
+        // Leftovers of the spikes stay far below the noise
+        expect(Math.max(...errors.filter((error) => !Number.isNaN(error)))).toBeLessThan(1e-4);
+      }
+    },
+  );
+
+  it("replaces a spike with the median and keeps the samples around it", () => {
+    const builder = build([seriesItem("0", { smoothing: 5, rollingFunction: "outliers" })]);
+    const ys = [1, 2, 1, 2, 90, 1, 2, 1];
+    builder.applyAction({
+      type: "append-full",
+      series: key,
+      items: items(range(0, 8), (x) => ys[x]!),
+    });
+    expect(builder.getCsvData()[0]!.data.map(({ y }) => y)).toEqual([1, 2, 1, 2, 2, 1, 2, 1]);
   });
 
   it("gives the plotted value at a time for derived series only", () => {
