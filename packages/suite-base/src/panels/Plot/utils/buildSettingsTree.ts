@@ -151,14 +151,28 @@ function seriesFields(
     ...(xAxisVal === "timestamp" && {
       smoothing: {
         input: "number",
-        label: t("movingAverage"),
-        help: t("movingAverageHelp"),
+        label: t("rollingWindow"),
+        help: t("rollingWindowHelp"),
         value: path.smoothing,
         min: 0,
         step: 1,
         precision: 0,
         placeholder: t("off"),
       },
+      ...(Math.round(path.smoothing ?? 0) > 1 && {
+        rollingFunction: {
+          input: "select",
+          label: t("rollingFunction"),
+          help: t("rollingFunctionHelp"),
+          options: [
+            { label: t("movingAverage"), value: "mean" },
+            { label: t("rms"), value: "rms" },
+            { label: t("stdDev"), value: "stdDev" },
+            { label: t("replaceOutliers"), value: "outliers" },
+          ],
+          value: path.rollingFunction ?? "mean",
+        },
+      }),
     }),
     ...(xAxisVal === "custom" && {
       xValue: {

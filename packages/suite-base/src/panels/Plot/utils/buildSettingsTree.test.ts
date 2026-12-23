@@ -115,6 +115,18 @@ describe("buildSettingsTree", () => {
     expect(children?.["3"]?.fields?.timestampPath).toBeUndefined();
   });
 
+  it("offers the rolling function once the window has a size", () => {
+    const rollingField = (smoothing: number | undefined) => {
+      const config = PlotBuilder.config({
+        xAxisVal: "timestamp",
+        paths: [PlotBuilder.path({ value: "/a.x", smoothing, rollingFunction: undefined })],
+      });
+      return buildSettingsTree(config, t).paths?.children?.["0"]?.fields?.rollingFunction;
+    };
+    expect(rollingField(undefined)).toBeUndefined();
+    expect(rollingField(5)).toMatchObject({ input: "select", value: "mean" });
+  });
+
   it("should add a default plot path in the node when no paths", () => {
     const config: PlotConfig = PlotBuilder.config({ paths: [] });
 
