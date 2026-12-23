@@ -152,3 +152,20 @@ test("on a phone, Back closes a sidebar shown with the workspace before leaving 
   await page.goBack();
   await expect(openScreen).toBeVisible();
 });
+
+test("the search box has a phone's full width, with its buttons below", {
+  tag: "@regression",
+}, async ({ page }) => {
+  // Given a phone-sized window
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  // When the Open screen shows
+  await page.goto("/");
+  const openScreen = page.getByTestId("DataSourceDialog");
+  const box = await openScreen.getByRole("searchbox").boundingBox();
+  const button = await openScreen.getByRole("button", { name: "Open", exact: true }).boundingBox();
+
+  // Then the box is wide enough to type in, and the buttons are on the next line
+  expect(box!.width).toBeGreaterThan(280);
+  expect(button!.y).toBeGreaterThanOrEqual(box!.y + box!.height);
+});
