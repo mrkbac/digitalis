@@ -14,6 +14,9 @@ export type BasePlotPath = {
   enabled: boolean;
 };
 
+/** "shade" colors where the value isn't 0 (false), "shadeByValue" gives each value its own color */
+export type PlotDrawAs = "line" | "shade" | "shadeByValue";
+
 export type PlotPath = BasePlotPath & {
   color?: string;
   label?: string;
@@ -32,6 +35,8 @@ export type PlotPath = BasePlotPath & {
   xValue?: string;
   /** Trailing moving-average window in samples for timestamp plots. 0 or unset disables it. */
   smoothing?: number;
+  /** Time plots: color the background instead of drawing a line; a line if unset */
+  drawAs?: PlotDrawAs;
   /** Reference lines only: "x" draws a vertical line at the value instead of a horizontal one. */
   referenceLineAxis?: PlotReferenceLineAxis;
   /** Reference lines only: unset draws a dashed line, like older layouts. */

@@ -25,9 +25,10 @@ import {
 import type { GetViewportDatasetsResult } from "./IDatasetsBuilder";
 import { DataItem, PointColumns } from "./columns";
 import { buildDatasetStyle, isDerivedSeries } from "./utils";
-import { Dataset } from "../types";
+import { Dataset, ShadeSpan } from "../types";
 import { AnalysisColumns, computeHistogram, computeSpectrum } from "../utils/analysis";
 import { Datum, OriginalValue } from "../utils/datum";
+import { buildShadeSpans } from "../utils/shading";
 
 const EMPTY_PATHS: ReadonlySet<string> = new Set();
 
@@ -365,6 +366,16 @@ export class TimestampDatasetsBuilderImpl {
       datasets[series.config.configIndex] = dataset;
 
       const ys = this.#getY(series);
+      const { drawAs, color } = series.config;
+      if (drawAs === "shade" || drawAs === "shadeByValue") {
+        dataset.shadeSpans = this.#shadeSpans(
+          series,
+          ys,
+          viewport,
+          drawAs === "shade" ? color : undefined,
+        );
+        continue;
+      }
       downsampleInto(
         dataset,
         series.points.x,
@@ -378,6 +389,24 @@ export class TimestampDatasetsBuilderImpl {
     }
 
     return datasets;
+  }
+
+  #shadeSpans(
+    { points, fullLength }: Series,
+    y: Float64Array,
+    { bounds, size }: Immutable<Viewport>,
+    color: string | undefined,
+  ): ShadeSpan[] {
+    const dataRange = this.getDataXRange();
+    if (!dataRange) {
+      return [];
+    }
+    const view = {
+      min: bounds.x?.min ?? dataRange.min,
+      max: bounds.x?.max ?? dataRange.max,
+    };
+    const rows = { x: points.x, y, length: points.length, fullLength, endX: dataRange.max };
+    return buildShadeSpans(rows, view, size.width, color);
   }
 
   public getViewportDatasets(viewport: Immutable<Viewport>): GetViewportDatasetsResult {

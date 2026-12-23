@@ -163,6 +163,7 @@ describe("ChartRenderer", () => {
       expect(Chart).toHaveBeenCalledWith(expect.anything(), {
         data: { datasets: [] },
         options: expect.any(Object),
+        plugins: [expect.objectContaining({ id: "shading" })],
         type: "scatter",
       });
       expect(getChartOptions).toHaveBeenCalledWith({

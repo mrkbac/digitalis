@@ -264,6 +264,21 @@ describe("TimestampDatasetsBuilderImpl", () => {
     });
   });
 
+  it("gives a shading series spans instead of points", () => {
+    // GIVEN a condition that turns true at 2 s, and a series that goes on until 9 s
+    const builder = build([seriesItem("0", { drawAs: "shade" }), seriesItem("1")]);
+    const other = "1" as SeriesConfigKey;
+    builder.applyAction({ type: "append-full", series: key, items: items([1, 2], (x) => x - 1) });
+    builder.applyAction({ type: "append-full", series: other, items: items([1, 9]) });
+
+    const [shading, line] = builder.getViewportDatasets(viewport).datasetsByConfigIndex;
+
+    expect(shading!.data).toEqual([]);
+    expect(shading!.shadeSpans).toMatchObject([{ start: 2, end: 9 }]);
+    expect(line!.data).toHaveLength(2);
+    expect(line!.shadeSpans).toBeUndefined();
+  });
+
   it("averages each sample with the samples before it", () => {
     // GIVEN five samples smoothed over 3 samples
     const builder = build([seriesItem("0", { smoothing: 3 })]);

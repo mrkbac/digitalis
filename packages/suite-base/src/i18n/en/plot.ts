@@ -33,6 +33,10 @@ export const plot = {
   customField: "Custom field",
   deleteSeries: "Delete series",
   delta: "Delta",
+  drawAs: "Draw as",
+  drawAsLine: "Line",
+  drawAsShade: "Shading while true",
+  drawAsShadeByValue: "Shading by value",
   equalScales: "1:1",
   fixed: "Fixed",
   floating: "Floating",
@@ -122,6 +126,8 @@ export const plot = {
   legendPositionHelp:
     "Where the legend is drawn: over the plot, beside it, above it, or not at all.",
   lineSizeHelp: "Line width; empty uses the default.",
+  drawAsHelp:
+    "Shading colors the plot's background while the value isn't 0 (false), or in a color per value. Paths can hold conditions, like /a.x > 2.",
   logScaleHelp: "Uses a logarithmic scale for the axis.",
   maxHelp: "Fixed upper bound of the axis; empty fits the data.",
   minHelp: "Fixed lower bound of the axis; empty fits the data.",

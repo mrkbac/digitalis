@@ -94,12 +94,8 @@ const makeSeriesNode = ({
   };
 };
 
-/** Settings of a series that are not shared with reference lines */
-function seriesFields(
-  path: PlotPath,
-  t: MakeSeriesNode["t"],
-  xAxisVal: MakeSeriesNode["xAxisVal"],
-): DocumentedFields {
+/** Settings of a series drawn as a line */
+function lineFields(path: PlotPath, t: MakeSeriesNode["t"]): DocumentedFields {
   return {
     showLine: {
       input: "boolean",
@@ -127,6 +123,31 @@ function seriesFields(
       ],
       value: path.axis ?? "primary",
     },
+  };
+}
+
+/** Settings of a series that are not shared with reference lines */
+function seriesFields(
+  path: PlotPath,
+  t: MakeSeriesNode["t"],
+  xAxisVal: MakeSeriesNode["xAxisVal"],
+): DocumentedFields {
+  const isShading = xAxisVal === "timestamp" && (path.drawAs ?? "line") !== "line";
+  return {
+    ...(xAxisVal === "timestamp" && {
+      drawAs: {
+        input: "select",
+        label: t("drawAs"),
+        help: t("drawAsHelp"),
+        options: [
+          { label: t("drawAsLine"), value: "line" },
+          { label: t("drawAsShade"), value: "shade" },
+          { label: t("drawAsShadeByValue"), value: "shadeByValue" },
+        ],
+        value: path.drawAs ?? "line",
+      },
+    }),
+    ...(!isShading && lineFields(path, t)),
     timestampMethod: {
       input: "select",
       label: t("timestamp"),

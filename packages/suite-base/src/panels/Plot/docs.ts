@@ -70,6 +70,17 @@ const docs: PanelDocs = {
       } satisfies Partial<PlotConfig>,
     },
     {
+      title: "Shade while a condition holds",
+      intro: "See what a signal does while something else is true.",
+      steps: [
+        "Add a series with a condition as its path, e.g. `/odom.twist.twist.linear.x > 1.2`.",
+        "Set **Draw as** to **Shading while true**. For a mode number, use **Shading by value**.",
+      ],
+      demo: {
+        paths: [series(DEMO_SPEED), series(`${DEMO_SPEED} > 1.2`, { drawAs: "shade" })],
+      } satisfies Partial<PlotConfig>,
+    },
+    {
       title: "Smooth a noisy signal",
       intro: "Average out sensor noise so the trend shows. The smoothed line lags a little.",
       steps: [

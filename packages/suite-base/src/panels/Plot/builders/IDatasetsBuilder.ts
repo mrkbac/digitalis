@@ -14,7 +14,7 @@ import type { Bounds1D } from "@digitalis/suite-base/components/TimeBasedChart/t
 import type { PlayerState } from "@digitalis/suite-base/players/types";
 
 import type { Dataset } from "../types";
-import type { PlotTimestampMethod } from "../utils/config";
+import type { PlotDrawAs, PlotTimestampMethod } from "../utils/config";
 import { OriginalValue } from "../utils/datum";
 
 type CsvDatum = {
@@ -55,6 +55,8 @@ export type SeriesItem = {
   yAxisID?: "y" | "y2";
   /** Moving-average window in samples (timestamp plots); 0 disables it. */
   smoothing?: number;
+  /** Color the background instead of drawing a line (timestamp plots) */
+  drawAs?: PlotDrawAs;
   /** Own x-value path (path x-axis plots). Must be on the same topic as `parsed`. */
   xParsed?: MessagePath;
 };

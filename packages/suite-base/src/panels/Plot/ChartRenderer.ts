@@ -25,6 +25,7 @@ import {
   getChartOptions,
   tickStep,
 } from "@digitalis/suite-base/panels/Plot/utils/getChartOptions";
+import { createShadingPlugin } from "@digitalis/suite-base/panels/Plot/utils/shading";
 import { buildThresholdFills } from "@digitalis/suite-base/panels/Plot/utils/thresholdFill";
 import { Bounds, Bounds1D } from "@digitalis/suite-base/types/Bounds";
 import { isLight, parseColor } from "@digitalis/suite-base/util/parseColor";
@@ -224,6 +225,7 @@ export class ChartRenderer {
         datasets: [],
       },
       options: chartOptions,
+      plugins: [createShadingPlugin(args.titleColor, `10px ${fontMonospace}`)],
     });
     this.#viewport = new ChartViewport(this.#chartInstance, { axisUnderCursor: true });
   }
