@@ -5,8 +5,8 @@
 import { act, render, screen } from "@testing-library/react";
 import { EventEmitter } from "eventemitter3";
 
-import type { PlotCoordinator } from "./PlotCoordinator";
 import { PlayheadDots } from "./PlayheadDots";
+import type { PlotCoordinator } from "./PlotCoordinator";
 import type { PlotCoordinatorEventTypes } from "./types";
 import "@testing-library/jest-dom/vitest";
 

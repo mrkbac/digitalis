@@ -63,8 +63,8 @@ import { getLineColor } from "@digitalis/suite-base/util/plotColors";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
 import { BoxZoomOverlay } from "./BoxZoomOverlay";
-import { useStyles } from "./Plot.style";
 import { PlayheadDots } from "./PlayheadDots";
+import { useStyles } from "./Plot.style";
 import { PlotCoordinator } from "./PlotCoordinator";
 import { PlotLegend, sameValues } from "./PlotLegend";
 import { RangeStatsTable, useRangeStats } from "./RangeStats";
