@@ -181,17 +181,25 @@ function deepLinkUrlState(deepLink: string) {
 }
 
 /**
- * Phone Back from the workspace returns to the Open screen instead of leaving the app. Its own
- * component rendered before the rest of the workspace: React runs effects children first, so a
- * sidebar or panel page shown together with the workspace (leaving the Open screen) would
- * otherwise get the lower history entry and Back would skip it.
+ * Phone Back from the workspace closes the source, as its close button does, and returns to the
+ * Open screen instead of leaving the app. Its own component rendered before the rest of the
+ * workspace: React runs effects children first, so a sidebar or panel page shown together with the
+ * workspace (leaving the Open screen) would otherwise get the lower history entry and Back would
+ * skip it.
  */
 function BackToOpenScreen({ workspaceShown }: { workspaceShown: boolean }): null {
   const { dataSource } = useWorkspaceActions().dialogActions;
+  const { closeSource } = usePlayerSelection();
+  const getMessagePipeline = useMessagePipelineGetter();
   useBackCloses({
     open: workspaceShown,
     onClose: () => {
-      dataSource.open("start");
+      // Also cancels a source that is still opening
+      closeSource();
+      // With a source, the Open screen follows once its player is gone
+      if (getMessagePipeline().playerState.presence === PlayerPresence.NOT_PRESENT) {
+        dataSource.open("start");
+      }
     },
   });
   return null;
