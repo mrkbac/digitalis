@@ -55,6 +55,7 @@ function MessagePathInputStory(props: {
   prioritizedDatatype?: string;
   validTypes?: string[];
   heavy?: boolean;
+  supportsMathModifiers?: boolean;
 }): React.JSX.Element {
   const [path, setPath] = useState(props.path);
 
@@ -71,6 +72,7 @@ function MessagePathInputStory(props: {
           path={path}
           validTypes={props.validTypes}
           prioritizedDatatype={props.prioritizedDatatype}
+          supportsMathModifiers={props.supportsMathModifiers}
           onChange={(newPath) => {
             setPath(newPath);
           }}
@@ -239,6 +241,12 @@ export const AutocompleteForPathWithGlobalVariablesVariablesInSliceStartAndEndId
 export const PathWithInvalidMathModifier: MsgPathInputStoryObj = {
   render: MessagePathInputStory,
   args: { path: "/some_topic/location.pose.x.@negative" },
+  play: clickInput,
+};
+
+export const AutocompleteForFunctions: MsgPathInputStoryObj = {
+  render: MessagePathInputStory,
+  args: { path: "/some_topic/location.pose.x.@", supportsMathModifiers: true },
   play: clickInput,
 };
 

@@ -17,65 +17,243 @@ export function isTopicArg(arg: MessagePathModifierArg): arg is Readonly<Message
 }
 
 /**
- * Time-series modifiers, computed across messages. At most one per path, followed only by scalar
- * modifiers, see `MessagePath.modifier`.
+ * What the docs and the autocomplete list show for a modifier. Part of every modifier's definition
+ * below, so a new modifier documents itself and can't be added without.
  */
-export const STREAM_MODIFIERS: readonly string[] = ["derivative", "delta", "timedelta", "integral"];
+export type ModifierDocs = {
+  /** One short sentence: what it gives. */
+  help: string;
+  /** A path that uses it. */
+  example: string;
+  /**
+   * What the autocomplete list offers, e.g. `round(2)`; the name by default. Empty for old names
+   * that only keep saved layouts working.
+   */
+  suggest?: readonly string[];
+};
+
+/**
+ * Time-series modifiers, computed across messages by the panels that support them. At most one per
+ * path, followed only by scalar modifiers, see `MessagePath.modifier`.
+ */
+const STREAM: Record<string, ModifierDocs> = {
+  derivative: {
+    help: "Change per second since the previous message.",
+    example: "/odom.twist.twist.linear.x.@derivative",
+  },
+  delta: {
+    help: "Change since the previous message.",
+    example: "/battery.voltage.@delta",
+  },
+  timedelta: {
+    help: "Seconds since the previous message.",
+    example: "/odom.pose.pose.position.x.@timedelta",
+  },
+  integral: {
+    help: "Running total over time, e.g. a distance from a speed.",
+    example: "/odom.twist.twist.linear.x.@integral",
+  },
+};
+
+export const STREAM_MODIFIERS: readonly string[] = Object.keys(STREAM);
 
 /** Intrinsic Euler orders of the quaternion-to-Euler modifiers. */
-const EULER_ORDERS = ["rpy", "ypr", "yrp"];
+type EulerOrder = "rpy" | "ypr" | "yrp";
 
 const DEG_PER_RAD = 180 / Math.PI;
 
-const SCALAR: Record<string, (x: number) => number> = {
-  abs: Math.abs,
-  negative: (x) => -x,
-  sign: Math.sign,
-  ceil: Math.ceil,
-  floor: Math.floor,
-  trunc: Math.trunc,
-  sqrt: Math.sqrt,
-  log: Math.log,
-  log1p: Math.log1p,
-  log2: Math.log2,
-  log10: Math.log10,
-  sin: Math.sin,
-  cos: Math.cos,
-  tan: Math.tan,
-  asin: Math.asin,
-  acos: Math.acos,
-  atan: Math.atan,
-  degrees: (x) => x * DEG_PER_RAD,
-  radians: (x) => x / DEG_PER_RAD,
-  wrap_angle: (x) => {
-    const wrapped = (x + Math.PI) % (2 * Math.PI);
-    return (wrapped < 0 ? wrapped + 2 * Math.PI : wrapped) - Math.PI;
+/** Modifiers of one number, or of each element of a numeric array. */
+const SCALAR: Record<string, ModifierDocs & { fn: (x: number) => number }> = {
+  abs: {
+    fn: Math.abs,
+    help: "Distance from zero, without the sign.",
+    example: "/odom.twist.twist.linear.x.@abs",
+  },
+  negative: {
+    fn: (x) => -x,
+    help: "Flips the sign.",
+    example: "/odom.pose.pose.position.y.@negative",
+  },
+  sign: {
+    fn: Math.sign,
+    help: "-1, 0 or 1 for a negative value, zero or a positive value.",
+    example: "/cmd_vel.angular.z.@sign",
+  },
+  ceil: {
+    fn: Math.ceil,
+    help: "Rounds up to a whole number.",
+    example: "/battery.percentage.@ceil",
+  },
+  floor: {
+    fn: Math.floor,
+    help: "Rounds down to a whole number.",
+    example: "/battery.percentage.@floor",
+  },
+  trunc: {
+    fn: Math.trunc,
+    help: "Drops the decimals.",
+    example: "/battery.voltage.@trunc",
+  },
+  sqrt: {
+    fn: Math.sqrt,
+    help: "Square root.",
+    example: "/gps/fix.position_covariance[0].@sqrt",
+  },
+  log: {
+    fn: Math.log,
+    help: "Natural logarithm.",
+    example: "/a.x.@log",
+  },
+  log1p: {
+    fn: Math.log1p,
+    help: "Natural logarithm of 1 plus the value. Exact for tiny values.",
+    example: "/a.x.@log1p",
+  },
+  log2: {
+    fn: Math.log2,
+    help: "Logarithm to base 2.",
+    example: "/a.x.@log2",
+  },
+  log10: {
+    fn: Math.log10,
+    help: "Logarithm to base 10.",
+    example: "/a.x.@log10",
+  },
+  sin: {
+    fn: Math.sin,
+    help: "Sine of an angle in radians.",
+    example: "/a.angle.@sin",
+  },
+  cos: {
+    fn: Math.cos,
+    help: "Cosine of an angle in radians.",
+    example: "/a.angle.@cos",
+  },
+  tan: {
+    fn: Math.tan,
+    help: "Tangent of an angle in radians.",
+    example: "/a.angle.@tan",
+  },
+  asin: {
+    fn: Math.asin,
+    help: "Arcsine, in radians.",
+    example: "/a.x.@asin",
+  },
+  acos: {
+    fn: Math.acos,
+    help: "Arccosine, in radians.",
+    example: "/a.x.@acos",
+  },
+  atan: {
+    fn: Math.atan,
+    help: "Arctangent, in radians.",
+    example: "/a.x.@atan",
+  },
+  degrees: {
+    fn: (x) => x * DEG_PER_RAD,
+    help: "Radians to degrees.",
+    example: "/odom.pose.pose.orientation.@rpy.yaw.@degrees",
+  },
+  radians: {
+    fn: (x) => x / DEG_PER_RAD,
+    help: "Degrees to radians.",
+    example: "/a.angle_deg.@radians",
+  },
+  wrap_angle: {
+    fn: (x) => {
+      const wrapped = (x + Math.PI) % (2 * Math.PI);
+      return (wrapped < 0 ? wrapped + 2 * Math.PI : wrapped) - Math.PI;
+    },
+    help: "Brings an angle in radians into the range from -π to π.",
+    example: "/a.angle.@wrap_angle",
   },
   // Legacy names from the Plot panel
-  deg2rad: (x) => x / DEG_PER_RAD,
-  rad2deg: (x) => x * DEG_PER_RAD,
-};
-
-const ARITHMETIC: Record<string, (x: number, args: number[]) => number> = {
-  add: (x, args) => args.reduce((acc, a) => acc + a, x),
-  sub: (x, args) => args.reduce((acc, a) => acc - a, x),
-  mul: (x, args) => args.reduce((acc, a) => acc * a, x),
-  div: (x, args) => args.reduce((acc, a) => (a === 0 ? NaN : acc / a), x),
-  round: (x, [precision = 0]) => {
-    const factor = 10 ** precision;
-    return Math.round(x * factor) / factor;
+  deg2rad: {
+    fn: (x) => x / DEG_PER_RAD,
+    help: "Old name of `.@radians`.",
+    example: "/a.angle_deg.@deg2rad",
+    suggest: [],
+  },
+  rad2deg: {
+    fn: (x) => x * DEG_PER_RAD,
+    help: "Old name of `.@degrees`.",
+    example: "/a.angle.@rad2deg",
+    suggest: [],
   },
 };
 
-const REDUCERS: Record<string, (values: number[]) => number | undefined> = {
-  sum: (v) => v.reduce((acc, x) => acc + x, 0),
-  product: (v) => v.reduce((acc, x) => acc * x, 1),
-  mean: (v) => (v.length > 0 ? v.reduce((acc, x) => acc + x, 0) / v.length : undefined),
-  rms: (v) =>
-    v.length > 0 ? Math.sqrt(v.reduce((acc, x) => acc + x * x, 0) / v.length) : undefined,
-  // reduce instead of spreading: Math.min(...v) throws a RangeError on very large arrays
-  min: (v) => (v.length > 0 ? v.reduce((acc, x) => Math.min(acc, x), Infinity) : undefined),
-  max: (v) => (v.length > 0 ? v.reduce((acc, x) => Math.max(acc, x), -Infinity) : undefined),
+/** Modifiers of one number, or of each element of a numeric array, with arguments. */
+const ARITHMETIC: Record<string, ModifierDocs & { fn: (x: number, args: number[]) => number }> = {
+  add: {
+    fn: (x, args) => args.reduce((acc, a) => acc + a, x),
+    help: "Adds each argument.",
+    example: "/a.x.@add(1.5)",
+    suggest: ["add(1)"],
+  },
+  sub: {
+    fn: (x, args) => args.reduce((acc, a) => acc - a, x),
+    help: "Subtracts each argument.",
+    example: "/a.x.@sub(/b.x)",
+    suggest: ["sub(1)"],
+  },
+  mul: {
+    fn: (x, args) => args.reduce((acc, a) => acc * a, x),
+    help: "Multiplies by each argument.",
+    example: "/odom.twist.twist.linear.x.@mul(3.6)",
+    suggest: ["mul(1)"],
+  },
+  div: {
+    fn: (x, args) => args.reduce((acc, a) => (a === 0 ? NaN : acc / a), x),
+    help: "Divides by each argument. Dividing by 0 gives no value.",
+    example: "/a.x.@div($scale)",
+    suggest: ["div(1)"],
+  },
+  round: {
+    fn: (x, [precision = 0]) => {
+      const factor = 10 ** precision;
+      return Math.round(x * factor) / factor;
+    },
+    help: "Rounds to that many decimals, or to a whole number without an argument.",
+    example: "/battery.voltage.@round(2)",
+    suggest: ["round(2)"],
+  },
+};
+
+/** Modifiers that combine an array, or their arguments, into one number. */
+const REDUCERS: Record<string, ModifierDocs & { fn: (values: number[]) => number | undefined }> = {
+  sum: {
+    fn: (v) => v.reduce((acc, x) => acc + x, 0),
+    help: "Sum of an array, or of the fields named as arguments.",
+    example: "/a.@sum(left, right)",
+  },
+  product: {
+    fn: (v) => v.reduce((acc, x) => acc * x, 1),
+    help: "Product of an array, or of the fields named as arguments.",
+    example: "/camera/front.@product(width, height)",
+  },
+  mean: {
+    fn: (v) => (v.length > 0 ? v.reduce((acc, x) => acc + x, 0) / v.length : undefined),
+    help: "Average of an array, or of the fields named as arguments.",
+    example: "/a.values.@mean",
+  },
+  rms: {
+    fn: (v) =>
+      v.length > 0 ? Math.sqrt(v.reduce((acc, x) => acc + x * x, 0) / v.length) : undefined,
+    help: "Root mean square of an array, or of the fields named as arguments.",
+    example: "/a.values.@rms",
+  },
+  min: {
+    fn: (v) => (v.length > 0 ? v.reduce((acc, x) => Math.min(acc, x), Infinity) : undefined), // reduce instead of spreading: Math.min(...v) throws a RangeError on very large arrays
+    help: "Smallest of an array or of the fields named. With numbers, an upper limit: `.@min(10)`.",
+    example: "/scan.ranges.@min",
+    suggest: ["min(0)", "min"],
+  },
+  max: {
+    fn: (v) => (v.length > 0 ? v.reduce((acc, x) => Math.max(acc, x), -Infinity) : undefined),
+    help: "Largest of an array or of the fields named. With numbers, a lower limit: `.@max(0)`.",
+    example: "/scan.ranges.@max",
+    suggest: ["max(0)", "max"],
+  },
 };
 
 // Own-property lookup so user-typed names like `valueOf` or `__proto__` don't hit Object.prototype
@@ -124,6 +302,102 @@ function isNumericArray(item: MessagePathStructureItem): boolean {
   return item.structureType === "array" && isNumericStructure(item.next);
 }
 
+/** Modifiers of a whole array or message, with no arguments. */
+const STRUCTURAL: Record<
+  string,
+  ModifierDocs & {
+    fn: (value: unknown) => unknown;
+    /** Structure of the result */
+    result: MessagePathStructureItem;
+    /** Whether it applies to a value of this structure */
+    fits: (input: MessagePathStructureItem) => boolean;
+  }
+> = {
+  length: {
+    fn: (value) => (isArrayLike(value) ? value.length : undefined),
+    result: FLOAT64_STRUCTURE,
+    fits: (input) => input.structureType === "array",
+    help: "Number of elements in an array.",
+    example: "/detections.objects.@length",
+  },
+  norm: {
+    fn: norm,
+    result: FLOAT64_STRUCTURE,
+    fits: hasNorm,
+    help: "Length of a vector: its `x`, `y` and `z` fields, or a numeric array.",
+    example: "/odom.twist.twist.linear.@norm",
+  },
+  magnitude: {
+    fn: norm,
+    result: FLOAT64_STRUCTURE,
+    fits: hasNorm,
+    help: "Same as `.@norm`.",
+    example: "/imu.linear_acceleration.@magnitude",
+    suggest: [],
+  },
+  rpy: {
+    ...eulerModifier("rpy"),
+    help: "Quaternion to `roll`, `pitch` and `yaw` in radians, rotating about X, then Y, then Z.",
+    example: "/odom.pose.pose.orientation.@rpy.yaw",
+  },
+  ypr: {
+    ...eulerModifier("ypr"),
+    help: "Like `.@rpy`, rotating about Z, then Y, then X. The usual order for a robot's heading.",
+    example: "/odom.pose.pose.orientation.@ypr.yaw",
+  },
+  yrp: {
+    ...eulerModifier("yrp"),
+    help: "Like `.@rpy`, rotating about Z, then X, then Y.",
+    example: "/odom.pose.pose.orientation.@yrp.yaw",
+  },
+  quat: {
+    fn: (value) => {
+      const rpy = fields(value, ["roll", "pitch", "yaw"]);
+      return rpy && rpyToQuaternion(rpy);
+    },
+    result: QUATERNION_STRUCTURE,
+    fits: (input) => hasNumericFields(input, ["roll", "pitch", "yaw"]),
+    help: "`roll`, `pitch` and `yaw` in radians to a quaternion. The inverse of `.@rpy`.",
+    example: "/imu/tilt.@quat.w",
+  },
+};
+
+function eulerModifier(order: EulerOrder) {
+  return {
+    fn: (value: unknown) => {
+      const quaternion = fields(value, ["x", "y", "z", "w"]);
+      return quaternion && quaternionToEuler(quaternion, order);
+    },
+    result: RPY_STRUCTURE,
+    fits: (input: MessagePathStructureItem) => hasNumericFields(input, ["x", "y", "z", "w"]),
+  };
+}
+
+function hasNorm(input: MessagePathStructureItem): boolean {
+  return isNumericArray(input) || hasNumericFields(input, ["x", "y"]);
+}
+
+/** Every modifier by kind, e.g. `abs` in `scalar`: what the docs list. */
+export const MODIFIERS_BY_KIND = {
+  scalar: SCALAR,
+  arithmetic: ARITHMETIC,
+  reducer: REDUCERS,
+  structural: STRUCTURAL,
+  stream: STREAM,
+} as const satisfies Record<string, Readonly<Record<string, ModifierDocs>>>;
+
+/** The docs of a modifier by its name or an autocomplete suggestion like `round(2)`. */
+export function modifierDocs(suggestion: string): ModifierDocs | undefined {
+  const name = suggestion.split("(")[0]!;
+  for (const modifiers of Object.values(MODIFIERS_BY_KIND)) {
+    const docs = own<ModifierDocs>(modifiers, name);
+    if (docs) {
+      return docs;
+    }
+  }
+  return undefined;
+}
+
 /** Result structure of applying a per-element modifier to a number or numeric array. */
 function mapNumericStructure(
   input: MessagePathStructureItem,
@@ -151,15 +425,9 @@ export function modifierResultStructure(
     (own(SCALAR, name) != undefined && !hasArgs) ||
     (own(ARITHMETIC, name) != undefined && (hasArgs || name === "round"));
   const isReducer = own(REDUCERS, name) != undefined;
+  const structural = own(STRUCTURAL, name);
   if (input == undefined) {
-    if (EULER_ORDERS.includes(name)) {
-      return RPY_STRUCTURE;
-    }
-    if (name === "quat") {
-      return QUATERNION_STRUCTURE;
-    }
-    const known = isElementWise || isReducer || ["length", "norm", "magnitude"].includes(name);
-    return known ? FLOAT64_STRUCTURE : undefined;
+    return structural?.result ?? (isElementWise || isReducer ? FLOAT64_STRUCTURE : undefined);
   }
   if (isElementWise) {
     return mapNumericStructure(input);
@@ -173,39 +441,12 @@ export function modifierResultStructure(
     }
     return name === "min" || name === "max" ? mapNumericStructure(input) : undefined;
   }
-  switch (name) {
-    case "length":
-      return input.structureType === "array" ? FLOAT64_STRUCTURE : undefined;
-    case "norm":
-    case "magnitude":
-      return isNumericArray(input) || hasNumericFields(input, ["x", "y"])
-        ? FLOAT64_STRUCTURE
-        : undefined;
-    case "rpy":
-    case "ypr":
-    case "yrp":
-      return hasNumericFields(input, ["x", "y", "z", "w"]) ? RPY_STRUCTURE : undefined;
-    case "quat":
-      return hasNumericFields(input, ["roll", "pitch", "yaw"]) ? QUATERNION_STRUCTURE : undefined;
-  }
-  return undefined;
+  return structural?.fits(input) === true ? structural.result : undefined;
 }
 
-const SUGGESTIONS = [
-  ...Object.keys(SCALAR).filter((name) => name !== "deg2rad" && name !== "rad2deg"),
-  "round(2)",
-  "add(1)",
-  "sub(1)",
-  "mul(1)",
-  "div(1)",
-  "min(0)",
-  "max(0)",
-  ...Object.keys(REDUCERS),
-  "length",
-  "norm",
-  ...EULER_ORDERS,
-  "quat",
-];
+const SUGGESTIONS = [SCALAR, ARITHMETIC, REDUCERS, STRUCTURAL].flatMap((modifiers) =>
+  Object.entries<ModifierDocs>(modifiers).flatMap(([name, { suggest }]) => suggest ?? [name]),
+);
 
 /** Autocomplete suggestions for a modifier applied to a value with the given structure. */
 export function modifierSuggestions(
@@ -307,7 +548,7 @@ function resolveArg(
  * Convert a quaternion to roll/pitch/yaw in radians. `rpy` uses intrinsic XYZ, `ypr` ZYX and
  * `yrp` ZXY rotations. At gimbal lock the last axis is reported as 0.
  */
-function quaternionToEuler([qx, qy, qz, qw]: number[], order: string): Obj | undefined {
+function quaternionToEuler([qx, qy, qz, qw]: number[], order: EulerOrder): Obj | undefined {
   const length = Math.hypot(qx!, qy!, qz!, qw!);
   if (length === 0) {
     return undefined;
@@ -345,7 +586,6 @@ function quaternionToEuler([qx, qy, qz, qw]: number[], order: string): Obj | und
         : { roll, pitch: 0, yaw: Math.atan2(r10, r00) };
     }
   }
-  return undefined;
 }
 
 /** Inverse of `rpy`: roll/pitch/yaw in radians (intrinsic XYZ) to a quaternion. */
@@ -386,15 +626,15 @@ export function applyModifier(
     args.push(resolved);
   }
 
-  const scalarFn = own(SCALAR, name);
+  const scalarFn = own(SCALAR, name)?.fn;
   if (scalarFn && args.length === 0) {
     return mapNumeric(value, scalarFn);
   }
-  const arithmeticFn = own(ARITHMETIC, name);
+  const arithmeticFn = own(ARITHMETIC, name)?.fn;
   if (arithmeticFn && (args.length > 0 || name === "round")) {
     return mapNumeric(value, (x) => arithmeticFn(x, args));
   }
-  const reducer = own(REDUCERS, name);
+  const reducer = own(REDUCERS, name)?.fn;
   if (reducer) {
     if (args.length === 0) {
       // `/topic.values.@max`: reduce an array within the message
@@ -409,22 +649,5 @@ export function applyModifier(
     return isObject(value) ? reducer(args) : undefined;
   }
 
-  switch (name) {
-    case "length":
-      return isArrayLike(value) ? value.length : undefined;
-    case "norm":
-    case "magnitude":
-      return norm(value);
-    case "rpy":
-    case "ypr":
-    case "yrp": {
-      const quaternion = fields(value, ["x", "y", "z", "w"]);
-      return quaternion && quaternionToEuler(quaternion, name);
-    }
-    case "quat": {
-      const rpy = fields(value, ["roll", "pitch", "yaw"]);
-      return rpy && rpyToQuaternion(rpy);
-    }
-  }
-  return undefined;
+  return own(STRUCTURAL, name)?.fn(value);
 }

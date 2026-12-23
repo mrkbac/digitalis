@@ -379,6 +379,19 @@ describe("MessagePathInput Component", () => {
       expect(onChange).toHaveBeenCalledWith("/t.speed - /t.limit");
     });
 
+    it("shows what each function does", async () => {
+      mockTopics = [{ name: "/t", schemaName: "msg" }];
+      mockDatatypes = new Map([["msg", { definitions: [{ name: "speed", type: "float64" }] }]]);
+
+      renderComponent({ path: "/t.speed.@rou", supportsMathModifiers: true });
+      const input = screen.getByRole("combobox");
+      fireEvent.click(input);
+      fireEvent.focus(input);
+
+      const [option] = await screen.findAllByRole("option");
+      expect(option!.textContent).toMatch(/^round\(2\)Rounds to /);
+    });
+
     it("should resolve to 'topicName' when typing partial topic name", async () => {
       const topic1 = { name: `/camera/${BasicBuilder.string()}`, schemaName: "std_msgs/String" };
       const topic2 = { name: `/camera/${BasicBuilder.string()}`, schemaName: "std_msgs/String" };
