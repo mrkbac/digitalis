@@ -9,9 +9,9 @@ export function llmsText(
   appUrl: string,
 ): string {
   const lines = [
-    `# ${productName} panel guide`,
+    `# ${productName} guide`,
     "",
-    `> What each panel of ${productName} (${appUrl}) does, how to use it, its settings and the schemas it reads.`,
+    `> How to use ${productName} (${appUrl}): message paths and their functions, and what each panel does, its settings and the schemas it reads.`,
   ];
   for (const { info, docs, schemas, sections } of entries) {
     lines.push("", `## ${info.title}`, "", docs.intro);

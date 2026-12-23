@@ -163,6 +163,7 @@ describe("ChartRenderer", () => {
       expect(Chart).toHaveBeenCalledWith(expect.anything(), {
         data: { datasets: [] },
         options: expect.any(Object),
+        plugins: [expect.objectContaining({ id: "shading" })],
         type: "scatter",
       });
       expect(getChartOptions).toHaveBeenCalledWith({
@@ -829,6 +830,7 @@ describe("ChartRenderer", () => {
           top: chartInstance.scales.y?.top,
           bottom: chartInstance.scales.y?.bottom,
         },
+        y2: undefined,
       });
     });
   });

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { computeRangeStats } from "./RangeStats";
-import { CsvDataset } from "./builders/IDatasetsBuilder";
+import { computeRangeStats } from "./rangeStats";
+import { CsvDataset } from "../builders/IDatasetsBuilder";
 
 function dataset(configIndex: number, points: [number, number][]): CsvDataset {
   return {
@@ -25,7 +25,7 @@ describe("computeRangeStats", () => {
     ];
 
     // WHEN the range is 1 s to 3 s
-    const [stat] = computeRangeStats(datasets, 1, 3);
+    const [stat] = computeRangeStats(datasets, { min: 1, max: 3 });
 
     // THEN only the three samples inside count
     expect(stat).toEqual({
@@ -50,7 +50,7 @@ describe("computeRangeStats", () => {
     ];
 
     // WHEN the range is 1 s to 2 s
-    const stats = computeRangeStats(datasets, 1, 2);
+    const stats = computeRangeStats(datasets, { min: 1, max: 2 });
 
     // THEN only the finite sample of the first series counts
     expect(stats).toEqual([{ configIndex: 0, count: 1, min: 4, max: 4, mean: 4, rms: 4, std: 0 }]);

@@ -63,6 +63,7 @@ const makeSeriesNode = ({
         help: isReferenceLine ? t("referenceValueHelp") : t("seriesPathHelp"),
         supportsMathModifiers: true,
         supportsTimeSeriesMessagePathFunctions: supportsStreamModifiers,
+        supportsNumbers: true,
         validTypes: PLOTABLE_ROS_TYPES,
         value: path.value,
       }),
@@ -94,12 +95,8 @@ const makeSeriesNode = ({
   };
 };
 
-/** Settings of a series that are not shared with reference lines */
-function seriesFields(
-  path: PlotPath,
-  t: MakeSeriesNode["t"],
-  xAxisVal: MakeSeriesNode["xAxisVal"],
-): DocumentedFields {
+/** Settings of a series drawn as a line */
+function lineFields(path: PlotPath, t: MakeSeriesNode["t"]): DocumentedFields {
   return {
     showLine: {
       input: "boolean",
@@ -127,6 +124,31 @@ function seriesFields(
       ],
       value: path.axis ?? "primary",
     },
+  };
+}
+
+/** Settings of a series that are not shared with reference lines */
+function seriesFields(
+  path: PlotPath,
+  t: MakeSeriesNode["t"],
+  xAxisVal: MakeSeriesNode["xAxisVal"],
+): DocumentedFields {
+  const isShading = xAxisVal === "timestamp" && (path.drawAs ?? "line") !== "line";
+  return {
+    ...(xAxisVal === "timestamp" && {
+      drawAs: {
+        input: "select",
+        label: t("drawAs"),
+        help: t("drawAsHelp"),
+        options: [
+          { label: t("drawAsLine"), value: "line" },
+          { label: t("drawAsShade"), value: "shade" },
+          { label: t("drawAsShadeByValue"), value: "shadeByValue" },
+        ],
+        value: path.drawAs ?? "line",
+      },
+    }),
+    ...(!isShading && lineFields(path, t)),
     timestampMethod: {
       input: "select",
       label: t("timestamp"),
@@ -151,14 +173,28 @@ function seriesFields(
     ...(xAxisVal === "timestamp" && {
       smoothing: {
         input: "number",
-        label: t("movingAverage"),
-        help: t("movingAverageHelp"),
+        label: t("rollingWindow"),
+        help: t("rollingWindowHelp"),
         value: path.smoothing,
         min: 0,
         step: 1,
         precision: 0,
         placeholder: t("off"),
       },
+      ...(Math.round(path.smoothing ?? 0) > 1 && {
+        rollingFunction: {
+          input: "select",
+          label: t("rollingFunction"),
+          help: t("rollingFunctionHelp"),
+          options: [
+            { label: t("movingAverage"), value: "mean" },
+            { label: t("rms"), value: "rms" },
+            { label: t("stdDev"), value: "stdDev" },
+            { label: t("replaceOutliers"), value: "outliers" },
+          ],
+          value: path.rollingFunction ?? "mean",
+        },
+      }),
     }),
     ...(xAxisVal === "custom" && {
       xValue: {

@@ -57,7 +57,7 @@ export const panelButtons = {
   },
   plotMeasure: {
     title: "Measure delta",
-    help: "Places P1/P2 markers and shows the deltas and range statistics between them.",
+    help: "Shows statistics of the visible range. Click the plot to place P1/P2 markers for the deltas and statistics between them.",
   },
   plotToggleSeries: { title: "Toggle visibility", help: "Hides or shows a series." },
   plotAddSeries: {
