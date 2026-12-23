@@ -330,6 +330,7 @@ export default function PlaybackControls({
                 isPlaying ? <PauseIcon fontSize="small" /> : <PlayArrowIcon fontSize="small" />
               }
               data-testid="play-button"
+              className={classes.playButton}
             />
             <HoverableIconButton
               disabled={disableControls}

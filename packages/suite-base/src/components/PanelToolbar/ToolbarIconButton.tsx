@@ -24,11 +24,21 @@ const useStyles = makeStyles()((theme) => ({
       "&::after": { content: '""', position: "absolute", inset: -6 },
     },
   },
+  // Every panel repeats these: they step back until pointed at, so the data stands out.
+  quiet: {
+    color: theme.palette.text.secondary,
+    "&:hover": { color: theme.palette.text.primary },
+  },
 }));
 
 export default function ToolbarIconButton(props: IconButtonProps): React.ReactElement {
   const { className, ...rest } = props;
   const { classes, cx } = useStyles();
 
-  return <IconButton className={cx(classes.root, className)} {...rest} />;
+  return (
+    <IconButton
+      className={cx(classes.root, { [classes.quiet]: rest.color == undefined }, className)}
+      {...rest}
+    />
+  );
 }

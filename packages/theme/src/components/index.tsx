@@ -17,6 +17,7 @@ import {
   buttonClasses,
   Components,
   dialogActionsClasses,
+  dialogClasses,
   Fade,
   filledInputClasses,
   inputAdornmentClasses,
@@ -26,6 +27,7 @@ import {
   outlinedInputClasses,
   selectClasses,
   tableCellClasses,
+  toggleButtonGroupClasses,
   Theme,
 } from "@mui/material";
 import { dividerClasses } from "@mui/material/Divider";
@@ -33,7 +35,14 @@ import { listClasses } from "@mui/material/List";
 import { listItemClasses } from "@mui/material/ListItem";
 import { tabsClasses } from "@mui/material/Tabs";
 
+import { EASE_OUT, NO_MOTION, popInStyle, riseInStyle } from "../motion";
 import { customTypography } from "../typography";
+
+const raisedPill = (theme: Theme) => ({
+  backgroundColor:
+    theme.palette.mode === "dark" ? theme.palette.grey[700] : theme.palette.background.paper,
+  boxShadow: "0 1px 2px rgb(0 0 0 / 0.16)",
+});
 
 export const components: Components<Theme> = {
   MuiAlert: {
@@ -134,8 +143,21 @@ export const components: Components<Theme> = {
     },
     styleOverrides: {
       root: {
-        transition: "background-color 120ms ease, border-color 120ms ease, color 120ms ease",
+        transition: `background-color 120ms ease, border-color 120ms ease, color 120ms ease, scale 160ms ${EASE_OUT}`,
+        "&:active": { scale: "0.97", [NO_MOTION]: { scale: "none" } },
       },
+      // Secondary actions stay neutral, so that the accent marks the one main action.
+      outlined: ({ theme }) => ({
+        [`&.${buttonClasses.colorPrimary}`]: {
+          color: theme.palette.text.primary,
+          borderColor: theme.palette.divider,
+          "&:hover": {
+            backgroundColor: theme.palette.action.hover,
+            borderColor: theme.palette.text.disabled,
+          },
+          [`&.${buttonClasses.disabled}`]: { color: theme.palette.text.disabled },
+        },
+      }),
       contained: ({ theme }) => ({
         [`&.${buttonClasses.colorInherit}`]: {
           backgroundColor: theme.palette.action.focus,
@@ -269,6 +291,8 @@ export const components: Components<Theme> = {
       paper: ({ theme }) => ({
         borderRadius: 12,
         border: `1px solid ${theme.palette.divider}`,
+        ...riseInStyle,
+        [`&.${dialogClasses.paperFullScreen}`]: { animation: "none" },
         // Prevent dialog from going underneath window title bar controls on Windows
         maxHeight: `calc(100% - 2 * (env(titlebar-area-height, ${theme.spacing(2)}) + ${theme.spacing(
           2,
@@ -385,7 +409,8 @@ export const components: Components<Theme> = {
     styleOverrides: {
       root: ({ theme }) => ({
         borderRadius: theme.shape.borderRadius,
-        transition: "background-color 120ms ease, color 120ms ease",
+        transition: `background-color 120ms ease, color 120ms ease, scale 160ms ${EASE_OUT}`,
+        "&:active": { scale: "0.92", [NO_MOTION]: { scale: "none" } },
 
         "&:hover": {
           backgroundColor: theme.palette.action.hover,
@@ -567,7 +592,7 @@ export const components: Components<Theme> = {
     },
     styleOverrides: {
       paper: ({ theme }) => ({
-        borderRadius: 8,
+        borderRadius: 10,
         backgroundColor: theme.palette.background.menu,
         border: `1px solid ${theme.palette.divider}`,
         boxShadow:
@@ -611,6 +636,16 @@ export const components: Components<Theme> = {
       notched: false,
     },
     styleOverrides: {
+      // Focus is a thin line with a soft halo, which shows without a heavy frame.
+      root: ({ theme }) => ({
+        transition: "box-shadow 120ms ease",
+        [`&.${inputBaseClasses.focused}:has(> .${outlinedInputClasses.notchedOutline})`]: {
+          boxShadow: `0 0 0 3px ${alpha(theme.palette.primary.main, 0.22)}`,
+        },
+        [`&.${inputBaseClasses.focused} .${outlinedInputClasses.notchedOutline}`]: {
+          borderWidth: 1,
+        },
+      }),
       input: ({ theme }) => ({
         boxSizing: "content-box",
         padding: theme.spacing(1, 1.25),
@@ -635,6 +670,10 @@ export const components: Components<Theme> = {
   MuiPopover: {
     defaultProps: {
       marginThreshold: 8,
+      slots: { transition: Fade },
+    },
+    styleOverrides: {
+      paper: popInStyle,
     },
   },
   MuiRadio: {
@@ -724,6 +763,53 @@ export const components: Components<Theme> = {
       slotProps: {
         formHelperText: { variant: "standard" },
       },
+    },
+  },
+  // A segmented control: one track, and a raised pill that slides to the selected button.
+  MuiToggleButtonGroup: {
+    styleOverrides: {
+      root: ({ theme }) => ({
+        position: "relative",
+        padding: 2,
+        gap: 2,
+        borderRadius: 8,
+        backgroundColor: theme.palette.action.hover,
+        anchorScope: "--selected-segment",
+
+        // Anchored to the selected button: no script, and no layout work while nothing changes.
+        "@supports (anchor-scope: --a)": {
+          "&:has(> .Mui-selected)::before": {
+            content: "''",
+            position: "absolute",
+            positionAnchor: "--selected-segment",
+            top: "anchor(top)",
+            left: "anchor(left)",
+            width: "anchor-size(width)",
+            height: "anchor-size(height)",
+            borderRadius: 6,
+            ...raisedPill(theme),
+            transition: `left 200ms ${EASE_OUT}, width 200ms ${EASE_OUT}`,
+            [NO_MOTION]: { transition: "none" },
+          },
+        },
+      }),
+      grouped: ({ theme }) => ({
+        [`&.${toggleButtonGroupClasses.grouped}`]: {
+          margin: 0,
+          border: 0,
+          borderRadius: 6,
+          paddingBlock: theme.spacing(0.5),
+          zIndex: 1,
+          transition: "color 120ms ease, background-color 120ms ease",
+
+          "&.Mui-selected, &.Mui-selected:hover": {
+            anchorName: "--selected-segment",
+            color: theme.palette.text.primary,
+            ...raisedPill(theme),
+            "@supports (anchor-scope: --a)": { background: "none", boxShadow: "none" },
+          },
+        },
+      }),
     },
   },
   MuiToggleButton: {

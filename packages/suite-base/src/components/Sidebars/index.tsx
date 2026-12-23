@@ -126,6 +126,7 @@ export default function Sidebars<LeftKey extends string, RightKey extends string
   return (
     <Stack
       direction="row"
+      className={narrow ? undefined : classes.workspace}
       fullHeight
       overflow="hidden"
       position="relative"

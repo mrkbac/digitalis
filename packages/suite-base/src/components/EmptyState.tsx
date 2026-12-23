@@ -7,13 +7,18 @@
 
 import { Typography } from "@mui/material";
 import { ReactNode } from "react";
+import { keyframes } from "tss-react";
 import { makeStyles } from "tss-react/mui";
 
 import Stack from "@digitalis/suite-base/components/Stack";
 
+const fadeIn = keyframes({ from: { opacity: 0 } });
+
 const useStyles = makeStyles()((theme) => ({
   root: {
     whiteSpace: "pre-line",
+    // Waits a moment, so a state that passes at once (loading a small file) does not flash.
+    animation: `${fadeIn} 200ms ease 120ms backwards`,
 
     code: {
       color: theme.palette.primary.main,

@@ -1,11 +1,23 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { keyframes } from "tss-react";
 import { makeStyles } from "tss-react/mui";
+
+import { SHEET_RADIUS } from "@digitalis/suite-base/components/PanelToolbar/constants";
+import { EASE_OUT, NO_MOTION } from "@digitalis/theme";
+
+const slideIn = keyframes({ from: { opacity: 0, translate: "var(--slide-from) 0" } });
+const fadeIn = keyframes({ from: { opacity: 0 } });
 
 export const useStyles = makeStyles()((theme) => ({
   root: {
     backgroundColor: theme.palette.background.paper,
+    borderRadius: SHEET_RADIUS,
+    [theme.breakpoints.down("sm")]: { borderRadius: 0 },
+    // Only the content moves: the panels take their new size once, not on every frame.
+    animation: `${slideIn} 220ms ${EASE_OUT}`,
+    [NO_MOTION]: { animation: "none" },
   },
   badgeRoot: {
     display: "flex",
@@ -32,43 +44,38 @@ export const useStyles = makeStyles()((theme) => ({
     minWidth: 6,
     borderRadius: 3,
   },
-  anchorRight: {
-    borderLeft: `1px solid ${theme.palette.divider}`,
-  },
-  anchorLeft: {
-    borderRight: `1px solid ${theme.palette.divider}`,
-  },
+  anchorRight: { "--slide-from": "16px" },
+  anchorLeft: { "--slide-from": "-16px" },
   tabs: {
     minHeight: "auto",
     flex: "1 1 auto",
     overflow: "hidden",
     paddingLeft: theme.spacing(0.25),
 
-    // Panel tabs as in VS Code's modern UI: small uppercase labels; the active tab is a rounded,
-    // bordered pill instead of an underline.
+    // The indicator is a pill behind the active tab that slides to the next one.
     ".MuiTabs-indicator": {
-      display: "none",
+      top: theme.spacing(0.625),
+      height: 24,
+      borderRadius: 6,
+      backgroundColor: theme.palette.action.selected,
+      transition: `left 220ms ${EASE_OUT}, width 220ms ${EASE_OUT}`,
+      [NO_MOTION]: { transition: "none" },
     },
     ".MuiTab-root": {
-      minHeight: 22,
+      minHeight: 24,
+      zIndex: 1,
       minWidth: theme.spacing(4),
-      margin: theme.spacing(0.5, 0.25),
-      padding: theme.spacing(0, 0.75),
+      margin: theme.spacing(0.625, 0.125),
+      padding: theme.spacing(0, 1),
       color: theme.palette.text.secondary,
-      fontSize: "0.6875rem",
+      fontSize: "0.75rem",
       fontWeight: 500,
-      textTransform: "uppercase",
-      letterSpacing: "0.02em",
-      border: "1px solid transparent",
-      borderRadius: 4,
+      opacity: 1,
+      borderRadius: 6,
+      transition: "color 120ms ease",
 
-      "&:hover": {
-        backgroundColor: theme.palette.action.hover,
-      },
       "&.Mui-selected": {
         color: theme.palette.text.primary,
-        backgroundColor: theme.palette.background.default,
-        borderColor: theme.palette.divider,
       },
     },
   },
@@ -84,5 +91,7 @@ export const useStyles = makeStyles()((theme) => ({
   tabContent: {
     flex: "auto",
     overflow: "auto",
+    // Runs again whenever a tab shows
+    animation: `${fadeIn} 160ms ease`,
   },
 }));

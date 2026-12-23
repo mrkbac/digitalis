@@ -15,6 +15,7 @@ import { APP_BAR_HEIGHT } from "@digitalis/suite-base/components/AppBar/constant
 import { Dialog } from "@digitalis/suite-base/components/BackClosable";
 import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import { selectHasPlayer } from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import { SHEET_RADIUS } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import Stack from "@digitalis/suite-base/components/Stack";
 import {
   WorkspaceContextStore,
@@ -30,7 +31,7 @@ import Start, { type StartHandle } from "./Start";
 
 export type DataSourceDialogItem = "start" | "file" | "demo" | "remote";
 
-const useStyles = makeStyles()(() => ({
+const useStyles = makeStyles()((theme) => ({
   fullScreenPaper: {
     // The theme caps dialog height; a full-screen page should fill the window.
     maxHeight: "none",
@@ -44,6 +45,13 @@ const useStyles = makeStyles()(() => ({
   contained: {
     position: "absolute",
   },
+  backdrop: { backgroundColor: theme.palette.background.canvas },
+  sheet: {
+    border: 0,
+    borderRadius: SHEET_RADIUS,
+    boxShadow: "none",
+    [theme.breakpoints.down("sm")]: { borderRadius: 0 },
+  },
 }));
 
 const selectDataSourceDialog = (store: WorkspaceContextStore) => store.dialogs.dataSource;
@@ -56,7 +64,7 @@ export function DataSourceDialog({
   /** Where the page goes: it covers this element, and focus may leave it (e.g. for the agent). */
   container?: HTMLElement;
 }): React.JSX.Element {
-  const { classes } = useStyles();
+  const { classes, cx } = useStyles();
   const { dialogActions } = useWorkspaceActions();
   const { item: activeView, catalogUrl } = useWorkspaceStore(selectDataSourceDialog);
 
@@ -119,12 +127,12 @@ export function DataSourceDialog({
       maxWidth="lg"
       slotProps={{
         backdrop: {
-          className: container ? classes.contained : classes.belowAppBar,
+          className: cx(classes.backdrop, container ? classes.contained : classes.belowAppBar),
         },
         paper: {
           square: false,
           elevation: 4,
-          className: classes.fullScreenPaper,
+          className: cx(classes.fullScreenPaper, classes.sheet),
         },
       }}
     >

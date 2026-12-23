@@ -11,9 +11,8 @@ import {
   dropTargetForElements,
 } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
 import AccountTreeIcon from "@mui/icons-material/AccountTree";
-import ArrowDownIcon from "@mui/icons-material/ArrowDropDown";
-import ArrowRightIcon from "@mui/icons-material/ArrowRight";
 import CheckIcon from "@mui/icons-material/Check";
+import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import EditIcon from "@mui/icons-material/Edit";
 import ErrorIcon from "@mui/icons-material/Error";
 import ViewListIcon from "@mui/icons-material/ViewList";
@@ -23,7 +22,6 @@ import WarningIcon from "@mui/icons-material/Warning";
 import {
   Button,
   Chip,
-  Divider,
   IconButton,
   TextField,
   ToggleButton,
@@ -91,12 +89,14 @@ import { buildTopicNameTree, TopicNameTreeEntry } from "./topicNameTree";
 import { filterTreeNodes, prepareSettingsNodes } from "./utils";
 
 function ExpansionArrow({ expanded }: Readonly<{ expanded: boolean }>): React.JSX.Element {
-  const { classes } = useStyles();
+  const { classes, cx } = useStyles();
 
-  const Component = expanded ? ArrowDownIcon : ArrowRightIcon;
   return (
     <div className={classes.iconWrapper}>
-      <Component />
+      <ChevronRightIcon
+        fontSize="small"
+        className={cx(classes.chevron, { [classes.chevronOpen]: expanded })}
+      />
     </div>
   );
 }
@@ -1147,7 +1147,6 @@ function NodeEditorComponent(props: Readonly<NodeEditorProps>): React.JSX.Elemen
         </>
       )}
       {state.open && (topicNamespace?.children ?? childNodes)}
-      {indent === 1 && <Divider style={{ gridColumn: "span 2" }} />}
     </>
   );
 }

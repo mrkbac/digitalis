@@ -26,7 +26,7 @@ export const useStyles = makeStyles()((theme) => ({
     padding: theme.spacing(0.25, 0.75),
     display: "flex",
     minHeight: PANEL_TOOLBAR_HEIGHT,
-    backgroundColor: theme.palette.background.paper,
+    backgroundColor: theme.palette.background.default,
     width: "100%",
     left: 0,
     zIndex: theme.zIndex.appBar,

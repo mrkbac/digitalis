@@ -5,7 +5,7 @@ import { makeStyles } from "tss-react/mui";
 
 import { COMPACT_PANELS_STYLE } from "@digitalis/suite-base/components/PanelToolbar/constants";
 
-export const useStyles = makeStyles()({
+export const useStyles = makeStyles()((theme) => ({
   container: {
     width: "100%",
     height: "100%",
@@ -15,6 +15,7 @@ export const useStyles = makeStyles()({
     flex: "1 1 100%",
     outline: "none",
     overflow: "hidden",
+    backgroundColor: theme.palette.background.canvas,
     ...COMPACT_PANELS_STYLE,
   },
   /** The panels' area. The start page covers only it, so the sidebars (the agent) stay usable. */
@@ -26,4 +27,4 @@ export const useStyles = makeStyles()({
     minHeight: 0,
     overflow: "hidden",
   },
-});
+}));

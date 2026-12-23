@@ -9,6 +9,7 @@ import { alpha, GlobalStyles, Theme } from "@mui/material";
 import { PropsWithChildren } from "react";
 import { makeStyles } from "tss-react/mui";
 
+import { SHEET_RADIUS } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import {
   JUNCTION_ACTIVE_CLASS,
   SASH_DRAG_ATTRIBUTE,
@@ -91,7 +92,7 @@ const useStyles = makeStyles()(({ palette, shape, typography }) => ({
     // draw their own toolbar.
     ".dockview-theme-lichtblick": {
       colorScheme: palette.mode,
-      "--dv-group-view-background-color": palette.background.paper,
+      "--dv-group-view-background-color": palette.background.canvas,
       "--dv-tabs-and-actions-container-background-color": palette.background.default,
       "--dv-tabs-and-actions-container-height": "28px",
       "--dv-tabs-and-actions-container-font-size": "12px",
@@ -106,7 +107,7 @@ const useStyles = makeStyles()(({ palette, shape, typography }) => ({
       "--dv-activegroup-hiddenpanel-tab-color": palette.text.secondary,
       "--dv-inactivegroup-visiblepanel-tab-color": palette.text.primary,
       "--dv-inactivegroup-hiddenpanel-tab-color": palette.text.secondary,
-      "--dv-separator-border": palette.divider,
+      "--dv-separator-border": "transparent",
       "--dv-paneview-header-border-color": palette.divider,
       "--dv-sash-color": "transparent",
       "--dv-active-sash-color": palette.primary.main,
@@ -121,7 +122,7 @@ const useStyles = makeStyles()(({ palette, shape, typography }) => ({
       "--dv-overlay-z-index": 999,
       "--dv-border-radius": "0px",
       "--dv-tab-border-radius": "0px",
-      "--dv-sash-border-radius": "0px",
+      "--dv-sash-border-radius": "2px",
       "--dv-dropdown-border-radius": `${shape.borderRadius}px`,
       "--dv-spacing-padding": "0px",
       "--dv-floating-border": `1px solid ${palette.divider}`,
@@ -138,6 +139,10 @@ const useStyles = makeStyles()(({ palette, shape, typography }) => ({
         cursor: "inherit !important",
       },
 
+      ".dv-groupview": {
+        borderRadius: SHEET_RADIUS,
+        backgroundColor: palette.background.default,
+      },
       // Panels fill their group, like they did in the mosaic window body.
       ".dv-react-part": {
         display: "flex",

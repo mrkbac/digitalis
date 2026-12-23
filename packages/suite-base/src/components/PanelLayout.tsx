@@ -53,6 +53,7 @@ import {
   PanelHostContext,
   PanelSlot,
 } from "@digitalis/suite-base/components/PanelHostContext";
+import { SHEET_GAP } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import Stack from "@digitalis/suite-base/components/Stack";
 import {
   LayoutState,
@@ -110,7 +111,7 @@ export function lazyPanel(module: PanelInfo["module"]): React.ComponentType<{ ch
 const DOCKVIEW_THEME: DockviewTheme = {
   name: "lichtblick",
   className: "dockview-theme-lichtblick",
-  gap: 0,
+  gap: SHEET_GAP,
 };
 
 /** The tab title of a panel: its custom title, else the title of its panel type. */

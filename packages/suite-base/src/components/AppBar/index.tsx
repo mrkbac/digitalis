@@ -77,7 +77,6 @@ const useStyles = makeStyles<void, "avatar">()((theme, _params, classes) => {
       },
       "&.Mui-selected": {
         backgroundColor: theme.palette.appBar.primary,
-        color: theme.palette.appBar.text,
       },
       "&.Mui-disabled": {
         color: "currentColor",

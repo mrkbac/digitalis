@@ -50,3 +50,7 @@ export const FLOATING_TOOLBARS_STYLE = {
 export const NarrowToolbarSlotContext = createContext<
   { slot: HTMLElement | null; shownId: string | undefined } | undefined
 >(undefined);
+
+/** Space between the sheets (panels, sidebars) of the workspace, in px. */
+export const SHEET_GAP = 4;
+export const SHEET_RADIUS = 8;

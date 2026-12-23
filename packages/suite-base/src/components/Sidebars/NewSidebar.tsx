@@ -6,7 +6,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import CloseIcon from "@mui/icons-material/Close";
-import { Badge, Divider, IconButton, Tab, Tabs } from "@mui/material";
+import { Badge, IconButton, Tab, Tabs } from "@mui/material";
 import { Suspense, lazy, useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -114,7 +114,6 @@ export function NewSidebar<K extends string>({
           <CloseIcon fontSize="inherit" />
         </IconButton>
       </Stack>
-      <Divider />
       {activeTab != undefined && selectedItem?.keepMounted !== true && (
         <div className={classes.tabContent}>{Selected && <Selected />}</div>
       )}

@@ -40,6 +40,7 @@ import {
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import { usePostBroadcast } from "@digitalis/suite-base/util/broadcast/useBroadcast";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
+import { EASE_OUT, NO_MOTION } from "@digitalis/theme";
 
 import { EventsOverlay } from "./EventsOverlay";
 import { PanelTimeRangeOverlay } from "./PanelTimeRangeOverlay";
@@ -52,22 +53,44 @@ import { useScrubPreview } from "./useScrubPreview";
 
 type PopperInstance = PopperProps["popperRef"] extends React.Ref<infer T> | undefined ? T : never;
 
+const TRACK_HEIGHT = 4;
+
 const useStyles = makeStyles()((theme) => ({
   marker: {
     backgroundColor: theme.palette.text.primary,
     position: "absolute",
-    height: 16,
-    borderRadius: 1,
-    width: 2,
+    height: 14,
+    borderRadius: 2,
+    width: 4,
     transform: "translate(-50%, 0)",
+    // Keeps the playhead apart from the played part beside it
+    boxShadow: `0 0 0 2px ${theme.palette.background.canvas}`,
+    transition: `scale 160ms ${EASE_OUT}`,
+    "*:hover > &": { scale: "1.25" },
+    [NO_MOTION]: { transition: "none" },
     // Above the cut handles, so the playhead stays visible at the cut's edges.
     zIndex: 2,
+  },
+  // Scales rather than resizes: a tick changes no layout.
+  played: {
+    position: "absolute",
+    width: "100%",
+    height: TRACK_HEIGHT,
+    transformOrigin: "left",
+    backgroundColor: theme.palette.primary.main,
+    pointerEvents: "none",
+  },
+  loaded: {
+    height: TRACK_HEIGHT,
+    borderRadius: TRACK_HEIGHT / 2,
+    overflow: "hidden",
   },
   track: {
     position: "absolute",
     left: 0,
     right: 0,
-    height: 6,
+    height: TRACK_HEIGHT,
+    borderRadius: TRACK_HEIGHT / 2,
     backgroundColor: theme.palette.action.focus,
   },
   trackDisabled: {
@@ -104,9 +127,14 @@ function PlayheadSlider(props: PlayheadSliderProps): React.JSX.Element {
       if (val == undefined) {
         return undefined;
       }
-      return <div className={classes.marker} style={{ left: `${val * 100}%` }} />;
+      return (
+        <>
+          <div className={classes.played} style={{ transform: `scaleX(${val})` }} />
+          <div className={classes.marker} style={{ left: `${val * 100}%` }} />
+        </>
+      );
     },
-    [classes.marker],
+    [classes.marker, classes.played],
   );
 
   const duration = startTime && endTime ? toSec(subtractTimes(endTime, startTime)) : 0;
@@ -278,7 +306,7 @@ export default function Scrubber(props: Props): React.JSX.Element {
         style={{ height: 32 }}
       >
         <div className={cx(classes.track, { [classes.trackDisabled]: !startTime })} />
-        <Stack position="absolute" flex="auto" fullWidth style={{ height: 6 }}>
+        <Stack position="absolute" flex="auto" fullWidth className={classes.loaded}>
           <LoadedRanges />
         </Stack>
         <Stack

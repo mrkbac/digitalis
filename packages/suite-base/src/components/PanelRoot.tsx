@@ -11,6 +11,7 @@ import { TransitionStatus } from "react-transition-group";
 import { makeStyles } from "tss-react/mui";
 
 import { APP_BAR_HEIGHT } from "@digitalis/suite-base/components/AppBar/constants";
+import { SHEET_RADIUS } from "@digitalis/suite-base/components/PanelToolbar/constants";
 
 export const PANEL_ROOT_CLASS_NAME = "LichtblickPanelRoot-root";
 
@@ -45,19 +46,19 @@ const useStyles = makeStyles<Omit<PanelRootProps, "fullscreenState" | "selected"
           left: 0,
           right: 0,
           bottom: 0,
-          inset: 1,
           opacity: 0,
-          border: `1px solid ${palette.primary.main}`,
+          border: `1px solid ${alpha(palette.primary.main, 0.6)}`,
+          borderRadius: SHEET_RADIUS,
           position: "absolute",
           pointerEvents: "none",
-          transition: "opacity 0.05s ease-out",
+          transition: "opacity 100ms ease",
           zIndex: 10000 + 1,
         },
       },
       rootSelected: {
         "::after": {
           opacity: 1,
-          transition: "opacity 0.125s ease-out",
+          transition: "opacity 160ms ease",
         },
       },
       entering: {

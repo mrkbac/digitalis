@@ -5,7 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { IconButton, IconButtonProps, Tooltip } from "@mui/material";
+import { alpha, IconButton, IconButtonProps, Tooltip } from "@mui/material";
 import { makeStyles } from "tss-react/mui";
 
 import { parseColor } from "@digitalis/suite-base/util/parseColor";
@@ -18,8 +18,10 @@ const useStyles = makeStyles()((theme) => ({
     WebkitAppRegion: "no-drag",
     // A rounded hover inset from the bar's edges rather than a full-height square.
     borderRadius: 8,
-    fontSize: 24,
-    padding: theme.spacing(0.75),
+    fontSize: 20,
+    color: alpha(theme.palette.appBar.text!, 0.72),
+    padding: theme.spacing(0.875),
+    ".MuiSvgIcon-root": { fontSize: "1em" },
     margin: theme.spacing(0.5, 0.25),
 
     "svg:not(.MuiSvgIcon-root)": {
@@ -27,9 +29,11 @@ const useStyles = makeStyles()((theme) => ({
     },
     "&:hover": {
       backgroundColor: parseColor(theme.palette.appBar.text).alpha(0.08).toRgbString(),
+      color: theme.palette.appBar.text,
     },
     "&.Mui-selected": {
       backgroundColor: theme.palette.appBar.primary,
+      color: theme.palette.appBar.text,
     },
     "&.Mui-disabled": {
       color: "currentColor",

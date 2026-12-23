@@ -8,10 +8,12 @@
 import { createTheme, Theme } from "@mui/material/styles";
 
 import { components } from "./components";
+import { transitions } from "./motion";
 import * as palette from "./palette";
 import { typography } from "./typography";
 
 export * as palette from "./palette";
+export * from "./motion";
 export * from "./typography";
 
 type ThemePreference = "dark" | "light";
@@ -30,6 +32,7 @@ export const createMuiTheme = (themePreference: ThemePreference): Theme =>
     name: themePreference,
     palette: palette[themePreference],
     shape: { borderRadius: 6 },
+    transitions,
     typography,
     components,
   });

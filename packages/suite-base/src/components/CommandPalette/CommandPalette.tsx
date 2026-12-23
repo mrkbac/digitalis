@@ -45,6 +45,8 @@ const useStyles = makeStyles()((theme) => ({
     display: "flex",
     flexDirection: "column",
     overflow: "hidden",
+    // Opened by keyboard many times a day: it is just there.
+    animation: "none",
   },
   header: {
     display: "flex",
@@ -246,6 +248,7 @@ function CommandPaletteDialog({ onClose }: { onClose: () => void }): React.JSX.E
   return (
     <Dialog
       open
+      transitionDuration={0}
       onClose={onClose}
       fullWidth
       maxWidth="sm"

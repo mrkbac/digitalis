@@ -1,7 +1,12 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { keyframes } from "tss-react";
 import { makeStyles } from "tss-react/mui";
+
+import { EASE_OUT, NO_MOTION } from "@digitalis/theme";
+
+const swapIn = keyframes({ from: { opacity: 0, scale: 0.7 } });
 
 /** Playback bar content widths (px, inside its padding) below which the speed and then the step buttons give way to the time. */
 const HIDE_SPEED_BELOW = 406;
@@ -15,8 +20,7 @@ export const useStyles = makeStyles()((theme) => ({
     // Keeps its height in a flex column of panels.
     flexShrink: 0,
     position: "relative",
-    backgroundColor: theme.palette.background.paper,
-    borderTop: `1px solid ${theme.palette.divider}`,
+    backgroundColor: theme.palette.background.canvas,
     zIndex: 100000,
     overflowX: "auto",
     // The controls below drop out by the bar's own width, also where it is narrow in a wide window.
@@ -45,6 +49,15 @@ export const useStyles = makeStyles()((theme) => ({
   },
   step: {
     [`@container (max-width: ${HIDE_STEP_BELOW - 0.05}px)`]: { display: "none" },
+  },
+  playButton: {
+    borderRadius: "50%",
+    backgroundColor: theme.palette.action.selected,
+    "&:hover": { backgroundColor: theme.palette.action.focus },
+    svg: {
+      animation: `${swapIn} 160ms ${EASE_OUT}`,
+      [NO_MOTION]: { animation: "none" },
+    },
   },
   scrubberWrapper: {
     position: "sticky",

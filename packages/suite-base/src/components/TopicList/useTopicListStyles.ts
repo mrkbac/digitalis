@@ -43,8 +43,8 @@ export const useTopicListStyles = makeStyles<void, TreeClasses>()((theme, _, cla
     backgroundColor: theme.palette.background.paper,
     gap: theme.spacing(0.5),
     paddingInline: theme.spacing(1, 0.75),
-    borderTop: `1px solid ${theme.palette.action.selected}`,
-    boxShadow: `0 1px 0 0 ${theme.palette.action.selected}`,
+    borderTop: `1px solid ${theme.palette.action.hover}`,
+    boxShadow: `0 1px 0 0 ${theme.palette.action.hover}`,
     userSelect: "none",
 
     // Transparent rather than hidden so keyboard users can still tab to it. Touch can't hover,

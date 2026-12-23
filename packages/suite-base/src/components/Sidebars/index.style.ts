@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MPL-2.0
 import { makeStyles } from "tss-react/mui";
 
+import { SHEET_GAP } from "@digitalis/suite-base/components/PanelToolbar/constants";
+
 export const useStyles = makeStyles()((theme) => ({
   children: {
     flex: "1 1 0",
@@ -28,11 +30,13 @@ export const useStyles = makeStyles()((theme) => ({
     zIndex: 2,
     backgroundColor: theme.palette.background.paper,
   },
+  workspace: { padding: theme.spacing(0, 0.5) },
   resizeHandle: {
     flex: "none",
-    width: 1,
+    width: SHEET_GAP,
     cursor: "col-resize",
-    backgroundColor: theme.palette.divider,
+    transition: "background-color 120ms ease 100ms",
+    borderRadius: 2,
     position: "relative",
     zIndex: 1,
     touchAction: "none",
@@ -41,7 +45,7 @@ export const useStyles = makeStyles()((theme) => ({
     "&::before": {
       content: "''",
       position: "absolute",
-      inset: "0 -3px",
+      inset: "0 -2px",
     },
     "&:hover, &:active": {
       backgroundColor: theme.palette.primary.main,
