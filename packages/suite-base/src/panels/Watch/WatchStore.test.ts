@@ -73,6 +73,14 @@ describe("WatchStore", () => {
     expect(store.get("e")?.value).toBe(2);
   });
 
+  it("unwraps angles", () => {
+    const store = new WatchStore();
+    store.setRows([row("u", "/a.x.@unwrap.@degrees"), row("d", "/a.x.@unwrap.@delta")]);
+    store.addMessages([msg("/a", { x: 3 }, 0), msg("/a", { x: 3.5 - 2 * Math.PI }, 1)]);
+    expect(store.get("u")?.value).toBeCloseTo((3.5 * 180) / Math.PI);
+    expect(store.get("d")?.value).toBeCloseTo(0.5);
+  });
+
   it("reports evaluation errors per row", () => {
     const store = new WatchStore();
     store.setRows([row("a", "/a.x.@derivative")]);
