@@ -64,6 +64,7 @@ import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
 import { BoxZoomOverlay } from "./BoxZoomOverlay";
 import { useStyles } from "./Plot.style";
+import { PlayheadDots } from "./PlayheadDots";
 import { PlotCoordinator } from "./PlotCoordinator";
 import { PlotLegend, sameValues } from "./PlotLegend";
 import { RangeStatsTable, useRangeStats } from "./RangeStats";
@@ -521,6 +522,7 @@ const Plot = (props: PlotProps): React.JSX.Element => {
               hoverComponentId={subscriberId}
               xAxisIsPlaybackTime={xAxisIsPlaybackTime}
             />
+            <PlayheadDots coordinator={coordinator} />
             <DeltaMarkerBars
               coordinator={coordinator}
               active={deltaMeasureMode.active}

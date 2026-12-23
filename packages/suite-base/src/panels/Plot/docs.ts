@@ -45,7 +45,7 @@ const docs: PanelDocs = {
     },
     {
       title: "Plot one value against another",
-      intro: "Draw a robot's path, or any value as a function of another.",
+      intro: "Draw a robot's path, or any value as a function of another. A dot marks the playhead.",
       steps: [
         "Open **Settings › X Axis**.",
         "Set **Value** to **Path (accumulated)**.",
