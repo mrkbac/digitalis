@@ -45,7 +45,7 @@ const useStyles = makeStyles()((theme) => ({
   },
   // The graph itself shows whether services are on.
   shown: {
-    "&&[aria-pressed=true]": { color: "inherit", backgroundColor: "transparent" },
+    "&&&&[aria-pressed=true]": { color: "inherit", backgroundColor: "transparent" },
   },
   toolbarContent: {
     padding: theme.spacing(1),
