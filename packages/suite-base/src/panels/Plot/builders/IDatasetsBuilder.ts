@@ -14,8 +14,9 @@ import type { Bounds1D } from "@digitalis/suite-base/components/TimeBasedChart/t
 import type { PlayerState } from "@digitalis/suite-base/players/types";
 
 import type { Dataset } from "../types";
-import type { PlotTimestampMethod } from "../utils/config";
+import type { PlotTimestampMethod, RollingFunction } from "../utils/config";
 import { OriginalValue } from "../utils/datum";
+import { RangeStat } from "../utils/rangeStats";
 
 type CsvDatum = {
   x: number;
@@ -56,8 +57,10 @@ export type SeriesItem = {
   interpolation?: "linear" | "step";
   /** chart.js scale id: "y" (primary) or "y2" (secondary) */
   yAxisID?: "y" | "y2";
-  /** Moving-average window in samples (timestamp plots); 0 disables it. */
+  /** Rolling window in samples (timestamp plots); 0 disables it. */
   smoothing?: number;
+  /** What that window computes; the average if unset */
+  rollingFunction?: RollingFunction;
   /** Own x-value path (path x-axis plots). Must be on the same topic as `parsed`. */
   xParsed?: MessagePath;
 };
@@ -200,6 +203,9 @@ interface IDatasetsBuilder {
 
   /** All data, or only the samples whose x is within `xRange` (filtered where the data lives). */
   getCsvData(xRange?: Immutable<Bounds1D>): Promise<CsvDataset[]>;
+
+  /** Statistics of the enabled series over the samples whose x is within `xRange`. */
+  getRangeStats(xRange: Immutable<Bounds1D>): Promise<RangeStat[]>;
 }
 
 export type { IDatasetsBuilder };

@@ -26,6 +26,7 @@ import {
 import { CurrentFrameSeriesItem } from "./types";
 import { buildViewportDatasets, lastMatchingTopic, setSeries } from "./utils";
 import { getChartValue, isChartValue, resolveChartDatum } from "../utils/datum";
+import { computeRangeStats, RangeStat } from "../utils/rangeStats";
 
 /**
  * CurrentCustomDatasetsBuilder builds datasets from a custom x-axis message path and
@@ -146,6 +147,10 @@ export class CurrentCustomDatasetsBuilder implements IDatasetsBuilder {
   // If that assumption changes then downsampling can be revisited.
   public async getViewportDatasets(): Promise<GetViewportDatasetsResult> {
     return buildViewportDatasets(this.#seriesByKey, this.#pathsWithMismatchedDataLengths);
+  }
+
+  public async getRangeStats(xRange: Immutable<Bounds1D>): Promise<RangeStat[]> {
+    return computeRangeStats(await this.getCsvData(xRange), xRange);
   }
 
   public async getCsvData(xRange?: Immutable<Bounds1D>): Promise<CsvDataset[]> {

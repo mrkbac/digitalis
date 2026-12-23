@@ -27,13 +27,15 @@ import { DataItem, PointColumns } from "./columns";
 import { buildDatasetStyle, isDerivedSeries } from "./utils";
 import { Dataset } from "../types";
 import { AnalysisColumns, computeHistogram, computeSpectrum } from "../utils/analysis";
+import type { RollingFunction } from "../utils/config";
 import { Datum, OriginalValue } from "../utils/datum";
+import { computeRangeStats, RangeStat } from "../utils/rangeStats";
 
 const EMPTY_PATHS: ReadonlySet<string> = new Set();
 
 export type { DataItem } from "./columns";
 
-/** Running state of the stream modifier and moving average, so derived values extend on append. */
+/** Running state of the stream modifier and rolling window, so derived values extend on append. */
 type DeriveState = {
   hasPrev: boolean;
   prevX: number;
@@ -41,11 +43,16 @@ type DeriveState = {
   integral: number;
   /** last unwrapped angle, kept across gaps so turns are not lost */
   unwrapped?: number;
-  /** moving-average ring over the stream-modified values */
+  /** rolling window over the stream-modified values */
   ring: Float64Array;
   ringHead: number;
   ringCount: number;
   ringSum: number;
+  /** mean and sum of squared differences from it over the ring, for RMS and standard deviation */
+  mean: number;
+  squares: number;
+  /** the ring's values in ascending order, for the median */
+  sorted: Float64Array;
 };
 
 type StreamModifiers = Pick<MessagePath, "modifier" | "unwrapFirst" | "modifiersAfter">;
@@ -146,16 +153,111 @@ function newDeriveState(windowSize: number): DeriveState {
     ringHead: 0,
     ringCount: 0,
     ringSum: 0,
+    mean: 0,
+    squares: 0,
+    sorted: new Float64Array(Math.max(windowSize, 0)),
   };
 }
 
 function cloneDeriveState(state: DeriveState): DeriveState {
-  return { ...state, ring: state.ring.slice() };
+  return { ...state, ring: state.ring.slice(), sorted: state.sorted.slice() };
+}
+
+/** Median absolute deviations, as a standard deviation of normal noise, that make an outlier */
+const OUTLIER_LIMIT = 3 * 1.4826;
+
+/**
+ * Add `y` to the rolling window and compute `fn` over it. The first samples use the ones there are;
+ * the standard deviation needs two.
+ */
+function pushRolling(state: DeriveState, y: number, fn: Exclude<RollingFunction, "mean">): number {
+  const { ring, sorted } = state;
+  const windowSize = ring.length;
+  const oldCount = state.ringCount;
+  const isFull = oldCount === windowSize;
+  const removed = ring[state.ringHead]!;
+  ring[(state.ringHead + oldCount) % windowSize] = y;
+  if (isFull) {
+    state.ringHead = (state.ringHead + 1) % windowSize;
+  } else {
+    state.ringCount += 1;
+  }
+  const count = state.ringCount;
+
+  if (fn === "outliers") {
+    let kept = oldCount;
+    if (isFull) {
+      const at = lowerBound(sorted, 0, oldCount, removed);
+      sorted.copyWithin(at, at + 1, oldCount);
+      kept -= 1;
+    }
+    const at = lowerBound(sorted, 0, kept, y);
+    sorted.copyWithin(at + 1, at, kept);
+    sorted[at] = y;
+    const median = medianOfSorted(sorted, count);
+    const isOutlier = Math.abs(y - median) > OUTLIER_LIMIT * medianDeviation(sorted, count, median);
+    return isOutlier ? median : y;
+  }
+
+  if (!isFull) {
+    const delta = y - state.mean;
+    state.mean += delta / count;
+    state.squares += delta * (y - state.mean);
+  } else if (state.ringHead === 0) {
+    // Start over once per window, so rounding errors don't add up
+    let mean = 0;
+    let squares = 0;
+    for (let i = 0; i < count; i++) {
+      const delta = ring[i]! - mean;
+      mean += delta / (i + 1);
+      squares += delta * (ring[i]! - mean);
+    }
+    state.mean = mean;
+    state.squares = squares;
+  } else {
+    const oldMean = state.mean;
+    state.mean += (y - removed) / count;
+    state.squares += (y - removed) * (y - state.mean + removed - oldMean);
+  }
+  const variance = Math.max(0, state.squares / count);
+  if (fn === "rms") {
+    return Math.sqrt(variance + state.mean * state.mean);
+  }
+  return count > 1 ? Math.sqrt(variance) : Number.NaN;
+}
+
+function medianOfSorted(sorted: Float64Array, count: number): number {
+  return (sorted[(count - 1) >> 1]! + sorted[count >> 1]!) / 2;
+}
+
+/** Median of the distances from `median`, merged from both ends of the sorted values. */
+function medianDeviation(sorted: Float64Array, count: number, median: number): number {
+  let lo = 0;
+  let hi = count - 1;
+  // Drop the largest distances until the middle ones are left
+  const drop = (count - 1) >> 1;
+  for (let i = 0; i < drop; i++) {
+    if (median - sorted[lo]! > sorted[hi]! - median) {
+      lo += 1;
+    } else {
+      hi -= 1;
+    }
+  }
+  const largest = Math.max(median - sorted[lo]!, sorted[hi]! - median);
+  if (count % 2 === 1) {
+    return largest;
+  }
+  if (median - sorted[lo]! > sorted[hi]! - median) {
+    lo += 1;
+  } else {
+    hi -= 1;
+  }
+  return (largest + Math.max(median - sorted[lo]!, sorted[hi]! - median)) / 2;
 }
 
 /**
  * Compute derived y for rows [from, to): a time-series modifier like `.@delta` followed by the
- * scalar modifiers after it, then a trailing moving average (a NaN sample restarts its window).
+ * scalar modifiers after it, then a function of a trailing window (a NaN sample restarts it).
  */
 function deriveRows(
   points: PointColumns,
@@ -164,6 +266,7 @@ function deriveRows(
   out: Float64Array,
   state: DeriveState,
   { modifier, unwrapFirst, modifiersAfter = [] }: Immutable<StreamModifiers>,
+  rollingFunction: RollingFunction,
 ): void {
   const isUnwrapped = unwrapFirst === true || modifier === "unwrap";
   const windowSize = state.ring.length;
@@ -214,6 +317,10 @@ function deriveRows(
       if (Number.isNaN(y)) {
         state.ringSum = 0;
         state.ringCount = 0;
+        state.mean = 0;
+        state.squares = 0;
+      } else if (rollingFunction !== "mean") {
+        y = pushRolling(state, y, rollingFunction);
       } else {
         // Same operation order as a plain running sum so results match exactly
         state.ringSum += y;
@@ -540,6 +647,10 @@ export class TimestampDatasetsBuilderImpl {
     return min === max ? { min: min - 0.5, max: max + 0.5 } : { min, max };
   }
 
+  public getRangeStats(xRange: Immutable<Bounds1D>): RangeStat[] {
+    return computeRangeStats(this.getCsvData(xRange), xRange);
+  }
+
   public getCsvData(xRange?: Immutable<Bounds1D>): CsvDataset[] {
     const datasets: CsvDataset[] = [];
     for (const series of this.#seriesByKey.values()) {
@@ -584,7 +695,8 @@ export class TimestampDatasetsBuilderImpl {
     return (i) => {
       const y = ys[i]!;
       if (Number.isNaN(y)) {
-        return hasModifier ? null : points.value(i);
+        // A gap in the data keeps its original value, one from the derivation has none
+        return hasModifier || !Number.isNaN(points.y[i]!) ? null : points.value(i);
       }
       return y;
     };
@@ -605,12 +717,13 @@ export class TimestampDatasetsBuilderImpl {
   #getY(series: Series): Float64Array {
     const modifiers = this.#streamModifiers(series);
     const smoothing = Math.round(series.config.smoothing ?? 0);
+    const { rollingFunction = "mean" } = series.config;
     if (modifiers.modifier == undefined && smoothing <= 1) {
       series.derived = undefined;
       return series.points.y;
     }
 
-    const key = JSON.stringify([modifiers, smoothing]) ?? "";
+    const key = JSON.stringify([modifiers, smoothing, rollingFunction]) ?? "";
     const { points, fullLength } = series;
     let derived = series.derived;
     if (derived == undefined || derived.key !== key) {
@@ -622,7 +735,15 @@ export class TimestampDatasetsBuilderImpl {
       y.set(derived.y.subarray(0, Math.max(derived.upTo, derived.current?.upTo ?? 0)));
       derived.y = y;
     }
-    deriveRows(points, derived.upTo, fullLength, derived.y, derived.state, modifiers);
+    deriveRows(
+      points,
+      derived.upTo,
+      fullLength,
+      derived.y,
+      derived.state,
+      modifiers,
+      rollingFunction,
+    );
     if (derived.upTo !== fullLength) {
       derived.upTo = fullLength;
       derived.current = undefined;
@@ -634,7 +755,15 @@ export class TimestampDatasetsBuilderImpl {
       derived.current = { upTo: fullLength, state: cloneDeriveState(derived.state) };
     }
     const { current } = derived;
-    deriveRows(points, current.upTo, points.length, derived.y, current.state, modifiers);
+    deriveRows(
+      points,
+      current.upTo,
+      points.length,
+      derived.y,
+      current.state,
+      modifiers,
+      rollingFunction,
+    );
     current.upTo = points.length;
     return derived.y;
   }

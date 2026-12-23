@@ -22,7 +22,7 @@ const emptyPaths = new Set<string>();
 
 /**
  * True when the plotted y is computed across samples (a stream modifier like `.@derivative`, or a
- * moving average), so it differs from the value in the latest message.
+ * rolling window), so it differs from the value in the latest message.
  */
 export function isDerivedSeries(
   config: Immutable<Pick<SeriesItem, "parsed" | "smoothing">>,

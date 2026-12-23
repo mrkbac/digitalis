@@ -306,6 +306,78 @@ describe("TimestampDatasetsBuilderImpl", () => {
     expect(data.map((item) => item.value)).toEqual([1, 1.5, 2, 3, 4]);
   });
 
+  it.each(["rms", "stdDev", "outliers"] as const)(
+    "computes the rolling %s from each window's samples",
+    (rollingFunction) => {
+      // GIVEN noisy samples far from zero, with a spike and a gap
+      const curve = (x: number) =>
+        x === 150 ? NaN : 5e6 + Math.sin(x * 12.9898) + (x % 17 === 0 ? 1e4 : 0);
+      for (const size of [4, 5]) {
+        const builder = build([seriesItem("0", { smoothing: size, rollingFunction })]);
+        for (let start = 0; start < 250; start += 50) {
+          builder.applyAction({
+            type: "append-full",
+            series: key,
+            items: items(range(start, start + 50), curve),
+          });
+          builder.getViewportDatasets(viewport);
+        }
+        builder.applyAction({
+          type: "append-current",
+          series: key,
+          items: items(range(250, 300), curve),
+        });
+
+        // WHEN compared with computing every window from scratch
+        const median = (values: number[]) => {
+          const sorted = values.toSorted((a, b) => a - b);
+          const mid = sorted.length / 2;
+          return (sorted[Math.ceil(mid) - 1]! + sorted[Math.floor(mid)]!) / 2;
+        };
+        const expected = range(0, 300).map((x) => {
+          if (x === 150) {
+            return NaN;
+          }
+          const start = Math.max(x - size + 1, x > 150 ? 151 : 0);
+          const values = range(start, x + 1).map(curve);
+          const mean = values.reduce((sum, y) => sum + y, 0) / values.length;
+          switch (rollingFunction) {
+            case "rms":
+              return Math.sqrt(values.reduce((sum, y) => sum + y * y, 0) / values.length);
+            case "stdDev":
+              return values.length > 1
+                ? Math.sqrt(values.reduce((sum, y) => sum + (y - mean) ** 2, 0) / values.length)
+                : NaN;
+            case "outliers": {
+              const mid = median(values);
+              const spread = median(values.map((y) => Math.abs(y - mid)));
+              return Math.abs(curve(x) - mid) > 3 * 1.4826 * spread ? mid : curve(x);
+            }
+          }
+        });
+
+        // THEN they match
+        const ys = builder.getCsvData()[0]!.data.map(({ y }) => y);
+        expect(ys).toHaveLength(300);
+        const errors = ys.map((y, x) => Math.abs(y - expected[x]!));
+        expect(errors.map(Number.isNaN)).toEqual(expected.map(Number.isNaN));
+        // Leftovers of the spikes stay far below the noise
+        expect(Math.max(...errors.filter((error) => !Number.isNaN(error)))).toBeLessThan(1e-4);
+      }
+    },
+  );
+
+  it("replaces a spike with the median and keeps the samples around it", () => {
+    const builder = build([seriesItem("0", { smoothing: 5, rollingFunction: "outliers" })]);
+    const ys = [1, 2, 1, 2, 90, 1, 2, 1];
+    builder.applyAction({
+      type: "append-full",
+      series: key,
+      items: items(range(0, 8), (x) => ys[x]!),
+    });
+    expect(builder.getCsvData()[0]!.data.map(({ y }) => y)).toEqual([1, 2, 1, 2, 2, 1, 2, 1]);
+  });
+
   it("gives the plotted value at a time for derived series only", () => {
     // GIVEN a moving-average series, a derivative series and a raw series
     const builder = build([

@@ -36,6 +36,7 @@ import {
 } from "./IDatasetsBuilder";
 import { buildCurrentSeriesActions, buildFullSeriesActions, mergeAppends } from "./utils";
 import { resolveChartDatum } from "../utils/datum";
+import { RangeStat } from "../utils/rangeStats";
 
 type CustomDatasetsSeriesItem = {
   config: Immutable<SeriesItem>;
@@ -248,6 +249,11 @@ export class CustomDatasetsBuilder implements IDatasetsBuilder {
   public async getCsvData(xRange?: Immutable<Bounds1D>): Promise<CsvDataset[]> {
     await this.#flushPendingDispatch();
     return await this.#call(async (remote) => await remote.getCsvData(xRange));
+  }
+
+  public async getRangeStats(xRange: Immutable<Bounds1D>): Promise<RangeStat[]> {
+    await this.#flushPendingDispatch();
+    return await this.#call(async (remote) => await remote.getRangeStats(xRange));
   }
 
   /** Send queued updates to the worker so reads see the latest series and data */

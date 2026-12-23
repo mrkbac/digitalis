@@ -75,7 +75,8 @@ const docs: PanelDocs = {
       intro: "Average out sensor noise so the trend shows. The smoothed line lags a little.",
       steps: [
         "Open the series in **Settings › Series**.",
-        "Set **Moving average (samples)** to 5.",
+        "Set **Rolling window (samples)** to 5.",
+        "Set **Rolling function** to show the RMS or standard deviation, or to replace outliers.",
       ],
       demo: {
         paths: [series(DEMO_SPEED, { smoothing: 5, label: "Smoothed" }), series(DEMO_SPEED)],
