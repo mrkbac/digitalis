@@ -384,7 +384,7 @@ describe("expressions", () => {
     ],
     [
       "/a.x.@derivative.y",
-      "Only modifiers may follow a time-series modifier like .@derivative, and only one is allowed",
+      "Only modifiers may follow a time-series modifier like .@derivative, and only one is allowed (after .@unwrap, one more)",
     ],
     ["(/a.x - /a.y", "Incomplete path"],
     ["/a.x - #", 'Unexpected "#" at column 8'],
