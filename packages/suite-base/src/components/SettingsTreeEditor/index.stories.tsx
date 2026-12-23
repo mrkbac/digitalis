@@ -206,6 +206,31 @@ const TopicPickerSettings: SettingsTreeNodes = {
   },
 };
 
+const TOPIC_OPTIONS = [
+  { label: "None", value: undefined },
+  ...CAMERA_TOPICS.map((topic) => ({ label: topic, value: topic })),
+];
+const topicField = (label: string, value: string | undefined) =>
+  topicSelectField({ label, input: "select", value, options: TOPIC_OPTIONS });
+
+const TopicFieldsSettings: SettingsTreeNodes = {
+  general: {
+    fields: {
+      listed: topicField("Listed", CAMERA_TOPICS[0]),
+      long: topicField("Long", `${CAMERA_TOPICS[5]}/with/a/name/longer/than/the/field/image`),
+      notListed: topicField("Not listed", "/not/publishing/yet"),
+      none: topicField("None", undefined),
+      disabled: { ...topicField("Disabled", CAMERA_TOPICS[0]), disabled: true },
+      autocomplete: {
+        label: "Autocomplete",
+        input: "autocomplete",
+        value: CAMERA_TOPICS[0],
+        items: CAMERA_TOPICS,
+      },
+    },
+  },
+};
+
 const SelectInvalidWithUndefinedSettings: SettingsTreeNodes = {
   general: {
     fields: {
@@ -1046,6 +1071,17 @@ export const TopicPicker: StoryObj = {
     const picker = await within(canvasElement).findByTestId("FieldEditor-CustomValueSelect");
     await userEvent.click(within(picker).getByRole("combobox"));
   },
+};
+
+export const TopicFields: StoryObj = {
+  render: function Story() {
+    return <Wrapper nodes={TopicFieldsSettings} />;
+  },
+};
+
+export const TopicFieldsLight: StoryObj = {
+  ...TopicFields,
+  parameters: { colorScheme: "light" },
 };
 
 export const SelectInvalidWithUndefined: StoryObj = {

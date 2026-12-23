@@ -10,6 +10,7 @@ import { useState } from "react";
 
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import HoverableIconButton from "@digitalis/suite-base/components/HoverableIconButton";
+import { TopicName } from "@digitalis/suite-base/components/TopicName";
 
 import { PREVIEW_TOPIC_OFF } from "./scrubPreview";
 import { usePreviewTopic } from "./useScrubPreview";
@@ -28,7 +29,15 @@ export function ScrubPreviewMenu(): null | React.JSX.Element {
     setAnchorEl(undefined);
   };
 
-  const item = ({ label, value, checked }: { label: string; value: string; checked: boolean }) => (
+  const item = ({
+    label,
+    value,
+    checked,
+  }: {
+    label: React.ReactNode;
+    value: string;
+    checked: boolean;
+  }) => (
     <MenuItem
       key={value}
       selected={checked}
@@ -84,7 +93,9 @@ export function ScrubPreviewMenu(): null | React.JSX.Element {
         <ListSubheader>Timeline preview</ListSubheader>
         {item({ label: "Off", value: PREVIEW_TOPIC_OFF, checked: topic == undefined })}
         <Divider />
-        {imageTopics.map((name) => item({ label: name, value: name, checked: name === topic }))}
+        {imageTopics.map((name) =>
+          item({ label: <TopicName name={name} />, value: name, checked: name === topic }),
+        )}
       </Menu>
     </>
   );

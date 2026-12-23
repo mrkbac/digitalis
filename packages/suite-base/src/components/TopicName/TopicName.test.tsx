@@ -98,6 +98,29 @@ describe("TopicName", () => {
     expect(container.querySelectorAll("[style], [class*=separator]")).toHaveLength(0);
   });
 
+  it("uses the dark theme's colors on a dark label in the light theme", () => {
+    // Given / When
+    const { container } = render(
+      <ThemeProvider isDark={false}>
+        <TopicName name="/camera/front" onDark />
+      </ThemeProvider>,
+    );
+
+    // Then
+    const colors = [...container.querySelectorAll<HTMLElement>("span[style]")].map((el) =>
+      colord(el.style.color).toHex(),
+    );
+    expect(colors).toHaveLength(2);
+    expect(TOPIC_SEGMENT_COLORS.dark).toEqual(expect.arrayContaining(colors));
+  });
+
+  it("keeps 4.5:1 contrast on the Camera Grid label over a white image", () => {
+    const label = over("rgba(0, 0, 0, 0.75)", "#ffffff");
+    for (const color of TOPIC_SEGMENT_COLORS.dark) {
+      expect(colord(color).contrast(label)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   it("takes colors from colorName and text from name", () => {
     // Given
     const colors = (props: React.ComponentProps<typeof TopicName>) =>
