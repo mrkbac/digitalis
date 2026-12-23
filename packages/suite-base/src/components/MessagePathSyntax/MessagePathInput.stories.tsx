@@ -55,6 +55,7 @@ function MessagePathInputStory(props: {
   prioritizedDatatype?: string;
   validTypes?: string[];
   heavy?: boolean;
+  supportsMathModifiers?: boolean;
 }): React.JSX.Element {
   const [path, setPath] = useState(props.path);
 
@@ -71,6 +72,7 @@ function MessagePathInputStory(props: {
           path={path}
           validTypes={props.validTypes}
           prioritizedDatatype={props.prioritizedDatatype}
+          supportsMathModifiers={props.supportsMathModifiers}
           onChange={(newPath) => {
             setPath(newPath);
           }}
@@ -242,6 +244,12 @@ export const PathWithInvalidMathModifier: MsgPathInputStoryObj = {
   play: clickInput,
 };
 
+export const AutocompleteForFunctions: MsgPathInputStoryObj = {
+  render: MessagePathInputStory,
+  args: { path: "/some_topic/location.pose.x.@", supportsMathModifiers: true },
+  play: clickInput,
+};
+
 export const AutocompleteWhenPrioritizedDatatypeIsAvailable: MsgPathInputStoryObj = {
   render: MessagePathInputStory,
   args: { path: "/", prioritizedDatatype: "msgs/State" },
@@ -264,4 +272,38 @@ export const PerformanceTesting: MsgPathInputStoryObj = {
   render: MessagePathInputStory,
   args: { path: ".", heavy: true },
   play: clickInput,
+};
+
+const noop = () => {};
+
+/** Valid, not in the data, and invalid paths: only the last two are errors. */
+export const PathStates: StoryObj = {
+  render: () => (
+    <PanelSetup fixture={MessagePathInputStoryFixture}>
+      <Stack sx={{ flex: "auto", gap: 1, margin: 1.25 }}>
+        {[
+          "/some_topic/state.items[:]{id==1}.speed",
+          "/some_topic/state.items[:]{id==$global_var_2}.speed.@abs",
+          "/some_topic/location.pose.x - /some_topic/location.pose.y * 2",
+          "1.5",
+          '/not/in/this/recording.items[:]{name=="a/b"}.speed',
+          "/some_topic/state.items[:].nope",
+          "/some_topic/state.items[",
+        ].map((path) => (
+          <MessagePathInput
+            key={path}
+            path={path}
+            onChange={noop}
+            supportsMathModifiers
+            supportsNumbers
+          />
+        ))}
+      </Stack>
+    </PanelSetup>
+  ),
+};
+
+export const PathStatesLight: StoryObj = {
+  ...PathStates,
+  parameters: { colorScheme: "light" },
 };

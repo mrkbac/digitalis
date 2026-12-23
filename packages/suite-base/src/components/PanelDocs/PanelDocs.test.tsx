@@ -153,6 +153,20 @@ describe("PanelGuide", () => {
     expect(screen.queryByRole("button", { name: "Extension" })).not.toBeInTheDocument();
   });
 
+  it("lists the general pages before the panels and finds functions", async () => {
+    renderGuide();
+    act(() => {
+      usePanelGuideStore.getState().show();
+    });
+
+    expect(await screen.findByRole("heading", { name: "Message paths" })).toBeInTheDocument();
+    expect(screen.getByText(".@derivative")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "@wrap_angle" } });
+    expect(screen.queryByRole("button", { name: "Scene" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Message paths" })).toBeInTheDocument();
+  });
+
   it("finds panels by schema and switches between them", async () => {
     renderGuide();
     act(() => {

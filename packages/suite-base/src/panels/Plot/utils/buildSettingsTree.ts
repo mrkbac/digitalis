@@ -63,6 +63,7 @@ const makeSeriesNode = ({
         help: isReferenceLine ? t("referenceValueHelp") : t("seriesPathHelp"),
         supportsMathModifiers: true,
         supportsTimeSeriesMessagePathFunctions: supportsStreamModifiers,
+        supportsNumbers: true,
         validTypes: PLOTABLE_ROS_TYPES,
         value: path.value,
       }),
