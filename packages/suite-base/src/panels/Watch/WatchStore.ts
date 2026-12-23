@@ -2,7 +2,7 @@
 
 import { toSec } from "@foxglove/rostime";
 
-import { applyModifier, MessagePath } from "@digitalis/message-path";
+import { applyModifier, MessagePath, unwrapAngle } from "@digitalis/message-path";
 import { TopicArgIndex } from "@digitalis/suite-base/components/MessagePathSyntax/TopicArgIndex";
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
 import { MessageEvent } from "@digitalis/suite-base/players/types";
@@ -32,6 +32,8 @@ export type RowState = {
   prevTime?: number;
   prevY?: number;
   integral: number;
+  /** Last unwrapped angle, for `.@unwrap` */
+  unwrapped?: number;
 };
 
 function createState(): RowState {
@@ -67,11 +69,17 @@ function pushHistory(state: RowState, y: number): void {
 function applyStreamModifier(
   path: MessagePath,
   state: RowState,
-  value: unknown,
+  input: unknown,
   time: number,
 ): unknown {
-  if (typeof value !== "number") {
-    throw new Error(`.@${path.modifier} needs a number, got ${typeof value}`);
+  if (typeof input !== "number") {
+    throw new Error(`.@${path.modifier} needs a number, got ${typeof input}`);
+  }
+  let value = input;
+  if (path.unwrapFirst || path.modifier === "unwrap") {
+    value = unwrapAngle(input, state.unwrapped);
+    // A NaN sample must not lose the turns counted so far
+    state.unwrapped = Number.isFinite(value) ? value : state.unwrapped;
   }
   const { prevTime, prevY } = state;
   const hasPrev = prevTime != undefined && prevY != undefined;
@@ -91,6 +99,9 @@ function applyStreamModifier(
         state.integral += ((value + prevY) / 2) * (time - prevTime);
       }
       result = state.integral;
+      break;
+    case "unwrap":
+      result = value;
       break;
   }
   state.prevTime = time;

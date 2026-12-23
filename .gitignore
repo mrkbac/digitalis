@@ -19,3 +19,4 @@ e2e/tmp/*
 test-results/*
 
 blob-report/*
+.wrangler/

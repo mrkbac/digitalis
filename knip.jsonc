@@ -74,6 +74,8 @@
       "entry": [
         // Bundled by rspack.config.ts
         "src/entrypoint.tsx",
+        // The Cloudflare Worker, see wrangler.jsonc
+        "src/worker.ts",
         // Loaded into the generated service worker by workbox importScripts (rspackConfigs.ts)
         "public/view-link-redirect.js"
       ],

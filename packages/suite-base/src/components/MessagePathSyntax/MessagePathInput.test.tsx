@@ -149,6 +149,10 @@ describe("modifier autocomplete", () => {
     expect(afterDelta?.autocompleteItems).toContain("abs");
     expect(afterDelta?.autocompleteItems).not.toContain("length");
     expect(afterDelta?.autocompleteItems).not.toContain("delta");
+    // Except for one more after unwrap
+    const afterUnwrap = nameAutocomplete("/t.speed.@unwrap.@de", { supportsStreamModifiers: true });
+    expect(afterUnwrap?.autocompleteItems).toContain("derivative");
+    expect(afterUnwrap?.autocompleteItems).not.toContain("unwrap");
     expect(afterDelta?.autocompleteFilterText).toBe("ab");
     expect(nameAutocomplete("/t.speed.@delta.@abs")).toBeUndefined();
   });
@@ -529,6 +533,19 @@ describe("MessagePathInput Component", () => {
       expect(options.map((option) => option.textContent)).toEqual([".limit"]);
       fireEvent.click(options[0]!);
       expect(onChange).toHaveBeenCalledWith("/t.speed - /t.limit");
+    });
+
+    it("shows what each function does", async () => {
+      mockTopics = [{ name: "/t", schemaName: "msg" }];
+      mockDatatypes = new Map([["msg", { definitions: [{ name: "speed", type: "float64" }] }]]);
+
+      renderComponent({ path: "/t.speed.@rou", supportsMathModifiers: true });
+      const input = screen.getByRole("combobox");
+      fireEvent.click(input);
+      fireEvent.focus(input);
+
+      const [option] = await screen.findAllByRole("option");
+      expect(option!.textContent).toMatch(/^round\(2\)Rounds to /);
     });
 
     it("should resolve to 'topicName' when typing partial topic name", async () => {
