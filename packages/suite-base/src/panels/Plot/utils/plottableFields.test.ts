@@ -98,6 +98,11 @@ describe("resolvePlotPaths", () => {
     ["/later.x", ["/later.x"]],
     ["/later.", undefined],
     ["/later", undefined],
+    ["/later.items{}", undefined],
+    ["/later.items{key}", undefined],
+    ["/later.items{key}.x", undefined],
+    ["/later.items{key==1}", ["/later.items{key==1}"]],
+    ["/later.items{key and not other}.x", ["/later.items{key and not other}.x"]],
     ["/unloaded.x", ["/unloaded.x"]],
   ])("%s", (path, expected) => {
     expect(resolvePlotPaths(path, structures, topics)).toEqual(expected);

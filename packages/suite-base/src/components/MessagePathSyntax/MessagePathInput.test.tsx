@@ -341,6 +341,14 @@ describe("MessagePathInput Component", () => {
       });
     });
 
+    it("reports an unknown modifier also when the topic is not in the data", () => {
+      mockTopics = [{ name: "/other", schemaName: "diag" }];
+      expect(marked({ path: "/nope.x.@ab", supportsMathModifiers: true })).toEqual({
+        state: "error",
+        reason: ".@ab is unknown",
+      });
+    });
+
     it("warns when the schema is not loaded", () => {
       mockDatatypes = new Map();
       expect(marked({ path: `${DIAGNOSTIC}.value` })).toEqual({

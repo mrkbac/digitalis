@@ -7,6 +7,8 @@ import {
   expressionPaths,
   expressionPathStructure,
   MessagePath,
+  MessagePathPart,
+  modifierResultStructure,
   MessagePathStructureItem,
   MessagePathStructureItemMessage,
 } from "@digitalis/message-path";
@@ -85,6 +87,14 @@ export function missingSchemaText(schemaName: string): string {
   return `The schema ${schemaName} is not loaded, so the fields can't be checked`;
 }
 
+/** Why `parts` are wrong whatever they apply to, for when the structure before them is not known. */
+export function unknownModifierText(parts: readonly MessagePathPart[]): string | undefined {
+  const unknown = parts.find(
+    (part) => part.type === "modifier" && modifierResultStructure(part, undefined) == undefined,
+  );
+  return unknown?.type === "modifier" ? `.@${unknown.repr} is unknown` : undefined;
+}
+
 /**
  * Why an expression path does not fit its topics, e.g. an unknown field or modifier, or the
  * structure of each item it gives. `unchecked` says what is missing to be sure: a topic or its
@@ -103,17 +113,23 @@ export function checkExpressionPath(
   let isArray = false;
   // Kept until the end, so an error in another operand is reported first
   let unchecked: string | undefined;
+  let mayBeArray = false;
   for (const operand of expressionPaths(part.expression)) {
     const topic = topicsByName.get(operand.topicName);
-    if (!topic) {
-      unchecked ??= missingTopicText(operand);
+    if (topic && topic.schemaName == undefined) {
       continue;
     }
-    if (topic.schemaName == undefined) {
-      continue;
-    }
-    if (structures[topic.schemaName] == undefined) {
-      unchecked ??= missingSchemaText(topic.schemaName);
+    if (topic?.schemaName == undefined || structures[topic.schemaName] == undefined) {
+      const problem = unknownModifierText(operand.messagePath);
+      if (problem != undefined) {
+        return { problem };
+      }
+      unchecked ??=
+        topic?.schemaName == undefined
+          ? missingTopicText(operand)
+          : missingSchemaText(topic.schemaName);
+      // Fields of other topics are always single values
+      mayBeArray ||= operand.topicName === path.topicName;
       continue;
     }
     const { valid, structureItem } = traverseStructure(
@@ -149,7 +165,6 @@ export function checkExpressionPath(
     return { structure, unchecked };
   }
   // The missing field may be an array; a modifier that fits neither is wrong in any case
-  const ofArray =
-    unchecked != undefined ? expressionPathStructure(path, { isArray: true }) : structure;
+  const ofArray = mayBeArray ? expressionPathStructure(path, { isArray: true }) : structure;
   return typeof ofArray !== "string" ? { structure: ofArray, unchecked } : { problem: structure };
 }
