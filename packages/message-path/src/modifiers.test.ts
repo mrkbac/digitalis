@@ -15,6 +15,8 @@ describe("applyModifier", () => {
     [180, "radians", [], Math.PI],
     [180, "deg2rad", [], Math.PI],
     [3 * Math.PI, "wrap_angle", [], -Math.PI],
+    [5, "max_age", [0.5], 5],
+    [5, "max_age", [], undefined],
     [1.2345, "round", [2], 1.23],
     [1.5, "round", [], 2],
     [10, "add", [1, 2], 13],
