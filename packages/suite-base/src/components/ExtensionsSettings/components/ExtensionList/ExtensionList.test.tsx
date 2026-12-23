@@ -528,9 +528,11 @@ describe("ExtensionList Component", () => {
     });
 
     it("offers Install for marketplace extensions, and Uninstall once installed", () => {
-      const entries = ["a", "b"].map((id) =>
-        ExtensionBuilder.extensionMarketplaceDetail({ id, name: id, namespace: undefined }),
-      );
+      // The builder fills an undefined namespace with a random one, so clear it afterwards
+      const entries = ["a", "b"].map((id) => ({
+        ...ExtensionBuilder.extensionMarketplaceDetail({ id, name: id }),
+        namespace: undefined,
+      }));
       (useExtensionCatalog as Mock).mockImplementation((selector) =>
         selector({ installedExtensions: [{ id: "a", namespace: "local" }] }),
       );
