@@ -141,6 +141,14 @@ test("on a phone, the agent opens over the Open screen and closes back to it", {
   await page.goBack();
   await expect(sidebar).toBeHidden();
   await expect(openScreen).toBeVisible();
+
+  // When Open… is chosen while the sidebar covers the Open screen, Then the sidebar makes way
+  await askAgent.click();
+  await expect(sidebar).toBeVisible();
+  await page.getByRole("button", { name: "Menu", exact: true }).first().click();
+  await page.getByRole("menuitem", { name: "Open…" }).click();
+  await expect(sidebar).toBeHidden();
+  await expect(openScreen).toBeVisible();
 });
 
 test("on a phone, opening the Open screen closes the right sidebar that would cover it", {
