@@ -49,6 +49,55 @@ describe("TopicAliasingPlayer", () => {
     ]);
   });
 
+  it("waits for aliases that are resolved outside the page", async () => {
+    // GIVEN one function that resolves with an alias and one that fails
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const aliasFunction = () => {
+      throw new Error("runs outside the page");
+    };
+    const resolveRemotely = vi.fn<NonNullable<TopicAliasFunctions[number]["resolveRemotely"]>>(
+      async ({ globalVariables }) => [
+        { sourceTopicName: "/original", name: `/renamed_${globalVariables["suffix"] as string}` },
+      ],
+    );
+    const fakePlayer = new FakePlayer();
+    const player = new TopicAliasingPlayer(fakePlayer);
+    player.setAliasFunctions([
+      { extensionId: "one", aliasFunction, resolveRemotely },
+      {
+        extensionId: "two",
+        aliasFunction,
+        resolveRemotely: async () => {
+          throw new Error("failed");
+        },
+      },
+    ]);
+    player.setGlobalVariables({ suffix: "a" });
+    const states: PlayerState[] = [];
+    player.setListener(async (state) => {
+      states.push(state);
+    });
+
+    // WHEN topics arrive
+    await fakePlayer.emit(
+      mockPlayerState(undefined, { topics: [{ name: "/original", schemaName: "any.schema" }] }),
+    );
+
+    // THEN the first state already has the aliases
+    const names = () => states.at(-1)?.activeData?.topics.map(({ name }) => name);
+    expect(states).toHaveLength(1);
+    expect(names()).toEqual(["/original", "/renamed_a"]);
+
+    // WHEN a variable changes
+    player.setGlobalVariables({ suffix: "b" });
+
+    // THEN the aliases follow
+    await vi.waitFor(() => {
+      expect(names()).toEqual(["/original", "/renamed_b"]);
+    });
+    (console.error as Mock).mockRestore();
+  });
+
   it("preserves sliced subscriptions", async () => {
     const fakePlayer = new FakePlayer();
     const mappers: TopicAliasFunctions = [

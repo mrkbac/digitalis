@@ -4,6 +4,7 @@ Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reach
 
 ## 2026-12-23
 
+- Extensions now run separately from the app: panels, message and topic converters, topic aliases and camera models. A busy extension panel slows the app down less. With four panels drawing the same Full HD raw image, the app runs at 59 fps instead of 24 in a headless test build. Extensions built for React 18, such as **3D Tiles** from the marketplace, load again. If an extension doesn't work this way, turn off **Keep extensions separate from the app** in **Settings** > **Advanced**. [#889](https://github.com/mrkbac/digitalis/pull/889)
 - On phones, **Ask the agent** on the **Open** screen now shows the assistant. The right sidebar used to open underneath that screen, so nothing seemed to happen. [#873](https://github.com/mrkbac/digitalis/pull/873)
 - Playback uses less of the main thread. The time field in the playback bar no longer renders again on every tick, only its text changes: with one idle panel, script time while playing dropped from 16% to 8.5% in a headless test build. [#859](https://github.com/mrkbac/digitalis/pull/859)
 - The **State Transitions** panel does less work while playing. Its toolbar, tooltip and chart wrapper no longer render again on every playback tick, only the playback bar moves: script time dropped from about 37% to 27% in a headless test build with five series. [#860](https://github.com/mrkbac/digitalis/pull/860)

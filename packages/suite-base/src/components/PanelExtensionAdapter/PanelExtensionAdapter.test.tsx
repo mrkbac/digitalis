@@ -164,6 +164,117 @@ describe("PanelExtensionAdapter", () => {
     settingsTreeSpy.mockRestore();
   });
 
+  it("runs settings handlers outside the page one after the other", async () => {
+    // GIVEN a converter whose settings handler answers later, and a panel that saved no topics yet
+    const updateSettingsTree = vi.fn();
+    const settingsTreeSpy = vi
+      .spyOn(PanelStateContextProvider, "useUncheckedPanelSettingsTreeUpdate")
+      .mockReturnValue(updateSettingsTree);
+    const config = {} as { topics: Record<string, unknown> };
+    const handleRemotely = vi.fn(async (action: SettingsTreeAction, topicConfig: object) => ({
+      ...topicConfig,
+      [action.payload.path.at(-1)!]: action.action === "update" ? action.payload.value : undefined,
+    }));
+    const initPanel = (context: BuiltinPanelExtensionContext) => {
+      context.updatePanelSettingsEditor({ actionHandler: vi.fn(), nodes: {} }, (update) => {
+        update(config);
+      });
+    };
+    const view = render(
+      <MockPanelContextProvider type="3D">
+        <PanelSetup
+          fixture={{
+            topics: [{ name: "topic", schemaName: "test.Schema" }],
+            messageConverters: [
+              {
+                fromSchemaName: "test.Schema",
+                toSchemaName: "foxglove.SceneUpdate",
+                converter: () => ({}),
+                panelSettings: {
+                  "3D": { settings: () => ({}), handler: vi.fn(), handleRemotely },
+                },
+              },
+            ] as unknown as Fixture["messageConverters"],
+          }}
+        >
+          <PanelExtensionAdapter config={{}} saveConfig={vi.fn()} initPanel={initPanel} />
+        </PanelSetup>
+      </MockPanelContextProvider>,
+    );
+
+    // WHEN two settings change before the first handler answered
+    const change = (key: string, value: number): SettingsTreeAction => ({
+      action: "update",
+      payload: { path: ["topics", "topic", key], input: "number", value },
+    });
+    await act(async () => {
+      updateSettingsTree.mock.calls[0]![0].actionHandler(change("a", 1));
+      updateSettingsTree.mock.calls[0]![0].actionHandler(change("b", 2));
+      await vi.waitFor(() => {
+        expect(handleRemotely).toHaveBeenCalledTimes(2);
+      });
+    });
+
+    // THEN the second one starts from the first one's result
+    expect(handleRemotely.mock.calls.map(([, topicConfig]) => topicConfig)).toEqual([{}, { a: 1 }]);
+    expect(config).toEqual({ topics: { topic: { a: 1, b: 2 } } });
+    view.unmount();
+    settingsTreeSpy.mockRestore();
+  });
+
+  it("renders once converters outside the page are done", async () => {
+    // GIVEN a converter that answers later
+    const conversion = Promise.withResolvers<{ message: unknown; alerts: never[] }>();
+    const seen: unknown[] = [];
+    const initPanel = (context: PanelExtensionContext) => {
+      context.watch("currentFrame");
+      context.subscribe([{ topic: "/test", convertTo: "dst" }]);
+      context.onRender = (state, done) => {
+        for (const { message } of state.currentFrame ?? []) {
+          seen.push(message);
+        }
+        done();
+      };
+    };
+    render(
+      <ThemeProvider isDark>
+        <MockPanelContextProvider>
+          <PanelSetup
+            fixture={{
+              topics: [{ name: "/test", schemaName: "src" }],
+              frame: {
+                "/test": [MessageEventBuilder.messageEvent({ topic: "/test", schemaName: "src" })],
+              },
+              messageConverters: [
+                {
+                  fromSchemaName: "src",
+                  toSchemaName: "dst",
+                  converter: () => undefined,
+                  convertRemotely: async () => await conversion.promise,
+                },
+              ] as unknown as Fixture["messageConverters"],
+            }}
+          >
+            <PanelExtensionAdapter config={{}} saveConfig={() => {}} initPanel={initPanel} />
+          </PanelSetup>
+        </MockPanelContextProvider>
+      </ThemeProvider>,
+    );
+    await act(async () => undefined);
+    expect(seen).toEqual([]);
+
+    // WHEN it answers
+    await act(async () => {
+      conversion.resolve({ message: { value: 1 }, alerts: [] });
+      await conversion.promise;
+    });
+
+    // THEN the panel gets the converted message
+    await vi.waitFor(() => {
+      expect(seen).toEqual([{ value: 1 }]);
+    });
+  });
+
   it("should expose point-in-time message lookups through the panel context", async () => {
     // GIVEN - a panel that captures its extension context
     let panelContext: PanelExtensionContext | undefined;

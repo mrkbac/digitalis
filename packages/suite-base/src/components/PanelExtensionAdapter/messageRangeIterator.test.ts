@@ -17,7 +17,8 @@ import { BATCH_INTERVAL_MS, createMessageRangeIterator } from "./messageRangeIte
 import { IteratorResult } from "../../players/IterablePlayer/IIterableSource";
 
 // Mock the message processing module
-vi.mock("./messageProcessing", () => ({
+vi.mock("./messageProcessing", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./messageProcessing")>()),
   convertMessage: vi.fn(),
   collateTopicSchemaConversions: vi.fn().mockReturnValue({
     topicSchemaConverters: new Map(),
@@ -563,5 +564,49 @@ describe("createMessageRangeIterator", () => {
       [7, 8],
       [1, 2],
     ]);
+  });
+
+  it("waits for converters outside the page and leaves out what they skipped", async () => {
+    // GIVEN conversions that are still running when the batch is complete
+    vi.mocked(messageProcessing.collateTopicSchemaConversions).mockReturnValue({
+      topicSchemaConverters: new Map([["key", []]]) as unknown as ReturnType<
+        typeof messageProcessing.collateTopicSchemaConversions
+      >["topicSchemaConverters"],
+      unconvertedSubscriptionTopics: new Set(),
+    });
+    vi.mocked(messageProcessing.convertMessage).mockImplementation(
+      (event, _converters, output, _variables, context) => {
+        const converted = { ...event, message: undefined } as MessageEvent;
+        output.push(converted);
+        context!.deferred!.add(
+          converted,
+          Promise.resolve().then(() => {
+            converted.message = "converted";
+            return event.message !== "skip";
+          }),
+        );
+      },
+    );
+    const messages = ["a", "skip", "b"].map((message) =>
+      MessageEventBuilder.messageEvent({ topic: mockTopic, message }),
+    );
+
+    // WHEN the range is read
+    const { iterable } = createMessageRangeIterator({
+      topic: mockTopic,
+      convertTo: "dst",
+      rawBatchIterator: createMockRawBatchIterator(
+        messages.map((msgEvent) => ({ type: "message-event", msgEvent })),
+      ),
+      sortedTopics: mockSortedTopics,
+      messageConverters: mockMessageConverters,
+    });
+    const batches: unknown[][] = [];
+    for await (const batch of iterable) {
+      batches.push(batch.map(({ message }) => message));
+    }
+
+    // THEN every message has its content
+    expect(batches.flat()).toEqual(["converted", "converted"]);
   });
 });

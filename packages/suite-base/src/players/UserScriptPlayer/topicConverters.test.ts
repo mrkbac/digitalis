@@ -14,7 +14,7 @@ import { buildContributionPoints } from "@digitalis/suite-base/providers/helpers
 import ExtensionBuilder from "@digitalis/suite-base/testing/builders/ExtensionBuilder";
 
 import UserScriptPlayer from ".";
-import { schemaDescriptionToDatatypes } from "./topicConverters";
+import { buildTopicConverterRegistration, schemaDescriptionToDatatypes } from "./topicConverters";
 
 const userScriptActions = {
   setUserScriptDiagnostics: vi.fn(),
@@ -96,8 +96,8 @@ const chainedArgs = converterArgs({
   create: () => (event) => ({ value: `${(event.message as { value: string }).value}!` }),
 });
 
-const values = (messages: readonly MessageEvent[], topic: string) =>
-  messages.filter((m) => m.topic === topic).map((m) => (m.message as { value: string }).value);
+const values = (messages: readonly (MessageEvent | undefined)[], topic: string) =>
+  messages.filter((m) => m?.topic === topic).map((m) => (m!.message as { value: string }).value);
 
 describe("schemaDescriptionToDatatypes", () => {
   it("maps primitives, arrays and nested objects to datatypes", () => {
@@ -136,6 +136,56 @@ describe("schemaDescriptionToDatatypes", () => {
         ],
       ]),
     );
+  });
+});
+
+describe("topic converters outside the page", () => {
+  it("restarts for a new value of a watched variable and keeps results before an error", async () => {
+    // GIVEN a converter that runs elsewhere
+    const convert = vi.fn(async (events: readonly unknown[]) => ({
+      results: events.map(() => ({ value: "x" })) as unknown[],
+      error: undefined as Error | undefined,
+    }));
+    const end = vi.fn();
+    const onError = vi.fn();
+    const registration = buildTopicConverterRegistration(
+      {
+        extensionId: "ext",
+        converter: {
+          ...converterArgs(),
+          watchVariables: ["scale"],
+          create: () => {
+            throw new Error("runs outside the page");
+          },
+        },
+        createRemotely: () => ({ convert, end }),
+      },
+      onError,
+    );
+    const { processMessages, terminate } = registration.buildMessageProcessor();
+
+    // WHEN messages are processed, then a watched variable changes
+    const first = await processMessages([input("a", 1)], { scale: 1 });
+    await processMessages([input("a", 2)], { scale: 1, other: 1 });
+    await processMessages([input("a", 3)], { scale: 2 });
+
+    // THEN only then a new run starts
+    expect(values(first, "/out")).toEqual(["x"]);
+    expect(
+      convert.mock.calls.map((args: unknown[]) => (args[2] as { isNew: boolean }).isNew),
+    ).toEqual([true, false, true]);
+
+    // WHEN it fails on the second message
+    const error = new Error("failed");
+    convert.mockResolvedValueOnce({ results: [{ value: "y" }], error });
+    const partial = await processMessages([input("a", 4), input("b", 5)], { scale: 2 });
+
+    // THEN the first one still counts
+    expect(values(partial, "/out")).toEqual(["y"]);
+    expect(onError).toHaveBeenCalledWith(error);
+
+    terminate();
+    expect(end).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -1,408 +1,195 @@
 // SPDX-License-Identifier: MPL-2.0
 
 /**
- * PROTOTYPE. Runs an extension in frames with an opaque origin instead of in the app's page. One
- * short-lived frame activates the extension to learn what it registers; every open panel gets a
- * frame of its own. The frame side is frameRuntime.js.
- *
- * Message converters, topic aliases and camera models are called synchronously by the app, which a
- * frame can't answer, so they are dropped here with a warning.
+ * Runs an extension in frames with an opaque origin instead of in the app's page. Every open panel
+ * gets a frame of its own (sandboxedPanel.ts). What the app calls, such as message converters, runs
+ * in one hidden frame per extension (ExtensionRuntime.ts). The frame side is frameRuntime.js.
  */
 
-import Logger from "@digitalis/log";
-import type { ExtensionPanelRegistration, PanelExtensionContext } from "@digitalis/suite";
-import type { ContributionPoints } from "@digitalis/suite-base/context/ExtensionCatalogContext";
-import type { ExtensionInfo, InstalledDataLoader } from "@digitalis/suite-base/types/Extensions";
+import * as _ from "lodash-es";
 
-import FRAME_RUNTIME from "./frameRuntime.js?raw";
+import { CameraModelsMap } from "@digitalis/den/image/types";
+import Logger from "@digitalis/log";
+import type { CameraInfo, ExtensionPanelRegistration, ICameraModel } from "@digitalis/suite";
+import type { ExtensionPanelContext } from "@digitalis/suite-base/components/PanelExtensionAdapter/types";
+import type { ExtensionSettings } from "@digitalis/suite-base/components/PanelSettings/types";
+import type { ContributionPoints } from "@digitalis/suite-base/context/ExtensionCatalogContext";
+import type { InstalledTopicConverter } from "@digitalis/suite-base/players/UserScriptPlayer/topicConverters";
+import type { ExtensionInfo, InstalledDataLoader } from "@digitalis/suite-base/types/Extensions";
+import type { InstalledMessageConverter } from "@digitalis/suite-base/types/messageConverters";
+
+import { ExtensionRuntime } from "./ExtensionRuntime";
+import type { Registrations } from "./extensionFrame";
+import { createSampledCameraModel } from "./sampledCameraModel";
+import { initSandboxedPanel } from "./sandboxedPanel";
 
 const log = Logger.getLogger(__filename);
 
-/** `?extensionSandbox=1` turns the prototype on; `=offline` also takes the network away. */
-const FLAG =
-  typeof window === "undefined"
-    ? undefined
-    : new URLSearchParams(window.location.search).get("extensionSandbox");
-
-export function isExtensionSandboxEnabled(): boolean {
-  return FLAG != undefined && FLAG !== "0";
+/** For the function of a contribution that the app must reach through its `sandbox` instead */
+function runsInSandbox(): never {
+  throw new Error("This function runs in the extension's sandbox");
 }
 
-const CSP = [
-  "default-src 'none'",
-  "script-src 'unsafe-inline' 'unsafe-eval' blob: data:",
-  "style-src 'unsafe-inline'",
-  "worker-src blob: data:",
-  ...(FLAG === "offline"
-    ? ["img-src data: blob:", "media-src data: blob:", "font-src data:", "connect-src data: blob:"]
-    : [
-        "img-src * data: blob:",
-        "media-src * data: blob:",
-        "font-src * data:",
-        "connect-src * data: blob:",
-      ]),
-].join("; ");
-
-const PAGE = `<!doctype html>
-<meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="${CSP}">
-<style id="app-css"></style>
-<style>html,body,#panel{height:100%;width:100%;margin:0;overflow:hidden}*{box-sizing:border-box}</style>
-<body><div id="panel"></div>
-<!-- Never loaded: webpack's "automatic" public path looks for a script with an http address -->
-<script type="text/plain" src="https://extension.invalid/extension.js"></script>
-<script>${FRAME_RUNTIME.replaceAll("</script", "<\\/script")}</script>`;
-
-type Registrations = {
-  panels: string[];
-  converters: { fromSchemaName: string; toSchemaName: string }[];
-  aliases: number;
-  topicConverters: number;
-  cameraModels: string[];
-  loaders: InstalledDataLoader["args"][];
+export type SandboxOptions = {
+  /** Settings nodes of converters changed and the settings sidebar should read them again. */
+  onSettingsChanged: () => void;
 };
 
-type FrameMessage =
-  | { type: "ready" }
-  | { type: "activated"; registrations: Registrations }
-  | { type: "error"; message: string }
-  | { type: "done"; seq: number }
-  | { type: "call"; method: string; args: unknown[]; id?: number };
+const MAX_CAMERA_MODELS = 64;
 
-const MODE = process.env.NODE_ENV === "production" ? "production" : "development";
-
-function createFrame(
-  parent: HTMLElement,
-  onMessage: (message: FrameMessage) => void,
-): { iframe: HTMLIFrameElement; port: MessagePort } {
-  const iframe = document.createElement("iframe");
-  iframe.sandbox.add(
-    "allow-scripts",
-    "allow-downloads",
-    "allow-popups",
-    "allow-modals",
-    "allow-forms",
-  );
-  iframe.allow = "gamepad; camera; microphone; geolocation; clipboard-write; fullscreen";
-  Object.assign(iframe.style, {
-    border: "0",
-    display: "block",
-    height: "100%",
-    width: "100%",
-    // Otherwise "normal", and a frame whose scheme differs from its element is painted opaque
-    colorScheme: "inherit",
-  });
-  iframe.srcdoc = PAGE;
-  const { port1, port2 } = new MessageChannel();
-  port1.onmessage = ({ data }: MessageEvent<FrameMessage>) => {
-    onMessage(data);
-  };
-  iframe.addEventListener(
-    "load",
-    () => {
-      // "*": an opaque origin can't be named. The frame has only run our own page so far.
-      iframe.contentWindow?.postMessage(undefined, "*", [port2]);
-    },
-    { once: true },
-  );
-  parent.appendChild(iframe);
-  return { iframe, port: port1 };
-}
-
-/**
- * A view of part of a larger buffer is cloned with the whole buffer, so copy a small part out before
- * posting. A view of nearly all of its buffer, such as an image in its message, is left alone.
- */
-export function compactViews(value: unknown): unknown {
-  if (ArrayBuffer.isView(value)) {
-    return value.byteLength < value.buffer.byteLength * 0.75 && !(value instanceof DataView)
-      ? (value as Uint8Array).slice()
-      : value;
-  }
-  if (Array.isArray(value)) {
-    const first: unknown = value[0];
-    return typeof first === "object" && first != undefined ? value.map(compactViews) : value;
-  }
-  if (typeof value === "object" && value != undefined && !(value instanceof Map)) {
-    let copy: Record<string, unknown> | undefined;
-    for (const key in value) {
-      const before = (value as Record<string, unknown>)[key];
-      if (typeof before === "object" && before != undefined) {
-        const after = compactViews(before);
-        if (after !== before) {
-          copy ??= { ...value };
-          copy[key] = after;
+function createCameraModels(
+  extension: ExtensionInfo,
+  runtime: ExtensionRuntime,
+  names: readonly string[],
+): CameraModelsMap {
+  return new Map(
+    names.map((name) => {
+      // By calibration, oldest first
+      const models = new Map<string, ICameraModel | Error>();
+      const keyOf = ({ width, height, D, K, P, R, ...info }: CameraInfo) => {
+        const { binning_x, binning_y, roi } = info;
+        const numbers = [D, K, P, R].map((values) => Array.from(values));
+        return JSON.stringify([width, height, binning_x, binning_y, roi, numbers]) ?? "";
+      };
+      const prepare = (cameraInfo: CameraInfo): Promise<void> | undefined => {
+        const key = keyOf(cameraInfo);
+        if (models.has(key)) {
+          return undefined;
         }
-      }
+        return runtime
+          .cameraModel(name, cameraInfo)
+          .then(createSampledCameraModel, (error: unknown) => error as Error)
+          .then((model) => {
+            models.set(key, model);
+            const [oldest] = models.keys();
+            if (models.size > MAX_CAMERA_MODELS && oldest != undefined) {
+              models.delete(oldest);
+            }
+          });
+      };
+      const modelBuilder = (cameraInfo: CameraInfo): ICameraModel => {
+        const model = models.get(keyOf(cameraInfo));
+        if (!model) {
+          void prepare(cameraInfo);
+          throw new Error(`Camera model "${name}" is loading`);
+        }
+        if (model instanceof Error) {
+          throw model;
+        }
+        return model;
+      };
+      return [
+        name,
+        {
+          extensionId: extension.id,
+          extensionNamespace: extension.namespace,
+          modelBuilder,
+          prepare,
+          sandbox: runtime.id,
+        },
+      ];
+    }),
+  );
+}
+
+function createDataLoaders(
+  extension: ExtensionInfo,
+  loaders: Registrations["loaders"],
+): InstalledDataLoader[] {
+  // The loader itself is WASM, which already runs in a worker with only the imports we give it
+  return loaders.flatMap(({ args, wasm }) => {
+    if ((args.type as string) !== "file") {
+      log.warn(`Extension ${extension.qualifiedName}: unsupported data loader type ${args.type}`);
+      return [];
     }
-    return copy ?? value;
-  }
-  return value;
-}
-
-const storageKey = (extensionId: string) => `extension-storage.${extensionId}`;
-
-function readStorage(extensionId: string): unknown {
-  return JSON.parse(localStorage.getItem(storageKey(extensionId)) ?? "[]");
-}
-
-function readTheme(element: HTMLElement) {
-  const { color, fontFamily, fontSize, colorScheme } = getComputedStyle(element);
-  return { color, fontFamily, fontSize, colorScheme };
-}
-
-function initSandboxedPanel(
-  extensionId: string,
-  source: string,
-  name: string,
-  context: PanelExtensionContext,
-): () => void {
-  const pendingDone = new Map<number, () => void>();
-  const sent: Record<string, unknown> = {};
-  const rangeCancels = new Map<number, () => void>();
-  const rangePulls = new Map<number, () => void>();
-  let seq = 0;
-
-  const { iframe, port } = createFrame(context.panelElement, (message) => {
-    switch (message.type) {
-      case "ready":
-        port.postMessage({
-          type: "activate",
-          source,
-          mode: MODE,
-          storage: readStorage(extensionId),
-        });
-        break;
-      case "activated":
-        port.postMessage({
-          type: "initPanel",
-          name,
-          theme: readTheme(context.panelElement),
-          init: {
-            initialState: context.initialState,
-            metadata: context.metadata,
-            dataSourceProfile: context.dataSourceProfile,
-          },
-          has: {
-            seekPlayback: context.seekPlayback != undefined,
-            advertise: context.advertise != undefined,
-            callService: context.callService != undefined,
-          },
-        });
-        break;
-      case "error":
-        log.error(`Extension panel ${name}: ${message.message}`);
-        break;
-      case "done":
-        pendingDone.get(message.seq)?.();
-        pendingDone.delete(message.seq);
-        break;
-      case "call":
-        onCall(message.method, message.args, message.id);
-        break;
-    }
+    const wasmUrl = wasm
+      ? // Never revoked: the loader may be used until the app closes
+        // eslint-disable-next-line @digitalis/no-object-url
+        URL.createObjectURL(new Blob([wasm], { type: "application/wasm" }))
+      : args.wasmUrl;
+    return [
+      {
+        extensionId: extension.id,
+        extensionName: extension.displayName || extension.qualifiedName,
+        extensionNamespace: extension.namespace,
+        args: { ...args, wasmUrl },
+      },
+    ];
   });
-
-  const render: NonNullable<PanelExtensionContext["onRender"]> = (state, done) => {
-    const changes: Record<string, unknown> = {};
-    // The state object is reused and each field replaced when it changes, so references tell what
-    // the frame doesn't have yet. Without this every frame would copy all of allFrames.
-    for (const [key, value] of Object.entries(state)) {
-      if (sent[key] !== value) {
-        sent[key] = value;
-        changes[key] = key === "currentFrame" || key === "allFrames" ? compactViews(value) : value;
-      }
-    }
-    if ("colorScheme" in changes) {
-      port.postMessage({ type: "theme", theme: readTheme(context.panelElement) });
-    }
-    seq++;
-    pendingDone.set(seq, done);
-    port.postMessage({ type: "render", seq, changes });
-  };
-
-  const requests: Record<string, (...args: never[]) => Promise<unknown>> = {
-    callService: async (...args: Parameters<NonNullable<typeof context.callService>>) =>
-      await context.callService?.(...args),
-    getMessageAtTime: async (...args: Parameters<NonNullable<typeof context.getMessageAtTime>>) =>
-      await context.getMessageAtTime?.(...args),
-    unstable_fetchAsset: async (...args: never[]) =>
-      await (
-        context as unknown as { unstable_fetchAsset: (...a: never[]) => Promise<unknown> }
-      ).unstable_fetchAsset(...args),
-  };
-
-  const calls: Record<string, (...args: never[]) => void> = {
-    onRender: (state: "set" | "cleared") => {
-      context.onRender = state === "set" ? render : undefined;
-    },
-    addPanel: ({ state, ...args }: { state: unknown; type: string; updateIfExists: boolean }) => {
-      context.layout.addPanel({ ...args, position: "sibling", getState: () => state });
-    },
-    updatePanelSettingsEditor: (
-      tree: Omit<Parameters<typeof context.updatePanelSettingsEditor>[0], "actionHandler">,
-    ) => {
-      context.updatePanelSettingsEditor({
-        ...tree,
-        actionHandler: (action) => {
-          port.postMessage({ type: "settingsAction", action });
-        },
-      });
-    },
-    subscribeMessageRange: (id: number, args: { topic: string; convertTo?: string }) => {
-      const cancel = context.unstable_subscribeMessageRange({
-        ...args,
-        onNewRangeIterator: async (batches) => {
-          port.postMessage({ type: "rangeStart", id });
-          for await (const batch of batches) {
-            port.postMessage({ type: "rangeBatch", id, batch: compactViews(batch) });
-            // One batch at a time: the frame asks for the next when it has used this one
-            await new Promise<void>((resolve) => {
-              rangePulls.set(id, resolve);
-            });
-          }
-          port.postMessage({ type: "rangeEnd", id });
-        },
-      });
-      rangeCancels.set(id, cancel);
-    },
-    pullMessageRange: (id: number) => {
-      rangePulls.get(id)?.();
-    },
-    cancelMessageRange: (id: number) => {
-      rangeCancels.get(id)?.();
-      rangePulls.get(id)?.();
-      rangeCancels.delete(id);
-    },
-    storage: (entries: [string, string][]) => {
-      localStorage.setItem(storageKey(extensionId), JSON.stringify(entries) ?? "[]");
-    },
-    key: (type: "keydown" | "keyup", init: KeyboardEventInit) => {
-      iframe.dispatchEvent(new KeyboardEvent(type, { ...init, bubbles: true, cancelable: true }));
-    },
-    focus: () => {
-      iframe.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
-    },
-  };
-  for (const method of [
-    "saveState",
-    "setParameter",
-    "setVariable",
-    "setPreviewTime",
-    "setSharedPanelState",
-    "watch",
-    "subscribe",
-    "unsubscribeAll",
-    "subscribeAppSettings",
-    "setDefaultPanelTitle",
-    "seekPlayback",
-    "advertise",
-    "unadvertise",
-    "publish",
-  ] as const) {
-    calls[method] = (...args: never[]) => {
-      const fn: ((...a: never[]) => void) | undefined = context[method];
-      fn?.(...args);
-    };
-  }
-
-  /** Only the methods listed above can be reached, whatever name the frame sends. */
-  function onCall(method: string, args: unknown[], id: number | undefined) {
-    if (id == undefined) {
-      if (Object.hasOwn(calls, method)) {
-        calls[method]!(...(args as never[]));
-      }
-      return;
-    }
-    if (!Object.hasOwn(requests, method)) {
-      return;
-    }
-    requests[method]!(...(args as never[])).then(
-      (value) => {
-        port.postMessage({ type: "reply", id, value: compactViews(value) });
-      },
-      (error: unknown) => {
-        port.postMessage({ type: "reply", id, error: String(error) });
-      },
-    );
-  }
-
-  return () => {
-    for (const cancel of rangeCancels.values()) {
-      cancel();
-    }
-    for (const done of pendingDone.values()) {
-      done();
-    }
-    port.close();
-    iframe.remove();
-  };
 }
 
 export async function buildSandboxedContributionPoints(
   extension: ExtensionInfo,
   source: string,
-): Promise<ContributionPoints> {
-  const extensionId = extension.id;
-  const registrations = await new Promise<Registrations>((resolve, reject) => {
-    const container = document.createElement("div");
-    container.style.display = "none";
-    document.body.appendChild(container);
-    const { port } = createFrame(container, (message) => {
-      if (message.type === "ready") {
-        port.postMessage({
-          type: "activate",
-          source,
-          mode: MODE,
-          storage: readStorage(extensionId),
-        });
-      } else if (message.type === "activated" || message.type === "error") {
-        port.close();
-        container.remove();
-        if (message.type === "activated") {
-          resolve(message.registrations);
-        } else {
-          reject(new Error(message.message));
-        }
-      }
-    });
+  { onSettingsChanged }: SandboxOptions,
+): Promise<{ contributionPoints: ContributionPoints; error: Error | undefined }> {
+  const runtime = await ExtensionRuntime.create(extension.id, source);
+  const { panels, converters, aliases, topicConverters, cameraModels, loaders } =
+    runtime.registrations;
+  const origin = { extensionId: extension.id, extensionNamespace: extension.namespace };
+
+  const panelSettings: ExtensionSettings = {};
+  const messageConverters = converters.map((args, index): InstalledMessageConverter => {
+    const settings = _.mapValues(args.panelSettings, ({ defaultConfig }, panel) => ({
+      defaultConfig,
+      settings: (config: unknown) => runtime.settingsNode(index, panel, config, onSettingsChanged),
+      handler: runsInSandbox,
+      handleRemotely: async (
+        action: Parameters<ExtensionRuntime["settingsAction"]>[2],
+        config: unknown,
+      ) => await runtime.settingsAction(index, panel, action, config),
+    }));
+    _.merge(
+      panelSettings,
+      _.mapValues(settings, (value) => ({ [args.fromSchemaName]: value })),
+    );
+    return {
+      ...args,
+      ...origin,
+      panelSettings: settings,
+      converter: runsInSandbox,
+      sandbox: runtime.id,
+      convertRemotely: async (event, variables) => await runtime.convert(index, event, variables),
+    };
   });
 
-  const { converters, aliases, topicConverters, cameraModels, loaders } = registrations;
-  if (converters.length + aliases + topicConverters + cameraModels.length > 0) {
-    log.warn(
-      `${extension.qualifiedName}: converters, aliases and camera models don't run in a sandbox yet`,
-    );
-  }
-  return {
+  const contributionPoints: ContributionPoints = {
     panels: Object.fromEntries(
-      registrations.panels.map((name) => {
+      panels.map((name) => {
         const registration: ExtensionPanelRegistration = {
           name,
-          initPanel: (context) => initSandboxedPanel(extension.id, source, name, context),
+          // PanelExtensionAdapter's context also provides the Foxglove-only members
+          initPanel: (context) =>
+            initSandboxedPanel(extension.id, source, name, context as ExtensionPanelContext),
         };
         return [
           `${extension.qualifiedName}.${name}`,
-          {
-            extensionId: extension.id,
-            extensionName: extension.qualifiedName,
-            extensionNamespace: extension.namespace,
-            registration,
-          },
+          { ...origin, extensionName: extension.qualifiedName, registration },
         ];
       }),
     ),
-    messageConverters: [],
-    topicAliasFunctions: [],
-    topicConverters: [],
-    panelSettings: {},
-    cameraModels: new Map(),
-    // The loader itself is WASM, which already runs in a worker with only the imports we give it
-    dataLoaders: loaders.map((args) => ({
-      extensionId: extension.id,
-      extensionName: extension.displayName || extension.qualifiedName,
-      extensionNamespace: extension.namespace,
-      args,
+    messageConverters,
+    topicAliasFunctions: Array.from({ length: aliases }, (_unused, index) => ({
+      ...origin,
+      aliasFunction: runsInSandbox,
+      sandbox: runtime.id,
+      resolveRemotely: async (args) => await runtime.aliases(index, args),
     })),
+    topicConverters: topicConverters.map(
+      (args, index): InstalledTopicConverter => ({
+        ...origin,
+        converter: { ...args, create: runsInSandbox } as InstalledTopicConverter["converter"],
+        sandbox: runtime.id,
+        createRemotely: () => runtime.createTopicConverter(index),
+      }),
+    ),
+    panelSettings,
+    cameraModels: createCameraModels(extension, runtime, cameraModels),
+    dataLoaders: createDataLoaders(extension, loaders),
   };
+  // Panels run in frames of their own
+  if (converters.length + aliases + topicConverters.length + cameraModels.length === 0) {
+    runtime.dispose();
+  }
+  return { contributionPoints, error: runtime.activationError };
 }

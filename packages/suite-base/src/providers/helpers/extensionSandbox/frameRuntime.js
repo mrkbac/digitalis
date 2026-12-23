@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-// Runs inside the isolated frame (see sandboxedContributionPoints.ts), loaded as text. It offers the
-// extension API to the extension's code and turns every call into a message to the app.
+// Runs inside the isolated frame (see extensionFrame.ts), loaded as text. It offers the extension
+// API to the extension's code and turns every call into a message to the app.
 (() => {
   const registered = {
     panels: new Map(),
@@ -27,6 +27,97 @@
       pending.set(id, { resolve, reject });
       post({ type: "call", method, args, id });
     });
+  const describe = (error) => ({
+    name: String(error?.name ?? "Error"),
+    message: String(error?.message ?? error),
+    stack: String(error?.stack ?? ""),
+  });
+  const fail = (error, isFatal = false) => post({ type: "error", error: describe(error), isFatal });
+
+  // Large buffers arrive on a port of their own, straight from the worker that copies them for
+  // every frame, so a message names the ones it needs and waits for them here. Receiving one from
+  // another process takes milliseconds, and all frames share a thread, so a worker does it and
+  // hands the buffer over without a copy.
+  const RECEIVER = `onmessage = ({ ports: [port] }) => {
+    port.onmessage = ({ data }) => postMessage(data, [data.buffer]);
+  };`;
+  let bufferPort;
+  function startReceiver() {
+    // Revoked as soon as the worker has it
+    // eslint-disable-next-line @digitalis/no-object-url
+    const url = URL.createObjectURL(new Blob([RECEIVER], { type: "text/javascript" }));
+    const receiver = new Worker(url);
+    URL.revokeObjectURL(url);
+    receiver.onmessage = onBuffer;
+    receiver.postMessage(undefined, [bufferPort]);
+    bufferPort = undefined;
+  }
+  const buffers = new Map();
+  const bufferWaiters = new Map();
+  function onBuffer({ data: { id, buffer } }) {
+    const waiter = bufferWaiters.get(id);
+    if (waiter) {
+      bufferWaiters.delete(id);
+      waiter(buffer);
+    } else {
+      buffers.set(id, buffer);
+    }
+  }
+  async function takeBuffer(id) {
+    const buffer = buffers.get(id);
+    if (buffer) {
+      buffers.delete(id);
+      return buffer;
+    }
+    return await new Promise((resolve) => {
+      bufferWaiters.set(id, resolve);
+    });
+  }
+  /** Put the large buffers back where they were in `root`. */
+  async function attachBuffers(root, attachments) {
+    // Only for a frame that gets large buffers
+    if (bufferPort) {
+      startReceiver();
+    }
+    const views = new Map();
+    for (const { path, id, type } of attachments) {
+      if (!views.has(id)) {
+        views.set(id, new self[type](await takeBuffer(id)));
+      }
+      let parent = root;
+      for (const key of path.slice(0, -1)) {
+        parent = parent[key];
+      }
+      parent[path.at(-1)] = views.get(id);
+    }
+  }
+
+  /** A view is cloned with its whole buffer: copy a small part of a larger buffer out first. */
+  function compact(value) {
+    if (ArrayBuffer.isView(value)) {
+      return value.byteLength < value.buffer.byteLength * 0.75 && !(value instanceof DataView)
+        ? value.slice()
+        : value;
+    }
+    if (typeof value !== "object" || value == undefined) {
+      return value;
+    }
+    const isArray = Array.isArray(value);
+    if (
+      isArray ? typeof value[0] !== "object" : Object.getPrototypeOf(value) !== Object.prototype
+    ) {
+      return value;
+    }
+    let copy;
+    for (const key of Object.keys(value)) {
+      const after = compact(value[key]);
+      if (after !== value[key]) {
+        copy ??= isArray ? [...value] : { ...value };
+        copy[key] = after;
+      }
+    }
+    return copy ?? value;
+  }
 
   /**
    * An opaque origin has no storage: reading window.localStorage throws. Give the extension one of
@@ -37,11 +128,11 @@
       getItem: (key) => values.get(String(key)) ?? null,
       setItem: (key, value) => {
         values.set(String(key), String(value));
-        onChange();
+        onChange(String(key), String(value));
       },
       removeItem: (key) => {
         values.delete(String(key));
-        onChange();
+        onChange(String(key));
       },
       clear: () => {
         values.clear();
@@ -53,56 +144,259 @@
         return values.size;
       },
     });
-    const local = new Map(entries);
     Object.defineProperty(window, "localStorage", {
-      value: createStorage(local, () => call("storage", [...local])),
+      value: createStorage(new Map(entries), (...change) => call("storage", ...change)),
     });
     Object.defineProperty(window, "sessionStorage", { value: createStorage(new Map(), () => {}) });
     Object.defineProperty(document, "cookie", { value: "", writable: true });
   }
 
-  async function activate({ source, mode, storage }) {
-    installStorage(storage);
+  function evaluate(source, require) {
     const module = { exports: {} };
-    const require = (name) => ({ "@foxglove/extension": {}, "@lichtblick/suite": {} })[name];
     // eslint-disable-next-line no-new-func
     new Function("module", "exports", "require", source)(module, module.exports, require);
-    const activateFn = module.exports.activate ?? module.exports.default?.activate;
+    return module.exports;
+  }
+
+  /** `require` for the few modules bundlers leave to the app: the type-only APIs, and React. */
+  function createRequire(react) {
+    const modules = { "@foxglove/extension": {}, "@lichtblick/suite": {} };
+    if (react) {
+      const React = evaluate(react.react, () => undefined);
+      const jsx = (type, props, key) =>
+        React.createElement(type, key == undefined ? props : { ...props, key });
+      modules["react"] = React;
+      modules["react/jsx-runtime"] = { jsx, jsxs: jsx, Fragment: React.Fragment };
+      modules["react-dom"] = evaluate(react.reactDom, () => React);
+      modules["react-dom/client"] = modules["react-dom"];
+    }
+    return (name) => modules[name];
+  }
+
+  /** A blob: address made here means nothing to the app: send what is behind it. */
+  async function describeLoader(args) {
+    if (typeof args.wasmUrl !== "string" || !args.wasmUrl.startsWith("blob:")) {
+      return { args };
+    }
+    return { args, wasm: await (await fetch(args.wasmUrl)).arrayBuffer() };
+  }
+
+  async function activate({ source, mode, storage, react }) {
+    installStorage(storage);
+    const exported = evaluate(source, createRequire(react));
+    const activateFn = exported.activate ?? exported.default?.activate;
     if (!activateFn) {
       throw new Error("The extension does not export an activate function");
     }
     await activateFn({
       mode,
-      registerPanel: (panel) => registered.panels.set(panel.name, panel),
-      registerMessageConverter: (args) =>
-        (args.type === "topic" ? registered.topicConverters : registered.converters).push(args),
+      registerPanel: (panel) => {
+        if (!registered.panels.has(panel.name)) {
+          registered.panels.set(panel.name, panel);
+        }
+      },
+      registerMessageConverter: (args) => {
+        if (args.type === "topic") {
+          registered.topicConverters.push(args);
+          return;
+        }
+        for (const key of ["fromSchemaName", "toSchemaName"]) {
+          if (typeof args[key] !== "string" || args[key] === "") {
+            throw new Error(`registerMessageConverter: ${key} must be a non-empty string`);
+          }
+        }
+        registered.converters.push(args);
+      },
       registerTopicAliases: (fn) => registered.aliases.push(fn),
       registerCameraModel: ({ name, modelBuilder }) =>
         registered.cameraModels.set(name, modelBuilder),
       registerDataLoader: (args) => registered.loaders.push(args),
     });
+  }
+
+  /** What the extension registered, without the functions, which stay here. */
+  async function describeRegistrations() {
+    const withoutFunctions = (value) =>
+      Object.fromEntries(Object.entries(value).filter(([, item]) => typeof item !== "function"));
     return {
       panels: [...registered.panels.keys()],
-      converters: registered.converters.map(({ fromSchemaName, toSchemaName, panelSettings }) => ({
-        fromSchemaName,
-        toSchemaName,
-        hasSettings: panelSettings != undefined,
+      converters: registered.converters.map(({ panelSettings, ...args }) => ({
+        ...withoutFunctions(args),
+        panelSettings: Object.fromEntries(
+          Object.entries(panelSettings ?? {}).map(([panel, { defaultConfig }]) => [
+            panel,
+            { defaultConfig },
+          ]),
+        ),
       })),
       aliases: registered.aliases.length,
-      topicConverters: registered.topicConverters.length,
+      topicConverters: registered.topicConverters.map(withoutFunctions),
       cameraModels: [...registered.cameraModels.keys()],
-      loaders: registered.loaders,
+      loaders: await Promise.all(registered.loaders.map(describeLoader)),
     };
   }
+
+  // ---- Functions the app calls: converters, aliases, camera models ----
+
+  /** Topic converters may keep state, so the app names the instance it is running. */
+  const topicConverterInstances = new Map();
+
+  /** The values between two samples of a smooth function, from its four neighbors */
+  const midpoint = (a, b, c, d) => (9 * (b + c) - a - d) / 16;
+
+  /** `method` of a camera model at n x n pixels over the image, plus one more on each side */
+  function sampleGrid(model, method, n) {
+    const size = n + 2;
+    const samples = new Float64Array(size * size * 3);
+    const out = { x: 0, y: 0, z: 0 };
+    for (let row = 0; row < size; row++) {
+      const y = ((row - 1) / (n - 1)) * model.height;
+      for (let column = 0; column < size; column++) {
+        const x = ((column - 1) / (n - 1)) * model.width;
+        // Some models return a new vector instead of filling the one they are given
+        const result = model[method](out, { x, y }) ?? out;
+        samples.set([result.x, result.y, result.z], (row * size + column) * 3);
+      }
+    }
+    return samples;
+  }
+
+  /** The largest error of leaving out every other sample and reading it from its neighbors */
+  function coarseError(samples, n) {
+    const size = n + 2;
+    let worst = 0;
+    for (let row = 1; row <= n; row++) {
+      for (let column = 4; column <= n - 3; column += 2) {
+        for (const [i, step] of [
+          [row * size + column, 1],
+          [column * size + row, size],
+        ]) {
+          for (let axis = 0; axis < 3; axis++) {
+            const at = (offset) => samples[(i + offset * step) * 3 + axis];
+            const error = Math.abs(midpoint(at(-3), at(-1), at(1), at(3)) - at(0));
+            // NaN: outside what the lens can see, which no number of samples changes
+            if (error > worst) {
+              worst = error;
+            }
+          }
+        }
+      }
+    }
+    return worst;
+  }
+
+  /**
+   * The app projects pixels synchronously, which it can't ask of a frame. A camera model is a smooth
+   * function of the pixel, so send enough samples to read it to a fiftieth of a pixel.
+   */
+  function sampleCameraModel(model) {
+    const tolerance = 0.02 / Math.max(Math.abs(model.fx), 1);
+    const sample = (method) => {
+      for (let n = 33; ; n = n * 2 - 1) {
+        const samples = sampleGrid(model, method, n);
+        if (n >= 257 || coarseError(samples, n) < tolerance) {
+          return { n, samples };
+        }
+      }
+    };
+    const { width, height, fx, fy, cx, cy } = model;
+    return {
+      ...{ width, height, fx, fy, cx, cy },
+      plane: sample("projectPixelTo3dPlane"),
+      ray: sample("projectPixelTo3dRay"),
+    };
+  }
+
+  const isCloneable = (value) => {
+    try {
+      structuredClone(value);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const functions = {
+    convert: ({ items }) =>
+      items.map(({ index, event, variables }) => {
+        const alerts = [];
+        const emitAlert = (alert, alertId) => alerts.push({ alert, alertId });
+        try {
+          const message = registered.converters[index].converter(event.message, event, variables, {
+            emitAlert,
+          });
+          return { message: compact(message ?? undefined), alerts };
+        } catch (error) {
+          return { error: describe(error), alerts };
+        }
+      }),
+    converterSettings: ({ index, panel, config }) =>
+      registered.converters[index].panelSettings[panel].settings(config),
+    converterSettingsAction: ({ index, panel, action, config }) => {
+      const settings = registered.converters[index].panelSettings[panel];
+      settings.handler(action, config);
+      return { config, node: settings.settings(config) };
+    },
+    aliases: ({ index, args }) => [...registered.aliases[index](args)],
+    convertTopic: ({ index, instance, isNew, events, variables }) => {
+      if (isNew) {
+        topicConverterInstances.set(instance, registered.topicConverters[index].create(variables));
+      }
+      const results = [];
+      try {
+        const convert = topicConverterInstances.get(instance);
+        for (const event of events) {
+          results.push(compact(convert(event) ?? undefined));
+        }
+      } catch (error) {
+        // What was converted before the error still counts
+        return { results, error: describe(error) };
+      }
+      return { results };
+    },
+    endTopicConverter: ({ instance }) => {
+      topicConverterInstances.delete(instance);
+    },
+    cameraModel: ({ name, cameraInfo }) =>
+      sampleCameraModel(registered.cameraModels.get(name)(cameraInfo)),
+  };
+
+  function invoke({ id, method, args }) {
+    let value;
+    try {
+      value = functions[method](args);
+    } catch (error) {
+      post({ type: "result", id, error: describe(error) });
+      return;
+    }
+    try {
+      post({ type: "result", id, value });
+    } catch (error) {
+      // One result that can't be sent, such as a message with a function in it, fails alone
+      if (method === "convert") {
+        const results = value.map((result) =>
+          isCloneable(result) ? result : { error: describe(error), alerts: [] },
+        );
+        post({ type: "result", id, value: results });
+      } else {
+        post({ type: "result", id, error: describe(error) });
+      }
+    }
+  }
+
+  // ---- Panels ----
 
   const renderState = {};
   let renderFn;
   let unmount;
   let settingsHandler;
+  let dropConfig;
+  let topicSchemas = new Map();
+  let schemas = new Map();
 
-  function subscribeMessageRange({ onNewRangeIterator, ...args }) {
+  function subscribeMessageRange({ onNewRangeIterator, onReset, ...args }) {
     const id = nextId++;
-    ranges.set(id, { onNewRangeIterator, queue: undefined });
+    ranges.set(id, { onNewRangeIterator: onNewRangeIterator ?? onReset, queue: undefined });
     call("subscribeMessageRange", id, args);
     return () => {
       ranges.get(id)?.queue?.end();
@@ -141,6 +435,19 @@
     };
   }
 
+  /** An address the frame can read itself goes out from here, not in the app's name. */
+  async function fetchAsset(uri, options) {
+    if (/^(data|blob):/.test(uri)) {
+      const response = await fetch(uri, { signal: options?.signal });
+      return {
+        uri,
+        data: new Uint8Array(await response.arrayBuffer()),
+        mediaType: response.headers.get("content-type") ?? undefined,
+      };
+    }
+    return await request("unstable_fetchAsset", uri, { referenceUrl: options?.referenceUrl });
+  }
+
   function initPanel({ name, init, has, theme }) {
     applyTheme(theme);
     const panelElement = document.getElementById("panel");
@@ -162,8 +469,7 @@
       unadvertise: ifAvailable("advertise", forward("unadvertise")),
       publish: ifAvailable("advertise", forward("publish")),
       callService: ifAvailable("callService", (...args) => request("callService", ...args)),
-      unstable_fetchAsset: (uri, options) =>
-        request("unstable_fetchAsset", uri, { referenceUrl: options?.referenceUrl }),
+      unstable_fetchAsset: fetchAsset,
       getMessageAtTime: (...args) => request("getMessageAtTime", ...args),
       updatePanelSettingsEditor: ({ actionHandler, ...tree }) => {
         settingsHandler = actionHandler;
@@ -172,10 +478,12 @@
       subscribeMessageRange,
       unstable_subscribeMessageRange: subscribeMessageRange,
       UNSTABLE_subscribeMessageRange: subscribeMessageRange,
-      // Synchronous reads of app state: not available without sending every schema ahead
-      getTopicSchema: () => undefined,
-      getSchema: () => undefined,
-      unstable_setMessagePathDropConfig: () => {},
+      getTopicSchema: (topic) => schemas.get(topicSchemas.get(topic)),
+      getSchema: (schemaName) => schemas.get(schemaName),
+      unstable_setMessagePathDropConfig: (config) => {
+        dropConfig = config;
+        call("setMessagePathDropConfig", config == undefined ? "cleared" : "set");
+      },
       // eslint-disable-next-line @digitalis/no-getters-setters
       set onRender(fn) {
         renderFn = fn;
@@ -197,46 +505,80 @@
       "unsubscribeAll",
       "subscribeAppSettings",
       "setDefaultPanelTitle",
+      "unstable_setAlert",
     ]) {
       context[method] = forward(method);
     }
     unmount = registered.panels.get(name).initPanel(context);
   }
 
-  function applyTheme({ color, fontFamily, fontSize, colorScheme, css }) {
+  function applyTheme({ color, fontFamily, fontSize, colorScheme }) {
     // A frame whose color scheme differs from the app's gets an opaque background
     document.documentElement.style.colorScheme = colorScheme;
     Object.assign(document.body.style, { color, fontFamily, fontSize });
-    if (css != undefined) {
-      document.getElementById("app-css").textContent = css;
+  }
+
+  function render({ seq, changes }) {
+    Object.assign(renderState, changes);
+    const done = () => post({ type: "done", seq });
+    if (!renderFn) {
+      done();
+      return;
+    }
+    try {
+      renderFn(renderState, done);
+    } catch (error) {
+      done();
+      fail(error, true);
     }
   }
 
-  const fail = (error) => post({ type: "error", message: String(error?.stack ?? error) });
-
   async function onMessage({ data }) {
+    if (data.buffers) {
+      await attachBuffers(data, data.buffers);
+    }
     switch (data.type) {
-      case "activate":
-        post({ type: "activated", registrations: await activate(data) });
-        break;
-      case "initPanel":
-        initPanel(data);
-        break;
-      case "render": {
-        Object.assign(renderState, data.changes);
-        const done = () => post({ type: "done", seq: data.seq });
-        if (renderFn) {
-          renderFn(renderState, done);
-        } else {
-          done();
+      case "activate": {
+        let error;
+        try {
+          await activate(data);
+        } catch (err) {
+          // What was registered before the error stays
+          error = describe(err);
         }
+        post({ type: "activated", registrations: await describeRegistrations(), error });
         break;
       }
+      case "fonts":
+        for (const { family, weight, buffer } of data.fonts) {
+          document.fonts.add(new FontFace(family, buffer, { weight }));
+        }
+        break;
+      case "initPanel":
+        try {
+          initPanel(data);
+        } catch (error) {
+          fail(error, true);
+        }
+        break;
+      case "schemas":
+        topicSchemas = data.topicSchemas;
+        schemas = data.schemas;
+        break;
+      case "render":
+        render(data);
+        break;
       case "theme":
         applyTheme(data.theme);
         break;
       case "settingsAction":
         settingsHandler?.(data.action);
+        break;
+      case "dropStatus":
+        call("dropStatus", data.key, dropConfig?.getDropStatus(data.paths) ?? { canDrop: false });
+        break;
+      case "drop":
+        dropConfig?.handleDrop(data.paths);
         break;
       case "reply": {
         const { resolve, reject } = pending.get(data.id);
@@ -253,7 +595,7 @@
         if (range) {
           range.queue?.end();
           range.queue = createQueue(data.id);
-          void range.onNewRangeIterator(range.queue[Symbol.asyncIterator]());
+          void range.onNewRangeIterator(range.queue[Symbol.asyncIterator](), ...data.info);
         }
         break;
       }
@@ -263,17 +605,9 @@
       case "rangeEnd":
         ranges.get(data.id)?.queue?.end();
         break;
-      case "convert": {
-        const { converter } = registered.converters[data.index];
-        post({
-          type: "converted",
-          id: data.id,
-          messages: data.events.map((event) =>
-            converter(event.message, event, data.variables, { emitAlert: () => {} }),
-          ),
-        });
+      case "invoke":
+        invoke(data);
         break;
-      }
       case "dispose":
         unmount?.();
         break;
@@ -289,9 +623,11 @@
         return;
       }
       event.stopImmediatePropagation();
-      port = event.ports[0];
+      [port, bufferPort] = event.ports;
+      // In order, though a message may wait for its buffers
+      let queue = Promise.resolve();
       port.onmessage = (message) => {
-        onMessage(message).catch(fail);
+        queue = queue.then(() => onMessage(message)).catch((error) => fail(error));
       };
       post({ type: "ready" });
     },
@@ -315,4 +651,10 @@
     });
   }
   window.addEventListener("pointerdown", () => port && call("focus"), true);
+  // Something dragged over the panel that the extension doesn't take is for the app
+  window.addEventListener("dragover", (event) => {
+    if (!event.defaultPrevented && port) {
+      call("dragOver");
+    }
+  });
 })();

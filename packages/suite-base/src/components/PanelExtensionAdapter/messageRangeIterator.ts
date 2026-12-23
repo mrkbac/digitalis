@@ -11,7 +11,11 @@ import Logger from "@digitalis/log";
 import { MessageEvent, Subscription } from "@digitalis/suite";
 import { CreateMessageRangeIteratorParams } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 
-import { collateTopicSchemaConversions, convertMessage } from "./messageProcessing";
+import {
+  collateTopicSchemaConversions,
+  convertMessage,
+  DeferredConversions,
+} from "./messageProcessing";
 
 const log = Logger.getLogger(__filename);
 
@@ -50,6 +54,16 @@ export function createMessageRangeIterator(params: CreateMessageRangeIteratorPar
     async *[Symbol.asyncIterator]() {
       // Outside the try, so messages read before an error can still be yielded
       const batchMessages: MessageEvent[] = [];
+      const deferred = new DeferredConversions();
+      // splice hands the consumer its own array; clearing in place would empty it
+      const takeBatch = async (): Promise<MessageEvent[]> => {
+        const batch = batchMessages.splice(0);
+        if (!deferred.hasPending()) {
+          return batch;
+        }
+        await deferred.settle();
+        return deferred.withoutSkipped(batch);
+      };
       try {
         // Create a fake subscription to get message converters for this topic
         // Include convertTo if specified to get proper conversion setup
@@ -99,7 +113,7 @@ export function createMessageRangeIterator(params: CreateMessageRangeIteratorPar
               deliveredUntil = latest(deliveredUntil, batchLast);
               batchFirst = undefined;
               if (batchMessages.length > 0) {
-                yield batchMessages.splice(0);
+                yield await takeBatch();
                 lastBatchTime = performance.now();
               }
             }
@@ -115,14 +129,14 @@ export function createMessageRangeIterator(params: CreateMessageRangeIteratorPar
           if (topicSchemaConverters.size > 0) {
             convertMessage(msgEvent, topicSchemaConverters, batchMessages, undefined, {
               emitAlert,
+              deferred,
             });
           }
 
           if (performance.now() - lastBatchTime > BATCH_INTERVAL_MS) {
             // Yield the batch if it has been more than 16ms since the last yield
             if (batchMessages.length > 0) {
-              // splice hands the consumer its own array; clearing in place would empty it
-              yield batchMessages.splice(0);
+              yield await takeBatch();
               lastBatchTime = performance.now();
               deliveredUntil = latest(deliveredUntil, batchLast);
               batchFirst = undefined;
@@ -132,14 +146,14 @@ export function createMessageRangeIterator(params: CreateMessageRangeIteratorPar
 
         // Yield any remaining messages if not cancelled
         if (!cancelled && batchMessages.length > 0) {
-          yield batchMessages; // No copy needed - array will be garbage collected
+          yield await takeBatch();
         }
       } catch (err: unknown) {
         if (!cancelled) {
           log.error("Error in createMessageRangeIterator:", err);
           if (rethrowErrors) {
             if (batchMessages.length > 0) {
-              yield batchMessages;
+              yield await takeBatch();
             }
             throw err;
           }

@@ -58,6 +58,7 @@ import { onlyLastByTopicMessage } from "./SceneExtension";
 import type { SharedMap } from "./SharedMap";
 import { useStyles } from "./ThreeDeeRender.style";
 import { CameraState, DEFAULT_CAMERA_STATE } from "./camera";
+import { prepareCameraModels } from "./prepareCameraModels";
 import {
   PublishRos1Datatypes,
   PublishRos2Datatypes,
@@ -169,6 +170,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
     };
   });
   const configRef = useLatest(config);
+  const customCameraModelsRef = useLatest(customCameraModels);
   const lastSavedConfig = useRef<Immutable<RendererConfig> | undefined>(undefined);
 
   // Save panel settings whenever they change. flushOnExit saves a pending change on unmount.
@@ -922,7 +924,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
 
   // Establish a connection to the message pipeline with context.watch and context.onRender
   useLayoutEffect(() => {
-    context.onRender = (renderState: Immutable<RenderState>, done) => {
+    const onRender = (renderState: Immutable<RenderState>, done: () => void) => {
       if (renderState.currentTime) {
         setCurrentTime(renderState.currentTime);
       }
@@ -961,6 +963,16 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
       // currentFrame has messages on subscribed topics since the last render call
       setCurrentFrameMessages(renderState.currentFrame);
     };
+    context.onRender = (renderState, done) => {
+      const prepared = prepareCameraModels(renderState.currentFrame, customCameraModelsRef.current);
+      if (!prepared) {
+        onRender(renderState, done);
+        return;
+      }
+      void prepared.then(() => {
+        onRender(renderState, done);
+      });
+    };
 
     context.watch("colorScheme");
     context.watch("currentFrame");
@@ -972,7 +984,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
     context.watch("topics");
     context.watch("appSettings");
     context.subscribeAppSettings([AppSetting.TIMEZONE]);
-  }, [context, renderer]);
+  }, [context, customCameraModelsRef, renderer]);
 
   useEffect(() => {
     if (!topics) {

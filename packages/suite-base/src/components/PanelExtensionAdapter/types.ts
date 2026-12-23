@@ -17,6 +17,7 @@ import {
 } from "@digitalis/suite";
 import { IteratorResult } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
 import { PlayerAlert, Topic } from "@digitalis/suite-base/players/types";
+import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 import { InstalledMessageConverter } from "@digitalis/suite-base/types/messageConverters";
 
 /**
@@ -118,6 +119,11 @@ export type BuiltinPanelExtensionContext = {
    */
   unstable_subscribeMessageRange: (args: BuiltinRangeArgs) => () => void;
 
+  /** All schemas of the data source and its topics, for panels that can't read them one by one */
+  unstable_getSchemas?: () =>
+    | { schemas: Immutable<RosDatatypes>; topics: Immutable<Topic[]> }
+    | undefined;
+
   /** `PanelExtensionContext.subscribe`, with `pairsWith` (see BuiltinSubscription) */
   subscribe(topics: string[]): void;
   subscribe(subscriptions: BuiltinSubscription[]): void;
@@ -138,6 +144,9 @@ export type BuiltinSubscription = Subscription & { pairsWith?: string[] };
  * object with this makes tsc enforce Foxglove compatibility; it is not part of `@digitalis/suite`.
  */
 export type ExtensionPanelContext = BuiltinPanelExtensionContext & Foxglove.PanelExtensionContext;
+
+/** Sent to the panel's element when the app's color scheme changed */
+export const PANEL_THEME_CHANGE_EVENT = "panel-theme-change";
 
 export type TopicSettingsUpdater = (
   updateSettings: (config: { topics: Record<string, unknown> }) => void,

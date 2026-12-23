@@ -18,6 +18,12 @@ export type TopicAliasFunctions = Array<{
   extensionId: string;
   extensionNamespace?: Namespace;
   aliasFunction: TopicAliasFunction;
+  /** Replaces `aliasFunction` for one that runs outside the app's page */
+  resolveRemotely?: (
+    args: Parameters<TopicAliasFunction>[0],
+  ) => Promise<ReturnType<TopicAliasFunction>>;
+  /** Where the function runs, if not in the app's page */
+  sandbox?: string;
 }>;
 
 export type StateFactoryInput = {

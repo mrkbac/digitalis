@@ -6,6 +6,7 @@ import * as _ from "lodash-es";
 
 import { Immutable } from "@digitalis/suite";
 import { MessageEvent } from "@digitalis/suite-base/players/types";
+import type { TopicConverterRun } from "@digitalis/suite-base/providers/helpers/extensionSandbox/ExtensionRuntime";
 import { Namespace } from "@digitalis/suite-base/types";
 import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 
@@ -19,6 +20,10 @@ export type InstalledTopicConverter = {
   extensionId: string;
   extensionNamespace?: Namespace;
   converter: Foxglove.RegisterMessageConverterArgsTopic;
+  /** Where the converter runs, if not in the app's page */
+  sandbox?: string;
+  /** Replaces `converter.create` for one that runs outside the app's page */
+  createRemotely?: () => TopicConverterRun;
 };
 
 const PRIMITIVE_TYPES = new Map<string, string>([
@@ -99,7 +104,7 @@ export function topicConverterOutput(
  * and recreated when a watched global variable changes.
  */
 export function buildTopicConverterRegistration(
-  { extensionId, converter }: Immutable<InstalledTopicConverter>,
+  { extensionId, converter, createRemotely }: Immutable<InstalledTopicConverter>,
   onError: (error: unknown) => void,
 ): ScriptRegistration {
   const { topic: outputTopic, schemaName } = topicConverterOutput(converter);
@@ -110,18 +115,27 @@ export function buildTopicConverterRegistration(
 
   const buildMessageProcessor = () => {
     let convert: ReturnType<typeof converter.create> | undefined;
+    const remote = createRemotely?.();
+    let isCreated = false;
     let createdWith: unknown[] = [];
 
     const processMessages: ProcessMessages = async (msgEvents, globalVariables) => {
       const outputs: MessageEvent[] = [];
       try {
         const watched = watchVariables.map((name) => globalVariables[name]);
-        if (!convert || !_.isEqual(watched, createdWith)) {
+        const isNew = !isCreated || !_.isEqual(watched, createdWith);
+        let remoteResults: Awaited<ReturnType<NonNullable<typeof remote>["convert"]>> | undefined;
+        if (remote) {
+          remoteResults = await remote.convert(msgEvents, globalVariables, { isNew });
+        } else if (isNew) {
           convert = converter.create(globalVariables);
-          createdWith = watched;
         }
-        for (const msgEvent of msgEvents) {
-          const result = convert(msgEvent);
+        isCreated = true;
+        createdWith = watched;
+        for (const [index, msgEvent] of msgEvents.entries()) {
+          const result = remoteResults
+            ? (remoteResults.results[index] as ReturnType<NonNullable<typeof convert>>)
+            : convert?.(msgEvent);
           if (result == undefined) {
             continue;
           }
@@ -136,6 +150,9 @@ export function buildTopicConverterRegistration(
             });
           }
         }
+        if (remoteResults?.error) {
+          throw remoteResults.error;
+        }
       } catch (err: unknown) {
         onError(err);
       }
@@ -146,6 +163,8 @@ export function buildTopicConverterRegistration(
       processMessages,
       terminate: () => {
         convert = undefined;
+        isCreated = false;
+        remote?.end();
       },
     };
   };

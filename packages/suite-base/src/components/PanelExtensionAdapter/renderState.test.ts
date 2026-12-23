@@ -339,6 +339,49 @@ describe("renderState", () => {
     });
   });
 
+  it("fills in messages that converters outside the page convert", async () => {
+    // GIVEN a converter that answers later, and skips one message
+    const state = makeInitialState();
+    const event = (nsec: number) => ({ ...state.currentFrame![0]!, receiveTime: { sec: 0, nsec } });
+    const convertRemotely = vi.fn(async ({ receiveTime }: { receiveTime: RosTime }) => ({
+      message: receiveTime.nsec === 2 ? undefined : { converted: receiveTime.nsec },
+      alerts: [{ alert: { severity: "warn" as const, message: "careful" } }],
+    }));
+    const onDeferred = vi.fn();
+    const emitAlert = vi.fn();
+    const converter = () => {
+      throw new Error("runs outside the page");
+    };
+
+    // WHEN the state is built
+    const renderState = initRenderStateBuilder()({
+      ...state,
+      currentFrame: [event(1), event(2), event(3)],
+      subscriptions: [{ topic: "test", convertTo: "otherSchema", preload: true }],
+      messageConverters: [
+        { fromSchemaName: "schema", toSchemaName: "otherSchema", converter, convertRemotely },
+      ],
+      emitAlert,
+      onDeferred,
+    });
+
+    // THEN it says so, and has the messages once the promise resolved
+    expect(onDeferred).toHaveBeenCalledTimes(1);
+    await onDeferred.mock.calls[0]![0];
+    expect(
+      renderState?.currentFrame?.map(({ message, schemaName }) => [schemaName, message]),
+    ).toEqual([
+      ["otherSchema", { converted: 1 }],
+      ["otherSchema", { converted: 3 }],
+    ]);
+    expect(renderState?.allFrames?.map(({ message }) => message)).toEqual([{ converted: 0 }]);
+    expect(emitAlert).toHaveBeenCalledWith(
+      expect.objectContaining({ toSchemaName: "otherSchema" }),
+      { severity: "warn", message: "careful" },
+      undefined,
+    );
+  });
+
   it("keeps allFrames when a progress update only loads topics the panel does not preload", () => {
     const buildRenderState = initRenderStateBuilder();
     const test1 = [makeBlock("test1", { nsec: 0, sec: 1 })];

@@ -36,6 +36,7 @@ import {
   collateTopicSchemaConversions,
   convertMessage,
   converterKey,
+  DeferredConversions,
   forEachSortedArrays,
   mapDifference,
   TopicSchemaConversions,
@@ -64,7 +65,13 @@ export type BuilderRenderStateInput = Immutable<{
   watchedFields: Set<string>;
   forceConversion: Set<string>;
   config?: RenderStateConfig | undefined;
-}>;
+}> & {
+  /**
+   * Called when messages in the returned state are still being converted outside the app's page.
+   * The state must not be read, or built again, before the promise resolved.
+   */
+  onDeferred?: (settled: Promise<void>) => void;
+};
 
 /** Render state delivered to extensions, including fields only Foxglove-built extensions read. */
 export type ExtensionRenderState = RenderState & Foxglove.RenderState;
@@ -83,6 +90,12 @@ export function connectionFromUrl(url: unknown): ExtensionRenderState["connectio
   } catch {
     return undefined;
   }
+}
+
+// One native concat is several times faster than pushing every message. One spread argument per block
+// is fine: players keep at most 100 blocks (MAX_BLOCKS in IterablePlayer).
+function concatFrames(blocks: readonly ({ frames: MessageEvent[] } | undefined)[]): MessageEvent[] {
+  return ([] as MessageEvent[]).concat(...filterMap(blocks, (entry) => entry?.frames));
 }
 
 type BuildRenderStateFn = (input: BuilderRenderStateInput) => Immutable<RenderState> | undefined;
@@ -125,6 +138,7 @@ function initRenderStateBuilder(): BuildRenderStateFn {
   let prevConnectionUrl: unknown;
   let prevConnection: ExtensionRenderState["connection"];
   const prevRenderState: Writable<Immutable<ExtensionRenderState>> = {};
+  const deferred = new DeferredConversions();
 
   function updateRenderStateField<T>(
     field: keyof ExtensionRenderState,
@@ -135,6 +149,28 @@ function initRenderStateBuilder(): BuildRenderStateFn {
     if (newValue !== prevValue) {
       (prevRenderState[field] as T) = newValue;
       shouldRender.value = true;
+    }
+  }
+
+  /** Take the messages out that their converter skipped, once it is known which those are. */
+  async function settleConversions(): Promise<void> {
+    await deferred.settle();
+    const { currentFrame } = prevRenderState;
+    prevRenderState.currentFrame = currentFrame && deferred.withoutSkipped(currentFrame);
+    // eslint-disable-next-line @typescript-eslint/no-deprecated
+    if (prevRenderState.allFrames) {
+      let hasSkipped = false;
+      for (const entry of allFramesByBlock) {
+        if (entry) {
+          const frames = deferred.withoutSkipped(entry.frames);
+          hasSkipped ||= frames.length !== entry.frames.length;
+          entry.frames = frames;
+        }
+      }
+      if (hasSkipped) {
+        // eslint-disable-next-line @typescript-eslint/no-deprecated
+        prevRenderState.allFrames = concatFrames(allFramesByBlock);
+      }
     }
   }
 
@@ -205,7 +241,7 @@ function initRenderStateBuilder(): BuildRenderStateFn {
         converters,
         output,
         variables?.(),
-        { emitAlert },
+        { emitAlert, deferred },
       );
     };
 
@@ -409,13 +445,8 @@ function initRenderStateBuilder(): BuildRenderStateFn {
         // eslint-disable-next-line @typescript-eslint/no-deprecated
         if (!unchanged || framesChanged || renderState.allFrames == undefined) {
           shouldRender.value = true;
-          // One native concat is several times faster than pushing every message. One spread
-          // argument per block is fine: players keep at most 100 blocks (MAX_BLOCKS in
-          // IterablePlayer).
           // eslint-disable-next-line @typescript-eslint/no-deprecated
-          renderState.allFrames = ([] as MessageEvent[]).concat(
-            ...filterMap(allFramesByBlock, (entry) => entry?.frames),
-          );
+          renderState.allFrames = concatFrames(allFramesByBlock);
         }
       }
       prevBlocks = newBlocks;
@@ -486,7 +517,7 @@ function initRenderStateBuilder(): BuildRenderStateFn {
           topicSchemaConverters,
           postProcessedFrame,
           { ...globalVariables } as Readonly<GlobalVariables>,
-          { emitAlert },
+          { emitAlert, deferred },
         );
       }
 
@@ -502,6 +533,10 @@ function initRenderStateBuilder(): BuildRenderStateFn {
 
     if (!shouldRender.value) {
       return undefined;
+    }
+
+    if (deferred.hasPending()) {
+      input.onDeferred?.(settleConversions());
     }
 
     return renderState;

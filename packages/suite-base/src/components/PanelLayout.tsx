@@ -337,7 +337,7 @@ function DockPanel({ api, containerApi }: IDockviewPanelProps): React.JSX.Elemen
     const element = host.claim(api.id, owner, slot);
     // Moving it again would restart iframes and drop focus.
     if (element.parentElement !== holder) {
-      holder.appendChild(element);
+      moveElement(holder, element);
     }
     return () => {
       host.release(api.id, owner);
@@ -345,6 +345,20 @@ function DockPanel({ api, containerApi }: IDockviewPanelProps): React.JSX.Elemen
   }, [api.id, host, owner, slot]);
 
   return <div ref={holderRef} style={{ display: "contents" }} />;
+}
+
+/** Move an element, where the browser can without restarting the iframes in it. */
+function moveElement(parent: HTMLElement, element: HTMLElement): void {
+  if (
+    "moveBefore" in parent &&
+    parent.isConnected &&
+    element.isConnected &&
+    element.ownerDocument === parent.ownerDocument
+  ) {
+    parent.moveBefore(element, null);
+  } else {
+    parent.appendChild(element);
+  }
 }
 
 // Panels only depend on their dockview api, so a layout change elsewhere doesn't re-render them.
