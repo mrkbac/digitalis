@@ -180,8 +180,11 @@ export function Autocomplete(
           inputRef={inputRef}
           data-testid="autocomplete-textfield"
           placeholder={placeholder}
-          className={cx({ [classes.inputError]: hasError })}
-          title={props.errorText}
+          className={cx({
+            [classes.inputError]: hasError,
+            [classes.inputWarning]: !hasError && props.warningText != undefined,
+          })}
+          title={hasError ? props.errorText : props.warningText}
           size="small"
         />
       )}

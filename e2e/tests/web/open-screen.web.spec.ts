@@ -78,7 +78,7 @@ test("on a phone, Back from the workspace returns to the Open screen", {
   expect(new URL(page.url()).pathname).toBe("/");
 });
 
-test("on a phone, Back after playback rewrote the URL still returns to the Open screen", {
+test("on a phone, Back closes the source after playback rewrote the URL", {
   tag: "@regression",
 }, async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
@@ -93,6 +93,40 @@ test("on a phone, Back after playback rewrote the URL still returns to the Open 
   await page.goBack();
 
   await expect(openScreen).toBeVisible();
+  await expect(page.getByRole("button", { name: "Close data source" })).toHaveCount(0);
+  await expect(page.getByTestId("workspace-panels")).toHaveCount(0);
+  expect(new URL(page.url()).searchParams.has("time")).toBe(false);
+});
+
+test("on a phone, Back closes a source opened from a link, and a reload keeps it closed", {
+  tag: "@regression",
+}, async ({ page, baseURL }) => {
+  const data = await readFile(path.resolve("e2e/fixtures/assets/protocol-example.mcap"));
+  await page.route("**/link-example.mcap", async (route) => {
+    await route.fulfill({ body: data, contentType: "application/octet-stream" });
+  });
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(
+    `/?ds=remote-file&ds.url=${encodeURIComponent(new URL("/link-example.mcap", baseURL).href)}`,
+  );
+  const closeButton = page.getByRole("button", { name: "Close data source" });
+  const openScreen = page.getByTestId("DataSourceDialog");
+  await expect(closeButton).toBeVisible();
+  // A menu on top closes first and leaves the source open
+  await page.getByRole("button", { name: "Data source actions" }).click();
+  await expect(page.getByRole("menu")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(closeButton).toBeVisible();
+
+  await page.goBack();
+
+  await expect(openScreen).toBeVisible();
+  await expect(closeButton).toHaveCount(0);
+  expect(new URL(page.url()).searchParams.has("ds")).toBe(false);
+  await page.reload();
+  await expect(openScreen).toBeVisible();
+  await expect(closeButton).toHaveCount(0);
 });
 
 test("on a phone, Back closes a sidebar shown with the workspace before leaving it", {
@@ -117,6 +151,23 @@ test("on a phone, Back closes a sidebar shown with the workspace before leaving 
 
   await page.goBack();
   await expect(openScreen).toBeVisible();
+});
+
+test("the search box has a phone's full width, with its buttons below", {
+  tag: "@regression",
+}, async ({ page }) => {
+  // Given a phone-sized window
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  // When the Open screen shows
+  await page.goto("/");
+  const openScreen = page.getByTestId("DataSourceDialog");
+  const box = await openScreen.getByRole("searchbox").boundingBox();
+  const button = await openScreen.getByRole("button", { name: "Open", exact: true }).boundingBox();
+
+  // Then the box is wide enough to type in, and the buttons are on the next line
+  expect(box!.width).toBeGreaterThan(280);
+  expect(button!.y).toBeGreaterThanOrEqual(box!.y + box!.height);
 });
 
 test("on a phone, the agent opens over the Open screen and closes back to it", {

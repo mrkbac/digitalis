@@ -6,9 +6,14 @@ import { makeStyles } from "tss-react/mui";
 import { fontMonospace } from "@digitalis/theme";
 
 export const useStyles = makeStyles()((theme) => ({
+  row: {
+    [theme.breakpoints.down("sm")]: { flexWrap: "wrap" },
+  },
   input: {
     flex: "auto",
     minWidth: 0,
+    // On a phone the buttons leave no room for the box: they go below it
+    [theme.breakpoints.down("sm")]: { flexBasis: "100%" },
     // Match the buttons' height, which the row stretches to
     "& .MuiInputBase-root": { height: "100%" },
   },
