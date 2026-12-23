@@ -26,7 +26,7 @@ import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
 import { formatDuration } from "@digitalis/suite-base/util/formatTime";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
-import { fontMonospace } from "@digitalis/theme";
+import { fontMonospace, fontWeight } from "@digitalis/theme";
 
 import { FormatMenu, SlashMenu, TableMenu, useSlashMenu } from "./NotesMenus";
 import { NOTES_SHORTCUTS } from "./shortcuts";
@@ -117,13 +117,14 @@ const useStyles = makeStyles<{ fontSize: number }>()(
         "& p": { margin: spacing(0.5, 0) },
         "& h1, & h2, & h3, & h4, & h5, & h6": {
           margin: spacing(1.5, 0, 0.5),
-          fontWeight: 600,
+          fontWeight: fontWeight.strong,
           lineHeight: 1.25,
         },
-        "& h1": { fontSize: "2em" },
-        "& h2": { fontSize: "1.6em" },
-        "& h3": { fontSize: "1.35em" },
-        "& h4": { fontSize: "1.15em" },
+        // Scale with the size picked in the settings
+        "& h1": { fontSize: fontSize * 2 },
+        "& h2": { fontSize: fontSize * 1.6 },
+        "& h3": { fontSize: fontSize * 1.35 },
+        "& h4": { fontSize: fontSize * 1.15 },
         "& h5, & h6": { fontSize: "1em" },
         "& ul, & ol": { margin: spacing(0.5, 0), paddingLeft: "1.5em" },
         "& li > p": { margin: 0 },
@@ -155,7 +156,7 @@ const useStyles = makeStyles<{ fontSize: number }>()(
         "& a[href^='#t=']": { fontFamily: fontMonospace, textDecoration: "none" },
         "& code": {
           fontFamily: fontMonospace,
-          fontSize: "0.9em",
+          fontSize: "1em",
           padding: "0.1em 0.3em",
           borderRadius: shape.borderRadius,
           backgroundColor: palette.action.hover,
@@ -191,7 +192,7 @@ const useStyles = makeStyles<{ fontSize: number }>()(
           verticalAlign: "top",
           "& > p": { margin: 0 },
         },
-        "& th": { fontWeight: 600, backgroundColor: palette.action.hover },
+        "& th": { fontWeight: fontWeight.strong, backgroundColor: palette.action.hover },
         "& .selectedCell": {
           backgroundColor: alpha(palette.primary.main, 0.15),
         },

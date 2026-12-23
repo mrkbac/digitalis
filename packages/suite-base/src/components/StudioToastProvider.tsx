@@ -17,6 +17,7 @@ import { PropsWithChildren, Ref } from "react";
 import { makeStyles } from "tss-react/mui";
 
 import { APP_BAR_HEIGHT } from "@digitalis/suite-base/components/AppBar/constants";
+import { fontSize, iconSize } from "@digitalis/theme";
 import {
   CloseIcon,
   ErrorIcon,
@@ -31,7 +32,7 @@ const useStyles = makeStyles<void, "icon" | "dismissButton">()((theme, _params, 
     color: theme.palette.common.white,
 
     "svg:not(.MuiSvgIcon-root)": {
-      fontSize: 16,
+      fontSize: fontSize.title,
     },
   },
   root: {
@@ -83,7 +84,7 @@ const CloseSnackbarAction = ({ id }: { id: SnackbarKey }) => {
         closeSnackbar(id);
       }}
     >
-      <CloseIcon style={{ fontSize: 16 }} />
+      <CloseIcon style={{ fontSize: iconSize.base }} />
     </IconButton>
   );
 };

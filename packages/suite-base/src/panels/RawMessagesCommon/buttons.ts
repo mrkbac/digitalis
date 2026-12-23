@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import type { PanelButton } from "@digitalis/suite-base/components/PanelButton";
+import { RAW_MESSAGES_SHORTCUTS } from "@digitalis/suite-base/panels/RawMessagesVirtual/shortcuts";
+import { shortcutById } from "@digitalis/suite-base/util/keyboardShortcuts";
 import {
   ChartIcon,
   ChevronLeftIcon,
@@ -17,10 +19,15 @@ import {
 } from "@digitalis/theme/src/icons";
 
 export const RAW_MESSAGES_BUTTONS = {
-  diff: { id: "rawMessagesDiff", icon: DifferenceIcon, placement: "toolbar" },
   expandAll: { id: "rawMessagesExpandAll", icon: ExpandAllIcon, placement: "toolbar" },
   collapseAll: { id: "rawMessagesCollapseAll", icon: CollapseAllIcon, placement: "toolbar" },
-  search: { id: "rawMessagesSearch", icon: SearchIcon, placement: "toolbar" },
+  diff: { id: "rawMessagesDiff", icon: DifferenceIcon, placement: "toolbar" },
+  search: {
+    id: "rawMessagesSearch",
+    icon: SearchIcon,
+    placement: "toolbar",
+    shortcut: shortcutById(RAW_MESSAGES_SHORTCUTS, "rawMessages.search"),
+  },
   previousMessage: {
     id: "rawMessagesPreviousMessage",
     icon: ChevronLeftIcon,

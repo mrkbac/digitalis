@@ -33,6 +33,7 @@ import { SKELETON_ITEMS } from "@digitalis/suite-base/components/TopicList/const
 import { getDraggedMessagePath } from "@digitalis/suite-base/components/TopicList/getDraggedMessagePath";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import { MessagePathSelectionProvider } from "@digitalis/suite-base/services/messagePathDragging/MessagePathSelectionProvider";
+import { fontSize, iconSize } from "@digitalis/theme";
 import {
   ChevronRightIcon,
   ExpandMoreIcon,
@@ -403,8 +404,8 @@ function NamespaceRow({
         }
       }}
     >
-      <Chevron style={{ fontSize: 16 }} color="action" />
-      <FolderIcon style={{ fontSize: 16 }} color="action" />
+      <Chevron style={{ fontSize: fontSize.title }} color="action" />
+      <FolderIcon style={{ fontSize: iconSize.base }} color="action" />
       <Typography variant="body2" noWrap className={namespaceClasses.namespaceLabel}>
         {row.label}
       </Typography>

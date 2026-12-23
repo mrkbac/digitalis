@@ -41,6 +41,7 @@ import { HistoryById } from "@digitalis/suite-base/panels/DiagnosticSummary/util
 import { openSiblingPlotPanel } from "@digitalis/suite-base/panels/Plot/utils/openSiblingPlotPanel";
 import { openSiblingStateTransitionsPanel } from "@digitalis/suite-base/panels/StateTransitions/openSiblingStateTransitionsPanel";
 import { OpenSiblingPanel } from "@digitalis/suite-base/types/panels";
+import { fontWeight } from "@digitalis/theme";
 
 import { DIAGNOSTIC_STATUS_BUTTONS } from "./buttons";
 
@@ -183,7 +184,7 @@ export default function DiagnosticTable(props: DiagnosticTableProps): React.JSX.
               className={classes.valueText}
               color={color}
               variant="inherit"
-              style={{ fontWeight: 800 }}
+              style={{ fontWeight: fontWeight.strong }}
             >
               {info.status.message || "\xa0"}
             </Typography>
@@ -337,7 +338,7 @@ function HeaderCell(props: {
           variant="subtitle1"
           noWrap
           data-testid="DiagnosticTable-display-name"
-          style={{ fontWeight: 800 }}
+          style={{ fontWeight: fontWeight.strong }}
         >
           {info.displayName}
         </Typography>

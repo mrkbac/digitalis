@@ -8,6 +8,7 @@ import "@testing-library/jest-dom";
 import { act, fireEvent, render, waitFor } from "@testing-library/react";
 
 import { PanelContextMenuItem } from "@digitalis/suite-base/components/PanelContextMenu";
+import { panelMenuItems } from "@digitalis/suite-base/components/PanelToolbar/panelMenuItems";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import { RendererOverlay } from "./RendererOverlay";
@@ -454,14 +455,17 @@ describe("<RendererOverlay /> hover wiring", () => {
   });
 });
 
-describe("<RendererOverlay /> download image button", () => {
+describe("<RendererOverlay /> image actions in the More menu", () => {
   function renderOverlay(interfaceMode: "3d" | "image") {
+    const panel = document.createElement("div");
+    panel.dataset.panelId = "image-panel";
+    const canvas = panel.appendChild(document.createElement("canvas"));
     return render(
       <ThemeProvider isDark={false}>
         <RendererOverlay
           addPanel={vi.fn() as any}
           canPublish={false}
-          canvas={null}
+          canvas={canvas}
           enableStats={false}
           hoverInspector
           interfaceMode={interfaceMode}
@@ -480,52 +484,36 @@ describe("<RendererOverlay /> download image button", () => {
     );
   }
 
-  it("triggers the Download image context menu action in image mode", () => {
-    const onclick = vi.fn();
-    mockRenderer.getContextMenuItems.mockReturnValue([
-      { type: "item", label: "Download image", onclick },
-    ]);
-
-    const { getByTestId } = renderOverlay("image");
-    fireEvent.click(getByTestId("download-image-button"));
-
-    expect(onclick).toHaveBeenCalledTimes(1);
-  });
-
-  it("triggers the Copy image context menu action in image mode", () => {
-    // Given an image with both export actions
-    const download = vi.fn();
+  it("lists copy and download in image mode, disabled like the context menu", () => {
+    // Given an image that can be copied but not downloaded
     const copy = vi.fn();
     mockRenderer.getContextMenuItems.mockReturnValue([
-      { type: "item", label: "Download image", onclick: download },
       { type: "item", label: "Copy image", onclick: copy },
+      { type: "item", label: "Download image", onclick: vi.fn(), disabled: true },
     ]);
 
-    // When the copy button is clicked
-    const { getByTestId } = renderOverlay("image");
-    fireEvent.click(getByTestId("copy-image-button"));
+    // When the panel's More menu asks for its items
+    renderOverlay("image");
+    const items = panelMenuItems("image-panel");
 
-    // Then only the copy action runs
+    // Then both are listed and act on the image
+    expect(items.map(({ button, disabled }) => [button.id, disabled ?? false])).toEqual([
+      ["imageCopyImage", false],
+      ["imageDownload", true],
+    ]);
+    items[0]!.onClick();
     expect(copy).toHaveBeenCalledTimes(1);
-    expect(download).not.toHaveBeenCalled();
   });
 
-  it("does nothing when the action is disabled", () => {
-    const onclick = vi.fn();
-    mockRenderer.getContextMenuItems.mockReturnValue([
-      { type: "item", label: "Download image", onclick, disabled: true },
-    ]);
+  it("lists nothing in 3d mode", () => {
+    mockRenderer.getContextMenuItems.mockReturnValue([]);
+    renderOverlay("3d");
+    expect(panelMenuItems("image-panel")).toEqual([]);
+  });
 
+  it("offers reset view in image mode only while there is something to reset", () => {
     const { getByTestId } = renderOverlay("image");
-    fireEvent.click(getByTestId("download-image-button"));
-
-    expect(onclick).not.toHaveBeenCalled();
-  });
-
-  it("is not shown in 3d mode", () => {
-    const { queryByTestId } = renderOverlay("3d");
-    expect(queryByTestId("download-image-button")).toBeNull();
-    expect(queryByTestId("copy-image-button")).toBeNull();
+    expect(getByTestId("reset-view")).toBeDisabled();
   });
 });
 

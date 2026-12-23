@@ -19,10 +19,7 @@ import { Fragment } from "react";
 import MaybeCollapsedValue from "@digitalis/suite-base/panels/RawMessagesCommon/MaybeCollapsedValue";
 import { diffArrow } from "@digitalis/suite-base/panels/RawMessagesCommon/constants";
 import { useStylesDiffSpan } from "@digitalis/suite-base/panels/RawMessagesCommon/index.style";
-import {
-  diffLabels,
-  PropsHighlightedValue,
-} from "@digitalis/suite-base/panels/RawMessagesCommon/types";
+import { PropsHighlightedValue } from "@digitalis/suite-base/panels/RawMessagesCommon/types";
 
 /** Splits a number at its decimal point so stacked numbers line up on it; undefined otherwise. */
 function splitAtDecimal(text: string): [string, string] | undefined {
@@ -47,7 +44,7 @@ export default function HighlightedValue({ itemLabel }: PropsHighlightedValue): 
     const aligned = numbers.every((parts) => parts != undefined);
 
     return (
-      <span className={classes.root} style={{ color: diffLabels.CHANGED.color }}>
+      <span className={cx(classes.root, classes.changed)}>
         <span className={classes.stacked}>
           {lines.map((text, index) => {
             const lineClass = index === 0 ? classes.before : undefined;

@@ -31,7 +31,7 @@ import {
 } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import type { DocumentedNodes } from "@digitalis/suite-base/panels/shared/documentedSettings";
 import { shortcutRows } from "@digitalis/suite-base/util/keyboardShortcuts";
-import { customTypography } from "@digitalis/theme";
+import { customTypography, fontSize, fontWeight } from "@digitalis/theme";
 import { BackIcon, CloseIcon } from "@digitalis/theme/src/icons";
 
 import { usePanelGuideStore } from "./PanelGuide";
@@ -346,7 +346,7 @@ const useStyles = makeStyles()((theme) => ({
   narrowNav: { width: "100%", borderRight: "none" },
   narrowSearch: { paddingRight: 0 },
   back: { position: "absolute", top: theme.spacing(1), left: theme.spacing(1) },
-  narrowMain: { paddingTop: theme.spacing(7) },
+  narrowMain: { paddingTop: theme.spacing(4) },
   nav: {
     width: 260,
     flexShrink: 0,
@@ -370,7 +370,11 @@ const useStyles = makeStyles()((theme) => ({
   },
   // Clears the sticky jump bar when jumped to.
   sectionTitle: { gridColumn: "1 / -1", marginTop: theme.spacing(2), scrollMarginTop: 48 },
-  groupTitle: { gridColumn: "2 / -1", marginTop: theme.spacing(1.5), fontWeight: 600 },
+  groupTitle: {
+    gridColumn: "2 / -1",
+    marginTop: theme.spacing(1.5),
+    fontWeight: fontWeight.strong,
+  },
   fullRow: { gridColumn: "1 / -1" },
   // Stays visible while scrolling, so long pages (e.g. 3D settings) stay navigable.
   rowAnchor: { scrollMarginTop: 64 },
@@ -378,7 +382,7 @@ const useStyles = makeStyles()((theme) => ({
   mark: {
     backgroundColor: "transparent",
     color: theme.palette.primary.main,
-    fontWeight: 600,
+    fontWeight: fontWeight.strong,
   },
   jump: {
     position: "sticky",
@@ -397,7 +401,7 @@ const useStyles = makeStyles()((theme) => ({
   jumpPage: { backgroundColor: theme.palette.background.default, backgroundImage: "none" },
   chips: { display: "flex", flexWrap: "wrap", gap: theme.spacing(0.5) },
   chip: { fontFamily: customTypography.fontMonospace },
-  term: { fontWeight: 600 },
+  term: { fontWeight: fontWeight.strong },
   taskTitle: { alignSelf: "start" },
   activeStep: { color: theme.palette.primary.main },
   task: { marginBottom: theme.spacing(1) },
@@ -428,8 +432,8 @@ const useStyles = makeStyles()((theme) => ({
     "--demo-height": "max(540px, calc(100dvh - 130px))",
     [theme.breakpoints.down("lg")]: { position: "static", "--demo-height": "540px" },
   },
-  steps: { margin: 0, paddingLeft: theme.spacing(2.5) },
-  code: { fontFamily: customTypography.fontMonospace, fontSize: "0.9em" },
+  steps: { margin: 0, paddingLeft: theme.spacing(2) },
+  code: { fontFamily: customTypography.fontMonospace, fontSize: fontSize.base },
   kbd: {
     fontFamily: customTypography.fontMonospace,
     fontSize: theme.typography.caption.fontSize,

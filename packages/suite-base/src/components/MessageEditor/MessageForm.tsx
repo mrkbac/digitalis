@@ -81,7 +81,7 @@ const useStyles = makeStyles()((theme) => ({
   },
   groupBody: {
     marginLeft: theme.spacing(0.75),
-    paddingLeft: theme.spacing(1.25),
+    paddingLeft: theme.spacing(1),
     paddingTop: theme.spacing(0.5),
     borderLeft: `1px solid ${theme.palette.divider}`,
   },

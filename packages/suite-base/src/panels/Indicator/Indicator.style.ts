@@ -4,6 +4,7 @@
 import { makeStyles } from "tss-react/mui";
 
 import { IndicatorStyle } from "@digitalis/suite-base/panels/Indicator/types";
+import { duration, fontWeight } from "@digitalis/theme";
 
 export const useStyles = makeStyles<Partial<{ style: IndicatorStyle; backgroundColor: string }>>()(
   ({ spacing }, { style, backgroundColor = "transparent" }) => ({
@@ -42,10 +43,10 @@ export const useStyles = makeStyles<Partial<{ style: IndicatorStyle; backgroundC
         `0 0 0 0.2em color-mix(in srgb, ${backgroundColor} 22%, transparent)`,
         `0 0 0.8em color-mix(in srgb, ${backgroundColor} 55%, transparent)`,
       ].join(","),
-      transition: "background-color 150ms ease, box-shadow 150ms ease",
+      transition: `background-color ${duration.base}ms ease, box-shadow ${duration.base}ms ease`,
     },
     typography: {
-      fontWeight: 600,
+      fontWeight: fontWeight.strong,
       letterSpacing: "-0.01em",
       fontSize: "inherit",
       whiteSpace: "pre",

@@ -16,6 +16,7 @@ import {
 import { usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import { getPanelTypeFromId, PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
 import { getAllPanelIds } from "@digitalis/suite-base/util/tabLayout";
+import { iconSize } from "@digitalis/theme";
 import { CloseIcon, LayoutIcon, TopicIcon } from "@digitalis/theme/src/icons";
 
 /** Rows shown at once; typing narrows them down. */
@@ -164,8 +165,8 @@ const useStyles = makeStyles()((theme) => ({
     cursor: "pointer",
     fontSize: theme.typography.body2.fontSize,
   },
-  deleteIcon: { fontSize: 14 },
-  kindIcon: { fontSize: 16, color: theme.palette.text.secondary, flex: "none" },
+  deleteIcon: { fontSize: iconSize.small },
+  kindIcon: { fontSize: iconSize.base, color: theme.palette.text.secondary, flex: "none" },
   active: { backgroundColor: theme.palette.action.selected },
   label: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flexShrink: 1 },
   detail: {

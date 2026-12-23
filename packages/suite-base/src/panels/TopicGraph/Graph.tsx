@@ -5,6 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import { Theme, useTheme } from "@mui/material";
 import Cytoscape from "cytoscape";
 import CytoscapeDagre from "cytoscape-dagre";
 import { RefObject, useEffect, useRef } from "react";
@@ -22,53 +23,55 @@ const DAG_LAYOUT = {
 
 export const LABEL_MAX_WIDTH = 200;
 
-const LABELED_BOX: Cytoscape.Css.Node = {
-  content: "data(label)",
-  shape: "round-rectangle",
-  height: "20px",
-  "background-color": "#000",
-  "border-width": "1px",
-  padding: "4px",
-  "font-size": "16px",
-  "text-max-width": `${LABEL_MAX_WIDTH}px`,
-  "text-wrap": "ellipsis",
-  "text-valign": "center",
-  "text-halign": "center",
-};
+/** The kinds of nodes are data, so they have the same hue in both themes. */
+const KIND_COLOR = { node: "#3f94e8", topic: "#a98bc4", service: "#e5637c" };
 
-const STYLESHEET: Cytoscape.StylesheetStyle[] = [
-  {
-    selector: "edge",
-    style: {
-      "target-arrow-shape": "triangle",
-      "line-color": "rgb(190, 190, 187)",
-      "target-arrow-color": "rgb(190, 190, 187)",
-      "curve-style": "bezier",
+function createStylesheet(theme: Theme): Cytoscape.StylesheetStyle[] {
+  const label: Cytoscape.Css.Node = {
+    content: "data(label)",
+    "font-family": theme.typography.fontFamily,
+    "font-size": "16px",
+    color: theme.palette.text.primary,
+  };
+  const box: Cytoscape.Css.Node = {
+    ...label,
+    shape: "round-rectangle",
+    height: "20px",
+    "background-color": theme.palette.background.paper,
+    "border-width": "1.5px",
+    padding: "6px",
+    "text-max-width": `${LABEL_MAX_WIDTH}px`,
+    "text-wrap": "ellipsis",
+    "text-valign": "center",
+    "text-halign": "center",
+  };
+  return [
+    {
+      selector: "edge",
+      style: {
+        "target-arrow-shape": "triangle",
+        "line-color": theme.palette.text.disabled,
+        "target-arrow-color": theme.palette.text.disabled,
+        "curve-style": "bezier",
+        width: 2,
+      },
     },
-  },
-  {
-    selector: 'node[type="node"]',
-    style: { ...LABELED_BOX, "border-color": "rgb(69, 165, 255)", color: "rgb(69, 165, 255)" },
-  },
-  {
-    selector: 'node[type="topic"]',
-    style: {
-      content: "data(label)",
-      shape: "diamond",
-      width: "40px",
-      height: "40px",
-      "background-color": "rgb(183, 157, 202)",
-      "font-size": "16px",
-      "text-outline-color": "#000",
-      "text-outline-width": "2px",
-      color: "#fff",
+    { selector: 'node[type="node"]', style: { ...box, "border-color": KIND_COLOR.node } },
+    {
+      selector: 'node[type="topic"]',
+      style: {
+        ...label,
+        shape: "diamond",
+        width: "40px",
+        height: "40px",
+        "background-color": KIND_COLOR.topic,
+        "text-outline-color": theme.palette.background.default,
+        "text-outline-width": "2px",
+      },
     },
-  },
-  {
-    selector: 'node[type="service"]',
-    style: { ...LABELED_BOX, "border-color": "rgb(255, 107, 130)", color: "rgb(255, 107, 130)" },
-  },
-];
+    { selector: 'node[type="service"]', style: { ...box, "border-color": KIND_COLOR.service } },
+  ];
+}
 
 export interface GraphMutation {
   fit: () => void;
@@ -96,7 +99,6 @@ export default function Graph(props: Props): React.JSX.Element {
 
     cy.current = Cytoscape({
       container: graphRef.current,
-      style: STYLESHEET,
       zoom: 0.7,
     });
 
@@ -118,6 +120,11 @@ export default function Graph(props: Props): React.JSX.Element {
       cy.current?.destroy();
     };
   }, [props.graphRef]);
+
+  const theme = useTheme();
+  useEffect(() => {
+    cy.current?.style(createStylesheet(theme));
+  }, [theme]);
 
   const { elements, rankDir } = props;
   useEffect(() => {

@@ -56,7 +56,7 @@ const useStyles = makeStyles<void, "grid">()(({ palette, spacing }, _params, cla
     overflow: "hidden",
     zIndex: 1000,
     gap: spacing(0.75),
-    padding: spacing(1.5, 3.75, 4, 4.5),
+    padding: spacing(1.5, 4, 4, 4),
     paddingTop: `calc(${spacing(1.5)} + ${PANEL_FLOATING_TOOLBAR_HEIGHT})`,
 
     [`.${classes.grid}`]: {
@@ -120,7 +120,7 @@ const useStyles = makeStyles<void, "grid">()(({ palette, spacing }, _params, cla
     },
   },
   dragHandleLeft: {
-    marginLeft: -6,
+    marginLeft: spacing(-0.75),
     cursor: "ew-resize",
     borderRightWidth: 2,
     height: "100%",
@@ -129,7 +129,7 @@ const useStyles = makeStyles<void, "grid">()(({ palette, spacing }, _params, cla
     "@media (pointer: coarse)": { "&::before": { inset: "0 -12px" } },
   },
   dragHandleTop: {
-    marginTop: -6,
+    marginTop: spacing(-0.75),
     cursor: "ns-resize",
     borderBottomWidth: 2,
     width: "100%",

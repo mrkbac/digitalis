@@ -9,6 +9,7 @@ import {
   FLOATING_TOOLBARS_ATTRIBUTE,
   PANEL_TOOLBAR_HEIGHT,
 } from "@digitalis/suite-base/components/PanelToolbar/constants";
+import { duration } from "@digitalis/theme";
 
 const COMPACT = `[${COMPACT_PANELS_ATTRIBUTE}]`;
 const FLOATING = `[${FLOATING_TOOLBARS_ATTRIBUTE}]`;
@@ -18,7 +19,7 @@ const HOVERED_PANEL = `${PANEL}:hover:not(:has(${PANEL}:hover))`;
 
 export const useStyles = makeStyles()((theme) => ({
   root: {
-    transition: "transform 80ms ease-in-out, opacity 80ms ease-in-out",
+    transition: `transform ${duration.quick}ms ease-in-out, opacity ${duration.quick}ms ease-in-out`,
     cursor: "auto",
     flex: "0 0 auto",
     alignItems: "center",
@@ -61,7 +62,7 @@ export const useStyles = makeStyles()((theme) => ({
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       top: "0 !important" as any,
       opacity: 0,
-      transition: "opacity 80ms ease-in-out",
+      transition: `opacity ${duration.quick}ms ease-in-out`,
     },
     // Only the hovered panel's own toolbar: pointing at a Tab panel's strip shows none of the
     // toolbars of the panels in its tabs.

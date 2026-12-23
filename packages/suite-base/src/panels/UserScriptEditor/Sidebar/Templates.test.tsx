@@ -65,12 +65,12 @@ describe("Templates", () => {
     expect(addNewNode).toHaveBeenCalledWith(templates[0]!.template);
   });
 
-  it("should call onClose when the collapse button is clicked", () => {
+  it("should call onClose when the close button is clicked", () => {
     // Given
     const { onClose } = renderTemplates();
 
     // When
-    fireEvent.click(screen.getByTitle("Collapse"));
+    fireEvent.click(screen.getByTitle("Close"));
 
     // Then
     expect(onClose).toHaveBeenCalledTimes(1);

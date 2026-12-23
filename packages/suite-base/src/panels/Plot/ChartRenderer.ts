@@ -391,7 +391,7 @@ export class ChartRenderer {
                 backgroundColor: config.color,
                 color: isLight(parseColor(config.color)) ? "#000" : "#fff",
                 font: { family: fontMonospace, size: 10 },
-                padding: 3,
+                padding: 2,
               }
             : undefined,
         };

@@ -979,14 +979,14 @@ export function RecordingInspector({
                               <CopyButton
                                 size="small"
                                 iconSize="small"
-                                className={classes.topicCopy}
+                                className="row-action"
                                 title={copyTopicTitle}
                                 getText={() => topic.name}
                               />
                               {/* The context menu's actions, for touch, which has no right-click */}
                               <PanelIconButton
                                 button={SOURCE_INFO_BUTTONS.topicActions}
-                                className={classes.topicCopy}
+                                className="row-action"
                                 onClick={(event) => {
                                   const rect = event.currentTarget.getBoundingClientRect();
                                   setTopicMenu({

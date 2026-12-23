@@ -4,7 +4,7 @@
 import { alpha } from "@mui/material";
 import { makeStyles } from "tss-react/mui";
 
-import { fontMonospace } from "@digitalis/theme";
+import { fontMonospace, fontSize, fontWeight } from "@digitalis/theme";
 
 export const useStylesPanelLogs = makeStyles()((theme) => {
   const levelColor = {
@@ -54,7 +54,7 @@ export const useStylesPanelLogs = makeStyles()((theme) => {
       },
     },
     resizeIcon: {
-      fontSize: "1rem",
+      fontSize: fontSize.title,
       opacity: 0.3,
       transition: theme.transitions.create("opacity", {
         duration: theme.transitions.duration.short,
@@ -83,7 +83,7 @@ export const useStylesPanelLogs = makeStyles()((theme) => {
     chip: {
       height: 20,
       fontSize: theme.typography.caption.fontSize,
-      fontWeight: 600,
+      fontWeight: fontWeight.strong,
       letterSpacing: "0.02em",
       "& .MuiChip-label": { padding: theme.spacing(0, 0.75) },
     },
@@ -129,7 +129,7 @@ export const useStylesPanelLogs = makeStyles()((theme) => {
     level: {
       flexShrink: 0,
       width: "5ch",
-      fontWeight: 600,
+      fontWeight: fontWeight.strong,
     },
     error: { color: levelColor.error },
     warn: { color: levelColor.warn },
@@ -157,7 +157,7 @@ export const useStylesPanelLogs = makeStyles()((theme) => {
       whiteSpace: "pre-wrap",
       overflowWrap: "anywhere",
       color: theme.palette.text.secondary,
-      fontSize: "0.9em",
+      fontSize: fontSize.base,
     },
     repeat: {
       flexShrink: 0,

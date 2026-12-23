@@ -26,6 +26,7 @@ import {
   StateTransitionPath,
 } from "@digitalis/suite-base/panels/StateTransitions/types";
 import { useSeriesDrag } from "@digitalis/suite-base/panels/shared/useSeriesDrag";
+import { iconSize } from "@digitalis/theme";
 import { AddIcon } from "@digitalis/theme/src/icons";
 
 /** The series label; dragging it copies the series onto another panel. */
@@ -50,7 +51,7 @@ function SeriesButton({
       title={dragRef ? t("dragSeriesHint") : undefined}
       className={cx({ [classes.dragging]: isDragging })}
       data-testid={`edit-topic-button-${index}`}
-      endIcon={path == undefined && <AddIcon style={{ fontSize: 16 }} />}
+      endIcon={path == undefined && <AddIcon style={{ fontSize: iconSize.base }} />}
       onClick={() => {
         onClick(index);
       }}
@@ -147,7 +148,7 @@ export const PathLegend = React.memo(function PathLegend(props: PathLegendProps)
                     handleDeletePath(event, index);
                   }}
                 >
-                  <DeleteIcon style={{ fontSize: 12 }} />
+                  <DeleteIcon style={{ fontSize: iconSize.small }} />
                 </Button>
               )}
             </ButtonGroup>

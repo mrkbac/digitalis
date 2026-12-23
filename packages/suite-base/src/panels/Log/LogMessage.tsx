@@ -18,9 +18,10 @@ import React from "react";
 import { makeStyles } from "tss-react/mui";
 
 import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
+import { rowActionsOnHover } from "@digitalis/suite-base/components/rowActions";
 import useLogStyles from "@digitalis/suite-base/panels/Log/useLogStyles";
 import { TimeDisplayMethod } from "@digitalis/suite-base/types/panels";
-import { customTypography } from "@digitalis/theme";
+import { customTypography, fontSize } from "@digitalis/theme";
 
 import LevelToString from "./LevelToString";
 import Stamp from "./Stamp";
@@ -33,10 +34,10 @@ const useStyles = makeStyles()((theme) => ({
     // Subsequent lines are indented bu using left padding, so we undo the padding for the first line
     // with textIndent
     textIndent: -20,
-    paddingLeft: 20,
-    paddingRight: 20,
+    paddingLeft: theme.spacing(2),
+    paddingRight: theme.spacing(2),
     whiteSpace: "pre-wrap",
-    paddingBlock: 2,
+    paddingBlock: theme.spacing(0.25),
     lineHeight: "16px",
     color: theme.palette.text.primary,
     fontFamily: customTypography.fontMonospace,
@@ -46,9 +47,7 @@ const useStyles = makeStyles()((theme) => ({
     "&:hover": {
       backgroundColor: theme.palette.action.hover,
     },
-    "&:hover .copy-button": {
-      visibility: "visible",
-    },
+    ...rowActionsOnHover(".copy-button"),
   },
   meta: {
     color: theme.palette.text.secondary,
@@ -71,8 +70,6 @@ const useStyles = makeStyles()((theme) => ({
     opacity: 1,
   },
   copyButton: {
-    visibility: "hidden",
-    "@media (hover: none)": { visibility: "visible" },
     position: "absolute",
     top: 0,
     right: 2,
@@ -194,7 +191,7 @@ export default React.memo(function LogMessage(props: {
             onCopy(msg);
           }}
         >
-          <LOG_BUTTONS.copyMessage.icon style={{ fontSize: 16 }} />
+          <LOG_BUTTONS.copyMessage.icon style={{ fontSize: fontSize.title }} />
         </button>
       )}
     </div>

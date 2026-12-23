@@ -13,6 +13,7 @@ import {
   type MessagePipelineContext,
   useMessagePipelineSubscribe,
 } from "@digitalis/suite-base/components/MessagePipeline";
+import { fontWeight } from "@digitalis/theme";
 
 const SPARK_WIDTH = 30;
 const SPARK_HEIGHT = 20;
@@ -52,7 +53,7 @@ const useStyles = makeStyles()((theme) => ({
   table: {
     borderCollapse: "collapse",
     fontVariantNumeric: "tabular-nums",
-    "& th": { textAlign: "left", fontWeight: "normal", paddingRight: theme.spacing(1.5) },
+    "& th": { textAlign: "left", fontWeight: fontWeight.regular, paddingRight: theme.spacing(1.5) },
     "& td": { textAlign: "right" },
   },
   note: { display: "block", marginTop: theme.spacing(0.5), opacity: 0.8 },

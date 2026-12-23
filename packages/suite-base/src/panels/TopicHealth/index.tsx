@@ -17,6 +17,7 @@ import { MessageEvent, SettingsTreeAction } from "@digitalis/suite";
 import { useMessageReducer } from "@digitalis/suite-base/PanelAPI";
 import { PanelVisibleContext } from "@digitalis/suite-base/components/DockPanelContext";
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
+import { FilterBar, FilterCount, FilterField } from "@digitalis/suite-base/components/FilterBar";
 import {
   useMessagePipeline,
   useMessagePipelineGetter,
@@ -52,7 +53,7 @@ import { SaveConfig } from "@digitalis/suite-base/types/panels";
 import { LiveTopicRates } from "@digitalis/suite-base/util/LiveTopicRates";
 import { omitUndefined } from "@digitalis/suite-base/util/omitUndefined";
 import { toError } from "@digitalis/suite-base/util/toError";
-import { ChevronRightIcon, ExpandMoreIcon, SearchIcon } from "@digitalis/theme/src/icons";
+import { ChevronRightIcon, ExpandMoreIcon } from "@digitalis/theme/src/icons";
 
 import { TOPIC_HEALTH_BUTTONS } from "./buttons";
 import {
@@ -555,20 +556,16 @@ function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
 
   return (
     <>
-      <PanelToolbar>
-        <div className={classes.toolbar}>
-          <SearchIcon fontSize="small" className={classes.muted} />
-          <InputBase
-            className={classes.search}
-            value={query}
-            placeholder="Filter topics or schemas"
-            inputProps={{ "aria-label": "Filter topics" }}
-            onChange={(event) => {
-              setQuery(event.target.value);
-            }}
-          />
-        </div>
-      </PanelToolbar>
+      <PanelToolbar />
+      <FilterBar>
+        <FilterField
+          label="Filter topics"
+          placeholder="Filter topics or schemas"
+          value={query}
+          onChange={setQuery}
+        />
+        <FilterCount shown={visibleTopics.length} total={topics.length} />
+      </FilterBar>
       <div className={classes.summary}>
         {STATUSES.filter(
           (status) =>
@@ -749,6 +746,7 @@ function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
                       >
                         <IconButton
                           size="small"
+                          className="row-action"
                           color={deep ? "primary" : "default"}
                           aria-pressed={deep}
                           aria-label={`${detailedStatsTitle} for ${row.topic.name}`}
@@ -764,6 +762,7 @@ function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
                       <Tooltip title={openInRawMessagesTitle}>
                         <IconButton
                           size="small"
+                          className="row-action"
                           aria-label={`Open ${row.topic.name} in Raw Messages`}
                           onClick={() => {
                             openTopic(row.topic.name);

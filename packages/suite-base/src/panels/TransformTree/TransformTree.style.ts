@@ -3,7 +3,8 @@
 
 import { makeStyles } from "tss-react/mui";
 
-import { fontMonospace } from "@digitalis/theme";
+import { rowActionsOnHover } from "@digitalis/suite-base/components/rowActions";
+import { fontMonospace, fontWeight } from "@digitalis/theme";
 
 export const useStyles = makeStyles()((theme) => ({
   summary: {
@@ -47,7 +48,7 @@ export const useStyles = makeStyles()((theme) => ({
       position: "sticky",
       top: 0,
       zIndex: 1,
-      fontWeight: 500,
+      fontWeight: fontWeight.medium,
       color: theme.palette.text.secondary,
       backgroundColor: theme.palette.background.paper,
       borderBottom: `1px solid ${theme.palette.divider}`,
@@ -55,15 +56,10 @@ export const useStyles = makeStyles()((theme) => ({
     "tbody tr:hover": {
       backgroundColor: theme.palette.action.hover,
     },
-    // Row actions only show on the hovered or focused row; without hover (touch) they always show
-    "@media (hover: hover)": {
-      "tbody tr:not(:hover):not(:focus-within) [data-measure-actions]": {
-        visibility: "hidden",
-      },
-    },
+    "tbody tr": rowActionsOnHover("[data-measure-actions]"),
   },
   groupStart: {
-    paddingLeft: `${theme.spacing(2.5)} !important`,
+    paddingLeft: `${theme.spacing(2)} !important`,
   },
   frameCell: {
     display: "flex",
@@ -93,7 +89,7 @@ export const useStyles = makeStyles()((theme) => ({
     flex: "none",
   },
   root: {
-    fontWeight: 600,
+    fontWeight: fontWeight.strong,
   },
   muted: {
     color: theme.palette.text.disabled,
@@ -148,7 +144,7 @@ export const useStyles = makeStyles()((theme) => ({
     display: "flex",
     alignItems: "center",
     gap: theme.spacing(1),
-    paddingLeft: theme.spacing(2.5),
+    paddingLeft: theme.spacing(2),
   },
   unattachedFrame: {
     fontFamily: fontMonospace,
@@ -192,7 +188,7 @@ export const useStyles = makeStyles()((theme) => ({
     overflow: "hidden",
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
-    fontWeight: 600,
+    fontWeight: fontWeight.strong,
   },
   stepButton: {
     padding: theme.spacing(0, 1),
@@ -223,7 +219,7 @@ export const useStyles = makeStyles()((theme) => ({
     flex: "auto",
   },
   measureRow: {
-    fontWeight: 600,
+    fontWeight: fontWeight.strong,
   },
   measureBadge: {
     flex: "none",

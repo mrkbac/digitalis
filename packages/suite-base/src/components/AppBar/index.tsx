@@ -33,7 +33,7 @@ import { useAppConfigurationValue } from "@digitalis/suite-base/hooks";
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import { parseColor } from "@digitalis/suite-base/util/parseColor";
-import { customTypography } from "@digitalis/theme";
+import { customTypography, fontSize, iconSize, radius } from "@digitalis/theme";
 import { AddPanelIcon, ExpandMoreIcon, SidebarIcon } from "@digitalis/theme/src/icons";
 
 import { AddPanelMenu } from "./AddPanelMenu";
@@ -62,9 +62,9 @@ const useStyles = makeStyles<void, "avatar">()((theme, _params, classes) => {
     logo: {
       padding: theme.spacing(0.25, 0.25),
       margin: theme.spacing(0.5),
-      fontSize: "2rem",
+      fontSize: fontSize.display,
       color: theme.palette.appBar.text,
-      borderRadius: 8,
+      borderRadius: radius.sheet,
 
       "svg:not(.MuiSvgIcon-root)": {
         fontSize: "1em",
@@ -133,13 +133,13 @@ const useStyles = makeStyles<void, "avatar">()((theme, _params, classes) => {
     avatar: {
       color: theme.palette.appBar.text,
       backgroundColor: parseColor(theme.palette.appBar.main).lighten().toHex(),
-      height: theme.spacing(3.5),
-      width: theme.spacing(3.5),
+      height: theme.spacing(3),
+      width: theme.spacing(3),
     },
     iconButton: {
       padding: theme.spacing(0.5),
       margin: theme.spacing(0.5),
-      borderRadius: 8,
+      borderRadius: radius.sheet,
 
       "&:hover": {
         backgroundColor: parseColor(theme.palette.appBar.text).alpha(0.08).toRgbString(),
@@ -231,7 +231,7 @@ export function AppBar(): React.JSX.Element {
                   <LichtblickLogo fontSize="inherit" color="inherit" />
                 )}
                 <ExpandMoreIcon
-                  style={{ fontSize: 12 }}
+                  style={{ fontSize: iconSize.small }}
                   className={classes.dropDownIcon}
                   htmlColor={theme.palette.appBar.text}
                 />

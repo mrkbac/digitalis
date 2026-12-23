@@ -20,9 +20,9 @@ import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { makeStyles } from "tss-react/mui";
 
-import { customTypography } from "@digitalis/theme";
+import { customTypography, fontWeight, radius } from "@digitalis/theme";
 
-const useStyles = makeStyles()(({ palette, shape, spacing, typography, shadows }) => {
+const useStyles = makeStyles()(({ palette, shape, spacing, typography }) => {
   return {
     root: {
       fontFamily: typography.body2.fontFamily,
@@ -43,14 +43,14 @@ const useStyles = makeStyles()(({ palette, shape, spacing, typography, shadows }
         fontSize: typography.h4.fontSize,
         lineHeight: typography.h4.lineHeight,
         marginBottom: spacing(1),
-        fontWeight: 500,
+        fontWeight: fontWeight.medium,
       },
       h2: {
         fontFamily: typography.h5.fontFamily,
         fontSize: typography.h5.fontSize,
         lineHeight: typography.h5.lineHeight,
         marginBottom: spacing(1),
-        fontWeight: 500,
+        fontWeight: fontWeight.medium,
       },
       h3: {
         fontFamily: typography.h6.fontFamily,
@@ -58,7 +58,7 @@ const useStyles = makeStyles()(({ palette, shape, spacing, typography, shadows }
         lineHeight: typography.h6.lineHeight,
         marginBottom: spacing(1),
         color: palette.text.secondary,
-        fontWeight: 500,
+        fontWeight: fontWeight.medium,
       },
       h4: {
         fontFamily: typography.subtitle1.fontFamily,
@@ -66,7 +66,7 @@ const useStyles = makeStyles()(({ palette, shape, spacing, typography, shadows }
         lineHeight: typography.subtitle1.lineHeight,
         marginBottom: spacing(0.5),
         color: palette.text.secondary,
-        fontWeight: 500,
+        fontWeight: fontWeight.medium,
       },
       "h5, h6": {
         fontFamily: typography.body1.fontFamily,
@@ -74,11 +74,11 @@ const useStyles = makeStyles()(({ palette, shape, spacing, typography, shadows }
         lineHeight: typography.body1.lineHeight,
         marginBottom: spacing(0.5),
         color: palette.text.secondary,
-        fontWeight: 500,
+        fontWeight: fontWeight.medium,
       },
       "ol, ul": {
-        paddingLeft: spacing(2.5),
-        marginBottom: spacing(2.5),
+        paddingLeft: spacing(2),
+        marginBottom: spacing(2),
       },
       li: {
         margin: spacing(0.5, 0),
@@ -87,7 +87,7 @@ const useStyles = makeStyles()(({ palette, shape, spacing, typography, shadows }
         listStyle: "none",
         paddingLeft: spacing(0.5),
 
-        ".contains-task-list": { paddingLeft: spacing(2.5) },
+        ".contains-task-list": { paddingLeft: spacing(2) },
       },
       ".task-list-item input": {
         margin: spacing(0, 0.75, 0, 0),
@@ -111,7 +111,7 @@ const useStyles = makeStyles()(({ palette, shape, spacing, typography, shadows }
         fontFamily: customTypography.fontMonospace,
         backgroundColor: palette.action.hover,
         padding: spacing(0, 0.5),
-        borderRadius: shadows[2],
+        borderRadius: radius.item,
 
         code: {
           backgroundColor: "transparent",
@@ -121,7 +121,7 @@ const useStyles = makeStyles()(({ palette, shape, spacing, typography, shadows }
       code: {
         fontFamily: customTypography.fontMonospace,
         backgroundColor: palette.action.hover,
-        borderRadius: "0.2em",
+        borderRadius: radius.item,
         padding: spacing(0, 0.5),
       },
       kbd: {
@@ -134,7 +134,7 @@ const useStyles = makeStyles()(({ palette, shape, spacing, typography, shadows }
         borderRadius: shape.borderRadius,
         fontSize: typography.body2.fontSize,
         padding: spacing(0, 0.5),
-        fontWeight: 500,
+        fontWeight: fontWeight.medium,
         minWidth: 20,
         alignItems: "center",
         justifyContent: "center",

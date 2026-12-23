@@ -5,33 +5,20 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import {
-  Checkbox,
-  FormControlLabel,
-  IconButton,
-  MenuItem,
-  Select,
-  SelectChangeEvent,
-} from "@mui/material";
+import { Checkbox, FormControlLabel, MenuItem, Select, SelectChangeEvent } from "@mui/material";
 import React from "react";
 
 import MessagePathInput from "@digitalis/suite-base/components/MessagePathSyntax/MessagePathInput";
-import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
+import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
-import Stack from "@digitalis/suite-base/components/Stack";
 import { useStylesToolbar } from "@digitalis/suite-base/panels/RawMessagesCommon/index.style";
 import {
   PropsToolbar,
   RawMessagesVirtualPanelConfig,
 } from "@digitalis/suite-base/panels/RawMessagesCommon/types";
-import { RAW_MESSAGES_SHORTCUTS } from "@digitalis/suite-base/panels/RawMessagesVirtual/shortcuts";
-import { shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
-import { DifferenceIcon } from "@digitalis/theme/src/icons";
 
 import { RAW_MESSAGES_BUTTONS } from "./buttons";
 import { PREV_MSG_METHOD, CUSTOM_METHOD } from "./constants";
-
-const { diff: DiffButton, search: SearchButton } = RAW_MESSAGES_BUTTONS;
 
 function ToolbarComponent(props: PropsToolbar): React.JSX.Element {
   const {
@@ -50,55 +37,41 @@ function ToolbarComponent(props: PropsToolbar): React.JSX.Element {
     onToggleSearch,
   } = props;
 
-  const { classes, cx } = useStylesToolbar();
-  const diffTitle = usePanelButtonTitle(DiffButton);
-  const expandButton = canExpandAll
-    ? RAW_MESSAGES_BUTTONS.expandAll
-    : RAW_MESSAGES_BUTTONS.collapseAll;
-  const expandTitle = usePanelButtonTitle(expandButton);
-  const searchTitle = usePanelButtonTitle(SearchButton);
-  const searchKey = shortcutLabel(RAW_MESSAGES_SHORTCUTS, "rawMessages.search");
-
+  const { classes } = useStylesToolbar();
   return (
     <>
-      <PanelToolbar className={classes.toolbar}>
-        <IconButton
-          className={cx(classes.iconButton, { "Mui-selected": diffEnabled })}
-          title={diffTitle}
-          aria-label={diffTitle}
-          onClick={onToggleDiff}
-          color={diffEnabled ? "default" : "inherit"}
-          size="small"
-        >
-          {diffEnabled ? <DifferenceIcon fontSize="small" /> : <DiffButton.icon fontSize="small" />}
-        </IconButton>
-        <IconButton
-          className={classes.iconButton}
-          title={expandTitle}
-          aria-label={expandTitle}
-          onClick={onToggleExpandAll}
-          data-testid="expand-all"
-          size="small"
-        >
-          <expandButton.icon fontSize="small" />
-        </IconButton>
-        <IconButton
-          className={cx(classes.iconButton, { "Mui-selected": searchOpen })}
-          title={searchKey != undefined ? `${searchTitle} (${searchKey})` : searchTitle}
-          aria-label={searchTitle}
-          onClick={onToggleSearch}
-          size="small"
-        >
-          <SearchButton.icon fontSize="small" />
-        </IconButton>
-        <Stack fullWidth paddingLeft={0.25}>
-          <MessagePathInput
-            index={0}
-            supportsMathModifiers
-            path={topicPath}
-            onChange={onTopicPathChange}
-          />
-        </Stack>
+      <PanelToolbar
+        className={classes.toolbar}
+        additionalIcons={
+          <>
+            <PanelIconButton
+              button={
+                canExpandAll ? RAW_MESSAGES_BUTTONS.expandAll : RAW_MESSAGES_BUTTONS.collapseAll
+              }
+              onClick={onToggleExpandAll}
+              data-testid="expand-all"
+            />
+            <PanelIconButton
+              button={RAW_MESSAGES_BUTTONS.diff}
+              aria-pressed={diffEnabled}
+              color={diffEnabled ? "primary" : "default"}
+              onClick={onToggleDiff}
+            />
+            <PanelIconButton
+              button={RAW_MESSAGES_BUTTONS.search}
+              aria-pressed={searchOpen}
+              color={searchOpen ? "primary" : "default"}
+              onClick={onToggleSearch}
+            />
+          </>
+        }
+      >
+        <MessagePathInput
+          index={0}
+          supportsMathModifiers
+          path={topicPath}
+          onChange={onTopicPathChange}
+        />
       </PanelToolbar>
       {diffEnabled && (
         <div className={classes.diffOptions}>

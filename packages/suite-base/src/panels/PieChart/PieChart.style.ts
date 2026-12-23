@@ -6,20 +6,22 @@
 
 import { makeStyles } from "tss-react/mui";
 
-export const useStyles = makeStyles()(() => ({
+import { fontSize, fontWeight } from "@digitalis/theme";
+
+export const useStyles = makeStyles()((theme) => ({
   root: {
     display: "flex",
     flexDirection: "column",
     height: "100%",
     width: "100%",
     overflow: "hidden",
-    padding: 8,
+    padding: theme.spacing(1),
   },
   title: {
-    margin: "0 0 4px",
+    margin: theme.spacing(0, 0, 0.5),
     textAlign: "center",
-    fontSize: 13,
-    fontWeight: 600,
+    fontSize: fontSize.reading,
+    fontWeight: fontWeight.strong,
   },
   chart: {
     position: "relative",

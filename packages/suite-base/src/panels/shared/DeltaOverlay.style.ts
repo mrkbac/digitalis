@@ -3,7 +3,7 @@
 
 import { makeStyles } from "tss-react/mui";
 
-import { customTypography } from "@digitalis/theme";
+import { customTypography, fontWeight } from "@digitalis/theme";
 
 export const useDeltaOverlayStyles = makeStyles()((theme) => ({
   root: {
@@ -13,7 +13,7 @@ export const useDeltaOverlayStyles = makeStyles()((theme) => ({
     border: `1px solid ${theme.palette.divider}`,
     borderRadius: theme.shape.borderRadius,
     boxShadow: theme.shadows[4],
-    padding: theme.spacing(1, 3.5, 1, 1.5),
+    padding: theme.spacing(1, 3, 1, 1.5),
     opacity: 0.95,
     cursor: "grab",
     touchAction: "none",
@@ -52,7 +52,7 @@ export const useDeltaOverlayStyles = makeStyles()((theme) => ({
     whiteSpace: "nowrap",
   },
   value: {
-    fontWeight: 600,
+    fontWeight: fontWeight.strong,
     whiteSpace: "nowrap",
     textAlign: "right",
   },

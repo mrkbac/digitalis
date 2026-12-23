@@ -19,6 +19,13 @@ ruleTester.run("design-tokens", plugin.rules["design-tokens"], {
     'const s = { margin: "auto", gap: theme.spacing(0.75), padding: theme.spacing(0, 1.5) };',
     "const s = { boxShadow: `0 0 0 2px ${theme.palette.background.canvas}` };",
     "const s = { transition: `opacity ${duration.quick}ms ease` };",
+    // Steps in px, where there is no theme
+    'const s = { padding: 12, gap: "8px", margin: "2px 6px" };',
+    "const s = { borderRadius: 2 };",
+    "const s = { borderRadius: `${radius.item}px 0 0 ${radius.item}px` };",
+    // Runs until the state ends
+    "const s = { animation: `${blink} 1s steps(1) infinite` };",
+    "const s = { animation: `${hide} 0s ${delay}ms forwards` };",
     // Data, not style
     'const SERIES = ["#4e98e2", "#f5774d"];',
     'const defaults = { gridColor: "#248eff" };',
@@ -39,7 +46,9 @@ ruleTester.run("design-tokens", plugin.rules["design-tokens"], {
       code: 'const s = { boxShadow: "0 1px 2px rgb(0 0 0 / 0.5)" };',
       errors: [{ messageId: "shadow" }],
     },
-    { code: "const s = { padding: 6 };", errors: [{ messageId: "space" }] },
+    { code: "const s = { padding: 5 };", errors: [{ messageId: "space" }] },
+    { code: 'const s = { padding: "1px 7px" };', errors: [{ messageId: "space" }] },
+    { code: 'const s = { borderRadius: "3px" };', errors: [{ messageId: "radius" }] },
     { code: "const s = { gap: theme.spacing(0.9) };", errors: [{ messageId: "space" }] },
     { code: "const s = { transition: 'opacity 80ms' };", errors: [{ messageId: "motion" }] },
     { code: 'const s = { textTransform: "uppercase" };', errors: [{ messageId: "uppercase" }] },

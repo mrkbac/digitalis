@@ -36,6 +36,7 @@ import {
   Progress,
   SubscribePayload,
 } from "@digitalis/suite-base/players/types";
+import { fontWeight } from "@digitalis/theme";
 
 const TIME_RANGE_MS = 10_000;
 const TICK_MS = 250;
@@ -281,7 +282,7 @@ const useStyles = makeStyles()((theme) => ({
     "&:first-of-type": { marginTop: theme.spacing(0.5) },
   },
   header: {
-    fontWeight: 600,
+    fontWeight: fontWeight.strong,
     letterSpacing: "0.06em",
     color: theme.palette.text.secondary,
     marginBottom: theme.spacing(0.5),

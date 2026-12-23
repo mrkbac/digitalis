@@ -28,7 +28,7 @@ import {
 import { PANEL_FLOATING_TOOLBAR_HEIGHT } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import { useLocalStorage } from "@digitalis/suite-base/hooks/useLocalStorage";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
-import { customTypography } from "@digitalis/theme";
+import { customTypography, fontWeight, overlay, radius as cornerRadius } from "@digitalis/theme";
 
 import { MAP_BUTTONS } from "./buttons";
 import { MEASURE_HANDLE_LAYERS } from "./features";
@@ -127,7 +127,7 @@ const useStyles = makeStyles()((theme) => ({
     pointerEvents: "none",
   },
   result: {
-    padding: theme.spacing(0.75, 1.25),
+    padding: theme.spacing(0.75, 1),
     pointerEvents: "auto",
     maxWidth: 280,
   },
@@ -159,10 +159,10 @@ function labelElement(text: string): HTMLElement {
   el.textContent = text;
   Object.assign(el.style, {
     font: "600 11px/1.3 system-ui, sans-serif",
-    color: "#fff",
-    background: "rgba(20, 20, 24, 0.82)",
+    color: overlay.text,
+    background: overlay.background,
     padding: "2px 6px",
-    borderRadius: "4px",
+    borderRadius: `${cornerRadius.item}px`,
     whiteSpace: "pre",
     textAlign: "center",
     pointerEvents: "none",
@@ -1000,7 +1000,7 @@ export function MapToolbar(props: Props): React.JSX.Element {
       <div className={classes.topLeft}>
         {tool && (
           <Paper className={classes.result}>
-            <Typography variant="body2" style={{ fontWeight: 600 }}>
+            <Typography variant="body2" style={{ fontWeight: fontWeight.strong }}>
               {summary?.title ?? activeToolTitle}
             </Typography>
             {summary?.lines.map((line) => (

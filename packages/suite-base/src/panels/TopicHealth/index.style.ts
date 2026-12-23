@@ -8,7 +8,8 @@
 import { alpha } from "@mui/material/styles";
 import { makeStyles } from "tss-react/mui";
 
-import { fontMonospace } from "@digitalis/theme";
+import { rowActionsOnHover } from "@digitalis/suite-base/components/rowActions";
+import { fontMonospace, fontWeight, radius } from "@digitalis/theme";
 
 export const useStyles = makeStyles()((theme) => {
   const statusColors = {
@@ -18,13 +19,6 @@ export const useStyles = makeStyles()((theme) => {
     unmeasured: theme.palette.text.disabled,
   };
   return {
-    toolbar: {
-      display: "flex",
-      alignItems: "center",
-      gap: theme.spacing(0.5),
-      flex: "auto",
-    },
-    search: { flex: "auto", font: "inherit" },
     summary: {
       display: "flex",
       flexWrap: "wrap",
@@ -39,8 +33,8 @@ export const useStyles = makeStyles()((theme) => {
       fontVariantNumeric: "tabular-nums",
       cursor: "pointer",
       border: "1px solid currentColor",
-      borderRadius: 12,
-      padding: theme.spacing(0.125, 1),
+      borderRadius: radius.round,
+      padding: theme.spacing(0, 1),
       background: "transparent",
     },
     chipActive: { background: alpha(theme.palette.text.primary, 0.12) },
@@ -58,7 +52,7 @@ export const useStyles = makeStyles()((theme) => {
         top: 0,
         zIndex: 1,
         textAlign: "left",
-        fontWeight: 500,
+        fontWeight: fontWeight.medium,
         whiteSpace: "nowrap",
         color: theme.palette.text.secondary,
         background: theme.palette.background.paper,
@@ -71,6 +65,7 @@ export const useStyles = makeStyles()((theme) => {
         borderBottom: `1px solid ${alpha(theme.palette.divider, 0.5)}`,
       },
       "& tbody tr:hover": { background: theme.palette.action.hover },
+      "& tbody tr": rowActionsOnHover(".row-action:not([aria-pressed='true'])"),
     },
     number: {
       textAlign: "right !important" as "right",
@@ -132,6 +127,6 @@ export const useStyles = makeStyles()((theme) => {
         vectorEffect: "non-scaling-stroke",
       },
     },
-    actions: { textAlign: "right", "& .MuiIconButton-root": { padding: 2 } },
+    actions: { textAlign: "right", "& .MuiIconButton-root": { padding: theme.spacing(0.25) } },
   };
 });

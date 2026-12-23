@@ -93,7 +93,7 @@ const useStyles = makeStyles()((theme) => ({
   // The gaps show the divider color between items, like the splits of a layout.
   track: {
     display: "flex",
-    gap: 2,
+    gap: theme.spacing(0.25),
     backgroundColor: theme.palette.divider,
     minWidth: "100%",
     minHeight: "100%",
@@ -107,7 +107,7 @@ const useStyles = makeStyles()((theme) => ({
   grid: {
     display: "grid",
     flex: "1 0 auto",
-    gap: 2,
+    gap: theme.spacing(0.25),
   },
   item: {
     position: "relative",

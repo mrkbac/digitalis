@@ -15,7 +15,7 @@
 //   You may not use this file except in compliance with the License.
 
 import { add as addTimes, fromSec, subtract as subtractTimes, toSec } from "@foxglove/rostime";
-import { Alert, Button, Divider, LinearProgress, Typography } from "@mui/material";
+import { Alert, Button, Divider, LinearProgress } from "@mui/material";
 import { produce } from "immer";
 import * as _ from "lodash-es";
 import { useSnackbar } from "notistack";
@@ -25,6 +25,7 @@ import { useTranslation } from "react-i18next";
 import { useDeepMemo } from "@digitalis/hooks";
 import { SettingsTreeAction, Time } from "@digitalis/suite";
 import { useDataSourceInfo } from "@digitalis/suite-base/PanelAPI";
+import { FilterBar, FilterCount, FilterToggle } from "@digitalis/suite-base/components/FilterBar";
 import {
   useMessagePipeline,
   useMessagePipelineBatchedWhenHidden,
@@ -37,8 +38,9 @@ import {
   selectStartTime,
 } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import Panel from "@digitalis/suite-base/components/Panel";
-import { PanelButton, PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
+import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
+import { usePanelMenuItems } from "@digitalis/suite-base/components/PanelToolbar/panelMenuItems";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { usePublishPlaybackHover } from "@digitalis/suite-base/components/TimelineHoverCursor";
 import {
@@ -170,21 +172,6 @@ export function PlayheadLogList(
       currentTime={props.onSeek ? currentTime : undefined}
       hoveredIndex={hoveredIndex}
       onHover={onHover}
-    />
-  );
-}
-
-function ToggleButton(props: {
-  button: PanelButton;
-  active: boolean;
-  onClick: () => void;
-}): React.JSX.Element {
-  return (
-    <PanelIconButton
-      button={props.button}
-      color={props.active ? "primary" : "default"}
-      aria-pressed={props.active}
-      onClick={props.onClick}
     />
   );
 }
@@ -338,6 +325,18 @@ const LogPanel = React.memo(({ config, saveConfig }: Props) => {
     [saveConfig],
   );
 
+  const getPanelMenuItems = useCallback(
+    () => [
+      {
+        button: LOG_BUTTONS.copy,
+        disabled: filteredItems.length === 0,
+        onClick: () => void copy(filteredItems.map((item) => formatMessage(item, timeZone))),
+      },
+    ],
+    [copy, filteredItems, timeZone],
+  );
+  usePanelMenuItems(getPanelMenuItems);
+
   const searchError =
     search.invalidTerms.length > 0
       ? t("invalidRegex", { terms: search.invalidTerms.join(", ") })
@@ -345,32 +344,26 @@ const LogPanel = React.memo(({ config, saveConfig }: Props) => {
 
   return (
     <Stack fullHeight data-testid="log-panel-root">
-      <PanelToolbar
-        additionalIcons={
-          <PanelIconButton
-            button={LOG_BUTTONS.copy}
-            onClick={() => void copy(filteredItems.map((item) => formatMessage(item, timeZone)))}
-          />
-        }
-      />
-      <Stack direction="row" flexGrow={0} padding={0.5} gap={0.25} alignItems="center">
+      <PanelToolbar />
+      <FilterBar>
         <FilterTagInput
           items={searchTerms}
           suggestions={sortedNodeNames}
           onChange={onFilterChange}
           error={searchError}
         />
-        <ToggleButton
+        <FilterCount shown={filteredItems.length} total={items.length} />
+        <FilterToggle
           button={LOG_BUTTONS.matchCase}
           active={caseSensitive}
-          onClick={() => {
+          onToggle={() => {
             saveConfig({ caseSensitive: !caseSensitive });
           }}
         />
-        <ToggleButton
+        <FilterToggle
           button={LOG_BUTTONS.regex}
           active={regex}
-          onClick={() => {
+          onToggle={() => {
             saveConfig({ regex: !regex });
           }}
         />
@@ -388,18 +381,7 @@ const LogPanel = React.memo(({ config, saveConfig }: Props) => {
             jump(1);
           }}
         />
-        <Typography
-          variant="caption"
-          noWrap
-          data-testid="log-count"
-          color="textSecondary"
-          style={{ flex: "none" }}
-        >
-          {filteredItems.length === items.length
-            ? items.length.toLocaleString()
-            : `${filteredItems.length.toLocaleString()} / ${items.length.toLocaleString()}`}
-        </Typography>
-      </Stack>
+      </FilterBar>
       <SeverityTimeline items={filteredItems} onSeek={goTo} />
       {loading ? <LinearProgress style={{ height: 2 }} /> : <Divider />}
       {loadError != undefined && (

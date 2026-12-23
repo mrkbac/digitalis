@@ -5,6 +5,7 @@ import { Fragment } from "react";
 import { makeStyles } from "tss-react/mui";
 
 import { HighlightChars } from "@digitalis/suite-base/components/HighlightChars";
+import { fontWeight } from "@digitalis/theme";
 
 import { topicSegmentColor } from "./topicSegmentColor";
 
@@ -21,7 +22,7 @@ const useStyles = makeStyles()((theme) => ({
     "&&": {
       color: "inherit",
       backgroundColor: "transparent",
-      fontWeight: 700,
+      fontWeight: fontWeight.strong,
       textDecoration: "underline",
     },
   },

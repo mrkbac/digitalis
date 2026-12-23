@@ -28,7 +28,7 @@ const useStyles = makeStyles()((theme) => ({
   title: {
     lineHeight: 1.25,
     position: "relative",
-    padding: theme.spacing(0.875, 1.5, 1),
+    padding: theme.spacing(0.75, 1.5, 1),
     color: theme.palette.text.primary,
 
     "&::after": {

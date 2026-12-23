@@ -387,6 +387,10 @@ function StateTransitions(props: StateTransitionPanelProps) {
   const hasNextMatch = nextMatch != undefined;
   const matchCount = matchStarts.length;
   const { active: isMeasuring, toggleActive: toggleMeasuring } = deltaMode;
+  const [resetView, setResetView] = useState<(() => void) | undefined>(undefined);
+  const onResetChange = useCallback((reset: (() => void) | undefined) => {
+    setResetView(() => reset);
+  }, []);
   const toolbar = useMemo(
     () => (
       <PanelToolbar
@@ -418,6 +422,12 @@ function StateTransitions(props: StateTransitionPanelProps) {
               </>
             )}
             <PanelIconButton
+              button={STATE_TRANSITIONS_BUTTONS.resetView}
+              disabled={resetView == undefined}
+              onClick={resetView}
+              data-testid="state-transitions-reset-view"
+            />
+            <PanelIconButton
               button={STATE_TRANSITIONS_BUTTONS.measure}
               aria-pressed={isMeasuring}
               color={isMeasuring ? "primary" : "default"}
@@ -436,6 +446,7 @@ function StateTransitions(props: StateTransitionPanelProps) {
       matchCount,
       matchesApproximate,
       matchesSoFar,
+      resetView,
       seekToNextMatch,
       seekToPreviousMatch,
       t,
@@ -464,7 +475,7 @@ function StateTransitions(props: StateTransitionPanelProps) {
             height={height}
             data={data}
             dataBounds={databounds}
-            resetButtonPaddingBottom={2}
+            onResetChange={onResetChange}
             xAxes={xScale}
             yAxes={yScale}
             plugins={STATE_TRANSITION_PLUGINS}

@@ -73,7 +73,7 @@ const useStyles = makeStyles()((theme) => ({
     "&:hover": { backgroundColor: theme.palette.action.hover },
   },
   // Room for the three buttons on the right
-  questionText: { paddingRight: theme.spacing(12) },
+  questionText: { paddingRight: theme.spacing(4) },
 }));
 
 /** The instructions to send, or undefined when there are none */

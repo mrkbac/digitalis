@@ -29,6 +29,7 @@ import {
 } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
+import { duration } from "@digitalis/theme";
 import { ErrorIcon, MuteIcon } from "@digitalis/theme/src/icons";
 
 import { AudioPlayer } from "./AudioPlayer";
@@ -52,7 +53,7 @@ const useStyles = makeStyles()((theme) => ({
     backgroundColor: theme.palette.background.paper,
     opacity: 0,
     // Playing resumes the audio clock within a few ms; only show this when the browser blocks it
-    animation: `${fadeIn} 0.15s ease 0.4s forwards`,
+    animation: `${fadeIn} ${duration.base}ms ease ${duration.slow}ms forwards`,
   },
   status: {
     display: "flex",

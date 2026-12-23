@@ -18,6 +18,7 @@ import { makeStyles } from "tss-react/mui";
 
 import { APP_SHORTCUTS } from "@digitalis/suite-base/components/KeyboardShortcuts/appShortcuts";
 import { shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
+import { fontSize } from "@digitalis/theme";
 import {
   AddBookmarkIcon,
   AddImageIcon,
@@ -58,7 +59,12 @@ const useStyles = makeStyles()((theme) => ({
   dragging: { borderColor: theme.palette.primary.main, borderStyle: "dashed" },
   // One row: the text grows upwards, the buttons stay on its last line.
   input: { flex: 1, padding: theme.spacing(0.5, 0.75), fontSize: theme.typography.body2.fontSize },
-  row: { display: "flex", alignItems: "flex-end", gap: 2, padding: theme.spacing(0.25, 0.5) },
+  row: {
+    display: "flex",
+    alignItems: "flex-end",
+    gap: theme.spacing(0.25),
+    padding: theme.spacing(0.25, 0.5),
+  },
   images: {
     display: "flex",
     flexWrap: "wrap",
@@ -82,7 +88,7 @@ const useStyles = makeStyles()((theme) => ({
     backgroundColor: theme.palette.background.paper,
     "&:hover": { backgroundColor: theme.palette.background.paper },
   },
-  removeIcon: { fontSize: 12 },
+  removeIcon: { fontSize: fontSize.base },
   listening: { color: theme.palette.error.main },
   queued: {
     display: "flex",

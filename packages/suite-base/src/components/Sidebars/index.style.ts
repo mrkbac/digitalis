@@ -3,6 +3,7 @@
 import { makeStyles } from "tss-react/mui";
 
 import { SHEET_GAP } from "@digitalis/suite-base/components/PanelToolbar/constants";
+import { duration } from "@digitalis/theme";
 
 export const useStyles = makeStyles()((theme) => ({
   children: {
@@ -35,7 +36,7 @@ export const useStyles = makeStyles()((theme) => ({
     flex: "none",
     width: SHEET_GAP,
     cursor: "col-resize",
-    transition: "background-color 120ms ease 100ms",
+    transition: `background-color ${duration.quick}ms ease ${duration.quick}ms`,
     borderRadius: 2,
     position: "relative",
     zIndex: 1,

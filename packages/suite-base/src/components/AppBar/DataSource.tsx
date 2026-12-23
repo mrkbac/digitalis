@@ -31,6 +31,7 @@ import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { useShareLink } from "@digitalis/suite-base/hooks/useShareLink";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import { recordingName } from "@digitalis/suite-base/util/compareSides";
+import { iconSize } from "@digitalis/theme";
 import { CloseIcon, ExpandMoreIcon } from "@digitalis/theme/src/icons";
 
 import { EndTimestamp } from "./EndTimestamp";
@@ -141,7 +142,7 @@ export function DataSource(): React.JSX.Element {
               setMenuOpen(true);
             }}
           >
-            <ExpandMoreIcon style={{ fontSize: 16 }} />
+            <ExpandMoreIcon style={{ fontSize: iconSize.base }} />
           </IconButton>
         </div>
         <Menu
@@ -186,7 +187,7 @@ export function DataSource(): React.JSX.Element {
             aria-label={isLiveConnection ? t("disconnect") : t("closeDataSource")}
             onClick={closeSource}
           >
-            <CloseIcon style={{ fontSize: 16 }} />
+            <CloseIcon style={{ fontSize: iconSize.base }} />
           </IconButton>
         </Tooltip>
       </Stack>

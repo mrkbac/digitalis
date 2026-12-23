@@ -14,12 +14,13 @@ import { makeStyles } from "tss-react/mui";
 import { Immutable } from "@digitalis/suite";
 import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
 import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
+import { rowActionsOnHover } from "@digitalis/suite-base/components/rowActions";
 import { useSelectedPanels } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import { useSeriesDrag } from "@digitalis/suite-base/panels/shared/useSeriesDrag";
 import { getLineColor } from "@digitalis/suite-base/util/plotColors";
 import { stampToTime } from "@digitalis/suite-base/util/time";
-import { customTypography } from "@digitalis/theme";
+import { customTypography, fontSize, iconSize } from "@digitalis/theme";
 import { ErrorIcon, SwatchIcon } from "@digitalis/theme/src/icons";
 
 import { PlotPathEditor } from "./PlotPathEditor";
@@ -66,11 +67,7 @@ const useStyles = makeStyles<void, "plotName" | "actionButton">()((theme, _param
         ].join(" ,")})`,
       },
     },
-    ":not(:hover)": {
-      [`& .${classes.actionButton}`]: {
-        opacity: 0,
-      },
-    },
+    ...rowActionsOnHover(`.${classes.actionButton}`),
   },
   showPlotValue: {
     [`.${classes.plotName}`]: {
@@ -110,7 +107,7 @@ const useStyles = makeStyles<void, "plotName" | "actionButton">()((theme, _param
     justifySelf: "stretch",
     gap: theme.spacing(0.5),
     height: ROW_HEIGHT,
-    paddingInline: theme.spacing(0.75, 2.5),
+    paddingInline: theme.spacing(0.75, 2),
     gridColumn: "span 2",
     fontFeatureSettings: `${customTypography.fontFeatureSettings}, "zero"`,
 
@@ -265,8 +262,8 @@ export function PlotLegendRow({
           size="small"
           title={toggleTitle}
           style={{ color: getLineColor(path.color, index) }}
-          icon={<ToggleButton.icon style={{ fontSize: 12 }} />}
-          checkedIcon={<SwatchIcon style={{ fontSize: 12 }} />}
+          icon={<ToggleButton.icon style={{ fontSize: fontSize.base }} />}
+          checkedIcon={<SwatchIcon style={{ fontSize: iconSize.small }} />}
           onClick={(event) => {
             event.stopPropagation();
           }} // prevent toggling from opening settings
@@ -319,7 +316,7 @@ export function PlotLegendRow({
             placement="top"
             title="Mismatch in the number of elements in x-axis and y-axis messages"
           >
-            <ErrorIcon style={{ fontSize: 16 }} className={classes.errorIcon} />
+            <ErrorIcon style={{ fontSize: iconSize.base }} className={classes.errorIcon} />
           </Tooltip>
         )}
       </div>
@@ -346,7 +343,7 @@ export function PlotLegendRow({
           }}
           data-testid="series-settings"
         >
-          <SettingsButton.icon style={{ fontSize: 16 }} />
+          <SettingsButton.icon style={{ fontSize: fontSize.title }} />
         </ButtonBase>
         <ButtonBase
           title={deleteTitle}
@@ -354,7 +351,7 @@ export function PlotLegendRow({
           onClick={handleDeletePath}
           data-testid="delete-series"
         >
-          <DeleteButton.icon style={{ fontSize: 12 }} />
+          <DeleteButton.icon style={{ fontSize: fontSize.title }} />
         </ButtonBase>
       </div>
     </div>
@@ -396,7 +393,7 @@ export function PlotLegendAddRow({
           aria-label={addTitle}
           data-testid="add-series"
         >
-          <AddButton.icon style={{ fontSize: 12 }} />
+          <AddButton.icon style={{ fontSize: fontSize.base }} />
         </ButtonBase>
       </div>
       <div className={classes.plotName}>

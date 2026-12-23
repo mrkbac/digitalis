@@ -40,6 +40,7 @@ import {
 import { urlsOf } from "@digitalis/suite-base/util/recentSources";
 import showOpenFilePicker from "@digitalis/suite-base/util/showOpenFilePicker";
 import { useSourcePick } from "@digitalis/suite-base/util/sourcePick";
+import { fontWeight, radius } from "@digitalis/theme";
 import { AddIcon, CloudIcon, DeleteIcon, LayersIcon } from "@digitalis/theme/src/icons";
 
 import { SIDE_COLORS, sideLabel } from "./CompareContext";
@@ -108,9 +109,9 @@ const useStyles = makeStyles()((theme) => ({
   swatch: {
     width: 28,
     height: 28,
-    borderRadius: 6,
-    color: "#000",
-    fontWeight: 700,
+    borderRadius: radius.control,
+    color: theme.palette.common.black,
+    fontWeight: fontWeight.strong,
     lineHeight: "28px",
     textAlign: "center",
   },

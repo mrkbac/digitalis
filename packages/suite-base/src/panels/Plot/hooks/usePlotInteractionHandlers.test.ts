@@ -757,10 +757,10 @@ describe("usePlotInteractionHandlers", () => {
 
       // Then it lists both CSV downloads and both image exports
       expect(ids).toEqual([
+        "plotCopyImage",
+        "plotDownloadImage",
         "plotDownloadCsv",
         "plotDownloadVisibleCsv",
-        "plotCopyImage",
-        "plotSavePng",
       ]);
     });
   });
@@ -775,10 +775,10 @@ describe("usePlotInteractionHandlers", () => {
 
       expect(labels).toEqual([
         "Copy values at cursor",
+        "Copy image",
+        "Download image",
         "Download plot data as CSV",
         "Download visible range as CSV",
-        "Copy image",
-        "Save as PNG",
       ]);
     });
 
@@ -822,7 +822,7 @@ describe("usePlotInteractionHandlers", () => {
       });
 
       await act(async () => {
-        findMenuItem(result.current.getPanelContextMenuItems(), "Save as PNG").onclick();
+        findMenuItem(result.current.getPanelContextMenuItems(), "Download image").onclick();
         await new Promise((resolve) => setTimeout(resolve, 0));
       });
 

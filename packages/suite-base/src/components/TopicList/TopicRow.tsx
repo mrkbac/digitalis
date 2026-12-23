@@ -20,6 +20,7 @@ import { TopicName } from "@digitalis/suite-base/components/TopicName";
 import { Topic } from "@digitalis/suite-base/players/types";
 import { useMessagePathDrag } from "@digitalis/suite-base/services/messagePathDragging";
 import { shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
+import { iconSize } from "@digitalis/theme";
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -194,7 +195,7 @@ export function TopicRow({
                 disabled={isPreviousDisabled}
                 className={classes.navIconButton}
               >
-                <ChevronLeftIcon style={{ fontSize: 16 }} />
+                <ChevronLeftIcon style={{ fontSize: iconSize.base }} />
               </IconButton>
             </span>
           </Tooltip>
@@ -215,7 +216,7 @@ export function TopicRow({
                 disabled={isNextDisabled}
                 className={classes.navIconButton}
               >
-                <ChevronRightIcon style={{ fontSize: 16 }} />
+                <ChevronRightIcon style={{ fontSize: iconSize.base }} />
               </IconButton>
             </span>
           </Tooltip>
@@ -231,12 +232,12 @@ export function TopicRow({
             onDoubleClick={handleButtonMouseDown}
             className={cx(classes.navIconButton, classes.hoverButton)}
           >
-            <OpenInNewIcon style={{ fontSize: 16 }} />
+            <OpenInNewIcon style={{ fontSize: iconSize.base }} />
           </IconButton>
         </Tooltip>
       )}
       <div data-testid="TopicListDragHandle" className={classes.dragHandle}>
-        <DragIcon style={{ fontSize: 16 }} />
+        <DragIcon style={{ fontSize: iconSize.base }} />
       </div>
     </div>
   );

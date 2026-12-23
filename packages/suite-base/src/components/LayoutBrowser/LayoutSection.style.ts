@@ -3,6 +3,8 @@
 
 import { makeStyles } from "tss-react/mui";
 
+import { fontSize } from "@digitalis/theme";
+
 export const useLayoutSectionStyles = makeStyles()((theme) => ({
   sectionHeader: {
     display: "flex",
@@ -19,7 +21,7 @@ export const useLayoutSectionStyles = makeStyles()((theme) => ({
     },
   },
   arrow: {
-    fontSize: "1.25rem",
+    fontSize: fontSize.title,
     color: theme.palette.text.secondary,
     transition: theme.transitions.create("transform", {
       duration: theme.transitions.duration.shortest,

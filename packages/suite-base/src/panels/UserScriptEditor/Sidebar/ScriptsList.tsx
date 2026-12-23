@@ -18,7 +18,7 @@ import { SidebarHeader } from "./SidebarHeader";
 const useStyles = makeStyles()((theme) => ({
   buttonRow: {
     backgroundColor: theme.palette.background.paper,
-    padding: theme.spacing(1, 1.125),
+    padding: theme.spacing(1, 1),
   },
 }));
 

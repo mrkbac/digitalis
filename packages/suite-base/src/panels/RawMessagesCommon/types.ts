@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import type { SvgIconComponent } from "@mui/icons-material";
+import type { SvgIcon } from "@mui/material";
 import { IconButtonProps } from "@mui/material";
 
 import { MessagePathStructureItem } from "@digitalis/message-path";
@@ -112,7 +112,7 @@ export type PropsValue = {
 export type ValueActionItem = {
   key: string;
   /** Declared button: tooltip and icon (a MUI icon, drawn at the text size). */
-  button: PanelButton & { icon: SvgIconComponent };
+  button: PanelButton & { icon: typeof SvgIcon };
   /** Replaces the declared tooltip and icon for a moment, e.g. "Copied" after copying. */
   feedback?: { tooltip: string; icon: React.ReactNode };
   onClick?: IconButtonProps["onClick"];
@@ -205,19 +205,14 @@ export type ValueRendererFunction = (
 export const diffLabels = {
   ADDED: {
     labelText: "STUDIO_DIFF___ADDED",
-    backgroundColor: "#daffe7",
-    invertedBackgroundColor: "#182924",
     indicator: "+",
   },
   DELETED: {
     labelText: "STUDIO_DIFF___DELETED",
-    backgroundColor: "#ffdee3",
-    invertedBackgroundColor: "#3d2327",
     indicator: "-",
   },
   CHANGED: {
     labelText: "STUDIO_DIFF___CHANGED",
-    color: "#eba800",
   },
   ID: { labelText: "STUDIO_DIFF___ID" },
 } as const;

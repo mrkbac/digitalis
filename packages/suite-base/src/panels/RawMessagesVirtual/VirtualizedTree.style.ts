@@ -1,16 +1,15 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { alpha } from "@mui/material";
 import { makeStyles } from "tss-react/mui";
 
-import { diffLabels } from "@digitalis/suite-base/panels/RawMessagesCommon/types";
 import { JSON_TREE_THEME_COLORS } from "@digitalis/suite-base/util/constants";
 import { customTypography } from "@digitalis/theme";
 
 export const useStyles = makeStyles()((theme) => {
   // Use the same color scheme as useJsonTreeTheme for consistency with RawMessages
   const colors = JSON_TREE_THEME_COLORS[theme.palette.mode];
-  const isDark = theme.palette.mode === "dark";
 
   return {
     wrapper: {
@@ -56,14 +55,10 @@ export const useStyles = makeStyles()((theme) => {
       },
     },
     added: {
-      backgroundColor: isDark
-        ? diffLabels.ADDED.invertedBackgroundColor
-        : diffLabels.ADDED.backgroundColor,
+      backgroundColor: alpha(theme.palette.success.main, 0.16),
     },
     deleted: {
-      backgroundColor: isDark
-        ? diffLabels.DELETED.invertedBackgroundColor
-        : diffLabels.DELETED.backgroundColor,
+      backgroundColor: alpha(theme.palette.error.main, 0.16),
       textDecoration: "line-through",
     },
     changedValue: {
@@ -89,7 +84,7 @@ export const useStyles = makeStyles()((theme) => {
       // Values never wrap under their key, so a value that grows doesn't move the rows below.
       flexWrap: "nowrap",
       alignItems: "flex-start",
-      padding: "2px 0",
+      padding: theme.spacing(0.25, 0),
       fontFamily: theme.typography.body1.fontFamily,
       fontFeatureSettings: `${customTypography.fontFeatureSettings}, "zero"`,
       fontSize: "inherit",

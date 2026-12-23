@@ -16,7 +16,7 @@ import {
 } from "@digitalis/suite-base/components/sashIntersection";
 import "@digitalis/suite-base/styles/assets/inter.css";
 import "@digitalis/suite-base/styles/assets/plex-mono.css";
-import { customTypography } from "@digitalis/theme";
+import { customTypography, fontWeight, radius } from "@digitalis/theme";
 
 const useStyles = makeStyles()(({ palette, shape, typography }) => ({
   root: {
@@ -52,7 +52,7 @@ const useStyles = makeStyles()(({ palette, shape, typography }) => ({
     },
     mark: {
       color: palette.info.main,
-      fontWeight: 700,
+      fontWeight: fontWeight.strong,
       backgroundColor: "transparent",
     },
     div: {
@@ -68,7 +68,7 @@ const useStyles = makeStyles()(({ palette, shape, typography }) => ({
       },
       "::-webkit-scrollbar-thumb": {
         background: palette.action.focus,
-        borderRadius: 3,
+        borderRadius: radius.item,
       },
     },
     "p:not([class^=Mui])": {
@@ -79,7 +79,7 @@ const useStyles = makeStyles()(({ palette, shape, typography }) => ({
       },
     },
     "b, strong": {
-      fontWeight: 700,
+      fontWeight: fontWeight.strong,
     },
     canvas: {
       outline: "none",
@@ -172,7 +172,10 @@ const pageStyles = (theme: Theme) => ({
   // Thin, themed scrollbars everywhere, including menus and dialogs outside the root.
   "::-webkit-scrollbar": { width: 6, height: 6 },
   "::-webkit-scrollbar-corner, ::-webkit-scrollbar-track": { background: "transparent" },
-  "::-webkit-scrollbar-thumb": { background: theme.palette.action.focus, borderRadius: 3 },
+  "::-webkit-scrollbar-thumb": {
+    background: theme.palette.action.focus,
+    borderRadius: radius.item,
+  },
   body: {
     background: theme.palette.background.default,
     color: theme.palette.text.primary,

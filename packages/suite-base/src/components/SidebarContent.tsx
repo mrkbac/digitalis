@@ -10,6 +10,7 @@ import { PropsWithChildren } from "react";
 import { makeStyles } from "tss-react/mui";
 
 import Stack from "@digitalis/suite-base/components/Stack";
+import { fontWeight } from "@digitalis/theme";
 
 const useStyles = makeStyles()((theme) => ({
   toolbar: {
@@ -35,7 +36,11 @@ export function SidebarContent({
     <Stack overflow="auto" fullHeight flex="auto" gap={1}>
       {!disableToolbar && (
         <div className={classes.toolbar}>
-          <Typography component="h2" variant="h4" style={{ fontWeight: 800, flex: "auto" }}>
+          <Typography
+            component="h2"
+            variant="h4"
+            style={{ fontWeight: fontWeight.strong, flex: "auto" }}
+          >
             {title}
           </Typography>
           {trailingItems != undefined && (

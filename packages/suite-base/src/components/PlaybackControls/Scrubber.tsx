@@ -40,7 +40,7 @@ import {
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import { usePostBroadcast } from "@digitalis/suite-base/util/broadcast/useBroadcast";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
-import { EASE_OUT, NO_MOTION } from "@digitalis/theme";
+import { EASE_OUT, NO_MOTION, duration } from "@digitalis/theme";
 
 import { EventsOverlay } from "./EventsOverlay";
 import { PanelTimeRangeOverlay } from "./PanelTimeRangeOverlay";
@@ -65,7 +65,7 @@ const useStyles = makeStyles()((theme) => ({
     transform: "translate(-50%, 0)",
     // Keeps the playhead apart from the played part beside it
     boxShadow: `0 0 0 2px ${theme.palette.background.canvas}`,
-    transition: `scale 160ms ${EASE_OUT}`,
+    transition: `scale ${duration.base}ms ${EASE_OUT}`,
     "*:hover > &": { scale: "1.25" },
     [NO_MOTION]: { transition: "none" },
     // Above the cut handles, so the playhead stays visible at the cut's edges.
@@ -137,10 +137,10 @@ function PlayheadSlider(props: PlayheadSliderProps): React.JSX.Element {
     [classes.marker, classes.played],
   );
 
-  const duration = startTime && endTime ? toSec(subtractTimes(endTime, startTime)) : 0;
+  const durationSec = startTime && endTime ? toSec(subtractTimes(endTime, startTime)) : 0;
   const fraction =
-    currentTime && startTime && duration > 0
-      ? toSec(subtractTimes(currentTime, startTime)) / duration
+    currentTime && startTime && durationSec > 0
+      ? toSec(subtractTimes(currentTime, startTime)) / durationSec
       : undefined;
 
   return (
@@ -218,8 +218,8 @@ export default function Scrubber(props: Props): React.JSX.Element {
       if (!latestStartTime.current || !latestEndTime.current) {
         return;
       }
-      const duration = toSec(subtractTimes(latestEndTime.current, latestStartTime.current));
-      const timeFromStart = fromSec(fraction * duration);
+      const durationSec = toSec(subtractTimes(latestEndTime.current, latestStartTime.current));
+      const timeFromStart = fromSec(fraction * durationSec);
       setHoverInfo({ stamp: addTimes(latestStartTime.current, timeFromStart), clientX, clientY });
       setHoverValue({
         componentId: hoverComponentId,
@@ -240,7 +240,7 @@ export default function Scrubber(props: Props): React.JSX.Element {
   // Clean up the hover value when we are unmounted -- important for storybook.
   useEffect(() => onHoverOut, [onHoverOut]);
 
-  const duration = startTime && endTime ? toSec(subtractTimes(endTime, startTime)) : 0;
+  const durationSec = startTime && endTime ? toSec(subtractTimes(endTime, startTime)) : 0;
 
   const popperRef = React.useRef<PopperInstance>(null);
 
@@ -319,7 +319,7 @@ export default function Scrubber(props: Props): React.JSX.Element {
         >
           <PlayheadSlider onHoverOver={onHoverOver} onHoverOut={onHoverOut} onChange={onChange} />
         </Stack>
-        <PanelTimeRangeOverlay duration={duration} />
+        <PanelTimeRangeOverlay duration={durationSec} />
         <CompareTimelineOverlay />
         <TrimRangeOverlay sliderRef={sliderRef} onSeek={onChange} />
         <EventsOverlay />

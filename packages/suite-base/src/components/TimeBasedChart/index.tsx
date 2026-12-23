@@ -14,7 +14,7 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { Button, Fade, Tooltip, buttonClasses } from "@mui/material";
+import { Fade, Tooltip } from "@mui/material";
 import { ChartOptions, InteractionMode, ScaleOptions } from "chart.js";
 import { AnnotationOptions } from "chartjs-plugin-annotation";
 import * as _ from "lodash-es";
@@ -59,21 +59,6 @@ const useStyles = makeStyles()((theme) => ({
   root: {
     position: "relative",
   },
-  resetZoomButton: {
-    pointerEvents: "none",
-    position: "sticky",
-    display: "flex",
-    justifyContent: "flex-end",
-    paddingInline: theme.spacing(1),
-    right: 0,
-    left: 0,
-    bottom: 0,
-    width: "100%",
-
-    [`.${buttonClasses.root}`]: {
-      pointerEvents: "auto",
-    },
-  },
   tooltip: {
     maxWidth: "none",
   },
@@ -103,7 +88,8 @@ export type Props = {
   xAxes?: ScaleOptions<"linear">;
   yAxes: ScaleOptions<"linear">;
   annotations?: AnnotationOptions[];
-  resetButtonPaddingBottom?: number;
+  /** Gets the function that resets the view while there is something to reset, else undefined. */
+  onResetChange?: (reset: (() => void) | undefined) => void;
   isSynced?: boolean;
   interactionMode?: InteractionMode;
   onClick?: ChartComponentProps["onClick"];
@@ -135,7 +121,7 @@ export default function TimeBasedChart(props: Props): React.JSX.Element {
     dataBounds,
     height,
     isSynced = false,
-    resetButtonPaddingBottom = 4,
+    onResetChange,
     width,
     xAxes,
     yAxes,
@@ -694,6 +680,10 @@ export default function TimeBasedChart(props: Props): React.JSX.Element {
     return isSynced ? syncedGlobalBounds?.userInteraction === true : hasUserPannedOrZoomed;
   }, [syncedGlobalBounds?.userInteraction, hasUserPannedOrZoomed, isSynced]);
 
+  useEffect(() => {
+    onResetChange?.(showReset ? onResetZoom : undefined);
+  }, [onResetChange, onResetZoom, showReset]);
+
   const scales = currentScalesRef.current;
   const chartData = provided?.data;
   const isBoundsReset = globalBounds == undefined;
@@ -745,21 +735,6 @@ export default function TimeBasedChart(props: Props): React.JSX.Element {
                 />
               </div>
 
-              {showReset && (
-                <div
-                  className={classes.resetZoomButton}
-                  style={{ paddingBottom: theme.spacing(resetButtonPaddingBottom) }}
-                >
-                  <Button
-                    variant="contained"
-                    color="inherit"
-                    title="(shortcut: double-click)"
-                    onClick={onResetZoom}
-                  >
-                    Reset view
-                  </Button>
-                </div>
-              )}
               <KeyListener global keyDownHandlers={keyDownHandlers} keyUpHandlers={keyUphandlers} />
             </div>
           </Stack>
@@ -769,7 +744,6 @@ export default function TimeBasedChart(props: Props): React.JSX.Element {
     [
       chartData,
       classes.bar,
-      classes.resetZoomButton,
       classes.root,
       classes.tooltip,
       componentId,
@@ -788,9 +762,7 @@ export default function TimeBasedChart(props: Props): React.JSX.Element {
       onStartRender,
       options,
       playbackBarClass,
-      resetButtonPaddingBottom,
       scales,
-      showReset,
       theme,
       tooltipContent,
       width,

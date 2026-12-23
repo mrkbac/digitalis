@@ -10,26 +10,26 @@ import {
   DownloadIcon,
   ExpandAllIcon,
   ListIcon,
-  RestoreIcon,
   TreeIcon,
+  UndoIcon,
 } from "@digitalis/theme/src/icons";
 
 import { PARAMETERS_SHORTCUT } from "./shortcuts";
 
 export const PARAMETERS_BUTTONS = {
   regex: { id: "parametersRegex", icon: RegexLabel, placement: "inline" },
-  flatList: { id: "parametersFlatList", icon: ListIcon, placement: "inline" },
+  flatList: { id: "parametersFlatList", icon: ListIcon, placement: "toolbar" },
   groupByNamespace: {
     id: "parametersGroupByNamespace",
     icon: TreeIcon,
-    placement: "inline",
+    placement: "toolbar",
   },
-  expandAll: { id: "parametersExpandAll", icon: ExpandAllIcon, placement: "inline" },
-  collapseAll: { id: "parametersCollapseAll", icon: CollapseAllIcon, placement: "inline" },
+  expandAll: { id: "parametersExpandAll", icon: ExpandAllIcon, placement: "toolbar" },
+  collapseAll: { id: "parametersCollapseAll", icon: CollapseAllIcon, placement: "toolbar" },
   snapshots: {
     id: "parametersSnapshots",
     icon: CameraIcon,
-    placement: "inline",
+    placement: "toolbar",
   },
   exportSnapshot: {
     id: "parametersExportSnapshot",
@@ -54,5 +54,5 @@ export const PARAMETERS_BUTTONS = {
     placement: "inline",
     shortcut: PARAMETERS_SHORTCUT.resetValue,
   },
-  restoreValue: { id: "parametersRestoreValue", icon: RestoreIcon, placement: "inline" },
+  restoreValue: { id: "parametersRestoreValue", icon: UndoIcon, placement: "inline" },
 } as const satisfies Record<string, PanelButton>;

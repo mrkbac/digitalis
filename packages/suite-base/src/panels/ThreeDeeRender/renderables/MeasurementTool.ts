@@ -25,6 +25,8 @@ import {
   type MeshBasicNodeMaterialParameters,
 } from "three/webgpu";
 
+import { overlay, radius as cornerRadius } from "@digitalis/theme";
+
 import { Renderable } from "../Renderable";
 import type { Renderer } from "../Renderer";
 import { SceneExtension } from "../SceneExtension";
@@ -570,10 +572,10 @@ export class MeasurementTool extends SceneExtension<Renderable, MeasurementToolE
         position: "absolute",
         left: "0",
         top: "0",
-        padding: "1px 4px",
-        borderRadius: "3px",
-        background: "rgba(0, 0, 0, 0.75)",
-        color: "white",
+        padding: "0 4px",
+        borderRadius: `${cornerRadius.item}px`,
+        background: overlay.background,
+        color: overlay.text,
         font: "11px/1.4 monospace",
         whiteSpace: "nowrap",
         pointerEvents: "none",

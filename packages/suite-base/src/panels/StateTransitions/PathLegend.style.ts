@@ -3,10 +3,11 @@
 import { buttonClasses } from "@mui/material";
 import { makeStyles } from "tss-react/mui";
 
+import { rowActionsOnHover } from "@digitalis/suite-base/components/rowActions";
 import { parseColor } from "@digitalis/suite-base/util/parseColor";
-import { fontMonospace } from "@digitalis/theme";
+import { fontMonospace, fontSize, fontWeight } from "@digitalis/theme";
 
-export default makeStyles()((theme) => ({
+export default makeStyles<void, "dismissIcon">()((theme, _params, classes) => ({
   chartOverlay: {
     position: "absolute",
     paddingTop: theme.spacing(0.5),
@@ -25,9 +26,9 @@ export default makeStyles()((theme) => ({
     right: theme.spacing(1),
     transform: "translateY(-50%)",
     fontFamily: fontMonospace,
-    fontSize: 10,
+    fontSize: fontSize.small,
     lineHeight: 1,
-    paddingInline: 2,
+    paddingInline: theme.spacing(0.25),
     borderRadius: 2,
     backgroundColor: parseColor(theme.palette.background.paper).alpha(0.67).toRgbString(),
     whiteSpace: "nowrap",
@@ -43,10 +44,11 @@ export default makeStyles()((theme) => ({
     minWidth: "auto !important",
   },
   buttonGroup: {
+    ...rowActionsOnHover(`.${classes.dismissIcon}`),
     minWidth: "auto",
     textAlign: "left",
     pointerEvents: "auto",
-    fontWeight: "normal",
+    fontWeight: fontWeight.regular,
     maxWidth: "100%",
 
     [`.${buttonClasses.root}`]: {

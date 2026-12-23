@@ -9,6 +9,7 @@ import { Button, ButtonProps, IconButton, IconButtonProps, Tooltip, useTheme } f
 import React, { useCallback, useState, PropsWithChildren } from "react";
 
 import clipboard from "@digitalis/suite-base/util/clipboard";
+import { iconSize } from "@digitalis/theme";
 import { CheckIcon, CopyIcon } from "@digitalis/theme/src/icons";
 
 function CopyButtonComponent(
@@ -20,26 +21,26 @@ function CopyButtonComponent(
     className?: string;
     edge?: IconButtonProps["edge"];
     "aria-label"?: string;
-    /** Tooltip (and default accessible name) of the icon button. Defaults to "Copy to clipboard". */
+    /** Tooltip (and default accessible name) of the icon button. Defaults to "Copy value". */
     title?: string;
   }>,
 ): React.JSX.Element {
   const {
     children,
     className,
-    color = "primary",
+    color,
     edge,
     size = "medium",
-    iconSize = "medium",
+    iconSize: glyphSize = "medium",
     getText,
     "aria-label": ariaLabel,
-    title = "Copy to clipboard",
+    title = "Copy value",
   } = props;
   const theme = useTheme();
   const [copied, setCopied] = useState(false);
 
   const iconProps =
-    iconSize === "small" ? { style: { fontSize: 16 } } : { fontSize: "small" as const };
+    glyphSize === "small" ? { style: { fontSize: iconSize.base } } : { fontSize: "small" as const };
   const icon = copied ? (
     <CheckIcon {...iconProps} htmlColor={theme.palette.success.main} />
   ) : (
@@ -68,7 +69,7 @@ function CopyButtonComponent(
           className={className}
           size={size}
           onClick={handleCopy}
-          color={copied ? "success" : color}
+          color={copied ? "success" : (color ?? "default")}
           aria-label={ariaLabel ?? title}
         >
           {icon}

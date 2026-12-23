@@ -5,7 +5,9 @@ import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
 import CopyButton from "@digitalis/suite-base/components/CopyButton";
+import { rowActionsOnHover } from "@digitalis/suite-base/components/rowActions";
 import { formatTimeAgo } from "@digitalis/suite-base/util/recentSources";
+import { fontSize, fontWeight } from "@digitalis/theme";
 
 import { useNow } from "./SourceActions";
 
@@ -39,17 +41,13 @@ const useStyles = makeStyles<void, "copy">()((theme, _params, classes) => ({
     gridTemplateColumns: "64px minmax(0, 1fr) auto",
     alignItems: "baseline",
     gap: theme.spacing(1),
-    paddingBlock: 2,
-    [`&:hover .${classes.copy}, & .${classes.copy}:focus-visible`]: {
-      opacity: 1,
-    },
+    paddingBlock: theme.spacing(0.25),
+    ...rowActionsOnHover(`.${classes.copy}`),
   },
   wide: { gridColumn: "1 / -1" },
   label: {
-    fontSize: 10,
-    fontWeight: 600,
-    textTransform: "uppercase",
-    letterSpacing: "0.08em",
+    fontSize: fontSize.small,
+    fontWeight: fontWeight.strong,
     color: theme.palette.text.secondary,
   },
   // Wraps rather than truncating: every value stays readable in a narrow drawer
@@ -58,7 +56,7 @@ const useStyles = makeStyles<void, "copy">()((theme, _params, classes) => ({
     fontVariantNumeric: "tabular-nums",
   },
   detail: { color: theme.palette.text.secondary },
-  copy: { opacity: 0, padding: 2, "@media (hover: none)": { opacity: 1 } },
+  copy: { padding: theme.spacing(0.25) },
   copyAll: { position: "absolute", top: 2, right: 2 },
 }));
 

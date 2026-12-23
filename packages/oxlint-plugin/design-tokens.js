@@ -7,7 +7,10 @@ const COLOR_PROPERTY =
   /^(?:color|fill|stroke|background|backgroundColor|backgroundImage|outline|outlineColor|border(?:Top|Right|Bottom|Left|Inline|Block)?(?:Color)?)$/;
 const SPACE_PROPERTY =
   /^(?:gap|rowGap|columnGap|(?:padding|margin)(?:Top|Right|Bottom|Left|(?:Inline|Block)(?:Start|End)?)?)$/;
-const TIME = /\b\d*\.?\d+m?s\b/;
+/** The same steps in px, for styles without a theme: canvases, maps, inline styles. */
+const PIXEL_STEPS = new Set([...SPACING_STEPS].map((step) => step * 8));
+/** A running state repeats until it ends, so it has its own pace; "0s" is no motion. */
+const TIME = /\b(?!0m?s\b)\d*\.?\d+m?s\b(?!.*\binfinite\b)/s;
 const SIZE = /\d(?:px|rem|em)?$/;
 
 /** The text of a string or of the fixed parts of a template, or the value of a number. */
@@ -68,7 +71,8 @@ module.exports = {
           report("fontWeight");
         }
       } else if (name === "borderRadius") {
-        if (isSize && value !== 0) {
+        // A mark up to 4 px thick is rounded to half its thickness
+        if (typeof value === "number" ? value > 2 : /[1-9]\d*(?:px|r?em)/.test(value)) {
           report("radius");
         }
       } else if (name === "boxShadow") {
@@ -86,7 +90,12 @@ module.exports = {
         }
       } else if (SPACE_PROPERTY.test(name)) {
         // A 1px nudge aligns to a border; it is not spacing
-        if (typeof value === "number" ? Math.abs(value) > 1 : /\d(?:px|rem)\b/.test(value)) {
+        const isStep =
+          typeof value === "number"
+            ? Math.abs(value) === 1 || PIXEL_STEPS.has(Math.abs(value))
+            : !/\drem\b/.test(value) &&
+              [...value.matchAll(/([\d.]+)px\b/g)].every(([, px]) => PIXEL_STEPS.has(Number(px)));
+        if (!isStep) {
           report("space");
         }
       } else if (COLOR_PROPERTY.test(name)) {

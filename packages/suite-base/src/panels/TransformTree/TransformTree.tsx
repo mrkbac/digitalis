@@ -59,6 +59,7 @@ import { SubscribePayload } from "@digitalis/suite-base/players/types";
 import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
+import { iconSize } from "@digitalis/theme";
 import { ChevronRightIcon, ExpandMoreIcon, WarningIcon } from "@digitalis/theme/src/icons";
 
 import { AttachFrame } from "./AttachFrame";
@@ -153,7 +154,7 @@ function FrameWarnings({ text }: { text: string }): React.JSX.Element {
   return (
     <Tooltip title={<span className={classes.multiline}>{text}</span>}>
       <span className={classes.warningIcon} role="img" aria-label={text} tabIndex={0}>
-        <WarningIcon style={{ fontSize: 16 }} />
+        <WarningIcon style={{ fontSize: iconSize.base }} />
       </span>
     </Tooltip>
   );
@@ -492,7 +493,8 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
                 aria-label={t("multipleRoots", { count: rootCount })}
                 tabIndex={0}
               >
-                <WarningIcon style={{ fontSize: 16 }} /> {t("multipleRoots", { count: rootCount })}
+                <WarningIcon style={{ fontSize: iconSize.base }} />{" "}
+                {t("multipleRoots", { count: rootCount })}
               </span>
             </Tooltip>
           )}
@@ -507,7 +509,7 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
                 aria-label={t("warningCount", { count: warningCount })}
                 tabIndex={0}
               >
-                <WarningIcon style={{ fontSize: 16 }} />{" "}
+                <WarningIcon style={{ fontSize: iconSize.base }} />{" "}
                 {t("warningCount", { count: warningCount })}
               </span>
             </Tooltip>
@@ -650,7 +652,7 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
       {unattached.length > 0 && (
         <div className={classes.unattached} title={t("attach.unattachedHelp")}>
           <span className={classes.warningText}>
-            <WarningIcon style={{ fontSize: 16 }} />
+            <WarningIcon style={{ fontSize: iconSize.base }} />
             {t("attach.unattachedCount", { count: unattached.length })}
           </span>
           {unattached.map((frame) => (
@@ -817,9 +819,9 @@ const FrameTableRow = memo(function FrameTableRowImpl({
               }}
             >
               {collapsed ? (
-                <ChevronRightIcon style={{ fontSize: 12 }} />
+                <ChevronRightIcon style={{ fontSize: iconSize.small }} />
               ) : (
-                <ExpandMoreIcon style={{ fontSize: 12 }} />
+                <ExpandMoreIcon style={{ fontSize: iconSize.small }} />
               )}
             </button>
           ) : (

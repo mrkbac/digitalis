@@ -11,6 +11,7 @@ import {
 } from "@digitalis/suite-base/context/PlayerSelectionContext";
 import ICONS from "@digitalis/suite-base/theme/icons";
 import { formatTimeAgo, splitRecentTitle } from "@digitalis/suite-base/util/recentSources";
+import { iconSize } from "@digitalis/theme";
 import { PinIcon } from "@digitalis/theme/src/icons";
 
 type Props = {
@@ -56,7 +57,7 @@ export function RecentSourceLabel({ recent, hidePinIndicator = false }: Props): 
           )}
         </div>
         {recent.pinned === true && !hidePinIndicator && (
-          <PinIcon style={{ fontSize: 16 }} className={classes.pin} />
+          <PinIcon style={{ fontSize: iconSize.base }} className={classes.pin} />
         )}
       </div>
     </Tooltip>

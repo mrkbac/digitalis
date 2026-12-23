@@ -12,7 +12,7 @@ import { iconSize } from "@digitalis/theme";
 
 const useStyles = makeStyles()((theme) => ({
   root: {
-    padding: theme.spacing(0.375),
+    padding: theme.spacing(0.25),
     fontSize: iconSize.base,
 
     ".MuiSvgIcon-root, svg:not(.MuiSvgIcon-root)": {

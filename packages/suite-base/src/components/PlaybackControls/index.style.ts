@@ -4,7 +4,7 @@
 import { keyframes } from "tss-react";
 import { makeStyles } from "tss-react/mui";
 
-import { EASE_OUT, NO_MOTION } from "@digitalis/theme";
+import { EASE_OUT, NO_MOTION, duration } from "@digitalis/theme";
 
 const swapIn = keyframes({ from: { opacity: 0, scale: 0.7 } });
 
@@ -55,7 +55,7 @@ export const useStyles = makeStyles()((theme) => ({
     backgroundColor: theme.palette.action.selected,
     "&:hover": { backgroundColor: theme.palette.action.focus },
     svg: {
-      animation: `${swapIn} 160ms ${EASE_OUT}`,
+      animation: `${swapIn} ${duration.base}ms ${EASE_OUT}`,
       [NO_MOTION]: { animation: "none" },
     },
   },

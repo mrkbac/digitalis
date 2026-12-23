@@ -36,7 +36,7 @@ const useStyles = makeStyles()((theme) => ({
       },
     },
   },
-  popup: { flexDirection: "row", marginLeft: -4 },
+  popup: { flexDirection: "row", marginLeft: theme.spacing(-0.5) },
 }));
 
 /** Floating panel controls share a surface and fixed-size buttons, including text icons. */

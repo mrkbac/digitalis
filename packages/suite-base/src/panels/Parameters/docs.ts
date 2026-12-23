@@ -24,7 +24,7 @@ const docs: PanelDocs = {
       steps: [
         "Click **Snapshots**.",
         "Click **Save snapshot**.",
-        "Or click **Export current as YAML** to download them.",
+        "Or click **Download current as YAML** to download them.",
       ],
     },
     {

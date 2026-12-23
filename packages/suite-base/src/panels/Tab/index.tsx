@@ -19,6 +19,7 @@ import {
 } from "@digitalis/suite-base/components/PanelTab";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
 import { TabOverflowMenu } from "@digitalis/suite-base/components/TabOverflowMenu";
+import { rowActionsOnHover } from "@digitalis/suite-base/components/rowActions";
 import {
   LayoutState,
   useCurrentLayoutActions,
@@ -36,6 +37,7 @@ import {
   getActiveTabIndex,
   getTabs,
 } from "@digitalis/suite-base/util/tabLayout";
+import { radius } from "@digitalis/theme";
 
 import { TAB_BUTTONS } from "./buttons";
 import { TAB_SHORTCUTS } from "./shortcuts";
@@ -55,7 +57,7 @@ export const HIDDEN_TAB_STYLE = {
 } as const;
 
 /** Corner radius of the connected tabs, as VS Code's (medium radius plus the 1 px border). */
-const TAB_RADIUS = 7;
+const TAB_RADIUS = radius.control;
 
 const useStyles = makeStyles()((theme) => ({
   root: {
@@ -90,7 +92,7 @@ const useStyles = makeStyles()((theme) => ({
     padding: theme.spacing(0, 1.5),
     flex: "none",
     // Room for the title beside the close button, so clicking a short tab doesn't close it.
-    minWidth: theme.spacing(8),
+    minWidth: theme.spacing(4),
     maxWidth: 200,
     fontSize: theme.typography.body2.fontSize,
     color: theme.palette.text.secondary,
@@ -102,7 +104,7 @@ const useStyles = makeStyles()((theme) => ({
     userSelect: "none",
 
     "&:hover": { color: theme.palette.text.primary, backgroundColor: theme.palette.action.hover },
-    "&:hover .close, &:focus-within .close": { visibility: "visible" },
+    ...rowActionsOnHover(".close"),
   },
   active: {
     zIndex: 1,
@@ -143,8 +145,6 @@ const useStyles = makeStyles()((theme) => ({
     textOverflow: "ellipsis",
   },
   close: {
-    visibility: "hidden",
-    "@media (hover: none)": { visibility: "visible" },
     borderRadius: theme.shape.borderRadius,
     fontSize: theme.typography.body2.fontSize,
 

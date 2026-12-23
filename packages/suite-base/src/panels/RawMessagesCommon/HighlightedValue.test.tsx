@@ -111,10 +111,8 @@ describe("HighlightedValue", () => {
 
       // THEN
       const span = container.querySelector("span");
-      expect(span).toHaveAttribute("style");
-      expect(span?.getAttribute("style")).toContain("color");
-      // Color is converted to rgb format
-      expect(span?.getAttribute("style")).toContain("rgb(235, 168, 0)");
+      // The warning color of the theme MUI falls back to without a provider
+      expect(span).toHaveStyle({ color: "rgb(237, 108, 2)" });
     });
 
     it("renders change from empty to value", () => {

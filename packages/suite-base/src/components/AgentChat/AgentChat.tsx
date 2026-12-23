@@ -34,6 +34,7 @@ import { useAppConfigurationValue } from "@digitalis/suite-base/hooks/useAppConf
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import { HISTORY_LIMIT } from "@digitalis/suite-base/providers/CurrentLayoutProvider/layoutHistory";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
+import { iconSize } from "@digitalis/theme";
 import { AddCommentIcon, HistoryIcon, UndoIcon } from "@digitalis/theme/src/icons";
 
 import { InstructionsIndicator, useAgentInstructions } from "./AgentSettings";
@@ -117,7 +118,7 @@ const useStyles = makeStyles()((theme) => ({
     "& > span": { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
   },
   undo: { alignSelf: "flex-start" },
-  stepIcon: { fontSize: 14, flex: "none" },
+  stepIcon: { fontSize: iconSize.small, flex: "none" },
   chip: { alignSelf: "flex-start", maxWidth: "100%" },
 }));
 

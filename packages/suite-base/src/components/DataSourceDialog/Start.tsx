@@ -60,6 +60,7 @@ import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 import { RECENTS_PREVIEW_COUNT, splitRecentTitle } from "@digitalis/suite-base/util/recentSources";
+import { iconSize } from "@digitalis/theme";
 import { CloseIcon, PinIcon, SparklesIcon } from "@digitalis/theme/src/icons";
 
 export type StartHandle = { focusAddress: () => void };
@@ -384,7 +385,7 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
                           }}
                         >
                           <PinIcon
-                            style={{ fontSize: 16 }}
+                            style={{ fontSize: iconSize.base }}
                             color={pinned ? "primary" : undefined}
                           />
                         </IconButton>
@@ -399,7 +400,7 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
                             removeRecent(recent.id);
                           }}
                         >
-                          <CloseIcon style={{ fontSize: 16 }} />
+                          <CloseIcon style={{ fontSize: iconSize.base }} />
                         </IconButton>
                       </Tooltip>
                     </>

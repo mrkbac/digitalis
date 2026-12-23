@@ -1222,8 +1222,8 @@ export class ImageMode
   public override getContextMenuItems(): PanelContextMenuItem[] {
     const disabled = this.imageRenderable?.getDecodedImage() == undefined;
     return [
-      { type: "item", label: t3D("downloadImage"), onclick: this.#downloadImage, disabled },
       { type: "item", label: t3D("copyImage"), onclick: this.#copyImage, disabled },
+      { type: "item", label: t3D("downloadImage"), onclick: this.#downloadImage, disabled },
     ];
   }
 

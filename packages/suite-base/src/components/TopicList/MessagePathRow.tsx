@@ -13,6 +13,7 @@ import { HighlightChars } from "@digitalis/suite-base/components/HighlightChars"
 import { DraggedMessagePath } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { useMessagePathDrag } from "@digitalis/suite-base/services/messagePathDragging";
+import { iconSize } from "@digitalis/theme";
 import { DragIcon } from "@digitalis/theme/src/icons";
 
 import { MessagePathSearchItem } from "./getMessagePathSearchItems";
@@ -85,7 +86,7 @@ export function MessagePathRow({
         </Typography>
       </Stack>
       <div data-testid="TopicListDragHandle" className={classes.dragHandle}>
-        <DragIcon style={{ fontSize: 16 }} />
+        <DragIcon style={{ fontSize: iconSize.base }} />
       </div>
     </div>
   );

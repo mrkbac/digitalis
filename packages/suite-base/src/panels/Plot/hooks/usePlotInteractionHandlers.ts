@@ -397,6 +397,8 @@ const usePlotInteractionHandlers = ({
   // Also in the panel's More menu, which touch reaches without a right click
   const getPanelMenuItems = useCallback(
     (): PanelMenuItem[] => [
+      { button: PLOT_BUTTONS.copyImage, onClick: onCopyPngClick },
+      { button: PLOT_BUTTONS.downloadImage, onClick: onSavePngClick },
       {
         button: PLOT_BUTTONS.downloadCsv,
         onClick: () => {
@@ -409,8 +411,6 @@ const usePlotInteractionHandlers = ({
           onDownloadCsvClick("visible");
         },
       },
-      { button: PLOT_BUTTONS.copyImage, onClick: onCopyPngClick },
-      { button: PLOT_BUTTONS.savePng, onClick: onSavePngClick },
     ],
     [onCopyPngClick, onDownloadCsvClick, onSavePngClick],
   );

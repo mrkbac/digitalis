@@ -9,6 +9,7 @@ import { alpha, IconButton, IconButtonProps, Tooltip } from "@mui/material";
 import { makeStyles } from "tss-react/mui";
 
 import { parseColor } from "@digitalis/suite-base/util/parseColor";
+import { iconSize, radius } from "@digitalis/theme";
 
 const useStyles = makeStyles()((theme) => ({
   tooltip: {
@@ -17,10 +18,10 @@ const useStyles = makeStyles()((theme) => ({
   iconButton: {
     WebkitAppRegion: "no-drag",
     // A rounded hover inset from the bar's edges rather than a full-height square.
-    borderRadius: 8,
-    fontSize: 20,
+    borderRadius: radius.sheet,
+    fontSize: iconSize.large,
     color: alpha(theme.palette.appBar.text!, 0.72),
-    padding: theme.spacing(0.875),
+    padding: theme.spacing(0.75),
     ".MuiSvgIcon-root": { fontSize: "1em" },
     margin: theme.spacing(0.5, 0.25),
 

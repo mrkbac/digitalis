@@ -17,7 +17,7 @@ import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
 import clipboard from "@digitalis/suite-base/util/clipboard";
-import { fontMonospace } from "@digitalis/theme";
+import { fontMonospace, iconSize } from "@digitalis/theme";
 import {
   AltitudeIcon,
   ChartIcon,
@@ -61,7 +61,7 @@ const useStyles = makeStyles()((theme) => ({
     overflow: "hidden",
   },
   row: { display: "flex", alignItems: "center", gap: theme.spacing(0.5) },
-  list: { overflowY: "auto", display: "flex", flexDirection: "column", gap: 2 },
+  list: { overflowY: "auto", display: "flex", flexDirection: "column", gap: theme.spacing(0.25) },
   item: {
     padding: theme.spacing(0.5),
     borderRadius: theme.shape.borderRadius,
@@ -214,7 +214,7 @@ export function MeasurePanel({ renderer }: { renderer: Renderer }): React.JSX.El
                         copy(info.id);
                       }}
                     >
-                      <CopyIcon style={{ fontSize: 16 }} />
+                      <CopyIcon style={{ fontSize: iconSize.base }} />
                     </IconButton>
                   </span>
                 </Tooltip>
@@ -226,7 +226,7 @@ export function MeasurePanel({ renderer }: { renderer: Renderer }): React.JSX.El
                       tool.removeMeasurement(info.id);
                     }}
                   >
-                    <DeleteIcon style={{ fontSize: 16 }} />
+                    <DeleteIcon style={{ fontSize: iconSize.base }} />
                   </IconButton>
                 </Tooltip>
               </div>
@@ -244,7 +244,7 @@ export function MeasurePanel({ renderer }: { renderer: Renderer }): React.JSX.El
         <div className={classes.row}>
           <Button
             size="small"
-            startIcon={<CopyIcon style={{ fontSize: 16 }} />}
+            startIcon={<CopyIcon style={{ fontSize: iconSize.base }} />}
             disabled={tool.measurements.every((info) => info.unavailable)}
             onClick={() => {
               copy();
@@ -255,7 +255,7 @@ export function MeasurePanel({ renderer }: { renderer: Renderer }): React.JSX.El
           <Button
             size="small"
             color="error"
-            startIcon={<DeleteIcon style={{ fontSize: 16 }} />}
+            startIcon={<DeleteIcon style={{ fontSize: iconSize.base }} />}
             onClick={() => {
               tool.clearAll();
             }}

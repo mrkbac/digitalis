@@ -10,11 +10,11 @@ import {
 } from "@digitalis/theme/src/icons";
 
 export const LOG_BUTTONS = {
-  copy: { id: "logCopy", icon: CopyIcon, placement: "toolbar" },
   matchCase: { id: "logMatchCase", icon: TextIcon, placement: "inline" },
   regex: { id: "logRegex", icon: RegexLabel, placement: "inline" },
   previousProblem: { id: "logPreviousProblem", icon: ArrowUpIcon, placement: "inline" },
   nextProblem: { id: "logNextProblem", icon: ArrowDownIcon, placement: "inline" },
+  copy: { id: "logCopy", icon: CopyIcon, placement: "menu" },
   copyMessage: { id: "logCopyMessage", icon: CopyIcon, placement: "inline" },
   followPlayhead: { id: "logFollowPlayhead", icon: JumpToEndIcon, placement: "inline" },
 } as const satisfies Record<string, PanelButton>;

@@ -14,7 +14,7 @@ export const useStyles = makeStyles()((theme) => ({
   content: { display: "flex", flexDirection: "column" },
   fill: { flex: 1, minHeight: 0 },
   // Vertically centered on the 29px inputs next to it.
-  rangeSummary: { paddingBottom: 6 },
+  rangeSummary: { paddingBottom: theme.spacing(0.75) },
   wrap: { wordBreak: "break-all" },
   everyNth: { width: 64 },
   compression: { minWidth: 160 },

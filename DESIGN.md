@@ -130,6 +130,48 @@ From `@digitalis/theme/src/icons`: one outline set, one stroke width, named by m
 | Tell that something worked               | Nothing, if it is visible. Else a toast     | A dialog                    |
 | Report a problem with one panel          | Inside that panel                           | A toast                     |
 
+## Panels: where things are
+
+Whoever knows one panel knows them all. The same action has the same place, icon and name everywhere.
+
+| Place                                | Holds                                                                                     |
+| ------------------------------------ | ----------------------------------------------------------------------------------------- |
+| Toolbar, left                        | Grip, then what the panel shows: its title, or the input that picks its topic or path      |
+| Toolbar, right                       | The panel's own tools, then always fullscreen, logs, settings, More                        |
+| Filter bar, directly below the toolbar | Search and filter: icon, text, count, match case, regex, then what else narrows the list |
+| Floating, top right                  | Tools of a panel that is one big picture: 3D, image, map, graph                            |
+| End of a row                         | Actions on that row: on hover or focus, always visible where nothing hovers                |
+| More menu                            | Export and copy of the whole panel, then layout actions. Right-click offers the same       |
+| Settings sidebar                     | Everything set once and kept                                                               |
+
+Tools are ordered by what they do, in the toolbar and in the floating column:
+
+1. **Go**: previous, next
+2. **View**: reset view, zoom to data, zoom tool, camera
+3. **Measure**
+4. **Show**: legend, tree or list, expand or collapse all, compare
+5. **Find**: opens the filter bar where it isn't always shown
+6. **Add**
+
+Row actions run from harmless to final: copy, filter, open in another panel, edit, duplicate, remove.
+
+| Action                                       | Name                   | Icon                     |
+| -------------------------------------------- | ---------------------- | ------------------------ |
+| Undo zooming and panning                     | Reset view             | `RestoreIcon`            |
+| Fit everything there is                      | Zoom to data           | `FitViewIcon`            |
+| Measure in the panel                         | Measure                | `MeasureIcon`            |
+| Copy a value, a row, the panel               | Copy value, Copy …     | `CopyIcon`               |
+| Save a file                                  | Download …             | `DownloadIcon`           |
+| Take something out of the panel or delete it | Remove …, Delete …     | `DeleteIcon`             |
+| Close a view, clear a field                  | Close, Clear           | `CloseIcon`              |
+| Open or close every node                     | Expand all, Collapse all | `ExpandAllIcon`, `CollapseAllIcon` |
+| Move to the one before or after              | Previous …, Next …     | `ArrowUpIcon`, `ArrowDownIcon` in lists, `ChevronLeftIcon`, `ChevronRightIcon` along time |
+
+- A tool that changes what the pointer does, or that opens something, is orange while it is on and stays visible when the pointer leaves. A legend or tree view is not: the panel itself shows that it is on.
+- A floating column starts with the button that opens its pane, such as Inspect.
+- A tool that can't be used right now is disabled, not gone, unless the panel can never use it.
+- Panels declare their buttons in `buttons.ts`; a test checks names, icons and order.
+
 ## Phone
 
 - One panel at a time, controls at the bottom, within reach of a thumb.

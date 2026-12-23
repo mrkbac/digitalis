@@ -33,6 +33,7 @@ import {
 } from "@digitalis/suite-base/panels/ThreeDeeRender/transforms/transformOffsets";
 import clipboard from "@digitalis/suite-base/util/clipboard";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
+import { iconSize } from "@digitalis/theme";
 import { InfoIcon } from "@digitalis/theme/src/icons";
 
 import { useStyles } from "./TransformTree.style";
@@ -60,7 +61,7 @@ export function RotationConventionInfo({ text }: { text: string }): React.JSX.El
       className={classes.infoIcon}
       aria-label={text}
     >
-      <InfoIcon style={{ fontSize: 16 }} />
+      <InfoIcon style={{ fontSize: iconSize.base }} />
     </InfoTooltip>
   );
 }

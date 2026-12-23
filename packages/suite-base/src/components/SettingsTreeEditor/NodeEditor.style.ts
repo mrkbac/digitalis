@@ -6,7 +6,7 @@ import { makeStyles } from "tss-react/mui";
 
 import { NODE_HEADER_MIN_HEIGHT } from "@digitalis/suite-base/components/SettingsTreeEditor/constants";
 import { parseColor } from "@digitalis/suite-base/util/parseColor";
-import { EASE_OUT, NO_MOTION } from "@digitalis/theme";
+import { EASE_OUT, NO_MOTION, duration, fontSize, iconSize } from "@digitalis/theme";
 
 export const useStyles = makeStyles()((theme) => ({
   actionButton: {
@@ -18,7 +18,7 @@ export const useStyles = makeStyles()((theme) => ({
     width: "100%",
 
     ".MuiInputBase-input": {
-      fontSize: "0.75rem",
+      fontSize: fontSize.base,
       padding: theme.spacing(0.75, 1),
     },
   },
@@ -31,7 +31,7 @@ export const useStyles = makeStyles()((theme) => ({
       to {
         background-color: transparent;
       }`}
-      0.5s ease-in-out
+      ${duration.slow * 2}ms ease-in-out
     `,
   },
   fieldPadding: {
@@ -44,9 +44,9 @@ export const useStyles = makeStyles()((theme) => ({
     justifyContent: "center",
   },
   chevron: {
-    marginInline: 2,
+    marginInline: theme.spacing(0.25),
     color: theme.palette.text.secondary,
-    transition: `rotate 160ms ${EASE_OUT}`,
+    transition: `rotate ${duration.base}ms ${EASE_OUT}`,
     [NO_MOTION]: { transition: "none" },
   },
   chevronOpen: { rotate: "90deg" },
@@ -72,14 +72,14 @@ export const useStyles = makeStyles()((theme) => ({
   },
   topicVisibilityFilter: {
     "& .MuiToggleButton-root": {
-      padding: theme.spacing(0.375),
+      padding: theme.spacing(0.25),
     },
   },
   topicFilterIcon: {
-    fontSize: theme.spacing(2),
+    fontSize: iconSize.base,
   },
   topicTreeToggle: {
-    padding: theme.spacing(0.375),
+    padding: theme.spacing(0.25),
   },
   topicTypeFilters: {
     gridColumn: "span 2",

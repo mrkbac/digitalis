@@ -44,10 +44,10 @@ export const panelButtons = {
   },
   plotResetView: {
     title: "Reset view",
-    help: "Shown after zooming or panning: returns to the default view.",
+    help: "After zooming or panning: returns to the default view.",
   },
-  plotFitToData: {
-    title: "Fit to data",
+  plotZoomToData: {
+    title: "Zoom to data",
     help: "Zooms the time axis to the span of the plotted data, e.g. after subscribing late.",
   },
   plotLegend: { title: "Legend", help: "Shows or hides the legend." },
@@ -56,7 +56,7 @@ export const panelButtons = {
     help: "Zooms to a box drawn over the plot, on both axes or on one.",
   },
   plotMeasure: {
-    title: "Measure delta",
+    title: "Measure",
     help: "Places P1/P2 markers and shows the deltas and range statistics between them.",
   },
   plotToggleSeries: { title: "Toggle visibility", help: "Hides or shows a series." },
@@ -81,13 +81,16 @@ export const panelButtons = {
     title: "Copy image",
     help: "Copies the plot with its legend to the clipboard as an image.",
   },
-  plotSavePng: { title: "Save as PNG", help: "Saves the plot with its legend as a PNG file." },
+  plotDownloadImage: {
+    title: "Download image",
+    help: "Saves the plot with its legend as a PNG file.",
+  },
   publishRepeat: {
     title: "Publish repeatedly",
     help: "Publishes continuously at the repeat rate until stopped.",
   },
   rawMessagesDiff: {
-    title: "Toggle diff",
+    title: "Compare",
     help: "Compares against the previous message or another path, with changes highlighted.",
   },
   rawMessagesExpandAll: { title: "Expand all", help: "Opens every node of the tree." },
@@ -112,7 +115,7 @@ export const panelButtons = {
     title: "Drag to a panel",
     help: "Grip shown next to a hovered field: carries its path to another panel.",
   },
-  rawMessagesCopyValue: { title: "Copy to clipboard", help: "Copies the value as JSON." },
+  rawMessagesCopyValue: { title: "Copy value", help: "Copies the value as JSON." },
   rawMessagesFilter: {
     title: "Filter on this value",
     help: "Rewrites the path to keep only array items with this value.",
@@ -163,14 +166,17 @@ export const panelButtons = {
     title: "Group by namespace",
     help: "Shows parameters as a tree of namespaces.",
   },
-  parametersExpandAll: { title: "Expand all", help: "Opens every namespace in the tree." },
+  parametersExpandAll: {
+    title: "Expand all",
+    help: "Shown while a namespace is closed: opens every namespace in the tree.",
+  },
   parametersCollapseAll: { title: "Collapse all", help: "Closes every namespace in the tree." },
   parametersSnapshots: {
     title: "Snapshots",
     help: "Saves, imports or exports parameters as YAML, and picks a snapshot to compare with.",
   },
   parametersExportSnapshot: {
-    title: "Export as YAML",
+    title: "Download as YAML",
     help: "In the snapshots menu: downloads that snapshot as a YAML file.",
   },
   parametersDeleteSnapshot: {
@@ -219,7 +225,7 @@ export const panelButtons = {
     title: "Templates",
     help: "Example scripts; selecting one creates a new script from it.",
   },
-  userScriptsCollapseSidebar: { title: "Collapse", help: "Hides the sidebar's list." },
+  userScriptsCollapseSidebar: { title: "Close", help: "Hides the sidebar's list." },
   userScriptsRename: { title: "Rename", help: "Next to each script: renames it." },
   userScriptsDelete: { title: "Delete", help: "Next to each script: deletes it." },
   userScriptsGoBack: {
@@ -270,8 +276,12 @@ export const panelButtons = {
     title: "Next match",
     help: "Shown when a series has a condition: seeks to the next time it became true.",
   },
+  stateTransitionsResetView: {
+    title: "Reset view",
+    help: "Returns to the default view after zooming or panning. A double-click does the same.",
+  },
   stateTransitionsMeasure: {
-    title: "Measure delta",
+    title: "Measure",
     help: "Toggles measure mode, which places P1 and P2 markers and shows the time between them.",
   },
   tableExpandRow: {
@@ -294,7 +304,7 @@ export const panelButtons = {
     title: "Topics",
     help: "Opens the topic filter: all, none, published, subscribed or (dis)connected topics. Its tooltip names the current choice.",
   },
-  topicGraphZoomFit: { title: "Zoom fit", help: "Fits the whole graph into the panel." },
+  topicGraphZoomFit: { title: "Zoom to data", help: "Fits the whole graph into the panel." },
   topicGraphOrientation: {
     title: "Orientation",
     help: "Switches between top-down and left-to-right layout.",
@@ -358,7 +368,7 @@ export const panelButtons = {
   },
   imageResetView: {
     title: "Reset view",
-    help: "Shown after zooming or panning: fits the whole image again.",
+    help: "After zooming or panning: fits the whole image again.",
   },
   cameraGridDownloadImage: {
     title: "Download image",

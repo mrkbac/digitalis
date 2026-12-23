@@ -48,6 +48,9 @@ export const ACCENT = "#EF833A";
 /** The accent on light surfaces, dark enough for text (4.5:1 on the canvas). */
 const ACCENT_ON_LIGHT = "#b24d09";
 
+/** A label over a picture (camera image, map, 3D scene), the same in both themes. */
+export const overlay = { background: "rgb(16 16 20 / 0.78)", text: "#ffffff" };
+
 export const dark: PaletteOptions = {
   name: "dark",
   mode: "dark",

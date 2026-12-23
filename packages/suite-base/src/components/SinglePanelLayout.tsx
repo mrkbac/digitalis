@@ -22,6 +22,7 @@ import { useLocalStorage } from "@digitalis/suite-base/hooks/useLocalStorage";
 import { PANEL_TITLE_CONFIG_KEY, getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 import { getPanelIds, movePanelInOrder } from "@digitalis/suite-base/util/layoutTree";
 import { getLayoutTrees, getLeafPanelIds } from "@digitalis/suite-base/util/tabLayout";
+import { duration } from "@digitalis/theme";
 import { AddIcon, AppsIcon } from "@digitalis/theme/src/icons";
 
 /** Tiles that can trade places with the lifted one wobble a little, inviting the drop. */
@@ -109,7 +110,10 @@ const useStyles = makeStyles()((theme) => ({
   },
   tileWobbling: {
     animation: `${wobble} 0.28s ease-in-out infinite alternate`,
-    "&:nth-of-type(2n)": { animationDelay: "-0.14s", animationDirection: "alternate-reverse" },
+    "&:nth-of-type(2n)": {
+      animationDelay: `-${duration.base}ms`,
+      animationDirection: "alternate-reverse",
+    },
     "@media (prefers-reduced-motion: reduce)": { animation: "none" },
   },
   // It can't go there (another container)

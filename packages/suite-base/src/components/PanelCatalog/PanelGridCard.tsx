@@ -12,6 +12,7 @@ import { makeStyles } from "tss-react/mui";
 import { fuzzyPositions, HighlightChars } from "@digitalis/suite-base/components/HighlightChars";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { PanelInfo } from "@digitalis/suite-base/context/PanelCatalogContext";
+import { fontWeight } from "@digitalis/theme";
 import { ExtensionIcon } from "@digitalis/theme/src/icons";
 
 const useStyles = makeStyles()((theme) => {
@@ -38,7 +39,7 @@ const useStyles = makeStyles()((theme) => {
     highlight: {
       backgroundColor: "transparent",
       color: theme.palette.primary.main,
-      fontWeight: "bold",
+      fontWeight: fontWeight.strong,
     },
   };
 });

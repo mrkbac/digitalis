@@ -14,13 +14,14 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { InputBase, MenuItem, Select, Typography } from "@mui/material";
+import { MenuItem, Select, Typography } from "@mui/material";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useCallback, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { filterMap } from "@digitalis/den/collection";
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
+import { FilterBar, FilterField } from "@digitalis/suite-base/components/FilterBar";
 import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
 import Stack from "@digitalis/suite-base/components/Stack";
@@ -155,37 +156,35 @@ const DiagnosticSummary = (props: DiagnosticSummaryProps): React.JSX.Element => 
 
   return (
     <Stack flex="auto" overflow="hidden">
-      <PanelToolbar>
-        <Stack flex="auto" direction="row" gap={1}>
-          <Select
-            className={classes.select}
-            value={minLevel}
-            id="status-filter-menu"
-            color="secondary"
-            size="small"
-            onChange={(event) => {
-              saveConfig({ minLevel: event.target.value });
-            }}
-            MenuProps={{ slotProps: { list: { dense: true } } }}
-          >
-            {KNOWN_LEVELS.map((level) => (
-              <MenuItem key={level} value={level}>
-                <Typography variant="inherit" color={MESSAGE_COLORS[level]}>
-                  {LEVEL_NAMES[level]?.toUpperCase()}
-                </Typography>
-              </MenuItem>
-            ))}
-          </Select>
-          <InputBase
-            value={hardwareIdFilter}
-            placeholder={t("filter")}
-            onChange={(e) => {
-              saveConfig({ hardwareIdFilter: e.target.value });
-            }}
-            style={{ flex: "auto", font: "inherit" }}
-          />
-        </Stack>
-      </PanelToolbar>
+      <PanelToolbar />
+      <FilterBar>
+        <FilterField
+          label={t("filter")}
+          value={hardwareIdFilter}
+          onChange={(value) => {
+            saveConfig({ hardwareIdFilter: value });
+          }}
+        />
+        <Select
+          className={classes.select}
+          value={minLevel}
+          id="status-filter-menu"
+          color="secondary"
+          size="small"
+          onChange={(event) => {
+            saveConfig({ minLevel: event.target.value });
+          }}
+          MenuProps={{ slotProps: { list: { dense: true } } }}
+        >
+          {KNOWN_LEVELS.map((level) => (
+            <MenuItem key={level} value={level}>
+              <Typography variant="inherit" color={MESSAGE_COLORS[level]}>
+                {LEVEL_NAMES[level]?.toUpperCase()}
+              </Typography>
+            </MenuItem>
+          ))}
+        </Select>
+      </FilterBar>
       <Stack flex="auto" overflow="hidden">
         {summary}
       </Stack>

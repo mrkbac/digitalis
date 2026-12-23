@@ -10,16 +10,17 @@ import Autocomplete, { autocompleteClasses } from "@mui/material/Autocomplete";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
+import { iconSize } from "@digitalis/theme";
 import { CloseIcon } from "@digitalis/theme/src/icons";
 
 const useStyles = makeStyles()((theme) => ({
   input: {
     [`.${inputBaseClasses.root}.${inputBaseClasses.sizeSmall}.${inputBaseClasses.adornedStart}`]: {
-      padding: theme.spacing(0.375, 0.5),
-      gap: theme.spacing(0.375),
+      padding: theme.spacing(0.25, 0.5),
+      gap: theme.spacing(0.25),
 
       [`.${inputBaseClasses.root}.${inputBaseClasses.sizeSmall} .MuiInputBase-input`]: {
-        padding: theme.spacing(0.425, 0.5),
+        padding: theme.spacing(0.5, 0.5),
       },
     },
   },
@@ -61,7 +62,7 @@ export function FilterTagInput({
           className: classes.chip,
           variant: "filled",
           size: "small",
-          deleteIcon: <CloseIcon style={{ fontSize: 12 }} />,
+          deleteIcon: <CloseIcon style={{ fontSize: iconSize.small }} />,
         },
       }}
       renderInput={(params) => (

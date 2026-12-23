@@ -25,7 +25,7 @@ import { USER_SCRIPTS_SHORTCUTS } from "../shortcuts";
 const useStyles = makeStyles()((theme) => ({
   input: {
     font: "inherit",
-    padding: theme.spacing(1, 6, 1, 2),
+    padding: theme.spacing(1, 4, 1, 2),
     flexGrow: 1,
     overflow: "hidden",
 

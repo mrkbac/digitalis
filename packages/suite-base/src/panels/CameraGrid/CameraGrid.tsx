@@ -35,7 +35,7 @@ import {
 import { copyPng, downloadPng } from "@digitalis/suite-base/panels/shared/imageExport";
 import { addTopicsDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
-import { fontMonospace } from "@digitalis/theme";
+import { fontMonospace, overlay } from "@digitalis/theme";
 
 import { GridRenderer } from "./GridRenderer";
 import { annotationTopicNames, tileAnnotationTopics } from "./annotations";
@@ -116,8 +116,8 @@ const useStyles = makeStyles()((theme) => ({
     gap: theme.spacing(1),
     padding: theme.spacing(0.25, 0.75),
     borderRadius: theme.shape.borderRadius,
-    backgroundColor: "rgba(0, 0, 0, 0.6)",
-    color: "#fff",
+    backgroundColor: overlay.background,
+    color: overlay.text,
     fontSize: theme.typography.caption.fontSize,
     whiteSpace: "nowrap",
     overflow: "hidden",
@@ -491,8 +491,8 @@ export function CameraGrid({
         }
       };
       return [
-        { button: CAMERA_GRID_BUTTONS.downloadImage, disabled, onClick: run(downloadPng) },
         { button: CAMERA_GRID_BUTTONS.copyImage, disabled, onClick: run(copyPng) },
+        { button: CAMERA_GRID_BUTTONS.downloadImage, disabled, onClick: run(downloadPng) },
       ];
     },
     [renderer],

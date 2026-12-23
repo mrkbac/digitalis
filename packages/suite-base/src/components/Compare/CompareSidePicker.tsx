@@ -17,6 +17,7 @@ import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import { APP_SHORTCUTS } from "@digitalis/suite-base/components/KeyboardShortcuts/appShortcuts";
 import PanelContext from "@digitalis/suite-base/components/PanelContext";
 import { shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
+import { fontSize, fontWeight, radius } from "@digitalis/theme";
 import { CheckIcon } from "@digitalis/theme/src/icons";
 
 import { useCompare } from "./CompareContext";
@@ -32,14 +33,14 @@ const useStyles = makeStyles()((theme) => ({
   button: {
     display: "inline-flex",
     alignItems: "center",
-    gap: 2,
+    gap: theme.spacing(0.25),
     height: 20,
     padding: theme.spacing(0, 0.5),
     marginRight: theme.spacing(0.5),
     borderRadius: theme.shape.borderRadius,
     border: `1px solid ${theme.palette.divider}`,
     fontSize: theme.typography.caption.fontSize,
-    fontWeight: 600,
+    fontWeight: fontWeight.strong,
     color: theme.palette.text.secondary,
     "&:hover": { backgroundColor: theme.palette.action.hover },
   },
@@ -47,18 +48,18 @@ const useStyles = makeStyles()((theme) => ({
     width: 10,
     height: 10,
     borderRadius: 2,
-    color: "#000",
-    fontSize: 8,
+    color: theme.palette.common.black,
+    fontSize: fontSize.small,
     lineHeight: "10px",
     textAlign: "center",
   },
   swatch: {
     width: 14,
     height: 14,
-    borderRadius: 3,
-    color: "#000",
-    fontSize: 10,
-    fontWeight: 700,
+    borderRadius: radius.item,
+    color: theme.palette.common.black,
+    fontSize: fontSize.small,
+    fontWeight: fontWeight.strong,
     lineHeight: "14px",
     textAlign: "center",
   },

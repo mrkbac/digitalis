@@ -4,6 +4,7 @@
 import { useTheme } from "@mui/material";
 
 import { NotificationSeverity } from "@digitalis/suite-base/util/sendNotification";
+import { iconSize } from "@digitalis/theme";
 import { ErrorIcon, InfoIcon, WarningIcon } from "@digitalis/theme/src/icons";
 
 import { useStyles } from "./AlertsList.style";
@@ -27,5 +28,11 @@ export function AlertIcon({
     return <></>;
   }
   const { Icon, color } = entry;
-  return <Icon style={{ fontSize: 16 }} className={classes.icon} htmlColor={palette[color].main} />;
+  return (
+    <Icon
+      style={{ fontSize: iconSize.base }}
+      className={classes.icon}
+      htmlColor={palette[color].main}
+    />
+  );
 }

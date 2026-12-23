@@ -32,6 +32,7 @@ import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
 import { useBackCloses, useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { formatDurationCompact } from "@digitalis/suite-base/util/formatTime";
 import { formatTimeAgo } from "@digitalis/suite-base/util/recentSources";
+import { iconSize } from "@digitalis/theme";
 import { FolderOpenIcon, SyncIcon } from "@digitalis/theme/src/icons";
 
 import { AnimatedThumbnail } from "./AnimatedThumbnail";
@@ -214,7 +215,7 @@ const useStyles = makeStyles()((theme) => ({
     aspectRatio: "16 / 9",
   },
   emptyIcon: {
-    fontSize: 48,
+    fontSize: iconSize.hero,
   },
   progress: {
     flex: 1,

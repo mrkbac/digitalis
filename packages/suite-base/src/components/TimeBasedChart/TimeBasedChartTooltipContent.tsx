@@ -20,7 +20,7 @@ import { makeStyles } from "tss-react/mui";
 
 import { Immutable } from "@digitalis/suite";
 import Stack from "@digitalis/suite-base/components/Stack";
-import { customTypography } from "@digitalis/theme";
+import { customTypography, fontWeight, iconSize } from "@digitalis/theme";
 import { SwatchIcon } from "@digitalis/theme/src/icons";
 
 export type TimeBasedChartTooltipData = {
@@ -78,12 +78,12 @@ const useStyles = makeStyles()((theme) => ({
     whiteSpace: "nowrap",
   },
   value: {
-    fontWeight: 600,
+    fontWeight: fontWeight.strong,
     paddingLeft: theme.spacing(2),
   },
   stale: {
     color: theme.palette.text.secondary,
-    fontWeight: 400,
+    fontWeight: fontWeight.regular,
   },
   header: {
     gridColumn: "1/4",
@@ -200,7 +200,11 @@ export default function TimeBasedChartTooltipContent(
         return (
           <Fragment key={idx}>
             {color ? (
-              <SwatchIcon style={{ fontSize: 12 }} className={classes.icon} htmlColor={color} />
+              <SwatchIcon
+                style={{ fontSize: iconSize.small }}
+                className={classes.icon}
+                htmlColor={color}
+              />
             ) : (
               <span className={classes.colorIconReplacement} />
             )}

@@ -3,7 +3,7 @@
 
 import { makeStyles } from "tss-react/mui";
 
-import { customTypography } from "@digitalis/theme";
+import { customTypography, duration, fontSize } from "@digitalis/theme";
 
 export const useStyles = makeStyles()((theme) => ({
   root: {
@@ -13,7 +13,7 @@ export const useStyles = makeStyles()((theme) => ({
     maxHeight: 480,
     overflow: "auto",
     padding: theme.spacing(1, 1.5),
-    transition: "opacity 0.15s ease",
+    transition: `opacity ${duration.base}ms ease`,
     scrollbarColor: `${theme.palette.action.disabled} ${theme.palette.action.hover}`,
     "&::-webkit-scrollbar": {
       width: 16,
@@ -41,12 +41,12 @@ export const useStyles = makeStyles()((theme) => ({
   entityId: {
     fontWeight: theme.typography.fontWeightMedium,
     color: theme.palette.info.main,
-    fontSize: "0.75rem",
+    fontSize: fontSize.base,
     display: "block",
   },
   topicLine: {
     color: theme.palette.text.secondary,
-    fontSize: "0.7rem",
+    fontSize: fontSize.small,
     marginBottom: theme.spacing(0.25),
     display: "block",
   },
@@ -65,7 +65,7 @@ export const useStyles = makeStyles()((theme) => ({
   },
   keyCell: {
     color: theme.palette.text.secondary,
-    fontSize: "0.75rem",
+    fontSize: fontSize.base,
     whiteSpace: "nowrap",
     paddingRight: theme.spacing(2),
     paddingTop: 1,
@@ -73,7 +73,7 @@ export const useStyles = makeStyles()((theme) => ({
     verticalAlign: "top",
   },
   valueCell: {
-    fontSize: "0.75rem",
+    fontSize: fontSize.base,
     fontFamily: customTypography.fontMonospace,
     textAlign: "right",
     wordBreak: "break-all",
@@ -81,7 +81,7 @@ export const useStyles = makeStyles()((theme) => ({
     paddingBottom: 1,
   },
   pinHint: {
-    fontSize: "0.65rem",
+    fontSize: fontSize.small,
     color: theme.palette.text.disabled,
     textAlign: "center",
     marginTop: theme.spacing(0.75),

@@ -18,7 +18,7 @@ const useStyles = makeStyles()((theme) => ({
     },
   },
   checkboxSizeSmall: {
-    padding: theme.spacing(0.625),
+    padding: theme.spacing(0.5),
   },
 }));
 

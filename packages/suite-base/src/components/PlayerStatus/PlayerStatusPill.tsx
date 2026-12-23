@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { ButtonBase, CircularProgress, Tooltip } from "@mui/material";
+import { alpha, ButtonBase, CircularProgress, Tooltip } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import { fontWeight, iconSize, radius } from "@digitalis/theme";
 import { ErrorIcon } from "@digitalis/theme/src/icons";
 
 import { PlayerStatusKind, usePlayerStatus } from "./usePlayerStatus";
@@ -18,12 +19,12 @@ const useStyles = makeStyles()((theme) => ({
     gap: theme.spacing(0.5),
     height: 20,
     padding: theme.spacing(0, 0.75),
-    borderRadius: 10,
+    borderRadius: radius.round,
     fontSize: theme.typography.caption.fontSize,
-    fontWeight: 500,
+    fontWeight: fontWeight.medium,
     whiteSpace: "nowrap",
     color: theme.palette.appBar.text,
-    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    backgroundColor: alpha(theme.palette.appBar.text!, 0.08),
   },
   warning: {
     color: theme.palette.warning.main,
@@ -85,10 +86,10 @@ export function PlayerStatusPill(): React.ReactNode {
       >
         {(busy || kind === "reconnecting") && <CircularProgress size={10} color="inherit" />}
         {(kind === "failed" || (kind === "ready" && error != undefined)) && (
-          <ErrorIcon style={{ fontSize: 16 }} />
+          <ErrorIcon style={{ fontSize: iconSize.base }} />
         )}
         {kind === "live" && error == undefined && <span className={classes.liveDot} />}
-        {kind === "live" && error != undefined && <ErrorIcon style={{ fontSize: 16 }} />}
+        {kind === "live" && error != undefined && <ErrorIcon style={{ fontSize: iconSize.base }} />}
         <span className={classes.label}>{label}</span>
       </ButtonBase>
     </Tooltip>

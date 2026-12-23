@@ -46,7 +46,7 @@ const docs: PanelDocs = {
       title: "See what changed",
       intro: "Compare with the previous message, or with another path.",
       steps: [
-        "Click **Toggle diff**.",
+        "Click **Compare**.",
         "Pick `previous message`, or `custom` and a second path.",
         "Turn on `Show full message` to see unchanged fields too.",
       ],

@@ -89,7 +89,7 @@ export function buildChartConfig(
       cutout: "62%",
       radius: "85%",
       // Room around the ring for the value labels.
-      layout: { padding: 20 },
+      layout: { padding: 16 },
       animation: { duration: 300, easing: "easeOutQuad" },
       plugins: {
         legend: {

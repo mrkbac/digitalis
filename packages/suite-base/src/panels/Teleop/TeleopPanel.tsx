@@ -647,7 +647,8 @@ function TeleopPanel(props: Readonly<TeleopPanelProps>): React.JSX.Element {
           justifyContent="center"
           alignItems="center"
           gap={0.5}
-          style={{ padding: "min(5%, 8px)", textAlign: "center" }}
+          padding={1}
+          style={{ textAlign: "center" }}
         >
           {!canPublish && (
             <EmptyState>Connect to a data source that supports publishing</EmptyState>

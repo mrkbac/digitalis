@@ -8,8 +8,9 @@ import { makeStyles } from "tss-react/mui";
 import { ParameterValue } from "@digitalis/suite";
 import CopyButton from "@digitalis/suite-base/components/CopyButton";
 import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
+import { rowActionsOnHover } from "@digitalis/suite-base/components/rowActions";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
-import { customTypography } from "@digitalis/theme";
+import { customTypography, duration, fontSize } from "@digitalis/theme";
 import { ChevronRightIcon, ExpandMoreIcon } from "@digitalis/theme/src/icons";
 
 import { ParameterEditor } from "./ParameterEditor";
@@ -28,10 +29,8 @@ const useStyles = makeStyles<void, "actions">()((theme, _params, classes) => ({
     paddingRight: theme.spacing(0.5),
     borderBottom: `1px solid ${theme.palette.divider}`,
     borderLeft: "3px solid transparent",
-    transition: "background-color 0.6s",
-    [`&:hover .${classes.actions}, &:focus-within .${classes.actions}`]: {
-      visibility: "visible",
-    },
+    transition: `background-color ${duration.slow}ms`,
+    ...rowActionsOnHover(`.${classes.actions}`),
     "&:hover": { backgroundColor: theme.palette.action.hover },
   },
   groupRow: {
@@ -65,7 +64,7 @@ const useStyles = makeStyles<void, "actions">()((theme, _params, classes) => ({
     width: 44,
     textAlign: "center",
     fontFamily: customTypography.fontMonospace,
-    fontSize: "0.7rem",
+    fontSize: fontSize.small,
     color: theme.palette.text.secondary,
     border: `1px solid ${theme.palette.divider}`,
     borderRadius: theme.shape.borderRadius,
@@ -94,10 +93,8 @@ const useStyles = makeStyles<void, "actions">()((theme, _params, classes) => ({
     whiteSpace: "nowrap",
   },
   actions: {
-    visibility: "hidden",
     display: "flex",
     alignItems: "center",
-    "@media (hover: none)": { visibility: "visible" },
   },
 }));
 

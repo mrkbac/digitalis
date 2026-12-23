@@ -265,7 +265,7 @@ export default function CatalogMap({
     // Frame the recordings once; after that the view is the user's.
     if (!fittedRef.current && data.bounds) {
       fittedRef.current = true;
-      map.fitBounds(data.bounds, { padding: 48, maxZoom: 15, duration: 0 });
+      map.fitBounds(data.bounds, { padding: 32, maxZoom: 15, duration: 0 });
     }
   }, [map, data]);
 
@@ -280,7 +280,7 @@ export default function CatalogMap({
       const bounds = points.reduce((b, p) => b.extend(p), new LngLatBounds());
       const view = map.getBounds();
       if (!view.contains(bounds.getSouthWest()) || !view.contains(bounds.getNorthEast())) {
-        map.fitBounds(bounds, { padding: 48, maxZoom: 16 });
+        map.fitBounds(bounds, { padding: 32, maxZoom: 16 });
       }
     }
     // Only when the selection changes, not when the recordings or topic change under it.

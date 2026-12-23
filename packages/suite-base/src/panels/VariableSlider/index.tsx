@@ -132,7 +132,7 @@ function VariableSliderPanel(props: Props): React.JSX.Element {
           value={sliderValue}
           onChange={sliderOnChange}
         />
-        <Typography variant="h5" style={{ marginTop: theme.spacing(-2.5) }}>
+        <Typography variant="h5" style={{ marginTop: theme.spacing(-2) }}>
           {sliderValue}
         </Typography>
       </Stack>

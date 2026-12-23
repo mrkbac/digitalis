@@ -7,7 +7,7 @@ export const useStyles = makeStyles<void, "error" | "warning">()((theme, _params
   autocomplete: {
     ".MuiInputBase-root.MuiInputBase-sizeSmall": {
       paddingInline: 0,
-      paddingBlock: theme.spacing(0.3125),
+      paddingBlock: theme.spacing(0.25),
     },
   },
   clearIndicator: {
@@ -124,7 +124,7 @@ export const useStyles = makeStyles<void, "error" | "warning">()((theme, _params
     overflowX: "auto",
 
     "& .MuiToggleButtonGroup-grouped": {
-      margin: theme.spacing(0.55),
+      margin: theme.spacing(0.5),
       borderRadius: theme.shape.borderRadius,
       paddingTop: 0,
       paddingBottom: 0,

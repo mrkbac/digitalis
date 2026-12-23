@@ -10,6 +10,7 @@ import { SyntheticEvent, useCallback, useEffect, useMemo, useRef, useState } fro
 
 import { Dialog } from "@digitalis/suite-base/components/BackClosable";
 import Stack from "@digitalis/suite-base/components/Stack";
+import { fontWeight } from "@digitalis/theme";
 
 type PromptOptions = {
   title: string;
@@ -96,7 +97,7 @@ function ModalPrompt({
     >
       <form onSubmit={onSubmitAction}>
         <Stack paddingX={3} paddingTop={2}>
-          <Typography variant="h4" gutterBottom style={{ fontWeight: 600 }}>
+          <Typography variant="h4" gutterBottom style={{ fontWeight: fontWeight.strong }}>
             {title}
           </Typography>
           {subText && (

@@ -104,7 +104,7 @@ const useStyles = makeStyles()((theme) => ({
   resizeHandle: {
     position: "relative",
     height: 10,
-    marginTop: -10,
+    marginTop: theme.spacing(-1),
 
     ":hover": {
       backgroundPosition: "50% 0",

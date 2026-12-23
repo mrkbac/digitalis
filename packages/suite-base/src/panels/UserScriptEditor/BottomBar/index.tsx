@@ -70,7 +70,7 @@ const useStyles = makeStyles()((theme) => ({
 
     [`.${tabClasses.root}`]: {
       minHeight: "auto",
-      minWidth: theme.spacing(8),
+      minWidth: theme.spacing(4),
       padding: theme.spacing(1.5, 2),
       color: theme.palette.text.secondary,
 

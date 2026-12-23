@@ -8,7 +8,7 @@ import { makeStyles } from "tss-react/mui";
 import CopyButton from "@digitalis/suite-base/components/CopyButton";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { PROXY_ORIGINS } from "@digitalis/suite-base/players/wsProxyOrigins";
-import { fontMonospace } from "@digitalis/theme";
+import { fontMonospace, fontSize, fontWeight, iconSize } from "@digitalis/theme";
 import { DownloadIcon, SyncIcon } from "@digitalis/theme/src/icons";
 
 const useStyles = makeStyles()((theme) => ({
@@ -21,16 +21,16 @@ const useStyles = makeStyles()((theme) => ({
     maxWidth: 560,
   },
   heading: {
-    fontWeight: 600,
+    fontWeight: fontWeight.strong,
   },
   steps: {
     margin: 0,
-    paddingLeft: theme.spacing(2.5),
+    paddingLeft: theme.spacing(2),
     "& > li": { marginBottom: theme.spacing(0.5) },
   },
   code: {
     fontFamily: fontMonospace,
-    fontSize: "0.9em",
+    fontSize: fontSize.base,
     padding: theme.spacing(0, 0.5),
     borderRadius: theme.shape.borderRadius,
     backgroundColor: theme.palette.action.hover,
@@ -110,7 +110,7 @@ export default function WsMixedContentHelp({ url }: { url: string }): React.JSX.
               <Button
                 size="small"
                 variant="outlined"
-                startIcon={<DownloadIcon style={{ fontSize: 16 }} />}
+                startIcon={<DownloadIcon style={{ fontSize: iconSize.base }} />}
                 href="/digitalis-proxy.zip"
                 target="_self"
                 download
@@ -205,7 +205,7 @@ export default function WsMixedContentHelp({ url }: { url: string }): React.JSX.
         <Button
           size="small"
           variant="contained"
-          startIcon={<SyncIcon style={{ fontSize: 16 }} />}
+          startIcon={<SyncIcon style={{ fontSize: iconSize.base }} />}
           onClick={() => {
             window.location.reload();
           }}

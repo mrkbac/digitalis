@@ -4,6 +4,7 @@
 import { alpha } from "@mui/material/styles";
 import { makeStyles } from "tss-react/mui";
 
+import { rowActionsOnHover } from "@digitalis/suite-base/components/rowActions";
 import { fontMonospace } from "@digitalis/theme";
 
 export const useStyles = makeStyles()((theme) => ({
@@ -27,7 +28,7 @@ export const useStyles = makeStyles()((theme) => ({
     borderBottom: `1px solid ${theme.palette.divider}`,
     fontSize: theme.typography.body2.fontSize,
     "&:hover": { backgroundColor: theme.palette.action.hover },
-    "&:hover [data-actions], &:focus-within [data-actions]": { visibility: "visible" },
+    ...rowActionsOnHover("[data-actions]"),
     // The expand toggle only applies to arrays and objects; set while painting values
     // Stays visible while expanded, so a value that turned scalar can still be collapsed
     "&[data-expandable='false'][data-expanded='false'] [data-expand]": { visibility: "hidden" },
@@ -93,7 +94,6 @@ export const useStyles = makeStyles()((theme) => ({
   },
   // Overlays the end of the row on hover, so it takes no space from values
   actions: {
-    visibility: "hidden",
     position: "absolute",
     right: 0,
     top: 0,
@@ -102,7 +102,7 @@ export const useStyles = makeStyles()((theme) => ({
     alignItems: "center",
     paddingLeft: theme.spacing(0.5),
     backgroundColor: theme.palette.background.paper,
-    "& button": { padding: 2 },
+    "& button": { padding: theme.spacing(0.25) },
   },
   expanded: {
     padding: theme.spacing(0.25, 0.5, 0.25, 3),
@@ -122,8 +122,7 @@ export const useStyles = makeStyles()((theme) => ({
     whiteSpace: "nowrap",
     cursor: "grab",
     "&:hover": { backgroundColor: theme.palette.action.hover },
-    // Shown on hover and while focused, so the add button can be reached with Tab
-    "&:hover [data-actions], &:focus-within [data-actions]": { opacity: 1, pointerEvents: "auto" },
+    ...rowActionsOnHover("[data-actions]"),
   },
   treeSpacer: { width: 16, flex: "none" },
   treeName: { color: theme.palette.text.secondary, flex: "none" },
@@ -135,8 +134,6 @@ export const useStyles = makeStyles()((theme) => ({
     fontVariantNumeric: "tabular-nums",
   },
   treeActions: {
-    opacity: 0,
-    pointerEvents: "none",
     position: "absolute",
     right: 0,
     display: "flex",

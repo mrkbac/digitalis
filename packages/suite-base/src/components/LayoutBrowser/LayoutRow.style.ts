@@ -27,7 +27,7 @@ export const StyledListItem = muiStyled(ListItem, {
   },
   ".MuiListItemButton-root": {
     maxWidth: "100%",
-    ...(hasFavoriteAction && { paddingRight: theme.spacing(10) }),
+    ...(hasFavoriteAction && { paddingRight: theme.spacing(4) }),
   },
   // A favorite star stays visible even while the other row actions are hidden.
   ".layout-favorite-active": {

@@ -20,6 +20,7 @@ import { ExtensionDetailsProps, OperationStatus } from "@digitalis/suite-base/co
 import { useExtensionMarketplace } from "@digitalis/suite-base/context/ExtensionMarketplaceContext";
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { isValidUrl } from "@digitalis/suite-base/util/isValidURL";
+import { fontWeight } from "@digitalis/theme";
 import { ChevronLeftIcon } from "@digitalis/theme/src/icons";
 
 /**
@@ -78,7 +79,7 @@ export function ExtensionDetails({
         >
           Back
         </Button>
-        <Typography variant="h3" style={{ fontWeight: 500 }}>
+        <Typography variant="h3" style={{ fontWeight: fontWeight.medium }}>
           {extension.name}
         </Typography>
       </div>
@@ -129,7 +130,7 @@ export function ExtensionDetails({
         />
       </Stack>
 
-      <Stack paddingTop={2} style={{ marginLeft: -16, marginRight: -16 }}>
+      <Stack paddingTop={2} style={{ marginInline: -16 }}>
         <Tabs
           textColor="inherit"
           value={activeTab}

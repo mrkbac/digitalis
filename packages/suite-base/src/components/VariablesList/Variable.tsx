@@ -29,6 +29,7 @@ import Stack from "@digitalis/suite-base/components/Stack";
 import useGlobalVariables, {
   GlobalVariables,
 } from "@digitalis/suite-base/hooks/useGlobalVariables";
+import { duration, fontWeight } from "@digitalis/theme";
 import { ErrorIcon, ExpandMoreIcon, MoreIcon } from "@digitalis/theme/src/icons";
 
 const useStyles = makeStyles<void, "copyButton">()((theme, _params, classes) => ({
@@ -64,7 +65,7 @@ const useStyles = makeStyles<void, "copyButton">()((theme, _params, classes) => 
     },
   },
   edgeEnd: {
-    marginRight: theme.spacing(-1.625),
+    marginRight: theme.spacing(-1.5),
   },
   editorWrapper: {
     position: "relative",
@@ -76,12 +77,11 @@ const useStyles = makeStyles<void, "copyButton">()((theme, _params, classes) => 
     },
     "&.Mui-selected": {
       color: theme.palette.primary.main,
-      transition: `background-color 300ms ease-in-out`,
+      transition: `background-color ${duration.slow}ms ease-in-out`,
     },
   },
   listItemText: {
-    marginTop: theme.spacing(0.125),
-    marginBottom: theme.spacing(0.125),
+    marginBlock: 0,
   },
 }));
 
@@ -252,7 +252,7 @@ export default function Variable(props: {
               primary: {
                 component: "div",
                 variant: "body2",
-                style: { fontWeight: 600 },
+                style: { fontWeight: fontWeight.strong },
               },
             }}
           />

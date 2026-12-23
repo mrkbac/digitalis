@@ -4,6 +4,8 @@
 import { PointerEvent, useEffect, useState } from "react";
 import { makeStyles } from "tss-react/mui";
 
+import { duration, radius } from "@digitalis/theme";
+
 /** Attribute on each item of a Stack panel, holding its index. */
 export const STACK_ITEM_ATTRIBUTE = "data-stack-index";
 
@@ -22,7 +24,7 @@ const useStyles = makeStyles()((theme) => ({
     position: "absolute",
     borderRadius: 2,
     backgroundColor: theme.palette.action.selected,
-    transition: "background-color 80ms",
+    transition: `background-color ${duration.quick}ms`,
     "&:hover": { backgroundColor: theme.palette.text.disabled },
   },
   segmentY: { left: 2, right: 2 },
@@ -32,7 +34,7 @@ const useStyles = makeStyles()((theme) => ({
     position: "absolute",
     inset: 0,
     border: `1px solid ${theme.palette.text.secondary}`,
-    borderRadius: 3,
+    borderRadius: radius.item,
     pointerEvents: "none",
   },
 }));

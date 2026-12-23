@@ -47,6 +47,7 @@ import { darkColor, lineColors } from "@digitalis/suite-base/util/plotColors";
 import { upperBound } from "@digitalis/suite-base/util/sortedSearch";
 import { formatTimeRaw, isAbsoluteTime } from "@digitalis/suite-base/util/time";
 import { toError } from "@digitalis/suite-base/util/toError";
+import { fontWeight } from "@digitalis/theme";
 
 import { AutoHideAttributionControl } from "./AutoHideAttributionControl";
 import { MapToolbar } from "./MapToolbar";
@@ -249,7 +250,10 @@ const useStyles = makeStyles()((theme) => ({
     },
     "& .maplibregl-popup-tip": { display: "none" },
     // The list of a stack under the cursor: rows become clickable once a click pins it.
-    "& .maplibregl-popup .hit-topic": { fontWeight: 600, marginTop: 2 },
+    "& .maplibregl-popup .hit-topic": {
+      fontWeight: fontWeight.strong,
+      marginTop: theme.spacing(0.25),
+    },
     "& .maplibregl-popup .hit-more": { color: theme.palette.text.secondary },
     "& .maplibregl-popup .hit-row": {
       display: "block",
@@ -339,7 +343,11 @@ const useStyles = makeStyles()((theme) => ({
     maxWidth: `calc(100% - ${2 * (10 + OVERLAY_TOOLBAR_BUTTON_SIZE + 10)}px)`,
     // Wrap instead of truncating, so the whole notice stays readable in a narrow panel.
     height: "auto",
-    "& .MuiChip-label": { whiteSpace: "normal", textAlign: "center", paddingBlock: 2 },
+    "& .MuiChip-label": {
+      whiteSpace: "normal",
+      textAlign: "center",
+      paddingBlock: theme.spacing(0.25),
+    },
   },
 }));
 
@@ -1535,7 +1543,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
       // Fit as if looking straight down, then keep the user's tilt: fitting at a steep pitch
       // zooms in far too much.
       const camera = map.cameraForBounds(bounds, {
-        padding: 48,
+        padding: 32,
         maxZoom: 18,
         bearing: map.getBearing(),
         pitch: 0,
