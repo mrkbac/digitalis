@@ -53,7 +53,10 @@ export const THREE_DEE_SHORTCUTS = [
     ],
     mouse: [
       { action: "drag", button: "right" },
+      { action: "drag", shift: true },
+      { action: "two-finger-scroll", shift: true },
       { action: "two-finger-scroll", alt: true },
+      { action: "two-finger-twist" },
     ],
   },
   {
