@@ -27,6 +27,18 @@ vi.mock("@digitalis/suite-base/components/CopyButton", async (importOriginal) =>
   };
 });
 
+const textFieldRenders = vi.hoisted(() => ({ count: 0 }));
+vi.mock("@mui/material", async (importOriginal) => {
+  const material = await importOriginal<typeof import("@mui/material")>();
+  return {
+    ...material,
+    TextField: (props: Parameters<typeof material.TextField>[0]) => {
+      textFieldRenders.count++;
+      return <material.TextField {...props} />;
+    },
+  };
+});
+
 const appTimeFormat: IAppTimeFormat = {
   formatDate: () => "",
   formatTime: () => "",
@@ -216,6 +228,49 @@ describe("playback ticks", () => {
       fireEvent.click(screen.getByLabelText("Copy current time"));
     });
     expect(copy).toHaveBeenLastCalledWith("2.000000006");
+  });
+
+  it("shows the new time and its width without rendering the text field again", () => {
+    const { rerender } = render(display(5));
+    const input = screen.getByRole<HTMLInputElement>("textbox");
+    const rendersBefore = textFieldRenders.count;
+
+    rerender(display(6));
+    expect(input.value).toBe("2.000000006");
+    rerender(
+      <ThemeProvider isDark={false}>
+        <UnconnectedPlaybackTimeDisplay
+          appTimeFormat={appTimeFormat}
+          startTime={START_TIME}
+          currentTime={{ sec: 12, nsec: 7 }}
+          endTime={END_TIME}
+          onSeek={onSeek}
+          onPause={onPause}
+          isPlaying
+        />
+      </ThemeProvider>,
+    );
+
+    expect(input.value).toBe("12.000000007");
+    expect(input.getAttribute("value")).toBe("12.000000007");
+    expect(input.size).toBe("12.000000007".length);
+    expect(textFieldRenders.count).toBe(rendersBefore);
+  });
+
+  it("starts an edit from the newest time and shows the time again after it", () => {
+    const { rerender } = render(display(5));
+    const input = screen.getByRole<HTMLInputElement>("textbox");
+    rerender(display(6));
+
+    fireEvent.focus(input);
+    expect(input.value).toBe("2.000000006");
+    fireEvent.change(input, { target: { value: "2.5" } });
+    rerender(display(7));
+    expect(input.value).toBe("2.5");
+
+    fireEvent.blur(input);
+    rerender(display(8));
+    expect(input.value).toBe("2.000000008");
   });
 
   it("keeps the open menu's values at the current time", () => {

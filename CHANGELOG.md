@@ -2,10 +2,45 @@
 
 Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reached the `licht` branch, in Europe/Berlin time.
 
+## 2026-12-23
+
+- Playback uses less of the main thread. The time field in the playback bar no longer renders again on every tick, only its text changes: with one idle panel, script time while playing dropped from 16% to 8.5% in a headless test build. [#859](https://github.com/mrkbac/digitalis/pull/859)
+- The **State Transitions** panel does less work while playing. Its toolbar, tooltip and chart wrapper no longer render again on every playback tick, only the playback bar moves: script time dropped from about 37% to 27% in a headless test build with five series. [#860](https://github.com/mrkbac/digitalis/pull/860)
+- The **Table** panel keeps up with fast topics. Its toolbar, the expand buttons and the page controls no longer render again on every message, only the cells do: script time dropped from about 41% to 25% in a headless test build with 40 rows at 50 messages per second. [#861](https://github.com/mrkbac/digitalis/pull/861)
+
 ## 2026-12-22
 
-- The **Table** panel keeps up with fast topics. Its toolbar, the expand buttons and the page controls no longer render again on every message, only the cells do: script time dropped from about 41% to 25% in a headless test build with 40 rows at 50 messages per second. [#861](https://github.com/mrkbac/digitalis/pull/861)
+- The assistant can fill a Watch panel with many values in one step and look up live messages by time. It says when it shows only part of what you asked for. In the topic list, **Open in** offers **Watch** for topics and fields, including several at once. [#857](https://github.com/mrkbac/digitalis/pull/857)
+- Playback uses less CPU in every layout. The playback bar now renders about 16 components per tick instead of 55. In a test with one Plot panel, main-thread script time fell from 23.6% to 12.4% of one core. 3D, Image, extension, and Raw Messages panels also skip repeated renders during playback. [#848](https://github.com/mrkbac/digitalis/pull/848) [#851](https://github.com/mrkbac/digitalis/pull/851) [#852](https://github.com/mrkbac/digitalis/pull/852)
+- Recordings opened by URL use much less CPU in the background reader. Over 10 seconds of playback in a test, reader CPU time fell from 4.4 s to about 2 s. [#849](https://github.com/mrkbac/digitalis/pull/849)
 - Recordings with large compressed messages, such as point clouds and images, buffer a little faster after a seek: the reader skips one copy of every compressed chunk. [#855](https://github.com/mrkbac/digitalis/pull/855)
+- Watch keeps the frame rate up while many values flash. In a test with 26 rows updating at 20 Hz, uncapped frame rates rose from 58–95 fps to 222–255 fps. [#858](https://github.com/mrkbac/digitalis/pull/858)
+- Digitalis now runs only in the browser, where you can install it as an app. The Electron desktop app is removed, along with the native ROS 1 and Velodyne connections that only it supported. ROS 1 bags, Rosbridge, and Velodyne scans in 3D still work. [#853](https://github.com/mrkbac/digitalis/pull/853) [#854](https://github.com/mrkbac/digitalis/pull/854)
+- Links always open in the browser, and **Open links in** is gone from Settings. URDF layers that point to a local file path now show an error that says what to use instead. [#856](https://github.com/mrkbac/digitalis/pull/856)
+- The **Log** panel does less layout work while it follows the playhead of a recording. Rows are added and measured in blocks of eight instead of one per message: layout and style time dropped by about 20% in a headless test build with a recording at 50 messages per second. On a live connection the newest row is still added per message, and only rows leaving at the top go in blocks. [#862](https://github.com/mrkbac/digitalis/pull/862)
+
+## 2026-12-21
+
+- Open **What's new** from the app menu or the command palette to read this changelog in Settings. [#835](https://github.com/mrkbac/digitalis/pull/835)
+- Orbiting and panning 3D stays smooth with large point clouds on high-DPI screens. While the camera moves and frames fall behind, the panel draws at a lower resolution and sharpens again when the camera stops. In a software-rendered benchmark of a 262,000-point scan at phone size (pixel ratio 3), median frame time while orbiting fell from 2,570 ms to 921 ms at full resolution and to 257 ms at reduced resolution. At 1280 × 800 and pixel ratio 1, it fell from 502 ms to 219 ms. [#834](https://github.com/mrkbac/digitalis/pull/834)
+- Topic names are colored by segment throughout the app, including the Topics sidebar, path suggestions, panel titles, and **Source info**. The same segment always has the same color, with readable contrast in light and dark themes. [#836](https://github.com/mrkbac/digitalis/pull/836) [#838](https://github.com/mrkbac/digitalis/pull/838)
+- Topic pickers in panel settings show whole topic names, and search matches every word anywhere in the topic. With a recording open, each topic also shows its message rate, and image topics show a still frame from the playhead. [#836](https://github.com/mrkbac/digitalis/pull/836) [#837](https://github.com/mrkbac/digitalis/pull/837) [#839](https://github.com/mrkbac/digitalis/pull/839)
+- Message path filters and expressions support `and`, `or`, `not`, parentheses, and `null` checks, such as `{status=="ok" or status=="warn"}` or `{field==null}`. [#840](https://github.com/mrkbac/digitalis/pull/840)
+- 3D and Image advertise the goal, point, and pose estimate topics only after you first use the publish tool, so they no longer appear as publishers on live connections before then. [#841](https://github.com/mrkbac/digitalis/pull/841)
+
+## 2026-12-20
+
+- Combine fields with arithmetic and comparisons in message paths, such as `/a.x - /b.y`, `(/a.values[0] + $offset) / 2` or `/a.status == "ready"`. This works wherever math modifiers already do, including Plot, Raw Messages, Gauge, Indicator, State Transitions, and Map. Fields of other topics use their latest message at or before the current one. In a benchmark with 50 series and 20,000 messages each, plain paths stayed as fast as before (median 88.9 ms versus 91.4 ms), and 50 expression series took 105 ms. [#791](https://github.com/mrkbac/digitalis/pull/791)
+- Connect to a Foxglove bridge over WebTransport by entering an `https://` URL. Each subscription gets its own stream, so a large camera topic on a weak link no longer holds up smaller topics. Add `#sha256=<hash>` to the URL to trust a short-lived self-signed certificate. [#816](https://github.com/mrkbac/digitalis/pull/816)
+- On phones, long-press a tile in **All panels** to lift it. Other tiles slide aside as you drag, the list scrolls at its edges, and Android vibrates on each step. [#829](https://github.com/mrkbac/digitalis/pull/829)
+- Camera Grid fits its automatic layout to the panel's shape. Cameras stack in a column on an upright phone and spread out in a row on a wide panel, without black bands between tiles. [#830](https://github.com/mrkbac/digitalis/pull/830)
+- The performance readout in the app bar is now a compact box with fps, worst frame time, heap use, and a 30-second sparkline of the slowest frames. Hover or tap it for the full breakdown. [#828](https://github.com/mrkbac/digitalis/pull/828)
+- On phones, Back closes the open dialog, menu, or popover instead of switching to **Open**. From the sample catalog, Back returns to the **Open** start view. From there, Back returns to the current recording. [#823](https://github.com/mrkbac/digitalis/pull/823)
+- Long-press Plot, Camera Grid, or Image on Android to open its context menu. Plot's CSV downloads, **Copy image**, and **Save as PNG**, and Camera Grid's **Download image** and **Copy image**, are now also in the **More** menu, so iOS and mouse users can reach them without right-clicking. **Copy values at cursor** stays in the context menu. [#821](https://github.com/mrkbac/digitalis/pull/821)
+- Copy the current frame from Image with the new **Copy image** button. [#821](https://github.com/mrkbac/digitalis/pull/821)
+- Tap a settings field label to show its help, or an error icon to show its message. On touchscreens, row actions that a mouse reveals on hover, such as copy in Parameters and Log, stay visible. [#820](https://github.com/mrkbac/digitalis/pull/820)
+- Reopening a sidebar shows the tab it was closed from. Windows opened with **New window** or **Restore monitor setup** show their title right away. [#833](https://github.com/mrkbac/digitalis/pull/833) [#831](https://github.com/mrkbac/digitalis/pull/831)
+- 3D no longer floods the browser console with "Missing transform" warnings while seeking. Errors that last longer than three seconds still reach the panel log. [#827](https://github.com/mrkbac/digitalis/pull/827)
 
 ## 2026-12-19
 

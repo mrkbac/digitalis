@@ -65,13 +65,18 @@ vi.mock("@digitalis/suite-base/panels/StateTransitions/hooks/useStateTransitions
     endTimeSinceStart: 10,
   }),
 }));
+// The same objects on every render, as the hook keeps them while the data is unchanged
+const mockData = vi.hoisted(() => ({
+  data: { datasets: [{ data: [{ x: 1, y: 0, value: "A" }] }] },
+  datasetPathIndexes: [0],
+}));
 vi.mock("@digitalis/suite-base/panels/StateTransitions/hooks/useStateTransitionsData", () => ({
   __esModule: true,
   // One point at x=1 so the mocked chart's click (below) lands on real data.
   default: () => ({
     pathState: [],
-    data: { datasets: [{ data: [{ x: 1, y: 0, value: "A" }] }] },
-    datasetPathIndexes: [0],
+    data: mockData.data,
+    datasetPathIndexes: mockData.datasetPathIndexes,
     minY: 0,
     rows: [],
     matchStarts: [1, 5],
@@ -96,16 +101,20 @@ const mockSeekPlayback = vi.fn();
 vi.mock("@digitalis/suite-base/components/MessagePipeline", () => ({
   useMessagePipeline: (selector: (ctx: unknown) => unknown) =>
     selector({ playerState: { presence: "PRESENT" } }),
-  useMessagePipelineGetter: () => () => ({
-    seekPlayback: mockSeekPlayback,
-    playerState: { activeData: { startTime: { sec: 0, nsec: 0 } } },
-  }),
+  useMessagePipelineGetter: () => mockGetPipeline,
 }));
+// The same getter on every render, as the real hook returns
+const mockGetPipeline = () => ({
+  seekPlayback: mockSeekPlayback,
+  playerState: { activeData: { startTime: { sec: 0, nsec: 0 } } },
+});
+const mockRenders = vi.hoisted(() => ({ toolbar: 0, chartClickHandlers: new Set<unknown>() }));
 vi.mock("@digitalis/suite-base/components/PanelToolbar", () => ({
   __esModule: true,
-  default: ({ additionalIcons }: { additionalIcons: React.ReactNode }) => (
-    <div data-testid="panel-toolbar">{additionalIcons}</div>
-  ),
+  default: ({ additionalIcons }: { additionalIcons: React.ReactNode }) => {
+    mockRenders.toolbar++;
+    return <div data-testid="panel-toolbar">{additionalIcons}</div>;
+  },
 }));
 vi.mock("@digitalis/suite-base/components/TimeBasedChart", () => ({
   __esModule: true,
@@ -115,15 +124,18 @@ vi.mock("@digitalis/suite-base/components/TimeBasedChart", () => ({
   }: {
     annotations: unknown[];
     onClick: (arg: unknown) => void;
-  }) => (
-    <button
-      data-testid="time-based-chart"
-      data-annotation-count={annotations.length}
-      onClick={() => {
-        onClick({ x: 1, y: 0 });
-      }}
-    />
-  ),
+  }) => {
+    mockRenders.chartClickHandlers.add(onClick);
+    return (
+      <button
+        data-testid="time-based-chart"
+        data-annotation-count={annotations.length}
+        onClick={() => {
+          onClick({ x: 1, y: 0 });
+        }}
+      />
+    );
+  },
 }));
 vi.mock("@digitalis/suite-base/panels/StateTransitions/PathLegend", () => ({
   PathLegend: () => <div data-testid="path-legend" />,
@@ -267,6 +279,31 @@ describe("StateTransitions", () => {
   it.each([undefined, "=> 2"])("hides match navigation for condition %s", (condition) => {
     renderPanel({ paths: [{ value: "/a.b", condition, timestampMethod: "receiveTime" }] });
     expect(screen.queryByTestId("state-transitions-match-count")).toBeNull();
+  });
+
+  it("keeps the toolbar and the chart's click handler between playback ticks", () => {
+    const config = {
+      ...defaultConfig,
+      paths: [{ value: "/a.b", condition: "> 2", timestampMethod: "receiveTime" as const }],
+    };
+    const saveConfig = vi.fn();
+    const { rerender } = render(<StateTransitionsPanel config={config} saveConfig={saveConfig} />);
+    const toolbarRenders = mockRenders.toolbar;
+    const clickHandlers = mockRenders.chartClickHandlers.size;
+
+    // A tick that passes no match
+    mockCurrentTime = 0.5;
+    rerender(<StateTransitionsPanel config={config} saveConfig={saveConfig} />);
+    expect(mockRenders.toolbar).toBe(toolbarRenders);
+    expect(mockRenders.chartClickHandlers.size).toBe(clickHandlers);
+
+    // Passing the first match updates the count and enables the previous button
+    mockCurrentTime = 2;
+    rerender(<StateTransitionsPanel config={config} saveConfig={saveConfig} />);
+    expect(screen.getByTestId("state-transitions-match-count")).toHaveTextContent("1/2");
+    expect(screen.getByTestId("state-transitions-previous-match")).toBeEnabled();
+    fireEvent.click(screen.getByTestId("state-transitions-next-match"));
+    expect(mockSeekPlayback).toHaveBeenLastCalledWith({ sec: 5, nsec: 0 });
   });
 
   it("indicates when the match count and navigation are approximate", () => {

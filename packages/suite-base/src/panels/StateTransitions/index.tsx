@@ -381,6 +381,68 @@ function StateTransitions(props: StateTransitionPanelProps) {
     configuredFocus(focusedPath, config.paths),
   );
 
+  // The panel renders on every playback tick; the toolbar is the same element until one of its
+  // values changes, so it doesn't.
+  const hasPreviousMatch = previousMatch != undefined;
+  const hasNextMatch = nextMatch != undefined;
+  const matchCount = matchStarts.length;
+  const { active: isMeasuring, toggleActive: toggleMeasuring } = deltaMode;
+  const toolbar = useMemo(
+    () => (
+      <PanelToolbar
+        additionalIcons={
+          <>
+            {hasCondition && (
+              <>
+                <PanelIconButton
+                  button={STATE_TRANSITIONS_BUTTONS.previousMatch}
+                  onClick={seekToPreviousMatch}
+                  disabled={!hasPreviousMatch}
+                  data-testid="state-transitions-previous-match"
+                />
+                <Typography
+                  variant="caption"
+                  data-testid="state-transitions-match-count"
+                  color="textSecondary"
+                  title={matchesApproximate ? t("matchesApproximate") : undefined}
+                >
+                  {matchesApproximate && "≈"}
+                  {matchesSoFar}/{matchCount}
+                </Typography>
+                <PanelIconButton
+                  button={STATE_TRANSITIONS_BUTTONS.nextMatch}
+                  onClick={seekToNextMatch}
+                  disabled={!hasNextMatch}
+                  data-testid="state-transitions-next-match"
+                />
+              </>
+            )}
+            <PanelIconButton
+              button={STATE_TRANSITIONS_BUTTONS.measure}
+              aria-pressed={isMeasuring}
+              color={isMeasuring ? "primary" : "default"}
+              onClick={toggleMeasuring}
+              data-testid="state-transitions-measure-mode-toggle"
+            />
+          </>
+        }
+      />
+    ),
+    [
+      hasCondition,
+      hasNextMatch,
+      hasPreviousMatch,
+      isMeasuring,
+      matchCount,
+      matchesApproximate,
+      matchesSoFar,
+      seekToNextMatch,
+      seekToPreviousMatch,
+      t,
+      toggleMeasuring,
+    ],
+  );
+
   return (
     <Stack
       flexGrow={1}
@@ -393,44 +455,7 @@ function StateTransitions(props: StateTransitionPanelProps) {
         hovered.current = false;
       }}
     >
-      <PanelToolbar
-        additionalIcons={
-          <>
-            {hasCondition && (
-              <>
-                <PanelIconButton
-                  button={STATE_TRANSITIONS_BUTTONS.previousMatch}
-                  onClick={seekToPreviousMatch}
-                  disabled={previousMatch == undefined}
-                  data-testid="state-transitions-previous-match"
-                />
-                <Typography
-                  variant="caption"
-                  data-testid="state-transitions-match-count"
-                  color="textSecondary"
-                  title={matchesApproximate ? t("matchesApproximate") : undefined}
-                >
-                  {matchesApproximate && "≈"}
-                  {matchesSoFar}/{matchStarts.length}
-                </Typography>
-                <PanelIconButton
-                  button={STATE_TRANSITIONS_BUTTONS.nextMatch}
-                  onClick={seekToNextMatch}
-                  disabled={nextMatch == undefined}
-                  data-testid="state-transitions-next-match"
-                />
-              </>
-            )}
-            <PanelIconButton
-              button={STATE_TRANSITIONS_BUTTONS.measure}
-              aria-pressed={deltaMode.active}
-              color={deltaMode.active ? "primary" : "default"}
-              onClick={deltaMode.toggleActive}
-              data-testid="state-transitions-measure-mode-toggle"
-            />
-          </>
-        }
-      />
+      {toolbar}
       <Stack fullWidth fullHeight flex="auto" overflowX="hidden" overflowY="auto">
         <div className={classes.chartWrapper} ref={sizeRef}>
           <TimeBasedChart
