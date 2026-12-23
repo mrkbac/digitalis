@@ -42,7 +42,7 @@ export const appBar = {
   exportLayoutToFile: "Export layout to file…",
   commandPalette: "Command palette…",
   keyboardShortcuts: "Keyboard shortcuts",
-  panelGuide: "Panel guide",
+  panelGuide: "Guide",
   exportRecording: "Export recording…",
   liveRecordings: "Live recordings…",
   extensions: "Extensions…",

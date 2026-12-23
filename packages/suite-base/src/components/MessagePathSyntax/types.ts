@@ -44,6 +44,8 @@ export type MessagePathInputBaseProps = {
   supportsMathModifiers?: boolean;
   /** Allow a time-series modifier like `.@derivative`, see `MessagePath.modifier` */
   supportsStreamModifiers?: boolean;
+  /** Accept a plain number like `1.5` too, e.g. for a reference line */
+  supportsNumbers?: boolean;
   path: string; // A path of the form `/topic.some_field[:]{id==42}.x`
   index?: number; // Optional index field which gets passed to `onChange` (so you don't have to create anonymous functions)
   onChange: (value: string, index?: number) => void;
