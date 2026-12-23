@@ -884,8 +884,10 @@ export function imageProjectionSettingsNode(
 
 // ---- Point clouds, laser scans and velodyne scans ----
 
-export type PointShape = "circle" | "square" | "cube" | "sphere";
-const ALL_POINT_SHAPES: readonly PointShape[] = ["circle", "square", "cube", "sphere"];
+export type PointShape = "circle" | "square" | "cube" | "sphere" | "surface";
+const ALL_POINT_SHAPES: readonly PointShape[] = ["circle", "square", "cube", "sphere", "surface"];
+/** Widest gap between points a surface closes, in meters */
+export const DEFAULT_SURFACE_GAP = 0.5;
 
 export type LayerSettingsPointExtension = BaseSettings &
   ColorModeSettings & {
@@ -893,6 +895,8 @@ export type LayerSettingsPointExtension = BaseSettings &
     pointShape: PointShape;
     /** Cube edge length or sphere diameter in meters, when `pointShape` is "cube" or "sphere" */
     cubeSize: number;
+    /** Widest gap closed in meters, when `pointShape` is "surface" (default DEFAULT_SURFACE_GAP) */
+    surfaceGap?: number;
     /** Draw cube edges, when `pointShape` is "cube" */
     showOutlines?: boolean;
     decayTime: number;
@@ -931,6 +935,7 @@ const SHAPE_LABELS = {
   square: "threeDee:pointShapeSquare",
   cube: "threeDee:pointShapeCube",
   sphere: "threeDee:pointShapeSphere",
+  surface: "threeDee:pointShapeSurface",
 } as const;
 
 /**
@@ -990,18 +995,31 @@ export function pointSettingsNode(
             },
           }),
         }
-      : {
-          pointSize: {
-            label: t("threeDee:pointSize"),
-            help: t("threeDee:pointSizeHelp"),
-            input: "number",
-            step: 1,
-            placeholder: "2",
-            precision: 2,
-            value: config.pointSize,
-            min: 0,
-          },
-        };
+      : pointShape === "surface"
+        ? {
+            surfaceGap: {
+              label: t("threeDee:surfaceGap"),
+              help: t("threeDee:surfaceGapHelp"),
+              input: "number",
+              step: 0.1,
+              placeholder: String(DEFAULT_SURFACE_GAP),
+              precision: 2,
+              value: config.surfaceGap,
+              min: 0,
+            },
+          }
+        : {
+            pointSize: {
+              label: t("threeDee:pointSize"),
+              help: t("threeDee:pointSizeHelp"),
+              input: "number",
+              step: 1,
+              placeholder: "2",
+              precision: 2,
+              value: config.pointSize,
+              min: 0,
+            },
+          };
 
   return {
     order: topic.name.toLocaleLowerCase(),

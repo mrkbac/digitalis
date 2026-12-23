@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { PointRaster } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/pointClouds/PointRaster";
-import { RasterPoints } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/pointClouds/RasterPoints";
+import {
+  RasterPoints,
+  type PointShape,
+} from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/pointClouds/RasterPoints";
 
 import { lidarScanPositions } from "../players/LidarScanPlayer";
 
@@ -54,7 +57,11 @@ export async function runPointRasterBench(
 
   const scene = new Scene();
   scene.matrixWorldAutoUpdate = false;
-  const raster = new PointRaster(gl, scene, { logDepth: false });
+  const shape = params.get("shape") ?? "point";
+  const raster = new PointRaster(gl, scene, {
+    logDepth: false,
+    ...(shape === "surface" && { shape }),
+  });
   const points = new RasterPoints("scan");
   const limit = Number(params.get("points") ?? Infinity);
   const all = lidarScanPositions();
@@ -67,6 +74,7 @@ export async function runPointRasterBench(
   points.setArrays(positions, colors);
   points.drawCount = count;
   points.pointSize = pointSize;
+  points.setShape(shape as PointShape, { cubeSize: 0.1 });
   scene.add(points);
 
   const camera = new PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.01, 5000);

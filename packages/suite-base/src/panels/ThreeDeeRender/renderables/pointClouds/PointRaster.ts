@@ -40,6 +40,7 @@ import {
 import * as THREE from "three/webgpu";
 
 import type { PointSource, RasterPoints } from "./RasterPoints";
+import { SurfaceFill, surfaceSize } from "./SurfaceFill";
 import { pickOutput, pickPixel } from "../../Picker";
 
 /** Point sets drawn at once; a set's index lives in the top bits of each pixel's point id */
@@ -76,9 +77,21 @@ type ScreenBuffers = {
   /** Nearest point's (set << SET_SHIFT | index) per pixel */
   ids: THREE.StorageBufferNode<"uint">;
   clear: THREE.ComputeNode;
+  /** Closes the gaps between the points, for the surface shape */
+  surface: SurfaceFill | undefined;
 };
 
+/** Identifies screen buffers across rasters: a set moves between them when its shape changes */
+let screenVersions = 0;
+
 type Uint = THREE.Node<"uint">;
+
+type ResolvedPoint = {
+  color: THREE.Node<"vec4">;
+  viewDistance: THREE.Node<"float">;
+  objectId: Uint;
+  index: Uint;
+};
 
 /**
  * Draws every {@link RasterPoints} in a scene with compute shaders instead of the rasterizer: a
@@ -93,11 +106,17 @@ type Uint = THREE.Node<"uint">;
  * footprint. A set whose points cover fewer pixels than the screen has (e.g. a few thousand large
  * radar points) instead writes each point's whole footprint in the depth and color passes, so it
  * doesn't widen the search for the whole screen.
+ *
+ * A raster for the "surface" shape draws those sets instead: each point covers its own pixel, and a
+ * {@link SurfaceFill} closes the gaps between them. All its sets make up one surface.
  */
 export class PointRaster {
   readonly #renderer: THREE.WebGPURenderer;
   readonly #scene: THREE.Scene;
   readonly #logDepth: boolean;
+  readonly #shape: "point" | "surface";
+  /** Buffer pixels per canvas pixel */
+  readonly #scale = uniform(new THREE.Vector2(1, 1));
   readonly #quad: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicNodeMaterial>;
   /** Per set: radius² in device pixels (float bits), color encoding, owning object id */
   readonly #setInfo = new THREE.StorageBufferAttribute(new Uint32Array(MAX_POINT_SETS * 4), 4);
@@ -131,8 +150,9 @@ export class PointRaster {
   public constructor(
     renderer: THREE.WebGPURenderer,
     scene: THREE.Scene,
-    { logDepth }: { logDepth: boolean },
+    { logDepth, shape = "point" }: { logDepth: boolean; shape?: "point" | "surface" },
   ) {
+    this.#shape = shape;
     this.#renderer = renderer;
     this.#scene = scene;
     this.#logDepth = logDepth;
@@ -142,13 +162,16 @@ export class PointRaster {
     this.#quad.frustumCulled = false;
     this.#quad.layers.enableAll();
     this.#quad.visible = false;
-    this.#buildMaterials();
+    if (shape === "point") {
+      this.#buildMaterials();
+    }
     scene.add(this.#quad);
   }
 
   public dispose(): void {
     this.#drawn.length = 0;
     this.#passes.length = 0;
+    this.#screen.surface?.dispose();
     this.#quad.removeFromParent();
     this.#quad.geometry.dispose();
     this.#quad.material.dispose();
@@ -184,9 +207,11 @@ export class PointRaster {
   #rasterize(camera: THREE.Camera, pickHidden: ReadonlySet<THREE.Object3D> | undefined): void {
     const renderer = this.#renderer;
     const size = renderer.getDrawingBufferSize(this.#size);
-    const width = Math.max(1, size.x);
-    const height = Math.max(1, size.y);
-    if (width * height > this.#screen.pixels) {
+    const isSurface = this.#shape === "surface";
+    const { width, height } = isSurface
+      ? surfaceSize(Math.max(1, size.x), Math.max(1, size.y), renderer.getPixelRatio())
+      : { width: Math.max(1, size.x), height: Math.max(1, size.y) };
+    if (!isSurface && width * height > this.#screen.pixels) {
       this.#replaceScreen(width * height);
     }
     // WebGPU rejects a binding above the device limit, which would invalidate the whole frame
@@ -215,7 +240,7 @@ export class PointRaster {
       }
       const points = object as RasterPoints;
       if (
-        points.shape() !== "point" ||
+        points.shape() !== this.#shape ||
         points.drawCount === 0 ||
         (points.capacity() === 0 && !points.source()) ||
         !points.layers.test(camera.layers) ||
@@ -243,8 +268,10 @@ export class PointRaster {
     const r2 = this.#r2;
     const reaches = this.#reach;
     reaches.length = 0;
+    let gap = 0;
     for (const points of drawn) {
-      const r = Math.max(0.5, (points.pointSize * pixelRatio) / 2);
+      gap = Math.max(gap, points.surfaceGap);
+      const r = isSurface ? 0.5 : Math.max(0.5, (points.pointSize * pixelRatio) / 2);
       r2.push(r * r);
       reaches.push(Math.min(MAX_RADIUS, Math.ceil(r - 0.5)));
     }
@@ -271,6 +298,11 @@ export class PointRaster {
     if (drawn.length === 0) {
       return;
     }
+    // A surface's buffers are large, so they wait for the first set that needs them
+    if (isSurface && (width * height > this.#screen.pixels || !this.#screen.surface)) {
+      this.#replaceScreen(width * height);
+    }
+    this.#scale.value.set(width / Math.max(1, size.x), height / Math.max(1, size.y));
 
     void renderer.compute(this.#screen.clear, width * height);
     for (const [index, points] of drawn.entries()) {
@@ -290,6 +322,7 @@ export class PointRaster {
     for (const [index, set] of passes.entries()) {
       void renderer.compute(set.color, drawn[index]!.drawCount);
     }
+    this.#screen.surface?.compute(renderer, camera, { width, height, gap });
   }
 
   /** Grows the screen buffers, freeing the old ones and every set's passes that bind them */
@@ -299,10 +332,14 @@ export class PointRaster {
     this.#buildMaterials();
     // All sets, not just visible ones: a hidden set's passes would keep the old buffers alive
     this.#scene.traverse((object) => {
-      if ((object as Partial<RasterPoints>).isRasterPoints === true) {
+      if (
+        (object as Partial<RasterPoints>).isRasterPoints === true &&
+        (object as RasterPoints).shape() === this.#shape
+      ) {
         releaseRasterData(object as RasterPoints);
       }
     });
+    old.surface?.dispose();
     old.clear.dispose();
     for (const buffer of [old.keys, old.colors, old.ids]) {
       buffer.value.dispose();
@@ -310,7 +347,7 @@ export class PointRaster {
   }
 
   #allocateScreen(pixels: number): ScreenBuffers {
-    this.#screenVersion++;
+    this.#screenVersion = ++screenVersions;
     const keys = instancedArray(pixels, "uint").toAtomic();
     const active = this.#width.mul(this.#height);
     const clear = Fn(() => {
@@ -319,13 +356,20 @@ export class PointRaster {
         atomicStore(keys.element(instanceIndex), uint(EMPTY));
       });
     })().computeKernel();
-    return {
-      pixels,
-      keys,
-      colors: instancedArray(pixels, "uint"),
-      ids: instancedArray(pixels, "uint"),
-      clear,
-    };
+    const colors = instancedArray(pixels, "uint");
+    const ids = instancedArray(pixels, "uint");
+    const surface =
+      this.#shape === "surface" && pixels > 1
+        ? new SurfaceFill({
+            pixels,
+            keys,
+            colors,
+            ids,
+            setInfo: this.#setInfo,
+            setShift: SET_SHIFT,
+          })
+        : undefined;
+    return { pixels, keys, colors, ids, clear, surface };
   }
 
   /** (Re)builds the resolve and picking materials for the current screen buffers */
@@ -346,7 +390,10 @@ export class PointRaster {
           : viewZToPerspectiveDepth(viewZ, cameraNear, cameraFar),
       );
     };
-    const resolved = this.#resolve(ivec2(screenCoordinate.xy));
+    const surface = this.#screen.surface;
+    const resolved = surface
+      ? this.#resolveSurface(surface, screenCoordinate.xy)
+      : this.#resolve(ivec2(screenCoordinate.xy));
 
     const material = new THREE.MeshBasicNodeMaterial();
     material.vertexNode = vertexNode;
@@ -356,7 +403,9 @@ export class PointRaster {
 
     // Reports the point set and point under the cursor, not the quad. The pick target is 1x1, so
     // its screen coordinate is not the cursor's pixel
-    const picked = this.#resolve(ivec2(pickPixel));
+    const picked = surface
+      ? this.#resolveSurface(surface, pickPixel.add(0.5))
+      : this.#resolve(ivec2(pickPixel));
     const pick = new THREE.MeshBasicNodeMaterial();
     pick.vertexNode = vertexNode;
     pick.depthNode = depthOf(picked.viewDistance);
@@ -519,16 +568,30 @@ export class PointRaster {
     return passes;
   }
 
+  /** The surface at a canvas position, and the point nearest to it. Discards when there is none */
+  #resolveSurface(surface: SurfaceFill, position: THREE.Node<"vec2">): ResolvedPoint {
+    const coordinate = position.mul(this.#scale).toVar();
+    const { color, v, viewDistance } = surface.sample(coordinate);
+    const found = Fn(() => {
+      Discard(v.lessThanEqual(0));
+      return color;
+    })();
+    const info = storage(this.#setInfo, "uvec4", MAX_POINT_SETS).toReadOnly();
+    const point = surface.closestPoint(coordinate, v).toVar();
+    const id = uint(this.#screen.ids.element(point)).toVar();
+    return {
+      color: vec4(found, 1),
+      viewDistance,
+      objectId: uvec4(info.element(id.shiftRight(SET_SHIFT))).z,
+      index: id.bitAnd(MAX_SET_POINTS - 1),
+    };
+  }
+
   /**
    * The nearest point covering `pixel`: searches the largest footprint radius and accepts a
    * candidate only within its own set's radius. Discards when there is none.
    */
-  #resolve(pixel: THREE.Node<"ivec2">): {
-    color: THREE.Node<"vec4">;
-    viewDistance: THREE.Node<"float">;
-    objectId: Uint;
-    index: Uint;
-  } {
+  #resolve(pixel: THREE.Node<"ivec2">): ResolvedPoint {
     const { keys, ids, colors: pixelColors } = this.#screen;
     const info = storage(this.#setInfo, "uvec4", MAX_POINT_SETS).toReadOnly();
     const width = int(this.#width);

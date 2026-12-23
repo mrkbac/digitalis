@@ -332,6 +332,8 @@ export class Renderer extends EventEmitter<RendererEvents> {
   #picker: Picker;
   /** Draws every point set (point clouds, scans, depth clouds) with compute rasterization */
   public readonly pointRaster: PointRaster;
+  /** Draws the point sets shown as a surface */
+  readonly #surfaceRaster: PointRaster;
   #selectionBackdropScene: THREE.Scene;
   #selectionBackdrop: ScreenOverlay;
   #selectedRenderable: PickedRenderable | undefined;
@@ -530,10 +532,11 @@ export class Renderer extends EventEmitter<RendererEvents> {
 
     this.#picker = new Picker(this.gl, this.#scene, (camera, hidden) => {
       this.pointRaster.preparePick(camera, hidden);
+      this.#surfaceRaster.preparePick(camera, hidden);
     });
-    this.pointRaster = new PointRaster(this.gl, this.#scene, {
-      logDepth: config.scene.logDepth === true,
-    });
+    const logDepth = config.scene.logDepth === true;
+    this.pointRaster = new PointRaster(this.gl, this.#scene, { logDepth });
+    this.#surfaceRaster = new PointRaster(this.gl, this.#scene, { logDepth, shape: "surface" });
 
     this.#selectionBackdrop = new ScreenOverlay(this);
     this.#selectionBackdropScene = new THREE.Scene();
@@ -756,6 +759,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
     this.markerPool.dispose();
     this.#picker.dispose();
     this.pointRaster.dispose();
+    this.#surfaceRaster.dispose();
     this.input.dispose();
     // The shared device's loss reaction keeps three's renderer alive; this callback must not keep
     // the whole panel (scene, extensions, messages) alive with it.
@@ -2042,7 +2046,9 @@ export class Renderer extends EventEmitter<RendererEvents> {
       camera.updateMatrixWorld();
     }
     this.pointRaster.skipped.clear();
+    this.#surfaceRaster.skipped.clear();
     this.pointRaster.prepare(camera);
+    this.#surfaceRaster.prepare(camera);
     this.gl.render(this.#scene, camera);
 
     if (this.#selectedRenderable) {
@@ -2050,6 +2056,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
       this.gl.clearDepth();
       camera.layers.set(LAYER_SELECTED);
       this.pointRaster.prepare(camera);
+      this.#surfaceRaster.prepare(camera);
       this.gl.render(this.#scene, camera);
     }
     this.#reportSkippedPoints();
@@ -2057,12 +2064,12 @@ export class Renderer extends EventEmitter<RendererEvents> {
 
   /** Settings errors on the layers whose points the raster couldn't draw this frame */
   #reportSkippedPoints(): void {
-    const skipped = this.pointRaster.skipped;
-    if (skipped.size === 0 && this.#skippedPointPaths.size === 0) {
+    const rasters = [this.pointRaster, this.#surfaceRaster];
+    if (rasters.every(({ skipped }) => skipped.size === 0) && this.#skippedPointPaths.size === 0) {
       return;
     }
     const current = new Map<string, Path>();
-    for (const [points, reason] of skipped) {
+    for (const [points, reason] of rasters.flatMap(({ skipped }) => [...skipped])) {
       const path = settingsPathOf(points);
       if (!path) {
         continue;

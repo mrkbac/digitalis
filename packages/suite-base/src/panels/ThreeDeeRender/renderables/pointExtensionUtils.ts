@@ -26,7 +26,7 @@ import type { MessageEvent } from "@digitalis/suite-base/players/types";
 import { colorHasTransparency } from "./colorMode";
 import type { DecayPointRing, RingStyle } from "./pointClouds/DecayPointRing";
 import { RasterPoints } from "./pointClouds/RasterPoints";
-import type { LayerSettingsPointExtension } from "../settingsNodes/topics";
+import { DEFAULT_SURFACE_GAP, type LayerSettingsPointExtension } from "../settingsNodes/topics";
 
 /**
  * Creates a THREE.Points object for a point cloud and scan messages
@@ -64,10 +64,11 @@ const tempPoint = new THREE.Vector3();
 export function pointStyle<T extends LayerSettingsPointExtension>(settings: T): RingStyle {
   const shape = settings.pointShape;
   return {
-    shape: shape === "cube" || shape === "sphere" ? shape : "point",
+    shape: shape === "circle" || shape === "square" ? "point" : shape,
     square: shape === "square",
     pointSize: settings.pointSize,
     cubeSize: settings.cubeSize,
+    surfaceGap: settings.surfaceGap ?? DEFAULT_SURFACE_GAP,
     outline: settings.showOutlines === true,
     transparent: colorHasTransparency(settings),
     encoding: pointCloudColorEncoding(settings),
@@ -113,6 +114,7 @@ export class PointsRenderable<TUserData extends ChildUserData = ChildUserData> e
     const points = this.#points;
     points.pointSize = style.pointSize;
     points.square = style.square;
+    points.surfaceGap = style.surfaceGap;
     points.encoding = style.encoding;
     points.setShape(style.shape, {
       cubeSize: style.cubeSize,

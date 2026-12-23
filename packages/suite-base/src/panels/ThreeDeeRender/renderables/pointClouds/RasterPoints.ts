@@ -23,8 +23,8 @@ import { MAX_SET_POINTS, releaseRasterData } from "./PointRaster";
 /** How a set's color bytes are encoded */
 export type PointColorEncoding = "srgb" | "linear";
 
-/** Screen-sized points (compute rasterized) or instanced meshes sized in meters */
-export type PointShape = "point" | "cube" | "sphere";
+/** Screen-sized points or a closed surface (both compute rasterized), or meshes sized in meters */
+export type PointShape = "point" | "surface" | "cube" | "sphere";
 
 /**
  * Computes point `i` in a shader instead of reading the storage buffers: its position in the set's
@@ -65,6 +65,8 @@ export class RasterPoints extends THREE.Object3D {
   public readonly isRasterPoints = true;
   /** Diameter in CSS pixels, for the point shape */
   public pointSize = 2;
+  /** Widest gap between points that closes, in meters, for the surface shape */
+  public surfaceGap = 0.5;
   /** Draw points as squares instead of circles */
   public square = false;
   /** Points [0, drawCount) are drawn; per-slot poses hide unused ones */
@@ -208,7 +210,7 @@ export class RasterPoints extends THREE.Object3D {
   }
 
   /**
-   * Points (`"point"`, sized by pointSize) or cubes/spheres of `cubeSize` meters, optionally with
+   * Points (`"point"`, sized by pointSize), a surface (closing gaps up to surfaceGap) or cubes/spheres of `cubeSize` meters, optionally with
    * cube edges. `transparent` blends shapes whose colors have alpha.
    */
   public setShape(
@@ -229,7 +231,7 @@ export class RasterPoints extends THREE.Object3D {
   /** Brings the instanced shapes up to date with the buffers; call before rendering */
   public updateShapes(): void {
     const shape = this.#shape;
-    if (shape === "point" || this.#capacity === 0) {
+    if (shape === "point" || shape === "surface" || this.#capacity === 0) {
       this.#disposeShapes();
       return;
     }

@@ -143,6 +143,13 @@ describe("pointExtensionUtils", () => {
       expect(node.fields.cubeSize).toBeUndefined();
     });
 
+    it("shows only the largest gap for a surface", () => {
+      const node = pointSettingsNode(topic, [], { pointShape: "surface", surfaceGap: 0.8 });
+      expect(node.fields.surfaceGap?.value).toBe(0.8);
+      expect(node.fields.pointSize).toBeUndefined();
+      expect(node.fields.cubeSize).toBeUndefined();
+    });
+
     it("only offers the given shapes", () => {
       const node = pointSettingsNode(topic, [], {}, undefined, ["circle", "square"]);
       const pointShape = node.fields.pointShape as SettingsTreeFieldWithOptions;

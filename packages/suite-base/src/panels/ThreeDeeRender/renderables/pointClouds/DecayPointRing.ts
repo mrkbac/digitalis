@@ -59,6 +59,8 @@ export type RingStyle = {
   square: boolean;
   pointSize: number;
   cubeSize: number;
+  /** Widest gap that closes, for the surface shape */
+  surfaceGap: number;
   outline: boolean;
   transparent: boolean;
   encoding: PointColorEncoding;
@@ -299,6 +301,7 @@ export class DecayPointRing extends Renderable<BaseUserData, /*TRenderer=*/ unde
     }
     points.pointSize = style.pointSize;
     points.square = style.square;
+    points.surfaceGap = style.surfaceGap;
     points.encoding = style.encoding;
     points.setShape(style.shape, {
       cubeSize: style.cubeSize,
