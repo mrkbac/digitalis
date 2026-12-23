@@ -16,6 +16,15 @@ declare module "@mui/material/styles" {
       primary: CSSProperties["color"];
       text: CSSProperties["color"];
     };
+    /** The same two marks wherever time is drawn: the timeline, plots, states and logs. */
+    time: { now: CSSProperties["color"]; hover: CSSProperties["color"] };
+    /** The only two shadows. Everything else is separated by its background. */
+    elevation: {
+      /** The selected segment and other pieces that sit just above their track. */
+      raised: string;
+      /** Menus, popovers, dialogs: anything that covers other content. */
+      float: string;
+    };
   }
   interface PaletteOptions {
     name: string;
@@ -24,6 +33,8 @@ declare module "@mui/material/styles" {
       primary: CSSProperties["color"];
       text: CSSProperties["color"];
     };
+    time: { now: CSSProperties["color"]; hover: CSSProperties["color"] };
+    elevation: { raised: string; float: string };
   }
   interface TypeBackground {
     /** Behind the app bar, sidebars and panels, which sit on it as separate sheets. */
@@ -34,8 +45,8 @@ declare module "@mui/material/styles" {
 
 /** Brand accent (buttons, links, focus, logo). Change this to rebrand. */
 export const ACCENT = "#EF833A";
-/** The accent on light surfaces, dark enough for text (4.6:1 on white). */
-const ACCENT_ON_LIGHT = "#C2540A";
+/** The accent on light surfaces, dark enough for text (4.5:1 on the canvas). */
+const ACCENT_ON_LIGHT = "#b24d09";
 
 export const dark: PaletteOptions = {
   name: "dark",
@@ -47,6 +58,11 @@ export const dark: PaletteOptions = {
     text: "#ededf0",
   },
   primary: { main: ACCENT },
+  time: { now: ACCENT, hover: "#9b9ba6" },
+  elevation: {
+    raised: "0 1px 2px rgb(0 0 0 / 0.3)",
+    float: "0 12px 32px -8px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.3)",
+  },
   secondary: { main: "#b4b5bf" },
   error: { main: "#f2556f" },
   warning: { main: "#f0b429" },
@@ -91,11 +107,16 @@ export const light: PaletteOptions = {
     text: "#1f2027",
   },
   primary: { main: ACCENT_ON_LIGHT },
+  time: { now: ACCENT_ON_LIGHT, hover: "#5f606a" },
+  elevation: {
+    raised: "0 1px 2px rgb(16 24 40 / 0.16)",
+    float: "0 12px 32px -8px rgb(16 24 40 / 0.18), 0 2px 6px rgb(16 24 40 / 0.06)",
+  },
   secondary: { main: "#404040" },
-  error: { main: "#db3553" },
-  warning: { main: "#d97706" },
+  error: { main: "#ce2543" },
+  warning: { main: "#a25904" },
   success: { main: "#107c10" },
-  info: { main: "#0284c7" },
+  info: { main: "#0271aa" },
   background: {
     canvas: "#eceef1",
     default: "#fbfbfc",

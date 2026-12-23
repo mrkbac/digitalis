@@ -5,11 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import CancelIcon from "@mui/icons-material/Cancel";
-import CheckCircleOutlineOutlinedIcon from "@mui/icons-material/CheckCircleOutlineOutlined";
-import ErrorOutlineOutlinedIcon from "@mui/icons-material/ErrorOutlineOutlined";
-import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
-import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import {
   alertClasses,
   alpha,
@@ -35,41 +30,50 @@ import { listClasses } from "@mui/material/List";
 import { listItemClasses } from "@mui/material/ListItem";
 import { tabsClasses } from "@mui/material/Tabs";
 
-import { EASE_OUT, NO_MOTION, popInStyle, riseInStyle } from "../motion";
+import { CloseIcon, ErrorIcon, InfoIcon, SuccessIcon, WarningIcon } from "../icons";
+import { EASE_OUT, hoverTransition, NO_MOTION, popInStyle, riseInStyle } from "../motion";
+import { controlHeight, duration, fontSize, fontWeight, iconSize, radius } from "../tokens";
 import { customTypography } from "../typography";
 
 const raisedPill = (theme: Theme) => ({
   backgroundColor:
     theme.palette.mode === "dark" ? theme.palette.grey[700] : theme.palette.background.paper,
-  boxShadow: "0 1px 2px rgb(0 0 0 / 0.16)",
+  boxShadow: theme.palette.elevation.raised,
 });
 
 export const components: Components<Theme> = {
   MuiAlert: {
     defaultProps: {
       iconMapping: {
-        error: <ErrorOutlineOutlinedIcon fontSize="small" />,
-        info: <InfoOutlinedIcon fontSize="small" />,
-        success: <CheckCircleOutlineOutlinedIcon fontSize="small" />,
-        warning: <WarningAmberIcon fontSize="small" />,
+        error: <ErrorIcon fontSize="small" />,
+        info: <InfoIcon fontSize="small" />,
+        success: <SuccessIcon fontSize="small" />,
+        warning: <WarningIcon fontSize="small" />,
       },
     },
     styleOverrides: {
       message: {
         lineHeight: "1.5",
       },
-      standard: ({ theme }) => ({
-        border: "1px solid",
-        [`&.${alertClasses.colorWarning}`]: { borderColor: theme.palette.warning.main },
-        [`&.${alertClasses.colorError}`]: { borderColor: theme.palette.error.main },
-        [`&.${alertClasses.colorInfo}`]: { borderColor: theme.palette.info.main },
-        [`&.${alertClasses.colorSuccess}`]: { borderColor: theme.palette.success.main },
-      }),
+      root: ({ theme }) => ({ padding: theme.spacing(0.5, 1.5) }),
+      // The tint and the icon carry the status; the text stays as readable as any other.
+      standard: ({ theme }) => {
+        const tint = (color: string) => ({
+          color: theme.palette.text.primary,
+          backgroundColor: alpha(color, 0.12),
+        });
+        return {
+          [`&.${alertClasses.colorWarning}`]: tint(theme.palette.warning.main),
+          [`&.${alertClasses.colorError}`]: tint(theme.palette.error.main),
+          [`&.${alertClasses.colorInfo}`]: tint(theme.palette.info.main),
+          [`&.${alertClasses.colorSuccess}`]: tint(theme.palette.success.main),
+        };
+      },
     },
   },
   MuiAutocomplete: {
     defaultProps: {
-      clearIcon: <CancelIcon fontSize="inherit" />,
+      clearIcon: <CloseIcon fontSize="inherit" />,
       slotProps: {
         clearIndicator: {
           size: "small",
@@ -143,7 +147,7 @@ export const components: Components<Theme> = {
     },
     styleOverrides: {
       root: {
-        transition: `background-color 120ms ease, border-color 120ms ease, color 120ms ease, scale 160ms ${EASE_OUT}`,
+        transition: `${hoverTransition}, scale ${duration.quick}ms ${EASE_OUT}`,
         "&:active": { scale: "0.97", [NO_MOTION]: { scale: "none" } },
       },
       // Secondary actions stay neutral, so that the accent marks the one main action.
@@ -165,24 +169,24 @@ export const components: Components<Theme> = {
       }),
       sizeSmall: {
         [`&.${buttonClasses.text}`]: {
-          fontSize: "0.625rem",
+          fontSize: fontSize.base,
         },
         [`&.${buttonClasses.contained}`]: {
-          fontSize: "0.625rem",
+          fontSize: fontSize.base,
         },
         [`&.${buttonClasses.outlined}`]: {
-          fontSize: "0.625rem",
+          fontSize: fontSize.base,
         },
       },
       sizeLarge: {
         [`&.${buttonClasses.text}`]: {
-          fontSize: "0.875rem",
+          fontSize: fontSize.reading,
         },
         [`&.${buttonClasses.contained}`]: {
-          fontSize: "0.875rem",
+          fontSize: fontSize.reading,
         },
         [`&.${buttonClasses.outlined}`]: {
-          fontSize: "0.875rem",
+          fontSize: fontSize.reading,
         },
       },
     },
@@ -252,6 +256,7 @@ export const components: Components<Theme> = {
   },
   MuiChip: {
     styleOverrides: {
+      outlined: ({ theme }) => ({ borderColor: theme.palette.divider }),
       sizeSmall: {
         height: 22,
       },
@@ -289,7 +294,7 @@ export const components: Components<Theme> = {
     },
     styleOverrides: {
       paper: ({ theme }) => ({
-        borderRadius: 12,
+        borderRadius: radius.dialog,
         border: `1px solid ${theme.palette.divider}`,
         ...riseInStyle,
         [`&.${dialogClasses.paperFullScreen}`]: { animation: "none" },
@@ -334,7 +339,7 @@ export const components: Components<Theme> = {
     },
     styleOverrides: {
       root: ({ theme }) => ({
-        boxShadow: theme.shadows[2],
+        boxShadow: theme.palette.elevation.float,
       }),
       colorInherit: ({ theme }) => ({
         backgroundColor: theme.palette.background.paper,
@@ -392,7 +397,7 @@ export const components: Components<Theme> = {
     styleOverrides: {
       root: ({ theme }) => ({
         marginBottom: theme.spacing(0.5),
-        fontSize: "0.75rem",
+        fontSize: fontSize.base,
         padding: theme.spacing(0.325, 0),
 
         [`& + .${inputBaseClasses.root}.${inputClasses.root}`]: {
@@ -409,15 +414,15 @@ export const components: Components<Theme> = {
     styleOverrides: {
       root: ({ theme }) => ({
         borderRadius: theme.shape.borderRadius,
-        transition: `background-color 120ms ease, color 120ms ease, scale 160ms ${EASE_OUT}`,
+        transition: `${hoverTransition}, scale ${duration.quick}ms ${EASE_OUT}`,
         "&:active": { scale: "0.92", [NO_MOTION]: { scale: "none" } },
 
         "&:hover": {
           backgroundColor: theme.palette.action.hover,
         },
         "&:focus-visible": {
-          outline: "1px solid currentColor",
-          outlineOffset: -1,
+          outline: `2px solid ${theme.palette.primary.main}`,
+          outlineOffset: -2,
         },
       }),
     },
@@ -493,6 +498,10 @@ export const components: Components<Theme> = {
       sizeSmall: ({ theme }) => ({
         [`& > .${inputBaseClasses.input}`]: {
           fontSize: theme.typography.body2.fontSize,
+          // With the padding of a small input: controlHeight.base
+          height: theme.typography.body2.lineHeight,
+          minHeight: theme.typography.body2.lineHeight,
+          lineHeight: theme.typography.body2.lineHeight,
         },
         [`&.${inputBaseClasses.adornedStart}`]: {
           paddingInlineStart: theme.spacing(1),
@@ -525,7 +534,7 @@ export const components: Components<Theme> = {
       standard: ({ theme }) => ({
         position: "relative",
         transform: "none",
-        fontSize: "0.75rem",
+        fontSize: fontSize.base,
         padding: theme.spacing(0.325, 0),
 
         [`& + .${inputBaseClasses.root}.${inputClasses.root}`]: {
@@ -575,11 +584,10 @@ export const components: Components<Theme> = {
     styleOverrides: {
       root: ({ theme }) => ({
         fontFamily: theme.typography.overline.fontFamily,
-        fontWeight: 400,
+        fontWeight: fontWeight.medium,
         fontSize: theme.typography.overline.fontSize,
         lineHeight: 3,
         letterSpacing: theme.typography.overline.letterSpacing,
-        textTransform: "uppercase",
       }),
       sticky: ({ theme }) => ({
         backgroundColor: theme.palette.background.paper,
@@ -592,20 +600,17 @@ export const components: Components<Theme> = {
     },
     styleOverrides: {
       paper: ({ theme }) => ({
-        borderRadius: 10,
+        borderRadius: radius.sheet,
         backgroundColor: theme.palette.background.menu,
         border: `1px solid ${theme.palette.divider}`,
-        boxShadow:
-          theme.palette.mode === "dark"
-            ? "0 12px 32px -8px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.3)"
-            : "0 12px 32px -8px rgb(16 24 40 / 0.18), 0 2px 6px rgb(16 24 40 / 0.06)",
+        boxShadow: theme.palette.elevation.float,
       }),
       list: ({ theme }) => ({
         ...theme.typography.body1,
         padding: theme.spacing(0.5),
 
         [`.${listItemClasses.root}, .MuiMenuItem-root`]: {
-          borderRadius: theme.shape.borderRadius,
+          borderRadius: radius.item,
         },
 
         [`&.${listClasses.dense}`]: {
@@ -627,7 +632,7 @@ export const components: Components<Theme> = {
     },
     styleOverrides: {
       root: {
-        minHeight: 32,
+        minHeight: controlHeight.base,
       },
     },
   },
@@ -638,7 +643,7 @@ export const components: Components<Theme> = {
     styleOverrides: {
       // Focus is a thin line with a soft halo, which shows without a heavy frame.
       root: ({ theme }) => ({
-        transition: "box-shadow 120ms ease",
+        transition: `box-shadow ${duration.quick}ms ease`,
         [`&.${inputBaseClasses.focused}:has(> .${outlinedInputClasses.notchedOutline})`]: {
           boxShadow: `0 0 0 3px ${alpha(theme.palette.primary.main, 0.22)}`,
         },
@@ -708,6 +713,13 @@ export const components: Components<Theme> = {
       }),
     },
   },
+  MuiSvgIcon: {
+    styleOverrides: {
+      fontSizeSmall: { fontSize: iconSize.base },
+      fontSizeMedium: { fontSize: iconSize.large },
+      fontSizeLarge: { fontSize: iconSize.hero },
+    },
+  },
   MuiTab: {
     styleOverrides: {
       root: ({ theme }) => ({
@@ -728,7 +740,7 @@ export const components: Components<Theme> = {
   MuiTableCell: {
     styleOverrides: {
       head: {
-        fontWeight: 700,
+        fontWeight: fontWeight.medium,
       },
       stickyHeader: ({ theme }) => ({
         backgroundColor: theme.palette.background.paper,
@@ -772,7 +784,7 @@ export const components: Components<Theme> = {
         position: "relative",
         padding: 2,
         gap: 2,
-        borderRadius: 8,
+        borderRadius: radius.control,
         backgroundColor: theme.palette.action.hover,
         anchorScope: "--selected-segment",
 
@@ -786,9 +798,9 @@ export const components: Components<Theme> = {
             left: "anchor(left)",
             width: "anchor-size(width)",
             height: "anchor-size(height)",
-            borderRadius: 6,
+            borderRadius: radius.item,
             ...raisedPill(theme),
-            transition: `left 200ms ${EASE_OUT}, width 200ms ${EASE_OUT}`,
+            transition: `left ${duration.base}ms ${EASE_OUT}, width ${duration.base}ms ${EASE_OUT}`,
             [NO_MOTION]: { transition: "none" },
           },
         },
@@ -797,10 +809,11 @@ export const components: Components<Theme> = {
         [`&.${toggleButtonGroupClasses.grouped}`]: {
           margin: 0,
           border: 0,
-          borderRadius: 6,
+          borderRadius: radius.item,
+          color: theme.palette.text.secondary,
           paddingBlock: theme.spacing(0.5),
           zIndex: 1,
-          transition: "color 120ms ease, background-color 120ms ease",
+          transition: hoverTransition,
 
           "&.Mui-selected, &.Mui-selected:hover": {
             anchorName: "--selected-segment",
@@ -850,11 +863,11 @@ export const components: Components<Theme> = {
       tooltip: ({ theme }) => ({
         backgroundColor: alpha(theme.palette.grey[700], 0.92),
         backdropFilter: "blur(3px)",
-        fontWeight: "normal",
+        fontWeight: fontWeight.regular,
         fontSize: theme.typography.caption.fontSize,
         borderRadius: theme.shape.borderRadius,
         padding: theme.spacing(0.5, 1),
-        boxShadow: "0 4px 12px rgb(0 0 0 / 0.25)",
+        boxShadow: theme.palette.elevation.float,
       }),
     },
   },

@@ -5,9 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import CloseIcon from "@mui/icons-material/Close";
-import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
-import FileDownloadIcon from "@mui/icons-material/FileDownload";
 import {
   Button,
   IconButton,
@@ -28,6 +25,7 @@ import { downloadTextFile } from "@digitalis/suite-base/util/download";
 import { isPlainObject } from "@digitalis/suite-base/util/layout";
 import { toError } from "@digitalis/suite-base/util/toError";
 import { customTypography } from "@digitalis/theme";
+import { CloseIcon, DeleteIcon, DownloadIcon } from "@digitalis/theme/src/icons";
 
 export type ShareJsonModalProps = {
   onRequestClose: () => void;
@@ -120,7 +118,7 @@ export function ShareJsonModal({
       <DialogActions>
         <Stack direction="row" gap={1}>
           <IconButton onClick={handleDownload} title="Download" aria-label="Download">
-            <FileDownloadIcon fontSize="small" />
+            <DownloadIcon fontSize="small" />
           </IconButton>
           <CopyButton color="inherit" getText={getText} />
           <HoverableIconButton
@@ -130,7 +128,7 @@ export function ShareJsonModal({
             }}
             title="Clear"
             aria-label="Clear"
-            icon={<DeleteOutlinedIcon fontSize="small" />}
+            icon={<DeleteIcon fontSize="small" />}
           />
         </Stack>
 

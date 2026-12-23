@@ -15,6 +15,7 @@ import { HIDDEN_RENDER_INTERVAL_MS } from "@digitalis/suite-base/components/Pane
 import { PANEL_FLOATING_TOOLBAR_HEIGHT } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
 import { parseColor, toHex8 } from "@digitalis/suite-base/util/parseColor";
+import { radius } from "@digitalis/theme";
 
 import type { PlotCoordinator } from "./PlotCoordinator";
 import { PlotLegendAddRow, PlotLegendRow, ROW_HEIGHT } from "./PlotLegendRow";
@@ -63,12 +64,12 @@ const useStyles = makeStyles<void, "grid">()(({ palette, spacing }, _params, cla
       flex: "0 1 auto",
       width: "max-content",
       maxHeight: "100%",
-      borderRadius: 8,
+      borderRadius: radius.control,
       gridTemplateColumns: "auto repeat(2, minmax(max-content, auto)) auto",
       backgroundColor: toHex8(parseColor(palette.background.paper).alpha(0.72)),
       backdropFilter: "blur(8px)",
       border: `1px solid ${palette.divider}`,
-      boxShadow: "0 4px 16px rgb(0 0 0 / 0.18)",
+      boxShadow: palette.elevation.float,
 
       "&:not(:hover, :focus-within) [data-hide-when-idle]": {
         display: "none",

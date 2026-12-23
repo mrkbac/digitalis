@@ -5,7 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import RouteIcon from "@mui/icons-material/Route";
 import {
   Button,
   IconButton,
@@ -40,6 +39,7 @@ import { HUD } from "@digitalis/suite-base/panels/ThreeDeeRender/HUD";
 import { shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { parseColor } from "@digitalis/suite-base/util/parseColor";
 import { customTypography } from "@digitalis/theme";
+import { RouteIcon } from "@digitalis/theme/src/icons";
 
 import { FrameMeasureOverlay } from "./FrameMeasureOverlay";
 import { InteractionContextMenu, Interactions, SelectionObject } from "./Interactions";

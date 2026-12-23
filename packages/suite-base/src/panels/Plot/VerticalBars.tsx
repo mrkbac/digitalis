@@ -133,9 +133,7 @@ export const VerticalBars = React.memo(function VerticalBars({
         ref={hoverBarRef}
         className={cx(classes.verticalBar)}
         style={{
-          backgroundColor: xAxisIsPlaybackTime
-            ? theme.palette.warning.main
-            : theme.palette.info.main,
+          backgroundColor: xAxisIsPlaybackTime ? theme.palette.time.hover : theme.palette.info.main,
         }}
       />
     </>

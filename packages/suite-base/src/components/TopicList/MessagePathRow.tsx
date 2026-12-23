@@ -5,7 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
 import { Badge, Typography } from "@mui/material";
 import { FzfResultItem } from "fzf";
 import { useMemo } from "react";
@@ -14,6 +13,7 @@ import { HighlightChars } from "@digitalis/suite-base/components/HighlightChars"
 import { DraggedMessagePath } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { useMessagePathDrag } from "@digitalis/suite-base/services/messagePathDragging";
+import { DragIcon } from "@digitalis/theme/src/icons";
 
 import { MessagePathSearchItem } from "./getMessagePathSearchItems";
 import { useTopicListStyles } from "./useTopicListStyles";
@@ -85,7 +85,7 @@ export function MessagePathRow({
         </Typography>
       </Stack>
       <div data-testid="TopicListDragHandle" className={classes.dragHandle}>
-        <DragIndicatorIcon style={{ fontSize: 16 }} />
+        <DragIcon style={{ fontSize: 16 }} />
       </div>
     </div>
   );

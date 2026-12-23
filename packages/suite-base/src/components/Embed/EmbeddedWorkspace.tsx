@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { Time } from "@foxglove/rostime";
-import CloseIcon from "@mui/icons-material/Close";
 import { IconButton, Typography } from "@mui/material";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -39,6 +38,7 @@ import WorkspaceContextProvider, {
   makeWorkspaceContextInitialState,
 } from "@digitalis/suite-base/providers/WorkspaceContextProvider";
 import { makeMockAppConfiguration } from "@digitalis/suite-base/util/makeMockAppConfiguration";
+import { CloseIcon } from "@digitalis/theme/src/icons";
 
 const useStyles = makeStyles()((theme) => ({
   root: {

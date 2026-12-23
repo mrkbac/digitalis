@@ -5,10 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import CancelIcon from "@mui/icons-material/Cancel";
-import ErrorIcon from "@mui/icons-material/Error";
-import SearchIcon from "@mui/icons-material/Search";
-import WarningIcon from "@mui/icons-material/Warning";
 import {
   Autocomplete,
   InputAdornment,
@@ -40,6 +36,7 @@ import {
 import Stack from "@digitalis/suite-base/components/Stack";
 import { TopicName } from "@digitalis/suite-base/components/TopicName";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
+import { CloseIcon, ErrorIcon, SearchIcon, WarningIcon } from "@digitalis/theme/src/icons";
 
 import { ColorGradientInput, ColorPickerInput, NumberInput, VecInput } from "./inputs";
 import {
@@ -184,7 +181,7 @@ function CustomValueSelect({
           ],
         },
       }}
-      clearIcon={<CancelIcon fontSize="small" />}
+      clearIcon={<CloseIcon fontSize="small" />}
       renderInput={(params) => <TextField {...params} variant="filled" size="small" />}
       onChange={(_event, value) => {
         if (typeof value === "string") {
@@ -417,7 +414,7 @@ function FieldInput({
               className: classes.clearIndicator,
             },
           }}
-          clearIcon={<CancelIcon fontSize="small" />}
+          clearIcon={<CloseIcon fontSize="small" />}
           renderInput={(params) => (
             <TextField {...params} variant="filled" size="small" placeholder={field.placeholder} />
           )}

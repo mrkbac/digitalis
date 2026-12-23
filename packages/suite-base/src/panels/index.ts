@@ -5,37 +5,38 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import AccountTreeOutlinedIcon from "@mui/icons-material/AccountTreeOutlined";
-import CodeIcon from "@mui/icons-material/Code";
-import DataObjectIcon from "@mui/icons-material/DataObject";
-import FormatListBulletedIcon from "@mui/icons-material/FormatListBulleted";
-import GridViewOutlinedIcon from "@mui/icons-material/GridViewOutlined";
-import HubOutlinedIcon from "@mui/icons-material/HubOutlined";
-import ImageOutlinedIcon from "@mui/icons-material/ImageOutlined";
-import LightbulbOutlinedIcon from "@mui/icons-material/LightbulbOutlined";
-import MapOutlinedIcon from "@mui/icons-material/MapOutlined";
-import MedicalServicesOutlinedIcon from "@mui/icons-material/MedicalServicesOutlined";
-import MonitorHeartOutlinedIcon from "@mui/icons-material/MonitorHeartOutlined";
-import PieChartOutlineOutlinedIcon from "@mui/icons-material/PieChartOutlineOutlined";
-import PowerOutlinedIcon from "@mui/icons-material/PowerOutlined";
-import SendOutlinedIcon from "@mui/icons-material/SendOutlined";
-import ShowChartIcon from "@mui/icons-material/ShowChart";
-import SpeedOutlinedIcon from "@mui/icons-material/SpeedOutlined";
-import SportsEsportsOutlinedIcon from "@mui/icons-material/SportsEsportsOutlined";
-import StickyNote2OutlinedIcon from "@mui/icons-material/StickyNote2Outlined";
-import StorageOutlinedIcon from "@mui/icons-material/StorageOutlined";
-import TabOutlinedIcon from "@mui/icons-material/TabOutlined";
-import TableChartOutlinedIcon from "@mui/icons-material/TableChartOutlined";
-import TableRowsOutlinedIcon from "@mui/icons-material/TableRowsOutlined";
-import TuneIcon from "@mui/icons-material/Tune";
-import TuneOutlinedIcon from "@mui/icons-material/TuneOutlined";
-import ViewInArOutlinedIcon from "@mui/icons-material/ViewInArOutlined";
-import ViewTimelineOutlinedIcon from "@mui/icons-material/ViewTimelineOutlined";
-import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
-import VolumeUpOutlinedIcon from "@mui/icons-material/VolumeUpOutlined";
 import { TFunction } from "i18next";
 
 import { PanelInfo } from "@digitalis/suite-base/context/PanelCatalogContext";
+import {
+  CellsIcon,
+  ChartIcon,
+  CodeIcon,
+  ConnectedIcon,
+  CubeIcon,
+  DataObjectIcon,
+  DatabaseIcon,
+  GamepadIcon,
+  HealthIcon,
+  IdeaIcon,
+  ImageIcon,
+  ListIcon,
+  MapIcon,
+  MedicalIcon,
+  NetworkIcon,
+  NoteIcon,
+  PieChartIcon,
+  RowsIcon,
+  SendIcon,
+  SettingsIcon,
+  SpeedIcon,
+  StateTimelineIcon,
+  TabIcon,
+  TableIcon,
+  TreeIcon,
+  VisibleIcon,
+  VolumeIcon,
+} from "@digitalis/theme/src/icons";
 
 import { AUDIO_SHORTCUTS } from "./Audio/shortcuts";
 import audioThumbnail from "./Audio/thumbnail.svg?url";
@@ -110,7 +111,7 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
       multiple: true,
       config: (topics) => ({ topics: visibleTopics(topics) }),
     },
-    icon: ViewInArOutlinedIcon,
+    icon: CubeIcon,
     keywords: ["scene", "pointcloud", "lidar", "markers", "rviz"],
     description: t("3DPanelDescription"),
     thumbnail: threeDeeRenderThumbnail,
@@ -121,7 +122,7 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
   {
     title: t("ROSDiagnosticsDetail"),
     type: "DiagnosticStatusPanel",
-    icon: MonitorHeartOutlinedIcon,
+    icon: HealthIcon,
     description: t("ROSDiagnosticsDetailDescription"),
     thumbnail: diagnosticStatusThumbnail,
     module: async () => await import("./DiagnosticStatus"),
@@ -132,7 +133,7 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
   {
     title: t("ROSDiagnosticSummary"),
     type: "DiagnosticSummary",
-    icon: MedicalServicesOutlinedIcon,
+    icon: MedicalIcon,
     description: t("ROSDiagnosticSummaryDescription"),
     thumbnail: diagnosticSummaryThumbnail,
     module: async () => await import("./DiagnosticSummary"),
@@ -144,7 +145,7 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
     title: t("image"),
     type: "Image",
     openIn: { kind: "topic" },
-    icon: ImageOutlinedIcon,
+    icon: ImageIcon,
     keywords: ["camera", "video", "picture"],
     description: t("imageDescription"),
     thumbnail: imageThumbnail,
@@ -156,7 +157,7 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
     title: t("cameraGrid"),
     type: "CameraGrid",
     openIn: { kind: "topic", multiple: true },
-    icon: GridViewOutlinedIcon,
+    icon: CellsIcon,
     keywords: ["cameras", "images", "multi camera"],
     description: t("cameraGridDescription"),
     thumbnail: cameraGridThumbnail,
@@ -168,7 +169,7 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
     title: t("indicator"),
     type: "Indicator",
     openIn: { kind: "field" },
-    icon: LightbulbOutlinedIcon,
+    icon: IdeaIcon,
     description: t("indicatorDescription"),
     thumbnail: indicatorThumbnail,
     module: async () => await import("./Indicator"),
@@ -178,7 +179,7 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
   {
     title: t("stack"),
     type: "Stack",
-    icon: TableRowsOutlinedIcon,
+    icon: RowsIcon,
     keywords: ["layout", "scroll", "list", "grid", "vstack", "hstack", "container"],
     description: t("stackDescription"),
     thumbnail: stackThumbnail,
@@ -188,7 +189,7 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
   {
     title: t("tab"),
     type: "Tab",
-    icon: TabOutlinedIcon,
+    icon: TabIcon,
     description: t("tabDescription"),
     thumbnail: tabThumbnail,
     module: async () => await import("./Tab"),
@@ -199,7 +200,7 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
   {
     title: t("gauge"),
     type: "Gauge",
-    icon: SpeedOutlinedIcon,
+    icon: SpeedIcon,
     description: t("gaugeDescription"),
     thumbnail: gaugeThumbnail,
     module: async () => await import("./Gauge"),
@@ -209,7 +210,7 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
   {
     title: t("teleop"),
     type: "Teleop",
-    icon: SportsEsportsOutlinedIcon,
+    icon: GamepadIcon,
     keywords: ["joystick", "cmd_vel", "drive"],
     description: t("teleopDescription"),
     thumbnail: teleopThumbnail,
@@ -220,7 +221,7 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
   {
     title: t("map"),
     type: "map",
-    icon: MapOutlinedIcon,
+    icon: MapIcon,
     keywords: ["gps", "navsat", "geo"],
     description: t("mapDescription"),
     thumbnail: mapThumbnail,
@@ -232,7 +233,7 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
     title: t("parameters"),
     type: "Parameters",
     oneOff: true,
-    icon: TuneIcon,
+    icon: SettingsIcon,
     description: t("parametersDescription"),
     thumbnail: parametersThumbnail,
     module: async () => await import("./Parameters"),
@@ -243,7 +244,7 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
     title: t("plot"),
     type: "Plot",
     openIn: { kind: "field", multiple: true },
-    icon: ShowChartIcon,
+    icon: ChartIcon,
     keywords: ["chart", "graph", "timeseries", "line"],
     description: t("plotDescription"),
     thumbnail: plotThumbnail,
@@ -254,7 +255,7 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
   {
     title: t("pieChart"),
     type: "PieChart",
-    icon: PieChartOutlineOutlinedIcon,
+    icon: PieChartIcon,
     description: t("pieChartDescription"),
     thumbnail: pieChartThumbnail,
     module: async () => await import("./PieChart"),
@@ -265,7 +266,7 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
     title: t("publish"),
     type: "Publish",
     oneOff: true,
-    icon: SendOutlinedIcon,
+    icon: SendIcon,
     keywords: ["send", "rostopic pub"],
     description: t("publishDescription"),
     thumbnail: publishThumbnail,
@@ -277,7 +278,7 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
     title: t("callService"),
     type: "CallService",
     oneOff: true,
-    icon: PowerOutlinedIcon,
+    icon: ConnectedIcon,
     keywords: ["rosservice", "srv"],
     description: t("callServiceDescription"),
     thumbnail: callServiceThumbnail,
@@ -316,7 +317,7 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
     title: t("audio"),
     type: "Audio",
     openIn: { kind: "topic" },
-    icon: VolumeUpOutlinedIcon,
+    icon: VolumeIcon,
     description: t("audioDescription"),
     thumbnail: audioThumbnail,
     module: async () => await import("./Audio"),
@@ -328,7 +329,7 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
     type: "RosOut",
     oneOff: true,
     openIn: { kind: "topic", config: ([topic]) => ({ topicToRender: topic }) },
-    icon: FormatListBulletedIcon,
+    icon: ListIcon,
     keywords: ["rosout", "console", "logs"],
     description: t("logDescription"),
     thumbnail: logThumbnail,
@@ -340,7 +341,7 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
     title: t("stateTransitions"),
     type: "StateTransitions",
     openIn: { kind: "field", multiple: true },
-    icon: ViewTimelineOutlinedIcon,
+    icon: StateTimelineIcon,
     keywords: ["enum", "states", "timeline"],
     description: t("stateTransitionsDescription"),
     thumbnail: stateTransitionsThumbnail,
@@ -352,7 +353,7 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
     title: t("table"),
     type: "Table",
     openIn: { kind: "path" },
-    icon: TableChartOutlinedIcon,
+    icon: TableIcon,
     description: t("tableDescription"),
     thumbnail: tableThumbnail,
     module: async () => await import("./Table"),
@@ -364,7 +365,7 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
     title: t("topicGraph"),
     type: "TopicGraph",
     oneOff: true,
-    icon: HubOutlinedIcon,
+    icon: NetworkIcon,
     keywords: ["rqt_graph", "nodes", "computation graph"],
     description: t("topicGraphDescription"),
     thumbnail: topicGraphThumbnail,
@@ -376,7 +377,7 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
     title: t("transformTree"),
     type: "TransformTree",
     oneOff: true,
-    icon: AccountTreeOutlinedIcon,
+    icon: TreeIcon,
     keywords: ["tf", "tf_static", "frames", "transforms"],
     description: t("transformTreeDescription"),
     thumbnail: transformTreeThumbnail,
@@ -388,7 +389,7 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
     title: t("dataSourceInfo"),
     type: "SourceInfo",
     oneOff: true,
-    icon: StorageOutlinedIcon,
+    icon: DatabaseIcon,
     keywords: ["topics", "metadata", "info"],
     description: t("dataSourceInfoDescription"),
     thumbnail: dataSourceInfoThumbnail,
@@ -399,7 +400,7 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
   {
     title: t("notes"),
     type: "Notes",
-    icon: StickyNote2OutlinedIcon,
+    icon: NoteIcon,
     description: t("notesDescription"),
     thumbnail: notesThumbnail,
     module: async () => await import("./Notes"),
@@ -410,7 +411,7 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
     title: t("topicHealth"),
     type: "TopicHealth",
     oneOff: true,
-    icon: MonitorHeartOutlinedIcon,
+    icon: HealthIcon,
     keywords: ["hz", "frequency", "rate", "stats"],
     description: t("topicHealthDescription"),
     thumbnail: topicHealthThumbnail,
@@ -422,7 +423,7 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
     title: t("watch"),
     type: "Watch",
     openIn: { kind: "path", multiple: true },
-    icon: VisibilityOutlinedIcon,
+    icon: VisibleIcon,
     description: t("watchDescription"),
     thumbnail: watchThumbnail,
     module: async () => await import("./Watch"),
@@ -432,7 +433,7 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
   {
     title: t("variableSlider"),
     type: "GlobalVariableSliderPanel",
-    icon: TuneOutlinedIcon,
+    icon: SettingsIcon,
     description: t("variableSliderDescription"),
     thumbnail: variableSliderThumbnail,
     module: async () => await import("./VariableSlider"),
@@ -453,7 +454,7 @@ export const getBuiltin: (t: TFunction<"panels">) => BuiltinPanelInfo[] = (t) =>
     title: t("playbackPerformance"),
     type: "PlaybackPerformance",
     oneOff: true,
-    icon: SpeedOutlinedIcon,
+    icon: SpeedIcon,
     description: t("playbackPerformanceDescription"),
     thumbnail: playbackPerformanceThumbnail,
     module: async () => await import("./PlaybackPerformance"),

@@ -506,7 +506,7 @@ describe("NodeEditor childNodes filtering", () => {
     });
 
     // Then: Icon should be rendered
-    expect(screen.getByTestId("ClearIcon")).toBeInTheDocument();
+    expect(screen.getByTestId("CloseIcon")).toBeInTheDocument();
   });
 
   it("renders drag handle icon for reorderable nodes", async () => {
@@ -522,7 +522,7 @@ describe("NodeEditor childNodes filtering", () => {
     });
 
     // Drag handle icon is rendered as part of the component
-    expect(screen.getByTestId("DragIndicatorIcon")).toBeInTheDocument();
+    expect(screen.getByTestId("DragIcon")).toBeInTheDocument();
   });
 
   it("toggles node open state when not editing", async () => {

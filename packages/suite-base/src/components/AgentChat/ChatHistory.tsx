@@ -1,16 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { add, fromSec } from "@foxglove/rostime";
-import CheckIcon from "@mui/icons-material/Check";
-import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
-import ChevronRightIcon from "@mui/icons-material/ChevronRight";
-import ContentCopyIcon from "@mui/icons-material/ContentCopy";
-import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
-import ErrorOutlineOutlinedIcon from "@mui/icons-material/ErrorOutlineOutlined";
-import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
-import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
-import ReplayIcon from "@mui/icons-material/Replay";
-import SpaceDashboardOutlinedIcon from "@mui/icons-material/SpaceDashboardOutlined";
 import {
   alpha,
   ButtonBase,
@@ -59,6 +49,18 @@ import {
 import clipboard from "@digitalis/suite-base/util/clipboard";
 import { getAllPanelIds, showPanel } from "@digitalis/suite-base/util/tabLayout";
 import { fontMonospace } from "@digitalis/theme";
+import {
+  CheckIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  CopyIcon,
+  EditIcon,
+  ErrorIcon,
+  ExpandMoreIcon,
+  LayoutIcon,
+  PlayIcon,
+  RestoreIcon,
+} from "@digitalis/theme/src/icons";
 
 import { Clip } from "./Clip";
 import { useAgentStatus } from "./agentStatus";
@@ -427,7 +429,7 @@ function CopyButton({
           {copied ? (
             <CheckIcon className={classes.actionIcon} />
           ) : (
-            <ContentCopyIcon className={classes.actionIcon} />
+            <CopyIcon className={classes.actionIcon} />
           )}
         </IconButton>
       </span>
@@ -525,7 +527,7 @@ export function useMarkdownComponents(onAsk: ((text: string) => void) | undefine
                 setSelectedPanelIds([id]);
               }}
             >
-              <SpaceDashboardOutlinedIcon className={classes.pillIcon} />
+              <LayoutIcon className={classes.pillIcon} />
               {children}
             </ButtonBase>
           );
@@ -544,7 +546,7 @@ export function useMarkdownComponents(onAsk: ((text: string) => void) | undefine
                 seekPlayback(add(startTime, fromSec(seconds)));
               }}
             >
-              <PlayArrowRoundedIcon className={classes.pillIcon} />
+              <PlayIcon className={classes.pillIcon} />
               {children}
             </ButtonBase>
           );
@@ -676,7 +678,7 @@ export function ToolStep({
         {result == undefined ? (
           <CircularProgress size={12} color="inherit" className={classes.stepIcon} />
         ) : failed ? (
-          <ErrorOutlineOutlinedIcon color="error" className={classes.stepIcon} />
+          <ErrorIcon color="error" className={classes.stepIcon} />
         ) : (
           <CheckIcon className={classes.stepIcon} />
         )}
@@ -1045,7 +1047,7 @@ export function ChatScroller({
               });
             }}
           >
-            <KeyboardArrowDownIcon fontSize="small" />
+            <ExpandMoreIcon fontSize="small" />
           </IconButton>
         </Tooltip>
       )}
@@ -1209,7 +1211,7 @@ export function ChatHistory({
                       onAskAgain(k, question);
                     }}
                   >
-                    <ReplayIcon className={classes.actionIcon} />
+                    <RestoreIcon className={classes.actionIcon} />
                   </IconButton>
                 </span>
               </Tooltip>
@@ -1342,7 +1344,7 @@ export function ChatHistory({
                   setEdit({ turn, text });
                 }}
               >
-                <EditOutlinedIcon className={classes.actionIcon} />
+                <EditIcon className={classes.actionIcon} />
               </IconButton>
             </Tooltip>
           )}

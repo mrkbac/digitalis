@@ -2,9 +2,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { toSec } from "@foxglove/rostime";
-import ChevronRightIcon from "@mui/icons-material/ChevronRight";
-import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
-import WarningFilledIcon from "@mui/icons-material/Warning";
 import { Tooltip } from "@mui/material";
 import { TFunction } from "i18next";
 import * as _ from "lodash-es";
@@ -62,6 +59,7 @@ import { SubscribePayload } from "@digitalis/suite-base/players/types";
 import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
+import { ChevronRightIcon, ExpandMoreIcon, WarningIcon } from "@digitalis/theme/src/icons";
 
 import { AttachFrame } from "./AttachFrame";
 import { OffsetEditor, RotationConventionInfo } from "./OffsetEditor";
@@ -150,12 +148,12 @@ function displayedTransform(
 }
 
 /** Warning icon whose tooltip lists the problems */
-function WarningIcon({ text }: { text: string }): React.JSX.Element {
+function FrameWarnings({ text }: { text: string }): React.JSX.Element {
   const { classes } = useStyles();
   return (
     <Tooltip title={<span className={classes.multiline}>{text}</span>}>
       <span className={classes.warningIcon} role="img" aria-label={text} tabIndex={0}>
-        <WarningFilledIcon style={{ fontSize: 16 }} />
+        <WarningIcon style={{ fontSize: 16 }} />
       </span>
     </Tooltip>
   );
@@ -494,8 +492,7 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
                 aria-label={t("multipleRoots", { count: rootCount })}
                 tabIndex={0}
               >
-                <WarningFilledIcon style={{ fontSize: 16 }} />{" "}
-                {t("multipleRoots", { count: rootCount })}
+                <WarningIcon style={{ fontSize: 16 }} /> {t("multipleRoots", { count: rootCount })}
               </span>
             </Tooltip>
           )}
@@ -510,7 +507,7 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
                 aria-label={t("warningCount", { count: warningCount })}
                 tabIndex={0}
               >
-                <WarningFilledIcon style={{ fontSize: 16 }} />{" "}
+                <WarningIcon style={{ fontSize: 16 }} />{" "}
                 {t("warningCount", { count: warningCount })}
               </span>
             </Tooltip>
@@ -653,7 +650,7 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
       {unattached.length > 0 && (
         <div className={classes.unattached} title={t("attach.unattachedHelp")}>
           <span className={classes.warningText}>
-            <WarningFilledIcon style={{ fontSize: 16 }} />
+            <WarningIcon style={{ fontSize: 16 }} />
             {t("attach.unattachedCount", { count: unattached.length })}
           </span>
           {unattached.map((frame) => (
@@ -848,7 +845,7 @@ const FrameTableRow = memo(function FrameTableRowImpl({
           )}
           {adjusted && <span className={classes.adjustedBadge}>{t("adjusted")}</span>}
           {row.warnings.length > 0 && (
-            <WarningIcon
+            <FrameWarnings
               text={row.warnings.map((warning) => warningMessage(t, row, warning)).join("\n")}
             />
           )}

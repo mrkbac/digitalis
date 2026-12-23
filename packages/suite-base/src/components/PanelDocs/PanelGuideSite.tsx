@@ -1,11 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import createCache from "@emotion/cache";
-import BrightnessAutoIcon from "@mui/icons-material/BrightnessAuto";
-import DarkModeIcon from "@mui/icons-material/DarkMode";
-import LightModeIcon from "@mui/icons-material/LightMode";
-import MenuIcon from "@mui/icons-material/Menu";
-import OpenInBrowserIcon from "@mui/icons-material/OpenInBrowser";
 import { Link, Typography, useMediaQuery, useTheme } from "@mui/material";
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -20,6 +15,13 @@ import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
 import { sharedI18nObject } from "@digitalis/suite-base/i18n";
 import { getBuiltin } from "@digitalis/suite-base/panels";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+import {
+  DarkModeIcon,
+  LightModeIcon,
+  MenuIcon,
+  OpenInBrowserIcon,
+  SystemModeIcon,
+} from "@digitalis/theme/src/icons";
 
 import {
   loadPanelDocs,
@@ -187,9 +189,7 @@ function GuideSite(
   }, [selected]);
 
   const schemeIndex = COLOR_SCHEMES.indexOf(scheme);
-  const SchemeIcon = { system: BrightnessAutoIcon, light: LightModeIcon, dark: DarkModeIcon }[
-    scheme
-  ];
+  const SchemeIcon = { system: SystemModeIcon, light: LightModeIcon, dark: DarkModeIcon }[scheme];
   const schemeName = {
     system: t("colorSchemeSystem"),
     light: t("colorSchemeLight"),

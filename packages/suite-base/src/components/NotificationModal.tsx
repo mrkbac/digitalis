@@ -5,13 +5,13 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import CloseIcon from "@mui/icons-material/Close";
 import { DialogTitle, IconButton, Typography } from "@mui/material";
 import { useMemo } from "react";
 import { makeStyles } from "tss-react/mui";
 
 import { Dialog } from "@digitalis/suite-base/components/BackClosable";
 import { NotificationMessage } from "@digitalis/suite-base/util/sendNotification";
+import { CloseIcon } from "@digitalis/theme/src/icons";
 
 const useStyles = makeStyles()((theme) => ({
   container: {

@@ -77,7 +77,7 @@ const useStyles = makeStyles()((theme) => ({
     width: "100%",
     height: TRACK_HEIGHT,
     transformOrigin: "left",
-    backgroundColor: theme.palette.primary.main,
+    backgroundColor: theme.palette.time.now,
     pointerEvents: "none",
   },
   loaded: {

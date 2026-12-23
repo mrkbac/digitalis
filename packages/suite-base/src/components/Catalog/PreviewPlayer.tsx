@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { fromSec } from "@foxglove/rostime";
-import PauseIcon from "@mui/icons-material/Pause";
-import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import { IconButton, LinearProgress, MenuItem, Select, Slider, Typography } from "@mui/material";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -12,6 +10,7 @@ import { makeStyles } from "tss-react/mui";
 import { useAsync } from "@digitalis/hooks";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { formatDurationCompact } from "@digitalis/suite-base/util/formatTime";
+import { PauseIcon, PlayIcon } from "@digitalis/theme/src/icons";
 
 import { PREVIEW_FPS, PreviewFrame } from "./preview";
 import { isCompressedImageSchema } from "./thumbnail";
@@ -141,7 +140,7 @@ export function PreviewPlayer({ recording, loadPreview }: Props): React.JSX.Elem
             aria-label={playing ? t("pausePreview") : t("playPreview")}
             title={playing ? t("pausePreview") : t("playPreview")}
           >
-            {playing ? <PauseIcon fontSize="small" /> : <PlayArrowIcon fontSize="small" />}
+            {playing ? <PauseIcon fontSize="small" /> : <PlayIcon fontSize="small" />}
           </IconButton>
           <Slider
             className={classes.seek}

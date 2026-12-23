@@ -5,13 +5,13 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import CloseFullscreenIcon from "@mui/icons-material/CloseFullscreen";
 import { Divider, Paper, IconButton, Tooltip, Typography } from "@mui/material";
 import React, { ReactNode } from "react";
 import { makeStyles } from "tss-react/mui";
 
 import OverlayToolbar from "@digitalis/suite-base/components/OverlayToolbar";
 import Stack from "@digitalis/suite-base/components/Stack";
+import { CollapseAllIcon } from "@digitalis/theme/src/icons";
 
 const PANE_HEIGHT = 240;
 
@@ -117,7 +117,7 @@ export default function ExpandingToolbar({
               {title}
             </Typography>
             <IconButton size="small" className={classes.minimizeButton} onClick={onToggle}>
-              <CloseFullscreenIcon fontSize="small" />
+              <CollapseAllIcon fontSize="small" />
             </IconButton>
           </Stack>
         </Paper>

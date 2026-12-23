@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import {
   Button,
   Checkbox,
@@ -34,6 +33,7 @@ import {
 } from "@digitalis/suite-base/panels/ThreeDeeRender/transforms/transformOffsets";
 import clipboard from "@digitalis/suite-base/util/clipboard";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
+import { InfoIcon } from "@digitalis/theme/src/icons";
 
 import { useStyles } from "./TransformTree.style";
 import { TRANSFORM_TREE_BUTTONS } from "./buttons";
@@ -60,7 +60,7 @@ export function RotationConventionInfo({ text }: { text: string }): React.JSX.El
       className={classes.infoIcon}
       aria-label={text}
     >
-      <InfoOutlinedIcon style={{ fontSize: 16 }} />
+      <InfoIcon style={{ fontSize: 16 }} />
     </InfoTooltip>
   );
 }

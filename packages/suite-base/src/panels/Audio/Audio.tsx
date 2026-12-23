@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { subtract, toSec } from "@foxglove/rostime";
-import ErrorOutlineOutlinedIcon from "@mui/icons-material/ErrorOutlineOutlined";
-import VolumeOffOutlinedIcon from "@mui/icons-material/VolumeOffOutlined";
 import { Button, Slider, Typography } from "@mui/material";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
@@ -31,6 +29,7 @@ import {
 } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
+import { ErrorIcon, MuteIcon } from "@digitalis/theme/src/icons";
 
 import { AudioPlayer } from "./AudioPlayer";
 import { Waveform } from "./Waveform";
@@ -263,7 +262,7 @@ export function Audio({ config, saveConfig }: Props): React.JSX.Element {
           aria-pressed={config.muted}
           onClick={toggleMute}
         >
-          {config.muted ? <VolumeOffOutlinedIcon fontSize="small" /> : undefined}
+          {config.muted ? <MuteIcon fontSize="small" /> : undefined}
         </PanelIconButton>
         <Slider
           size="small"
@@ -285,9 +284,7 @@ export function Audio({ config, saveConfig }: Props): React.JSX.Element {
           title={error ?? info}
           className={classes.status}
         >
-          {error != undefined && (
-            <ErrorOutlineOutlinedIcon fontSize="small" style={{ flexShrink: 0 }} />
-          )}
+          {error != undefined && <ErrorIcon fontSize="small" style={{ flexShrink: 0 }} />}
           {error ?? [schemaName, info].filter(Boolean).join(" · ")}
         </Typography>
       </Stack>

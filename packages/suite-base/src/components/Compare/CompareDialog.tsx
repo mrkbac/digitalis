@@ -1,10 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import AddIcon from "@mui/icons-material/Add";
-import CloudOutlinedIcon from "@mui/icons-material/CloudOutlined";
-import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
-import LayersIcon from "@mui/icons-material/Layers";
 import {
   Button,
   Chip,
@@ -44,6 +40,7 @@ import {
 import { urlsOf } from "@digitalis/suite-base/util/recentSources";
 import showOpenFilePicker from "@digitalis/suite-base/util/showOpenFilePicker";
 import { useSourcePick } from "@digitalis/suite-base/util/sourcePick";
+import { AddIcon, CloudIcon, DeleteIcon, LayersIcon } from "@digitalis/theme/src/icons";
 
 import { SIDE_COLORS, sideLabel } from "./CompareContext";
 import { compareSourceFor, useCompareDialog } from "./compareDialogStore";
@@ -187,7 +184,7 @@ function FileRow(props: FileRowProps): React.JSX.Element {
       {onRemoveRow ? (
         <Tooltip title={t("removeRecording")}>
           <IconButton size="small" aria-label={t("removeRecording")} onClick={onRemoveRow}>
-            <DeleteOutlinedIcon fontSize="small" />
+            <DeleteIcon fontSize="small" />
           </IconButton>
         </Tooltip>
       ) : (
@@ -198,7 +195,7 @@ function FileRow(props: FileRowProps): React.JSX.Element {
           <Chip
             key={`${recordingName(file)}-${index}`}
             size="small"
-            icon={typeof file === "string" ? <CloudOutlinedIcon /> : undefined}
+            icon={typeof file === "string" ? <CloudIcon /> : undefined}
             label={recordingName(file)}
             title={typeof file === "string" ? file : file.name}
             onDelete={() => {

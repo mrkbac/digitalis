@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import {
   Autocomplete,
   Chip,
@@ -20,6 +19,7 @@ import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
 import Stack from "@digitalis/suite-base/components/Stack";
+import { EditIcon } from "@digitalis/theme/src/icons";
 
 import { Endpoint } from "./endpoints";
 import { formatContext, formatPrice, ModelInfo, recommendedModels } from "./models";
@@ -253,7 +253,7 @@ export function ModelPicker({
                       onEditEndpoint(server);
                     }}
                   >
-                    <EditOutlinedIcon fontSize="small" />
+                    <EditIcon fontSize="small" />
                   </IconButton>
                 </Tooltip>
               </Stack>

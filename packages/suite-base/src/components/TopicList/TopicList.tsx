@@ -5,11 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import AccountTreeIcon from "@mui/icons-material/AccountTree";
-import ChevronRightIcon from "@mui/icons-material/ChevronRight";
-import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
-import FolderOutlinedIcon from "@mui/icons-material/FolderOutlined";
-import SearchIcon from "@mui/icons-material/Search";
 import {
   List,
   ListItem,
@@ -38,6 +33,13 @@ import { SKELETON_ITEMS } from "@digitalis/suite-base/components/TopicList/const
 import { getDraggedMessagePath } from "@digitalis/suite-base/components/TopicList/getDraggedMessagePath";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import { MessagePathSelectionProvider } from "@digitalis/suite-base/services/messagePathDragging/MessagePathSelectionProvider";
+import {
+  ChevronRightIcon,
+  ExpandMoreIcon,
+  FolderIcon,
+  SearchIcon,
+  TreeIcon,
+} from "@digitalis/theme/src/icons";
 
 import { MessagePathRow } from "./MessagePathRow";
 import { SelectedTopicKeys } from "./SelectedTopicKeys";
@@ -318,7 +320,7 @@ export function TopicList(): React.JSX.Element {
                 setTreeModeValue(treeMode ? undefined : "true");
               }}
             >
-              <AccountTreeIcon fontSize="small" />
+              <TreeIcon fontSize="small" />
             </ToggleButton>
           </Tooltip>
         </div>
@@ -402,7 +404,7 @@ function NamespaceRow({
       }}
     >
       <Chevron style={{ fontSize: 16 }} color="action" />
-      <FolderOutlinedIcon style={{ fontSize: 16 }} color="action" />
+      <FolderIcon style={{ fontSize: 16 }} color="action" />
       <Typography variant="body2" noWrap className={namespaceClasses.namespaceLabel}>
         {row.label}
       </Typography>

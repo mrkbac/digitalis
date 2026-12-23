@@ -5,7 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import CloseIcon from "@mui/icons-material/Close";
 import { Badge, IconButton, Tab, Tabs } from "@mui/material";
 import { Suspense, lazy, useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -13,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import { useStyles } from "@digitalis/suite-base/components/Sidebars/NewSidebar.style";
 import { NewSidebarProps } from "@digitalis/suite-base/components/Sidebars/types";
 import Stack from "@digitalis/suite-base/components/Stack";
+import { CloseIcon } from "@digitalis/theme/src/icons";
 
 // Only shows when the tabs overflow: kept out of the startup bundle
 const TabOverflowMenu = lazy(async () => ({

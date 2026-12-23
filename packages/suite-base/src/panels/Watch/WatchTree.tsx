@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
-import KeyboardArrowRightIcon from "@mui/icons-material/KeyboardArrowRight";
 import { IconButton, Tooltip } from "@mui/material";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -11,6 +9,7 @@ import { quoteFieldNameIfNeeded } from "@digitalis/message-path";
 import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
 import { useSeriesDrag } from "@digitalis/suite-base/panels/shared/useSeriesDrag";
 import { isTypedArray } from "@digitalis/suite-base/types/isTypedArray";
+import { ChevronRightIcon, ExpandMoreIcon } from "@digitalis/theme/src/icons";
 
 import { useStyles } from "./Watch.style";
 import { WATCH_BUTTONS } from "./buttons";
@@ -72,11 +71,7 @@ function TreeNode({ name, value, path, depth, onAddPath }: NodeProps): React.JSX
               setOpen((prev) => !prev);
             }}
           >
-            {open ? (
-              <KeyboardArrowDownIcon fontSize="inherit" />
-            ) : (
-              <KeyboardArrowRightIcon fontSize="inherit" />
-            )}
+            {open ? <ExpandMoreIcon fontSize="inherit" /> : <ChevronRightIcon fontSize="inherit" />}
           </IconButton>
         ) : (
           <span className={classes.treeSpacer} />

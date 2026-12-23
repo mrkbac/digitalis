@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import ErrorOutlineOutlinedIcon from "@mui/icons-material/ErrorOutlineOutlined";
-import PowerOffOutlinedIcon from "@mui/icons-material/PowerOffOutlined";
 import { Button, CircularProgress, Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
@@ -11,6 +9,7 @@ import { PANEL_TOOLBAR_HEIGHT } from "@digitalis/suite-base/components/PanelTool
 import Stack from "@digitalis/suite-base/components/Stack";
 import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectionContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import { DisconnectedIcon, ErrorIcon } from "@digitalis/theme/src/icons";
 
 import { usePlayerStatus, useRetrySource } from "./usePlayerStatus";
 
@@ -114,9 +113,9 @@ export function PanelPlayerState(): React.ReactNode {
         <>
           <span className={classes.tinyHidden}>
             {status.kind === "failed" ? (
-              <ErrorOutlineOutlinedIcon fontSize="small" className={classes.errorIcon} />
+              <ErrorIcon fontSize="small" className={classes.errorIcon} />
             ) : (
-              <PowerOffOutlinedIcon fontSize="small" />
+              <DisconnectedIcon fontSize="small" />
             )}
           </span>
           <Typography variant="body2">

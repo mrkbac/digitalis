@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import InsightsIcon from "@mui/icons-material/Insights";
-import OpenInNewIcon from "@mui/icons-material/OpenInNew";
-
 import type { PanelButton } from "@digitalis/suite-base/components/PanelButton";
+import { InsightsIcon, OpenInNewIcon } from "@digitalis/theme/src/icons";
 
 export const TOPIC_HEALTH_BUTTONS = {
   detailedStats: { id: "topicHealthDetailedStats", icon: InsightsIcon, placement: "inline" },

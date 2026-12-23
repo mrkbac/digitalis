@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import CloseIcon from "@mui/icons-material/Close";
-
 import type { PanelButton } from "@digitalis/suite-base/components/PanelButton";
+import { CloseIcon } from "@digitalis/theme/src/icons";
 
 /** Buttons of the shared delta overlay (Plot and State Transitions measure mode). */
 export const DELTA_OVERLAY_BUTTONS = {

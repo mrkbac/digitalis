@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import CloseIcon from "@mui/icons-material/Close";
-import SpaceDashboardOutlinedIcon from "@mui/icons-material/SpaceDashboardOutlined";
-import TopicOutlinedIcon from "@mui/icons-material/TopicOutlined";
 import { IconButton, Paper, Typography } from "@mui/material";
 import { ReactElement, useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -19,6 +16,7 @@ import {
 import { usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import { getPanelTypeFromId, PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
 import { getAllPanelIds } from "@digitalis/suite-base/util/tabLayout";
+import { CloseIcon, LayoutIcon, TopicIcon } from "@digitalis/theme/src/icons";
 
 /** Rows shown at once; typing narrows them down. */
 const LIMIT = 8;
@@ -220,8 +218,8 @@ export function SuggestionList({
               onPick(item);
             }}
           >
-            {item.kind === "panel" && <SpaceDashboardOutlinedIcon className={classes.kindIcon} />}
-            {item.kind === "topic" && <TopicOutlinedIcon className={classes.kindIcon} />}
+            {item.kind === "panel" && <LayoutIcon className={classes.kindIcon} />}
+            {item.kind === "topic" && <TopicIcon className={classes.kindIcon} />}
             <span className={classes.label} title={item.label}>
               {item.label}
             </span>

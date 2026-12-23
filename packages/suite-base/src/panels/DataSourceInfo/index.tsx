@@ -6,12 +6,6 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { Time, subtract, toMillis, toSec } from "@foxglove/rostime";
-import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
-import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
-import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
-import KeyboardArrowRightIcon from "@mui/icons-material/KeyboardArrowRight";
-import SearchIcon from "@mui/icons-material/Search";
-import WarningIcon from "@mui/icons-material/Warning";
 import {
   Alert,
   Button,
@@ -76,6 +70,14 @@ import {
 import { formatDuration } from "@digitalis/suite-base/util/formatTime";
 import { formatTimeRaw, isAbsoluteTime } from "@digitalis/suite-base/util/time";
 import { toError } from "@digitalis/suite-base/util/toError";
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  ChevronRightIcon,
+  ExpandMoreIcon,
+  SearchIcon,
+  WarningIcon,
+} from "@digitalis/theme/src/icons";
 
 import { CompareView } from "./CompareView";
 import {
@@ -712,9 +714,9 @@ export function RecordingInspector({
               }}
             >
               {showActivity ? (
-                <KeyboardArrowDownIcon fontSize="small" />
+                <ExpandMoreIcon fontSize="small" />
               ) : (
-                <KeyboardArrowRightIcon fontSize="small" />
+                <ChevronRightIcon fontSize="small" />
               )}
               Message activity
             </button>
@@ -820,9 +822,9 @@ export function RecordingInspector({
                   }}
                 >
                   {ascending ? (
-                    <ArrowUpwardIcon fontSize="small" />
+                    <ArrowUpIcon fontSize="small" />
                   ) : (
-                    <ArrowDownwardIcon fontSize="small" />
+                    <ArrowDownIcon fontSize="small" />
                   )}
                 </PanelIconButton>
                 <TextField
@@ -873,9 +875,9 @@ export function RecordingInspector({
                               }}
                             >
                               {collapsed.has(row.path) ? (
-                                <KeyboardArrowRightIcon fontSize="small" />
+                                <ChevronRightIcon fontSize="small" />
                               ) : (
-                                <KeyboardArrowDownIcon fontSize="small" />
+                                <ExpandMoreIcon fontSize="small" />
                               )}
                               <span>{row.path}</span>{" "}
                               <Typography variant="caption" color="textSecondary">

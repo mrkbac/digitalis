@@ -51,7 +51,7 @@ E2E tests: `pnpm test:e2e:web`
 
 ## UI Consistency
 
-- Keep new and updated UI consistent with Digitalis' existing design language. Reuse existing components, MUI controls, `tss-react/mui` styles, and theme tokens for typography, colors, spacing, borders, and icons.
+- Follow [`DESIGN.md`](DESIGN.md), the design language, for all UI. Its values live in `packages/theme`; the `@digitalis/design-tokens` lint rule rejects others. Reuse existing components, MUI controls, `tss-react/mui` styles, and theme tokens for typography, colors, spacing, borders, and icons.
 - Match the alignment, sizing, and information density of neighboring panels. Do not introduce separate branding or a bespoke visual style unless the user explicitly requests it.
 - Preserve existing UI terminology and the selected interface language; use the project's localization patterns for new text.
 

@@ -14,7 +14,6 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { alpha } from "@mui/material";
 import React from "react";
 import { makeStyles } from "tss-react/mui";
 
@@ -37,9 +36,9 @@ const useStyles = makeStyles()((theme) => ({
     paddingLeft: 20,
     paddingRight: 20,
     whiteSpace: "pre-wrap",
-    paddingTop: 1,
-    paddingBottom: 1,
-    lineHeight: 1,
+    paddingBlock: 2,
+    lineHeight: "16px",
+    color: theme.palette.text.primary,
     fontFamily: customTypography.fontMonospace,
     wordBreak: "break-word",
     borderLeft: "2px solid transparent",
@@ -51,12 +50,15 @@ const useStyles = makeStyles()((theme) => ({
       visibility: "visible",
     },
   },
+  meta: {
+    color: theme.palette.text.secondary,
+  },
   seekable: {
     cursor: "pointer",
   },
   current: {
     backgroundColor: theme.palette.action.selected,
-    borderLeftColor: theme.palette.primary.main,
+    borderLeftColor: theme.palette.time.now,
   },
   future: {
     opacity: 0.5,
@@ -64,8 +66,8 @@ const useStyles = makeStyles()((theme) => ({
   // Matches the hover bar color of Plot and the timelines; shown at full strength even after the
   // playhead (declared after `future` so it wins)
   hovered: {
-    backgroundColor: alpha(theme.palette.warning.main, 0.2),
-    borderLeftColor: theme.palette.warning.main,
+    backgroundColor: theme.palette.action.hover,
+    borderLeftColor: theme.palette.time.hover,
     opacity: 1,
   },
   copyButton: {
@@ -128,11 +130,6 @@ export default React.memo(function LogMessage(props: {
   return (
     <div
       className={cx(classes.root, {
-        [logClasses.fatal]: strLevel === "FATAL",
-        [logClasses.error]: strLevel === "ERROR",
-        [logClasses.warn]: strLevel === "WARN",
-        [logClasses.info]: strLevel === "INFO",
-        [logClasses.debug]: strLevel === "DEBUG",
         [classes.seekable]: onClick != undefined,
         [classes.current]: current === true,
         [classes.future]: future === true,
@@ -157,13 +154,21 @@ export default React.memo(function LogMessage(props: {
       }
     >
       <div>
-        <span>[{strLevel.padStart(5, " ")}]</span>
-        <span>
-          [
-          <Stamp stamp={stamp} timestampFormat={timestampFormat} timeZone={timeZone} />]
-        </span>
-        {msg.name != undefined && <span>[{msg.name}]:</span>}
-        <span>&nbsp;</span>
+        <span
+          className={cx({
+            [logClasses.fatal]: strLevel === "FATAL",
+            [logClasses.error]: strLevel === "ERROR",
+            [logClasses.warn]: strLevel === "WARN",
+            [logClasses.info]: strLevel === "INFO",
+            [logClasses.debug]: strLevel === "DEBUG",
+          })}
+        >
+          {strLevel.padEnd(5, " ")}
+        </span>{" "}
+        <span className={classes.meta}>
+          <Stamp stamp={stamp} timestampFormat={timestampFormat} timeZone={timeZone} />
+          {msg.name != undefined && ` ${msg.name}`}
+        </span>{" "}
         <span>{lines[0]}</span>
       </div>
       {/* extra lines */}

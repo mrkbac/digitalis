@@ -43,8 +43,12 @@ function getColumnText(container: HTMLElement, columnIndex: number): (string | n
   return getBodyRows(container).map((row) => row.children[columnIndex]!.textContent);
 }
 
+/** A pagination button; the row expanders draw the same chevrons. */
 function getButtonByIcon(iconTestId: string): HTMLButtonElement {
-  return screen.getByTestId(iconTestId).closest("button")!;
+  return screen
+    .getAllByTestId(iconTestId)
+    .map((icon) => icon.closest("button")!)
+    .find((button) => button.dataset.testid?.startsWith("expand-row") !== true)!;
 }
 
 describe("Table", () => {
@@ -187,7 +191,9 @@ describe("Table", () => {
       const nestedValue = BasicBuilder.number();
       renderTable([{ nested: { inner: nestedValue } }]);
       expect(screen.getByTestId("expand-cell-nested-0")).toHaveTextContent("Object");
-      expect(screen.getByTestId("ChevronRightIcon")).toBeInTheDocument();
+      expect(screen.getByTestId("expand-row-0")).toContainElement(
+        screen.getAllByTestId("ChevronRightIcon")[0]!,
+      );
 
       // When
       fireEvent.click(screen.getByTestId("expand-row-0"));
@@ -246,13 +252,13 @@ describe("Table", () => {
       rerender(table(2));
 
       // When
-      fireEvent.click(getButtonByIcon("KeyboardArrowRightIcon"));
+      fireEvent.click(getButtonByIcon("ChevronRightIcon"));
       rerender(table(3));
 
       // Then
       expect(screen.getByText("2 of 3")).toBeInTheDocument();
       expect(getColumnText(container, 2)[0]).toBe("310");
-      expect(getButtonByIcon("KeyboardArrowLeftIcon")).toBeEnabled();
+      expect(getButtonByIcon("ChevronLeftIcon")).toBeEnabled();
 
       // When
       fireEvent.click(screen.getByTestId("expand-row-0"));
@@ -320,10 +326,10 @@ describe("Table", () => {
       // Then
       expect(screen.getByText("1 of 3")).toBeInTheDocument();
       expect(getBodyRows(container)).toHaveLength(10);
-      expect(getButtonByIcon("KeyboardDoubleArrowLeftIcon")).toBeDisabled();
-      expect(getButtonByIcon("KeyboardArrowLeftIcon")).toBeDisabled();
-      expect(getButtonByIcon("KeyboardArrowRightIcon")).toBeEnabled();
-      expect(getButtonByIcon("KeyboardDoubleArrowRightIcon")).toBeEnabled();
+      expect(getButtonByIcon("JumpToFirstIcon")).toBeDisabled();
+      expect(getButtonByIcon("ChevronLeftIcon")).toBeDisabled();
+      expect(getButtonByIcon("ChevronRightIcon")).toBeEnabled();
+      expect(getButtonByIcon("JumpToLastIcon")).toBeEnabled();
     });
 
     it("should navigate between pages", () => {
@@ -331,28 +337,28 @@ describe("Table", () => {
       const { container } = renderTable(items);
 
       // When
-      fireEvent.click(getButtonByIcon("KeyboardArrowRightIcon"));
+      fireEvent.click(getButtonByIcon("ChevronRightIcon"));
 
       // Then
       expect(screen.getByText("2 of 3")).toBeInTheDocument();
       expect(getColumnText(container, 1)[0]).toBe("10");
 
       // When
-      fireEvent.click(getButtonByIcon("KeyboardDoubleArrowRightIcon"));
+      fireEvent.click(getButtonByIcon("JumpToLastIcon"));
 
       // Then
       expect(screen.getByText("3 of 3")).toBeInTheDocument();
       expect(getBodyRows(container)).toHaveLength(5);
-      expect(getButtonByIcon("KeyboardArrowRightIcon")).toBeDisabled();
+      expect(getButtonByIcon("ChevronRightIcon")).toBeDisabled();
 
       // When
-      fireEvent.click(getButtonByIcon("KeyboardArrowLeftIcon"));
+      fireEvent.click(getButtonByIcon("ChevronLeftIcon"));
 
       // Then
       expect(screen.getByText("2 of 3")).toBeInTheDocument();
 
       // When
-      fireEvent.click(getButtonByIcon("KeyboardDoubleArrowLeftIcon"));
+      fireEvent.click(getButtonByIcon("JumpToFirstIcon"));
 
       // Then
       expect(screen.getByText("1 of 3")).toBeInTheDocument();

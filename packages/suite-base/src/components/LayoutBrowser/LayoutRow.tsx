@@ -5,10 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import ErrorIcon from "@mui/icons-material/Error";
-import MoreVertIcon from "@mui/icons-material/MoreVert";
-import StarIcon from "@mui/icons-material/Star";
-import StarBorderIcon from "@mui/icons-material/StarBorder";
 import {
   Divider,
   IconButton,
@@ -37,6 +33,7 @@ import { useConfirm } from "@digitalis/suite-base/hooks/useConfirm";
 import { useLayoutFavorites } from "@digitalis/suite-base/hooks/useLayoutFavorites";
 import { layoutIsFavorite } from "@digitalis/suite-base/services/ILayoutManager";
 import { Layout, layoutIsShared } from "@digitalis/suite-base/services/ILayoutStorage";
+import { ErrorIcon, MoreIcon, StarIcon } from "@digitalis/theme/src/icons";
 
 import { StyledListItem, StyledMenuItem } from "./LayoutRow.style";
 import { ADD_TO_FAVORITES_LABEL, OFFLINE_LABEL, REMOVE_FROM_FAVORITES_LABEL } from "./constants";
@@ -322,7 +319,7 @@ export default React.memo(function LayoutRow({
         </SvgIcon>
       );
     } else {
-      icon = <MoreVertIcon fontSize="small" />;
+      icon = <MoreIcon fontSize="small" />;
     }
     return icon;
   }, [deletedOnServer, hasModifications]);
@@ -353,11 +350,7 @@ export default React.memo(function LayoutRow({
               disabled={favoriteDisabled}
               onClick={toggleFavorite}
             >
-              {favorite ? (
-                <StarIcon fontSize="small" color="action" />
-              ) : (
-                <StarBorderIcon fontSize="small" />
-              )}
+              <StarIcon fontSize="small" color={favorite ? "primary" : "action"} />
             </IconButton>
           )}
           <IconButton

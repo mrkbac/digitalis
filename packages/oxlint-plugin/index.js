@@ -5,6 +5,7 @@
 module.exports = {
   meta: { name: "@digitalis" },
   rules: {
+    "design-tokens": require("./design-tokens"),
     "heavy-imports": require("./heavy-imports"),
     "license-header": require("./license-header"),
     "link-target": require("./link-target"),

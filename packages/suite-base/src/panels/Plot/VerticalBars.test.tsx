@@ -9,6 +9,7 @@ import type { Mock } from "vitest";
 
 import { useMessagePipelineSubscribe } from "@digitalis/suite-base/components/MessagePipeline";
 import { useHoverValue } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import { VerticalBars } from "./VerticalBars";
 import "@testing-library/jest-dom/vitest";
@@ -21,6 +22,10 @@ vi.mock("@digitalis/suite-base/context/TimelineInteractionStateContext", () => (
   useHoverValue: vi.fn(),
 }));
 
+function AppTheme({ children }: React.PropsWithChildren): React.JSX.Element {
+  return <ThemeProvider isDark>{children}</ThemeProvider>;
+}
+
 describe("VerticalBars", () => {
   let mockSubscribe: Mock;
   let mockCoordinator: any;
@@ -32,7 +37,7 @@ describe("VerticalBars", () => {
       coordinator: undefined,
     };
     const mergedProps = { ...defaultProps, ...props };
-    return render(<VerticalBars {...mergedProps} />);
+    return render(<VerticalBars {...mergedProps} />, { wrapper: AppTheme });
   };
 
   beforeEach(() => {

@@ -5,11 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import CheckCircleOutlineOutlinedIcon from "@mui/icons-material/CheckCircleOutlineOutlined";
-import CloseIcon from "@mui/icons-material/Close";
-import ErrorOutlineOutlinedIcon from "@mui/icons-material/ErrorOutlineOutlined";
-import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
-import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import { Grow, IconButton } from "@mui/material";
 import {
   SnackbarProvider,
@@ -22,6 +17,13 @@ import { PropsWithChildren, Ref } from "react";
 import { makeStyles } from "tss-react/mui";
 
 import { APP_BAR_HEIGHT } from "@digitalis/suite-base/components/AppBar/constants";
+import {
+  CloseIcon,
+  ErrorIcon,
+  InfoIcon,
+  SuccessIcon,
+  WarningIcon,
+} from "@digitalis/theme/src/icons";
 
 const useStyles = makeStyles<void, "icon" | "dismissButton">()((theme, _params, classes) => ({
   icon: {},
@@ -106,11 +108,11 @@ export default function StudioToastProvider({ children }: PropsWithChildren): Re
       }}
       action={(id) => <CloseSnackbarAction id={id} />}
       iconVariant={{
-        default: <InfoOutlinedIcon fontSize="small" className={classes.icon} />,
-        info: <InfoOutlinedIcon fontSize="small" className={classes.icon} />,
-        error: <ErrorOutlineOutlinedIcon fontSize="small" className={classes.icon} />,
-        warning: <WarningAmberIcon fontSize="small" className={classes.icon} />,
-        success: <CheckCircleOutlineOutlinedIcon fontSize="small" className={classes.icon} />,
+        default: <InfoIcon fontSize="small" className={classes.icon} />,
+        info: <InfoIcon fontSize="small" className={classes.icon} />,
+        error: <ErrorIcon fontSize="small" className={classes.icon} />,
+        warning: <WarningIcon fontSize="small" className={classes.icon} />,
+        success: <SuccessIcon fontSize="small" className={classes.icon} />,
       }}
       anchorOrigin={{
         vertical: "top",

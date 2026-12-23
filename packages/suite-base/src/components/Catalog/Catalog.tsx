@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { subtract } from "@foxglove/rostime";
-import FolderOpenOutlinedIcon from "@mui/icons-material/FolderOpenOutlined";
-import RefreshIcon from "@mui/icons-material/Refresh";
 import {
   Alert,
   Button,
@@ -34,6 +32,7 @@ import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
 import { useBackCloses, useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { formatDurationCompact } from "@digitalis/suite-base/util/formatTime";
 import { formatTimeAgo } from "@digitalis/suite-base/util/recentSources";
+import { FolderOpenIcon, SyncIcon } from "@digitalis/theme/src/icons";
 
 import { AnimatedThumbnail } from "./AnimatedThumbnail";
 import { CatalogEvents, formatCatalogTime } from "./CatalogEvents";
@@ -480,7 +479,7 @@ export default function Catalog({
     return (
       <Stack className={cx(classes.dropZone, { [classes.dragging]: dragging })} {...dropProps}>
         <Stack className={classes.empty}>
-          <FolderOpenOutlinedIcon color="primary" className={classes.emptyIcon} />
+          <FolderOpenIcon color="primary" className={classes.emptyIcon} />
           <Typography variant="h5">{t("emptyTitle")}</Typography>
           <Typography variant="body2" color="textSecondary">
             {t("emptyDescription")}
@@ -513,7 +512,7 @@ export default function Catalog({
             <Button
               size="small"
               color="inherit"
-              startIcon={<FolderOpenOutlinedIcon fontSize="small" />}
+              startIcon={<FolderOpenIcon fontSize="small" />}
               className={classes.folderButton}
               onClick={() => void folder.pickFolder?.()}
             >
@@ -604,7 +603,7 @@ export default function Catalog({
               disabled={progress != undefined || folder.rescan == undefined}
               onClick={() => void folder.rescan?.()}
             >
-              <RefreshIcon fontSize="small" />
+              <SyncIcon fontSize="small" />
             </IconButton>
           </span>
         </Tooltip>

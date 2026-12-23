@@ -5,7 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import CheckIcon from "@mui/icons-material/Check";
 import { Tooltip, useTheme } from "@mui/material";
 import React, { useCallback, useMemo, useState, useRef, useEffect } from "react";
 import { withStyles } from "tss-react/mui";
@@ -25,6 +24,7 @@ import { PLOTABLE_ROS_TYPES } from "@digitalis/suite-base/panels/shared/constant
 import { useSeriesDrag } from "@digitalis/suite-base/panels/shared/useSeriesDrag";
 import clipboard from "@digitalis/suite-base/util/clipboard";
 import { getValueColor } from "@digitalis/suite-base/util/globalConstants";
+import { CheckIcon } from "@digitalis/theme/src/icons";
 
 const StyledIconButton = withStyles(HoverableIconButton, (theme) => ({
   root: {

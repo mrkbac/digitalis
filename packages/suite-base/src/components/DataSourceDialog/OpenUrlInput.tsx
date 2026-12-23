@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
-import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import {
   Button,
   IconButton,
@@ -32,6 +30,7 @@ import {
   splitRemoteRecordingUrlList,
 } from "@digitalis/suite-base/util/recentSources";
 import { useSourcePick } from "@digitalis/suite-base/util/sourcePick";
+import { InfoIcon, MoreHorizontalIcon } from "@digitalis/theme/src/icons";
 
 /** id of the address bar, so the open-connection shortcut can focus it while the page is open. */
 export const START_ADDRESS_INPUT_ID = "start-address-input";
@@ -237,7 +236,7 @@ export function OpenUrlInput({
                     classes={{ tooltip: classes.helpTooltip }}
                   >
                     <IconButton size="small" edge="end" aria-label={t("searchHelp")}>
-                      <InfoOutlinedIcon fontSize="small" />
+                      <InfoIcon fontSize="small" />
                     </IconButton>
                   </Tooltip>
                 </InputAdornment>
@@ -293,7 +292,7 @@ export function OpenUrlInput({
               setMenuAnchor(event.currentTarget);
             }}
           >
-            <MoreHorizIcon />
+            <MoreHorizontalIcon />
           </IconButton>
         </Tooltip>
         <Menu

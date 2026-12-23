@@ -86,7 +86,7 @@ const useStyles = makeStyles()((theme) => ({
     display: "block",
   },
   playbackBar: {
-    backgroundColor: "#aaa",
+    backgroundColor: theme.palette.time.now,
   },
 }));
 
@@ -724,7 +724,7 @@ export default function TimeBasedChart(props: Props): React.JSX.Element {
               <HoverBar componentId={componentId} isPlaybackSeconds scales={scales}>
                 <div
                   className={classes.bar}
-                  style={{ backgroundColor: theme.palette.warning.main }}
+                  style={{ backgroundColor: theme.palette.time.hover }}
                 />
               </HoverBar>
               <PlaybackBar scales={scales} className={playbackBarClass} />

@@ -5,7 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import CloseIcon from "@mui/icons-material/Close";
 import { DialogContent, DialogTitle, IconButton } from "@mui/material";
 import { lazy, Suspense, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -14,6 +13,7 @@ import { makeStyles } from "tss-react/mui";
 import { Immutable } from "@digitalis/suite";
 import { Dialog } from "@digitalis/suite-base/components/BackClosable";
 import { PlayerAlert } from "@digitalis/suite-base/players/types";
+import { CloseIcon } from "@digitalis/theme/src/icons";
 
 // Loaded on demand: it's only needed after the browser blocked a ws:// connection
 const WsMixedContentHelp = lazy(

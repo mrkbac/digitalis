@@ -2,10 +2,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { MessageDefinitionField } from "@foxglove/message-definition";
-import AddIcon from "@mui/icons-material/Add";
-import ChevronRightIcon from "@mui/icons-material/ChevronRight";
-import DeleteIcon from "@mui/icons-material/DeleteOutlined";
-import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import { Autocomplete, Checkbox, IconButton, TextField, Tooltip, Typography } from "@mui/material";
 import {
   ReactNode,
@@ -23,6 +19,7 @@ import { Immutable } from "@digitalis/suite";
 import { NumberInput } from "@digitalis/suite-base/components/SettingsTreeEditor/inputs/NumberInput";
 import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 import { customTypography } from "@digitalis/theme";
+import { AddIcon, ChevronRightIcon, DeleteIcon, ExpandMoreIcon } from "@digitalis/theme/src/icons";
 
 import buildSampleMessage from "./buildSampleMessage";
 

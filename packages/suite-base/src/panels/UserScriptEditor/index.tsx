@@ -14,7 +14,6 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import AddIcon from "@mui/icons-material/Add";
 import { Button, CircularProgress, Container, Divider, Link, Typography } from "@mui/material";
 import React, { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
@@ -46,6 +45,7 @@ import { usePanelSettingsTreeUpdate } from "@digitalis/suite-base/providers/Pane
 import { SaveConfig, UserScripts } from "@digitalis/suite-base/types/panels";
 import { parseColor } from "@digitalis/suite-base/util/parseColor";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
+import { AddIcon } from "@digitalis/theme/src/icons";
 
 import Config from "./Config";
 import { USER_SCRIPTS_BUTTONS } from "./buttons";

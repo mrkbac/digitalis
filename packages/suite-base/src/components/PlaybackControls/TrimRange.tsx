@@ -6,7 +6,6 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { toNanoSec } from "@foxglove/rostime";
-import CloseIcon from "@mui/icons-material/Close";
 import { Button, IconButton, Tooltip, Typography } from "@mui/material";
 import { useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -28,6 +27,7 @@ import {
   selectStartTime,
 } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import Stack from "@digitalis/suite-base/components/Stack";
+import { CloseIcon } from "@digitalis/theme/src/icons";
 
 const HANDLE_WIDTH = 8;
 /** Half height of the strip around the track that keeps scrubbing; the band above and below it moves the cut. */

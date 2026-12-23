@@ -5,7 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import { Button, Link, Tab, Tabs, Typography, Divider } from "@mui/material";
 import DOMPurify from "dompurify";
 import { useState } from "react";
@@ -21,6 +20,7 @@ import { ExtensionDetailsProps, OperationStatus } from "@digitalis/suite-base/co
 import { useExtensionMarketplace } from "@digitalis/suite-base/context/ExtensionMarketplaceContext";
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { isValidUrl } from "@digitalis/suite-base/util/isValidURL";
+import { ChevronLeftIcon } from "@digitalis/theme/src/icons";
 
 /**
  * ExtensionDetails component displays detailed information about a specific extension.

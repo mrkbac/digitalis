@@ -1,10 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import Code from "@mui/icons-material/Code";
-import FormatBold from "@mui/icons-material/FormatBold";
-import FormatItalic from "@mui/icons-material/FormatItalic";
-import StrikethroughS from "@mui/icons-material/StrikethroughS";
-import TableChart from "@mui/icons-material/TableChart";
 import {
   IconButton,
   ListItemIcon,
@@ -26,6 +21,13 @@ import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
+import {
+  BoldIcon,
+  CodeIcon,
+  ItalicIcon,
+  StrikethroughIcon,
+  TableIcon,
+} from "@digitalis/theme/src/icons";
 
 import type { SlashCommand } from "./slashCommands";
 
@@ -161,25 +163,25 @@ const MARKS = [
   {
     mark: "bold",
     titleKey: "formatBold",
-    Icon: FormatBold,
+    Icon: BoldIcon,
     toggle: (editor: Editor) => editor.chain().focus().toggleBold().run(),
   },
   {
     mark: "italic",
     titleKey: "formatItalic",
-    Icon: FormatItalic,
+    Icon: ItalicIcon,
     toggle: (editor: Editor) => editor.chain().focus().toggleItalic().run(),
   },
   {
     mark: "strike",
     titleKey: "formatStrike",
-    Icon: StrikethroughS,
+    Icon: StrikethroughIcon,
     toggle: (editor: Editor) => editor.chain().focus().toggleStrike().run(),
   },
   {
     mark: "code",
     titleKey: "formatCode",
-    Icon: Code,
+    Icon: CodeIcon,
     toggle: (editor: Editor) => editor.chain().focus().toggleCode().run(),
   },
 ] as const;
@@ -277,7 +279,7 @@ export function TableMenu({ editor }: { editor: Editor }): React.JSX.Element {
                 setPosition({ top: rect.bottom, left: rect.left });
               }}
             >
-              <TableChart fontSize="small" />
+              <TableIcon fontSize="small" />
             </IconButton>
           </Tooltip>
         </Paper>

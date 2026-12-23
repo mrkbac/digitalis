@@ -5,8 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import CancelIcon from "@mui/icons-material/Cancel";
-import SearchIcon from "@mui/icons-material/Search";
 import { IconButton, TextField } from "@mui/material";
 import memoizeWeak from "memoize-weak";
 import { useCallback, useMemo, useState } from "react";
@@ -27,6 +25,7 @@ import { useSelectedPanels } from "@digitalis/suite-base/context/CurrentLayoutCo
 import { usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import { usePanelStateStore } from "@digitalis/suite-base/context/PanelStateContext";
 import { PANEL_TITLE_CONFIG_KEY, getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
+import { CloseIcon, SearchIcon } from "@digitalis/theme/src/icons";
 
 import { NodeEditor } from "./NodeEditor";
 import { filterTreeNodes, prepareSettingsNodes } from "./utils";
@@ -161,7 +160,7 @@ export default function SettingsTreeEditor({
                     }}
                     edge="end"
                   >
-                    <CancelIcon fontSize="small" />
+                    <CloseIcon fontSize="small" />
                   </IconButton>
                 ),
               },

@@ -5,11 +5,12 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import CloseIcon from "@mui/icons-material/Close";
 import { TextField, inputBaseClasses } from "@mui/material";
 import Autocomplete, { autocompleteClasses } from "@mui/material/Autocomplete";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
+
+import { CloseIcon } from "@digitalis/theme/src/icons";
 
 const useStyles = makeStyles()((theme) => ({
   input: {

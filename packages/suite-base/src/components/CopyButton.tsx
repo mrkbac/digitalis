@@ -5,12 +5,11 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import CheckIcon from "@mui/icons-material/Check";
-import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import { Button, ButtonProps, IconButton, IconButtonProps, Tooltip, useTheme } from "@mui/material";
 import React, { useCallback, useState, PropsWithChildren } from "react";
 
 import clipboard from "@digitalis/suite-base/util/clipboard";
+import { CheckIcon, CopyIcon } from "@digitalis/theme/src/icons";
 
 function CopyButtonComponent(
   props: PropsWithChildren<{
@@ -44,7 +43,7 @@ function CopyButtonComponent(
   const icon = copied ? (
     <CheckIcon {...iconProps} htmlColor={theme.palette.success.main} />
   ) : (
-    <ContentCopyIcon {...iconProps} />
+    <CopyIcon {...iconProps} />
   );
 
   const handleCopy = useCallback(() => {

@@ -3,7 +3,7 @@
 
 import { makeStyles } from "tss-react/mui";
 
-export const useStyles = makeStyles()(() => ({
+export const useStyles = makeStyles()((theme) => ({
   verticalBar: {
     position: "absolute",
     top: 0,
@@ -15,6 +15,6 @@ export const useStyles = makeStyles()(() => ({
     pointerEvents: "none",
   },
   playbackBar: {
-    backgroundColor: "#aaa",
+    backgroundColor: theme.palette.time.now,
   },
 }));

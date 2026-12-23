@@ -14,9 +14,6 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
-import FullscreenIcon from "@mui/icons-material/Fullscreen";
-import FullscreenExitIcon from "@mui/icons-material/FullscreenExit";
 import { Typography } from "@mui/material";
 import React, { useContext, useMemo } from "react";
 import { createPortal } from "react-dom";
@@ -33,6 +30,7 @@ import { PanelWindowContext } from "@digitalis/suite-base/components/PanelWindow
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { useDefaultPanelTitle } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import { PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
+import { DragIcon, FullscreenExitIcon, FullscreenIcon } from "@digitalis/theme/src/icons";
 
 import { PanelTitle } from "./PanelTitle";
 import { PanelToolbarControls } from "./PanelToolbarControls";
@@ -139,7 +137,7 @@ export default React.memo<PanelToolbarProps>(function PanelToolbar({
           title={t("dragToMovePanel")}
           data-testid="panel-drag-grip"
         >
-          <DragIndicatorIcon fontSize="inherit" />
+          <DragIcon fontSize="inherit" />
         </span>
       )}
       {children != undefined ? (

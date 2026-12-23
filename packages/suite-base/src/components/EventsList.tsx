@@ -5,8 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import ClearIcon from "@mui/icons-material/Clear";
-import SearchIcon from "@mui/icons-material/Search";
 import {
   AppBar,
   CircularProgress,
@@ -31,6 +29,7 @@ import {
   useTimelineInteractionState,
 } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks";
+import { CloseIcon, SearchIcon } from "@digitalis/theme/src/icons";
 
 import { EventView } from "./EventView";
 
@@ -140,7 +139,7 @@ export function EventsList(): React.JSX.Element {
               ),
               endAdornment: filter !== "" && (
                 <IconButton edge="end" onClick={clearFilter} size="small">
-                  <ClearIcon fontSize="small" />
+                  <CloseIcon fontSize="small" />
                 </IconButton>
               ),
             },

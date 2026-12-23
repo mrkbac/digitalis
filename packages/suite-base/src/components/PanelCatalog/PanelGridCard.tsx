@@ -5,7 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import ExtensionOutlinedIcon from "@mui/icons-material/ExtensionOutlined";
 import { Card, CardActionArea, CardContent, CardMedia, Typography } from "@mui/material";
 import { useCallback } from "react";
 import { makeStyles } from "tss-react/mui";
@@ -13,6 +12,7 @@ import { makeStyles } from "tss-react/mui";
 import { fuzzyPositions, HighlightChars } from "@digitalis/suite-base/components/HighlightChars";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { PanelInfo } from "@digitalis/suite-base/context/PanelCatalogContext";
+import { ExtensionIcon } from "@digitalis/theme/src/icons";
 
 const useStyles = makeStyles()((theme) => {
   return {
@@ -53,7 +53,7 @@ export function PanelGridCard(props: Props): React.JSX.Element {
   const { searchQuery, panel, onClick } = props;
   const { classes } = useStyles();
 
-  const Icon = panel.icon ?? ExtensionOutlinedIcon;
+  const Icon = panel.icon ?? ExtensionIcon;
   const targetString = panel.extensionNamespace
     ? `${panel.title} [${panel.extensionNamespace}]`
     : panel.title;

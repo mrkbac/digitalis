@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import CheckIcon from "@mui/icons-material/Check";
 import {
   ButtonBase,
   Divider,
@@ -18,6 +17,7 @@ import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import { APP_SHORTCUTS } from "@digitalis/suite-base/components/KeyboardShortcuts/appShortcuts";
 import PanelContext from "@digitalis/suite-base/components/PanelContext";
 import { shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
+import { CheckIcon } from "@digitalis/theme/src/icons";
 
 import { useCompare } from "./CompareContext";
 import {

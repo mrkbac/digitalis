@@ -5,9 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import AddIcon from "@mui/icons-material/Add";
-import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
-import RemoveIcon from "@mui/icons-material/Remove";
 import { IconButton, Slider, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -26,6 +23,7 @@ import {
   useCurrentLayoutSelector,
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { shortcutKeyHandlers } from "@digitalis/suite-base/util/keyboardShortcuts";
+import { AddIcon, ExpandMoreIcon, RemoveIcon } from "@digitalis/theme/src/icons";
 
 export const PLAYBACK_SPEED_OPTIONS = [
   0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 0.8, 1, 2, 3, 5, 10, 20, 50, 100,
@@ -203,7 +201,7 @@ export default function PlaybackSpeedControls(): React.JSX.Element {
         aria-controls={open ? "playback-speed-popover" : undefined}
         aria-haspopup="dialog"
         aria-expanded={open ? "true" : undefined}
-        icon={<ArrowDropDownIcon fontSize="small" />}
+        icon={<ExpandMoreIcon fontSize="small" />}
         iconPosition="end"
         onClick={(event: React.MouseEvent<HTMLButtonElement>) => {
           setAnchorEl(event.currentTarget);

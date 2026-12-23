@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import AddCommentOutlinedIcon from "@mui/icons-material/AddCommentOutlined";
-import HistoryIcon from "@mui/icons-material/History";
-import UndoIcon from "@mui/icons-material/Undo";
 import {
   Alert,
   Button,
@@ -37,6 +34,7 @@ import { useAppConfigurationValue } from "@digitalis/suite-base/hooks/useAppConf
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import { HISTORY_LIMIT } from "@digitalis/suite-base/providers/CurrentLayoutProvider/layoutHistory";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
+import { AddCommentIcon, HistoryIcon, UndoIcon } from "@digitalis/theme/src/icons";
 
 import { InstructionsIndicator, useAgentInstructions } from "./AgentSettings";
 import { ApprovalCard, useApprovedTools } from "./Approval";
@@ -733,7 +731,7 @@ export default function AgentChat(): ReactElement {
               disabled={running || (history.length === 0 && !showChats)}
               onClick={newChat}
             >
-              <AddCommentOutlinedIcon fontSize="small" />
+              <AddCommentIcon fontSize="small" />
             </IconButton>
           </span>
         </Tooltip>

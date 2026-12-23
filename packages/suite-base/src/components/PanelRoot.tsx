@@ -131,7 +131,7 @@ export function PanelRoot(
   });
 
   return (
-    <div ref={ref} className={classNames} {...rest}>
+    <div ref={ref} className={classNames} data-selected={selected ? "" : undefined} {...rest}>
       {props.children}
     </div>
   );

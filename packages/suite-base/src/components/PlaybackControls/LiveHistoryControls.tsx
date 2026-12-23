@@ -2,9 +2,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { compare } from "@foxglove/rostime";
-import CheckIcon from "@mui/icons-material/Check";
-import FiberManualRecordIcon from "@mui/icons-material/FiberManualRecord";
-import HistoryIcon from "@mui/icons-material/History";
 import { Button, ListItemIcon, ListItemText, MenuItem } from "@mui/material";
 import { useState } from "react";
 import { makeStyles } from "tss-react/mui";
@@ -24,6 +21,7 @@ import {
   liveHistorySettings,
 } from "@digitalis/suite-base/players/liveHistory/liveHistorySettings";
 import { Player } from "@digitalis/suite-base/players/types";
+import { CheckIcon, DotIcon, HistoryIcon } from "@digitalis/theme/src/icons";
 
 const useStyles = makeStyles()((theme) => ({
   liveButton: {
@@ -80,7 +78,7 @@ export function LiveHistoryControls({
         size="small"
         variant={isLive ? "text" : "outlined"}
         color={isLive ? "error" : "inherit"}
-        startIcon={<FiberManualRecordIcon fontSize="small" />}
+        startIcon={<DotIcon fontSize="small" />}
         onClick={goLive}
         disabled={isLive}
         title={isLive ? "Showing live data" : "Jump to the newest data and follow it"}

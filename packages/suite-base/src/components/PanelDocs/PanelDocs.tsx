@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import ArrowBackIcon from "@mui/icons-material/ArrowBack";
-import CloseIcon from "@mui/icons-material/Close";
 import {
   Button,
   Chip,
@@ -34,6 +32,7 @@ import {
 import type { DocumentedNodes } from "@digitalis/suite-base/panels/shared/documentedSettings";
 import { shortcutRows } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { customTypography } from "@digitalis/theme";
+import { BackIcon, CloseIcon } from "@digitalis/theme/src/icons";
 
 import { usePanelGuideStore } from "./PanelGuide";
 import type { DemoData } from "./demoPlayer";
@@ -1055,7 +1054,7 @@ export function PanelGuideDialog(): React.JSX.Element {
               }}
               aria-label={t("panelGuide")}
             >
-              <ArrowBackIcon />
+              <BackIcon />
             </IconButton>
           )}
           <IconButton className={classes.close} onClick={hide} aria-label={t("close")}>

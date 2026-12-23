@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import HandymanOutlinedIcon from "@mui/icons-material/HandymanOutlined";
 import { ListItemIcon, ListItemText, MenuItem } from "@mui/material";
 import { useContext, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import { openOneOffPanel } from "@digitalis/suite-base/components/OneOffPanel/oneOffPanels";
 import PanelCatalogContext from "@digitalis/suite-base/context/PanelCatalogContext";
+import { ToolsIcon } from "@digitalis/theme/src/icons";
 
 import { AppBarIconButton } from "./AppBarIconButton";
 
@@ -41,7 +41,7 @@ export function OneOffPanelMenu({ disabled }: { disabled: boolean }): React.Reac
           setAnchorEl(event.currentTarget);
         }}
       >
-        <HandymanOutlinedIcon />
+        <ToolsIcon />
       </AppBarIconButton>
       <Menu
         id="one-off-panel-menu"

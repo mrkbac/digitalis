@@ -1,11 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import AddIcon from "@mui/icons-material/Add";
-import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
-import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
-import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
-import TuneIcon from "@mui/icons-material/Tune";
 import {
   Autocomplete,
   Button,
@@ -31,6 +25,14 @@ import { makeStyles } from "tss-react/mui";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import { useAppConfigurationValue } from "@digitalis/suite-base/hooks/useAppConfigurationValue";
+import {
+  AddIcon,
+  ArrowDownIcon,
+  ArrowUpIcon,
+  DeleteIcon,
+  EditIcon,
+  SettingsIcon,
+} from "@digitalis/theme/src/icons";
 
 import { ALWAYS_LABELS, alwaysAllowedTools } from "./Approval";
 import { EndpointEditor } from "./EndpointEditor";
@@ -263,7 +265,7 @@ function ServerSettings(): ReactElement {
                       setEditing(endpoint);
                     }}
                   >
-                    <EditOutlinedIcon fontSize="small" />
+                    <EditIcon fontSize="small" />
                   </IconButton>
                 </Tooltip>
               }
@@ -359,7 +361,7 @@ function SavedQuestions(): ReactElement {
                       save(moveItem(prompts, i, i - 1));
                     }}
                   >
-                    <ArrowUpwardIcon fontSize="small" />
+                    <ArrowUpIcon fontSize="small" />
                   </IconButton>
                   <IconButton
                     size="small"
@@ -369,7 +371,7 @@ function SavedQuestions(): ReactElement {
                       save(moveItem(prompts, i, i + 1));
                     }}
                   >
-                    <ArrowDownwardIcon fontSize="small" />
+                    <ArrowDownIcon fontSize="small" />
                   </IconButton>
                   <IconButton
                     edge="end"
@@ -379,7 +381,7 @@ function SavedQuestions(): ReactElement {
                       save(prompts.filter((_, j) => j !== i));
                     }}
                   >
-                    <DeleteOutlineIcon fontSize="small" />
+                    <DeleteIcon fontSize="small" />
                   </IconButton>
                 </Stack>
               }
@@ -479,7 +481,7 @@ export function InstructionsIndicator(): ReactElement | undefined {
           dialogActions.preferences.open("agent");
         }}
       >
-        <TuneIcon fontSize="small" />
+        <SettingsIcon fontSize="small" />
       </IconButton>
     </Tooltip>
   );

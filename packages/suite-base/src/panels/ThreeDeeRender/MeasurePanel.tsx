@@ -1,15 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import ChangeHistoryIcon from "@mui/icons-material/ChangeHistory";
-import ContentCopyIcon from "@mui/icons-material/ContentCopy";
-import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
-import HeightIcon from "@mui/icons-material/Height";
-import PentagonOutlinedIcon from "@mui/icons-material/PentagonOutlined";
-import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
-import PolylineIcon from "@mui/icons-material/Polyline";
-import ShowChartIcon from "@mui/icons-material/ShowChart";
-import StraightenIcon from "@mui/icons-material/Straighten";
 import {
   Button,
   IconButton,
@@ -27,19 +18,30 @@ import { makeStyles } from "tss-react/mui";
 
 import clipboard from "@digitalis/suite-base/util/clipboard";
 import { fontMonospace } from "@digitalis/theme";
+import {
+  AltitudeIcon,
+  ChartIcon,
+  CopyIcon,
+  DeleteIcon,
+  DeltaIcon,
+  MeasureIcon,
+  PlaceIcon,
+  PolygonIcon,
+  PolylineIcon,
+} from "@digitalis/theme/src/icons";
 
 import type { Renderer } from "./Renderer";
 import { measureKindLabel, MeasureKind, MeasurementInfo } from "./renderables/MeasurementTool";
 import type { ProfileSeries } from "./renderables/measure/geometry";
 
 const KIND_ICONS: Record<MeasureKind, React.JSX.Element> = {
-  point: <PlaceOutlinedIcon fontSize="small" />,
-  distance: <StraightenIcon fontSize="small" />,
+  point: <PlaceIcon fontSize="small" />,
+  distance: <MeasureIcon fontSize="small" />,
   polyline: <PolylineIcon fontSize="small" />,
-  angle: <ChangeHistoryIcon fontSize="small" />,
-  area: <PentagonOutlinedIcon fontSize="small" />,
-  height: <HeightIcon fontSize="small" />,
-  profile: <ShowChartIcon fontSize="small" />,
+  angle: <DeltaIcon fontSize="small" />,
+  area: <PolygonIcon fontSize="small" />,
+  height: <AltitudeIcon fontSize="small" />,
+  profile: <ChartIcon fontSize="small" />,
 };
 
 const DISPLAY_FRAME = "";
@@ -212,7 +214,7 @@ export function MeasurePanel({ renderer }: { renderer: Renderer }): React.JSX.El
                         copy(info.id);
                       }}
                     >
-                      <ContentCopyIcon style={{ fontSize: 16 }} />
+                      <CopyIcon style={{ fontSize: 16 }} />
                     </IconButton>
                   </span>
                 </Tooltip>
@@ -224,7 +226,7 @@ export function MeasurePanel({ renderer }: { renderer: Renderer }): React.JSX.El
                       tool.removeMeasurement(info.id);
                     }}
                   >
-                    <DeleteOutlinedIcon style={{ fontSize: 16 }} />
+                    <DeleteIcon style={{ fontSize: 16 }} />
                   </IconButton>
                 </Tooltip>
               </div>
@@ -242,7 +244,7 @@ export function MeasurePanel({ renderer }: { renderer: Renderer }): React.JSX.El
         <div className={classes.row}>
           <Button
             size="small"
-            startIcon={<ContentCopyIcon style={{ fontSize: 16 }} />}
+            startIcon={<CopyIcon style={{ fontSize: 16 }} />}
             disabled={tool.measurements.every((info) => info.unavailable)}
             onClick={() => {
               copy();
@@ -253,7 +255,7 @@ export function MeasurePanel({ renderer }: { renderer: Renderer }): React.JSX.El
           <Button
             size="small"
             color="error"
-            startIcon={<DeleteOutlinedIcon style={{ fontSize: 16 }} />}
+            startIcon={<DeleteIcon style={{ fontSize: 16 }} />}
             onClick={() => {
               tool.clearAll();
             }}

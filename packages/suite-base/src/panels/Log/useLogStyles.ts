@@ -7,11 +7,13 @@
 
 import { makeStyles } from "tss-react/mui";
 
+import { fontWeight } from "@digitalis/theme";
+
 export default makeStyles()(({ palette }) => ({
   /* eslint-disable tss-unused-classes/unused-classes */
   fatal: {
     color: palette.error.main,
-    fontWeight: "bold",
+    fontWeight: fontWeight.strong,
   },
   error: {
     color: palette.error.main,

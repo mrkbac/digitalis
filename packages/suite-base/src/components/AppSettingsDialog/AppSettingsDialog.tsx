@@ -5,7 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import CloseIcon from "@mui/icons-material/Close";
 import {
   Button,
   Checkbox,
@@ -39,6 +38,7 @@ import {
 } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
 import { useAppConfigurationValue } from "@digitalis/suite-base/hooks/useAppConfigurationValue";
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
+import { CloseIcon } from "@digitalis/theme/src/icons";
 
 import { LocalResourceFolders } from "./LocalResourceFolders";
 import {

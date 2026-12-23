@@ -3,6 +3,8 @@
 import type { TransitionsOptions } from "@mui/material/styles";
 import { keyframes } from "@mui/material/styles";
 
+import { duration } from "./tokens";
+
 /** Leaves fast and settles softly: for anything that appears or follows a click. */
 export const EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)";
 /** For things that move from one place on screen to another. */
@@ -14,13 +16,13 @@ export const NO_MOTION = "@media (prefers-reduced-motion: reduce)";
 export const transitions: TransitionsOptions = {
   easing: { easeInOut: EASE_IN_OUT, easeOut: EASE_OUT },
   duration: {
-    shortest: 100,
-    shorter: 160,
-    short: 180,
-    standard: 200,
-    complex: 260,
-    enteringScreen: 160,
-    leavingScreen: 100,
+    shortest: duration.quick,
+    shorter: duration.quick,
+    short: duration.base,
+    standard: duration.base,
+    complex: duration.slow,
+    enteringScreen: duration.base,
+    leavingScreen: duration.quick,
   },
 };
 
@@ -28,14 +30,19 @@ export const transitions: TransitionsOptions = {
 const popIn = keyframes({ from: { scale: 0.96 } });
 const riseIn = keyframes({ from: { scale: 0.97, translate: "0 6px" } });
 
+/** Color changes on hover and press. */
+export const hoverTransition = ["background-color", "border-color", "color", "opacity"]
+  .map((property) => `${property} ${duration.quick}ms ease`)
+  .join(", ");
+
 /** Menus and popovers grow out of the control that opened them. */
 export const popInStyle = {
-  animation: `${popIn} 180ms ${EASE_OUT}`,
+  animation: `${popIn} ${duration.base}ms ${EASE_OUT}`,
   [NO_MOTION]: { animation: "none" },
 };
 
 /** Dialogs have no control to grow from: they rise into place. */
 export const riseInStyle = {
-  animation: `${riseIn} 240ms ${EASE_OUT}`,
+  animation: `${riseIn} ${duration.slow}ms ${EASE_OUT}`,
   [NO_MOTION]: { animation: "none" },
 };

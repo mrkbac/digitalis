@@ -5,20 +5,16 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import AppsIcon from "@mui/icons-material/Apps";
-import FilePresentOutlinedIcon from "@mui/icons-material/FilePresentOutlined";
-import InsertDriveFileOutlinedIcon from "@mui/icons-material/InsertDriveFileOutlined";
-import SchemaOutlinedIcon from "@mui/icons-material/SchemaOutlined";
-
 import { RegisteredIconNames } from "@digitalis/suite-base/types/Icons";
+import { AppsIcon, FileIcon, SchemaIcon } from "@digitalis/theme/src/icons";
 
 const icons: {
   // This makes it a type error to forget to add an icon here once it has been added to RegisteredIconNames.
   [N in RegisteredIconNames]: React.ReactElement;
 } = {
-  FileASPX: <FilePresentOutlinedIcon fontSize="small" />,
-  Flow: <SchemaOutlinedIcon fontSize="small" />,
-  OpenFile: <InsertDriveFileOutlinedIcon fontSize="small" />,
+  FileASPX: <FileIcon fontSize="small" />,
+  Flow: <SchemaIcon fontSize="small" />,
+  OpenFile: <FileIcon fontSize="small" />,
   ROS: <AppsIcon fontSize="small" />,
 };
 

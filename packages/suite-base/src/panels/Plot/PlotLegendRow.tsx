@@ -6,8 +6,6 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { toSec } from "@foxglove/rostime";
-import ErrorIcon from "@mui/icons-material/Error";
-import SquareIcon from "@mui/icons-material/Square";
 import { ButtonBase, Checkbox, Tooltip, Typography, buttonBaseClasses } from "@mui/material";
 import { MouseEventHandler } from "react";
 import { useTranslation } from "react-i18next";
@@ -22,6 +20,7 @@ import { useSeriesDrag } from "@digitalis/suite-base/panels/shared/useSeriesDrag
 import { getLineColor } from "@digitalis/suite-base/util/plotColors";
 import { stampToTime } from "@digitalis/suite-base/util/time";
 import { customTypography } from "@digitalis/theme";
+import { ErrorIcon, SwatchIcon } from "@digitalis/theme/src/icons";
 
 import { PlotPathEditor } from "./PlotPathEditor";
 import { formatStat } from "./RangeStats";
@@ -50,7 +49,7 @@ type PlotLegendRowProps = Immutable<{
   supportsStreamModifiers: boolean;
 }>;
 
-export const ROW_HEIGHT = 30;
+export const ROW_HEIGHT = 24;
 
 const useStyles = makeStyles<void, "plotName" | "actionButton">()((theme, _params, classes) => ({
   root: {
@@ -267,7 +266,7 @@ export function PlotLegendRow({
           title={toggleTitle}
           style={{ color: getLineColor(path.color, index) }}
           icon={<ToggleButton.icon style={{ fontSize: 12 }} />}
-          checkedIcon={<SquareIcon style={{ fontSize: 12 }} />}
+          checkedIcon={<SwatchIcon style={{ fontSize: 12 }} />}
           onClick={(event) => {
             event.stopPropagation();
           }} // prevent toggling from opening settings

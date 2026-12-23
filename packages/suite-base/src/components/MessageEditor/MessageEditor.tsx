@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import DeleteIcon from "@mui/icons-material/DeleteOutlined";
 import {
   Button,
   Divider,
@@ -25,6 +24,7 @@ import Stack from "@digitalis/suite-base/components/Stack";
 import { usePrompt } from "@digitalis/suite-base/hooks/usePrompt";
 import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 import { customTypography } from "@digitalis/theme";
+import { DeleteIcon } from "@digitalis/theme/src/icons";
 
 import { MessageForm, canShowForm } from "./MessageForm";
 import { MESSAGE_EDITOR_BUTTONS } from "./buttons";

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { toSec } from "@foxglove/rostime";
-import CloseIcon from "@mui/icons-material/Close";
 import { Button, IconButton, TextField, Typography } from "@mui/material";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -10,6 +9,7 @@ import { makeStyles } from "tss-react/mui";
 
 import Stack from "@digitalis/suite-base/components/Stack";
 import { TopicName } from "@digitalis/suite-base/components/TopicName";
+import { CloseIcon } from "@digitalis/theme/src/icons";
 
 import { PreviewPlayer } from "./PreviewPlayer";
 import { PreviewFrame } from "./preview";

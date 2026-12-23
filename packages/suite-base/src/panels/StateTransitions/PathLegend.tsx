@@ -5,7 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import AddIcon from "@mui/icons-material/Add";
 import { Button, ButtonGroup, Stack, darken } from "@mui/material";
 import React, { MouseEvent, useCallback } from "react";
 import { useTranslation } from "react-i18next";
@@ -27,6 +26,7 @@ import {
   StateTransitionPath,
 } from "@digitalis/suite-base/panels/StateTransitions/types";
 import { useSeriesDrag } from "@digitalis/suite-base/panels/shared/useSeriesDrag";
+import { AddIcon } from "@digitalis/theme/src/icons";
 
 /** The series label; dragging it copies the series onto another panel. */
 function SeriesButton({

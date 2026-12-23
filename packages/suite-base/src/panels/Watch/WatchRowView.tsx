@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
-import KeyboardArrowRightIcon from "@mui/icons-material/KeyboardArrowRight";
 import { IconButton, Tooltip } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -12,6 +10,7 @@ import MessagePathInput from "@digitalis/suite-base/components/MessagePathSyntax
 import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
 import { useSeriesDrag } from "@digitalis/suite-base/panels/shared/useSeriesDrag";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
+import { ChevronRightIcon, ExpandMoreIcon } from "@digitalis/theme/src/icons";
 
 import { useStyles } from "./Watch.style";
 import { HISTORY_SIZE, WatchStore, historyValues } from "./WatchStore";
@@ -465,11 +464,7 @@ export const WatchRowView = memo(function WatchRowViewInner({
             setExpanded((prev) => !prev);
           }}
         >
-          {expanded ? (
-            <KeyboardArrowDownIcon fontSize="small" />
-          ) : (
-            <KeyboardArrowRightIcon fontSize="small" />
-          )}
+          {expanded ? <ExpandMoreIcon fontSize="small" /> : <ChevronRightIcon fontSize="small" />}
         </IconButton>
         {editing ? (
           <PathEditor

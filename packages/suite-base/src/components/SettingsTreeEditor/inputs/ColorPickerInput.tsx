@@ -5,7 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import CancelIcon from "@mui/icons-material/Cancel";
 import { TextField, IconButton, inputBaseClasses, Tooltip } from "@mui/material";
 import { useCallback, MouseEvent, useState } from "react";
 import { makeStyles } from "tss-react/mui";
@@ -13,6 +12,7 @@ import { makeStyles } from "tss-react/mui";
 import { Popover } from "@digitalis/suite-base/components/BackClosable";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { customTypography } from "@digitalis/theme";
+import { CloseIcon } from "@digitalis/theme/src/icons";
 
 import { ColorPickerControl, useColorPickerControl } from "./ColorPickerControl";
 import { ColorSwatch } from "./ColorSwatch";
@@ -142,7 +142,7 @@ export function ColorPickerInput(props: ColorPickerInputProps): React.JSX.Elemen
                   onClick={clearValue}
                   disabled={disabled}
                 >
-                  <CancelIcon fontSize="inherit" />
+                  <CloseIcon fontSize="inherit" />
                 </IconButton>
               </Tooltip>
             ),

@@ -45,7 +45,7 @@ const useStyles = makeStyles()((theme) => ({
     bottom: 0,
     width: 2,
     marginLeft: -1,
-    backgroundColor: theme.palette.text.primary,
+    backgroundColor: theme.palette.time.now,
     pointerEvents: "none",
   },
 }));

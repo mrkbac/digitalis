@@ -1,20 +1,22 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import Checklist from "@mui/icons-material/Checklist";
-import DataObject from "@mui/icons-material/DataObject";
-import FormatListBulleted from "@mui/icons-material/FormatListBulleted";
-import FormatListNumbered from "@mui/icons-material/FormatListNumbered";
-import FormatQuote from "@mui/icons-material/FormatQuote";
-import HorizontalRule from "@mui/icons-material/HorizontalRule";
-import Notes from "@mui/icons-material/Notes";
-import Schedule from "@mui/icons-material/Schedule";
-import TableChart from "@mui/icons-material/TableChart";
-import Title from "@mui/icons-material/Title";
 import { ChainedCommands, Extension, JSONContent } from "@tiptap/core";
 import { PluginKey } from "@tiptap/pm/state";
 import { Suggestion, SuggestionOptions } from "@tiptap/suggestion";
 
 import type { notes } from "@digitalis/suite-base/i18n/en/notes";
+import {
+  ChecklistIcon,
+  ClockIcon,
+  DataObjectIcon,
+  HorizontalRuleIcon,
+  ListIcon,
+  NotesIcon,
+  NumberedListIcon,
+  QuoteIcon,
+  TableIcon,
+  TextIcon,
+} from "@digitalis/theme/src/icons";
 
 /** A block the `/` menu inserts in place of the typed command. */
 export type SlashCommand = {
@@ -22,7 +24,7 @@ export type SlashCommand = {
   titleKey: keyof typeof notes;
   /** Extra words the filter matches, besides the title. */
   keywords: string[];
-  Icon: typeof Title;
+  Icon: typeof TextIcon;
   run: (chain: ChainedCommands) => ChainedCommands;
 };
 
@@ -31,7 +33,7 @@ export const SLASH_COMMANDS: readonly SlashCommand[] = [
     id: "text",
     titleKey: "slashText",
     keywords: ["paragraph", "plain"],
-    Icon: Notes,
+    Icon: NotesIcon,
     run: (chain) => chain.setParagraph(),
   },
   ...([1, 2, 3] as const).map(
@@ -39,7 +41,7 @@ export const SLASH_COMMANDS: readonly SlashCommand[] = [
       id: `heading${level}`,
       titleKey: `slashHeading${level}`,
       keywords: ["heading", "title", `h${level}`],
-      Icon: Title,
+      Icon: TextIcon,
       run: (chain) => chain.setHeading({ level }),
     }),
   ),
@@ -47,49 +49,49 @@ export const SLASH_COMMANDS: readonly SlashCommand[] = [
     id: "bulletList",
     titleKey: "slashBulletList",
     keywords: ["list", "unordered", "ul"],
-    Icon: FormatListBulleted,
+    Icon: ListIcon,
     run: (chain) => chain.toggleBulletList(),
   },
   {
     id: "orderedList",
     titleKey: "slashOrderedList",
     keywords: ["list", "ordered", "numbered", "ol"],
-    Icon: FormatListNumbered,
+    Icon: NumberedListIcon,
     run: (chain) => chain.toggleOrderedList(),
   },
   {
     id: "taskList",
     titleKey: "slashTaskList",
     keywords: ["todo", "checkbox", "checklist", "task"],
-    Icon: Checklist,
+    Icon: ChecklistIcon,
     run: (chain) => chain.toggleTaskList(),
   },
   {
     id: "quote",
     titleKey: "slashQuote",
     keywords: ["blockquote", "citation"],
-    Icon: FormatQuote,
+    Icon: QuoteIcon,
     run: (chain) => chain.toggleBlockquote(),
   },
   {
     id: "codeBlock",
     titleKey: "slashCodeBlock",
     keywords: ["code", "pre", "snippet"],
-    Icon: DataObject,
+    Icon: DataObjectIcon,
     run: (chain) => chain.toggleCodeBlock(),
   },
   {
     id: "table",
     titleKey: "slashTable",
     keywords: ["grid", "columns"],
-    Icon: TableChart,
+    Icon: TableIcon,
     run: (chain) => chain.insertTable({ rows: 3, cols: 3, withHeaderRow: true }),
   },
   {
     id: "divider",
     titleKey: "slashDivider",
     keywords: ["rule", "hr", "line", "separator"],
-    Icon: HorizontalRule,
+    Icon: HorizontalRuleIcon,
     run: (chain) => chain.setHorizontalRule(),
   },
 ];
@@ -100,7 +102,7 @@ export function timeSlashCommand(link: JSONContent): SlashCommand {
     id: "time",
     titleKey: "slashTime",
     keywords: ["timestamp", "now", "playback", "seek"],
-    Icon: Schedule,
+    Icon: ClockIcon,
     run: (chain) => chain.insertContent([link, { type: "text", text: " " }]),
   };
 }

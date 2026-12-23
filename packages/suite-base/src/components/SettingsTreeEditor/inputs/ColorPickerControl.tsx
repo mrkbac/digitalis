@@ -5,7 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import TagIcon from "@mui/icons-material/Tag";
 import { TextField } from "@mui/material";
 import { useCallback, useState, useMemo } from "react";
 import { HexAlphaColorPicker, HexColorPicker } from "react-colorful";
@@ -15,6 +14,7 @@ import { useDebouncedCallback } from "use-debounce";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { parseColor, toHex6, toHex8 } from "@digitalis/suite-base/util/parseColor";
 import { customTypography } from "@digitalis/theme";
+import { TagIcon } from "@digitalis/theme/src/icons";
 
 const useStyles = makeStyles()((theme) => ({
   picker: {

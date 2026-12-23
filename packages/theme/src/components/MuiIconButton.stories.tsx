@@ -5,12 +5,10 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import AlarmOutlinedIcon from "@mui/icons-material/AlarmOutlined";
-import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
-import FingerprintIcon from "@mui/icons-material/Fingerprint";
-import ShoppingBagOutlinedIcon from "@mui/icons-material/ShoppingBagOutlined";
 import { IconButtonProps, IconButton as MuiIconButton, Stack } from "@mui/material";
 import { Meta, StoryObj } from "storybook-react-rsbuild";
+
+import { AlarmIcon, DeleteIcon, FingerprintIcon, MarketplaceIcon } from "../icons";
 
 const colors: IconButtonProps["color"][] = [
   "inherit",
@@ -39,16 +37,16 @@ export const Default: StoryObj = {
       }}
     >
       <MuiIconButton aria-label="delete">
-        <DeleteOutlinedIcon fontSize="small" />
+        <DeleteIcon fontSize="small" />
       </MuiIconButton>
       <MuiIconButton aria-label="delete" disabled color="primary">
-        <DeleteOutlinedIcon fontSize="small" />
+        <DeleteIcon fontSize="small" />
       </MuiIconButton>
       <MuiIconButton color="secondary" aria-label="add an alarm">
-        <AlarmOutlinedIcon fontSize="small" />
+        <AlarmIcon fontSize="small" />
       </MuiIconButton>
       <MuiIconButton color="primary" aria-label="add to shopping cart">
-        <ShoppingBagOutlinedIcon fontSize="small" />
+        <MarketplaceIcon fontSize="small" />
       </MuiIconButton>
     </Stack>
   ),
@@ -65,16 +63,16 @@ export const Sizes: StoryObj = {
       }}
     >
       <MuiIconButton aria-label="delete" size="small">
-        <DeleteOutlinedIcon style={{ fontSize: 12 }} />
+        <DeleteIcon style={{ fontSize: 12 }} />
       </MuiIconButton>
       <MuiIconButton aria-label="delete" size="small">
-        <DeleteOutlinedIcon style={{ fontSize: 16 }} />
+        <DeleteIcon style={{ fontSize: 16 }} />
       </MuiIconButton>
       <MuiIconButton aria-label="delete" size="large">
-        <DeleteOutlinedIcon fontSize="small" />
+        <DeleteIcon fontSize="small" />
       </MuiIconButton>
       <MuiIconButton aria-label="delete" size="large">
-        <DeleteOutlinedIcon style={{ fontSize: 28 }} />
+        <DeleteIcon style={{ fontSize: 28 }} />
       </MuiIconButton>
     </Stack>
   ),

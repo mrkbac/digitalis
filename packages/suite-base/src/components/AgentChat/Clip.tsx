@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import DownloadIcon from "@mui/icons-material/Download";
 import { Button } from "@mui/material";
 import { ReactElement, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,6 +7,7 @@ import { makeStyles } from "tss-react/mui";
 
 import Stack from "@digitalis/suite-base/components/Stack";
 import { downloadFiles } from "@digitalis/suite-base/util/download";
+import { DownloadIcon } from "@digitalis/theme/src/icons";
 
 const useStyles = makeStyles()((theme) => ({
   video: {

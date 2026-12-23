@@ -1,14 +1,11 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import AddIcon from "@mui/icons-material/Add";
-import ViewAgendaOutlinedIcon from "@mui/icons-material/ViewAgendaOutlined";
-import WebAssetIcon from "@mui/icons-material/WebAsset";
-
 import type { PanelButton } from "@digitalis/suite-base/components/PanelButton";
+import { AddIcon, SplitRowsIcon, WindowIcon } from "@digitalis/theme/src/icons";
 
 export const STACK_BUTTONS = {
-  layout: { id: "stackLayout", icon: ViewAgendaOutlinedIcon, placement: "toolbar" },
-  titleBars: { id: "stackTitleBars", icon: WebAssetIcon, placement: "toolbar" },
+  layout: { id: "stackLayout", icon: SplitRowsIcon, placement: "toolbar" },
+  titleBars: { id: "stackTitleBars", icon: WindowIcon, placement: "toolbar" },
   add: { id: "stackAdd", icon: AddIcon, placement: "toolbar" },
 } as const satisfies Record<string, PanelButton>;

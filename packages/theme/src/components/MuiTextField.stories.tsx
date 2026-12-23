@@ -5,8 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import FilterListIcon from "@mui/icons-material/FilterList";
-import SearchIcon from "@mui/icons-material/Search";
 import {
   Autocomplete,
   FormControl,
@@ -21,6 +19,8 @@ import {
 } from "@mui/material";
 import { Fragment } from "react";
 import { Meta, StoryObj } from "storybook-react-rsbuild";
+
+import { FilterIcon, SearchIcon } from "../icons";
 
 const options = [{ label: "Small" }, { label: "Medium" }];
 const sizes: TextFieldProps["size"][] = ["small", "medium"];
@@ -105,7 +105,7 @@ export default {
                           ),
                           endAdornment: (
                             <InputAdornment position="end">
-                              <FilterListIcon fontSize="small" />
+                              <FilterIcon fontSize="small" />
                             </InputAdornment>
                           ),
                         },

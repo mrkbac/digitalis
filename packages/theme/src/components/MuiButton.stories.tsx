@@ -5,11 +5,11 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
-import SendIcon from "@mui/icons-material/Send";
 import { Button, ButtonProps, Stack } from "@mui/material";
 import { Fragment } from "react";
 import { Meta, StoryObj } from "storybook-react-rsbuild";
+
+import { DeleteIcon, SendIcon } from "../icons";
 
 const variants: ButtonProps["variant"][] = ["text", "outlined", "contained"];
 const sizes: ButtonProps["size"][] = ["small", "medium", "large"];
@@ -152,7 +152,7 @@ export const Sizes: StoryObj = {
 export const ButtonsWithIcons: StoryObj = {
   render: () => (
     <>
-      <Button variant="outlined" startIcon={<DeleteOutlinedIcon fontSize="small" />}>
+      <Button variant="outlined" startIcon={<DeleteIcon fontSize="small" />}>
         Delete
       </Button>
       <Button variant="contained" endIcon={<SendIcon fontSize="small" />}>

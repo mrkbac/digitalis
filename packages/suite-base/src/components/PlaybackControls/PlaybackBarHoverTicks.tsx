@@ -30,7 +30,7 @@ const useStyles = makeStyles()((theme) => ({
     width: 2,
     top: 8,
     transform: "translate(-50%, 0)",
-    backgroundColor: theme.palette.warning.main,
+    backgroundColor: theme.palette.time.hover,
   },
   time: {
     textAlign: "center",

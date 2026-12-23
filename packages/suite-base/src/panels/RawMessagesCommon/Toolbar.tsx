@@ -5,7 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import DiffIcon from "@mui/icons-material/Difference";
 import {
   Checkbox,
   FormControlLabel,
@@ -27,6 +26,7 @@ import {
 } from "@digitalis/suite-base/panels/RawMessagesCommon/types";
 import { RAW_MESSAGES_SHORTCUTS } from "@digitalis/suite-base/panels/RawMessagesVirtual/shortcuts";
 import { shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
+import { DifferenceIcon } from "@digitalis/theme/src/icons";
 
 import { RAW_MESSAGES_BUTTONS } from "./buttons";
 import { PREV_MSG_METHOD, CUSTOM_METHOD } from "./constants";
@@ -70,7 +70,7 @@ function ToolbarComponent(props: PropsToolbar): React.JSX.Element {
           color={diffEnabled ? "default" : "inherit"}
           size="small"
         >
-          {diffEnabled ? <DiffIcon fontSize="small" /> : <DiffButton.icon fontSize="small" />}
+          {diffEnabled ? <DifferenceIcon fontSize="small" /> : <DiffButton.icon fontSize="small" />}
         </IconButton>
         <IconButton
           className={classes.iconButton}

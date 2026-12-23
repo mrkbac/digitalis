@@ -1,46 +1,47 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import AccountTreeOutlinedIcon from "@mui/icons-material/AccountTreeOutlined";
-import CheckIcon from "@mui/icons-material/Check";
-import ClearIcon from "@mui/icons-material/Clear";
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
-import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
-import PhotoCameraOutlinedIcon from "@mui/icons-material/PhotoCameraOutlined";
-import RestoreIcon from "@mui/icons-material/Restore";
-import UnfoldLessIcon from "@mui/icons-material/UnfoldLess";
-import UnfoldMoreIcon from "@mui/icons-material/UnfoldMore";
-import ViewListIcon from "@mui/icons-material/ViewList";
-
 import { type PanelButton, RegexLabel } from "@digitalis/suite-base/components/PanelButton";
+import {
+  CameraIcon,
+  CheckIcon,
+  CloseIcon,
+  CollapseAllIcon,
+  DeleteIcon,
+  DownloadIcon,
+  ExpandAllIcon,
+  ListIcon,
+  RestoreIcon,
+  TreeIcon,
+} from "@digitalis/theme/src/icons";
 
 import { PARAMETERS_SHORTCUT } from "./shortcuts";
 
 export const PARAMETERS_BUTTONS = {
   regex: { id: "parametersRegex", icon: RegexLabel, placement: "inline" },
-  flatList: { id: "parametersFlatList", icon: ViewListIcon, placement: "inline" },
+  flatList: { id: "parametersFlatList", icon: ListIcon, placement: "inline" },
   groupByNamespace: {
     id: "parametersGroupByNamespace",
-    icon: AccountTreeOutlinedIcon,
+    icon: TreeIcon,
     placement: "inline",
   },
-  expandAll: { id: "parametersExpandAll", icon: UnfoldMoreIcon, placement: "inline" },
-  collapseAll: { id: "parametersCollapseAll", icon: UnfoldLessIcon, placement: "inline" },
+  expandAll: { id: "parametersExpandAll", icon: ExpandAllIcon, placement: "inline" },
+  collapseAll: { id: "parametersCollapseAll", icon: CollapseAllIcon, placement: "inline" },
   snapshots: {
     id: "parametersSnapshots",
-    icon: PhotoCameraOutlinedIcon,
+    icon: CameraIcon,
     placement: "inline",
   },
   exportSnapshot: {
     id: "parametersExportSnapshot",
-    icon: FileDownloadOutlinedIcon,
+    icon: DownloadIcon,
     placement: "inline",
   },
   deleteSnapshot: {
     id: "parametersDeleteSnapshot",
-    icon: DeleteOutlineIcon,
+    icon: DeleteIcon,
     placement: "inline",
   },
-  stopComparing: { id: "parametersStopComparing", icon: ClearIcon, placement: "inline" },
+  stopComparing: { id: "parametersStopComparing", icon: CloseIcon, placement: "inline" },
   submitValue: {
     id: "parametersSubmitValue",
     icon: CheckIcon,
@@ -49,7 +50,7 @@ export const PARAMETERS_BUTTONS = {
   },
   resetValue: {
     id: "parametersResetValue",
-    icon: ClearIcon,
+    icon: CloseIcon,
     placement: "inline",
     shortcut: PARAMETERS_SHORTCUT.resetValue,
   },

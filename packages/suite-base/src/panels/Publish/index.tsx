@@ -16,7 +16,6 @@
 
 import { MessageDefinition } from "@foxglove/message-definition";
 import CommonRosTypes from "@foxglove/rosmsg-msgs-common";
-import StopIcon from "@mui/icons-material/Stop";
 import { Button, Tooltip, Typography } from "@mui/material";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDebounce } from "use-debounce";
@@ -47,6 +46,7 @@ import { useDefaultPanelTitle } from "@digitalis/suite-base/providers/PanelState
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
 import { findShortcut, shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { ros2CommonDatatypes } from "@digitalis/suite-base/util/ros2CommonDatatypes";
+import { StopIcon } from "@digitalis/theme/src/icons";
 
 import { PUBLISH_BUTTONS } from "./buttons";
 import { usePublishPanelSettings } from "./settings";

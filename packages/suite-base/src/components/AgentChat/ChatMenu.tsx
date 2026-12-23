@@ -1,13 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import AccountBalanceWalletOutlinedIcon from "@mui/icons-material/AccountBalanceWalletOutlined";
-import BugReportOutlinedIcon from "@mui/icons-material/BugReportOutlined";
-import ContentCopyIcon from "@mui/icons-material/ContentCopy";
-import DnsOutlinedIcon from "@mui/icons-material/DnsOutlined";
-import LogoutIcon from "@mui/icons-material/Logout";
-import MoreVertIcon from "@mui/icons-material/MoreVert";
-import ReceiptLongOutlinedIcon from "@mui/icons-material/ReceiptLongOutlined";
-import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
 import { Divider, IconButton, ListItemIcon, ListItemText, MenuItem, Tooltip } from "@mui/material";
 import { useSnackbar } from "notistack";
 import { ReactElement, useState } from "react";
@@ -16,6 +8,16 @@ import { useTranslation } from "react-i18next";
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import clipboard from "@digitalis/suite-base/util/clipboard";
+import {
+  BugIcon,
+  CopyIcon,
+  LogsIcon,
+  MoreIcon,
+  ServerIcon,
+  SettingsIcon,
+  SignOutIcon,
+  WalletIcon,
+} from "@digitalis/theme/src/icons";
 
 import { ACTIVITY_URL, ChatMessage, CREDITS_URL, isQuestion } from "./openrouter";
 
@@ -83,7 +85,7 @@ export function ChatMenu({
             setAnchor(event.currentTarget);
           }}
         >
-          <MoreVertIcon fontSize="small" />
+          <MoreIcon fontSize="small" />
         </IconButton>
       </Tooltip>
       <Menu
@@ -100,7 +102,7 @@ export function ChatMenu({
             }}
           >
             <ListItemIcon>
-              <ContentCopyIcon fontSize="small" />
+              <CopyIcon fontSize="small" />
             </ListItemIcon>
             <ListItemText>{t("copyChat")}</ListItemText>
           </MenuItem>
@@ -113,7 +115,7 @@ export function ChatMenu({
             }}
           >
             <ListItemIcon>
-              <BugReportOutlinedIcon fontSize="small" />
+              <BugIcon fontSize="small" />
             </ListItemIcon>
             <ListItemText>{t("copyDebugInfo")}</ListItemText>
           </MenuItem>
@@ -129,7 +131,7 @@ export function ChatMenu({
               onClick={close}
             >
               <ListItemIcon>
-                <AccountBalanceWalletOutlinedIcon fontSize="small" />
+                <WalletIcon fontSize="small" />
               </ListItemIcon>
               <ListItemText>
                 {credit == undefined
@@ -149,7 +151,7 @@ export function ChatMenu({
               onClick={close}
             >
               <ListItemIcon>
-                <ReceiptLongOutlinedIcon fontSize="small" />
+                <LogsIcon fontSize="small" />
               </ListItemIcon>
               <ListItemText>{t("usage")}</ListItemText>
             </MenuItem>
@@ -164,7 +166,7 @@ export function ChatMenu({
             }}
           >
             <ListItemIcon>
-              <DnsOutlinedIcon fontSize="small" />
+              <ServerIcon fontSize="small" />
             </ListItemIcon>
             <ListItemText>{t("addServerTitle")}</ListItemText>
           </MenuItem>
@@ -176,7 +178,7 @@ export function ChatMenu({
           }}
         >
           <ListItemIcon>
-            <SettingsOutlinedIcon fontSize="small" />
+            <SettingsIcon fontSize="small" />
           </ListItemIcon>
           <ListItemText>{t("agentSettings")}</ListItemText>
         </MenuItem>
@@ -190,7 +192,7 @@ export function ChatMenu({
             }}
           >
             <ListItemIcon>
-              <LogoutIcon fontSize="small" />
+              <SignOutIcon fontSize="small" />
             </ListItemIcon>
             <ListItemText>{t("logout")}</ListItemText>
           </MenuItem>

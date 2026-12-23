@@ -5,9 +5,10 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
 import { Button, ButtonGroup, ButtonProps, Stack } from "@mui/material";
 import { Meta, StoryObj } from "storybook-react-rsbuild";
+
+import { ExpandMoreIcon } from "../icons";
 
 const variants: ButtonProps["variant"][] = ["text", "outlined", "contained"];
 const sizes: ButtonProps["size"][] = ["small", "medium", "large"];
@@ -126,7 +127,7 @@ export const SplitButton: StoryObj = {
         <ButtonGroup key={variant} {...{ variant }} aria-label={`${variant} button group`}>
           <Button>Squash and merge</Button>
           <Button size="small">
-            <ArrowDropDownIcon />
+            <ExpandMoreIcon />
           </Button>
         </ButtonGroup>
       ))}

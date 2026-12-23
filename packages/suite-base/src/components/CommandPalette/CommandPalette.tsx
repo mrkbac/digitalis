@@ -1,9 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import ArrowBackIcon from "@mui/icons-material/ArrowBack";
-import ChevronRightIcon from "@mui/icons-material/ChevronRight";
-import SearchIcon from "@mui/icons-material/Search";
 import { Divider, IconButton, InputBase, List, ListItemButton, Typography } from "@mui/material";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -17,6 +14,7 @@ import KeyListener from "@digitalis/suite-base/components/KeyListener";
 import { APP_SHORTCUTS } from "@digitalis/suite-base/components/KeyboardShortcuts/appShortcuts";
 import { shortcutKeyHandlers } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { customTypography } from "@digitalis/theme";
+import { BackIcon, ChevronRightIcon, SearchIcon } from "@digitalis/theme/src/icons";
 
 import {
   Command,
@@ -268,7 +266,7 @@ function CommandPaletteDialog({ onClose }: { onClose: () => void }): React.JSX.E
                 dispatch({ type: "pop" });
               }}
             >
-              <ArrowBackIcon fontSize="small" />
+              <BackIcon fontSize="small" />
             </IconButton>
             {state.stack.slice(1).map((crumb) => (
               <Typography key={crumb.parent?.id} variant="body2" className={classes.crumb}>

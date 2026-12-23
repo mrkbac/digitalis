@@ -11,10 +11,6 @@ import {
   subtract as subtractTimes,
   toNanoSec,
 } from "@foxglove/rostime";
-import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
-import CheckIcon from "@mui/icons-material/Check";
-import LinkIcon from "@mui/icons-material/Link";
-import WarningIcon from "@mui/icons-material/Warning";
 import {
   TextField,
   IconButton,
@@ -57,6 +53,7 @@ import {
 import { matchesCombo } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { formatTimeRaw } from "@digitalis/suite-base/util/time";
 import { customTypography } from "@digitalis/theme";
+import { CheckIcon, ExpandMoreIcon, LinkIcon, WarningIcon } from "@digitalis/theme/src/icons";
 
 type PlaybackTimeDisplayMethodProps = {
   appTimeFormat: IAppTimeFormat;
@@ -248,7 +245,7 @@ function PlaybackTimeMethodMenu({
         onClick={handleClick}
         size="small"
       >
-        <ArrowDropDownIcon fontSize="small" />
+        <ExpandMoreIcon fontSize="small" />
       </IconButton>
       <Menu
         id="playback-time-display-toggle-menu"
@@ -599,7 +596,7 @@ export function UnconnectedPlaybackTimeDisplay({
             input: {
               endAdornment: (
                 <IconButton edge="end" size="small" disabled>
-                  <ArrowDropDownIcon fontSize="small" />
+                  <ExpandMoreIcon fontSize="small" />
                 </IconButton>
               ),
             },

@@ -5,8 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
-import CloseIcon from "@mui/icons-material/Close";
 import {
   Accordion,
   AccordionSummary,
@@ -25,6 +23,7 @@ import Stack from "@digitalis/suite-base/components/Stack";
 import { useAlertsActions, useAlertsStore } from "@digitalis/suite-base/context/AlertsContext";
 import { PlayerAlertGuide } from "@digitalis/suite-base/players/types";
 import { DetailsType, NotificationSeverity } from "@digitalis/suite-base/util/sendNotification";
+import { CloseIcon, ExpandMoreIcon } from "@digitalis/theme/src/icons";
 
 import { AlertDetails } from "./AlertDetails";
 import { AlertIcon } from "./AlertIcon";
@@ -97,7 +96,7 @@ export function AlertsList(): React.JSX.Element {
           <div className={classes.rowHeader}>
             <AccordionSummary
               className={classes.accordionSummary}
-              expandIcon={<ArrowDropDownIcon />}
+              expandIcon={<ExpandMoreIcon />}
               title={alert.message}
             >
               <AlertIcon severity={alert.severity} />

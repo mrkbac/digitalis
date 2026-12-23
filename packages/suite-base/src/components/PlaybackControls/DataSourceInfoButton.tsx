@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import InfoIcon from "@mui/icons-material/Info";
-import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import { useTranslation } from "react-i18next";
 
 import HoverableIconButton from "@digitalis/suite-base/components/HoverableIconButton";
@@ -10,6 +8,7 @@ import {
   openOneOffPanel,
   useOneOffPanels,
 } from "@digitalis/suite-base/components/OneOffPanel/oneOffPanels";
+import { InfoIcon } from "@digitalis/theme/src/icons";
 
 /** Info button in the playback bar that opens the source info panel one-off. */
 export function DataSourceInfoButton({ disabled }: { disabled: boolean }): React.JSX.Element {
@@ -24,8 +23,7 @@ export function DataSourceInfoButton({ disabled }: { disabled: boolean }): React
       aria-haspopup="dialog"
       aria-expanded={open}
       disabled={disabled}
-      icon={open ? <InfoIcon fontSize="small" /> : <InfoOutlinedIcon fontSize="small" />}
-      activeIcon={<InfoIcon fontSize="small" />}
+      icon={<InfoIcon fontSize="small" color={open ? "primary" : undefined} />}
       onClick={(event) => {
         openOneOffPanel("SourceInfo", event.currentTarget);
       }}

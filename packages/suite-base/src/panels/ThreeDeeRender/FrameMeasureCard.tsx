@@ -1,9 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import CloseIcon from "@mui/icons-material/Close";
-import ContentCopyIcon from "@mui/icons-material/ContentCopy";
-import SwapVertIcon from "@mui/icons-material/SwapVert";
 import {
   Autocomplete,
   IconButton,
@@ -19,6 +16,7 @@ import { makeStyles } from "tss-react/mui";
 
 import clipboard from "@digitalis/suite-base/util/clipboard";
 import { fontMonospace } from "@digitalis/theme";
+import { CloseIcon, CopyIcon, SwapIcon } from "@digitalis/theme/src/icons";
 
 import {
   DEFAULT_MEASURE_CONVENTION,
@@ -176,7 +174,7 @@ export function FrameMeasureCard({
                 }
               }}
             >
-              <ContentCopyIcon style={{ fontSize: 16 }} />
+              <CopyIcon style={{ fontSize: 16 }} />
             </IconButton>
           </span>
         </Tooltip>
@@ -199,7 +197,7 @@ export function FrameMeasureCard({
               onChange(swapFrames(measurement));
             }}
           >
-            <SwapVertIcon style={{ fontSize: 16 }} />
+            <SwapIcon style={{ fontSize: 16 }} />
           </IconButton>
         </Tooltip>
       </div>

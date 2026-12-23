@@ -6,9 +6,6 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { Time, subtract, toSec } from "@foxglove/rostime";
-import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
-import KeyboardArrowRightIcon from "@mui/icons-material/KeyboardArrowRight";
-import SearchIcon from "@mui/icons-material/Search";
 import { IconButton, InputBase, Tooltip } from "@mui/material";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { produce } from "immer";
@@ -55,6 +52,7 @@ import { SaveConfig } from "@digitalis/suite-base/types/panels";
 import { LiveTopicRates } from "@digitalis/suite-base/util/LiveTopicRates";
 import { omitUndefined } from "@digitalis/suite-base/util/omitUndefined";
 import { toError } from "@digitalis/suite-base/util/toError";
+import { ChevronRightIcon, ExpandMoreIcon, SearchIcon } from "@digitalis/theme/src/icons";
 
 import { TOPIC_HEALTH_BUTTONS } from "./buttons";
 import {
@@ -644,9 +642,9 @@ function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
                           }}
                         >
                           {isCollapsed ? (
-                            <KeyboardArrowRightIcon fontSize="inherit" />
+                            <ChevronRightIcon fontSize="inherit" />
                           ) : (
-                            <KeyboardArrowDownIcon fontSize="inherit" />
+                            <ExpandMoreIcon fontSize="inherit" />
                           )}
                           {treeRow.path}
                           <span className={classes.muted}>

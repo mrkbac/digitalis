@@ -5,12 +5,10 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import AddIcon from "@mui/icons-material/Add";
-import EditIcon from "@mui/icons-material/Edit";
-import FavoriteIcon from "@mui/icons-material/Favorite";
-import HomeRepairServiceIcon from "@mui/icons-material/HomeRepairService";
 import { Fab, FabProps, Stack } from "@mui/material";
 import { Meta, StoryObj } from "storybook-react-rsbuild";
+
+import { AddIcon, EditIcon, HeartIcon, ToolboxIcon } from "../icons";
 
 const variants: FabProps["variant"][] = ["circular", "extended"];
 const sizes: FabProps["size"][] = ["small", "medium", "large"];
@@ -59,11 +57,11 @@ export const Default: StoryObj = {
         <EditIcon fontSize="small" />
       </Fab>
       <Fab variant="extended">
-        <HomeRepairServiceIcon fontSize="small" />
+        <ToolboxIcon fontSize="small" />
         Tools
       </Fab>
       <Fab disabled aria-label="like">
-        <FavoriteIcon fontSize="small" />
+        <HeartIcon fontSize="small" />
       </Fab>
     </>
   ),

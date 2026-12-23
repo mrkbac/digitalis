@@ -5,10 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import AddToQueueIcon from "@mui/icons-material/AddToQueue";
-import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
-import ViewSidebarIcon from "@mui/icons-material/ViewSidebar";
-import ViewSidebarOutlinedIcon from "@mui/icons-material/ViewSidebarOutlined";
 import { Avatar, IconButton, Tooltip } from "@mui/material";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -38,6 +34,7 @@ import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import { parseColor } from "@digitalis/suite-base/util/parseColor";
 import { customTypography } from "@digitalis/theme";
+import { AddPanelIcon, ExpandMoreIcon, SidebarIcon } from "@digitalis/theme/src/icons";
 
 import { AddPanelMenu } from "./AddPanelMenu";
 import { AppBarContainer } from "./AppBarContainer";
@@ -264,7 +261,7 @@ export function AppBar(): React.JSX.Element {
                       setPanelAnchorEl(event.currentTarget);
                     }}
                   >
-                    <AddToQueueIcon />
+                    <AddPanelIcon />
                   </AppBarIconButton>
                   <OneOffPanelMenu disabled={!hasCurrentLayout} />
                   <MonitorSetupButtons disabled={!hasCurrentLayout} />
@@ -282,6 +279,7 @@ export function AppBar(): React.JSX.Element {
               <Stack direction="row" alignItems="center" data-tourid="sidebar-button-group">
                 {!openScreen && (
                   <AppBarIconButton
+                    className={cx({ "Mui-selected": leftSidebarOpen })}
                     title={
                       <>
                         {leftSidebarOpen ? t("hideLeftSidebar") : t("showLeftSidebar")}{" "}
@@ -295,14 +293,11 @@ export function AppBar(): React.JSX.Element {
                     data-tourid="left-sidebar-button"
                     data-testid="left-sidebar-button"
                   >
-                    {leftSidebarOpen ? (
-                      <ViewSidebarIcon className={classes.flipped} />
-                    ) : (
-                      <ViewSidebarOutlinedIcon className={classes.flipped} />
-                    )}
+                    <SidebarIcon className={classes.flipped} />
                   </AppBarIconButton>
                 )}
                 <AppBarIconButton
+                  className={cx({ "Mui-selected": rightSidebarOpen })}
                   title={
                     <>
                       {rightSidebarOpen ? t("hideRightSidebar") : t("showRightSidebar")}{" "}
@@ -316,7 +311,7 @@ export function AppBar(): React.JSX.Element {
                   data-tourid="right-sidebar-button"
                   data-testid="right-sidebar-button"
                 >
-                  {rightSidebarOpen ? <ViewSidebarIcon /> : <ViewSidebarOutlinedIcon />}
+                  <SidebarIcon />
                 </AppBarIconButton>
               </Stack>
               {showUserMenu && (

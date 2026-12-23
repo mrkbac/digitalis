@@ -5,9 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import Brightness5Icon from "@mui/icons-material/Brightness5";
-import ComputerIcon from "@mui/icons-material/Computer";
-import DarkModeIcon from "@mui/icons-material/DarkMode";
 import {
   Autocomplete,
   Checkbox,
@@ -54,6 +51,7 @@ import {
   timezoneOffsetMinutes,
 } from "@digitalis/suite-base/util/formatTime";
 import { formatTimeRaw } from "@digitalis/suite-base/util/time";
+import { ComputerIcon, DarkModeIcon, LightModeIcon } from "@digitalis/theme/src/icons";
 
 const MESSAGE_RATES = [1, 3, 5, 10, 15, 20, 30, 60];
 
@@ -118,7 +116,7 @@ export function ColorSchemeSettings(): React.JSX.Element {
           <DarkModeIcon /> {t("dark")}
         </ToggleButton>
         <ToggleButton className={classes.toggleButton} value="light">
-          <Brightness5Icon /> {t("light")}
+          <LightModeIcon /> {t("light")}
         </ToggleButton>
         <ToggleButton className={classes.toggleButton} value="system">
           <ComputerIcon /> {t("followSystem")}

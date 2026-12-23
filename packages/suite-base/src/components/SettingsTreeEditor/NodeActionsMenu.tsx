@@ -5,7 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import MoreVertIcon from "@mui/icons-material/MoreVert";
 import {
   MenuItem,
   IconButton,
@@ -20,6 +19,7 @@ import { useCallback, useMemo, useState } from "react";
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import { NodeActionsMenuProps } from "@digitalis/suite-base/components/SettingsTreeEditor/types";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
+import { MoreIcon } from "@digitalis/theme/src/icons";
 
 import { icons } from "./icons";
 
@@ -66,7 +66,7 @@ export function NodeActionsMenu({
         data-testid="node-actions-menu-button"
         size="small"
       >
-        <MoreVertIcon fontSize="small" />
+        <MoreIcon fontSize="small" />
       </IconButton>
       <Menu
         id="basic-menu"

@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import AddIcon from "@mui/icons-material/Add";
-import AppsIcon from "@mui/icons-material/Apps";
 import { ButtonBase, IconButton, Tab, Tabs, Typography } from "@mui/material";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -24,6 +22,7 @@ import { useLocalStorage } from "@digitalis/suite-base/hooks/useLocalStorage";
 import { PANEL_TITLE_CONFIG_KEY, getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 import { getPanelIds, movePanelInOrder } from "@digitalis/suite-base/util/layoutTree";
 import { getLayoutTrees, getLeafPanelIds } from "@digitalis/suite-base/util/tabLayout";
+import { AddIcon, AppsIcon } from "@digitalis/theme/src/icons";
 
 /** Tiles that can trade places with the lifted one wobble a little, inviting the drop. */
 const wobble = keyframes({

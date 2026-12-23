@@ -14,10 +14,6 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
-import FileUploadOutlinedIcon from "@mui/icons-material/FileUploadOutlined";
-import PhotoCameraOutlinedIcon from "@mui/icons-material/PhotoCameraOutlined";
-import SearchIcon from "@mui/icons-material/Search";
 import {
   Alert,
   Button,
@@ -54,6 +50,7 @@ import { SaveConfig } from "@digitalis/suite-base/types/panels";
 import { downloadTextFile } from "@digitalis/suite-base/util/download";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { toError } from "@digitalis/suite-base/util/toError";
+import { CameraIcon, DownloadIcon, SearchIcon, UploadIcon } from "@digitalis/theme/src/icons";
 
 import { ParameterRow } from "./ParameterRow";
 import { PARAMETERS_BUTTONS } from "./buttons";
@@ -427,7 +424,7 @@ function Parameters({ config, saveConfig }: Props): ReactElement {
       >
         <MenuItem onClick={saveSnapshot}>
           <ListItemIcon>
-            <PhotoCameraOutlinedIcon fontSize="small" />
+            <CameraIcon fontSize="small" />
           </ListItemIcon>
           <ListItemText>Save snapshot</ListItemText>
         </MenuItem>
@@ -438,7 +435,7 @@ function Parameters({ config, saveConfig }: Props): ReactElement {
           }}
         >
           <ListItemIcon>
-            <FileDownloadOutlinedIcon fontSize="small" />
+            <DownloadIcon fontSize="small" />
           </ListItemIcon>
           <ListItemText>Export current as YAML</ListItemText>
         </MenuItem>
@@ -449,7 +446,7 @@ function Parameters({ config, saveConfig }: Props): ReactElement {
           }}
         >
           <ListItemIcon>
-            <FileUploadOutlinedIcon fontSize="small" />
+            <UploadIcon fontSize="small" />
           </ListItemIcon>
           <ListItemText>Import YAML snapshot…</ListItemText>
         </MenuItem>

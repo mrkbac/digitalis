@@ -1,28 +1,28 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import AddLocationAltOutlinedIcon from "@mui/icons-material/AddLocationAltOutlined";
-import ChangeHistoryIcon from "@mui/icons-material/ChangeHistory";
-import CheckIcon from "@mui/icons-material/Check";
-import DeleteForeverOutlinedIcon from "@mui/icons-material/DeleteForeverOutlined";
-import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
-import FitScreenIcon from "@mui/icons-material/FitScreen";
-import HeightIcon from "@mui/icons-material/Height";
-import StraightenIcon from "@mui/icons-material/Straighten";
-import UndoIcon from "@mui/icons-material/Undo";
-
 import type { PanelButton } from "@digitalis/suite-base/components/PanelButton";
 import { shortcutById } from "@digitalis/suite-base/util/keyboardShortcuts";
+import {
+  AddPlaceIcon,
+  AltitudeIcon,
+  CheckIcon,
+  DeleteIcon,
+  DeltaIcon,
+  FitViewIcon,
+  MeasureIcon,
+  UndoIcon,
+} from "@digitalis/theme/src/icons";
 
 import { MAP_SHORTCUTS } from "./shortcuts";
 
 export const MAP_BUTTONS = {
-  zoomToData: { id: "mapZoomToData", icon: FitScreenIcon, placement: "overlay" },
-  measuringTools: { id: "mapMeasuringTools", icon: StraightenIcon, placement: "overlay" },
-  distance: { id: "mapMeasureDistance", icon: StraightenIcon, placement: "overlay" },
-  height: { id: "mapMeasureHeight", icon: HeightIcon, placement: "overlay" },
-  angle: { id: "mapMeasureAngle", icon: ChangeHistoryIcon, placement: "overlay" },
-  point: { id: "mapPinPoints", icon: AddLocationAltOutlinedIcon, placement: "overlay" },
-  clearAll: { id: "mapClearMeasurements", icon: DeleteOutlinedIcon, placement: "overlay" },
+  zoomToData: { id: "mapZoomToData", icon: FitViewIcon, placement: "overlay" },
+  measuringTools: { id: "mapMeasuringTools", icon: MeasureIcon, placement: "overlay" },
+  distance: { id: "mapMeasureDistance", icon: MeasureIcon, placement: "overlay" },
+  height: { id: "mapMeasureHeight", icon: AltitudeIcon, placement: "overlay" },
+  angle: { id: "mapMeasureAngle", icon: DeltaIcon, placement: "overlay" },
+  point: { id: "mapPinPoints", icon: AddPlaceIcon, placement: "overlay" },
+  clearAll: { id: "mapClearMeasurements", icon: DeleteIcon, placement: "overlay" },
   // In the measurement's result card
   finishMeasurement: {
     id: "mapFinishMeasurement",
@@ -38,7 +38,7 @@ export const MAP_BUTTONS = {
   },
   deleteMeasurement: {
     id: "mapDeleteMeasurement",
-    icon: DeleteForeverOutlinedIcon,
+    icon: DeleteIcon,
     placement: "inline",
     shortcut: shortcutById(MAP_SHORTCUTS, "map.deleteMeasurement"),
   },

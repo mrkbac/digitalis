@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import CloseIcon from "@mui/icons-material/Close";
 import { useTranslation } from "react-i18next";
 
 import type { PanelButton } from "@digitalis/suite-base/components/PanelButton";
+import { CloseIcon } from "@digitalis/theme/src/icons";
 
 function MeasureFromLabel(): React.JSX.Element {
   const { t } = useTranslation("threeDee");

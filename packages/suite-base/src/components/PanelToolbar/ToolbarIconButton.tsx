@@ -8,10 +8,12 @@
 import { IconButton, IconButtonProps } from "@mui/material";
 import { makeStyles } from "tss-react/mui";
 
+import { iconSize } from "@digitalis/theme";
+
 const useStyles = makeStyles()((theme) => ({
   root: {
     padding: theme.spacing(0.375),
-    fontSize: "0.985rem",
+    fontSize: iconSize.base,
 
     ".MuiSvgIcon-root, svg:not(.MuiSvgIcon-root)": {
       height: "1em",

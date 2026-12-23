@@ -5,10 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import AutoAwesomeOutlinedIcon from "@mui/icons-material/AutoAwesomeOutlined";
-import CloseIcon from "@mui/icons-material/Close";
-import PushPinIcon from "@mui/icons-material/PushPin";
-import PushPinOutlinedIcon from "@mui/icons-material/PushPinOutlined";
 import {
   Button,
   CircularProgress,
@@ -64,6 +60,7 @@ import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 import { RECENTS_PREVIEW_COUNT, splitRecentTitle } from "@digitalis/suite-base/util/recentSources";
+import { CloseIcon, PinIcon, SparklesIcon } from "@digitalis/theme/src/icons";
 
 export type StartHandle = { focusAddress: () => void };
 
@@ -317,7 +314,7 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
           <Tooltip title={t("askAgentHint")}>
             <Button
               size="small"
-              startIcon={<AutoAwesomeOutlinedIcon fontSize="small" />}
+              startIcon={<SparklesIcon fontSize="small" />}
               onClick={() => {
                 sidebarActions.right.selectItem("agent");
                 // A search typed here is the question; else just focus the agent's input.
@@ -386,11 +383,10 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
                             togglePinRecent(recent.id);
                           }}
                         >
-                          {pinned ? (
-                            <PushPinIcon style={{ fontSize: 16 }} />
-                          ) : (
-                            <PushPinOutlinedIcon style={{ fontSize: 16 }} />
-                          )}
+                          <PinIcon
+                            style={{ fontSize: 16 }}
+                            color={pinned ? "primary" : undefined}
+                          />
                         </IconButton>
                       </Tooltip>
                       <Tooltip title={t("removeRecent")}>

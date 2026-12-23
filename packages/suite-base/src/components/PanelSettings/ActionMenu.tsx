@@ -5,7 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import MoreVertIcon from "@mui/icons-material/MoreVert";
 import { IconButton, MenuItem } from "@mui/material";
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -13,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import { useStyles } from "@digitalis/suite-base/components/PanelSettings/ActionMenu.style";
 import { ActionMenuProps } from "@digitalis/suite-base/components/PanelSettings/types";
+import { MoreIcon } from "@digitalis/theme/src/icons";
 
 export function ActionMenu({
   onReset,
@@ -54,7 +54,7 @@ export function ActionMenu({
         aria-expanded={isMenuOpen ? "true" : undefined}
         onClick={handleClick}
       >
-        <MoreVertIcon fontSize={fontSize} />
+        <MoreIcon fontSize={fontSize} />
       </IconButton>
       <Menu
         data-testid="basic-menu"

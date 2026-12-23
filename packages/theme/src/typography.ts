@@ -7,6 +7,8 @@
 
 import { TypographyVariantsOptions, TypographyStyle } from "@mui/material/styles";
 
+import { fontSize, fontWeight } from "./tokens";
+
 interface CustomTypographyOptions {
   fontMonospace: string;
   fontSansSerif: string;
@@ -27,16 +29,19 @@ export const fontFeatureSettings = [
   "'calt' 0", // disable contextual-alternates
 ].join(",");
 
-const headingFontStyles: TypographyStyle = {
+const text = (
+  size: keyof typeof fontSize,
+  lineHeight: number,
+  weight: keyof typeof fontWeight = "regular",
+): TypographyStyle => ({
   fontFeatureSettings,
-  letterSpacing: "-0.02em",
-  fontWeight: 650,
-};
+  fontSize: fontSize[size],
+  lineHeight: `${lineHeight}px`,
+  fontWeight: fontWeight[weight],
+  letterSpacing: 0,
+});
 
-const subtitleFontStyles: TypographyStyle = {
-  fontFeatureSettings,
-  fontWeight: 500,
-};
+const title: TypographyStyle = { ...text("title", 24, "strong"), letterSpacing: "-0.01em" };
 
 export const customTypography: CustomTypographyOptions = {
   fontSansSerif,
@@ -47,25 +52,21 @@ export const customTypography: CustomTypographyOptions = {
 export const typography: TypographyVariantsOptions = {
   fontFamily: fontSansSerif,
   fontSize: 12,
-  body1: { fontFeatureSettings },
-  body2: { fontFeatureSettings },
-  button: {
-    fontFeatureSettings,
-    textTransform: "none",
-    fontWeight: 600,
-    letterSpacing: "-0.005em",
-  },
-  overline: {
-    fontFeatureSettings,
-    letterSpacing: "0.05em",
-    lineHeight: "1.5",
-  },
-  h1: { ...headingFontStyles, fontSize: "2rem" },
-  h2: { ...headingFontStyles, fontSize: "1.8rem" },
-  h3: { ...headingFontStyles, fontSize: "1.6rem" },
-  h4: { ...headingFontStyles, fontSize: "1.2rem" },
-  h5: { ...headingFontStyles, fontSize: "1.1rem" },
-  h6: { ...headingFontStyles, fontSize: "1rem" },
-  subtitle1: { ...subtitleFontStyles },
-  subtitle2: { ...subtitleFontStyles },
+  fontWeightRegular: fontWeight.regular,
+  fontWeightMedium: fontWeight.medium,
+  fontWeightBold: fontWeight.strong,
+  body1: text("reading", 20),
+  body2: text("base", 16),
+  caption: text("small", 16),
+  button: { ...text("base", 16, "medium"), textTransform: "none" },
+  // Section labels: quiet, in sentence case
+  overline: { ...text("small", 16, "medium"), textTransform: "none" },
+  subtitle1: text("reading", 20, "medium"),
+  subtitle2: text("base", 16, "medium"),
+  h1: { ...text("display", 32, "strong"), letterSpacing: "-0.02em" },
+  h2: { ...text("display", 32, "strong"), letterSpacing: "-0.02em" },
+  h3: title,
+  h4: title,
+  h5: text("reading", 20, "strong"),
+  h6: text("reading", 20, "strong"),
 };

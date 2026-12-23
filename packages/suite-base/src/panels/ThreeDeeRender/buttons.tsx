@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import CenterFocusStrongIcon from "@mui/icons-material/CenterFocusStrong";
-import CenterFocusWeakIcon from "@mui/icons-material/CenterFocusWeak";
-import ContentCopyIcon from "@mui/icons-material/ContentCopy";
-import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
-import FitScreenIcon from "@mui/icons-material/FitScreen";
-import NearMeOutlinedIcon from "@mui/icons-material/NearMeOutlined";
-import RouteOutlinedIcon from "@mui/icons-material/RouteOutlined";
 import { useTranslation } from "react-i18next";
 
 import type { PanelButton } from "@digitalis/suite-base/components/PanelButton";
 import PublishPointIcon from "@digitalis/suite-base/components/PublishPointIcon";
+import {
+  CopyIcon,
+  DownloadIcon,
+  FitViewIcon,
+  FocusIcon,
+  NavigateIcon,
+  RouteIcon,
+} from "@digitalis/theme/src/icons";
 
 import PerspectiveButtonLabel from "./PerspectiveButtonLabel";
 
@@ -27,11 +28,7 @@ export function MeasureIcon(props: {
 }): React.JSX.Element {
   return (
     <div style={measureIconStyle}>
-      {props.filled === true ? (
-        <CenterFocusStrongIcon fontSize="small" />
-      ) : (
-        <CenterFocusWeakIcon fontSize="small" />
-      )}
+      <FocusIcon fontSize="small" color={props.filled === true ? "primary" : undefined} />
     </div>
   );
 }
@@ -46,16 +43,16 @@ function ResetViewLabel(): React.JSX.Element {
   return <>{t("imageResetView.title")}</>;
 }
 
-const inspect = { id: "threeDeeInspect", icon: NearMeOutlinedIcon, placement: "overlay" } as const;
+const inspect = { id: "threeDeeInspect", icon: NavigateIcon, placement: "overlay" } as const;
 
 export const THREE_DEE_BUTTONS = {
   inspect,
   perspective: { id: "threeDeePerspective", icon: PerspectiveButtonLabel, placement: "overlay" },
-  zoomToData: { id: "threeDeeZoomToData", icon: FitScreenIcon, placement: "overlay" },
+  zoomToData: { id: "threeDeeZoomToData", icon: FitViewIcon, placement: "overlay" },
   measure: { id: "threeDeeMeasure", icon: MeasureIcon, placement: "overlay" },
   measureFrames: {
     id: "threeDeeMeasureFrames",
-    icon: RouteOutlinedIcon,
+    icon: RouteIcon,
     placement: "overlay",
   },
   publish: { id: "threeDeePublish", icon: PublishIcon, placement: "overlay" },
@@ -63,7 +60,7 @@ export const THREE_DEE_BUTTONS = {
 
 export const IMAGE_BUTTONS = {
   inspect,
-  download: { id: "imageDownload", icon: FileDownloadOutlinedIcon, placement: "overlay" },
-  copyImage: { id: "imageCopyImage", icon: ContentCopyIcon, placement: "overlay" },
+  download: { id: "imageDownload", icon: DownloadIcon, placement: "overlay" },
+  copyImage: { id: "imageCopyImage", icon: CopyIcon, placement: "overlay" },
   resetView: { id: "imageResetView", icon: ResetViewLabel, placement: "overlay" },
 } as const satisfies Record<string, PanelButton>;

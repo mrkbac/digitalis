@@ -5,10 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
-import ChevronRightIcon from "@mui/icons-material/ChevronRight";
-import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
-import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import { Badge, IconButton, Tooltip, Typography } from "@mui/material";
 import { FzfResultItem } from "fzf";
 import { useCallback, useMemo } from "react";
@@ -24,6 +20,12 @@ import { TopicName } from "@digitalis/suite-base/components/TopicName";
 import { Topic } from "@digitalis/suite-base/players/types";
 import { useMessagePathDrag } from "@digitalis/suite-base/services/messagePathDragging";
 import { shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  DragIcon,
+  OpenInNewIcon,
+} from "@digitalis/theme/src/icons";
 
 import { TopicStatsChip } from "./TopicStatsChip";
 import { TOPIC_LIST_SHORTCUTS } from "./shortcuts";
@@ -234,7 +236,7 @@ export function TopicRow({
         </Tooltip>
       )}
       <div data-testid="TopicListDragHandle" className={classes.dragHandle}>
-        <DragIndicatorIcon style={{ fontSize: 16 }} />
+        <DragIcon style={{ fontSize: 16 }} />
       </div>
     </div>
   );
