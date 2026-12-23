@@ -11,6 +11,10 @@ export const useStyles = makeStyles()((theme) => ({
     gridTemplate: "minmax(0, 1fr) / minmax(0, 1fr)",
     overflow: "hidden",
   },
+  // Keeps z-indexes in the content (the Open screen is a modal) under a narrow window's sidebar.
+  coveredChildren: {
+    isolation: "isolate",
+  },
   sidebar: {
     flex: "none",
     minWidth: 0,
