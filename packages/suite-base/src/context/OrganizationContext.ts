@@ -12,7 +12,12 @@ import {
   createOrganizationApiClient,
   fetchCurrentSession,
 } from "@digitalis/suite-base/api/organization/client";
-import { getAccessToken, logout, startLogin } from "@digitalis/suite-base/api/organization/oidc";
+import {
+  getAccessToken,
+  logout,
+  startLogin,
+  startSilentLogin,
+} from "@digitalis/suite-base/api/organization/oidc";
 import { toError } from "@digitalis/suite-base/util/toError";
 
 const log = Logger.getLogger(__filename);
@@ -108,6 +113,15 @@ export function useOrganizationSession(apiUrl: string | undefined): Organization
         } else {
           writeCachedSession(apiUrl, undefined);
           const { oidc } = result;
+          const isLeaving =
+            oidc != undefined &&
+            (await startSilentLogin(oidc).catch((error: unknown) => {
+              log.warn("Silent login failed", error);
+              return false;
+            }));
+          if (isLeaving) {
+            return;
+          }
           setState({
             status: "unauthenticated",
             login: oidc
