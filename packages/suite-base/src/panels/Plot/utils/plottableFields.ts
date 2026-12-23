@@ -90,8 +90,14 @@ export function resolvePlotPaths(
   }
   const schemaName = topics.find((topic) => topic.name === parsed.topicName)?.schemaName;
   if (schemaName == undefined || structures[schemaName] == undefined) {
-    const last = parsed.messagePath.at(-1);
-    const isComplete = last != undefined && !(last.type === "name" && last.name === "");
+    // Unfinished: `/a`, `/a.` and `/a.items{key}`
+    const isComplete =
+      parsed.messagePath.length > 0 &&
+      parsed.messagePath.every((part) =>
+        part.type === "filter"
+          ? part.operator != undefined || part.logic != undefined
+          : part.type !== "name" || part.name !== "",
+      );
     return isComplete ? [path] : undefined;
   }
   const item = structureAt(parsed, structures, topics);

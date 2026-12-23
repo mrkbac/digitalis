@@ -47,6 +47,7 @@ import {
   lastOperandStart,
   missingSchemaText,
   missingTopicText,
+  unknownModifierProblem,
 } from "@digitalis/suite-base/components/MessagePathSyntax/expressionInput";
 import {
   MessagePathInputBaseProps,
@@ -784,6 +785,12 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
     const wholeTopic = topicsByName.get(wholePath.topicName);
     const missing =
       topics.length > 0 ? missingDataText(wholePath, wholeTopic, structures) : undefined;
+    if (!isExpression && missing != undefined) {
+      const error = unknownModifierProblem(wholePath.messagePath);
+      if (error != undefined) {
+        return { error };
+      }
+    }
     if (!isExpression && wholeTopic && missing == undefined) {
       const traversal = traverseTopic(wholeTopic, wholePath, structures);
       const message = fieldProblemText(wholePath, traversal, validTypes);

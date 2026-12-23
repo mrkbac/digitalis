@@ -372,6 +372,8 @@ describe("MessagePathInput Component", () => {
         { supportsMathModifiers: true, validTypes: ["float64"] },
       ],
       ["«/robot/io/status.status[0].name == 'a'»", {}],
+      ["/missing.x«.@nope»", { supportsMathModifiers: true }],
+      ["/missing.x«.@nope» + 1", { supportsMathModifiers: true }],
     ] as [string, Partial<MessagePathInputBaseProps>][])("marks %s", (expected, props) => {
       const [before, problem, after] = expected.split(/[«»]/);
       marked({ path: `${before}${problem}${after}`, ...props });
@@ -388,6 +390,14 @@ describe("MessagePathInput Component", () => {
       expect(marked({ path: `${DIAGNOSTIC}.value` })).toEqual({
         state: "warning",
         reason: "Topic /robot/io/status is not in the current data",
+      });
+    });
+
+    it("reports an unknown modifier also when the topic is not in the data", () => {
+      mockTopics = [{ name: "/other", schemaName: "diag" }];
+      expect(marked({ path: "/nope.x.@ab", supportsMathModifiers: true })).toEqual({
+        state: "error",
+        reason: ".@ab is unknown",
       });
     });
 
