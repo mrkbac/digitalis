@@ -82,6 +82,11 @@ describe("checkExpressionPath", () => {
     ["(/c.x + 1).@ab", ".@ab is unknown or does not fit a number"],
     ["(/c.x + 1).@abs", undefined],
     ["(/c.x + 1).@max", undefined], // fits if `x` is an array
+    // Only the first topic can give an array
+    ["(/a.x + /c.x).@max", ".@max is unknown or does not fit a number"],
+    ["(/a.x + /d.x).@max", ".@max is unknown or does not fit a number"],
+    ["/c.x.@ab + 1", ".@ab is unknown"],
+    ["/c.x.@max + 1", undefined],
     ["/a.x - /b.z", "No such field: /b.z"],
     ["/a.inner * 2", "/a.inner is not a number, string or boolean; pick a field"],
     ["/a.x - /b.list", "/b.list: pick one element of another topic's array, like /b.list[0]"],
