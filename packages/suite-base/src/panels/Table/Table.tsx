@@ -27,6 +27,7 @@ import memoizeWeak from "memoize-weak";
 import React from "react";
 import { makeStyles } from "tss-react/mui";
 
+import { useLatest } from "@digitalis/hooks";
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
 import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
 import Stack from "@digitalis/suite-base/components/Stack";
@@ -153,24 +154,120 @@ const memoizedCellRenderer = memoizeWeak((accessorPath: string, id: string) => {
   };
 });
 
-function Expander(info: Readonly<CellContext<TableFeatures, CellValue>>) {
+// The table renders on every message. The buttons are their own components that only render again
+// when what they show changes.
+const ExpandButton = React.memo(function ExpandButton(props: {
+  isExpanded: boolean;
+  rowIndex: number;
+  onClick: () => void;
+}) {
   const { classes } = useStyles();
-  const { row } = info;
-  const button = row.getIsExpanded() ? TABLE_BUTTONS.collapseCell : TABLE_BUTTONS.expandRow;
+  const button = props.isExpanded ? TABLE_BUTTONS.collapseCell : TABLE_BUTTONS.expandRow;
   const Icon = button.icon;
   return (
     <PanelIconButton
       button={button}
       className={classes.iconButton}
-      data-testid={`expand-row-${row.index}`}
-      onClick={() => {
-        row.toggleExpanded();
-      }}
+      data-testid={`expand-row-${props.rowIndex}`}
+      onClick={props.onClick}
     >
       <Icon fontSize="small" />
     </PanelIconButton>
   );
+});
+
+function Expander(info: Readonly<CellContext<TableFeatures, CellValue>>) {
+  const { row } = info;
+  const latestRow = useLatest(row);
+  const toggleExpanded = React.useCallback(() => {
+    latestRow.current.toggleExpanded();
+  }, [latestRow]);
+  return (
+    <ExpandButton isExpanded={row.getIsExpanded()} rowIndex={row.index} onClick={toggleExpanded} />
+  );
 }
+
+const PAGE_SIZES = [10, 20, 30, 40, 50];
+
+const Pagination = React.memo(function Pagination(props: {
+  pageIndex: number;
+  pageCount: number;
+  pageSize: number;
+  canPreviousPage: boolean;
+  canNextPage: boolean;
+  onFirstPage: () => void;
+  onPreviousPage: () => void;
+  onNextPage: () => void;
+  onLastPage: () => void;
+  onPageSizeChange: (pageSize: number) => void;
+}) {
+  const { onPageSizeChange } = props;
+  return (
+    <Container maxWidth="xs" disableGutters>
+      <Stack
+        direction="row"
+        flexWrap="wrap"
+        gap={1}
+        paddingX={0.5}
+        paddingTop={0.5}
+        alignItems="center"
+      >
+        <PanelIconButton
+          button={TABLE_BUTTONS.firstPage}
+          size="medium"
+          onClick={props.onFirstPage}
+          disabled={!props.canPreviousPage}
+        >
+          <TABLE_BUTTONS.firstPage.icon fontSize="small" />
+        </PanelIconButton>
+        <PanelIconButton
+          button={TABLE_BUTTONS.previousPage}
+          size="medium"
+          onClick={props.onPreviousPage}
+          disabled={!props.canPreviousPage}
+        >
+          <TABLE_BUTTONS.previousPage.icon fontSize="small" />
+        </PanelIconButton>
+        <Typography variant="inherit" align="center" noWrap style={{ flex: "auto" }}>
+          Page{" "}
+          <strong>
+            {props.pageIndex + 1} of {props.pageCount}
+          </strong>
+        </Typography>
+        <PanelIconButton
+          button={TABLE_BUTTONS.nextPage}
+          size="medium"
+          onClick={props.onNextPage}
+          disabled={!props.canNextPage}
+        >
+          <TABLE_BUTTONS.nextPage.icon fontSize="small" />
+        </PanelIconButton>
+        <PanelIconButton
+          button={TABLE_BUTTONS.lastPage}
+          size="medium"
+          onClick={props.onLastPage}
+          disabled={!props.canNextPage}
+        >
+          <TABLE_BUTTONS.lastPage.icon fontSize="small" />
+        </PanelIconButton>
+        <Select
+          value={props.pageSize}
+          size="small"
+          onChange={(e) => {
+            onPageSizeChange(Number(e.target.value));
+          }}
+          MenuProps={PAGE_SIZE_MENU_PROPS}
+        >
+          {PAGE_SIZES.map((size) => (
+            <MenuItem key={size} value={size}>{`Show ${size}`}</MenuItem>
+          ))}
+        </Select>
+      </Stack>
+    </Container>
+  );
+});
+
+const PAGE_SIZE_MENU_PROPS = { slotProps: { list: { dense: true } } };
 
 function getColumnsFromObject(val: CellValue, accessorPath: string) {
   if (isTypedArray(val)) {
@@ -284,6 +381,26 @@ export default function Table({
     },
   });
 
+  const latestTable = useLatest(table);
+  const onFirstPage = React.useCallback(() => {
+    latestTable.current.setPageIndex(0);
+  }, [latestTable]);
+  const onPreviousPage = React.useCallback(() => {
+    latestTable.current.previousPage();
+  }, [latestTable]);
+  const onNextPage = React.useCallback(() => {
+    latestTable.current.nextPage();
+  }, [latestTable]);
+  const onLastPage = React.useCallback(() => {
+    latestTable.current.setPageIndex(latestTable.current.getPageCount() - 1);
+  }, [latestTable]);
+  const onPageSizeChange = React.useCallback(
+    (newPageSize: number) => {
+      latestTable.current.setPageSize(newPageSize);
+    },
+    [latestTable],
+  );
+
   if (
     typeof value !== "object" ||
     value == null ||
@@ -341,75 +458,18 @@ export default function Table({
         </tbody>
       </table>
       {!isNested && (
-        <Container maxWidth="xs" disableGutters>
-          <Stack
-            direction="row"
-            flexWrap="wrap"
-            gap={1}
-            paddingX={0.5}
-            paddingTop={0.5}
-            alignItems="center"
-          >
-            <PanelIconButton
-              button={TABLE_BUTTONS.firstPage}
-              size="medium"
-              onClick={() => {
-                table.setPageIndex(0);
-              }}
-              disabled={!table.getCanPreviousPage()}
-            >
-              <TABLE_BUTTONS.firstPage.icon fontSize="small" />
-            </PanelIconButton>
-            <PanelIconButton
-              button={TABLE_BUTTONS.previousPage}
-              size="medium"
-              onClick={() => {
-                table.previousPage();
-              }}
-              disabled={!table.getCanPreviousPage()}
-            >
-              <TABLE_BUTTONS.previousPage.icon fontSize="small" />
-            </PanelIconButton>
-            <Typography variant="inherit" align="center" noWrap style={{ flex: "auto" }}>
-              Page{" "}
-              <strong>
-                {table.state.pagination.pageIndex + 1} of {table.getPageOptions().length}
-              </strong>
-            </Typography>
-            <PanelIconButton
-              button={TABLE_BUTTONS.nextPage}
-              size="medium"
-              onClick={() => {
-                table.nextPage();
-              }}
-              disabled={!table.getCanNextPage()}
-            >
-              <TABLE_BUTTONS.nextPage.icon fontSize="small" />
-            </PanelIconButton>
-            <PanelIconButton
-              button={TABLE_BUTTONS.lastPage}
-              size="medium"
-              onClick={() => {
-                table.setPageIndex(table.getPageCount() - 1);
-              }}
-              disabled={!table.getCanNextPage()}
-            >
-              <TABLE_BUTTONS.lastPage.icon fontSize="small" />
-            </PanelIconButton>
-            <Select
-              value={pageSize}
-              size="small"
-              onChange={(e) => {
-                table.setPageSize(Number(e.target.value));
-              }}
-              MenuProps={{ slotProps: { list: { dense: true } } }}
-            >
-              {[10, 20, 30, 40, 50].map((size) => (
-                <MenuItem key={size} value={size}>{`Show ${size}`}</MenuItem>
-              ))}
-            </Select>
-          </Stack>
-        </Container>
+        <Pagination
+          pageIndex={table.state.pagination.pageIndex}
+          pageCount={table.getPageOptions().length}
+          pageSize={pageSize}
+          canPreviousPage={table.getCanPreviousPage()}
+          canNextPage={table.getCanNextPage()}
+          onFirstPage={onFirstPage}
+          onPreviousPage={onPreviousPage}
+          onNextPage={onNextPage}
+          onLastPage={onLastPage}
+          onPageSizeChange={onPageSizeChange}
+        />
       )}
     </>
   );
