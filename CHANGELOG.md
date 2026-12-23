@@ -9,6 +9,7 @@ Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reach
 - The **State Transitions** panel does less work while playing. Its toolbar, tooltip and chart wrapper no longer render again on every playback tick, only the playback bar moves: script time dropped from about 37% to 27% in a headless test build with five series. [#860](https://github.com/mrkbac/digitalis/pull/860)
 - The **Table** panel keeps up with fast topics. Its toolbar, the expand buttons and the page controls no longer render again on every message, only the cells do: script time dropped from about 41% to 25% in a headless test build with 40 rows at 50 messages per second. [#861](https://github.com/mrkbac/digitalis/pull/861)
 - On phones, Back from the panels closes the open recording or connection and returns to **Open**. Before, it stayed open behind the **Open** screen. Back still closes an open menu, dialog, or sidebar first. [#870](https://github.com/mrkbac/digitalis/pull/870)
+- On phones, the app bar shows one Digitalis logo instead of two while no source is open. The logo and name together open the app menu. [#871](https://github.com/mrkbac/digitalis/pull/871)
 - The profile menu shows your app login and Tailscale in two sections with a separator between them. The **Tailscale** section shows the signed-in Tailscale user. Long texts wrap instead of running off the screen on phones. [#874](https://github.com/mrkbac/digitalis/pull/874)
 
 ## 2026-12-22

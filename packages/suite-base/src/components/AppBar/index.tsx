@@ -17,7 +17,10 @@ import { makeStyles } from "tss-react/mui";
 import { AppSetting } from "@digitalis/suite-base/AppSetting";
 import { isSafeUrl } from "@digitalis/suite-base/api/organization/client";
 import { LichtblickLogo } from "@digitalis/suite-base/components/LichtblickLogo";
+import LichtblickLogoText from "@digitalis/suite-base/components/LichtblickLogoText";
 import { MemoryUseIndicator } from "@digitalis/suite-base/components/MemoryUseIndicator";
+import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
+import { selectPlayerPresence } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import Stack from "@digitalis/suite-base/components/Stack";
 import {
   LayoutState,
@@ -32,6 +35,7 @@ import {
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import { useAppConfigurationValue } from "@digitalis/suite-base/hooks";
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
+import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import { parseColor } from "@digitalis/suite-base/util/parseColor";
 import { customTypography } from "@digitalis/theme";
 
@@ -79,6 +83,10 @@ const useStyles = makeStyles<void, "avatar">()((theme, _params, classes) => {
         color: "currentColor",
         opacity: theme.palette.action.disabledOpacity,
       },
+    },
+    logoText: {
+      // The mark is as large as in the logo without the name
+      width: "4em",
     },
     flipped: {
       transform: "scaleX(-1)",
@@ -165,6 +173,9 @@ export function AppBar(): React.JSX.Element {
   const { t } = useTranslation("appBar");
   // A narrow window shows one panel at a time: no arranging panels or windows there.
   const narrow = useNarrowWindow();
+  const hasSource = useMessagePipeline(selectPlayerPresence) !== PlayerPresence.NOT_PRESENT;
+  // One logo in a narrow bar: the menu button carries the name until a source needs the room.
+  const mergeLogos = narrow && !hasSource;
   // The Open screen has no panels: the layout tools wait for the workspace.
   const openScreen = useWorkspaceStore(selectOpenScreen);
 
@@ -214,7 +225,15 @@ export function AppBar(): React.JSX.Element {
                   setAppMenuEl(event.currentTarget);
                 }}
               >
-                <LichtblickLogo fontSize="inherit" color="inherit" />
+                {mergeLogos ? (
+                  <LichtblickLogoText
+                    className={classes.logoText}
+                    fontSize="inherit"
+                    color="inherit"
+                  />
+                ) : (
+                  <LichtblickLogo fontSize="inherit" color="inherit" />
+                )}
                 <ExpandMoreIcon
                   style={{ fontSize: 12 }}
                   className={classes.dropDownIcon}
@@ -255,9 +274,7 @@ export function AppBar(): React.JSX.Element {
             </div>
           </div>
 
-          <div className={classes.middle}>
-            <DataSource />
-          </div>
+          <div className={classes.middle}>{!mergeLogos && <DataSource />}</div>
 
           <div className={classes.end}>
             <div className={classes.endInner}>
