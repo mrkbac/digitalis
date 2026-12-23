@@ -35,6 +35,7 @@ E2E tests: `pnpm test:e2e:web`
 
 - `packages/suite-base/`: Shared core UI and logic
 - `packages/suite-web/`: Web app / PWA (`rspack.config.ts`, `src/entrypoint.tsx`, Cloudflare Pages `_headers`/`_redirects` in `.cloudflare/`); builds to `web/.webpack`
+- `functions/`: Cloudflare Pages Functions, one route per file (no tests in here: every file becomes a route)
 - `packages/suite/`: Extension API types
 - `e2e/`: Playwright end-to-end tests
 - `ci/`: CI and repository maintenance scripts

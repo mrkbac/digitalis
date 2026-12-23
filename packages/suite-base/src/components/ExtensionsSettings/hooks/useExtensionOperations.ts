@@ -12,10 +12,10 @@ import {
 import { OperationStatus } from "@digitalis/suite-base/components/types";
 import { useExtensionCatalog } from "@digitalis/suite-base/context/ExtensionCatalogContext";
 import { ExtensionMarketplaceDetail } from "@digitalis/suite-base/context/ExtensionMarketplaceContext";
+import { downloadMarketplaceExtension } from "@digitalis/suite-base/util/extensionMarketplace";
 
 /**
  * Custom hook for handling extension install/uninstall operations.
- * Installing only explains how to: see handleInstall.
  *
  * @param {UseExtensionOperationsOptions} options - Optional callbacks for success events
  * @returns {UseExtensionOperationsReturnHook} Extension operation handlers and state
@@ -23,19 +23,37 @@ import { ExtensionMarketplaceDetail } from "@digitalis/suite-base/context/Extens
 export function useExtensionOperations(
   options: UseExtensionOperationsOptions = {},
 ): UseExtensionOperationsReturnHook {
-  const { onUninstallSuccess } = options;
+  const { onInstallSuccess, onUninstallSuccess } = options;
+  const installExtensions = useExtensionCatalog((state) => state.installExtensions);
   const uninstallExtension = useExtensionCatalog((state) => state.uninstallExtension);
   const { enqueueSnackbar } = useSnackbar();
   const [operatingExtensionId, setOperatingExtensionId] = useState<string | undefined>();
   const [operationStatus, setOperationStatus] = useState<OperationStatus>(OperationStatus.IDLE);
 
-  // The app doesn't install from the marketplace itself, only .foxe files the user drops on it.
-  const handleInstall = useCallback(async () => {
-    enqueueSnackbar(
-      "Marketplace extensions can't be installed from here. Download the .foxe file and drop it on the app.",
-      { variant: "error" },
-    );
-  }, [enqueueSnackbar]);
+  const handleInstall = useCallback(
+    async (extension: Immutable<ExtensionMarketplaceDetail>) => {
+      setOperatingExtensionId(extension.id);
+      setOperationStatus(OperationStatus.INSTALLING);
+
+      try {
+        const buffer = await downloadMarketplaceExtension(extension);
+        const [result] = await installExtensions("local", [{ buffer }]);
+        if (result?.success !== true) {
+          throw new Error(`Failed to install ${extension.name}`, { cause: result?.error });
+        }
+        enqueueSnackbar(`${extension.name} installed successfully`, { variant: "success" });
+        onInstallSuccess?.(extension.id);
+      } catch (error) {
+        enqueueSnackbar(error instanceof Error ? error.message : "Failed to install extension", {
+          variant: "error",
+        });
+      } finally {
+        setOperatingExtensionId(undefined);
+        setOperationStatus(OperationStatus.IDLE);
+      }
+    },
+    [enqueueSnackbar, installExtensions, onInstallSuccess],
+  );
 
   const handleUninstall = useCallback(
     async (extension: Immutable<ExtensionMarketplaceDetail>) => {

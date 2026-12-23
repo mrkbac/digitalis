@@ -30,7 +30,7 @@ import {
   useTable,
 } from "@tanstack/react-table";
 import { useSnackbar } from "notistack";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
@@ -50,7 +50,6 @@ import Stack from "@digitalis/suite-base/components/Stack";
 import { useExtensionCatalog } from "@digitalis/suite-base/context/ExtensionCatalogContext";
 import { ExtensionMarketplaceDetail } from "@digitalis/suite-base/context/ExtensionMarketplaceContext";
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
-import { canInstallExtension } from "@digitalis/suite-base/util/canInstallExtension";
 
 const features = tableFeatures({
   rowSortingFeature,
@@ -62,6 +61,13 @@ const features = tableFeatures({
 });
 
 const columnHelper = createColumnHelper<typeof features, Immutable<ExtensionMarketplaceDetail>>();
+const columns = columnHelper.columns([
+  columnHelper.accessor("name", { header: "Name" }),
+  columnHelper.accessor("version", { header: "Version" }),
+  columnHelper.accessor("publisher", { header: "Publisher" }),
+  columnHelper.accessor("description", { header: "Description" }),
+  columnHelper.display({ id: "actions", header: "Actions" }),
+]);
 
 const CHECKBOX_COLUMN_WIDTH = 48;
 // Relative column weights, turned into percentages of the visible columns.
@@ -119,18 +125,19 @@ export default function ExtensionList({
 
   const { handleInstall, handleUninstall, operationStatus, isOperating } = useExtensionOperations();
   const isExtensionInstalled = useCallback(
-    (id: string) =>
+    // Marketplace entries have no namespace: they install into "local"
+    ({ id, namespace: entryNamespace = "local" }: Immutable<ExtensionMarketplaceDetail>) =>
       installedExtensions?.some(
-        (installed) => installed.id === id && installed.namespace === namespace,
+        (installed) => installed.id === id && installed.namespace === entryNamespace,
       ) ?? false,
-    [installedExtensions, namespace],
+    [installedExtensions],
   );
 
   // Only count rows still in the list (a filter change can hide selected rows)
   const selectedExtensions = entries.filter((entry) => rowSelection[entry.id] === true);
 
   const handleBulkUninstall = useCallback(async () => {
-    const extensionsToUninstall = selectedExtensions.filter((ext) => isExtensionInstalled(ext.id));
+    const extensionsToUninstall = selectedExtensions.filter((ext) => isExtensionInstalled(ext));
 
     if (extensionsToUninstall.length === 0) {
       enqueueSnackbar("No installed extensions to uninstall from selection", {
@@ -173,7 +180,7 @@ export default function ExtensionList({
   // closure (on every catalog or operation change) would remount the button and drop a click
   // that lands mid-update.
   const renderActions = (extension: ExtensionMarketplaceDetail, size?: "large") => {
-    const installed = isExtensionInstalled(extension.id);
+    const installed = isExtensionInstalled(extension);
     return (
       <ExtensionActionButton
         extension={extension}
@@ -187,24 +194,8 @@ export default function ExtensionList({
   };
 
   const openDetails = (extension: ExtensionMarketplaceDetail) => {
-    const isInstalled =
-      installedExtensions?.some(
-        (installed) => installed.id === extension.id && installed.namespace === extension.namespace,
-      ) ?? false;
-    selectExtension({ installed: isInstalled, entry: extension });
+    selectExtension({ installed: isExtensionInstalled(extension), entry: extension });
   };
-
-  const showActions = !entries.some((entry) => canInstallExtension(entry));
-  const columns = useMemo(() => {
-    const all = columnHelper.columns([
-      columnHelper.accessor("name", { header: "Name" }),
-      columnHelper.accessor("version", { header: "Version" }),
-      columnHelper.accessor("publisher", { header: "Publisher" }),
-      columnHelper.accessor("description", { header: "Description" }),
-      columnHelper.display({ id: "actions", header: "Actions" }),
-    ]);
-    return showActions ? all : all.filter((column) => column.id !== "actions");
-  }, [showActions]);
 
   const table = useTable({
     features,
@@ -240,7 +231,7 @@ export default function ExtensionList({
       return generatePlaceholderList(t("noExtensionsAvailable"));
     }
 
-    const selectedInstalled = selectedExtensions.filter((ext) => isExtensionInstalled(ext.id));
+    const selectedInstalled = selectedExtensions.filter((ext) => isExtensionInstalled(ext));
 
     if (narrow) {
       // No bulk selection on a phone: a checkbox column is what squeezed the fields to nothing
@@ -275,9 +266,7 @@ export default function ExtensionList({
                       <Typography variant="body2">{extension.description}</Typography>
                     )}
                   </ListItemButton>
-                  <div className={classes.narrowAction}>
-                    {showActions && renderActions(extension, "large")}
-                  </div>
+                  <div className={classes.narrowAction}>{renderActions(extension, "large")}</div>
                 </ListItem>
               );
             })}

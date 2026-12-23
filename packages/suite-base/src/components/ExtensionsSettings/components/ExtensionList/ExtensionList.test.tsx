@@ -415,7 +415,7 @@ describe("ExtensionList Component", () => {
 
       // Then
       await waitFor(() => {
-        expect(screen.queryByRole("button", { name: /uninstall/i })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: /uninstall \d/i })).not.toBeInTheDocument();
       });
     });
   });
@@ -527,11 +527,19 @@ describe("ExtensionList Component", () => {
       expect(rowNames()).toEqual(["ext-10", "ext-11"]);
     });
 
-    it("hides the actions column when extensions are installable", () => {
-      renderList();
+    it("offers Install for marketplace extensions, and Uninstall once installed", () => {
+      const entries = ["a", "b"].map((id) =>
+        ExtensionBuilder.extensionMarketplaceDetail({ id, name: id, namespace: undefined }),
+      );
+      (useExtensionCatalog as Mock).mockImplementation((selector) =>
+        selector({ installedExtensions: [{ id: "a", namespace: "local" }] }),
+      );
+      renderList(entries);
 
-      expect(screen.queryByText("Actions")).not.toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Install" })).not.toBeInTheDocument();
+      const actions = screen
+        .getAllByRole("button", { name: /^(Install|Uninstall)$/ })
+        .map((button) => button.textContent);
+      expect(actions).toEqual(["Uninstall", "Install"]);
     });
   });
 

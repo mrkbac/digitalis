@@ -21,6 +21,8 @@
     ".": {
       "entry": [
         "ci/*.ts",
+        // Cloudflare Pages Functions, one route per file
+        "functions/*.ts",
         // Loaded by Chrome from chrome-extension/manifest.json
         "chrome-extension/*.js",
         "lint-test.ts",
