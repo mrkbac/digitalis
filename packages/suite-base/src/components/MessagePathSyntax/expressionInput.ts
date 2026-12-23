@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import {
+  FLOAT64_STRUCTURE,
   isNumericStructure,
   parseMessagePath,
   expressionPaths,
@@ -81,24 +82,58 @@ function scanOperands(path: string): { start: number; groups: number } {
   return { start, groups };
 }
 
-export function missingTopicText({ topicNameRepr }: MessagePath): string {
-  return `Topic ${topicNameRepr} is not in the current data`;
+/**
+ * What is missing from the data source to check the fields of a path. Undefined for a topic that
+ * has no schema: nothing is missing, but its fields can't be checked either.
+ */
+export function missingDataText(
+  { topicNameRepr }: Pick<MessagePath, "topicNameRepr">,
+  topic: Topic | undefined,
+  structures: Record<string, MessagePathStructureItem>,
+): string | undefined {
+  if (!topic) {
+    return `Topic ${topicNameRepr} is not in the current data`;
+  }
+  return topic.schemaName != undefined && structures[topic.schemaName] == undefined
+    ? `The schema ${topic.schemaName} is not loaded, so the fields can't be checked`
+    : undefined;
 }
 
-export function missingSchemaText(schemaName: string): string {
-  return `The schema ${schemaName} is not loaded, so the fields can't be checked`;
+/** Whether a filter compares nothing yet, like `{}` or `{key}`. */
+export function isUnfinishedFilter(part: MessagePathPart): boolean {
+  return part.type === "filter" && part.operator == undefined && part.logic == undefined;
 }
 
 /** Why `parts` are wrong whatever they apply to, for when the structure before them is not known. */
-export function unknownModifierProblem(
-  parts: readonly MessagePathPart[],
-): MessagePathProblem | undefined {
-  const unknown = parts.find(
-    (part) => part.type === "modifier" && modifierResultStructure(part, undefined) == undefined,
+export function certainProblem(parts: readonly MessagePathPart[]): MessagePathProblem | undefined {
+  for (const part of parts) {
+    if (part.type === "filter" && isUnfinishedFilter(part)) {
+      return { message: `The filter {${part.repr}} is not finished`, loc: part.loc };
+    }
+    if (part.type === "modifier" && modifierResultStructure(part, undefined) == undefined) {
+      return { message: `.@${part.repr} is unknown`, loc: part.loc };
+    }
+  }
+  return undefined;
+}
+
+const NUMBERS: MessagePathStructureItem = {
+  structureType: "array",
+  next: FLOAT64_STRUCTURE,
+  datatype: "",
+};
+
+/** Whether `parts` may give several values, when the structure they apply to is not known. */
+function mayGiveArray(parts: readonly MessagePathPart[]): boolean {
+  if (parts.some((part) => part.type === "slice" && part.start !== part.end)) {
+    return true;
+  }
+  // After a modifier like `.@sum` or `.@rpy`, also its fields are single values
+  const isReduced = parts.some(
+    (part) =>
+      part.type === "modifier" && modifierResultStructure(part, NUMBERS)?.structureType !== "array",
   );
-  return unknown?.type === "modifier"
-    ? { message: `.@${unknown.repr} is unknown`, loc: unknown.loc }
-    : undefined;
+  return !isReduced && parts.findLast((part) => part.type !== "modifier")?.type !== "slice";
 }
 
 /**
@@ -125,20 +160,14 @@ export function checkExpressionPath(
   let mayBeArray = false;
   for (const operand of expressionPaths(part.expression)) {
     const topic = topicsByName.get(operand.topicName);
-    if (topic && topic.schemaName == undefined) {
-      continue;
-    }
     if (topic?.schemaName == undefined || structures[topic.schemaName] == undefined) {
-      const problem = unknownModifierProblem(operand.messagePath);
+      const problem = certainProblem(operand.messagePath);
       if (problem != undefined) {
         return { problem };
       }
-      unchecked ??=
-        topic?.schemaName == undefined
-          ? missingTopicText(operand)
-          : missingSchemaText(topic.schemaName);
+      unchecked ??= missingDataText(operand, topic, structures);
       // Fields of other topics are always single values
-      mayBeArray ||= operand.topicName === path.topicName;
+      mayBeArray ||= operand.topicName === path.topicName && mayGiveArray(operand.messagePath);
       continue;
     }
     const traversal = traverseStructure(structures[topic.schemaName], operand.messagePath);

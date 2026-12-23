@@ -9,6 +9,7 @@ import {
   parseMessagePath,
   quoteFieldNameIfNeeded,
 } from "@digitalis/message-path";
+import { isUnfinishedFilter } from "@digitalis/suite-base/components/MessagePathSyntax/expressionInput";
 import { traverseStructure } from "@digitalis/suite-base/components/MessagePathSyntax/messagePathsForDatatype";
 import { PLOTABLE_ROS_TYPES, ROS2_TIME_TYPES } from "@digitalis/suite-base/panels/shared/constants";
 import { Topic } from "@digitalis/suite-base/players/types";
@@ -66,12 +67,11 @@ export function plottableFields(
   return item?.structureType === "message" ? fieldsOf(path, item) : undefined;
 }
 
-/** Whether `parts` have a filter that compares nothing yet, like `{}` or `{key}`. */
 function hasUnfinishedFilter(parts: readonly MessagePathPart[]): boolean {
   return parts.some((part) =>
     part.type === "expression"
       ? [...expressionPaths(part.expression)].some((path) => hasUnfinishedFilter(path.messagePath))
-      : part.type === "filter" && part.operator == undefined && part.logic == undefined,
+      : isUnfinishedFilter(part),
   );
 }
 

@@ -41,6 +41,7 @@ describe("checkExpressionPath", () => {
     ["/a", { name: "/a", schemaName: "msg" }],
     ["/b", { name: "/b", schemaName: "msg" }],
     ["/d", { name: "/d", schemaName: "later" }],
+    ["/n", { name: "/n", schemaName: undefined }],
   ]);
   const structures = messagePathStructures(
     new Map([
@@ -87,6 +88,20 @@ describe("checkExpressionPath", () => {
     ["(/a.x + /d.x).@max", ".@max is unknown or does not fit a number"],
     ["/c.x.@ab + 1", ".@ab is unknown"],
     ["/c.x.@max + 1", undefined],
+    ["/n.x.@ab + 1", ".@ab is unknown"],
+    ["/n.x.@max + 1", undefined],
+    ["(/n.x + 1).@max", undefined],
+    // Unknown, but certainly a single value
+    ["(/c.x.@sum + 1).@max", ".@max is unknown or does not fit a number"],
+    ["(/c.x.@abs.@sum + 1).@max", ".@max is unknown or does not fit a number"],
+    ["(/c.q.@rpy.roll + 1).@max", ".@max is unknown or does not fit a number"],
+    ["(/c.x[0] + 1).@max", ".@max is unknown or does not fit a number"],
+    ["(/c.x.@abs + 1).@max", undefined],
+    ["(/c.x[0].list + 1).@max", undefined],
+    ["(/c.x[:].@sum + 1).@max", undefined], // one sum per element
+    ["/c.x{y}.z + 1", "The filter {y} is not finished"],
+    ["/n.x{}.z + 1", "The filter {} is not finished"],
+    ["/c.x{y and not z}.z + 1", undefined],
     ["/a.x - /b.z", "No such field: /b.z"],
     ["/a.inner * 2", "/a.inner is not a number, string or boolean; pick a field"],
     ["/a.x - /b.list", "/b.list: pick one element of another topic's array, like /b.list[0]"],

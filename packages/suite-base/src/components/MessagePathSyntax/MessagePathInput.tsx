@@ -30,7 +30,6 @@ import {
   MessagePathPart,
   MessagePathProblem,
   MessagePathStructureItem,
-  MessagePathStructureItemMessage,
   modifierResultStructure,
   messagePathSyntaxError,
   modifierSuggestions,
@@ -45,9 +44,8 @@ import {
   checkExpressionPath,
   firstOperandTopic,
   lastOperandStart,
-  missingSchemaText,
-  missingTopicText,
-  unknownModifierProblem,
+  missingDataText,
+  certainProblem,
 } from "@digitalis/suite-base/components/MessagePathSyntax/expressionInput";
 import {
   MessagePathInputBaseProps,
@@ -58,7 +56,6 @@ import { MessagePathName } from "@digitalis/suite-base/components/TopicName";
 import useGlobalVariables, {
   GlobalVariables,
 } from "@digitalis/suite-base/hooks/useGlobalVariables";
-import { Topic } from "@digitalis/suite-base/players/types";
 
 import { HighlightedMessagePath } from "./HighlightedMessagePath";
 import {
@@ -190,36 +187,6 @@ function unsupportedModifierProblem(
   );
 }
 
-/** What is missing from the data source to check the fields of a path. */
-function missingDataText(
-  path: MessagePath,
-  topic: Topic | undefined,
-  structures: Record<string, MessagePathStructureItem>,
-): string | undefined {
-  if (!topic) {
-    return missingTopicText(path);
-  }
-  return topic.schemaName != undefined && structures[topic.schemaName] == undefined
-    ? missingSchemaText(topic.schemaName)
-    : undefined;
-}
-
-/** The fields of `path` followed down the schema of its topic. */
-function traverseTopic(
-  topic: Topic,
-  path: MessagePath,
-  structures: Record<string, MessagePathStructureItemMessage>,
-): StructureTraversalResult {
-  if (topic.schemaName == undefined) {
-    return {
-      valid: true,
-      msgPathPart: undefined,
-      structureItem: { structureType: "message", nextByName: {}, datatype: "" },
-    };
-  }
-  return traverseStructure(structures[topic.schemaName], path.messagePath);
-}
-
 /** Why the fields of a path do not fit the topic's schema or the accepted types. */
 function fieldProblemText(
   { messagePath }: MessagePath,
@@ -254,6 +221,17 @@ function fieldProblemText(
   }
   const kind = item.structureType === "primitive" ? item.primitiveType : item.structureType;
   return `A value of type ${kind} can't be used here`;
+}
+
+function fieldProblem(
+  path: MessagePath,
+  traversal: StructureTraversalResult,
+  validTypes: readonly string[] | undefined,
+): MessagePathProblem | undefined {
+  const message = fieldProblemText(path, traversal, validTypes);
+  return message != undefined
+    ? { message, loc: traversalProblemRange(path, traversal) }
+    : undefined;
 }
 
 /** Suggest modifier names for an unfinished modifier at the end of the path, e.g. `/topic.x.@ro`. */
@@ -494,11 +472,23 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
   }, [rosPath, topicsByName]);
 
   const structureTraversalResult = useMemo((): StructureTraversalResult | undefined => {
-    if (!topic || !rosPath) {
+    if (!topic || !rosPath?.messagePath) {
       return undefined;
     }
-    return traverseTopic(topic, rosPath, structures);
-  }, [structures, rosPath, topic]);
+    if (topic.schemaName == undefined) {
+      return {
+        valid: true,
+        msgPathPart: undefined,
+        structureItem: {
+          structureType: "message",
+          nextByName: {},
+          datatype: "",
+        },
+      };
+    }
+
+    return traverseStructure(structures[topic.schemaName], rosPath.messagePath);
+  }, [structures, rosPath?.messagePath, topic]);
 
   const invalidGlobalVariablesVariable = useMemo(() => {
     // Locations count from the start of what was parsed
@@ -785,17 +775,14 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
     const wholeTopic = topicsByName.get(wholePath.topicName);
     const missing =
       topics.length > 0 ? missingDataText(wholePath, wholeTopic, structures) : undefined;
-    if (!isExpression && missing != undefined) {
-      const error = unknownModifierProblem(wholePath.messagePath);
+    if (!isExpression) {
+      const structure =
+        wholeTopic?.schemaName != undefined ? structures[wholeTopic.schemaName] : undefined;
+      const error = structure
+        ? fieldProblem(wholePath, traverseStructure(structure, wholePath.messagePath), validTypes)
+        : certainProblem(wholePath.messagePath);
       if (error != undefined) {
         return { error };
-      }
-    }
-    if (!isExpression && wholeTopic && missing == undefined) {
-      const traversal = traverseTopic(wholeTopic, wholePath, structures);
-      const message = fieldProblemText(wholePath, traversal, validTypes);
-      if (message != undefined) {
-        return { error: { message, loc: traversalProblemRange(wholePath, traversal) } };
       }
     }
     if (invalidGlobalVariablesVariable) {
