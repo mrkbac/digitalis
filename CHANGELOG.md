@@ -5,9 +5,17 @@ Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reach
 ## 2026-12-23
 
 - Plots over a path (**Path (accumulated)**) mark the playhead with a dot on each series, so you can see where a robot is along its path as you play or scrub. [#875](https://github.com/mrkbac/digitalis/pull/875)
+- Paths that combine topics can limit how old the other topic's value may be: `(/a.x - /b.x).@max_age(0.5)` leaves out values where `/b.x` is more than 0.5 s old. [#881](https://github.com/mrkbac/digitalis/pull/881)
+- **Plot** and **Watch** paths can end in `.@unwrap` to remove the jumps where an angle in radians wraps around. `.@unwrap.@derivative` gives a turn rate without spikes. [#876](https://github.com/mrkbac/digitalis/pull/876)
+- On phones, **Ask the agent** on the **Open** screen now shows the assistant. The right sidebar used to open underneath that screen, so nothing seemed to happen. [#873](https://github.com/mrkbac/digitalis/pull/873)
 - Playback uses less of the main thread. The time field in the playback bar no longer renders again on every tick, only its text changes: with one idle panel, script time while playing dropped from 16% to 8.5% in a headless test build. [#859](https://github.com/mrkbac/digitalis/pull/859)
 - The **State Transitions** panel does less work while playing. Its toolbar, tooltip and chart wrapper no longer render again on every playback tick, only the playback bar moves: script time dropped from about 37% to 27% in a headless test build with five series. [#860](https://github.com/mrkbac/digitalis/pull/860)
 - The **Table** panel keeps up with fast topics. Its toolbar, the expand buttons and the page controls no longer render again on every message, only the cells do: script time dropped from about 41% to 25% in a headless test build with 40 rows at 50 messages per second. [#861](https://github.com/mrkbac/digitalis/pull/861)
+- On phones, Back from the panels closes the open recording or connection and returns to **Open**. Before, it stayed open behind the **Open** screen. Back still closes an open menu, dialog, or sidebar first. [#870](https://github.com/mrkbac/digitalis/pull/870)
+- On phones, the app bar shows one Digitalis logo instead of two while no source is open. The logo and name together open the app menu. [#871](https://github.com/mrkbac/digitalis/pull/871)
+- When an extension can't run because it was built for an older React version, such as **3D Tiles** from the marketplace, the error message now says so. [#886](https://github.com/mrkbac/digitalis/pull/886)
+- The profile menu shows your app login and Tailscale in two sections with a separator between them. The **Tailscale** section shows the signed-in Tailscale user. Long texts wrap instead of running off the screen on phones. [#874](https://github.com/mrkbac/digitalis/pull/874)
+- On phones, the search and connect box on the **Open** screen has the full width, with its buttons below. It was squeezed to almost nothing before. [#872](https://github.com/mrkbac/digitalis/pull/872)
 
 ## 2026-12-22
 
