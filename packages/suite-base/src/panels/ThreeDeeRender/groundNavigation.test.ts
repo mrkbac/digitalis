@@ -77,6 +77,14 @@ describe("groundZoomAnchor", () => {
     expect(anchor.distanceTo(point)).toBeCloseTo(0);
   });
 
+  it("doesn't depend on the projection matrix, which a map layer replaces", () => {
+    const view = perspectiveView(60, 20);
+    const point = new THREE.Vector3(3, -2, 0);
+    const cursor = project(view, point, new THREE.Vector2());
+    view.camera.projectionMatrixInverse.makeScale(0, 0, 0);
+    expect(groundZoomAnchor(view, cursor).distanceTo(point)).toBeCloseTo(0);
+  });
+
   it("stays within reach when the cursor points at the sky", () => {
     const view = perspectiveView(85, 10);
     const anchor = groundZoomAnchor(view, { x: 400, y: 0 });

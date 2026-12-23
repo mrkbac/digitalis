@@ -28,13 +28,24 @@ const MIN_PAN_HEIGHT = 0.25;
 
 const tempPoint = new THREE.Vector3();
 
-/** The ray through a cursor position; only its direction matters for a perspective camera */
+/** Direction from a perspective camera through a cursor position, or the position itself in 2D */
 function unproject(view: GroundView, { x, y }: CanvasPoint): THREE.Vector3 {
   const { camera, width, height } = view;
-  // Not Vector3.unproject: that goes through the world matrix, which includes the camera's parent
-  return new THREE.Vector3((x / width) * 2 - 1, 1 - (y / height) * 2, 0.5)
-    .applyMatrix4(camera.projectionMatrixInverse)
-    .applyQuaternion(camera.quaternion);
+  const ndcX = (x / width) * 2 - 1;
+  const ndcY = 1 - (y / height) * 2;
+  // From the camera's own parameters: its projection matrix may be a map's, which is too
+  // imprecise to invert when zoomed out to the whole earth
+  const ray =
+    camera instanceof THREE.OrthographicCamera
+      ? new THREE.Vector3(
+          (ndcX * (camera.right - camera.left)) / 2,
+          (ndcY * (camera.top - camera.bottom)) / 2,
+          0,
+        )
+      : new THREE.Vector3(ndcX * (width / height), ndcY, 0)
+          .multiplyScalar(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)))
+          .setZ(-1);
+  return ray.applyQuaternion(camera.quaternion);
 }
 
 /** Camera height above the ground (negative below) */
