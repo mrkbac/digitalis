@@ -23,7 +23,9 @@ import PlayerSelectionContext, {
   type IDataSourceFactory,
   usePlayerSelection,
 } from "@digitalis/suite-base/context/PlayerSelectionContext";
+import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { initI18n } from "@digitalis/suite-base/i18n";
+import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
 import EventsProvider from "@digitalis/suite-base/providers/EventsProvider";
 import TimelineInteractionStateProvider from "@digitalis/suite-base/providers/TimelineInteractionStateProvider";
@@ -34,7 +36,15 @@ import { makeMockAppConfiguration } from "@digitalis/suite-base/util/makeMockApp
 
 import { AppBar } from ".";
 
-function Wrapper({ children }: React.PropsWithChildren): React.JSX.Element {
+vi.mock("@digitalis/suite-base/hooks/useNarrowWindow", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useNarrowWindow: vi.fn(() => false),
+}));
+
+function Wrapper({
+  children,
+  presence,
+}: React.PropsWithChildren<{ presence?: PlayerPresence }>): React.JSX.Element {
   const appConfiguration = makeMockAppConfiguration();
   const providers = [
     /* eslint-disable react/jsx-key */
@@ -42,7 +52,7 @@ function Wrapper({ children }: React.PropsWithChildren): React.JSX.Element {
     <AppConfigurationContext.Provider value={appConfiguration} />,
     <StudioToastProvider />,
     <TimelineInteractionStateProvider />,
-    <MockMessagePipelineProvider />,
+    <MockMessagePipelineProvider name="example.mcap" presence={presence} />,
     <MockCurrentLayoutProvider />,
     <EventsProvider />,
     <ThemeProvider isDark />,
@@ -131,5 +141,38 @@ describe("<AppBar />", () => {
     await user.click(screen.getByRole("button", { name: "User profile menu button" }));
     await user.click(screen.getByRole("menuitem", { name: "Log in" }));
     expect(login).toHaveBeenCalledOnce();
+  });
+
+  describe("logo", () => {
+    afterEach(() => {
+      vi.mocked(useNarrowWindow).mockReturnValue(false);
+    });
+
+    it.each([
+      { size: "narrow", source: "no source", narrow: true, inMenuButton: true, logos: 1 },
+      { size: "wide", source: "no source", narrow: false, inMenuButton: false, logos: 1 },
+      { size: "narrow", source: "a source", narrow: true, inMenuButton: false, logos: 0 },
+    ])(
+      "shows the name $logos time(s) in a $size window with $source",
+      async ({ source, narrow, inMenuButton, logos }) => {
+        vi.mocked(useNarrowWindow).mockReturnValue(narrow);
+        render(
+          <Wrapper
+            presence={source === "a source" ? PlayerPresence.PRESENT : PlayerPresence.NOT_PRESENT}
+          >
+            <OrganizationProvider value={{ status: "disabled" }}>
+              <AppBar />
+            </OrganizationProvider>
+          </Wrapper>,
+        );
+        const names = [...document.querySelectorAll("svg text")];
+        expect(names).toHaveLength(logos);
+        const menuButton = screen.getByRole("button", { name: "Menu" });
+        expect(names.some((name) => menuButton.contains(name))).toBe(inMenuButton);
+
+        await userEvent.setup().click(menuButton);
+        expect(await screen.findByRole("menuitem", { name: /Settings/ })).toBeTruthy();
+      },
+    );
   });
 });

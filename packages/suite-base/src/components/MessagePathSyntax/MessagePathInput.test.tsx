@@ -375,6 +375,7 @@ describe("MessagePathInput Component", () => {
       ["/missing.x«.@nope»", { supportsMathModifiers: true }],
       ["/missing.x«.@nope» + 1", { supportsMathModifiers: true }],
       ["/missing.x«{key}».y", {}],
+      ["((/missing.x + 1).@sum + 1)«.@max»", { supportsMathModifiers: true }],
     ] as [string, Partial<MessagePathInputBaseProps>][])("marks %s", (expected, props) => {
       const [before, problem, after] = expected.split(/[«»]/);
       marked({ path: `${before}${problem}${after}`, ...props });

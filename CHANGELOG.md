@@ -4,12 +4,17 @@ Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reach
 
 ## 2026-12-23
 
-- Message path inputs mark only the part of a path that is wrong, such as an unknown field, a filter that does not fit, or an operator without spaces. The rest keeps its colors, and hovering says what is wrong. [#868](https://github.com/mrkbac/digitalis/pull/868)
-- Message path inputs color what you type: topics in their usual segment colors, and strings, numbers, variables and modifiers in syntax colors. [#866](https://github.com/mrkbac/digitalis/pull/866)
-- Message path inputs no longer turn red for a valid path. A path whose topic is not in the current data gets a dotted underline instead, and Plot accepts a number for a reference line without marking it. Broken paths stay red, and hovering says why. [#865](https://github.com/mrkbac/digitalis/pull/865)
+- On phones, **Ask the agent** on the **Open** screen now shows the assistant. The right sidebar used to open underneath that screen, so nothing seemed to happen. [#873](https://github.com/mrkbac/digitalis/pull/873)
 - Playback uses less of the main thread. The time field in the playback bar no longer renders again on every tick, only its text changes: with one idle panel, script time while playing dropped from 16% to 8.5% in a headless test build. [#859](https://github.com/mrkbac/digitalis/pull/859)
 - The **State Transitions** panel does less work while playing. Its toolbar, tooltip and chart wrapper no longer render again on every playback tick, only the playback bar moves: script time dropped from about 37% to 27% in a headless test build with five series. [#860](https://github.com/mrkbac/digitalis/pull/860)
 - The **Table** panel keeps up with fast topics. Its toolbar, the expand buttons and the page controls no longer render again on every message, only the cells do: script time dropped from about 41% to 25% in a headless test build with 40 rows at 50 messages per second. [#861](https://github.com/mrkbac/digitalis/pull/861)
+- On phones, Back from the panels closes the open recording or connection and returns to **Open**. Before, it stayed open behind the **Open** screen. Back still closes an open menu, dialog, or sidebar first. [#870](https://github.com/mrkbac/digitalis/pull/870)
+- On phones, the app bar shows one Digitalis logo instead of two while no source is open. The logo and name together open the app menu. [#871](https://github.com/mrkbac/digitalis/pull/871)
+- The profile menu shows your app login and Tailscale in two sections with a separator between them. The **Tailscale** section shows the signed-in Tailscale user. Long texts wrap instead of running off the screen on phones. [#874](https://github.com/mrkbac/digitalis/pull/874)
+- On phones, the search and connect box on the **Open** screen has the full width, with its buttons below. It was squeezed to almost nothing before. [#872](https://github.com/mrkbac/digitalis/pull/872)
+- Message path inputs mark only the part of a path that is wrong, such as an unknown field, a filter that does not fit, or an operator without spaces. The rest keeps its colors, and hovering says what is wrong. [#868](https://github.com/mrkbac/digitalis/pull/868)
+- Message path inputs color what you type: topics in their usual segment colors, and strings, numbers, variables and modifiers in syntax colors. [#866](https://github.com/mrkbac/digitalis/pull/866)
+- Message path inputs no longer turn red for a valid path. A path whose topic is not in the current data gets a dotted underline instead, and Plot accepts a number for a reference line without marking it. Broken paths stay red, and hovering says why. [#865](https://github.com/mrkbac/digitalis/pull/865)
 
 ## 2026-12-22
 
