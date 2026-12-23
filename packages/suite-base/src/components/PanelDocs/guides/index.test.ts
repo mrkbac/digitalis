@@ -12,7 +12,7 @@ describe("general guide pages", () => {
   it.each(GUIDE_PAGES.map((page) => [page.title, page] as const))(
     "%s follows the writing rules",
     async (_title, page) => {
-      const docs = (await page.docs()).default;
+      const docs = (await page.docs!()).default;
       expect(docs.intro.length).toBeLessThan(140);
 
       const tasks = docs.tasks ?? [];
