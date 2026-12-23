@@ -357,6 +357,18 @@ describe("MessagePathInput Component", () => {
       expect(marked({ path: `${DIAGNOSTIC}.value` })).toEqual({});
     });
 
+    it("colors a valid path and leaves a broken one in the error color", () => {
+      const { unmount } = renderComponent({ path: `${DIAGNOSTIC}.value` });
+      const overlay = () => screen.getByRole("combobox").nextElementSibling;
+      const topicParts = [...overlay()!.querySelectorAll("span[style]")];
+      expect(overlay()!.textContent).toBe(`${DIAGNOSTIC}.value`);
+      expect(topicParts.map((el) => el.textContent)).toEqual(["robot", "io", "status"]);
+      unmount();
+
+      renderComponent({ path: `${DIAGNOSTIC}.vale` });
+      expect(overlay()?.textContent ?? "").toBe("");
+    });
+
     it("warns when the topic is not in the data", () => {
       mockTopics = [{ name: "/other", schemaName: "diag" }];
       expect(marked({ path: `${DIAGNOSTIC}.value` })).toEqual({

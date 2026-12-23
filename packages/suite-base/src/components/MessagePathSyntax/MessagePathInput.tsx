@@ -56,6 +56,7 @@ import useGlobalVariables, {
   GlobalVariables,
 } from "@digitalis/suite-base/hooks/useGlobalVariables";
 
+import { HighlightedMessagePath } from "./HighlightedMessagePath";
 import { ModifierSuggestion } from "./ModifierSuggestion";
 import {
   traverseStructure,
@@ -147,6 +148,10 @@ type AutocompleteState = {
 const renderMessagePathItem = (item: string, indices: ReadonlySet<number>) => (
   <MessagePathName path={item} indices={indices} />
 );
+
+const renderPath = (path: string) => <HighlightedMessagePath path={path} />;
+// A broken path is all in the error color instead
+const renderNoHighlight = () => undefined;
 
 // Functions show what they do, from the same definition as the guide
 const renderModifierItem = (item: string, indices: ReadonlySet<number>) => (
@@ -838,6 +843,7 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
             ? renderModifierItem
             : undefined
       }
+      renderValue={issue?.error != undefined ? renderNoHighlight : renderPath}
       filterText={autocompleteFilterText}
       value={path}
       onChange={onChange}
