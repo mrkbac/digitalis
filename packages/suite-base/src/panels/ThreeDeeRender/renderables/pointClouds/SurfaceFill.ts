@@ -19,10 +19,20 @@ import * as THREE from "three/webgpu";
 const LEVELS = 7;
 /** Most pixels a surface is worked out at; larger canvases are scaled up from this */
 const MAX_SURFACE_PIXELS = 1_000_000;
-/** Pixel distances of the smoothing passes; an odd count leaves the result in the second half */
-const SMOOTH_STEPS = [4, 2, 1];
+/** Pixel distances of the smoothing passes */
+const SMOOTH_STEPS = [3, 1];
 
 type Levels = THREE.StorageBufferAttribute;
+
+/** How a surface builds on the one of the previous frame */
+export type SurfaceHistory = {
+  /** Pose of the static world in the scene */
+  fixedToScene: THREE.Matrix4;
+  /** Frames averaged at most; 0 starts over */
+  frames: number;
+  /** Frames a surface loses each time it is missing; it disappears below 1 */
+  loss: number;
+};
 
 /** The rasterized points a surface is built from */
 export type SurfaceInput = {
@@ -93,6 +103,14 @@ fn surfCovered(
   }
   return false;
 }
+/** lens: focal length and position of the view axis, in pixels */
+fn surfUnproject(p: vec2f, z: f32, lens: vec4f, far: f32) -> vec3f {
+  let q = (p - lens.zw) * select(z, 1.0, far > 0.0) / lens.xy;
+  return vec3f(q.x, -q.y, -z);
+}
+fn surfProject(p: vec3f, lens: vec4f, far: f32) -> vec2f {
+  return vec2f(p.x, -p.y) * lens.xy / select(-p.z, 1.0, far > 0.0) + lens.zw;
+}
 fn surfPosition(
   depths: ptr<storage, array<f32>, read_write>,
   p: vec2i, size: vec2i, base: u32, view: vec4f, offset: vec2f,
@@ -100,10 +118,7 @@ fn surfPosition(
   if (any(p < vec2i(0)) || any(p >= size)) { return vec4f(0.0); }
   let v = depths[base + u32(p.y * size.x + p.x)];
   if (v <= 0.0) { return vec4f(0.0); }
-  let z = surfToZ(v, view.w);
-  let px = select(z, 1.0, view.w > 0.0) / view.xy;
-  let q = vec2f(p) + 0.5 - offset;
-  return vec4f(q.x * px.x, -q.y * px.y, -z, 1.0);
+  return vec4f(surfUnproject(vec2f(p) + 0.5, surfToZ(v, view.w), vec4f(view.xy, offset), view.w), 1.0);
 }
 /** Step along the surface from b over the center c to a, on the flatter side at an edge */
 fn surfStep(a: vec4f, b: vec4f, c: vec4f) -> vec3f {
@@ -366,38 +381,155 @@ fn surfSmooth(
   [helpers],
 );
 
+/**
+ * Carries the surface over from the previous frame. Each frame rebuilds it from other points and
+ * other pixels, so depth and color average over time, and a surface that is missing or replaced in
+ * a single frame holds for a moment. blend: (frames averaged, frames lost per frame a surface is
+ * missing, 0 to ignore the previous frame).
+ */
+const accumulate = wgslFn(
+  /* wgsl */ `
+fn surfAccumulate(
+  id: vec3<u32>, view: vec4<f32>, lens: vec4<f32>, lastLens: vec4<f32>, blend: vec2<f32>,
+  toLast: mat4x4<f32>, fromLast: mat4x4<f32>, base: u32,
+  levels: ptr<storage, array<vec4<u32>>, read>,
+  cells: ptr<storage, array<vec4<f32>>, read_write>,
+  depths: ptr<storage, array<f32>, read_write>,
+  last: ptr<storage, array<vec2<u32>>, read_write>
+) -> void {
+  let size = vec2i(levels[0].xy);
+  let pixel = vec2i(id.xy);
+  if (any(pixel >= size)) { return; }
+  let i = u32(pixel.y * size.x + pixel.x);
+  let d = base * u32(size.x * size.y) + i;
+  let v = depths[d];
+  let far = view.w;
+  let p = vec2f(pixel) + 0.5;
+  var color = vec3f(0.0);
+  var z = 0.0;
+  if (v > 0.0) {
+    z = surfToZ(v, far);
+    color = surfUnpack(cells[i].y);
+    // Single points of other colors sparkle; the 2x2 average doesn't
+    let coarse = cells[levels[1].z + u32(pixel.y / 2) * levels[1].x + u32(pixel.x / 2)];
+    if (coarse.x > 0.0 && abs(surfToZ(coarse.x, far) - z) < 0.5 * view.z) {
+      color = mix(color, surfUnpack(coarse.y), 0.6);
+    }
+  }
+  var frames = 0.0;
+  if (blend.x > 0.0) {
+    let tolerance = max(0.2 * view.z, 8.0 * surfPixel(max(z, 1e-3), view));
+    var q = p;
+    var share = 0.0;
+    if (v > 0.0) {
+      let there = (toLast * vec4f(surfUnproject(p, z, lens, far), 1.0)).xyz;
+      q = surfProject(there, lastLens, far);
+      let corner = floor(q - 0.5);
+      let f = q - 0.5 - corner;
+      var offset = 0.0;
+      var old = vec4f(0.0);
+      for (var j = 0; j < 4; j++) {
+        let o = vec2i(j & 1, j >> 1);
+        let c = vec2i(corner) + o;
+        if (any(c < vec2i(0)) || any(c >= size)) { continue; }
+        let h = last[u32(c.y * size.x + c.x)];
+        if (h.x == 0u) { continue; }
+        let dz = surfToZ(bitcast<f32>(h.x), far) + there.z;
+        if (abs(dz) > tolerance) { continue; }
+        let g = mix(1.0 - f, f, vec2f(o));
+        let w = g.x * g.y;
+        share += w;
+        offset += w * dz;
+        old += w * unpack4x8unorm(h.y);
+      }
+      if (share > 0.05) {
+        old /= share;
+        let n = min(old.w * 255.0, blend.x);
+        let a = n / (n + 1.0);
+        z += a * offset / share;
+        color = mix(color, old.xyz, a);
+        frames = n;
+      }
+    }
+    if (frames == 0.0) {
+      // Which surface of the previous frame would be seen at this pixel now?
+      for (var j = 0; j < 3; j++) {
+        let c = vec2i(floor(q));
+        if (any(c < vec2i(0)) || any(c >= size)) { break; }
+        let h = last[u32(c.y * size.x + c.x)];
+        if (h.x == 0u) { break; }
+        let old3 = surfUnproject(vec2f(c) + 0.5, surfToZ(bitcast<f32>(h.x), far), lastLens, far);
+        let here = (fromLast * vec4f(old3, 1.0)).xyz;
+        let off = p - surfProject(here, lens, far);
+        if (all(abs(off) <= vec2f(1.0)) && here.z < 0.0) {
+          let old = unpack4x8unorm(h.y);
+          let n = min(old.w * 255.0, blend.x) - blend.y;
+          if (n >= 1.0) {
+            z = -here.z;
+            color = old.xyz;
+            frames = n - 1.0;
+          }
+          break;
+        }
+        q += off;
+      }
+    }
+  }
+  depths[d] = select(0.0, surfToV(z, far), z > 0.0);
+  cells[i].y = bitcast<f32>(pack4x8unorm(vec4f(color, min(frames + 1.0, 255.0) / 255.0)));
+}`,
+  [helpers],
+);
+
 /** Lights the surface from over the viewer's shoulder and packs its sRGB color */
 const shade = wgslFn(
   /* wgsl */ `
 fn surfShade(
-  id: vec3<u32>, view: vec4<f32>, offset: vec2<f32>, focal: vec2<f32>, up: vec3<f32>, base: u32,
+  id: vec3<u32>, view: vec4<f32>, lens: vec4<f32>, up: vec3<f32>, base: u32, keep: u32,
   levels: ptr<storage, array<vec4<u32>>, read>,
   cells: ptr<storage, array<vec4<f32>>, read_write>,
   depths: ptr<storage, array<f32>, read_write>,
-  shaded: ptr<storage, array<u32>, read_write>
+  shaded: ptr<storage, array<u32>, read_write>,
+  last: ptr<storage, array<vec2<u32>>, read_write>
 ) -> void {
   let size = vec2i(levels[0].xy);
   let p = vec2i(id.xy);
   if (any(p >= size)) { return; }
   let i = u32(p.y * size.x + p.x);
   let src = base * u32(size.x * size.y);
-  let lens = vec4f(focal, view.zw);
-  let c = surfPosition(depths, p, size, src, lens, offset);
+  let camera = vec4f(lens.xy, view.zw);
+  let c = surfPosition(depths, p, size, src, camera, lens.zw);
+  if (keep != 0u) { last[i] = vec2u(bitcast<u32>(depths[src + i]), bitcast<u32>(cells[i].y)); }
   if (c.w == 0.0) { shaded[i] = 0u; return; }
-  let x = vec2i(1, 0);
-  let y = vec2i(0, 1);
-  let dx = surfStep(
-    surfPosition(depths, p + x, size, src, lens, offset),
-    surfPosition(depths, p - x, size, src, lens, offset), c);
-  let dy = surfStep(
-    surfPosition(depths, p - y, size, src, lens, offset),
-    surfPosition(depths, p + y, size, src, lens, offset), c);
-  let n = cross(dx, dy);
+  // Rough places (plants, edges, noise) have no meaningful normal: light them evenly instead
+  let bump = 0.03 * view.z + 0.5 * surfPixel(-c.z, view);
+  var n = vec3f(0.0);
+  // The least of both distances, so that a single stray pixel doesn't mark its neighbors
+  var rough = 1e9;
+  var weight = 0.0;
+  for (var stride = 1; stride <= 3; stride += 2) {
+    let x = vec2i(stride, 0);
+    let y = vec2i(0, stride);
+    let r = surfPosition(depths, p + x, size, src, camera, lens.zw);
+    let l = surfPosition(depths, p - x, size, src, camera, lens.zw);
+    let t = surfPosition(depths, p - y, size, src, camera, lens.zw);
+    let b = surfPosition(depths, p + y, size, src, camera, lens.zw);
+    let m = cross(surfStep(r, l, c), surfStep(t, b, c));
+    let len = length(m);
+    if (len > 0.0) { n += m / len; weight += 1.0; }
+    var bend = 0.0;
+    if (r.w * l.w > 0.0) { bend += abs(r.z + l.z - 2.0 * c.z); }
+    if (t.w * b.w > 0.0) { bend += abs(t.z + b.z - 2.0 * c.z); }
+    rough = min(rough, bend);
+  }
+  let lamp = vec3f(0.252, 0.453, 0.855);
+  var light = clamp(0.49 + 0.8 * dot(up, lamp), 0.9, 1.1);
   let len = length(n);
-  var light = 0.9;
   if (len > 0.0) {
     let normal = n / len;
-    light = 0.35 + 0.8 * max(0.0, dot(normal, vec3f(0.252, 0.453, 0.855))) + 0.14 * dot(normal, up);
+    let lit = 0.35 + 0.8 * max(0.0, dot(normal, lamp)) + 0.14 * dot(normal, up);
+    let agree = smoothstep(0.75, 0.98, len / weight);
+    light = mix(light, lit, agree / (1.0 + (rough * rough) / (bump * bump)));
   }
   shaded[i] = pack4x8unorm(vec4f(surfUnpack(cells[i].y) * light, 1.0));
 }`,
@@ -486,9 +618,19 @@ export class SurfaceFill {
   readonly #levels: Levels = new THREE.StorageBufferAttribute(new Uint32Array((LEVELS + 1) * 4), 4);
   /** Focal length in pixels, _, largest gap closed in meters, far plane (0: perspective) */
   readonly #view = uniform(new THREE.Vector4());
-  readonly #offset = uniform(new THREE.Vector2());
-  readonly #focal = uniform(new THREE.Vector2());
+  /** Focal length and position of the view axis in pixels */
+  readonly #lens = uniform(new THREE.Vector4());
   readonly #up = uniform(new THREE.Vector3());
+  readonly #lastLens = uniform(new THREE.Vector4());
+  /** Frames averaged, frames lost when a surface is missing */
+  readonly #blend = uniform(new THREE.Vector2());
+  /** From this frame's view space to the previous one's, and back */
+  readonly #toLast = uniform(new THREE.Matrix4());
+  readonly #fromLast = uniform(new THREE.Matrix4());
+  readonly #keep = uniform(0, "uint");
+  /** World to view of the frame the next one builds on */
+  readonly #lastView = new THREE.Matrix4();
+  #hasLast = false;
   readonly #passes: { level: number; node: THREE.ComputeNode }[] = [];
   readonly #buffers: THREE.BufferAttribute[];
   /** Surface color (linear) and view distance at a position in the point buffers */
@@ -511,7 +653,8 @@ export class SurfaceFill {
     const cells = instancedArray(size, "vec4");
     const depths = instancedArray(pixels * 2, "float");
     const shaded = instancedArray(pixels, "uint");
-    this.#buffers = [nearest.value, cells.value, depths.value, shaded.value];
+    const last = instancedArray(pixels, "uvec2");
+    this.#buffers = [nearest.value, cells.value, depths.value, shaded.value, last.value];
     const levels = storage(this.#levels, "uvec4", LEVELS + 1).toReadOnly();
     const info = storage(setInfo, "uvec4", setInfo.count).toReadOnly();
     const view = this.#view;
@@ -548,8 +691,17 @@ export class SurfaceFill {
       add(0, smooth({ id, ...pass, view, levels, cells, depths }));
     }
     const base = uniform(SMOOTH_STEPS.length % 2, "uint");
-    const lens = { offset: this.#offset, focal: this.#focal, up: this.#up };
-    add(0, shade({ id, view, ...lens, base, levels, cells, depths, shaded }));
+    const lens = this.#lens;
+    const history = {
+      lastLens: this.#lastLens,
+      blend: this.#blend,
+      toLast: this.#toLast,
+      fromLast: this.#fromLast,
+      last,
+    };
+    add(0, accumulate({ id, view, lens, ...history, base, levels, cells, depths }));
+    const lit = { up: this.#up, keep: this.#keep };
+    add(0, shade({ id, view, lens, ...lit, base, levels, cells, depths, shaded, last }));
 
     // Fragment shaders may only read storage buffers
     const readCells = storage(cells.value, "vec4", size).toReadOnly();
@@ -586,11 +738,15 @@ export class SurfaceFill {
       }) as unknown as THREE.Node<"uint">;
   }
 
-  /** Builds the surface from the point buffers, filled with `camera` at this size */
+  /**
+   * Builds the surface from the point buffers, filled with `camera` at this size. With `history`
+   * it also carries over the surface of the previous call that had one.
+   */
   public compute(
     renderer: THREE.WebGPURenderer,
     camera: THREE.Camera,
     { width, height, gap }: { width: number; height: number; gap: number },
+    history?: SurfaceHistory,
   ): void {
     const levels = this.#levels.array as Uint32Array;
     if (levels[0] !== width || levels[1] !== height) {
@@ -602,6 +758,7 @@ export class SurfaceFill {
         offset += w * h;
       }
       this.#levels.needsUpdate = true;
+      this.#hasLast = false;
       for (const { level, node } of this.#passes) {
         node.dispatchSize = [
           Math.ceil(levels[level * 4]! / 8),
@@ -614,13 +771,30 @@ export class SurfaceFill {
     const orthographic =
       (camera as Partial<THREE.OrthographicCamera>).isOrthographicCamera === true;
     const far = orthographic ? (camera as THREE.OrthographicCamera).far : 0;
-    const focal = this.#focal.value.set((p[0] * width) / 2, (p[5] * height) / 2);
-    this.#view.value.set(Math.abs(focal.y), 0, gap, far);
-    // Pixel the view axis goes through
-    this.#offset.value.set(
+    const lens = this.#lens.value;
+    if (this.#keep.value !== 0) {
+      this.#lastLens.value.copy(lens);
+      this.#hasLast &&= this.#view.value.w === far;
+    }
+    lens.set(
+      (p[0] * width) / 2,
+      (p[5] * height) / 2,
       (width / 2) * (1 + (orthographic ? p[12] : -p[8])),
       (height / 2) * (1 - (orthographic ? p[13] : -p[9])),
     );
+    this.#view.value.set(Math.abs(lens.y), 0, gap, far);
+    this.#blend.value.set(0, 0);
+    this.#keep.value = history ? 1 : 0;
+    if (history) {
+      const toView = camera.matrixWorldInverse.clone().multiply(history.fixedToScene);
+      if (this.#hasLast) {
+        this.#blend.value.set(history.frames, history.loss);
+        this.#fromLast.value.copy(this.#lastView).invert().premultiply(toView);
+        this.#toLast.value.copy(this.#fromLast.value).invert();
+      }
+      this.#lastView.copy(toView);
+      this.#hasLast = true;
+    }
     const view = camera.matrixWorldInverse.elements;
     this.#up.value.set(view[8], view[9], view[10]);
     void renderer.compute(this.#passes.map(({ node }) => node));
@@ -651,4 +825,63 @@ export function surfaceSize(
     width: Math.max(1, Math.round(width * scale)),
     height: Math.max(1, Math.round(height * scale)),
   };
+}
+
+/** What a frame shows, for telling motion from a repeated frame */
+export type SurfaceFrame = {
+  /** Pose of the static world in the scene */
+  fixedToScene: THREE.Matrix4;
+  /** Time shown, in seconds */
+  time: number;
+  /** Wall time in seconds */
+  now: number;
+};
+
+/** Seconds a surface averages over */
+const AVERAGE_SECONDS = 0.4;
+/** Seconds a surface outlives the points it came from */
+const HOLD_SECONDS = 0.3;
+/** Repeated frames that fade out everything carried over */
+const SETTLE_FRAMES = 8;
+
+/**
+ * Decides how much of the previous surface a frame keeps. While the view or the data moves, it
+ * averages over a fixed time. Once they stand still it fades to exactly what the present points
+ * show, which takes a few more frames (see `settling`).
+ */
+export class SurfaceClock {
+  readonly #view = new THREE.Matrix4();
+  readonly #projection = new THREE.Matrix4();
+  readonly #next = new THREE.Matrix4();
+  #time = NaN;
+  #now = NaN;
+  #stillFrames = 0;
+
+  /** Whether repeating the same frame would still change the surface */
+  public settling(): boolean {
+    return this.#stillFrames < SETTLE_FRAMES;
+  }
+
+  public advance(camera: THREE.Camera, { fixedToScene, time, now }: SurfaceFrame): SurfaceHistory {
+    const view = this.#next.multiplyMatrices(camera.matrixWorldInverse, fixedToScene);
+    const step = time - this.#time;
+    const isStill =
+      step === 0 && view.equals(this.#view) && camera.projectionMatrix.equals(this.#projection);
+    const seconds = Math.min(0.25, Math.max(0.005, now - this.#now));
+    this.#view.copy(view);
+    this.#projection.copy(camera.projectionMatrix);
+    this.#time = time;
+    this.#now = now;
+    if (isStill) {
+      this.#stillFrames = Math.min(this.#stillFrames + 1, SETTLE_FRAMES);
+      return { fixedToScene, frames: this.settling() ? 2 : 0, loss: 1 };
+    }
+    this.#stillFrames = 0;
+    // The first frame and seeks show something else
+    if (!(step >= 0 && step <= 1)) {
+      return { fixedToScene, frames: 0, loss: 0 };
+    }
+    const frames = Math.min(30, Math.max(2, AVERAGE_SECONDS / seconds));
+    return { fixedToScene, frames, loss: (frames * seconds) / HOLD_SECONDS };
+  }
 }

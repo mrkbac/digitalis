@@ -40,7 +40,7 @@ import {
 import * as THREE from "three/webgpu";
 
 import type { PointSource, RasterPoints } from "./RasterPoints";
-import { SurfaceFill, surfaceSize } from "./SurfaceFill";
+import { SurfaceClock, SurfaceFill, surfaceSize, type SurfaceFrame } from "./SurfaceFill";
 import { pickOutput, pickPixel } from "../../Picker";
 
 /** Point sets drawn at once; a set's index lives in the top bits of each pixel's point id */
@@ -127,6 +127,7 @@ export class PointRaster {
   readonly #isOrthographic = uniform(0, "uint");
   #screen: ScreenBuffers;
   #screenVersion = 0;
+  readonly #clock = new SurfaceClock();
   #drawnSets = 0;
   // Per-frame scratch, reused (prepare runs every frame, twice with a selection)
   readonly #size = new THREE.Vector2();
@@ -185,11 +186,16 @@ export class PointRaster {
 
   /**
    * Rasterizes the visible point sets for `camera` into the screen buffers. Call right before
-   * drawing the scene with the same camera.
+   * drawing the scene with the same camera. With a `frame`, a surface builds on the previous one.
    */
-  public prepare(camera: THREE.Camera): void {
-    this.#rasterize(camera, undefined);
+  public prepare(camera: THREE.Camera, frame?: SurfaceFrame): void {
+    this.#rasterize(camera, undefined, frame);
     this.preparedLayers = camera.layers.mask;
+  }
+
+  /** Whether the surface needs more frames to come to rest */
+  public settling(): boolean {
+    return this.#shape === "surface" && this.#drawnSets > 0 && this.#clock.settling();
   }
 
   /**
@@ -204,7 +210,11 @@ export class PointRaster {
   }
 
   /** `pickHidden`: rasterize for a pick that skips these objects (see preparePick) */
-  #rasterize(camera: THREE.Camera, pickHidden: ReadonlySet<THREE.Object3D> | undefined): void {
+  #rasterize(
+    camera: THREE.Camera,
+    pickHidden: ReadonlySet<THREE.Object3D> | undefined,
+    frame?: SurfaceFrame,
+  ): void {
     const renderer = this.#renderer;
     const size = renderer.getDrawingBufferSize(this.#size);
     const isSurface = this.#shape === "surface";
@@ -322,7 +332,8 @@ export class PointRaster {
     for (const [index, set] of passes.entries()) {
       void renderer.compute(set.color, drawn[index]!.drawCount);
     }
-    this.#screen.surface?.compute(renderer, camera, { width, height, gap });
+    const history = frame && this.#clock.advance(camera, frame);
+    this.#screen.surface?.compute(renderer, camera, { width, height, gap }, history);
   }
 
   /** Grows the screen buffers, freeing the old ones and every set's passes that bind them */

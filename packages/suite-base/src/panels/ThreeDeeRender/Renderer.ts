@@ -109,6 +109,7 @@ import {
   AddTransformResult,
   CoordinateFrame,
   isAddedTransform,
+  makePose,
   TransformTree,
   Transform,
 } from "./transforms";
@@ -2048,7 +2049,14 @@ export class Renderer extends EventEmitter<RendererEvents> {
     this.pointRaster.skipped.clear();
     this.#surfaceRaster.skipped.clear();
     this.pointRaster.prepare(camera);
-    this.#surfaceRaster.prepare(camera);
+    this.#surfaceRaster.prepare(camera, {
+      fixedToScene: this.#fixedToScene(),
+      time: Number(this.currentTime) / 1e9,
+      now: performance.now() / 1000,
+    });
+    if (this.#surfaceRaster.settling()) {
+      this.queueAnimationFrame();
+    }
     this.gl.render(this.#scene, camera);
 
     if (this.#selectedRenderable) {
@@ -2061,6 +2069,25 @@ export class Renderer extends EventEmitter<RendererEvents> {
     }
     this.#reportSkippedPoints();
   };
+
+  /** Pose of the fixed frame in the scene, which is the frame the camera follows */
+  #fixedToScene(): THREE.Matrix4 {
+    const fixed = this.fixedFrameId ?? CoordinateFrame.FALLBACK_FRAME_ID;
+    const scene =
+      this.followFrameId && this.transformTree.frame(this.followFrameId)
+        ? this.followFrameId
+        : CoordinateFrame.FALLBACK_FRAME_ID;
+    const time = this.currentTime;
+    const pose = makePose();
+    const matrix = new THREE.Matrix4();
+    if (this.transformTree.apply(pose, pose, scene, fixed, fixed, time, time)) {
+      const { position: p, orientation: q } = pose;
+      matrix
+        .makeRotationFromQuaternion(new THREE.Quaternion(q.x, q.y, q.z, q.w))
+        .setPosition(p.x, p.y, p.z);
+    }
+    return matrix;
+  }
 
   /** Settings errors on the layers whose points the raster couldn't draw this frame */
   #reportSkippedPoints(): void {

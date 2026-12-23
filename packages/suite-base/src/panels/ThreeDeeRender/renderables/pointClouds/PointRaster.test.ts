@@ -6,7 +6,7 @@ import * as THREE from "three/webgpu";
 
 import { PointRaster, splatsFootprints } from "./PointRaster";
 import { RasterPoints } from "./RasterPoints";
-import { surfaceSize } from "./SurfaceFill";
+import { SurfaceClock, surfaceSize } from "./SurfaceFill";
 
 vi.mock(
   "three/webgpu",
@@ -140,5 +140,47 @@ describe("surfaceSize", () => {
 
   it("never enlarges a zoomed-out page", () => {
     expect(surfaceSize(500, 400, 0.5)).toEqual({ width: 500, height: 400 });
+  });
+});
+
+describe("SurfaceClock", () => {
+  const fixedToScene = new THREE.Matrix4();
+  const camera = new THREE.PerspectiveCamera();
+
+  it("averages over a fixed time while the scene moves, at any frame rate", () => {
+    for (const rate of [30, 60]) {
+      const clock = new SurfaceClock();
+      clock.advance(camera, { fixedToScene, time: 5, now: 100 });
+      const next = { fixedToScene, time: 5 + 1 / rate, now: 100 + 1 / rate };
+      expect(clock.advance(camera, next).frames).toBeCloseTo(0.4 * rate, 5);
+      expect(clock.settling()).toBe(true);
+    }
+  });
+
+  it("starts over on the first frame and after a seek", () => {
+    const clock = new SurfaceClock();
+    expect(clock.advance(camera, { fixedToScene, time: 5, now: 100 }).frames).toBe(0);
+    expect(clock.advance(camera, { fixedToScene, time: 4, now: 100.02 }).frames).toBe(0);
+    expect(clock.advance(camera, { fixedToScene, time: 9, now: 100.04 }).frames).toBe(0);
+  });
+
+  it("comes to rest when the same frame repeats", () => {
+    const clock = new SurfaceClock();
+    clock.advance(camera, { fixedToScene, time: 5, now: 100 });
+    let repeats = 0;
+    while (clock.settling() && repeats < 100) {
+      clock.advance(camera, { fixedToScene, time: 5, now: 100 });
+      repeats++;
+    }
+    expect(repeats).toBe(8);
+    expect(clock.advance(camera, { fixedToScene, time: 5, now: 101 }).frames).toBe(0);
+  });
+
+  it("treats a moving robot under a still camera as motion", () => {
+    const clock = new SurfaceClock();
+    clock.advance(camera, { fixedToScene, time: 5, now: 100 });
+    const moved = new THREE.Matrix4().makeTranslation(-0.1, 0, 0);
+    const next = { fixedToScene: moved, time: 5, now: 100.02 };
+    expect(clock.advance(camera, next).frames).toBeGreaterThan(2);
   });
 });
