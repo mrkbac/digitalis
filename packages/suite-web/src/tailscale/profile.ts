@@ -42,9 +42,30 @@ export async function hasProfile(): Promise<boolean> {
   }
 }
 
+// The node API doesn't report its user, but Tailscale saves it with its login profiles, hex-encoded.
+function readUserName(state: ReadonlyMap<string, string>): string | undefined {
+  const read = (id: string) =>
+    new TextDecoder().decode(
+      Uint8Array.from(state.get(id)?.match(/../g) ?? [], (byte) => parseInt(byte, 16)),
+    );
+  try {
+    const profiles = JSON.parse(read("_profiles")) as Record<
+      string,
+      { Key?: string; UserProfile?: { LoginName?: string } }
+    >;
+    const current = read("_current-profile");
+    const profile = Object.values(profiles).find(({ Key }) => Key === current);
+    return profile?.UserProfile?.LoginName;
+  } catch {
+    return undefined; // nothing saved yet, or a format this version doesn't know
+  }
+}
+
 /** Go's reads are synchronous. Hydrate before starting the node and serialize its writes. */
 export async function openProfile(): Promise<{
   storage: { getState(id: string): string; setState(id: string, value: string): void };
+  /** Login name of the signed-in user; undefined before the first sign-in */
+  userName(): string | undefined;
   flush(): Promise<void>;
   clear(): Promise<void>;
   close(): void;
@@ -106,6 +127,7 @@ export async function openProfile(): Promise<{
           write();
         },
       },
+      userName: () => readUserName(state),
       flush: async () => {
         // Retry the latest state after a failed write, so a recovered store catches up.
         if (failed && !cleared) {
