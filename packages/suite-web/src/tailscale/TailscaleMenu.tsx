@@ -1,14 +1,24 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { MenuItem } from "@mui/material";
+import { ListSubheader, MenuItem, Typography } from "@mui/material";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { makeStyles } from "tss-react/mui";
 
 import { useConfirm } from "@digitalis/suite-base/hooks/useConfirm";
 
 import { useTailscaleAccount } from "./TailscaleAccount";
 
+const useStyles = makeStyles()({
+  user: {
+    // The section title is uppercase; a login name is shown as written
+    textTransform: "none",
+    letterSpacing: "normal",
+  },
+});
+
 export default function TailscaleMenu({ onClose }: { onClose: () => void }): React.JSX.Element {
+  const { classes } = useStyles();
   const { t } = useTranslation("openDialog");
   const { status, start, logout } = useTailscaleAccount();
   useEffect(() => {
@@ -34,6 +44,14 @@ export default function TailscaleMenu({ onClose }: { onClose: () => void }): Rea
   // The question stays up whatever the status does meanwhile (e.g. the session drops).
   return (
     <>
+      <ListSubheader>
+        Tailscale
+        {status?.user && (
+          <Typography className={classes.user} variant="body2" noWrap title={status.user}>
+            {status.user}
+          </Typography>
+        )}
+      </ListSubheader>
       {items()}
       {confirmModal}
     </>

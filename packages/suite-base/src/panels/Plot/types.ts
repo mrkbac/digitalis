@@ -41,6 +41,9 @@ export type YScale = {
   bottom: number;
 };
 
+/** Axis scales of the drawn chart; an axis the chart lacks is unset */
+export type ChartScales = { x?: Scale; y?: YScale; y2?: YScale };
+
 export type ZoomMode = NonNullable<WheelInput["zoomMode"]>;
 
 export type InteractionEvent =
@@ -50,7 +53,13 @@ export type InteractionEvent =
 
 export type Datum = { x: number; y: number } & { value?: OriginalValue };
 
-export type Dataset = ChartDataset<"scatter", Datum[]>;
+/** Part of the x range colored by a shading series */
+export type ShadeSpan = { start: number; end: number; color: string; label?: string };
+
+export type Dataset = ChartDataset<"scatter", Datum[]> & {
+  /** Drawn behind the lines, see `createShadingPlugin` */
+  shadeSpans?: ShadeSpan[];
+};
 
 export type ChartType = Chart<"scatter", Datum[]>;
 
@@ -219,6 +228,9 @@ export type UsePlotInteractionHandlersProps = {
   subscriberId: string;
 };
 
+/** Canvas-pixel position of a series at the current time */
+export type PlayheadPoint = { configIndex: number; color: string; left: number; top: number };
+
 export type PlotCoordinatorEventTypes = {
   timeseriesBounds(bounds: Immutable<Bounds1D>): void;
 
@@ -227,6 +239,9 @@ export type PlotCoordinatorEventTypes = {
 
   /** Y scale changed. */
   yScaleChanged(scale: YScale | undefined): void;
+
+  /** Where the series are at the current time, on plots over a path. Series out of view are left out. */
+  playheadPointsChanged(points: readonly PlayheadPoint[]): void;
 
   /** Current values changed (for displaying in the legend) */
   currentValuesChanged(values: readonly unknown[]): void;

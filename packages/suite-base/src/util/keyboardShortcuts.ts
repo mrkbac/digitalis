@@ -29,6 +29,7 @@ export type MouseGesture = {
     | "scroll"
     | "two-finger-scroll"
     | "pinch"
+    | "two-finger-twist"
     | "hover"
     | "long-press"
     | "drop";
@@ -180,6 +181,7 @@ const MOUSE_ACTION_LABELS: Record<MouseGesture["action"], string> = {
   scroll: "Scroll",
   "two-finger-scroll": "Two-finger scroll",
   pinch: "Pinch",
+  "two-finger-twist": "Two-finger twist",
   hover: "Hover",
   "long-press": "Long-press",
   drop: "Drop",
