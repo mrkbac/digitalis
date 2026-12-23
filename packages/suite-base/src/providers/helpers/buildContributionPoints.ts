@@ -203,9 +203,14 @@ export async function buildContributionPoints(
   } catch (err: unknown) {
     // Registrations made before the error stay installed; the user still needs to know.
     log.error(err);
+    const error = toError(err);
+    // Extensions that take React from the app read these internals, which React 19 removed
+    const needsOlderReact = error.message.includes("ReactCurrentOwner");
     sendNotification(
-      `Extension "${extensionName}" failed to activate`,
-      toError(err),
+      needsOlderReact
+        ? `Extension "${extensionName}" was built for an older React version and can't run here`
+        : `Extension "${extensionName}" failed to activate`,
+      error,
       "user",
       "error",
     );
