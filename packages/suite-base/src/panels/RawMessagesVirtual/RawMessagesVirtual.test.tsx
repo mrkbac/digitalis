@@ -209,8 +209,10 @@ describe("Given RawMessagesVirtual", () => {
 
       // Then
       expect(
-        screen.getByText('Waiting to diff next messages from "/test/topic" and "/test/diff_topic"'),
-      ).toBeInTheDocument();
+        screen.getByText(/Waiting to diff next messages from/, { ignore: "span" }),
+      ).toHaveTextContent(
+        'Waiting to diff next messages from "/test/topic" and "/test/diff_topic"',
+      );
     });
   });
 

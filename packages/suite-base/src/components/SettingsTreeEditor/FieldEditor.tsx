@@ -55,6 +55,11 @@ const UNDEFINED_SENTINEL_VALUE = randomUUID();
 /** Used to avoid MUI errors when an invalid option is selected */
 const INVALID_SENTINEL_VALUE = randomUUID();
 
+/** Text that reads as a topic; the items of an autocomplete field can also be schemas or frames. */
+function renderTopicText(text: string): React.JSX.Element | undefined {
+  return text.startsWith("/") ? <TopicName name={text} /> : undefined;
+}
+
 type SelectOption = EditorSettingsTreeFieldCustomSelect["options"][number];
 
 /** A topic's message rate, e.g. "30 Hz" or "0.5 Hz". */
@@ -440,7 +445,23 @@ function FieldInput({
           }}
           clearIcon={<CancelIcon fontSize="small" />}
           renderInput={(params) => (
-            <TextField {...params} variant="filled" size="small" placeholder={field.placeholder} />
+            <TextField
+              {...params}
+              slotProps={{
+                ...params.slotProps,
+                input: { ...params.slotProps.input, inputComponent: HighlightedInput },
+                htmlInput: { ...params.slotProps.htmlInput, renderValue: renderTopicText },
+              }}
+              variant="filled"
+              size="small"
+              placeholder={field.placeholder}
+            />
+          )}
+          renderOption={({ key, ...props }, option) => (
+            <li key={key} {...props}>
+              {/* One item, since the option is a flex row */}
+              <span>{renderTopicText(option) ?? option}</span>
+            </li>
           )}
           onInputChange={(_event, value, reason) => {
             if (reason === "input") {

@@ -221,6 +221,12 @@ const TopicFieldsSettings: SettingsTreeNodes = {
       notListed: topicField("Not listed", "/not/publishing/yet"),
       none: topicField("None", undefined),
       disabled: { ...topicField("Disabled", CAMERA_TOPICS[0]), disabled: true },
+      autocomplete: {
+        label: "Autocomplete",
+        input: "autocomplete",
+        value: CAMERA_TOPICS[0],
+        items: CAMERA_TOPICS,
+      },
     },
   },
 };

@@ -146,6 +146,43 @@ describe("FieldEditor", () => {
     });
   });
 
+  describe("Autocomplete with topics", () => {
+    const coloredTexts = (element: Element) =>
+      [...element.querySelectorAll<HTMLElement>("span[style*=color]")].map((el) => el.textContent);
+
+    it("colors the chosen topic and the listed ones, but not other items", async () => {
+      const { user } = await renderComponent({
+        field: {
+          input: "autocomplete",
+          label,
+          items: ["/lidar/points", "sensor_msgs/Image"],
+          value: "/camera/image",
+        },
+      });
+
+      expect(coloredTexts(screen.getByTestId("FieldEditor-Autocomplete"))).toEqual([
+        "camera",
+        "image",
+      ]);
+
+      await user.click(screen.getByRole("combobox"));
+      expect(coloredTexts(screen.getByRole("option", { name: "/lidar/points" }))).toEqual([
+        "lidar",
+        "points",
+      ]);
+      expect(coloredTexts(screen.getByRole("option", { name: "sensor_msgs/Image" }))).toEqual([]);
+    });
+
+    it("leaves a chosen schema plain", async () => {
+      await renderComponent({
+        field: { input: "autocomplete", label, items: [], value: "sensor_msgs/Image" },
+      });
+
+      expect(coloredTexts(screen.getByTestId("FieldEditor-Autocomplete"))).toEqual([]);
+      expect(screen.getByRole("combobox")).toHaveValue("sensor_msgs/Image");
+    });
+  });
+
   describe("select with allowCustomValue (topic picker)", () => {
     const options = [
       { label: "None", value: undefined },
