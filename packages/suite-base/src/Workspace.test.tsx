@@ -431,6 +431,41 @@ describe("Workspace - Open screen", () => {
     );
   });
 
+  it.each([
+    ["an open source", PlayerPresence.PRESENT, 0],
+    // Nothing to close: the Open screen shows at once, and a source still opening is cancelled
+    ["no source", PlayerPresence.NOT_PRESENT, 1],
+  ])("Back on a phone closes the source (%s)", async (_name, initial, timesOpened) => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    const closeSource = vi.fn();
+    (usePlayerSelection as Mock).mockReturnValue({
+      availableSources: [],
+      selectSource: vi.fn().mockResolvedValue(true),
+      closeSource,
+    });
+    presence = initial;
+    (useMessagePipelineGetter as Mock).mockReturnValue(() => ({
+      ...mockPipelineContext,
+      playerState: { ...mockPipelineContext.playerState, presence },
+    }));
+    const { unmount } = render(<Workspace />);
+    act(() => {
+      window.history.back();
+    });
+    await waitFor(() => {
+      expect(closeSource).toHaveBeenCalledOnce();
+    });
+    // With a source, the Open screen follows once its player is gone (see the test above)
+    expect(mockWorkspaceActions.dialogActions.dataSource.open).toHaveBeenCalledTimes(timesOpened);
+    unmount();
+    vi.unstubAllGlobals();
+  });
+
   it("renders no panels behind the Open screen without a source", async () => {
     MockedSidebars.mockImplementation(({ children }: React.PropsWithChildren) => <>{children}</>);
     mockPanelLayoutMount.mockClear();

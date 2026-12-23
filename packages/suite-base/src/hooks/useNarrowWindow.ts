@@ -49,6 +49,7 @@ function navigationApi(): Navigation | undefined {
 function onPopState(): void {
   const nav = navigationApi();
   const current = nav?.currentEntry?.index;
+  let closing: BackPage[] = [];
   if (ownPops > 0) {
     ownPops--;
     if (current != undefined) {
@@ -57,7 +58,7 @@ function onPopState(): void {
   } else if (current == undefined) {
     // ponytail: without the Navigation API, every traversal counts as Back from the topmost page,
     // Forward included, and the URL stays the older one until the app next writes it.
-    backPages.pop()?.close();
+    closing = backPages.splice(-1);
   } else {
     const top = backPages.at(-1)?.entry;
     if (top != undefined && current > top) {
@@ -70,12 +71,16 @@ function onPopState(): void {
     // in place (replaceState), so the entry Back landed on has an older URL: keep the one left.
     urlToKeep = top != undefined ? (nav!.entries()[top]?.url ?? undefined) : undefined;
     while ((backPages.at(-1)?.entry ?? -1) > current) {
-      backPages.pop()!.close();
+      closing.push(backPages.pop()!);
     }
   }
   if (urlToKeep != undefined) {
     window.history.replaceState(window.history.state, "", urlToKeep);
     urlToKeep = undefined;
+  }
+  // After the URL is restored: closing may rewrite it (closing a source drops it from the URL)
+  for (const page of closing) {
+    page.close();
   }
   if (backPages.length === 0) {
     window.removeEventListener("popstate", onPopState);

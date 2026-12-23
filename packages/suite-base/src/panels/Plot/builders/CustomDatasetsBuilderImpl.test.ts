@@ -295,4 +295,41 @@ describe("CustomDatasetsBuilderImpl", () => {
       expect(y).toBeCloseTo(10 * x!);
     }
   });
+
+  describe("getPointsAt", () => {
+    const at = (sec: number, nsec = 0) => ({ sec, nsec });
+
+    it("returns the point received last at or before the time", () => {
+      const builder = build({ configIndex: 2 });
+      builder.updateData([
+        { type: "append-full-x", items: values([1, 2, 3], (t) => t) },
+        { type: "append-full", series: key, items: values([1, 2, 3], (t) => 10 * t) },
+      ]);
+
+      expect(builder.getPointsAt(at(0, 999))).toEqual([]);
+      expect(builder.getPointsAt(at(2))[2]).toEqual({ x: 2, y: 20 });
+      expect(builder.getPointsAt(at(2, 5e8))[2]).toEqual({ x: 2, y: 20 });
+      expect(builder.getPointsAt(at(99))[2]).toEqual({ x: 3, y: 30 });
+    });
+
+    it("leaves out disabled series, gaps and messages with several values", () => {
+      const disabled = build({ enabled: false });
+      disabled.updateData([
+        { type: "append-full-x", items: values([1], (t) => t) },
+        { type: "append-full", series: key, items: values([1], (t) => t) },
+      ]);
+      expect(disabled.getPointsAt(at(1))).toEqual([]);
+
+      const builder = build();
+      builder.updateData([
+        { type: "append-full-x", items: values([1, 2, 2], (t) => t) },
+        { type: "append-full", series: key, items: values([0.5, 1, 2, 2], (t) => t) },
+      ]);
+      // no x value yet
+      expect(builder.getPointsAt(at(0, 6e8))).toEqual([]);
+      expect(builder.getPointsAt(at(1))[0]).toEqual({ x: 1, y: 1 });
+      // two values in one message
+      expect(builder.getPointsAt(at(2))).toEqual([]);
+    });
+  });
 });

@@ -181,17 +181,25 @@ function deepLinkUrlState(deepLink: string) {
 }
 
 /**
- * Phone Back from the workspace returns to the Open screen instead of leaving the app. Its own
- * component rendered before the rest of the workspace: React runs effects children first, so a
- * sidebar or panel page shown together with the workspace (leaving the Open screen) would
- * otherwise get the lower history entry and Back would skip it.
+ * Phone Back from the workspace closes the source, as its close button does, and returns to the
+ * Open screen instead of leaving the app. Its own component rendered before the rest of the
+ * workspace: React runs effects children first, so a sidebar or panel page shown together with the
+ * workspace (leaving the Open screen) would otherwise get the lower history entry and Back would
+ * skip it.
  */
 function BackToOpenScreen({ workspaceShown }: { workspaceShown: boolean }): null {
   const { dataSource } = useWorkspaceActions().dialogActions;
+  const { closeSource } = usePlayerSelection();
+  const getMessagePipeline = useMessagePipelineGetter();
   useBackCloses({
     open: workspaceShown,
     onClose: () => {
-      dataSource.open("start");
+      // Also cancels a source that is still opening
+      closeSource();
+      // With a source, the Open screen follows once its player is gone
+      if (getMessagePipeline().playerState.presence === PlayerPresence.NOT_PRESENT) {
+        dataSource.open("start");
+      }
     },
   });
   return null;
@@ -241,10 +249,15 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
   const narrow = useNarrowWindow();
   // Swapping layouts would remount the panels and close their popped-out windows
   const panelWindowOpen = useAnyPanelWindowOpen();
-  const lastSidebars = useRef({ narrow: false, left: false, right: false });
+  const lastSidebars = useRef({ narrow: false, left: false, right: false, dataSourceDialog });
   useEffect(() => {
     const last = lastSidebars.current;
-    lastSidebars.current = { narrow, left: leftSidebarOpen, right: rightSidebarOpen };
+    lastSidebars.current = {
+      narrow,
+      left: leftSidebarOpen,
+      right: rightSidebarOpen,
+      dataSourceDialog,
+    };
     if (!narrow) {
       return;
     }
@@ -253,8 +266,15 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
       sidebarActions.right.setOpen(false);
     } else if (leftSidebarOpen && rightSidebarOpen) {
       sidebarActions[last.left ? "left" : "right"].setOpen(false);
+    } else if (
+      dataSourceDialog.open &&
+      dataSourceDialog !== last.dataSourceDialog &&
+      rightSidebarOpen
+    ) {
+      // The right sidebar shows on the Open screen too and would hide it (the left one doesn't)
+      sidebarActions.right.setOpen(false);
     }
-  }, [narrow, leftSidebarOpen, rightSidebarOpen, sidebarActions]);
+  }, [narrow, leftSidebarOpen, rightSidebarOpen, dataSourceDialog, sidebarActions]);
 
   const { handleFiles } = useHandleFiles({
     availableSources,

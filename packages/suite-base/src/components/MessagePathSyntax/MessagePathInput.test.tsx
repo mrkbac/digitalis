@@ -149,6 +149,10 @@ describe("modifier autocomplete", () => {
     expect(afterDelta?.autocompleteItems).toContain("abs");
     expect(afterDelta?.autocompleteItems).not.toContain("length");
     expect(afterDelta?.autocompleteItems).not.toContain("delta");
+    // Except for one more after unwrap
+    const afterUnwrap = nameAutocomplete("/t.speed.@unwrap.@de", { supportsStreamModifiers: true });
+    expect(afterUnwrap?.autocompleteItems).toContain("derivative");
+    expect(afterUnwrap?.autocompleteItems).not.toContain("unwrap");
     expect(afterDelta?.autocompleteFilterText).toBe("ab");
     expect(nameAutocomplete("/t.speed.@delta.@abs")).toBeUndefined();
   });
