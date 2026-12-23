@@ -7,15 +7,31 @@
 
 export const openDialog = {
   tailscaleProfileLogin: "Open the profile menu to sign in to Tailscale or approve this device.",
+  tailscaleProfileLogin_headscale:
+    "Open the profile menu to sign in to the Headscale server or approve this device.",
   tailscaleFailed: "Could not start the Tailscale connection.",
   tailscaleStorageError: "Could not save the Tailscale device identity in this browser.",
+  tailscaleServerUnreachable:
+    "Can't reach the Headscale server. Check its address in the settings, that it is running, and that this browser trusts its HTTPS certificate.",
+  tailscaleServerCors:
+    "The Headscale server blocks requests from browsers. Use Headscale 0.30 or newer, or let its reverse proxy add the header Access-Control-Allow-Origin: * to /key.",
+  tailscaleServerInvalid: "The address in the settings answers, but not like a Headscale server.",
+  tailscaleServerNoAnswer:
+    "The Headscale server doesn't complete the connection. It needs version 0.29.2 or newer, and its reverse proxy must pass on WebSockets.",
+  tailscaleServerLoginOrigin:
+    "The Headscale server sent a sign-in page at another address. The address in the settings must match server_url in its configuration.",
   tailscaleLogout: "Sign out of Tailscale",
+  tailscaleLogout_headscale: "Sign out of the Headscale server",
+  tailscaleLogoutTitle_headscale: "Sign out of the Headscale server?",
   tailscaleLogoutTitle: "Sign out of Tailscale?",
   tailscaleLogoutPrompt:
     "This device leaves your tailnet and forgets its identity. Connections through Tailscale close, and using them again needs a new sign-in and device approval.",
   tailscaleConnect: "Connect via Tailscale",
   tailscaleLogin: "Sign in to Tailscale",
+  tailscaleLogin_headscale: "Sign in to the Headscale server",
+  tailscaleStarting_headscale: "Connecting to the Headscale server…",
   tailscaleStarting: "Connecting to Tailscale…",
+  tailscaleApproval_headscale: "Waiting for device approval on the Headscale server…",
   tailscaleApproval: "Waiting for device approval in Tailscale…",
   tailscaleAddress: "Foxglove bridge URL",
   tailscaleOnline: "Online",
@@ -23,9 +39,11 @@ export const openDialog = {
   tailscaleUnknown: "Status unknown",
   tailscaleNoMatches: "No matching devices",
   tailscaleDevices: "Tailscale devices",
+  tailscaleDevices_headscale: "Headscale devices",
   tailscaleNoDevices: "No devices visible",
   tailscaleCustomAddress: "Custom bridge address…",
   tailscaleRetry: "Retry Tailscale connection",
+  tailscaleRetry_headscale: "Retry Headscale connection",
   openEmptyWorkspace: "Open empty workspace",
   backToWorkspace: "Back to workspace",
   exploreSampleData: "Explore sample data",

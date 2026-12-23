@@ -47,6 +47,7 @@ import {
   MessageFramerate,
   StepSize,
   LiveHistorySettings,
+  TailscaleServerSettings,
   TimeFormat,
   TimezoneSettings,
 } from "./settings";
@@ -185,6 +186,7 @@ export function AppSettingsDialog(
                 }
                 label={t("memoryUseIndicatorDescription")}
               />
+              <TailscaleServerSettings />
             </Stack>
           </section>
 

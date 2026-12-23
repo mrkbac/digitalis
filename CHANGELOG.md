@@ -2,6 +2,10 @@
 
 Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reached the `licht` branch, in Europe/Berlin time.
 
+## 2026-12-24
+
+- Connect via your own Headscale server instead of Tailscale's: set **Headscale server** in **Settings** > **Advanced**. Each server keeps its own sign-in, and an unreachable server says what is likely wrong. It needs HTTPS on port 443 and Headscale 0.30, or 0.29.2 and newer with a reverse proxy that adds the header `Access-Control-Allow-Origin: *` to `/key`. [#889](https://github.com/mrkbac/digitalis/pull/889)
+
 ## 2026-12-23
 
 - On phones, **Ask the agent** on the **Open** screen now shows the assistant. The right sidebar used to open underneath that screen, so nothing seemed to happen. [#873](https://github.com/mrkbac/digitalis/pull/873)

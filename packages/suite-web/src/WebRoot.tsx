@@ -26,6 +26,7 @@ import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
 import { AppParametersInput } from "@digitalis/suite-base/context/AppParametersContext";
 import { loadFoxgloveWebSocketPlayer } from "@digitalis/suite-base/dataSources/playerModules";
 import { sharedI18nObject } from "@digitalis/suite-base/i18n";
+import { tailscaleServer } from "@digitalis/suite-base/util/tailscaleServer";
 
 import LocalStorageAppConfiguration from "./services/LocalStorageAppConfiguration";
 
@@ -79,7 +80,7 @@ export function WebRoot(props: { children: React.JSX.Element }): React.JSX.Eleme
           import("./tailscale/profile"),
           loadFoxgloveWebSocketPlayer(),
         ]);
-        if (await hasProfile()) {
+        if (await hasProfile(tailscaleServer.getState().server)) {
           startTailscale();
         }
       },

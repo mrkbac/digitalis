@@ -3,6 +3,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 
 import { sharedI18nObject } from "@digitalis/suite-base/i18n";
+import { tailscaleServer } from "@digitalis/suite-base/util/tailscaleServer";
 
 import { TailscaleBackend } from "./TailscaleBackend";
 import type { SessionStatus } from "./worker";
@@ -29,13 +30,22 @@ export function startTailscale(): void {
   }
   account?.dispose();
   try {
-    account = new TailscaleBackend(update);
+    account = new TailscaleBackend(update, getServer());
     update({ state: "Starting", peers: [] });
   } catch {
     account = undefined;
     update({ state: "Failed", error: "tailscaleFailed", peers: [] });
   }
 }
+
+// Leaves the old server's node running for connections that are still open; they own their port.
+tailscaleServer.subscribe(() => {
+  if (status) {
+    account?.dispose();
+    account = undefined;
+    startTailscale();
+  }
+});
 
 function logout() {
   account?.logout();
@@ -48,12 +58,16 @@ function subscribe(listener: () => void) {
   };
 }
 const getSnapshot = () => status;
+const getServer = () => tailscaleServer.getState().server;
 
 export function useTailscaleAccount({ watchPeers = false } = {}): {
   status: SessionStatus | undefined;
+  /** Origin of the Headscale server; undefined for Tailscale's own */
+  server: string | undefined;
   start: () => void;
   logout: () => void;
 } {
+  const server = useSyncExternalStore(tailscaleServer.subscribe, getServer);
   const current = useSyncExternalStore(subscribe, getSnapshot);
   useEffect(() => {
     if (!watchPeers || current?.state !== "Running") {
@@ -73,7 +87,7 @@ export function useTailscaleAccount({ watchPeers = false } = {}): {
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [watchPeers, current?.state]);
-  return { status: current, start: startTailscale, logout };
+  return { status: current, server, start: startTailscale, logout };
 }
 
 /** A player owns its port. Closing a source leaves the profile menu signed in. */
@@ -97,11 +111,12 @@ export async function prepareTailscaleTransport(signal: AbortSignal): Promise<Ta
           new Error(
             sharedI18nObject.t(
               next.error ? `openDialog:${next.error}` : "openDialog:tailscaleProfileLogin",
+              { context: getServer() ? "headscale" : undefined },
             ),
           ),
         );
       }
-    });
+    }, getServer());
     const abort = () => {
       fail(new Error("Connection cancelled"));
     };

@@ -20,7 +20,8 @@ const useStyles = makeStyles()({
 export default function TailscaleMenu({ onClose }: { onClose: () => void }): React.JSX.Element {
   const { classes } = useStyles();
   const { t } = useTranslation("openDialog");
-  const { status, start, logout } = useTailscaleAccount();
+  const { status, server, start, logout } = useTailscaleAccount();
+  const context = server ? "headscale" : undefined;
   useEffect(() => {
     start();
   }, [start]);
@@ -29,9 +30,9 @@ export default function TailscaleMenu({ onClose }: { onClose: () => void }): Rea
   const [confirm, confirmModal] = useConfirm();
   function signOut() {
     void confirm({
-      title: t("tailscaleLogoutTitle"),
+      title: t("tailscaleLogoutTitle", { context }),
       prompt: t("tailscaleLogoutPrompt"),
-      ok: t("tailscaleLogout"),
+      ok: t("tailscaleLogout", { context }),
       variant: "danger",
     }).then((action) => {
       if (action === "ok") {
@@ -45,7 +46,12 @@ export default function TailscaleMenu({ onClose }: { onClose: () => void }): Rea
   return (
     <>
       <ListSubheader>
-        Tailscale
+        {server ? "Headscale" : "Tailscale"}
+        {server && (
+          <Typography className={classes.user} variant="body2" noWrap title={server}>
+            {new URL(server).host}
+          </Typography>
+        )}
         {status?.user && (
           <Typography className={classes.user} variant="body2" noWrap title={status.user}>
             {status.user}
@@ -62,29 +68,29 @@ export default function TailscaleMenu({ onClose }: { onClose: () => void }): Rea
       return (
         <>
           <MenuItem disabled>{t(status.error)}</MenuItem>
-          <MenuItem onClick={start}>{t("tailscaleRetry")}</MenuItem>
+          <MenuItem onClick={start}>{t("tailscaleRetry", { context })}</MenuItem>
           {status.error === "tailscaleStorageError" && (
-            <MenuItem onClick={signOut}>{t("tailscaleLogout")}</MenuItem>
+            <MenuItem onClick={signOut}>{t("tailscaleLogout", { context })}</MenuItem>
           )}
         </>
       );
     }
     if (status?.state !== "Running") {
       if (status?.state === "NeedsMachineAuth") {
-        return <MenuItem disabled>{t("tailscaleApproval")}</MenuItem>;
+        return <MenuItem disabled>{t("tailscaleApproval", { context })}</MenuItem>;
       }
       if (status?.login) {
         return (
           <MenuItem component="a" href={status.login} target="_blank" rel="noopener noreferrer">
-            {t("tailscaleLogin")}
+            {t("tailscaleLogin", { context })}
           </MenuItem>
         );
       }
       if (status?.state === "LoggedOut") {
-        return <MenuItem onClick={start}>{t("tailscaleLogin")}</MenuItem>;
+        return <MenuItem onClick={start}>{t("tailscaleLogin", { context })}</MenuItem>;
       }
-      return <MenuItem disabled>{t("tailscaleStarting")}</MenuItem>;
+      return <MenuItem disabled>{t("tailscaleStarting", { context })}</MenuItem>;
     }
-    return <MenuItem onClick={signOut}>{t("tailscaleLogout")}</MenuItem>;
+    return <MenuItem onClick={signOut}>{t("tailscaleLogout", { context })}</MenuItem>;
   }
 }

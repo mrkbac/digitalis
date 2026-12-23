@@ -13,12 +13,18 @@ const start = vi.fn();
 const logout = vi.fn();
 const close = vi.fn();
 let status: SessionStatus;
+let server: string | undefined;
 
 vi.mock("react-i18next", () => ({
-  useTranslation: () => ({ t: (key: keyof typeof openDialog) => openDialog[key] }),
+  useTranslation: () => ({
+    t: (key: keyof typeof openDialog, options?: { context?: "headscale" }) =>
+      options?.context && `${key}_${options.context}` in openDialog
+        ? openDialog[`${key}_${options.context}` as keyof typeof openDialog]
+        : openDialog[key],
+  }),
 }));
 vi.mock("./TailscaleAccount", () => ({
-  useTailscaleAccount: () => ({ status, start, logout }),
+  useTailscaleAccount: () => ({ status, server, start, logout }),
 }));
 
 function showMenu() {
@@ -32,6 +38,7 @@ function showMenu() {
 beforeEach(() => {
   vi.clearAllMocks();
   status = { state: "Running", peers: [] };
+  server = undefined;
 });
 afterEach(cleanup);
 
@@ -79,6 +86,19 @@ describe("Tailscale profile menu", () => {
     showMenu();
     expect(screen.getByText("Tailscale").textContent).toBe("Tailscale");
     expect(screen.getByRole("menuitem").textContent).toBe(item);
+  });
+
+  it("names the Headscale server it signs in to", () => {
+    server = "https://headscale.example.com";
+    status = { state: "NeedsLogin", peers: [], login: `${server}/register/example` };
+    showMenu();
+    expect(screen.queryByText("Tailscale")).toBeNull();
+    expect(screen.getByText("Headscale").textContent).toBe("Headscaleheadscale.example.com");
+    expect(
+      screen
+        .getByRole("menuitem", { name: openDialog.tailscaleLogin_headscale })
+        .getAttribute("href"),
+    ).toBe(status.login);
   });
 
   it("shows sign-out without putting device connections in the account menu", async () => {

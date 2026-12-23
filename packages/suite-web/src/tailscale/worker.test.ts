@@ -22,7 +22,11 @@ afterEach(() => {
 });
 
 it("retries startup after the browser profile could not be opened", async () => {
-  vi.stubGlobal("self", { location: new URL("https://example.org/worker.js"), close: vi.fn() });
+  vi.stubGlobal("self", {
+    name: "lichtblick-tailscale",
+    location: new URL("https://example.org/worker.js"),
+    close: vi.fn(),
+  });
   // Stop startup right after the profile opens; only the retry path matters here.
   vi.stubGlobal("fetch", async () => new Response(undefined, { status: 404 }));
   vi.mocked(openProfile).mockRejectedValueOnce(new Error("blocked"));
@@ -52,8 +56,9 @@ it("retries startup after the browser profile could not be opened", async () => 
   }
 });
 
-function stubRuntime() {
+function stubRuntime(name = "lichtblick-tailscale") {
   const scope = {
+    name,
     location: new URL("https://example.org/worker.js"),
     onconnect: vi.fn(),
     close: vi.fn(),
@@ -277,4 +282,110 @@ it("lets Retry boot a fresh node after the node failed", async () => {
     tab.port2.close();
     vi.unstubAllGlobals();
   }
+});
+
+describe("with a Headscale server", () => {
+  const server = "https://headscale.example.com";
+  const keyUrl = `${server}/key?v=9999`;
+
+  /** Starts a worker for the server; `key` answers its key request. */
+  async function startWorker(key: (init: RequestInit) => Promise<Response>) {
+    const { scope, run } = stubRuntime(`lichtblick-tailscale ${server}`);
+    const newIPN = vi.fn(() => ({ run, login: vi.fn() }));
+    vi.stubGlobal("newIPN", newIPN);
+    const wasm = fetch;
+    vi.stubGlobal("fetch", async (url: string | URL, init: RequestInit) =>
+      String(url) === keyUrl ? await key(init) : await wasm(url),
+    );
+    const tab = new MessageChannel();
+    onTestFinished(() => {
+      tab.port1.close();
+      tab.port2.close();
+      vi.unstubAllGlobals();
+    });
+    await import("./worker");
+    const updates: SessionStatus[] = [];
+    tab.port2.onmessage = (event: MessageEvent<SessionStatus>) => {
+      updates.push(event.data);
+    };
+    scope.onconnect({ ports: [tab.port1] });
+    tab.port2.postMessage("start");
+    return { run, newIPN, updates, port: tab.port2 };
+  }
+  const goodKey = async () => Response.json({ publicKey: "mkey:00" });
+
+  it("starts the node on that server with its own identity", async () => {
+    vi.mocked(openProfile).mockClear();
+    const { run, newIPN, updates } = await startWorker(goodKey);
+    await vi.waitFor(() => {
+      expect(run).toHaveBeenCalledOnce();
+    });
+    expect(openProfile).toHaveBeenCalledExactlyOnceWith(server);
+    expect(newIPN).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ controlURL: server }));
+    const callbacks = run.mock.calls[0]![0] as unknown as { notifyBrowseToURL(url: string): void };
+    callbacks.notifyBrowseToURL(`${server}/register/example`);
+    await vi.waitFor(() => {
+      expect(updates.at(-1)?.login).toBe(`${server}/register/example`);
+    });
+    callbacks.notifyBrowseToURL("https://login.tailscale.com/a/example");
+    await vi.waitFor(() => {
+      expect(updates.at(-1)?.error).toBe("tailscaleServerLoginOrigin");
+    });
+  });
+
+  it.each<[string, (init: RequestInit) => Promise<Response>, SessionStatus["error"]]>([
+    [
+      "can't be reached",
+      async () => {
+        throw new TypeError("Failed to fetch");
+      },
+      "tailscaleServerUnreachable",
+    ],
+    [
+      "sends no CORS header",
+      async ({ mode }) => {
+        if (mode !== "no-cors") {
+          throw new TypeError("Failed to fetch");
+        }
+        return new Response();
+      },
+      "tailscaleServerCors",
+    ],
+    ["is no Headscale", async () => new Response("<html>"), "tailscaleServerInvalid"],
+  ])("explains a server that %s, and Retry checks again", async (_name, answer, error) => {
+    let broken = true;
+    const { run, updates, port } = await startWorker(
+      async (init) => await (broken ? answer(init) : goodKey()),
+    );
+    await vi.waitFor(() => {
+      expect(updates.at(-1)?.error).toBe(error);
+    });
+    expect(run).not.toHaveBeenCalled();
+    broken = false;
+    port.postMessage("start");
+    await vi.waitFor(() => {
+      expect(run).toHaveBeenCalledOnce();
+    });
+    expect(updates.at(-1)?.error).toBeUndefined();
+  });
+
+  it("reports a server that never completes the connection", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const { run, updates } = await startWorker(goodKey);
+    await vi.waitFor(() => {
+      expect(run).toHaveBeenCalledOnce();
+    });
+    run.mock.calls[0]![0].notifyState("Starting");
+    vi.advanceTimersByTime(20000);
+    await vi.waitFor(() => {
+      expect(updates.at(-1)?.error).toBe("tailscaleServerNoAnswer");
+    });
+    run.mock.calls[0]![0].notifyState("Running");
+    await vi.waitFor(() => {
+      expect(updates.at(-1)).toMatchObject({ state: "Running", error: undefined });
+    });
+  });
 });

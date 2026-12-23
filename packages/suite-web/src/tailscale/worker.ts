@@ -17,10 +17,19 @@ export type SessionStatus = {
   login?: string;
   /** Login name of the signed-in Tailscale user */
   user?: string;
-  error?: "tailscaleFailed" | "tailscaleStorageError";
+  error?:
+    | "tailscaleFailed"
+    | "tailscaleStorageError"
+    | "tailscaleServerUnreachable"
+    | "tailscaleServerCors"
+    | "tailscaleServerInvalid"
+    | "tailscaleServerNoAnswer"
+    | "tailscaleServerLoginOrigin";
 };
 type Command = "refreshPeers" | "start" | { port: MessagePort } | "release" | "logout";
 const scope = self as unknown as SharedWorkerGlobalScope;
+// TailscaleBackend names the worker "lichtblick-tailscale[ <origin of a Headscale server>]"
+const server = scope.name.split(" ")[1];
 const clients = new Map<MessagePort, Set<AbortController>>();
 let status: SessionStatus = { state: "Starting", peers: [] };
 let started = false;
@@ -31,6 +40,8 @@ let profile: Awaited<ReturnType<typeof openProfile>> | undefined;
 let nodeState = "";
 // Bumped on each (re)start; callbacks of a replaced Go runtime see a newer value and go quiet.
 let generation = 0;
+// How long a Headscale server may take from the node's start to a sign-in page or a connection
+const SERVER_TIMEOUT_MS = 20000;
 
 function abortStreams() {
   for (const streams of clients.values()) {
@@ -84,14 +95,43 @@ function updatePeers(json: string, source: "netmap" | "status") {
   update({ peers });
 }
 
+/**
+ * The node retries a server it can't talk to forever and reports nothing, so find out what is
+ * wrong before starting it.
+ */
+async function checkServer(origin: string): Promise<SessionStatus["error"]> {
+  // Any client version the server still accepts will do. Headscale only has a lower bound.
+  const url = `${origin}/key?v=9999`;
+  let response: Response;
+  try {
+    response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(10000) });
+  } catch {
+    // An opaque response has no use but tells a missing CORS header from a dead server.
+    return await fetch(url, { mode: "no-cors", signal: AbortSignal.timeout(10000) }).then(
+      () => "tailscaleServerCors",
+      () => "tailscaleServerUnreachable",
+    );
+  }
+  const key = (await response.json().catch(() => undefined)) as { publicKey?: string } | undefined;
+  return response.ok && key?.publicKey ? undefined : "tailscaleServerInvalid";
+}
+
 async function start() {
   const gen = ++generation;
   const stale = () => gen !== generation;
   try {
-    profile = await openProfile();
+    profile = await openProfile(server);
   } catch {
     started = false; // let Retry try again once storage recovers
     update({ error: "tailscaleStorageError" });
+    return;
+  }
+  const serverError = server ? await checkServer(server) : undefined;
+  if (serverError) {
+    profile.close();
+    profile = undefined;
+    started = false; // Retry checks again
+    update({ error: serverError });
     return;
   }
   const response = await fetch(new URL(TAILSCALE_WASM_ASSET, scope.location.href));
@@ -109,6 +149,7 @@ async function start() {
     }
   });
   const ipn = newIPN({
+    controlURL: server,
     ephemeral: false,
     hostname: `${APP_CONFIG.productName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-web`,
     logUpload: false,
@@ -118,10 +159,20 @@ async function start() {
     throw ipn;
   }
   node = ipn;
+  const noAnswer = server
+    ? setTimeout(() => {
+        if (!signedOut && !stale()) {
+          update({ error: "tailscaleServerNoAnswer" });
+        }
+      }, SERVER_TIMEOUT_MS)
+    : undefined;
   ipn.run({
     notifyState: (state) => {
       if (stale()) {
         return;
+      }
+      if (state === "Running" || state === "NeedsMachineAuth") {
+        clearTimeout(noAnswer);
       }
       nodeState = state;
       if (signedOut) {
@@ -146,10 +197,11 @@ async function start() {
       if (signedOut || stale()) {
         return;
       }
-      if (new URL(login).origin === "https://login.tailscale.com") {
-        update({ login });
+      clearTimeout(noAnswer);
+      if (new URL(login).origin === (server ?? "https://login.tailscale.com")) {
+        update({ login, error: undefined });
       } else {
-        update({ error: "tailscaleFailed" });
+        update({ error: server ? "tailscaleServerLoginOrigin" : "tailscaleFailed" });
       }
     },
     notifyPanicRecover: () => {
@@ -167,7 +219,7 @@ async function logout() {
   if (profile) {
     await profile.clear();
   } else {
-    await forgetProfile();
+    await forgetProfile(server);
   }
   profile?.close();
   update({
@@ -221,7 +273,13 @@ scope.onconnect = ({ ports }) => {
         }
       }
     } else if (data === "start") {
-      if (started && status.error === "tailscaleFailed" && !signedOut && !signingOut) {
+      if (
+        started &&
+        status.error &&
+        status.error !== "tailscaleStorageError" &&
+        !signedOut &&
+        !signingOut
+      ) {
         // The Go runtime exited or the node failed; nothing in it is reusable. Drop it and boot a
         // fresh one. IPN has no stop(), so a node that only recovered a panic lingers
         // (its callbacks muted, its profile closed) until this worker retires.
