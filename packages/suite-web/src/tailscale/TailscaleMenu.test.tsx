@@ -58,6 +58,29 @@ describe("Tailscale profile menu", () => {
     expect(link.getAttribute("rel")).toContain("noopener");
   });
 
+  it.each<[SessionStatus, string]>([
+    [{ state: "Running", peers: [], user: "jane@example.com" }, openDialog.tailscaleLogout],
+    [
+      { state: "NeedsMachineAuth", peers: [], user: "jane@example.com" },
+      openDialog.tailscaleApproval,
+    ],
+  ])("shows the Tailscale user under the section title (%j)", (next, item) => {
+    status = next;
+    showMenu();
+    expect(screen.getByText("Tailscale").textContent).toBe("Tailscalejane@example.com");
+    expect(screen.getByRole("menuitem").textContent).toBe(item);
+  });
+
+  it.each<[SessionStatus, string]>([
+    [{ state: "Starting", peers: [] }, openDialog.tailscaleStarting],
+    [{ state: "LoggedOut", peers: [] }, openDialog.tailscaleLogin],
+  ])("shows only the section title without a user (%j)", (next, item) => {
+    status = next;
+    showMenu();
+    expect(screen.getByText("Tailscale").textContent).toBe("Tailscale");
+    expect(screen.getByRole("menuitem").textContent).toBe(item);
+  });
+
   it("shows sign-out without putting device connections in the account menu", async () => {
     status = { state: "Running", peers: [{ name: "device.example.ts.net", online: true }] };
     showMenu();

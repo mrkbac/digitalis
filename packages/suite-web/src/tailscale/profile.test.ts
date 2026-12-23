@@ -5,6 +5,9 @@ import { deleteDB, openDB } from "idb";
 
 import { forgetProfile, hasProfile, openProfile } from "./profile";
 
+/** Tailscale writes its state hex-encoded */
+const hex = (value: string) => Buffer.from(value).toString("hex");
+
 describe("Tailscale browser profile", () => {
   // Close connections even when an assertion fails, or deleteDB blocks.
   const opened: { close(): void }[] = [];
@@ -51,6 +54,28 @@ describe("Tailscale browser profile", () => {
     expect(fresh.storage.getState("profile")).toBe("");
     expect(fresh.storage.getState("machine")).toBe("");
     fresh.close();
+  });
+
+  it("reads the signed-in user from the current Tailscale login profile", async () => {
+    const profile = await open();
+    expect(profile.userName()).toBeUndefined();
+    profile.storage.setState(
+      "_profiles",
+      hex(
+        JSON.stringify({
+          aaaa: { Key: "profile-aaaa", UserProfile: { LoginName: "old@example.com" } },
+          bbbb: { Key: "profile-bbbb", UserProfile: { LoginName: "zoë@example.com" } },
+        })!,
+      ),
+    );
+    expect(profile.userName()).toBeUndefined();
+    profile.storage.setState("_current-profile", hex("profile-bbbb"));
+    expect(profile.userName()).toBe("zoë@example.com");
+    // Tailscale empties the list on sign-out
+    profile.storage.setState("_profiles", hex("{}"));
+    expect(profile.userName()).toBeUndefined();
+    profile.storage.setState("_profiles", "not hex");
+    expect(profile.userName()).toBeUndefined();
   });
 
   it("keeps persisting writes after one storage write fails", async () => {

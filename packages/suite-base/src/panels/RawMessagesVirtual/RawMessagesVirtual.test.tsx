@@ -404,8 +404,9 @@ describe("Given RawMessagesVirtual", () => {
 
       // Then
       expect(screen.getByTestId("panel-scroll-container")).toBeInTheDocument();
-      const visibleKeys = ["x", "y", "z", "metadata"].filter((key) =>
-        screen.queryByText(key, { exact: false }),
+      // Random topic and schema names can contain a key too, so allow several matches
+      const visibleKeys = ["x", "y", "z", "metadata"].filter(
+        (key) => screen.queryAllByText(key, { exact: false }).length > 0,
       );
       // At least some keys should be rendered (virtualization may not show all)
       expect(visibleKeys.length).toBeGreaterThan(0);
