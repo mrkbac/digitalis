@@ -43,9 +43,8 @@ import {
   checkExpressionPath,
   firstOperandTopic,
   lastOperandStart,
-  missingSchemaText,
-  missingTopicText,
-  unknownModifierText,
+  missingDataText,
+  certainProblemText,
 } from "@digitalis/suite-base/components/MessagePathSyntax/expressionInput";
 import {
   MessagePathInputBaseProps,
@@ -56,7 +55,6 @@ import { MessagePathName } from "@digitalis/suite-base/components/TopicName";
 import useGlobalVariables, {
   GlobalVariables,
 } from "@digitalis/suite-base/hooks/useGlobalVariables";
-import { Topic } from "@digitalis/suite-base/players/types";
 
 import {
   traverseStructure,
@@ -174,20 +172,6 @@ function unsupportedModifierText(
   }
   const invalidAfter = getInvalidModifierAfter(path);
   return invalidAfter && `.@${invalidAfter.repr} is unknown or does not fit a number`;
-}
-
-/** What is missing from the data source to check the fields of a path. */
-function missingDataText(
-  path: MessagePath,
-  topic: Topic | undefined,
-  structures: Record<string, MessagePathStructureItem>,
-): string | undefined {
-  if (!topic) {
-    return missingTopicText(path);
-  }
-  return topic.schemaName != undefined && structures[topic.schemaName] == undefined
-    ? missingSchemaText(topic.schemaName)
-    : undefined;
 }
 
 /** Why the fields of a path do not fit the topic's schema or the accepted types. */
@@ -762,14 +746,11 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
       return expressionWarning;
     }
     const missing = topics.length > 0 ? missingDataText(wholePath, topic, structures) : undefined;
-    if (!isExpression && missing != undefined) {
-      const error = unknownModifierText(wholePath.messagePath);
-      if (error != undefined) {
-        return { error };
-      }
-    }
-    if (!isExpression && topic && missing == undefined) {
-      const error = fieldProblemText(wholePath, structureTraversalResult, validTypes);
+    if (!isExpression) {
+      const isChecked = topic?.schemaName != undefined && structures[topic.schemaName] != undefined;
+      const error = isChecked
+        ? fieldProblemText(wholePath, structureTraversalResult, validTypes)
+        : certainProblemText(wholePath.messagePath);
       if (error != undefined) {
         return { error };
       }

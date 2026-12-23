@@ -329,11 +329,19 @@ describe("MessagePathInput Component", () => {
       });
     });
 
-    it("reports an unknown modifier also when the topic is not in the data", () => {
-      mockTopics = [{ name: "/other", schemaName: "diag" }];
-      expect(marked({ path: "/nope.x.@ab", supportsMathModifiers: true })).toEqual({
-        state: "error",
-        reason: ".@ab is unknown",
+    it.each([
+      ["/missing.x.@ab", "error", ".@ab is unknown"],
+      ["/noschema.x.@ab", "error", ".@ab is unknown"],
+      ["/noschema.x.@abs", undefined, undefined],
+      ["/noschema.x", undefined, undefined],
+      ["/missing.x{key}.@abs", "error", "The filter {key} is not finished"],
+      ["/missing.x{key}.y + 1", "error", "The filter {key} is not finished"],
+      ["/noschema.x{}.y", "error", "The filter {} is not finished"],
+    ])("checks what it can in %s without a schema", (path, state, reason) => {
+      mockTopics = [topic, { name: "/noschema", schemaName: undefined }];
+      expect(marked({ path, supportsMathModifiers: true, validTypes: ["float64"] })).toEqual({
+        state,
+        reason,
       });
     });
 
