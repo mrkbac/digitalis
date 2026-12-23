@@ -30,6 +30,7 @@ import {
   DEFAULT_ORBIT_CONTROLS_CONFIG,
   makeTrackpadScrollDetector,
 } from "../camera";
+import { CanvasPoint, GroundView, groundPan, groundZoomAnchor } from "../groundNavigation";
 import { frameSettingsNode, viewSettingsNode } from "../settingsNodes/global";
 
 /** Number fields of the camera settings node, see `viewSettingsNode` */
@@ -69,6 +70,8 @@ export class CameraStateSettings extends SceneExtension implements ICameraHandle
   /** Removes this camera's own listeners on the canvas, see dispose() */
   readonly #canvasListeners: AbortController;
   #isUpdatingCameraState = false;
+  /** Ground point that the zoom in progress moves toward */
+  #zoomAnchor: THREE.Vector3 | undefined;
   #canvas: HTMLCanvasElement;
 
   // This group is used to transform the cameras based on the Frame follow mode
@@ -110,6 +113,7 @@ export class CameraStateSettings extends SceneExtension implements ICameraHandle
       "wheel",
       (event) => {
         if (!isTrackpadPan(event)) {
+          this.#aimZoom(this.#canvasPoint(event));
           return;
         }
         event.preventDefault();
@@ -122,7 +126,8 @@ export class CameraStateSettings extends SceneExtension implements ICameraHandle
           this.#controls.rotateLeft(-event.deltaX * radiansPerPixel);
           this.#controls.rotateUp(-event.deltaY * radiansPerPixel);
         } else {
-          this.#controls.pan(-event.deltaX, -event.deltaY);
+          const from = this.#canvasPoint(event);
+          this.#pan(from, { x: from.x - event.deltaX, y: from.y - event.deltaY });
         }
       },
       { capture: true, passive: false, signal: this.#canvasListeners.signal },
@@ -131,9 +136,14 @@ export class CameraStateSettings extends SceneExtension implements ICameraHandle
     this.#controls = new OrbitControls(this.#perspectiveCamera, this.#canvas);
     this.#controls.screenSpacePanning = DEFAULT_ORBIT_CONTROLS_CONFIG.screenSpacePanning;
     this.#controls.mouseButtons.LEFT = DEFAULT_ORBIT_CONTROLS_CONFIG.mouseButtons.LEFT;
+    this.#controls.mouseButtons.MIDDLE = DEFAULT_ORBIT_CONTROLS_CONFIG.mouseButtons.MIDDLE;
     this.#controls.mouseButtons.RIGHT = DEFAULT_ORBIT_CONTROLS_CONFIG.mouseButtons.RIGHT;
     this.#controls.touches.ONE = DEFAULT_ORBIT_CONTROLS_CONFIG.touches.ONE;
     this.#controls.touches.TWO = DEFAULT_ORBIT_CONTROLS_CONFIG.touches.TWO;
+    // OrbitControls pans at the speed of the orbit target, whatever is under the cursor, so
+    // #listenForDragPan does it instead
+    this.#controls.panSpeed = 0;
+    this.#listenForDragPan();
     // Every user zoom (wheel, pinch) fires "start" first, so programmatic camera changes never
     // leave a stale value here.
     let lastDistance = 0;
@@ -150,6 +160,16 @@ export class CameraStateSettings extends SceneExtension implements ICameraHandle
       // at a steady speed.
       const { cameraState } = renderer.config;
       const distance = this.#controls.getDistance();
+      // OrbitControls zooms toward the orbit target; shift that to the point under the cursor
+      if (this.#zoomAnchor && lastDistance > 0 && distance !== lastDistance) {
+        const amount = 1 - distance / lastDistance;
+        const { target } = this.#controls;
+        this.#moveCamera(
+          (this.#zoomAnchor.x - target.x) * amount,
+          (this.#zoomAnchor.y - target.y) * amount,
+        );
+        this.#zoomAnchor = undefined;
+      }
       const minDistance = cameraState.near * 2;
       if (cameraState.perspective && distance < lastDistance && distance < minDistance) {
         const forward = tempVec3
@@ -452,12 +472,95 @@ export class CameraStateSettings extends SceneExtension implements ICameraHandle
     }
   }
 
+  /** Pans with a left or middle drag, or one finger */
+  #listenForDragPan(): void {
+    const { signal } = this.#canvasListeners;
+    const pointers = new Map<number, CanvasPoint>();
+    let isPanning = false;
+    // Registered after OrbitControls and without capture: a press that a tool or a handle claims
+    // reaches neither
+    this.#canvas.addEventListener(
+      "pointerdown",
+      (event) => {
+        if (event.isPrimary) {
+          pointers.clear();
+        }
+        pointers.set(event.pointerId, this.#canvasPoint(event));
+        // OrbitControls rotates with these modifiers
+        const hasModifier = event.ctrlKey || event.metaKey || event.shiftKey;
+        isPanning =
+          event.pointerType === "touch" ||
+          ((event.button === 0 || event.button === 1) && !hasModifier);
+      },
+      { signal },
+    );
+    this.#canvas.addEventListener(
+      "pointermove",
+      (event) => {
+        const from = pointers.get(event.pointerId);
+        if (!from) {
+          return;
+        }
+        const to = this.#canvasPoint(event);
+        pointers.set(event.pointerId, to);
+        if (isPanning && pointers.size === 1 && this.#controls.enabled) {
+          this.#pan(from, to);
+        }
+      },
+      { signal },
+    );
+    const release = (event: PointerEvent) => {
+      pointers.delete(event.pointerId);
+    };
+    this.#canvas.addEventListener("pointerup", release, { signal });
+    this.#canvas.addEventListener("pointercancel", release, { signal });
+  }
+
+  #canvasPoint(event: MouseEvent): CanvasPoint {
+    const rect = this.#canvas.getBoundingClientRect();
+    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  }
+
+  #groundView(): GroundView {
+    return {
+      camera: this.getActiveCamera(),
+      target: this.#controls.target,
+      distance: this.#controls.getDistance(),
+      width: this.#canvas.clientWidth,
+      height: this.#canvas.clientHeight,
+    };
+  }
+
+  /** Moves the scene with the cursor (or fingers) from one canvas position to another */
+  #pan(from: CanvasPoint, to: CanvasPoint): void {
+    if (this.#controls.screenSpacePanning) {
+      this.#controls.pan(to.x - from.x, to.y - from.y);
+      return;
+    }
+    const shift = groundPan(this.#groundView(), from, to);
+    this.#moveCamera(shift.x, shift.y);
+    this.#controls.update();
+  }
+
+  #moveCamera(x: number, y: number): void {
+    for (const position of [this.#perspectiveCamera.position, this.#controls.target]) {
+      position.x += x;
+      position.y += y;
+    }
+  }
+
+  #aimZoom(cursor: CanvasPoint): void {
+    this.#zoomAnchor = groundZoomAnchor(this.#groundView(), cursor);
+  }
+
   #handlePinch = (
-    _centerCoords: THREE.Vector2,
+    centerCoords: THREE.Vector2,
     _scale: number,
     _delta: THREE.Vector2,
     rotation: number,
   ): void => {
+    // This runs before OrbitControls zooms for the same finger move
+    this.#aimZoom(centerCoords);
     if (rotation === 0 || !this.#controls.enabled) {
       return;
     }

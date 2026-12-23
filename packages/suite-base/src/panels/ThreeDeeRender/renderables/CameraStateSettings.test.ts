@@ -24,7 +24,7 @@ import { CameraStateSettings } from "./CameraStateSettings";
 
 let mockOrbitControls!: {
   screenSpacePanning: boolean;
-  mouseButtons: { LEFT: number; RIGHT: number };
+  mouseButtons: { LEFT: number; MIDDLE: number; RIGHT: number };
   touches: { ONE: number; TWO: number };
   keys: { LEFT: string; RIGHT: string; UP: string; BOTTOM: string };
   addEventListener: Mock;
@@ -317,13 +317,13 @@ describe("CameraStateSettings", () => {
 
     it("pans without a modifier", () => {
       scroll({});
-      expect(mockOrbitControls.pan).toHaveBeenCalledWith(-10, -20);
+      expect(mockOrbitControls.target.toArray()).not.toEqual(DEFAULT_CAMERA_STATE.targetOffset);
       expect(mockOrbitControls.rotateLeft).not.toHaveBeenCalled();
     });
 
     it.each([{ shiftKey: true }, { altKey: true }])("orbits with %o", (modifier) => {
       scroll(modifier);
-      expect(mockOrbitControls.pan).not.toHaveBeenCalled();
+      expect(mockOrbitControls.target.toArray()).toEqual(DEFAULT_CAMERA_STATE.targetOffset);
       expect(mockOrbitControls.rotateLeft.mock.calls[0]![0]).toBeCloseTo(-0.1 * Math.PI);
       expect(mockOrbitControls.rotateUp.mock.calls[0]![0]).toBeCloseTo(-0.2 * Math.PI);
     });
