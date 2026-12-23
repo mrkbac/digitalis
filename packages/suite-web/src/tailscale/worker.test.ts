@@ -9,7 +9,12 @@ import type { SessionStatus } from "./worker";
 vi.mock("@ai-ecoverse/wasm-tailscale/wasm_exec.js", () => ({}));
 vi.mock("./stream", () => ({ attachStream: vi.fn() }));
 vi.mock("./profile", () => ({
-  openProfile: vi.fn(async () => ({ flush: async () => {}, close: () => {}, storage: {} })),
+  openProfile: vi.fn(async () => ({
+    flush: async () => {},
+    close: () => {},
+    storage: {},
+    userName: () => "jane@example.com",
+  })),
 }));
 
 afterEach(() => {
@@ -160,6 +165,39 @@ it("releases only the closing tab's live streams and retires the node after the 
   }
 });
 
+it("reports the Tailscale user while signed in, and none once a new sign-in is needed", async () => {
+  const { scope, run } = stubRuntime();
+  vi.stubGlobal("newIPN", () => ({ run, login: vi.fn() }));
+  const tab = new MessageChannel();
+  try {
+    await import("./worker");
+    const updates: SessionStatus[] = [];
+    tab.port2.onmessage = (event: MessageEvent<SessionStatus>) => {
+      updates.push(event.data);
+    };
+    scope.onconnect({ ports: [tab.port1] });
+    tab.port2.postMessage("start");
+    await vi.waitFor(() => {
+      expect(run).toHaveBeenCalledOnce();
+    });
+    const callbacks = run.mock.calls[0]![0];
+    for (const [state, user] of [
+      ["NeedsMachineAuth", "jane@example.com"],
+      ["Running", "jane@example.com"],
+      ["NeedsLogin", undefined],
+    ] as const) {
+      callbacks.notifyState(state);
+      await vi.waitFor(() => {
+        expect(updates.at(-1)).toMatchObject({ state, user });
+      });
+    }
+  } finally {
+    tab.port1.close();
+    tab.port2.close();
+    vi.unstubAllGlobals();
+  }
+});
+
 it("lets Retry recover from a failed identity write while another tab stays connected", async () => {
   const { scope, run } = stubRuntime();
   const flush = vi.fn<() => Promise<void>>().mockRejectedValueOnce(new Error("quota"));
@@ -168,6 +206,7 @@ it("lets Retry recover from a failed identity write while another tab stays conn
     flush,
     close: () => {},
     clear: async () => {},
+    userName: () => undefined,
     storage: { getState: () => "", setState: () => {} },
   });
   const kept = new MessageChannel();

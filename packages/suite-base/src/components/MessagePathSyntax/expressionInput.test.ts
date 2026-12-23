@@ -80,7 +80,7 @@ describe("checkExpressionPath", () => {
     ["/a.s == /b.s", "/b.s: fields of other topics must be numbers"],
     ["/a.x - /c.x", undefined], // can't be checked, see below
     ["/c.x - /a.z", "No such field: /a.z"],
-    ["(/c.x + 1).@ab", ".@ab is unknown or does not fit a number"],
+    ["(/c.x + 1).@ab", ".@ab is unknown or does not fit an array"],
     ["(/c.x + 1).@abs", undefined],
     ["(/c.x + 1).@max", undefined], // fits if `x` is an array
     // Only the first topic can give an array
@@ -96,6 +96,9 @@ describe("checkExpressionPath", () => {
     ["(/c.x.@abs.@sum + 1).@max", ".@max is unknown or does not fit a number"],
     ["(/c.q.@rpy.roll + 1).@max", ".@max is unknown or does not fit a number"],
     ["(/c.x[0] + 1).@max", ".@max is unknown or does not fit a number"],
+    ["(/c.x[0]{>0} + 1).@max", ".@max is unknown or does not fit a number"],
+    ["(/c.x[:]{>0} + 1).@max", undefined],
+    ["(/c.x[0]{y==1}.list + 1).@max", undefined],
     ["(/c.x.@abs + 1).@max", undefined],
     ["(/c.x[0].list + 1).@max", undefined],
     ["(/c.x[:].@sum + 1).@max", undefined], // one sum per element
@@ -110,7 +113,16 @@ describe("checkExpressionPath", () => {
     ["(/a.list[:] * 2).@max", undefined],
     ["(/a.x - /a.x).@ab", ".@ab is unknown or does not fit a number"],
     ["(/a.x - /a.x).@length", ".@length is unknown or does not fit a number"],
-    ["(/a.x - /a.x).@ab + 1", ".@ab is unknown or does not fit an array"],
+    ["(/a.x - /a.x).@ab + 1", ".@ab is unknown or does not fit a number"],
+    // A modifier inside takes what its own operands give
+    ["(/a.x + 1).@max + 1", ".@max is unknown or does not fit a number"],
+    ["(/a.list + 1).@max + 1", undefined],
+    ["((/a.list + 1).@sum + 1).@max", ".@max is unknown or does not fit a number"],
+    ["((/a.list + 1).@abs + 1).@max", undefined],
+    ["((/a.list + 1).@sum + /a.list).@max", undefined],
+    ["((/c.x + 1).@sum + 1).@max", ".@max is unknown or does not fit a number"],
+    ["((/c.x + 1).@abs + 1).@max", undefined],
+    ["((/c.x + 1).@sum + /c.y).@max", undefined],
   ])("checks %s", (path, expected) => {
     expect(problem(path)).toBe(expected);
   });
