@@ -868,6 +868,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
       >
         {appBar}
         <Sidebars
+          hasGutter
           leftItems={leftSidebarItems}
           // The start page has no panels to set up: only the right sidebar (the agent) shows.
           selectedLeftKey={leftSidebarOpen && !dataSourceDialog.open ? leftSidebarItem : undefined}

@@ -71,6 +71,7 @@ export default function Sidebars<LeftKey extends string, RightKey extends string
     onSelectRightKey,
     rightSidebarSize,
     setRightSidebarSize,
+    hasGutter = false,
   } = props;
   const { classes, cx } = useStyles();
   // A narrow window shows a sidebar as a page over the panels, which keep running under it.
@@ -126,7 +127,7 @@ export default function Sidebars<LeftKey extends string, RightKey extends string
   return (
     <Stack
       direction="row"
-      className={narrow ? undefined : classes.workspace}
+      className={hasGutter && !narrow ? classes.workspace : undefined}
       fullHeight
       overflow="hidden"
       position="relative"

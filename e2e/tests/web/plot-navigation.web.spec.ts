@@ -54,7 +54,7 @@ async function verifyPlotNavigation(page: Page): Promise<void> {
   await expect(player.getTimestampInput()).toHaveValue(soughtTime);
 
   await reset.click();
-  await expect(reset).toBeHidden();
+  await expect(reset).toBeDisabled();
   await expect.poll(async () => Math.abs((await markerX()) - seekX)).toBeLessThan(5);
 }
 

@@ -136,7 +136,12 @@ async function toolbarOf(page: Page, type: string): Promise<Point> {
 
 async function catalogItem(page: Page, title: string): Promise<Point> {
   await page.getByTestId("AddPanelButton").click();
-  return await centerOf(page.getByTestId(`panel-menu-item ${title}`))();
+  const item = page.getByTestId(`panel-menu-item ${title}`);
+  // The menu grows while it opens, which moves its items.
+  await item.evaluate(async () => {
+    await Promise.all(document.getAnimations().map(async (animation) => await animation.finished));
+  });
+  return await centerOf(item)();
 }
 
 test.describe("panel layout drag and drop", { tag: "@smoke" }, () => {
