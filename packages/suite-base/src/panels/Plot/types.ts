@@ -53,7 +53,13 @@ export type InteractionEvent =
 
 export type Datum = { x: number; y: number } & { value?: OriginalValue };
 
-export type Dataset = ChartDataset<"scatter", Datum[]>;
+/** Part of the x range colored by a shading series */
+export type ShadeSpan = { start: number; end: number; color: string; label?: string };
+
+export type Dataset = ChartDataset<"scatter", Datum[]> & {
+  /** Drawn behind the lines, see `createShadingPlugin` */
+  shadeSpans?: ShadeSpan[];
+};
 
 export type ChartType = Chart<"scatter", Datum[]>;
 

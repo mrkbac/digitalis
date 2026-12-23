@@ -71,11 +71,23 @@ const docs: PanelDocs = {
       } satisfies Partial<PlotConfig>,
     },
     {
+      title: "Shade while a condition holds",
+      intro: "See what a signal does while something else is true.",
+      steps: [
+        "Add a series with a condition as its path, e.g. `/odom.twist.twist.linear.x > 1.2`.",
+        "Set **Draw as** to **Shading while true**. For a mode number, use **Shading by value**.",
+      ],
+      demo: {
+        paths: [series(DEMO_SPEED), series(`${DEMO_SPEED} > 1.2`, { drawAs: "shade" })],
+      } satisfies Partial<PlotConfig>,
+    },
+    {
       title: "Smooth a noisy signal",
       intro: "Average out sensor noise so the trend shows. The smoothed line lags a little.",
       steps: [
         "Open the series in **Settings › Series**.",
-        "Set **Moving average (samples)** to 5.",
+        "Set **Rolling window (samples)** to 5.",
+        "Set **Rolling function** to show the RMS or standard deviation, or to replace outliers.",
       ],
       demo: {
         paths: [series(DEMO_SPEED, { smoothing: 5, label: "Smoothed" }), series(DEMO_SPEED)],
@@ -94,6 +106,10 @@ const docs: PanelDocs = {
       items: [
         ["Message path", "A topic and the field to plot: `/odom.twist.twist.linear.x`."],
         ["Math", "Add a modifier to change values, e.g. `.@mul(3.6)` turns m/s into km/h."],
+        [
+          "Unwrap angles",
+          "`.@unwrap` removes the jumps where an angle in radians wraps around, e.g. `.@unwrap.@derivative` for a turn rate.",
+        ],
         [
           "Other topics",
           "Use another topic's field as an argument, e.g. `/a.data.@sub(/b.data)`. Each message uses the value received last at or before it. Points with no number from it yet, or a non-numeric one, are left out. End the path in `.@max_age(0.5)` to also leave out points whose value from it is more than 0.5 s old.",

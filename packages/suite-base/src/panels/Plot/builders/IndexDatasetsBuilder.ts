@@ -23,6 +23,7 @@ import {
 import { CurrentFrameSeriesItem } from "./types";
 import { buildViewportDatasets, lastMatchingTopic, setSeries } from "./utils";
 import { resolveChartDatum } from "../utils/datum";
+import { computeRangeStats, RangeStat } from "../utils/rangeStats";
 
 export class IndexDatasetsBuilder implements IDatasetsBuilder {
   #seriesByKey = new Map<SeriesConfigKey, CurrentFrameSeriesItem>();
@@ -98,6 +99,10 @@ export class IndexDatasetsBuilder implements IDatasetsBuilder {
   // If that assumption changes then downsampling can be revisited.
   public async getViewportDatasets(): Promise<GetViewportDatasetsResult> {
     return buildViewportDatasets(this.#seriesByKey);
+  }
+
+  public async getRangeStats(xRange: Immutable<Bounds1D>): Promise<RangeStat[]> {
+    return computeRangeStats(await this.getCsvData(xRange), xRange);
   }
 
   public async getCsvData(xRange?: Immutable<Bounds1D>): Promise<CsvDataset[]> {

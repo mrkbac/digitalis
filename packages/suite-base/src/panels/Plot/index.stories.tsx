@@ -299,6 +299,48 @@ export const LineGraphAfterZoom: StoryObj = {
   },
 };
 
+export const Shading: StoryObj = {
+  render: function Story() {
+    const path = { enabled: true, timestampMethod: "receiveTime" as const };
+    const speed = "/some_topic/location.pose.acceleration";
+    return (
+      <PlotWrapper
+        config={{
+          ...exampleConfig,
+          paths: [
+            { ...path, value: speed },
+            { ...path, value: `${speed} > 0.5`, drawAs: "shade", color: "#ff0000" },
+            { ...path, value: "/some_topic/state.items[0].speed.@floor", drawAs: "shadeByValue" },
+          ],
+        }}
+      />
+    );
+  },
+
+  name: "shading",
+
+  parameters: {
+    colorScheme: "light",
+  },
+};
+
+export const VisibleRangeStatistics: StoryObj = {
+  render: function Story() {
+    return <PlotWrapper config={exampleConfig} />;
+  },
+
+  name: "visible range statistics",
+
+  parameters: {
+    colorScheme: "light",
+  },
+
+  play: async () => {
+    await userEvent.click(await screen.findByTestId("plot-measure-mode-toggle"));
+    await screen.findByTestId("plot-range-stats");
+  },
+};
+
 export const DeltaMeasureMode: StoryObj = {
   render: function Story() {
     // A single series keeps the demo predictable: clicks reliably snap to this one line instead

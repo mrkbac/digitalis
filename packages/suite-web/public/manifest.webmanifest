@@ -23,8 +23,7 @@
       "action": ".",
       "accept": {
         "application/x-rosbag": [".bag"],
-        "application/x-sqlite3": [".db3"],
-        "application/x-ulog": [".ulg", ".ulog"]
+        "application/x-sqlite3": [".db3"]
       },
       "icons": [{ "src": "file-icon-bag.png", "sizes": "256x256", "type": "image/png" }]
     },

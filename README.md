@@ -18,7 +18,7 @@ Visualization and diagnosis for robotics, in your browser.
   <img alt="Digitalis playing the Boreas showcase recording" src="resources/demo.webp" width="100%">
 </p>
 
-- **Recordings**: MCAP (with ROS 1/2, Protobuf, CDR, JSON, CBOR, MessagePack, Cap'n Proto), ROS bags, ULog, CSV/TSV. Broken or still-growing MCAP files open while their index is rebuilt.
+- **Recordings**: MCAP (with ROS 1/2, Protobuf, CDR, JSON, CBOR, MessagePack, Cap'n Proto), ROS bags, CSV/TSV. Broken or still-growing MCAP files open while their index is rebuilt.
 - **Live data**: Foxglove WebSocket and Rosbridge, with a rolling history you can pause, seek and replay, and every live session recorded to MCAP in the browser.
 - **Compare recordings** side by side, shift them in time, and plot them on one chart.
 - **Panels**: 3D, Image and Camera Grid, Map (MapLibre, 3D buildings), Plot (FFT, histogram, thresholds), Watch, Raw Messages, Log, Topic Health, Transform Tree, Teleop, Audio, Gauge, Notes, and more.

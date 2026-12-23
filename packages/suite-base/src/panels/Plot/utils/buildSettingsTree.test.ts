@@ -115,6 +115,30 @@ describe("buildSettingsTree", () => {
     expect(children?.["3"]?.fields?.timestampPath).toBeUndefined();
   });
 
+  it("offers shading on time plots only, and hides the line settings with it", () => {
+    const fieldsOf = (xAxisVal: PlotConfig["xAxisVal"]) => {
+      const paths = [PlotBuilder.path({ value: "/a.x > 1", drawAs: "shade" })];
+      const config = PlotBuilder.config({ xAxisVal, paths });
+      return buildSettingsTree(config, t).paths?.children?.["0"]?.fields;
+    };
+    expect(fieldsOf("timestamp")).toMatchObject({ drawAs: { value: "shade" } });
+    expect(fieldsOf("timestamp")).not.toHaveProperty("showLine");
+    expect(fieldsOf("index")).not.toHaveProperty("drawAs");
+    expect(fieldsOf("index")).toHaveProperty("showLine");
+  });
+
+  it("offers the rolling function once the window has a size", () => {
+    const rollingField = (smoothing: number | undefined) => {
+      const config = PlotBuilder.config({
+        xAxisVal: "timestamp",
+        paths: [PlotBuilder.path({ value: "/a.x", smoothing, rollingFunction: undefined })],
+      });
+      return buildSettingsTree(config, t).paths?.children?.["0"]?.fields?.rollingFunction;
+    };
+    expect(rollingField(undefined)).toBeUndefined();
+    expect(rollingField(5)).toMatchObject({ input: "select", value: "mean" });
+  });
+
   it("should add a default plot path in the node when no paths", () => {
     const config: PlotConfig = PlotBuilder.config({ paths: [] });
 

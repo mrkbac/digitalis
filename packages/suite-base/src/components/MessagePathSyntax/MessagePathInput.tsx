@@ -254,14 +254,20 @@ export function getModifierNameAutocomplete(
   { supportsStreamModifiers }: { supportsStreamModifiers: boolean },
 ): AutocompleteState | undefined {
   if (rosPath.modifier != undefined) {
-    // Only scalar modifiers may follow a time-series modifier, e.g. `/topic.x.@derivative.@ab`
+    // Only scalar modifiers may follow a time-series modifier, e.g. `/topic.x.@derivative.@ab`,
+    // except for one more after `.@unwrap`
     const lastAfter = rosPath.modifiersAfter?.at(-1);
     if (lastAfter == undefined || getInvalidModifierAfter(rosPath) !== lastAfter) {
       return undefined;
     }
     const start = path.lastIndexOf(".@") + 2;
     return {
-      autocompleteItems: modifierSuggestions(FLOAT64_STRUCTURE, { streamModifiers: false }),
+      autocompleteItems: modifierSuggestions(FLOAT64_STRUCTURE, {
+        streamModifiers:
+          supportsStreamModifiers &&
+          rosPath.modifier === "unwrap" &&
+          rosPath.modifiersAfter?.length === 1,
+      }).filter((name) => name !== "unwrap"),
       autocompleteFilterText: path.slice(start),
       autocompleteRange: { start, end: path.length },
     };
