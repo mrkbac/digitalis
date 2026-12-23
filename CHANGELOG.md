@@ -2,6 +2,10 @@
 
 Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reached the `licht` branch, in Europe/Berlin time.
 
+## 2026-12-24
+
+- Preview builds log in by themselves while your browser is still signed in at the organization server. They can read your organizations' layouts but not change them. [#891](https://github.com/mrkbac/digitalis/pull/891)
+
 ## 2026-12-23
 
 - On phones, **Ask the agent** on the **Open** screen now shows the assistant. The right sidebar used to open underneath that screen, so nothing seemed to happen. [#873](https://github.com/mrkbac/digitalis/pull/873)
