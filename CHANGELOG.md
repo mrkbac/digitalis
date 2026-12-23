@@ -4,7 +4,7 @@ Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reach
 
 ## 2026-12-23
 
-- Message path inputs mark only the part of a path that is wrong, such as an unknown field, a filter that does not fit, or an operator without spaces. The rest keeps its colors, and hovering says what is wrong. [#PRNUM](https://github.com/mrkbac/digitalis/pull/PRNUM)
+- Message path inputs mark only the part of a path that is wrong, such as an unknown field, a filter that does not fit, or an operator without spaces. The rest keeps its colors, and hovering says what is wrong. [#868](https://github.com/mrkbac/digitalis/pull/868)
 - Message path inputs color what you type: topics in their usual segment colors, and strings, numbers, variables and modifiers in syntax colors. [#866](https://github.com/mrkbac/digitalis/pull/866)
 - Message path inputs no longer turn red for a valid path. A path whose topic is not in the current data gets a dotted underline instead, and Plot accepts a number for a reference line without marking it. Broken paths stay red, and hovering says why. [#865](https://github.com/mrkbac/digitalis/pull/865)
 - Playback uses less of the main thread. The time field in the playback bar no longer renders again on every tick, only its text changes: with one idle panel, script time while playing dropped from 16% to 8.5% in a headless test build. [#859](https://github.com/mrkbac/digitalis/pull/859)
