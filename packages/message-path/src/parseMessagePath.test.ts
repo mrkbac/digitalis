@@ -632,6 +632,21 @@ describe("parseRosPath", () => {
     });
   });
 
+  it("parses unwrap before another time-series modifier", () => {
+    expect(parseMessagePath("/t.a.@unwrap.@derivative.@abs")).toEqual({
+      topicName: "/t",
+      topicNameRepr: "/t",
+      messagePath: [{ type: "name", name: "a", repr: "a" }],
+      modifier: "derivative",
+      unwrapFirst: true,
+      modifiersAfter: [{ type: "modifier", name: "abs", args: [], repr: "abs" }],
+    });
+    expect(parseMessagePath("/t.a.@unwrap")?.modifier).toBe("unwrap");
+    expect(parseMessagePath("/t.a.@unwrap.@unwrap")).toBeUndefined();
+    expect(parseMessagePath("/t.a.@delta.@unwrap")).toBeUndefined();
+    expect(parseMessagePath("/t.a.@unwrap.@delta.@integral")).toBeUndefined();
+  });
+
   it("allows only one time-series modifier, followed only by modifiers", () => {
     expect(parseMessagePath("/t.a.@delta.@integral")).toBeUndefined();
     expect(parseMessagePath("/t.a.@delta.b")).toBeUndefined();

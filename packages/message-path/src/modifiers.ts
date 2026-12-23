@@ -43,7 +43,7 @@ export function defineModifiers<Extra>() {
 
 /**
  * Time-series modifiers, computed across messages by the panels that support them. At most one per
- * path, followed only by scalar modifiers, see `MessagePath.modifier`.
+ * path (plus a leading `.@unwrap`), followed only by scalar modifiers, see `MessagePath.modifier`.
  */
 const STREAM = defineModifiers<unknown>()({
   derivative: {
@@ -62,9 +62,23 @@ const STREAM = defineModifiers<unknown>()({
     help: "Running total over time, e.g. a distance from a speed.",
     example: "/odom.twist.twist.linear.x.@integral",
   },
+  unwrap: {
+    help: "Removes the jumps of an angle in radians that wraps around, so it changes smoothly.",
+    example: "/imu.yaw.@unwrap",
+  },
 });
 
 export const STREAM_MODIFIERS: readonly string[] = Object.keys(STREAM);
+
+const TURN = 2 * Math.PI;
+
+/**
+ * `.@unwrap`: the angle (radians) moved by whole turns to within half a turn of `previous`, the
+ * unwrapped angle before it.
+ */
+export function unwrapAngle(angle: number, previous: number | undefined): number {
+  return previous == undefined ? angle : angle - TURN * Math.round((angle - previous) / TURN);
+}
 
 /** `.@max_age(0.5)` limits the age of other topics' values, see `topicArgMaxAge`. */
 export const MAX_AGE = "max_age";

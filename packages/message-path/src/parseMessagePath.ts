@@ -230,8 +230,25 @@ function feed<T>(grammarToUse: Grammar, text: string): T | undefined {
 }
 
 /** The part that may not follow a time-series modifier among `parts`: only other modifiers may. */
+/** Index of the time-series modifier, skipping a leading `.@unwrap` that another one follows */
+function streamModifierIndex(parts: readonly MessagePathPart[]): {
+  index: number;
+  unwrapFirst: boolean;
+} {
+  const firstIndex = parts.findIndex(isStreamModifier);
+  const first = parts[firstIndex];
+  const next = parts[firstIndex + 1];
+  const unwrapFirst =
+    first?.type === "modifier" &&
+    first.name === "unwrap" &&
+    next?.type === "modifier" &&
+    next.name !== "unwrap" &&
+    isStreamModifier(next);
+  return { index: unwrapFirst ? firstIndex + 1 : firstIndex, unwrapFirst };
+}
+
 function partAfterStreamProblem(parts: readonly MessagePathPart[]): MessagePathPart | undefined {
-  const index = parts.findIndex(isStreamModifier);
+  const { index } = streamModifierIndex(parts);
   return index < 0
     ? undefined
     : parts.slice(index + 1).find((part) => part.type !== "modifier" || isStreamModifier(part));
@@ -241,9 +258,9 @@ function parseUncached(path: string): MessagePath | undefined {
   try {
     const result = feed<MessagePath>(grammarObj, path) ?? parseExpression(path);
     // A time-series modifier like `.@derivative` is computed across messages. At most one is
-    // allowed, and only modifiers may follow it. Inputs check that those are scalar.
+    // allowed (two if the first is `.@unwrap`), and only modifiers may follow it. Inputs check that those are scalar.
     const parts = result?.messagePath ?? [];
-    const index = parts.findIndex(isStreamModifier);
+    const { index, unwrapFirst: isUnwrapFirst } = streamModifierIndex(parts);
     const stream = parts[index];
     if (result && stream?.type === "modifier") {
       if (partAfterStreamProblem(parts)) {
@@ -252,10 +269,13 @@ function parseUncached(path: string): MessagePath | undefined {
       const after = parts.slice(index + 1) as MessagePathModifier[];
       result.modifier = stream.name;
       result.modifierLoc = stream.loc;
+      if (isUnwrapFirst) {
+        result.unwrapFirst = true;
+      }
       if (after.length > 0) {
         result.modifiersAfter = after;
       }
-      result.messagePath = parts.slice(0, index);
+      result.messagePath = parts.slice(0, isUnwrapFirst ? index - 1 : index);
     }
     return result;
   } catch (err: unknown) {
@@ -349,7 +369,7 @@ export function messagePathSyntaxError(path: string): MessagePathProblem | undef
   if (misplaced) {
     return {
       message:
-        "Only modifiers may follow a time-series modifier like .@derivative, and only one is allowed",
+        "Only modifiers may follow a time-series modifier like .@derivative, and only one is allowed (after .@unwrap, one more)",
       loc: misplaced.loc,
     };
   }

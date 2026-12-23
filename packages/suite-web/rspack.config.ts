@@ -22,7 +22,7 @@ const params: ConfigParams = {
   prodSourceMap: "hidden-source-map",
   product: productInfo(packageJson),
   // Fork-only: show commit + build time in the version string (Settings > About, start dialog).
-  version: `${packageJson.version} (${process.env.CF_PAGES_COMMIT_SHA?.slice(0, 7) ?? "local"}, built ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC)`,
+  version: `${packageJson.version} (${(process.env.WORKERS_CI_COMMIT_SHA ?? process.env.CF_PAGES_COMMIT_SHA)?.slice(0, 7) ?? "local"}, built ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC)`,
 };
 
 export default mainConfig(params);

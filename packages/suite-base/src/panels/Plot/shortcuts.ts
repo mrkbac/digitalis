@@ -8,7 +8,12 @@ import { KeyboardShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
  * PlotLegendRow.
  */
 export const PLOT_SHORTCUTS = [
-  { id: "plot.zoom", titleKey: "plotZoom", keys: [], mouse: [{ action: "scroll" }] },
+  {
+    id: "plot.zoom",
+    titleKey: "plotZoom",
+    keys: [],
+    mouse: [{ action: "scroll", mod: true }, { action: "pinch" }],
+  },
   {
     id: "plot.zoomX",
     titleKey: "plotZoomXOnly",
@@ -27,7 +32,12 @@ export const PLOT_SHORTCUTS = [
     keys: [{ key: "b" }],
     mouse: [{ action: "scroll", shift: true, alt: true }],
   },
-  { id: "plot.pan", titleKey: "plotPan", keys: [], mouse: [{ action: "drag" }] },
+  {
+    id: "plot.pan",
+    titleKey: "plotPan",
+    keys: [],
+    mouse: [{ action: "drag" }, { action: "scroll" }],
+  },
   { id: "plot.seek", titleKey: "plotSeek", keys: [], mouse: [{ action: "click" }] },
   {
     id: "plot.resetView",

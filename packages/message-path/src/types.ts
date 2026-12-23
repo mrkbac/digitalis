@@ -201,6 +201,8 @@ export type MessagePath = {
   modifier?: string;
   /** Where `modifier` was read */
   modifierLoc?: SourceRange;
+  /** The values are unwrapped before `modifier`, as in `.@unwrap.@derivative` */
+  unwrapFirst?: true;
   /** Scalar modifiers applied to the result of `modifier`, e.g. `.@abs` in `.@derivative.@abs` */
   modifiersAfter?: MessagePathModifier[];
 };

@@ -100,7 +100,6 @@ const fileSources: MockMessagePipelineProps[] = [
   "mcap-local-file",
   "ros1-local-bagfile",
   "ros2-local-bagfile",
-  "ulog-local-file",
   "remote-file",
 ].map((sourceId) => ({
   name: "longexampleurlwith_specialcharaters-and-portnumber.ext",
