@@ -14,6 +14,7 @@ Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reach
 - The profile menu shows your app login and Tailscale in two sections with a separator between them. The **Tailscale** section shows the signed-in Tailscale user. Long texts wrap instead of running off the screen on phones. [#874](https://github.com/mrkbac/digitalis/pull/874)
 - On phones, the search and connect box on the **Open** screen has the full width, with its buttons below. It was squeezed to almost nothing before. [#872](https://github.com/mrkbac/digitalis/pull/872)
 - Rotating the **3D** view works more like other tools. On a trackpad, hold Shift and scroll with two fingers; Option or Alt still works too. On a touchscreen, turn two fingers around each other, as in map apps. The shortcut list now also shows Shift-drag to rotate, and the right scroll gestures for **Plot**. [#887](https://github.com/mrkbac/digitalis/pull/887)
+- In the **3D** view, the ground now stays under the cursor when you pan, at every zoom level. Panning no longer falls behind when you look across the ground at a low angle. Scrolling and pinching zoom toward the cursor instead of the view center, and dragging with the middle button pans instead of zooming. [#888](https://github.com/mrkbac/digitalis/pull/888)
 
 ## 2026-12-22
 
