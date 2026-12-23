@@ -46,10 +46,8 @@ describe("FieldEditor messagepath flags", () => {
     expect(renderField(flags)?.supportsStreamModifiers).toBe(expected);
   });
 
-  it("passes validTopics and validTypes through", () => {
-    const props = renderField({ validTopics: ["/a"], validTypes: ["float64"] });
-    expect(props).toEqual(
-      expect.objectContaining({ validTopics: ["/a"], validTypes: ["float64"] }),
-    );
+  it("passes validTopics, validTypes and supportsNumbers through", () => {
+    const flags = { validTopics: ["/a"], validTypes: ["float64"], supportsNumbers: true };
+    expect(renderField(flags)).toEqual(expect.objectContaining(flags));
   });
 });

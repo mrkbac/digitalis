@@ -82,31 +82,55 @@ export function expressionResultStructure(
  */
 export function expressionPathStructure(
   path: { readonly messagePath: readonly MessagePathPart[] },
-  { isArray }: { isArray: boolean },
+  isArray: (operand: MessagePathExpression) => boolean,
 ): MessagePathStructureItem | string {
   const [first, ...modifiers] = path.messagePath;
   if (first?.type !== "expression") {
     return "Not an expression";
   }
-  // Grouped modifiers inside, `(a - b).@abs + 1`, take a number or an array
-  for (const node of expressionNodes(first.expression)) {
-    if (node.kind !== "modified") {
-      continue;
-    }
-    for (const input of [FLOAT64_STRUCTURE, arrayOf(FLOAT64_STRUCTURE)]) {
-      const problem = modifiersProblem(node.modifiers, input);
-      if (typeof problem !== "string") {
-        break;
-      }
-      if (input.structureType === "array") {
-        return problem;
-      }
-    }
+  const isArrayResult = resultIsArray(first.expression, isArray);
+  if (typeof isArrayResult === "string") {
+    return isArrayResult;
   }
   const result = expressionResultStructure(first.expression);
-  const item = modifiersProblem(modifiers, isArray ? arrayOf(result) : result);
+  const item = modifiersProblem(modifiers, isArrayResult ? arrayOf(result) : result);
   // An array gives one item per element
   return typeof item !== "string" && item.structureType === "array" ? item.next : item;
+}
+
+/**
+ * Whether `node` gives an array, or why a modifier inside it does not fit. Operators work on each
+ * element; a modifier like the one in `(a - b).@max + 1` can reduce an array to one value.
+ */
+function resultIsArray(
+  node: MessagePathExpression,
+  isArray: (operand: MessagePathExpression) => boolean,
+): boolean | string {
+  switch (node.kind) {
+    case "literal":
+    case "variable":
+      return false;
+    case "path":
+      return isArray(node);
+    case "unary":
+      return resultIsArray(node.operand, isArray);
+    case "binary": {
+      const left = resultIsArray(node.left, isArray);
+      const right = resultIsArray(node.right, isArray);
+      return typeof left === "string" ? left : typeof right === "string" ? right : left || right;
+    }
+    case "modified": {
+      const inner = resultIsArray(node.expression, isArray);
+      if (typeof inner === "string") {
+        return inner;
+      }
+      const item = modifiersProblem(
+        node.modifiers,
+        inner ? arrayOf(FLOAT64_STRUCTURE) : FLOAT64_STRUCTURE,
+      );
+      return typeof item === "string" ? item : item.structureType === "array";
+    }
+  }
 }
 
 function arrayOf(next: MessagePathStructureItem): MessagePathStructureItem {
