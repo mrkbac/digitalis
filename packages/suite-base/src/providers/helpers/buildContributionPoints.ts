@@ -27,12 +27,20 @@ import { InstalledMessageConverter } from "@digitalis/suite-base/types/messageCo
 import sendNotification from "@digitalis/suite-base/util/sendNotification";
 import { toError } from "@digitalis/suite-base/util/toError";
 
+import {
+  buildSandboxedContributionPoints,
+  isExtensionSandboxEnabled,
+} from "./extensionSandbox/sandboxedContributionPoints";
+
 const log = Logger.getLogger(__filename);
 
 export async function buildContributionPoints(
   extension: ExtensionInfo,
   unwrappedExtensionSource: string,
 ): Promise<ContributionPoints> {
+  if (isExtensionSandboxEnabled()) {
+    return await buildSandboxedContributionPoints(extension, unwrappedExtensionSource);
+  }
   // registered panels stored by their fully qualified id
   // the fully qualified id is the extension name + panel name
   const panels: Record<string, RegisteredPanel> = {};
