@@ -10,6 +10,7 @@ Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reach
 - The **Table** panel keeps up with fast topics. Its toolbar, the expand buttons and the page controls no longer render again on every message, only the cells do: script time dropped from about 41% to 25% in a headless test build with 40 rows at 50 messages per second. [#861](https://github.com/mrkbac/digitalis/pull/861)
 - On phones, Back from the panels closes the open recording or connection and returns to **Open**. Before, it stayed open behind the **Open** screen. Back still closes an open menu, dialog, or sidebar first. [#870](https://github.com/mrkbac/digitalis/pull/870)
 - On phones, the app bar shows one Digitalis logo instead of two while no source is open. The logo and name together open the app menu. [#871](https://github.com/mrkbac/digitalis/pull/871)
+- When an extension can't run because it was built for an older React version, such as **3D Tiles** from the marketplace, the error message now says so. [#886](https://github.com/mrkbac/digitalis/pull/886)
 
 ## 2026-12-22
 
