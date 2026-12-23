@@ -8,6 +8,7 @@ import {
   isTopicArg,
   modifierResultStructure,
   ResolveTopicArg,
+  MAX_AGE,
 } from "./modifiers";
 import { expressionNodes } from "./parseMessagePath";
 import {
@@ -250,6 +251,37 @@ export function topicArgsOf(path: {
         ? expressionTopicArgs(part.expression as MessagePathExpression, path.topicName)
         : [],
   );
+}
+
+/**
+ * The most seconds a value from another topic may be older than the message it is paired with, from
+ * `.@max_age(0.5)` anywhere in the path; undefined for no limit. NaN (an unset variable) lets no
+ * value through.
+ */
+export function topicArgMaxAge(path: {
+  readonly messagePath: readonly { readonly type: string }[];
+  readonly modifiersAfter?: readonly { readonly type: string }[];
+}): number | undefined {
+  // Deeply readonly in callers; only read here
+  const parts = [...path.messagePath, ...(path.modifiersAfter ?? [])] as MessagePathPart[];
+  let maxAge: number | undefined;
+  const readLimit = (part: MessagePathPart) => {
+    if (part.type === "modifier" && part.name === MAX_AGE && part.args.length === 1) {
+      const limit = typeof part.args[0] === "number" ? part.args[0] : Number.NaN;
+      maxAge = Math.min(maxAge ?? Infinity, limit);
+    }
+  };
+  for (const part of parts) {
+    readLimit(part);
+    if (part.type === "expression") {
+      for (const node of expressionNodes(part.expression)) {
+        if (node.kind === "modified") {
+          node.modifiers.forEach(readLimit);
+        }
+      }
+    }
+  }
+  return maxAge;
 }
 
 /** Field names and single indexes of a path on another topic, see `expressionProblem` */

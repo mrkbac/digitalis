@@ -16,7 +16,7 @@
 //   You may not use this file except in compliance with the License.
 
 import { BasicBuilder } from "@lichtblick/test-builders";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import { useDebounce } from "use-debounce";
@@ -225,6 +225,38 @@ describe("MessagePathInput Component", () => {
 
     expect(mockOnChange).toHaveBeenCalledWith("{}", 0);
   });
+
+  it.each([0, 20])(
+    'keeps the cursor inside the inserted "}" when the value arrives %d ms late',
+    async (delay) => {
+      function Harness() {
+        const [path, setPath] = React.useState("/t.x");
+        const onChange = (value: string) => {
+          if (delay === 0) {
+            setPath(value);
+          } else {
+            setTimeout(() => {
+              setPath(value);
+            }, delay);
+          }
+        };
+        return (
+          <MockPanelContextProvider>
+            <MessagePathInput path={path} onChange={onChange} />
+          </MockPanelContextProvider>
+        );
+      }
+      render(<Harness />);
+      const input = screen.getByRole<HTMLInputElement>("combobox");
+
+      await userEvent.type(input, "{{");
+
+      await waitFor(() => {
+        expect(input.value).toBe("/t.x{}");
+        expect(input.selectionStart).toBe(5);
+      });
+    },
+  );
 
   it.each<[string, Partial<MessagePathInputBaseProps>, boolean]>([
     ["/t.x.@abs", {}, true],
@@ -563,6 +595,19 @@ describe("MessagePathInput Component", () => {
       expect(options.map((option) => option.textContent)).toEqual([".limit"]);
       fireEvent.click(options[0]!);
       expect(onChange).toHaveBeenCalledWith("/t.speed - /t.limit");
+    });
+
+    it("shows what each function does", async () => {
+      mockTopics = [{ name: "/t", schemaName: "msg" }];
+      mockDatatypes = new Map([["msg", { definitions: [{ name: "speed", type: "float64" }] }]]);
+
+      renderComponent({ path: "/t.speed.@rou", supportsMathModifiers: true });
+      const input = screen.getByRole("combobox");
+      fireEvent.click(input);
+      fireEvent.focus(input);
+
+      const [option] = await screen.findAllByRole("option");
+      expect(option!.textContent).toMatch(/^round\(2\)Rounds to /);
     });
 
     it("should resolve to 'topicName' when typing partial topic name", async () => {
