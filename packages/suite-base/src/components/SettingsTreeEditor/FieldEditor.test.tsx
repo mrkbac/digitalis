@@ -197,6 +197,30 @@ describe("FieldEditor", () => {
       });
     });
 
+    it.each([
+      ["/lidar/points", ["lidar", "points"]],
+      ["/not/listed", ["not", "listed"]],
+      ["unslashed", ["unslashed"]],
+      [undefined, []], // shows the label "None"
+    ])("colors the chosen topic %s like in the list", async (value, segments) => {
+      await renderComponent({ field: { ...field, value } });
+      const combobox = screen.getByRole("combobox");
+      const overlay = combobox.nextElementSibling!;
+
+      const colored = [...overlay.querySelectorAll("span[style]")].map((el) => el.textContent);
+      expect(colored).toEqual(segments);
+      expect(combobox).toHaveValue(value ?? "None");
+    });
+
+    it("does not color a search text", async () => {
+      const { user } = await renderComponent({ field });
+      const combobox = screen.getByRole("combobox");
+
+      await user.type(combobox, "compressed camera");
+
+      expect(combobox.nextElementSibling?.querySelector("span[style]") ?? null).toBeNull();
+    });
+
     it("shows whole topic names and matches every word of the query", async () => {
       const { user } = await renderComponent({ field });
 

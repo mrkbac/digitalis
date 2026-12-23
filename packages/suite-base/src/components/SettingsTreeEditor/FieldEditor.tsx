@@ -27,6 +27,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next";
 
 import { Immutable, SettingsTreeFieldVec2, SettingsTreeFieldVec3 } from "@digitalis/suite";
+import { HighlightedInput } from "@digitalis/suite-base/components/Autocomplete/HighlightedInput";
 import { InfoTooltip } from "@digitalis/suite-base/components/InfoTooltip";
 import MessagePathInput from "@digitalis/suite-base/components/MessagePathSyntax/MessagePathInput";
 import { useStyles } from "@digitalis/suite-base/components/SettingsTreeEditor/FieldEditor.style";
@@ -104,6 +105,15 @@ function CustomValueSelect({
     }
   }, []);
   useEffect(showInputEnd, [showInputEnd, field.value]);
+
+  // Topics are colored like in the list, but not a label like "None" or a search like "rear comp"
+  const renderText = (text: string) => {
+    const option = field.options.find(({ label }) => label === text);
+    const isTopic = option
+      ? option.value === option.label
+      : text === field.value || text.startsWith("/");
+    return isTopic ? <TopicName name={text} /> : undefined;
+  };
 
   const commit = (value: string | undefined) => {
     if (value !== field.value) {
@@ -185,7 +195,18 @@ function CustomValueSelect({
         },
       }}
       clearIcon={<CancelIcon fontSize="small" />}
-      renderInput={(params) => <TextField {...params} variant="filled" size="small" />}
+      renderInput={(params) => (
+        <TextField
+          {...params}
+          slotProps={{
+            ...params.slotProps,
+            input: { ...params.slotProps.input, inputComponent: HighlightedInput },
+            htmlInput: { ...params.slotProps.htmlInput, renderValue: renderText },
+          }}
+          variant="filled"
+          size="small"
+        />
+      )}
       onChange={(_event, value) => {
         if (typeof value === "string") {
           commitText(value);

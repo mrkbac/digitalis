@@ -13,7 +13,7 @@ export const useStyles = makeStyles()((theme) => ({
       backgroundColor: alpha(theme.palette.primary.main, 0.35),
     },
   },
-  // Has the input's class too, for the same padding and font. It is laid out after the input, which
+  // Has the input's class too, for the same padding, font and text overflow. It is laid out after the input, which
   // fills the row, and pulled back over it.
   overlay: {
     "&&&&": {
@@ -25,7 +25,6 @@ export const useStyles = makeStyles()((theme) => ({
       marginLeft: "-100%",
       lineHeight: "1.4375em",
       overflow: "hidden",
-      textOverflow: "ellipsis",
       whiteSpace: "pre",
       pointerEvents: "none",
       userSelect: "none",
