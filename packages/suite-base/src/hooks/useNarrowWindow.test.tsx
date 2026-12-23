@@ -182,6 +182,22 @@ describe("useBackCloses", () => {
     expect(window.location.search).toBe("?time=20");
   });
 
+  it("keeps the URL a page writes as Back closes it", async () => {
+    mockViewport(375, 812, "coarse");
+    const page = renderPage();
+    window.history.replaceState(undefined, "", "?ds=remote-file&time=10");
+    page.onClose.mockImplementation(() => {
+      window.history.replaceState(undefined, "", "/");
+    });
+    act(() => {
+      window.history.back();
+    });
+    await waitFor(() => {
+      expect(page.onClose).toHaveBeenCalledTimes(1);
+    });
+    expect(window.location.search).toBe("");
+  });
+
   it("removes its entry when closed another way, keeping the URL the app wrote meanwhile", async () => {
     mockViewport(375, 812, "coarse");
     const lengths: number[] = [];

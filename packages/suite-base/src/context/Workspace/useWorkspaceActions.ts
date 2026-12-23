@@ -116,11 +116,14 @@ export function useWorkspaceActions(): WorkspaceActions {
             catalogUrl?: string,
           ) => {
             set((draft) => {
-              draft.dialogs.dataSource.catalogUrl = catalogUrl;
+              // A new object each time, so a request to open is seen while already open.
               // This cast is necessary to keep typescript from complaining about type depth.
-              (draft as WorkspaceContextStore).dialogs.dataSource.activeDataSource = dataSource;
-              draft.dialogs.dataSource.item = selectedDataSourceDialogItem;
-              draft.dialogs.dataSource.open = true;
+              (draft as WorkspaceContextStore).dialogs.dataSource = {
+                activeDataSource: dataSource,
+                catalogUrl,
+                item: selectedDataSourceDialogItem,
+                open: true,
+              };
             });
           },
         },

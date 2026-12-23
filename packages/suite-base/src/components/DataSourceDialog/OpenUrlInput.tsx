@@ -215,7 +215,7 @@ export function OpenUrlInput({
   return (
     <Stack gap={0.5}>
       {/* Buttons stretch to the box's height so the row lines up. */}
-      <Stack direction="row" gap={1} alignItems="stretch">
+      <Stack direction="row" gap={1} alignItems="stretch" className={classes.row}>
         <TextField
           autoFocus
           inputRef={inputRef}
