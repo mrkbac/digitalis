@@ -11,6 +11,7 @@ Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reach
 - On phones, Back from the panels closes the open recording or connection and returns to **Open**. Before, it stayed open behind the **Open** screen. Back still closes an open menu, dialog, or sidebar first. [#870](https://github.com/mrkbac/digitalis/pull/870)
 - On phones, the app bar shows one Digitalis logo instead of two while no source is open. The logo and name together open the app menu. [#871](https://github.com/mrkbac/digitalis/pull/871)
 - The profile menu shows your app login and Tailscale in two sections with a separator between them. The **Tailscale** section shows the signed-in Tailscale user. Long texts wrap instead of running off the screen on phones. [#874](https://github.com/mrkbac/digitalis/pull/874)
+- On phones, the search and connect box on the **Open** screen has the full width, with its buttons below. It was squeezed to almost nothing before. [#872](https://github.com/mrkbac/digitalis/pull/872)
 
 ## 2026-12-22
 
