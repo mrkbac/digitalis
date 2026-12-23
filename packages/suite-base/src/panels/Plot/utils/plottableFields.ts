@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import {
+  expressionPaths,
   MessagePath,
+  MessagePathPart,
   MessagePathStructureItem,
   MessagePathStructureItemMessage,
   parseMessagePath,
@@ -64,6 +66,15 @@ export function plottableFields(
   return item?.structureType === "message" ? fieldsOf(path, item) : undefined;
 }
 
+/** Whether `parts` have a filter that compares nothing yet, like `{}` or `{key}`. */
+function hasUnfinishedFilter(parts: readonly MessagePathPart[]): boolean {
+  return parts.some((part) =>
+    part.type === "expression"
+      ? [...expressionPaths(part.expression)].some((path) => hasUnfinishedFilter(path.messagePath))
+      : part.type === "filter" && part.operator == undefined && part.logic == undefined,
+  );
+}
+
 /**
  * The series a typed path adds, or undefined when it isn't a valid series: a number (reference
  * line, e.g. `.5` or `1e+3`), a plottable field, or a message (one series per numeric field).
@@ -79,7 +90,7 @@ export function resolvePlotPaths(
     return [path];
   }
   const parsed = parseMessagePath(path);
-  if (!parsed) {
+  if (!parsed || hasUnfinishedFilter(parsed.messagePath)) {
     return undefined;
   }
   if (
@@ -90,14 +101,8 @@ export function resolvePlotPaths(
   }
   const schemaName = topics.find((topic) => topic.name === parsed.topicName)?.schemaName;
   if (schemaName == undefined || structures[schemaName] == undefined) {
-    // Unfinished: `/a`, `/a.` and `/a.items{key}`
-    const isComplete =
-      parsed.messagePath.length > 0 &&
-      parsed.messagePath.every((part) =>
-        part.type === "filter"
-          ? part.operator != undefined || part.logic != undefined
-          : part.type !== "name" || part.name !== "",
-      );
+    const last = parsed.messagePath.at(-1);
+    const isComplete = last != undefined && !(last.type === "name" && last.name === "");
     return isComplete ? [path] : undefined;
   }
   const item = structureAt(parsed, structures, topics);
