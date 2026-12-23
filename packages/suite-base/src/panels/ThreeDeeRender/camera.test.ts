@@ -6,6 +6,7 @@ import { isTrackpadScroll, makeTrackpadScrollDetector } from "./camera";
 function wheel(
   init: Partial<Parameters<typeof isTrackpadScroll>[0]>,
   wheelDeltaY?: number,
+  wheelDeltaX?: number,
 ): Parameters<typeof isTrackpadScroll>[0] {
   return {
     ctrlKey: false,
@@ -15,6 +16,7 @@ function wheel(
     deltaY: 0,
     ...init,
     ...(wheelDeltaY != undefined && { wheelDeltaY }),
+    ...(wheelDeltaX != undefined && { wheelDeltaX }),
   };
 }
 
@@ -22,6 +24,12 @@ describe("isTrackpadScroll", () => {
   it("detects two-finger scrolling", () => {
     expect(isTrackpadScroll(wheel({ deltaY: 4 }, -12))).toBe(true);
     expect(isTrackpadScroll(wheel({ deltaX: 3, deltaY: 0 }))).toBe(true);
+  });
+
+  it("detects sideways two-finger scrolling with Shift held", () => {
+    expect(isTrackpadScroll(wheel({ deltaX: 3, shiftKey: true }, 0, -9))).toBe(true);
+    // Shift turns a mouse wheel sideways
+    expect(isTrackpadScroll(wheel({ deltaX: 100, shiftKey: true }, 0, -120))).toBe(false);
   });
 
   it("leaves mouse wheels and pinches to zoom", () => {

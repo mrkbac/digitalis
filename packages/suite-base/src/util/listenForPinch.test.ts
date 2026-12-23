@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 // SPDX-License-Identifier: MPL-2.0
 
-import { listenForPinch } from "./listenForPinch";
+import { listenForPinch, PinchEvent } from "./listenForPinch";
 
 // jsdom has no PointerEvent; a MouseEvent with pointer fields reaches the same listeners.
 function touchPointer(
@@ -58,6 +58,40 @@ describe("listenForPinch", () => {
 
     remove();
     expect(element.style.touchAction).toBe("");
+  });
+
+  it("reports a clear twist, but not the small turns of a pinch", () => {
+    const element = document.createElement("div");
+    const onPinch = vi.fn<(event: PinchEvent) => void>();
+    listenForPinch(element, onPinch);
+    /** Moves both fingers to `degrees` around the midpoint (200, 200), 100 px from it */
+    const turnTo = (degrees: number, type = "pointermove") => {
+      const x = 100 * Math.cos((degrees * Math.PI) / 180);
+      const y = 100 * Math.sin((degrees * Math.PI) / 180);
+      touchPointer(element, type, 1, 200 - x, 200 - y);
+      touchPointer(element, type, 2, 200 + x, 200 + y);
+    };
+    const reportedDegrees = () =>
+      (onPinch.mock.calls.reduce((sum, [event]) => sum + event.rotation, 0) * 180) / Math.PI;
+
+    // 25 px of travel at 100 px from the midpoint is about 14 degrees. Starts at 170 degrees, so
+    // the turn also crosses the +-180 degree wrap.
+    turnTo(170, "pointerdown");
+    turnTo(180);
+    expect(reportedDegrees()).toBe(0);
+    turnTo(186);
+    turnTo(206);
+    expect(reportedDegrees()).toBeCloseTo(20);
+    // Once twisting, turning back counts from the first degree
+    turnTo(201);
+    expect(reportedDegrees()).toBeCloseTo(15);
+
+    // A new touch has to twist clearly again
+    turnTo(201, "pointerup");
+    onPinch.mockClear();
+    turnTo(0, "pointerdown");
+    turnTo(-10);
+    expect(reportedDegrees()).toBe(0);
   });
 
   it("ignores mouse and pen pointers", () => {
