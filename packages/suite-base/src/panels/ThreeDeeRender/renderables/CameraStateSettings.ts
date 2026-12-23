@@ -100,8 +100,8 @@ export class CameraStateSettings extends SceneExtension implements ICameraHandle
     this.#cameraGroup.add(this.#orthographicCamera);
     this.add(this.#cameraGroup);
 
-    // Trackpad: two-finger scroll pans like a drag and Alt+scroll orbits like a right-drag. Pinch
-    // and mouse wheels fall through to OrbitControls' zoom. Registered before OrbitControls (and
+    // Trackpad: two-finger scroll pans like a drag, and Shift or Alt+scroll orbits like a
+    // right-drag. Pinch and mouse wheels fall through to OrbitControls' zoom. Registered before OrbitControls (and
     // in the capture phase) so it can claim the event first.
     // From the canvas's window: a popout's canvas takes only that window's signals
     this.#canvasListeners = new (canvas.ownerDocument.defaultView ?? window).AbortController();
@@ -117,7 +117,7 @@ export class CameraStateSettings extends SceneExtension implements ICameraHandle
         if (!this.#controls.enabled) {
           return;
         }
-        if (event.altKey) {
+        if (event.shiftKey || event.altKey) {
           const radiansPerPixel = (2 * Math.PI) / canvas.clientHeight;
           this.#controls.rotateLeft(-event.deltaX * radiansPerPixel);
           this.#controls.rotateUp(-event.deltaY * radiansPerPixel);
@@ -182,6 +182,10 @@ export class CameraStateSettings extends SceneExtension implements ICameraHandle
       { signal },
     );
 
+    // Turning two fingers around each other turns the scene with them, as in map apps.
+    // OrbitControls' own two-finger rotation only follows their midpoint.
+    renderer.input.on("pinch", this.#handlePinch);
+
     // Make the canvas able to receive keyboard events and setup WASD controls
     canvas.tabIndex = 1000;
     this.#aspect = aspect;
@@ -193,6 +197,7 @@ export class CameraStateSettings extends SceneExtension implements ICameraHandle
     // A new renderer reuses this canvas: the old wheel listener (capture phase, first in line)
     // would swallow its trackpad scrolls and keep this renderer alive
     this.#canvasListeners.abort();
+    this.renderer.input.off("pinch", this.#handlePinch);
     this.#controls.dispose();
     this.#commitCameraState.cancel();
     // for camera settings
@@ -446,6 +451,20 @@ export class CameraStateSettings extends SceneExtension implements ICameraHandle
       );
     }
   }
+
+  #handlePinch = (
+    _centerCoords: THREE.Vector2,
+    _scale: number,
+    _delta: THREE.Vector2,
+    rotation: number,
+  ): void => {
+    if (rotation === 0 || !this.#controls.enabled) {
+      return;
+    }
+    // Seen from below, the scene turns the other way for the same camera move
+    const isBelow = this.#controls.getPolarAngle() > PI_2;
+    this.#controls.rotateLeft(isBelow ? rotation : -rotation);
+  };
 
   // Camera moves draw straight to the canvas. Writing them to the config re-renders the panel
   // and rebuilds the settings tree, so that only happens once the camera comes to rest.

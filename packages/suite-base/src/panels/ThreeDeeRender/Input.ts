@@ -53,7 +53,12 @@ export type InputEvents = {
     event: WheelEvent,
   ) => void;
   /** Two-finger touch gesture; see `PinchEvent` */
-  pinch: (centerCoords: THREE.Vector2, scale: number, delta: THREE.Vector2) => void;
+  pinch: (
+    centerCoords: THREE.Vector2,
+    scale: number,
+    delta: THREE.Vector2,
+    rotation: number,
+  ) => void;
   /** With a listener, the second tap of a double tap emits no click */
   doubletap: (cursorCoords: THREE.Vector2) => void;
   keydown: (key: KeyboardEvent["key"], event: KeyboardEvent) => void;
@@ -109,15 +114,19 @@ export class Input extends EventEmitter<InputEvents> {
     canvas.addEventListener("touchend", this.#onTouchEnd, { passive: false });
     canvas.addEventListener("touchmove", this.#onTouchMove, { passive: false });
     canvas.addEventListener("touchcancel", this.#onTouchCancel, { passive: false });
-    this.#removePinchListeners = listenForPinch(canvas, ({ center, deltaX, deltaY, scale }) => {
-      const rect = canvas.getBoundingClientRect();
-      this.emit(
-        "pinch",
-        new THREE.Vector2(center.x - rect.left, center.y - rect.top),
-        scale,
-        new THREE.Vector2(deltaX, deltaY),
-      );
-    });
+    this.#removePinchListeners = listenForPinch(
+      canvas,
+      ({ center, deltaX, deltaY, scale, rotation }) => {
+        const rect = canvas.getBoundingClientRect();
+        this.emit(
+          "pinch",
+          new THREE.Vector2(center.x - rect.left, center.y - rect.top),
+          scale,
+          new THREE.Vector2(deltaX, deltaY),
+          rotation,
+        );
+      },
+    );
   }
 
   public dispose(): void {

@@ -56,7 +56,8 @@ export const DEFAULT_ORBIT_CONTROLS_CONFIG: OrbitControlsConfig = {
 /**
  * True for two-finger trackpad scrolling; false for a mouse wheel and for pinching, which browsers
  * report as Ctrl+wheel. Chrome and Safari report `wheelDeltaY` as exactly -3 × `deltaY` only for
- * trackpads, and a mouse wheel scrolls sideways only with Shift (or a tilt wheel).
+ * trackpads (`wheelDeltaX` likewise), and a mouse wheel scrolls sideways only with Shift (or a
+ * tilt wheel).
  * ponytail: heuristic; smooth-scrolling mice (e.g. Magic Mouse) count as trackpads and pan, and
  * Firefox's vertical-only trackpad scrolls still zoom. Add a setting if that bites.
  */
@@ -69,8 +70,14 @@ export function isTrackpadScroll(
   if (event.deltaX !== 0 && !event.shiftKey) {
     return true;
   }
-  const { wheelDeltaY } = event as typeof event & { wheelDeltaY?: number };
-  return wheelDeltaY != undefined && event.deltaY !== 0 && wheelDeltaY === -3 * event.deltaY;
+  const { wheelDeltaX, wheelDeltaY } = event as typeof event & {
+    wheelDeltaX?: number;
+    wheelDeltaY?: number;
+  };
+  return (
+    (event.deltaY !== 0 && wheelDeltaY === -3 * event.deltaY) ||
+    (event.deltaX !== 0 && wheelDeltaX === -3 * event.deltaX)
+  );
 }
 
 /** Zoom range of the 2D image views (Image panel, Camera Grid), relative to the fitted image. */

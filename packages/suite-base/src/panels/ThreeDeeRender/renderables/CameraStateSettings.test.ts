@@ -34,6 +34,10 @@ let mockOrbitControls!: {
   getAzimuthalAngle: Mock;
   target: THREE.Vector3;
   update: Mock;
+  enabled: boolean;
+  pan: Mock;
+  rotateLeft: Mock;
+  rotateUp: Mock;
   dispose: Mock;
   minPolarAngle: number;
   maxPolarAngle: number;
@@ -83,6 +87,10 @@ function setupOrbitControlsMock() {
       .mockReturnValue(THREE.MathUtils.degToRad(-DEFAULT_CAMERA_STATE.thetaOffset)),
     target: new THREE.Vector3(...DEFAULT_CAMERA_STATE.targetOffset),
     update: vi.fn(),
+    enabled: true,
+    pan: vi.fn(),
+    rotateLeft: vi.fn(),
+    rotateUp: vi.fn(),
     dispose: vi.fn(),
     minPolarAngle: 0,
     maxPolarAngle: Math.PI,
@@ -296,6 +304,50 @@ describe("CameraStateSettings", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  describe("trackpad scrolling", () => {
+    const scroll = (init: WheelEventInit) => {
+      Object.defineProperty(canvas, "clientHeight", { value: 200, configurable: true });
+      const event = new WheelEvent("wheel", { deltaX: 10, deltaY: 20, ...init });
+      Object.defineProperty(event, "wheelDeltaX", { value: -30 });
+      Object.defineProperty(event, "wheelDeltaY", { value: -60 });
+      canvas.dispatchEvent(event);
+    };
+
+    it("pans without a modifier", () => {
+      scroll({});
+      expect(mockOrbitControls.pan).toHaveBeenCalledWith(-10, -20);
+      expect(mockOrbitControls.rotateLeft).not.toHaveBeenCalled();
+    });
+
+    it.each([{ shiftKey: true }, { altKey: true }])("orbits with %o", (modifier) => {
+      scroll(modifier);
+      expect(mockOrbitControls.pan).not.toHaveBeenCalled();
+      expect(mockOrbitControls.rotateLeft.mock.calls[0]![0]).toBeCloseTo(-0.1 * Math.PI);
+      expect(mockOrbitControls.rotateUp.mock.calls[0]![0]).toBeCloseTo(-0.2 * Math.PI);
+    });
+  });
+
+  describe("two-finger twist", () => {
+    const twist = (rotation: number) => {
+      renderer.input.emit("pinch", new THREE.Vector2(), 1, new THREE.Vector2(), rotation);
+    };
+
+    it("turns the scene with the fingers, from above and from below", () => {
+      twist(0.5);
+      expect(mockOrbitControls.rotateLeft).toHaveBeenLastCalledWith(-0.5);
+      mockOrbitControls.getPolarAngle.mockReturnValue(THREE.MathUtils.degToRad(120));
+      twist(0.5);
+      expect(mockOrbitControls.rotateLeft).toHaveBeenLastCalledWith(0.5);
+    });
+
+    it("leaves the camera alone for a plain pinch and while the controls are off", () => {
+      twist(0);
+      mockOrbitControls.enabled = false;
+      twist(0.5);
+      expect(mockOrbitControls.rotateLeft).not.toHaveBeenCalled();
+    });
   });
 
   describe("screen space panning", () => {
