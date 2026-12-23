@@ -47,7 +47,10 @@ const datatypes: RosDatatypes = new Map([
     },
   ],
 ]);
-const topics = [{ name: "/imu", schemaName: "example/Imu" }];
+const topics = [
+  { name: "/imu", schemaName: "example/Imu" },
+  { name: "/unloaded", schemaName: "example/Unloaded" },
+];
 const structures = messagePathStructures(datatypes);
 
 describe("plottableFields", () => {
@@ -91,6 +94,20 @@ describe("resolvePlotPaths", () => {
     // Plot accepts string fields like its settings do
     ["/imu.frame", ["/imu.frame"]],
     ["", undefined],
+    // Not in the current data: only a complete field is kept
+    ["/later.x", ["/later.x"]],
+    ["/later.", undefined],
+    ["/later", undefined],
+    ["/later.items{}", undefined],
+    ["/later.items{key}", undefined],
+    ["/later.items{key}.x", undefined],
+    ["/later.items{key}.@abs", undefined],
+    ["/later.items{key}.x.@derivative", undefined],
+    ["/later.items{key}.x + 1", undefined],
+    ["/later.items{key==1}.x.@abs", ["/later.items{key==1}.x.@abs"]],
+    ["/later.items{key==1}", ["/later.items{key==1}"]],
+    ["/later.items{key and not other}.x", ["/later.items{key and not other}.x"]],
+    ["/unloaded.x", ["/unloaded.x"]],
   ])("%s", (path, expected) => {
     expect(resolvePlotPaths(path, structures, topics)).toEqual(expected);
   });

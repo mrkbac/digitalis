@@ -34,7 +34,7 @@ export function simpleGetMessagePathDataItems(
   if (message.topic !== filledInPath.topicName) {
     return [];
   }
-  const resolveTopicArg = topicArgs?.resolverAt(message.receiveTime);
+  const resolveTopicArg = topicArgs?.resolverFor(filledInPath, message.receiveTime);
   // An expression is always the first part. Kept apart from `traverse`: running both through it
   // made plain paths about 10% slower.
   const [firstPart] = filledInPath.messagePath;
