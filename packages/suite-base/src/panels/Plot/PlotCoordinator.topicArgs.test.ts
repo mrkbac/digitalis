@@ -146,6 +146,7 @@ describe("PlotCoordinator with topics using each other's values", () => {
         pathsWithMismatchedDataLengths: new Set(),
       }),
       getCsvData: vi.fn(),
+      getRangeStats: vi.fn(),
       getPointsAt,
     };
     const coordinator = new PlotCoordinator(renderer, builder, vi.fn());
