@@ -507,12 +507,10 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
     if ("problem" in check) {
       return { error: check.problem };
     }
-    if ("unchecked" in check) {
-      return { warning: check.unchecked };
+    if (!validTerminatingStructureItem(check.structure, validTypes)) {
+      return { error: `The expression must give ${validTypes?.join(" or ") ?? "a value"}` };
     }
-    return validTerminatingStructureItem(check.structure, validTypes)
-      ? undefined
-      : { error: `The expression must give ${validTypes?.join(" or ") ?? "a value"}` };
+    return check.unchecked != undefined ? { warning: check.unchecked } : undefined;
   }, [wholePath, isExpression, topicsByName, structures, validTypes]);
 
   const topicNamesAutocompleteItems = useMemo(
@@ -754,10 +752,14 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
     if (modifierError != undefined) {
       return { error: modifierError };
     }
-    if (expressionIssue?.error != undefined || disableAutocomplete) {
+    if (expressionIssue?.error != undefined) {
       return expressionIssue;
     }
     // Nothing to check against until a data source has topics
+    const expressionWarning = topics.length > 0 ? expressionIssue : undefined;
+    if (disableAutocomplete) {
+      return expressionWarning;
+    }
     const missing = topics.length > 0 ? missingDataText(wholePath, topic, structures) : undefined;
     if (!isExpression && topic && missing == undefined) {
       const error = fieldProblemText(wholePath, structureTraversalResult, validTypes);
@@ -769,7 +771,7 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
       return { error: `Unknown variable $${invalidGlobalVariablesVariable.variableName}` };
     }
     if (isExpression) {
-      return topics.length > 0 ? expressionIssue : undefined;
+      return expressionWarning;
     }
     return missing != undefined ? { warning: missing } : undefined;
   }, [
