@@ -188,6 +188,12 @@ async function exerciseSharedMap(page: Page): Promise<void> {
     .toBeGreaterThan(100);
   await distance.fill("100");
   await distance.press("Enter");
+  // Zooming follows the cursor, which was beside the cube, so center the camera on it again
+  await page
+    .getByTestId("panel-mouseenter-container 3D!shared")
+    .locator("canvas[data-engine]")
+    .focus();
+  await page.keyboard.press("1");
   await expect.poll(async () => (await pixels(canvas)).green).toBeGreaterThan(500);
   await expect.poll(async () => (await pixels(canvas)).red).toBeGreaterThan(100);
   await page.getByRole("button", { name: "Zoom to data", exact: true }).click();
