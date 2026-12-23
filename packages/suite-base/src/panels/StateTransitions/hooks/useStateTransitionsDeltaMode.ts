@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 
 import { ChartDatasets } from "@digitalis/suite-base/components/TimeBasedChart/types";
 import { createLabel } from "@digitalis/suite-base/panels/StateTransitions/messagesToDataset";
@@ -27,7 +27,16 @@ function useStateTransitionsDeltaMode({
   handleChartClick: (xValue: number) => void;
 } {
   const state = useDeltaMarkerState({ resetKey });
-  const { active, nextMarkerSlot, setMarker } = state;
+  const {
+    active,
+    toggleActive,
+    markerA,
+    markerB,
+    removeMarkerA,
+    removeMarkerB,
+    nextMarkerSlot,
+    setMarker,
+  } = state;
 
   const handleChartClick = useCallback(
     (xValue: number) => {
@@ -59,7 +68,32 @@ function useStateTransitionsDeltaMode({
     [active, datasets, datasetPathIndexes, nextMarkerSlot, setMarker],
   );
 
-  return { ...state, handleChartClick };
+  // The same object until a member changes: the panel renders on every playback tick, and its
+  // click and key handlers depend on this.
+  return useMemo(
+    () => ({
+      active,
+      toggleActive,
+      markerA,
+      markerB,
+      removeMarkerA,
+      removeMarkerB,
+      nextMarkerSlot,
+      setMarker,
+      handleChartClick,
+    }),
+    [
+      active,
+      toggleActive,
+      markerA,
+      markerB,
+      removeMarkerA,
+      removeMarkerB,
+      nextMarkerSlot,
+      setMarker,
+      handleChartClick,
+    ],
+  );
 }
 
 export default useStateTransitionsDeltaMode;
