@@ -8,6 +8,7 @@ import {
   expressionPaths,
   expressionPathStructure,
   MessagePath,
+  MessagePathExpression,
   MessagePathPart,
   modifierResultStructure,
   MessagePathStructureItem,
@@ -131,7 +132,9 @@ function mayGiveArray(parts: readonly MessagePathPart[]): boolean {
     (part) =>
       part.type === "modifier" && modifierResultStructure(part, NUMBERS)?.structureType !== "array",
   );
-  return !isReduced && parts.findLast((part) => part.type !== "modifier")?.type !== "slice";
+  // A filter keeps what it is applied to, also in `[0]{>0}`
+  const last = parts.findLast((part) => part.type !== "modifier" && part.type !== "filter");
+  return !isReduced && last?.type !== "slice";
 }
 
 /**
@@ -149,10 +152,10 @@ export function checkExpressionPath(
   if (part?.type !== "expression") {
     return undefined;
   }
-  let isArray = false;
+  const arrays = new Set<MessagePathExpression>();
+  const maybeArrays = new Set<MessagePathExpression>();
   // Kept until the end, so an error in another operand is reported first
   let unchecked: string | undefined;
-  let mayBeArray = false;
   for (const operand of expressionPaths(part.expression)) {
     const topic = topicsByName.get(operand.topicName);
     if (topic?.schemaName == undefined || structures[topic.schemaName] == undefined) {
@@ -162,7 +165,9 @@ export function checkExpressionPath(
       }
       unchecked ??= missingDataText(operand, topic, structures);
       // Fields of other topics are always single values
-      mayBeArray ||= operand.topicName === path.topicName && mayGiveArray(operand.messagePath);
+      if (operand.topicName === path.topicName && mayGiveArray(operand.messagePath)) {
+        maybeArrays.add(operand);
+      }
       continue;
     }
     const { valid, structureItem } = traverseStructure(
@@ -190,14 +195,17 @@ export function checkExpressionPath(
       structureItem.structureType === "array" ||
       operand.messagePath.some((p) => p.type === "slice" && p.start !== p.end)
     ) {
-      isArray = true;
+      arrays.add(operand);
     }
   }
-  const structure = expressionPathStructure(path, { isArray });
+  const structure = expressionPathStructure(path, (operand) => arrays.has(operand));
   if (typeof structure !== "string") {
     return { structure, unchecked };
   }
-  // The missing field may be an array; a modifier that fits neither is wrong in any case
-  const ofArray = mayBeArray ? expressionPathStructure(path, { isArray: true }) : structure;
-  return typeof ofArray !== "string" ? { structure: ofArray, unchecked } : { problem: structure };
+  // The missing field may be an array, which more modifiers fit; what is wrong then is always wrong
+  const ofArray = expressionPathStructure(
+    path,
+    (operand) => arrays.has(operand) || maybeArrays.has(operand),
+  );
+  return typeof ofArray !== "string" ? { structure: ofArray, unchecked } : { problem: ofArray };
 }
