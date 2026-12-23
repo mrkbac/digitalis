@@ -22,6 +22,9 @@ export function isTopicArg(arg: MessagePathModifierArg): arg is Readonly<Message
  */
 export const STREAM_MODIFIERS: readonly string[] = ["derivative", "delta", "timedelta", "integral"];
 
+/** `.@max_age(0.5)` limits the age of other topics' values, see `topicArgMaxAge`. */
+export const MAX_AGE = "max_age";
+
 /** Intrinsic Euler orders of the quaternion-to-Euler modifiers. */
 const EULER_ORDERS = ["rpy", "ypr", "yrp"];
 
@@ -147,6 +150,9 @@ export function modifierResultStructure(
 ): MessagePathStructureItem | undefined {
   const { name } = modifier;
   const hasArgs = modifier.args.length > 0;
+  if (name === MAX_AGE) {
+    return modifier.args.length === 1 ? (input ?? FLOAT64_STRUCTURE) : undefined;
+  }
   const isElementWise =
     (own(SCALAR, name) != undefined && !hasArgs) ||
     (own(ARITHMETIC, name) != undefined && (hasArgs || name === "round"));
@@ -205,6 +211,7 @@ const SUGGESTIONS = [
   "norm",
   ...EULER_ORDERS,
   "quat",
+  "max_age(1)",
 ];
 
 /** Autocomplete suggestions for a modifier applied to a value with the given structure. */
@@ -386,6 +393,10 @@ export function applyModifier(
     args.push(resolved);
   }
 
+  if (name === MAX_AGE) {
+    // Applied where the other topics' values are looked up
+    return args.length === 1 ? value : undefined;
+  }
   const scalarFn = own(SCALAR, name);
   if (scalarFn && args.length === 0) {
     return mapNumeric(value, scalarFn);

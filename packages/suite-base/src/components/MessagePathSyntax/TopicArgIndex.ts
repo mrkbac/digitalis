@@ -7,6 +7,7 @@ import {
   MessagePath,
   MessagePathTopicArg,
   ResolveTopicArg,
+  topicArgMaxAge,
   topicArgsOf,
 } from "@digitalis/message-path";
 import { Immutable, MessageEvent, Time } from "@digitalis/suite";
@@ -38,6 +39,18 @@ function readField(message: unknown, path: readonly (string | number)[]): number
     }
   }
   return typeof value === "number" || typeof value === "bigint" ? Number(value) : Number.NaN;
+}
+
+// Looked up for every message of a path
+const maxAgeCache = new WeakMap<Immutable<MessagePath>, { maxAge: number | undefined }>();
+
+function maxAgeOf(path: Immutable<MessagePath>): number | undefined {
+  let cached = maxAgeCache.get(path);
+  if (!cached) {
+    cached = { maxAge: topicArgMaxAge(path) };
+    maxAgeCache.set(path, cached);
+  }
+  return cached.maxAge;
 }
 
 /** Index of the first value received after `time` in a sorted column */
@@ -190,15 +203,28 @@ export class TopicArgIndex {
     }
   }
 
-  /** Resolves arguments for a message received at `time` */
-  public resolverAt(time: Immutable<Time>): ResolveTopicArg {
+  /** Resolves arguments of `path` for its message received at `time` */
+  public resolverFor(path: Immutable<MessagePath>, time: Immutable<Time>): ResolveTopicArg {
+    return this.resolverAt(time, this.isEmpty() ? undefined : maxAgeOf(path));
+  }
+
+  /** Resolves arguments for a message received at `time`, from values up to `maxAge` seconds old */
+  public resolverAt(time: Immutable<Time>, maxAge?: number): ResolveTopicArg {
     return (arg) => {
       const column = this.#columns.get(arg.topicName)?.get(keyOf(arg));
       if (!column) {
         return undefined;
       }
       this.#sort(column);
-      const value = column.values[upperBound(column, time) - 1];
+      const index = upperBound(column, time) - 1;
+      const value = column.values[index];
+      if (value != undefined && maxAge != undefined) {
+        const age = time.sec - column.secs[index]! + (time.nsec - column.nsecs[index]!) * 1e-9;
+        // Also true for a NaN limit (an unset variable)
+        if (!(age <= maxAge)) {
+          return undefined;
+        }
+      }
       return value == undefined || Number.isNaN(value) ? undefined : value;
     };
   }
