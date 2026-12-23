@@ -163,7 +163,12 @@ export default function Sidebars<LeftKey extends string, RightKey extends string
           />
         ),
       ]}
-      <div key="children" className={classes.children}>
+      <div
+        key="children"
+        className={cx(classes.children, {
+          [classes.coveredChildren]: narrow && (leftSidebarOpen || rightSidebarOpen),
+        })}
+      >
         <ErrorBoundary>{children as React.JSX.Element}</ErrorBoundary>
       </div>
       {rightSidebarOpen && [
