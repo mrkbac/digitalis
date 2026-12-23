@@ -94,6 +94,10 @@ const docs: PanelDocs = {
         ["Message path", "A topic and the field to plot: `/odom.twist.twist.linear.x`."],
         ["Math", "Add a modifier to change values, e.g. `.@mul(3.6)` turns m/s into km/h."],
         [
+          "Unwrap angles",
+          "`.@unwrap` removes the jumps where an angle in radians wraps around, e.g. `.@unwrap.@derivative` for a turn rate.",
+        ],
+        [
           "Other topics",
           "Use another topic's field as an argument, e.g. `/a.data.@sub(/b.data)`. Each message uses the value received last at or before it. Points with no number from it yet, or a non-numeric one, are left out.",
         ],

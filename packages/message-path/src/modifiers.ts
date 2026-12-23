@@ -17,10 +17,26 @@ export function isTopicArg(arg: MessagePathModifierArg): arg is Readonly<Message
 }
 
 /**
- * Time-series modifiers, computed across messages. At most one per path, followed only by scalar
- * modifiers, see `MessagePath.modifier`.
+ * Time-series modifiers, computed across messages. At most one per path (plus a leading
+ * `.@unwrap`), followed only by scalar modifiers, see `MessagePath.modifier`.
  */
-export const STREAM_MODIFIERS: readonly string[] = ["derivative", "delta", "timedelta", "integral"];
+export const STREAM_MODIFIERS: readonly string[] = [
+  "derivative",
+  "delta",
+  "timedelta",
+  "integral",
+  "unwrap",
+];
+
+const TURN = 2 * Math.PI;
+
+/**
+ * `.@unwrap`: the angle (radians) moved by whole turns to within half a turn of `previous`, the
+ * unwrapped angle before it.
+ */
+export function unwrapAngle(angle: number, previous: number | undefined): number {
+  return previous == undefined ? angle : angle - TURN * Math.round((angle - previous) / TURN);
+}
 
 /** Intrinsic Euler orders of the quaternion-to-Euler modifiers. */
 const EULER_ORDERS = ["rpy", "ypr", "yrp"];
