@@ -68,11 +68,12 @@ const grammar: Grammar = {
     { name: "main$ebnf$1", symbols: [], postprocess: () => null },
     {
       name: "main",
-      symbols: ["topicName", "main$ebnf$1"],
-      postprocess: (d) => ({
+      symbols: ["topicName", "position", "main$ebnf$1"],
+      postprocess: (d, start) => ({
         topicName: d[0].value,
         topicNameRepr: d[0].repr,
-        messagePath: d[1] || [],
+        topicLoc: { start, end: d[1] },
+        messagePath: d[2] || [],
         modifier: null,
       }),
     },
@@ -337,11 +338,13 @@ const grammar: Grammar = {
     { name: "messagePath$ebnf$2", symbols: [], postprocess: () => null },
     {
       name: "messagePath",
-      symbols: ["messagePath$ebnf$1", "messagePath$ebnf$2"],
+      symbols: ["messagePath$ebnf$1", "messagePath$ebnf$2", "position"],
       postprocess: (d) =>
         d[0]
           .reduce((acc, arr) => acc.concat(arr), [])
-          .concat(d[1] ? [{ type: "name", name: "", repr: "" }] : []),
+          .concat(
+            d[1] ? [{ type: "name", name: "", repr: "", loc: { start: d[2] - 1, end: d[2] } }] : [],
+          ),
     },
     { name: "messagePathElement$ebnf$1", symbols: ["slice"], postprocess: id },
     { name: "messagePathElement$ebnf$1", symbols: [], postprocess: () => null },
@@ -357,25 +360,45 @@ const grammar: Grammar = {
     { name: "messagePathElement", symbols: ["modifier"], postprocess: id },
     {
       name: "name",
-      symbols: ["id"],
-      postprocess: (d) => ({ type: "name", name: d[0], repr: d[0] }),
+      symbols: ["id", "position"],
+      postprocess: (d, start) => ({
+        type: "name",
+        name: d[0],
+        repr: d[0],
+        loc: { start, end: d[1] },
+      }),
     },
     {
       name: "name",
-      symbols: ["quotedString"],
-      postprocess: (d) => ({ type: "name", name: d[0].value, repr: d[0].repr }),
+      symbols: ["quotedString", "position"],
+      postprocess: (d, start) => ({
+        type: "name",
+        name: d[0].value,
+        repr: d[0].repr,
+        loc: { start, end: d[1] },
+      }),
     },
     {
       name: "name",
-      symbols: ["backtickName"],
-      postprocess: (d) => ({ type: "name", name: d[0].value, repr: d[0].repr }),
+      symbols: ["backtickName", "position"],
+      postprocess: (d, start) => ({
+        type: "name",
+        name: d[0].value,
+        repr: d[0].repr,
+        loc: { start, end: d[1] },
+      }),
     },
     { name: "sliceVal", symbols: ["integer"], postprocess: (d) => Number(d[0].value) },
     { name: "sliceVal", symbols: ["variable"], postprocess: (d) => d[0].value },
     {
       name: "slice",
-      symbols: [{ literal: "[" }, "sliceVal", { literal: "]" }],
-      postprocess: (d) => ({ type: "slice", start: d[1], end: d[1] }),
+      symbols: [{ literal: "[" }, "sliceVal", { literal: "]" }, "position"],
+      postprocess: (d, start) => ({
+        type: "slice",
+        start: d[1],
+        end: d[1],
+        loc: { start, end: d[3] },
+      }),
     },
     { name: "slice$ebnf$1", symbols: ["sliceVal"], postprocess: id },
     { name: "slice$ebnf$1", symbols: [], postprocess: () => null },
@@ -389,11 +412,13 @@ const grammar: Grammar = {
         { literal: ":" },
         "slice$ebnf$2",
         { literal: "]" },
+        "position",
       ],
-      postprocess: (d) => ({
+      postprocess: (d, start) => ({
         type: "slice",
         start: d[1] === null ? 0 : d[1],
         end: d[3] === null ? Infinity : d[3],
+        loc: { start, end: d[5] },
       }),
     },
     { name: "simplePath$ebnf$1", symbols: [] },
@@ -412,7 +437,7 @@ const grammar: Grammar = {
     { name: "filter$ebnf$1", symbols: [], postprocess: () => null },
     {
       name: "filter",
-      symbols: [{ literal: "{" }, "filter$ebnf$1", { literal: "}" }],
+      symbols: [{ literal: "{" }, "filter$ebnf$1", { literal: "}" }, "position"],
       postprocess: (d, loc) => ({
         type: "filter",
         path: d[1] || [],
@@ -420,13 +445,21 @@ const grammar: Grammar = {
         nameLoc: loc + 1,
         valueLoc: loc + 1,
         repr: (d[1] || []).join("."),
+        loc: { start: loc, end: d[3] },
       }),
     },
     { name: "filter$ebnf$2", symbols: ["simplePath"], postprocess: id },
     { name: "filter$ebnf$2", symbols: [], postprocess: () => null },
     {
       name: "filter",
-      symbols: [{ literal: "{" }, "filter$ebnf$2", "comparisonOperator", "value", { literal: "}" }],
+      symbols: [
+        { literal: "{" },
+        "filter$ebnf$2",
+        "comparisonOperator",
+        "value",
+        { literal: "}" },
+        "position",
+      ],
       postprocess: (d, loc) => ({
         type: "filter",
         path: d[1] || [],
@@ -435,6 +468,7 @@ const grammar: Grammar = {
         nameLoc: loc + 1,
         valueLoc: loc + 1 + (d[1] || []).join(".").length + d[2].length,
         repr: `${(d[1] || []).join(".")}${d[2]}${d[3].repr}`,
+        loc: { start: loc, end: d[5] },
       }),
     },
     { name: "filter$ebnf$3", symbols: ["simplePath"], postprocess: id },
@@ -447,6 +481,7 @@ const grammar: Grammar = {
         "comparisonOperator",
         "enumName",
         { literal: "}" },
+        "position",
       ],
       postprocess: (d, loc) => ({
         type: "filter",
@@ -457,6 +492,7 @@ const grammar: Grammar = {
         nameLoc: loc + 1,
         valueLoc: loc + 1 + (d[1] || []).join(".").length + d[2].length,
         repr: `${(d[1] || []).join(".")}${d[2]}${d[3]}`,
+        loc: { start: loc, end: d[5] },
       }),
     },
     { name: "enumName$ebnf$1", symbols: [] },
@@ -475,8 +511,8 @@ const grammar: Grammar = {
     },
     {
       name: "logicFilter",
-      symbols: [{ literal: "{" }, "filterOr", { literal: "}" }],
-      postprocess: (d, _loc, reject) => {
+      symbols: [{ literal: "{" }, "filterOr", { literal: "}" }, "position"],
+      postprocess: (d, start, reject) => {
         const f = d[1];
         if (f.logic == undefined && (f.operator == undefined || f.value !== null)) {
           // Unless spaced like `{a == 1}` or in parentheses, a plain comparison or bare field
@@ -487,7 +523,7 @@ const grammar: Grammar = {
             return reject;
           }
         }
-        return f;
+        return { ...f, loc: { start, end: d[3] } };
       },
     },
     {
@@ -607,11 +643,17 @@ const grammar: Grammar = {
     { name: "modifier$ebnf$2", symbols: [], postprocess: () => null },
     {
       name: "modifier",
-      symbols: ["modifier$string$1", "modifier$ebnf$1", "modifier$ebnf$2"],
-      postprocess: (d) => {
+      symbols: ["modifier$string$1", "modifier$ebnf$1", "modifier$ebnf$2", "position"],
+      postprocess: (d, start) => {
         const name = d[1] || "";
         const args = d[2] || { args: [], repr: "" };
-        return { type: "modifier", name, args: args.args, repr: name + args.repr };
+        return {
+          type: "modifier",
+          name,
+          args: args.args,
+          repr: name + args.repr,
+          loc: { start, end: d[3] },
+        };
       },
     },
     { name: "modifierArgs$ebnf$1", symbols: [] },
@@ -844,21 +886,28 @@ const grammar: Grammar = {
     },
     {
       name: "primary",
-      symbols: ["expressionTopic", "messagePath"],
-      postprocess: (d) => ({
+      symbols: ["expressionTopic", "position", "messagePath"],
+      postprocess: (d, start) => ({
         kind: "path",
         topicName: d[0].value,
         topicNameRepr: d[0].repr,
-        messagePath: d[1],
+        topicLoc: { start, end: d[1] },
+        messagePath: d[2],
       }),
     },
     {
       name: "primary",
-      symbols: ["quotedString", "messagePath"],
-      postprocess: (d, _loc, reject) =>
-        d[1].length === 0
+      symbols: ["quotedString", "position", "messagePath"],
+      postprocess: (d, start, reject) =>
+        d[2].length === 0
           ? reject
-          : { kind: "path", topicName: d[0].value, topicNameRepr: d[0].repr, messagePath: d[1] },
+          : {
+              kind: "path",
+              topicName: d[0].value,
+              topicNameRepr: d[0].repr,
+              topicLoc: { start, end: d[1] },
+              messagePath: d[2],
+            },
     },
     { name: "position", symbols: [], postprocess: (_d, loc) => loc },
     { name: "expressionTopic$ebnf$1", symbols: ["slashID"] },

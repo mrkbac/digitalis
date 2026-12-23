@@ -269,9 +269,7 @@ describe("MessagePathInput Component", () => {
 
     renderComponent({ path, ...props });
 
-    expect(screen.getByTestId("autocomplete-textfield").className.includes("inputError")).toBe(
-      invalid,
-    );
+    expect(screen.getByRole("combobox").getAttribute("aria-invalid")).toBe(String(invalid));
   });
 
   describe("why a path is marked", () => {
@@ -303,11 +301,12 @@ describe("MessagePathInput Component", () => {
       renderComponent({ validTypes: PLOT_TYPES, ...propsOverride });
       const field = screen.getByTestId("autocomplete-textfield");
       return {
-        state: field.className.includes("inputError")
-          ? "error"
-          : field.className.includes("inputWarning")
-            ? "warning"
-            : undefined,
+        state:
+          screen.getByRole("combobox").getAttribute("aria-invalid") === "true"
+            ? "error"
+            : field.className.includes("inputWarning")
+              ? "warning"
+              : undefined,
         reason: field.getAttribute("title") ?? undefined,
       };
     };
@@ -321,7 +320,7 @@ describe("MessagePathInput Component", () => {
       expect(marked({ path: `${DIAGNOSTIC}.value` })).toEqual({});
     });
 
-    it("colors a valid path and leaves a broken one in the error color", () => {
+    it("colors a path and marks only its wrong part", () => {
       const { unmount } = renderComponent({ path: `${DIAGNOSTIC}.value` });
       const overlay = () => screen.getByRole("combobox").nextElementSibling;
       const topicParts = [...overlay()!.querySelectorAll("span[style]")];
@@ -330,7 +329,58 @@ describe("MessagePathInput Component", () => {
       unmount();
 
       renderComponent({ path: `${DIAGNOSTIC}.vale` });
-      expect(overlay()?.textContent ?? "").toBe("");
+      expect(overlay()!.textContent).toBe(`${DIAGNOSTIC}.vale`);
+      expect(overlay()!.querySelectorAll("span[style]")).toHaveLength(3);
+      expect(screen.getByTestId("path-problem").textContent).toBe("vale");
+      expect(screen.getByTestId("autocomplete-textfield").className).not.toContain("inputError");
+    });
+
+    it("draws a broken path in the error color while disabled", () => {
+      renderComponent({ path: `${DIAGNOSTIC}.vale`, disabled: true });
+      expect(screen.queryByTestId("path-problem")).toBeNull();
+      expect(screen.getByTestId("autocomplete-textfield").className).toContain("inputError");
+    });
+
+    // «» are around the part that must be marked
+    it.each([
+      ["/robot/io/status.«nope»", {}],
+      ["/robot/io/status.«nope».name", {}],
+      ["/robot/io/status.status[:].«nme»", {}],
+      ["/robot/io/status.status.«name»", {}],
+      ["/robot/io/status.status[0].name«[0]»", {}],
+      ['/robot/io/status.status[:]{«nme»=="a"}.name', {}],
+      ['/robot/io/status.status[:]{name=="nme" and «nme»=="a"}.name', {}],
+      ["/robot/io/status.status[:]«{name}».name", {}],
+      ["/robot/io/status.«status»", {}],
+      ["«/robot/io/status»", { validTypes: ["string"] }],
+      ["/robot/io/status«.»", {}],
+      ["/robot/io/status.status[«$i»].name", {}],
+      ["/robot/io/status.status[:]{name==«$i»}.name", {}],
+      ["/robot/io/status.status«.@length»", {}],
+      ["/robot/io/status.status[0].name«.@delta»", {}],
+      ["/robot/io/status.status«.@nope(2)»", { supportsMathModifiers: true }],
+      ["/robot/io/status.status[:«:»]", {}],
+      ["/robot/io/status.status[0].name«==»1", { supportsMathModifiers: true }],
+      ["  (/robot/io/status.«nope»)", {}],
+      ["1 + (/robot/io/status.«nope» + 2)", { supportsMathModifiers: true }],
+      [
+        "/robot/io/status.status.@length + /robot/io/status.status[0].«nope»",
+        { supportsMathModifiers: true },
+      ],
+      [
+        "(/robot/io/status.status.@length + 1)«.@nope»",
+        { supportsMathModifiers: true, validTypes: ["float64"] },
+      ],
+      ["«/robot/io/status.status[0].name == 'a'»", {}],
+    ] as [string, Partial<MessagePathInputBaseProps>][])("marks %s", (expected, props) => {
+      const [before, problem, after] = expected.split(/[«»]/);
+      marked({ path: `${before}${problem}${after}`, ...props });
+      const mark = screen.getByTestId("path-problem");
+      expect(mark.textContent).toBe(problem);
+      const range = document.createRange();
+      range.selectNodeContents(mark.parentElement!);
+      range.setEndBefore(mark);
+      expect(range.toString()).toBe(before);
     });
 
     it("warns when the topic is not in the data", () => {
@@ -367,7 +417,7 @@ describe("MessagePathInput Component", () => {
     });
 
     it.each([
-      ["/robot/io/status.status[", "Incomplete path"],
+      ["/robot/io/status.status[", '"[" is not closed'],
       [`${DIAGNOSTIC}.vale`, "No such field: .vale"],
       ["/robot/io/status.stat[:].name", "No such field: .stat"],
       ["/robot/io/status.status.name", "Pick an element before .name, like [0] or [:]"],

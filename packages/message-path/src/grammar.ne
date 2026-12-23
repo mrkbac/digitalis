@@ -35,8 +35,16 @@ function logicFilter(op: string, operands: object[], repr: string, loc: number) 
 
 # A time-series modifier (e.g. `.@derivative`) and the modifiers after it are moved out of
 # `messagePath` by parseMessagePath.
-main -> topicName messagePath:?
-  {% (d) => ({ topicName: d[0].value, topicNameRepr: d[0].repr, messagePath: d[1] || [], modifier: null }) %}
+main -> topicName position messagePath:?
+  {%
+    (d, start) => ({
+      topicName: d[0].value,
+      topicNameRepr: d[0].repr,
+      topicLoc: { start, end: d[1] },
+      messagePath: d[2] || [],
+      modifier: null,
+    })
+  %}
 
 ## Primitives
 
@@ -108,12 +116,12 @@ backtickName -> "`" ([^`] | "``" {% () => "`" %}):+ "`"
 # extra dot is given, make sure to add an empty name field so the path will be marked as invalid,
 # and the autocomplete is actually shown.
 # Return type: `MessagePathPart[]`.
-messagePath -> messagePathElement:* ".":?
+messagePath -> messagePathElement:* ".":? position
   {%
     (d) =>
       d[0]
         .reduce((acc, arr) => acc.concat(arr), [])
-        .concat(d[1] ? [{ type: "name", name: "", repr: "" }] : [])
+        .concat(d[1] ? [{ type: "name", name: "", repr: "", loc: { start: d[2] - 1, end: d[2] } }] : [])
   %}
 
 # An element of the `messagePart`, of the form `field[10:20]{some_id==10}`.
@@ -127,16 +135,23 @@ messagePathElement ->
 
 # Name part is just an id, e.g. `field`.
 name ->
-  id             {% (d) => ({ type: "name", name: d[0], repr: d[0] }) %}
-  | quotedString {% (d) => ({ type: "name", name: d[0].value, repr: d[0].repr }) %}
-  | backtickName {% (d) => ({ type: "name", name: d[0].value, repr: d[0].repr }) %}
+  id position             {% (d, start) => ({ type: "name", name: d[0], repr: d[0], loc: { start, end: d[1] } }) %}
+  | quotedString position {% (d, start) => ({ type: "name", name: d[0].value, repr: d[0].repr, loc: { start, end: d[1] } }) %}
+  | backtickName position {% (d, start) => ({ type: "name", name: d[0].value, repr: d[0].repr, loc: { start, end: d[1] } }) %}
 
 # Slice part; can be a single array index `[0]` or multiple `[0:10]`, or even infinite `[:]`.
 sliceVal -> integer {% (d) => Number(d[0].value) %} | variable {% (d) => (d[0].value) %}
-slice -> "[" sliceVal "]"
-            {% (d) => ({ type: "slice", start: d[1], end: d[1] }) %}
-       | "[" sliceVal:? ":" sliceVal:? "]"
-            {% (d) => ({ type: "slice", start: d[1] === null ? 0 : d[1], end: d[3] === null ? Infinity : d[3] }) %}
+slice -> "[" sliceVal "]" position
+            {% (d, start) => ({ type: "slice", start: d[1], end: d[1], loc: { start, end: d[3] } }) %}
+       | "[" sliceVal:? ":" sliceVal:? "]" position
+            {%
+              (d, start) => ({
+                type: "slice",
+                start: d[1] === null ? 0 : d[1],
+                end: d[3] === null ? Infinity : d[3],
+                loc: { start, end: d[5] },
+              })
+            %}
 
 # For now, filters only support simple "foo.bar.baz" paths, so we need a separate rule for this.
 # TODO: it would be nice if filters supported arbitrary sub-paths, such as "/diagnostics{status[0].hardware_id=='bar'}".
@@ -144,7 +159,7 @@ simplePath -> id ("." id):* {% (d) => [d[0]].concat(d[1].map((d) => d[1])) %}
 
 # Filter part; can be empty `{}` to allow for autocomplete. Can also be half-empty,
 # like `{==0}`, also to allow for autocomplete.
-filter -> "{" simplePath:? "}"
+filter -> "{" simplePath:? "}" position
             {%
               (d, loc) => ({
                 type: "filter",
@@ -153,9 +168,10 @@ filter -> "{" simplePath:? "}"
                 nameLoc: loc+1,
                 valueLoc: loc+1,
                 repr: (d[1] || []).join("."),
+                loc: { start: loc, end: d[3] },
               })
             %}
-        | "{" simplePath:? comparisonOperator value "}"
+        | "{" simplePath:? comparisonOperator value "}" position
             {%
               (d, loc) => ({
                 type: "filter",
@@ -165,9 +181,10 @@ filter -> "{" simplePath:? "}"
                 nameLoc: loc+1,
                 valueLoc: loc+1+(d[1] || []).join(".").length+d[2].length,
                 repr: `${(d[1] || []).join(".")}${d[2]}${d[3].repr}`,
+                loc: { start: loc, end: d[5] },
               })
             %}
-        | "{" simplePath:? comparisonOperator enumName "}"
+        | "{" simplePath:? comparisonOperator enumName "}" position
             {%
               (d, loc) => ({
                 type: "filter",
@@ -178,6 +195,7 @@ filter -> "{" simplePath:? "}"
                 nameLoc: loc+1,
                 valueLoc: loc+1+(d[1] || []).join(".").length+d[2].length,
                 repr: `${(d[1] || []).join(".")}${d[2]}${d[3]}`,
+                loc: { start: loc, end: d[5] },
               })
             %}
 
@@ -188,9 +206,9 @@ enumName -> [a-zA-Z_] [a-zA-Z0-9_]:*
 # Filter with `not`, `and`, `or` (in that precedence), parentheses or `null`, e.g.
 # `{status=="ok" or not enabled}`. Spaces may go around comparison operators here. A bare field is a
 # truth test. A single plain comparison like `{a==1}` is left to the rules above.
-logicFilter -> "{" filterOr "}"
+logicFilter -> "{" filterOr "}" position
   {%
-    (d, _loc, reject) => {
+    (d, start, reject) => {
       const f = d[1];
       if (f.logic == undefined && (f.operator == undefined || f.value !== null)) {
         // Unless spaced like `{a == 1}` or in parentheses, a plain comparison or bare field
@@ -200,7 +218,7 @@ logicFilter -> "{" filterOr "}"
           return reject;
         }
       }
-      return f;
+      return { ...f, loc: { start, end: d[3] } };
     }
   %}
 
@@ -248,12 +266,12 @@ filterSpace -> " ":+ {% (d) => d[0].join("") %}
 ## Modifiers.
 # Per-message modifier, e.g. `.@abs`, `.@mul(2, $scale)` or `.@product(width, height)`. The name may be
 # empty to allow for autocomplete.
-modifier -> ".@" id:? modifierArgs:?
+modifier -> ".@" id:? modifierArgs:? position
   {%
-    (d) => {
+    (d, start) => {
       const name = d[1] || "";
       const args = d[2] || { args: [], repr: "" };
-      return { type: "modifier", name, args: args.args, repr: name + args.repr };
+      return { type: "modifier", name, args: args.args, repr: name + args.repr, loc: { start, end: d[3] } };
     }
   %}
 
@@ -336,18 +354,32 @@ primary -> number {% (d) => ({ kind: "literal", value: d[0] }) %}
                    ? d[2]
                    : { kind: "modified", expression: d[2], modifiers: d[6], end: d[5] }
              %}
-         | expressionTopic messagePath
-             {% (d) => ({ kind: "path", topicName: d[0].value, topicNameRepr: d[0].repr, messagePath: d[1] }) %}
-         # `"/my topic".x`: a quoted topic needs a field, else it is a string
-         | quotedString messagePath
+         | expressionTopic position messagePath
              {%
-               (d, _loc, reject) =>
-                 d[1].length === 0
+               (d, start) => ({
+                 kind: "path",
+                 topicName: d[0].value,
+                 topicNameRepr: d[0].repr,
+                 topicLoc: { start, end: d[1] },
+                 messagePath: d[2],
+               })
+             %}
+         # `"/my topic".x`: a quoted topic needs a field, else it is a string
+         | quotedString position messagePath
+             {%
+               (d, start, reject) =>
+                 d[2].length === 0
                    ? reject
-                   : { kind: "path", topicName: d[0].value, topicNameRepr: d[0].repr, messagePath: d[1] }
+                   : {
+                       kind: "path",
+                       topicName: d[0].value,
+                       topicNameRepr: d[0].repr,
+                       topicLoc: { start, end: d[1] },
+                       messagePath: d[2],
+                     }
              %}
 
-# The current offset, e.g. the end of a parenthesized expression.
+# The current offset: the end of what was just read. Nearley only gives rules their start.
 position -> null {% (_d, loc) => loc %}
 
 # A topic in an expression: `/a/b`, `a/b` (not a keyword or number), or `my topic` in backticks.

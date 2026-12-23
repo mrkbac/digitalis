@@ -15,6 +15,7 @@ import {
   MessagePathExpression,
   MessagePathModifierArg,
   MessagePathPart,
+  MessagePathProblem,
   MessagePathStructureItem,
   MessagePathTopicArg,
 } from "./types";
@@ -82,10 +83,10 @@ export function expressionResultStructure(
 export function expressionPathStructure(
   path: { readonly messagePath: readonly MessagePathPart[] },
   { isArray }: { isArray: boolean },
-): MessagePathStructureItem | string {
+): { structure: MessagePathStructureItem } | { problem: MessagePathProblem } {
   const [first, ...modifiers] = path.messagePath;
   if (first?.type !== "expression") {
-    return "Not an expression";
+    return { problem: { message: "Not an expression" } };
   }
   // Grouped modifiers inside, `(a - b).@abs + 1`, take a number or an array
   for (const node of expressionNodes(first.expression)) {
@@ -93,19 +94,21 @@ export function expressionPathStructure(
       continue;
     }
     for (const input of [FLOAT64_STRUCTURE, arrayOf(FLOAT64_STRUCTURE)]) {
-      const problem = modifiersProblem(node.modifiers, input);
-      if (typeof problem !== "string") {
+      const checked = structureAfterModifiers(node.modifiers, input);
+      if ("structure" in checked) {
         break;
       }
       if (input.structureType === "array") {
-        return problem;
+        return checked;
       }
     }
   }
   const result = expressionResultStructure(first.expression);
-  const item = modifiersProblem(modifiers, isArray ? arrayOf(result) : result);
+  const checked = structureAfterModifiers(modifiers, isArray ? arrayOf(result) : result);
   // An array gives one item per element
-  return typeof item !== "string" && item.structureType === "array" ? item.next : item;
+  return "structure" in checked && checked.structure.structureType === "array"
+    ? { structure: checked.structure.next }
+    : checked;
 }
 
 function arrayOf(next: MessagePathStructureItem): MessagePathStructureItem {
@@ -113,21 +116,23 @@ function arrayOf(next: MessagePathStructureItem): MessagePathStructureItem {
 }
 
 /** Structure after `parts` (modifiers) from `input`, or which of them does not fit */
-function modifiersProblem(
+function structureAfterModifiers(
   parts: readonly MessagePathPart[],
   input: MessagePathStructureItem,
-): MessagePathStructureItem | string {
+): { structure: MessagePathStructureItem } | { problem: MessagePathProblem } {
   let item = input;
   for (const part of parts) {
     const next = part.type === "modifier" ? modifierResultStructure(part, item) : undefined;
     if (!next) {
-      return part.type === "modifier"
-        ? `.@${part.repr} is unknown or does not fit ${item.structureType === "array" ? "an array" : "a number"}`
-        : "Only modifiers may follow an expression";
+      const message =
+        part.type === "modifier"
+          ? `.@${part.repr} is unknown or does not fit ${item.structureType === "array" ? "an array" : "a number"}`
+          : "Only modifiers may follow an expression";
+      return { problem: { message, loc: part.loc } };
     }
     item = next;
   }
-  return item;
+  return { structure: item };
 }
 
 /**

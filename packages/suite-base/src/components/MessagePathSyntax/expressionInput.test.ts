@@ -61,7 +61,7 @@ describe("checkExpressionPath", () => {
   );
   const problem = (path: string) => {
     const check = checkExpressionPath(parseMessagePath(path)!, topics, structures);
-    return check && "problem" in check ? check.problem : undefined;
+    return check && "problem" in check ? check.problem.message : undefined;
   };
   const unchecked = (path: string) => {
     const check = checkExpressionPath(parseMessagePath(path)!, topics, structures);

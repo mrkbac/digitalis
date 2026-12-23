@@ -17,12 +17,19 @@
 import { Parser } from "nearley";
 
 import { topicArgsOf } from "./expression";
-import { parseMessagePath } from "./parseMessagePath";
+import {
+  expressionPaths,
+  parseMessagePath as parseWithRanges,
+  pathRange,
+} from "./parseMessagePath";
+import { withoutRanges } from "./testing/withoutRanges";
 import { OperatorType } from "./types";
 
 // Nearley parser returns nulls
 
 const MISSING = null;
+
+const parseMessagePath = (path: string) => withoutRanges(parseWithRanges(path));
 
 describe("parseRosPath", () => {
   const equal: OperatorType = "==";
@@ -767,5 +774,38 @@ describe("parseRosPath", () => {
 
     // Verify that the Parser constructor was only called once
     expect(parserFeedSpy).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("source ranges", () => {
+  it("records where each part was read", () => {
+    const path = '/a/b."x y"[1:2]{n=="}"}.`z`{p==1 and q}.@mul(2, 3).@derivative.@abs';
+    const parsed = parseWithRanges(path)!;
+    const text = (range?: { start: number; end: number }) =>
+      range && path.slice(range.start, range.end);
+
+    expect(text(parsed.topicLoc)).toBe("/a/b");
+    expect(parsed.messagePath.map(({ loc }) => text(loc))).toEqual([
+      '"x y"',
+      "[1:2]",
+      '{n=="}"}',
+      "`z`",
+      "{p==1 and q}",
+      ".@mul(2, 3)",
+    ]);
+    expect(text(parsed.modifierLoc)).toBe(".@derivative");
+    expect(parsed.modifiersAfter!.map(({ loc }) => text(loc))).toEqual([".@abs"]);
+  });
+
+  it("counts from the start of the text inside an expression", () => {
+    const path = '  (/a.x - "/b c".y[0]).@abs ';
+    const [part] = parseWithRanges(path)!.messagePath;
+    const operands = part?.type === "expression" ? [...expressionPaths(part.expression)] : [];
+
+    expect(path.slice(part!.loc!.start, part!.loc!.end)).toBe('(/a.x - "/b c".y[0])');
+    expect(operands.map(pathRange).map((r) => path.slice(r!.start, r!.end))).toEqual([
+      "/a.x",
+      '"/b c".y[0]',
+    ]);
   });
 });

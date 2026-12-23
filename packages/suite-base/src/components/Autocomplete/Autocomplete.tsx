@@ -178,21 +178,24 @@ export function Autocomplete(
       renderInput={(params) => (
         <TextField
           {...params}
-          slotProps={
-            renderValue
-              ? {
-                  ...params.slotProps,
-                  input: { ...params.slotProps.input, inputComponent: HighlightedInput },
-                  htmlInput: { ...params.slotProps.htmlInput, renderValue },
-                }
-              : params.slotProps
-          }
+          slotProps={{
+            ...params.slotProps,
+            ...(renderValue && {
+              input: { ...params.slotProps.input, inputComponent: HighlightedInput },
+            }),
+            htmlInput: {
+              ...params.slotProps.htmlInput,
+              "aria-invalid": hasError,
+              ...(renderValue && { renderValue }),
+            },
+          }}
           variant={variant}
           inputRef={inputRef}
           data-testid="autocomplete-textfield"
           placeholder={placeholder}
           className={cx({
-            [classes.inputError]: hasError,
+            // `renderValue` marks the wrong part itself, but is not used while disabled
+            [classes.inputError]: hasError && (renderValue == undefined || disabled === true),
             [classes.inputWarning]: !hasError && props.warningText != undefined,
           })}
           title={hasError ? props.errorText : props.warningText}

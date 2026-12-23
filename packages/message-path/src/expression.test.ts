@@ -12,6 +12,7 @@ import {
 } from "./expression";
 import grammar from "./grammar.gen";
 import { messagePathSyntaxError, parseMessagePath } from "./parseMessagePath";
+import { withoutRanges } from "./testing/withoutRanges";
 import { MessagePath, MessagePathExpression } from "./types";
 
 function expressionOf(path: string): MessagePathExpression {
@@ -115,7 +116,7 @@ describe("expressions", () => {
 
   it("keeps plain paths unchanged", () => {
     // Text that is also an expression still parses as the plain path it always was
-    expect(parseMessagePath("/a.b-c")).toEqual({
+    expect(withoutRanges(parseMessagePath("/a.b-c"))).toEqual({
       topicName: "/a",
       topicNameRepr: "/a",
       messagePath: [{ type: "name", name: "b-c", repr: "b-c" }],
@@ -127,7 +128,7 @@ describe("expressions", () => {
   });
 
   it("parses backtick-quoted names in plain paths", () => {
-    expect(parseMessagePath("`my topic`.`a.b`.`c``d`")).toEqual({
+    expect(withoutRanges(parseMessagePath("`my topic`.`a.b`.`c``d`"))).toEqual({
       topicName: "my topic",
       topicNameRepr: "`my topic`",
       messagePath: [
@@ -139,7 +140,7 @@ describe("expressions", () => {
   });
 
   it("reads a path in parentheses as that path", () => {
-    expect(parseMessagePath(" (/a.x) ")).toEqual({
+    expect(withoutRanges(parseMessagePath(" (/a.x) "))).toEqual({
       topicName: "/a",
       topicNameRepr: "/a",
       messagePath: [{ type: "name", name: "x", repr: "x" }],
@@ -153,7 +154,7 @@ describe("expressions", () => {
       topicNameRepr: "/a",
       messagePath: [{ type: "name", name, repr: name }],
     });
-    expect(expressionOf("/a.x + /a.y * /a.z")).toEqual({
+    expect(withoutRanges(expressionOf("/a.x + /a.y * /a.z"))).toEqual({
       kind: "binary",
       op: "+",
       left: path("x"),
@@ -386,10 +387,45 @@ describe("expressions", () => {
       "/a.x.@derivative.y",
       "Only modifiers may follow a time-series modifier like .@derivative, and only one is allowed",
     ],
-    ["(/a.x - /a.y", "Incomplete path"],
+    ["(/a.x - /a.y", '"(" is not closed'],
+    ["/a.x -", "Incomplete path"],
     ["/a.x - #", 'Unexpected "#" at column 8'],
     ["/a{x==1}.y - /a.z", undefined],
   ])("explains why %s does not parse", (path, error) => {
-    expect(messagePathSyntaxError(path)).toBe(error);
+    expect(messagePathSyntaxError(path)?.message).toBe(error);
+  });
+
+  // «» are around the part that is wrong
+  it.each([
+    "/a.x «*»2",
+    "/a.x«==»1",
+    '/a{n=="x*y"}.b«*»2',
+    "  /a.x «-»",
+    "/a.x - «#»",
+    "/a.x - «/b.y[0:2]»",
+    "(/a.x - 1) - «/b.y{z==1}.w»",
+    "/a.x«.@derivative» - 1",
+    "/a.x.@derivative.«y»",
+    "/a.x.@derivative«.@delta»",
+    "(/a.x - 1).@derivative«.@delta»",
+    "«(/a.x - /a.y»",
+    "/a«[»",
+    "/a.b«[0»",
+    "/a.b«{x==1»",
+    '/a.b{x==«"y»',
+    "/a.x.@mul«(2»",
+    '«"/a b»',
+    "/a.x[0]«]»",
+    '/a."b[c".x[«z»]',
+    "nope «n»ope",
+  ])("points at the problem in %s", (expected) => {
+    const path = expected.replace(/[«»]/g, "");
+    const start = expected.indexOf("«");
+    expect(messagePathSyntaxError(path)?.loc).toEqual({ start, end: expected.indexOf("»") - 1 });
+  });
+
+  it("gives no place for a problem of the whole path", () => {
+    expect(messagePathSyntaxError("1 + 2")?.loc).toBeUndefined();
+    expect(messagePathSyntaxError("  ")).toEqual({ message: "Incomplete path" });
   });
 });

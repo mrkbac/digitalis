@@ -28,7 +28,9 @@ import {
   MessagePath,
   MessagePathModifier,
   MessagePathPart,
+  MessagePathProblem,
   MessagePathStructureItem,
+  MessagePathStructureItemMessage,
   modifierResultStructure,
   messagePathSyntaxError,
   modifierSuggestions,
@@ -59,6 +61,7 @@ import { Topic } from "@digitalis/suite-base/players/types";
 
 import { HighlightedMessagePath } from "./HighlightedMessagePath";
 import {
+  traversalProblemRange,
   traverseStructure,
   messagePathStructures,
   messagePathsForStructure,
@@ -134,7 +137,9 @@ export function getFirstInvalidVariableFromRosPath(
 }
 
 /** An error makes the path invalid; a warning says why it can't be checked or shows nothing yet. */
-type PathIssue = { error: string; warning?: undefined } | { warning: string; error?: undefined };
+type PathIssue =
+  | { error: MessagePathProblem; warning?: undefined }
+  | { warning: string; error?: undefined };
 
 type AutocompleteState = {
   autocompleteItems: string[];
@@ -147,10 +152,6 @@ const renderMessagePathItem = (item: string, indices: ReadonlySet<number>) => (
   <MessagePathName path={item} indices={indices} />
 );
 
-const renderPath = (path: string) => <HighlightedMessagePath path={path} />;
-// A broken path is all in the error color instead
-const renderNoHighlight = () => undefined;
-
 /** The first modifier after a time-series modifier that does not map a number to a number. */
 function getInvalidModifierAfter(rosPath: MessagePath): MessagePathModifier | undefined {
   return rosPath.modifiersAfter?.find(
@@ -160,24 +161,32 @@ function getInvalidModifierAfter(rosPath: MessagePath): MessagePathModifier | un
 
 const isNumber = (text: string) => text.trim() !== "" && Number.isFinite(Number(text));
 
-function unsupportedModifierText(
+function unsupportedModifierProblem(
   path: MessagePath,
   options: { supportsMathModifiers: boolean; supportsStreamModifiers: boolean },
-): string | undefined {
-  if (!options.supportsMathModifiers && path.messagePath.some((part) => part.type === "modifier")) {
-    return "Modifiers like .@abs are not supported here";
+): MessagePathProblem | undefined {
+  const modifier = path.messagePath.find((part) => part.type === "modifier");
+  if (!options.supportsMathModifiers && modifier) {
+    return { message: "Modifiers like .@abs are not supported here", loc: modifier.loc };
   }
   if (path.modifier == undefined) {
     return undefined;
   }
+  const loc = path.modifierLoc;
   if (!STREAM_MODIFIERS.includes(path.modifier)) {
-    return `Unknown time-series modifier .@${path.modifier}`;
+    return { message: `Unknown time-series modifier .@${path.modifier}`, loc };
   }
   if (!options.supportsStreamModifiers) {
-    return `Time-series modifiers like .@${path.modifier} are not supported here`;
+    const message = `Time-series modifiers like .@${path.modifier} are not supported here`;
+    return { message, loc };
   }
   const invalidAfter = getInvalidModifierAfter(path);
-  return invalidAfter && `.@${invalidAfter.repr} is unknown or does not fit a number`;
+  return (
+    invalidAfter && {
+      message: `.@${invalidAfter.repr} is unknown or does not fit a number`,
+      loc: invalidAfter.loc,
+    }
+  );
 }
 
 /** What is missing from the data source to check the fields of a path. */
@@ -194,20 +203,36 @@ function missingDataText(
     : undefined;
 }
 
+/** The fields of `path` followed down the schema of its topic. */
+function traverseTopic(
+  topic: Topic,
+  path: MessagePath,
+  structures: Record<string, MessagePathStructureItemMessage>,
+): StructureTraversalResult {
+  if (topic.schemaName == undefined) {
+    return {
+      valid: true,
+      msgPathPart: undefined,
+      structureItem: { structureType: "message", nextByName: {}, datatype: "" },
+    };
+  }
+  return traverseStructure(structures[topic.schemaName], path.messagePath);
+}
+
 /** Why the fields of a path do not fit the topic's schema or the accepted types. */
 function fieldProblemText(
   { messagePath }: MessagePath,
-  traversal: StructureTraversalResult | undefined,
+  traversal: StructureTraversalResult,
   validTypes: readonly string[] | undefined,
 ): string | undefined {
-  const part = traversal?.msgPathPart;
-  const item = traversal?.structureItem;
+  const part = traversal.msgPathPart;
+  const item = traversal.structureItem;
   if (item == undefined) {
     // Traversal only notices an unknown field at the part after it
     const unknown = messagePath.at((part ? messagePath.indexOf(part) : messagePath.length) - 1);
     return unknown?.type === "name" ? `No such field: .${unknown.repr}` : "No such field";
   }
-  if (traversal?.valid === false && part) {
+  if (!traversal.valid && part) {
     switch (part.type) {
       case "name":
         return item.structureType === "array"
@@ -468,23 +493,11 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
   }, [rosPath, topicsByName]);
 
   const structureTraversalResult = useMemo((): StructureTraversalResult | undefined => {
-    if (!topic || !rosPath?.messagePath) {
+    if (!topic || !rosPath) {
       return undefined;
     }
-    if (topic.schemaName == undefined) {
-      return {
-        valid: true,
-        msgPathPart: undefined,
-        structureItem: {
-          structureType: "message",
-          nextByName: {},
-          datatype: "",
-        },
-      };
-    }
-
-    return traverseStructure(structures[topic.schemaName], rosPath.messagePath);
-  }, [structures, rosPath?.messagePath, topic]);
+    return traverseTopic(topic, rosPath, structures);
+  }, [structures, rosPath, topic]);
 
   const invalidGlobalVariablesVariable = useMemo(() => {
     // Locations count from the start of what was parsed
@@ -513,7 +526,9 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
       return { error: check.problem };
     }
     if (!validTerminatingStructureItem(check.structure, validTypes)) {
-      return { error: `The expression must give ${validTypes?.join(" or ") ?? "a value"}` };
+      return {
+        error: { message: `The expression must give ${validTypes?.join(" or ") ?? "a value"}` },
+      };
     }
     return check.unchecked != undefined ? { warning: check.unchecked } : undefined;
   }, [wholePath, isExpression, topicsByName, structures, validTypes]);
@@ -745,12 +760,12 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
     }
     const syntaxError = messagePathSyntaxError(path);
     if (syntaxError != undefined || !wholePath) {
-      return { error: syntaxError ?? "Invalid path" };
+      return { error: syntaxError ?? { message: "Invalid path" } };
     }
     if (isExpression && !supportsMathModifiers) {
-      return { error: "Expressions are not supported here" };
+      return { error: { message: "Expressions are not supported here" } };
     }
-    const modifierError = unsupportedModifierText(wholePath, {
+    const modifierError = unsupportedModifierProblem(wholePath, {
       supportsMathModifiers,
       supportsStreamModifiers,
     });
@@ -765,15 +780,25 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
     if (disableAutocomplete) {
       return expressionWarning;
     }
-    const missing = topics.length > 0 ? missingDataText(wholePath, topic, structures) : undefined;
-    if (!isExpression && topic && missing == undefined) {
-      const error = fieldProblemText(wholePath, structureTraversalResult, validTypes);
-      if (error != undefined) {
-        return { error };
+    // Not `topic`: that is the topic of the operand being typed, unknown in `(/a.x)`
+    const wholeTopic = topicsByName.get(wholePath.topicName);
+    const missing =
+      topics.length > 0 ? missingDataText(wholePath, wholeTopic, structures) : undefined;
+    if (!isExpression && wholeTopic && missing == undefined) {
+      const traversal = traverseTopic(wholeTopic, wholePath, structures);
+      const message = fieldProblemText(wholePath, traversal, validTypes);
+      if (message != undefined) {
+        return { error: { message, loc: traversalProblemRange(wholePath, traversal) } };
       }
     }
     if (invalidGlobalVariablesVariable) {
-      return { error: `Unknown variable $${invalidGlobalVariablesVariable.variableName}` };
+      const { variableName, loc: start } = invalidGlobalVariablesVariable;
+      return {
+        error: {
+          message: `Unknown variable $${variableName}`,
+          loc: { start, end: start + 1 + variableName.length },
+        },
+      };
     }
     if (isExpression) {
       return expressionWarning;
@@ -789,12 +814,22 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
     isExpression,
     expressionIssue,
     topics.length,
-    topic,
+    topicsByName,
     structures,
-    structureTraversalResult,
     validTypes,
     invalidGlobalVariablesVariable,
   ]);
+
+  const problem = issue?.error;
+  const renderPath = useCallback(
+    (value: string) => (
+      <HighlightedMessagePath
+        path={value}
+        problem={problem && (problem.loc ?? { start: 0, end: value.length })}
+      />
+    ),
+    [problem],
+  );
 
   return (
     <Autocomplete
@@ -805,15 +840,15 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
       disabled={props.disabled}
       readOnly={props.readOnly}
       renderItem={autocompleteType === "topicName" ? renderMessagePathItem : undefined}
-      renderValue={issue?.error != undefined ? renderNoHighlight : renderPath}
+      renderValue={renderPath}
       filterText={autocompleteFilterText}
       value={path}
       onChange={onChange}
       onSelect={(value, autocomplete) => {
         onSelect(value, autocomplete, autocompleteType, autocompleteRange);
       }}
-      hasError={issue?.error != undefined}
-      errorText={issue?.error}
+      hasError={problem != undefined}
+      errorText={problem?.message}
       warningText={issue?.warning}
       placeholder={
         placeholder != undefined && placeholder !== "" ? placeholder : "/some/topic.msgs[0].field"

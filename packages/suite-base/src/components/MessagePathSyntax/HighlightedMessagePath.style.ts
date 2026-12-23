@@ -13,5 +13,11 @@ export const useStyles = makeStyles()((theme) => {
     keyword: { color: colors[3] },
     variable: { color: colors[2] },
     modifier: { color: colors[3] },
+    problem: {
+      color: theme.palette.error.main,
+      // Not only the color: topic names can be reddish too
+      textDecoration: `underline ${theme.palette.error.main} 1px`,
+      textUnderlineOffset: 3,
+    },
   };
 });
