@@ -829,6 +829,7 @@ describe("ChartRenderer", () => {
           top: chartInstance.scales.y?.top,
           bottom: chartInstance.scales.y?.bottom,
         },
+        y2: undefined,
       });
     });
   });
