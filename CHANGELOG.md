@@ -13,6 +13,7 @@ Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reach
 - When an extension can't run because it was built for an older React version, such as **3D Tiles** from the marketplace, the error message now says so. [#886](https://github.com/mrkbac/digitalis/pull/886)
 - The profile menu shows your app login and Tailscale in two sections with a separator between them. The **Tailscale** section shows the signed-in Tailscale user. Long texts wrap instead of running off the screen on phones. [#874](https://github.com/mrkbac/digitalis/pull/874)
 - On phones, the search and connect box on the **Open** screen has the full width, with its buttons below. It was squeezed to almost nothing before. [#872](https://github.com/mrkbac/digitalis/pull/872)
+- Message path inputs no longer turn red for a valid path. A path whose topic is not in the current data gets a dotted underline instead, and Plot accepts a number for a reference line without marking it. Broken paths stay red, and hovering says why. [#865](https://github.com/mrkbac/digitalis/pull/865)
 
 ## 2026-12-22
 

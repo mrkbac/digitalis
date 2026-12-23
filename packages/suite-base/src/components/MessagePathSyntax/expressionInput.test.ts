@@ -40,6 +40,8 @@ describe("checkExpressionPath", () => {
   const topics = new Map([
     ["/a", { name: "/a", schemaName: "msg" }],
     ["/b", { name: "/b", schemaName: "msg" }],
+    ["/d", { name: "/d", schemaName: "later" }],
+    ["/n", { name: "/n", schemaName: undefined }],
   ]);
   const structures = messagePathStructures(
     new Map([
@@ -62,6 +64,10 @@ describe("checkExpressionPath", () => {
     const check = checkExpressionPath(parseMessagePath(path)!, topics, structures);
     return check && "problem" in check ? check.problem : undefined;
   };
+  const unchecked = (path: string) => {
+    const check = checkExpressionPath(parseMessagePath(path)!, topics, structures);
+    return check && "structure" in check ? check.unchecked : undefined;
+  };
 
   it.each([
     ["/a.x - /b.x", undefined],
@@ -72,7 +78,33 @@ describe("checkExpressionPath", () => {
     ["/a.s == /a.s", undefined],
     ["/a.x != /b.flag", "/b.flag: fields of other topics must be numbers"],
     ["/a.s == /b.s", "/b.s: fields of other topics must be numbers"],
-    ["/a.x - /c.x", "Unknown topic /c"],
+    ["/a.x - /c.x", undefined], // can't be checked, see below
+    ["/c.x - /a.z", "No such field: /a.z"],
+    ["(/c.x + 1).@ab", ".@ab is unknown or does not fit an array"],
+    ["(/c.x + 1).@abs", undefined],
+    ["(/c.x + 1).@max", undefined], // fits if `x` is an array
+    // Only the first topic can give an array
+    ["(/a.x + /c.x).@max", ".@max is unknown or does not fit a number"],
+    ["(/a.x + /d.x).@max", ".@max is unknown or does not fit a number"],
+    ["/c.x.@ab + 1", ".@ab is unknown"],
+    ["/c.x.@max + 1", undefined],
+    ["/n.x.@ab + 1", ".@ab is unknown"],
+    ["/n.x.@max + 1", undefined],
+    ["(/n.x + 1).@max", undefined],
+    // Unknown, but certainly a single value
+    ["(/c.x.@sum + 1).@max", ".@max is unknown or does not fit a number"],
+    ["(/c.x.@abs.@sum + 1).@max", ".@max is unknown or does not fit a number"],
+    ["(/c.q.@rpy.roll + 1).@max", ".@max is unknown or does not fit a number"],
+    ["(/c.x[0] + 1).@max", ".@max is unknown or does not fit a number"],
+    ["(/c.x[0]{>0} + 1).@max", ".@max is unknown or does not fit a number"],
+    ["(/c.x[:]{>0} + 1).@max", undefined],
+    ["(/c.x[0]{y==1}.list + 1).@max", undefined],
+    ["(/c.x.@abs + 1).@max", undefined],
+    ["(/c.x[0].list + 1).@max", undefined],
+    ["(/c.x[:].@sum + 1).@max", undefined], // one sum per element
+    ["/c.x{y}.z + 1", "The filter {y} is not finished"],
+    ["/n.x{}.z + 1", "The filter {} is not finished"],
+    ["/c.x{y and not z}.z + 1", undefined],
     ["/a.x - /b.z", "No such field: /b.z"],
     ["/a.inner * 2", "/a.inner is not a number, string or boolean; pick a field"],
     ["/a.x - /b.list", "/b.list: pick one element of another topic's array, like /b.list[0]"],
@@ -81,8 +113,24 @@ describe("checkExpressionPath", () => {
     ["(/a.list[:] * 2).@max", undefined],
     ["(/a.x - /a.x).@ab", ".@ab is unknown or does not fit a number"],
     ["(/a.x - /a.x).@length", ".@length is unknown or does not fit a number"],
-    ["(/a.x - /a.x).@ab + 1", ".@ab is unknown or does not fit an array"],
+    ["(/a.x - /a.x).@ab + 1", ".@ab is unknown or does not fit a number"],
+    // A modifier inside takes what its own operands give
+    ["(/a.x + 1).@max + 1", ".@max is unknown or does not fit a number"],
+    ["(/a.list + 1).@max + 1", undefined],
+    ["((/a.list + 1).@sum + 1).@max", ".@max is unknown or does not fit a number"],
+    ["((/a.list + 1).@abs + 1).@max", undefined],
+    ["((/a.list + 1).@sum + /a.list).@max", undefined],
+    ["((/c.x + 1).@sum + 1).@max", ".@max is unknown or does not fit a number"],
+    ["((/c.x + 1).@abs + 1).@max", undefined],
+    ["((/c.x + 1).@sum + /c.y).@max", undefined],
   ])("checks %s", (path, expected) => {
     expect(problem(path)).toBe(expected);
+  });
+  it.each([
+    ["/a.x - /b.x", undefined],
+    ["/a.x - /c.x", "Topic /c is not in the current data"],
+    ["/a.x - /d.x", "The schema later is not loaded, so the fields can't be checked"],
+  ])("says what is missing to check %s", (path, expected) => {
+    expect(unchecked(path)).toBe(expected);
   });
 });
