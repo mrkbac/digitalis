@@ -81,7 +81,7 @@ export const commandPalette = {
   settings: "Open settings",
   toggleTheme: "Switch light / dark theme",
 
-  panelGuide: "Open panel guide",
+  panelGuide: "Open guide",
   about: "About {{appName}}",
   whatsNew: "What's new",
   version: "Version {{version}}",

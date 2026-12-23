@@ -56,6 +56,7 @@ import useGlobalVariables, {
   GlobalVariables,
 } from "@digitalis/suite-base/hooks/useGlobalVariables";
 
+import { ModifierSuggestion } from "./ModifierSuggestion";
 import {
   traverseStructure,
   messagePathStructures,
@@ -138,11 +139,18 @@ type AutocompleteState = {
   autocompleteItems: string[];
   autocompleteFilterText: string;
   autocompleteRange: { start: number; end: number };
+  /** The items are functions, e.g. `abs` */
+  isModifierNames?: boolean;
 };
 
 // Topic and topic-plus-field completions show their topic in color
 const renderMessagePathItem = (item: string, indices: ReadonlySet<number>) => (
   <MessagePathName path={item} indices={indices} />
+);
+
+// Functions show what they do, from the same definition as the guide
+const renderModifierItem = (item: string, indices: ReadonlySet<number>) => (
+  <ModifierSuggestion suggestion={item} indices={indices} />
 );
 
 const MAX_CURSOR_WAIT_FRAMES = 30;
@@ -635,14 +643,24 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
       }
 
       const structure = topic.schemaName != undefined ? structures[topic.schemaName] : undefined;
-      const modifierAutocomplete =
-        getModifierNameAutocomplete(operandPath, rosPath, structureTraversalResult, {
-          supportsStreamModifiers,
-        }) ??
-        getModifierResultFieldAutocomplete(operandPath, rosPath, structure, {
+      const modifierNames = getModifierNameAutocomplete(
+        operandPath,
+        rosPath,
+        structureTraversalResult,
+        { supportsStreamModifiers },
+      );
+      if (modifierNames) {
+        return { ...modifierNames, isModifierNames: true };
+      }
+      const modifierAutocomplete = getModifierResultFieldAutocomplete(
+        operandPath,
+        rosPath,
+        structure,
+        {
           validTypes,
           noMultiSlices: operandNoMultiSlices,
-        });
+        },
+      );
       if (modifierAutocomplete) {
         return modifierAutocomplete;
       } else {
@@ -807,7 +825,13 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
       items={orderedAutocompleteItems}
       disabled={props.disabled}
       readOnly={props.readOnly}
-      renderItem={autocompleteType === "topicName" ? renderMessagePathItem : undefined}
+      renderItem={
+        autocompleteType === "topicName"
+          ? renderMessagePathItem
+          : operandAutocomplete.isModifierNames === true
+            ? renderModifierItem
+            : undefined
+      }
       filterText={autocompleteFilterText}
       value={path}
       onChange={onChange}

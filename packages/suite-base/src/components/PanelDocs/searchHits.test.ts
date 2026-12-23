@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import type { PanelInfo } from "@digitalis/suite-base/context/PanelCatalogContext";
-
 import { searchHits, type LoadedDocs } from "./PanelDocs";
 
 const entry: LoadedDocs = {
-  info: { title: "Plot", type: "Plot" } as PanelInfo,
+  info: { title: "Plot", type: "Plot" },
   docs: { intro: "Plots numeric values over time." },
   schemas: [],
   sections: [
