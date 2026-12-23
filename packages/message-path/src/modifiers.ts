@@ -18,13 +18,13 @@ export function isTopicArg(arg: MessagePathModifierArg): arg is Readonly<Message
 
 /**
  * What the docs and the autocomplete list show for a modifier. Part of every modifier's definition
- * below, so a new modifier documents itself and can't be added without.
+ * below, so one with missing, empty or copied docs doesn't compile.
  */
-export type ModifierDocs = {
-  /** One short sentence: what it gives. */
-  help: string;
+export type ModifierDocs<Name extends string = string> = {
+  /** One short sentence ending with a period: what it gives. */
+  help: `${string} ${string}.`;
   /** A path that uses it. */
-  example: string;
+  example: `/${string}.@${Name}${string}`;
   /**
    * What the autocomplete list offers, e.g. `round(2)`; the name by default. Empty for old names
    * that only keep saved layouts working.
@@ -32,11 +32,20 @@ export type ModifierDocs = {
   suggest?: readonly string[];
 };
 
+/** Checks each modifier's docs against its own name, which a plain Record can't. */
+export function defineModifiers<Extra>() {
+  return <Name extends string>(
+    modifiers: {
+      [N in Name]: ModifierDocs<N> & Extra;
+    },
+  ): Record<string, ModifierDocs & Extra> => modifiers;
+}
+
 /**
  * Time-series modifiers, computed across messages by the panels that support them. At most one per
  * path, followed only by scalar modifiers, see `MessagePath.modifier`.
  */
-const STREAM: Record<string, ModifierDocs> = {
+const STREAM = defineModifiers<unknown>()({
   derivative: {
     help: "Change per second since the previous message.",
     example: "/odom.twist.twist.linear.x.@derivative",
@@ -53,7 +62,7 @@ const STREAM: Record<string, ModifierDocs> = {
     help: "Running total over time, e.g. a distance from a speed.",
     example: "/odom.twist.twist.linear.x.@integral",
   },
-};
+});
 
 export const STREAM_MODIFIERS: readonly string[] = Object.keys(STREAM);
 
@@ -63,7 +72,7 @@ type EulerOrder = "rpy" | "ypr" | "yrp";
 const DEG_PER_RAD = 180 / Math.PI;
 
 /** Modifiers of one number, or of each element of a numeric array. */
-const SCALAR: Record<string, ModifierDocs & { fn: (x: number) => number }> = {
+const SCALAR = defineModifiers<{ fn: (x: number) => number }>()({
   abs: {
     fn: Math.abs,
     help: "Distance from zero, without the sign.",
@@ -180,10 +189,10 @@ const SCALAR: Record<string, ModifierDocs & { fn: (x: number) => number }> = {
     example: "/a.angle.@rad2deg",
     suggest: [],
   },
-};
+});
 
 /** Modifiers of one number, or of each element of a numeric array, with arguments. */
-const ARITHMETIC: Record<string, ModifierDocs & { fn: (x: number, args: number[]) => number }> = {
+const ARITHMETIC = defineModifiers<{ fn: (x: number, args: number[]) => number }>()({
   add: {
     fn: (x, args) => args.reduce((acc, a) => acc + a, x),
     help: "Adds each argument.",
@@ -217,10 +226,10 @@ const ARITHMETIC: Record<string, ModifierDocs & { fn: (x: number, args: number[]
     example: "/battery.voltage.@round(2)",
     suggest: ["round(2)"],
   },
-};
+});
 
 /** Modifiers that combine an array, or their arguments, into one number. */
-const REDUCERS: Record<string, ModifierDocs & { fn: (values: number[]) => number | undefined }> = {
+const REDUCERS = defineModifiers<{ fn: (values: number[]) => number | undefined }>()({
   sum: {
     fn: (v) => v.reduce((acc, x) => acc + x, 0),
     help: "Sum of an array, or of the fields named as arguments.",
@@ -254,7 +263,7 @@ const REDUCERS: Record<string, ModifierDocs & { fn: (values: number[]) => number
     example: "/scan.ranges.@max",
     suggest: ["max(0)", "max"],
   },
-};
+});
 
 // Own-property lookup so user-typed names like `valueOf` or `__proto__` don't hit Object.prototype
 function own<T>(table: Record<string, T>, name: string): T | undefined {
@@ -303,16 +312,13 @@ function isNumericArray(item: MessagePathStructureItem): boolean {
 }
 
 /** Modifiers of a whole array or message, with no arguments. */
-const STRUCTURAL: Record<
-  string,
-  ModifierDocs & {
-    fn: (value: unknown) => unknown;
-    /** Structure of the result */
-    result: MessagePathStructureItem;
-    /** Whether it applies to a value of this structure */
-    fits: (input: MessagePathStructureItem) => boolean;
-  }
-> = {
+const STRUCTURAL = defineModifiers<{
+  fn: (value: unknown) => unknown;
+  /** Structure of the result */
+  result: MessagePathStructureItem;
+  /** Whether it applies to a value of this structure */
+  fits: (input: MessagePathStructureItem) => boolean;
+}>()({
   length: {
     fn: (value) => (isArrayLike(value) ? value.length : undefined),
     result: FLOAT64_STRUCTURE,
@@ -360,7 +366,7 @@ const STRUCTURAL: Record<
     help: "`roll`, `pitch` and `yaw` in radians to a quaternion. The inverse of `.@rpy`.",
     example: "/imu/tilt.@quat.w",
   },
-};
+});
 
 function eulerModifier(order: EulerOrder) {
   return {
