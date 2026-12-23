@@ -29,6 +29,23 @@ import { toError } from "@digitalis/suite-base/util/toError";
 
 const log = Logger.getLogger(__filename);
 
+/**
+ * Extensions normally bundle React, but may take it from the app with `require("react")`. Those were
+ * built for React 18, whose elements and internals the app's React 19 rejects, so they get their
+ * own copy, downloaded only when needed. One built for React 19 bundles that version's element
+ * symbol and gets the app's React.
+ */
+async function loadExtensionReact(source: string): Promise<{ react: unknown; reactDom: unknown }> {
+  if (
+    !/\brequire\(\s*["']react(-dom)?["']\s*\)/.test(source) ||
+    source.includes("react.transitional.element")
+  ) {
+    return { react: React, reactDom: ReactDOM };
+  }
+  const react18 = await import("@digitalis/react-18");
+  return { react: react18.React, reactDom: react18.ReactDOM };
+}
+
 export async function buildContributionPoints(
   extension: ExtensionInfo,
   unwrappedExtensionSource: string,
@@ -45,19 +62,6 @@ export async function buildContributionPoints(
   const extensionName = extension.displayName || extension.qualifiedName;
 
   log.debug(`Mounting extension ${extension.qualifiedName}`);
-
-  const module = { exports: {} };
-  const require = (name: string) => {
-    // The API packages are type-only, but bundlers may still emit a require for them
-    // (Foxglove's build marks `@foxglove/extension` as external). These specifiers are what
-    // third-party extensions ship with, so they stay as-is whatever our packages are called.
-    return {
-      react: React,
-      "react-dom": ReactDOM,
-      "@foxglove/extension": {},
-      "@lichtblick/suite": {},
-    }[name];
-  };
 
   const extensionMode =
     process.env.NODE_ENV === "production"
@@ -182,6 +186,20 @@ export async function buildContributionPoints(
   };
 
   try {
+    const { react, reactDom } = await loadExtensionReact(unwrappedExtensionSource);
+    const module = { exports: {} };
+    const require = (name: string) => {
+      // The API packages are type-only, but bundlers may still emit a require for them
+      // (Foxglove's build marks `@foxglove/extension` as external). These specifiers are what
+      // third-party extensions ship with, so they stay as-is whatever our packages are called.
+      return {
+        react,
+        "react-dom": reactDom,
+        "@foxglove/extension": {},
+        "@lichtblick/suite": {},
+      }[name];
+    };
+
     // eslint-disable-next-line no-new-func, @typescript-eslint/no-implied-eval
     const fn = new Function("module", "exports", "require", unwrappedExtensionSource);
 

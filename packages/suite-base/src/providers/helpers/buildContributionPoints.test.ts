@@ -70,6 +70,51 @@ describe("buildContributionPoints", () => {
     delete (globalThis as any).panel;
   });
 
+  // Shaped like the output of a bundler with `react` and `react-dom` external: the JSX runtime of
+  // the React version the extension was built with is bundled, and creates that version's elements.
+  it.each([
+    {
+      version: "18",
+      jsx: `
+        const owner = React.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED.ReactCurrentOwner;
+        const jsx = (type, props) => ({
+          $$typeof: Symbol.for("react.element"), type, props, key: null, ref: null, _owner: owner.current,
+        });`,
+    },
+    {
+      version: "19",
+      jsx: `
+        const jsx = (type, props) => ({
+          $$typeof: Symbol.for("react.transitional.element"), type, props, key: null, ref: null,
+        });`,
+    },
+  ])("gives an extension built for React $version that React", async ({ version, jsx }) => {
+    const extensionInfo = ExtensionBuilder.extensionInfo();
+    const source = `
+      const React = require("react");
+      const ReactDOM = require("react-dom");
+      ${jsx}
+      module.exports = {
+        activate: (ctx) => {
+          const element = jsx("div", { children: jsx("b", { children: "hi" }) });
+          ctx.registerPanel({
+            name: React.version.split(".")[0] + "/" + ReactDOM.version.split(".")[0],
+            initPanel: () => {},
+          });
+          if (!React.isValidElement(element)) {
+            throw new Error("element from another React version");
+          }
+        }
+      };
+    `;
+
+    const result = await buildContributionPoints(extensionInfo, source);
+
+    expect(Object.keys(result.panels)).toEqual([
+      `${extensionInfo.qualifiedName}.${version}/${version}`,
+    ]);
+  });
+
   it("should warn when trying to register a duplicate panel", async () => {
     const logWarnMock = vi.spyOn(console, "warn").mockImplementation(() => {});
     const extensionInfo = ExtensionBuilder.extensionInfo();

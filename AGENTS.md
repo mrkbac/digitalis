@@ -36,6 +36,7 @@ E2E tests: `pnpm test:e2e:web`
 - `packages/suite-base/`: Shared core UI and logic
 - `packages/suite-web/`: Web app / PWA (`rspack.config.ts`, `src/entrypoint.tsx`, Cloudflare Pages `_headers`/`_redirects` in `.cloudflare/`); builds to `web/.webpack`
 - `packages/suite/`: Extension API types
+- `packages/react-18/`: React 18 for extensions that take React from the app; loaded only for them
 - `e2e/`: Playwright end-to-end tests
 - `ci/`: CI and repository maintenance scripts
 - `chrome-extension/`: Chrome extension that lets https://digitalis.marko.im connect to plain `ws://` servers (mixed-content proxy)

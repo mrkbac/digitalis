@@ -54,6 +54,7 @@
     "@digitalis/mcap-core": "workspace:*",
     "@digitalis/mcap-support": "workspace:*",
     "@digitalis/message-path": "workspace:*",
+    "@digitalis/react-18": "workspace:*",
     "@digitalis/suite": "workspace:*",
     "@digitalis/theme": "workspace:*",
     "@emotion/cache": "11.14.0",
