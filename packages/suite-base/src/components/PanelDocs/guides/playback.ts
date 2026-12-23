@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: MPL-2.0
+
+import type { PanelDocs } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
+
+const docs: PanelDocs = {
+  intro: "Play a recording, jump to a moment, change the speed and keep tabs in sync.",
+  tasks: [
+    {
+      title: "Jump to a time",
+      steps: [
+        "Click the time in the playback bar.",
+        "Type or paste a time in the format shown.",
+        "Or click the timeline.",
+      ],
+    },
+    {
+      title: "Preview the camera on the timeline",
+      steps: [
+        "Click **Timeline preview** in the playback bar.",
+        "Pick an image topic.",
+        "Point at the timeline to see the image at that time.",
+      ],
+    },
+    {
+      title: "Play two tabs together",
+      intro: "Useful for two recordings from the same time.",
+      steps: [
+        "Open a recording in each tab.",
+        "Click **Turn on tab sync** in the playback bar of each tab.",
+        "Play, pause or seek in one tab.",
+      ],
+    },
+  ],
+  sections: [
+    {
+      title: "Playback bar",
+      items: [
+        ["Loop playback", "Starts again at the end."],
+        ["Playback speed", "Slower or faster than real time."],
+        ["Live", "On a live connection, returns to the newest data."],
+        ["Time menu", "Copies the time in other formats, or a link to this moment."],
+      ],
+    },
+    {
+      title: "Events",
+      items: [
+        ["Source", "Messages with the `foxglove.Event` schema."],
+        ["Where", "On the timeline and in the **Events** sidebar."],
+      ],
+    },
+    {
+      title: "Settings",
+      items: [
+        ["Step size", "How far one step forward or backward moves."],
+        ["Message rate", "The most often panels update per second."],
+        ["Timestamp format", "Shows times as a date or as seconds."],
+        ["Display timestamps in", "The time zone for times."],
+      ],
+    },
+  ],
+};
+
+export default docs;
