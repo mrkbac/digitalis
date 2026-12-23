@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: MPL-2.0
+
+import type { PanelDocs } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
+
+const docs: PanelDocs = {
+  intro: "Show live data from a robot over a Foxglove bridge or Rosbridge.",
+  tasks: [
+    {
+      title: "Connect to a robot",
+      intro: "The robot needs to run a Foxglove bridge.",
+      steps: [
+        "Choose **Open…** in the app menu.",
+        "Type the address, e.g. `ws://localhost:8765`.",
+        "A host name alone, e.g. `robot.local`, uses port 8765.",
+      ],
+    },
+    {
+      title: "Connect over Rosbridge",
+      steps: [
+        "Choose **Open…** in the app menu.",
+        "Type the address, e.g. `ws://localhost:9090`.",
+        "On another port, choose **Rosbridge** under **Connection type…** in the **⋯** menu.",
+      ],
+    },
+    {
+      title: "Install the proxy extension",
+      intro:
+        "Browsers block `ws://` to other machines from an https page. The extension relays it.",
+      steps: [
+        "In **Your browser blocked the connection**, click **Download the extension** and unzip it.",
+        "Open `chrome://extensions` and turn on **Developer mode**.",
+        "Click **Load unpacked** and pick the unzipped `digitalis-proxy` folder.",
+        "Click **Reload and retry**.",
+      ],
+    },
+    {
+      title: "Connect through Tailscale",
+      intro: "Reach a robot in your tailnet without Tailscale on this computer.",
+      steps: [
+        "Open the profile menu and choose **Sign in to Tailscale**.",
+        "Approve this device if your tailnet asks for it.",
+        "Choose **Open…** in the app menu, then **Live**.",
+        "Pick a device.",
+      ],
+    },
+    {
+      title: "Connect over a weak link",
+      intro: "With WebTransport, large topics don't hold up small ones.",
+      steps: [
+        "Choose **Open…** in the app menu.",
+        "In the **⋯** menu, choose **Connection type…** and then **Foxglove WebSocket**.",
+        "Type the bridge's address, e.g. `https://localhost:8766`, plus `/#sha256=` and the hash if needed.",
+      ],
+    },
+  ],
+  sections: [
+    {
+      title: "If the browser blocks ws://",
+      items: [
+        ["No setup needed", "`ws://localhost` and `wss://` addresses."],
+        ["Proxy extension", "For Chrome, Edge and other Chromium browsers, version 140 or newer."],
+        ["What it can do", "It runs only on Digitalis and asks for no permissions."],
+        [
+          "Chrome or Edge without it",
+          "Set **Insecure content** to **Allow** in the site settings.",
+        ],
+        ["Firefox", "Set `network.websocket.allowInsecureFromHTTPS` to `true` in `about:config`."],
+      ],
+    },
+    {
+      title: "WebTransport",
+      items: [
+        ["Bridge", "Needs one that supports WebTransport."],
+        [
+          "#sha256=",
+          "The certificate's SHA-256 hash, as 64 hex digits. Needed for self-signed certificates.",
+        ],
+      ],
+    },
+    {
+      title: "Tailscale",
+      items: [
+        ["Address", "**Custom bridge address…** takes one that isn't in the list."],
+        ["Sign out", "**Sign out of Tailscale** in the profile menu makes this device leave."],
+      ],
+    },
+    {
+      title: "Live data",
+      items: [
+        ["Pause and seek", "Works on live data too. **Live** goes back to the newest."],
+        ["Recording", "Live sessions are saved. See the **Export and record** page."],
+      ],
+    },
+  ],
+};
+
+export default docs;

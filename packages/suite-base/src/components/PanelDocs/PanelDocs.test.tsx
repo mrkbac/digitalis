@@ -159,8 +159,9 @@ describe("PanelGuide", () => {
       usePanelGuideStore.getState().show();
     });
 
-    expect(await screen.findByRole("heading", { name: "Message paths" })).toBeInTheDocument();
-    expect(screen.getByText(".@derivative")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Open recordings" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Message paths" }));
+    expect(await screen.findByText(".@derivative")).toBeInTheDocument();
 
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "@wrap_angle" } });
     expect(screen.queryByRole("button", { name: "Scene" })).not.toBeInTheDocument();
