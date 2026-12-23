@@ -127,7 +127,6 @@ function ModalPrompt({
         </DialogContent>
         <DialogActions>
           <Button
-            color="inherit"
             size="large"
             variant="outlined"
             onClick={() => {

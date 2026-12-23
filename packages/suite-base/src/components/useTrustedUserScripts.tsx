@@ -233,7 +233,7 @@ export function useTrustedUserScripts({
         </DialogContentText>
       </DialogContent>
       <DialogActions>
-        <Button variant="outlined" color="inherit" onClick={decline}>
+        <Button variant="outlined" onClick={decline}>
           {t("declineUserScripts")}
         </Button>
         <Button

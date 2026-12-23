@@ -264,7 +264,7 @@ function Publish(props: Props) {
                 <span>
                   <Button
                     variant="outlined"
-                    color={repeating ? "error" : "inherit"}
+                    color={repeating ? "error" : "primary"}
                     disabled={!repeating && !canPublish}
                     startIcon={repeating ? <StopIcon /> : <PUBLISH_BUTTONS.repeat.icon />}
                     onClick={() => {

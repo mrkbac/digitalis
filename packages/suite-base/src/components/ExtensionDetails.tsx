@@ -89,10 +89,8 @@ export function ExtensionDetails({
           <Stack direction="row" flexWrap="wrap" gap={1} alignItems="baseline">
             <Link
               variant="body2"
-              color="primary"
               href={extension.homepage}
               target="_blank"
-              underline="hover"
               // A long id has no break point; let it wrap instead of running off a phone's edge
               style={{ overflowWrap: "anywhere" }}
             >

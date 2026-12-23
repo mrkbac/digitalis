@@ -125,7 +125,7 @@ export const PathLegend = React.memo(function PathLegend(props: PathLegendProps)
             <ButtonGroup
               size="small"
               color="inherit"
-              variant="contained"
+              variant="text"
               className={classes.buttonGroup}
             >
               <SeriesButton

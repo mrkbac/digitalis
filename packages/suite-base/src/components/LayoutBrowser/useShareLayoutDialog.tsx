@@ -106,7 +106,6 @@ export function useShareLayoutDialog(): [
         <DialogActions>
           <Button
             variant="outlined"
-            color="inherit"
             onClick={() => {
               close(undefined);
             }}

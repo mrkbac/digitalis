@@ -17,7 +17,7 @@ import { PropsWithChildren, Ref } from "react";
 import { makeStyles } from "tss-react/mui";
 
 import { APP_BAR_HEIGHT } from "@digitalis/suite-base/components/AppBar/constants";
-import { fontSize, iconSize } from "@digitalis/theme";
+import { fontSize, iconSize, radius } from "@digitalis/theme";
 import {
   CloseIcon,
   ErrorIcon,
@@ -29,7 +29,7 @@ import {
 const useStyles = makeStyles<void, "icon" | "dismissButton">()((theme, _params, classes) => ({
   icon: {},
   dismissButton: {
-    color: theme.palette.common.white,
+    color: theme.palette.text.secondary,
 
     "svg:not(.MuiSvgIcon-root)": {
       fontSize: fontSize.title,
@@ -43,25 +43,26 @@ const useStyles = makeStyles<void, "icon" | "dismissButton">()((theme, _params, 
     "&.notistack-MuiContent": {
       padding: theme.spacing(0.5, 1.5, 0.5, 1),
       fontSize: theme.typography.body2.fontSize,
-    },
-    "&.notistack-MuiContent-default": {
-      backgroundColor: theme.palette.background.paper,
+      backgroundColor: theme.palette.background.menu,
       color: theme.palette.text.primary,
-
-      [`.${classes.icon}`]: { color: theme.palette.primary.main },
-      [`.${classes.dismissButton}`]: { color: theme.palette.text.primary },
+      borderRadius: radius.sheet,
+      boxShadow: theme.palette.elevation.float,
+    },
+    // A sheet like every other one; only the icon has the color of the kind of message.
+    "&.notistack-MuiContent-default": {
+      [`.${classes.icon}`]: { color: theme.palette.text.secondary },
     },
     "&.notistack-MuiContent-success": {
-      backgroundColor: theme.palette.success.main,
+      [`.${classes.icon}`]: { color: theme.palette.success.main },
     },
     "&.notistack-MuiContent-error": {
-      backgroundColor: theme.palette.error.main,
+      [`.${classes.icon}`]: { color: theme.palette.error.main },
     },
     "&.notistack-MuiContent-info": {
-      backgroundColor: theme.palette.info.main,
+      [`.${classes.icon}`]: { color: theme.palette.info.main },
     },
     "&.notistack-MuiContent-warning": {
-      backgroundColor: theme.palette.warning.main,
+      [`.${classes.icon}`]: { color: theme.palette.warning.main },
     },
   },
 }));

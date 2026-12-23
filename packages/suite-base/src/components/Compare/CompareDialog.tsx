@@ -587,7 +587,9 @@ function CompareDialogContent({ initial }: { initial: CompareDraft }): React.JSX
         </Stack>
       </DialogContent>
       <DialogActions>
-        <Button onClick={hide}>{t("cancel")}</Button>
+        <Button variant="outlined" onClick={hide}>
+          {t("cancel")}
+        </Button>
         <Button
           variant="contained"
           disabled={sideCount < 2 || source == undefined || cookiesMixed}

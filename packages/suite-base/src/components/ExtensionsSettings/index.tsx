@@ -107,7 +107,6 @@ export default function ExtensionsSettings(): React.ReactElement {
           className={classes.searchBarPadding}
           id="extension-filter"
           placeholder={t("searchExtensions")}
-          variant="outlined"
           onChange={(event) => {
             setUndebouncedFilterText(event.target.value);
           }}

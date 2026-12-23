@@ -45,6 +45,7 @@ export const useStyles = makeStyles()((theme) => ({
       textAlign: "left",
     },
     th: {
+      fontFamily: theme.typography.fontFamily,
       position: "sticky",
       top: 0,
       zIndex: 1,

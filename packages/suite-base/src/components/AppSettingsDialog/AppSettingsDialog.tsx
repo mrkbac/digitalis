@@ -220,7 +220,6 @@ export function AppSettingsDialog(
                     {item.links.map((link) => (
                       <Link
                         variant="body2"
-                        underline="hover"
                         key={link.title}
                         data-testid={link.title}
                         href={link.url}
@@ -237,7 +236,9 @@ export function AppSettingsDialog(
         </Stack>
       </div>
       <DialogActions className={classes.dialogActions}>
-        <Button onClick={handleClose}>Done</Button>
+        <Button variant="outlined" onClick={handleClose}>
+          Done
+        </Button>
       </DialogActions>
     </Dialog>
   );

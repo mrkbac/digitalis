@@ -77,6 +77,14 @@ export const useStyles = makeStyles()((theme) => {
     },
     fullWidth: { gridColumn: "1 / -1" },
     keyCell: { borderRight: `1px solid ${theme.palette.divider}` },
+    /** A dot in the level's color. */
+    level: {
+      flex: "none",
+      width: 8,
+      height: 8,
+      borderRadius: "50%",
+      backgroundColor: "currentColor",
+    },
     valueText: { flex: "auto", minWidth: 0 },
     flash: { animation: `${flash} ${VALUE_FLASH_MS}ms ease-out` },
     htmlCell: {

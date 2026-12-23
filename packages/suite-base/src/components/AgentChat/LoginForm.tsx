@@ -111,7 +111,7 @@ export function LoginForm({
             {t("useServer", { name: endpoint.name, model: endpoint.model })}
           </Button>
         ))}
-        <Button variant="outlined" size="small" color="inherit" onClick={onAddEndpoint}>
+        <Button variant="outlined" size="small" onClick={onAddEndpoint}>
           {t("addServer")}
         </Button>
       </Stack>

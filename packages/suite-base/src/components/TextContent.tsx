@@ -168,14 +168,7 @@ const useStyles = makeStyles()(({ palette, shape, spacing, typography }) => {
 
 function linkRenderer(linkProps: React.AnchorHTMLAttributes<HTMLAnchorElement>): React.JSX.Element {
   return (
-    <Link
-      color="primary"
-      underline="hover"
-      variant="inherit"
-      href={linkProps.href}
-      rel="noopener noreferrer"
-      target="_blank"
-    >
+    <Link variant="inherit" href={linkProps.href} rel="noopener noreferrer" target="_blank">
       {linkProps.children}
     </Link>
   );

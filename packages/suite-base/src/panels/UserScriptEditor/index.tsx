@@ -134,12 +134,7 @@ const WelcomeScreen = ({ addNewNode }: { addNewNode: (code?: string) => void }) 
             Welcome to User Scripts!
             <br />
             Get started by reading the{" "}
-            <Link
-              color="primary"
-              underline="hover"
-              href="https://foxglove.dev/docs/studio/panels/user-scripts"
-              target="_blank"
-            >
+            <Link href="https://foxglove.dev/docs/studio/panels/user-scripts" target="_blank">
               docs
             </Link>
             , or just create a new script.

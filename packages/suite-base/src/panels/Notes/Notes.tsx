@@ -103,7 +103,7 @@ const useStyles = makeStyles<{ fontSize: number }>()(
       // The editable area fills the panel, so a click anywhere below the text focuses it.
       display: "flex",
       flexDirection: "column",
-      backgroundColor: palette.background.paper,
+      backgroundColor: palette.background.default,
       "& .ProseMirror": {
         flex: "1 0 auto",
         padding: spacing(1, 1.5),
@@ -152,7 +152,7 @@ const useStyles = makeStyles<{ fontSize: number }>()(
           color: palette.text.secondary,
           textDecoration: "line-through",
         },
-        "& a": { color: palette.primary.main },
+        "& a": { color: "inherit" },
         "& a[href^='#t=']": { fontFamily: fontMonospace, textDecoration: "none" },
         "& code": {
           fontFamily: fontMonospace,

@@ -48,6 +48,7 @@ function Wrapper({
   const appConfiguration = makeMockAppConfiguration();
   const providers = [
     /* eslint-disable react/jsx-key */
+    <ThemeProvider isDark />,
     <WorkspaceContextProvider />,
     <AppConfigurationContext.Provider value={appConfiguration} />,
     <StudioToastProvider />,
@@ -55,7 +56,6 @@ function Wrapper({
     <MockMessagePipelineProvider name="example.mcap" presence={presence} />,
     <MockCurrentLayoutProvider />,
     <EventsProvider />,
-    <ThemeProvider isDark />,
     <LayoutManagerContext.Provider value={new MockLayoutManager()} />,
     /* eslint-enable react/jsx-key */
   ];

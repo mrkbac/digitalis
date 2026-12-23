@@ -43,6 +43,10 @@ const useStyles = makeStyles()((theme) => ({
     // allow mouse events to pass through the empty space in this container element
     pointerEvents: "none",
   },
+  // The graph itself shows whether services are on.
+  shown: {
+    "&&[aria-pressed=true]": { color: "inherit", backgroundColor: "transparent" },
+  },
   toolbarContent: {
     padding: theme.spacing(1),
   },
@@ -237,7 +241,6 @@ function TopicGraph() {
       <PanelToolbar />
       <div className={classes.root}>
         <ExpandingToolbar
-          checked={topicVisibility !== "none"}
           dataTest="set-topic-visibility"
           tooltip={topicVisibilityTooltip}
           icon={<TOPIC_GRAPH_BUTTONS.topics.icon fontSize="small" />}
@@ -261,6 +264,7 @@ function TopicGraph() {
                   size="small"
                   aria-pressed={showServices}
                   aria-label={servicesTitle}
+                  className={classes.shown}
                   onClick={toggleShowServices}
                 >
                   <TOPIC_GRAPH_BUTTONS.services.icon fontSize="small" />

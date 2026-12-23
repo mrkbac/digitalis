@@ -54,7 +54,7 @@ export default makeStyles<void, "dismissIcon">()((theme, _params, classes) => ({
     [`.${buttonClasses.root}`]: {
       backgroundColor: parseColor(theme.palette.background.paper).alpha(0.67).toRgbString(),
       paddingBlock: theme.spacing(0.25),
-      borderColor: theme.palette.background.paper,
+      border: "none",
 
       "&:hover": {
         backgroundImage: `linear-gradient(to right, ${theme.palette.action.hover}, ${theme.palette.action.hover})`,

@@ -77,7 +77,7 @@ export function LiveHistoryControls({
       <Button
         size="small"
         variant={isLive ? "text" : "outlined"}
-        color={isLive ? "error" : "inherit"}
+        color={isLive ? "error" : "primary"}
         startIcon={<DotIcon fontSize="small" />}
         onClick={goLive}
         disabled={isLive}

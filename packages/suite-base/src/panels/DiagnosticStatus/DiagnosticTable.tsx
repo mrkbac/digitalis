@@ -180,12 +180,7 @@ export default function DiagnosticTable(props: DiagnosticTableProps): React.JSX.
       case "message":
         return (
           <div className={cx(classes.cell, classes.fullWidth)}>
-            <Typography
-              className={classes.valueText}
-              color={color}
-              variant="inherit"
-              style={{ fontWeight: fontWeight.strong }}
-            >
+            <Typography className={classes.valueText} color={color} variant="inherit">
               {info.status.message || "\xa0"}
             </Typography>
             <PanelIconButton
@@ -319,6 +314,11 @@ function HeaderCell(props: {
 
   return (
     <div className={cx(classes.cell, classes.fullWidth)} data-testid="DiagnosticTable-header">
+      <Typography
+        component="span"
+        className={classes.level}
+        color={MESSAGE_COLORS[info.status.level]}
+      />
       <Tooltip
         arrow
         title={
@@ -334,7 +334,7 @@ function HeaderCell(props: {
       >
         <Typography
           className={classes.valueText}
-          color={MESSAGE_COLORS[info.status.level]}
+          color="textPrimary"
           variant="subtitle1"
           noWrap
           data-testid="DiagnosticTable-display-name"

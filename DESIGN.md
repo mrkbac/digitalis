@@ -2,7 +2,7 @@
 
 Digitalis is an instrument. People look at it for hours to find the one second in which a robot did something odd. Everything here follows from that: **quiet chrome, bright data.**
 
-The numbers live in [`packages/theme`](packages/theme/src/tokens.ts). Nothing outside that package sets a color, font size, weight, radius, shadow, icon or duration of its own; the `@digitalis/design-tokens` lint rule fails on it. To see it all rendered, open **Design language** in Storybook.
+The numbers live in [`packages/theme`](packages/theme/src/tokens.ts). Nothing outside that package sets a color, font size, weight, radius, shadow, icon or duration of its own; the `@digitalis/design-tokens` lint rule fails on it, except in the files that hold colors for data, such as palettes for series. To see it all rendered, open **Design language** in Storybook.
 
 ## Principles
 
@@ -61,6 +61,7 @@ Inter for words, IBM Plex Mono for values. Digits always have equal width, so th
 
 `theme.spacing` on these steps only: **2, 4, 6, 8, 12, 16, 24, 32** px (`0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4`).
 
+- Where there is no theme, such as in a drawing, use the same steps in px.
 - 4 inside a group, 8 between controls, 12 to a sheet's edge, 24 inside a dialog.
 - Controls are 24 high in toolbars and trees, 28 in forms, sidebars and menus, 32 in dialogs, and 44 on a touch screen.
 - Group with space first, then with a background. Add a line only when both fail.
@@ -76,6 +77,9 @@ Inter for words, IBM Plex Mono for values. Digits always have equal width, so th
 | `round`   | full   | Status dots, switches, the play button               |
 
 Corners are concentric: what sits inside takes the next step down. There are two shadows, `elevation.raised` for the selected segment and `elevation.float` for what covers other content. A panel has none.
+
+- A mark up to 4 px thick, such as a bar or a slider's track, is rounded to half its thickness.
+- A label over a camera image, a map or the 3D scene is `overlay.text` on `overlay.background` in both themes, since the picture behind it can have any color.
 
 ## Icons
 
@@ -114,6 +118,7 @@ From `@digitalis/theme/src/icons`: one outline set, one stroke width, named by m
 - `EASE_OUT` for what appears, `EASE_IN_OUT` for what travels.
 - Animate opacity, `translate` and `scale` only. Layout and data never animate.
 - What a keyboard opens many times a day, such as the command palette, opens at once.
+- An animation that runs as long as something goes on, such as a scan, has its own pace.
 - With reduced motion, fades stay and movement goes.
 
 ## Which component
@@ -121,13 +126,15 @@ From `@digitalis/theme/src/icons`: one outline set, one stroke width, named by m
 | To                                       | Use                                         | Not                         |
 | ---------------------------------------- | ------------------------------------------- | --------------------------- |
 | Start the one main thing                 | `Button` contained, one per view            | Two filled buttons          |
-| Offer another action                     | `Button` outlined, or text in a dialog      | A second accent color       |
+| Offer another action                     | `Button` outlined, or text: both neutral    | A second accent color       |
 | Act on a panel or row                    | Icon button with a tooltip                  | A labeled button in a toolbar |
 | Choose 1 of 2 to 4                       | Segmented control (`ToggleButtonGroup`)     | Radio buttons, a select     |
 | Choose 1 of 5 or more                    | Select, with search from 10                 | A segmented control         |
 | Switch something on or off               | Segmented Off / On in settings, checkbox in lists | Both in one place      |
+| Close or cancel a dialog                 | `Button` outlined, left of the main one     | Orange text, or the last place |
+| Lead somewhere else                      | `Link`: the text's color, underlined        | An orange link              |
 | Ask before something is lost for good    | Dialog that names what is lost              | "Are you sure?"             |
-| Tell that something worked               | Nothing, if it is visible. Else a toast     | A dialog                    |
+| Tell that something worked               | Nothing, if it is visible. Else a toast: a sheet with a colored icon | A dialog                    |
 | Report a problem with one panel          | Inside that panel                           | A toast                     |
 
 ## Panels: where things are

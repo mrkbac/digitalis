@@ -10,7 +10,6 @@ import {
   Alert,
   Button,
   Chip,
-  InputAdornment,
   LinearProgress,
   MenuItem,
   PopoverPosition,
@@ -32,6 +31,7 @@ import { quoteTopicNameIfNeeded } from "@digitalis/message-path";
 import CopyButton from "@digitalis/suite-base/components/CopyButton";
 import { PanelVisibleContext } from "@digitalis/suite-base/components/DockPanelContext";
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
+import { FilterField } from "@digitalis/suite-base/components/FilterBar";
 import { InfoTooltip } from "@digitalis/suite-base/components/InfoTooltip";
 import {
   MessagePipelineContext,
@@ -585,9 +585,12 @@ export function RecordingInspector({
       <PanelToolbar />
       <div className={classes.root}>
         <header className={classes.heading}>
-          <Typography variant="subtitle1" noWrap title={name}>
-            {displayName}
-          </Typography>
+          {/* The toolbar already names the panel. */}
+          {filename != undefined && filename !== "" && (
+            <Typography variant="subtitle1" noWrap title={name}>
+              {filename}
+            </Typography>
+          )}
           <div className={classes.actions}>
             <span
               className={classes.status}
@@ -671,9 +674,11 @@ export function RecordingInspector({
               : []),
           ]}
         />
-        <SourceActions comparing={comparing} />
+        <div className={classes.sourceActions}>
+          <SourceActions comparing={comparing} />
+        </div>
         {!isRecording && (
-          <Alert severity="info">
+          <Alert severity="info" className={classes.notice}>
             Live source: counts are observed messages. Recording scans
             {capabilities.includes(PLAYER_CAPABILITIES.liveHistory)
               ? " are unavailable; seeking is limited to the recent history kept while connected."
@@ -682,6 +687,7 @@ export function RecordingInspector({
         )}
         {error && (
           <Alert
+            className={classes.notice}
             severity="error"
             onClose={() => {
               setError(undefined);
@@ -756,25 +762,15 @@ export function RecordingInspector({
         {tab === "topics" && (
           <>
             <div className={classes.controls}>
-              <TextField
-                className={classes.search}
-                size="small"
-                placeholder="Search topics or schemas…"
-                slotProps={{
-                  htmlInput: { "aria-label": "Search topics or schemas" },
-                  input: {
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <SearchIcon fontSize="small" />
-                      </InputAdornment>
-                    ),
-                  },
-                }}
-                value={query}
-                onChange={(event) => {
-                  saveConfig({ query: event.target.value });
-                }}
-              />
+              <div className={classes.search}>
+                <FilterField
+                  label="Filter topics or schemas"
+                  value={query}
+                  onChange={(value) => {
+                    saveConfig({ query: value });
+                  }}
+                />
+              </div>
               <div className={classes.actions}>
                 <ToggleButtonGroup
                   size="small"

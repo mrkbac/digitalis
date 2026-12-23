@@ -151,8 +151,7 @@ const BottomBar = ({
           {bottomBarDisplay === "logs" && (
             <Button
               size="small"
-              color="primary"
-              variant="contained"
+              color="inherit"
               data-testid="np-logs-clear"
               disabled={logs.length === 0}
               onClick={() => {

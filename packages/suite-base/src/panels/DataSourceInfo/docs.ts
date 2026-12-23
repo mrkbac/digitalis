@@ -28,7 +28,7 @@ const docs: PanelDocs = {
       title: "Check a topic's rate",
       intro: "Compare a sensor's real rate with its configured one.",
       steps: [
-        "Type the topic in **Search topics or schemas…**.",
+        "Type the topic in **Filter topics or schemas**.",
         "Click **Scan** at the top.",
         "Click the topic's name to show its details.",
         "Read **Median frequency** and **Timing jitter (σ)**.",

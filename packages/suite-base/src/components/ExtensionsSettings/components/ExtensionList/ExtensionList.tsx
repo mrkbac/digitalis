@@ -304,7 +304,6 @@ export default function ExtensionList({
           {selectedInstalled.length > 0 && (
             <Button
               size="small"
-              color="inherit"
               variant="outlined"
               onClick={handleBulkUninstall}
               disabled={isBulkOperating}

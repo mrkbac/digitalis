@@ -149,6 +149,7 @@ export const components: Components<Theme> = {
       root: {
         transition: `${hoverTransition}, scale ${duration.quick}ms ${EASE_OUT}`,
         "&:active": { scale: "0.97", [NO_MOTION]: { scale: "none" } },
+        [`& .${buttonClasses.icon} > *:nth-of-type(1)`]: { fontSize: iconSize.base },
       },
       // Secondary actions stay neutral, so that the accent marks the one main action.
       outlined: ({ theme }) => ({
@@ -159,6 +160,13 @@ export const components: Components<Theme> = {
             backgroundColor: theme.palette.action.hover,
             borderColor: theme.palette.text.disabled,
           },
+          [`&.${buttonClasses.disabled}`]: { color: theme.palette.text.disabled },
+        },
+      }),
+      text: ({ theme }) => ({
+        [`&.${buttonClasses.colorPrimary}`]: {
+          color: theme.palette.text.primary,
+          "&:hover": { backgroundColor: theme.palette.action.hover },
           [`&.${buttonClasses.disabled}`]: { color: theme.palette.text.disabled },
         },
       }),
@@ -543,9 +551,10 @@ export const components: Components<Theme> = {
       }),
     },
   },
+  // Underlined instead of orange, which marks the time, the main action and the selection.
   MuiLink: {
     defaultProps: {
-      color: "primary",
+      color: "inherit",
     },
     styleOverrides: {
       root: {

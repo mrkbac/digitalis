@@ -257,7 +257,7 @@ export function Audio({ config, saveConfig }: Props): React.JSX.Element {
     <Stack fullHeight>
       <PanelToolbar />
       {body}
-      <Stack direction="row" alignItems="center" gap={1} paddingX={1} paddingY={0.5}>
+      <Stack direction="row" alignItems="center" gap={1.5} paddingX={1} paddingY={0.5}>
         <PanelIconButton
           button={AUDIO_BUTTONS.mute}
           aria-pressed={config.muted}

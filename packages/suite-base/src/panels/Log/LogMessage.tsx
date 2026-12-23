@@ -34,7 +34,7 @@ const useStyles = makeStyles()((theme) => ({
     // Subsequent lines are indented bu using left padding, so we undo the padding for the first line
     // with textIndent
     textIndent: -20,
-    paddingLeft: theme.spacing(2),
+    paddingLeft: theme.spacing(3),
     paddingRight: theme.spacing(2),
     whiteSpace: "pre-wrap",
     paddingBlock: theme.spacing(0.25),

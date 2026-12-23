@@ -29,6 +29,7 @@ export const useStyles = makeStyles()((theme) => ({
     flex: "auto",
   },
   treeToggle: {
+    border: "none",
     padding: theme.spacing(0.5),
   },
   skeletonText: {

@@ -162,7 +162,9 @@ export function ExportRecordingDialog({ source, onClose }: Props): React.JSX.Ele
       )}
       {!value && (
         <DialogActions>
-          <Button onClick={onClose}>{t("close")}</Button>
+          <Button variant="outlined" onClick={onClose}>
+            {t("close")}
+          </Button>
         </DialogActions>
       )}
     </Dialog>
@@ -602,7 +604,9 @@ function ExportForm({
           label={t("includeMetadata")}
         />
         <div className={classes.grow} />
-        <Button onClick={handleClose}>{exporting ? t("cancel") : t("close")}</Button>
+        <Button variant="outlined" onClick={handleClose}>
+          {exporting ? t("cancel") : t("close")}
+        </Button>
         <Button
           variant="contained"
           disabled={!canExport}

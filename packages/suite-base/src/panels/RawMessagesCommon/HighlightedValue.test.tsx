@@ -20,6 +20,7 @@ vi.mock("./index.style", () => ({
     classes: {
       root: "mock-root-class",
       integer: "mock-integer",
+      changed: "mock-changed",
     },
     cx: (...names: unknown[]) => names.filter(Boolean).join(" "),
   }),
@@ -111,8 +112,7 @@ describe("HighlightedValue", () => {
 
       // THEN
       const span = container.querySelector("span");
-      // The warning color of the theme MUI falls back to without a provider
-      expect(span).toHaveStyle({ color: "rgb(237, 108, 2)" });
+      expect(span).toHaveClass("mock-changed");
     });
 
     it("renders change from empty to value", () => {

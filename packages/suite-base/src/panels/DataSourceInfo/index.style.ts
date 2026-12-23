@@ -55,6 +55,8 @@ export const useStyles = makeStyles()((theme) => ({
       background: theme.palette.info.main,
     },
   },
+  sourceActions: { "&:not(:empty)": { marginBottom: theme.spacing(1.5) } },
+  notice: { marginBottom: theme.spacing(1.5) },
   overview: {
     border: `1px solid ${theme.palette.divider}`,
     borderRadius: theme.shape.borderRadius,
@@ -73,6 +75,7 @@ export const useStyles = makeStyles()((theme) => ({
     fontSize: fontSize.small,
     fontWeight: fontWeight.strong,
     cursor: "pointer",
+    whiteSpace: "nowrap",
   },
   chartHeading: {
     display: "flex",
@@ -167,7 +170,7 @@ export const useStyles = makeStyles()((theme) => ({
     "& .MuiOutlinedInput-root": { height: controlHeight.base, fontSize: fontSize.base },
     "& .MuiButton-root": { height: controlHeight.base },
   },
-  search: { minWidth: 240, flex: "0 1 340px" },
+  search: { display: "flex", minWidth: 240, flex: "0 1 340px" },
   tableWrap: {
     overflowX: "auto",
     border: `1px solid ${theme.palette.divider}`,
