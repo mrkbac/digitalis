@@ -11,7 +11,6 @@ import RemoteDataSourceFactory from "@digitalis/suite-base/dataSources/RemoteDat
 import Ros1LocalBagDataSourceFactory from "@digitalis/suite-base/dataSources/Ros1LocalBagDataSourceFactory";
 import Ros2LocalBagDataSourceFactory from "@digitalis/suite-base/dataSources/Ros2LocalBagDataSourceFactory";
 import RosbridgeDataSourceFactory from "@digitalis/suite-base/dataSources/RosbridgeDataSourceFactory";
-import UlogLocalDataSourceFactory from "@digitalis/suite-base/dataSources/UlogLocalDataSourceFactory";
 import { Player } from "@digitalis/suite-base/players/types";
 import { extname } from "@digitalis/suite-base/util/path";
 
@@ -19,7 +18,6 @@ const FILE_SOURCES: IDataSourceFactory[] = [
   new McapLocalDataSourceFactory(),
   new Ros1LocalBagDataSourceFactory(),
   new Ros2LocalBagDataSourceFactory(),
-  new UlogLocalDataSourceFactory(),
   new CsvLocalDataSourceFactory(),
 ];
 
