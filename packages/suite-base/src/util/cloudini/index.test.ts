@@ -27,6 +27,33 @@ const PAYLOAD = Uint8Array.from(
   ),
   (c) => c.charCodeAt(0),
 );
+// The same cloud in the V05 wire format, which many existing recordings use.
+const PAYLOAD_V5 = Uint8Array.from(
+  atob(
+    [
+      "Q0xPVURJTklfVjA1CnZlcnNpb246IDUKd2lkdGg6IDIwMApoZWlnaHQ6IDEKcG9pbnRfc3RlcDogMjAKZW5jb2Rpbmdfb3B0OiBM",
+      "T1NTWQpjb21wcmVzc2lvbl9vcHQ6IFpTVEQKZmllbGRzOgogIC0gbmFtZTogeAogICAgb2Zmc2V0OiAwCiAgICB0eXBlOiBGTE9B",
+      "VDMyCiAgICByZXNvbHV0aW9uOiAwLjAwMQogIC0gbmFtZTogeQogICAgb2Zmc2V0OiA0CiAgICB0eXBlOiBGTE9BVDMyCiAgICBy",
+      "ZXNvbHV0aW9uOiAwLjAwMQogIC0gbmFtZTogegogICAgb2Zmc2V0OiA4CiAgICB0eXBlOiBGTE9BVDMyCiAgICByZXNvbHV0aW9u",
+      "OiAwLjAxCiAgLSBuYW1lOiBpbnRlbnNpdHkKICAgIG9mZnNldDogMTIKICAgIHR5cGU6IEZMT0FUMzIKICAgIHJlc29sdXRpb246",
+      "IDAuMDAxCiAgLSBuYW1lOiByaW5nCiAgICBvZmZzZXQ6IDE2CiAgICB0eXBlOiBVSU5UMTYKICAgIHJlc29sdXRpb246IG51bGwK",
+      "AIgDAAAotS/9YNEDVBsAikmUDUPAWEnSAYz0DIAfsZ//cxOVZfekqSdyPhCTR8KhpNwAF/IwUNSGb0MQbFGUbBukKAResAVzMMxx",
+      "RFh0hOQsQBLSUk0ExwDIAMYAAADgWYpi5Qkawx80lmdFpcI1ErWSa1n1ga/09uTb0IPCtzMPRu6OnBTu6rgU+UuyJeFva668Qwfh",
+      "baIdecEulwwqb5YHvFsB8mphwOslU8qrpBXhraHpyR+cp/D3ZBOSvxGbHtwtOad8g/NM4NuOVyU/y5uDa13NkWsuuoRnR516wa5Q",
+      "rZxAt/AQvcozqm7BNShdki+jQvhxnla+NT0huIPh3OSuyhnhj2gjkz+pDQXen4/yBtGm8GLJ5uStyobwxhhkWUahRVfTySs0Ed4j",
+      "TUreLZkV3qvMu1UAr9aEvFMZEbxM2oq8OzQ2+Kvzlfw5bUX4U7G5yd0V5wR3Ps/nBXs7ek/yxzw2+CM6I9dy9AmeUamXPEO1cNet",
+      "vEOz8AxLueTakDrBP9EY+WYeGnxDek1yB+Tu4C7KLcnfiw0N/rBsMV6w356Z8vLQzuBt0kzkpcp64I1ByBtDgBcrA8qrJYvhPaI9",
+      "5Q1aB/6qzpM/H1sU7rjcjdzhcGbwrcvTkW8iHhX+j6Z4wThEAGKgKQEEjgjuVriufFt6R/ho3la+UF3gWpI2yTMvheEfmpUL6BZ+",
+      "oVp5ltQvuEZUpVyzUxv4Uq/rBXsL8pbyDc8jgbsmx5S/E9sc/E3ZjPInZxheHNqcvFG0GHjDZEvymrGAl2tAXiwQeKMyMHmZaEh4",
+      "Xwwjf7Hb4O/INuUF28VxLXI3xIXBN6xHI99YvCh8pP7kGlV/4FmePuUZjVbhDRrLFzSGZ0K1yrOuPuEalxbJN1IgfCvxwOSbmHcD",
+      "dz2c1Qu2U+Nk5A/I9oS/+Ub0ruDbmrcid0huC+7yOBL5S9qS4G/NV3llXAIvFM0or1TmhLeMhrxcGd4yG16wK5VZyZuk+cBLY6D8",
+      "tdkKf0ibktztcT+4Q3Ja8q3Na4FvRO8p38rLg2tpqiPXgtqEZ0EaJpfQGH6gsTzzKRaeZRXqBVtjKpL8ogbh13lY+Zbl/cDdDJcm",
+      "d1eOB/5ybGDyN7X94DXxkLxCNCi8WbI3ecdkLPBuKch7xgFeMZmNvE6ZHrxGGpkX7PrsJH+wzQX+hjat3H0JAI0AAFgDGgAAAAEB",
+      "Aw8eBwEAbzok",
+    ].join(""),
+  ),
+  (c) => c.charCodeAt(0),
+);
 const POINTS = 200;
 const STEP = 20;
 
@@ -68,8 +95,11 @@ describe("cloudini", () => {
     await loadCloudini();
   });
 
-  it("decodes within half the resolution, integers and NaN exactly, padding zeroed", () => {
-    const data = decodeCloudini(PAYLOAD, POINTS * STEP);
+  it.each([
+    ["V6", PAYLOAD],
+    ["V5", PAYLOAD_V5],
+  ])("decodes %s within half the resolution, integers and NaN exactly", (_version, payload) => {
+    const data = decodeCloudini(payload, POINTS * STEP);
     const view = new DataView(data.buffer, data.byteOffset);
     const read = (i: number) => ({
       x: view.getFloat32(i * STEP, true),
