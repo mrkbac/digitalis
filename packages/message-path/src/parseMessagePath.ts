@@ -229,7 +229,6 @@ function feed<T>(grammarToUse: Grammar, text: string): T | undefined {
   }
 }
 
-/** The part that may not follow a time-series modifier among `parts`: only other modifiers may. */
 /** Index of the time-series modifier, skipping a leading `.@unwrap` that another one follows */
 function streamModifierIndex(parts: readonly MessagePathPart[]): {
   index: number;
@@ -247,6 +246,7 @@ function streamModifierIndex(parts: readonly MessagePathPart[]): {
   return { index: unwrapFirst ? firstIndex + 1 : firstIndex, unwrapFirst };
 }
 
+/** The part that may not follow a time-series modifier among `parts`: only other modifiers may. */
 function partAfterStreamProblem(parts: readonly MessagePathPart[]): MessagePathPart | undefined {
   const { index } = streamModifierIndex(parts);
   return index < 0

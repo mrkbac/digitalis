@@ -34,6 +34,56 @@ function logicFilter(op: string, operands: object[], repr: string, loc: number) 
   return { type: "filter", path: [], nameLoc: loc, valueLoc: loc, repr, logic: { op, operands } };
 }
 
+// `topic position messagePath`
+function topicPath(d: any[], start: number) {
+  return {
+    topicName: d[0].value,
+    topicNameRepr: d[0].repr,
+    topicLoc: { start, end: d[1] },
+    messagePath: d[2] || [],
+  };
+}
+
+function namePart(name: string, repr: string, start: number, end: number) {
+  return { type: "name", name, repr, loc: { start, end } };
+}
+
+// `{path}`, whose last match is the end position
+function bareFilter(d: any[], start: number) {
+  const path = d[1] || [];
+  return {
+    type: "filter",
+    path,
+    value: undefined,
+    nameLoc: start + 1,
+    valueLoc: start + 1,
+    repr: path.join("."),
+    loc: { start, end: d[d.length - 1] },
+  };
+}
+
+// `{path==value}`
+function comparisonFilter(d: any[], start: number, value: unknown, valueRepr: string) {
+  const bare = bareFilter(d, start);
+  const head = bare.repr + d[2];
+  return {
+    ...bare,
+    operator: d[2],
+    value,
+    valueLoc: bare.valueLoc + head.length,
+    repr: head + valueRepr,
+  };
+}
+
+function literal(value: unknown) {
+  return { kind: "literal", value };
+}
+
+// `left operator right` with spaces between; an operator out of a group comes in an array
+function binary([left, , op, , right]: any[]) {
+  return { kind: "binary", op: Array.isArray(op) ? op[0] : op, left, right };
+}
+
 interface NearleyToken {
   value: any;
   [key: string]: any;
@@ -69,13 +119,7 @@ const grammar: Grammar = {
     {
       name: "main",
       symbols: ["topicName", "position", "main$ebnf$1"],
-      postprocess: (d, start) => ({
-        topicName: d[0].value,
-        topicNameRepr: d[0].repr,
-        topicLoc: { start, end: d[1] },
-        messagePath: d[2] || [],
-        modifier: null,
-      }),
+      postprocess: (d, start) => ({ ...topicPath(d, start), modifier: null }),
     },
     { name: "id$ebnf$1", symbols: [/[a-zA-Z0-9_-]/] },
     {
@@ -154,9 +198,9 @@ const grammar: Grammar = {
         return { value: Number(repr), repr };
       },
     },
-    { name: "value", symbols: ["integer"], postprocess: (d) => d[0] },
-    { name: "value", symbols: ["decimal"], postprocess: (d) => d[0] },
-    { name: "value", symbols: ["string"], postprocess: (d) => d[0] },
+    { name: "value", symbols: ["integer"], postprocess: id },
+    { name: "value", symbols: ["decimal"], postprocess: id },
+    { name: "value", symbols: ["string"], postprocess: id },
     {
       name: "value$string$1",
       symbols: [{ literal: "t" }, { literal: "r" }, { literal: "u" }, { literal: "e" }],
@@ -183,7 +227,7 @@ const grammar: Grammar = {
       symbols: ["value$string$2"],
       postprocess: (d) => ({ value: false, repr: "false" }),
     },
-    { name: "value", symbols: ["variable"], postprocess: (d) => d[0] },
+    { name: "value", symbols: ["variable"], postprocess: id },
     {
       name: "comparisonOperator$string$1",
       symbols: [{ literal: "=" }, { literal: "=" }],
@@ -342,9 +386,7 @@ const grammar: Grammar = {
       postprocess: (d) =>
         d[0]
           .reduce((acc, arr) => acc.concat(arr), [])
-          .concat(
-            d[1] ? [{ type: "name", name: "", repr: "", loc: { start: d[2] - 1, end: d[2] } }] : [],
-          ),
+          .concat(d[1] ? [namePart("", "", d[2] - 1, d[2])] : []),
     },
     { name: "messagePathElement$ebnf$1", symbols: ["slice"], postprocess: id },
     { name: "messagePathElement$ebnf$1", symbols: [], postprocess: () => null },
@@ -361,32 +403,17 @@ const grammar: Grammar = {
     {
       name: "name",
       symbols: ["id", "position"],
-      postprocess: (d, start) => ({
-        type: "name",
-        name: d[0],
-        repr: d[0],
-        loc: { start, end: d[1] },
-      }),
+      postprocess: (d, start) => namePart(d[0], d[0], start, d[1]),
     },
     {
       name: "name",
       symbols: ["quotedString", "position"],
-      postprocess: (d, start) => ({
-        type: "name",
-        name: d[0].value,
-        repr: d[0].repr,
-        loc: { start, end: d[1] },
-      }),
+      postprocess: (d, start) => namePart(d[0].value, d[0].repr, start, d[1]),
     },
     {
       name: "name",
       symbols: ["backtickName", "position"],
-      postprocess: (d, start) => ({
-        type: "name",
-        name: d[0].value,
-        repr: d[0].repr,
-        loc: { start, end: d[1] },
-      }),
+      postprocess: (d, start) => namePart(d[0].value, d[0].repr, start, d[1]),
     },
     { name: "sliceVal", symbols: ["integer"], postprocess: (d) => Number(d[0].value) },
     { name: "sliceVal", symbols: ["variable"], postprocess: (d) => d[0].value },
@@ -438,15 +465,7 @@ const grammar: Grammar = {
     {
       name: "filter",
       symbols: [{ literal: "{" }, "filter$ebnf$1", { literal: "}" }, "position"],
-      postprocess: (d, loc) => ({
-        type: "filter",
-        path: d[1] || [],
-        value: undefined,
-        nameLoc: loc + 1,
-        valueLoc: loc + 1,
-        repr: (d[1] || []).join("."),
-        loc: { start: loc, end: d[3] },
-      }),
+      postprocess: bareFilter,
     },
     { name: "filter$ebnf$2", symbols: ["simplePath"], postprocess: id },
     { name: "filter$ebnf$2", symbols: [], postprocess: () => null },
@@ -460,16 +479,7 @@ const grammar: Grammar = {
         { literal: "}" },
         "position",
       ],
-      postprocess: (d, loc) => ({
-        type: "filter",
-        path: d[1] || [],
-        operator: d[2],
-        value: d[3].value,
-        nameLoc: loc + 1,
-        valueLoc: loc + 1 + (d[1] || []).join(".").length + d[2].length,
-        repr: `${(d[1] || []).join(".")}${d[2]}${d[3].repr}`,
-        loc: { start: loc, end: d[5] },
-      }),
+      postprocess: (d, start) => comparisonFilter(d, start, d[3].value, d[3].repr),
     },
     { name: "filter$ebnf$3", symbols: ["simplePath"], postprocess: id },
     { name: "filter$ebnf$3", symbols: [], postprocess: () => null },
@@ -483,17 +493,7 @@ const grammar: Grammar = {
         { literal: "}" },
         "position",
       ],
-      postprocess: (d, loc) => ({
-        type: "filter",
-        path: d[1] || [],
-        operator: d[2],
-        value: d[3],
-        isEnum: true,
-        nameLoc: loc + 1,
-        valueLoc: loc + 1 + (d[1] || []).join(".").length + d[2].length,
-        repr: `${(d[1] || []).join(".")}${d[2]}${d[3]}`,
-        loc: { start: loc, end: d[5] },
-      }),
+      postprocess: (d, start) => ({ ...comparisonFilter(d, start, d[3], d[3]), isEnum: true }),
     },
     { name: "enumName$ebnf$1", symbols: [] },
     {
@@ -727,7 +727,7 @@ const grammar: Grammar = {
     {
       name: "logicalOr",
       symbols: ["logicalOr", "__", "logicalOr$string$1", "__", "logicalAnd"],
-      postprocess: (d) => ({ kind: "binary", op: "or", left: d[0], right: d[4] }),
+      postprocess: binary,
     },
     { name: "logicalOr", symbols: ["logicalAnd"], postprocess: id },
     {
@@ -738,7 +738,7 @@ const grammar: Grammar = {
     {
       name: "logicalAnd",
       symbols: ["logicalAnd", "__", "logicalAnd$string$1", "__", "logicalNot"],
-      postprocess: (d) => ({ kind: "binary", op: "and", left: d[0], right: d[4] }),
+      postprocess: binary,
     },
     { name: "logicalAnd", symbols: ["logicalNot"], postprocess: id },
     {
@@ -755,7 +755,7 @@ const grammar: Grammar = {
     {
       name: "comparison",
       symbols: ["additive", "__", "comparisonOperator", "__", "additive"],
-      postprocess: (d) => ({ kind: "binary", op: d[2], left: d[0], right: d[4] }),
+      postprocess: binary,
     },
     {
       name: "comparison$subexpression$1$string$1",
@@ -777,12 +777,7 @@ const grammar: Grammar = {
     {
       name: "comparison",
       symbols: ["additive", "__", "comparison$subexpression$1", "__", "comparison$string$1"],
-      postprocess: (d) => ({
-        kind: "binary",
-        op: d[2][0],
-        left: d[0],
-        right: { kind: "literal", value: null },
-      }),
+      postprocess: (d) => binary([d[0], null, d[2], null, literal(null)]),
     },
     { name: "comparison", symbols: ["additive"], postprocess: id },
     { name: "additive$subexpression$1", symbols: [{ literal: "+" }] },
@@ -790,7 +785,7 @@ const grammar: Grammar = {
     {
       name: "additive",
       symbols: ["additive", "__", "additive$subexpression$1", "__", "multiplicative"],
-      postprocess: (d) => ({ kind: "binary", op: d[2][0], left: d[0], right: d[4] }),
+      postprocess: binary,
     },
     { name: "additive", symbols: ["multiplicative"], postprocess: id },
     { name: "multiplicative$subexpression$1", symbols: [{ literal: "*" }] },
@@ -799,7 +794,7 @@ const grammar: Grammar = {
     {
       name: "multiplicative",
       symbols: ["multiplicative", "__", "multiplicative$subexpression$1", "__", "unary"],
-      postprocess: (d) => ({ kind: "binary", op: d[2][0], left: d[0], right: d[4] }),
+      postprocess: binary,
     },
     { name: "multiplicative", symbols: ["unary"], postprocess: id },
     { name: "unary$subexpression$1", symbols: [{ literal: "-" }] },
@@ -818,29 +813,17 @@ const grammar: Grammar = {
     {
       name: "power",
       symbols: ["primary", "__", "power$string$1", "__", "unary"],
-      postprocess: (d) => ({ kind: "binary", op: "**", left: d[0], right: d[4] }),
+      postprocess: binary,
     },
     { name: "power", symbols: ["primary"], postprocess: id },
-    {
-      name: "primary",
-      symbols: ["number"],
-      postprocess: (d) => ({ kind: "literal", value: d[0] }),
-    },
-    {
-      name: "primary",
-      symbols: ["stringLiteral"],
-      postprocess: (d) => ({ kind: "literal", value: d[0] }),
-    },
+    { name: "primary", symbols: ["number"], postprocess: (d) => literal(d[0]) },
+    { name: "primary", symbols: ["stringLiteral"], postprocess: (d) => literal(d[0]) },
     {
       name: "primary$string$1",
       symbols: [{ literal: "t" }, { literal: "r" }, { literal: "u" }, { literal: "e" }],
       postprocess: (d) => d.join(""),
     },
-    {
-      name: "primary",
-      symbols: ["primary$string$1"],
-      postprocess: () => ({ kind: "literal", value: true }),
-    },
+    { name: "primary", symbols: ["primary$string$1"], postprocess: () => literal(true) },
     {
       name: "primary$string$2",
       symbols: [
@@ -852,11 +835,7 @@ const grammar: Grammar = {
       ],
       postprocess: (d) => d.join(""),
     },
-    {
-      name: "primary",
-      symbols: ["primary$string$2"],
-      postprocess: () => ({ kind: "literal", value: false }),
-    },
+    { name: "primary", symbols: ["primary$string$2"], postprocess: () => literal(false) },
     {
       name: "primary",
       symbols: ["variable"],
@@ -887,27 +866,13 @@ const grammar: Grammar = {
     {
       name: "primary",
       symbols: ["expressionTopic", "position", "messagePath"],
-      postprocess: (d, start) => ({
-        kind: "path",
-        topicName: d[0].value,
-        topicNameRepr: d[0].repr,
-        topicLoc: { start, end: d[1] },
-        messagePath: d[2],
-      }),
+      postprocess: (d, start) => ({ kind: "path", ...topicPath(d, start) }),
     },
     {
       name: "primary",
       symbols: ["quotedString", "position", "messagePath"],
       postprocess: (d, start, reject) =>
-        d[2].length === 0
-          ? reject
-          : {
-              kind: "path",
-              topicName: d[0].value,
-              topicNameRepr: d[0].repr,
-              topicLoc: { start, end: d[1] },
-              messagePath: d[2],
-            },
+        d[2].length === 0 ? reject : { kind: "path", ...topicPath(d, start) },
     },
     { name: "position", symbols: [], postprocess: (_d, loc) => loc },
     { name: "expressionTopic$ebnf$1", symbols: ["slashID"] },
