@@ -169,3 +169,56 @@ test("the search box has a phone's full width, with its buttons below", {
   expect(box!.width).toBeGreaterThan(280);
   expect(button!.y).toBeGreaterThanOrEqual(box!.y + box!.height);
 });
+
+test("on a phone, the agent opens over the Open screen and closes back to it", {
+  tag: "@regression",
+}, async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/");
+  const openScreen = page.getByTestId("DataSourceDialog");
+  const sidebar = page.getByTestId("sidebar-right");
+  const askAgent = openScreen.getByText("Ask the agent");
+
+  // When the agent is asked, Then its sidebar can be used: clicks fail on a covered element
+  await askAgent.click();
+  await sidebar.getByRole("tab", { name: "Variables" }).click();
+  await expect(sidebar.getByRole("button", { name: "Add variable" })).toBeVisible();
+
+  // When it is closed, by its button or by Back, Then the Open screen is there again
+  await page.getByTestId("sidebar-close-right").click();
+  await expect(sidebar).toBeHidden();
+  await askAgent.click();
+  await expect(sidebar).toBeVisible();
+  await page.goBack();
+  await expect(sidebar).toBeHidden();
+  await expect(openScreen).toBeVisible();
+
+  // When Open… is chosen while the sidebar covers the Open screen, Then the sidebar makes way
+  await askAgent.click();
+  await expect(sidebar).toBeVisible();
+  await page.getByRole("button", { name: "Menu", exact: true }).first().click();
+  await page.getByRole("menuitem", { name: "Open…" }).click();
+  await expect(sidebar).toBeHidden();
+  await expect(openScreen).toBeVisible();
+});
+
+test("on a phone, opening the Open screen closes the right sidebar that would cover it", {
+  tag: "@regression",
+}, async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/");
+  const openScreen = page.getByTestId("DataSourceDialog");
+  await page.getByTestId("open-empty-workspace").click();
+  await page.getByTestId("right-sidebar-button").click();
+  await expect(page.getByTestId("sidebar-right")).toBeVisible();
+
+  await page.getByRole("button", { name: "Menu", exact: true }).first().click();
+  await page.getByRole("menuitem", { name: "Open…" }).click();
+
+  await expect(page.getByTestId("sidebar-right")).toBeHidden();
+  await openScreen.getByTestId("open-empty-workspace").click();
+  await expect(openScreen).toBeHidden();
+  // Back leads to the Open screen, not to the closed sidebar's entry
+  await page.goBack();
+  await expect(openScreen).toBeVisible();
+});

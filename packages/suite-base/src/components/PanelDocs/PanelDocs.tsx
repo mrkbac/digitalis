@@ -8,10 +8,12 @@ import {
   List,
   ListItemButton,
   ListItemText,
+  ListSubheader,
   TextField,
   Typography,
 } from "@mui/material";
 import { TFunction } from "i18next";
+import * as _ from "lodash-es";
 import { Fragment, Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
@@ -36,6 +38,7 @@ import { BackIcon, CloseIcon } from "@digitalis/theme/src/icons";
 
 import { usePanelGuideStore } from "./PanelGuide";
 import type { DemoData } from "./demoPlayer";
+import { GUIDE_PAGES } from "./guides";
 
 const log = Log.getLogger(__filename);
 
@@ -157,6 +160,13 @@ export function stepSettingsPaths(
   });
 }
 
+/**
+ * A page of the guide: a panel's, or one about something else (e.g. message paths), which has no
+ * `module`.
+ */
+export type GuidePage = Pick<PanelInfo, "type" | "title" | "hidden" | "docs" | "shortcuts"> &
+  Partial<Pick<PanelInfo, "module">>;
+
 /** One live panel at the top of the guide page, on synthetic data. */
 export type PanelDemo = {
   /** What the sample data is, so the reader knows what to look for. */
@@ -273,7 +283,7 @@ export type DocsTranslations = {
  * mouse), and the schemas it reads.
  */
 export function docSections(
-  info: PanelInfo,
+  info: GuidePage,
   docs: PanelDocs,
   { t, tButtons, tShortcuts }: DocsTranslations,
 ): { schemas: string[]; sections: Section[] } {
@@ -327,7 +337,7 @@ export function docSections(
 }
 
 export type LoadedDocs = {
-  info: PanelInfo;
+  info: GuidePage;
   docs: PanelDocs;
   schemas: string[];
   /**
@@ -357,6 +367,7 @@ const useStyles = makeStyles()((theme) => ({
   // flex: in a row with the narrow window's close button, it still takes the whole width
   search: { flex: 1, padding: theme.spacing(2, 2, 1) },
   list: { overflowY: "auto", flex: 1 },
+  listGroup: { backgroundColor: "transparent", lineHeight: 2.5 },
   main: { flex: 1, overflowY: "auto", padding: theme.spacing(2, 3, 3), position: "relative" },
   close: { position: "absolute", top: theme.spacing(1), right: theme.spacing(1) },
   intro: { margin: theme.spacing(1, 0, 1) },
@@ -660,14 +671,16 @@ export function PanelDocsView(props: {
   // narrow window the settings sit under the panel, so it gets most of the screen.
   const demoHeight = wide ? "var(--demo-height, 540px)" : narrow ? "min(560px, 70vh)" : "360px";
   const demoPlaceholder = <div style={{ height: `calc(${demoHeight} + 30px)` }} />;
-  const demoView = entry.docs.demo != undefined && (
+  const { module } = info;
+  const demoView = entry.docs.demo != undefined && module != undefined && (
     <div ref={demoRef} className={wide ? classes.demoAside : classes.demoAnchor}>
       {/* The caption's height too, so nothing moves when the demo loads. */}
       {/* Mounted after hydration: a pre-rendered page has only the placeholder, the demo runs live. */}
       <Suspense fallback={demoPlaceholder}>
         {hydrated ? (
           <PanelDemoView
-            info={info}
+            type={info.type}
+            module={module}
             load={entry.docs.demo}
             shown={shown}
             height={demoHeight}
@@ -851,12 +864,12 @@ export function PanelDocsView(props: {
   );
 }
 
-/** Loads every panel's docs, so search also finds panels by schema. */
+/** Loads every page's docs, so search also finds panels by schema. */
 export async function loadPanelDocs(
-  panels: readonly PanelInfo[],
+  pages: readonly GuidePage[],
   { t, tButtons, tShortcuts }: DocsTranslations,
 ): Promise<LoadedDocs[]> {
-  const withDocs = panels.filter((info) => info.docs != undefined);
+  const withDocs = pages.filter((info) => info.docs != undefined);
   // One panel's broken docs (e.g. a stale chunk after a deploy) must not hide the others.
   const results = await Promise.allSettled(
     withDocs.map(async (info): Promise<LoadedDocs> => {
@@ -928,7 +941,19 @@ export function GuideSearchField(props: {
   );
 }
 
-/** The panels to pick from; with `linkTo`, each is a link (pre-rendered pages). */
+/** The pages about the app and those about panels, as titled groups without empty ones. */
+export function guideGroups(
+  entries: readonly LoadedDocs[],
+  t: TFunction<"panelToolbar">,
+): { title: string; entries: LoadedDocs[] }[] {
+  const [panels, general] = _.partition(entries, (entry) => entry.info.module != undefined);
+  return [
+    { title: t("guideGeneral"), entries: general },
+    { title: t("guidePanels"), entries: panels },
+  ].filter((group) => group.entries.length > 0);
+}
+
+/** The pages to pick from; with `linkTo`, each is a link (pre-rendered pages). */
 export function GuideList(props: {
   visible: readonly LoadedDocs[];
   selected: LoadedDocs | undefined;
@@ -941,17 +966,24 @@ export function GuideList(props: {
   const { visible, selected, onSelect, linkTo, showEmpty } = props;
   return (
     <List dense className={classes.list}>
-      {visible.map((entry) => (
-        <ListItemButton
-          key={entry.info.type}
-          selected={entry === selected}
-          {...(linkTo ? { component: "a", href: linkTo(entry) } : {})}
-          onClick={(event: React.MouseEvent) => {
-            onSelect(entry, event);
-          }}
-        >
-          <ListItemText primary={entry.info.title} />
-        </ListItemButton>
+      {guideGroups(visible, t).map(({ title, entries }) => (
+        <Fragment key={title}>
+          <ListSubheader component="div" disableSticky className={classes.listGroup}>
+            {title}
+          </ListSubheader>
+          {entries.map((entry) => (
+            <ListItemButton
+              key={entry.info.type}
+              selected={entry === selected}
+              {...(linkTo ? { component: "a", href: linkTo(entry) } : {})}
+              onClick={(event: React.MouseEvent) => {
+                onSelect(entry, event);
+              }}
+            >
+              <ListItemText primary={entry.info.title} />
+            </ListItemButton>
+          ))}
+        </Fragment>
       ))}
       {showEmpty && visible.length === 0 && (
         <ListItemText className={classes.search} secondary={t("noPanelsFound")} />
@@ -971,7 +1003,12 @@ export function PanelGuideDialog(): React.JSX.Element {
   const panelCatalog = usePanelCatalog();
 
   const loaded = useAsync(
-    async () => await loadPanelDocs(panelCatalog.getPanels(), { t, tButtons, tShortcuts }),
+    async () =>
+      await loadPanelDocs([...GUIDE_PAGES, ...panelCatalog.getPanels()], {
+        t,
+        tButtons,
+        tShortcuts,
+      }),
     [panelCatalog, t, tButtons, tShortcuts],
   );
   const entries = useMemo(() => loaded.value ?? [], [loaded.value]);

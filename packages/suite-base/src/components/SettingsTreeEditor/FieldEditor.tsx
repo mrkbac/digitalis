@@ -595,6 +595,7 @@ function FieldInput({
           readOnly={field.readonly}
           supportsMathModifiers={field.supportsMathModifiers ?? field.supportsMessagePathFunctions}
           supportsStreamModifiers={field.supportsTimeSeriesMessagePathFunctions}
+          supportsNumbers={field.supportsNumbers}
           onChange={handleMessagePathChange}
           validTypes={field.validTypes}
           validTopics={field.validTopics}

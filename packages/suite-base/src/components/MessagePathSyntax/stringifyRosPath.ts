@@ -28,6 +28,7 @@ export function stringifyMessagePath(path: Immutable<MessagePath>): string {
   const [first, ...rest] = path.messagePath;
   const after =
     rest.map(stringifyMessagePathPart).join("") +
+    (path.unwrapFirst ? ".@unwrap" : "") +
     (path.modifier ? `.@${path.modifier}` : "") +
     (path.modifiersAfter ?? []).map(stringifyMessagePathPart).join("");
   const head =

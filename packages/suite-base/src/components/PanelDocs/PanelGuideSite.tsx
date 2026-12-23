@@ -2,7 +2,7 @@
 
 import createCache from "@emotion/cache";
 import { alpha, Link, Typography, useMediaQuery, useTheme } from "@mui/material";
-import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { TssCacheProvider } from "tss-react";
 import { makeStyles } from "tss-react/mui";
@@ -27,6 +27,7 @@ import {
 import {
   loadPanelDocs,
   GuideList,
+  guideGroups,
   GuideSearchField,
   GuideSearchResults,
   PanelDocsView,
@@ -35,6 +36,7 @@ import {
   type LoadedDocs,
   type RowRef,
 } from "./PanelDocs";
+import { GUIDE_PAGES } from "./guides";
 
 /** A page name from the panel's title: `Raw Messages` → `raw-messages`, `3D` → `3d`. */
 export function panelSlug(title: string): string {
@@ -53,9 +55,9 @@ export function slugFromPath(pathname: string): string | undefined {
   return last == undefined || last === "" || last === "index" ? undefined : last;
 }
 
-/** The page's title, e.g. `Plot · Digitalis panel guide`. */
+/** The page's title, e.g. `Plot · Digitalis guide`. */
 export function guidePageTitle(panelTitle: string | undefined): string {
-  return `${panelTitle != undefined ? `${panelTitle} · ` : ""}${APP_CONFIG.productName} panel guide`;
+  return `${panelTitle != undefined ? `${panelTitle} · ` : ""}${APP_CONFIG.productName} guide`;
 }
 
 export type GuideSiteProps = {
@@ -64,14 +66,16 @@ export type GuideSiteProps = {
   slug: string | undefined;
 };
 
-/** Every built-in panel's docs, by title: the same list when pre-rendering and hydrating. */
+/** The general pages, then every built-in panel's docs by title: the same list when pre-rendering and hydrating. */
 export async function loadSiteEntries(): Promise<LoadedDocs[]> {
-  const entries = await loadPanelDocs(getBuiltin(sharedI18nObject.getFixedT(null, "panels")), {
+  const panels = getBuiltin(sharedI18nObject.getFixedT(null, "panels")).sort((a, b) =>
+    a.title.localeCompare(b.title),
+  );
+  return await loadPanelDocs([...GUIDE_PAGES, ...panels], {
     t: sharedI18nObject.getFixedT(null, "panelToolbar"),
     tButtons: sharedI18nObject.getFixedT(null, "panelButtons"),
     tShortcuts: sharedI18nObject.getFixedT(null, "keyboardShortcuts"),
   });
-  return entries.sort((a, b) => a.info.title.localeCompare(b.info.title));
 }
 
 /** Exported for pre-rendering, which collects the styles a page used. */
@@ -135,8 +139,8 @@ const useStyles = makeStyles()((theme) => ({
     display: "grid",
     gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))",
     gap: theme.spacing(1.5),
-    marginTop: theme.spacing(2),
   },
+  group: { display: "block", marginTop: theme.spacing(2) },
   card: {
     display: "block",
     padding: theme.spacing(1.5, 2),
@@ -283,22 +287,34 @@ function GuideSite(
               <Typography variant="h4" component="h1">
                 {t("panelGuide")}
               </Typography>
-              <nav className={classes.cards}>
-                {visible.map((entry) => (
-                  <Link
-                    key={entry.info.type}
-                    href={href(entry)}
-                    target="_self"
-                    underline="none"
-                    className={classes.card}
+              {guideGroups(visible, t).map((group) => (
+                <Fragment key={group.title}>
+                  <Typography
+                    variant="overline"
+                    color="text.secondary"
+                    component="h2"
+                    className={classes.group}
                   >
-                    <Typography variant="subtitle2">{entry.info.title}</Typography>
-                    <Typography variant="body2" color="text.secondary">
-                      {entry.docs.intro}
-                    </Typography>
-                  </Link>
-                ))}
-              </nav>
+                    {group.title}
+                  </Typography>
+                  <nav className={classes.cards} aria-label={group.title}>
+                    {group.entries.map((entry) => (
+                      <Link
+                        key={entry.info.type}
+                        href={href(entry)}
+                        target="_self"
+                        underline="none"
+                        className={classes.card}
+                      >
+                        <Typography variant="subtitle2">{entry.info.title}</Typography>
+                        <Typography variant="body2" color="text.secondary">
+                          {entry.docs.intro}
+                        </Typography>
+                      </Link>
+                    ))}
+                  </nav>
+                </Fragment>
+              ))}
             </>
           )}
         </main>

@@ -64,10 +64,11 @@ import { iconSize } from "@digitalis/theme";
 import { WarningIcon } from "@digitalis/theme/src/icons";
 
 import { BoxZoomOverlay } from "./BoxZoomOverlay";
+import { PlayheadDots } from "./PlayheadDots";
 import { useStyles } from "./Plot.style";
 import { PlotCoordinator } from "./PlotCoordinator";
 import { PlotLegend, sameValues } from "./PlotLegend";
-import { RangeStatsTable, useRangeStats } from "./RangeStats";
+import { RangeStatsTable } from "./RangeStats";
 import useGlobalSync from "./hooks/useGlobalSync";
 import usePlotDataHandling from "./hooks/usePlotDataHandling";
 import usePlotPanelSettings from "./hooks/usePlotPanelSettings";
@@ -236,12 +237,6 @@ const Plot = (props: PlotProps): React.JSX.Element => {
     [deltaMeasureMode, onClick],
   );
   const isHoveringSelectablePoint = deltaMeasureMode.active && activeTooltip != undefined;
-  // Range statistics are over time; markers on a spectrum or histogram are not times
-  const rangeStats = useRangeStats(
-    plotMode === "time" ? coordinator : undefined,
-    deltaMeasureMode.markerA,
-    deltaMeasureMode.markerB,
-  );
 
   const toggleLegend = useCallback(() => {
     saveConfig({ showLegend: !showLegend });
@@ -520,6 +515,7 @@ const Plot = (props: PlotProps): React.JSX.Element => {
               hoverComponentId={subscriberId}
               xAxisIsPlaybackTime={xAxisIsPlaybackTime}
             />
+            <PlayheadDots coordinator={coordinator} />
             <DeltaMarkerBars
               coordinator={coordinator}
               active={deltaMeasureMode.active}
@@ -542,9 +538,12 @@ const Plot = (props: PlotProps): React.JSX.Element => {
               onRemoveMarkerA={deltaMeasureMode.removeMarkerA}
               onRemoveMarkerB={deltaMeasureMode.removeMarkerB}
             >
-              {rangeStats && rangeStats.length > 0 && (
+              {/* A spectrum's or histogram's x is not time */}
+              {coordinator && plotMode === "time" && (
                 <RangeStatsTable
-                  stats={rangeStats}
+                  coordinator={coordinator}
+                  markerA={deltaMeasureMode.markerA}
+                  markerB={deltaMeasureMode.markerB}
                   labelsByConfigIndex={labelsByDatasetIndex}
                   colorsByConfigIndex={colorsByDatasetIndex}
                 />

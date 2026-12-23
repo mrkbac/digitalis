@@ -61,7 +61,8 @@ function demoLayout(
  * highlights the settings row each step names, one step at a time.
  */
 export default function PanelDemoView(props: {
-  info: PanelInfo;
+  type: PanelInfo["type"];
+  module: PanelInfo["module"];
   load: () => Promise<{ default: PanelDemo }>;
   shown: DemoTask | undefined;
   /** A CSS length. */
@@ -72,16 +73,16 @@ export default function PanelDemoView(props: {
   /** Called once the demo panel is shown, so a task's steps don't run ahead of it. */
   onReady: () => void;
 }): React.JSX.Element {
-  const { info, load, shown, height, onReset, onReady, hasSettings } = props;
+  const { type, module, load, shown, height, onReset, onReady, hasSettings } = props;
   const { classes } = useStyles();
   const { t } = useTranslation("panelToolbar");
   // The panel's own module too, so a task's steps don't run while the panel is still loading.
   const loaded = useAsync(async () => {
-    const [demoModule] = await Promise.all([load(), info.module()]);
+    const [demoModule] = await Promise.all([load(), module()]);
     return demoModule.default;
-  }, [load, info]);
+  }, [load, module]);
 
-  const childId = `${info.type}!demo`;
+  const childId = `${type}!demo`;
   const taskConfig = shown?.config;
   const demo = loaded.value;
   const layout = useMemo(

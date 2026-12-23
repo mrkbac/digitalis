@@ -2,11 +2,15 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import {
+  FLOAT64_STRUCTURE,
   isNumericStructure,
   parseMessagePath,
   expressionPaths,
   expressionPathStructure,
   MessagePath,
+  MessagePathExpression,
+  MessagePathPart,
+  modifierResultStructure,
   MessagePathStructureItem,
   MessagePathStructureItemMessage,
 } from "@digitalis/message-path";
@@ -78,25 +82,92 @@ function scanOperands(path: string): { start: number; groups: number } {
 }
 
 /**
+ * What is missing from the data source to check the fields of a path. Undefined for a topic that
+ * has no schema: nothing is missing, but its fields can't be checked either.
+ */
+export function missingDataText(
+  { topicNameRepr }: Pick<MessagePath, "topicNameRepr">,
+  topic: Topic | undefined,
+  structures: Record<string, MessagePathStructureItem>,
+): string | undefined {
+  if (!topic) {
+    return `Topic ${topicNameRepr} is not in the current data`;
+  }
+  return topic.schemaName != undefined && structures[topic.schemaName] == undefined
+    ? `The schema ${topic.schemaName} is not loaded, so the fields can't be checked`
+    : undefined;
+}
+
+/** Whether a filter compares nothing yet, like `{}` or `{key}`. */
+export function isUnfinishedFilter(part: MessagePathPart): boolean {
+  return part.type === "filter" && part.operator == undefined && part.logic == undefined;
+}
+
+/** Why `parts` are wrong whatever they apply to, for when the structure before them is not known. */
+export function certainProblemText(parts: readonly MessagePathPart[]): string | undefined {
+  for (const part of parts) {
+    if (part.type === "filter" && isUnfinishedFilter(part)) {
+      return `The filter {${part.repr}} is not finished`;
+    }
+    if (part.type === "modifier" && modifierResultStructure(part, undefined) == undefined) {
+      return `.@${part.repr} is unknown`;
+    }
+  }
+  return undefined;
+}
+
+const NUMBERS: MessagePathStructureItem = {
+  structureType: "array",
+  next: FLOAT64_STRUCTURE,
+  datatype: "",
+};
+
+/** Whether `parts` may give several values, when the structure they apply to is not known. */
+function mayGiveArray(parts: readonly MessagePathPart[]): boolean {
+  if (parts.some((part) => part.type === "slice" && part.start !== part.end)) {
+    return true;
+  }
+  // After a modifier like `.@sum` or `.@rpy`, also its fields are single values
+  const isReduced = parts.some(
+    (part) =>
+      part.type === "modifier" && modifierResultStructure(part, NUMBERS)?.structureType !== "array",
+  );
+  // A filter keeps what it is applied to, also in `[0]{>0}`
+  const last = parts.findLast((part) => part.type !== "modifier" && part.type !== "filter");
+  return !isReduced && last?.type !== "slice";
+}
+
+/**
  * Why an expression path does not fit its topics, e.g. an unknown field or modifier, or the
- * structure of each item it gives. Undefined if `path` is no expression.
+ * structure of each item it gives. `unchecked` says what is missing to be sure: a topic or its
+ * schema; the structure then holds for a plain value or an array, whichever fits.
+ * Undefined if `path` is no expression.
  */
 export function checkExpressionPath(
   path: MessagePath,
   topicsByName: ReadonlyMap<string, Topic>,
   structures: Record<string, MessagePathStructureItemMessage>,
-): { problem: string } | { structure: MessagePathStructureItem } | undefined {
+): { problem: string } | { structure: MessagePathStructureItem; unchecked?: string } | undefined {
   const [part] = path.messagePath;
   if (part?.type !== "expression") {
     return undefined;
   }
-  let isArray = false;
+  const arrays = new Set<MessagePathExpression>();
+  const maybeArrays = new Set<MessagePathExpression>();
+  // Kept until the end, so an error in another operand is reported first
+  let unchecked: string | undefined;
   for (const operand of expressionPaths(part.expression)) {
     const topic = topicsByName.get(operand.topicName);
-    if (!topic) {
-      return { problem: `Unknown topic ${operand.topicNameRepr}` };
-    }
-    if (topic.schemaName == undefined) {
+    if (topic?.schemaName == undefined || structures[topic.schemaName] == undefined) {
+      const problem = certainProblemText(operand.messagePath);
+      if (problem != undefined) {
+        return { problem };
+      }
+      unchecked ??= missingDataText(operand, topic, structures);
+      // Fields of other topics are always single values
+      if (operand.topicName === path.topicName && mayGiveArray(operand.messagePath)) {
+        maybeArrays.add(operand);
+      }
       continue;
     }
     const { valid, structureItem } = traverseStructure(
@@ -124,9 +195,17 @@ export function checkExpressionPath(
       structureItem.structureType === "array" ||
       operand.messagePath.some((p) => p.type === "slice" && p.start !== p.end)
     ) {
-      isArray = true;
+      arrays.add(operand);
     }
   }
-  const structure = expressionPathStructure(path, { isArray });
-  return typeof structure === "string" ? { problem: structure } : { structure };
+  const structure = expressionPathStructure(path, (operand) => arrays.has(operand));
+  if (typeof structure !== "string") {
+    return { structure, unchecked };
+  }
+  // The missing field may be an array, which more modifiers fit; what is wrong then is always wrong
+  const ofArray = expressionPathStructure(
+    path,
+    (operand) => arrays.has(operand) || maybeArrays.has(operand),
+  );
+  return typeof ofArray !== "string" ? { structure: ofArray, unchecked } : { problem: ofArray };
 }

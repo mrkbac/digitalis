@@ -10,6 +10,8 @@ export type AutocompleteProps = {
   hasError?: boolean;
   /** Why the value is invalid, shown on hover */
   errorText?: string;
+  /** What to know about a value that is not invalid, shown on hover; ignored with an error */
+  warningText?: string;
   items: readonly string[];
   onChange?: (event: React.SyntheticEvent, text: string) => void;
   onSelect: (value: string, autocomplete: IAutocomplete) => void;
@@ -17,6 +19,11 @@ export type AutocompleteProps = {
   readOnly?: boolean;
   /** Draws an item in the list, e.g. with colored topic names; defaults to its plain text. */
   renderItem?: AutocompleteItemRenderer;
+  /**
+   * Draws the value in the input in color. It must keep every character and its width; undefined
+   * leaves the text as it is.
+   */
+  renderValue?: (value: string) => React.ReactNode;
   value?: string;
   variant?: TextFieldProps["variant"];
 };

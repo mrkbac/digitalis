@@ -25,6 +25,7 @@ import {
   getChartOptions,
   tickStep,
 } from "@digitalis/suite-base/panels/Plot/utils/getChartOptions";
+import { createShadingPlugin } from "@digitalis/suite-base/panels/Plot/utils/shading";
 import { buildThresholdFills } from "@digitalis/suite-base/panels/Plot/utils/thresholdFill";
 import { Bounds, Bounds1D } from "@digitalis/suite-base/types/Bounds";
 import { isLight, parseColor } from "@digitalis/suite-base/util/parseColor";
@@ -33,6 +34,7 @@ import { fontMonospace } from "@digitalis/theme/src/typography";
 
 import {
   ChartRendererProps,
+  ChartScales,
   ChartType,
   ImageLegendEntry,
   Dataset,
@@ -224,6 +226,7 @@ export class ChartRenderer {
         datasets: [],
       },
       options: chartOptions,
+      plugins: [createShadingPlugin(args.titleColor, `10px ${fontMonospace}`)],
     });
     this.#viewport = new ChartViewport(this.#chartInstance, { axisUnderCursor: true });
   }
@@ -626,7 +629,7 @@ export class ChartRenderer {
     return out;
   }
 
-  public updateDatasets(datasets: Dataset[]): { x?: Scale; y?: YScale } {
+  public updateDatasets(datasets: Dataset[]): ChartScales {
     this.#seriesDatasets = datasets;
     this.#setDatasets();
     if (this.#holdYRange) {
@@ -637,7 +640,7 @@ export class ChartRenderer {
     // While the chartjs API doesn't indicate update should be called after resize, in practice
     // we've found that performing a resize after an update sometimes results in a blank chart.
     this.#render();
-    return { x: this.#getXScale(), y: this.#getYScale() };
+    return { x: this.#getXScale(), y: this.#getYScale("y"), y2: this.#getYScale("y2") };
   }
 
   #setDatasets(): void {
@@ -697,8 +700,8 @@ export class ChartRenderer {
     };
   }
 
-  #getYScale(): YScale | undefined {
-    const yScale = this.#chartInstance.scales.y;
+  #getYScale(id: "y" | "y2"): YScale | undefined {
+    const yScale = this.#chartInstance.scales[id];
     if (!yScale) {
       return undefined;
     }
