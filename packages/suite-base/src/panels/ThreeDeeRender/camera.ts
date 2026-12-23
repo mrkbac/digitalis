@@ -26,6 +26,7 @@ export type OrbitControlsConfig = {
   screenSpacePanning: boolean;
   mouseButtons: {
     LEFT: number;
+    MIDDLE: number;
     RIGHT: number;
   };
   touches: {
@@ -44,6 +45,7 @@ export const DEFAULT_ORBIT_CONTROLS_CONFIG: OrbitControlsConfig = {
   screenSpacePanning: false,
   mouseButtons: {
     LEFT: THREE.MOUSE.PAN,
+    MIDDLE: THREE.MOUSE.PAN,
     RIGHT: THREE.MOUSE.ROTATE,
   },
   touches: {
