@@ -128,4 +128,5 @@ it("renders the static panel guide", async () => {
   // The browser hydrates with the real product name; the tests' one would mismatch on every page.
   expect(files["docs/plot.html"]).not.toContain("TestApp");
   expect(files["docs/plot.html"]).toMatch(/<style data-emotion="mui [^"]+">\S/);
-});
+  // Renders every page, which takes longer than the default 5 s on a busy machine.
+}, 60_000);

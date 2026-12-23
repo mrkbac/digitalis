@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { applyModifier, modifierResultStructure, modifierSuggestions } from "./modifiers";
+import {
+  applyModifier,
+  defineModifiers,
+  modifierResultStructure,
+  modifierSuggestions,
+} from "./modifiers";
 import { MessagePathModifierArg, MessagePathStructureItem } from "./types";
 
 function apply(value: unknown, name: string, args: MessagePathModifierArg[] = []): unknown {
@@ -198,4 +203,20 @@ describe("modifierResultStructure", () => {
     expect(modifierSuggestions(float64, { streamModifiers: false })).not.toContain("delta");
     expect(modifierSuggestions(float64, { streamModifiers: true })).toContain("delta");
   });
+});
+
+// The type check is the test: an unused @ts-expect-error fails it.
+it("modifiers don't compile without docs of their own", () => {
+  const define = defineModifiers<unknown>();
+  const help = "Twice the value.";
+  define({ twice: { help, example: "/a.x.@twice" } });
+  // @ts-expect-error no help
+  define({ twice: { example: "/a.x.@twice" } });
+  // @ts-expect-error no example
+  define({ twice: { help } });
+  // @ts-expect-error empty help
+  define({ twice: { help: "", example: "/a.x.@twice" } });
+  // @ts-expect-error the example uses another modifier
+  define({ twice: { help, example: "/a.x.@abs" } });
+  expect(define({ twice: { help, example: "/a.x.@twice" } })).toHaveProperty("twice");
 });
