@@ -11,6 +11,7 @@ Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reach
 - On phones, Back from the panels closes the open recording or connection and returns to **Open**. Before, it stayed open behind the **Open** screen. Back still closes an open menu, dialog, or sidebar first. [#870](https://github.com/mrkbac/digitalis/pull/870)
 - On phones, the app bar shows one Digitalis logo instead of two while no source is open. The logo and name together open the app menu. [#871](https://github.com/mrkbac/digitalis/pull/871)
 - When an extension can't run because it was built for an older React version, such as **3D Tiles** from the marketplace, the error message now says so. [#886](https://github.com/mrkbac/digitalis/pull/886)
+- The profile menu shows your app login and Tailscale in two sections with a separator between them. The **Tailscale** section shows the signed-in Tailscale user. Long texts wrap instead of running off the screen on phones. [#874](https://github.com/mrkbac/digitalis/pull/874)
 
 ## 2026-12-22
 
