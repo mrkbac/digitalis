@@ -104,6 +104,7 @@ export function PlotPathEditor({
         validTypes={VALID_TYPES}
         supportsMathModifiers
         supportsStreamModifiers={supportsStreamModifiers}
+        supportsNumbers
         placeholder={placeholder}
       />
     </div>

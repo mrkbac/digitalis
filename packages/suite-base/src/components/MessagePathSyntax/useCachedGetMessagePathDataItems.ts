@@ -320,7 +320,7 @@ export function getMessagePathDataItems(
     }
   }
 
-  const resolveTopicArg = topicArgs?.resolverAt(message.receiveTime);
+  const resolveTopicArg = topicArgs?.resolverFor(filledInPath, message.receiveTime);
   const queriedData: MessagePathDataItem[] = [];
   // Traverse the message (via `value`) and the `messagePath` at the same time. Also keep track
   // of a `path` string that we should show in the tooltip of the point.

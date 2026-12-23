@@ -15,13 +15,12 @@ import { Bounds } from "@digitalis/suite-base/types/Bounds";
 import { ChartRenderer } from "./ChartRenderer";
 import type { Service } from "./ChartRenderer.worker";
 import {
+  ChartScales,
   Dataset,
   HoverElement,
   ImageLegendEntry,
   PixelRect,
-  Scale,
   UpdateAction,
-  YScale,
   ZoomMode,
 } from "./types";
 
@@ -91,7 +90,7 @@ export class OffscreenCanvasRenderer {
     return await (await this.#remote).getImageBlob(this.#theme.palette.background.paper, legend);
   }
 
-  public async updateDatasets(datasets: Dataset[]): Promise<{ x?: Scale; y?: YScale }> {
+  public async updateDatasets(datasets: Dataset[]): Promise<ChartScales> {
     return await (await this.#remote).updateDatasets(datasets);
   }
 }
