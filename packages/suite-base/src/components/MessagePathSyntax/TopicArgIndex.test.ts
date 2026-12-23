@@ -31,6 +31,23 @@ describe("TopicArgIndex", () => {
     expect(valueAt(99)).toBe(4);
   });
 
+  it.each<[string, number | undefined]>([
+    ["/a.x - /req.data", 3],
+    ["(/a.x - /req.data).@max_age(2.5)", 3],
+    ["(/a.x - /req.data).@max_age(2.4)", undefined],
+    ["(/a.x - /req.data).@max_age(2.4) + 1", undefined],
+    ["/a.x.@sub(/req.data).@max_age(2.4).@abs", undefined],
+    ["/a.x.@sub(/req.data).@delta.@max_age(2.4)", undefined],
+    ["(/a.x - /req.data).@max_age(9).@max_age(2.4)", undefined],
+    // An unset variable is no number
+    ["(/a.x - /req.data).@max_age($limit)", undefined],
+  ])("limits the age of the values %s reads", (text, expected) => {
+    const path = parseMessagePath(text)!;
+    const index = TopicArgIndex.forPaths([path]);
+    index.add([{ ...at(10, 3), receiveTime: { sec: 9, nsec: 5e8 } }]);
+    expect(index.resolverFor(path, { sec: 12, nsec: 0 })(arg)).toBe(expected);
+  });
+
   it("reads array elements, negative indexes from the end", () => {
     const first = { topicName: "/req", path: ["data", 0] };
     const last = { topicName: "/req", path: ["data", -1] };

@@ -9,6 +9,12 @@ export const useStyles = makeStyles()((theme) => ({
       color: theme.palette.error.main,
     },
   },
+  inputWarning: {
+    input: {
+      textDecoration: `underline dotted ${theme.palette.warning.main}`,
+      textUnderlineOffset: 3,
+    },
+  },
   root: {
     "& .MuiAutocomplete-endAdornment": {
       top: "50%",
