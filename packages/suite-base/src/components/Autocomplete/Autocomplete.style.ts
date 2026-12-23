@@ -7,6 +7,9 @@ export const useStyles = makeStyles()((theme) => ({
   inputError: {
     input: {
       color: theme.palette.error.main,
+      // Not only the color: topic names can be reddish too
+      textDecoration: `underline ${theme.palette.error.main} 1px`,
+      textUnderlineOffset: 3,
     },
   },
   inputWarning: {

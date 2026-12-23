@@ -11,11 +11,6 @@ overrides:
   workbox-build@7.4.1>glob: 14.0.6
   utif>pako: ^2.2.0
 
-patchedDependencies:
-  '@foxglove/ulog@2.3.2':
-    hash: a0e41ee7471d62292e44e84f8c45e7090552c3d2fa2d217ea33f9677c3e88c6b
-    path: patches/@foxglove__ulog@2.3.2.patch
-
 importers:
 
   .:
@@ -465,9 +460,6 @@ importers:
       '@foxglove/three-text':
         specifier: 0.6.1
         version: 0.6.1(three@0.187.0)
-      '@foxglove/ulog':
-        specifier: 2.3.2
-        version: 2.3.2(patch_hash=a0e41ee7471d62292e44e84f8c45e7090552c3d2fa2d217ea33f9677c3e88c6b)
       '@foxglove/velodyne-cloud':
         specifier: 1.0.1
         version: 1.0.1
@@ -1816,9 +1808,6 @@ packages:
     resolution: {integrity: sha512-fbtxhJM2hq+2cWdZ3f+9DNfnOkR/I4Q3lK5EMn3SWnAudPlplRtarVZ98xVL7bK9cCKhBayq9NNKyIuf4SObAg==}
     peerDependencies:
       three: '>=0.157.0'
-
-  '@foxglove/ulog@2.3.2':
-    resolution: {integrity: sha512-x6e1XHUUCxGJ13zFaeZnBDiJmD33/meeAwPx0MgNjr3/q5mrEEdOMjX+6piG6MuICCsAAeK4piO5iYgSPiPbGQ==}
 
   '@foxglove/velodyne-cloud@1.0.1':
     resolution: {integrity: sha512-Oa7KiQtQ2dEvXDeZh1yw/VxEVlwkkpOdEe9CV/D6/Ld8jX2ZW5hOXCRn9oSYmPebf+dZ/CXl0ThKgrTgwBKSig==}
@@ -8157,8 +8146,6 @@ snapshots:
     dependencies:
       '@mapbox/tiny-sdf': 2.0.6
       three: 0.187.0
-
-  '@foxglove/ulog@2.3.2(patch_hash=a0e41ee7471d62292e44e84f8c45e7090552c3d2fa2d217ea33f9677c3e88c6b)': {}
 
   '@foxglove/velodyne-cloud@1.0.1': {}
 
