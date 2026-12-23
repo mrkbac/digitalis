@@ -252,6 +252,7 @@ describe("MessagePathInput Component", () => {
     ["/t.x - /t", { supportsMathModifiers: true }, true],
     ["/t.x >= 2", { supportsMathModifiers: true }, false],
     ["/t.x >= 2", { supportsMathModifiers: true, validTypes: ["float64"] }, true],
+    ["/nope.x >= 2", { supportsMathModifiers: true, validTypes: ["float64"] }, true],
     ["/t.x *2", { supportsMathModifiers: true }, true],
     ["(/t.x - /u.x).@delta", { supportsMathModifiers: true }, true],
     ["(/t.x - /u.x).@delta", { supportsMathModifiers: true, supportsStreamModifiers: true }, false],
@@ -352,6 +353,13 @@ describe("MessagePathInput Component", () => {
       mockTopics = [];
       mockDatatypes = new Map();
       expect(marked({ path: `${DIAGNOSTIC}.value` })).toEqual({});
+    });
+
+    it("does not mark an expression before a data source has topics, without autocomplete", () => {
+      mockTopics = [];
+      expect(
+        marked({ path: "/a.x - /b.x", supportsMathModifiers: true, disableAutocomplete: true }),
+      ).toEqual({});
     });
 
     it.each(["42", "-1.5", "1e3", " .5 "])("accepts the number %s where supported", (path) => {

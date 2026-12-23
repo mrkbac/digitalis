@@ -65,7 +65,7 @@ describe("checkExpressionPath", () => {
   };
   const unchecked = (path: string) => {
     const check = checkExpressionPath(parseMessagePath(path)!, topics, structures);
-    return check && "unchecked" in check ? check.unchecked : undefined;
+    return check && "structure" in check ? check.unchecked : undefined;
   };
 
   it.each([
@@ -79,6 +79,9 @@ describe("checkExpressionPath", () => {
     ["/a.s == /b.s", "/b.s: fields of other topics must be numbers"],
     ["/a.x - /c.x", undefined], // can't be checked, see below
     ["/c.x - /a.z", "No such field: /a.z"],
+    ["(/c.x + 1).@ab", ".@ab is unknown or does not fit a number"],
+    ["(/c.x + 1).@abs", undefined],
+    ["(/c.x + 1).@max", undefined], // fits if `x` is an array
     ["/a.x - /b.z", "No such field: /b.z"],
     ["/a.inner * 2", "/a.inner is not a number, string or boolean; pick a field"],
     ["/a.x - /b.list", "/b.list: pick one element of another topic's array, like /b.list[0]"],

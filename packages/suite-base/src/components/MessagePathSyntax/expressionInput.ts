@@ -87,18 +87,15 @@ export function missingSchemaText(schemaName: string): string {
 
 /**
  * Why an expression path does not fit its topics, e.g. an unknown field or modifier, or the
- * structure of each item it gives. `unchecked` says what is missing to tell: a topic or its schema.
+ * structure of each item it gives. `unchecked` says what is missing to be sure: a topic or its
+ * schema; the structure then holds for a plain value or an array, whichever fits.
  * Undefined if `path` is no expression.
  */
 export function checkExpressionPath(
   path: MessagePath,
   topicsByName: ReadonlyMap<string, Topic>,
   structures: Record<string, MessagePathStructureItemMessage>,
-):
-  | { problem: string }
-  | { unchecked: string }
-  | { structure: MessagePathStructureItem }
-  | undefined {
+): { problem: string } | { structure: MessagePathStructureItem; unchecked?: string } | undefined {
   const [part] = path.messagePath;
   if (part?.type !== "expression") {
     return undefined;
@@ -147,9 +144,12 @@ export function checkExpressionPath(
       isArray = true;
     }
   }
-  if (unchecked != undefined) {
-    return { unchecked };
-  }
   const structure = expressionPathStructure(path, { isArray });
-  return typeof structure === "string" ? { problem: structure } : { structure };
+  if (typeof structure !== "string") {
+    return { structure, unchecked };
+  }
+  // The missing field may be an array; a modifier that fits neither is wrong in any case
+  const ofArray =
+    unchecked != undefined ? expressionPathStructure(path, { isArray: true }) : structure;
+  return typeof ofArray !== "string" ? { structure: ofArray, unchecked } : { problem: structure };
 }

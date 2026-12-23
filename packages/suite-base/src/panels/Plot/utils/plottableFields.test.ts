@@ -47,7 +47,10 @@ const datatypes: RosDatatypes = new Map([
     },
   ],
 ]);
-const topics = [{ name: "/imu", schemaName: "example/Imu" }];
+const topics = [
+  { name: "/imu", schemaName: "example/Imu" },
+  { name: "/unloaded", schemaName: "example/Unloaded" },
+];
 const structures = messagePathStructures(datatypes);
 
 describe("plottableFields", () => {
@@ -91,6 +94,11 @@ describe("resolvePlotPaths", () => {
     // Plot accepts string fields like its settings do
     ["/imu.frame", ["/imu.frame"]],
     ["", undefined],
+    // Not in the current data: only a complete field is kept
+    ["/later.x", ["/later.x"]],
+    ["/later.", undefined],
+    ["/later", undefined],
+    ["/unloaded.x", ["/unloaded.x"]],
   ])("%s", (path, expected) => {
     expect(resolvePlotPaths(path, structures, topics)).toEqual(expected);
   });

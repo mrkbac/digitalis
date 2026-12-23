@@ -67,7 +67,8 @@ export function plottableFields(
 /**
  * The series a typed path adds, or undefined when it isn't a valid series: a number (reference
  * line, e.g. `.5` or `1e+3`), a plottable field, or a message (one series per numeric field).
- * Paths with modifiers are taken as they are.
+ * Paths with modifiers are taken as they are, and so is a field that can't be checked because its
+ * topic or schema is not in the current data.
  */
 export function resolvePlotPaths(
   path: string,
@@ -86,6 +87,12 @@ export function resolvePlotPaths(
     parsed.messagePath.some((part) => part.type === "modifier" || part.type === "expression")
   ) {
     return [path];
+  }
+  const schemaName = topics.find((topic) => topic.name === parsed.topicName)?.schemaName;
+  if (schemaName == undefined || structures[schemaName] == undefined) {
+    const last = parsed.messagePath.at(-1);
+    const isComplete = last != undefined && !(last.type === "name" && last.name === "");
+    return isComplete ? [path] : undefined;
   }
   const item = structureAt(parsed, structures, topics);
   if (item?.structureType === "message") {
