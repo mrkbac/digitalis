@@ -57,6 +57,7 @@ import useGlobalVariables, {
 } from "@digitalis/suite-base/hooks/useGlobalVariables";
 import { Topic } from "@digitalis/suite-base/players/types";
 
+import { HighlightedMessagePath } from "./HighlightedMessagePath";
 import {
   traverseStructure,
   messagePathStructures,
@@ -145,6 +146,10 @@ type AutocompleteState = {
 const renderMessagePathItem = (item: string, indices: ReadonlySet<number>) => (
   <MessagePathName path={item} indices={indices} />
 );
+
+const renderPath = (path: string) => <HighlightedMessagePath path={path} />;
+// A broken path is all in the error color instead
+const renderNoHighlight = () => undefined;
 
 /** The first modifier after a time-series modifier that does not map a number to a number. */
 function getInvalidModifierAfter(rosPath: MessagePath): MessagePathModifier | undefined {
@@ -798,6 +803,7 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
       disabled={props.disabled}
       readOnly={props.readOnly}
       renderItem={autocompleteType === "topicName" ? renderMessagePathItem : undefined}
+      renderValue={issue?.error != undefined ? renderNoHighlight : renderPath}
       filterText={autocompleteFilterText}
       value={path}
       onChange={onChange}
