@@ -12,7 +12,7 @@ export const appSettings = {
   colorScheme: "Color scheme",
   compactPanels: "Compact panels",
   compactPanelsDescription:
-    "Panel toolbars that only show a title are hidden until you point at the panel, and the others are smaller, so panels get more room.",
+    "Panel toolbars that only show a title are hidden until you point at the panel. The others are smaller and hide their buttons, so panels get more room.",
   dark: "Dark",
   debugModeDescription: "Enable panels and features for debugging {{appName}}",
   displayTimestampsIn: "Display timestamps in",

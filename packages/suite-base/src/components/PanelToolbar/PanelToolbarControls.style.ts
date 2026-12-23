@@ -4,17 +4,18 @@
 import { makeStyles } from "tss-react/mui";
 
 import { PANEL_ROOT_CLASS_NAME } from "@digitalis/suite-base/components/PanelRoot";
+import { COMPACT_PANELS_ATTRIBUTE } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import { duration } from "@digitalis/theme";
 
 const PANEL = `.${PANEL_ROOT_CLASS_NAME}`;
 
 export const useStyles = makeStyles()(() => ({
-  // At rest a panel shows its title and its data. The controls appear when the panel is pointed at,
-  // selected or reached by keyboard; what tells a state (logs, a colored button) always shows.
+  // With compact panels the controls appear when the panel is pointed at, selected or reached by
+  // keyboard; what tells a state (logs, a colored button) always shows.
   controls: {
     "@media (hover: hover)": {
       "button.MuiIconButton-root": { transition: `opacity ${duration.quick}ms ease` },
-      [`${PANEL}:not(:hover, :focus-within, [data-selected]) &:not(:has([aria-expanded="true"])) button.MuiIconButton-root:not(:has(.MuiSvgIcon-colorPrimary, .MuiSvgIcon-colorError, .MuiSvgIcon-colorWarning), [data-has-state])`]:
+      [`[${COMPACT_PANELS_ATTRIBUTE}] ${PANEL}:not(:hover, :focus-within, [data-selected]) &:not(:has([aria-expanded="true"])) button.MuiIconButton-root:not(:has(.MuiSvgIcon-colorPrimary, .MuiSvgIcon-colorError, .MuiSvgIcon-colorWarning), [data-has-state])`]:
         { opacity: 0 },
     },
   },

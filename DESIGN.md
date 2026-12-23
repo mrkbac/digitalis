@@ -10,7 +10,7 @@ The numbers live in [`packages/theme`](packages/theme/src/tokens.ts). Nothing ou
 2. **Orange means one of three things: now, do this, this one.** The current time, the main action, the current selection. Never decoration.
 3. **Time looks the same everywhere.** One orange line for the current time and one gray line for the time under the pointer, on the timeline, in plots, states and logs.
 4. **Depth comes from light, not lines.** Darker is further back. Panels are sheets on a canvas; only what covers something else has a shadow.
-5. **At rest, only what you need to read.** A panel shows its title and its data. Its controls appear when it is pointed at, focused or selected.
+5. **At rest, only what you need to read.** A panel shows its title, its data and quiet gray buttons. With compact panels on, the buttons also hide until the panel is pointed at, focused or selected.
 6. **Dense, but aligned.** Small steps on one 4 px grid. Density is a feature; crowding is a missing alignment.
 7. **Motion explains, then leaves.** It shows where something came from, takes under a quarter of a second, and never touches data.
 
