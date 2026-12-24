@@ -1,6 +1,7 @@
 {
   "extends": "../../tsconfig.base.json",
-  "include": ["**/*"],
+  // The Cloudflare Pages Functions import from suite-base too
+  "include": ["**/*", "../../functions/**/*"],
   // Root tsconfig.json checks the Rspack config (Node, `module: preserve`)
   "exclude": ["rspack.config.ts"],
   "compilerOptions": {

@@ -78,6 +78,22 @@ describe("Tailscale browser profile", () => {
     expect(profile.userName()).toBeUndefined();
   });
 
+  it("keeps one identity per server, and signs out of only one", async () => {
+    const server = "https://headscale.example.com";
+    const tailscale = await open();
+    tailscale.storage.setState("machine", "tailscale");
+    await tailscale.flush();
+    expect(await hasProfile(server)).toBe(false);
+    const headscale = await openProfile(server);
+    opened.push(headscale);
+    expect(headscale.storage.getState("machine")).toBe("");
+    headscale.storage.setState("machine", "headscale");
+    await headscale.flush();
+    await headscale.clear();
+    expect(await hasProfile(server)).toBe(false);
+    expect((await open()).storage.getState("machine")).toBe("tailscale");
+  });
+
   it("keeps persisting writes after one storage write fails", async () => {
     const first = await open();
     vi.spyOn(IDBObjectStore.prototype, "put").mockImplementationOnce(() => {

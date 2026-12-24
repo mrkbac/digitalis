@@ -11,6 +11,7 @@ import { Opaque } from "ts-essentials";
 import { Immutable, MessageConverterContext, Subscription } from "@digitalis/suite";
 import { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
 import type { MessageEvent, Topic as PlayerTopic } from "@digitalis/suite-base/players/types";
+import { toFrameError } from "@digitalis/suite-base/providers/helpers/extensionSandbox/frameError";
 import { InstalledMessageConverter } from "@digitalis/suite-base/types/messageConverters";
 import { formatTimeRaw } from "@digitalis/suite-base/util/time";
 
@@ -23,7 +24,59 @@ type TopicSchemaConverterMap = Map<ConverterKey, InstalledMessageConverter[]>;
 
 type ConvertMessageContext = {
   emitAlert?: MessageConverterAlertHandler;
+  /** Collects the messages that converters outside the app's page still work on */
+  deferred?: DeferredConversions;
 };
+
+/**
+ * Messages in an output list that are still being converted outside the app's page. They are in
+ * place, without their `message`. Nothing may read the lists before `settle` resolved.
+ */
+export class DeferredConversions {
+  readonly #skipped = new WeakSet<MessageEvent>();
+  readonly #listsWithSkipped = new WeakSet<readonly MessageEvent[]>();
+  #pending: Promise<void>[] = [];
+
+  /**
+   * @param list the output list that holds `output`
+   * @param conversion resolves to false when the converter skipped the message
+   */
+  public add(
+    output: MessageEvent,
+    list: readonly MessageEvent[],
+    conversion: Promise<boolean>,
+  ): void {
+    this.#pending.push(
+      conversion.then((isConverted) => {
+        if (!isConverted) {
+          this.#skipped.add(output);
+          this.#listsWithSkipped.add(list);
+        }
+      }),
+    );
+  }
+
+  public hasPending(): boolean {
+    return this.#pending.length > 0;
+  }
+
+  /** Wait for everything added so far. */
+  public async settle(): Promise<void> {
+    const pending = this.#pending;
+    this.#pending = [];
+    await Promise.all(pending);
+  }
+
+  /** Whether a converter skipped a message of this very list */
+  public hasSkipped(list: readonly MessageEvent[]): boolean {
+    return this.#listsWithSkipped.has(list);
+  }
+
+  /** `messages` without the ones their converter skipped */
+  public withoutSkipped<T extends Immutable<MessageEvent>>(messages: readonly T[]): T[] {
+    return messages.filter((message) => !this.#skipped.has(message as unknown as MessageEvent));
+  }
+}
 
 // Create a string lookup key from a message event
 //
@@ -53,6 +106,45 @@ export function convertMessage(
     const converterContext: MessageConverterContext = {
       emitAlert,
     };
+    const emitError = (error: Error) => {
+      emitAlert(
+        {
+          severity: "error",
+          message: `Uncaught error in message converter (${converter.extensionId}) at ${formatTimeRaw(messageEvent.receiveTime)}`,
+          error,
+        },
+        `messageConverterError-${converter.extensionId}`,
+      );
+    };
+    const createOutput = (message: unknown): MessageEvent => ({
+      topic: messageEvent.topic,
+      schemaName: converter.toSchemaName,
+      receiveTime: messageEvent.receiveTime,
+      message,
+      originalMessageEvent: messageEvent,
+      ...(messageEvent.recordId != undefined && { recordId: messageEvent.recordId }),
+      sizeInBytes: messageEvent.sizeInBytes,
+      topicConfig: messageEvent.topicConfig,
+    });
+    if (converter.convertRemotely && context?.deferred) {
+      const output = createOutput(undefined);
+      convertedMessages.push(output);
+      context.deferred.add(
+        output,
+        convertedMessages,
+        converter.convertRemotely(messageEvent, globalVariables).then((result) => {
+          for (const { alert, alertId } of result.alerts) {
+            emitAlert(alert, alertId);
+          }
+          if (result.error) {
+            emitError(toFrameError(result.error));
+          }
+          output.message = result.message;
+          return result.message != undefined;
+        }),
+      );
+      continue;
+    }
     try {
       const convertedMessage = converter.converter(
         messageEvent.message,
@@ -64,27 +156,9 @@ export function convertMessage(
       if (convertedMessage == undefined) {
         continue;
       }
-      convertedMessages.push({
-        topic: messageEvent.topic,
-        schemaName: converter.toSchemaName,
-        receiveTime: messageEvent.receiveTime,
-        message: convertedMessage,
-        originalMessageEvent: messageEvent,
-        ...(messageEvent.recordId != undefined && { recordId: messageEvent.recordId }),
-        sizeInBytes: messageEvent.sizeInBytes,
-        topicConfig: messageEvent.topicConfig,
-      });
+      convertedMessages.push(createOutput(convertedMessage));
     } catch (e) {
-      const error =
-        e instanceof Error ? e : new Error(typeof e === "string" ? e : JSON.stringify(e));
-      emitAlert(
-        {
-          severity: "error",
-          message: `Uncaught error in message converter (${converter.extensionId}) at ${formatTimeRaw(messageEvent.receiveTime)}`,
-          error,
-        },
-        `messageConverterError-${converter.extensionId}`,
-      );
+      emitError(e instanceof Error ? e : new Error(typeof e === "string" ? e : JSON.stringify(e)));
     }
   }
 }

@@ -27,6 +27,7 @@ import {
   toContextMenuItems,
   usePanelMenuItems,
 } from "@digitalis/suite-base/components/PanelToolbar/panelMenuItems";
+import { TopicName } from "@digitalis/suite-base/components/TopicName";
 import { useElementSize } from "@digitalis/suite-base/hooks/useElementSize";
 import {
   makeTrackpadScrollDetector,
@@ -116,7 +117,8 @@ const useStyles = makeStyles()((theme) => ({
     gap: theme.spacing(1),
     padding: theme.spacing(0.25, 0.75),
     borderRadius: theme.shape.borderRadius,
-    backgroundColor: "rgba(0, 0, 0, 0.6)",
+    // Dark enough for the topic colors to stay readable over a white image
+    backgroundColor: "rgba(0, 0, 0, 0.75)",
     color: "#fff",
     fontSize: theme.typography.caption.fontSize,
     whiteSpace: "nowrap",
@@ -304,7 +306,7 @@ export function Tile({
       <canvas ref={canvasRef} className={classes.canvas} />
       <div ref={statusRef} className={classes.status} />
       <div className={classes.label} hidden={!showLabels && !showTimestamps}>
-        {showLabels && <span>{tile.topic}</span>}
+        {showLabels && <TopicName name={tile.topic} onDark />}
         <span ref={timestampRef} className={classes.timestamp} hidden={!showTimestamps} />
       </div>
     </div>

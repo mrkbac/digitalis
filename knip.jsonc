@@ -21,6 +21,8 @@
     ".": {
       "entry": [
         "ci/*.ts",
+        // Cloudflare Pages Functions, one route per file
+        "functions/*.ts",
         // Loaded by Chrome from chrome-extension/manifest.json
         "chrome-extension/*.js",
         "lint-test.ts",
@@ -65,13 +67,18 @@
         "css-loader",
         "style-loader",
         // Loaded by `@tiptap/react/menus`; @tiptap/react lists it only as optional
-        "@tiptap/extension-bubble-menu"
+        "@tiptap/extension-bubble-menu",
+        // Loaded as `?raw` files that the packages don't export (extensionFrame.ts)
+        "react-18",
+        "react-dom-18"
       ]
     },
     "packages/suite-web": {
       "entry": [
         // Bundled by rspack.config.ts
         "src/entrypoint.tsx",
+        // The Cloudflare Worker, see wrangler.jsonc
+        "src/worker.ts",
         // Loaded into the generated service worker by workbox importScripts (rspackConfigs.ts)
         "public/view-link-redirect.js"
       ],

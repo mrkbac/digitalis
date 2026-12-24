@@ -47,6 +47,7 @@ import {
   MessageFramerate,
   StepSize,
   LiveHistorySettings,
+  TailscaleServerSettings,
   TimeFormat,
   TimezoneSettings,
 } from "./settings";
@@ -73,6 +74,8 @@ export function AppSettingsDialog(
   );
   const [memoryIndicatorEnabled = false, setMemoryIndicatorEnabled] =
     useAppConfigurationValue<boolean>(AppSetting.ENABLE_MEMORY_USE_INDICATOR);
+  const [extensionSandboxEnabled = true, setExtensionSandboxEnabled] =
+    useAppConfigurationValue<boolean>(AppSetting.EXTENSION_SANDBOX);
   const { classes, cx, theme } = useStyles();
   const smUp = useMediaQuery(theme.breakpoints.up("sm"));
   const narrow = useNarrowWindow();
@@ -184,6 +187,20 @@ export function AppSettingsDialog(
                   />
                 }
                 label={t("memoryUseIndicatorDescription")}
+              />
+              <TailscaleServerSettings />
+              <FormControlLabel
+                className={classes.formControlLabel}
+                control={
+                  <Checkbox
+                    className={classes.checkbox}
+                    checked={extensionSandboxEnabled}
+                    onChange={(_, checked) => {
+                      void setExtensionSandboxEnabled(checked);
+                    }}
+                  />
+                }
+                label={t("extensionSandboxDescription")}
               />
             </Stack>
           </section>

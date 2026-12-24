@@ -40,7 +40,8 @@ function customBridgeUrl(address: string): string | undefined {
 export default function TailscaleDevices({ query }: { query: string }): React.JSX.Element {
   const { t } = useTranslation("openDialog");
   const { classes } = useStyles();
-  const { status, start } = useTailscaleAccount({ watchPeers: true });
+  const { status, server, start } = useTailscaleAccount({ watchPeers: true });
+  const context = server ? "headscale" : undefined;
   const { selectSource } = usePlayerSelection();
   const [address, setAddress] = useState<string>();
   useEffect(() => {
@@ -70,7 +71,7 @@ export default function TailscaleDevices({ query }: { query: string }): React.JS
   return (
     <Stack gap={0.5} className={classes.recentsFull}>
       <Stack direction="row" alignItems="center" justifyContent="space-between">
-        <Typography variant="subtitle2">{t("tailscaleDevices")}</Typography>
+        <Typography variant="subtitle2">{t("tailscaleDevices", { context })}</Typography>
         {running && address == undefined && (
           <Button
             size="small"
@@ -85,7 +86,9 @@ export default function TailscaleDevices({ query }: { query: string }): React.JS
       </Stack>
       {!running ? (
         <Typography variant="body2" color="textSecondary">
-          {t(status?.error ?? (signedOut ? "tailscaleProfileLogin" : "tailscaleStarting"))}
+          {t(status?.error ?? (signedOut ? "tailscaleProfileLogin" : "tailscaleStarting"), {
+            context,
+          })}
         </Typography>
       ) : (
         <>
@@ -129,7 +132,7 @@ export default function TailscaleDevices({ query }: { query: string }): React.JS
               dense
               disablePadding
               className={classes.recentList}
-              aria-label={t("tailscaleDevices")}
+              aria-label={t("tailscaleDevices", { context })}
             >
               {visiblePeers.map(({ name, label, online }) => {
                 const host = name.includes(":") && !name.startsWith("[") ? `[${name}]` : name;

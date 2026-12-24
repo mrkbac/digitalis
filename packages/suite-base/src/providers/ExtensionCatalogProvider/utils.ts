@@ -9,6 +9,7 @@ import {
 } from "@digitalis/suite-base/context/ExtensionCatalogContext";
 import { SingleLoaderInstallResult } from "@digitalis/suite-base/providers/ExtensionCatalogProvider/types";
 import { buildContributionPoints } from "@digitalis/suite-base/providers/helpers/buildContributionPoints";
+import type { SandboxOptions } from "@digitalis/suite-base/providers/helpers/extensionSandbox/sandboxedContributionPoints";
 import { IExtensionLoader } from "@digitalis/suite-base/services/extension/IExtensionLoader";
 import { Namespace } from "@digitalis/suite-base/types";
 import { toError } from "@digitalis/suite-base/util/toError";
@@ -58,6 +59,7 @@ export function removeExtensionData({
 export async function tryInstallSingleLoader(
   loader: IExtensionLoader,
   extension: ExtensionData,
+  sandbox?: SandboxOptions,
 ): Promise<SingleLoaderInstallResult> {
   try {
     const info = await loader.installExtension({
@@ -65,7 +67,7 @@ export async function tryInstallSingleLoader(
       file: extension.file,
     });
     const { raw } = await loader.loadExtension(info.id);
-    const contributionPoints = await buildContributionPoints(info, raw);
+    const contributionPoints = await buildContributionPoints(info, raw, sandbox);
     return { loaderType: loader.type, success: true, info, contributionPoints };
   } catch (error) {
     return {

@@ -35,6 +35,7 @@ E2E tests: `pnpm test:e2e:web`
 
 - `packages/suite-base/`: Shared core UI and logic
 - `packages/suite-web/`: Web app / PWA (`rspack.config.ts`, `src/entrypoint.tsx`, Cloudflare `_headers`/`_redirects` in `.cloudflare/`); builds to `web/.webpack`
+- `functions/`: Cloudflare Pages Functions, one route per file (no tests in here: every file becomes a route). `packages/suite-web/src/worker.ts` serves the same routes on the Cloudflare Worker (`wrangler.jsonc`)
 - `packages/suite/`: Extension API types
 - `e2e/`: Playwright end-to-end tests
 - `ci/`: CI and repository maintenance scripts
@@ -111,7 +112,7 @@ Readers scan. Write less.
 - Don't push features or fixes directly to `licht`. Tiny fork-only config tweaks (deploy config) may go direct.
 - No upstream PRs or merges unless the user asks.
 - Before merging: `pnpm typecheck` and `pnpm build:packages` (CI runs it; unlike `typecheck` it also checks test files), targeted Vitest tests, and `pnpm lint:ci --no-error-on-unmatched-pattern <changed files>` (the script pins the tsgolint backend: oxlint would otherwise pick tsrs-lint, which still reports false positives). Merge with `gh pr merge --merge` (merge commit) and delete the branch.
-- Every pushed branch gets a Cloudflare Workers preview at `<branch>.digitalis.marko.im` (`/` in the branch name becomes `-`, e.g. `feature-foo`); merging into `licht` deploys digitalis.marko.im.
+- Every pushed branch gets a Cloudflare Workers preview at `<branch>.digitalis.marko.im` (`/` in the branch name becomes `-`, e.g. `feature-foo`); merging into `licht` deploys digitalis.marko.im. Previews log in by themselves while the browser is signed in at the organization server; their access is read-only.
 
 ### Parallel Sessions
 

@@ -262,6 +262,11 @@ export interface components {
       scopes: string[];
       /** @description Optional resource/audience parameter some identity providers require. */
       audience?: string;
+      /**
+       * @description Log in when the page opens, without a click, if the browser still has a session at
+       *     the identity provider (`prompt=none`). Tried at most once an hour per tab.
+       */
+      silentLogin?: boolean;
     };
     UserReference: {
       id: components["schemas"]["Id"];

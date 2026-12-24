@@ -103,14 +103,14 @@ describe("<HoverTooltip />", () => {
       },
     ];
 
-    const { getAllByText, getByText } = renderHoverTooltip({
+    const { container, getByText } = renderHoverTooltip({
       entities,
       position: { clientX: 10, clientY: 20 },
       canvas: makeCanvas(),
     });
 
     // Topic is shown per entry on its own line.
-    expect(getAllByText("/topic")).toHaveLength(2);
+    expect(container.ownerDocument.body.textContent.match(/\/topic/g)).toHaveLength(2);
 
     expect(getByText("entity-1")).toBeInTheDocument();
     expect(getByText("k1")).toBeInTheDocument();

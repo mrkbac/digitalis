@@ -38,6 +38,7 @@ import Panel from "@digitalis/suite-base/components/Panel";
 import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
 import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
+import { TopicName } from "@digitalis/suite-base/components/TopicName";
 import {
   InspectionState,
   TopicInspection,
@@ -648,7 +649,7 @@ function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
                           ) : (
                             <KeyboardArrowDownIcon fontSize="inherit" />
                           )}
-                          {treeRow.path}
+                          <TopicName name={treeRow.path} />
                           <span className={classes.muted}>
                             {treeRow.count} topics
                             {problems > 0 ? ` · ${problems} unhealthy` : ""}
@@ -682,7 +683,7 @@ function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
                           openTopic(row.topic.name);
                         }}
                       >
-                        {row.topic.name}
+                        <TopicName name={row.topic.name} />
                       </button>
                       {row.topic.schemaName != undefined && (
                         <span className={classes.schema}>{row.topic.schemaName}</span>

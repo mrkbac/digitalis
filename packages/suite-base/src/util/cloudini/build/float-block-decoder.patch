@@ -1,0 +1,201 @@
+Unpack the interleaved x, y, z (and intensity) varints of V4 and V5 clouds several at a time, with the
+SIMD helpers that upstream 1.5.1 already uses for V6 clouds. Same decoded bytes as upstream.
+
+--- a/cloudini_lib/src/field_decoder.cpp
++++ b/cloudini_lib/src/field_decoder.cpp
+@@ -16,9 +16,14 @@
+ 
+ #include "cloudini_lib/field_decoder.hpp"
+ 
++#include <algorithm>
++#include <array>
+ #include <cmath>
++#include <cstring>
+ #include <limits>
+ 
++#include "varint_block.hpp"
++
+ namespace Cloudini {
+ 
+ FieldDecoderFloatN_Lossy::FieldDecoderFloatN_Lossy(const std::vector<FieldData>& field_data)
+@@ -143,14 +148,160 @@
+   }
+ }
+ 
++#if defined(CLOUDINI_HAS_VARINT_BLOCKS)
++namespace {
++// What unpackVarintsOrNaN turns a zero code (the NaN marker) into: no varint of 4 bytes decodes to it.
++constexpr int32_t kNaNResidual = std::numeric_limits<int32_t>::min();
++
++// detail::unpackVarints for a stream with NaN markers. False, with nothing written, for a varint longer than
++// 4 bytes and for a zero code of several bytes (80 00), which only the per-point code rejects with an error.
++CLOUDINI_FORCE_INLINE bool unpackVarintsOrNaN(const uint8_t*& ptr, int32_t*& out) {
++  const __m128i bytes = _mm_loadu_si128(reinterpret_cast<const __m128i*>(ptr));
++  const detail::VarintUnpack& unpack = detail::kVarintUnpacks[static_cast<size_t>(_mm_movemask_epi8(bytes) & 0xFF)];
++  const __m128i encoded =
++      _mm_shuffle_epi8(bytes, _mm_load_si128(reinterpret_cast<const __m128i*>(unpack.shuffle)));
++  const __m128i lanes = _mm_and_si128(encoded, _mm_set1_epi8(0x7F));
++  const __m128i halves = _mm_maddubs_epi16(_mm_set1_epi16(static_cast<short>(0x8001)), lanes);
++  const __m128i code = _mm_madd_epi16(halves, _mm_set1_epi32(0x40000001));
++  const __m128i zero = _mm_setzero_si128();
++  const __m128i long_zero = _mm_andnot_si128(_mm_cmpeq_epi32(encoded, zero), _mm_cmpeq_epi32(code, zero));
++  if (unpack.count == 0 || _mm_movemask_epi8(long_zero) != 0) {
++    return false;
++  }
++  const __m128i u = _mm_sub_epi32(code, _mm_set1_epi32(1));
++  const __m128i value =
++      _mm_xor_si128(_mm_srli_epi32(u, 1), _mm_sub_epi32(zero, _mm_and_si128(u, _mm_set1_epi32(1))));
++  _mm_storeu_si128(reinterpret_cast<__m128i*>(out), value);
++  out += unpack.count;
++  ptr += unpack.bytes;
++  return true;
++}
++
++// The `count` varints at the start of `input` into `out` (room for count + 3 values). Returns their end, or
++// null when the stream must be decoded value by value: a varint over 4 bytes, or a malformed stream. The
++// stream is cut into 4 parts at varint boundaries, whose serial pointer chains overlap in one loop.
++const uint8_t* unpackFloatNStream(ConstBufferView input, size_t count, int32_t* out) {
++  constexpr size_t kParts = detail::kVarintChains;
++  const uint8_t* const end = input.data() + input.size();
++  const size_t part = count / kParts;
++  std::array<const uint8_t*, kParts> stop;
++  if (!detail::findVarintStarts<kParts>(input.data(), end, {part, 2 * part, 3 * part, count}, stop)) {
++    return nullptr;
++  }
++  std::array<const uint8_t*, kParts> ptr = {input.data(), stop[0], stop[1], stop[2]};
++  std::array<int32_t*, kParts> cursor;
++  std::array<int32_t*, kParts> column_end;
++  for (size_t k = 0; k < kParts; ++k) {
++    cursor[k] = out + k * part;
++    column_end[k] = k + 1 < kParts ? cursor[k] + part : out + count;
++  }
++  // Steps every part can take without a test: each one unpacks at most 4 values and 8 bytes, and reads 16.
++  auto safe_steps = [&](size_t k) {
++    const size_t bytes_left = static_cast<size_t>(end - ptr[k]);
++    return std::min(static_cast<size_t>(column_end[k] - cursor[k]) / 4, bytes_left >= 16 ? (bytes_left - 16) / 8 + 1 : 0);
++  };
++  for (;;) {
++    const size_t steps = std::min({safe_steps(0), safe_steps(1), safe_steps(2), safe_steps(3)});
++    if (steps == 0) {
++      break;
++    }
++    const uint8_t *p0 = ptr[0], *p1 = ptr[1], *p2 = ptr[2], *p3 = ptr[3];
++    int32_t *c0 = cursor[0], *c1 = cursor[1], *c2 = cursor[2], *c3 = cursor[3];
++    for (size_t s = 0; s < steps; ++s) {
++      if (!(unpackVarintsOrNaN(p0, c0) && unpackVarintsOrNaN(p1, c1) && unpackVarintsOrNaN(p2, c2) &&
++            unpackVarintsOrNaN(p3, c3))) {
++        return nullptr;
++      }
++    }
++    ptr = {p0, p1, p2, p3};
++    cursor = {c0, c1, c2, c3};
++  }
++  for (size_t k = 0; k < kParts; ++k) {
++    for (size_t steps = safe_steps(k); steps > 0; steps = safe_steps(k)) {
++      for (size_t s = 0; s < steps; ++s) {
++        if (!unpackVarintsOrNaN(ptr[k], cursor[k])) {
++          return nullptr;
++        }
++      }
++    }
++    for (; cursor[k] < column_end[k]; ++cursor[k]) {
++      if (ptr[k] < end && *ptr[k] == 0) {
++        ++ptr[k];
++        *cursor[k] = kNaNResidual;
++      } else if (!detail::readVarintChecked(ptr[k], end, *cursor[k])) {
++        return nullptr;
++      }
++    }
++  }
++  return ptr == stop ? stop[kParts - 1] : nullptr;
++}
++
++// Points decoded per call, so that the column of residuals stays in the cache.
++constexpr size_t kFloatNBlock = 2048;
++
++// Decodes `count` points like decodeFloatNPoint, a point per step. False, with nothing changed but the output
++// points, when the per-point code must decode them.
++template <size_t N>
++bool decodeFloatNBlock(
++    ConstBufferView& input, uint8_t* output, size_t point_step, size_t count, int32_t* prev_out,
++    const float* multiplier, const size_t* offset) {
++  int32_t* const residuals = detail::threadVarintColumn(N * count + 4);
++  const uint8_t* const stream_end = unpackFloatNStream(input, N * count, residuals);
++  if (!stream_end) {
++    return false;
++  }
++  alignas(16) int32_t lanes[4] = {};
++  alignas(16) float factors[4] = {};
++  bool contiguous = offset[0] != kDecodeButSkipStore;
++  for (size_t k = 0; k < N; ++k) {
++    lanes[k] = prev_out[k];
++    factors[k] = multiplier[k];
++    contiguous = contiguous && offset[k] == offset[0] + k * sizeof(float);
++  }
++  __m128i prev = _mm_load_si128(reinterpret_cast<const __m128i*>(lanes));
++  const __m128 factor = _mm_load_ps(factors);
++  const __m128 nan = _mm_set1_ps(std::numeric_limits<float>::quiet_NaN());
++  const __m128i marker = _mm_set1_epi32(kNaNResidual);
++  for (size_t i = 0; i < count; ++i) {
++    const __m128i residual = _mm_loadu_si128(reinterpret_cast<const __m128i*>(residuals + N * i));
++    const __m128i is_nan = _mm_cmpeq_epi32(residual, marker);
++    prev = _mm_andnot_si128(is_nan, _mm_add_epi32(prev, residual));  // a NaN resets the history to 0
++    const __m128 value = _mm_blendv_ps(_mm_mul_ps(_mm_cvtepi32_ps(prev), factor), nan, _mm_castsi128_ps(is_nan));
++    uint8_t* const point = output + i * point_step;
++    if (contiguous) {
++      if constexpr (N == 4) {
++        _mm_storeu_ps(reinterpret_cast<float*>(point + offset[0]), value);
++      } else {
++        _mm_storel_epi64(reinterpret_cast<__m128i*>(point + offset[0]), _mm_castps_si128(value));
++        if constexpr (N == 3) {
++          const int z = _mm_extract_epi32(_mm_castps_si128(value), 2);
++          std::memcpy(point + offset[2], &z, sizeof(z));
++        }
++      }
++      continue;
++    }
++    alignas(16) float values[4];
++    _mm_store_ps(values, value);
++    for (size_t k = 0; k < N; ++k) {
++      if (offset[k] != kDecodeButSkipStore) {
++        std::memcpy(point + offset[k], &values[k], sizeof(float));
++      }
++    }
++  }
++  _mm_store_si128(reinterpret_cast<__m128i*>(lanes), prev);
++  std::copy_n(lanes, N, prev_out);
++  input.trim_front(static_cast<size_t>(stream_end - input.data()));
++  return true;
++}
++}  // namespace
++#endif
++
+ template <size_t N>
+ void FieldDecoderFloatN_Lossy::decodePointsImpl(
+     ConstBufferView& input, uint8_t* output, size_t point_step, size_t count) {
+   // A point takes at most N * kMaxVarintBytes bytes: while that many are left, its varints are read
+   // without per-byte bounds checks. The last few points go through the checked decode().
+   constexpr size_t kMaxPointBytes = N * kMaxVarintBytes;
+-  const uint8_t* ptr = input.data();
+-  const uint8_t* const end = input.data() + input.size();
+ 
+   int32_t prev[N];
+   float multiplier[N];
+@@ -162,6 +313,17 @@
+   }
+ 
+   size_t i = 0;
++#if defined(CLOUDINI_HAS_VARINT_BLOCKS)
++  while (count - i >= 16) {
++    const size_t block = std::min(kFloatNBlock, count - i);
++    if (!decodeFloatNBlock<N>(input, output + i * point_step, point_step, block, prev, multiplier, offset)) {
++      break;
++    }
++    i += block;
++  }
++#endif
++  const uint8_t* ptr = input.data();
++  const uint8_t* const end = input.data() + input.size();
+   for (; i < count && static_cast<size_t>(end - ptr) >= kMaxPointBytes; ++i) {
+     decodeFloatNPoint<N>(ptr, output + i * point_step, prev, multiplier, offset);
+   }
