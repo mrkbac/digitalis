@@ -67,11 +67,21 @@ export async function startSilentLogin(
   ) {
     return false;
   }
+  // A failed or slow attempt counts too, so a provider that is down doesn't hold up every page load.
+  // Only a cancel by the caller (the page moved on) leaves the next page free to try.
+  sessionStorage.setItem(SILENT_LOGIN_KEY, String(Date.now()));
   const timeout = AbortSignal.timeout(SILENT_LOGIN_TIMEOUT_MS);
   const deadline = signal ? AbortSignal.any([signal, timeout]) : timeout;
-  const url = await authorizationUrl(oidc, { prompt: "none" }, deadline);
-  deadline.throwIfAborted();
-  sessionStorage.setItem(SILENT_LOGIN_KEY, String(Date.now()));
+  let url: string;
+  try {
+    url = await authorizationUrl(oidc, { prompt: "none" }, deadline);
+    deadline.throwIfAborted();
+  } catch (error) {
+    if (signal?.aborted === true) {
+      sessionStorage.setItem(SILENT_LOGIN_KEY, String(lastAttempt));
+    }
+    throw error;
+  }
   // Replaces the history entry, so Back doesn't lead to the logged-out page.
   window.location.replace(url);
   return true;

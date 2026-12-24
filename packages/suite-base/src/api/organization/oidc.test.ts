@@ -187,6 +187,8 @@ describe("startSilentLogin", () => {
     timeout.abort();
     await expect(attempt).rejects.toThrow("timed out");
     expect(replace).not.toHaveBeenCalled();
+    // A slow provider counts as an attempt, so the next page load doesn't wait again.
+    await expect((await loadPage(PAGE)).startSilentLogin(silent)).resolves.toBe(false);
   });
 
   it("stays on the page inside a frame", async () => {
