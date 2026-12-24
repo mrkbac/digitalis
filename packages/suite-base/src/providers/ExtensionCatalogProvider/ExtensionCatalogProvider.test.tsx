@@ -62,7 +62,6 @@ describe("ExtensionCatalogProvider", () => {
   function createMockLoader(
     overrides: Partial<IExtensionLoader> & {
       namespace: Namespace;
-      type: IExtensionLoader["type"];
     },
   ): IExtensionLoader {
     return {
@@ -83,7 +82,6 @@ describe("ExtensionCatalogProvider", () => {
     },
   ): IExtensionLoader {
     return createMockLoader({
-      type: "browser",
       namespace: "local",
       getExtensions: vi.fn().mockResolvedValue([extension]),
       loadExtension:
@@ -101,7 +99,6 @@ describe("ExtensionCatalogProvider", () => {
       raw: `module.exports = { activate: function() { return 1; } }`,
     });
     const loaderDefault: IExtensionLoader = {
-      type: "browser",
       namespace: extensionInfo.namespace!,
       getExtension: vi.fn().mockResolvedValue(extensionInfo),
       getExtensions: vi.fn().mockResolvedValue(extensions),
@@ -304,7 +301,6 @@ describe("ExtensionCatalogProvider", () => {
     const loadExtension2 = vi.fn().mockResolvedValue({ raw: source2 });
 
     const loader1: IExtensionLoader = {
-      type: "browser",
       namespace: extension1.namespace!,
       getExtension: vi.fn(),
       getExtensions: vi.fn().mockResolvedValue([extension1]),
@@ -313,7 +309,6 @@ describe("ExtensionCatalogProvider", () => {
       uninstallExtension: vi.fn(),
     };
     const loader2: IExtensionLoader = {
-      type: "browser",
       namespace: extension2.namespace!,
       getExtension: vi.fn(),
       getExtensions: vi.fn().mockResolvedValue([extension2]),
@@ -347,7 +342,6 @@ describe("ExtensionCatalogProvider", () => {
     const loadExtension = vi.fn().mockResolvedValue({ raw: source });
     const extension = ExtensionBuilder.extensionInfo({ namespace: "local" });
     const loader: IExtensionLoader = {
-      type: "browser",
       namespace: extension.namespace!,
       getExtension: vi.fn(),
       getExtensions: vi.fn().mockResolvedValue([extension]),
@@ -387,7 +381,6 @@ describe("ExtensionCatalogProvider", () => {
     const loadExtension = vi.fn().mockResolvedValue({ raw: source });
     const extension = ExtensionBuilder.extensionInfo({ namespace: "local" });
     const loader: IExtensionLoader = {
-      type: "browser",
       namespace: extension.namespace!,
       getExtension: vi.fn(),
       getExtensions: vi.fn().mockResolvedValue([extension]),
@@ -438,7 +431,6 @@ describe("ExtensionCatalogProvider", () => {
     const loadExtension = vi.fn().mockResolvedValue({ raw: source });
     const extension = ExtensionBuilder.extensionInfo({ namespace: "local" });
     const loader: IExtensionLoader = {
-      type: "browser",
       namespace: extension.namespace!,
       getExtension: vi.fn(),
       getExtensions: vi.fn().mockResolvedValue([extension]),
@@ -502,7 +494,6 @@ describe("ExtensionCatalogProvider", () => {
     const extension = ExtensionBuilder.extensionInfo({ namespace: "local" });
     const loadExtension = vi.fn().mockResolvedValue({ raw: source });
     const loader: IExtensionLoader = {
-      type: "browser",
       namespace: extension.namespace!,
       getExtension: vi.fn(),
       getExtensions: vi.fn().mockResolvedValue([extension]),
@@ -540,7 +531,6 @@ describe("ExtensionCatalogProvider", () => {
     const loadExtension = vi.fn().mockResolvedValue({ raw: source });
     const extension = ExtensionBuilder.extensionInfo({ namespace: "local" });
     const loader: IExtensionLoader = {
-      type: "browser",
       namespace: extension.namespace!,
       getExtension: vi.fn(),
       getExtensions: vi.fn().mockResolvedValue([extension]),
@@ -586,7 +576,6 @@ describe("ExtensionCatalogProvider", () => {
     const loadExtension = vi.fn().mockResolvedValue({ raw: source });
     const extension = ExtensionBuilder.extensionInfo({ namespace: "local" });
     const loader: IExtensionLoader = {
-      type: "browser",
       namespace: extension.namespace!,
       getExtension: vi.fn(),
       getExtensions: vi.fn().mockResolvedValue([extension]),
@@ -641,7 +630,6 @@ describe("ExtensionCatalogProvider", () => {
     const loadExtension = vi.fn().mockResolvedValue({ raw: source });
     const extension = ExtensionBuilder.extensionInfo({ namespace: "local" });
     const loader: IExtensionLoader = {
-      type: "browser",
       namespace: extension.namespace!,
       getExtension: vi.fn(),
       getExtensions: vi.fn().mockResolvedValue([extension]),
@@ -797,11 +785,10 @@ describe("ExtensionCatalogProvider", () => {
       ).rejects.toThrow(`No extension loader found for namespace ${invalidNamespace}`);
     });
 
-    it("should return a failure result when all loaders fail to install the extension", async () => {
+    it("should return the reason when the extension fails to install", async () => {
       // Given: a loader whose installExtension always rejects
       const loader = createMockLoader({
         namespace: "local",
-        type: "browser",
         installExtension: vi.fn().mockRejectedValue(new Error("install failed")),
       });
       const { result } = await setup({ loadersOverride: [loader] });
@@ -813,10 +800,10 @@ describe("ExtensionCatalogProvider", () => {
         response = await result.current.installExtensions("local", extensionData);
       });
 
-      // Then: result reports failure with "All loaders failed"
+      // Then: the result has the reason
       expect(response).toHaveLength(1);
       expect(response![0]!.success).toBe(false);
-      expect((response![0]!.error as Error).message).toBe("All loaders failed");
+      expect((response![0]!.error as Error).message).toBe("install failed");
     });
   });
 
@@ -859,7 +846,6 @@ describe("ExtensionCatalogProvider", () => {
       const uninstallFn = vi.fn().mockResolvedValue(undefined);
       const loader = createMockLoader({
         namespace: "local",
-        type: "browser",
         getExtensions: vi.fn().mockResolvedValue([extensionInfo]),
         uninstallExtension: uninstallFn,
       });
@@ -882,7 +868,6 @@ describe("ExtensionCatalogProvider", () => {
       const extensionInfo = ExtensionBuilder.extensionInfo({ namespace: "local" });
       const uninstallFn = vi.fn().mockRejectedValue(new Error("Uninstall failed"));
       const loader: IExtensionLoader = {
-        type: "browser",
         namespace: "local",
         getExtension: vi.fn(),
         getExtensions: vi.fn().mockResolvedValue([extensionInfo]),
@@ -924,7 +909,6 @@ describe("ExtensionCatalogProvider", () => {
       const uninstallFn = vi.fn();
       const loader = createMockLoader({
         namespace: "local",
-        type: "browser",
         getExtensions: vi.fn().mockResolvedValue([]),
         uninstallExtension: uninstallFn,
       });
@@ -1183,7 +1167,6 @@ describe("ExtensionCatalogProvider", () => {
       const extension2 = ExtensionBuilder.extensionInfo({ namespace: "local" });
       const loader = createMockLoader({
         namespace: "local",
-        type: "browser",
         getExtensions: vi.fn().mockResolvedValue([extension1, extension2]),
         loadExtension: vi.fn().mockResolvedValue({ raw: source }),
       });
@@ -1202,7 +1185,6 @@ describe("ExtensionCatalogProvider", () => {
       // Given: a loader whose getExtensions rejects
       const loader = createMockLoader({
         namespace: "local",
-        type: "browser",
         getExtensions: vi.fn().mockRejectedValue(new Error("getExtensions failed")),
       });
 
@@ -1232,7 +1214,6 @@ describe("ExtensionCatalogProvider", () => {
       });
       const loader = createMockLoader({
         namespace: "local",
-        type: "browser",
         getExtensions: vi.fn().mockReturnValue(pendingGetExtensions),
       });
 
