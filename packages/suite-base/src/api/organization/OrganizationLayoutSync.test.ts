@@ -57,6 +57,15 @@ function fakeServer() {
     }
     if (request.method === "POST") {
       const body = (await request.json()) as Schemas["LayoutCreate"];
+      const current = layouts.get(body.id.toLowerCase());
+      if (current) {
+        return json(409, {
+          type: "/problems/already-exists",
+          title: "Exists",
+          status: 409,
+          current,
+        });
+      }
       const layout: StoredLayout = {
         ...body,
         id: body.id.toLowerCase(),
@@ -228,6 +237,7 @@ describe("personal layouts across devices", () => {
     const manager = open(access);
     return {
       manager,
+      local,
       open,
       sync: async () => {
         await manager.syncWithRemote(new AbortController().signal);
@@ -444,5 +454,153 @@ describe("personal layouts across devices", () => {
     await phone.sync();
     expect(await phone.contents()).toEqual({ Small: small.baseline.data });
     expect(Object.keys(await laptop.contents())).toEqual(["Too large", "Small"]);
+  });
+
+  it("syncs shared layouts while the personal space fails, and the other way round", async () => {
+    const [laptop, phone] = [device(), device()];
+    await laptop.create("Mine");
+    await laptop.manager.saveNewLayout({
+      name: "Shared",
+      data: layoutData(),
+      permission: "ORG_WRITE",
+      organizationId: "team",
+    });
+    await laptop.sync();
+    const { handle } = server;
+    const failFor = (id: string) => {
+      server.handle = async (request) =>
+        request.url.includes(`/organizations/${id}/`)
+          ? new Response("{}", { status: 500, headers: { "Content-Type": "application/json" } })
+          : await handle(request);
+    };
+    failFor("space");
+    const shown = vi.fn();
+    phone.manager.on("change", shown);
+    await expect(phone.sync()).rejects.toThrow("500");
+    expect(Object.keys(await phone.contents())).toEqual(["Shared"]);
+    expect(shown).toHaveBeenCalledWith({ type: "change", updatedLayout: undefined });
+
+    const tablet = device();
+    failFor("team");
+    await expect(tablet.sync()).rejects.toThrow("500");
+    expect(Object.keys(await tablet.contents())).toEqual(["Mine"]);
+    // Missing results are not deletions.
+    failFor("space");
+    await expect(tablet.sync()).rejects.toThrow("500");
+    expect(Object.keys(await tablet.contents())).toEqual(["Mine", "Shared"]);
+  });
+
+  it("keeps a Default that differs from the untouched one only in added panel settings", async () => {
+    const [laptop, phone] = [device(), device()];
+    await laptop.create("Default");
+    await laptop.sync();
+    const pristine = migratePanelsState(defaultLayout);
+    const data = { ...pristine, configById: { ...pristine.configById, "Plot!new": { a: 1 } } };
+    await phone.create("Default", data);
+    await phone.sync();
+    expect((await phone.contents())["Default (2)"]).toEqual(data);
+  });
+
+  it("doesn't drop a duplicate of a layout that is deleted here", async () => {
+    const [laptop, phone] = [device(), device()];
+    const { id, baseline } = await laptop.create("Mine");
+    await laptop.sync();
+    await phone.sync();
+    await phone.manager.deleteLayout({ id });
+    await phone.create("Mine", baseline.data);
+    await phone.sync();
+    await phone.sync();
+    expect(Object.values(await phone.contents())).toEqual([baseline.data]);
+    expect(server.layouts.size).toBe(1);
+  });
+
+  it("keeps a deleted layout that comes back while its deletion is sent", async () => {
+    const laptop = device();
+    const { id } = await laptop.create("Mine");
+    await laptop.sync();
+    const restored = await laptop.manager.getLayout(id);
+    await laptop.manager.deleteLayout({ id });
+    const { handle } = server;
+    server.handle = async (request) => {
+      if (request.method === "DELETE") {
+        await laptop.local.put(
+          `${LayoutManager.REMOTE_STORAGE_NAMESPACE_PREFIX}${me.id}`,
+          restored!,
+        );
+      }
+      return await handle(request);
+    };
+    await laptop.sync();
+    expect(Object.keys(await laptop.contents())).toEqual(["Mine"]);
+  });
+
+  it("stores edits still held back before it replaces their layout", async () => {
+    const [laptop, phone] = [device(), device()];
+    await laptop.create("Default");
+    await laptop.sync();
+    const { id } = await phone.create("Default", defaultLayout);
+    const data = layoutData();
+    phone.manager.on("saveedits", () => {
+      void phone.manager.updateLayout({ id, name: undefined, data });
+    });
+    await phone.sync();
+    expect((await phone.manager.getLayout(id))?.working?.data).toEqual(data);
+  });
+
+  it("doesn't take a layout for uploaded that was changed after its upload got lost", async () => {
+    const laptop = device();
+    const { id, baseline } = await laptop.create("Mine");
+    const { handle } = server;
+    let isLost = false;
+    server.handle = async (request) => {
+      const response = await handle(request);
+      if (request.method === "POST" && !isLost) {
+        isLost = true;
+        throw new TypeError("connection lost");
+      }
+      return response;
+    };
+    await expect(laptop.sync()).rejects.toThrow("connection lost");
+    const data = await laptop.save(id);
+    // The next list doesn't have the lost upload yet, so it is created again.
+    server.handle = async (request) => {
+      if (request.method === "GET" && request.url.endsWith("/space/layouts")) {
+        server.handle = handle;
+        return new Response('{"items":[],"nextCursor":null}', {
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return await handle(request);
+    };
+    await expect(laptop.sync()).rejects.toThrow("409");
+    await laptop.sync();
+    expect(await laptop.contents()).toEqual({
+      Mine: data,
+      "Mine (other device)": baseline.data,
+    });
+  });
+
+  it("makes one copy of the other version however often the upload fails, with a name that fits", async () => {
+    const [laptop, phone] = [device(), device()];
+    const name = "x".repeat(200);
+    const { id } = await laptop.create(name);
+    await laptop.sync();
+    await phone.sync();
+    await phone.save(id);
+    await phone.sync();
+    await laptop.save(id);
+    const { handle } = server;
+    server.handle = async (request) =>
+      request.method === "PUT"
+        ? new Response("{}", { status: 500, headers: { "Content-Type": "application/json" } })
+        : await handle(request);
+    await expect(laptop.sync()).rejects.toThrow("500");
+    await expect(laptop.sync()).rejects.toThrow("500");
+    server.handle = handle;
+    await laptop.sync();
+    const names = [...server.layouts.values()].map((l) => l.displayName);
+    expect(names).toHaveLength(2);
+    expect(names[1]).toMatch(/^x+… \(other device\)$/);
+    expect(names[1]).toHaveLength(200);
   });
 });

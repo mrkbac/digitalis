@@ -62,6 +62,12 @@ export type SaveNewLayout = {
   organizationId?: string;
 };
 
+type LayoutUpdate = {
+  id: LayoutID;
+  name: string | undefined;
+  data: LayoutData | undefined;
+};
+
 function updateIds(
   ids: ReadonlySet<string>,
   id: string,
@@ -100,6 +106,9 @@ export default class LayoutManager implements ILayoutManager {
   private remote: IRemoteLayoutStorage | undefined;
   /** Ensures at most one sync operation is in progress at a time */
   private currentSync?: Promise<void>;
+
+  /** Running calls of updateLayout. */
+  private updates = new Set<Promise<Layout>>();
 
   /** Stores the favorites of personal layouts, which only exist locally. */
   private userProfile: UserProfileStorage | undefined;
@@ -342,15 +351,17 @@ export default class LayoutManager implements ILayoutManager {
     });
   }
 
-  public async updateLayout({
-    id,
-    name,
-    data,
-  }: {
-    id: LayoutID;
-    name: string | undefined;
-    data: LayoutData | undefined;
-  }): Promise<Layout> {
+  public async updateLayout(params: LayoutUpdate): Promise<Layout> {
+    const update = this.performUpdate(params);
+    this.updates.add(update);
+    try {
+      return await update;
+    } finally {
+      this.updates.delete(update);
+    }
+  }
+
+  private async performUpdate({ id, name, data }: LayoutUpdate): Promise<Layout> {
     return await this.#busy(async () => {
       const now = new Date().toISOString() as ISO8601Timestamp;
       const missing = `Cannot update layout ${id} (${name}) because it does not exist`;
@@ -753,6 +764,8 @@ export default class LayoutManager implements ILayoutManager {
           this.setError(undefined);
         }
       } catch (error) {
+        // What was synced before the error still shows.
+        this.notifyChangeListeners({ type: "change", updatedLayout: undefined });
         this.setError(toError(error));
         throw error;
       } finally {
@@ -763,55 +776,68 @@ export default class LayoutManager implements ILayoutManager {
   }
 
   private async syncWithRemoteImpl(abortSignal: AbortSignal): Promise<void> {
-    if (!this.remote || !this.isOnline) {
+    const { remote } = this;
+    if (!remote || !this.isOnline) {
       return;
     }
-
-    const [localLayouts, remoteLayouts] = await Promise.all([
-      this.local.runExclusive(async (local) => await local.list()),
-      this.remote.getLayouts(),
+    const localLayouts = await this.local.runExclusive(async (local) => await local.list());
+    // Separately, so shared layouts sync while the personal space can't be read and vice versa.
+    const results = await Promise.allSettled([
+      this.syncSharedLayouts(remote, localLayouts.filter(layoutIsShared), abortSignal),
+      this.syncPersonalLayouts(
+        remote,
+        localLayouts.filter((layout) => !layoutIsShared(layout)),
+        abortSignal,
+      ),
     ]);
+    throwErrors(
+      results.flatMap((result) => (result.status === "rejected" ? [toError(result.reason)] : [])),
+    );
+  }
 
+  private async syncSharedLayouts(
+    remote: IRemoteLayoutStorage,
+    localLayouts: readonly Layout[],
+    abortSignal: AbortSignal,
+  ): Promise<void> {
+    const remoteLayouts = await remote.getLayouts();
     if (abortSignal.aborted) {
       return;
     }
-
-    const [sharedLocal, personalLocal] = _.partition(localLayouts, layoutIsShared);
-    const [sharedRemote, personalRemote] = _.partition(remoteLayouts, (layout) =>
-      layoutPermissionIsShared(layout.permission),
-    );
-    const { personalLayouts } = this.remote;
-    const syncOperations = computeLayoutSyncOperations(
-      [
-        ...sharedLocal,
-        // Without a personal space there is nothing to compare with: only drop what was deleted
-        // and never uploaded.
-        ...(personalLayouts == undefined
-          ? personalLocal.filter(
-              ({ syncInfo }) =>
-                syncInfo?.status === "locally-deleted" && syncInfo.lastRemoteSavedAt == undefined,
-            )
-          : []),
-      ],
-      sharedRemote,
-    );
-
     const [localOps, remoteOps] = _.partition(
-      syncOperations,
+      computeLayoutSyncOperations(localLayouts, remoteLayouts),
       (op): op is typeof op & { local: true } => op.local,
     );
     await Promise.all([
       this.performLocalSyncOperations(localOps, abortSignal),
       this.performRemoteSyncOperations(remoteOps, abortSignal),
     ]);
+  }
 
-    if (personalLayouts != undefined) {
-      await this.performPersonalSync(
-        this.remote,
-        planPersonalSync(personalLocal, personalRemote, personalLayouts),
-        abortSignal,
-      );
+  private async syncPersonalLayouts(
+    remote: IRemoteLayoutStorage,
+    localLayouts: readonly Layout[],
+    abortSignal: AbortSignal,
+  ): Promise<void> {
+    const { personalLayouts } = remote;
+    const remoteLayouts =
+      personalLayouts != undefined ? await remote.getPersonalLayouts?.() : undefined;
+    if (abortSignal.aborted) {
+      return;
     }
+    if (personalLayouts != undefined && remoteLayouts) {
+      const operations = planPersonalSync(localLayouts, remoteLayouts, personalLayouts);
+      await this.performPersonalSync(remote, operations, abortSignal);
+      return;
+    }
+    // Without a personal space there is nothing to compare with: only drop what was deleted and
+    // never uploaded.
+    const neverUploaded = localLayouts.filter(
+      ({ syncInfo }) =>
+        syncInfo?.status === "locally-deleted" && syncInfo.lastRemoteSavedAt == undefined,
+    );
+    const operations = neverUploaded.map((local) => ({ type: "delete-local", local }) as const);
+    await this.performPersonalSync(remote, operations, abortSignal);
   }
 
   /** Runs every operation, so one layout the server refuses doesn't hold up the others. */
@@ -834,9 +860,13 @@ export default class LayoutManager implements ILayoutManager {
         );
       }
     }
-    if (errors.length > 0) {
-      throw errors.length === 1 ? errors[0]! : new AggregateError(errors, errors[0]!.message);
-    }
+    throwErrors(errors);
+  }
+
+  /** Stores the edits that are still held back, so replacing or deleting their layout sees them. */
+  private async saveEdits(): Promise<void> {
+    this.emitter.emit("saveedits");
+    await Promise.allSettled(this.updates);
   }
 
   private async performPersonalSyncOperation(
@@ -845,6 +875,9 @@ export default class LayoutManager implements ILayoutManager {
   ): Promise<void> {
     const { type, local: planned } = operation;
     log.debug(`Personal layout sync: ${type} ${planned?.id ?? ""}`);
+    if (planned && (type === "pull" || type === "replace" || type === "delete-local")) {
+      await this.saveEdits();
+    }
     switch (type) {
       case "pull":
         await this.pullPersonalLayout(operation.remote, planned);
@@ -852,7 +885,13 @@ export default class LayoutManager implements ILayoutManager {
       case "replace": {
         await this.pullPersonalLayout(operation.remote, undefined);
         const isDeleted = await this.changeIfUnchanged(operation.local, async (local) => {
+          // The replacement may have been changed or deleted here since the sync was planned.
+          const replacement = await local.get(operation.remote.id);
+          if (replacement?.syncInfo?.status !== "tracked") {
+            return false;
+          }
           await local.delete(operation.local.id);
+          return true;
         });
         if (isDeleted) {
           this.notifyChangeListeners({
@@ -864,9 +903,7 @@ export default class LayoutManager implements ILayoutManager {
         break;
       }
       case "delete-local": {
-        const isDeleted = await this.changeIfUnchanged(operation.local, async (local) => {
-          await local.delete(operation.local.id);
-        });
+        const isDeleted = await this.deleteIfUnchanged(operation.local);
         if (isDeleted && operation.local.syncInfo?.status !== "locally-deleted") {
           this.notifyChangeListeners({ type: "delete", layoutId: operation.local.id });
         }
@@ -876,9 +913,7 @@ export default class LayoutManager implements ILayoutManager {
         await remote.deleteLayout(operation.local.id, {
           ifSavedAt: operation.local.syncInfo?.lastRemoteSavedAt,
         });
-        await this.local.runExclusive(async (local) => {
-          await local.delete(operation.local.id);
-        });
+        await this.deleteIfUnchanged(operation.local);
         break;
       case "create": {
         const { local: layout, name } = operation;
@@ -900,13 +935,17 @@ export default class LayoutManager implements ILayoutManager {
         );
         break;
       case "keep-both": {
-        const copy = await remote.saveNewLayout({
-          id: randomUUID() as LayoutID,
-          name: operation.copyName,
-          data: operation.remote.data,
-          permission: "CREATOR_WRITE",
-          ...(operation.remote.untrusted && { untrusted: true }),
-        });
+        // An earlier sync may have failed after it made the copy.
+        const copyId = await conflictCopyId(operation.remote);
+        const copy =
+          (await remote.getLayout(copyId)) ??
+          (await remote.saveNewLayout({
+            id: copyId,
+            name: operation.copyName,
+            data: operation.remote.data,
+            permission: "CREATOR_WRITE",
+            ...(operation.remote.untrusted && { untrusted: true }),
+          }));
         await this.pullPersonalLayout(copy, undefined);
         await this.pushPersonalLayout(remote, operation.local, operation.remote.savedAt);
         break;
@@ -914,13 +953,20 @@ export default class LayoutManager implements ILayoutManager {
     }
   }
 
+  private async deleteIfUnchanged(planned: Layout): Promise<boolean> {
+    return await this.changeIfUnchanged(planned, async (local) => {
+      await local.delete(planned.id);
+      return true;
+    });
+  }
+
   /**
    * Runs `change` unless the layout was saved, renamed, edited or deleted since the sync was
-   * planned; then the next sync plans again. Returns whether it ran.
+   * planned; then the next sync plans again. Returns whether the layout was changed.
    */
   private async changeIfUnchanged(
     planned: Layout,
-    change: (local: NamespacedLayoutStorage) => Promise<void>,
+    change: (local: NamespacedLayoutStorage) => Promise<boolean>,
   ): Promise<boolean> {
     return await this.local.runExclusive(async (local) => {
       const current = await local.get(planned.id);
@@ -933,8 +979,7 @@ export default class LayoutManager implements ILayoutManager {
       ) {
         return false;
       }
-      await change(local);
-      return true;
+      return await change(local);
     });
   }
 
@@ -966,6 +1011,7 @@ export default class LayoutManager implements ILayoutManager {
     const updatedLayout = pulled(working);
     const isPulled = await this.changeIfUnchanged(planned, async (local) => {
       await local.put(updatedLayout);
+      return true;
     });
     if (
       isPulled &&
@@ -1170,6 +1216,21 @@ export default class LayoutManager implements ILayoutManager {
       );
     });
   }
+}
+
+function throwErrors(errors: readonly Error[]): void {
+  if (errors.length > 0) {
+    throw errors.length === 1 ? errors[0]! : new AggregateError(errors, errors[0]!.message);
+  }
+}
+
+/** The id for a copy of this version of a layout: always the same one, so it is copied only once. */
+async function conflictCopyId({ id, savedAt }: RemoteLayout): Promise<LayoutID> {
+  const source = new TextEncoder().encode(`${id} ${savedAt ?? ""}`);
+  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", source)).slice(0, 16);
+  bytes[6] = (bytes[6]! & 0x0f) | 0x80; // version 8: custom
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80; // variant
+  return bytes.toHex().replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5") as LayoutID;
 }
 
 /** Sync info of a personal layout after it was saved or renamed: the next sync uploads it. */

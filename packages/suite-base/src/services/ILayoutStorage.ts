@@ -59,6 +59,9 @@ export type Layout = {
 
   /** Info about this layout from remote storage. */
   syncInfo: LayoutSyncInfo | undefined;
+
+  /** The sync info of uploaded personal layouts, only in storage (see IdbLayoutStorage). */
+  personalSyncInfo?: LayoutSyncInfo;
 };
 
 export interface ILayoutStorage {

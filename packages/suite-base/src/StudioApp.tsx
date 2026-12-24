@@ -100,7 +100,11 @@ export function StudioApp(): React.JSX.Element {
       <SendNotificationToastAdapter />
       {organization.status === "authenticated" && organization.session.personal && (
         <Suspense fallback={undefined}>
-          <SettingsSync client={organization.client} personal={organization.session.personal} />
+          <SettingsSync
+            client={organization.client}
+            personal={organization.session.personal}
+            userId={organization.session.user.id}
+          />
         </Suspense>
       )}
       <Suspense fallback={<></>}>

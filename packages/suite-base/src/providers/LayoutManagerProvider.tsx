@@ -174,7 +174,11 @@ export default function LayoutManagerProvider({
         if (takeUploadDue() && failures === 0) {
           continue;
         }
-        await abortableDelay(duration, AbortSignal.any([signal, wait.signal]));
+        // A change during a failed sync has aborted `wait`; it must not skip the backoff.
+        await abortableDelay(
+          duration,
+          failures === 0 ? AbortSignal.any([signal, wait.signal]) : signal,
+        );
       }
     };
     if (typeof navigator !== "undefined" && "locks" in navigator) {

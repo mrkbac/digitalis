@@ -16,6 +16,10 @@ import {
   UpdateLayoutResponse,
 } from "@digitalis/suite-base/services/IRemoteLayoutStorage";
 import {
+  isSameData,
+  isSameName,
+} from "@digitalis/suite-base/services/LayoutManager/utils/planPersonalSync";
+import {
   decodeLayoutTrust,
   encodeLayoutTrust,
   validateLayoutData,
@@ -80,8 +84,16 @@ export class OrganizationLayoutStorage
   }
 
   public async getLayouts(): Promise<readonly RemoteLayout[]> {
+    return await this.#layoutsOf(this.organizations().map((org) => org.id));
+  }
+
+  public async getPersonalLayouts(): Promise<readonly RemoteLayout[]> {
+    return this.#session.personal ? await this.#layoutsOf([this.#session.personal.id]) : [];
+  }
+
+  async #layoutsOf(organizationIds: readonly string[]): Promise<readonly RemoteLayout[]> {
     const perOrganization = await Promise.all(
-      this.#readableIds().map(async (organizationId) => {
+      organizationIds.map(async (organizationId) => {
         const summaries = await this.#listLayouts(organizationId);
         return await Promise.all(summaries.map(async (summary) => await this.#full(summary)));
       }),
@@ -125,11 +137,15 @@ export class OrganizationLayoutStorage
     if (data) {
       return this.#toRemote(this.#remember(data));
     }
-    // A retried create that already succeeded: the existing layout is ours.
+    // A retried create that already succeeded: the existing layout is ours. A personal layout may
+    // have changed since on either side; then it stays pending and the next sync compares both.
     if (
       response.status === 409 &&
       "current" in error &&
-      error.current.createdBy.id === this.#session.user.id
+      error.current.createdBy.id === this.#session.user.id &&
+      (layoutPermissionIsShared(params.permission) ||
+        (isSameName(params.name, error.current.displayName) &&
+          isSameData(encodeLayoutTrust(params.data, params), error.current.data)))
     ) {
       return this.#toRemote(this.#remember(error.current));
     }
@@ -337,11 +353,6 @@ export class OrganizationLayoutStorage
   }
 
   /**
-   * Whether the newer revision a write was rejected for is the user's own (e.g. saved from another
-   * tab, whose revision this tab didn't see). Then the write goes ahead on top of it; a change by
-   * someone else stays a conflict.
-   */
-  /**
    * Sends a conditional request against `known`. A 412 whose current version was written by this
    * user (our own earlier write) is retried once against that version, unless `retry` is off.
    */
@@ -361,6 +372,11 @@ export class OrganizationLayoutStorage
     return retry && this.#isOwnChange(current) ? await send(current) : first;
   }
 
+  /**
+   * Whether the newer revision a write was rejected for is the user's own (e.g. saved from another
+   * tab, whose revision this tab didn't see). Then the write goes ahead on top of it; a change by
+   * someone else stays a conflict.
+   */
   #isOwnChange(current: ApiLayout): boolean {
     return current.updatedBy.id === this.#session.user.id;
   }

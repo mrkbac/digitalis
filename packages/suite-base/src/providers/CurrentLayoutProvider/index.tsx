@@ -383,10 +383,9 @@ export default function CurrentLayoutProvider({
     const { currentLayoutId } = await getUserProfile();
 
     // Wait for layout manager to finish any ongoing operations (e.g. fetching remote layouts)
+    const startTime = Date.now();
     if (layoutManager.isBusy()) {
       await new Promise<void>((resolve) => {
-        const startTime = Date.now();
-
         const checkBusy = () => {
           const elapsed = Date.now() - startTime;
 
@@ -413,7 +412,10 @@ export default function CurrentLayoutProvider({
         layoutManager.syncWithRemote(new AbortController().signal).catch((error: unknown) => {
           log.warn("Starting without the account's layouts", error);
         }),
-        new Promise((resolve) => setTimeout(resolve, BUSY_POLLING_TIMEOUT_MS)),
+        // The time spent waiting above counts too.
+        new Promise((resolve) =>
+          setTimeout(resolve, startTime + BUSY_POLLING_TIMEOUT_MS - Date.now()),
+        ),
       ]);
       layouts = await layoutManager.getLayouts();
     }

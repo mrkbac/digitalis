@@ -43,6 +43,12 @@ export type LayoutManagerEventTypes = {
    */
   change: (event: LayoutManagerChangeEvent) => void;
 
+  /**
+   * Called before a sync replaces or deletes personal layouts. Listeners must call `updateLayout`
+   * for edits they still hold back before they return.
+   */
+  saveedits: () => void;
+
   /** Called when the layout manager starts or stops asynchronous activity.  */
   busychange: () => void;
 

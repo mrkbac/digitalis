@@ -1356,5 +1356,34 @@ describe("CurrentLayoutProvider", () => {
       });
       expect(manager.saveNewLayout).not.toHaveBeenCalled();
     });
+
+    it("waits five seconds in all for a server that doesn't answer", async () => {
+      vi.useFakeTimers();
+      try {
+        let isBusy = true;
+        const manager = {
+          ...makeMockLayoutManager(),
+          supportsSharing: true,
+          isOnline: true,
+          isBusy: vi.fn(() => isBusy),
+        };
+        manager.getLayouts.mockResolvedValue([]);
+        manager.saveNewLayout.mockResolvedValue(LayoutBuilder.layout());
+        manager.syncWithRemote.mockImplementation(async () => {
+          await new Promise(() => {});
+        });
+        mockUserProfile.getUserProfile.mockResolvedValue({ currentLayoutId: undefined });
+        renderTest({ mockLayoutManager: manager, mockUserProfile });
+        await vi.advanceTimersByTimeAsync(3000);
+        isBusy = false;
+        await vi.advanceTimersByTimeAsync(1500);
+        expect(manager.syncWithRemote).toHaveBeenCalled();
+        expect(manager.saveNewLayout).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(700);
+        expect(manager.saveNewLayout).toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 });

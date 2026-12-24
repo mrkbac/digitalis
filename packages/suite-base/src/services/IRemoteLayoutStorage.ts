@@ -60,7 +60,11 @@ export interface IRemoteLayoutStorage {
   /** What the user can do with personal layouts here. Undefined: they stay on this device. */
   readonly personalLayouts?: "read" | "write";
 
+  /** Every shared layout. */
   getLayouts: () => Promise<readonly RemoteLayout[]>;
+
+  /** Every layout in the user's personal space. Only called with `personalLayouts`. */
+  getPersonalLayouts?: () => Promise<readonly RemoteLayout[]>;
 
   getLayout: (id: LayoutID) => Promise<RemoteLayout | undefined>;
 

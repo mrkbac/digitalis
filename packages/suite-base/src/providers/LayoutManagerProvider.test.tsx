@@ -163,6 +163,43 @@ describe("LayoutManagerProvider", () => {
     }
   });
 
+  it("waits after a failed sync, also when a layout was saved while it ran", async () => {
+    vi.useFakeTimers();
+    const random = vi.spyOn(Math, "random").mockReturnValue(0.5);
+    try {
+      let fail: (error: Error) => void = () => {};
+      mockLayoutManager.syncWithRemote.mockImplementationOnce(async () => {
+        await new Promise<void>((_resolve, reject) => {
+          fail = reject;
+        });
+      });
+      const { unmount } = render(
+        <LayoutManagerProvider
+          local={layoutStorage}
+          remote={{ personalLayouts: "write" } as IRemoteLayoutStorage}
+        />,
+      );
+      await vi.advanceTimersByTimeAsync(0);
+      for (const [name, listener] of mockLayoutManager.on.mock.calls) {
+        if (name === "change") {
+          listener({ type: "delete", layoutId: "a" });
+        }
+      }
+      await vi.advanceTimersByTimeAsync(3000);
+      fail(new Error("unreachable"));
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(mockLayoutManager.syncWithRemote).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(11_000);
+      expect(mockLayoutManager.syncWithRemote).toHaveBeenCalledTimes(2);
+      unmount();
+      expect(console.error).toHaveBeenCalledTimes(1);
+      vi.mocked(console.error).mockClear();
+    } finally {
+      random.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   describe("across tabs", () => {
     afterEach(() => {
       vi.unstubAllGlobals();

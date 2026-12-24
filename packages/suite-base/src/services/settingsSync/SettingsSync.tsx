@@ -6,6 +6,7 @@ import { useEffect } from "react";
 import { useOnline, useVisibilityState } from "@digitalis/hooks";
 import Logger from "@digitalis/log";
 import { OrganizationApiClient, Schemas } from "@digitalis/suite-base/api/organization/client";
+import { getAccessToken } from "@digitalis/suite-base/api/organization/oidc";
 import { useAppConfiguration } from "@digitalis/suite-base/context/AppConfigurationContext";
 
 import { SYNCED_SETTING_KEYS } from "./mergeSettings";
@@ -23,9 +24,11 @@ const CHANGE_DELAY_MS = 1000;
 export default function SettingsSync({
   client,
   personal: { permissions },
+  userId,
 }: {
   client: OrganizationApiClient;
   personal: Schemas["PersonalSpace"];
+  userId: string;
 }): undefined {
   const appConfiguration = useAppConfiguration();
   const online = useOnline();
@@ -39,7 +42,7 @@ export default function SettingsSync({
     }
     const sync = () => {
       const run = async () => {
-        await syncSettings({ client, appConfiguration, canWrite });
+        await syncSettings({ client, getAccessToken, userId, appConfiguration, canWrite });
       };
       // Tabs share the settings, so they take turns.
       const done = "locks" in navigator ? navigator.locks.request(LOCK_NAME, run) : run();
@@ -60,5 +63,5 @@ export default function SettingsSync({
       // A change made just before the tab is hidden still gets uploaded.
       syncSoon.flush();
     };
-  }, [appConfiguration, canRead, canWrite, client, online, visible]);
+  }, [appConfiguration, canRead, canWrite, client, online, userId, visible]);
 }

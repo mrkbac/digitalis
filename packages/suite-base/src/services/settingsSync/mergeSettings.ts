@@ -5,7 +5,6 @@ import {
   INSTRUCTIONS_SETTING,
   MODEL_SETTING,
   PROMPTS_SETTING,
-  ZDR_SETTING,
   parseStringList,
 } from "@digitalis/suite-base/components/AgentChat/settingKeys";
 
@@ -31,37 +30,46 @@ const keepBothTexts: Resolve = ({ local, remote }) => {
   return localText.includes(remoteText) ? localText : `${remoteText}\n\n${localText}`;
 };
 
-const mergeLists: Resolve = ({ base, local, remote }) => {
+const mergeLists: Resolve = ({ base, local, remote, preferred }) => {
   const [before, here, there] = [base, local, remote].map((json) =>
     parseStringList(json == undefined ? undefined : String(json)),
   ) as [string[], string[], string[]];
   // An entry that was there before and is missing on one side was removed there.
   const isRemoved = (entry: string) =>
     before.includes(entry) && !(here.includes(entry) && there.includes(entry));
-  return (
-    JSON.stringify([...new Set([...there, ...here])].filter((entry) => !isRemoved(entry))) ?? "[]"
-  );
+  const entries = preferred === local ? [...here, ...there] : [...there, ...here];
+  return JSON.stringify([...new Set(entries)].filter((entry) => !isRemoved(entry))) ?? "[]";
 };
 
 /**
  * The settings that follow the user. Everything else stays on the device: API keys and servers with
  * keys, permissions given on a device (tools that run without asking, notifications, the extension
- * sandbox), and what depends on the device (compact panels, message rate, debugging).
+ * sandbox), zero data retention (another device must not be able to turn it off), and what depends on the device (compact panels, message rate, debugging).
  */
-const SYNCED_SETTINGS = new Map<string, Resolve>([
-  [AppSetting.COLOR_SCHEME, pickPreferred],
-  [AppSetting.TIMEZONE, pickPreferred],
-  [AppSetting.TIME_FORMAT, pickPreferred],
-  [AppSetting.DEFAULT_STEP_SIZE, pickPreferred],
-  [AppSetting.PLAYBACK_PREVIEW_TOPIC, pickPreferred],
-  [MODEL_SETTING, pickPreferred],
-  // Privacy: syncing never turns this off for someone who turned it on.
-  [ZDR_SETTING, ({ local, remote }) => local === true || remote === true],
-  [PROMPTS_SETTING, mergeLists],
-  [INSTRUCTIONS_SETTING, keepBothTexts],
+const SYNCED_SETTINGS = new Map<string, { type: "string" | "number"; resolve: Resolve }>([
+  [AppSetting.COLOR_SCHEME, { type: "string", resolve: pickPreferred }],
+  [AppSetting.TIMEZONE, { type: "string", resolve: pickPreferred }],
+  [AppSetting.TIME_FORMAT, { type: "string", resolve: pickPreferred }],
+  [AppSetting.DEFAULT_STEP_SIZE, { type: "number", resolve: pickPreferred }],
+  [AppSetting.PLAYBACK_PREVIEW_TOPIC, { type: "string", resolve: pickPreferred }],
+  [MODEL_SETTING, { type: "string", resolve: pickPreferred }],
+  [PROMPTS_SETTING, { type: "string", resolve: mergeLists }],
+  [INSTRUCTIONS_SETTING, { type: "string", resolve: keepBothTexts }],
 ]);
 
 export const SYNCED_SETTING_KEYS: readonly string[] = [...SYNCED_SETTINGS.keys()];
+
+/** Only the synced settings, and only values the app can use. */
+export function pickSynced(values: Readonly<Record<string, unknown>>): Settings {
+  const picked: Partial<Record<string, SettingValue>> = {};
+  for (const [key, { type }] of SYNCED_SETTINGS) {
+    const value = values[key];
+    if ((typeof value === "string" || typeof value === "number") && typeof value === type) {
+      picked[key] = value;
+    }
+  }
+  return picked;
+}
 
 /**
  * Three-way merge of the synced settings. `base` is what the account had when this device last
@@ -74,7 +82,7 @@ export function mergeSettings(
   remote: Settings,
 ): Settings {
   const merged: Partial<Record<string, SettingValue>> = {};
-  for (const [key, resolve] of SYNCED_SETTINGS) {
+  for (const [key, { resolve }] of SYNCED_SETTINGS) {
     const value = mergeValue(base?.[key], local[key], remote[key], {
       isFirstSync: base == undefined,
       resolve,

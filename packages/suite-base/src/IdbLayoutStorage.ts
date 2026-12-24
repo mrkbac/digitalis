@@ -10,7 +10,11 @@ import * as _ from "lodash-es";
 
 import Log from "@digitalis/log";
 import { LayoutID } from "@digitalis/suite-base/context/CurrentLayoutContext";
-import { ILayoutStorage, Layout } from "@digitalis/suite-base/services/ILayoutStorage";
+import {
+  ILayoutStorage,
+  Layout,
+  layoutIsShared,
+} from "@digitalis/suite-base/services/ILayoutStorage";
 import { migrateLayout } from "@digitalis/suite-base/services/migrateLayout";
 
 const log = Log.getLogger(__filename);
@@ -33,6 +37,19 @@ interface LayoutsDB extends IDB.DBSchema {
 
 function layoutData(layout: Layout) {
   return layout.working?.data ?? layout.baseline.data;
+}
+
+/**
+ * Older app versions that open the same browser storage delete personal layouts marked as uploaded,
+ * because they don't find them in any organization. They leave personal layouts without `syncInfo`
+ * alone, so for these it is stored under another name. migrateLayout() reads it back.
+ */
+function toStored(layout: Layout): Layout {
+  const { syncInfo } = layout;
+  const isUploaded = syncInfo?.status === "tracked" || syncInfo?.status === "updated";
+  return isUploaded && !layoutIsShared(layout)
+    ? { ...layout, syncInfo: undefined, personalSyncInfo: syncInfo }
+    : layout;
 }
 
 /**
@@ -72,7 +89,7 @@ export class IdbLayoutStorage implements ILayoutStorage {
   }
 
   public async put(namespace: string, layout: Layout): Promise<Layout> {
-    await (await this.#db).put(OBJECT_STORE_NAME, { namespace, layout });
+    await (await this.#db).put(OBJECT_STORE_NAME, { namespace, layout: toStored(layout) });
     return layout;
   }
 
