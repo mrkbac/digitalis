@@ -18,7 +18,7 @@ import "@digitalis/suite-base/styles/assets/inter.css";
 import "@digitalis/suite-base/styles/assets/plex-mono.css";
 import { customTypography, fontWeight, radius } from "@digitalis/theme";
 
-const useStyles = makeStyles()(({ palette, shape, typography }) => ({
+const useStyles = makeStyles()(({ breakpoints, palette, shape, typography }) => ({
   root: {
     // container styling
     height: "100%",
@@ -148,8 +148,25 @@ const useStyles = makeStyles()(({ palette, shape, typography }) => ({
       // group, and an overlay inside it slows down every frame of the panel below. Only shown
       // groups have one: the place kept for a panel in another window has no size to put it on.
       ".dv-view.visible > .dv-groupview": { border: `1px solid ${palette.elevation.edge}` },
+      // The selected panel's border and its outline (PanelRoot) are one line.
+      ".dv-view.visible > .dv-groupview:has([data-selected])": {
+        borderColor: palette.accent.edge,
+        // Behind the smoothed edge between the two in the corners
+        background: palette.accent.edge,
+        "--panel-outline-inset": "-1px",
+      },
       // The panels in the tabs of a Tab panel have borders of their own.
-      ".dv-view.visible > .dv-groupview:has([data-tab-strip])": { border: "none" },
+      ".dv-view.visible > .dv-groupview:has([data-tab-strip])": {
+        border: "none",
+        backgroundColor: palette.background.well,
+        "--panel-outline-inset": "0px",
+      },
+      // One Tab panel in another lies on the same well: it has no edge to round.
+      ".dv-groupview .dv-groupview:has([data-tab-strip])": { borderRadius: 0 },
+      // A narrow window has no gaps between its parts, so nothing to round there.
+      [breakpoints.down("sm")]: {
+        ".dv-groupview, .dv-view.visible > .dv-groupview": { borderRadius: 0, border: "none" },
+      },
       // Panels fill their group, like they did in the mosaic window body.
       ".dv-react-part": {
         display: "flex",

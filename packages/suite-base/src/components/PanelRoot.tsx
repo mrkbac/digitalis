@@ -43,10 +43,8 @@ const useStyles = makeStyles<Omit<PanelRootProps, "fullscreenState" | "selected"
 
         "::after": {
           content: "''",
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
+          // Reaches under the border of a panel in the layout (CssBaseline)
+          inset: "var(--panel-outline-inset, 0)",
           opacity: 0,
           border: `1.5px solid ${palette.accent.edge}`,
           borderRadius: SHEET_RADIUS,

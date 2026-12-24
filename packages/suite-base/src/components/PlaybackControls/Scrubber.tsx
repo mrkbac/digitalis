@@ -71,14 +71,20 @@ const useStyles = makeStyles()((theme) => ({
     // Above the cut handles, so the playhead stays visible at the cut's edges.
     zIndex: 2,
   },
-  // Scales rather than resizes: a tick changes no layout.
-  played: {
+  // Rounds the start of the played part, which a scaled box can't do itself
+  playedClip: {
     position: "absolute",
     width: "100%",
     height: TRACK_HEIGHT,
+    borderRadius: TRACK_HEIGHT / 2,
+    overflow: "hidden",
+    pointerEvents: "none",
+  },
+  // Scales rather than resizes: a tick changes no layout.
+  played: {
+    height: "100%",
     transformOrigin: "left",
     backgroundColor: theme.palette.time.now,
-    pointerEvents: "none",
   },
   loaded: {
     height: TRACK_HEIGHT,
@@ -129,12 +135,14 @@ function PlayheadSlider(props: PlayheadSliderProps): React.JSX.Element {
       }
       return (
         <>
-          <div className={classes.played} style={{ transform: `scaleX(${val})` }} />
+          <div className={classes.playedClip}>
+            <div className={classes.played} style={{ transform: `scaleX(${val})` }} />
+          </div>
           <div className={classes.marker} style={{ left: `${val * 100}%` }} />
         </>
       );
     },
-    [classes.marker, classes.played],
+    [classes.marker, classes.played, classes.playedClip],
   );
 
   const durationSec = startTime && endTime ? toSec(subtractTimes(endTime, startTime)) : 0;

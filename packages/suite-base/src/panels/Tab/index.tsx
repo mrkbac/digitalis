@@ -24,6 +24,7 @@ import {
   SHOULDER,
   TAB_INSET,
   connectedTab,
+  detachedTab,
   restingTab,
 } from "@digitalis/suite-base/components/connectedTab";
 import { rowActionsOnHover } from "@digitalis/suite-base/components/rowActions";
@@ -113,6 +114,7 @@ const useStyles = makeStyles()((theme) => ({
       backgroundColor: theme.palette.background.strip,
     },
   },
+  activeOverTabs: detachedTab,
   dropOver: {
     backgroundColor: theme.palette.action.hover,
   },
@@ -132,6 +134,10 @@ const useStyles = makeStyles()((theme) => ({
     flex: "auto",
     minHeight: 0,
     display: "flex",
+    // The tabs and the panels below them lie on one well, which also shows in the panels' corners.
+    "&& .dockview-theme-lichtblick": {
+      "--dv-group-view-background-color": theme.palette.background.well,
+    },
   },
   tabContent: {
     position: "absolute",
@@ -147,6 +153,8 @@ type TabButtonProps = {
   /** Id of the tab panel content the tab controls. */
   contentId: string;
   isActive: boolean;
+  /** The tab shows another Tab panel at its top. */
+  isOverTabs: boolean;
   onSelect: () => void;
   onRename: (title: string) => void;
   onClose: () => void;
@@ -158,7 +166,8 @@ type TabButtonProps = {
  * shows it, so the panel can be dropped into its layout; dropping on the tab itself adds the panel.
  */
 function TabButton(props: TabButtonProps): React.JSX.Element {
-  const { title, contentId, isActive, onSelect, onRename, onClose, onDropPanel } = props;
+  const { title, contentId, isActive, isOverTabs, onSelect, onRename, onClose, onDropPanel } =
+    props;
   const { classes, cx } = useStyles();
   const { t } = useTranslation("panelToolbar");
   const [editing, setEditing] = useState(false);
@@ -188,7 +197,11 @@ function TabButton(props: TabButtonProps): React.JSX.Element {
       // Read as the tab's description, after its name
       title={t("doubleClickToRename")}
       data-testid="tab-panel-tab"
-      className={cx(classes.tab, { [classes.active]: isActive, [classes.dropOver]: isOver })}
+      className={cx(classes.tab, {
+        [classes.active]: isActive,
+        [classes.activeOverTabs]: isActive && isOverTabs,
+        [classes.dropOver]: isOver,
+      })}
       onClick={onSelect}
       onKeyDown={(event) => {
         // Keys on the close button are the button's own.
@@ -403,6 +416,7 @@ function TabPanel({ config, saveConfig }: Props): React.JSX.Element {
               title={tabTitle(tab.title, contentTitles[index])}
               contentId={contentId}
               isActive={index === activeIdx}
+              isOverTabs={getPanelTypeFromId(getPanelIds(tab.layout)[0] ?? "") === TAB_PANEL_TYPE}
               onSelect={() => {
                 select(index);
               }}

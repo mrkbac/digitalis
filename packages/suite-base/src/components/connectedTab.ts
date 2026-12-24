@@ -36,6 +36,14 @@ export const connectedTab = (surface: string) =>
     "&::after": { left: "100%", backgroundImage: shoulder("100% 0", surface) },
   }) as const;
 
+/** The shown tab where another row of tabs lies below: with nothing to join, it is a shape of its own. */
+export const detachedTab = {
+  borderRadius: radius.sheet,
+  marginBottom: TAB_INSET / 2,
+  paddingBottom: 0,
+  "&::before, &::after": { display: "none" },
+} as const;
+
 /** A tab beside the shown one: a quiet pill that fills on hover. */
 export const restingTab = (theme: Theme) =>
   ({
