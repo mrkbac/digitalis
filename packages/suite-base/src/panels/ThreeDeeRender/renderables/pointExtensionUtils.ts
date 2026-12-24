@@ -26,7 +26,12 @@ import type { MessageEvent } from "@digitalis/suite-base/players/types";
 import { colorHasTransparency } from "./colorMode";
 import type { DecayPointRing, RingStyle } from "./pointClouds/DecayPointRing";
 import { RasterPoints } from "./pointClouds/RasterPoints";
-import { DEFAULT_SURFACE_GAP, type LayerSettingsPointExtension } from "../settingsNodes/topics";
+import {
+  DEFAULT_SURFACE_CELL,
+  DEFAULT_SURFACE_DECAY,
+  DEFAULT_SURFACE_GAP,
+  type LayerSettingsPointExtension,
+} from "../settingsNodes/topics";
 
 /**
  * Creates a THREE.Points object for a point cloud and scan messages
@@ -68,6 +73,7 @@ export function pointStyle<T extends LayerSettingsPointExtension>(settings: T): 
     square: shape === "square",
     pointSize: settings.pointSize,
     cubeSize: settings.cubeSize,
+    surfaceCell: settings.surfaceCell ?? DEFAULT_SURFACE_CELL,
     surfaceGap: settings.surfaceGap ?? DEFAULT_SURFACE_GAP,
     outline: settings.showOutlines === true,
     transparent: colorHasTransparency(settings),
@@ -114,6 +120,7 @@ export class PointsRenderable<TUserData extends ChildUserData = ChildUserData> e
     const points = this.#points;
     points.pointSize = style.pointSize;
     points.square = style.square;
+    points.surfaceCell = style.surfaceCell;
     points.surfaceGap = style.surfaceGap;
     points.encoding = style.encoding;
     points.setShape(style.shape, {
@@ -170,9 +177,12 @@ export const DECAY_HISTORY_LIMITS: HistoryLimits = { maxEntries: 1_000, maxPoint
 export const DECAY_LIMITED = "DECAY_LIMITED";
 
 export function pointDecayTime(settings: Renderer["config"]["topics"][string] | undefined): number {
-  return settings != undefined && "decayTime" in settings && typeof settings.decayTime === "number"
-    ? settings.decayTime
-    : 0;
+  const point: Partial<LayerSettingsPointExtension> | undefined = settings;
+  return typeof point?.decayTime === "number"
+    ? point.decayTime
+    : point?.pointShape === "surface"
+      ? DEFAULT_SURFACE_DECAY
+      : 0;
 }
 
 /** A layer's queue between frames: every message of topics with a decay time, else only the latest */

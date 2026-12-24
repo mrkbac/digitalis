@@ -1378,7 +1378,11 @@ export class PointClouds extends SceneExtension<PointCloudHistoryRenderable> {
     const renderable = this.renderables.get(topicName);
     if (renderable) {
       const prevSettings = this.renderer.config.topics[topicName];
-      const settings: LayerSettingsPointClouds = { ...DEFAULT_SETTINGS, ...prevSettings };
+      const settings: LayerSettingsPointClouds = {
+        ...DEFAULT_SETTINGS,
+        ...prevSettings,
+        decayTime: pointDecayTime(prevSettings),
+      };
       renderable.applySettings(settings);
     }
   };
@@ -1458,7 +1462,11 @@ export class PointClouds extends SceneExtension<PointCloudHistoryRenderable> {
       // Set the initial settings from default values merged with any user settings
       const userSettings = (this.renderer.config.topics[topic] ??
         {}) as Partial<LayerSettingsPointClouds>;
-      const settings = { ...DEFAULT_SETTINGS, ...userSettings };
+      const settings = {
+        ...DEFAULT_SETTINGS,
+        ...userSettings,
+        decayTime: pointDecayTime(userSettings),
+      };
 
       // want to avoid setting this if fields didn't update
       if (settings.colorField == undefined && fieldsForTopicUpdated) {

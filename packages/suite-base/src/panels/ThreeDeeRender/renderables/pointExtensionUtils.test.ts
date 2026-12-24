@@ -19,6 +19,7 @@ import {
   RenderObjectHistory,
   isSameRecord,
   keepDecayingTopics,
+  pointDecayTime,
   pointStyle,
 } from "./pointExtensionUtils";
 import type { BaseUserData } from "../Renderable";
@@ -143,8 +144,10 @@ describe("pointExtensionUtils", () => {
       expect(node.fields.cubeSize).toBeUndefined();
     });
 
-    it("shows only the largest gap for a surface", () => {
-      const node = pointSettingsNode(topic, [], { pointShape: "surface", surfaceGap: 0.8 });
+    it("shows detail and largest gap for a surface", () => {
+      const config = { pointShape: "surface", surfaceCell: 0.2, surfaceGap: 0.8 } as const;
+      const node = pointSettingsNode(topic, [], config);
+      expect(node.fields.surfaceCell?.value).toBe(0.2);
       expect(node.fields.surfaceGap?.value).toBe(0.8);
       expect(node.fields.pointSize).toBeUndefined();
       expect(node.fields.cubeSize).toBeUndefined();
@@ -344,5 +347,14 @@ describe("keepDecayingTopics", () => {
     const msg = (topic: string, n: number) => ({ topic, message: n }) as unknown as MessageEvent;
     const msgs = [msg("/b", 1), msg("/a", 2), msg("/b", 3), msg("/a", 4)];
     expect(keepDecayingTopics(renderer, msgs).map((m) => m.message)).toEqual([3, 2, 4]);
+  });
+});
+
+describe("pointDecayTime", () => {
+  it("keeps a second of points for surfaces unless a time is set", () => {
+    expect(pointDecayTime(undefined)).toBe(0);
+    expect(pointDecayTime({ pointShape: "circle" })).toBe(0);
+    expect(pointDecayTime({ pointShape: "surface" })).toBe(1);
+    expect(pointDecayTime({ pointShape: "surface", decayTime: 0 })).toBe(0);
   });
 });

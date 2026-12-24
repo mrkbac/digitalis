@@ -18,12 +18,13 @@ import {
 } from "three/tsl";
 import * as THREE from "three/webgpu";
 
+import { releaseMeshData } from "./PointMesh";
 import { MAX_SET_POINTS, releaseRasterData } from "./PointRaster";
 
 /** How a set's color bytes are encoded */
 export type PointColorEncoding = "srgb" | "linear";
 
-/** Screen-sized points or a closed surface (both compute rasterized), or meshes sized in meters */
+/** Screen-sized points, one triangle mesh through all points, or a mesh per point sized in meters */
 export type PointShape = "point" | "surface" | "cube" | "sphere";
 
 /**
@@ -53,8 +54,9 @@ const MAX_UPDATE_RANGES = 64;
 /**
  * One set of points: positions (xyz float32) and colors (RGBA8) in storage buffers, in this
  * object's space, shared by every way of drawing them. As `"point"` shape the {@link PointRaster}
- * draws them in compute shaders with a fixed size in CSS pixels; as cubes or spheres they are one
- * instanced mesh reading the same buffers. Optionally every point has a scan slot, and is first
+ * draws them in compute shaders with a fixed size in CSS pixels; as `"surface"` the
+ * {@link PointMesh} builds a mesh through them; as cubes or spheres they are one instanced mesh
+ * reading the same buffers. Optionally every point has a scan slot, and is first
  * placed by its slot's pose (3 affine rows); a slot whose first row is zero hides its points. Like
  * any object, its world matrix, visibility and layers apply.
  *
@@ -65,8 +67,10 @@ export class RasterPoints extends THREE.Object3D {
   public readonly isRasterPoints = true;
   /** Diameter in CSS pixels, for the point shape */
   public pointSize = 2;
+  /** Finest detail in meters, for the surface shape */
+  public surfaceCell = 0.12;
   /** Widest gap between points that closes, in meters, for the surface shape */
-  public surfaceGap = 0.5;
+  public surfaceGap = 1;
   /** Draw points as squares instead of circles */
   public square = false;
   /** Points [0, drawCount) are drawn; per-slot poses hide unused ones */
@@ -75,6 +79,8 @@ export class RasterPoints extends THREE.Object3D {
   public encoding: PointColorEncoding = "linear";
   /** @internal PointRaster bookkeeping */
   public rasterData: unknown;
+  /** @internal PointMesh bookkeeping */
+  public meshData: unknown;
   /** Computes points instead of reading the buffers (points shape only); see setSource */
   #source: PointSource | undefined;
 
@@ -272,6 +278,7 @@ export class RasterPoints extends THREE.Object3D {
   public override dispose(): void {
     this.#disposeShapes();
     releaseRasterData(this);
+    releaseMeshData(this);
     this.#disposeBuffers();
     this.#capacity = 0;
     this.#positions = new THREE.StorageBufferAttribute(new Float32Array(0), 1);

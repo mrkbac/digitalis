@@ -5,7 +5,7 @@
 //
 //   pnpm benchmark:build:prod
 //   pnpm benchmark:point-raster [--dir benchmark/.webpack] [--base-dir <other build>]
-//     [--width 412 --height 915 --dpr 3] [--size 1.5] [--shape point|surface|cube|sphere] [--rounds 3] [--executable <chromium>]
+//     [--width 412 --height 915 --dpr 3] [--size 1.5] [--rounds 3] [--executable <chromium>]
 //
 // With --base-dir, runs both builds in alternating rounds and prints head/base ratios. Without a
 // GPU, WebGPU runs on SwiftShader (on the CPU): compare builds on one machine, never against fixed
@@ -25,7 +25,6 @@ const { values } = parseArgs({
     height: { type: "string", default: "915" },
     dpr: { type: "string", default: "3" },
     size: { type: "string", default: "1.5" },
-    shape: { type: "string", default: "point" },
     frames: { type: "string", default: "40" },
     points: { type: "string", default: "262144" },
     rounds: { type: "string", default: "3" },
@@ -94,7 +93,6 @@ async function runOnce(url: string): Promise<Result> {
     const query = new URLSearchParams({
       bench: "point-raster",
       size: values.size,
-      shape: values.shape,
       frames: values.frames,
       points: values.points,
     });

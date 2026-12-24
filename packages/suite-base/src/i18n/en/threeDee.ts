@@ -301,7 +301,9 @@ export const threeDee = {
   frustumColorHelp: "Color of the frustum lines.",
   pointShapeHelp: "Shape drawn for each point.",
   pointSizeHelp: "Point size in pixels.",
-  surfaceGapHelp: "The surface closes gaps between points up to this width.",
+  surfaceCellHelp:
+    "Size of the smallest details. Smaller shows more but takes longer to build; it grows on its own when the points cover too large an area.",
+  surfaceGapHelp: "The surface closes gaps between points up to about this width.",
   cubeSizeHelp: "Edge length of each cube, in meters.",
   sphereSizeHelp: "Diameter of each sphere, in meters.",
   cubeOutlineHelp: "Draws dark edges around each cube.",
@@ -386,6 +388,7 @@ export const threeDee = {
   pointShapeCube: "Cube",
   pointShapeSphere: "Sphere",
   pointShapeSurface: "Surface",
+  surfaceCell: "Detail (m)",
   surfaceGap: "Largest gap (m)",
   cubeSize: "Cube size (m)",
   sphereSize: "Sphere size (m)",

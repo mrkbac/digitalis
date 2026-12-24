@@ -886,8 +886,12 @@ export function imageProjectionSettingsNode(
 
 export type PointShape = "circle" | "square" | "cube" | "sphere" | "surface";
 const ALL_POINT_SHAPES: readonly PointShape[] = ["circle", "square", "cube", "sphere", "surface"];
+/** Finest detail of a surface, in meters */
+export const DEFAULT_SURFACE_CELL = 0.12;
 /** Widest gap between points a surface closes, in meters */
-export const DEFAULT_SURFACE_GAP = 0.5;
+export const DEFAULT_SURFACE_GAP = 1;
+/** Seconds of messages a surface is built from: one sparse scan alone changes shape every time */
+export const DEFAULT_SURFACE_DECAY = 1;
 
 export type LayerSettingsPointExtension = BaseSettings &
   ColorModeSettings & {
@@ -895,6 +899,8 @@ export type LayerSettingsPointExtension = BaseSettings &
     pointShape: PointShape;
     /** Cube edge length or sphere diameter in meters, when `pointShape` is "cube" or "sphere" */
     cubeSize: number;
+    /** Finest detail in meters, when `pointShape` is "surface" (default DEFAULT_SURFACE_CELL) */
+    surfaceCell?: number;
     /** Widest gap closed in meters, when `pointShape` is "surface" (default DEFAULT_SURFACE_GAP) */
     surfaceGap?: number;
     /** Draw cube edges, when `pointShape` is "cube" */
@@ -997,6 +1003,16 @@ export function pointSettingsNode(
         }
       : pointShape === "surface"
         ? {
+            surfaceCell: {
+              label: t("threeDee:surfaceCell"),
+              help: t("threeDee:surfaceCellHelp"),
+              input: "number",
+              step: 0.05,
+              placeholder: String(DEFAULT_SURFACE_CELL),
+              precision: 2,
+              value: config.surfaceCell,
+              min: 0.01,
+            },
             surfaceGap: {
               label: t("threeDee:surfaceGap"),
               help: t("threeDee:surfaceGapHelp"),
@@ -1038,7 +1054,10 @@ export function pointSettingsNode(
         help: t("threeDee:decayTimeHelp"),
         input: "number",
         step: 0.5,
-        placeholder: t("threeDee:decayTimeDefaultZeroSeconds"),
+        placeholder:
+          pointShape === "surface"
+            ? String(DEFAULT_SURFACE_DECAY)
+            : t("threeDee:decayTimeDefaultZeroSeconds"),
         min: 0,
         precision: 3,
         value: config.decayTime,
@@ -1076,7 +1095,10 @@ export function pointCloudSettingsNode(
   { decayLimit = false, cameraTopics }: { decayLimit?: boolean; cameraTopics?: string[] } = {},
 ): DocumentedNode {
   const node = pointSettingsNode(topic, messageFields, config);
-  if (decayLimit && (config.decayTime ?? 0) > 0) {
+  if (
+    decayLimit &&
+    (config.decayTime ?? (config.pointShape === "surface" ? DEFAULT_SURFACE_DECAY : 0)) > 0
+  ) {
     // Accumulating more points costs GPU time on every frame; slower GPUs want a lower limit.
     // Listed right below the decay time it limits.
     const limitField: DocumentedField = {
