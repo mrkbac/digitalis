@@ -44,6 +44,7 @@ import {
   saveLayoutHistory,
 } from "@digitalis/suite-base/services/layoutHistoryStorage";
 import { migratePanelsState } from "@digitalis/suite-base/services/migrateLayout";
+import LayoutBuilder from "@digitalis/suite-base/testing/builders/LayoutBuilder";
 
 // Each test starts without a saved layout history.
 vi.mock("@digitalis/suite-base/services/layoutHistoryStorage", () => ({
@@ -96,6 +97,7 @@ function makeMockLayoutManager() {
     overwriteLayout: vi.fn().mockImplementation(mockThrow("overwriteLayout")),
     revertLayout: vi.fn().mockImplementation(mockThrow("revertLayout")),
     makePersonalCopy: vi.fn().mockImplementation(mockThrow("makePersonalCopy")),
+    syncWithRemote: vi.fn().mockResolvedValue(undefined),
     loadFavorites: vi.fn().mockResolvedValue(favorites),
     canFavorite: vi.fn().mockReturnValue(false),
     setFavorite: vi.fn().mockImplementation(mockThrow("setFavorite")),
@@ -1331,6 +1333,57 @@ describe("CurrentLayoutProvider", () => {
       expect(localOnlyManager.saveNewLayout).toHaveBeenCalledWith(
         expect.objectContaining({ name: "Default", permission: "CREATOR_WRITE" }),
       );
+    });
+
+    it("opens the account's layout instead on the account's first start on this device", async () => {
+      const synced = LayoutBuilder.layout({
+        permission: "CREATOR_WRITE",
+        working: undefined,
+        baseline: { data: TEST_LAYOUT, savedAt: undefined },
+      });
+      const manager = { ...makeMockLayoutManager(), supportsSharing: true, isOnline: true };
+      manager.getLayouts.mockResolvedValue([]);
+      manager.getLayout.mockResolvedValue(synced);
+      manager.syncWithRemote.mockImplementation(async () => {
+        manager.getLayouts.mockResolvedValue([synced]);
+      });
+      mockUserProfile.getUserProfile.mockResolvedValue({ currentLayoutId: undefined });
+      mockUserProfile.setUserProfile.mockResolvedValue(undefined);
+
+      const { result } = renderTest({ mockLayoutManager: manager, mockUserProfile });
+      await waitFor(() => {
+        expect(result.current.layoutState.selectedLayout?.id).toBe(synced.id);
+      });
+      expect(manager.saveNewLayout).not.toHaveBeenCalled();
+    });
+
+    it("waits five seconds in all for a server that doesn't answer", async () => {
+      vi.useFakeTimers();
+      try {
+        let isBusy = true;
+        const manager = {
+          ...makeMockLayoutManager(),
+          supportsSharing: true,
+          isOnline: true,
+          isBusy: vi.fn(() => isBusy),
+        };
+        manager.getLayouts.mockResolvedValue([]);
+        manager.saveNewLayout.mockResolvedValue(LayoutBuilder.layout());
+        manager.syncWithRemote.mockImplementation(async () => {
+          await new Promise(() => {});
+        });
+        mockUserProfile.getUserProfile.mockResolvedValue({ currentLayoutId: undefined });
+        renderTest({ mockLayoutManager: manager, mockUserProfile });
+        await vi.advanceTimersByTimeAsync(3000);
+        isBusy = false;
+        await vi.advanceTimersByTimeAsync(1500);
+        expect(manager.syncWithRemote).toHaveBeenCalled();
+        expect(manager.saveNewLayout).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(700);
+        expect(manager.saveNewLayout).toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 });

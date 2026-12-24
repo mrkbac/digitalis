@@ -10,6 +10,9 @@ export const LOCAL_STORAGE_PROFILE_DATA = "studio.profile-data";
 export const LOCAL_STORAGE_APP_CONFIGURATION = "studio.app-configuration.";
 export const LOCAL_STORAGE_PANEL_LOGS_HEIGHT = "studio.panel-logs-height";
 
+/** The synced settings of each account used in this browser, see services/settingsSync */
+export const LOCAL_STORAGE_SYNCED_SETTINGS = "studio.synced-settings";
+
 export const LOCAL_STORAGE_MONITOR_SETUP = "studio.monitor-setup.";
 
 // Session storage keys

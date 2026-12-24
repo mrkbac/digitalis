@@ -24,6 +24,14 @@ export default class LocalStorageAppConfiguration
   public constructor({ defaults }: { defaults?: { [key: string]: AppConfigurationValue } }) {
     super();
     this.#defaults = defaults;
+    // Only fires for changes made in other tabs.
+    window.addEventListener("storage", ({ key, storageArea }) => {
+      const prefix = LocalStorageAppConfiguration.#KEY_PREFIX;
+      if (storageArea === localStorage && key?.startsWith(prefix) === true) {
+        const setting = key.slice(prefix.length);
+        this.notify(setting, this.get(setting));
+      }
+    });
   }
 
   public get(key: string): AppConfigurationValue {

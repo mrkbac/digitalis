@@ -52,6 +52,6 @@ export function migrateLayout(value: unknown): Layout {
       ? { ...layout.working, data: migratePanelsState(layout.working.data) }
       : undefined,
     baseline: { ...baseline, data: migratePanelsState(baseline.data) },
-    syncInfo: layout.syncInfo,
+    syncInfo: layout.syncInfo ?? layout.personalSyncInfo,
   };
 }

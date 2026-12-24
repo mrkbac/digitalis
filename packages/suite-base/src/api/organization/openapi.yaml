@@ -16,7 +16,9 @@ info:
     Client types are generated from this file.
 
     ## Model
-    - Users belong to any number of organizations. Only organizations own data.
+    - Users belong to any number of organizations, which own shared data.
+    - A user can have a `personal` space for their own layouts and settings. Its id works
+      wherever an `organizationId` does, but it is not listed as an organization.
     - Users have a flat list of permissions per organization (`<resource>:read`,
       `<resource>:write`). There are no roles or groups.
     - Users, organizations, membership and permissions are managed outside this API.
@@ -74,6 +76,8 @@ tags:
     description: The current user, their organizations and links.
   - name: layouts
     description: Organization-owned layouts.
+  - name: settings
+    description: The current user's app settings.
   - name: favorites
     description: Per-user favorite layouts across all organizations.
   - name: extensions
@@ -97,6 +101,74 @@ paths:
                 $ref: "#/components/schemas/CurrentSession"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /v1/me/settings:
+    get:
+      tags: [settings]
+      operationId: getSettings
+      summary: Get the current user's app settings
+      description: Requires `settings:read` in `personal`. Revision `0` means none were saved yet.
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "200":
+          description: The settings.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ResourceETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settings"
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+    put:
+      tags: [settings]
+      operationId: replaceSettings
+      summary: Replace the current user's app settings
+      description: |
+        Requires `settings:write` in `personal`. Full replacement: keys the client doesn't
+        know must be sent back unchanged. Clients never send API keys or access tokens.
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SettingsWrite"
+      responses:
+        "200":
+          description: The saved settings.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ResourceETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settings"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "412":
+          description: "`If-Match` does not match the current revision. The body contains the current settings."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/SettingsConflictProblem"
+        "413":
+          $ref: "#/components/responses/ContentTooLarge"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
 
@@ -757,6 +829,53 @@ components:
           $ref: "#/components/schemas/Id"
           description: If set, shown only next to this organization.
 
+    PersonalSpace:
+      type: object
+      description: |
+        The user's own space, private to them. Without it, personal layouts and settings
+        stay on the device.
+      required: [id, permissions]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+          description: Used as `organizationId` for the user's personal layouts.
+        permissions:
+          type: array
+          uniqueItems: true
+          description: |
+            `layouts:read`, `layouts:write`, `settings:read` and `settings:write`.
+          items:
+            $ref: "#/components/schemas/Permission"
+
+    SettingsWrite:
+      type: object
+      required: [values]
+      properties:
+        values:
+          type: object
+          additionalProperties:
+            type: [string, number, boolean]
+
+    Settings:
+      allOf:
+        - $ref: "#/components/schemas/SettingsWrite"
+        - type: object
+          required: [revision]
+          properties:
+            revision:
+              type: integer
+              minimum: 0
+              description: Incremented by the server on every change. Sent as the `ETag`.
+
+    SettingsConflictProblem:
+      allOf:
+        - $ref: "#/components/schemas/Problem"
+        - type: object
+          required: [current]
+          properties:
+            current:
+              $ref: "#/components/schemas/Settings"
+
     CurrentSession:
       type: object
       required: [user, organizations, links]
@@ -768,6 +887,8 @@ components:
           description: Every organization the user belongs to, in display order.
           items:
             $ref: "#/components/schemas/Organization"
+        personal:
+          $ref: "#/components/schemas/PersonalSpace"
         links:
           type: array
           description: Already filtered for this user.

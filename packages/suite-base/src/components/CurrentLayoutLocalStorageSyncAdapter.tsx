@@ -99,13 +99,16 @@ export function CurrentLayoutLocalStorageSyncAdapter(): React.JSX.Element {
     flushDebouncedLayout = flush;
     // A reload or tab close right after an edit must not drop it (layout history flushes here too)
     window.addEventListener("pagehide", flush);
+    // Nor may a sync that replaces the layout
+    layoutManager.on("saveedits", flush);
     return () => {
       window.removeEventListener("pagehide", flush);
+      layoutManager.off("saveedits", flush);
       if (flushDebouncedLayout === flush) {
         flushDebouncedLayout = undefined;
       }
     };
-  }, [save]);
+  }, [layoutManager, save]);
 
   const prevId = useRef<LayoutID | undefined>(undefined);
   const mounted = useRef(false);

@@ -135,6 +135,25 @@ describe("CurrentLayoutLocalStorageSyncAdapter", () => {
     });
   });
 
+  it("writes a pending edit when a sync is about to replace layouts", async () => {
+    const { rerender } = renderComponent();
+    const modifiedData = { ...mockLayoutData, modified: true };
+    (useCurrentLayoutSelector as Mock).mockImplementation((selector) =>
+      selector === selectLayoutData ? modifiedData : mockLayoutId,
+    );
+    await act(async () => {
+      rerender();
+    });
+    expect(mockLayoutManager.updateLayout).not.toHaveBeenCalled();
+
+    const [, saveEdits] = mockLayoutManager.on.mock.calls.find(([name]) => name === "saveedits")!;
+    saveEdits();
+    expect(mockLayoutManager.updateLayout).toHaveBeenCalledWith({
+      id: mockLayoutId,
+      data: modifiedData,
+    });
+  });
+
   it("saves the edit even when localStorage is full", async () => {
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new DOMException("full", "QuotaExceededError");
