@@ -17,6 +17,8 @@ export const appSettings = {
   debugModeDescription: "Enable panels and features for debugging {{appName}}",
   displayTimestampsIn: "Display timestamps in",
   extensions: "Extensions",
+  extensionSandboxDescription:
+    "Keep extensions separate from the app. Turn this off only for an extension that doesn't work otherwise.",
   followSystem: "Follow system",
   general: "General",
   light: "Light",

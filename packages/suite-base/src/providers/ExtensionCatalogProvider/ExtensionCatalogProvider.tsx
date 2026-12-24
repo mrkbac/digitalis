@@ -6,12 +6,14 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import * as _ from "lodash-es";
-import React, { PropsWithChildren, useEffect, useState } from "react";
+import React, { PropsWithChildren, useContext, useEffect, useState } from "react";
 import { StoreApi, createStore } from "zustand";
 
 import { pushAll } from "@digitalis/den/collection";
 import Logger from "@digitalis/log";
 import { RegisterMessageConverterArgs } from "@digitalis/suite";
+import { AppSetting } from "@digitalis/suite-base/AppSetting";
+import AppConfigurationContext from "@digitalis/suite-base/context/AppConfigurationContext";
 import {
   ContributionPoints,
   ExtensionCatalog,
@@ -25,6 +27,8 @@ import {
   removeExtensionData,
 } from "@digitalis/suite-base/providers/ExtensionCatalogProvider/utils";
 import { buildContributionPoints } from "@digitalis/suite-base/providers/helpers/buildContributionPoints";
+import { disposeUnusedSandboxes } from "@digitalis/suite-base/providers/helpers/extensionSandbox/runningSandboxes";
+import type { SandboxOptions } from "@digitalis/suite-base/providers/helpers/extensionSandbox/sandboxedContributionPoints";
 import { IExtensionLoader } from "@digitalis/suite-base/services/extension/IExtensionLoader";
 import { Namespace } from "@digitalis/suite-base/types";
 import { ExtensionInfo } from "@digitalis/suite-base/types/Extensions";
@@ -59,6 +63,7 @@ function withBuiltinConverters(
 function createExtensionRegistryStore(
   loaders: readonly IExtensionLoader[],
   mockMessageConverters: readonly RegisterMessageConverterArgs<unknown>[] | undefined,
+  isSandboxEnabled: () => boolean,
 ): StoreApi<ExtensionCatalog> {
   return createStore((set, get) => {
     // Keep refresh snapshots from overwriting a newer install or uninstall.
@@ -71,6 +76,29 @@ function createExtensionRegistryStore(
       );
       return await result;
     }
+
+    const sandboxOptions: SandboxOptions = {
+      onSettingsChanged: () => {
+        // The settings nodes come from functions, so a new object is what tells the sidebar
+        set({ panelSettings: { ...get().panelSettings } });
+      },
+    };
+    const getSandbox = () => (isSandboxEnabled() ? sandboxOptions : undefined);
+
+    /** Stop the frames of extensions that were removed or replaced. */
+    const stopUnusedSandboxes = () => {
+      const state = get();
+      disposeUnusedSandboxes(
+        new Set(
+          [
+            ...(state.installedMessageConverters ?? []),
+            ...(state.installedTopicAliasFunctions ?? []),
+            ...state.installedTopicConverters,
+            ...state.installedCameraModels.values(),
+          ].map(({ sandbox }) => sandbox),
+        ),
+      );
+    };
 
     const isExtensionInstalled = (extensionId: string) => {
       return get().loadedExtensions.has(extensionId);
@@ -93,7 +121,9 @@ function createExtensionRegistryStore(
       if (namespaceLoaders.length === 0) {
         throw new Error(`No extension loader found for namespace ${namespace}`);
       }
-      return await promisesInBatch(extensions, namespaceLoaders);
+      const results = await promisesInBatch(extensions, namespaceLoaders);
+      stopUnusedSandboxes();
+      return results;
     };
 
     // Installs a single extension through all matching loaders sequentially.
@@ -108,7 +138,7 @@ function createExtensionRegistryStore(
       let hasAnySuccess = false;
 
       for (const loader of extensionLoaders) {
-        const result = await tryInstallSingleLoader(loader, extension);
+        const result = await tryInstallSingleLoader(loader, extension, getSandbox());
 
         if (result.success) {
           extensionName = result.info.displayName || result.info.name || extensionName;
@@ -221,6 +251,7 @@ function createExtensionRegistryStore(
         const newContributionPoints = await buildContributionPoints(
           extension,
           unwrappedExtensionSource,
+          getSandbox(),
         );
 
         Object.assign(panels, newContributionPoints.panels);
@@ -325,6 +356,7 @@ function createExtensionRegistryStore(
         installedDataLoaders: contributionPoints.dataLoaders,
         panelSettings: contributionPoints.panelSettings,
       });
+      stopUnusedSandboxes();
     };
 
     const uninstallExtension = async (namespace: Namespace, id: string) => {
@@ -370,6 +402,7 @@ function createExtensionRegistryStore(
       if (!stillInstalled) {
         get().unMarkExtensionAsInstalled(id);
       }
+      stopUnusedSandboxes();
     };
 
     return {
@@ -413,7 +446,16 @@ export default function ExtensionCatalogProvider({
   loaders: readonly IExtensionLoader[];
   mockMessageConverters?: readonly RegisterMessageConverterArgs<unknown>[];
 }>): React.JSX.Element {
-  const [store] = useState(createExtensionRegistryStore(loaders, mockMessageConverters));
+  const appConfiguration = useContext(AppConfigurationContext);
+  const [store] = useState(() =>
+    createExtensionRegistryStore(
+      loaders,
+      mockMessageConverters,
+      () =>
+        appConfiguration != undefined &&
+        (appConfiguration.get(AppSetting.EXTENSION_SANDBOX) ?? true) === true,
+    ),
+  );
 
   // Request an initial refresh on first mount
   const refreshAllExtensions = store.getState().refreshAllExtensions;
@@ -422,6 +464,19 @@ export default function ExtensionCatalogProvider({
       log.error(err);
     });
   }, [refreshAllExtensions]);
+
+  // Restart the extensions when the person turns their sandbox on or off
+  useEffect(() => {
+    const restart = () => {
+      refreshAllExtensions().catch((err: unknown) => {
+        log.error(err);
+      });
+    };
+    appConfiguration?.addChangeListener(AppSetting.EXTENSION_SANDBOX, restart);
+    return () => {
+      appConfiguration?.removeChangeListener(AppSetting.EXTENSION_SANDBOX, restart);
+    };
+  }, [appConfiguration, refreshAllExtensions]);
 
   return (
     <ExtensionCatalogContext.Provider value={store}>{children}</ExtensionCatalogContext.Provider>

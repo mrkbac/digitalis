@@ -161,6 +161,43 @@ describe("package:// assets during recording playback", () => {
     expect(asset.uri).toBe("https://example.com/test_robot/meshes/box.stl");
   });
 
+  it("refuses the app's own addresses for extensions that run separately", async () => {
+    vi.spyOn(localResourceFolders, "fetchAsset").mockResolvedValue(undefined);
+    const respond = (url: string, finalUrl = url) =>
+      Object.defineProperty(new Response(new Uint8Array([4])), "url", { value: finalUrl });
+    const app = window.location.origin;
+    const fetch = vi.fn(async (url: string) =>
+      respond(url, url.endsWith("/redirect") ? `${app}/private` : url),
+    );
+    vi.stubGlobal("fetch", fetch);
+    const { fetchAsset } = createMessagePipelineStore({
+      promisesToWaitForRef: { current: [] },
+      initialPlayer: playbackPlayer(),
+    }).getState().public;
+    const denied = "can't fetch from the app";
+
+    // The address itself, one that a package resolves to, and one that a server redirects to
+    await expect(fetchAsset(`${app}/private`, { denyAppOrigin: true })).rejects.toThrow(denied);
+    await expect(
+      fetchAsset("package://api/private", {
+        referenceUrl: `${app}/api/robot.urdf`,
+        denyAppOrigin: true,
+      }),
+    ).rejects.toThrow(denied);
+    expect(fetch).not.toHaveBeenCalled();
+    await expect(
+      fetchAsset("https://example.com/redirect", { denyAppOrigin: true }),
+    ).rejects.toThrow(denied);
+
+    // Other hosts still work, and so does the app's own code
+    const asset = await fetchAsset("package://api/mesh.stl", {
+      referenceUrl: "https://example.com/api/robot.urdf",
+      denyAppOrigin: true,
+    });
+    expect(asset.uri).toBe("https://example.com/api/mesh.stl");
+    await expect(fetchAsset(`${app}/sample.urdf`)).resolves.toBeDefined();
+  });
+
   it("keeps the player's error when the fallback fails too", async () => {
     vi.spyOn(localResourceFolders, "fetchAsset").mockResolvedValue(undefined);
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(undefined, { status: 404 })));

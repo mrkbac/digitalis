@@ -8,16 +8,18 @@
 import { BasicBuilder } from "@lichtblick/test-builders";
 import type { Mock } from "vitest";
 
-import { MessageEvent } from "@digitalis/suite";
+import { Immutable, MessageEvent } from "@digitalis/suite";
 import MessageEventBuilder from "@digitalis/suite-base/testing/builders/MessageEventBuilder";
 import PlayerBuilder from "@digitalis/suite-base/testing/builders/PlayerBuilder";
+import type { InstalledMessageConverter } from "@digitalis/suite-base/types/messageConverters";
 
 import * as messageProcessing from "./messageProcessing";
 import { BATCH_INTERVAL_MS, createMessageRangeIterator } from "./messageRangeIterator";
 import { IteratorResult } from "../../players/IterablePlayer/IIterableSource";
 
 // Mock the message processing module
-vi.mock("./messageProcessing", () => ({
+vi.mock("./messageProcessing", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./messageProcessing")>()),
   convertMessage: vi.fn(),
   collateTopicSchemaConversions: vi.fn().mockReturnValue({
     topicSchemaConverters: new Map(),
@@ -563,5 +565,76 @@ describe("createMessageRangeIterator", () => {
       [7, 8],
       [1, 2],
     ]);
+  });
+
+  describe("with converters outside the page", () => {
+    const setup = async (convertRemotely: InstalledMessageConverter["convertRemotely"]) => {
+      const actual =
+        await vi.importActual<typeof import("./messageProcessing")>("./messageProcessing");
+      vi.mocked(messageProcessing.collateTopicSchemaConversions).mockImplementation(
+        actual.collateTopicSchemaConversions,
+      );
+      vi.mocked(messageProcessing.convertMessage).mockImplementation(actual.convertMessage);
+      const messages = ["a", "skip", "b"].map((message) =>
+        MessageEventBuilder.messageEvent({ topic: mockTopic, schemaName: "src", message }),
+      );
+      return createMessageRangeIterator({
+        topic: mockTopic,
+        convertTo: "dst",
+        rawBatchIterator: createMockRawBatchIterator(
+          messages.map((msgEvent) => ({ type: "message-event", msgEvent })),
+        ),
+        sortedTopics: [PlayerBuilder.topic({ name: mockTopic, schemaName: "src" })],
+        messageConverters: [
+          { fromSchemaName: "src", toSchemaName: "dst", converter: vi.fn(), convertRemotely },
+        ],
+      });
+    };
+
+    it("waits for them and leaves out what they skipped", async () => {
+      // GIVEN conversions that are still running when the batch is complete
+      const answer = Promise.withResolvers<void>();
+      const convertRemotely = vi.fn(async ({ message }: Immutable<MessageEvent>) => {
+        await answer.promise;
+        return { message: message === "skip" ? undefined : `converted ${message}`, alerts: [] };
+      });
+      const { iterable } = await setup(convertRemotely);
+
+      // WHEN the range is read
+      const batches: unknown[][] = [];
+      const reading = (async () => {
+        for await (const batch of iterable) {
+          batches.push(batch.map(({ message }) => message));
+        }
+      })();
+      await vi.waitFor(() => {
+        expect(convertRemotely).toHaveBeenCalledTimes(3);
+      });
+      expect(batches).toEqual([]);
+      answer.resolve();
+      await reading;
+
+      // THEN every message has its content
+      expect(batches.flat()).toEqual(["converted a", "converted b"]);
+    });
+
+    it("delivers nothing after cancelling while they run", async () => {
+      const answer = Promise.withResolvers<void>();
+      const convertRemotely = vi.fn(async () => {
+        await answer.promise;
+        return { message: "late", alerts: [] };
+      });
+      const { iterable, cancel } = await setup(convertRemotely);
+      const next = iterable[Symbol.asyncIterator]().next();
+      await vi.waitFor(() => {
+        expect(convertRemotely).toHaveBeenCalledTimes(3);
+      });
+
+      // Also when the conversions take long, or never end
+      cancel();
+
+      await expect(next).resolves.toEqual({ done: true, value: undefined });
+      answer.resolve();
+    });
   });
 });
