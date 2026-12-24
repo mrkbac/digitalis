@@ -36,7 +36,6 @@ export { default as Ros1LocalBagDataSourceFactory } from "./dataSources/Ros1Loca
 export { default as Ros2LocalBagDataSourceFactory } from "./dataSources/Ros2LocalBagDataSourceFactory";
 export { default as RosbridgeDataSourceFactory } from "./dataSources/RosbridgeDataSourceFactory";
 export { default as CsvLocalDataSourceFactory } from "./dataSources/CsvLocalDataSourceFactory";
-export { default as UlogLocalDataSourceFactory } from "./dataSources/UlogLocalDataSourceFactory";
 export { default as RemoteDataSourceFactory } from "./dataSources/RemoteDataSourceFactory";
 export { default as McapLocalDataSourceFactory } from "./dataSources/McapLocalDataSourceFactory";
 export { default as SampleBoreasDataSourceFactory } from "./dataSources/SampleBoreasDataSourceFactory";

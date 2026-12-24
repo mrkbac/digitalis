@@ -6,7 +6,7 @@ import ErrorOutlineOutlinedIcon from "@mui/icons-material/ErrorOutlineOutlined";
 import VolumeOffOutlinedIcon from "@mui/icons-material/VolumeOffOutlined";
 import { Button, Slider, Typography } from "@mui/material";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { keyframes } from "tss-react";
 import { makeStyles } from "tss-react/mui";
 
@@ -24,6 +24,7 @@ import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
 import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
 import Stack from "@digitalis/suite-base/components/Stack";
+import { TopicName } from "@digitalis/suite-base/components/TopicName";
 import { replaceDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
 import {
   useDefaultPanelTitle,
@@ -235,7 +236,7 @@ export function Audio({ config, saveConfig }: Props): React.JSX.Element {
             justifyContent="center"
           >
             <Typography variant="body2" color="textSecondary">
-              {t("waiting", { topic })}
+              <Trans t={t} i18nKey="waiting" components={{ topic: <TopicName name={topic} /> }} />
             </Typography>
           </Stack>
         )}

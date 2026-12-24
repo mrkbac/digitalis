@@ -4,6 +4,7 @@
 import { Divider, Paper, Typography } from "@mui/material";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { TopicName } from "@digitalis/suite-base/components/TopicName";
 import { isThreeDeeShortcut } from "@digitalis/suite-base/panels/ThreeDeeRender/shortcuts";
 
 import { useStyles } from "./HoverTooltip.style";
@@ -320,7 +321,7 @@ export function HoverTooltip({
           </Typography>
           {entity.topic != undefined && (
             <Typography variant="caption" className={classes.topicLine}>
-              {entity.topic}
+              <TopicName name={entity.topic} />
             </Typography>
           )}
           <table className={classes.table}>

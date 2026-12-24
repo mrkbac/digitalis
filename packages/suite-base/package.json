@@ -75,7 +75,6 @@
     "@foxglove/rostime": "1.1.3",
     "@foxglove/schemas": "2.4.0",
     "@foxglove/three-text": "0.6.1",
-    "@foxglove/ulog": "2.3.2",
     "@foxglove/velodyne-cloud": "1.0.1",
     "@foxglove/wasm-bz2": "0.3.0",
     "@foxglove/wasm-lz4": "1.1.1",
