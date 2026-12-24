@@ -19,5 +19,5 @@ export const audio = {
   topicHelp: "Audio topic to play. Defaults to the first topic with an audio schema.",
   volume: "Volume",
   volumeHelp: "Playback volume, also set by the slider next to the mute button.",
-  waiting: "Waiting for audio on {{topic}}…",
+  waiting: "Waiting for audio on <topic/>…",
 };

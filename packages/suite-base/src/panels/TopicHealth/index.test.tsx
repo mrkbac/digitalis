@@ -35,6 +35,12 @@ vi.mock("@tanstack/react-virtual", () => ({
 
 const { Recording, CountsOnly } = composeStories(stories);
 
+/** The topic's name in the table, which opens it in Raw Messages. */
+const topicButton = (topic: string) =>
+  screen
+    .queryAllByTitle(`Open ${topic} in Raw Messages`)
+    .find((element) => element.textContent !== "");
+
 describe("TopicHealth", () => {
   it("summarizes recording health and filters by status", async () => {
     render(<Recording />);
@@ -44,8 +50,8 @@ describe("TopicHealth", () => {
     expect(screen.getByRole("button", { name: "6 OK" })).toBeInTheDocument();
 
     fireEvent.click(stale);
-    expect(screen.getByText("/gps")).toBeInTheDocument();
-    expect(screen.queryByText("/imu")).not.toBeInTheDocument();
+    expect(topicButton("/gps")).toHaveTextContent(/^\/gps$/);
+    expect(topicButton("/imu")).toBeUndefined();
   });
 
   it("searches topics and schemas", async () => {
@@ -53,8 +59,16 @@ describe("TopicHealth", () => {
     fireEvent.change(await screen.findByLabelText("Filter topics"), {
       target: { value: "pointcloud" },
     });
-    expect(screen.getByText("/lidar/front/points")).toBeInTheDocument();
-    expect(screen.queryByText("/imu")).not.toBeInTheDocument();
+    expect(topicButton("/lidar/front/points")).toBeInTheDocument();
+    expect(topicButton("/imu")).toBeUndefined();
+  });
+
+  it("colors each part of a topic", async () => {
+    render(<Recording />);
+    await screen.findByRole("button", { name: "1 Slow" });
+    const colored =
+      topicButton("/lidar/front/points")!.querySelectorAll<HTMLElement>("span[style*=color]");
+    expect([...colored].map((el) => el.textContent)).toEqual(["lidar", "front", "points"]);
   });
 
   it("measures sources that only report message counts", async () => {
