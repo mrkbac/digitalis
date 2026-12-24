@@ -24,7 +24,6 @@ import {
   SHOULDER,
   TAB_INSET,
   connectedTab,
-  detachedTab,
   restingTab,
 } from "@digitalis/suite-base/components/connectedTab";
 import { rowActionsOnHover } from "@digitalis/suite-base/components/rowActions";
@@ -83,6 +82,7 @@ const useStyles = makeStyles()((theme) => ({
     gap: theme.spacing(0.25),
   },
   toolbar: { backgroundColor: theme.palette.background.well },
+  toolbarOverTabs: { backgroundColor: theme.palette.background.deepWell },
   tab: {
     position: "relative",
     display: "flex",
@@ -114,7 +114,14 @@ const useStyles = makeStyles()((theme) => ({
       backgroundColor: theme.palette.background.strip,
     },
   },
-  activeOverTabs: detachedTab,
+  // Joined to the well that another Tab panel's tabs stand on right below it
+  activeOverTabs: {
+    ...connectedTab(theme.palette.background.well!),
+    "&, &:hover": {
+      color: theme.palette.text.primary,
+      backgroundColor: theme.palette.background.well,
+    },
+  },
   dropOver: {
     backgroundColor: theme.palette.action.hover,
   },
@@ -310,6 +317,9 @@ function TabPanel({ config, saveConfig }: Props): React.JSX.Element {
     [panelCatalog, tabs],
   );
   const contentTitles = useCurrentLayoutSelector(contentTitlesSelector).split("\n");
+  const tabsOverTabs = tabs.map(
+    (tab) => getPanelTypeFromId(getPanelIds(tab.layout)[0] ?? "") === TAB_PANEL_TYPE,
+  );
   const activeIdx = getActiveTabIndex(config);
   const visible = useContext(PanelVisibleContext);
   const contentId = `${panelId}-tabpanel`;
@@ -390,7 +400,7 @@ function TabPanel({ config, saveConfig }: Props): React.JSX.Element {
   return (
     <div className={classes.root}>
       <PanelToolbar
-        className={classes.toolbar}
+        className={cx(classes.toolbar, { [classes.toolbarOverTabs]: tabsOverTabs.includes(true) })}
         hasName={false}
         additionalIcons={
           <PanelIconButton button={TAB_BUTTONS.add} data-testid="add-tab" onClick={addNewTab} />
@@ -416,7 +426,7 @@ function TabPanel({ config, saveConfig }: Props): React.JSX.Element {
               title={tabTitle(tab.title, contentTitles[index])}
               contentId={contentId}
               isActive={index === activeIdx}
-              isOverTabs={getPanelTypeFromId(getPanelIds(tab.layout)[0] ?? "") === TAB_PANEL_TYPE}
+              isOverTabs={tabsOverTabs[index] === true}
               onSelect={() => {
                 select(index);
               }}

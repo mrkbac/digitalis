@@ -53,6 +53,8 @@ declare module "@mui/material/styles" {
     strip: CSSProperties["color"];
     /** What tabs stand on, a step below the frame, so that the shown one comes forward. */
     well: CSSProperties["color"];
+    /** What tabs stand on that have another row of tabs on a well right below them. */
+    deepWell: CSSProperties["color"];
     /** The tool views beside the data: sidebars and the playback bar. */
     side: CSSProperties["color"];
     menu: CSSProperties["color"];
@@ -98,7 +100,8 @@ export const dark: PaletteOptions = {
   background: {
     canvas: "#1a1b1f",
     strip: "#25272c",
-    well: "#121316",
+    well: "#16171a",
+    deepWell: "#0a0b0d",
     side: "#1e2024",
     default: "#0f1013",
     paper: "#1e2024",
@@ -148,7 +151,8 @@ export const light: PaletteOptions = {
   background: {
     canvas: "#e4e7ed",
     strip: "#edf0f4",
-    well: "#d6dae2",
+    well: "#dadee6",
+    deepWell: "#cdd2db",
     side: "#f8f9fb",
     default: "#ffffff",
     paper: "#ffffff",

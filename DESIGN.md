@@ -23,6 +23,7 @@ Use `theme.palette`. Names say what a color is for, not what it looks like.
 | Canvas              | `background.canvas`                             | The frame: app bar, the gaps between sheets |
 | Strip               | `background.strip`                              | The title bar of a panel                              |
 | Well                | `background.well`                               | What tabs stand on, a step below the frame            |
+| Deep well           | `background.deepWell`                           | The same, for a row of tabs above another row         |
 | Data                | `background.default`                            | What a panel or page shows                            |
 | Tools               | `background.side`                               | Sidebars, the playback bar, cards on a page           |
 | Raised              | `background.paper`                              | Dialogs, cards inside a panel                         |
@@ -154,7 +155,7 @@ From `@digitalis/theme/src/icons`: one outline set, one stroke width, named by m
 - **Only what can be switched looks like a tab.** The shown tab has the color of what lies below it and two curved shoulders (`connectedTab`), and stands on the well. Tabs beside it are quiet text that fills on hover (`restingTab`). This goes for the sidebars and the Tab panel.
 - A panel's title is no tab: it is the panel's icon and name on a flat title bar, or only its icon where an input beside it says what the panel shows. The icon turns into the grip under the pointer.
 - The line around a sheet is one even hairline (`elevation.sheet`). Panels draw it as a border (`elevation.edge`), because the layout clips what lies outside. Never draw it as an overlay on data: that costs time on every frame.
-- The Tab panel is one sheet: its tabs and the panels below lie on the same well. A shown tab with another row of tabs right below has nothing to join, so it is rounded on all sides (`detachedTab`).
+- The Tab panel is one sheet: its tabs and the panels below lie on the same well. A row of tabs with another row right below stands one step deeper (`background.deepWell`), so that its shown tab joins the row below like any other.
 - The selected panel has one line around it: its hairline turns orange.
 - A selected row is rounded and keeps a little distance from the edge of its list.
 - A narrow window has no gaps: every sheet fills the screen.
