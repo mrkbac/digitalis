@@ -100,9 +100,13 @@ function syncRemoteLayout(
       operations.push({ local: false, type: "delete-remote", localLayout });
       break;
     case "remotely-deleted":
-      log.warn(
-        `Remote layout is present but cache is marked as remotely deleted: ${localLayout.id}`,
-      );
+      // It was restored. Edits that kept it here stay as unsaved changes.
+      operations.push({
+        local: true,
+        type: "update-baseline",
+        localLayout: { ...localLayout, syncInfo: localLayout.syncInfo },
+        remoteLayout,
+      });
       break;
   }
 }

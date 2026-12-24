@@ -37,7 +37,7 @@ const docs: PanelDocs = {
     {
       title: "Restore a deleted layout or an older version",
       intro:
-        "Works while you're signed in, for layouts that were synced. The server keeps them for 30 days.",
+        "For synced layouts, while you're signed in. The server decides for how long, and may not offer it.",
       steps: [
         "Open **Layouts** in the left sidebar.",
         "Click **Recently deleted…** and restore the layout.",

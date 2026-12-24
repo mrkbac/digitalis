@@ -17,6 +17,7 @@ export const layoutRestore = {
     "Layouts that were synced can be restored from “Recently deleted” for {{count}} days.",
   restore: "Restore",
   restored: "Restored “{{name}}”",
+  restoredOnServer: "Restored “{{name}}” on the server. It appears here after the next sync.",
   saveOrRevertFirst: "Save or revert your changes to this layout before you restore a version.",
   savedBy: "Saved by {{who}}",
   savedNamed: "Saved by {{who}} as “{{name}}”",

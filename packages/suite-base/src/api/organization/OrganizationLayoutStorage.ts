@@ -190,9 +190,20 @@ export class OrganizationLayoutStorage
     );
     if (data) {
       this.#remember(data);
-    } else if (response.status !== 409) {
-      // 409: it is already back, e.g. restored on another device.
+      return;
+    }
+    if (response.status !== 409 || !("current" in error)) {
       throw new OrganizationApiError(response, error);
+    }
+    // Already back: fine if it is this version, e.g. restored on another device.
+    this.#remember(error.current);
+    if (
+      !isSameName(displayName, error.current.displayName) ||
+      !isSameData(content, error.current.data)
+    ) {
+      throw new Error(
+        `“${cleanText(displayName, 200)}” was already restored and changed since. It was left as it is.`,
+      );
     }
   }
 

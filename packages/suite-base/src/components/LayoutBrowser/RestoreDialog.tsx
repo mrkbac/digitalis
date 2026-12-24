@@ -31,7 +31,13 @@ import { toError } from "@digitalis/suite-base/util/toError";
 
 const log = Logger.getLogger(__filename);
 
-type Row = { key: string; name: string; details: string; restore: () => Promise<void> };
+type Row = {
+  key: string;
+  name: string;
+  details: string;
+  /** Resolves with whether the restored layout is on this device yet. */
+  restore: () => Promise<boolean>;
+};
 
 function useFormatDate(): (date: string) => string {
   const { i18n } = useTranslation();
@@ -65,8 +71,12 @@ function RestoreDialog({
   const restore = async (row: Row) => {
     setIsRestoring(true);
     try {
-      await row.restore();
-      enqueueSnackbar(t("restored", { name: row.name }), { variant: "success" });
+      const isHere = await row.restore();
+      if (isHere) {
+        enqueueSnackbar(t("restored", { name: row.name }), { variant: "success" });
+      } else {
+        enqueueSnackbar(t("restoredOnServer", { name: row.name }), { variant: "warning" });
+      }
       onClose();
     } catch (error) {
       log.error(error);
@@ -156,19 +166,21 @@ export function RecentlyDeletedDialog({
   const layoutManager = useLayoutManager();
   const formatDate = useFormatDate();
 
-  const restore = async (deleted: DeletedLayout) => {
+  const restore = async (deleted: DeletedLayout): Promise<boolean> => {
     await storage.restoreDeletedLayout(deleted);
     // The first sync may be one that was already running and listed the layouts before.
     for (let attempt = 0; attempt < 2; attempt++) {
-      // Not getLayout: it also finds a layout that is only on the server.
-      if ((await layoutManager.getLayouts()).some(({ id }) => id === deleted.id)) {
-        return;
-      }
       await layoutManager.syncWithRemote(new AbortController().signal).catch((error: unknown) => {
         // The layout is restored on the server. The layout list shows why the sync failed.
         log.error(error);
       });
+      // Not getLayout: it also finds a layout that is only on the server.
+      const local = (await layoutManager.getLayouts()).find(({ id }) => id === deleted.id);
+      if (local && local.syncInfo?.status !== "remotely-deleted") {
+        return true;
+      }
     }
+    return false;
   };
 
   const load = async (): Promise<Row[]> => {
@@ -183,9 +195,7 @@ export function RecentlyDeletedDialog({
         details: hasOrganizations
           ? t("deletedIn", { place, when, who: layout.deletedBy })
           : t("deletedBy", { when, who: layout.deletedBy }),
-        restore: async () => {
-          await restore(layout);
-        },
+        restore: async () => await restore(layout),
       };
     });
   };
@@ -230,6 +240,7 @@ export function OlderVersionsDialog({
           : t("savedNamed", { who: version.savedBy, name: version.name }),
       restore: async () => {
         await restore(version);
+        return true;
       },
     }));
 

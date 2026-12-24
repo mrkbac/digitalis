@@ -5,11 +5,15 @@
 
 import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import EventEmitter from "eventemitter3";
 import { webcrypto } from "node:crypto";
 
 import LayoutManagerContext from "@digitalis/suite-base/context/LayoutManagerContext";
 import { initI18n } from "@digitalis/suite-base/i18n";
-import { ILayoutManager } from "@digitalis/suite-base/services/ILayoutManager";
+import {
+  ILayoutManager,
+  LayoutManagerEventTypes,
+} from "@digitalis/suite-base/services/ILayoutManager";
 import { Layout, LayoutPermission } from "@digitalis/suite-base/services/ILayoutStorage";
 import { UserScripts } from "@digitalis/suite-base/types/panels";
 
@@ -19,7 +23,10 @@ const scripts: UserScripts = { a: { name: "Speed", sourceCode: "export default (
 const changed: UserScripts = { a: { name: "Speed", sourceCode: "export default () => 2;" } };
 
 function setup(permission: LayoutPermission, extra: Partial<Layout> = {}) {
+  const emitter = new EventEmitter<LayoutManagerEventTypes>();
   const layoutManager = {
+    on: emitter.on.bind(emitter),
+    off: emitter.off.bind(emitter),
     getLayout: async (id: string) => ({ id, permission, ...extra }) as unknown as Layout,
   } as unknown as ILayoutManager;
   type Props = { userScripts: UserScripts; edited: boolean };
@@ -37,7 +44,7 @@ function setup(permission: LayoutPermission, extra: Partial<Layout> = {}) {
   );
   // The hook only returns the dialog element; render it to click its buttons.
   const showPrompt = () => render(<>{hook.result.current.prompt}</>);
-  return { hook, showPrompt };
+  return { hook, showPrompt, emitter };
 }
 
 // jsdom has no WebCrypto; the browser does on secure origins.
@@ -77,6 +84,26 @@ describe("useTrustedUserScripts", () => {
       expect(reloaded.hook.result.current.scripts).toBe(scripts);
     });
     expect(reloaded.hook.result.current.prompt).toBeUndefined();
+  });
+
+  it("asks before scripts of an untrusted version run that was restored into the open layout", async () => {
+    const { hook, emitter } = setup("CREATOR_WRITE");
+    await waitFor(() => {
+      expect(hook.result.current.scripts).toBe(scripts);
+    });
+    const updatedLayout = {
+      id: "layout-1",
+      permission: "CREATOR_WRITE",
+      untrusted: true,
+    } as unknown as Layout;
+    act(() => {
+      emitter.emit("change", { type: "revert", updatedLayout });
+      hook.rerender({ userScripts: changed, edited: false });
+    });
+    expect(hook.result.current.scripts).toEqual({});
+    await waitFor(() => {
+      expect(hook.result.current.prompt).toBeDefined();
+    });
   });
 
   it("asks again when someone else changed the scripts, but not for the user's own edits", async () => {

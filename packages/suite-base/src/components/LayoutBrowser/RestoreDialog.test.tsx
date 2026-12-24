@@ -54,10 +54,12 @@ describe("RestoreDialog", () => {
     vi.resetAllMocks();
   });
 
-  it("restores a deleted layout and syncs until it is here", async () => {
+  it("restores a deleted layout, whose first sync may have started too early", async () => {
     storage.getDeletedLayouts.mockResolvedValue([deleted]);
-    manager.getLayouts.mockResolvedValue([]);
-    manager.getLayout.mockResolvedValue(LayoutBuilder.layout()); // from the server
+    manager.getLayouts.mockResolvedValueOnce([]);
+    manager.getLayouts.mockResolvedValue([
+      LayoutBuilder.layout({ id: deleted.id, syncInfo: undefined }),
+    ]);
     manager.syncWithRemote.mockResolvedValue(undefined);
     show(<RecentlyDeletedDialog storage={remote} onClose={onClose} />);
     const row = await screen.findByTestId("restore-row");
@@ -67,8 +69,19 @@ describe("RestoreDialog", () => {
       expect(onClose).toHaveBeenCalled();
     });
     expect(storage.restoreDeletedLayout).toHaveBeenCalledWith(deleted);
-    // It never arrives here, e.g. because the sync that was already running didn't see it yet.
     expect(manager.syncWithRemote).toHaveBeenCalledTimes(2);
+    expect(screen.getByText("Restored “Driving”")).toBeInTheDocument();
+  });
+
+  it("says when a restored layout didn't arrive here yet", async () => {
+    storage.getDeletedLayouts.mockResolvedValue([deleted]);
+    manager.syncWithRemote.mockRejectedValue(new Error("Offline"));
+    manager.getLayouts.mockResolvedValue([]);
+    manager.getLayout.mockResolvedValue(LayoutBuilder.layout()); // from the server
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    show(<RecentlyDeletedDialog storage={remote} onClose={onClose} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Restore" }));
+    expect(await screen.findByText(/on the server. It appears here after/)).toBeInTheDocument();
   });
 
   it("stays open with the error when restoring fails", async () => {

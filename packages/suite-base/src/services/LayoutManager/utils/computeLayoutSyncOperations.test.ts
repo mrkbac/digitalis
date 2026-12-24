@@ -386,6 +386,17 @@ describe("computeLayoutSyncOperations", () => {
     });
   });
 
+  it("tracks a layout again that was deleted on the server and restored", () => {
+    const localLayout = LayoutBuilder.layout({
+      id: layoutId,
+      syncInfo: { status: "remotely-deleted", lastRemoteSavedAt: savedAt },
+    });
+    const remoteLayout = LayoutBuilder.remoteLayout({ id: layoutId });
+    expect(computeLayoutSyncOperations([localLayout], [remoteLayout])).toEqual([
+      { local: true, type: "update-baseline", localLayout, remoteLayout },
+    ]);
+  });
+
   describe("when remote layout exists but no matching local layout", () => {
     it("should add remote layout to cache", () => {
       // Given

@@ -632,6 +632,108 @@ describe("personal layouts across devices", () => {
     expect(restored).toMatchObject({ untrusted: true, baseline: { data: baseline.data } });
   });
 
+  describe("restoring a shared layout", () => {
+    const share = async ({ manager }: ReturnType<typeof device>) =>
+      await manager.saveNewLayout({
+        name: "Shared",
+        data: layoutData(),
+        permission: "ORG_WRITE",
+        organizationId: "team",
+      });
+
+    it("brings it back to a device that kept it for its unsaved edits", async () => {
+      const [laptop, phone] = [device(), device()];
+      const { id } = await share(laptop);
+      await phone.sync();
+      const edit = layoutData();
+      await phone.manager.updateLayout({ id, name: undefined, data: edit });
+      await laptop.manager.deleteLayout({ id });
+      await phone.sync();
+      expect((await phone.manager.getLayout(id))?.syncInfo?.status).toBe("remotely-deleted");
+      const [deleted] = await laptop.remote.getDeletedLayouts();
+      await laptop.remote.restoreDeletedLayout(deleted!);
+      await phone.sync();
+      expect(await phone.manager.getLayout(id)).toMatchObject({
+        syncInfo: { status: "tracked" },
+        working: { data: edit },
+      });
+    });
+
+    it("changes nothing here when the server refuses an older version, so a retry works", async () => {
+      const [laptop, phone] = [device(), device()];
+      const { id, baseline } = await share(laptop);
+      await phone.sync();
+      const version = { id, data: baseline.data };
+      const fromPhone = await phone.save(id);
+      const newer = { ...server.layouts.get(id)!, updatedBy: { id: "other", displayName: "Bob" } };
+      server.layouts.set(id, newer);
+      await expect(laptop.manager.restoreVersion(version)).rejects.toThrow("Someone else changed");
+      expect(server.layouts.get(id)?.data).toEqual(fromPhone);
+      expect((await laptop.manager.getLayout(id))?.working).toBeUndefined();
+      await laptop.manager.restoreVersion(version);
+      expect(server.layouts.get(id)?.data).toEqual(baseline.data);
+    });
+  });
+
+  it("doesn't restore a deleted layout over one that is back with other content", async () => {
+    const laptop = device();
+    const { id } = await laptop.create("Mine");
+    await laptop.sync();
+    await laptop.manager.deleteLayout({ id });
+    await laptop.sync();
+    const [deleted] = await laptop.remote.getDeletedLayouts();
+    await laptop.remote.restoreDeletedLayout(deleted!);
+    await laptop.remote.restoreDeletedLayout(deleted!); // the same content is fine
+    await laptop.sync();
+    const changed = await laptop.save(id);
+    await laptop.sync();
+    await expect(laptop.remote.restoreDeletedLayout(deleted!)).rejects.toThrow("already restored");
+    expect(server.layouts.get(id)?.data).toEqual(changed);
+  });
+
+  it("neither removes nor uploads layouts while it can't tell what was deleted", async () => {
+    const [laptop, phone] = [device(), device()];
+    await laptop.create("Mine");
+    const { id } = await laptop.manager.saveNewLayout({
+      name: "Shared",
+      data: layoutData(),
+      permission: "ORG_WRITE",
+      organizationId: "team",
+    });
+    await laptop.sync();
+    await phone.sync();
+    server.lose();
+    const { handle } = server;
+    server.handle = async (request) =>
+      request.url.includes("deleted-layouts") ? Response.error() : await handle(request);
+    const added = await laptop.manager.saveNewLayout({
+      name: "Added",
+      data: layoutData(),
+      permission: "ORG_WRITE",
+      organizationId: "team",
+    });
+    await expect(phone.sync()).rejects.toThrow();
+    // What the server does list still syncs.
+    expect(Object.keys(await phone.contents()).sort()).toEqual(["Added", "Mine", "Shared"]);
+    expect([...server.layouts.keys()]).toEqual([added.id]);
+    expect((await phone.manager.getLayout(id))?.syncInfo?.status).toBe("tracked");
+  });
+
+  it("doesn't restore a version while an edit is still being stored", async () => {
+    const laptop = device();
+    const { id, baseline } = await laptop.create("Mine");
+    const edit = layoutData();
+    laptop.manager.on("saveedits", () => {
+      void laptop.manager.updateLayout({ id, name: undefined, data: edit });
+    });
+    await expect(laptop.manager.restoreVersion({ id, data: baseline.data })).rejects.toThrow(
+      "Save or revert",
+    );
+    await vi.waitFor(async () => {
+      expect((await laptop.manager.getLayout(id))?.working?.data).toEqual(edit);
+    });
+  });
+
   it("keeps a Default that differs from the untouched one only in added panel settings", async () => {
     const [laptop, phone] = [device(), device()];
     await laptop.create("Default");

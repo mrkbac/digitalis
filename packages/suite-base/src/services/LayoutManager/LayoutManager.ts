@@ -552,26 +552,66 @@ export default class LayoutManager implements ILayoutManager {
     untrusted?: boolean;
   }): Promise<Layout> {
     return await this.#busy(async () => {
+      const missing = `Cannot restore a version of layout ${id} because it does not exist`;
+      const savedAt = new Date().toISOString() as ISO8601Timestamp;
+      const trust = untrusted === true && { untrusted };
       this.emitter.emit("saveedits");
-      await this.modifyLocal(
+      const layout = await this.modifyLocal(
         id,
         (current) => {
-          if (current.working != undefined) {
+          const isEdited = [...this.updates].some((update) => update.id === id);
+          if (current.working != undefined || isEdited) {
             throw new Error("Save or revert your changes to this layout first");
           }
-          return {
-            ...current,
-            ...(untrusted === true && { untrusted }),
-            working: { data, savedAt: new Date().toISOString() as ISO8601Timestamp },
-          };
+          // Shared layouts change here only once the server took the version.
+          return layoutIsShared(current)
+            ? current
+            : {
+                ...current,
+                ...trust,
+                baseline: { data, savedAt },
+                syncInfo: savedSyncInfo(current),
+              };
         },
-        `Cannot restore a version of layout ${id} because it does not exist`,
+        missing,
       );
-      const updatedLayout = await this.overwriteLayout({ id });
+      const updatedLayout = layoutIsShared(layout)
+        ? await this.restoreSharedVersion(layout, { data, savedAt, ...trust })
+        : layout;
       // Shows the restored version if the layout is open.
       this.notifyChangeListeners({ type: "revert", updatedLayout });
       return updatedLayout;
     });
+  }
+
+  private async restoreSharedVersion(
+    { id, externalId, untrusted }: Layout,
+    version: { data: LayoutData; savedAt: ISO8601Timestamp; untrusted?: true },
+  ): Promise<Layout> {
+    if (!this.remote || !this.isOnline || !externalId) {
+      throw new Error("Cannot restore a version of a shared layout while offline");
+    }
+    const response = await this.remote.updateLayout({
+      id,
+      externalId,
+      ...(untrusted && { untrusted }),
+      ...version,
+    });
+    if (response.status === "conflict") {
+      throw new Error("Someone else changed this layout in the meantime. Try again.");
+    }
+    const { newLayout } = response;
+    return await this.modifyLocal(
+      id,
+      // An edit made while the server call ran stays as the working copy.
+      (current) => ({
+        ...current,
+        ...(newLayout.untrusted && { untrusted: true }),
+        baseline: { data: newLayout.data, savedAt: newLayout.savedAt },
+        syncInfo: { status: "tracked", lastRemoteSavedAt: newLayout.savedAt },
+      }),
+      `Layout ${id} was restored on the server, but it does not exist here anymore`,
+    );
   }
 
   public async revertLayout({ id }: { id: LayoutID }): Promise<Layout> {
@@ -833,15 +873,24 @@ export default class LayoutManager implements ILayoutManager {
   ): Promise<void> {
     const remoteLayouts = await remote.getLayouts();
     const missing = missingLayouts(localLayouts, remoteLayouts);
-    const removed = await findRemoved(remote, missing);
+    // For each organization, so one that can't tell what was deleted there doesn't hold up the others.
+    const lookups = await Promise.allSettled(
+      [...Map.groupBy(missing, (layout) => layout.organizationId).values()].map(
+        async (layouts) => await findRemoved(remote, layouts),
+      ),
+    );
+    const removed = new Set(
+      lookups.flatMap((lookup) => (lookup.status === "fulfilled" ? [...lookup.value] : [])),
+    );
     if (abortSignal.aborted) {
       return;
     }
-    // A shared layout the server lost stays here as it is: any member could upload it again.
-    const lost = new Set(missing.filter(({ id }) => !removed.has(id)));
+    // A shared layout the server lost stays here as it is: any member could upload it again. So does
+    // one that may or may not have been deleted.
+    const kept = new Set(missing.filter(({ id }) => !removed.has(id)));
     const [localOps, remoteOps] = _.partition(
       computeLayoutSyncOperations(
-        localLayouts.filter((layout) => !lost.has(layout)),
+        localLayouts.filter((layout) => !kept.has(layout)),
         remoteLayouts,
       ),
       (op): op is typeof op & { local: true } => op.local,
@@ -850,6 +899,9 @@ export default class LayoutManager implements ILayoutManager {
       this.performLocalSyncOperations(localOps, abortSignal),
       this.performRemoteSyncOperations(remoteOps, abortSignal),
     ]);
+    throwErrors(
+      lookups.flatMap((lookup) => (lookup.status === "rejected" ? [toError(lookup.reason)] : [])),
+    );
   }
 
   private async syncPersonalLayouts(
@@ -1184,7 +1236,11 @@ export default class LayoutManager implements ILayoutManager {
               baseline: { data: remoteLayout.data, savedAt: remoteLayout.savedAt },
               working: localLayout.working,
               syncInfo: {
-                status: localLayout.syncInfo?.status ?? operation.localLayout.syncInfo.status,
+                status:
+                  localLayout.syncInfo == undefined ||
+                  localLayout.syncInfo.status === "remotely-deleted"
+                    ? "tracked"
+                    : localLayout.syncInfo.status,
                 lastRemoteSavedAt: remoteLayout.savedAt,
               },
             });

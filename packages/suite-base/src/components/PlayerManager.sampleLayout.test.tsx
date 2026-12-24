@@ -28,7 +28,12 @@ vi.mock("@digitalis/suite-base/context/CurrentLayoutContext", () => ({
   useCurrentLayoutActions: () => ({ setSelectedLayoutId }),
 }));
 vi.mock("@digitalis/suite-base/context/LayoutManagerContext", () => ({
-  useLayoutManager: () => ({ saveNewLayout, getLayout: vi.fn(async () => undefined) }),
+  useLayoutManager: () => ({
+    saveNewLayout,
+    getLayout: vi.fn(async () => undefined),
+    on: vi.fn(),
+    off: vi.fn(),
+  }),
 }));
 vi.mock("@digitalis/suite-base/context/UserScriptStateContext", () => ({
   useUserScriptState: () => ({}),
