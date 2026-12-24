@@ -15,7 +15,6 @@ import { ExtensionPanelRegistration, Immutable } from "@digitalis/suite";
 import { ExtensionSettings } from "@digitalis/suite-base/components/PanelSettings/types";
 import { TopicAliasFunctions } from "@digitalis/suite-base/players/TopicAliasingPlayer/TopicAliasingPlayer";
 import { InstalledTopicConverter } from "@digitalis/suite-base/players/UserScriptPlayer/topicConverters";
-import { TypeExtensionLoader } from "@digitalis/suite-base/services/extension/IExtensionLoader";
 import { Namespace } from "@digitalis/suite-base/types";
 import { ExtensionInfo, InstalledDataLoader } from "@digitalis/suite-base/types/Extensions";
 import { InstalledMessageConverter } from "@digitalis/suite-base/types/messageConverters";
@@ -36,15 +35,6 @@ export type InstallExtensionsResult = {
   success: boolean;
   info?: ExtensionInfo;
   error?: unknown;
-  extensionName?: string;
-  loaderResults?: (Pick<LoadExtensionsResult, "loaderType" | "success"> & { error?: unknown })[];
-};
-
-export type LoadExtensionsResult = {
-  loaderType: TypeExtensionLoader;
-  success: boolean;
-  error?: Error;
-  info?: ExtensionInfo;
 };
 
 export type UseInstallingExtensionsState = {

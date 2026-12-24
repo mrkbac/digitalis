@@ -59,30 +59,11 @@ describe("useInstallingExtensionsState", () => {
     }));
   };
 
-  const createSuccessResult = (): InstallExtensionsResult => ({
-    success: true,
-    extensionName: BasicBuilder.string(),
-    loaderResults: [{ loaderType: "browser", success: true }],
-  });
+  const createSuccessResult = (): InstallExtensionsResult => ({ success: true });
 
-  const createPartialFailureResult = (): InstallExtensionsResult => ({
-    success: true,
-    extensionName: BasicBuilder.string(),
-    error: new Error(),
-    loaderResults: [
-      { loaderType: "browser", success: true },
-      { loaderType: "filesystem", success: false, error: new Error("Disk error") },
-    ],
-  });
-
-  const createCompleteFailureResult = (): InstallExtensionsResult => ({
+  const createFailureResult = (message: string): InstallExtensionsResult => ({
     success: false,
-    extensionName: BasicBuilder.string(),
-    error: new Error("All loaders failed"),
-    loaderResults: [
-      { loaderType: "browser", success: false, error: new Error("Cache error") },
-      { loaderType: "filesystem", success: false, error: new Error("Disk error") },
-    ],
+    error: new Error(message),
   });
 
   describe("Complete Success Scenarios", () => {
@@ -114,14 +95,34 @@ describe("useInstallingExtensionsState", () => {
     });
   });
 
-  describe("Partial Success with Warnings Scenarios", () => {
-    it("should show warning when extensions install but another loader fails", async () => {
+  describe("Failure Scenarios", () => {
+    it.each([
+      {
+        name: "some extensions fail",
+        results: [createSuccessResult(), createFailureResult("Bad archive")],
+        summary: "Installed 1 of 2 extensions successfully.",
+        variant: "warning",
+        details: "Details: Bad archive",
+      },
+      {
+        name: "all extensions fail for different reasons",
+        results: [createFailureResult("Bad archive"), createFailureResult("Storage is full")],
+        summary: "Failed to install all 2 extensions.",
+        variant: "error",
+        details: "Details: Bad archive, Storage is full",
+      },
+      {
+        name: "all extensions fail for the same reason",
+        results: [createFailureResult("Storage is full"), createFailureResult("Storage is full")],
+        summary: "Failed to install all 2 extensions.",
+        variant: "error",
+        details: "Details: Storage is full",
+      },
+    ])("should show the reasons when $name", async ({ results, summary, variant, details }) => {
       // Given
-      const extensionsData = createExtensionData(2);
-      mockInstallExtensions
-        .mockResolvedValueOnce([createPartialFailureResult()])
-        .mockResolvedValueOnce([createPartialFailureResult()]);
-
+      for (const installResult of results) {
+        mockInstallExtensions.mockResolvedValueOnce([installResult]);
+      }
       const { result } = renderHook(() =>
         useInstallingExtensionsState({
           isPlaying: false,
@@ -131,88 +132,14 @@ describe("useInstallingExtensionsState", () => {
 
       // When
       await act(async () => {
-        await result.current.installFoxeExtensions(extensionsData);
+        await result.current.installFoxeExtensions(createExtensionData(results.length));
       });
 
       // Then
+      expect(enqueueSnackbar).toHaveBeenCalledWith(summary, expect.objectContaining({ variant }));
       expect(enqueueSnackbar).toHaveBeenCalledWith(
-        "Successfully installed all 2 extensions with some warnings.",
-        expect.objectContaining({ variant: "warning" }),
-      );
-    });
-
-    it("should show warning when extensions install but some fail to save to cache", async () => {
-      // Given
-      const extensionsData = createExtensionData(1);
-      const resultWithCacheFailure: InstallExtensionsResult = {
-        success: true,
-        extensionName: BasicBuilder.string(),
-        error: new Error(),
-        loaderResults: [
-          { loaderType: "browser", success: false, error: new Error("Cache error") },
-          { loaderType: "filesystem", success: true },
-        ],
-      };
-      mockInstallExtensions.mockResolvedValueOnce([resultWithCacheFailure]);
-
-      const { result } = renderHook(() =>
-        useInstallingExtensionsState({
-          isPlaying: false,
-          playerEvents: { play: playMock },
-        }),
-      );
-
-      // When
-      await act(async () => {
-        await result.current.installFoxeExtensions(extensionsData);
-      });
-
-      // Then
-      expect(enqueueSnackbar).toHaveBeenCalledWith(
-        "Successfully installed all 1 extensions with some warnings.",
-        expect.objectContaining({ variant: "warning" }),
-      );
-      expect(enqueueSnackbar).toHaveBeenCalledWith(
-        "Issues: 1 extension not saved to local cache.",
-        expect.objectContaining({
-          variant: "warning",
-          persist: true,
-        }),
-      );
-    });
-  });
-
-  describe("Complete Failure Scenarios", () => {
-    it("should show failure message when all extensions fail completely", async () => {
-      // Given
-      const extensionsData = createExtensionData(2);
-      mockInstallExtensions
-        .mockResolvedValueOnce([createCompleteFailureResult()])
-        .mockResolvedValueOnce([createCompleteFailureResult()]);
-
-      const { result } = renderHook(() =>
-        useInstallingExtensionsState({
-          isPlaying: false,
-          playerEvents: { play: playMock },
-        }),
-      );
-
-      // When
-      await act(async () => {
-        await result.current.installFoxeExtensions(extensionsData);
-      });
-
-      // Then
-      expect(enqueueSnackbar).toHaveBeenCalledWith(
-        "Failed to install all 2 extensions.",
-        expect.objectContaining({ variant: "error" }),
-      );
-      expect(enqueueSnackbar).toHaveBeenCalledWith(
-        "Details: 2 could not be saved to cache.",
-        expect.objectContaining({
-          variant: "error",
-          persist: true,
-        }),
+        details,
+        expect.objectContaining({ variant: "error", persist: true }),
       );
     });
   });

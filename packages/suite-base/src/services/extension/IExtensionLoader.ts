@@ -13,8 +13,6 @@ export type LoadedExtension = {
   raw: string;
 };
 
-export type TypeExtensionLoader = "browser" | "filesystem";
-
 export type InstallExtensionProps = {
   foxeFileData: Uint8Array;
   file?: File;
@@ -26,7 +24,6 @@ export type InstallExtensionProps = {
  */
 export interface IExtensionLoader {
   readonly namespace: Namespace;
-  readonly type: TypeExtensionLoader;
 
   // Available only when the browser can retain user-selected directory access.
   readonly directoryErrors?: readonly string[];
