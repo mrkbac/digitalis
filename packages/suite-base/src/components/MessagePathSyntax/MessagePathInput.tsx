@@ -67,23 +67,9 @@ import {
   validTerminatingStructureItem,
 } from "./messagePathsForDatatype";
 
-export function tryToSetDefaultGlobalVar(
-  variableName: string,
-  setGlobalVariables: (arg0: GlobalVariables) => void,
-): boolean {
-  const defaultGlobalVars = new Map<string, GlobalVariables>();
-  const defaultVar = defaultGlobalVars.get(variableName);
-  if (defaultVar) {
-    setGlobalVariables({ [variableName]: defaultVar });
-    return true;
-  }
-  return false;
-}
-
 export function getFirstInvalidVariableFromRosPath(
   rosPath: MessagePath,
   globalVariables: GlobalVariables,
-  setGlobalVariables: (arg0: GlobalVariables) => void,
 ): { variableName: string; loc: number } | undefined {
   const { messagePath } = rosPath;
   const globalVars = Object.keys(globalVariables);
@@ -130,9 +116,7 @@ export function getFirstInvalidVariableFromRosPath(
     }
     return messagePathParts;
   };
-  return [...messagePath, ...(rosPath.modifiersAfter ?? [])]
-    .flatMap(variablesOf)
-    .find(({ variableName }) => !tryToSetDefaultGlobalVar(variableName, setGlobalVariables));
+  return [...messagePath, ...(rosPath.modifiersAfter ?? [])].flatMap(variablesOf)[0];
 }
 
 /** An error makes the path invalid; a warning says why it can't be checked or shows nothing yet. */
@@ -380,7 +364,7 @@ function getExamplePrimitive(primitiveType: PrimitiveType) {
 export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
   props: MessagePathInputBaseProps,
 ) {
-  const { globalVariables, setGlobalVariables } = useGlobalVariables();
+  const { globalVariables } = useGlobalVariables();
   const { datatypes, topics } = PanelAPI.useDataSourceInfo();
 
   const {
@@ -531,13 +515,9 @@ export default React.memo<MessagePathInputBaseProps>(function MessagePathInput(
     if (!checked) {
       return undefined;
     }
-    const invalid = getFirstInvalidVariableFromRosPath(
-      checked,
-      globalVariables,
-      setGlobalVariables,
-    );
+    const invalid = getFirstInvalidVariableFromRosPath(checked, globalVariables);
     return invalid && { ...invalid, loc: invalid.loc + offset };
-  }, [globalVariables, rosPath, wholePath, isExpression, operandStart, setGlobalVariables]);
+  }, [globalVariables, rosPath, wholePath, isExpression, operandStart]);
 
   const expressionIssue = useMemo((): PathIssue | undefined => {
     if (!wholePath || !isExpression) {
