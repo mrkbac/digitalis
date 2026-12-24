@@ -50,7 +50,7 @@ import Stack from "@digitalis/suite-base/components/Stack";
 import { useExtensionCatalog } from "@digitalis/suite-base/context/ExtensionCatalogContext";
 import { ExtensionMarketplaceDetail } from "@digitalis/suite-base/context/ExtensionMarketplaceContext";
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
-import { isSameMarketplaceId } from "@digitalis/suite-base/util/extensionMarketplace";
+import { findInstalledExtension } from "@digitalis/suite-base/util/extensionMarketplace";
 
 const features = tableFeatures({
   rowSortingFeature,
@@ -127,12 +127,8 @@ export default function ExtensionList({
   const { handleInstall, handleUninstall, operationStatusOf, isOperating } =
     useExtensionOperations();
   const isExtensionInstalled = useCallback(
-    // Marketplace entries have no namespace: they install into "local"
-    ({ id, namespace: entryNamespace = "local" }: Immutable<ExtensionMarketplaceDetail>) =>
-      installedExtensions?.some(
-        (installed) =>
-          installed.namespace === entryNamespace && isSameMarketplaceId(installed.id, id),
-      ) ?? false,
+    (entry: Immutable<ExtensionMarketplaceDetail>) =>
+      findInstalledExtension(installedExtensions, entry) != undefined,
     [installedExtensions],
   );
 
@@ -156,12 +152,8 @@ export default function ExtensionList({
 
     for (const extension of extensionsToUninstall) {
       try {
-        const extensionNamespace = extension.namespace ?? "local";
-        const installed = installedExtensions?.find(
-          (info) =>
-            info.namespace === extensionNamespace && isSameMarketplaceId(info.id, extension.id),
-        );
-        await uninstallExtension(extensionNamespace, installed?.id ?? extension.id);
+        const installed = findInstalledExtension(installedExtensions, extension);
+        await uninstallExtension(extension.namespace ?? "local", installed?.id ?? extension.id);
         successCount++;
       } catch (error) {
         console.error("Failed to uninstall extension:", error);
