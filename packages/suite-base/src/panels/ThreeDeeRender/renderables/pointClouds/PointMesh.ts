@@ -697,7 +697,17 @@ export class PointMesh {
       return;
     }
     this.#update(sets);
-    this.#show(camera, sets, (points) => points.layers.test(camera.layers));
+    // A topic's latest message and its history are separate sets of one surface: selecting either
+    // moves the whole topic to the layer of selected objects
+    const topicLayers = new Map<unknown, THREE.Layers>();
+    for (const points of sets) {
+      if (!points.layers.isEnabled(0)) {
+        topicLayers.set(topicOf(points), points.layers);
+      }
+    }
+    this.#show(camera, sets, (points) =>
+      (topicLayers.get(topicOf(points)) ?? points.layers).test(camera.layers),
+    );
   }
 
   /** Shows only the sets a pick can hit; the next prepare() shows all again */
@@ -1072,6 +1082,16 @@ const floatToBits = wgslFn(`fn meshBits(value: f32) -> u32 { return bitcast<u32>
 export function releaseMeshData(points: RasterPoints): void {
   (points.meshData as AddPass | undefined)?.node.dispose();
   points.meshData = undefined;
+}
+
+/** The topic that points belong to, or the points themselves without one */
+function topicOf(points: RasterPoints): unknown {
+  for (let o: THREE.Object3D | null = points; o; o = o.parent) {
+    if (o.userData.topic != undefined) {
+      return o.userData.topic;
+    }
+  }
+  return points;
 }
 
 function isSameSet(a: BuiltSet, b: BuiltSet): boolean {

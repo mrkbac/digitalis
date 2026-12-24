@@ -137,4 +137,25 @@ describe("PointMesh", () => {
     draw();
     expect(drawn()?.visible).toBe(true);
   });
+
+  it("selects the whole surface of a topic", () => {
+    const { scene, points, mesh, camera } = setup();
+    const history = new RasterPoints("history");
+    history.setArrays(new Float32Array(30), new Uint8Array(40));
+    history.drawCount = 10;
+    history.setShape("surface");
+    const topic = new THREE.Group();
+    topic.userData.topic = "/LIDAR_TOP";
+    topic.add(points, history);
+    scene.add(topic);
+    history.layers.set(1);
+
+    scene.updateMatrixWorld();
+    mesh.prepare(camera);
+    expect(scene.getObjectByName("PointMesh")?.visible).toBe(false);
+    camera.layers.set(1);
+    mesh.prepare(camera);
+    expect(scene.getObjectByName("PointMesh")?.visible).toBe(true);
+    expect(mesh.builds()).toBe(1);
+  });
 });
