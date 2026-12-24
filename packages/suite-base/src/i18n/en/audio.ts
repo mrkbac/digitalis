@@ -10,8 +10,7 @@ export const audio = {
   formatHelp:
     'Overrides the message\'s format field; keep "From message" unless it is missing or wrong.',
   general: "General",
-  noTopic:
-    "No audio topic. Pick a topic in the panel settings: foxglove.RawAudio, foxglove.CompressedAudio and audio_common_msgs/AudioData are detected automatically, and any message with a data and format field works.",
+  noTopic: "No audio topic. Pick one in the panel settings.",
   noWebAudio: "This browser doesn't support Web Audio.",
   sampleRate: "Sample rate (Hz)",
   sampleRateHelp: "Used when the message has no sample_rate field.",

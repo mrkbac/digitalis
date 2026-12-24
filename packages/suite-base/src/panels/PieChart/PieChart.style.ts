@@ -28,7 +28,4 @@ export const useStyles = makeStyles()((theme) => ({
     flex: "1 1 0",
     minHeight: 0,
   },
-  empty: {
-    margin: "auto",
-  },
 }));

@@ -51,7 +51,7 @@ function SeriesButton({
       title={dragRef ? t("dragSeriesHint") : undefined}
       className={cx({ [classes.dragging]: isDragging })}
       data-testid={`edit-topic-button-${index}`}
-      endIcon={path == undefined && <AddIcon style={{ fontSize: iconSize.base }} />}
+      startIcon={path == undefined && <AddIcon style={{ fontSize: iconSize.base }} />}
       onClick={() => {
         onClick(index);
       }}

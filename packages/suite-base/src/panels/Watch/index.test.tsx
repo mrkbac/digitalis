@@ -203,7 +203,7 @@ describe("Watch", () => {
 
   it("explains how to add rows when empty", () => {
     render(<Empty />);
-    expect(screen.getByText("Watch many values in one table")).toBeInTheDocument();
+    expect(screen.getByText(/Add a message path below/)).toBeInTheDocument();
   });
 
   it("adds a typed path on Enter; an Enter that picked a suggestion only fills the input", async () => {

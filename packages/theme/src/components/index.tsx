@@ -148,6 +148,8 @@ export const components: Components<Theme> = {
     },
     styleOverrides: {
       root: {
+        whiteSpace: "nowrap",
+        flexShrink: 0,
         transition: `${hoverTransition}, scale ${duration.quick}ms ${EASE_OUT}`,
         "&:active": { scale: "0.97", [NO_MOTION]: { scale: "none" } },
         [`& .${buttonClasses.icon} > *:nth-of-type(1)`]: { fontSize: iconSize.base },
@@ -724,6 +726,8 @@ export const components: Components<Theme> = {
   // colour as the sidebar background. Invert text/background so it reads in both themes.
   MuiSlider: {
     styleOverrides: {
+      // Only the part up to the thumb is in the accent color
+      rail: ({ theme }) => ({ backgroundColor: theme.palette.text.disabled, opacity: 0.6 }),
       valueLabel: ({ theme }) => ({
         backgroundColor: theme.palette.text.primary,
         color: theme.palette.background.paper,

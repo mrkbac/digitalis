@@ -37,6 +37,8 @@ export const useStyles = makeStyles()((theme) => ({
     width: "100%",
     left: 0,
     zIndex: theme.zIndex.appBar,
+    // A layer of its own, so that data changing below it every frame does not redraw its icons
+    willChange: "transform",
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     position: "relative !important" as any,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

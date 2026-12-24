@@ -20,12 +20,15 @@ import { useCallback, useEffect, useReducer, useRef, useState, useMemo } from "r
 
 import { parseMessagePath } from "@digitalis/message-path";
 import { SettingsTreeAction } from "@digitalis/suite";
+import EmptyState from "@digitalis/suite-base/components/EmptyState";
 import { TopicArgIndex } from "@digitalis/suite-base/components/MessagePathSyntax/TopicArgIndex";
 import { BuiltinPanelExtensionContext } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import { useLegendCount } from "@digitalis/suite-base/components/SettingsTreeEditor/inputs/useLegendCount";
 import { replaceDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
 import { usePathPanel } from "@digitalis/suite-base/panels/shared/usePathPanel";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 import { createMuiTheme, fontSansSerif } from "@digitalis/theme";
+import { PieChartIcon } from "@digitalis/theme/src/icons";
 
 import { useStyles } from "./PieChart.style";
 import { DEFAULT_CONFIG } from "./constants";
@@ -246,11 +249,13 @@ export function PieChart({ context }: PieChartProps): React.JSX.Element {
 
   return (
     <div className={classes.root} style={{ color: chartTheme.text }}>
-      {config.title !== "" && <h1 className={classes.title}>{config.title}</h1>}
+      {config.title && <h1 className={classes.title}>{config.title}</h1>}
       {chartData.length === 0 ? (
-        <div className={classes.empty} style={{ color: chartTheme.mutedText }}>
-          {state.error?.message ?? "No data available"}
-        </div>
+        <ThemeProvider isDark={colorScheme === "dark"}>
+          <EmptyState icon={<PieChartIcon fontSize="inherit" />}>
+            {state.error?.message ?? "Pick a message path in the panel settings"}
+          </EmptyState>
+        </ThemeProvider>
       ) : (
         <div className={classes.chart}>
           <canvas ref={canvasRef} />

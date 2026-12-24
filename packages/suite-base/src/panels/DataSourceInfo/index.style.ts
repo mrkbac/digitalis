@@ -30,6 +30,7 @@ export const useStyles = makeStyles()((theme) => ({
   },
   actions: {
     display: "flex",
+    flexWrap: "wrap",
     alignItems: "center",
     gap: theme.spacing(1),
     "& .MuiButton-root": { height: controlHeight.base, whiteSpace: "nowrap" },

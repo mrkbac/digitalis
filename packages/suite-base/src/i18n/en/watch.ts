@@ -2,7 +2,6 @@
 
 export const watch = {
   // Panel
-  emptyTitle: "Watch many values in one table",
   emptyHint:
     "Add a message path below, paste several paths (one per line) or drag fields from the topic list.",
   addPlaceholder: "Add message path…",

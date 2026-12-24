@@ -3,20 +3,12 @@
 
 import { render, screen } from "@testing-library/react";
 
-import { CloseIcon, SwatchIcon } from "@digitalis/theme/src/icons";
+import { SwatchIcon } from "@digitalis/theme/src/icons";
 
 describe("icons", () => {
-  it("draws outlines, and solid swatches in the given color", () => {
-    render(
-      <>
-        <CloseIcon />
-        <SwatchIcon htmlColor="rgb(1, 2, 3)" />
-      </>,
-    );
+  it("draws in the given color, which no color rule around it can override", () => {
+    render(<SwatchIcon htmlColor="rgb(1, 2, 3)" />);
 
-    expect(screen.getByTestId("CloseIcon").style.fill).toBe("none");
-    const swatch = screen.getByTestId("SwatchIcon");
-    expect(swatch.style.fill.toLowerCase()).toBe("currentcolor");
-    expect(swatch.style.color).toBe("rgb(1, 2, 3)");
+    expect(screen.getByTestId("SwatchIcon").style.color).toBe("rgb(1, 2, 3)");
   });
 });

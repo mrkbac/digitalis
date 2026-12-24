@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { SvgIcon, SvgIconProps } from "@mui/material";
+import { forwardRef } from "react";
+
 import {
   Activity,
   AlarmClock,
@@ -44,9 +46,9 @@ import {
   ChevronsLeft,
   ChevronsRight,
   ChevronsUpDown,
-  Circle,
   CircleAlert,
   CircleCheck,
+  CircleFilled,
   CircleQuestionMark,
   Clock,
   Cloud,
@@ -117,12 +119,12 @@ import {
   Network,
   PanelRight,
   PanelTopClose,
-  Pause,
+  PauseFilled,
   Pencil,
   PencilLine,
   Pentagon,
   Pin,
-  Play,
+  PlayFilled,
   Plug,
   Plus,
   Puzzle,
@@ -155,6 +157,7 @@ import {
   Spline,
   Square,
   SquareArrowOutUpRight,
+  SquareFilled,
   SquarePlus,
   Star,
   StickyNote,
@@ -178,19 +181,13 @@ import {
   Wrench,
   X,
   ZoomIn,
-  LucideIcon,
-} from "lucide-react";
-import { forwardRef } from "react";
+} from "./iconPaths";
 
 /**
  * Every icon in the app: one outline set with one stroke width, named by what it means here. An
  * icon shows its state by color, never by swapping to a filled drawing.
  */
-function createIcon(
-  name: string,
-  Drawing: LucideIcon,
-  fill: "none" | "currentColor" = "none",
-): typeof SvgIcon {
+function createIcon(name: string, path: string): typeof SvgIcon {
   const Icon = forwardRef<SVGSVGElement, SvgIconProps>(function Icon(
     { style, htmlColor, ...props },
     ref,
@@ -199,13 +196,12 @@ function createIcon(
       <SvgIcon
         ref={ref}
         data-testid={`${name}Icon`}
-        component={Drawing}
-        inheritViewBox
-        // MUI fills its icons through a class; these are drawn with strokes.
-        // `color` as a style, because the drawing would use the attribute for its stroke only.
-        style={{ color: htmlColor, fill, strokeWidth: 1.75, ...style }}
         {...props}
-      />
+        // `color` as a style, because any color rule would win over the attribute.
+        style={{ color: htmlColor, ...style }}
+      >
+        <path d={path} />
+      </SvgIcon>
     );
   });
   Icon.displayName = `${name}Icon`;
@@ -261,7 +257,7 @@ export const DifferenceIcon = /* @__PURE__ */ createIcon("Difference", Diff);
 export const DisconnectedIcon = /* @__PURE__ */ createIcon("Disconnected", Unplug);
 export const DocumentIcon = /* @__PURE__ */ createIcon("Document", FileText);
 /** A status light, such as "live". */
-export const DotIcon = /* @__PURE__ */ createIcon("Dot", Circle, "currentColor");
+export const DotIcon = /* @__PURE__ */ createIcon("Dot", CircleFilled);
 export const DownloadIcon = /* @__PURE__ */ createIcon("Download", Download);
 export const DragIcon = /* @__PURE__ */ createIcon("Drag", GripVertical);
 export const EditIcon = /* @__PURE__ */ createIcon("Edit", Pencil);
@@ -328,11 +324,11 @@ export const NotificationsIcon = /* @__PURE__ */ createIcon("Notifications", Bel
 export const NumberedListIcon = /* @__PURE__ */ createIcon("NumberedList", ListOrdered);
 export const OpenInBrowserIcon = /* @__PURE__ */ createIcon("OpenInBrowser", AppWindow);
 export const OpenInNewIcon = /* @__PURE__ */ createIcon("OpenInNew", SquareArrowOutUpRight);
-export const PauseIcon = /* @__PURE__ */ createIcon("Pause", Pause, "currentColor");
+export const PauseIcon = /* @__PURE__ */ createIcon("Pause", PauseFilled);
 export const PieChartIcon = /* @__PURE__ */ createIcon("PieChart", ChartPie);
 export const PinIcon = /* @__PURE__ */ createIcon("Pin", Pin);
 export const PlaceIcon = /* @__PURE__ */ createIcon("Place", MapPin);
-export const PlayIcon = /* @__PURE__ */ createIcon("Play", Play, "currentColor");
+export const PlayIcon = /* @__PURE__ */ createIcon("Play", PlayFilled);
 export const PointsIcon = /* @__PURE__ */ createIcon("Points", Grip);
 export const PolygonIcon = /* @__PURE__ */ createIcon("Polygon", Pentagon);
 export const PolylineIcon = /* @__PURE__ */ createIcon("Polyline", Waypoints);
@@ -368,12 +364,12 @@ export const SquareIcon = /* @__PURE__ */ createIcon("Square", Square);
 export const StarIcon = /* @__PURE__ */ createIcon("Star", Star);
 export const StateTimelineIcon = /* @__PURE__ */ createIcon("StateTimeline", ChartGantt);
 export const StepLineIcon = /* @__PURE__ */ createIcon("StepLine", ChartNoAxesGantt);
-export const StopIcon = /* @__PURE__ */ createIcon("Stop", Square, "currentColor");
+export const StopIcon = /* @__PURE__ */ createIcon("Stop", SquareFilled);
 export const StrikethroughIcon = /* @__PURE__ */ createIcon("Strikethrough", Strikethrough);
 export const SuccessIcon = /* @__PURE__ */ createIcon("Success", CircleCheck);
 export const SwapIcon = /* @__PURE__ */ createIcon("Swap", ArrowUpDown);
 /** The color of a series; {@link SquareIcon} when it is hidden. */
-export const SwatchIcon = /* @__PURE__ */ createIcon("Swatch", Square, "currentColor");
+export const SwatchIcon = /* @__PURE__ */ createIcon("Swatch", SquareFilled);
 export const SyncIcon = /* @__PURE__ */ createIcon("Sync", RefreshCw);
 export const SyncDisabledIcon = /* @__PURE__ */ createIcon("SyncDisabled", RefreshCwOff);
 export const SystemModeIcon = /* @__PURE__ */ createIcon("SystemMode", SunMoon);

@@ -88,6 +88,7 @@ Corners are concentric: what sits inside takes the next step down. There are thr
 
 From `@digitalis/theme/src/icons`: one outline set, one stroke width, named by meaning.
 
+- Add an icon by its Lucide name in `icons.tsx`, then run `uv run ci/create-icons.py`. It turns the strokes into filled shapes: the browser redraws strokes slowly, and many icons sit next to values that change in every frame.
 - 14 px in rows, 16 in toolbars and buttons, 20 in the app bar and on phones, 32 in empty states.
 - One meaning has one icon in the whole app. A panel's settings are the sliders, the app's settings are the gear, more is always the three dots.
 - State is shown by color, never by swapping an outline for a filled icon. Only play, pause, stop and status dots are solid.
@@ -105,7 +106,7 @@ From `@digitalis/theme/src/icons`: one outline set, one stroke width, named by m
 | Disabled | `action.disabledOpacity`, no hover. Say why in the tooltip when it isn't clear |
 | Error    | Icon, short text next to the cause, and what to do                            |
 | Loading  | Keep the old content. After 300 ms a thin bar at the top edge. No spinners over data |
-| Empty    | 32 px icon, one sentence, at most one action                                  |
+| Empty    | `EmptyState`: the panel's icon at 32 px, one sentence, at most one action      |
 
 > **Do** write "No messages on this topic yet".
 > **Don't** write "No data" or show an empty frame.

@@ -16,12 +16,15 @@ Cytoscape.warnings(false);
 const DAG_LAYOUT = {
   name: "dagre",
   fit: false,
-  nodesep: 20,
-  rankDir: "TB",
+  nodesep: 12,
+  ranksep: 64,
+  rankDir: "LR",
   ranker: "longest-path",
 };
 
 export const LABEL_MAX_WIDTH = 200;
+/** Topics get more room, since the end of a path tells them apart. */
+export const TOPIC_MAX_WIDTH = 320;
 
 /** The kinds of nodes are data, so they have the same hue in both themes. */
 const KIND_COLOR = { node: "#3f94e8", topic: "#a98bc4", service: "#e5637c" };
@@ -53,20 +56,20 @@ function createStylesheet(theme: Theme): Cytoscape.StylesheetStyle[] {
         "line-color": theme.palette.text.disabled,
         "target-arrow-color": theme.palette.text.disabled,
         "curve-style": "bezier",
-        width: 2,
+        width: 1.5,
       },
     },
     { selector: 'node[type="node"]', style: { ...box, "border-color": KIND_COLOR.node } },
     {
       selector: 'node[type="topic"]',
       style: {
-        ...label,
-        shape: "diamond",
-        width: "40px",
-        height: "40px",
+        ...box,
+        // Fully round and tinted, so that topics stand out from the square nodes and services
+        "corner-radius": "16px",
         "background-color": KIND_COLOR.topic,
-        "text-outline-color": theme.palette.background.default,
-        "text-outline-width": "2px",
+        "background-opacity": 0.18,
+        "border-color": KIND_COLOR.topic,
+        "text-max-width": `${TOPIC_MAX_WIDTH}px`,
       },
     },
     { selector: 'node[type="service"]', style: { ...box, "border-color": KIND_COLOR.service } },
@@ -83,6 +86,15 @@ type Props = {
   rankDir: string;
   graphRef: RefObject<GraphMutation | undefined>;
 };
+
+/** Shows the whole graph, but never larger than its labels are meant to be. */
+function fitGraph(cy: Cytoscape.Core): void {
+  cy.fit(undefined, 16);
+  if (cy.zoom() > 1) {
+    cy.zoom(1);
+    cy.center();
+  }
+}
 
 export default function Graph(props: Props): React.JSX.Element {
   const cy = useRef<Cytoscape.Core>(undefined);
@@ -108,8 +120,10 @@ export default function Graph(props: Props): React.JSX.Element {
 
     props.graphRef.current = {
       fit: () => {
+        if (cy.current) {
+          fitGraph(cy.current);
+        }
         userPanZoom.current = false;
-        cy.current?.fit();
       },
       resetUserPanZoom: () => {
         userPanZoom.current = false;
@@ -142,7 +156,8 @@ export default function Graph(props: Props): React.JSX.Element {
     });
 
     if (!userPanZoom.current) {
-      cy.current.fit();
+      fitGraph(cy.current);
+      userPanZoom.current = false;
     }
   }, [elements, rankDir]);
 

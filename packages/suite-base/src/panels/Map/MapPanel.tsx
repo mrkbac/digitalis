@@ -49,7 +49,7 @@ import { darkColor, lineColors } from "@digitalis/suite-base/util/plotColors";
 import { upperBound } from "@digitalis/suite-base/util/sortedSearch";
 import { formatTimeRaw, isAbsoluteTime } from "@digitalis/suite-base/util/time";
 import { toError } from "@digitalis/suite-base/util/toError";
-import { fontWeight } from "@digitalis/theme";
+import { fontWeight, overlay, radius } from "@digitalis/theme";
 
 import { AutoHideAttributionControl } from "./AutoHideAttributionControl";
 import { MapToolbar } from "./MapToolbar";
@@ -368,6 +368,9 @@ const useStyles = makeStyles()((theme) => ({
     maxWidth: `calc(100% - ${2 * (10 + OVERLAY_TOOLBAR_BUTTON_SIZE + 10)}px)`,
     // Wrap instead of truncating, so the whole notice stays readable in a narrow panel.
     height: "auto",
+    borderRadius: radius.control,
+    backgroundColor: overlay.background,
+    color: overlay.text,
     "& .MuiChip-label": {
       whiteSpace: "normal",
       textAlign: "center",
@@ -1879,9 +1882,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
             bottomLeft={legends.length > 0 ? <ColorLegends legends={legends} /> : undefined}
           />
         )}
-        {eligibleTopics.length === 0 && (
-          <MapNotice>No NavSatFix, LocationFix(es), or GeoJSON topics</MapNotice>
-        )}
+        {eligibleTopics.length === 0 && <MapNotice>No location or GeoJSON topics</MapNotice>}
       </MapFrame>
     </ThemeProvider>
   );

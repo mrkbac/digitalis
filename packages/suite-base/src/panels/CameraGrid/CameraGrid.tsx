@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { Button, Typography, alpha } from "@mui/material";
+import { Button, alpha } from "@mui/material";
 import {
   useCallback,
   useEffect,
@@ -17,6 +17,7 @@ import { makeStyles } from "tss-react/mui";
 import { useDeepMemo } from "@digitalis/hooks";
 import Log from "@digitalis/log";
 import { Immutable, SettingsTreeAction, Topic } from "@digitalis/suite";
+import EmptyState from "@digitalis/suite-base/components/EmptyState";
 import {
   PanelContextMenu,
   PanelContextMenuItem,
@@ -37,6 +38,7 @@ import { copyPng, downloadPng } from "@digitalis/suite-base/panels/shared/imageE
 import { addTopicsDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { fontMonospace, overlay } from "@digitalis/theme";
+import { CellsIcon } from "@digitalis/theme/src/icons";
 
 import { GridRenderer } from "./GridRenderer";
 import { annotationTopicNames, tileAnnotationTopics } from "./annotations";
@@ -144,16 +146,6 @@ const useStyles = makeStyles()((theme) => ({
     fontSize: theme.typography.caption.fontSize,
     pointerEvents: "none",
     "&[hidden]": { display: "none" },
-  },
-  empty: {
-    height: "100%",
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: theme.spacing(1),
-    padding: theme.spacing(2),
-    textAlign: "center",
   },
 }));
 
@@ -516,31 +508,32 @@ export function CameraGrid({
   usePanelMenuItems(getPanelMenuItems, context.panelElement);
 
   if (visibleTiles.length === 0) {
+    const canAddAll = config.tiles.length === 0 && addAllTopicNames.length > 0;
     return (
       <div className={classes.root}>
-        <div className={classes.empty}>
-          {config.tiles.length > 0 ? (
-            <Typography color="textSecondary">{t("allCamerasHidden")}</Typography>
-          ) : imageTopics.length > 0 ? (
-            <>
-              <Typography color="textSecondary">{t("emptyIntro")}</Typography>
-              {addAllTopicNames.length > 0 ? (
-                <Button
-                  variant="contained"
-                  onClick={() => {
-                    setConfig((prev) => addAllTopics(prev, addAllTopicNames));
-                  }}
-                >
-                  {t("addAllImageTopicsCount", { count: addAllTopicNames.length })}
-                </Button>
-              ) : (
-                <Typography color="textSecondary">{t("onlyRawImageTopics")}</Typography>
-              )}
-            </>
-          ) : (
-            <Typography color="textSecondary">{t("waitingForImageTopics")}</Typography>
-          )}
-        </div>
+        <EmptyState
+          icon={<CellsIcon fontSize="inherit" />}
+          action={
+            canAddAll && (
+              <Button
+                variant="contained"
+                onClick={() => {
+                  setConfig((prev) => addAllTopics(prev, addAllTopicNames));
+                }}
+              >
+                {t("addAllImageTopicsCount", { count: addAllTopicNames.length })}
+              </Button>
+            )
+          }
+        >
+          {config.tiles.length > 0
+            ? t("allCamerasHidden")
+            : imageTopics.length === 0
+              ? t("waitingForImageTopics")
+              : canAddAll
+                ? t("emptyIntro")
+                : t("onlyRawImageTopics")}
+        </EmptyState>
       </div>
     );
   }

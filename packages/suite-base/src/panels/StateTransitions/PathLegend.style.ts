@@ -60,10 +60,10 @@ export default makeStyles<void, "dismissIcon">()((theme, _params, classes) => ({
         backgroundImage: `linear-gradient(to right, ${theme.palette.action.hover}, ${theme.palette.action.hover})`,
       },
     },
-    [`.${buttonClasses.endIcon}`]: {
+    [`.${buttonClasses.startIcon}`]: {
       opacity: 0.8,
-      marginLeft: theme.spacing(0.5),
-      marginRight: theme.spacing(-0.75),
+      marginLeft: 0,
+      marginRight: theme.spacing(0.5),
     },
   },
 }));

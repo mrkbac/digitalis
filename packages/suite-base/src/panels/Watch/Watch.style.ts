@@ -148,9 +148,4 @@ export const useStyles = makeStyles()((theme) => ({
     borderTop: `1px solid ${theme.palette.divider}`,
   },
   addInput: { flex: "auto", minWidth: 0 },
-  empty: {
-    padding: theme.spacing(2),
-    color: theme.palette.text.secondary,
-    textAlign: "center",
-  },
 }));

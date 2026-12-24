@@ -23,6 +23,7 @@ describe("getChartOptions", () => {
 
     expect(options).toEqual<ChartOptions<"scatter">>({
       maintainAspectRatio: false,
+      layout: { padding: { left: 4 } },
       animation: false,
       elements: { line: { tension: 0 } },
       interaction: {

@@ -23,7 +23,7 @@ export const SUPPORTED_DATA_TYPES = [...NUMERIC_TYPES, "string", "array"];
 
 export const DEFAULT_CONFIG = {
   path: "",
-  title: "Pie Chart",
+  title: "",
   legend1: "Legend 1",
   legend2: "Legend 2",
   legend3: "Legend 3",

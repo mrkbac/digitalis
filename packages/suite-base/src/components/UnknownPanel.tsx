@@ -26,7 +26,9 @@ function UnconnectedUnknownPanel(props: Props) {
   return (
     <Stack flex="auto" alignItems="center" justifyContent="center" data-testid={config.id}>
       <PanelToolbar isUnknownPanel />
-      <EmptyState>Unknown panel type: {config.type}.</EmptyState>
+      <EmptyState>
+        Unknown panel type: {config.type}. Its extension may not be installed.
+      </EmptyState>
     </Stack>
   );
 }

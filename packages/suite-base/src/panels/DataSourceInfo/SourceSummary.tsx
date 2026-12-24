@@ -28,7 +28,7 @@ const useStyles = makeStyles<void, "copy">()((theme, _params, classes) => ({
   root: {
     position: "relative",
     display: "grid",
-    gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))",
+    gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 260px), 1fr))",
     columnGap: theme.spacing(2),
     border: `1px solid ${theme.palette.divider}`,
     borderRadius: theme.shape.borderRadius,
@@ -56,8 +56,13 @@ const useStyles = makeStyles<void, "copy">()((theme, _params, classes) => ({
     fontVariantNumeric: "tabular-nums",
   },
   detail: { color: theme.palette.text.secondary },
-  copy: { padding: theme.spacing(0.25) },
-  copyAll: { position: "absolute", top: 2, right: 2 },
+  copy: { padding: theme.spacing(0.25), color: theme.palette.text.secondary },
+  copyAll: {
+    position: "absolute",
+    top: 4,
+    right: 4,
+    color: theme.palette.text.secondary,
+  },
 }));
 
 /**

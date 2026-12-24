@@ -760,10 +760,6 @@ importers:
         version: 7.4.1(@types/babel__core@7.20.5)
 
   packages/theme:
-    dependencies:
-      lucide-react:
-        specifier: 1.90.0
-        version: 1.90.0(@types/react@19.3.3)(react@19.3.1)
     devDependencies:
       '@emotion/react':
         specifier: 11.14.0
@@ -780,6 +776,9 @@ importers:
       '@types/react':
         specifier: 19.3.3
         version: 19.3.3
+      lucide-react:
+        specifier: 1.90.0
+        version: 1.90.0(@types/react@19.3.3)(react@19.3.1)
       react:
         specifier: 19.3.1
         version: 19.3.1

@@ -85,7 +85,13 @@ function ActivityButton(props: {
   const { label, icon, badge, isPressed, onClick } = props;
   const { classes } = useStyles();
   return (
-    <Tooltip title={label} placement="right" enterDelay={200} disableInteractive>
+    // The open view has its name as a heading, which the tooltip would cover
+    <Tooltip
+      title={isPressed === true ? "" : label}
+      placement="right"
+      enterDelay={200}
+      disableInteractive
+    >
       <ButtonBase
         className={classes.button}
         aria-label={label}

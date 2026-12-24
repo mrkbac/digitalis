@@ -19,6 +19,7 @@ import { useDeepMemo } from "@digitalis/hooks";
 import { SettingsTreeAction } from "@digitalis/suite";
 import { useDataSourceInfo, useMessageReducer } from "@digitalis/suite-base/PanelAPI";
 import { PanelVisibleContext } from "@digitalis/suite-base/components/DockPanelContext";
+import EmptyState from "@digitalis/suite-base/components/EmptyState";
 import MessagePathInput from "@digitalis/suite-base/components/MessagePathSyntax/MessagePathInput";
 import { messagePathStructures } from "@digitalis/suite-base/components/MessagePathSyntax/messagePathsForDatatype";
 import {
@@ -344,12 +345,7 @@ function Watch({ config: rawConfig, saveConfig }: Props): React.JSX.Element {
     >
       <PanelToolbar />
       <div className={classes.list}>
-        {rows.length === 0 && (
-          <div className={classes.empty}>
-            <div>{t("emptyTitle")}</div>
-            <div>{t("emptyHint")}</div>
-          </div>
-        )}
+        {rows.length === 0 && <EmptyState>{t("emptyHint")}</EmptyState>}
         {rows.map((row) => (
           <WatchRowView
             key={row.id}

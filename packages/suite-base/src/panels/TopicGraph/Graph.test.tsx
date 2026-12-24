@@ -28,6 +28,8 @@ const mockElementsFn = vi.fn(() => {
 const mockAdd = vi.fn();
 const mockSetStyle = vi.fn();
 const mockFit = vi.fn();
+const mockZoom = vi.fn((_level?: number) => 2.5);
+const mockCenter = vi.fn();
 const mockDestroy = vi.fn();
 const mockCyInstance = {
   on: mockOn,
@@ -36,6 +38,8 @@ const mockCyInstance = {
   add: mockAdd,
   style: mockSetStyle,
   fit: mockFit,
+  zoom: mockZoom,
+  center: mockCenter,
   destroy: mockDestroy,
 };
 
@@ -102,6 +106,18 @@ describe("Graph", () => {
       // Then
       expect(mockBatch).toHaveBeenCalled();
       expect(mockRun).toHaveBeenCalled();
+    });
+
+    it("does not blow up a small graph beyond its natural size", () => {
+      // Given: fitting two boxes into the panel zooms in 2.5 times
+
+      // When
+      render(<Graph {...GraphBuilder.props({ elements: GraphBuilder.elements() })} />);
+
+      // Then
+      expect(mockFit).toHaveBeenCalled();
+      expect(mockZoom).toHaveBeenLastCalledWith(1);
+      expect(mockCenter).toHaveBeenCalled();
     });
   });
 });

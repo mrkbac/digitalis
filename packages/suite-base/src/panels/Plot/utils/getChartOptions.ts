@@ -79,6 +79,8 @@ export const getChartOptions = ({
   tickColor,
 }: ChartOptionsPlot): ChartOptions<"scatter"> => ({
   maintainAspectRatio: false,
+  // Keeps the y labels off the panel's edge
+  layout: { padding: { left: 4 } },
   animation: false,
   elements: { line: { tension: 0 } },
   interaction: {

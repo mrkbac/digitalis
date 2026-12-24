@@ -57,6 +57,7 @@ import { replaceDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { ros2CommonDatatypes } from "@digitalis/suite-base/util/ros2CommonDatatypes";
+import { GamepadIcon } from "@digitalis/theme/src/icons";
 
 const SCHEMAS = {
   Twist: "geometry_msgs/Twist",
@@ -651,10 +652,14 @@ function TeleopPanel(props: Readonly<TeleopPanelProps>): React.JSX.Element {
           style={{ textAlign: "center" }}
         >
           {!canPublish && (
-            <EmptyState>Connect to a data source that supports publishing</EmptyState>
+            <EmptyState icon={<GamepadIcon fontSize="inherit" />}>
+              Connect to a data source that supports publishing
+            </EmptyState>
           )}
           {canPublish && !hasTopic && (
-            <EmptyState>Select a publish topic in the panel settings</EmptyState>
+            <EmptyState icon={<GamepadIcon fontSize="inherit" />}>
+              Select a publish topic in the panel settings
+            </EmptyState>
           )}
           {enabled && (
             <>

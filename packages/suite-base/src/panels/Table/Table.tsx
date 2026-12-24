@@ -457,7 +457,7 @@ export default function Table({
           })}
         </tbody>
       </table>
-      {!isNested && (
+      {!isNested && rowCount > PAGE_SIZES[0]! && (
         <Pagination
           pageIndex={table.state.pagination.pageIndex}
           pageCount={table.getPageOptions().length}

@@ -18,11 +18,9 @@
     "@mui/icons-material": "9.6.0",
     "@mui/material": "9.6.0",
     "@types/react": "19.3.3",
+    "lucide-react": "1.90.0",
     "react": "19.3.1",
     "storybook-react-rsbuild": "3.6.4",
     "typescript": "6.0.3"
-  },
-  "dependencies": {
-    "lucide-react": "1.90.0"
   }
 }
