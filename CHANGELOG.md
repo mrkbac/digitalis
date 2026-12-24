@@ -15,7 +15,6 @@ Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reach
 
 ## 2026-12-23
 
-- Install marketplace extensions with one click: **Install** in **Extensions** now downloads the extension, checks it and adds it. Before, it only showed an error. [#884](https://github.com/mrkbac/digitalis/pull/884)
 - The guide has a **Message paths** page: how to write paths, filters, math and variables, and every function such as `.@derivative` with an example. The list comes from the functions themselves, and the suggestions in path inputs now say what each function does. [#882](https://github.com/mrkbac/digitalis/pull/882)
 - The guide covers more than panels. New pages explain opening recordings, connecting to a robot, playback, topics, variables, layouts, links, comparing, exporting, the agent, extensions and keyboard shortcuts. [#883](https://github.com/mrkbac/digitalis/pull/883)
 - Paths that combine topics can limit how old the other topic's value may be: `(/a.x - /b.x).@max_age(0.5)` leaves out values where `/b.x` is more than 0.5 s old. [#881](https://github.com/mrkbac/digitalis/pull/881)
