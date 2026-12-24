@@ -142,13 +142,14 @@ const useStyles = makeStyles()(({ palette, shape, typography }) => ({
       ".dv-groupview": {
         borderRadius: SHEET_RADIUS,
         backgroundColor: palette.background.default,
-        // A border rather than `elevation.sheet`: the layout clips whatever is drawn outside a
-        // group, and an overlay inside it slows down every frame of the panel below.
-        border: `1px solid ${palette.elevation.edge}`,
         backgroundClip: "padding-box",
       },
+      // A border rather than `elevation.sheet`: the layout clips whatever is drawn outside a
+      // group, and an overlay inside it slows down every frame of the panel below. Only shown
+      // groups have one: the place kept for a panel in another window has no size to put it on.
+      ".dv-view.visible > .dv-groupview": { border: `1px solid ${palette.elevation.edge}` },
       // The panels in the tabs of a Tab panel have borders of their own.
-      ".dv-groupview:has([data-tab-strip])": { border: "none" },
+      ".dv-view.visible > .dv-groupview:has([data-tab-strip])": { border: "none" },
       // Panels fill their group, like they did in the mosaic window body.
       ".dv-react-part": {
         display: "flex",
