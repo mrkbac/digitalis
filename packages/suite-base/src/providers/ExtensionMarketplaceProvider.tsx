@@ -11,9 +11,7 @@ import { useShallowMemo } from "@digitalis/hooks";
 import ExtensionMarketplaceContext, {
   ExtensionMarketplaceDetail,
 } from "@digitalis/suite-base/context/ExtensionMarketplaceContext";
-
-const MARKETPLACE_URL =
-  "https://raw.githubusercontent.com/foxglove/studio-extension-marketplace/main/extensions.json";
+import { MARKETPLACE_URL } from "@digitalis/suite-base/util/extensionMarketplace";
 
 export default function ExtensionMarketplaceProvider({
   children,

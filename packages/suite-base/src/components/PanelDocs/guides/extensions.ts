@@ -3,15 +3,14 @@
 import type { PanelDocs } from "@digitalis/suite-base/components/PanelDocs/PanelDocs";
 
 const docs: PanelDocs = {
-  intro: "Add panels and message converters from a file or your own code.",
+  intro: "Add panels and message converters from the marketplace, a file or your own code.",
   tasks: [
     {
       title: "Install an extension",
-      intro: "Extensions come as a `.foxe` file.",
       steps: [
-        "Find one under **Extensions…** in the app menu, or on the web.",
-        "Download its `.foxe` file.",
-        "Drop the file onto the window.",
+        "Choose **Extensions…** in the app menu.",
+        "Search for one and click **Install**.",
+        "Or drop a `.foxe` file from your computer onto the window.",
       ],
     },
     {
@@ -33,7 +32,8 @@ const docs: PanelDocs = {
     {
       title: "Good to know",
       items: [
-        ["Compatible", "Extensions built for Foxglove work."],
+        ["Marketplace", "Foxglove's public list. Each extension comes from its author."],
+        ["Compatible", "Most extensions built for Foxglove work."],
         ["Folder contents", "Needs `package.json` and `dist/extension.js`."],
         [
           "Kept separate",
