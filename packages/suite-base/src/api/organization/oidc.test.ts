@@ -158,6 +158,37 @@ describe("startSilentLogin", () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
+  it("stays on the page when it is cancelled while the provider answers, and can try again", async () => {
+    const page = await loadPage(PAGE);
+    const controller = new AbortController();
+    const attempt = page.startSilentLogin(silent, controller.signal);
+    controller.abort();
+    await expect(attempt).rejects.toThrow();
+    expect(replace).not.toHaveBeenCalled();
+
+    await expect(page.startSilentLogin(silent)).resolves.toBe(true);
+  });
+
+  it("gives up when the provider doesn't answer", async () => {
+    const timeout = new AbortController();
+    vi.spyOn(AbortSignal, "timeout").mockReturnValue(timeout.signal);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async (_url: string, init?: RequestInit) =>
+          await new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener("abort", () => {
+              reject(new Error("timed out"));
+            });
+          }),
+      ),
+    );
+    const attempt = (await loadPage(PAGE)).startSilentLogin(silent);
+    timeout.abort();
+    await expect(attempt).rejects.toThrow("timed out");
+    expect(replace).not.toHaveBeenCalled();
+  });
+
   it("stays on the page inside a frame", async () => {
     vi.stubGlobal("top", {});
     await expect((await loadPage(PAGE)).startSilentLogin(silent)).resolves.toBe(false);

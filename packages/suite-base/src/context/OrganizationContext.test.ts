@@ -96,7 +96,7 @@ describe("useOrganizationSession", () => {
     vi.mocked(startSilentLogin).mockResolvedValueOnce(true);
     const first = renderHook(() => useOrganizationSession(API_URL));
     await waitFor(() => {
-      expect(startSilentLogin).toHaveBeenCalledWith(oidc);
+      expect(startSilentLogin).toHaveBeenCalledWith(oidc, expect.any(AbortSignal));
     });
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(first.result.current.status).toBe("loading");
@@ -112,5 +112,31 @@ describe("useOrganizationSession", () => {
     });
     expect(console.warn).toHaveBeenCalled();
     vi.mocked(console.warn).mockClear();
+  });
+
+  it("ignores a silent login that fails after the server changed", async () => {
+    const oidc = { issuer: "https://idp.example", clientId: "app", scopes: [], silentLogin: true };
+    let fail: (error: Error) => void = () => {};
+    fetchSession.mockResolvedValueOnce({ status: "unauthenticated", oidc });
+    vi.mocked(startSilentLogin).mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        fail = reject;
+      }),
+    );
+    const { result, rerender } = renderHook(({ url }) => useOrganizationSession(url), {
+      initialProps: { url: API_URL },
+    });
+    await waitFor(() => {
+      expect(startSilentLogin).toHaveBeenCalled();
+    });
+
+    fetchSession.mockResolvedValueOnce({ status: "authenticated", session });
+    rerender({ url: "https://other.example.com" });
+    await waitFor(() => {
+      expect(result.current.status).toBe("authenticated");
+    });
+    fail(new Error("aborted"));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(result.current.status).toBe("authenticated");
   });
 });

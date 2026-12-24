@@ -16,6 +16,8 @@ const PENDING_KEY = "lichtblick.organization.pendingLogin";
 const SILENT_LOGIN_KEY = "lichtblick.organization.silentLoginAt";
 /** Leaves the page alone for this long after a silent login, so a failing one can't loop. */
 const SILENT_LOGIN_INTERVAL_MS = 60 * 60 * 1000;
+/** The page waits for a silent login, so it gives up when the identity provider is slow. */
+const SILENT_LOGIN_TIMEOUT_MS = 5000;
 /** Refresh this long before the access token expires. */
 const EXPIRY_MARGIN_MS = 30_000;
 
@@ -51,9 +53,12 @@ export function redirectUri(): string {
  * Redirects to the identity provider and back, without showing anything, to pick up a session the
  * browser already has there. A hidden iframe can't do this: browsers block the provider's cookies
  * in it. Returns false, without leaving the page, if the server doesn't ask for it or it was tried
- * recently.
+ * recently. Rejects, also without leaving, when aborted or when the provider doesn't answer.
  */
-export async function startSilentLogin(oidc: Schemas["OidcConfiguration"]): Promise<boolean> {
+export async function startSilentLogin(
+  oidc: Schemas["OidcConfiguration"],
+  signal?: AbortSignal,
+): Promise<boolean> {
   const lastAttempt = Number(sessionStorage.getItem(SILENT_LOGIN_KEY) ?? 0);
   if (
     oidc.silentLogin !== true ||
@@ -62,9 +67,13 @@ export async function startSilentLogin(oidc: Schemas["OidcConfiguration"]): Prom
   ) {
     return false;
   }
+  const timeout = AbortSignal.timeout(SILENT_LOGIN_TIMEOUT_MS);
+  const deadline = signal ? AbortSignal.any([signal, timeout]) : timeout;
+  const url = await authorizationUrl(oidc, { prompt: "none" }, deadline);
+  deadline.throwIfAborted();
   sessionStorage.setItem(SILENT_LOGIN_KEY, String(Date.now()));
   // Replaces the history entry, so Back doesn't lead to the logged-out page.
-  window.location.replace(await authorizationUrl(oidc, { prompt: "none" }));
+  window.location.replace(url);
   return true;
 }
 
@@ -77,8 +86,9 @@ export async function startLogin(oidc: Schemas["OidcConfiguration"]): Promise<vo
 async function authorizationUrl(
   oidc: Schemas["OidcConfiguration"],
   extraParams: Record<string, string> = {},
+  signal?: AbortSignal,
 ): Promise<string> {
-  const discovery = await discover(oidc.issuer);
+  const discovery = await discover(oidc.issuer, signal);
   const verifier = randomString();
   const state = randomString();
   const pending: PendingLogin = {
@@ -275,8 +285,10 @@ type Discovery = {
   end_session_endpoint?: string;
 };
 
-async function discover(issuer: string): Promise<Discovery> {
-  const response = await fetch(`${issuer.replace(/\/+$/, "")}/.well-known/openid-configuration`);
+async function discover(issuer: string, signal?: AbortSignal): Promise<Discovery> {
+  const response = await fetch(`${issuer.replace(/\/+$/, "")}/.well-known/openid-configuration`, {
+    signal,
+  });
   if (!response.ok) {
     throw new Error(`Login is unavailable: identity provider returned ${response.status}`);
   }

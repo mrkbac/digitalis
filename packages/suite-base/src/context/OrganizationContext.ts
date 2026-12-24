@@ -113,13 +113,16 @@ export function useOrganizationSession(apiUrl: string | undefined): Organization
         } else {
           writeCachedSession(apiUrl, undefined);
           const { oidc } = result;
-          const isLeaving =
+          const isDone =
             oidc != undefined &&
-            (await startSilentLogin(oidc).catch((error: unknown) => {
+            (await startSilentLogin(oidc, controller.signal).catch((error: unknown) => {
+              if (controller.signal.aborted) {
+                return true;
+              }
               log.warn("Silent login failed", error);
               return false;
             }));
-          if (isLeaving) {
+          if (isDone) {
             return;
           }
           setState({
