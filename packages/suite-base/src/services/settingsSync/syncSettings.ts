@@ -24,8 +24,8 @@ type SyncState = {
   accounts: Partial<Record<string, AccountState>>;
 };
 type AccountState = {
-  /** The account's settings when this device last synced them. */
-  base: Settings;
+  /** The account's settings when this device last synced them. Undefined before the first sync. */
+  base?: Settings;
   /** The settings of the app when another account took over, with changes not uploaded yet. */
   local?: Settings;
 };
@@ -47,6 +47,10 @@ export async function syncSettings({
   appConfiguration: IAppConfiguration;
   canWrite: boolean;
 }): Promise<void> {
+  // Even if this sync fails, changes made from now on belong to this account.
+  if (!readState()) {
+    writeState({ userId, accounts: {} });
+  }
   // Another tab may sign in to another account at any time, so one checked token serves the whole
   // sync.
   const headers = await authorizeAs(userId, client, getAccessToken);
@@ -118,13 +122,13 @@ async function switchAccount(userId: string, appConfiguration: IAppConfiguration
     return;
   }
   const previous = readLocal(appConfiguration);
-  const { base = {}, local = {} } = state.accounts[userId] ?? {};
+  const { base, local = {} } = state.accounts[userId] ?? { base: {} };
   await applySettings(appConfiguration, previous, local);
   writeState({
     userId,
     accounts: {
       ...state.accounts,
-      [state.userId]: { base: state.accounts[state.userId]?.base ?? {}, local: previous },
+      [state.userId]: { ...state.accounts[state.userId], local: previous },
       [userId]: { base },
     },
   });
