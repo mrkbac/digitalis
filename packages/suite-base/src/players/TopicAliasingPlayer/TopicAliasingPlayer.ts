@@ -66,6 +66,7 @@ export class TopicAliasingPlayer implements Player {
     ReturnType<TopicAliasEntry["aliasFunction"]>
   >();
   #remoteRequest = 0;
+  #remoteResolution: Promise<void> | undefined;
   #isClosed = false;
 
   #lastPlayerState?: PlayerState;
@@ -211,7 +212,13 @@ export class TopicAliasingPlayer implements Player {
       if (playerState.activeData?.topics !== this.#inputs.topics) {
         this.#inputs = { ...this.#inputs, topics: playerState.activeData?.topics };
         if (this.#hasRemoteAliases()) {
-          await this.#resolveRemoteAliases();
+          let resolution = this.#startRemoteResolution();
+          await resolution;
+          // Variables that changed in the meantime started another one, with these topics
+          while (resolution !== this.#remoteResolution) {
+            resolution = this.#remoteResolution!;
+            await resolution;
+          }
           if (this.#isClosed) {
             return;
           }
@@ -225,7 +232,7 @@ export class TopicAliasingPlayer implements Player {
 
   #onInputsChanged(): void {
     if (this.#hasRemoteAliases() && this.#inputs.topics != undefined) {
-      void this.#resolveRemoteAliases().then(() => {
+      void this.#startRemoteResolution().then(() => {
         if (!this.#isClosed) {
           this.#reprocessLastState();
         }
@@ -237,6 +244,13 @@ export class TopicAliasingPlayer implements Player {
 
   #hasRemoteAliases(): boolean {
     return this.#inputs.aliasFunctions.some((entry) => entry.resolveRemotely != undefined);
+  }
+
+  // eslint-disable-next-line @typescript-eslint/promise-function-async -- compared by identity
+  #startRemoteResolution(): Promise<void> {
+    const resolution = this.#resolveRemoteAliases();
+    this.#remoteResolution = resolution;
+    return resolution;
   }
 
   /** Ask the alias functions that run outside the app's page for the current inputs. */

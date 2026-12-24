@@ -630,10 +630,11 @@ describe("createMessageRangeIterator", () => {
         expect(convertRemotely).toHaveBeenCalledTimes(3);
       });
 
+      // Also when the conversions take long, or never end
       cancel();
-      answer.resolve();
 
       await expect(next).resolves.toEqual({ done: true, value: undefined });
+      answer.resolve();
     });
   });
 });

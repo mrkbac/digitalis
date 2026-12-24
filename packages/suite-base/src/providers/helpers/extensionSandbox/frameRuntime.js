@@ -144,14 +144,40 @@
    * its own, which the app keeps, and a page without cookies.
    */
   const stored = new Map();
-  /** Another frame of the extension changed the storage; without a key it cleared everything. */
-  function applyStorageChange(key, value) {
-    if (key == undefined) {
-      stored.clear();
-    } else if (value == undefined) {
-      stored.delete(key);
-    } else {
-      stored.set(key, value);
+  /**
+   * How many of this frame's own changes the app has not stored yet, by key; undefined counts the
+   * calls that cleared everything. They come after any change that arrives before their echo.
+   */
+  const unconfirmed = new Map();
+  function changeStorage(key, value) {
+    unconfirmed.set(key, (unconfirmed.get(key) ?? 0) + 1);
+    call("storage", key, value);
+  }
+  /** The app stored a change of any of the extension's frames; without a key it cleared everything. */
+  function applyStorageChange([key, value], isOwn) {
+    if (isOwn) {
+      const count = unconfirmed.get(key) - 1;
+      if (count > 0) {
+        unconfirmed.set(key, count);
+      } else {
+        unconfirmed.delete(key);
+      }
+    }
+    if (unconfirmed.has(undefined) || unconfirmed.has(key)) {
+      return;
+    }
+    if (key != undefined) {
+      if (value == undefined) {
+        stored.delete(key);
+      } else {
+        stored.set(key, value);
+      }
+    } else if (!isOwn) {
+      for (const other of stored.keys()) {
+        if (!unconfirmed.has(other)) {
+          stored.delete(other);
+        }
+      }
     }
   }
   function installStorage(entries) {
@@ -179,7 +205,7 @@
       },
     });
     Object.defineProperty(window, "localStorage", {
-      value: createStorage(stored, (...change) => call("storage", ...change)),
+      value: createStorage(stored, changeStorage),
     });
     Object.defineProperty(window, "sessionStorage", { value: createStorage(new Map(), () => {}) });
     Object.defineProperty(document, "cookie", { value: "", writable: true });
@@ -454,7 +480,14 @@
     // Not awaited: the callback waits for batches that come with later messages
     const run = async () => await range.onNewRangeIterator(queue[Symbol.asyncIterator](), ...info);
     run().then(
-      () => call("finishMessageRange", runId),
+      () => {
+        // Nobody reads: the app must not wait for it
+        if (!queue.isRead()) {
+          queue.cancel();
+          call("stopMessageRange", runId);
+        }
+        call("finishMessageRange", runId);
+      },
       (error) => call("finishMessageRange", runId, describe(error)),
     );
   }
@@ -462,8 +495,10 @@
   function createQueue(runId) {
     const items = [];
     let isDone = false;
+    let isRead = false;
     let wake;
     return {
+      isRead: () => isRead,
       push(batch) {
         items.push(batch);
         wake?.();
@@ -477,6 +512,7 @@
         this.end();
       },
       async *[Symbol.asyncIterator]() {
+        isRead = true;
         try {
           for (;;) {
             if (items.length > 0) {
@@ -628,7 +664,7 @@
         }
         break;
       case "storage":
-        applyStorageChange(...data.change);
+        applyStorageChange(data.change, data.isOwn);
         break;
       case "topicSchemas":
         topicSchemas = data.topicSchemas;
@@ -675,7 +711,11 @@
         invoke(data);
         break;
       case "dispose":
-        unmount?.();
+        try {
+          unmount?.();
+        } finally {
+          post({ type: "disposed" });
+        }
         break;
       default:
         break;

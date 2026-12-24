@@ -52,6 +52,9 @@ const EXTENSION = `module.exports.activate = (ctx) => {
         { topic: "/counted" },
         { topic: "/pointer" },
       ]);
+      return () => {
+        context.panelElement.ownerDocument.defaultView.localStorage.setItem("closed", "yes");
+      };
     },
   });
 };`;
@@ -60,6 +63,7 @@ const EXTENSION = `module.exports.activate = (ctx) => {
  * GIVEN an installed extension with a panel, converters and a topic alias
  * WHEN its panel shows a recording
  * THEN all of them work, and the extension can't read the app's storage
+ * AND the panel's own cleanup runs when it is removed
  */
 test("runs an extension's contributions in its sandbox", { tag: "@smoke" }, async ({ page }) => {
   // Given
@@ -105,4 +109,17 @@ test("runs an extension's contributions in its sandbox", { tag: "@smoke" }, asyn
     '{"converter":true,"topicConverter":true,"alias":true,"appStorage":"blocked"}',
     { timeout: 15_000 },
   );
+
+  // When
+  const panel = page
+    .getByTestId(/^panel-mouseenter-container/)
+    .filter({ has: page.locator('iframe[sandbox*="allow-scripts"]') });
+  await panel.getByTestId("panel-menu").click();
+  await page.getByTestId("panel-menu-remove").click();
+
+  // Then
+  await expect(page.locator('iframe[sandbox*="allow-scripts"]:visible')).toHaveCount(0);
+  await expect
+    .poll(async () => await page.evaluate(() => Object.values(localStorage).join()))
+    .toContain("closed");
 });

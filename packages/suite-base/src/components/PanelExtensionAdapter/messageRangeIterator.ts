@@ -49,6 +49,7 @@ export function createMessageRangeIterator(params: CreateMessageRangeIteratorPar
   // Create a cancellation token
   let cancelled = false;
   const isCancelled = () => cancelled;
+  let stopWaiting: (() => void) | undefined;
 
   // Create a wrapper async iterable that converts IteratorResult to MessageEvent
   const messageEventIterable = {
@@ -62,7 +63,10 @@ export function createMessageRangeIterator(params: CreateMessageRangeIteratorPar
         if (!deferred.hasPending()) {
           return batch;
         }
-        await deferred.settle();
+        await new Promise<void>((resolve, reject) => {
+          stopWaiting = resolve;
+          deferred.settle().then(resolve, reject);
+        });
         return deferred.withoutSkipped(batch);
       };
       // Cancelling while conversions run must still keep the batch from being delivered
@@ -180,6 +184,7 @@ export function createMessageRangeIterator(params: CreateMessageRangeIteratorPar
     iterable: messageEventIterable,
     cancel: () => {
       cancelled = true;
+      stopWaiting?.();
       // Stops the read now, even while it waits for its next message
       rawBatchIterator.return?.().catch(() => {});
     },

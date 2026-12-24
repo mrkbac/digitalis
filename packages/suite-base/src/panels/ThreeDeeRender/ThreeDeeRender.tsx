@@ -963,18 +963,19 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
       // currentFrame has messages on subscribed topics since the last render call
       setCurrentFrameMessages(renderState.currentFrame);
     };
-    let isCurrent = true;
+    /** Of the render that waits for camera models */
+    let pendingDone: (() => void) | undefined;
     context.onRender = (renderState, done) => {
       const prepared = prepareCameraModels(renderState.currentFrame, customCameraModelsRef.current);
       if (!prepared) {
         onRender(renderState, done);
         return;
       }
+      pendingDone = done;
       void prepared.then(() => {
-        if (isCurrent) {
+        if (pendingDone === done) {
+          pendingDone = undefined;
           onRender(renderState, done);
-        } else {
-          done();
         }
       });
     };
@@ -990,7 +991,8 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
     context.watch("appSettings");
     context.subscribeAppSettings([AppSetting.TIMEZONE]);
     return () => {
-      isCurrent = false;
+      pendingDone?.();
+      pendingDone = undefined;
     };
   }, [context, customCameraModelsRef, renderer]);
 

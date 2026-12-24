@@ -352,6 +352,7 @@ export function initSandboxedPanel(
       if (error) {
         stopRun(run, toFrameError(error));
       } else {
+        // Whoever reads the batches may go on after the callback returned
         run?.finish();
       }
     },
@@ -485,6 +486,6 @@ export function initSandboxedPanel(
   return () => {
     cancelOpenWork();
     finishRenders();
-    frame.dispose();
+    frame.cleanUpAndDispose();
   };
 }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import Logger from "@digitalis/log";
 import type { InstalledTopicConverter } from "@digitalis/suite-base/players/UserScriptPlayer/topicConverters";
 import type { InstalledDataLoader } from "@digitalis/suite-base/types/Extensions";
 
@@ -7,6 +8,8 @@ import { BufferCourier } from "./bufferCourier";
 import { FrameError, toFrameError } from "./frameError";
 import FRAME_RUNTIME from "./frameRuntime.js?raw";
 import { BufferAttachment, packForFrame } from "./packForFrame";
+
+const log = Logger.getLogger(__filename);
 
 /** What an extension registered: everything but its functions, which stay in the frame. */
 export type Registrations = {
@@ -32,6 +35,7 @@ export type FrameMessage =
   | { type: "activated"; registrations: Registrations; error?: FrameError }
   | { type: "error"; error: FrameError; isFatal: boolean }
   | { type: "done"; seq: number }
+  | { type: "disposed" }
   | { type: "call"; method: string; args: unknown[]; id?: number }
   | { type: "result"; id: number; value?: unknown; error?: FrameError };
 
@@ -65,8 +69,11 @@ function readStorage(extensionId: string): [string, string][] {
 
 type StorageChange = [key?: string, value?: string];
 
-/** Running frames by extension: each has a copy of the storage, so that it can read it at once */
-const storageListeners = new Map<string, Set<(...change: StorageChange) => void>>();
+/**
+ * Running frames by extension: each has a copy of the storage, so that it can read it at once. All of
+ * them get every change in the order it was stored, the one that made it as well (`isOwn`).
+ */
+const storageListeners = new Map<string, Set<(change: StorageChange, port: MessagePort) => void>>();
 
 /** Applies a change the frame made to its storage; without a key it cleared everything. */
 function updateStorage(extensionId: string, ...[key, value]: StorageChange): void {
@@ -97,6 +104,9 @@ async function loadReact(source: string) {
   return { react: react.default, reactDom: reactDom.default };
 }
 
+/** How long a panel's own cleanup may take after the panel was removed */
+const CLEANUP_TIMEOUT_MS = 1000;
+
 /** Shared by all frames, so panels that show the same message share its copy */
 let courier: BufferCourier | undefined;
 
@@ -105,6 +115,8 @@ export type ExtensionFrame = {
   /** Post a message; large buffers in it take the fast way (see BufferCourier). */
   post: (message: Record<string, unknown>) => void;
   dispose: () => void;
+  /** Dispose once the panel's own cleanup ran, out of sight. Only what it stores still counts. */
+  cleanUpAndDispose: () => void;
 };
 
 export type ExtensionFrameOptions = {
@@ -149,9 +161,10 @@ export function createExtensionFrame(options: ExtensionFrameOptions): ExtensionF
   let channel: { port: MessagePort; courierFrame: number } | undefined;
   let connectedWindow: Window | undefined;
   let isActivated = false;
+  let isCleaningUp = false;
 
-  const onStorageChange = (...change: StorageChange) => {
-    channel?.port.postMessage({ type: "storage", change });
+  const onStorageChange = (change: StorageChange, from: MessagePort) => {
+    channel?.port.postMessage({ type: "storage", change, isOwn: from === channel.port });
   };
 
   const disconnect = () => {
@@ -184,8 +197,34 @@ export function createExtensionFrame(options: ExtensionFrameOptions): ExtensionF
     });
   };
 
+  const store = (port: MessagePort, change: StorageChange) => {
+    let stored = change;
+    try {
+      updateStorage(extensionId, ...change);
+    } catch (error) {
+      log.error(`Extension ${extensionId} couldn't store "${change[0]}"`, error);
+      // The frame goes back to the value it still has
+      stored = [change[0], new Map(readStorage(extensionId)).get(change[0]!)];
+    }
+    for (const listener of storageListeners.get(extensionId) ?? []) {
+      listener(stored, port);
+    }
+  };
+
+  const dispose = () => {
+    iframe.removeEventListener("load", connect);
+    disconnect();
+    iframe.remove();
+  };
+
   const handleMessage = (port: MessagePort, message: FrameMessage) => {
-    if (message.type === "ready") {
+    if (message.type === "call" && message.method === "storage") {
+      store(port, message.args as StorageChange);
+    } else if (isCleaningUp) {
+      if (message.type === "disposed") {
+        dispose();
+      }
+    } else if (message.type === "ready") {
       activate(port).catch((error: unknown) => {
         onFailed(error as Error);
       });
@@ -194,14 +233,6 @@ export function createExtensionFrame(options: ExtensionFrameOptions): ExtensionF
       onActivated(message.registrations, message.error && toFrameError(message.error));
     } else if (message.type === "error" && !isActivated) {
       onFailed(toFrameError(message.error));
-    } else if (message.type === "call" && message.method === "storage") {
-      const change = message.args as StorageChange;
-      updateStorage(extensionId, ...change);
-      for (const listener of storageListeners.get(extensionId) ?? []) {
-        if (listener !== onStorageChange) {
-          listener(...change);
-        }
-      }
     } else {
       onMessage(message);
     }
@@ -247,10 +278,20 @@ export function createExtensionFrame(options: ExtensionFrameOptions): ExtensionF
         );
       }
     },
-    dispose: () => {
-      iframe.removeEventListener("load", connect);
-      disconnect();
-      iframe.remove();
+    dispose,
+    cleanUpAndDispose: () => {
+      const { body } = iframe.ownerDocument;
+      // The panel's element is about to go, and the frame would restart if it was moved in any
+      // other way. Browsers without moveBefore skip the cleanup.
+      if (!isActivated || !channel || !iframe.isConnected || !("moveBefore" in body)) {
+        dispose();
+        return;
+      }
+      isCleaningUp = true;
+      iframe.style.display = "none";
+      body.moveBefore(iframe, null);
+      channel.port.postMessage({ type: "dispose" });
+      setTimeout(dispose, CLEANUP_TIMEOUT_MS);
     },
   };
 }

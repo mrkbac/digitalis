@@ -580,6 +580,91 @@ describe("buildSandboxedContributionPoints", () => {
       });
     });
 
+    it("ends every panel on the stored value when two write the same key", async () => {
+      const panel = (value: string) =>
+        `const { localStorage } = context.panelElement.ownerDocument.defaultView;
+        context.onRender = (state, done) => {
+          if (state.colorScheme === "dark") localStorage.setItem("key", "${value}");
+          else context.saveState(localStorage.getItem("key"));
+          done();
+        };`;
+      const [one, two] = [await setupPanel(panel("one")), await setupPanel(panel("two"))];
+      await render(one.context, {});
+      await render(two.context, {});
+
+      // Both write before either hears of the other
+      await Promise.all([
+        render(one.context, { colorScheme: "dark" }),
+        render(two.context, { colorScheme: "dark" }),
+      ]);
+      await vi.waitFor(() => {
+        expect(localStorage.getItem("extension-storage.acme.test")).toContain("two");
+      });
+      await render(one.context, { colorScheme: "light" });
+      await render(two.context, { colorScheme: "light" });
+
+      await vi.waitFor(() => {
+        expect(one.context.saveState).toHaveBeenLastCalledWith("two");
+        expect(two.context.saveState).toHaveBeenLastCalledWith("two");
+      });
+    });
+
+    it("goes back to the stored value when the app can't store a new one", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const { context } = await setupPanel(
+        `const { localStorage } = context.panelElement.ownerDocument.defaultView;
+        localStorage.setItem("key", "small");
+        context.onRender = (state, done) => {
+          if (state.colorScheme === "dark") localStorage.setItem("key", "too large");
+          context.saveState(localStorage.getItem("key"));
+          done();
+        };`,
+      );
+      await render(context, {});
+      const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+        throw new DOMException("full", "QuotaExceededError");
+      });
+      await render(context, { colorScheme: "dark" });
+      await vi.waitFor(() => {
+        expect(console.error).toHaveBeenCalled();
+      });
+      setItem.mockRestore();
+      await render(context, { colorScheme: "light" });
+
+      await vi.waitFor(() => {
+        expect(vi.mocked(context.saveState).mock.calls).toEqual([
+          ["small"],
+          ["too large"],
+          ["small"],
+        ]);
+      });
+      vi.mocked(console.error).mockRestore();
+    });
+
+    it("runs the panel's own cleanup and keeps what it stores", async () => {
+      // jsdom has no moveBefore, and restarts a frame that is moved
+      const moveBefore = vi.fn();
+      Object.defineProperty(document.body, "moveBefore", { value: moveBefore, configurable: true });
+      const { context, panelElement, remove } = await setupPanel(
+        `const { localStorage } = context.panelElement.ownerDocument.defaultView;
+        context.onRender = (_state, done) => done();
+        return () => { context.saveState("late"); localStorage.setItem("last", "words"); };`,
+      );
+      await render(context, {});
+      const frame = panelElement.querySelector("iframe")!;
+
+      remove();
+
+      expect(moveBefore).toHaveBeenCalledWith(frame, null);
+      await vi.waitFor(() => {
+        expect(frame.isConnected).toBe(false);
+      });
+      expect(localStorage.getItem("extension-storage.acme.test")).toBe('[["last","words"]]');
+      // The panel is gone for the app
+      expect(context.saveState).not.toHaveBeenCalled();
+      Reflect.deleteProperty(document.body, "moveBefore");
+    });
+
     it("answers requests but does not fetch from the app for the extension", async () => {
       const { context } = await setupPanel(
         `const attempt = (uri) => context.unstable_fetchAsset(uri).then(
@@ -607,6 +692,7 @@ describe("buildSandboxedContributionPoints", () => {
 
     it.each([
       ["leaves its loop", "for await (const batch of iterator) break;", undefined],
+      ["never reads", "", undefined],
       [
         "fails",
         'for await (const batch of iterator) throw new TypeError("bad batch");',

@@ -98,6 +98,44 @@ describe("TopicAliasingPlayer", () => {
     (console.error as Mock).mockRestore();
   });
 
+  it("waits for the aliases of variables that change while it waits", async () => {
+    // GIVEN a first state that waits for aliases
+    const answers = new Map<unknown, PromiseWithResolvers<void>>(
+      ["a", "b"].map((suffix) => [suffix, Promise.withResolvers<void>()]),
+    );
+    const fakePlayer = new FakePlayer();
+    const player = new TopicAliasingPlayer(fakePlayer);
+    player.setAliasFunctions([
+      {
+        extensionId: "one",
+        aliasFunction: () => [],
+        resolveRemotely: async ({ globalVariables: { suffix } }) => {
+          await answers.get(suffix)!.promise;
+          return [{ sourceTopicName: "/original", name: `/renamed_${suffix as string}` }];
+        },
+      },
+    ]);
+    player.setGlobalVariables({ suffix: "a" });
+    const names: (string[] | undefined)[] = [];
+    player.setListener(async (state) => {
+      names.push(state.activeData?.topics.map(({ name }) => name));
+    });
+    const emitted = fakePlayer.emit(
+      mockPlayerState(undefined, { topics: [{ name: "/original", schemaName: "any.schema" }] }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    // WHEN a variable changes and the first answer comes before the second
+    player.setGlobalVariables({ suffix: "b" });
+    answers.get("a")!.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    answers.get("b")!.resolve();
+    await emitted;
+
+    // THEN the first state has the aliases of the new value
+    expect(names[0]).toEqual(["/original", "/renamed_b"]);
+  });
+
   it("ignores aliases that arrive after it closed", async () => {
     // GIVEN a player whose aliases for a changed variable are still on their way
     const later = Promise.withResolvers<void>();

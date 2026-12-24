@@ -741,6 +741,41 @@ describe("ThreeDeeRender", () => {
       });
       return { promise, resolve, reject };
     }
+    it("releases a frame that waits for camera models when the panel is removed", async () => {
+      const mockContext = createMockContext();
+      const prepared = deferred<void>();
+      const cameraModel = {
+        prepare: async () => {
+          await prepared.promise;
+        },
+        modelBuilder: vi.fn(),
+      };
+      const customCameraModels = new Map([
+        ["custom", cameraModel],
+      ]) as unknown as ThreeDeeRenderProps["customCameraModels"];
+      const view = render(<ThreeDeeRender {...setup({ customCameraModels }, mockContext)} />);
+      await waitFor(() => {
+        expect(mockContext.onRender).toBeDefined();
+      });
+      const done = vi.fn();
+      const message = { distortion_model: "custom", D: [], K: [], P: [], R: [] };
+      act(() => {
+        mockContext.onRender!(
+          { topics: [], currentFrame: [MessageEventBuilder.messageEvent({ message })] },
+          done,
+        );
+      });
+      expect(done).not.toHaveBeenCalled();
+
+      view.unmount();
+      expect(done).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        prepared.resolve();
+        await prepared.promise;
+      });
+      expect(done).toHaveBeenCalledTimes(1);
+    });
+
     it("invokes done immediately for non-seek frames", async () => {
       const customRendererInstance = createMockRenderer();
       vi.mocked(Renderer).mockImplementationOnce(function () {
