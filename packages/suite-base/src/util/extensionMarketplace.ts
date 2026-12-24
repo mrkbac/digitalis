@@ -38,3 +38,15 @@ export function isSameMarketplaceId(installedId: string, marketplaceId: string):
   };
   return normalize(installedId) === normalize(marketplaceId);
 }
+
+/** The installed copy of a marketplace entry. Entries without a namespace install into "local". */
+export function findInstalledExtension<
+  T extends { readonly id: string; readonly namespace?: string },
+>(
+  installed: readonly T[] | undefined,
+  { id, namespace = "local" }: { readonly id: string; readonly namespace?: string },
+): T | undefined {
+  return installed?.find(
+    (info) => info.namespace === namespace && isSameMarketplaceId(info.id, id),
+  );
+}
