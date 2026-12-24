@@ -288,6 +288,11 @@ export const PathStates: StoryObj = {
           "1.5",
           '/not/in/this/recording.items[:]{name=="a/b"}.speed',
           "/some_topic/state.items[:].nope",
+          "/some_topic/state.nope[:]{id==1}.speed",
+          "/some_topic/state.items[:]{idd==1}.speed",
+          "/some_topic/state.items[:]{id==$nope}.speed",
+          "/some_topic/location.pose.x - /some_topic/location.pose.nope",
+          "/some_topic/location.pose.x *2",
           "/some_topic/state.items[",
         ].map((path) => (
           <MessagePathInput

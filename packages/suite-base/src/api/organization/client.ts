@@ -13,11 +13,15 @@ export type GetAccessToken = () => Promise<string | undefined>;
 
 export function createOrganizationApiClient(
   baseUrl: string,
+  /** For requests that don't bring their own `Authorization`. */
   getAccessToken: GetAccessToken,
 ): OrganizationApiClient {
   const client = createClient<paths>({ baseUrl: baseUrl.replace(/\/+$/, "") });
   client.use({
     async onRequest({ request }) {
+      if (request.headers.has("Authorization")) {
+        return request;
+      }
       const token = await getAccessToken();
       if (token) {
         request.headers.set("Authorization", `Bearer ${token}`);

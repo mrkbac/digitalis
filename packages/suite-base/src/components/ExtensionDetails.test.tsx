@@ -61,6 +61,7 @@ describe("ExtensionDetails Component", () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.resetAllMocks();
   });
 
@@ -96,19 +97,113 @@ describe("ExtensionDetails Component", () => {
   });
 
   describe("installing and documentation", () => {
-    it("explains how to install a marketplace extension", async () => {
-      render(<ExtensionDetails extension={mockExtension} onClose={() => {}} installed={false} />);
+    /** Serves `data` as the extension's download. */
+    function mockDownload(data: Uint8Array<ArrayBuffer>, contentType = "application/octet-stream") {
+      return vi
+        .spyOn(globalThis, "fetch")
+        .mockResolvedValue(new Response(data, { headers: { "Content-Type": contentType } }));
+    }
+    const file = new TextEncoder().encode("abc");
+    // SHA-256 of "abc", from FIPS 180-2
+    const sha256sum = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
 
-      const installButton = screen.getByText("Install");
-      fireEvent.click(installButton);
+    it("installs a marketplace extension", async () => {
+      const fetchMock = mockDownload(file);
+      mockInstallExtensions.mockResolvedValue([{ success: true }]);
+      const extension = { ...mockExtension, id: "a.b c", sha256sum };
+      render(<ExtensionDetails extension={extension} onClose={() => {}} installed={false} />);
+
+      fireEvent.click(screen.getByText("Install"));
+
+      expect(await screen.findByText("Uninstall")).toBeInTheDocument();
+      expect(fetchMock).toHaveBeenCalledWith("/marketplace-extension?id=a.b%20c");
+      expect(mockInstallExtensions).toHaveBeenCalledWith("local", [{ buffer: expect.anything() }]);
+      const [{ buffer }] = mockInstallExtensions.mock.calls[0]![1] as [{ buffer: Uint8Array }];
+      expect(new TextDecoder().decode(buffer)).toBe("abc");
+    });
+
+    it("installs an extension whose stored ID differs only in case and spacing", async () => {
+      mockDownload(file);
+      mockInstallExtensions.mockResolvedValue([
+        { success: true, info: { id: "Daniel Clapp.thing" } },
+      ]);
+      const extension = { ...mockExtension, id: "danielclapp.thing", sha256sum };
+      render(<ExtensionDetails extension={extension} onClose={() => {}} installed={false} />);
+
+      fireEvent.click(screen.getByText("Install"));
+
+      expect(await screen.findByText("Uninstall")).toBeInTheDocument();
+      expect(mockUninstallExtension).not.toHaveBeenCalled();
+    });
+
+    it("removes a download that turns out to be a different extension", async () => {
+      mockDownload(file);
+      mockInstallExtensions.mockResolvedValue([{ success: true, info: { id: "other.thing" } }]);
+      const extension = { ...mockExtension, id: "a.thing", sha256sum };
+      render(<ExtensionDetails extension={extension} onClose={() => {}} installed={false} />);
+
+      fireEvent.click(screen.getByText("Install"));
 
       await waitFor(() => {
         expect(mockEnqueueSnackbar).toHaveBeenCalledWith(
-          "Marketplace extensions can't be installed from here. Download the .foxe file and drop it on the app.",
+          expect.stringMatching(/different extension \(other\.thing\)/),
           { variant: "error" },
         );
-        expect(mockInstallExtensions).not.toHaveBeenCalled();
       });
+      expect(mockUninstallExtension).toHaveBeenCalledWith("local", "other.thing");
+      expect(screen.getByText("Install")).toBeInTheDocument();
+    });
+
+    it("uninstalls by the stored ID", async () => {
+      (useExtensionCatalog as Mock).mockImplementation((selector) =>
+        selector({
+          uninstallExtension: mockUninstallExtension,
+          installedExtensions: [{ id: "Daniel Clapp.thing", namespace: "local" }],
+        }),
+      );
+      const extension = { ...mockExtension, id: "danielclapp.thing" };
+      render(<ExtensionDetails extension={extension} onClose={() => {}} installed={true} />);
+
+      fireEvent.click(screen.getByText("Uninstall"));
+
+      await waitFor(() => {
+        expect(mockUninstallExtension).toHaveBeenCalledWith("local", "Daniel Clapp.thing");
+      });
+    });
+
+    it.each([
+      ["a changed file", "application/octet-stream", "0".repeat(64), /checksum/],
+      ["a server without the download function", "text/html", sha256sum, /drop it on the app/],
+    ])("doesn't install %s", async (_name, contentType, expectedSum, message) => {
+      mockDownload(file, contentType);
+      const extension = { ...mockExtension, sha256sum: expectedSum };
+      render(<ExtensionDetails extension={extension} onClose={() => {}} installed={false} />);
+
+      fireEvent.click(screen.getByText("Install"));
+
+      await waitFor(() => {
+        expect(mockEnqueueSnackbar).toHaveBeenCalledWith(expect.stringMatching(message), {
+          variant: "error",
+        });
+      });
+      expect(mockInstallExtensions).not.toHaveBeenCalled();
+      expect(screen.getByText("Install")).toBeInTheDocument();
+    });
+
+    it("reports a failed install", async () => {
+      mockDownload(file);
+      mockInstallExtensions.mockResolvedValue([{ success: false, error: new Error("Broken") }]);
+      const extension = { ...mockExtension, sha256sum };
+      render(<ExtensionDetails extension={extension} onClose={() => {}} installed={false} />);
+
+      fireEvent.click(screen.getByText("Install"));
+
+      await waitFor(() => {
+        expect(mockEnqueueSnackbar).toHaveBeenCalledWith(`Failed to install ${extension.name}`, {
+          variant: "error",
+        });
+      });
+      expect(screen.getByText("Install")).toBeInTheDocument();
     });
 
     it("displays readme correctly", async () => {

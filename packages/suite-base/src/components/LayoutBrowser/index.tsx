@@ -75,6 +75,10 @@ export default function LayoutBrowser({
     organization.status === "authenticated"
       ? organization.session.organizations.filter((org) => org.permissions.includes("layouts:read"))
       : undefined;
+  // "Local" only while they stay on this device.
+  const isPersonalSynced =
+    organization.status === "authenticated" && organization.storage.personalLayouts != undefined;
+  const personalTitle = organizations && !isPersonalSynced ? "Local" : "Personal";
   const [shareDialog, openShareDialog] = useShareLayoutDialog();
   const favorites = useLayoutFavorites();
   const isFavorite = useCallback(
@@ -386,7 +390,7 @@ export default function LayoutBrowser({
         <Divider variant="middle" />
         <LayoutSection
           {...sectionProps}
-          title={layoutManager.supportsSharing ? (organizations ? "Local" : "Personal") : undefined}
+          title={layoutManager.supportsSharing ? personalTitle : undefined}
           expanded={personalExpanded}
           onToggleExpanded={togglePersonalExpanded}
           emptyText={t("noPersonalLayouts")}

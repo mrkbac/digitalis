@@ -20,12 +20,14 @@ import {
   expressionResultStructure,
   filterComparisons,
   modifierResultStructure,
+  MessagePath,
   MessagePathFilter,
   quoteFieldNameIfNeeded,
   MessagePathPart,
   PrimitiveType,
   MessagePathStructureItem,
   MessagePathStructureItemMessage,
+  SourceRange,
 } from "@digitalis/message-path";
 import { Immutable } from "@digitalis/suite";
 import { isTypicalFilterName } from "@digitalis/suite-base/components/MessagePathSyntax/isTypicalFilterName";
@@ -372,3 +374,31 @@ export const traverseStructure = (
   }
   return { valid: true, msgPathPart: undefined, structureItem };
 };
+
+/**
+ * Where a path does not fit its structure: the unknown field, or the part that does not fit what is
+ * before it. For a path that does fit, this is its last part.
+ */
+export function traversalProblemRange(
+  { messagePath, topicLoc }: Pick<MessagePath, "messagePath" | "topicLoc">,
+  { msgPathPart, structureItem }: StructureTraversalResult,
+): SourceRange | undefined {
+  const index = msgPathPart ? messagePath.indexOf(msgPathPart) : messagePath.length;
+  // An unknown field is only noticed at the part after it
+  const part = messagePath[msgPathPart && structureItem ? index : index - 1];
+  if (part?.type === "filter" && msgPathPart === part) {
+    for (const { path, nameLoc } of filterComparisons(part)) {
+      let start = nameLoc;
+      const fields = path.map((name): MessagePathPart => {
+        const loc = { start, end: start + name.length };
+        start = loc.end + 1;
+        return { type: "name", name, repr: name, loc };
+      });
+      const result = traverseStructure(structureItem, fields);
+      if (!result.valid || result.structureItem == undefined) {
+        return traversalProblemRange({ messagePath: fields, topicLoc }, result);
+      }
+    }
+  }
+  return part?.loc ?? topicLoc;
+}

@@ -7,16 +7,18 @@ import {
   parseMessagePath,
   expressionPaths,
   expressionPathStructure,
+  pathRange,
   MessagePath,
   MessagePathExpression,
   MessagePathPart,
+  MessagePathProblem,
   modifierResultStructure,
   MessagePathStructureItem,
   MessagePathStructureItemMessage,
 } from "@digitalis/message-path";
 import { Topic } from "@digitalis/suite-base/players/types";
 
-import { traverseStructure } from "./messagePathsForDatatype";
+import { traversalProblemRange, traverseStructure } from "./messagePathsForDatatype";
 import { stringifyMessagePath } from "./stringifyRosPath";
 
 /**
@@ -104,13 +106,13 @@ export function isUnfinishedFilter(part: MessagePathPart): boolean {
 }
 
 /** Why `parts` are wrong whatever they apply to, for when the structure before them is not known. */
-export function certainProblemText(parts: readonly MessagePathPart[]): string | undefined {
+export function certainProblem(parts: readonly MessagePathPart[]): MessagePathProblem | undefined {
   for (const part of parts) {
     if (part.type === "filter" && isUnfinishedFilter(part)) {
-      return `The filter {${part.repr}} is not finished`;
+      return { message: `The filter {${part.repr}} is not finished`, loc: part.loc };
     }
     if (part.type === "modifier" && modifierResultStructure(part, undefined) == undefined) {
-      return `.@${part.repr} is unknown`;
+      return { message: `.@${part.repr} is unknown`, loc: part.loc };
     }
   }
   return undefined;
@@ -147,7 +149,10 @@ export function checkExpressionPath(
   path: MessagePath,
   topicsByName: ReadonlyMap<string, Topic>,
   structures: Record<string, MessagePathStructureItemMessage>,
-): { problem: string } | { structure: MessagePathStructureItem; unchecked?: string } | undefined {
+):
+  | { problem: MessagePathProblem }
+  | { structure: MessagePathStructureItem; unchecked?: string }
+  | undefined {
   const [part] = path.messagePath;
   if (part?.type !== "expression") {
     return undefined;
@@ -159,7 +164,7 @@ export function checkExpressionPath(
   for (const operand of expressionPaths(part.expression)) {
     const topic = topicsByName.get(operand.topicName);
     if (topic?.schemaName == undefined || structures[topic.schemaName] == undefined) {
-      const problem = certainProblemText(operand.messagePath);
+      const problem = certainProblem(operand.messagePath);
       if (problem != undefined) {
         return { problem };
       }
@@ -170,26 +175,39 @@ export function checkExpressionPath(
       }
       continue;
     }
-    const { valid, structureItem } = traverseStructure(
-      structures[topic.schemaName],
-      operand.messagePath,
-    );
+    const traversal = traverseStructure(structures[topic.schemaName], operand.messagePath);
+    const { valid, structureItem } = traversal;
     const name = stringifyMessagePath(operand);
+    const loc = pathRange(operand);
     // A missing last field traverses validly to nothing
     if (!valid || structureItem == undefined) {
-      return { problem: `No such field: ${name}` };
+      return {
+        problem: {
+          message: `No such field: ${name}`,
+          loc: traversalProblemRange(operand, traversal),
+        },
+      };
     }
     const element = structureItem.structureType === "array" ? structureItem.next : structureItem;
     if (element.structureType !== "primitive") {
-      return { problem: `${name} is not a number, string or boolean; pick a field` };
+      return {
+        problem: { message: `${name} is not a number, string or boolean; pick a field`, loc },
+      };
     }
     if (operand.topicName !== path.topicName) {
       // Other topics are paired by one numeric value (int64 becomes a float)
       if (!isNumericStructure(element)) {
-        return { problem: `${name}: fields of other topics must be numbers` };
+        return {
+          problem: { message: `${name}: fields of other topics must be numbers`, loc },
+        };
       }
       if (structureItem.structureType === "array") {
-        return { problem: `${name}: pick one element of another topic's array, like ${name}[0]` };
+        return {
+          problem: {
+            message: `${name}: pick one element of another topic's array, like ${name}[0]`,
+            loc,
+          },
+        };
       }
     } else if (
       structureItem.structureType === "array" ||
@@ -198,14 +216,14 @@ export function checkExpressionPath(
       arrays.add(operand);
     }
   }
-  const structure = expressionPathStructure(path, (operand) => arrays.has(operand));
-  if (typeof structure !== "string") {
-    return { structure, unchecked };
+  const result = expressionPathStructure(path, (operand) => arrays.has(operand));
+  if ("structure" in result) {
+    return { ...result, unchecked };
   }
   // The missing field may be an array, which more modifiers fit; what is wrong then is always wrong
   const ofArray = expressionPathStructure(
     path,
     (operand) => arrays.has(operand) || maybeArrays.has(operand),
   );
-  return typeof ofArray !== "string" ? { structure: ofArray, unchecked } : { problem: ofArray };
+  return "structure" in ofArray ? { ...ofArray, unchecked } : ofArray;
 }

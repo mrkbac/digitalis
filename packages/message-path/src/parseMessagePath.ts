@@ -18,7 +18,14 @@ import { Grammar, Parser } from "nearley";
 
 import grammar from "./grammar.gen";
 import { STREAM_MODIFIERS } from "./modifiers";
-import { MessagePath, MessagePathExpression, MessagePathModifier, MessagePathPart } from "./types";
+import {
+  MessagePath,
+  MessagePathExpression,
+  MessagePathModifier,
+  MessagePathPart,
+  MessagePathProblem,
+  SourceRange,
+} from "./types";
 
 const grammarObj = Grammar.fromCompiled(grammar);
 const expressionGrammar = Grammar.fromCompiled({ ...grammar, ParserStart: "expressionMain" });
@@ -117,26 +124,38 @@ export function mapExpressionPaths(
   }
 }
 
-function hasStreamModifier(expression: MessagePathExpression): boolean {
+/** Where a path was read: from its topic to its last part. */
+export function pathRange(path: {
+  topicLoc?: SourceRange;
+  messagePath: readonly MessagePathPart[];
+}): SourceRange | undefined {
+  const start = path.topicLoc;
+  return start && { start: start.start, end: (path.messagePath.at(-1)?.loc ?? start).end };
+}
+
+function findStreamModifier(expression: MessagePathExpression): MessagePathPart | undefined {
   for (const node of expressionNodes(expression)) {
     const parts =
       node.kind === "path" ? node.messagePath : node.kind === "modified" ? node.modifiers : [];
-    if (parts.some(isStreamModifier)) {
-      return true;
+    const found = parts.find(isStreamModifier);
+    if (found) {
+      return found;
     }
   }
-  return false;
+  return undefined;
 }
 
 /**
  * Why `expression` is not a valid path, if it is not. Its first topic is the path's topic; other
  * topics may only be read as plain fields, like modifier arguments.
  */
-export function expressionProblem(expression: MessagePathExpression): string | undefined {
+export function expressionProblem(
+  expression: MessagePathExpression,
+): MessagePathProblem | undefined {
   const paths = [...expressionPaths(expression)];
   const topicName = paths[0]?.topicName;
   if (topicName == undefined) {
-    return "An expression must read at least one topic";
+    return { message: "An expression must read at least one topic" };
   }
   for (const path of paths) {
     if (
@@ -150,13 +169,18 @@ export function expressionProblem(expression: MessagePathExpression): string | u
             ),
         ))
     ) {
-      return `${path.topicNameRepr}: fields of other topics than ${paths[0]!.topicNameRepr} must be plain fields like ${path.topicNameRepr}.field or ${path.topicNameRepr}.values[0]`;
+      const message = `${path.topicNameRepr}: fields of other topics than ${paths[0]!.topicNameRepr} must be plain fields like ${path.topicNameRepr}.field or ${path.topicNameRepr}.values[0]`;
+      return { message, loc: pathRange(path) };
     }
   }
-  if (hasStreamModifier(expression)) {
-    return "Time-series modifiers like .@derivative go after the whole expression: (a - b).@derivative";
-  }
-  return undefined;
+  const stream = findStreamModifier(expression);
+  return (
+    stream && {
+      message:
+        "Time-series modifiers like .@derivative go after the whole expression: (a - b).@derivative",
+      loc: stream.loc,
+    }
+  );
 }
 
 /** Parse `path` as an expression like `/a.x - /a.y`, once it failed to parse as a plain path. */
@@ -167,8 +191,8 @@ function parseExpression(path: string): MessagePath | undefined {
   }
   if (expression.kind === "path") {
     // A plain path with surrounding spaces or parentheses
-    const { topicName, topicNameRepr, messagePath } = expression;
-    return { topicName, topicNameRepr, messagePath, modifier: undefined };
+    const { topicName, topicNameRepr, topicLoc, messagePath } = expression;
+    return { topicName, topicNameRepr, topicLoc, messagePath, modifier: undefined };
   }
   // `(a - b).@derivative`: the modifiers after the outer parentheses apply to the whole result
   const outer = expression.kind === "modified" ? expression : undefined;
@@ -176,6 +200,9 @@ function parseExpression(path: string): MessagePath | undefined {
   if (expressionProblem(inner) != undefined) {
     return undefined;
   }
+  const text = outer ? path.slice(0, outer.end) : path;
+  const repr = text.trim();
+  const start = text.length - text.trimStart().length;
   return {
     topicName: expressionPaths(inner).next().value!.topicName,
     topicNameRepr: "",
@@ -183,7 +210,8 @@ function parseExpression(path: string): MessagePath | undefined {
       {
         type: "expression",
         expression: inner,
-        repr: (outer ? path.slice(0, outer.end) : path).trim(),
+        repr,
+        loc: { start, end: start + repr.length },
       },
       ...(outer?.modifiers ?? []),
     ],
@@ -201,39 +229,53 @@ function feed<T>(grammarToUse: Grammar, text: string): T | undefined {
   }
 }
 
+/** Index of the time-series modifier, skipping a leading `.@unwrap` that another one follows */
+function streamModifierIndex(parts: readonly MessagePathPart[]): {
+  index: number;
+  unwrapFirst: boolean;
+} {
+  const firstIndex = parts.findIndex(isStreamModifier);
+  const first = parts[firstIndex];
+  const next = parts[firstIndex + 1];
+  const unwrapFirst =
+    first?.type === "modifier" &&
+    first.name === "unwrap" &&
+    next?.type === "modifier" &&
+    next.name !== "unwrap" &&
+    isStreamModifier(next);
+  return { index: unwrapFirst ? firstIndex + 1 : firstIndex, unwrapFirst };
+}
+
+/** The part that may not follow a time-series modifier among `parts`: only other modifiers may. */
+function partAfterStreamProblem(parts: readonly MessagePathPart[]): MessagePathPart | undefined {
+  const { index } = streamModifierIndex(parts);
+  return index < 0
+    ? undefined
+    : parts.slice(index + 1).find((part) => part.type !== "modifier" || isStreamModifier(part));
+}
+
 function parseUncached(path: string): MessagePath | undefined {
   try {
     const result = feed<MessagePath>(grammarObj, path) ?? parseExpression(path);
     // A time-series modifier like `.@derivative` is computed across messages. At most one is
     // allowed (two if the first is `.@unwrap`), and only modifiers may follow it. Inputs check that those are scalar.
     const parts = result?.messagePath ?? [];
-    const firstIndex = parts.findIndex(isStreamModifier);
-    const next = parts[firstIndex + 1];
-    const first = parts[firstIndex];
-    const isUnwrapFirst =
-      first?.type === "modifier" &&
-      first.name === "unwrap" &&
-      next?.type === "modifier" &&
-      next.name !== "unwrap" &&
-      isStreamModifier(next);
-    const index = isUnwrapFirst ? firstIndex + 1 : firstIndex;
+    const { index, unwrapFirst: isUnwrapFirst } = streamModifierIndex(parts);
     const stream = parts[index];
     if (result && stream?.type === "modifier") {
-      const after: MessagePathModifier[] = [];
-      for (const part of parts.slice(index + 1)) {
-        if (part.type !== "modifier" || isStreamModifier(part)) {
-          return undefined;
-        }
-        after.push(part);
+      if (partAfterStreamProblem(parts)) {
+        return undefined;
       }
+      const after = parts.slice(index + 1) as MessagePathModifier[];
       result.modifier = stream.name;
+      result.modifierLoc = stream.loc;
       if (isUnwrapFirst) {
         result.unwrapFirst = true;
       }
       if (after.length > 0) {
         result.modifiersAfter = after;
       }
-      result.messagePath = parts.slice(0, firstIndex);
+      result.messagePath = parts.slice(0, isUnwrapFirst ? index - 1 : index);
     }
     return result;
   } catch (err: unknown) {
@@ -242,46 +284,119 @@ function parseUncached(path: string): MessagePath | undefined {
   }
 }
 
-// A binary operator touching a neighbor, outside filters, modifier arguments and quotes
-const UNSPACED_OPERATOR = /\S(?:\*\*|[*%+]|[=!<>]=|[<>])|(?:\*\*|[*%+]|[=!<>]=|[<>])\S/;
+const BINARY_OPERATOR = /\*\*|[=!<>]=|[*%+<>]/g;
+
+/** A binary operator touching a neighbor, outside filters, modifier arguments and quotes. */
+function findUnspacedOperator(path: string): SourceRange | undefined {
+  const masked = path.replace(
+    /(["'`])(?:(?!\1)[^\\]|\\.)*(?:\1|$)|\{(?:"[^"]*(?:"|$)|'[^']*(?:'|$)|[^}"'])*(?:\}|$)|@\w*\([^)]*(?:\)|$)/g,
+    (text) => "x".repeat(text.length),
+  );
+  for (const { 0: operator, index: start } of masked.matchAll(BINARY_OPERATOR)) {
+    const end = start + operator.length;
+    if (/\S/.test(masked.charAt(start - 1)) || /\S/.test(masked.charAt(end))) {
+      return { start, end };
+    }
+  }
+  return undefined;
+}
+
+/** The parts of a nearley parser state read here; `Parser.save` types its result loosely. */
+type ParserState = {
+  rule: { symbols: readonly (string | { literal?: string })[] };
+  /** How many symbols of the rule were read */
+  dot: number;
+  isComplete: boolean;
+  /** Offset where the rule starts */
+  reference: number;
+};
+
+const OPENERS = new Set(["[", "{", "(", '"', "'", "`"]);
+
+/** Where the innermost bracket or quote still open at the end of the input was opened. */
+function findUnclosed(parser: Parser): number | undefined {
+  const { states } = parser.save() as unknown as { states: readonly ParserState[] };
+  let start: number | undefined;
+  for (const { rule, dot, isComplete, reference } of states) {
+    const first = rule.symbols[0];
+    const isOpen =
+      dot > 0 && !isComplete && typeof first === "object" && OPENERS.has(first.literal ?? "");
+    if (isOpen && (start == undefined || reference > start)) {
+      start = reference;
+    }
+  }
+  return start;
+}
+
+/** Feeds `text` and keeps how far the parser got: the offset of an error, or the end. */
+function tryParse(
+  grammarToUse: Grammar,
+  text: string,
+): { parser: Parser; offset: number; result: unknown } {
+  const parser = new Parser(grammarToUse);
+  try {
+    parser.feed(text);
+  } catch (err: unknown) {
+    return { parser, offset: (err as { offset?: number }).offset ?? 0, result: undefined };
+  }
+  return { parser, offset: text.length, result: parser.results[0] };
+}
 
 /**
- * Why `path` does not parse, for showing next to the input; undefined if it parses. The parser
+ * Why and where `path` does not parse, for showing in the input; undefined if it parses. The parser
  * keeps no other error state, so this parses again.
  */
-export function messagePathSyntaxError(path: string): string | undefined {
+export function messagePathSyntaxError(path: string): MessagePathProblem | undefined {
   if (parseMessagePath(path) != undefined) {
     return undefined;
   }
-  const parser = new Parser(expressionGrammar);
-  let offset: number | undefined;
-  try {
-    parser.feed(path);
-  } catch (err: unknown) {
-    offset = (err as { offset?: number }).offset ?? 0;
+  const plain = tryParse(grammarObj, path);
+  const whole = tryParse(expressionGrammar, path);
+  const expression = whole.result as MessagePathExpression | undefined;
+  const parts =
+    (plain.result as MessagePath | undefined)?.messagePath ??
+    (expression?.kind === "path"
+      ? expression.messagePath
+      : expression?.kind === "modified"
+        ? expression.modifiers
+        : []);
+  const inner = expression?.kind === "modified" ? expression.expression : expression;
+  const problem = inner && inner.kind !== "path" ? expressionProblem(inner) : undefined;
+  if (problem) {
+    return problem;
   }
-  // After an error the parser has no results
-  const expression =
-    offset == undefined ? (parser.results[0] as MessagePathExpression | undefined) : undefined;
-  const STREAM_ORDER =
-    "Only modifiers may follow a time-series modifier like .@derivative, and only one is allowed (after .@unwrap, one more)";
-  if (expression?.kind === "path") {
-    return STREAM_ORDER;
+  const misplaced = partAfterStreamProblem(parts);
+  if (misplaced) {
+    return {
+      message:
+        "Only modifiers may follow a time-series modifier like .@derivative, and only one is allowed (after .@unwrap, one more)",
+      loc: misplaced.loc,
+    };
   }
-  if (expression) {
-    return (
-      expressionProblem(expression.kind === "modified" ? expression.expression : expression) ??
-      STREAM_ORDER
-    );
+  const operator = findUnspacedOperator(path);
+  if (operator) {
+    return { message: "Put spaces around operators, like /a.x - /a.y", loc: operator };
   }
-  const unquoted = path.replace(/(["'`])(?:(?!\1)[^\\]|\\.)*\1|\{[^}]*\}|@\w*\([^)]*\)/g, "x");
-  if (UNSPACED_OPERATOR.test(unquoted)) {
-    return "Put spaces around operators, like /a.x - /a.y";
+  const offset = Math.max(plain.offset, whole.offset);
+  if (offset < path.length) {
+    return {
+      message: `Unexpected "${path[offset]}" at column ${offset + 1}`,
+      loc: { start: offset, end: offset + 1 },
+    };
   }
-  if (offset == undefined || offset >= path.length) {
-    return "Incomplete path";
+  const trimmedEnd = path.trimEnd().length;
+  for (const { parser, offset: reached } of [plain, whole]) {
+    const start = reached === path.length ? findUnclosed(parser) : undefined;
+    if (start != undefined) {
+      return { message: `"${path[start]}" is not closed`, loc: { start, end: trimmedEnd } };
+    }
   }
-  return `Unexpected "${path[offset]}" at column ${offset + 1}`;
+  // The end is missing: point at the last word, e.g. the operator in `/a.x -`
+  const start = path.slice(0, trimmedEnd).search(/\S+$/);
+  return {
+    message: "Incomplete path",
+    ...(start >= 0 ? { loc: { start, end: trimmedEnd } } : {}),
+  };
 }
 
 export { parseMessagePath };

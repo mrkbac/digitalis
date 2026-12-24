@@ -8,6 +8,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { IDBFactory } from "fake-indexeddb";
+import { openDB } from "idb";
 
 import { IdbLayoutStorage } from "@digitalis/suite-base/IdbLayoutStorage";
 import { LayoutID } from "@digitalis/suite-base/context/CurrentLayoutContext";
@@ -41,6 +42,23 @@ describe("IdbLayoutStorage", () => {
   beforeEach(() => {
     // Reset the shared fake IndexedDB between tests so namespaces don't leak across cases.
     globalThis.indexedDB = new IDBFactory();
+  });
+
+  it("hides the sync status of uploaded personal layouts from older app versions", async () => {
+    const storage = new IdbLayoutStorage();
+    const layout: Layout = {
+      ...makeLayout("a", "Mine"),
+      syncInfo: { status: "updated", lastRemoteSavedAt: undefined },
+    };
+    await storage.put("remote-me", layout);
+
+    // Older versions delete personal layouts whose syncInfo no organization knows.
+    const db = await openDB("lichtblick-layouts");
+    const [record] = await db.getAll("layouts");
+    db.close();
+    expect(record.layout.syncInfo).toBeUndefined();
+    expect((await storage.get("remote-me", layout.id))?.syncInfo).toEqual(layout.syncInfo);
+    expect((await storage.list("remote-me"))[0]?.syncInfo).toEqual(layout.syncInfo);
   });
 
   describe("importLayouts", () => {

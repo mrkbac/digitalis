@@ -16,7 +16,13 @@ import {
 } from "@digitalis/suite-base/services/ILayoutStorage";
 
 export type LayoutManagerChangeEvent =
-  | { type: "delete"; updatedLayout?: undefined; layoutId: LayoutID }
+  | {
+      type: "delete";
+      updatedLayout?: undefined;
+      layoutId: LayoutID;
+      /** An identical layout to use instead. */
+      replacedBy?: LayoutID;
+    }
   | { type: "change" | "revert"; updatedLayout: Layout | undefined };
 
 export type LayoutFavorites = {
@@ -36,6 +42,12 @@ export type LayoutManagerEventTypes = {
    * If a particular layout was updated, its data will be passed in the event.
    */
   change: (event: LayoutManagerChangeEvent) => void;
+
+  /**
+   * Called before a sync replaces or deletes personal layouts. Listeners must call `updateLayout`
+   * for edits they still hold back before they return.
+   */
+  saveedits: () => void;
 
   /** Called when the layout manager starts or stops asynchronous activity.  */
   busychange: () => void;
@@ -125,6 +137,9 @@ export interface ILayoutManager {
 
   /** Save the local changes so they override the baseline. */
   overwriteLayout(params: { id: LayoutID }): Promise<Layout>;
+
+  /** Brings this device's layouts and the server's together; joins a sync that is already running. */
+  syncWithRemote(abortSignal: AbortSignal): Promise<void>;
 
   /** Revert this layout to the baseline. */
   revertLayout(params: { id: LayoutID }): Promise<Layout>;

@@ -5,6 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import * as _ from "lodash-es";
 import { useContext, useEffect, useMemo } from "react";
 
 import { useOnline, useVisibilityState } from "@digitalis/hooks";
@@ -12,7 +13,7 @@ import Logger from "@digitalis/log";
 import LayoutManagerContext from "@digitalis/suite-base/context/LayoutManagerContext";
 import { UserProfileStorageContext } from "@digitalis/suite-base/context/UserProfileStorageContext";
 import { LayoutManagerChangeEvent } from "@digitalis/suite-base/services/ILayoutManager";
-import { ILayoutStorage } from "@digitalis/suite-base/services/ILayoutStorage";
+import { ILayoutStorage, layoutIsShared } from "@digitalis/suite-base/services/ILayoutStorage";
 import { IRemoteLayoutFavoritesStorage } from "@digitalis/suite-base/services/IRemoteLayoutFavoritesStorage";
 import { IRemoteLayoutStorage } from "@digitalis/suite-base/services/IRemoteLayoutStorage";
 import LayoutManager from "@digitalis/suite-base/services/LayoutManager/LayoutManager";
@@ -22,6 +23,8 @@ const log = Logger.getLogger(__filename);
 /** Time between syncs while they succeed. Every sync is at least one request per organization. */
 const SYNC_INTERVAL_MS = 2 * 60_000;
 const RETRY_BASE_MS = 30_000;
+/** How long after the last change of a personal layout it is uploaded. */
+const UPLOAD_DELAY_MS = 2000;
 
 /**
  * How long to wait before the next sync: the steady interval (±10% so tabs don't line up) after a
@@ -40,8 +43,21 @@ export const SYNC_LOCK_NAME = "lichtblick-layout-sync";
 /** Carries layout changes between tabs of this origin, which share the layout storage. */
 export const CHANGES_CHANNEL_NAME = "lichtblick-layout-changes";
 
+/** Whether a change leaves something to upload to the user's personal space. */
+function needsUpload({ type, updatedLayout }: LayoutManagerChangeEvent): boolean {
+  return (
+    type === "delete" ||
+    (updatedLayout != undefined &&
+      !layoutIsShared(updatedLayout) &&
+      updatedLayout.syncInfo?.status !== "tracked")
+  );
+}
+
 /** Resolves after `ms`, or as soon as `signal` aborts. */
 async function abortableDelay(ms: number, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) {
+    return;
+  }
   await new Promise<void>((resolve) => {
     const timer = setTimeout(done, ms);
     signal.addEventListener("abort", done, { once: true });
@@ -117,9 +133,35 @@ export default function LayoutManagerProvider({
     }
     const controller = new AbortController();
     const { signal } = controller;
+    let failures = 0;
+    let wait = new AbortController();
+    /** Set when a change came after the running sync started. */
+    let isUploadDue = false;
+    const takeUploadDue = () => {
+      const isDue = isUploadDue;
+      isUploadDue = false;
+      return isDue;
+    };
+    // Upload saved personal layouts soon, so they are there when the user moves to another device.
+    // After a failure only the backoff decides.
+    const uploadSoon = _.debounce(() => {
+      isUploadDue = true;
+      if (failures === 0) {
+        wait.abort();
+      }
+    }, UPLOAD_DELAY_MS);
+    const onChange = (event: LayoutManagerChangeEvent) => {
+      if (needsUpload(event)) {
+        uploadSoon();
+      }
+    };
+    if (remote.personalLayouts === "write") {
+      layoutManager.on("change", onChange);
+    }
     const syncLoop = async () => {
-      let failures = 0;
       while (!signal.aborted) {
+        takeUploadDue();
+        wait = new AbortController();
         try {
           await layoutManager.syncWithRemote(signal);
           failures = 0;
@@ -129,7 +171,14 @@ export default function LayoutManagerProvider({
         }
         const duration = nextSyncDelayMs(failures);
         log.debug("Waiting", (duration / 1000).toFixed(2), "sec for next sync", { failures });
-        await abortableDelay(duration, signal);
+        if (takeUploadDue() && failures === 0) {
+          continue;
+        }
+        // A change during a failed sync has aborted `wait`; it must not skip the backoff.
+        await abortableDelay(
+          duration,
+          failures === 0 ? AbortSignal.any([signal, wait.signal]) : signal,
+        );
       }
     };
     if (typeof navigator !== "undefined" && "locks" in navigator) {
@@ -141,8 +190,10 @@ export default function LayoutManagerProvider({
     return () => {
       log.debug("Canceling layout sync due to effect cleanup callback");
       controller.abort();
+      uploadSoon.cancel();
+      layoutManager.off("change", onChange);
     };
-  }, [enableSyncing, layoutManager]);
+  }, [enableSyncing, layoutManager, remote]);
 
   return (
     <LayoutManagerContext.Provider value={layoutManager}>{children}</LayoutManagerContext.Provider>

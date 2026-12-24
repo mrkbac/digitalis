@@ -3,7 +3,10 @@
 
 import { pushAll } from "@digitalis/den/collection";
 import { LayoutID } from "@digitalis/suite-base/context/CurrentLayoutContext";
-import { ISO8601Timestamp } from "@digitalis/suite-base/services/ILayoutStorage";
+import {
+  ISO8601Timestamp,
+  layoutPermissionIsShared,
+} from "@digitalis/suite-base/services/ILayoutStorage";
 import { IRemoteLayoutFavoritesStorage } from "@digitalis/suite-base/services/IRemoteLayoutFavoritesStorage";
 import {
   IRemoteLayoutStorage,
@@ -12,6 +15,10 @@ import {
   UpdateLayoutRequest,
   UpdateLayoutResponse,
 } from "@digitalis/suite-base/services/IRemoteLayoutStorage";
+import {
+  isSameData,
+  isSameName,
+} from "@digitalis/suite-base/services/LayoutManager/utils/planPersonalSync";
 import {
   decodeLayoutTrust,
   encodeLayoutTrust,
@@ -30,7 +37,7 @@ type ApiLayout = Schemas["Layout"];
 type LayoutSummary = Schemas["LayoutSummary"];
 
 /**
- * Layouts and favorites from every organization the user can read, behind the existing
+ * Layouts and favorites from every organization the user can read, and from their personal space, behind the existing
  * single-remote interfaces used by the LayoutManager.
  *
  * A layout's `externalId` is its id (layout ids are UUIDs, unique across organizations). The
@@ -40,6 +47,7 @@ export class OrganizationLayoutStorage
   implements IRemoteLayoutStorage, IRemoteLayoutFavoritesStorage
 {
   public readonly workspace: string;
+  public readonly personalLayouts: "read" | "write" | undefined;
 
   readonly #client: OrganizationApiClient;
   readonly #session: Schemas["CurrentSession"];
@@ -54,6 +62,10 @@ export class OrganizationLayoutStorage
     this.#client = client;
     this.#session = session;
     this.workspace = session.user.id;
+    const permissions = session.personal?.permissions ?? [];
+    if (permissions.includes("layouts:read")) {
+      this.personalLayouts = permissions.includes("layouts:write") ? "write" : "read";
+    }
   }
 
   /** Organizations the user can read layouts in, in display order. */
@@ -72,9 +84,17 @@ export class OrganizationLayoutStorage
   }
 
   public async getLayouts(): Promise<readonly RemoteLayout[]> {
+    return await this.#layoutsOf(this.organizations().map((org) => org.id));
+  }
+
+  public async getPersonalLayouts(): Promise<readonly RemoteLayout[]> {
+    return this.#session.personal ? await this.#layoutsOf([this.#session.personal.id]) : [];
+  }
+
+  async #layoutsOf(organizationIds: readonly string[]): Promise<readonly RemoteLayout[]> {
     const perOrganization = await Promise.all(
-      this.organizations().map(async (org) => {
-        const summaries = await this.#listLayouts(org.id);
+      organizationIds.map(async (organizationId) => {
+        const summaries = await this.#listLayouts(organizationId);
         return await Promise.all(summaries.map(async (summary) => await this.#full(summary)));
       }),
     );
@@ -97,7 +117,9 @@ export class OrganizationLayoutStorage
   }
 
   public async saveNewLayout(params: SaveNewLayoutParams): Promise<RemoteLayout> {
-    const { organizationId } = params;
+    const organizationId = layoutPermissionIsShared(params.permission)
+      ? params.organizationId
+      : this.#session.personal?.id;
     if (organizationId == undefined) {
       throw new Error("Choose an organization to save the layout in");
     }
@@ -115,11 +137,15 @@ export class OrganizationLayoutStorage
     if (data) {
       return this.#toRemote(this.#remember(data));
     }
-    // A retried create that already succeeded: the existing layout is ours.
+    // A retried create that already succeeded: the existing layout is ours. A personal layout may
+    // have changed since on either side; then it stays pending and the next sync compares both.
     if (
       response.status === 409 &&
       "current" in error &&
-      error.current.createdBy.id === this.#session.user.id
+      error.current.createdBy.id === this.#session.user.id &&
+      (layoutPermissionIsShared(params.permission) ||
+        (isSameName(params.name, error.current.displayName) &&
+          isSameData(encodeLayoutTrust(params.data, params), error.current.data)))
     ) {
       return this.#toRemote(this.#remember(error.current));
     }
@@ -128,11 +154,12 @@ export class OrganizationLayoutStorage
 
   public async updateLayout(params: UpdateLayoutRequest): Promise<UpdateLayoutResponse> {
     const known = await this.#known(params.externalId);
-    if (!known) {
+    if (!known || (params.ifSavedAt != undefined && known.updatedAt !== params.ifSavedAt)) {
       return { status: "conflict" };
     }
     const { data, error, response } = await this.#withOwnRetry(
       known,
+      { retry: params.ifSavedAt == undefined },
       async (layout) =>
         await this.#client.PUT("/v1/organizations/{organizationId}/layouts/{layoutId}", {
           params: {
@@ -164,13 +191,20 @@ export class OrganizationLayoutStorage
     throw new OrganizationApiError(response, error);
   }
 
-  public async deleteLayout(id: string): Promise<boolean> {
+  public async deleteLayout(
+    id: string,
+    { ifSavedAt }: { ifSavedAt?: ISO8601Timestamp } = {},
+  ): Promise<boolean> {
     const known = await this.#known(id);
     if (!known) {
       return false;
     }
+    if (ifSavedAt != undefined && known.updatedAt !== ifSavedAt) {
+      throw new Error("The layout was changed on another device");
+    }
     const { error, response } = await this.#withOwnRetry(
       known,
+      { retry: ifSavedAt == undefined },
       async (layout) =>
         await this.#client.DELETE("/v1/organizations/{organizationId}/layouts/{layoutId}", {
           params: {
@@ -302,9 +336,7 @@ export class OrganizationLayoutStorage
   async #fetch(id: string): Promise<ApiLayout | undefined> {
     const knownOrganization = this.#organizationOf.get(id);
     const organizationIds =
-      knownOrganization != undefined
-        ? [knownOrganization]
-        : this.organizations().map((org) => org.id);
+      knownOrganization != undefined ? [knownOrganization] : this.#readableIds();
     for (const organizationId of organizationIds) {
       const { data, error, response } = await this.#client.GET(
         "/v1/organizations/{organizationId}/layouts/{layoutId}",
@@ -321,26 +353,30 @@ export class OrganizationLayoutStorage
   }
 
   /**
-   * Whether the newer revision a write was rejected for is the user's own (e.g. saved from another
-   * tab, whose revision this tab didn't see). Then the write goes ahead on top of it; a change by
-   * someone else stays a conflict.
-   */
-  /**
    * Sends a conditional request against `known`. A 412 whose current version was written by this
-   * user (our own earlier write) is retried once against that version.
+   * user (our own earlier write) is retried once against that version, unless `retry` is off.
    */
   async #withOwnRetry<
     R extends { response: Response; error?: Partial<Schemas["LayoutConflictProblem"]> },
-  >(known: ApiLayout, send: (layout: ApiLayout) => Promise<R>): Promise<R> {
+  >(
+    known: ApiLayout,
+    { retry }: { retry: boolean },
+    send: (layout: ApiLayout) => Promise<R>,
+  ): Promise<R> {
     const first = await send(known);
     const current = first.response.status === 412 ? first.error?.current : undefined;
     if (current == undefined) {
       return first;
     }
     this.#remember(current);
-    return this.#isOwnChange(current) ? await send(current) : first;
+    return retry && this.#isOwnChange(current) ? await send(current) : first;
   }
 
+  /**
+   * Whether the newer revision a write was rejected for is the user's own (e.g. saved from another
+   * tab, whose revision this tab didn't see). Then the write goes ahead on top of it; a change by
+   * someone else stays a conflict.
+   */
   #isOwnChange(current: ApiLayout): boolean {
     return current.updatedBy.id === this.#session.user.id;
   }
@@ -355,15 +391,25 @@ export class OrganizationLayoutStorage
     this.#layouts.delete(id);
   }
 
+  /** Every id to list layouts of: the readable organizations and the personal space. */
+  #readableIds(): string[] {
+    const ids = this.organizations().map((org) => org.id);
+    return this.personalLayouts != undefined && this.#session.personal
+      ? [...ids, this.#session.personal.id]
+      : ids;
+  }
+
   /** Throws if the layout data is not a valid Digitalis layout. */
   #toRemote(layout: ApiLayout): RemoteLayout {
+    const isPersonal = layout.organizationId === this.#session.personal?.id;
+    const sharedPermission = this.canWrite(layout.organizationId) ? "ORG_WRITE" : "ORG_READ";
     return {
       id: layout.id as LayoutID,
       externalId: layout.id,
-      organizationId: layout.organizationId,
+      ...(!isPersonal && { organizationId: layout.organizationId }),
       name: cleanText(layout.displayName, 200),
       ...decodeLayoutTrust(validateLayoutData(layout.data)),
-      permission: this.canWrite(layout.organizationId) ? "ORG_WRITE" : "ORG_READ",
+      permission: isPersonal ? "CREATOR_WRITE" : sharedPermission,
       savedAt: layout.updatedAt as ISO8601Timestamp,
     };
   }

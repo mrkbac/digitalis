@@ -898,11 +898,11 @@ describe("LayoutManager", () => {
             data: localLayout.working!.data,
           }),
           working: undefined,
-          syncInfo: undefined,
+          syncInfo: { status: "updated", lastRemoteSavedAt: "2023-01-01T00:00:00Z" },
         }),
       );
       expect(result.working).toBe(undefined);
-      expect(result.syncInfo?.status).toBe(undefined);
+      expect(result.syncInfo?.status).toBe("updated");
       expect(mockRemoteStorage.updateLayout).not.toHaveBeenCalled();
     });
   });
@@ -1826,7 +1826,11 @@ describe("LayoutManager", () => {
       const manager = new LayoutManager({ local: mockLocalStorage, remote: mockRemoteStorage });
       manager.setOnline({ online: true });
       mockRemoteStorage.getLayouts.mockResolvedValue([
-        LayoutBuilder.remoteLayout({ id: layout.id, externalId: layout.externalId }),
+        LayoutBuilder.remoteLayout({
+          id: layout.id,
+          externalId: layout.externalId,
+          permission: "ORG_WRITE",
+        }),
       ]);
       let finishUpload!: () => void;
       const savedAt = new Date(20).toISOString() as ISO8601Timestamp;
