@@ -156,11 +156,12 @@ export default function ExtensionList({
 
     for (const extension of extensionsToUninstall) {
       try {
-        const namespace = extension.namespace ?? "local";
+        const extensionNamespace = extension.namespace ?? "local";
         const installed = installedExtensions?.find(
-          (info) => info.namespace === namespace && isSameMarketplaceId(info.id, extension.id),
+          (info) =>
+            info.namespace === extensionNamespace && isSameMarketplaceId(info.id, extension.id),
         );
-        await uninstallExtension(namespace, installed?.id ?? extension.id);
+        await uninstallExtension(extensionNamespace, installed?.id ?? extension.id);
         successCount++;
       } catch (error) {
         console.error("Failed to uninstall extension:", error);
