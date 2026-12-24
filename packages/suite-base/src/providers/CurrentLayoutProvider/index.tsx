@@ -352,8 +352,8 @@ export default function CurrentLayoutProvider({
       }
 
       if (event.layoutId === layoutStateRef.current.selectedLayout.id) {
-        const layouts = await layoutManager.getLayouts();
-        await setSelectedLayoutId(layouts[0]?.id);
+        const nextId = event.replacedBy ?? (await layoutManager.getLayouts())[0]?.id;
+        await setSelectedLayoutId(nextId);
       }
     };
 
@@ -405,7 +405,18 @@ export default function CurrentLayoutProvider({
       });
     }
 
-    const layouts = await layoutManager.getLayouts();
+    let layouts = await layoutManager.getLayouts();
+    if (layouts.length === 0 && layoutManager.supportsSharing && layoutManager.isOnline) {
+      // First start of this account here: its layouts come from the server. Without waiting, the
+      // Default created below would be added next to them.
+      await Promise.race([
+        layoutManager.syncWithRemote(new AbortController().signal).catch((error: unknown) => {
+          log.warn("Starting without the account's layouts", error);
+        }),
+        new Promise((resolve) => setTimeout(resolve, BUSY_POLLING_TIMEOUT_MS)),
+      ]);
+      layouts = await layoutManager.getLayouts();
+    }
 
     // Check if there's a layout specified by app parameter. When multiple layouts share the
     // name, prefer the organizational (shared) layout over a local one.

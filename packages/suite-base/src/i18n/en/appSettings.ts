@@ -21,6 +21,8 @@ export const appSettings = {
     "Keep extensions separate from the app. Turn this off only for an extension that doesn't work otherwise.",
   followSystem: "Follow system",
   general: "General",
+  followsAccount:
+    "Color scheme, timestamps, step size, and the agent's model, instructions and saved questions follow your account. Everything else, including API keys, stays on this device.",
   light: "Light",
   messageRate: "Message rate",
   messageRateDisplay: "Display refresh rate",

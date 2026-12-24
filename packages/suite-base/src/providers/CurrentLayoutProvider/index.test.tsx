@@ -44,6 +44,7 @@ import {
   saveLayoutHistory,
 } from "@digitalis/suite-base/services/layoutHistoryStorage";
 import { migratePanelsState } from "@digitalis/suite-base/services/migrateLayout";
+import LayoutBuilder from "@digitalis/suite-base/testing/builders/LayoutBuilder";
 
 // Each test starts without a saved layout history.
 vi.mock("@digitalis/suite-base/services/layoutHistoryStorage", () => ({
@@ -96,6 +97,7 @@ function makeMockLayoutManager() {
     overwriteLayout: vi.fn().mockImplementation(mockThrow("overwriteLayout")),
     revertLayout: vi.fn().mockImplementation(mockThrow("revertLayout")),
     makePersonalCopy: vi.fn().mockImplementation(mockThrow("makePersonalCopy")),
+    syncWithRemote: vi.fn().mockResolvedValue(undefined),
     loadFavorites: vi.fn().mockResolvedValue(favorites),
     canFavorite: vi.fn().mockReturnValue(false),
     setFavorite: vi.fn().mockImplementation(mockThrow("setFavorite")),
@@ -1331,6 +1333,28 @@ describe("CurrentLayoutProvider", () => {
       expect(localOnlyManager.saveNewLayout).toHaveBeenCalledWith(
         expect.objectContaining({ name: "Default", permission: "CREATOR_WRITE" }),
       );
+    });
+
+    it("opens the account's layout instead on the account's first start on this device", async () => {
+      const synced = LayoutBuilder.layout({
+        permission: "CREATOR_WRITE",
+        working: undefined,
+        baseline: { data: TEST_LAYOUT, savedAt: undefined },
+      });
+      const manager = { ...makeMockLayoutManager(), supportsSharing: true, isOnline: true };
+      manager.getLayouts.mockResolvedValue([]);
+      manager.getLayout.mockResolvedValue(synced);
+      manager.syncWithRemote.mockImplementation(async () => {
+        manager.getLayouts.mockResolvedValue([synced]);
+      });
+      mockUserProfile.getUserProfile.mockResolvedValue({ currentLayoutId: undefined });
+      mockUserProfile.setUserProfile.mockResolvedValue(undefined);
+
+      const { result } = renderTest({ mockLayoutManager: manager, mockUserProfile });
+      await waitFor(() => {
+        expect(result.current.layoutState.selectedLayout?.id).toBe(synced.id);
+      });
+      expect(manager.saveNewLayout).not.toHaveBeenCalled();
     });
   });
 });

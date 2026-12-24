@@ -21,6 +21,31 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/me/settings": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get the current user's app settings
+     * @description Requires `settings:read` in `personal`. Revision `0` means none were saved yet.
+     */
+    get: operations["getSettings"];
+    /**
+     * Replace the current user's app settings
+     * @description Requires `settings:write` in `personal`. Full replacement: keys the client doesn't
+     *     know must be sent back unchanged. Clients never send API keys or access tokens.
+     */
+    put: operations["replaceSettings"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/me/favorite-layouts": {
     parameters: {
       query?: never;
@@ -293,10 +318,33 @@ export interface components {
       /** @description If set, shown only next to this organization. */
       organizationId?: components["schemas"]["Id"];
     };
+    /**
+     * @description The user's own space, private to them. Without it, personal layouts and settings
+     *     stay on the device.
+     */
+    PersonalSpace: {
+      /** @description Used as `organizationId` for the user's personal layouts. */
+      id: components["schemas"]["Id"];
+      /** @description `layouts:read`, `layouts:write`, `settings:read` and `settings:write`. */
+      permissions: components["schemas"]["Permission"][];
+    };
+    SettingsWrite: {
+      values: {
+        [key: string]: string | number | boolean;
+      };
+    };
+    Settings: components["schemas"]["SettingsWrite"] & {
+      /** @description Incremented by the server on every change. Sent as the `ETag`. */
+      revision: number;
+    };
+    SettingsConflictProblem: components["schemas"]["Problem"] & {
+      current: components["schemas"]["Settings"];
+    };
     CurrentSession: {
       user: components["schemas"]["User"];
       /** @description Every organization the user belongs to, in display order. */
       organizations: components["schemas"]["Organization"][];
+      personal?: components["schemas"]["PersonalSpace"];
       /** @description Already filtered for this user. */
       links: components["schemas"]["Link"][];
     };
@@ -499,6 +547,76 @@ export interface operations {
         };
       };
       401: components["responses"]["Unauthenticated"];
+      429: components["responses"]["TooManyRequests"];
+    };
+  };
+  getSettings: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description A previously received `ETag`. If it still matches, the response is `304`. */
+        "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The settings. */
+      200: {
+        headers: {
+          ETag: components["headers"]["ResourceETag"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Settings"];
+        };
+      };
+      304: components["responses"]["NotModified"];
+      401: components["responses"]["Unauthenticated"];
+      429: components["responses"]["TooManyRequests"];
+    };
+  };
+  replaceSettings: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The resource's current `ETag`, e.g. `"3"`. */
+        "If-Match": components["parameters"]["IfMatch"];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SettingsWrite"];
+      };
+    };
+    responses: {
+      /** @description The saved settings. */
+      200: {
+        headers: {
+          ETag: components["headers"]["ResourceETag"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Settings"];
+        };
+      };
+      401: components["responses"]["Unauthenticated"];
+      403: components["responses"]["Forbidden"];
+      /** @description `If-Match` does not match the current revision. The body contains the current settings. */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["SettingsConflictProblem"];
+        };
+      };
+      413: components["responses"]["ContentTooLarge"];
+      422: components["responses"]["UnprocessableContent"];
+      428: components["responses"]["PreconditionRequired"];
       429: components["responses"]["TooManyRequests"];
     };
   };

@@ -16,10 +16,11 @@ import LayoutManagerProvider, {
   nextSyncDelayMs,
   SYNC_LOCK_NAME,
 } from "@digitalis/suite-base/providers/LayoutManagerProvider";
-import { ILayoutStorage } from "@digitalis/suite-base/services/ILayoutStorage";
+import { ILayoutStorage, Layout } from "@digitalis/suite-base/services/ILayoutStorage";
 import { IRemoteLayoutStorage } from "@digitalis/suite-base/services/IRemoteLayoutStorage";
 import LayoutManager from "@digitalis/suite-base/services/LayoutManager/LayoutManager";
 import MockLayoutManager from "@digitalis/suite-base/services/LayoutManager/MockLayoutManager";
+import LayoutBuilder from "@digitalis/suite-base/testing/builders/LayoutBuilder";
 
 // Mock dependencies
 vi.mock("@digitalis/hooks");
@@ -125,6 +126,41 @@ describe("LayoutManagerProvider", () => {
     expect(nextSyncDelayMs(0, 1)).toBe(132_000);
     expect(nextSyncDelayMs(1, 0.5)).toBe(30_000);
     expect(nextSyncDelayMs(10, 1)).toBe(120_000);
+  });
+
+  it("uploads a saved personal layout after two seconds instead of two minutes", async () => {
+    vi.useFakeTimers();
+    try {
+      const personalRemote = { personalLayouts: "write" } as IRemoteLayoutStorage;
+      const { unmount } = render(
+        <LayoutManagerProvider local={layoutStorage} remote={personalRemote} />,
+      );
+      await vi.advanceTimersByTimeAsync(0);
+      expect(mockLayoutManager.syncWithRemote).toHaveBeenCalledTimes(1);
+
+      const emit = (updatedLayout: Layout) => {
+        for (const [, listener] of mockLayoutManager.on.mock.calls.filter(
+          ([name]) => name === "change",
+        )) {
+          listener({ type: "change", updatedLayout });
+        }
+      };
+      emit(LayoutBuilder.layout({ permission: "ORG_WRITE" }));
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(mockLayoutManager.syncWithRemote).toHaveBeenCalledTimes(1);
+
+      emit(
+        LayoutBuilder.layout({
+          permission: "CREATOR_WRITE",
+          syncInfo: { status: "updated", lastRemoteSavedAt: undefined },
+        }),
+      );
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(mockLayoutManager.syncWithRemote).toHaveBeenCalledTimes(2);
+      unmount();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   describe("across tabs", () => {

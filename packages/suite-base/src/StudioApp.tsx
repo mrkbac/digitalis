@@ -5,7 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Suspense, useEffect, useMemo } from "react";
+import { Suspense, lazy, useEffect, useMemo } from "react";
 
 import { IdbLayoutStorage } from "@digitalis/suite-base/IdbLayoutStorage";
 import {
@@ -31,6 +31,11 @@ import CurrentLayoutProvider from "./providers/CurrentLayoutProvider";
 import ExtensionCatalogProvider from "./providers/ExtensionCatalogProvider/ExtensionCatalogProvider";
 import ExtensionMarketplaceProvider from "./providers/ExtensionMarketplaceProvider";
 import PanelCatalogProvider from "./providers/PanelCatalogProvider";
+
+// Lazy: only signed-in users need it, after the app has started.
+const SettingsSync = lazy(
+  async () => await import("@digitalis/suite-base/services/settingsSync/SettingsSync"),
+);
 
 // Suppress context menu for the entire app except on inputs & textareas.
 function contextMenuHandler(event: MouseEvent) {
@@ -93,6 +98,11 @@ export function StudioApp(): React.JSX.Element {
     <MultiProvider providers={providers}>
       <DocumentTitleAdapter />
       <SendNotificationToastAdapter />
+      {organization.status === "authenticated" && organization.session.personal && (
+        <Suspense fallback={undefined}>
+          <SettingsSync client={organization.client} personal={organization.session.personal} />
+        </Suspense>
+      )}
       <Suspense fallback={<></>}>
         <PanelCatalogProvider>
           <Workspace deepLinks={deepLinks} AppBarComponent={AppBarComponent} />

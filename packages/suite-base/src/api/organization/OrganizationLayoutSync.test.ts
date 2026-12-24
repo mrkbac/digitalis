@@ -4,10 +4,12 @@
 // End to end through LayoutManager: share, rename, reload, sync, against an in-memory server
 // that follows openapi.yaml (revisions, ETags, list versions).
 
+import { LayoutData } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
+import { defaultLayout } from "@digitalis/suite-base/providers/CurrentLayoutProvider/defaultLayout";
 import { Layout } from "@digitalis/suite-base/services/ILayoutStorage";
 import LayoutManager from "@digitalis/suite-base/services/LayoutManager/LayoutManager";
 import MockLayoutStorage from "@digitalis/suite-base/services/MockLayoutStorage";
-import { migrateLayout } from "@digitalis/suite-base/services/migrateLayout";
+import { migrateLayout, migratePanelsState } from "@digitalis/suite-base/services/migrateLayout";
 import LayoutBuilder from "@digitalis/suite-base/testing/builders/LayoutBuilder";
 
 import { OrganizationLayoutStorage } from "./OrganizationLayoutStorage";
@@ -24,10 +26,11 @@ const session: Schemas["CurrentSession"] = {
 
 type StoredLayout = Schemas["Layout"];
 
-/** Minimal organization API server for one organization. */
+/** Minimal organization API server. */
 function fakeServer() {
   const layouts = new Map<string, StoredLayout>();
   let version = 0;
+  let clock = Date.parse("2026-12-24T00:00:00Z");
   const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
     new Response(JSON.stringify(body), {
       status,
@@ -35,18 +38,21 @@ function fakeServer() {
     });
   const handle = async (request: Request): Promise<Response> => {
     const url = new URL(request.url);
-    const parts = url.pathname.split("/").filter(Boolean); // v1 organizations team layouts [id]
+    const parts = url.pathname.split("/").filter(Boolean); // v1 organizations <id> layouts [id]
     if (url.pathname === "/v1/me/favorite-layouts") {
       return json(200, { items: [], nextCursor: null });
     }
     const id = parts[4];
-    const now = new Date().toISOString();
+    const organizationId = parts[2]!;
+    // Every write gets its own time, like writes from different devices.
+    const now = new Date(clock++).toISOString();
     if (request.method === "GET" && id == undefined) {
       const etag = `W/"${version}"`;
       if (request.headers.get("If-None-Match") === etag) {
         return new Response(undefined, { status: 304 });
       }
-      const items = [...layouts.values()].map(({ data: _data, ...summary }) => summary);
+      const own = [...layouts.values()].filter((l) => l.organizationId === organizationId);
+      const items = own.map(({ data: _data, ...summary }) => summary);
       return json(200, { items, nextCursor: null }, { ETag: etag });
     }
     if (request.method === "POST") {
@@ -54,7 +60,7 @@ function fakeServer() {
       const layout: StoredLayout = {
         ...body,
         id: body.id.toLowerCase(),
-        organizationId: "team",
+        organizationId,
         revision: 1,
         createdAt: now,
         updatedAt: now,
@@ -188,5 +194,255 @@ describe("organization layouts through LayoutManager", () => {
       ["Renamed", "team"],
     ]);
     expect([...server.layouts.values()].map((l) => l.displayName)).toEqual(["Renamed"]);
+  });
+});
+
+/** As it comes back from storage and server: migrated, and without undefined values. */
+function layoutData(): LayoutData {
+  return JSON.parse(JSON.stringify(migratePanelsState(LayoutBuilder.data())) ?? "") as LayoutData;
+}
+
+describe("personal layouts across devices", () => {
+  const permissions = { write: ["layouts:read", "layouts:write"], read: ["layouts:read"] };
+  let server: ReturnType<typeof fakeServer>;
+
+  beforeEach(() => {
+    server = fakeServer();
+    globalThis.fetch = (async (input: Request) => await server.handle(input)) as typeof fetch;
+  });
+
+  /** A browser with its own storage, signed in to the same account. */
+  function device(access: "read" | "write" | "none" = "write") {
+    const local = new StoredLayoutStorage(LayoutManager.LOCAL_STORAGE_NAMESPACE, []);
+    const open = (current: typeof access) => {
+      const remote = new OrganizationLayoutStorage(
+        createOrganizationApiClient("https://api.example.com", async () => "token"),
+        current === "none"
+          ? session
+          : { ...session, personal: { id: "space", permissions: permissions[current] } },
+      );
+      const manager = new LayoutManager({ local, remote });
+      manager.setOnline({ online: true });
+      return manager;
+    };
+    const manager = open(access);
+    return {
+      manager,
+      open,
+      sync: async () => {
+        await manager.syncWithRemote(new AbortController().signal);
+      },
+      create: async (name: string, data = layoutData()) =>
+        await manager.saveNewLayout({ name, data, permission: "CREATOR_WRITE" }),
+      /** Edits a layout and saves it. */
+      save: async (id: Layout["id"], data = layoutData()) => {
+        await manager.updateLayout({ id, name: undefined, data });
+        await manager.overwriteLayout({ id });
+        return data;
+      },
+      contents: async () =>
+        Object.fromEntries((await manager.getLayouts()).map((l) => [l.name, l.baseline.data])),
+    };
+  }
+
+  it("brings a new, changed, renamed and deleted layout to the other device", async () => {
+    const [laptop, phone] = [device(), device()];
+    const layout = await laptop.create("Mine");
+    await laptop.sync();
+    await phone.sync();
+    expect(await phone.manager.getLayout(layout.id)).toMatchObject({
+      name: "Mine",
+      permission: "CREATOR_WRITE",
+      baseline: { data: layout.baseline.data },
+    });
+    expect((await phone.manager.getLayout(layout.id))?.organizationId).toBeUndefined();
+
+    const shown = vi.fn();
+    laptop.manager.on("change", shown);
+    const data = await phone.save(layout.id);
+    await phone.manager.updateLayout({ id: layout.id, name: "Renamed", data: undefined });
+    await phone.sync();
+    await laptop.sync();
+    expect(await laptop.contents()).toEqual({ Renamed: data });
+    // An open layout shows the new version.
+    expect(shown).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "revert",
+        updatedLayout: expect.objectContaining({ id: layout.id, name: "Renamed" }),
+      }),
+    );
+
+    await laptop.manager.deleteLayout({ id: layout.id });
+    await laptop.sync();
+    await phone.sync();
+    expect(await phone.contents()).toEqual({});
+    expect(server.layouts.size).toBe(0);
+  });
+
+  it("keeps both versions when two devices saved the same layout", async () => {
+    const [laptop, phone] = [device(), device()];
+    const { id } = await laptop.create("Mine");
+    await laptop.sync();
+    await phone.sync();
+
+    const fromPhone = await phone.save(id);
+    const fromLaptop = await laptop.save(id);
+    await phone.sync();
+    await laptop.sync();
+    await phone.sync();
+
+    const both = { Mine: fromLaptop, "Mine (other device)": fromPhone };
+    expect(await laptop.contents()).toEqual(both);
+    expect(await phone.contents()).toEqual(both);
+  });
+
+  it("doesn't overwrite a version saved while the sync runs", async () => {
+    const [laptop, phone] = [device(), device()];
+    const { id } = await laptop.create("Mine");
+    await laptop.sync();
+    await phone.sync();
+    const fromLaptop = await laptop.save(id);
+    const fromPhone = await phone.save(id);
+
+    // The phone's save arrives after the laptop has read the list.
+    const { handle } = server;
+    let isIntercepted = false;
+    server.handle = async (request) => {
+      if (request.method === "PUT" && !isIntercepted) {
+        isIntercepted = true;
+        await phone.sync();
+      }
+      return await handle(request);
+    };
+    await laptop.sync();
+    await laptop.sync();
+    expect(await laptop.contents()).toEqual({
+      Mine: fromLaptop,
+      "Mine (other device)": fromPhone,
+    });
+  });
+
+  it("keeps unsaved edits when the other device saves, and both versions once they are saved", async () => {
+    const [laptop, phone] = [device(), device()];
+    const { id } = await laptop.create("Mine");
+    await laptop.sync();
+    await phone.sync();
+    const unsaved = layoutData();
+    await laptop.manager.updateLayout({ id, name: undefined, data: unsaved });
+    const fromPhone = await phone.save(id);
+    await phone.sync();
+    await laptop.sync();
+    expect((await laptop.manager.getLayout(id))?.working?.data).toEqual(unsaved);
+
+    await laptop.manager.overwriteLayout({ id });
+    await laptop.sync();
+    expect(await laptop.contents()).toEqual({ Mine: unsaved, "Mine (other device)": fromPhone });
+  });
+
+  it("lets a change win over a deletion", async () => {
+    const [laptop, phone] = [device(), device()];
+    const saved = await laptop.create("Saved");
+    const edited = await laptop.create("Edited");
+    await laptop.sync();
+    await phone.sync();
+
+    const data = await phone.save(saved.id);
+    await phone.manager.updateLayout({
+      id: edited.id,
+      name: undefined,
+      data: layoutData(),
+    });
+    await laptop.manager.deleteLayout({ id: saved.id });
+    await laptop.manager.deleteLayout({ id: edited.id });
+    await laptop.sync();
+    await phone.sync();
+    await laptop.sync();
+    expect(await laptop.contents()).toEqual({ Saved: data, Edited: edited.baseline.data });
+    expect((await phone.manager.getLayout(edited.id))?.working).toBeDefined();
+  });
+
+  it("restores a layout deleted here that the other device changed since", async () => {
+    const [laptop, phone] = [device(), device()];
+    const { id } = await laptop.create("Mine");
+    await laptop.sync();
+    await phone.sync();
+    const data = await phone.save(id);
+    await phone.sync();
+    await laptop.manager.deleteLayout({ id });
+    await laptop.sync();
+    expect(await laptop.contents()).toEqual({ Mine: data });
+    expect(server.layouts.size).toBe(1);
+  });
+
+  it("adds a new device's layouts without duplicating the untouched Default", async () => {
+    const [laptop, phone] = [device(), device()];
+    const own = await laptop.create("Default");
+    const camera = await laptop.create("Camera");
+    await laptop.sync();
+
+    const pristine = await phone.create("Default", defaultLayout);
+    await phone.create("Camera", camera.baseline.data);
+    const other = await phone.create("Camera");
+    const changed = vi.fn();
+    phone.manager.on("change", changed);
+    await phone.sync();
+    const all = {
+      Default: own.baseline.data,
+      Camera: camera.baseline.data,
+      "Camera (2)": other.baseline.data,
+    };
+    expect(await phone.contents()).toEqual(all);
+    expect(changed).toHaveBeenCalledWith({
+      type: "delete",
+      layoutId: pristine.id,
+      replacedBy: own.id,
+    });
+    await laptop.sync();
+    expect(await laptop.contents()).toEqual(all);
+  });
+
+  it("only reads with read-only access and keeps changes on the device", async () => {
+    const [laptop, preview] = [device(), device("read")];
+    const { id } = await laptop.create("Mine");
+    const deleted = await laptop.create("Deleted");
+    await laptop.sync();
+    await preview.sync();
+
+    const data = await preview.save(id);
+    await preview.create("New");
+    await preview.manager.deleteLayout({ id: deleted.id });
+    await laptop.save(id);
+    await laptop.sync();
+    await preview.sync();
+    expect(await preview.contents()).toMatchObject({ Mine: data, New: expect.anything() });
+    expect(Object.keys(await preview.contents())).toHaveLength(2);
+    expect([...server.layouts.values()].map((l) => l.displayName)).toEqual(["Mine", "Deleted"]);
+  });
+
+  it("leaves personal layouts alone when the server offers no personal space", async () => {
+    const laptop = device();
+    const { id } = await laptop.create("Mine");
+    await laptop.sync();
+    const withoutSpace = laptop.open("none");
+    await withoutSpace.syncWithRemote(new AbortController().signal);
+    expect((await withoutSpace.getLayout(id))?.name).toBe("Mine");
+  });
+
+  it("syncs the other layouts when the server refuses one", async () => {
+    const [laptop, phone] = [device(), device()];
+    await laptop.create("Too large");
+    const small = await laptop.create("Small");
+    const { handle } = server;
+    server.handle = async (request) =>
+      request.method === "POST" && (await request.clone().text()).includes("Too large")
+        ? new Response('{"title":"Layout is too large"}', {
+            status: 413,
+            headers: { "Content-Type": "application/problem+json" },
+          })
+        : await handle(request);
+    await expect(laptop.sync()).rejects.toThrow('Layout "Too large" was not synced');
+    await phone.sync();
+    expect(await phone.contents()).toEqual({ Small: small.baseline.data });
+    expect(Object.keys(await laptop.contents())).toEqual(["Too large", "Small"]);
   });
 });

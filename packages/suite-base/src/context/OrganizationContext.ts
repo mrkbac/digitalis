@@ -31,6 +31,7 @@ export type OrganizationState =
   | {
       status: "authenticated";
       session: Schemas["CurrentSession"];
+      client: OrganizationApiClient;
       storage: OrganizationLayoutStorage;
       logout: () => void;
     }
@@ -163,6 +164,7 @@ function authenticated(
   return {
     status: "authenticated",
     session,
+    client,
     storage: new OrganizationLayoutStorage(client, session),
     logout: () => {
       writeCachedSession(apiUrl, undefined);

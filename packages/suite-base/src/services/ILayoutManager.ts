@@ -16,7 +16,13 @@ import {
 } from "@digitalis/suite-base/services/ILayoutStorage";
 
 export type LayoutManagerChangeEvent =
-  | { type: "delete"; updatedLayout?: undefined; layoutId: LayoutID }
+  | {
+      type: "delete";
+      updatedLayout?: undefined;
+      layoutId: LayoutID;
+      /** An identical layout to use instead. */
+      replacedBy?: LayoutID;
+    }
   | { type: "change" | "revert"; updatedLayout: Layout | undefined };
 
 export type LayoutFavorites = {
@@ -125,6 +131,9 @@ export interface ILayoutManager {
 
   /** Save the local changes so they override the baseline. */
   overwriteLayout(params: { id: LayoutID }): Promise<Layout>;
+
+  /** Brings this device's layouts and the server's together; joins a sync that is already running. */
+  syncWithRemote(abortSignal: AbortSignal): Promise<void>;
 
   /** Revert this layout to the baseline. */
   revertLayout(params: { id: LayoutID }): Promise<Layout>;

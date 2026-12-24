@@ -33,6 +33,7 @@ import CopyButton from "@digitalis/suite-base/components/CopyButton";
 import LichtblickLogoText from "@digitalis/suite-base/components/LichtblickLogoText";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
+import { useOrganization } from "@digitalis/suite-base/context/OrganizationContext";
 import {
   useWorkspaceStore,
   WorkspaceContextStore,
@@ -59,6 +60,17 @@ const ExtensionsSettings = lazy(
 );
 // Lazy so the changelog text and markdown renderer load only when the tab opens.
 const Changelog = lazy(async () => await import("@digitalis/suite-base/components/Changelog"));
+
+function SettingsSyncHint(): React.JSX.Element | undefined {
+  const { t } = useTranslation("appSettings");
+  const organization = useOrganization();
+  return organization.status === "authenticated" &&
+    organization.session.personal?.permissions.includes("settings:write") === true ? (
+    <Typography variant="body2" color="text.secondary">
+      {t("followsAccount")}
+    </Typography>
+  ) : undefined;
+}
 
 const selectPreferencesRequest = (store: WorkspaceContextStore) => store.dialogs.preferences;
 
@@ -137,6 +149,7 @@ export function AppSettingsDialog(
               <StepSize />
               <LiveHistorySettings />
               <LocalResourceFolders />
+              <SettingsSyncHint />
             </Stack>
           </section>
 

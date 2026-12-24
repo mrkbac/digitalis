@@ -42,6 +42,8 @@ export type UpdateLayoutRequest = {
   permission?: LayoutPermission;
   untrusted?: true;
   savedAt: ISO8601Timestamp;
+  /** Only update this version: any other one on the server is a conflict, even the user's own. */
+  ifSavedAt?: ISO8601Timestamp;
 };
 
 export type UpdateLayoutResponse =
@@ -55,6 +57,9 @@ export interface IRemoteLayoutStorage {
    */
   readonly workspace: string;
 
+  /** What the user can do with personal layouts here. Undefined: they stay on this device. */
+  readonly personalLayouts?: "read" | "write";
+
   getLayouts: () => Promise<readonly RemoteLayout[]>;
 
   getLayout: (id: LayoutID) => Promise<RemoteLayout | undefined>;
@@ -63,6 +68,9 @@ export interface IRemoteLayoutStorage {
 
   updateLayout: (params: UpdateLayoutRequest) => Promise<UpdateLayoutResponse>;
 
-  /** Returns true if the layout existed and was deleted, false if the layout did not exist. */
-  deleteLayout: (id: string) => Promise<boolean>;
+  /**
+   * Returns true if the layout existed and was deleted, false if the layout did not exist. With
+   * `ifSavedAt`, rejects if the server has any other version.
+   */
+  deleteLayout: (id: string, options?: { ifSavedAt?: ISO8601Timestamp }) => Promise<boolean>;
 }
