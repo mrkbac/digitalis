@@ -496,6 +496,7 @@
     const items = [];
     let isDone = false;
     let isRead = false;
+    let failure;
     let wake;
     return {
       isRead: () => isRead,
@@ -503,8 +504,9 @@
         items.push(batch);
         wake?.();
       },
-      end() {
+      end(error) {
         isDone = true;
+        failure = error;
         wake?.();
       },
       cancel() {
@@ -519,6 +521,9 @@
               yield items.shift();
               call("pullMessageRange", runId);
             } else if (isDone) {
+              if (failure != undefined) {
+                throw new Error(failure);
+              }
               return;
             } else {
               await new Promise((resolve) => {
@@ -704,7 +709,7 @@
         rangeQueues.get(data.runId)?.push(data.batch);
         break;
       case "rangeEnd":
-        rangeQueues.get(data.runId)?.end();
+        rangeQueues.get(data.runId)?.end(data.error);
         rangeQueues.delete(data.runId);
         break;
       case "invoke":

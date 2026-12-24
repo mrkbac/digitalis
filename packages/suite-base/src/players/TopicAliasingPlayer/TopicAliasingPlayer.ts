@@ -36,6 +36,9 @@ const log = Logger.getLogger(__filename);
 
 type TopicAliasEntry = TopicAliasFunctions[number];
 
+/** How long a state with new topics waits for the aliases of variables that keep changing */
+const REMOTE_ALIASES_DEADLINE_MS = 2000;
+
 /**
  * This is a player that wraps an underlying player and applies aliases to all topic names
  * in data emitted from the player.
@@ -66,6 +69,7 @@ export class TopicAliasingPlayer implements Player {
     ReturnType<TopicAliasEntry["aliasFunction"]>
   >();
   #remoteRequest = 0;
+  #completedRemoteRequest = 0;
   #remoteResolution: Promise<void> | undefined;
   #isClosed = false;
 
@@ -214,8 +218,10 @@ export class TopicAliasingPlayer implements Player {
         if (this.#hasRemoteAliases()) {
           let resolution = this.#startRemoteResolution();
           await resolution;
-          // Variables that changed in the meantime started another one, with these topics
-          while (resolution !== this.#remoteResolution) {
+          // Variables that changed in the meantime started another one, with these topics. While they
+          // keep changing, show the latest answer; the one still to come updates it.
+          const deadline = performance.now() + REMOTE_ALIASES_DEADLINE_MS;
+          while (resolution !== this.#remoteResolution && performance.now() < deadline) {
             resolution = this.#remoteResolution!;
             await resolution;
           }
@@ -269,8 +275,9 @@ export class TopicAliasingPlayer implements Player {
         }
       }),
     );
-    // A later request has newer inputs
-    if (request === this.#remoteRequest) {
+    // The answer of a later request has newer inputs
+    if (request > this.#completedRemoteRequest) {
+      this.#completedRemoteRequest = request;
       this.#remoteAliases = new Map(resolved);
     }
   }

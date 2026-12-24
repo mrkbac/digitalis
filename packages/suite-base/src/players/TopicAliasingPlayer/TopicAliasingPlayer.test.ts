@@ -136,6 +136,48 @@ describe("TopicAliasingPlayer", () => {
     expect(names[0]).toEqual(["/original", "/renamed_b"]);
   });
 
+  it("shows the latest answer when variables never stop changing", async () => {
+    // GIVEN a variable that changes again before each answer arrives
+    vi.useFakeTimers();
+    const fakePlayer = new FakePlayer();
+    const player = new TopicAliasingPlayer(fakePlayer);
+    player.setAliasFunctions([
+      {
+        extensionId: "one",
+        aliasFunction: () => [],
+        resolveRemotely: async ({ globalVariables: { count } }) => {
+          await new Promise((resolve) => setTimeout(resolve, 150));
+          return [{ sourceTopicName: "/original", name: `/renamed_${count as number}` }];
+        },
+      },
+    ]);
+    let count = 0;
+    player.setGlobalVariables({ count });
+    const names: (string[] | undefined)[] = [];
+    player.setListener(async (state) => {
+      names.push(state.activeData?.topics.map(({ name }) => name));
+    });
+    const slider = setInterval(() => {
+      player.setGlobalVariables({ count: ++count });
+    }, 100);
+
+    // WHEN the first state arrives and the changes go on
+    void fakePlayer.emit(
+      mockPlayerState(undefined, {
+        topics: [{ name: "/original", schemaName: "any.schema" }],
+        isPlaying: false,
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(3000);
+
+    // THEN it was shown with an answer, and the last answer follows
+    expect(names[0]).toEqual(["/original", expect.stringMatching(/^\/renamed_\d+$/)]);
+    clearInterval(slider);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(names.at(-1)).toEqual(["/original", `/renamed_${count}`]);
+    vi.useRealTimers();
+  });
+
   it("ignores aliases that arrive after it closed", async () => {
     // GIVEN a player whose aliases for a changed variable are still on their way
     const later = Promise.withResolvers<void>();

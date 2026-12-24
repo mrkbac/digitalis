@@ -641,6 +641,60 @@ describe("buildSandboxedContributionPoints", () => {
       vi.mocked(console.error).mockRestore();
     });
 
+    it("passes an error of the message range on to the panel's loop", async () => {
+      const { context } = await setupPanel(
+        `context.unstable_subscribeMessageRange({
+          topic: "/in",
+          onNewRangeIterator: async (iterator) => {
+            const seen = [];
+            try {
+              for await (const [{ message }] of iterator) seen.push(message.n);
+            } catch (error) {
+              context.saveState([...seen, error.message]);
+            }
+          },
+        });`,
+        {
+          unstable_subscribeMessageRange: vi.fn(({ onNewRangeIterator }) => {
+            void onNewRangeIterator(
+              (async function* () {
+                yield [event({ n: 1 })];
+                throw new Error("unreadable");
+              })(),
+            );
+            return vi.fn();
+          }) as unknown as ExtensionPanelContext["unstable_subscribeMessageRange"],
+        },
+      );
+
+      await vi.waitFor(() => {
+        expect(context.saveState).toHaveBeenCalledWith([1, "unreadable"]);
+      });
+    });
+
+    it("ends the message ranges of a frame that restarted before its first render", async () => {
+      const cancel = vi.fn();
+      const subscribe = vi.fn(() => cancel);
+      const { panelElement } = await setupPanel(
+        `context.unstable_subscribeMessageRange({ topic: "/in", onNewRangeIterator: () => {} });`,
+        { unstable_subscribeMessageRange: subscribe },
+      );
+      await vi.waitFor(() => {
+        expect(subscribe).toHaveBeenCalledTimes(1);
+      });
+
+      // jsdom restarts a frame that is moved, as browsers do
+      const parent = document.createElement("div");
+      document.body.append(parent);
+      parent.append(panelElement.querySelector("iframe")!);
+
+      await vi.waitFor(() => {
+        expect(subscribe).toHaveBeenCalledTimes(2);
+      });
+      expect(cancel).toHaveBeenCalledTimes(1);
+      parent.remove();
+    });
+
     it("runs the panel's own cleanup and keeps what it stores", async () => {
       // jsdom has no moveBefore, and restarts a frame that is moved
       const moveBefore = vi.fn();

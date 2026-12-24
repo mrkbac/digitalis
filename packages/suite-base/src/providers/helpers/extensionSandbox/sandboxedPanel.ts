@@ -81,6 +81,7 @@ export function initSandboxedPanel(
   let sentSchemas: unknown;
   let sentTopics: unknown;
   let seq = 0;
+  let hasStarted = false;
   /** Where the panel continues when the browser restarts its frame */
   let state = context.initialState;
   const rangeCancels = new Map<number, () => void>();
@@ -154,12 +155,13 @@ export function initSandboxedPanel(
         log.error(`Extension panel ${name}`, error);
       }
       // What an earlier run of the frame asked for
-      if (seq > 0) {
+      if (hasStarted) {
         context.onRender = undefined;
         finishRenders();
         cancelOpenWork();
         context.unsubscribeAll();
       }
+      hasStarted = true;
       sent = {};
       sentSchemas = undefined;
       sentTopics = undefined;
@@ -311,21 +313,27 @@ export function initSandboxedPanel(
           const runId = nextRun++;
           rangeRuns.set(runId, run);
           frame.post({ type: "rangeStart", id, runId, info });
-          for await (const batch of batches) {
-            const used = new Promise<void>((resolve) => {
-              run.wake = resolve;
-            });
-            if (!run.isStopped) {
-              frame.post({ type: "rangeBatch", runId, batch });
-              // One batch at a time: the frame asks for the next when it has used this one
-              await used;
+          let readError: Error | undefined;
+          try {
+            for await (const batch of batches) {
+              const used = new Promise<void>((resolve) => {
+                run.wake = resolve;
+              });
+              if (!run.isStopped) {
+                frame.post({ type: "rangeBatch", runId, batch });
+                // One batch at a time: the frame asks for the next when it has used this one
+                await used;
+              }
+              if (run.isStopped) {
+                // Closes the iterator
+                break;
+              }
             }
-            if (run.isStopped) {
-              // Closes the iterator
-              break;
-            }
+          } catch (err: unknown) {
+            // For the panel's loop, which may handle it
+            readError = err as Error;
           }
-          frame.post({ type: "rangeEnd", runId });
+          frame.post({ type: "rangeEnd", runId, error: readError?.message });
           const error = await finished.promise;
           rangeRuns.delete(runId);
           if (error) {
