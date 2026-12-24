@@ -4,14 +4,19 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { BasicBuilder } from "@lichtblick/test-builders";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { Mock } from "vitest";
 
 import "@testing-library/jest-dom/vitest";
 import { LayoutID } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import * as LayoutManagerContext from "@digitalis/suite-base/context/LayoutManagerContext";
+import {
+  OrganizationProvider,
+  OrganizationState,
+} from "@digitalis/suite-base/context/OrganizationContext";
 import * as useConfirmModule from "@digitalis/suite-base/hooks/useConfirm";
 import { LayoutFavorites } from "@digitalis/suite-base/services/ILayoutManager";
+import { Layout } from "@digitalis/suite-base/services/ILayoutStorage";
 import LayoutBuilder from "@digitalis/suite-base/testing/builders/LayoutBuilder";
 
 import LayoutRow from "./LayoutRow";
@@ -65,7 +70,7 @@ const defaultLayout = LayoutBuilder.layout({
   name: layoutName,
 });
 
-const renderComponent = (props = {}) =>
+const renderComponent = (props = {}, organization: OrganizationState = { status: "disabled" }) =>
   render(
     <LayoutRow
       layout={defaultLayout}
@@ -83,6 +88,11 @@ const renderComponent = (props = {}) =>
       onMakePersonalCopy={vi.fn()}
       {...props}
     />,
+    {
+      wrapper: ({ children }) => (
+        <OrganizationProvider value={organization}>{children}</OrganizationProvider>
+      ),
+    },
   );
 
 describe("LayoutRow rendering", () => {
@@ -183,6 +193,42 @@ describe("LayoutRow rendering", () => {
     expect(screen.getByText("This layout has unsaved changes")).toBeInTheDocument();
     expect(screen.getByText("Save changes")).toBeInTheDocument();
     expect(screen.getByText("Revert")).toBeInTheDocument();
+  });
+
+  describe("with a server that keeps deleted layouts and older versions", () => {
+    const synced: Layout = {
+      ...LayoutBuilder.layout({ permission: "CREATOR_WRITE" }),
+      working: undefined, // the builder would fill it in
+    };
+    const renderSignedIn = (layout: Layout, { canRestore } = { canRestore: true }) => {
+      const storage = { historyDays: 30, canRestore: () => canRestore };
+      const value = { status: "authenticated", storage } as unknown as OrganizationState;
+      renderComponent({ layout }, value);
+      fireEvent.click(screen.getByTestId("layout-actions"));
+    };
+
+    it("offers older versions", () => {
+      renderSignedIn(synced);
+      expect(screen.getByTestId("older-versions")).toBeEnabled();
+    });
+
+    it("says that a deleted layout can be restored only if it can", () => {
+      mockConfirm.mockResolvedValue("cancel");
+      renderSignedIn(synced);
+      fireEvent.click(screen.getByTestId("delete-layout"));
+      expect(mockConfirm).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          prompt: "You can restore it from “Recently deleted” for 30 days.",
+        }),
+      );
+      cleanup();
+      renderSignedIn(synced, { canRestore: false });
+      expect(screen.queryByTestId("older-versions")).not.toBeInTheDocument();
+      fireEvent.click(screen.getByTestId("delete-layout"));
+      expect(mockConfirm).toHaveBeenLastCalledWith(
+        expect.objectContaining({ prompt: "This action cannot be undone." }),
+      );
+    });
   });
 
   it("when multi-selection is active then certain actions are disabled", () => {

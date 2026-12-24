@@ -27,6 +27,7 @@ export default class MockLayoutManager implements ILayoutManager {
   public updateLayout: Mock = vi.fn();
   public deleteLayout: Mock = vi.fn();
   public overwriteLayout: Mock = vi.fn();
+  public restoreVersion: Mock = vi.fn();
   public revertLayout: Mock = vi.fn();
   public makePersonalCopy: Mock = vi.fn();
   public syncWithRemote: Mock = vi.fn();

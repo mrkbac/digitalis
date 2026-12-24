@@ -5,6 +5,8 @@ import { pushAll } from "@digitalis/den/collection";
 import { LayoutID } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import {
   ISO8601Timestamp,
+  Layout,
+  layoutIsShared,
   layoutPermissionIsShared,
 } from "@digitalis/suite-base/services/ILayoutStorage";
 import { IRemoteLayoutFavoritesStorage } from "@digitalis/suite-base/services/IRemoteLayoutFavoritesStorage";
@@ -36,6 +38,24 @@ import {
 type ApiLayout = Schemas["Layout"];
 type LayoutSummary = Schemas["LayoutSummary"];
 
+export type DeletedLayout = {
+  id: LayoutID;
+  organizationId: string;
+  /** Undefined for a personal layout. */
+  organizationName: string | undefined;
+  name: string;
+  deletedAt: ISO8601Timestamp;
+  deletedBy: string;
+  versionId: string;
+};
+
+export type LayoutVersion = {
+  id: string;
+  name: string;
+  savedAt: ISO8601Timestamp;
+  savedBy: string;
+};
+
 /**
  * Layouts and favorites from every organization the user can read, and from their personal space, behind the existing
  * single-remote interfaces used by the LayoutManager.
@@ -48,6 +68,9 @@ export class OrganizationLayoutStorage
 {
   public readonly workspace: string;
   public readonly personalLayouts: "read" | "write" | undefined;
+
+  /** For how many days the server can restore layouts. Undefined: it can't. */
+  public readonly historyDays: number | undefined;
 
   readonly #client: OrganizationApiClient;
   readonly #session: Schemas["CurrentSession"];
@@ -62,6 +85,7 @@ export class OrganizationLayoutStorage
     this.#client = client;
     this.#session = session;
     this.workspace = session.user.id;
+    this.historyDays = session.layoutHistoryDays;
     const permissions = session.personal?.permissions ?? [];
     if (permissions.includes("layouts:read")) {
       this.personalLayouts = permissions.includes("layouts:write") ? "write" : "read";
@@ -81,6 +105,132 @@ export class OrganizationLayoutStorage
     return this.#session.organizations.some(
       (org) => org.id === organizationId && org.permissions.includes("layouts:write"),
     );
+  }
+
+  /** Whether there is any place whose deleted layouts the user can restore. */
+  public canRestoreDeleted(): boolean {
+    return (
+      this.historyDays != undefined &&
+      (this.personalLayouts === "write" || this.organizations().some(({ id }) => this.canWrite(id)))
+    );
+  }
+
+  /** Whether older versions of this layout can be restored, and the layout itself once deleted. */
+  public canRestore(layout: Layout): boolean {
+    if (this.historyDays == undefined || layout.syncInfo?.lastRemoteSavedAt == undefined) {
+      return false;
+    }
+    return layoutIsShared(layout)
+      ? layout.organizationId != undefined && this.canWrite(layout.organizationId)
+      : this.personalLayouts === "write";
+  }
+
+  public async findRemoved(missing: readonly Layout[]): Promise<ReadonlySet<LayoutID>> {
+    const readable = new Set(this.#readableIds());
+    const spaceOf = (layout: Layout) =>
+      layoutIsShared(layout) ? layout.organizationId : this.#session.personal?.id;
+    const removed = new Set<LayoutID>();
+    for (const [organizationId, layouts] of Map.groupBy(missing, spaceOf)) {
+      // Without access, or on a server that doesn't record deletions, missing means removed.
+      const deleted =
+        this.historyDays != undefined && organizationId != undefined && readable.has(organizationId)
+          ? new Set((await this.#listDeleted(organizationId)).map(({ id }) => id))
+          : undefined;
+      for (const { id } of layouts) {
+        if (!deleted || deleted.has(id)) {
+          removed.add(id);
+        }
+      }
+    }
+    return removed;
+  }
+
+  /** Deleted layouts the user can restore, latest first. */
+  public async getDeletedLayouts(): Promise<DeletedLayout[]> {
+    const { personal } = this.#session;
+    const spaces = [
+      ...(personal && this.personalLayouts === "write"
+        ? [{ id: personal.id, name: undefined }]
+        : []),
+      ...this.organizations()
+        .filter(({ id }) => this.canWrite(id))
+        .map(({ id, displayName }) => ({ id, name: displayName })),
+    ];
+    const perSpace = await Promise.all(
+      spaces.map(async ({ id: organizationId, name: organizationName }) =>
+        (await this.#listDeleted(organizationId)).flatMap(
+          ({ id, lastVersion, deletedAt, deletedBy }) =>
+            lastVersion
+              ? {
+                  id: id as LayoutID,
+                  organizationId,
+                  organizationName,
+                  name: cleanText(lastVersion.displayName, 200),
+                  deletedAt: deletedAt as ISO8601Timestamp,
+                  deletedBy: cleanText(deletedBy.displayName, 200),
+                  versionId: lastVersion.id,
+                }
+              : [],
+        ),
+      ),
+    );
+    return perSpace.flat().sort((a, b) => Date.parse(b.deletedAt) - Date.parse(a.deletedAt));
+  }
+
+  /** Puts a deleted layout back on the server; the next sync brings it to every device. */
+  public async restoreDeletedLayout({
+    id,
+    organizationId,
+    versionId,
+  }: DeletedLayout): Promise<void> {
+    const { displayName, data: content } = await this.#getVersion(organizationId, id, versionId);
+    const { data, error, response } = await this.#client.POST(
+      "/v1/organizations/{organizationId}/layouts",
+      { params: { path: { organizationId } }, body: { id, displayName, data: content } },
+    );
+    if (data) {
+      this.#remember(data);
+      return;
+    }
+    if (response.status !== 409 || !("current" in error)) {
+      throw new OrganizationApiError(response, error);
+    }
+    // Already back: fine if it is this version, e.g. restored on another device.
+    this.#remember(error.current);
+    if (
+      !isSameName(displayName, error.current.displayName) ||
+      !isSameData(content, error.current.data)
+    ) {
+      throw new Error(
+        `“${cleanText(displayName, 200)}” was already restored and changed since. It was left as it is.`,
+      );
+    }
+  }
+
+  /** Older versions of a layout, newest first. */
+  public async getLayoutVersions(id: LayoutID): Promise<LayoutVersion[]> {
+    const organizationId = await this.#requireOrganization(id);
+    const { data, error, response } = await this.#client.GET(
+      "/v1/organizations/{organizationId}/layouts/{layoutId}/versions",
+      { params: { path: { organizationId, layoutId: id } } },
+    );
+    if (!data) {
+      throw new OrganizationApiError(response, error);
+    }
+    return data.items.map((version) => ({
+      id: version.id,
+      name: cleanText(version.displayName, 200),
+      savedAt: version.savedAt as ISO8601Timestamp,
+      savedBy: cleanText(version.savedBy.displayName, 200),
+    }));
+  }
+
+  public async getLayoutVersion(
+    id: LayoutID,
+    versionId: string,
+  ): Promise<Pick<RemoteLayout, "data" | "untrusted">> {
+    const version = await this.#getVersion(await this.#requireOrganization(id), id, versionId);
+    return decodeLayoutTrust(validateLayoutData(version.data));
   }
 
   public async getLayouts(): Promise<readonly RemoteLayout[]> {
@@ -264,6 +414,46 @@ export class OrganizationLayoutStorage
     if (!response.ok) {
       throw new OrganizationApiError(response, error);
     }
+  }
+
+  async #requireOrganization(layoutId: LayoutID): Promise<string> {
+    const known = await this.#known(layoutId);
+    if (!known) {
+      throw new Error("The layout is not on the server");
+    }
+    return known.organizationId;
+  }
+
+  async #getVersion(
+    organizationId: string,
+    layoutId: LayoutID,
+    versionId: string,
+  ): Promise<Schemas["LayoutVersion"]> {
+    const { data, error, response } = await this.#client.GET(
+      "/v1/organizations/{organizationId}/layouts/{layoutId}/versions/{versionId}",
+      { params: { path: { organizationId, layoutId, versionId } } },
+    );
+    if (!data) {
+      throw new OrganizationApiError(response, error);
+    }
+    return data;
+  }
+
+  async #listDeleted(organizationId: string): Promise<Schemas["DeletedLayout"][]> {
+    const items: Schemas["DeletedLayout"][] = [];
+    let cursor: string | undefined;
+    do {
+      const { data, error, response } = await this.#client.GET(
+        "/v1/organizations/{organizationId}/deleted-layouts",
+        { params: { path: { organizationId }, query: { cursor, limit: 200 } } },
+      );
+      if (!data) {
+        throw new OrganizationApiError(response, error);
+      }
+      pushAll(items, data.items);
+      cursor = data.nextCursor ?? undefined;
+    } while (cursor != undefined);
+    return items;
   }
 
   /** All summaries of one organization; reuses the previous result when the list is unchanged. */

@@ -141,6 +141,12 @@ export interface ILayoutManager {
   /** Brings this device's layouts and the server's together; joins a sync that is already running. */
   syncWithRemote(abortSignal: AbortSignal): Promise<void>;
 
+  /**
+   * Saves an older version's data over this layout and shows it if the layout is open. Rejects if
+   * the layout has unsaved changes.
+   */
+  restoreVersion(params: { id: LayoutID; data: LayoutData; untrusted?: boolean }): Promise<Layout>;
+
   /** Revert this layout to the baseline. */
   revertLayout(params: { id: LayoutID }): Promise<Layout>;
 

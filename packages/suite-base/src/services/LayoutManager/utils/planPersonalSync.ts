@@ -3,6 +3,7 @@
 import * as _ from "lodash-es";
 
 import { cleanText } from "@digitalis/suite-base/api/organization/client";
+import { LayoutID } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { defaultLayout } from "@digitalis/suite-base/providers/CurrentLayoutProvider/defaultLayout";
 import { Layout } from "@digitalis/suite-base/services/ILayoutStorage";
 import { RemoteLayout } from "@digitalis/suite-base/services/IRemoteLayoutStorage";
@@ -29,12 +30,14 @@ const MAX_NAME_LENGTH = 200;
 /**
  * Decides how to bring the personal layouts of this device and the user's personal space together.
  * No change is ever dropped: when both sides changed a layout, both versions stay, and a change
- * (saved or not) wins over a deletion.
+ * (saved or not) wins over a deletion. A layout the server doesn't have and that is not in `removed`
+ * was lost there: it is uploaded again.
  */
 export function planPersonalSync(
   localLayouts: readonly Layout[],
   remoteLayouts: readonly RemoteLayout[],
   access: "read" | "write",
+  removed: ReadonlySet<LayoutID>,
 ): PersonalSyncOperation[] {
   const operations: PersonalSyncOperation[] = [];
   const unmatched = new Map<string, RemoteLayout>(
@@ -62,7 +65,7 @@ export function planPersonalSync(
     unmatched.delete(local.id);
     const operation = remote
       ? planExisting(local, remote, uniqueName)
-      : planMissing(local, replacements, uniqueName);
+      : planMissing(local, replacements, uniqueName, { isRemoved: removed.has(local.id) });
     if (operation) {
       operations.push(operation);
     }
@@ -140,10 +143,11 @@ function planMissing(
   local: Layout,
   replacements: readonly RemoteLayout[],
   uniqueName: (name: string, suffix?: string) => string,
+  { isRemoved }: { isRemoved: boolean },
 ): PersonalSyncOperation {
   switch (local.syncInfo?.status) {
     case "tracked":
-      if (local.working == undefined) {
+      if (local.working == undefined && isRemoved) {
         return { type: "delete-local", local };
       }
       break;

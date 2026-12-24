@@ -96,6 +96,7 @@ function makeMockLayoutManager() {
     deleteLayout: vi.fn().mockImplementation(mockThrow("deleteLayout")),
     overwriteLayout: vi.fn().mockImplementation(mockThrow("overwriteLayout")),
     revertLayout: vi.fn().mockImplementation(mockThrow("revertLayout")),
+    restoreVersion: vi.fn().mockImplementation(mockThrow("revertLayout")),
     makePersonalCopy: vi.fn().mockImplementation(mockThrow("makePersonalCopy")),
     syncWithRemote: vi.fn().mockResolvedValue(undefined),
     loadFavorites: vi.fn().mockResolvedValue(favorites),
