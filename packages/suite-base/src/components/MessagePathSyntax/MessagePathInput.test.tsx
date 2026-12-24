@@ -319,9 +319,11 @@ describe("MessagePathInput Component", () => {
           definitions: [
             { name: "name", type: "string" },
             { name: "values", type: "keyValue", isArray: true },
+            { name: "source", type: "source" },
           ],
         },
       ],
+      ["source", { definitions: [{ name: "id", type: "string" }] }],
       [
         "keyValue",
         {
@@ -386,6 +388,11 @@ describe("MessagePathInput Component", () => {
       ["/robot/io/status.status[0].name«[0]»", {}],
       ['/robot/io/status.status[:]{«nme»=="a"}.name', {}],
       ['/robot/io/status.status[:]{name=="nme" and «nme»=="a"}.name', {}],
+      ['/robot/io/status.status[:]{source.«nope»=="a"}.name', {}],
+      ['/robot/io/status.status[:]{source.«nope».id=="a"}.name', {}],
+      ['/robot/io/status.status[:]{source.id.«nope»=="a"}.name', {}],
+      ['/robot/io/status.status[:]{source.id=="a" and source.«nope»=="b"}.name', {}],
+      ['1 + /robot/io/status.status[:]{source.«nope»=="a"}.name', { supportsMathModifiers: true }],
       ["/robot/io/status.status[:]«{name}».name", {}],
       ["/robot/io/status.«status»", {}],
       ["«/robot/io/status»", { validTypes: ["string"] }],

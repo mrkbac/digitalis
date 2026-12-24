@@ -380,21 +380,24 @@ export const traverseStructure = (
  * before it. For a path that does fit, this is its last part.
  */
 export function traversalProblemRange(
-  { messagePath, topicLoc }: MessagePath,
+  { messagePath, topicLoc }: Pick<MessagePath, "messagePath" | "topicLoc">,
   { msgPathPart, structureItem }: StructureTraversalResult,
 ): SourceRange | undefined {
   const index = msgPathPart ? messagePath.indexOf(msgPathPart) : messagePath.length;
   // An unknown field is only noticed at the part after it
   const part = messagePath[msgPathPart && structureItem ? index : index - 1];
   if (part?.type === "filter" && msgPathPart === part) {
-    const unknown = filterComparisons(part).find(({ path }) => {
-      const fields = path.map((name): MessagePathPart => ({ type: "name", name, repr: name }));
+    for (const { path, nameLoc } of filterComparisons(part)) {
+      let start = nameLoc;
+      const fields = path.map((name): MessagePathPart => {
+        const loc = { start, end: start + name.length };
+        start = loc.end + 1;
+        return { type: "name", name, repr: name, loc };
+      });
       const result = traverseStructure(structureItem, fields);
-      return !result.valid || result.structureItem == undefined;
-    });
-    if (unknown) {
-      const start = unknown.nameLoc;
-      return { start, end: start + unknown.path.join(".").length };
+      if (!result.valid || result.structureItem == undefined) {
+        return traversalProblemRange({ messagePath: fields, topicLoc }, result);
+      }
     }
   }
   return part?.loc ?? topicLoc;

@@ -289,7 +289,7 @@ const BINARY_OPERATOR = /\*\*|[=!<>]=|[*%+<>]/g;
 /** A binary operator touching a neighbor, outside filters, modifier arguments and quotes. */
 function findUnspacedOperator(path: string): SourceRange | undefined {
   const masked = path.replace(
-    /(["'`])(?:(?!\1)[^\\]|\\.)*(?:\1|$)|\{[^}]*(?:\}|$)|@\w*\([^)]*(?:\)|$)/g,
+    /(["'`])(?:(?!\1)[^\\]|\\.)*(?:\1|$)|\{(?:"[^"]*(?:"|$)|'[^']*(?:'|$)|[^}"'])*(?:\}|$)|@\w*\([^)]*(?:\)|$)/g,
     (text) => "x".repeat(text.length),
   );
   for (const { 0: operator, index: start } of masked.matchAll(BINARY_OPERATOR)) {
