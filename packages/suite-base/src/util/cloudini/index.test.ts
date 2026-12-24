@@ -138,6 +138,29 @@ describe("cloudini", () => {
     expect(() => decodeCloudini(PAYLOAD, -1)).toThrow(/Invalid decoded size/);
   });
 
+  it.each([4, 5])("reads 00 as NaN and rejects the overlong 80 00 in V%i", (version) => {
+    const points = 64;
+    // Every x, y and z moves 1 m per point: the residual +1 is the byte 03
+    const payload = (replaced: number[]) => {
+      const residuals = new Array<number>(points * 3).fill(3);
+      residuals.splice(30, 1, ...replaced);
+      const field = (name: string, offset: number) =>
+        `  - name: ${name}\n    offset: ${offset}\n    type: FLOAT32\n    resolution: 1\n`;
+      const header =
+        `CLOUDINI_V0${version}\nversion: ${version}\nwidth: ${points}\nheight: 1\npoint_step: 12\n` +
+        `encoding_opt: LOSSY\ncompression_opt: NONE\nfields:\n${field("x", 0)}${field("y", 4)}${field("z", 8)}\0`;
+      return new Uint8Array([
+        ...new TextEncoder().encode(header),
+        ...new Uint8Array(new Uint32Array([residuals.length]).buffer),
+        ...residuals,
+      ]);
+    };
+    const data = decodeCloudini(payload([0]), points * 12);
+    const xyz = new Float32Array(data.slice().buffer);
+    expect([...xyz.subarray(27, 36)]).toEqual([10, 10, 10, NaN, 11, 11, 1, 12, 12]);
+    expect(() => decodeCloudini(payload([0x80, 0]), points * 12)).toThrow(/unexpected NaN marker/);
+  });
+
   it("converts to PointCloud2 once per message", () => {
     const msg = message();
     const converted = convert(msg);

@@ -18,7 +18,7 @@ SIMD helpers that upstream 1.5.1 already uses for V6 clouds. Same decoded bytes 
  namespace Cloudini {
  
  FieldDecoderFloatN_Lossy::FieldDecoderFloatN_Lossy(const std::vector<FieldData>& field_data)
-@@ -143,14 +148,153 @@
+@@ -143,14 +148,160 @@
    }
  }
  
@@ -27,25 +27,32 @@ SIMD helpers that upstream 1.5.1 already uses for V6 clouds. Same decoded bytes 
 +// What unpackVarintsOrNaN turns a zero code (the NaN marker) into: no varint of 4 bytes decodes to it.
 +constexpr int32_t kNaNResidual = std::numeric_limits<int32_t>::min();
 +
-+// detail::unpackVarints for a stream with NaN markers. False for a varint longer than 4 bytes.
++// detail::unpackVarints for a stream with NaN markers. False, with nothing written, for a varint longer than
++// 4 bytes and for a zero code of several bytes (80 00), which only the per-point code rejects with an error.
 +CLOUDINI_FORCE_INLINE bool unpackVarintsOrNaN(const uint8_t*& ptr, int32_t*& out) {
 +  const __m128i bytes = _mm_loadu_si128(reinterpret_cast<const __m128i*>(ptr));
 +  const detail::VarintUnpack& unpack = detail::kVarintUnpacks[static_cast<size_t>(_mm_movemask_epi8(bytes) & 0xFF)];
-+  const __m128i lanes = _mm_and_si128(
-+      _mm_shuffle_epi8(bytes, _mm_load_si128(reinterpret_cast<const __m128i*>(unpack.shuffle))), _mm_set1_epi8(0x7F));
++  const __m128i encoded =
++      _mm_shuffle_epi8(bytes, _mm_load_si128(reinterpret_cast<const __m128i*>(unpack.shuffle)));
++  const __m128i lanes = _mm_and_si128(encoded, _mm_set1_epi8(0x7F));
 +  const __m128i halves = _mm_maddubs_epi16(_mm_set1_epi16(static_cast<short>(0x8001)), lanes);
 +  const __m128i code = _mm_madd_epi16(halves, _mm_set1_epi32(0x40000001));
++  const __m128i zero = _mm_setzero_si128();
++  const __m128i long_zero = _mm_andnot_si128(_mm_cmpeq_epi32(encoded, zero), _mm_cmpeq_epi32(code, zero));
++  if (unpack.count == 0 || _mm_movemask_epi8(long_zero) != 0) {
++    return false;
++  }
 +  const __m128i u = _mm_sub_epi32(code, _mm_set1_epi32(1));
 +  const __m128i value =
-+      _mm_xor_si128(_mm_srli_epi32(u, 1), _mm_sub_epi32(_mm_setzero_si128(), _mm_and_si128(u, _mm_set1_epi32(1))));
++      _mm_xor_si128(_mm_srli_epi32(u, 1), _mm_sub_epi32(zero, _mm_and_si128(u, _mm_set1_epi32(1))));
 +  _mm_storeu_si128(reinterpret_cast<__m128i*>(out), value);
 +  out += unpack.count;
 +  ptr += unpack.bytes;
-+  return unpack.count != 0;
++  return true;
 +}
 +
 +// The `count` varints at the start of `input` into `out` (room for count + 3 values). Returns their end, or
-+// null when the stream must be decoded value by value: a varint over 4 bytes, or a truncated stream. The
++// null when the stream must be decoded value by value: a varint over 4 bytes, or a malformed stream. The
 +// stream is cut into 4 parts at varint boundaries, whose serial pointer chains overlap in one loop.
 +const uint8_t* unpackFloatNStream(ConstBufferView input, size_t count, int32_t* out) {
 +  constexpr size_t kParts = detail::kVarintChains;
@@ -174,7 +181,7 @@ SIMD helpers that upstream 1.5.1 already uses for V6 clouds. Same decoded bytes 
  
    int32_t prev[N];
    float multiplier[N];
-@@ -162,6 +306,17 @@
+@@ -162,6 +313,17 @@
    }
  
    size_t i = 0;
