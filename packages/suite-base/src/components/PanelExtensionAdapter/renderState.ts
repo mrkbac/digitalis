@@ -161,10 +161,10 @@ function initRenderStateBuilder(): BuildRenderStateFn {
     if (prevRenderState.allFrames) {
       let hasSkipped = false;
       for (const entry of allFramesByBlock) {
-        if (entry) {
-          const frames = deferred.withoutSkipped(entry.frames);
-          hasSkipped ||= frames.length !== entry.frames.length;
-          entry.frames = frames;
+        // Blocks hold the whole recording: read only those that a converter skipped messages of
+        if (entry && deferred.hasSkipped(entry.frames)) {
+          entry.frames = deferred.withoutSkipped(entry.frames);
+          hasSkipped = true;
         }
       }
       if (hasSkipped) {

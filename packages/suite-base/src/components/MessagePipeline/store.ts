@@ -577,8 +577,22 @@ export function reducer(
   }
 }
 
-async function builtinFetch(url: string, opts?: { signal?: AbortSignal }) {
+async function builtinFetch(url: string, opts?: { signal?: AbortSignal; denyAppOrigin?: boolean }) {
+  const checkOrigin = (address: string) => {
+    if (
+      opts?.denyAppOrigin === true &&
+      new URL(address, window.location.href).origin === window.location.origin
+    ) {
+      // The app's own files and what its login protects are not the extension's to read
+      throw new Error(`Extensions can't fetch from the app: ${url}`);
+    }
+  };
+  checkOrigin(url);
   const response = await proxiedFetch(url, opts);
+  // Where redirects led to; empty for a response that didn't come straight from fetch()
+  if (response.url) {
+    checkOrigin(response.url);
+  }
   if (!response.ok) {
     const errMsg = response.statusText;
     throw new Error(`Error ${response.status}${errMsg ? ` (${errMsg})` : ``}`);

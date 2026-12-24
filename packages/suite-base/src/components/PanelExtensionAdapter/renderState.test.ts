@@ -15,6 +15,7 @@ import { RosTime } from "@digitalis/suite-base/panels/ThreeDeeRender/ros";
 import { MessageBlock, PlayerPresence } from "@digitalis/suite-base/players/types";
 import PlayerBuilder from "@digitalis/suite-base/testing/builders/PlayerBuilder";
 
+import { DeferredConversions } from "./messageProcessing";
 import { BuilderRenderStateInput, connectionFromUrl, initRenderStateBuilder } from "./renderState";
 
 function makeInitialState(): BuilderRenderStateInput {
@@ -380,6 +381,42 @@ describe("renderState", () => {
       { severity: "warn", message: "careful" },
       undefined,
     );
+  });
+
+  it("does not read converted history again for each new frame", async () => {
+    // GIVEN converted history that nothing was skipped of
+    const state = makeInitialState();
+    const withoutSkipped = vi.spyOn(DeferredConversions.prototype, "withoutSkipped");
+    const buildRenderState = initRenderStateBuilder();
+    let settled: Promise<void> | undefined;
+    const input = {
+      ...state,
+      subscriptions: [{ topic: "test", convertTo: "otherSchema", preload: true }],
+      messageConverters: [
+        {
+          fromSchemaName: "schema",
+          toSchemaName: "otherSchema",
+          converter: vi.fn(),
+          convertRemotely: async () => ({ message: {}, alerts: [] }),
+        },
+      ],
+      onDeferred: (promise: Promise<void>) => {
+        settled = promise;
+      },
+    };
+    buildRenderState(input);
+    await settled;
+    withoutSkipped.mockClear();
+
+    // WHEN another frame is converted
+    const frame = [{ ...state.currentFrame![0]! }];
+    const renderState = buildRenderState({ ...input, currentFrame: frame });
+    await settled;
+
+    // THEN only that frame is looked at
+    expect(renderState?.allFrames).toHaveLength(1);
+    expect(withoutSkipped.mock.calls.map(([messages]) => messages.length)).toEqual([1]);
+    withoutSkipped.mockRestore();
   });
 
   it("keeps allFrames when a progress update only loads topics the panel does not preload", () => {

@@ -218,6 +218,23 @@ describe("PanelExtensionAdapter", () => {
     // THEN the second one starts from the first one's result
     expect(handleRemotely.mock.calls.map(([, topicConfig]) => topicConfig)).toEqual([{}, { a: 1 }]);
     expect(config).toEqual({ topics: { topic: { a: 1, b: 2 } } });
+
+    // WHEN the panel saves a setting of its own while the handler runs
+    const answer = Promise.withResolvers<object>();
+    handleRemotely.mockImplementationOnce(async () => (await answer.promise) as never);
+    await act(async () => {
+      updateSettingsTree.mock.calls[0]![0].actionHandler(change("b", 3));
+      await vi.waitFor(() => {
+        expect(handleRemotely).toHaveBeenCalledTimes(3);
+      });
+      config.topics["topic"] = { a: 1, b: 2, visible: false };
+      answer.resolve({ a: 1, b: 3 });
+    });
+
+    // THEN both stay
+    await vi.waitFor(() => {
+      expect(config).toEqual({ topics: { topic: { a: 1, b: 3, visible: false } } });
+    });
     view.unmount();
     settingsTreeSpy.mockRestore();
   });
@@ -273,6 +290,36 @@ describe("PanelExtensionAdapter", () => {
     await vi.waitFor(() => {
       expect(seen).toEqual([{ value: 1 }]);
     });
+  });
+
+  it("releases the frame when it is removed before its render is done", async () => {
+    // GIVEN a panel that never finishes its render
+    const resumeFrame = vi.fn();
+    let finish: (() => void) | undefined;
+    const initPanel = (context: PanelExtensionContext) => {
+      context.watch("colorScheme");
+      context.onRender = (_state, done) => {
+        finish = done;
+      };
+    };
+    const view = render(
+      <ThemeProvider isDark>
+        <MockPanelContextProvider>
+          <PanelSetup pauseFrame={() => resumeFrame}>
+            <PanelExtensionAdapter config={{}} saveConfig={() => {}} initPanel={initPanel} />
+          </PanelSetup>
+        </MockPanelContextProvider>
+      </ThemeProvider>,
+    );
+    await act(async () => undefined);
+    expect(finish).toBeDefined();
+    expect(resumeFrame).not.toHaveBeenCalled();
+
+    // WHEN it is removed THEN playback goes on, and finishing late changes nothing
+    view.unmount();
+    expect(resumeFrame).toHaveBeenCalledTimes(1);
+    finish!();
+    expect(resumeFrame).toHaveBeenCalledTimes(1);
   });
 
   it("should expose point-in-time message lookups through the panel context", async () => {

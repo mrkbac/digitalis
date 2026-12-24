@@ -16,11 +16,21 @@ import InterSemiBold from "@digitalis/suite-base/styles/assets/Inter-SemiBold.wo
 import PlexMono from "@digitalis/suite-base/styles/assets/PlexMono.woff2";
 
 import { createExtensionFrame, FrameMessage } from "./extensionFrame";
-import { toFrameError } from "./frameError";
+import { FrameError, toFrameError } from "./frameError";
 
 const log = Logger.getLogger(__filename);
 
 type RenderFn = NonNullable<PanelExtensionContext["onRender"]>;
+
+/** One reading of a message range by the panel */
+type RangeRun = {
+  rangeId: number;
+  /** Let the next batch go out, or the loop see that the panel stopped reading */
+  wake: () => void;
+  isStopped: boolean;
+  /** The panel's callback returned, or failed with an error */
+  finish: (error?: Error) => void;
+};
 
 type FrameFont = { family: string; weight: string; buffer: ArrayBuffer };
 
@@ -69,11 +79,15 @@ export function initSandboxedPanel(
   /** The render state's fields as the frame has them */
   let sent: Record<string, unknown> = {};
   let sentSchemas: unknown;
+  let sentTopics: unknown;
   let seq = 0;
   /** Where the panel continues when the browser restarts its frame */
   let state = context.initialState;
   const rangeCancels = new Map<number, () => void>();
-  const rangePulls = new Map<number, () => void>();
+  const rangeRuns = new Map<number, RangeRun>();
+  let nextRun = 1;
+  /** Requests the frame waits for */
+  const openRequests = new Map<number, AbortController>();
   const dropStatuses = new Map<string, MessagePathDropStatus>();
   // Schemas are many, and few panels read them
   const readsSchemas = /getSchema|getTopicSchema/.test(source);
@@ -98,15 +112,27 @@ export function initSandboxedPanel(
       done?.();
     }
   };
-  const cancelRanges = () => {
+  const stopRun = (run: RangeRun | undefined, error?: Error) => {
+    if (run) {
+      run.isStopped = true;
+      run.wake();
+      run.finish(error);
+    }
+  };
+  /** End everything the frame started, because it is gone. */
+  const cancelOpenWork = () => {
     for (const cancel of rangeCancels.values()) {
       cancel();
     }
-    for (const pull of rangePulls.values()) {
-      pull();
+    for (const run of rangeRuns.values()) {
+      stopRun(run);
     }
     rangeCancels.clear();
-    rangePulls.clear();
+    rangeRuns.clear();
+    for (const request of openRequests.values()) {
+      request.abort();
+    }
+    openRequests.clear();
   };
   const showError = (error: Error) => {
     log.error(`Extension panel ${name}`, error);
@@ -131,11 +157,12 @@ export function initSandboxedPanel(
       if (seq > 0) {
         context.onRender = undefined;
         finishRenders();
-        cancelRanges();
+        cancelOpenWork();
         context.unsubscribeAll();
       }
       sent = {};
       sentSchemas = undefined;
+      sentTopics = undefined;
       loadFonts().then(
         (loaded) => {
           frame.post({ type: "fonts", fonts: loaded });
@@ -186,13 +213,16 @@ export function initSandboxedPanel(
 
   function postSchemas() {
     const current = readsSchemas ? context.unstable_getSchemas?.() : undefined;
+    if (current && current.topics !== sentTopics) {
+      sentTopics = current.topics;
+      frame.post({
+        type: "topicSchemas",
+        topicSchemas: new Map(current.topics.map((topic) => [topic.name, topic.schemaName])),
+      });
+    }
     if (current && current.schemas !== sentSchemas) {
       sentSchemas = current.schemas;
-      frame.post({
-        type: "schemas",
-        topicSchemas: new Map(current.topics.map((topic) => [topic.name, topic.schemaName])),
-        schemas: current.schemas,
-      });
+      frame.post({ type: "schemas", schemas: current.schemas });
     }
   }
 
@@ -215,18 +245,19 @@ export function initSandboxedPanel(
     releaseOldestRender();
   };
 
-  const requests: Record<string, (...args: never[]) => Promise<unknown>> = {
-    callService: async (...args: Parameters<NonNullable<typeof context.callService>>) =>
+  const requests: Record<string, (signal: AbortSignal, ...args: never[]) => Promise<unknown>> = {
+    callService: async (_signal, ...args: Parameters<NonNullable<typeof context.callService>>) =>
       await context.callService?.(...args),
-    getMessageAtTime: async (...args: Parameters<NonNullable<typeof context.getMessageAtTime>>) =>
-      await context.getMessageAtTime?.(...args),
-    unstable_fetchAsset: async (uri: string, options?: { referenceUrl?: string }) => {
-      if (new URL(uri, window.location.href).origin === window.location.origin) {
-        // The app's own files and what its login protects are not the extension's to read
-        throw new Error(`Extensions can't fetch from the app: ${uri}`);
-      }
-      return await context.unstable_fetchAsset(uri, { referenceUrl: options?.referenceUrl });
-    },
+    getMessageAtTime: async (
+      _signal,
+      ...args: Parameters<NonNullable<typeof context.getMessageAtTime>>
+    ) => await context.getMessageAtTime?.(...args),
+    unstable_fetchAsset: async (signal, uri: string, options?: { referenceUrl?: string }) =>
+      await context.unstable_fetchAsset(uri, {
+        signal,
+        referenceUrl: options?.referenceUrl,
+        denyAppOrigin: true,
+      }),
   };
 
   const calls: Record<string, (...args: never[]) => void> = {
@@ -270,30 +301,72 @@ export function initSandboxedPanel(
       const cancel = context.unstable_subscribeMessageRange({
         ...args,
         onNewRangeIterator: async (batches, ...info) => {
-          frame.post({ type: "rangeStart", id, info });
+          const finished = Promise.withResolvers<Error | undefined>();
+          const run: RangeRun = {
+            rangeId: id,
+            wake: () => {},
+            isStopped: false,
+            finish: finished.resolve,
+          };
+          const runId = nextRun++;
+          rangeRuns.set(runId, run);
+          frame.post({ type: "rangeStart", id, runId, info });
           for await (const batch of batches) {
-            if (!rangeCancels.has(id)) {
-              return;
-            }
-            frame.post({ type: "rangeBatch", id, batch });
-            // One batch at a time: the frame asks for the next when it has used this one
-            await new Promise<void>((resolve) => {
-              rangePulls.set(id, resolve);
+            const used = new Promise<void>((resolve) => {
+              run.wake = resolve;
             });
+            if (!run.isStopped) {
+              frame.post({ type: "rangeBatch", runId, batch });
+              // One batch at a time: the frame asks for the next when it has used this one
+              await used;
+            }
+            if (run.isStopped) {
+              // Closes the iterator
+              break;
+            }
           }
-          frame.post({ type: "rangeEnd", id });
+          frame.post({ type: "rangeEnd", runId });
+          const error = await finished.promise;
+          rangeRuns.delete(runId);
+          if (error) {
+            throw error;
+          }
         },
       });
       rangeCancels.set(id, cancel);
     },
-    pullMessageRange: (id: number) => {
-      rangePulls.get(id)?.();
+    pullMessageRange: (runId: number) => {
+      rangeRuns.get(runId)?.wake();
+    },
+    /** The panel left its loop over the batches. */
+    stopMessageRange: (runId: number) => {
+      const run = rangeRuns.get(runId);
+      if (run) {
+        run.isStopped = true;
+        run.wake();
+      }
+    },
+    /** The panel's callback returned, or failed. */
+    finishMessageRange: (runId: number, error?: FrameError) => {
+      const run = rangeRuns.get(runId);
+      if (error) {
+        stopRun(run, toFrameError(error));
+      } else {
+        run?.finish();
+      }
     },
     cancelMessageRange: (id: number) => {
       rangeCancels.get(id)?.();
       rangeCancels.delete(id);
-      rangePulls.get(id)?.();
-      rangePulls.delete(id);
+      for (const run of rangeRuns.values()) {
+        if (run.rangeId === id) {
+          stopRun(run);
+        }
+      }
+    },
+    abortRequest: (id: number) => {
+      openRequests.get(id)?.abort();
+      openRequests.delete(id);
     },
     setMessagePathDropConfig: (registration: "set" | "cleared") => {
       dropStatuses.clear();
@@ -385,12 +458,21 @@ export function initSandboxedPanel(
     if (!Object.hasOwn(requests, method)) {
       return;
     }
-    requests[method]!(...(args as never[])).then(
+    const request = new AbortController();
+    openRequests.set(id, request);
+    // A frame that restarted counts its requests from the start again
+    const reply = (answer: { value: unknown } | { error: string }) => {
+      if (openRequests.get(id) === request) {
+        openRequests.delete(id);
+        frame.post({ type: "reply", id, ...answer });
+      }
+    };
+    requests[method]!(request.signal, ...(args as never[])).then(
       (value) => {
-        frame.post({ type: "reply", id, value });
+        reply({ value });
       },
       (error: unknown) => {
-        frame.post({ type: "reply", id, error: String(error) });
+        reply({ error: String(error) });
       },
     );
   }
@@ -401,7 +483,7 @@ export function initSandboxedPanel(
   });
 
   return () => {
-    cancelRanges();
+    cancelOpenWork();
     finishRenders();
     frame.dispose();
   };

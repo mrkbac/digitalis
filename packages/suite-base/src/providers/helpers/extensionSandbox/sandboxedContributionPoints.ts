@@ -46,6 +46,10 @@ function createCameraModels(
     names.map((name) => {
       // By calibration, oldest first
       const models = new Map<string, ICameraModel | Error>();
+      const pending = new Map<string, Promise<void>>();
+      /** Calibrations asked for together, which must all be there when the frame is rendered */
+      const needed = new Set<string>();
+      let isCollecting = false;
       const keyOf = ({ width, height, D, K, P, R, ...info }: CameraInfo) => {
         const { binning_x, binning_y, roi } = info;
         const numbers = [D, K, P, R].map((values) => Array.from(values));
@@ -53,19 +57,39 @@ function createCameraModels(
       };
       const prepare = (cameraInfo: CameraInfo): Promise<void> | undefined => {
         const key = keyOf(cameraInfo);
-        if (models.has(key)) {
-          return undefined;
+        if (!isCollecting) {
+          isCollecting = true;
+          queueMicrotask(() => {
+            isCollecting = false;
+          });
+          // Unless another panel still waits for the ones it asked for
+          if (pending.size === 0) {
+            needed.clear();
+          }
         }
-        return runtime
+        needed.add(key);
+        const existing = pending.get(key);
+        if (existing || models.has(key)) {
+          return existing;
+        }
+        const preparation = runtime
           .cameraModel(name, cameraInfo)
-          .then(createSampledCameraModel, (error: unknown) => error as Error)
+          .then(createSampledCameraModel)
+          .catch((error: unknown) => error as Error)
           .then((model) => {
             models.set(key, model);
-            const [oldest] = models.keys();
-            if (models.size > MAX_CAMERA_MODELS && oldest != undefined) {
-              models.delete(oldest);
+            for (const oldest of models.keys()) {
+              if (models.size <= MAX_CAMERA_MODELS) {
+                break;
+              }
+              if (!needed.has(oldest)) {
+                models.delete(oldest);
+              }
             }
+            pending.delete(key);
           });
+        pending.set(key, preparation);
+        return preparation;
       };
       const modelBuilder = (cameraInfo: CameraInfo): ICameraModel => {
         const model = models.get(keyOf(cameraInfo));

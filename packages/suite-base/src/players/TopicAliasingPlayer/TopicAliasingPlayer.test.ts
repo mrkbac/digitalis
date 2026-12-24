@@ -98,6 +98,43 @@ describe("TopicAliasingPlayer", () => {
     (console.error as Mock).mockRestore();
   });
 
+  it("ignores aliases that arrive after it closed", async () => {
+    // GIVEN a player whose aliases for a changed variable are still on their way
+    const later = Promise.withResolvers<void>();
+    const fakePlayer = new FakePlayer();
+    const player = new TopicAliasingPlayer(fakePlayer);
+    player.setAliasFunctions([
+      {
+        extensionId: "one",
+        aliasFunction: () => [],
+        resolveRemotely: async ({ globalVariables: { suffix } }) => {
+          if (suffix === "b") {
+            await later.promise;
+          }
+          return [{ sourceTopicName: "/original", name: `/renamed_${suffix as string}` }];
+        },
+      },
+    ]);
+    player.setGlobalVariables({ suffix: "a" });
+    const listener = vi.fn(async () => {});
+    player.setListener(listener);
+    player.setSubscriptions([{ topic: "/renamed_b" }]);
+    await fakePlayer.emit(
+      mockPlayerState(undefined, { topics: [{ name: "/original", schemaName: "any.schema" }] }),
+    );
+    player.setGlobalVariables({ suffix: "b" });
+    const setSubscriptions = vi.spyOn(fakePlayer, "setSubscriptions");
+
+    // WHEN it closes before they arrive
+    player.close();
+    later.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    // THEN nothing reaches the closed player or the app
+    expect(setSubscriptions).not.toHaveBeenCalled();
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
   it("preserves sliced subscriptions", async () => {
     const fakePlayer = new FakePlayer();
     const mappers: TopicAliasFunctions = [

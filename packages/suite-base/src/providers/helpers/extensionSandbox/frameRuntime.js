@@ -14,19 +14,34 @@
   let port;
   let nextId = 1;
   const pending = new Map();
-  /** Range subscriptions: id -> { onNewRangeIterator, queue, wake } */
+  /** Range subscriptions: id -> { onNewRangeIterator, runId } */
   const ranges = new Map();
+  /** Their batches, by the app's id for one reading of the range */
+  const rangeQueues = new Map();
 
   const post = (message, transfer) => port.postMessage(message, transfer ?? []);
   const call = (method, ...args) => {
     post({ type: "call", method, args });
   };
-  const request = (method, ...args) =>
-    new Promise((resolve, reject) => {
-      const id = nextId++;
-      pending.set(id, { resolve, reject });
+  const requestWithSignal = async (signal, method, ...args) => {
+    signal?.throwIfAborted();
+    const id = nextId++;
+    const { promise, resolve, reject } = Promise.withResolvers();
+    const onAbort = () => {
+      reject(signal.reason);
+      call("abortRequest", id);
+    };
+    pending.set(id, { resolve, reject });
+    signal?.addEventListener("abort", onAbort, { once: true });
+    try {
       post({ type: "call", method, args, id });
-    });
+      return await promise;
+    } finally {
+      pending.delete(id);
+      signal?.removeEventListener("abort", onAbort);
+    }
+  };
+  const request = (method, ...args) => requestWithSignal(undefined, method, ...args);
   const describe = (error) => ({
     name: String(error?.name ?? "Error"),
     message: String(error?.message ?? error),
@@ -52,6 +67,7 @@
     receiver.postMessage(undefined, [bufferPort]);
     bufferPort = undefined;
   }
+  /** Not asked for yet, by id. Messages that share a buffer each get a copy, under the same id. */
   const buffers = new Map();
   const bufferWaiters = new Map();
   function onBuffer({ data: { id, buffer } }) {
@@ -60,13 +76,17 @@
       bufferWaiters.delete(id);
       waiter(buffer);
     } else {
-      buffers.set(id, buffer);
+      buffers.set(id, [...(buffers.get(id) ?? []), buffer]);
     }
   }
   async function takeBuffer(id) {
-    const buffer = buffers.get(id);
+    const [buffer, ...others] = buffers.get(id) ?? [];
     if (buffer) {
-      buffers.delete(id);
+      if (others.length > 0) {
+        buffers.set(id, others);
+      } else {
+        buffers.delete(id);
+      }
       return buffer;
     }
     return await new Promise((resolve) => {
@@ -123,7 +143,21 @@
    * An opaque origin has no storage: reading window.localStorage throws. Give the extension one of
    * its own, which the app keeps, and a page without cookies.
    */
+  const stored = new Map();
+  /** Another frame of the extension changed the storage; without a key it cleared everything. */
+  function applyStorageChange(key, value) {
+    if (key == undefined) {
+      stored.clear();
+    } else if (value == undefined) {
+      stored.delete(key);
+    } else {
+      stored.set(key, value);
+    }
+  }
   function installStorage(entries) {
+    for (const [key, value] of entries) {
+      stored.set(key, value);
+    }
     const createStorage = (values, onChange) => ({
       getItem: (key) => values.get(String(key)) ?? null,
       setItem: (key, value) => {
@@ -145,7 +179,7 @@
       },
     });
     Object.defineProperty(window, "localStorage", {
-      value: createStorage(new Map(entries), (...change) => call("storage", ...change)),
+      value: createStorage(stored, (...change) => call("storage", ...change)),
     });
     Object.defineProperty(window, "sessionStorage", { value: createStorage(new Map(), () => {}) });
     Object.defineProperty(document, "cookie", { value: "", writable: true });
@@ -396,16 +430,36 @@
 
   function subscribeMessageRange({ onNewRangeIterator, onReset, ...args }) {
     const id = nextId++;
-    ranges.set(id, { onNewRangeIterator: onNewRangeIterator ?? onReset, queue: undefined });
+    ranges.set(id, { onNewRangeIterator: onNewRangeIterator ?? onReset, runId: undefined });
     call("subscribeMessageRange", id, args);
     return () => {
-      ranges.get(id)?.queue?.end();
+      const runId = ranges.get(id)?.runId;
+      rangeQueues.get(runId)?.cancel();
+      rangeQueues.delete(runId);
       ranges.delete(id);
       call("cancelMessageRange", id);
     };
   }
 
-  function createQueue(id) {
+  function startRange({ id, runId, info }) {
+    const range = ranges.get(id);
+    if (!range) {
+      return;
+    }
+    rangeQueues.get(range.runId)?.end();
+    rangeQueues.delete(range.runId);
+    range.runId = runId;
+    const queue = createQueue(runId);
+    rangeQueues.set(runId, queue);
+    // Not awaited: the callback waits for batches that come with later messages
+    const run = async () => await range.onNewRangeIterator(queue[Symbol.asyncIterator](), ...info);
+    run().then(
+      () => call("finishMessageRange", runId),
+      (error) => call("finishMessageRange", runId, describe(error)),
+    );
+  }
+
+  function createQueue(runId) {
     const items = [];
     let isDone = false;
     let wake;
@@ -418,17 +472,28 @@
         isDone = true;
         wake?.();
       },
+      cancel() {
+        items.length = 0;
+        this.end();
+      },
       async *[Symbol.asyncIterator]() {
-        for (;;) {
-          if (items.length > 0) {
-            yield items.shift();
-            call("pullMessageRange", id);
-          } else if (isDone) {
-            return;
-          } else {
-            await new Promise((resolve) => {
-              wake = resolve;
-            });
+        try {
+          for (;;) {
+            if (items.length > 0) {
+              yield items.shift();
+              call("pullMessageRange", runId);
+            } else if (isDone) {
+              return;
+            } else {
+              await new Promise((resolve) => {
+                wake = resolve;
+              });
+            }
+          }
+        } finally {
+          // The extension may leave its loop early
+          if (!isDone) {
+            call("stopMessageRange", runId);
           }
         }
       },
@@ -445,7 +510,8 @@
         mediaType: response.headers.get("content-type") ?? undefined,
       };
     }
-    return await request("unstable_fetchAsset", uri, { referenceUrl: options?.referenceUrl });
+    const { signal, referenceUrl } = options ?? {};
+    return await requestWithSignal(signal, "unstable_fetchAsset", uri, { referenceUrl });
   }
 
   function initPanel({ name, init, has, theme }) {
@@ -561,8 +627,13 @@
           fail(error, true);
         }
         break;
-      case "schemas":
+      case "storage":
+        applyStorageChange(...data.change);
+        break;
+      case "topicSchemas":
         topicSchemas = data.topicSchemas;
+        break;
+      case "schemas":
         schemas = data.schemas;
         break;
       case "render":
@@ -581,29 +652,24 @@
         dropConfig?.handleDrop(data.paths);
         break;
       case "reply": {
-        const { resolve, reject } = pending.get(data.id);
-        pending.delete(data.id);
+        // Undefined when the extension aborted it
+        const waiting = pending.get(data.id);
         if (data.error != undefined) {
-          reject(new Error(data.error));
+          waiting?.reject(new Error(data.error));
         } else {
-          resolve(data.value);
+          waiting?.resolve(data.value);
         }
         break;
       }
-      case "rangeStart": {
-        const range = ranges.get(data.id);
-        if (range) {
-          range.queue?.end();
-          range.queue = createQueue(data.id);
-          void range.onNewRangeIterator(range.queue[Symbol.asyncIterator](), ...data.info);
-        }
+      case "rangeStart":
+        startRange(data);
         break;
-      }
       case "rangeBatch":
-        ranges.get(data.id)?.queue?.push(data.batch);
+        rangeQueues.get(data.runId)?.push(data.batch);
         break;
       case "rangeEnd":
-        ranges.get(data.id)?.queue?.end();
+        rangeQueues.get(data.runId)?.end();
+        rangeQueues.delete(data.runId);
         break;
       case "invoke":
         invoke(data);

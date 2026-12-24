@@ -66,6 +66,7 @@ export class TopicAliasingPlayer implements Player {
     ReturnType<TopicAliasEntry["aliasFunction"]>
   >();
   #remoteRequest = 0;
+  #isClosed = false;
 
   #lastPlayerState?: PlayerState;
   #reemitQueued = false;
@@ -132,6 +133,7 @@ export class TopicAliasingPlayer implements Player {
   }
 
   public close(): void {
+    this.#isClosed = true;
     this.#player.close();
   }
 
@@ -210,6 +212,9 @@ export class TopicAliasingPlayer implements Player {
         this.#inputs = { ...this.#inputs, topics: playerState.activeData?.topics };
         if (this.#hasRemoteAliases()) {
           await this.#resolveRemoteAliases();
+          if (this.#isClosed) {
+            return;
+          }
         }
         this.#updateStateProcessor();
       }
@@ -221,7 +226,9 @@ export class TopicAliasingPlayer implements Player {
   #onInputsChanged(): void {
     if (this.#hasRemoteAliases() && this.#inputs.topics != undefined) {
       void this.#resolveRemoteAliases().then(() => {
-        this.#reprocessLastState();
+        if (!this.#isClosed) {
+          this.#reprocessLastState();
+        }
       });
     } else {
       this.#reprocessLastState();

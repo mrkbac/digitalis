@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { promiseTimeout } from "@digitalis/den/async";
 import type {
   CameraInfo,
   Immutable,
@@ -53,6 +54,9 @@ export type ConverterSettingsResult = { config: unknown; node: SettingsTreeNode 
 /** Every recording needs its aliases before the first message shows: don't wait for a stuck one */
 const ALIAS_TIMEOUT_MS = 2000;
 
+/** The app waits for every extension to activate: a stuck one must not hold up the others */
+const ACTIVATION_TIMEOUT_MS = 20_000;
+
 const MAX_CONVERSIONS_PER_BATCH = 200;
 const MAX_SETTINGS_NODES = 500;
 
@@ -99,18 +103,24 @@ export class ExtensionRuntime {
     runningSandboxes.set(this.id, this);
   }
 
-  /** Run the extension in a hidden frame. Resolves when it has activated. */
+  /** Run the extension in a hidden frame. Resolves when it has activated, rejects if it never does. */
   public static async create(extensionId: string, source: string): Promise<ExtensionRuntime> {
     const container = document.createElement("div");
     container.style.display = "none";
     document.body.appendChild(container);
     return await new Promise<ExtensionRuntime>((resolve, reject) => {
       let runtime: ExtensionRuntime | undefined;
+      const timer = setTimeout(() => {
+        frame.dispose();
+        container.remove();
+        reject(new Error("The extension took too long to start"));
+      }, ACTIVATION_TIMEOUT_MS);
       const frame = createExtensionFrame({
         parent: container,
         extensionId,
         source,
         onActivated: (registrations, error) => {
+          clearTimeout(timer);
           runtime = new ExtensionRuntime(frame, registrations, error);
           resolve(runtime);
         },
@@ -118,6 +128,7 @@ export class ExtensionRuntime {
           runtime?.onMessage(message);
         },
         onFailed: (error) => {
+          clearTimeout(timer);
           runtime?.fail(error);
           container.remove();
           reject(error);
@@ -289,20 +300,10 @@ export class ExtensionRuntime {
     index: number,
     args: Parameters<TopicAliasFunction>[0],
   ): Promise<ReturnType<TopicAliasFunction>> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const timeout = new Promise<never>((_resolve, reject) => {
-      timer = setTimeout(() => {
-        reject(new Error("The extension's topic aliases took too long"));
-      }, ALIAS_TIMEOUT_MS);
-    });
-    try {
-      return (await Promise.race([
-        this.#invoke("aliases", { index, args }),
-        timeout,
-      ])) as ReturnType<TopicAliasFunction>;
-    } finally {
-      clearTimeout(timer);
-    }
+    return (await promiseTimeout(
+      this.#invoke("aliases", { index, args }),
+      ALIAS_TIMEOUT_MS,
+    )) as ReturnType<TopicAliasFunction>;
   }
 
   public createTopicConverter(index: number): TopicConverterRun {

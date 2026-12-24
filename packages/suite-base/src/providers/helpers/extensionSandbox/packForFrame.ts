@@ -31,7 +31,7 @@ export function packForFrame<T>(
       if (sendLarge && item.byteLength >= LARGE_BUFFER_BYTES) {
         const id = sent.get(item) ?? sendLarge(item);
         sent.set(item, id);
-        buffers.push({ path: [...path], id, type: item.constructor.name });
+        buffers.push({ path: [...path], id, type: item[Symbol.toStringTag] });
         return undefined;
       }
       return item.byteLength < item.buffer.byteLength * 0.75 ? item.slice() : item;

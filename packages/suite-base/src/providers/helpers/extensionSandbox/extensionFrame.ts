@@ -63,9 +63,14 @@ function readStorage(extensionId: string): [string, string][] {
   return JSON.parse(localStorage.getItem(storageKey(extensionId)) ?? "[]") as [string, string][];
 }
 
+type StorageChange = [key?: string, value?: string];
+
+/** Running frames by extension: each has a copy of the storage, so that it can read it at once */
+const storageListeners = new Map<string, Set<(...change: StorageChange) => void>>();
+
 /** Applies a change the frame made to its storage; without a key it cleared everything. */
-function updateStorage(extensionId: string, key?: string, value?: string): void {
-  // Read again: other panels of the extension write to the same storage
+function updateStorage(extensionId: string, ...[key, value]: StorageChange): void {
+  // Read again: other frames of the extension write to the same storage
   const entries = new Map(key == undefined ? [] : readStorage(extensionId));
   if (key != undefined) {
     entries.delete(key);
@@ -145,7 +150,12 @@ export function createExtensionFrame(options: ExtensionFrameOptions): ExtensionF
   let connectedWindow: Window | undefined;
   let isActivated = false;
 
+  const onStorageChange = (...change: StorageChange) => {
+    channel?.port.postMessage({ type: "storage", change });
+  };
+
   const disconnect = () => {
+    storageListeners.get(extensionId)?.delete(onStorageChange);
     if (channel) {
       channel.port.close();
       courier?.closeFrame(channel.courierFrame);
@@ -155,6 +165,16 @@ export function createExtensionFrame(options: ExtensionFrameOptions): ExtensionF
 
   const activate = async (port: MessagePort) => {
     const reactSources = await react;
+    let listeners = storageListeners.get(extensionId);
+    if (!listeners) {
+      listeners = new Set();
+      storageListeners.set(extensionId, listeners);
+    }
+    // A frame that was removed or restarted while React loaded
+    if (channel?.port !== port) {
+      return;
+    }
+    listeners.add(onStorageChange);
     port.postMessage({
       type: "activate",
       source,
@@ -175,7 +195,13 @@ export function createExtensionFrame(options: ExtensionFrameOptions): ExtensionF
     } else if (message.type === "error" && !isActivated) {
       onFailed(toFrameError(message.error));
     } else if (message.type === "call" && message.method === "storage") {
-      updateStorage(extensionId, ...(message.args as [string?, string?]));
+      const change = message.args as StorageChange;
+      updateStorage(extensionId, ...change);
+      for (const listener of storageListeners.get(extensionId) ?? []) {
+        if (listener !== onStorageChange) {
+          listener(...change);
+        }
+      }
     } else {
       onMessage(message);
     }

@@ -118,6 +118,28 @@ describe("buildSandboxedContributionPoints", () => {
       expect(message).toEqual({ length: LARGE_BUFFER_BYTES, last: 300 });
     });
 
+    it("brings a buffer that several waiting messages share to each of them", async () => {
+      const { contributionPoints } = await build(`ctx.registerMessageConverter({
+        fromSchemaName: "in.Msg", toSchemaName: "out.Msg",
+        converter: ({ data }) => ({ last: data.at(-1) }),
+      });`);
+      const { convertRemotely } = contributionPoints.messageConverters[0]!;
+      const data = new Uint8Array(LARGE_BUFFER_BYTES).fill(7);
+
+      // Different variables: two conversions. More than a batch between them: two messages.
+      const small = Array.from({ length: 200 }, () => event({ data: [1] }));
+      const results = await Promise.all([
+        convertRemotely!(event({ data }), { a: 1 }),
+        ...small.map(async (item) => await convertRemotely!(item, undefined)),
+        convertRemotely!(event({ data }), { a: 2 }),
+      ]);
+
+      expect([results[0], results.at(-1)].map((result) => result!.message)).toEqual([
+        { last: 7 },
+        { last: 7 },
+      ]);
+    });
+
     it("loads settings nodes and runs the settings handler", async () => {
       const loaded = Promise.withResolvers<void>();
       const { contributionPoints } = await build(
@@ -250,6 +272,55 @@ describe("buildSandboxedContributionPoints", () => {
       expect(Math.hypot(ray.x, ray.y, ray.z)).toBeCloseTo(1, 9);
       expect(Math.abs(ray.x - expected.x / length) * 500).toBeLessThan(0.05);
     }
+  });
+
+  it("keeps every camera model that is needed together and loads each once", async () => {
+    // GIVEN more calibrations than are kept otherwise
+    const { contributionPoints } = await build(`let builds = 0;
+      ctx.registerCameraModel({
+        name: "custom",
+        modelBuilder: ({ width, height }) => {
+          const project = (out) => Object.assign(out, { x: 0, y: 0, z: 1 });
+          return {
+            width, height, fx: ++builds, fy: 1, cx: 0, cy: 0,
+            projectPixelTo3dPlane: project, projectPixelTo3dRay: project,
+          };
+        },
+      });`);
+    const { modelBuilder, prepare } = contributionPoints.cameraModels.get("custom")!;
+    const infos = Array.from(
+      { length: 70 },
+      (_unused, i) =>
+        ({ width: i + 1, height: 1, D: [], K: [], P: [], R: [] }) as unknown as CameraInfo,
+    );
+
+    // WHEN they are asked for in one go, the first one twice
+    await Promise.all([...infos, infos[0]!].map(async (info) => await prepare!(info)));
+
+    // THEN all are there, each built once
+    expect(infos.map((info) => modelBuilder(info).fx)).toEqual(infos.map((_info, i) => i + 1));
+
+    // WHEN another one is needed later THEN old ones go
+    await prepare!({ ...infos[0]!, width: 1000 });
+    expect(() => modelBuilder(infos[0]!)).toThrow("is loading");
+  });
+
+  it("gives up on an extension that never finishes to activate", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const building = buildSandboxedContributionPoints(
+        extension,
+        "module.exports = { activate: () => new Promise(() => {}) };",
+        { onSettingsChanged: vi.fn() },
+      );
+      await Promise.all([
+        expect(building).rejects.toThrow("took too long to start"),
+        vi.advanceTimersByTimeAsync(20_000),
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(document.querySelectorAll("iframe")).toHaveLength(0);
   });
 
   it("describes data loaders", async () => {
@@ -423,6 +494,92 @@ describe("buildSandboxedContributionPoints", () => {
       });
     });
 
+    it("lets the extension abort an asset request", async () => {
+      const fetchAsset = vi.fn(async (_uri: string, options?: { signal?: AbortSignal }) => {
+        await new Promise((_resolve, reject) => {
+          options!.signal!.addEventListener("abort", () => {
+            reject(new Error("aborted in the app"));
+          });
+        });
+        throw new Error("not reached");
+      });
+      const { context } = await setupPanel(
+        `const attempt = async (signal, name) => {
+          try { await context.unstable_fetchAsset("https://example.com/" + name, { signal }); }
+          catch (error) { return error.message; }
+        };
+        const later = new AbortController();
+        Promise.all([
+          attempt(AbortSignal.abort(new Error("before")), "a"), attempt(later.signal, "b"),
+        ]).then((results) => context.saveState(results));
+        context.onRender = (_state, done) => { later.abort(new Error("after")); done(); };`,
+        { unstable_fetchAsset: fetchAsset },
+      );
+
+      await vi.waitFor(() => {
+        expect(fetchAsset).toHaveBeenCalled();
+      });
+      await render(context, {});
+
+      await vi.waitFor(() => {
+        expect(context.saveState).toHaveBeenCalledWith(["before", "after"]);
+      });
+      expect(fetchAsset.mock.calls.map(([uri]) => uri)).toEqual(["https://example.com/b"]);
+      await vi.waitFor(() => {
+        expect(fetchAsset.mock.calls[0]![1]!.signal!.aborted).toBe(true);
+      });
+    });
+
+    it("updates the schema names of topics that were renamed", async () => {
+      const schemas = new Map([["in.Msg", { definitions: [] }]]);
+      const getSchemas = vi.fn(() => ({ schemas, topics: [{ name: "/a", schemaName: "in.Msg" }] }));
+      const { context } = await setupPanel(
+        `context.onRender = (_state, done) => {
+          context.saveState(["/a", "/b"].map((topic) => context.getTopicSchema(topic) != undefined));
+          done();
+        };`,
+        { unstable_getSchemas: getSchemas },
+      );
+      await render(context, { topics: [] });
+      getSchemas.mockReturnValue({ schemas, topics: [{ name: "/b", schemaName: "in.Msg" }] });
+      await render(context, { topics: [] });
+
+      await vi.waitFor(() => {
+        expect(vi.mocked(context.saveState).mock.calls).toEqual([[[true, false]], [[false, true]]]);
+      });
+    });
+
+    it("shows a write to the storage to the extension's other panels", async () => {
+      // The tests share one global scope, where localStorage alone is the page's
+      const frameStorage =
+        "const { localStorage } = context.panelElement.ownerDocument.defaultView;";
+      const writer = await setupPanel(`${frameStorage} context.onRender = (_state, done) => {
+        localStorage.setItem("kept", "new"); localStorage.removeItem("gone"); done();
+      };`);
+      const reader = await setupPanel(`${frameStorage} localStorage.setItem("kept", "old");
+        localStorage.setItem("gone", "old");
+        context.onRender = (_state, done) => {
+          context.saveState([localStorage.getItem("kept"), localStorage.getItem("gone")]);
+          done();
+        };`);
+      await render(reader.context, {});
+      await vi.waitFor(() => {
+        expect(reader.context.saveState).toHaveBeenCalledTimes(1);
+      });
+      await render(writer.context, {});
+      await vi.waitFor(() => {
+        expect(localStorage.getItem("extension-storage.acme.test")).toBe('[["kept","new"]]');
+      });
+      await render(reader.context, { colorScheme: "dark" });
+
+      await vi.waitFor(() => {
+        expect(vi.mocked(reader.context.saveState).mock.calls).toEqual([
+          [["old", "old"]],
+          [["new", null]],
+        ]);
+      });
+    });
+
     it("answers requests but does not fetch from the app for the extension", async () => {
       const { context } = await setupPanel(
         `const attempt = (uri) => context.unstable_fetchAsset(uri).then(
@@ -430,10 +587,13 @@ describe("buildSandboxedContributionPoints", () => {
         Promise.all([attempt("https://example.com/a.stl"), attempt("${window.location.origin}/x")])
           .then((results) => context.saveState(results));`,
         {
-          unstable_fetchAsset: vi.fn(async (uri: string) => ({
-            uri,
-            data: new Uint8Array([1, 2]),
-          })),
+          // The message pipeline refuses the app's addresses, see its tests
+          unstable_fetchAsset: vi.fn(async (uri: string, options) => {
+            if (options?.denyAppOrigin === true && uri.startsWith(window.location.origin)) {
+              throw new Error("Extensions can't fetch from the app");
+            }
+            return { uri, data: new Uint8Array([1, 2]) };
+          }),
         },
       );
 
@@ -443,7 +603,45 @@ describe("buildSandboxedContributionPoints", () => {
           expect.stringContaining("can't fetch from the app"),
         ]);
       });
-      expect(context.unstable_fetchAsset).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ["leaves its loop", "for await (const batch of iterator) break;", undefined],
+      [
+        "fails",
+        'for await (const batch of iterator) throw new TypeError("bad batch");',
+        "bad batch",
+      ],
+    ])("stops reading a message range when the panel %s", async (_name, body, message) => {
+      const onClosed = vi.fn();
+      const settled = Promise.withResolvers<unknown>();
+      await setupPanel(
+        `context.unstable_subscribeMessageRange({
+          topic: "/in", onNewRangeIterator: async (iterator) => { ${body} },
+        });`,
+        {
+          unstable_subscribeMessageRange: vi.fn(({ onNewRangeIterator }) => {
+            onNewRangeIterator(
+              (async function* () {
+                try {
+                  yield [event({ n: 1 })];
+                  yield [event({ n: 2 })];
+                } finally {
+                  onClosed();
+                }
+              })(),
+            ).then(() => {
+              settled.resolve(undefined);
+            }, settled.resolve);
+            return vi.fn();
+          }) as unknown as ExtensionPanelContext["unstable_subscribeMessageRange"],
+        },
+      );
+
+      const error = (await settled.promise) as Error | undefined;
+
+      expect(error?.message).toBe(message);
+      expect(onClosed).toHaveBeenCalledTimes(1);
     });
 
     it("streams message ranges one batch at a time", async () => {

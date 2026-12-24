@@ -92,11 +92,13 @@ export type BuiltinPanelExtensionContext = {
    *  - Optional abort signal that allows to abort fetching of the asset. Note that this
    *    might not be supported by all fetching methods.
    *  - Optional referenceUrl URL which may be used to resolve package:// URIs
+   *  - Optional denyAppOrigin which refuses addresses of the app itself, also when `uri` only
+   *    resolves or redirects to one. For extensions that run separately from the app.
    * @returns
    */
   unstable_fetchAsset: (
     uri: string,
-    options?: { signal?: AbortSignal; referenceUrl?: string },
+    options?: { signal?: AbortSignal; referenceUrl?: string; denyAppOrigin?: boolean },
   ) => Promise<Asset>;
 
   /**

@@ -48,6 +48,7 @@ export function createMessageRangeIterator(params: CreateMessageRangeIteratorPar
 
   // Create a cancellation token
   let cancelled = false;
+  const isCancelled = () => cancelled;
 
   // Create a wrapper async iterable that converts IteratorResult to MessageEvent
   const messageEventIterable = {
@@ -63,6 +64,13 @@ export function createMessageRangeIterator(params: CreateMessageRangeIteratorPar
         }
         await deferred.settle();
         return deferred.withoutSkipped(batch);
+      };
+      // Cancelling while conversions run must still keep the batch from being delivered
+      const deliverBatch = async function* () {
+        const batch = await takeBatch();
+        if (!isCancelled()) {
+          yield batch;
+        }
       };
       try {
         // Create a fake subscription to get message converters for this topic
@@ -113,7 +121,7 @@ export function createMessageRangeIterator(params: CreateMessageRangeIteratorPar
               deliveredUntil = latest(deliveredUntil, batchLast);
               batchFirst = undefined;
               if (batchMessages.length > 0) {
-                yield await takeBatch();
+                yield* deliverBatch();
                 lastBatchTime = performance.now();
               }
             }
@@ -136,7 +144,7 @@ export function createMessageRangeIterator(params: CreateMessageRangeIteratorPar
           if (performance.now() - lastBatchTime > BATCH_INTERVAL_MS) {
             // Yield the batch if it has been more than 16ms since the last yield
             if (batchMessages.length > 0) {
-              yield await takeBatch();
+              yield* deliverBatch();
               lastBatchTime = performance.now();
               deliveredUntil = latest(deliveredUntil, batchLast);
               batchFirst = undefined;
@@ -146,14 +154,17 @@ export function createMessageRangeIterator(params: CreateMessageRangeIteratorPar
 
         // Yield any remaining messages if not cancelled
         if (!cancelled && batchMessages.length > 0) {
-          yield await takeBatch();
+          yield* deliverBatch();
         }
       } catch (err: unknown) {
         if (!cancelled) {
           log.error("Error in createMessageRangeIterator:", err);
           if (rethrowErrors) {
             if (batchMessages.length > 0) {
-              yield await takeBatch();
+              yield* deliverBatch();
+            }
+            if (isCancelled()) {
+              return;
             }
             throw err;
           }

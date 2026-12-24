@@ -83,6 +83,7 @@ import { toError } from "@digitalis/suite-base/util/toError";
 
 import { PanelConfigVersionError } from "./PanelConfigVersionError";
 import { HiddenFrames } from "./hiddenFrames";
+import { mergeChanges } from "./mergeChanges";
 import { ExtensionRenderState, RenderStateConfig, initRenderStateBuilder } from "./renderState";
 import {
   BuiltinPanelExtensionContext,
@@ -331,6 +332,8 @@ function PanelExtensionAdapter(
   // slowRenderState to indicate that the panel could not keep up with rendering relative to
   // updates.
   const renderingRef = useRef<object | undefined>(undefined);
+  /** Releases the frame that the latest render holds, if it still does */
+  const abandonRenderRef = useRef<(() => void) | undefined>(undefined);
 
   // Keep the last message of a newly subscribed topic until a rendered
   // frame has delivered it (see UndeliveredMessages).
@@ -508,7 +511,14 @@ function PanelExtensionAdapter(
     const renderToken = {};
     renderingRef.current = renderToken;
     // An object: TypeScript doesn't see the done callback set it before the catch reads it
-    const render = { done: false };
+    const render = { done: false, isAbandoned: false };
+    abandonRenderRef.current = () => {
+      if (!render.done) {
+        render.done = true;
+        render.isAbandoned = true;
+        resumeFrame();
+      }
+    };
     const renderPanel = () => {
       try {
         if (hasErrorRef.current) {
@@ -518,7 +528,9 @@ function PanelExtensionAdapter(
         renderFn(renderState, () => {
           // ignore any additional done calls from the panel
           if (render.done) {
-            log.warn(`${panelId} called render done function twice`);
+            if (!render.isAbandoned) {
+              log.warn(`${panelId} called render done function twice`);
+            }
             return;
           }
           render.done = true;
@@ -547,8 +559,6 @@ function PanelExtensionAdapter(
       void deferred.then(() => {
         if (isPanelInitializedRef.current && renderingRef.current === renderToken) {
           renderPanel();
-        } else {
-          resumeFrame();
         }
       });
     } else {
@@ -656,7 +666,11 @@ function PanelExtensionAdapter(
                 return;
               }
               updateTopicSettings((draft) => {
-                topicsOf(draft)[topicName] = newConfig;
+                // The panel may have saved other settings of the topic in the meantime
+                const topics = topicsOf(draft);
+                const value = topics[topicName];
+                const latest = (isDraft(value) ? current(value) : value) ?? {};
+                topics[topicName] = mergeChanges(topicConfig ?? {}, newConfig, latest);
               });
               setForceConversion(() => new Set([topicName]));
             })
@@ -1184,6 +1198,9 @@ function PanelExtensionAdapter(
         cancel();
       }
       isPanelInitializedRef.current = false;
+      // A removed panel never finishes its render: don't let playback wait for it
+      abandonRenderRef.current?.();
+      abandonRenderRef.current = undefined;
       panelElement.remove();
       advertisements.clear();
       getMessagePipelineContext().setSubscriptions(panelId, []);
