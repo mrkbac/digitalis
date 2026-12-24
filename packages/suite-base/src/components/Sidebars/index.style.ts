@@ -31,7 +31,8 @@ export const useStyles = makeStyles()((theme) => ({
     zIndex: 2,
     backgroundColor: theme.palette.background.paper,
   },
-  workspace: { padding: theme.spacing(0, 0.5) },
+  workspace: { padding: `0 ${SHEET_GAP}px` },
+  besideActivityBar: { paddingLeft: 0 },
   resizeHandle: {
     flex: "none",
     width: SHEET_GAP,
@@ -49,7 +50,7 @@ export const useStyles = makeStyles()((theme) => ({
       inset: "0 -2px",
     },
     "&:hover, &:active": {
-      backgroundColor: theme.palette.primary.main,
+      backgroundColor: theme.palette.accent.edge,
     },
   },
 }));

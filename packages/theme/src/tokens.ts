@@ -34,9 +34,9 @@ export const radius = {
   /** Buttons, inputs, segmented controls. */
   control: 6,
   /** Panels, sidebars, menus, cards. */
-  sheet: 8,
+  sheet: 10,
   /** Dialogs. */
-  dialog: 12,
+  dialog: 14,
   /** Dots, switches, handles. */
   round: 999,
 } as const;

@@ -22,15 +22,25 @@ import { useTranslation } from "react-i18next";
 import { CompareCopyContext } from "@digitalis/suite-base/components/Compare/ComparedPanel";
 import { OneOffPanelContext } from "@digitalis/suite-base/components/OneOffPanel/oneOffPanels";
 import PanelContext from "@digitalis/suite-base/components/PanelContext";
-import { useStyles } from "@digitalis/suite-base/components/PanelToolbar/PanelToolbar.style";
+import {
+  GRIP_CLASS,
+  ICON_CLASS,
+  useStyles,
+} from "@digitalis/suite-base/components/PanelToolbar/PanelToolbar.style";
 import ToolbarIconButton from "@digitalis/suite-base/components/PanelToolbar/ToolbarIconButton";
 import { NarrowToolbarSlotContext } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import { PanelToolbarProps } from "@digitalis/suite-base/components/PanelToolbar/types";
 import { PanelWindowContext } from "@digitalis/suite-base/components/PanelWindow";
+import PanelCatalogContext from "@digitalis/suite-base/context/PanelCatalogContext";
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { useDefaultPanelTitle } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import { PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
-import { DragIcon, FullscreenExitIcon, FullscreenIcon } from "@digitalis/theme/src/icons";
+import {
+  DragIcon,
+  ExtensionIcon,
+  FullscreenExitIcon,
+  FullscreenIcon,
+} from "@digitalis/theme/src/icons";
 
 import { PanelTitle } from "./PanelTitle";
 import { PanelToolbarControls } from "./PanelToolbarControls";
@@ -43,6 +53,7 @@ export default React.memo<PanelToolbarProps>(function PanelToolbar({
   children,
   className,
   isUnknownPanel = false,
+  hasTab = true,
 }: PanelToolbarProps) {
   const { classes, cx } = useStyles();
   const { t } = useTranslation("panelToolbar");
@@ -98,6 +109,9 @@ export default React.memo<PanelToolbarProps>(function PanelToolbar({
       ? customTitle
       : defaultPanelTitle;
 
+  const Icon =
+    useContext(PanelCatalogContext)?.getPanelByType(panelContext?.type ?? "")?.icon ??
+    ExtensionIcon;
   const title = customPanelTitle ?? panelContext?.title;
   const bar = useContext(NarrowToolbarSlotContext);
   if (bar) {
@@ -119,6 +133,18 @@ export default React.memo<PanelToolbarProps>(function PanelToolbar({
       </>
     );
   }
+  const grip = (hasTab || canDrag) && (
+    // Every panel gets a visible grip, even when its toolbar is full of controls.
+    <span
+      className={cx(classes.grip, { [classes.draggable]: canDrag })}
+      ref={canDrag ? panelContext?.connectToolbarDragHandle : undefined}
+      title={canDrag ? t("dragToMovePanel") : undefined}
+      data-testid={canDrag ? "panel-drag-grip" : undefined}
+    >
+      {hasTab && <Icon className={ICON_CLASS} fontSize="inherit" />}
+      {canDrag && <DragIcon className={GRIP_CLASS} fontSize="inherit" />}
+    </span>
+  );
   return (
     <header
       className={cx(classes.root, { [classes.floating]: children == undefined }, className)}
@@ -129,26 +155,23 @@ export default React.memo<PanelToolbarProps>(function PanelToolbar({
         visibility: secondary ? "hidden" : undefined,
       }}
     >
-      {canDrag && panelContext?.connectToolbarDragHandle != undefined && (
-        // Every panel gets a visible grip, even when its toolbar is full of controls.
-        <span
-          className={classes.grip}
-          ref={panelContext.connectToolbarDragHandle}
-          title={t("dragToMovePanel")}
-          data-testid="panel-drag-grip"
-        >
-          <DragIcon fontSize="inherit" />
-        </span>
+      {hasTab ? (
+        <div className={cx(classes.tab, { [classes.iconTab]: children != undefined || !title })}>
+          {grip}
+          {children == undefined && title && (
+            <Typography noWrap variant="body2" color="inherit" className={classes.title}>
+              <PanelTitle title={title} />
+            </Typography>
+          )}
+        </div>
+      ) : (
+        grip
       )}
       {children != undefined ? (
         // Custom toolbar content shrinks (and clips) instead of pushing the grip out of the panel.
         <div className={classes.content}>{children}</div>
       ) : (
-        title && (
-          <Typography noWrap variant="body2" color="textSecondary" style={{ flex: "auto" }}>
-            <PanelTitle title={title} />
-          </Typography>
-        )
+        <div className={classes.spacer} />
       )}
       <PanelToolbarControls
         additionalIcons={additionalIconsWithHelp}

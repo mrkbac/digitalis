@@ -18,6 +18,7 @@ import {
   inputAdornmentClasses,
   inputBaseClasses,
   inputClasses,
+  lighten,
   listSubheaderClasses,
   outlinedInputClasses,
   selectClasses,
@@ -171,6 +172,11 @@ export const components: Components<Theme> = {
         },
       }),
       contained: ({ theme }) => ({
+        [`&.${buttonClasses.colorPrimary}:not(.${buttonClasses.disabled})`]: {
+          color: theme.palette.accent.onFill,
+          backgroundColor: theme.palette.accent.fill,
+          "&:hover": { backgroundColor: lighten(theme.palette.accent.fill, 0.15) },
+        },
         [`&.${buttonClasses.colorInherit}`]: {
           backgroundColor: theme.palette.action.focus,
         },
@@ -573,9 +579,12 @@ export const components: Components<Theme> = {
       disableRipple: true,
     },
     styleOverrides: {
-      root: {
+      // Rows are rounded and keep a little distance from the edges of their list, as in menus.
+      root: ({ theme }) => ({
         transition: "none",
-      },
+        marginInline: theme.spacing(0.5),
+        borderRadius: radius.control,
+      }),
     },
   },
   MuiListItemText: {

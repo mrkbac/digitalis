@@ -3,11 +3,18 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { BasicBuilder } from "@lichtblick/test-builders";
-import { render, screen } from "@testing-library/react";
+import { render as renderWithoutTheme, screen } from "@testing-library/react";
 import { useEffect } from "react";
 
 import { NewSidebar } from "@digitalis/suite-base/components/Sidebars/NewSidebar";
 import { NewSidebarProps, SidebarItem } from "@digitalis/suite-base/components/Sidebars/types";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+
+/** The app's theme has colors that MUI's own does not. */
+const render = (ui: React.ReactElement) =>
+  renderWithoutTheme(ui, {
+    wrapper: ({ children }) => <ThemeProvider isDark>{children}</ThemeProvider>,
+  });
 
 describe("NewSidebar", () => {
   function buildSidebarItem(props: Partial<SidebarItem> = {}): SidebarItem {
@@ -261,5 +268,19 @@ describe("NewSidebar", () => {
     );
     expect(screen.getByRole("tab", { name: "Agent, working" })).toBeTruthy();
     expect(document.querySelector(".MuiBadge-dot")).not.toBeNull();
+  });
+
+  it("names the view instead of showing tabs when it is picked elsewhere", () => {
+    renderComponent({
+      hasTabs: false,
+      activeTab: "topics",
+      items: new Map([
+        ["topics", buildSidebarItem({ title: "Topics" })],
+        ["alerts", buildSidebarItem({ title: "Alerts" })],
+      ]),
+    });
+    expect(screen.queryByRole("tab")).toBeNull();
+    expect(screen.getByText("Topics")).toBeTruthy();
+    expect(screen.queryByText("Alerts")).toBeNull();
   });
 });

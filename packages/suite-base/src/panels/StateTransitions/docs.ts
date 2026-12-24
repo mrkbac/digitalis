@@ -69,7 +69,7 @@ const docs: PanelDocs = {
       title: "Measure how long a state lasted",
       intro: "See the time between two changes.",
       steps: [
-        "Click **Measure delta** in the toolbar.",
+        "Click **Measure** in the toolbar.",
         "Place the **P1** and **P2** markers at two changes on the chart.",
       ],
     },

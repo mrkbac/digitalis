@@ -17,6 +17,7 @@ import {
 import Stack from "@digitalis/suite-base/components/Stack";
 import { useBackCloses, useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 
+import { ActivityBar } from "./ActivityBar";
 import { NewSidebar } from "./NewSidebar";
 
 const DEFAULT_SIDEBAR_WIDTH_PX = 320;
@@ -56,6 +57,11 @@ function ResizeHandle({
   );
 }
 
+/** A share of the window's width, on whole pixels so the edges beside it stay sharp. */
+function wholePixels(percentage: number): string {
+  return `round(${percentage}%, 1px)`;
+}
+
 export default function Sidebars<LeftKey extends string, RightKey extends string>(
   props: SidebarProps<LeftKey, RightKey>,
 ): React.JSX.Element {
@@ -72,10 +78,12 @@ export default function Sidebars<LeftKey extends string, RightKey extends string
     rightSidebarSize,
     setRightSidebarSize,
     hasGutter = false,
+    hasActivityBar: wantsActivityBar = false,
   } = props;
   const { classes, cx } = useStyles();
   // A narrow window shows a sidebar as a page over the panels, which keep running under it.
   const narrow = useNarrowWindow();
+  const hasActivityBar = wantsActivityBar && !narrow;
   const sidebarClass = cx(classes.sidebar, { [classes.narrowSidebar]: narrow });
 
   // A selected tab can disappear (e.g. Attachments when the next recording has none). The
@@ -124,10 +132,14 @@ export default function Sidebars<LeftKey extends string, RightKey extends string
   );
 
   // The children keep their place in the tree so they don't remount when a sidebar opens or closes.
-  return (
+  const content = (
     <Stack
       direction="row"
-      className={hasGutter && !narrow ? classes.workspace : undefined}
+      flex="auto"
+      className={cx({
+        [classes.workspace]: hasGutter && !narrow,
+        [classes.besideActivityBar]: hasActivityBar,
+      })}
       fullHeight
       overflow="hidden"
       position="relative"
@@ -137,11 +149,12 @@ export default function Sidebars<LeftKey extends string, RightKey extends string
         <div
           key="leftbar"
           className={sidebarClass}
-          style={narrow ? undefined : { width: `${leftWidth}%` }}
+          style={narrow ? undefined : { width: wholePixels(leftWidth) }}
         >
           <ErrorBoundary>
             <NewSidebar<LeftKey>
               anchor="left"
+              hasTabs={!hasActivityBar}
               onClose={() => {
                 onSelectLeftKey(undefined);
               }}
@@ -189,7 +202,7 @@ export default function Sidebars<LeftKey extends string, RightKey extends string
         <div
           key="rightbar"
           className={sidebarClass}
-          style={narrow ? undefined : { width: `${rightWidth}%` }}
+          style={narrow ? undefined : { width: wholePixels(rightWidth) }}
         >
           <ErrorBoundary>
             <NewSidebar<RightKey>
@@ -204,6 +217,14 @@ export default function Sidebars<LeftKey extends string, RightKey extends string
           </ErrorBoundary>
         </div>,
       ]}
+    </Stack>
+  );
+  return (
+    <Stack direction="row" fullHeight overflow="hidden">
+      {hasActivityBar && (
+        <ActivityBar items={leftItems} selectedKey={selectedLeftKey} onSelect={onSelectLeftKey} />
+      )}
+      {content}
     </Stack>
   );
 }

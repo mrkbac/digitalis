@@ -26,6 +26,7 @@ import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLa
 import ExtensionCatalogProvider from "@digitalis/suite-base/providers/ExtensionCatalogProvider/ExtensionCatalogProvider";
 import { PanelStateContextProvider } from "@digitalis/suite-base/providers/PanelStateContextProvider";
 import WorkspaceContextProvider from "@digitalis/suite-base/providers/WorkspaceContextProvider";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 import { getPanelIds } from "@digitalis/suite-base/util/layoutTree";
 import { makeMockAppConfiguration } from "@digitalis/suite-base/util/makeMockAppConfiguration";
 
@@ -111,21 +112,23 @@ function SavedLayoutSpy() {
 function Wrapper({ children }: React.PropsWithChildren) {
   const [config] = useState(() => makeMockAppConfiguration());
   return (
-    <WorkspaceContextProvider>
-      <AppConfigurationContext.Provider value={config}>
-        <MockCurrentLayoutProvider initialState={layoutData}>
-          <MessagePipelineProvider>
-            <PanelStateContextProvider>
-              <ExtensionCatalogProvider loaders={[]}>
-                <PanelCatalogContext.Provider value={catalog}>
-                  {children}
-                </PanelCatalogContext.Provider>
-              </ExtensionCatalogProvider>
-            </PanelStateContextProvider>
-          </MessagePipelineProvider>
-        </MockCurrentLayoutProvider>
-      </AppConfigurationContext.Provider>
-    </WorkspaceContextProvider>
+    <ThemeProvider isDark>
+      <WorkspaceContextProvider>
+        <AppConfigurationContext.Provider value={config}>
+          <MockCurrentLayoutProvider initialState={layoutData}>
+            <MessagePipelineProvider>
+              <PanelStateContextProvider>
+                <ExtensionCatalogProvider loaders={[]}>
+                  <PanelCatalogContext.Provider value={catalog}>
+                    {children}
+                  </PanelCatalogContext.Provider>
+                </ExtensionCatalogProvider>
+              </PanelStateContextProvider>
+            </MessagePipelineProvider>
+          </MockCurrentLayoutProvider>
+        </AppConfigurationContext.Provider>
+      </WorkspaceContextProvider>
+    </ThemeProvider>
   );
 }
 

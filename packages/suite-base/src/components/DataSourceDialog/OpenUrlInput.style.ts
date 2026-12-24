@@ -3,11 +3,15 @@
 
 import { makeStyles } from "tss-react/mui";
 
-import { fontMonospace } from "@digitalis/theme";
+import { controlHeight, fontMonospace, fontSize } from "@digitalis/theme";
 
 export const useStyles = makeStyles()((theme) => ({
   row: {
     [theme.breakpoints.down("sm")]: { flexWrap: "wrap" },
+  },
+  large: {
+    "& .MuiInputBase-root": { fontSize: fontSize.reading, paddingInline: theme.spacing(1.5) },
+    [theme.breakpoints.up("sm")]: { minHeight: controlHeight.touch },
   },
   input: {
     flex: "auto",

@@ -1,15 +1,15 @@
 # Design language
 
-Digitalis is an instrument. People look at it for hours to find the one second in which a robot did something odd. Everything here follows from that: **quiet chrome, bright data.**
+Digitalis is an instrument. People look at it for hours to find the one second in which a robot did something odd. Everything here follows from that: **quiet chrome, bright data.** Quiet does not mean flat: the frame is a clear shape around the data, so that you always see what is a tool and what is data.
 
 The numbers live in [`packages/theme`](packages/theme/src/tokens.ts). Nothing outside that package sets a color, font size, weight, radius, shadow, icon or duration of its own; the `@digitalis/design-tokens` lint rule fails on it, except in the files that hold colors for data, such as palettes for series. To see it all rendered, open **Design language** in Storybook.
 
 ## Principles
 
 1. **The data is the brightest thing on screen.** Chrome is neutral gray. If a control draws the eye before the point cloud does, it is wrong.
-2. **Orange means one of three things: now, do this, this one.** The current time, the main action, the current selection. Never decoration.
+2. **Orange means one of three things: now, do this, this one.** The current time, the main action, the current selection. Never decoration. Where it stands for something, it is a full, saturated area rather than a tint.
 3. **Time looks the same everywhere.** One orange line for the current time and one gray line for the time under the pointer, on the timeline, in plots, states and logs.
-4. **Depth comes from light, not lines.** Darker is further back. Panels are sheets on a canvas; only what covers something else has a shadow.
+4. **Depth comes from light.** Panels, sidebars and the playback bar are sheets that float on the canvas with rounded corners and a hairline around them. The data in them is the darkest surface in the dark theme and the whitest in the light one; tools sit on a surface nearer to the canvas. Only what covers something else has a wide shadow.
 5. **At rest, only what you need to read.** A panel shows its title, its data and quiet gray buttons. With compact panels on, the buttons also hide until the panel is pointed at, focused or selected.
 6. **Dense, but aligned.** Small steps on one 4 px grid. Density is a feature; crowding is a missing alignment.
 7. **Motion explains, then leaves.** It shows where something came from, takes under a quarter of a second, and never touches data.
@@ -20,14 +20,17 @@ Use `theme.palette`. Names say what a color is for, not what it looks like.
 
 | Role                | Token                                           | Use for                                               |
 | ------------------- | ----------------------------------------------- | ----------------------------------------------------- |
-| Canvas              | `background.canvas`                             | App bar, playback bar, the gaps between sheets        |
-| Sheet               | `background.default`                            | Panels                                                |
-| Raised sheet        | `background.paper`                              | Sidebars, dialogs, cards                              |
+| Canvas              | `background.canvas`                             | The frame: app bar, activity bar, the gaps between sheets |
+| Strip               | `background.strip`                              | The band along the top of a sheet that tabs stand on  |
+| Data                | `background.default`                            | What a panel or page shows                            |
+| Tools               | `background.side`                               | Sidebars, the playback bar, cards on a page           |
+| Raised              | `background.paper`                              | Dialogs, cards inside a panel                         |
 | Float               | `background.menu`                               | Menus, popovers                                       |
 | Text                | `text.primary`                                  | Values, titles, what the user came to read            |
 | Quiet text          | `text.secondary`                                | Labels, units, timestamps, icons at rest              |
 | Line                | `divider`                                       | Between rows of a table, and the edge of a float      |
-| Accent              | `primary.main`                                  | The main action, the selection, focus                 |
+| Accent, as text     | `primary.main`                                  | Selected icons and words, focus                       |
+| Accent, as an area  | `accent.fill` with `accent.onFill`, `accent.edge` | The main button, play; the edge of the selected panel, the marker of the open view |
 | Time                | `time.now`, `time.hover`                        | Current time, time under the pointer                  |
 | Status              | `error`, `warning`, `success`, `info`           | The state of the robot or of a request, nothing else  |
 
@@ -72,11 +75,11 @@ Inter for words, IBM Plex Mono for values. Digits always have equal width, so th
 | --------- | ------ | ---------------------------------------------------- |
 | `item`    | 4      | Rows, chips, menu items, segments                    |
 | `control` | 6      | Buttons, inputs, floating legends and tools          |
-| `sheet`   | 8      | Panels, sidebars, menus, cards                       |
-| `dialog`  | 12     | Dialogs                                              |
+| `sheet`   | 10     | Panels, sidebars, the playback bar, menus, cards     |
+| `dialog`  | 14     | Dialogs                                              |
 | `round`   | full   | Status dots, switches, the play button               |
 
-Corners are concentric: what sits inside takes the next step down. There are two shadows, `elevation.raised` for the selected segment and `elevation.float` for what covers other content. A panel has none.
+Corners are concentric: what sits inside takes the next step down. There are three shadows: `elevation.sheet` is the hairline around a sheet on the canvas, `elevation.raised` is for the selected segment, and `elevation.float` for what covers other content. Sheets are 6 px apart.
 
 - A mark up to 4 px thick, such as a bar or a slider's track, is rounded to half its thickness.
 - A label over a camera image, a map or the 3D scene is `overlay.text` on `overlay.background` in both themes, since the picture behind it can have any color.
@@ -86,7 +89,7 @@ Corners are concentric: what sits inside takes the next step down. There are two
 From `@digitalis/theme/src/icons`: one outline set, one stroke width, named by meaning.
 
 - 14 px in rows, 16 in toolbars and buttons, 20 in the app bar and on phones, 32 in empty states.
-- One meaning has one icon in the whole app. Settings are always the sliders, more is always the three dots.
+- One meaning has one icon in the whole app. A panel's settings are the sliders, the app's settings are the gear, more is always the three dots.
 - State is shown by color, never by swapping an outline for a filled icon. Only play, pause, stop and status dots are solid.
 - An icon without a label has a tooltip and an accessible name.
 
@@ -98,7 +101,7 @@ From `@digitalis/theme/src/icons`: one outline set, one stroke width, named by m
 | Hover    | `action.hover` behind it, icon goes to primary text                           |
 | Pressed  | Shrinks by 3 %                                                                |
 | Focus    | 2 px accent ring, for the keyboard only; inputs get a 1 px line with a halo   |
-| Selected | Row: a faint accent behind it. Segment: raised pill. Panel: 1 px accent edge          |
+| Selected | Row: a faint accent behind it. Segment: raised pill. Panel: accent edge and icon |
 | Disabled | `action.disabledOpacity`, no hover. Say why in the tooltip when it isn't clear |
 | Error    | Icon, short text next to the cause, and what to do                            |
 | Loading  | Keep the old content. After 300 ms a thin bar at the top edge. No spinners over data |
@@ -137,13 +140,30 @@ From `@digitalis/theme/src/icons`: one outline set, one stroke width, named by m
 | Tell that something worked               | Nothing, if it is visible. Else a toast: a sheet with a colored icon | A dialog                    |
 | Report a problem with one panel          | Inside that panel                           | A toast                     |
 
+## The frame
+
+| Part             | What it is                                                                                          |
+| ---------------- | --------------------------------------------------------------------------------------------------- |
+| App bar          | Left: the menu and what adds to the layout. Middle: the command center. Right: sidebars and account |
+| Command center   | What is open, its actions, and the way to every command                                             |
+| Activity bar     | The left sidebar's views as icons, always in reach. The icon of the open view closes it. Below: guide and settings |
+| Sheets           | Sidebars, panels and the playback bar on the canvas                                                 |
+| Playback bar     | The timeline over its controls. Play is the one filled button of the workspace                      |
+
+- **A tab and its content are one shape.** The tab of what a sheet shows has the color of the content and two curved shoulders (`connectedTab`), and stands on the strip. Tabs beside it are quiet text that fills on hover (`restingTab`).
+- A tab that holds a whole layout, as in the Tab panel, has no surface to join: it is a filled pill on the canvas.
+- Every panel starts with such a tab: its icon and title, or only its icon where an input beside it says what it shows. The icon turns into the grip under the pointer.
+- A selected row is rounded and keeps a little distance from the edge of its list.
+- A narrow window has no activity bar and no gaps: every sheet fills the screen.
+- The open screen starts with one large input and a few cards that say what can be done. Lists come after.
+
 ## Panels: where things are
 
 Whoever knows one panel knows them all. The same action has the same place, icon and name everywhere.
 
 | Place                                | Holds                                                                                     |
 | ------------------------------------ | ----------------------------------------------------------------------------------------- |
-| Toolbar, left                        | Grip, then what the panel shows: its title, or the input that picks its topic or path      |
+| Toolbar, left                        | The panel's tab, then the input that picks its topic or path, if it has one                |
 | Toolbar, right                       | The panel's own tools, then always fullscreen, logs, settings, More                        |
 | Filter bar, directly below the toolbar | Search and filter: icon, text, count, match case, regex, then what else narrows the list |
 | Floating, top right                  | Tools of a panel that is one big picture: 3D, image, map, graph                            |

@@ -9,13 +9,18 @@ import {
   FLOATING_TOOLBARS_ATTRIBUTE,
   PANEL_TOOLBAR_HEIGHT,
 } from "@digitalis/suite-base/components/PanelToolbar/constants";
-import { duration } from "@digitalis/theme";
+import { connectedTab } from "@digitalis/suite-base/components/connectedTab";
+import { duration, fontWeight, iconSize } from "@digitalis/theme";
 
 const COMPACT = `[${COMPACT_PANELS_ATTRIBUTE}]`;
 const FLOATING = `[${FLOATING_TOOLBARS_ATTRIBUTE}]`;
 const PANEL = `.${PANEL_ROOT_CLASS_NAME}`;
 /** The hovered panel itself, not a Tab panel around it. */
 const HOVERED_PANEL = `${PANEL}:hover:not(:has(${PANEL}:hover))`;
+const SELECTED_PANEL = `${PANEL}[data-selected]`;
+
+export const ICON_CLASS = "PanelToolbar-icon";
+export const GRIP_CLASS = "PanelToolbar-grip";
 
 export const useStyles = makeStyles()((theme) => ({
   root: {
@@ -24,10 +29,11 @@ export const useStyles = makeStyles()((theme) => ({
     flex: "0 0 auto",
     alignItems: "center",
     justifyContent: "flex-end",
-    padding: theme.spacing(0.25, 0.75),
+    gap: theme.spacing(0.5),
+    padding: theme.spacing(0, 0.75),
     display: "flex",
     minHeight: PANEL_TOOLBAR_HEIGHT,
-    backgroundColor: theme.palette.background.default,
+    backgroundColor: theme.palette.background.strip,
     width: "100%",
     left: 0,
     zIndex: theme.zIndex.appBar,
@@ -80,16 +86,49 @@ export const useStyles = makeStyles()((theme) => ({
     // Like the toolbar: content sits next to the controls, but when it overflows its start stays.
     justifyContent: "safe flex-end",
   },
+  // What the panel is: its icon and title, joined to the content below. An input that picks what
+  // the panel shows stands beside it on the strip.
+  tab: {
+    alignSelf: "flex-end",
+    display: "flex",
+    alignItems: "center",
+    gap: theme.spacing(0.75),
+    flex: "0 1 auto",
+    minWidth: 28,
+    height: `calc(${PANEL_TOOLBAR_HEIGHT} - 4px)`,
+    padding: theme.spacing(0, 1.5, 0, 1),
+    color: theme.palette.text.secondary,
+    ...connectedTab(theme.palette.background.default),
+
+    [`${SELECTED_PANEL} &:not(${SELECTED_PANEL} ${PANEL} *)`]: {
+      color: theme.palette.text.primary,
+      [`.${ICON_CLASS}`]: { color: theme.palette.primary.main },
+    },
+  },
+  iconTab: {
+    flex: "none",
+    padding: theme.spacing(0, 0.75),
+  },
+  title: {
+    fontWeight: fontWeight.medium,
+    minWidth: 0,
+  },
+  spacer: { flex: "auto" },
+  // The panel's icon turns into the grip under the pointer, in the same place.
   grip: {
+    position: "relative",
     display: "flex",
     alignItems: "center",
     flex: "none",
     alignSelf: "stretch",
-    marginLeft: theme.spacing(-0.5),
-    fontSize: theme.typography.body1.fontSize,
-    color: theme.palette.text.disabled,
-    cursor: "grab",
+    fontSize: iconSize.base,
 
-    "&:hover": { color: theme.palette.text.secondary },
+    "& > *": { transition: `opacity ${duration.quick}ms ease` },
+  },
+  draggable: {
+    cursor: "grab",
+    [`& > .${GRIP_CLASS}:not(:only-child)`]: { position: "absolute", opacity: 0 },
+    [`header:hover & > .${GRIP_CLASS}`]: { opacity: 1 },
+    [`header:hover & > .${ICON_CLASS}`]: { opacity: 0 },
   },
 }));

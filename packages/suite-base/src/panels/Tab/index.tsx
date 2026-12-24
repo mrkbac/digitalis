@@ -19,6 +19,7 @@ import {
 } from "@digitalis/suite-base/components/PanelTab";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
 import { TabOverflowMenu } from "@digitalis/suite-base/components/TabOverflowMenu";
+import { restingTab } from "@digitalis/suite-base/components/connectedTab";
 import { rowActionsOnHover } from "@digitalis/suite-base/components/rowActions";
 import {
   LayoutState,
@@ -37,7 +38,7 @@ import {
   getActiveTabIndex,
   getTabs,
 } from "@digitalis/suite-base/util/tabLayout";
-import { radius } from "@digitalis/theme";
+import { fontWeight } from "@digitalis/theme";
 
 import { TAB_BUTTONS } from "./buttons";
 import { TAB_SHORTCUTS } from "./shortcuts";
@@ -56,9 +57,6 @@ export const HIDDEN_TAB_STYLE = {
   "& *": { visibility: "hidden !important" as "hidden" },
 } as const;
 
-/** Corner radius of the connected tabs, as VS Code's (medium radius plus the 1 px border). */
-const TAB_RADIUS = radius.control;
-
 const useStyles = makeStyles()((theme) => ({
   root: {
     display: "flex",
@@ -74,66 +72,37 @@ const useStyles = makeStyles()((theme) => ({
     minWidth: 0,
     overflowX: "auto",
     scrollbarWidth: "none",
+    gap: theme.spacing(0.25),
   },
-  // Connected tabs as in VS Code's modern UI: the strip has a thin line along its bottom, and
-  // the active tab is a rounded cap in the toolbar color of the panels below whose border flows
-  // into that line through two curved shoulders.
+  // The tabs hold whole layouts, whose panels lie on the canvas with strips of their own: the
+  // strip belongs to the canvas too, and the shown tab is a filled pill on it.
   toolbar: {
-    backgroundColor: "transparent",
-    paddingBlock: 0,
-    boxShadow: `inset 0 -1px 0 ${theme.palette.divider}`,
+    backgroundColor: theme.palette.background.canvas,
   },
   tab: {
     position: "relative",
     display: "flex",
     alignItems: "center",
+    alignSelf: "center",
+    height: 22,
     gap: theme.spacing(0.5),
-    marginTop: theme.spacing(0.5),
-    padding: theme.spacing(0, 1.5),
+    padding: theme.spacing(0, 1),
     flex: "none",
     // Room for the title beside the close button, so clicking a short tab doesn't close it.
     minWidth: theme.spacing(4),
     maxWidth: 200,
     fontSize: theme.typography.body2.fontSize,
-    color: theme.palette.text.secondary,
-    border: "1px solid transparent",
-    borderBottom: 0,
-    borderRadius: `${TAB_RADIUS}px ${TAB_RADIUS}px 0 0`,
+    fontWeight: fontWeight.medium,
     whiteSpace: "nowrap",
     cursor: "pointer",
     userSelect: "none",
-
-    "&:hover": { color: theme.palette.text.primary, backgroundColor: theme.palette.action.hover },
+    ...restingTab(theme),
     ...rowActionsOnHover(".close"),
   },
   active: {
-    zIndex: 1,
-    color: theme.palette.text.primary,
-    backgroundColor: theme.palette.background.paper,
-    borderColor: theme.palette.divider,
-    "&:hover": { backgroundColor: theme.palette.background.paper },
-
-    // The shoulders: a quarter curve on each side from the tab's border into the strip's line.
-    "&::before, &::after": {
-      content: '""',
-      position: "absolute",
-      bottom: 0,
-      width: TAB_RADIUS,
-      height: TAB_RADIUS,
-      borderBottom: `1px solid ${theme.palette.divider}`,
-      pointerEvents: "none",
-    },
-    "&::before": {
-      right: "100%",
-      borderRight: `1px solid ${theme.palette.divider}`,
-      borderBottomRightRadius: TAB_RADIUS,
-      boxShadow: `${TAB_RADIUS / 2}px ${TAB_RADIUS / 2}px 0 ${TAB_RADIUS / 2}px ${theme.palette.background.paper}`,
-    },
-    "&::after": {
-      left: "100%",
-      borderLeft: `1px solid ${theme.palette.divider}`,
-      borderBottomLeftRadius: TAB_RADIUS,
-      boxShadow: `-${TAB_RADIUS / 2}px ${TAB_RADIUS / 2}px 0 ${TAB_RADIUS / 2}px ${theme.palette.background.paper}`,
+    "&, &:hover": {
+      color: theme.palette.text.primary,
+      backgroundColor: theme.palette.action.selected,
     },
   },
   dropOver: {
@@ -401,6 +370,7 @@ function TabPanel({ config, saveConfig }: Props): React.JSX.Element {
     <div className={classes.root}>
       <PanelToolbar
         className={classes.toolbar}
+        hasTab={false}
         additionalIcons={
           <PanelIconButton button={TAB_BUTTONS.add} data-testid="add-tab" onClick={addNewTab} />
         }

@@ -32,7 +32,7 @@ import { useAppTimeFormat } from "@digitalis/suite-base/hooks/useAppTimeFormat";
 import { useBackCloses, useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { formatDurationCompact } from "@digitalis/suite-base/util/formatTime";
 import { formatTimeAgo } from "@digitalis/suite-base/util/recentSources";
-import { iconSize } from "@digitalis/theme";
+import { iconSize, radius } from "@digitalis/theme";
 import { FolderOpenIcon, SyncIcon } from "@digitalis/theme/src/icons";
 
 import { AnimatedThumbnail } from "./AnimatedThumbnail";
@@ -230,6 +230,13 @@ const useStyles = makeStyles()((theme) => ({
     borderRadius: theme.shape.borderRadius,
     outline: "2px dashed transparent",
     outlineOffset: theme.spacing(0.5),
+  },
+  // Says at rest already that something can be dropped here
+  dropTarget: {
+    minHeight: 200,
+    borderRadius: radius.sheet,
+    outlineColor: theme.palette.divider,
+    outlineOffset: -2,
   },
   dragging: {
     outlineColor: theme.palette.primary.main,
@@ -478,15 +485,18 @@ export default function Catalog({
 
   if (folder.name == undefined) {
     return (
-      <Stack className={cx(classes.dropZone, { [classes.dragging]: dragging })} {...dropProps}>
+      <Stack
+        className={cx(classes.dropZone, classes.dropTarget, { [classes.dragging]: dragging })}
+        {...dropProps}
+      >
         <Stack className={classes.empty}>
-          <FolderOpenIcon color="primary" className={classes.emptyIcon} />
+          <FolderOpenIcon className={classes.emptyIcon} />
           <Typography variant="h5">{t("emptyTitle")}</Typography>
           <Typography variant="body2" color="textSecondary">
             {t("emptyDescription")}
           </Typography>
           <Stack direction="row" gap={1}>
-            <Button variant="contained" onClick={() => void folder.pickFolder?.()}>
+            <Button variant="outlined" onClick={() => void folder.pickFolder?.()}>
               {t("openFolder")}
             </Button>
             {folder.lastFolder && (

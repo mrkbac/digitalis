@@ -43,6 +43,7 @@ import {
   SavedCatalogs,
   useSavedCatalogs,
 } from "@digitalis/suite-base/components/DataSourceDialog/SavedCatalogs";
+import { StartCards } from "@digitalis/suite-base/components/DataSourceDialog/StartCards";
 import { useStyles } from "@digitalis/suite-base/components/DataSourceDialog/index.style";
 import { LiveRecordingsList } from "@digitalis/suite-base/components/LiveRecordingsList";
 import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
@@ -100,7 +101,7 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
     clearRecents,
   } = usePlayerSelection();
   const hasPlayer = useMessagePipeline(selectHasPlayer);
-  const { classes } = useStyles();
+  const { classes, cx } = useStyles();
   const { t } = useTranslation("openDialog");
   const { timeZone } = useAppTimeFormat();
   const { dialogActions, sidebarActions } = useWorkspaceActions();
@@ -214,6 +215,9 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
     return byKind.filter((recent) => matches.has(recent.id));
   }, [recentSources, kind, query, catalogByName, view, timeZone]);
 
+  // Nothing of one's own to browse yet but recents: the page says what can be done here.
+  const isWelcome = view === "all" && folder.name == undefined;
+
   const searching = query.trim() !== "" || kind !== "all";
   const visibleRecents =
     view === "recent" || searching
@@ -253,7 +257,12 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
       : [];
 
   return (
-    <Stack className={classes.page}>
+    <Stack className={cx(classes.page, { [classes.welcome]: isWelcome })}>
+      {isWelcome && (
+        <Typography variant="h1" className={classes.hero}>
+          {t("startTitle")}
+        </Typography>
+      )}
       {view === "live" ? (
         <TextField
           type="search"
@@ -272,6 +281,7 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
           topMatch={topMatch}
           onOpenTopMatch={openTopMatch}
           onOpenCatalog={openCatalog}
+          isLarge={isWelcome}
         />
       )}
 
@@ -332,6 +342,8 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
           </Tooltip>
         )}
       </div>
+
+      {isWelcome && query.trim() === "" && <StartCards />}
 
       {view === "recent" && recentSources.length === 0 && (
         <Typography variant="body2" color="textSecondary">
@@ -495,25 +507,29 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
       )}
 
       <footer className={classes.footer}>
-        <Typography variant="body2" color="textSecondary">
-          {t("newToLichtblick")}
-        </Typography>
-        <Button
-          size="small"
-          onClick={() => {
-            dialogActions.dataSource.open("demo");
-          }}
-        >
-          {t("exploreSampleData")}
-        </Button>
-        <Button
-          size="small"
-          onClick={() => {
-            usePanelGuideStore.getState().show();
-          }}
-        >
-          {t("openPanelGuide")}
-        </Button>
+        {!isWelcome && (
+          <>
+            <Typography variant="body2" color="textSecondary">
+              {t("newToLichtblick")}
+            </Typography>
+            <Button
+              size="small"
+              onClick={() => {
+                dialogActions.dataSource.open("demo");
+              }}
+            >
+              {t("exploreSampleData")}
+            </Button>
+            <Button
+              size="small"
+              onClick={() => {
+                usePanelGuideStore.getState().show();
+              }}
+            >
+              {t("openPanelGuide")}
+            </Button>
+          </>
+        )}
         <div className={classes.spacer} />
         {/* The workspace is a separate step: enter it without data to set up layouts. */}
         <Button

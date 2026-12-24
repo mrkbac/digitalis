@@ -3,6 +3,8 @@
 
 import { makeStyles } from "tss-react/mui";
 
+import { fontWeight } from "@digitalis/theme";
+
 export const useStyles = makeStyles()((theme) => ({
   page: {
     height: "100%",
@@ -16,6 +18,15 @@ export const useStyles = makeStyles()((theme) => ({
     [theme.breakpoints.down("md")]: {
       padding: theme.spacing(1.5, 1.5, 0.5),
     },
+  },
+  welcome: {
+    maxWidth: 1040,
+    gap: theme.spacing(2),
+    [theme.breakpoints.up("md")]: { paddingTop: "7vh" },
+  },
+  hero: {
+    fontWeight: fontWeight.strong,
+    textWrap: "balance",
   },
   tabRow: {
     display: "flex",
@@ -40,7 +51,7 @@ export const useStyles = makeStyles()((theme) => ({
   },
   recentList: {
     overflowY: "auto",
-    marginInline: theme.spacing(-1),
+    marginInline: theme.spacing(-0.5),
   },
   showAllRecents: {
     alignSelf: "flex-start",
@@ -63,6 +74,7 @@ export const useStyles = makeStyles()((theme) => ({
     paddingTop: theme.spacing(0.5),
   },
   spacer: {
-    flex: "auto",
+    // Also in the tab row, whose children keep their size
+    "&&": { flex: "auto" },
   },
 }));

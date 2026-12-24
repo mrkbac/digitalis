@@ -4,13 +4,20 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { BasicBuilder } from "@lichtblick/test-builders";
-import { render, screen } from "@testing-library/react";
+import { render as renderWithoutTheme, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import "@testing-library/jest-dom/vitest";
 
 import Sidebars from "@digitalis/suite-base/components/Sidebars";
 import { SidebarItem, SidebarProps } from "@digitalis/suite-base/components/Sidebars/types";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
+
+/** The app's theme has colors that MUI's own does not. */
+const render = (ui: React.ReactElement) =>
+  renderWithoutTheme(ui, {
+    wrapper: ({ children }) => <ThemeProvider isDark>{children}</ThemeProvider>,
+  });
 
 describe("Sidebars", () => {
   const renderComponent = async (overrides: Partial<SidebarProps<string, string>> = {}) => {

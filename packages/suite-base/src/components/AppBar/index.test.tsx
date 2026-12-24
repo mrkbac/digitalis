@@ -10,6 +10,7 @@ import { MenuItem } from "@mui/material";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import { useCommandPaletteStore } from "@digitalis/suite-base/components/CommandPalette/CommandPalette";
 import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
 import MultiProvider from "@digitalis/suite-base/components/MultiProvider";
 import StudioToastProvider from "@digitalis/suite-base/components/StudioToastProvider";
@@ -143,6 +144,19 @@ describe("<AppBar />", () => {
     expect(login).toHaveBeenCalledOnce();
   });
 
+  it("opens the command palette from the middle of the bar", async () => {
+    render(
+      <Wrapper presence={PlayerPresence.NOT_PRESENT}>
+        <OrganizationProvider value={{ status: "disabled" }}>
+          <AppBar />
+        </OrganizationProvider>
+      </Wrapper>,
+    );
+    await userEvent.setup().click(screen.getByRole("button", { name: "Command palette…" }));
+    expect(useCommandPaletteStore.getState().open).toBe(true);
+    useCommandPaletteStore.getState().hide();
+  });
+
   describe("logo", () => {
     afterEach(() => {
       vi.mocked(useNarrowWindow).mockReturnValue(false);
@@ -150,7 +164,7 @@ describe("<AppBar />", () => {
 
     it.each([
       { size: "narrow", source: "no source", narrow: true, inMenuButton: true, logos: 1 },
-      { size: "wide", source: "no source", narrow: false, inMenuButton: false, logos: 1 },
+      { size: "wide", source: "no source", narrow: false, inMenuButton: true, logos: 1 },
       { size: "narrow", source: "a source", narrow: true, inMenuButton: false, logos: 0 },
     ])(
       "shows the name $logos time(s) in a $size window with $source",

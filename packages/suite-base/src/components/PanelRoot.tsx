@@ -48,7 +48,7 @@ const useStyles = makeStyles<Omit<PanelRootProps, "fullscreenState" | "selected"
           right: 0,
           bottom: 0,
           opacity: 0,
-          border: `1px solid ${alpha(palette.primary.main, 0.6)}`,
+          border: `1.5px solid ${palette.accent.edge}`,
           borderRadius: SHEET_RADIUS,
           position: "absolute",
           pointerEvents: "none",

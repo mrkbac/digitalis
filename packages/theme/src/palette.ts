@@ -18,8 +18,15 @@ declare module "@mui/material/styles" {
     };
     /** The same two marks wherever time is drawn: the timeline, plots, states and logs. */
     time: { now: CSSProperties["color"]; hover: CSSProperties["color"] };
-    /** The only two shadows. Everything else is separated by its background. */
+    /**
+     * The accent as an area rather than as text: the main button, the played part, the edge of the
+     * selected panel. `primary.main` is for text and icons, which need more contrast on white.
+     */
+    accent: { fill: string; onFill: string; edge: string };
+    /** The only shadows. Everything else is separated by its background. */
     elevation: {
+      /** The hairline around a sheet on the canvas. */
+      sheet: string;
       /** The selected segment and other pieces that sit just above their track. */
       raised: string;
       /** Menus, popovers, dialogs: anything that covers other content. */
@@ -34,19 +41,24 @@ declare module "@mui/material/styles" {
       text: CSSProperties["color"];
     };
     time: { now: CSSProperties["color"]; hover: CSSProperties["color"] };
-    elevation: { raised: string; float: string };
+    accent: { fill: string; onFill: string; edge: string };
+    elevation: { sheet: string; raised: string; float: string };
   }
   interface TypeBackground {
-    /** Behind the app bar, sidebars and panels, which sit on it as separate sheets. */
+    /** The frame: behind the app bar, activity bar and the sheets that float on it. */
     canvas: CSSProperties["color"];
+    /** The band along the top of a sheet that its tabs stand on, a step above the frame. */
+    strip: CSSProperties["color"];
+    /** The tool views beside the data: sidebars and the playback bar. */
+    side: CSSProperties["color"];
     menu: CSSProperties["color"];
   }
 }
 
 /** Brand accent (buttons, links, focus, logo). Change this to rebrand. */
-export const ACCENT = "#EF833A";
+export const ACCENT = "#ff7a29";
 /** The accent on light surfaces, dark enough for text (4.5:1 on the canvas). */
-const ACCENT_ON_LIGHT = "#b24d09";
+const ACCENT_ON_LIGHT = "#b34000";
 
 /** A label over a picture (camera image, map, 3D scene), the same in both themes. */
 export const overlay = { background: "rgb(16 16 20 / 0.78)", text: "#ffffff" };
@@ -56,18 +68,20 @@ export const dark: PaletteOptions = {
   mode: "dark",
   tonalOffset: 0.15,
   appBar: {
-    main: "#0a0a0c",
-    primary: "#2b2b31",
+    main: "#1a1b1f",
+    primary: "#34363d",
     text: "#ededf0",
   },
   primary: { main: ACCENT },
+  accent: { fill: ACCENT, onFill: "#1d0e03", edge: ACCENT },
   time: { now: ACCENT, hover: "#9b9ba6" },
   elevation: {
+    sheet: "0 0 0 1px rgb(255 255 255 / 0.09)",
     raised: "0 1px 2px rgb(0 0 0 / 0.3)",
     float: "0 12px 32px -8px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.3)",
   },
   secondary: { main: "#b4b5bf" },
-  error: { main: "#f2556f" },
+  error: { main: "#f5637c" },
   warning: { main: "#f0b429" },
   success: { main: "#4ade80" },
   info: { main: "#38bdf8" },
@@ -75,12 +89,14 @@ export const dark: PaletteOptions = {
     primary: "#ededf0",
     secondary: "#9b9ba6",
   },
-  divider: "#26262b",
+  divider: "#2c2e34",
   background: {
-    canvas: "#0a0a0c",
-    default: "#151518",
-    paper: "#19191c",
-    menu: "#202024",
+    canvas: "#1a1b1f",
+    strip: "#25272c",
+    side: "#1e2024",
+    default: "#0f1013",
+    paper: "#1e2024",
+    menu: "#26282e",
   },
   grey: {
     50: "#0f0f11",
@@ -105,13 +121,15 @@ export const light: PaletteOptions = {
   mode: "light",
   tonalOffset: 0.22,
   appBar: {
-    main: "#eceef1",
-    primary: "#d5d8de",
+    main: "#e4e7ed",
+    primary: "#c9ced7",
     text: "#1f2027",
   },
   primary: { main: ACCENT_ON_LIGHT },
-  time: { now: ACCENT_ON_LIGHT, hover: "#5f606a" },
+  accent: { fill: ACCENT, onFill: "#1d0e03", edge: "#e65a0a" },
+  time: { now: "#e65a0a", hover: "#5f606a" },
   elevation: {
+    sheet: "0 0 0 1px rgb(16 24 40 / 0.1), 0 1px 3px rgb(16 24 40 / 0.06)",
     raised: "0 1px 2px rgb(16 24 40 / 0.16)",
     float: "0 12px 32px -8px rgb(16 24 40 / 0.18), 0 2px 6px rgb(16 24 40 / 0.06)",
   },
@@ -121,16 +139,18 @@ export const light: PaletteOptions = {
   success: { main: "#107c10" },
   info: { main: "#0271aa" },
   background: {
-    canvas: "#eceef1",
-    default: "#fbfbfc",
+    canvas: "#e4e7ed",
+    strip: "#edf0f4",
+    side: "#f8f9fb",
+    default: "#ffffff",
     paper: "#ffffff",
     menu: "#ffffff",
   },
   text: {
     primary: "#1f2027",
-    secondary: "#5f606a",
+    secondary: "#575964",
   },
-  divider: "#e2e4e9",
+  divider: "#dde0e6",
   grey: {
     50: "#fafafa",
     100: "#f5f5f5",

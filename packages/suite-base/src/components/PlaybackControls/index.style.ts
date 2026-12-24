@@ -1,9 +1,11 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { lighten } from "@mui/material";
 import { keyframes } from "tss-react";
 import { makeStyles } from "tss-react/mui";
 
+import { SHEET_GAP, SHEET_RADIUS } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import { EASE_OUT, NO_MOTION, duration } from "@digitalis/theme";
 
 const swapIn = keyframes({ from: { opacity: 0, scale: 0.7 } });
@@ -16,11 +18,15 @@ export const useStyles = makeStyles()((theme) => ({
   root: {
     display: "flex",
     flexDirection: "column",
-    padding: theme.spacing(0.5, 1, 1, 1),
+    padding: theme.spacing(0.25, 1, 0.75, 1),
+    margin: SHEET_GAP,
+    borderRadius: SHEET_RADIUS,
+    boxShadow: theme.palette.elevation.sheet,
+    [theme.breakpoints.down("sm")]: { margin: 0, borderRadius: 0 },
     // Keeps its height in a flex column of panels.
     flexShrink: 0,
     position: "relative",
-    backgroundColor: theme.palette.background.canvas,
+    backgroundColor: theme.palette.background.side,
     zIndex: 100000,
     overflowX: "auto",
     // The controls below drop out by the bar's own width, also where it is narrow in a wide window.
@@ -52,8 +58,12 @@ export const useStyles = makeStyles()((theme) => ({
   },
   playButton: {
     borderRadius: "50%",
-    backgroundColor: theme.palette.action.selected,
-    "&:hover": { backgroundColor: theme.palette.action.focus },
+    width: 32,
+    height: 32,
+    color: theme.palette.accent.onFill,
+    backgroundColor: theme.palette.accent.fill,
+    "&:hover": { backgroundColor: lighten(theme.palette.accent.fill, 0.15) },
+    "&.Mui-disabled": { backgroundColor: theme.palette.action.selected },
     svg: {
       animation: `${swapIn} ${duration.base}ms ${EASE_OUT}`,
       [NO_MOTION]: { animation: "none" },

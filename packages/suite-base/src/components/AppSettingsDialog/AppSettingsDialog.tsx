@@ -23,7 +23,6 @@ import { lazy, MouseEvent, Suspense, SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { AppSetting } from "@digitalis/suite-base/AppSetting";
-import { AgentSettings } from "@digitalis/suite-base/components/AgentChat/AgentSettings";
 import { useStyles } from "@digitalis/suite-base/components/AppSettingsDialog/AppSettingsDialog.style";
 import { APP_SETTINGS_ABOUT_ITEMS } from "@digitalis/suite-base/components/AppSettingsDialog/constants";
 import { AppSettingsTab } from "@digitalis/suite-base/components/AppSettingsDialog/types";
@@ -57,6 +56,9 @@ const ExtensionsSettings = lazy(
   async () => await import("@digitalis/suite-base/components/ExtensionsSettings"),
 );
 // Lazy so the changelog text and markdown renderer load only when the tab opens.
+const AgentSettings = lazy(async () => ({
+  default: (await import("@digitalis/suite-base/components/AgentChat/AgentSettings")).AgentSettings,
+}));
 const Changelog = lazy(async () => await import("@digitalis/suite-base/components/Changelog"));
 
 const selectPreferencesRequest = (store: WorkspaceContextStore) => store.dialogs.preferences;
@@ -140,7 +142,11 @@ export function AppSettingsDialog(
           <section
             className={cx(classes.tabPanel, { [classes.tabPanelActive]: activeTab === "agent" })}
           >
-            <AgentSettings />
+            {activeTab === "agent" && (
+              <Suspense fallback={undefined}>
+                <AgentSettings />
+              </Suspense>
+            )}
           </section>
 
           <section

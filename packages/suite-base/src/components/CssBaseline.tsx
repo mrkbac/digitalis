@@ -93,16 +93,16 @@ const useStyles = makeStyles()(({ palette, shape, typography }) => ({
     ".dockview-theme-lichtblick": {
       colorScheme: palette.mode,
       "--dv-group-view-background-color": palette.background.canvas,
-      "--dv-tabs-and-actions-container-background-color": palette.background.default,
+      "--dv-tabs-and-actions-container-background-color": palette.background.strip,
       "--dv-tabs-and-actions-container-height": "28px",
       "--dv-tabs-and-actions-container-font-size": "12px",
       "--dv-tab-font-size": "12px",
       "--dv-tab-margin": "0",
       "--dv-tab-divider-color": palette.divider,
-      "--dv-activegroup-visiblepanel-tab-background-color": palette.background.paper,
-      "--dv-activegroup-hiddenpanel-tab-background-color": palette.background.default,
-      "--dv-inactivegroup-visiblepanel-tab-background-color": palette.background.paper,
-      "--dv-inactivegroup-hiddenpanel-tab-background-color": palette.background.default,
+      "--dv-activegroup-visiblepanel-tab-background-color": palette.background.default,
+      "--dv-activegroup-hiddenpanel-tab-background-color": palette.background.strip,
+      "--dv-inactivegroup-visiblepanel-tab-background-color": palette.background.default,
+      "--dv-inactivegroup-hiddenpanel-tab-background-color": palette.background.strip,
       "--dv-activegroup-visiblepanel-tab-color": palette.text.primary,
       "--dv-activegroup-hiddenpanel-tab-color": palette.text.secondary,
       "--dv-inactivegroup-visiblepanel-tab-color": palette.text.primary,
@@ -110,7 +110,7 @@ const useStyles = makeStyles()(({ palette, shape, typography }) => ({
       "--dv-separator-border": "transparent",
       "--dv-paneview-header-border-color": palette.divider,
       "--dv-sash-color": "transparent",
-      "--dv-active-sash-color": palette.primary.main,
+      "--dv-active-sash-color": palette.accent.edge,
       "--dv-active-sash-transition-duration": "0.1s",
       "--dv-active-sash-transition-delay": "0.2s",
       "--dv-drag-over-background-color": alpha(palette.primary.main, 0.2),
@@ -142,6 +142,7 @@ const useStyles = makeStyles()(({ palette, shape, typography }) => ({
       ".dv-groupview": {
         borderRadius: SHEET_RADIUS,
         backgroundColor: palette.background.default,
+        boxShadow: palette.elevation.sheet,
       },
       // Panels fill their group, like they did in the mosaic window body.
       ".dv-react-part": {

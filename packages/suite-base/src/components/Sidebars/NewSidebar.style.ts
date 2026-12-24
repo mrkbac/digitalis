@@ -5,16 +5,27 @@ import { keyframes } from "tss-react";
 import { makeStyles } from "tss-react/mui";
 
 import { SHEET_RADIUS } from "@digitalis/suite-base/components/PanelToolbar/constants";
-import { EASE_OUT, NO_MOTION, duration, fontSize, fontWeight, radius } from "@digitalis/theme";
+import { connectedTab, restingTab } from "@digitalis/suite-base/components/connectedTab";
+import {
+  EASE_OUT,
+  NO_MOTION,
+  duration,
+  fontSize,
+  fontWeight,
+  iconSize,
+  radius,
+} from "@digitalis/theme";
 
 const slideIn = keyframes({ from: { opacity: 0, translate: "var(--slide-from) 0" } });
 const fadeIn = keyframes({ from: { opacity: 0 } });
 
 export const useStyles = makeStyles()((theme) => ({
   root: {
-    backgroundColor: theme.palette.background.paper,
+    backgroundColor: theme.palette.background.side,
     borderRadius: SHEET_RADIUS,
-    [theme.breakpoints.down("sm")]: { borderRadius: 0 },
+    margin: 1,
+    boxShadow: theme.palette.elevation.sheet,
+    [theme.breakpoints.down("sm")]: { borderRadius: 0, margin: 0, boxShadow: "none" },
     // Only the content moves: the panels take their new size once, not on every frame.
     animation: `${slideIn} ${duration.slow}ms ${EASE_OUT}`,
     [NO_MOTION]: { animation: "none" },
@@ -46,43 +57,54 @@ export const useStyles = makeStyles()((theme) => ({
   },
   anchorRight: { "--slide-from": "16px" },
   anchorLeft: { "--slide-from": "-16px" },
+  header: {
+    flex: "none",
+    display: "flex",
+    alignItems: "center",
+    height: 34,
+    paddingRight: theme.spacing(0.5),
+  },
+  title: {
+    flex: "auto",
+    paddingInline: theme.spacing(1),
+  },
+  strip: {
+    backgroundColor: theme.palette.background.strip,
+  },
   tabs: {
     minHeight: "auto",
+    height: "100%",
     flex: "1 1 auto",
     overflow: "hidden",
-    paddingLeft: theme.spacing(0.25),
 
-    // The indicator is a pill behind the active tab that slides to the next one.
-    ".MuiTabs-indicator": {
-      top: theme.spacing(0.5),
-      height: 24,
-      borderRadius: radius.control,
-      backgroundColor: theme.palette.action.selected,
-      transition: `left ${duration.slow}ms ${EASE_OUT}, width ${duration.slow}ms ${EASE_OUT}`,
-      [NO_MOTION]: { transition: "none" },
-    },
+    ".MuiTabs-list": { height: "100%", alignItems: "center", paddingInline: theme.spacing(0.75) },
+    ".MuiTabs-indicator": { display: "none" },
     ".MuiTab-root": {
       minHeight: 24,
-      zIndex: 1,
+      height: 24,
       minWidth: theme.spacing(4),
-      margin: theme.spacing(0.5, 0),
       padding: theme.spacing(0, 1),
-      color: theme.palette.text.secondary,
       fontSize: fontSize.base,
       fontWeight: fontWeight.medium,
       opacity: 1,
-      borderRadius: radius.control,
-      transition: `color ${duration.quick}ms ease`,
+      overflow: "visible",
+      ...restingTab(theme),
 
       "&.Mui-selected": {
         color: theme.palette.text.primary,
+        height: 30,
+        alignSelf: "flex-end",
+        paddingInline: theme.spacing(1.5),
+        ...connectedTab(theme.palette.background.side!),
       },
     },
   },
   iconButton: {
-    padding: theme.spacing(1), // round out the overall height to 30px
+    flex: "none",
+    padding: theme.spacing(0.5),
+    fontSize: iconSize.base,
     color: theme.palette.text.secondary,
-    borderRadius: theme.shape.borderRadius,
+    borderRadius: radius.control,
 
     ":hover": {
       color: theme.palette.text.primary,

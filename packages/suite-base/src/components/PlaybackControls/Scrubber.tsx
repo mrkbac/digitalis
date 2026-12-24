@@ -53,18 +53,18 @@ import { useScrubPreview } from "./useScrubPreview";
 
 type PopperInstance = PopperProps["popperRef"] extends React.Ref<infer T> | undefined ? T : never;
 
-const TRACK_HEIGHT = 4;
+const TRACK_HEIGHT = 6;
 
 const useStyles = makeStyles()((theme) => ({
   marker: {
     backgroundColor: theme.palette.text.primary,
     position: "absolute",
-    height: 14,
+    height: 18,
     borderRadius: 2,
     width: 4,
     transform: "translate(-50%, 0)",
     // Keeps the playhead apart from the played part beside it
-    boxShadow: `0 0 0 2px ${theme.palette.background.canvas}`,
+    boxShadow: `0 0 0 2px ${theme.palette.background.side}`,
     transition: `scale ${duration.base}ms ${EASE_OUT}`,
     "*:hover > &": { scale: "1.25" },
     [NO_MOTION]: { transition: "none" },

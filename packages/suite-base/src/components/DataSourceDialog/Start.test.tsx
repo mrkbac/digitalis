@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import "@testing-library/jest-dom/vitest";
-import { act, render, screen, fireEvent } from "@testing-library/react";
+import { act, render as renderWithoutTheme, screen, fireEvent } from "@testing-library/react";
 import { createRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { Mock } from "vitest";
@@ -19,9 +19,16 @@ import {
   usePlayerSelection,
 } from "@digitalis/suite-base/context/PlayerSelectionContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
+import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 import { useSourcePick } from "@digitalis/suite-base/util/sourcePick";
 
 import Start, { type StartHandle } from "./Start";
+
+/** The app's theme has colors that MUI's own does not. */
+const render = (ui: React.ReactElement) =>
+  renderWithoutTheme(ui, {
+    wrapper: ({ children }) => <ThemeProvider isDark>{children}</ThemeProvider>,
+  });
 
 vi.mock("react-i18next", () => ({
   useTranslation: vi.fn(),

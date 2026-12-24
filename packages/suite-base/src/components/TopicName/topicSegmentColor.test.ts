@@ -27,6 +27,9 @@ describe("TOPIC_SEGMENT_COLORS", () => {
       const surfaces = [
         palette.background.default,
         palette.background.paper,
+        palette.background.side,
+        palette.background.strip,
+        palette.background.canvas,
         ...(mode === "dark"
           ? [palette.grey[700], palette.grey[800]]
           : [palette.grey[200], palette.grey[300]]),

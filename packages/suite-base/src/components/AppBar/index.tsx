@@ -40,6 +40,7 @@ import { AddPanelMenu } from "./AddPanelMenu";
 import { AppBarContainer } from "./AppBarContainer";
 import { AppBarIconButton } from "./AppBarIconButton";
 import { AppMenu } from "./AppMenu";
+import { CommandCenter } from "./CommandCenter";
 import { DataSource } from "./DataSource";
 import { MonitorSetupButtons } from "./MonitorSetupButtons";
 import { OneOffPanelMenu } from "./OneOffPanelMenu";
@@ -121,9 +122,9 @@ const useStyles = makeStyles<void, "avatar">()((theme, _params, classes) => {
     },
     keyEquivalent: {
       fontFamily: customTypography.fontMonospace,
-      background: parseColor(theme.palette.appBar.text).darken(0.45).toHex(),
-      padding: theme.spacing(0, 0.5),
-      aspectRatio: 1,
+      fontSize: fontSize.small,
+      border: "1px solid currentColor",
+      padding: theme.spacing(0.25, 0.5),
       borderRadius: theme.shape.borderRadius,
       marginLeft: theme.spacing(1),
     },
@@ -170,8 +171,6 @@ export function AppBar(): React.JSX.Element {
   // A narrow window shows one panel at a time: no arranging panels or windows there.
   const narrow = useNarrowWindow();
   const hasSource = useMessagePipeline(selectPlayerPresence) !== PlayerPresence.NOT_PRESENT;
-  // One logo in a narrow bar: the menu button carries the name until a source needs the room.
-  const mergeLogos = narrow && !hasSource;
   // The Open screen has no panels: the layout tools wait for the workspace.
   const openScreen = useWorkspaceStore(selectOpenScreen);
 
@@ -221,7 +220,7 @@ export function AppBar(): React.JSX.Element {
                   setAppMenuEl(event.currentTarget);
                 }}
               >
-                {mergeLogos ? (
+                {!hasSource ? (
                   <LichtblickLogoText
                     className={classes.logoText}
                     fontSize="inherit"
@@ -270,7 +269,7 @@ export function AppBar(): React.JSX.Element {
             </div>
           </div>
 
-          <div className={classes.middle}>{!mergeLogos && <DataSource />}</div>
+          <div className={classes.middle}>{narrow ? <DataSource /> : <CommandCenter />}</div>
 
           <div className={classes.end}>
             <div className={classes.endInner}>

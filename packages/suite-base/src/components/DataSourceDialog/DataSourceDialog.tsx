@@ -48,6 +48,8 @@ const useStyles = makeStyles()((theme) => ({
   backdrop: { backgroundColor: theme.palette.background.canvas },
   sheet: {
     border: 0,
+    backgroundColor: theme.palette.background.default,
+    backgroundImage: "none",
     borderRadius: SHEET_RADIUS,
     boxShadow: "none",
     [theme.breakpoints.down("sm")]: { borderRadius: 0 },

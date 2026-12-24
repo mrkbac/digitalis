@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: MPL-2.0
+
+import type { Theme } from "@mui/material";
+
+import { radius } from "@digitalis/theme";
+
+const SHOULDER = radius.control;
+
+const shoulder = (corner: "0 0" | "100% 0", surface: string) =>
+  `radial-gradient(circle at ${corner}, transparent ${SHOULDER - 0.5}px, ${surface} ${SHOULDER}px)`;
+
+/**
+ * The tab of what a sheet shows. It has the color of the content below it and two curved
+ * shoulders, so that tab and content are one shape on the strip (`background.strip`) behind them.
+ */
+export const connectedTab = (surface: string) =>
+  ({
+    position: "relative",
+    backgroundColor: surface,
+    borderRadius: `${radius.sheet}px ${radius.sheet}px 0 0`,
+
+    "&::before, &::after": {
+      content: '""',
+      position: "absolute",
+      bottom: 0,
+      width: SHOULDER,
+      height: SHOULDER,
+      pointerEvents: "none",
+    },
+    "&::before": { right: "100%", backgroundImage: shoulder("0 0", surface) },
+    "&::after": { left: "100%", backgroundImage: shoulder("100% 0", surface) },
+  }) as const;
+
+/** A tab beside the shown one: a quiet pill that fills on hover. */
+export const restingTab = (theme: Theme) =>
+  ({
+    color: theme.palette.text.secondary,
+    borderRadius: radius.control,
+    "&:hover": { color: theme.palette.text.primary, backgroundColor: theme.palette.action.hover },
+  }) as const;

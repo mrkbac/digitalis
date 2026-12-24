@@ -7,7 +7,7 @@ import type { PaletteMode } from "@mui/material";
  * (WCAG AA) on every surface a topic name is shown on; `topicSegmentColor.test.ts` checks it.
  */
 export const TOPIC_SEGMENT_COLORS: Record<PaletteMode, readonly string[]> = {
-  dark: ["#6cb6ff", "#7ee787", "#ffa657", "#d2a8ff", "#ff8e86", "#56d4dd", "#f2cc60", "#ff9bce"],
+  dark: ["#6cb6ff", "#7ee787", "#ffa657", "#d2a8ff", "#ff958e", "#56d4dd", "#f2cc60", "#ff9bce"],
   light: ["#0550ae", "#116329", "#953800", "#6e3ab8", "#b31d28", "#0a5c6b", "#735000", "#99286b"],
 };
 

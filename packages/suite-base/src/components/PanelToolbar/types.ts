@@ -10,5 +10,7 @@ export type PanelToolbarProps = {
   additionalIcons?: React.ReactNode;
   children?: React.ReactNode;
   className?: string;
+  /** The panel's icon and title as a tab on the strip; off where the panel draws its own tabs. */
+  hasTab?: boolean;
   isUnknownPanel?: boolean;
 };

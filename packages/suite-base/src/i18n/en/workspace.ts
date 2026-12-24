@@ -6,13 +6,16 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 export const workspace = {
+  activityBar: "Views",
+  guide: "Guide",
+  settings: "Settings",
   events: "Events",
   agent: "Agent",
   agentWorking: "working",
   agentWaiting: "waiting for your approval",
   agentAnswered: "new answer",
   layoutHistory: "History",
-  panel: "Panel",
+  panelSettings: "Panel settings",
   performance: "Performance",
   alerts: "Alerts",
   attachments: "Attachments",

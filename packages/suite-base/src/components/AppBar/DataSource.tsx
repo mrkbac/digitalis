@@ -11,7 +11,6 @@ import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
-import LichtblickLogoText from "@digitalis/suite-base/components/LichtblickLogoText";
 import {
   MessagePipelineContext,
   useMessagePipeline,
@@ -31,7 +30,7 @@ import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 import { useShareLink } from "@digitalis/suite-base/hooks/useShareLink";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import { recordingName } from "@digitalis/suite-base/util/compareSides";
-import { iconSize } from "@digitalis/theme";
+import { fontWeight, iconSize } from "@digitalis/theme";
 import { CloseIcon, ExpandMoreIcon } from "@digitalis/theme/src/icons";
 
 import { EndTimestamp } from "./EndTimestamp";
@@ -43,19 +42,17 @@ const useStyles = makeStyles()((theme) => ({
     display: "flex",
     alignItems: "center",
     gap: theme.spacing(0.5),
+    flex: "auto",
+    justifyContent: "center",
     // No vertical padding: the app bar centers this, and padding would make it taller than the bar
-    padding: theme.spacing(0, 0.75, 0, 1.5),
+    padding: theme.spacing(0, 0.5),
     whiteSpace: "nowrap",
     minWidth: 0,
   },
-  logo: {
-    display: "block",
-    width: 112,
-    height: 28,
-  },
   textTruncate: {
     font: "inherit",
-    maxWidth: "30vw",
+    fontWeight: fontWeight.medium,
+    minWidth: 0,
     overflow: "hidden",
     borderRadius: theme.shape.borderRadius,
     padding: theme.spacing(0.25, 0.5),
@@ -77,7 +74,7 @@ function remoteFileUrls(
     .filter((url) => /^https?:\/\//.test(url));
 }
 
-export function DataSource(): React.JSX.Element {
+export function DataSource(): React.JSX.Element | undefined {
   const { t } = useTranslation("appBar");
   const { classes } = useStyles();
 
@@ -107,7 +104,7 @@ export function DataSource(): React.JSX.Element {
   const playerDisplayName = initializing && playerName == undefined ? "Initializing…" : playerName;
 
   if (playerPresence === PlayerPresence.NOT_PRESENT) {
-    return <LichtblickLogoText titleAccess={t("noDataSource")} className={classes.logo} />;
+    return undefined;
   }
 
   return (

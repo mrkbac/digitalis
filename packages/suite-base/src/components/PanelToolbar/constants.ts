@@ -3,6 +3,8 @@
 
 import { createContext } from "react";
 
+import { radius } from "@digitalis/theme";
+
 const PANEL_TOOLBAR_MIN_HEIGHT = 30;
 const COMPACT_PANEL_TOOLBAR_HEIGHT = 24;
 
@@ -52,5 +54,5 @@ export const NarrowToolbarSlotContext = createContext<
 >(undefined);
 
 /** Space between the sheets (panels, sidebars) of the workspace, in px. */
-export const SHEET_GAP = 4;
-export const SHEET_RADIUS = 8;
+export const SHEET_GAP = 6;
+export const SHEET_RADIUS = radius.sheet;

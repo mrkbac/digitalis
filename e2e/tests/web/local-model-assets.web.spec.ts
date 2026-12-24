@@ -54,7 +54,14 @@ async function coloredPixels(canvas: import("@playwright/test").Locator) {
     output.height = image.height;
     const context = output.getContext("2d")!;
     context.drawImage(image, 0, 0);
-    const { data } = context.getImageData(0, 0, output.width, output.height);
+    // Without the edge, where the selected panel's orange outline is drawn over the canvas
+    const edge = 4;
+    const { data } = context.getImageData(
+      edge,
+      edge,
+      output.width - 2 * edge,
+      output.height - 2 * edge,
+    );
     let red = 0;
     let green = 0;
     for (let i = 0; i < data.length; i += 4) {

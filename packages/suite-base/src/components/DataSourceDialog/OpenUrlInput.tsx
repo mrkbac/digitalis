@@ -44,6 +44,8 @@ type Props = {
   topMatch?: string;
   onOpenTopMatch: () => void;
   onOpenCatalog: (url: string) => void;
+  /** The main thing on a page that offers its other actions elsewhere. */
+  isLarge?: boolean;
 };
 
 /**
@@ -58,8 +60,9 @@ export function OpenUrlInput({
   topMatch,
   onOpenTopMatch,
   onOpenCatalog,
+  isLarge = false,
 }: Props): React.JSX.Element {
-  const { classes } = useStyles();
+  const { classes, cx } = useStyles();
   const { t } = useTranslation("openDialog");
   const { availableSources, recentSources, selectRecent, selectSource } = usePlayerSelection();
   const { dialogActions } = useWorkspaceActions();
@@ -214,7 +217,12 @@ export function OpenUrlInput({
   return (
     <Stack gap={0.5}>
       {/* Buttons stretch to the box's height so the row lines up. */}
-      <Stack direction="row" gap={1} alignItems="stretch" className={classes.row}>
+      <Stack
+        direction="row"
+        gap={1}
+        alignItems="stretch"
+        className={cx(classes.row, { [classes.large]: isLarge })}
+      >
         <TextField
           autoFocus
           inputRef={inputRef}
@@ -268,18 +276,20 @@ export function OpenUrlInput({
         >
           {t("open")}
         </Button>
-        <Button
-          className={classes.button}
-          variant="outlined"
-          size="small"
-          onClick={() => {
-            dialogActions.dataSource.open("file");
-          }}
-        >
-          {t("openLocalFiles")}
-        </Button>
+        {!isLarge && (
+          <Button
+            className={classes.button}
+            variant="outlined"
+            size="small"
+            onClick={() => {
+              dialogActions.dataSource.open("file");
+            }}
+          >
+            {t("openLocalFiles")}
+          </Button>
+        )}
         {/* Already picking a recording for a comparison: starting another would drop its rows */}
-        {!picking && (
+        {!picking && !isLarge && (
           <Button className={classes.button} variant="outlined" size="small" onClick={showCompare}>
             {t("compareRecordings")}
           </Button>
