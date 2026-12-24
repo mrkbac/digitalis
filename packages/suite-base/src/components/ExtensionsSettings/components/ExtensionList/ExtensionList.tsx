@@ -50,6 +50,7 @@ import Stack from "@digitalis/suite-base/components/Stack";
 import { useExtensionCatalog } from "@digitalis/suite-base/context/ExtensionCatalogContext";
 import { ExtensionMarketplaceDetail } from "@digitalis/suite-base/context/ExtensionMarketplaceContext";
 import { useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
+import { isSameMarketplaceId } from "@digitalis/suite-base/util/extensionMarketplace";
 
 const features = tableFeatures({
   rowSortingFeature,
@@ -123,12 +124,14 @@ export default function ExtensionList({
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [isBulkOperating, setIsBulkOperating] = useState(false);
 
-  const { handleInstall, handleUninstall, operationStatus, isOperating } = useExtensionOperations();
+  const { handleInstall, handleUninstall, operationStatusOf, isOperating } =
+    useExtensionOperations();
   const isExtensionInstalled = useCallback(
     // Marketplace entries have no namespace: they install into "local"
     ({ id, namespace: entryNamespace = "local" }: Immutable<ExtensionMarketplaceDetail>) =>
       installedExtensions?.some(
-        (installed) => installed.id === id && installed.namespace === entryNamespace,
+        (installed) =>
+          installed.namespace === entryNamespace && isSameMarketplaceId(installed.id, id),
       ) ?? false,
     [installedExtensions],
   );
@@ -153,7 +156,11 @@ export default function ExtensionList({
 
     for (const extension of extensionsToUninstall) {
       try {
-        await uninstallExtension(extension.namespace ?? "local", extension.id);
+        const namespace = extension.namespace ?? "local";
+        const installed = installedExtensions?.find(
+          (info) => info.namespace === namespace && isSameMarketplaceId(info.id, extension.id),
+        );
+        await uninstallExtension(namespace, installed?.id ?? extension.id);
         successCount++;
       } catch (error) {
         console.error("Failed to uninstall extension:", error);
@@ -174,7 +181,13 @@ export default function ExtensionList({
 
     setIsBulkOperating(false);
     setRowSelection({});
-  }, [enqueueSnackbar, isExtensionInstalled, selectedExtensions, uninstallExtension]);
+  }, [
+    enqueueSnackbar,
+    installedExtensions,
+    isExtensionInstalled,
+    selectedExtensions,
+    uninstallExtension,
+  ]);
 
   // Rendered inline, not as a column `cell`: flexRender mounts `cell` as a component, so a new
   // closure (on every catalog or operation change) would remount the button and drop a click
@@ -187,7 +200,7 @@ export default function ExtensionList({
         installed={installed}
         onAction={installed ? handleUninstall : handleInstall}
         isOperating={isOperating(extension.id)}
-        operationStatus={operationStatus}
+        operationStatus={operationStatusOf(extension.id)}
         size={size}
       />
     );

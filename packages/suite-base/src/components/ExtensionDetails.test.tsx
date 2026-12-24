@@ -122,6 +122,55 @@ describe("ExtensionDetails Component", () => {
       expect(new TextDecoder().decode(buffer)).toBe("abc");
     });
 
+    it("installs an extension whose stored ID differs only in case and spacing", async () => {
+      mockDownload(file);
+      mockInstallExtensions.mockResolvedValue([
+        { success: true, info: { id: "Daniel Clapp.thing" } },
+      ]);
+      const extension = { ...mockExtension, id: "danielclapp.thing", sha256sum };
+      render(<ExtensionDetails extension={extension} onClose={() => {}} installed={false} />);
+
+      fireEvent.click(screen.getByText("Install"));
+
+      expect(await screen.findByText("Uninstall")).toBeInTheDocument();
+      expect(mockUninstallExtension).not.toHaveBeenCalled();
+    });
+
+    it("removes a download that turns out to be a different extension", async () => {
+      mockDownload(file);
+      mockInstallExtensions.mockResolvedValue([{ success: true, info: { id: "other.thing" } }]);
+      const extension = { ...mockExtension, id: "a.thing", sha256sum };
+      render(<ExtensionDetails extension={extension} onClose={() => {}} installed={false} />);
+
+      fireEvent.click(screen.getByText("Install"));
+
+      await waitFor(() => {
+        expect(mockEnqueueSnackbar).toHaveBeenCalledWith(
+          expect.stringMatching(/different extension \(other\.thing\)/),
+          { variant: "error" },
+        );
+      });
+      expect(mockUninstallExtension).toHaveBeenCalledWith("local", "other.thing");
+      expect(screen.getByText("Install")).toBeInTheDocument();
+    });
+
+    it("uninstalls by the stored ID", async () => {
+      (useExtensionCatalog as Mock).mockImplementation((selector) =>
+        selector({
+          uninstallExtension: mockUninstallExtension,
+          installedExtensions: [{ id: "Daniel Clapp.thing", namespace: "local" }],
+        }),
+      );
+      const extension = { ...mockExtension, id: "danielclapp.thing" };
+      render(<ExtensionDetails extension={extension} onClose={() => {}} installed={true} />);
+
+      fireEvent.click(screen.getByText("Uninstall"));
+
+      await waitFor(() => {
+        expect(mockUninstallExtension).toHaveBeenCalledWith("local", "Daniel Clapp.thing");
+      });
+    });
+
     it.each([
       ["a changed file", "application/octet-stream", "0".repeat(64), /checksum/],
       ["a server without the download function", "text/html", sha256sum, /drop it on the app/],

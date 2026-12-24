@@ -34,8 +34,9 @@ export type UseExtensionOperationsOptions = {
 export type UseExtensionOperationsReturnHook = {
   handleInstall: (extension: Immutable<ExtensionMarketplaceDetail>) => Promise<void>;
   handleUninstall: (extension: Immutable<ExtensionMarketplaceDetail>) => Promise<void>;
+  /** The most recent pending operation, for views that show one extension. */
   operationStatus: OperationStatus;
-  operatingExtensionId: string | undefined;
+  operationStatusOf: (extensionId: string) => OperationStatus;
   isOperating: (extensionId: string) => boolean;
 };
 

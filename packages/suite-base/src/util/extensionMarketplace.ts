@@ -25,3 +25,16 @@ export async function downloadMarketplaceExtension(extension: {
   }
   return data;
 }
+
+/**
+ * Marketplace IDs drop what the app keeps in an installed extension's ID: "Daniel Clapp.name" is
+ * "danielclapp.name" in the marketplace. Compares the publisher without case or other characters.
+ */
+export function isSameMarketplaceId(installedId: string, marketplaceId: string): boolean {
+  const normalize = (id: string) => {
+    const dot = id.indexOf(".");
+    const publisher = dot === -1 ? "" : id.slice(0, dot);
+    return `${publisher.toLowerCase().replace(/[^a-z0-9_]+/g, "")}.${id.slice(dot + 1).toLowerCase()}`;
+  };
+  return normalize(installedId) === normalize(marketplaceId);
+}

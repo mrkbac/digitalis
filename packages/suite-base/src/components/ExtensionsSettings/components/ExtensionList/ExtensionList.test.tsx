@@ -543,6 +543,19 @@ describe("ExtensionList Component", () => {
         .map((button) => button.textContent);
       expect(actions).toEqual(["Uninstall", "Install"]);
     });
+
+    it("finds an installed extension whose stored ID differs only in case and spacing", () => {
+      const entry = {
+        ...ExtensionBuilder.extensionMarketplaceDetail({ id: "danielclapp.thing", name: "thing" }),
+        namespace: undefined,
+      };
+      (useExtensionCatalog as Mock).mockImplementation((selector) =>
+        selector({ installedExtensions: [{ id: "Daniel Clapp.thing", namespace: "local" }] }),
+      );
+      renderList([entry]);
+
+      expect(screen.getByRole("button", { name: "Uninstall" })).toBeInTheDocument();
+    });
   });
 
   describe("narrow window", () => {
