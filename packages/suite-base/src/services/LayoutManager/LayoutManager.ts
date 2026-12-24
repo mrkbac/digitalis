@@ -863,13 +863,28 @@ export default class LayoutManager implements ILayoutManager {
   }
 
   /**
-   * Whether an edit of the layout is not in storage yet. Call this right before a sync replaces or
-   * deletes the layout, while holding `local`: the edit is stored after that, and the next sync
-   * plans again.
+   * Runs `change`, which replaces or deletes the stored layout `planned`, unless the user edits the
+   * layout before or while it runs. The edit is stored after that, on the layout as it was, and the
+   * next sync plans again. Call this while holding `local`. Returns whether the layout was changed.
    */
-  private hasPendingEdit(id: LayoutID): boolean {
-    this.emitter.emit("saveedits");
-    return [...this.updates].some((update) => update.id === id);
+  private async changeUnlessEdited(
+    local: NamespacedLayoutStorage,
+    planned: Layout,
+    change: () => Promise<unknown>,
+  ): Promise<boolean> {
+    const isEdited = () => {
+      this.emitter.emit("saveedits");
+      return [...this.updates].some((update) => update.id === planned.id);
+    };
+    if (isEdited()) {
+      return false;
+    }
+    await change();
+    if (isEdited()) {
+      await local.put(planned);
+      return false;
+    }
+    return true;
   }
 
   private async performPersonalSyncOperation(
@@ -887,14 +902,12 @@ export default class LayoutManager implements ILayoutManager {
         const isDeleted = await this.changeIfUnchanged(operation.local, async (local) => {
           // The replacement may have been changed or deleted here since the sync was planned.
           const replacement = await local.get(operation.remote.id);
-          if (
-            replacement?.syncInfo?.status !== "tracked" ||
-            this.hasPendingEdit(operation.local.id)
-          ) {
-            return false;
-          }
-          await local.delete(operation.local.id);
-          return true;
+          return (
+            replacement?.syncInfo?.status === "tracked" &&
+            (await this.changeUnlessEdited(local, operation.local, async () => {
+              await local.delete(operation.local.id);
+            }))
+          );
         });
         if (isDeleted) {
           this.notifyChangeListeners({
@@ -958,11 +971,9 @@ export default class LayoutManager implements ILayoutManager {
 
   private async deleteIfUnchanged(planned: Layout): Promise<boolean> {
     return await this.changeIfUnchanged(planned, async (local) => {
-      if (this.hasPendingEdit(planned.id)) {
-        return false;
-      }
-      await local.delete(planned.id);
-      return true;
+      return await this.changeUnlessEdited(local, planned, async () => {
+        await local.delete(planned.id);
+      });
     });
   }
 
@@ -1016,11 +1027,9 @@ export default class LayoutManager implements ILayoutManager {
     const working = planned.syncInfo?.status === "locally-deleted" ? undefined : planned.working;
     const updatedLayout = pulled(working);
     const isPulled = await this.changeIfUnchanged(planned, async (local) => {
-      if (this.hasPendingEdit(planned.id)) {
-        return false;
-      }
-      await local.put(updatedLayout);
-      return true;
+      return await this.changeUnlessEdited(local, planned, async () => {
+        await local.put(updatedLayout);
+      });
     });
     if (
       isPulled &&

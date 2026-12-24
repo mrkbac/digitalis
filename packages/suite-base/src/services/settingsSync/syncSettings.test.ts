@@ -250,6 +250,25 @@ describe("syncSettings", () => {
     expect(shared.appConfiguration.get(AppSetting.TIMEZONE)).toBeUndefined();
   });
 
+  it("keeps accounts apart when the first sync of the first one failed", async () => {
+    const shared = device();
+    globalThis.fetch = async () => {
+      throw new TypeError("offline");
+    };
+    token = "a";
+    await expect(shared.sync("a")).rejects.toThrow("offline");
+    await shared.appConfiguration.set(INSTRUCTIONS_SETTING, "Private to A");
+
+    const accountB = fakeAccount({}, "b");
+    await shared.sync("b");
+    expect(accountB.values).toEqual({});
+    expect(shared.appConfiguration.get(INSTRUCTIONS_SETTING)).toBeUndefined();
+
+    const accountA = fakeAccount({ [INSTRUCTIONS_SETTING]: "Be brief." });
+    await shared.sync("a");
+    expect(accountA.values).toEqual({ [INSTRUCTIONS_SETTING]: "Be brief.\n\nPrivate to A" });
+  });
+
   it("doesn't touch another account that signs in from another tab", async () => {
     const accountB = fakeAccount({}, "b");
     const tabOfA = device([[INSTRUCTIONS_SETTING, "Private to A"]]);
