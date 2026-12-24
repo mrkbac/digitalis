@@ -13,7 +13,13 @@ import { Immutable } from "@digitalis/suite";
 import MessageEventBuilder from "@digitalis/suite-base/testing/builders/MessageEventBuilder";
 
 import { SeriesConfigKey, SeriesItem } from "./IDatasetsBuilder";
-import { buildCurrentSeriesActions, buildFullSeriesActions, lastMatchingTopic } from "./utils";
+import {
+  buildCsvDatasets,
+  buildCurrentSeriesActions,
+  buildFullSeriesActions,
+  lastMatchingTopic,
+  setSeries,
+} from "./utils";
 
 function makeSeriesItem({
   key,
@@ -37,6 +43,43 @@ function makeSeriesItem({
     },
   };
 }
+
+describe("buildCsvDatasets", () => {
+  const data = [0, 1, 2, 3].map((x) => ({
+    x,
+    y: x * 10,
+    value: x * 10,
+    receiveTime: { sec: x, nsec: 0 },
+  }));
+
+  function makeSeries() {
+    const series = setSeries(new Map(), [
+      makeSeriesItem({ key: "a" as SeriesConfigKey, value: "/odom.x" }).config,
+      makeSeriesItem({
+        key: "b" as SeriesConfigKey,
+        value: "/odom.y",
+        configIndex: 1,
+        enabled: false,
+      }).config,
+    ]);
+    for (const item of series.values()) {
+      item.dataset.data = data;
+    }
+    return series;
+  }
+
+  it("exports every sample of the enabled series", () => {
+    expect(buildCsvDatasets(makeSeries(), undefined)).toEqual([
+      { label: "/odom.x", configIndex: 0, data },
+    ]);
+  });
+
+  it("keeps only samples inside the range, bounds included", () => {
+    expect(buildCsvDatasets(makeSeries(), { min: 1, max: 2 })).toEqual([
+      { label: "/odom.x", configIndex: 0, data: data.slice(1, 3) },
+    ]);
+  });
+});
 
 describe("lastMatchingTopic", () => {
   const matchTopic = BasicBuilder.string();

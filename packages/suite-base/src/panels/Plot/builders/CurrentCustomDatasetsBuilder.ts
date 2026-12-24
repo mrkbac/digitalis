@@ -24,7 +24,7 @@ import {
   SeriesItem,
 } from "./IDatasetsBuilder";
 import { CurrentFrameSeriesItem } from "./types";
-import { buildViewportDatasets, lastMatchingTopic, setSeries } from "./utils";
+import { buildCsvDatasets, buildViewportDatasets, lastMatchingTopic, setSeries } from "./utils";
 import { getChartValue, isChartValue, resolveChartDatum } from "../utils/datum";
 import { computeRangeStats, RangeStat } from "../utils/rangeStats";
 
@@ -154,21 +154,6 @@ export class CurrentCustomDatasetsBuilder implements IDatasetsBuilder {
   }
 
   public async getCsvData(xRange?: Immutable<Bounds1D>): Promise<CsvDataset[]> {
-    const datasets: CsvDataset[] = [];
-    for (const series of this.#seriesByKey.values()) {
-      if (!series.enabled) {
-        continue;
-      }
-
-      datasets.push({
-        label: series.messagePath,
-        configIndex: series.configIndex,
-        data: xRange
-          ? series.dataset.data.filter((datum) => datum.x >= xRange.min && datum.x <= xRange.max)
-          : series.dataset.data,
-      });
-    }
-
-    return datasets;
+    return buildCsvDatasets(this.#seriesByKey, xRange);
   }
 }
