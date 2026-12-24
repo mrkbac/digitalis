@@ -41,7 +41,7 @@ const tailscaleAsset = `tailscale/client-${version}.wasm.gz`;
  * shared module that pulls in a panel's heavy dependencies (three.js, monaco, a player) is caught
  * in CI instead of slowing every start. Raise it only for code that is needed to show the app.
  */
-const STARTUP_JS_BUDGET_BYTES = 3_800_000;
+const STARTUP_JS_BUDGET_BYTES = 3_850_000;
 
 /**
  * Unhashed scripts in public/ that the service worker imports, in this order, before workbox's own

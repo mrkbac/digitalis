@@ -67,7 +67,10 @@
         "css-loader",
         "style-loader",
         // Loaded by `@tiptap/react/menus`; @tiptap/react lists it only as optional
-        "@tiptap/extension-bubble-menu"
+        "@tiptap/extension-bubble-menu",
+        // Loaded as `?raw` files that the packages don't export (extensionFrame.ts)
+        "react-18",
+        "react-dom-18"
       ]
     },
     "packages/suite-web": {

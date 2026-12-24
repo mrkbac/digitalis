@@ -44,6 +44,16 @@ const docs: PanelDocs = {
       ],
     },
     {
+      title: "Use your own Headscale server",
+      intro: "Join your Headscale network instead of one run by Tailscale.",
+      steps: [
+        "Open **Settings** and choose **Advanced**.",
+        "Type the address in **Headscale server**, e.g. `https://headscale.example.com`.",
+        "Open the profile menu and choose **Sign in to the Headscale server**.",
+        "Choose **Open…** in the app menu, then **Live**, and pick a device.",
+      ],
+    },
+    {
       title: "Connect over a weak link",
       intro: "With WebTransport, large topics don't hold up small ones.",
       steps: [
@@ -82,6 +92,18 @@ const docs: PanelDocs = {
       items: [
         ["Address", "**Custom bridge address…** takes one that isn't in the list."],
         ["Sign out", "**Sign out of Tailscale** in the profile menu makes this device leave."],
+      ],
+    },
+    {
+      title: "Headscale",
+      items: [
+        ["Address", "HTTPS on port 443, without a path."],
+        ["Version", "0.30 or newer works without extra setup."],
+        [
+          "Version 0.29.2 or newer",
+          "The reverse proxy must add the header `Access-Control-Allow-Origin: *` to `/key`.",
+        ],
+        ["Sign-ins", "Each server keeps its own. Empty the field to go back to Tailscale."],
       ],
     },
     {

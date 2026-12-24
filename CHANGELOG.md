@@ -2,6 +2,17 @@
 
 Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reached the `licht` branch, in Europe/Berlin time.
 
+## 2026-12-24
+
+- In 3D, panning keeps the ground under your cursor or finger at every zoom level and angle, and scrolling or pinching zooms toward the cursor. Middle-drag now pans instead of zooming. [#888](https://github.com/mrkbac/digitalis/pull/888)
+- Rotate the 3D view by holding Shift and scrolling with two fingers on a trackpad, or by twisting two fingers on a touchscreen. Existing gestures keep their meaning. [#887](https://github.com/mrkbac/digitalis/pull/887)
+- **Measure delta** in Plot shows statistics for the visible range right away, without placing markers, and adds a peak-to-peak column. The statistics follow zooming, panning, and playback. [#877](https://github.com/mrkbac/digitalis/pull/877)
+- Shade a Plot's background instead of drawing a line. Choose **Shading while true** for a condition such as `/a.x > 2`, or **Shading by value** to color and label each value, such as a mode. [#880](https://github.com/mrkbac/digitalis/pull/880)
+- Plot series can show a rolling RMS or standard deviation, or replace outliers. Choose the **Rolling function** next to **Rolling window (samples)**. The moving average stays the default. [#878](https://github.com/mrkbac/digitalis/pull/878)
+- End a Plot or Watch path with `.@unwrap` to remove jumps where an angle in radians wraps around. Add `.@derivative` after it for a turn rate without spikes. [#876](https://github.com/mrkbac/digitalis/pull/876)
+- Message path inputs color topics like the rest of the app and add light syntax colors. A broken path turns red and underlined. Topic names are also colored in the remaining places that showed them plain, including panel settings, **Topic health**, Map popups and legend, 3D hover tooltips, and Camera Grid labels. [#866](https://github.com/mrkbac/digitalis/pull/866) [#894](https://github.com/mrkbac/digitalis/pull/894)
+- Digitalis no longer opens PX4 ULog files (`.ulg`, `.ulog`). You can remove ULog entries left in your recent files. [#893](https://github.com/mrkbac/digitalis/pull/893)
+
 ## 2026-12-23
 
 - Install marketplace extensions with one click: **Install** in **Extensions** now downloads the extension, checks it and adds it. Before, it only showed an error. [#884](https://github.com/mrkbac/digitalis/pull/884)

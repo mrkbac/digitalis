@@ -31,6 +31,7 @@ import Panel from "@digitalis/suite-base/components/Panel";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
 import { Sparkline, SparklinePoint } from "@digitalis/suite-base/components/Sparkline";
 import Stack from "@digitalis/suite-base/components/Stack";
+import { TopicName } from "@digitalis/suite-base/components/TopicName";
 import {
   PlayerStateActiveData,
   Progress,
@@ -425,7 +426,7 @@ function PlaybackPerformance(): ReactElement {
               {topicRows.map(({ topic, rate }) => (
                 <Row
                   key={topic}
-                  label={topic}
+                  label={<TopicName name={topic} />}
                   values={[
                     rate ? formatBitRate(rate.nowBps) : DASH,
                     rate ? formatBitRate(rate.maxBps) : DASH,

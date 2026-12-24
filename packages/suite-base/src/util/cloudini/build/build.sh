@@ -3,7 +3,7 @@
 # Bump CLOUDINI_COMMIT to update; the decoder reads every wire version up to that release.
 set -euo pipefail
 
-CLOUDINI_COMMIT=60ddb44740f24a8c4d9585d7e3764443ff7c385a # 1.4.1+, reads V2-V6
+CLOUDINI_COMMIT=02984ecc5b5b6ffcef84e569dd02c98c949b5b71 # 1.5.1, reads V2-V6, needs WASM SIMD
 EMSDK_IMAGE=emscripten/emsdk:4.0.10
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -12,6 +12,7 @@ trap 'rm -rf "$work"' EXIT
 
 curl -sSfL "https://github.com/facontidavide/cloudini/archive/${CLOUDINI_COMMIT}.tar.gz" |
   tar -xz -C "$work"
+patch -d "$work/cloudini-${CLOUDINI_COMMIT}" -p1 <"$here/float-block-decoder.patch"
 cp "$here/CMakeLists.txt" "$here/decoder.cpp" "$work/"
 
 docker run --rm -v "$work:/src" -w /src "$EMSDK_IMAGE" bash -c "

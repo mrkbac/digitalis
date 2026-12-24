@@ -3,11 +3,20 @@
 
 import { SvgIconProps } from "@mui/material";
 
-import { PanelSettings } from "@digitalis/suite";
+import { PanelSettings, SettingsTreeAction } from "@digitalis/suite";
 import { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline";
 import { ImmutableSettingsTree } from "@digitalis/suite-base/context/PanelStateContext";
 
-export type ExtensionSettings = Record<string, Record<string, PanelSettings<unknown>>>;
+export type InstalledPanelSettings = PanelSettings<unknown> & {
+  /**
+   * Replaces `handler` for a converter that runs outside the app's page.
+   * @returns the topic's new config
+   */
+  handleRemotely?: (action: SettingsTreeAction, config: unknown) => Promise<unknown>;
+};
+
+/** By panel type, then by the schema the converter reads */
+export type ExtensionSettings = Record<string, Record<string, InstalledPanelSettings>>;
 
 export type BuildSettingsTreeProps = {
   config: Record<string, unknown> | undefined;

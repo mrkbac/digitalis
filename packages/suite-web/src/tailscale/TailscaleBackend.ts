@@ -5,15 +5,19 @@ import WorkerMessageSocket from "@digitalis/suite-base/players/WorkerMessageSock
 
 import type { SessionStatus } from "./worker";
 
-/** One client of the origin's shared Tailscale node. Each stream gets its own message channel. */
+/** One client of a control server's shared Tailscale node. Each stream gets its own message channel. */
 export class TailscaleBackend implements LiveConnectionBackend {
-  readonly #worker = new SharedWorker(new URL("./worker", import.meta.url), {
-    name: "lichtblick-tailscale",
-  });
+  readonly #worker: SharedWorker;
   #disposed = false;
   #failure?: string;
   #streams = new Set<WorkerMessageSocket>();
-  public constructor(notify: (status: SessionStatus) => void) {
+  /** server: origin of a Headscale server; undefined for Tailscale's own */
+  public constructor(notify: (status: SessionStatus) => void, server: string | undefined) {
+    // The name selects the node: tabs on the same server share one, and the worker reads the
+    // server from it. A tab that switches leaves the other tabs' node alone.
+    this.#worker = new SharedWorker(new URL("./worker", import.meta.url), {
+      name: server ? `lichtblick-tailscale ${server}` : "lichtblick-tailscale",
+    });
     const receive = (status: SessionStatus) => {
       if (status.state === "LoggedOut" || status.error || status.state === "NeedsLogin") {
         this.#failure =
@@ -72,6 +76,7 @@ export class TailscaleBackend implements LiveConnectionBackend {
     this.#disposed = true;
     window.removeEventListener("pagehide", this.#onPageHide);
     this.#worker.port.onmessage = null;
+    this.#worker.onerror = null;
     this.#worker.port.postMessage("release");
     this.#worker.port.close();
   };

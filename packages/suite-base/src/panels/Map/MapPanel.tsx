@@ -39,6 +39,8 @@ import {
   takeLive,
 } from "@digitalis/suite-base/components/PanelExtensionAdapter/LiveHistoryRead";
 import { PANEL_FLOATING_TOOLBAR_HEIGHT } from "@digitalis/suite-base/components/PanelToolbar/constants";
+import { TopicName } from "@digitalis/suite-base/components/TopicName";
+import { topicSegmentColor } from "@digitalis/suite-base/components/TopicName/topicSegmentColor";
 import { addTopicsDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 import { turboColorString } from "@digitalis/suite-base/util/colorUtils";
@@ -137,11 +139,34 @@ function popupRoot(): HTMLElement {
   return root;
 }
 
+/**
+ * `TopicName` for the popups, which MapLibre takes as DOM. Segments carry the color of both themes,
+ * so an open popup follows a theme change.
+ */
+function topicNameElement(name: string): HTMLElement {
+  const root = document.createElement("span");
+  name.split("/").forEach((segment, index) => {
+    if (index > 0) {
+      const separator = document.createElement("span");
+      separator.className = "topic-separator";
+      separator.textContent = "/";
+      root.appendChild(separator);
+    }
+    const el = document.createElement("span");
+    el.className = "topic-segment";
+    el.textContent = segment;
+    el.style.setProperty("--topic-dark", topicSegmentColor(segment, "dark"));
+    el.style.setProperty("--topic-light", topicSegmentColor(segment, "light"));
+    root.appendChild(el);
+  });
+  return root;
+}
+
 function hitContent(hit: Hit, timezone: string | undefined): HTMLElement {
   const root = popupRoot();
-  const line = (text: string, style?: { bold: boolean }) => {
+  const line = (content: string | HTMLElement, style?: { bold: boolean }) => {
     const el = document.createElement("div");
-    el.textContent = text;
+    el.append(content);
     if (style?.bold === true) {
       el.style.fontWeight = "600";
     }
@@ -150,7 +175,7 @@ function hitContent(hit: Hit, timezone: string | undefined): HTMLElement {
   if (hit.kind === "geojson" && hit.name) {
     line(hit.name, { bold: true });
   }
-  line(hit.message.topic, { bold: hit.kind === "nav" });
+  line(topicNameElement(hit.message.topic), { bold: hit.kind === "nav" });
   line(stampText(hit.message, timezone));
   if (hit.kind === "nav") {
     const { latitude, longitude, altitude } = hit.message.message;
@@ -186,18 +211,16 @@ function hitsContent(
   timezone: string | undefined,
 ): HTMLElement {
   const root = popupRoot();
-  const add = (text: string, className?: string) => {
+  const add = (className: string, ...content: (string | HTMLElement)[]) => {
     const el = document.createElement("div");
-    el.textContent = text;
-    if (className) {
-      el.className = className;
-    }
+    el.append(...content);
+    el.className = className;
     root.appendChild(el);
   };
   for (const group of groups.slice(0, TOPICS_LISTED)) {
     const { topic } = group[0]!.message;
     const count = group.length;
-    add(count > 1 ? `${topic} (${count})` : topic, "hit-topic");
+    add("hit-topic", topicNameElement(topic), count > 1 ? ` (${count})` : "");
     for (const hit of group.slice(0, ROWS_PER_TOPIC)) {
       const detail =
         hit.kind === "geojson" ? (hit.name ?? "feature") : (hit.value ?? fixLabel(hit.message));
@@ -212,13 +235,13 @@ function hitsContent(
     }
     if (count > ROWS_PER_TOPIC) {
       add(
-        `+${count - ROWS_PER_TOPIC} more, last ${stampText(group[group.length - 1]!.message, timezone)}`,
         "hit-more",
+        `+${count - ROWS_PER_TOPIC} more, last ${stampText(group[group.length - 1]!.message, timezone)}`,
       );
     }
   }
   if (groups.length > TOPICS_LISTED) {
-    add(`+${groups.length - TOPICS_LISTED} more topics`, "hit-more");
+    add("hit-more", `+${groups.length - TOPICS_LISTED} more topics`);
   }
   return root;
 }
@@ -250,6 +273,8 @@ const useStyles = makeStyles()((theme) => ({
     "& .maplibregl-popup-tip": { display: "none" },
     // The list of a stack under the cursor: rows become clickable once a click pins it.
     "& .maplibregl-popup .hit-topic": { fontWeight: 600, marginTop: 2 },
+    "& .maplibregl-popup .topic-segment": { color: `var(--topic-${theme.palette.mode})` },
+    "& .maplibregl-popup .topic-separator": { color: theme.palette.text.secondary },
     "& .maplibregl-popup .hit-more": { color: theme.palette.text.secondary },
     "& .maplibregl-popup .hit-row": {
       display: "block",
@@ -370,7 +395,7 @@ function ColorLegends(props: {
       {props.legends.map(({ topic, title, range, reverse }) => (
         <div key={topic} className={classes.legend}>
           <div className={classes.legendTitle} title={`${topic}: ${title}`}>
-            {topic} · {title}
+            <TopicName name={topic} /> · {title}
           </div>
           <div
             className={classes.legendBar}

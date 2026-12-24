@@ -877,7 +877,7 @@ export function RecordingInspector({
                               ) : (
                                 <KeyboardArrowDownIcon fontSize="small" />
                               )}
-                              <span>{row.path}</span>{" "}
+                              <TopicName name={row.path} />{" "}
                               <Typography variant="caption" color="textSecondary">
                                 {row.count} {row.count === 1 ? "topic" : "topics"}
                               </Typography>

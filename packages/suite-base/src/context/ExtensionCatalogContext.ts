@@ -11,7 +11,7 @@ import { useStoreWithEqualityFn } from "zustand/traditional";
 
 import { CameraModelsMap } from "@digitalis/den/image/types";
 import { useGuaranteedContext } from "@digitalis/hooks";
-import { ExtensionPanelRegistration, Immutable, PanelSettings } from "@digitalis/suite";
+import { ExtensionPanelRegistration, Immutable } from "@digitalis/suite";
 import { ExtensionSettings } from "@digitalis/suite-base/components/PanelSettings/types";
 import { TopicAliasFunctions } from "@digitalis/suite-base/players/TopicAliasingPlayer/TopicAliasingPlayer";
 import { InstalledTopicConverter } from "@digitalis/suite-base/players/UserScriptPlayer/topicConverters";
@@ -102,8 +102,6 @@ export function useExtensionCatalog<T>(selector: (registry: ExtensionCatalog) =>
 
 const EMPTY_PANEL_SETTINGS: ExtensionSettings = {};
 
-export function getExtensionPanelSettings(
-  reg: ExtensionCatalog,
-): Record<string, Record<string, PanelSettings<unknown>>> {
+export function getExtensionPanelSettings(reg: ExtensionCatalog): ExtensionSettings {
   return reg.panelSettings ?? EMPTY_PANEL_SETTINGS;
 }
