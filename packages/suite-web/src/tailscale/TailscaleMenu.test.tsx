@@ -101,6 +101,18 @@ describe("Tailscale profile menu", () => {
     ).toBe(status.login);
   });
 
+  it.each([
+    ["jane@example.com", 1],
+    [undefined, 0],
+  ])("offers sign-out during a server outage only to a signed-in user (%s)", (user, count) => {
+    server = "https://headscale.example.com";
+    status = { state: "Starting", peers: [], error: "tailscaleServerUnreachable", user };
+    showMenu();
+    expect(
+      screen.queryAllByRole("menuitem", { name: openDialog.tailscaleLogout_headscale }),
+    ).toHaveLength(count);
+  });
+
   it("shows sign-out without putting device connections in the account menu", async () => {
     status = { state: "Running", peers: [{ name: "device.example.ts.net", online: true }] };
     showMenu();

@@ -14,7 +14,7 @@ export const openDialog = {
   tailscaleServerUnreachable:
     "Can't reach the Headscale server. Check its address in the settings, that it is running, and that this browser trusts its HTTPS certificate.",
   tailscaleServerCors:
-    "The Headscale server blocks requests from browsers. Use Headscale 0.30 or newer, or let its reverse proxy add the header Access-Control-Allow-Origin: * to /key.",
+    "The address answers, but blocks requests from browsers. Check that Headscale is running and is version 0.30 or newer, or let its reverse proxy add the header Access-Control-Allow-Origin: * to /key.",
   tailscaleServerInvalid: "The address in the settings answers, but not like a Headscale server.",
   tailscaleServerNoAnswer:
     "The Headscale server doesn't complete the connection. It needs version 0.29.2 or newer, and its reverse proxy must pass on WebSockets.",

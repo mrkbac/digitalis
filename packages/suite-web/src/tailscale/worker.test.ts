@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { setTimeout as sleep } from "node:timers/promises";
 import { gzipSync } from "node:zlib";
 
 import { openProfile } from "./profile";
@@ -153,9 +154,12 @@ it("releases only the closing tab's live streams and retires the node after the 
     expect(b?.aborted).toBe(false);
     expect(scope.close).not.toHaveBeenCalled();
     second.port2.close();
-    await vi.waitFor(() => {
-      expect(scope.close).toHaveBeenCalled();
-    });
+    await vi.waitFor(
+      () => {
+        expect(scope.close).toHaveBeenCalled();
+      },
+      { timeout: 3000 },
+    );
     expect(b?.aborted).toBe(true);
   } finally {
     for (const channel of [first, second, streamA, streamB]) {
@@ -246,6 +250,26 @@ it("lets Retry recover from a failed identity write while another tab stays conn
   }
 });
 
+it("stays up for a tab that reconnects right after releasing", async () => {
+  const { scope } = stubRuntime();
+  const first = new MessageChannel();
+  const second = new MessageChannel();
+  onTestFinished(() => {
+    for (const channel of [first, second]) {
+      channel.port1.close();
+      channel.port2.close();
+    }
+    vi.unstubAllGlobals();
+  });
+  await import("./worker");
+  scope.onconnect({ ports: [first.port1] });
+  first.port2.postMessage("release");
+  await sleep(100); // the release arrives first
+  scope.onconnect({ ports: [second.port1] });
+  await sleep(700);
+  expect(scope.close).not.toHaveBeenCalled();
+});
+
 it("lets Retry boot a fresh node after the node failed", async () => {
   const { scope, run } = stubRuntime();
   const tab = new MessageChannel();
@@ -291,7 +315,8 @@ describe("with a Headscale server", () => {
   /** Starts a worker for the server; `key` answers its key request. */
   async function startWorker(key: (init: RequestInit) => Promise<Response>) {
     const { scope, run } = stubRuntime(`lichtblick-tailscale ${server}`);
-    const newIPN = vi.fn(() => ({ run, login: vi.fn() }));
+    const login = vi.fn();
+    const newIPN = vi.fn(() => ({ run, login }));
     vi.stubGlobal("newIPN", newIPN);
     const wasm = fetch;
     vi.stubGlobal("fetch", async (url: string | URL, init: RequestInit) =>
@@ -310,7 +335,7 @@ describe("with a Headscale server", () => {
     };
     scope.onconnect({ ports: [tab.port1] });
     tab.port2.postMessage("start");
-    return { run, newIPN, updates, port: tab.port2 };
+    return { run, login, newIPN, updates, port: tab.port2 };
   }
   const goodKey = async () => Response.json({ publicKey: "mkey:00" });
 
@@ -369,23 +394,74 @@ describe("with a Headscale server", () => {
     expect(updates.at(-1)?.error).toBeUndefined();
   });
 
-  it("reports a server that never completes the connection", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    onTestFinished(() => {
+  it("says who is signed in while the server is down, so they can still sign out", async () => {
+    const { updates } = await startWorker(async () => {
+      throw new TypeError("Failed to fetch");
+    });
+    await vi.waitFor(() => {
+      expect(updates.at(-1)).toMatchObject({
+        error: "tailscaleServerUnreachable",
+        user: "jane@example.com",
+      });
+    });
+  });
+
+  describe("that is slow", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    });
+    afterEach(() => {
       vi.useRealTimers();
     });
-    const { run, updates } = await startWorker(goodKey);
-    await vi.waitFor(() => {
+
+    async function startNode() {
+      const worker = await startWorker(goodKey);
+      await vi.waitFor(() => {
+        expect(worker.run).toHaveBeenCalledOnce();
+      });
+      const last = async (expected: Partial<SessionStatus>) => {
+        await vi.waitFor(() => {
+          expect(worker.updates.at(-1)).toMatchObject(expected);
+        });
+      };
+      return { ...worker, last, callbacks: worker.run.mock.calls[0]![0] };
+    }
+
+    it("reports that it never completes the connection, until it does", async () => {
+      const { callbacks, last, run } = await startNode();
+      callbacks.notifyState("Starting");
+      vi.advanceTimersByTime(20000);
+      await last({ error: "tailscaleServerNoAnswer" });
+      callbacks.notifyState("Running");
+      await last({ state: "Running", error: undefined });
       expect(run).toHaveBeenCalledOnce();
     });
-    run.mock.calls[0]![0].notifyState("Starting");
-    vi.advanceTimersByTime(20000);
-    await vi.waitFor(() => {
-      expect(updates.at(-1)?.error).toBe("tailscaleServerNoAnswer");
+
+    it.each([0, 20000])("shows device approval after %d ms", async (delay) => {
+      const { callbacks, last, run } = await startNode();
+      callbacks.notifyState("Starting");
+      vi.advanceTimersByTime(delay);
+      await last({ error: delay > 0 ? "tailscaleServerNoAnswer" : undefined });
+      callbacks.notifyState("NeedsMachineAuth");
+      vi.advanceTimersByTime(20000);
+      await last({ state: "NeedsMachineAuth", error: undefined });
+      expect(run).toHaveBeenCalledOnce();
     });
-    run.mock.calls[0]![0].notifyState("Running");
-    await vi.waitFor(() => {
-      expect(updates.at(-1)).toMatchObject({ state: "Running", error: undefined });
+
+    it.each([
+      ["NeedsLogin", 1],
+      ["Starting", 0],
+    ])("Retry keeps the node when it is %s", async (state, logins) => {
+      const { callbacks, last, port, run, login } = await startNode();
+      callbacks.notifyState(state);
+      vi.advanceTimersByTime(20000);
+      await last({ error: "tailscaleServerNoAnswer" });
+      port.postMessage("start");
+      await last({ state, error: undefined });
+      expect(run).toHaveBeenCalledOnce();
+      expect(login).toHaveBeenCalledTimes(logins);
+      vi.advanceTimersByTime(20000);
+      await last({ error: "tailscaleServerNoAnswer" });
     });
   });
 });

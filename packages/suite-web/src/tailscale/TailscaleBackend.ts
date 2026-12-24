@@ -76,6 +76,7 @@ export class TailscaleBackend implements LiveConnectionBackend {
     this.#disposed = true;
     window.removeEventListener("pagehide", this.#onPageHide);
     this.#worker.port.onmessage = null;
+    this.#worker.onerror = null;
     this.#worker.port.postMessage("release");
     this.#worker.port.close();
   };

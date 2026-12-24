@@ -42,6 +42,8 @@ let nodeState = "";
 let generation = 0;
 // How long a Headscale server may take from the node's start to a sign-in page or a connection
 const SERVER_TIMEOUT_MS = 20000;
+const RETIRE_DELAY_MS = 500;
+let noAnswerTimer: ReturnType<typeof setTimeout> | undefined;
 
 function abortStreams() {
   for (const streams of clients.values()) {
@@ -95,6 +97,19 @@ function updatePeers(json: string, source: "netmap" | "status") {
   update({ peers });
 }
 
+function expectAnswer() {
+  if (!server) {
+    return;
+  }
+  const gen = generation;
+  clearTimeout(noAnswerTimer);
+  noAnswerTimer = setTimeout(() => {
+    if (!signedOut && gen === generation) {
+      update({ error: "tailscaleServerNoAnswer" });
+    }
+  }, SERVER_TIMEOUT_MS);
+}
+
 /**
  * The node retries a server it can't talk to forever and reports nothing, so find out what is
  * wrong before starting it.
@@ -128,10 +143,12 @@ async function start() {
   }
   const serverError = server ? await checkServer(server) : undefined;
   if (serverError) {
+    // The user tells the menu that there is an identity to sign out of
+    const user = profile.userName();
     profile.close();
     profile = undefined;
     started = false; // Retry checks again
-    update({ error: serverError });
+    update({ error: serverError, user });
     return;
   }
   const response = await fetch(new URL(TAILSCALE_WASM_ASSET, scope.location.href));
@@ -159,20 +176,14 @@ async function start() {
     throw ipn;
   }
   node = ipn;
-  const noAnswer = server
-    ? setTimeout(() => {
-        if (!signedOut && !stale()) {
-          update({ error: "tailscaleServerNoAnswer" });
-        }
-      }, SERVER_TIMEOUT_MS)
-    : undefined;
+  expectAnswer();
   ipn.run({
     notifyState: (state) => {
       if (stale()) {
         return;
       }
       if (state === "Running" || state === "NeedsMachineAuth") {
-        clearTimeout(noAnswer);
+        clearTimeout(noAnswerTimer);
       }
       nodeState = state;
       if (signedOut) {
@@ -181,7 +192,13 @@ async function start() {
       if (state === "Running") {
         confirmRunning();
       } else {
-        update({ state, user: state === "NeedsLogin" ? undefined : profile?.userName() });
+        const hasAnswered =
+          state === "NeedsMachineAuth" && status.error === "tailscaleServerNoAnswer";
+        update({
+          state,
+          user: state === "NeedsLogin" ? undefined : profile?.userName(),
+          error: hasAnswered ? undefined : status.error,
+        });
         if (state === "NeedsLogin") {
           ipn.login();
         }
@@ -197,7 +214,7 @@ async function start() {
       if (signedOut || stale()) {
         return;
       }
-      clearTimeout(noAnswer);
+      clearTimeout(noAnswerTimer);
       if (new URL(login).origin === (server ?? "https://login.tailscale.com")) {
         update({ login, error: undefined });
       } else {
@@ -247,6 +264,11 @@ scope.onconnect = ({ ports }) => {
       // An in-flight sign-out must finish deleting the identity first.
       void Promise.resolve(signingOut ?? profile?.flush())
         .catch(() => {})
+        // Retry reconnects at once, but its connection can arrive after this release. It would be
+        // stuck on a worker that closes.
+        .then(async () => {
+          await new Promise((resolve) => setTimeout(resolve, RETIRE_DELAY_MS));
+        })
         .then(() => {
           if (clients.size === 0) {
             profile?.close();
@@ -275,8 +297,7 @@ scope.onconnect = ({ ports }) => {
     } else if (data === "start") {
       if (
         started &&
-        status.error &&
-        status.error !== "tailscaleStorageError" &&
+        (status.error === "tailscaleFailed" || status.error === "tailscaleServerLoginOrigin") &&
         !signedOut &&
         !signingOut
       ) {
@@ -291,6 +312,11 @@ scope.onconnect = ({ ports }) => {
         started = false;
       }
       if (started) {
+        if (node && !signedOut && !signingOut && status.error === "tailscaleServerNoAnswer") {
+          // The node still tries every few seconds: only give the server more time.
+          update({ error: undefined });
+          expectAnswer();
+        }
         client.postMessage(status);
         if (node && status.error === "tailscaleStorageError") {
           confirmRunning();

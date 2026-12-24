@@ -69,7 +69,8 @@ export default function TailscaleMenu({ onClose }: { onClose: () => void }): Rea
         <>
           <MenuItem disabled>{t(status.error)}</MenuItem>
           <MenuItem onClick={start}>{t("tailscaleRetry", { context })}</MenuItem>
-          {status.error === "tailscaleStorageError" && (
+          {(status.error === "tailscaleStorageError" ||
+            (server && status.user && status.error !== "tailscaleFailed")) && (
             <MenuItem onClick={signOut}>{t("tailscaleLogout", { context })}</MenuItem>
           )}
         </>
