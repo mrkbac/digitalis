@@ -136,6 +136,8 @@ type HostEntry = {
   /** The dockview panel showing it; none while it moves between layouts. */
   owner: object | undefined;
   timer?: ReturnType<typeof setTimeout>;
+  /** Whether the layout had it when it was last put in place */
+  wasInLayout: boolean;
 };
 
 const allPanelIdsSelector = (state: LayoutState) => {
@@ -183,12 +185,13 @@ function PanelHostProvider({ children }: { children: React.ReactNode }): React.J
         if (entry == undefined) {
           const element = document.createElement("div");
           element.style.cssText = "display: flex; width: 100%; height: 100%;";
-          entry = { element, slot, owner };
+          entry = { element, slot, owner, wasInLayout: false };
           entries.set(panelId, entry);
         }
         clearTimeout(entry.timer);
         entry.owner = owner;
         entry.slot = slot;
+        entry.wasInLayout = panelIdsRef.current.has(panelId);
         rerender();
         return entry.element;
       },
@@ -231,16 +234,20 @@ function PanelHostProvider({ children }: { children: React.ReactNode }): React.J
   return (
     <PanelHostContext.Provider value={host}>
       {children}
-      {[...entries].map(([panelId, entry]) =>
-        createPortal(
-          <HostedPanel
-            id={panelId}
-            slot={entry.slot}
-            PanelComponent={panelComponents.get(getPanelTypeFromId(panelId))}
-          />,
-          entry.element,
-          panelId,
-        ),
+      {[...entries].map(
+        ([panelId, entry]) =>
+          // A removed panel unmounts before dockview takes its element out of the page, which
+          // would end an extension's frame before the panel's own cleanup ran.
+          (panelIdsRef.current.has(panelId) || !entry.wasInLayout) &&
+          createPortal(
+            <HostedPanel
+              id={panelId}
+              slot={entry.slot}
+              PanelComponent={panelComponents.get(getPanelTypeFromId(panelId))}
+            />,
+            entry.element,
+            panelId,
+          ),
       )}
     </PanelHostContext.Provider>
   );
@@ -338,7 +345,7 @@ function DockPanel({ api, containerApi }: IDockviewPanelProps): React.JSX.Elemen
     const element = host.claim(api.id, owner, slot);
     // Moving it again would restart iframes and drop focus.
     if (element.parentElement !== holder) {
-      holder.appendChild(element);
+      moveElement(holder, element);
     }
     return () => {
       host.release(api.id, owner);
@@ -346,6 +353,20 @@ function DockPanel({ api, containerApi }: IDockviewPanelProps): React.JSX.Elemen
   }, [api.id, host, owner, slot]);
 
   return <div ref={holderRef} style={{ display: "contents" }} />;
+}
+
+/** Move an element, where the browser can without restarting the iframes in it. */
+function moveElement(parent: HTMLElement, element: HTMLElement): void {
+  if (
+    "moveBefore" in parent &&
+    parent.isConnected &&
+    element.isConnected &&
+    element.ownerDocument === parent.ownerDocument
+  ) {
+    parent.moveBefore(element, null);
+  } else {
+    parent.appendChild(element);
+  }
 }
 
 // Panels only depend on their dockview api, so a layout change elsewhere doesn't re-render them.

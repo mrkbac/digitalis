@@ -16,6 +16,7 @@ export enum AppSetting {
   COMPACT_PANELS = "ui.compactPanels",
 
   // Advanced
+  EXTENSION_SANDBOX = "extensions.sandbox",
   SHOW_DEBUG_PANELS = "showDebugPanels",
   ENABLE_MEMORY_USE_INDICATOR = "dev.memory-use-indicator",
 }

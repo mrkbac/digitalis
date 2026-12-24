@@ -9,6 +9,7 @@ import { Time } from "@foxglove/rostime";
 import * as _ from "lodash-es";
 
 import { MutexLocked } from "@digitalis/den/async";
+import Logger from "@digitalis/log";
 import type { IWritable } from "@digitalis/mcap-core";
 import { Immutable, Metadata, MessageEvent, ParameterValue } from "@digitalis/suite";
 import { GlobalVariables } from "@digitalis/suite-base/hooks/useGlobalVariables";
@@ -30,6 +31,13 @@ import {
 import { GetBackfillMessagesArgs, IteratorResult } from "../IterablePlayer/IIterableSource";
 
 export type { TopicAliasFunctions };
+
+const log = Logger.getLogger(__filename);
+
+type TopicAliasEntry = TopicAliasFunctions[number];
+
+/** How long a state with new topics waits for the aliases of variables that keep changing */
+const REMOTE_ALIASES_DEADLINE_MS = 2000;
 
 /**
  * This is a player that wraps an underlying player and applies aliases to all topic names
@@ -54,6 +62,16 @@ export class TopicAliasingPlayer implements Player {
   #stateProcessorFactory: StateProcessorFactory = new StateProcessorFactory();
   // Undefined when nothing is aliased: state and subscriptions pass through unchanged
   #stateProcessor: AliasingStateProcessor | undefined;
+
+  // What the alias functions that run outside the app's page returned for the current inputs
+  #remoteAliases = new Map<
+    Immutable<TopicAliasEntry>,
+    ReturnType<TopicAliasEntry["aliasFunction"]>
+  >();
+  #remoteRequest = 0;
+  #completedRemoteRequest = 0;
+  #remoteResolution: Promise<void> | undefined;
+  #isClosed = false;
 
   #lastPlayerState?: PlayerState;
   #reemitQueued = false;
@@ -116,10 +134,11 @@ export class TopicAliasingPlayer implements Player {
   public setAliasFunctions(aliasFunctions: Immutable<TopicAliasFunctions>): void {
     this.#inputs = { ...this.#inputs, aliasFunctions };
     this.#skipAliasing = aliasFunctions.length === 0;
-    this.#reprocessLastState();
+    this.#onInputsChanged();
   }
 
   public close(): void {
+    this.#isClosed = true;
     this.#player.close();
   }
 
@@ -183,7 +202,7 @@ export class TopicAliasingPlayer implements Player {
     this.#player.setGlobalVariables?.(globalVariables);
 
     this.#inputs = { ...this.#inputs, variables: globalVariables };
-    this.#reprocessLastState();
+    this.#onInputsChanged();
   }
 
   async #onPlayerState(playerState: PlayerState) {
@@ -196,11 +215,86 @@ export class TopicAliasingPlayer implements Player {
       // Player topics are an input to the alias functions, so new topics re-build the aliases
       if (playerState.activeData?.topics !== this.#inputs.topics) {
         this.#inputs = { ...this.#inputs, topics: playerState.activeData?.topics };
+        if (this.#hasRemoteAliases()) {
+          let resolution = this.#startRemoteResolution();
+          await resolution;
+          // Variables that changed in the meantime started another one, with these topics. While they
+          // keep changing, show the latest answer; the one still to come updates it.
+          const deadline = performance.now() + REMOTE_ALIASES_DEADLINE_MS;
+          while (resolution !== this.#remoteResolution && performance.now() < deadline) {
+            resolution = this.#remoteResolution!;
+            await resolution;
+          }
+          if (this.#isClosed) {
+            return;
+          }
+        }
         this.#updateStateProcessor();
       }
 
       await listener(this.#process(playerState));
     });
+  }
+
+  #onInputsChanged(): void {
+    if (this.#hasRemoteAliases() && this.#inputs.topics != undefined) {
+      void this.#startRemoteResolution().then(() => {
+        if (!this.#isClosed) {
+          this.#reprocessLastState();
+        }
+      });
+    } else {
+      this.#reprocessLastState();
+    }
+  }
+
+  #hasRemoteAliases(): boolean {
+    return this.#inputs.aliasFunctions.some((entry) => entry.resolveRemotely != undefined);
+  }
+
+  // eslint-disable-next-line @typescript-eslint/promise-function-async -- compared by identity
+  #startRemoteResolution(): Promise<void> {
+    const resolution = this.#resolveRemoteAliases();
+    this.#remoteResolution = resolution;
+    return resolution;
+  }
+
+  /** Ask the alias functions that run outside the app's page for the current inputs. */
+  async #resolveRemoteAliases(): Promise<void> {
+    const request = ++this.#remoteRequest;
+    const { aliasFunctions, topics = [], variables } = this.#inputs;
+    const args = { topics, globalVariables: variables };
+    const noAliases: ReturnType<TopicAliasEntry["aliasFunction"]> = [];
+    const resolved = await Promise.all(
+      aliasFunctions.map(async (entry) => {
+        try {
+          return [entry, (await entry.resolveRemotely?.(args)) ?? noAliases] as const;
+        } catch (err: unknown) {
+          log.error(`Topic aliases of extension ${entry.extensionId} failed`, err);
+          return [entry, noAliases] as const;
+        }
+      }),
+    );
+    // The answer of a later request has newer inputs
+    if (request > this.#completedRemoteRequest) {
+      this.#completedRemoteRequest = request;
+      this.#remoteAliases = new Map(resolved);
+    }
+  }
+
+  /** The inputs with the answers of alias functions that run outside the app's page filled in */
+  #synchronousInputs(): Immutable<StateFactoryInput> {
+    if (!this.#hasRemoteAliases()) {
+      return this.#inputs;
+    }
+    return {
+      ...this.#inputs,
+      aliasFunctions: this.#inputs.aliasFunctions.map((entry) =>
+        entry.resolveRemotely
+          ? { ...entry, aliasFunction: () => this.#remoteAliases.get(entry) ?? [] }
+          : entry,
+      ),
+    };
   }
 
   #process(playerState: PlayerState): PlayerState {
@@ -216,7 +310,7 @@ export class TopicAliasingPlayer implements Player {
     const stateProcessor =
       this.#skipAliasing || this.#inputs.topics == undefined
         ? undefined
-        : this.#stateProcessorFactory.buildStateProcessor(this.#inputs);
+        : this.#stateProcessorFactory.buildStateProcessor(this.#synchronousInputs());
     if (stateProcessor === this.#stateProcessor) {
       return false;
     }

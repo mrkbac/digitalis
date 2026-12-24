@@ -50,6 +50,7 @@ import {
   timezoneAbbreviation,
   timezoneOffsetMinutes,
 } from "@digitalis/suite-base/util/formatTime";
+import { parseTailscaleServer, tailscaleServer } from "@digitalis/suite-base/util/tailscaleServer";
 import { formatTimeRaw } from "@digitalis/suite-base/util/time";
 import { ComputerIcon, DarkModeIcon, LightModeIcon } from "@digitalis/theme/src/icons";
 
@@ -431,6 +432,49 @@ export function StepSize(): React.ReactElement {
         error={isStepSizeInvalid}
         helperText={isStepSizeInvalid ? "Step size will default to 100ms" : " "}
       ></TextField>
+    </Stack>
+  );
+}
+
+export function TailscaleServerSettings(): React.ReactElement {
+  const { t } = useTranslation("appSettings");
+  const { server, setServer } = useStore(tailscaleServer);
+  const [text, setText] = useState(server ?? "");
+  const [isInvalid, setIsInvalid] = useState(false);
+
+  // Only on leaving the field: each change starts another Tailscale client.
+  const apply = () => {
+    const parsed = parseTailscaleServer(text);
+    setIsInvalid(parsed == undefined && text.trim() !== "");
+    if (parsed != undefined || text.trim() === "") {
+      setText(parsed ?? "");
+      if (parsed !== server) {
+        setServer(parsed);
+      }
+    }
+  };
+
+  return (
+    <Stack>
+      <FormLabel htmlFor="tailscale-server">{t("tailscaleServer")}:</FormLabel>
+      <TextField
+        id="tailscale-server"
+        fullWidth
+        placeholder="https://headscale.example.com"
+        value={text}
+        onChange={(event) => {
+          setText(event.target.value);
+        }}
+        onBlur={apply}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            apply();
+          }
+        }}
+        error={isInvalid}
+        helperText={t(isInvalid ? "tailscaleServerInvalid" : "tailscaleServerDescription")}
+        slotProps={{ htmlInput: { autoComplete: "off", inputMode: "url", spellCheck: false } }}
+      />
     </Stack>
   );
 }

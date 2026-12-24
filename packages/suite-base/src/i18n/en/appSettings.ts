@@ -17,6 +17,8 @@ export const appSettings = {
   debugModeDescription: "Enable panels and features for debugging {{appName}}",
   displayTimestampsIn: "Display timestamps in",
   extensions: "Extensions",
+  extensionSandboxDescription:
+    "Keep extensions separate from the app. Turn this off only for an extension that doesn't work otherwise.",
   followSystem: "Follow system",
   general: "General",
   light: "Light",
@@ -62,6 +64,10 @@ export const appSettings = {
   localResourceFolderUnavailable:
     "Local resource folder is unavailable; select it again in Settings",
   settings: "Settings",
+  tailscaleServer: "Headscale server",
+  tailscaleServerDescription:
+    "Connect via your own Headscale server instead of Tailscale's. Leave empty to use Tailscale. Each server keeps its own sign-in.",
+  tailscaleServerInvalid: "Enter an https:// address without a port or path.",
   timestampFormat: "Timestamp format",
   whatsNew: "What's new",
 };

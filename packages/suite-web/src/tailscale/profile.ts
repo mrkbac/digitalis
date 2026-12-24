@@ -18,13 +18,16 @@ async function openDatabase() {
   });
 }
 
-export async function forgetProfile(): Promise<void> {
+/** Each control server has its own identity; "device" is the one for Tailscale's own server. */
+const profileKey = (server: string | undefined) => server ?? "device";
+
+export async function forgetProfile(server?: string): Promise<void> {
   const db = await openDatabase();
   try {
     const tx = db.transaction(["keys", "profiles"], "readwrite");
     await Promise.all([
-      tx.objectStore("keys").clear(),
-      tx.objectStore("profiles").clear(),
+      tx.objectStore("keys").delete(profileKey(server)),
+      tx.objectStore("profiles").delete(profileKey(server)),
       tx.done,
     ]);
   } finally {
@@ -33,10 +36,10 @@ export async function forgetProfile(): Promise<void> {
 }
 
 /** Whether a node identity is saved, i.e. starting the node signs in without asking */
-export async function hasProfile(): Promise<boolean> {
+export async function hasProfile(server?: string): Promise<boolean> {
   const db = await openDatabase();
   try {
-    return (await db.count("profiles", "device")) > 0;
+    return (await db.count("profiles", profileKey(server))) > 0;
   } finally {
     db.close();
   }
@@ -62,7 +65,7 @@ function readUserName(state: ReadonlyMap<string, string>): string | undefined {
 }
 
 /** Go's reads are synchronous. Hydrate before starting the node and serialize its writes. */
-export async function openProfile(): Promise<{
+export async function openProfile(server?: string): Promise<{
   storage: { getState(id: string): string; setState(id: string, value: string): void };
   /** Login name of the signed-in user; undefined before the first sign-in */
   userName(): string | undefined;
@@ -70,18 +73,19 @@ export async function openProfile(): Promise<{
   clear(): Promise<void>;
   close(): void;
 }> {
+  const id = profileKey(server);
   const db = await openDatabase();
   try {
-    let key = await db.get("keys", "device");
+    let key = await db.get("keys", id);
     if (!key) {
       key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, [
         "encrypt",
         "decrypt",
       ]);
-      await db.put("keys", key, "device");
+      await db.put("keys", key, id);
     }
     const deviceKey = key;
-    const saved = await db.get("profiles", "device");
+    const saved = await db.get("profiles", id);
     const state = new Map<string, string>(
       saved
         ? Object.entries(
@@ -108,7 +112,7 @@ export async function openProfile(): Promise<{
           const bytes = new TextEncoder().encode(JSON.stringify(Object.fromEntries(state)));
           const iv = crypto.getRandomValues(new Uint8Array(12));
           const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, deviceKey, bytes);
-          await db.put("profiles", { iv, ciphertext }, "device");
+          await db.put("profiles", { iv, ciphertext }, id);
           failed = false;
         });
       // flush reports persistence failures to the session.
@@ -118,12 +122,12 @@ export async function openProfile(): Promise<{
     };
     return {
       storage: {
-        getState: (id: string) => state.get(id) ?? "",
-        setState(id: string, value: string) {
+        getState: (name: string) => state.get(name) ?? "",
+        setState(name: string, value: string) {
           if (cleared) {
             return;
           }
-          state.set(id, value);
+          state.set(name, value);
           write();
         },
       },
@@ -144,7 +148,7 @@ export async function openProfile(): Promise<{
         cleared = true;
         state.clear();
         await pending.catch(() => {});
-        await forgetProfile();
+        await forgetProfile(server);
       },
       close: () => {
         db.close();

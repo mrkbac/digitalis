@@ -11,8 +11,10 @@ import { useEffect } from "react";
 import type { Mock } from "vitest";
 
 import { ExtensionPanelRegistration, PanelSettings } from "@digitalis/suite";
+import { AppSetting } from "@digitalis/suite-base/AppSetting";
 import { useConfigById } from "@digitalis/suite-base/PanelAPI";
 import Panel from "@digitalis/suite-base/components/Panel";
+import AppConfigurationContext from "@digitalis/suite-base/context/AppConfigurationContext";
 import {
   ContributionPoints,
   ExtensionCatalog,
@@ -21,6 +23,8 @@ import {
   useExtensionCatalog,
 } from "@digitalis/suite-base/context/ExtensionCatalogContext";
 import { TopicAliasFunctions } from "@digitalis/suite-base/players/TopicAliasingPlayer/StateProcessorFactory";
+import { runningSandboxes } from "@digitalis/suite-base/providers/helpers/extensionSandbox/runningSandboxes";
+import { buildSandboxedContributionPoints } from "@digitalis/suite-base/providers/helpers/extensionSandbox/sandboxedContributionPoints";
 import { IExtensionLoader } from "@digitalis/suite-base/services/extension/IExtensionLoader";
 import PanelSetup from "@digitalis/suite-base/stories/PanelSetup";
 import ExtensionBuilder from "@digitalis/suite-base/testing/builders/ExtensionBuilder";
@@ -29,8 +33,14 @@ import { ExtensionInfo } from "@digitalis/suite-base/types/Extensions";
 import { InstalledMessageConverter } from "@digitalis/suite-base/types/messageConverters";
 import { CLOUDINI_SCHEMA, cloudiniMessageConverter } from "@digitalis/suite-base/util/cloudini";
 import { dracoMessageConverters } from "@digitalis/suite-base/util/draco";
+import { makeMockAppConfiguration } from "@digitalis/suite-base/util/makeMockAppConfiguration";
 
 import ExtensionCatalogProvider from "./ExtensionCatalogProvider";
+
+vi.mock(
+  "@digitalis/suite-base/providers/helpers/extensionSandbox/sandboxedContributionPoints",
+  () => ({ buildSandboxedContributionPoints: vi.fn() }),
+);
 
 /** Converters registered by extensions, without the built-in ones */
 function extensionConverters(catalog: Pick<ExtensionCatalog, "installedMessageConverters">) {
@@ -124,6 +134,81 @@ describe("ExtensionCatalogProvider", () => {
       expect(loadExtension).toHaveBeenCalledTimes(1);
     });
     expect(result.current.installedExtensions).toEqual([extensionInfo]);
+  });
+
+  it("runs extensions in the sandbox until it is turned off, and stops the ones not used", async () => {
+    // GIVEN an extension with a converter, and the sandbox on by default
+    const extension = ExtensionBuilder.extensionInfo({ namespace: "local" });
+    const loader = createLocalLoader(extension, {
+      source: `module.exports = { activate: (ctx) => ctx.registerPanel({ name: "direct", initPanel() {} }) }`,
+    });
+    const sandboxes: { dispose: Mock }[] = [];
+    vi.mocked(buildSandboxedContributionPoints).mockImplementation(async () => {
+      const sandbox = `sandbox-${sandboxes.length}`;
+      const runtime = {
+        dispose: vi.fn(() => {
+          runningSandboxes.delete(sandbox);
+        }),
+      };
+      runningSandboxes.set(sandbox, runtime);
+      sandboxes.push(runtime);
+      return {
+        error: undefined,
+        contributionPoints: {
+          panels: {},
+          messageConverters: [
+            {
+              fromSchemaName: "a",
+              toSchemaName: "b",
+              converter: vi.fn(),
+              extensionId: "x",
+              sandbox,
+            },
+          ],
+          topicAliasFunctions: [],
+          topicConverters: [],
+          panelSettings: {},
+          cameraModels: new Map(),
+          dataLoaders: [],
+        },
+      };
+    });
+    const appConfiguration = makeMockAppConfiguration();
+    const { result } = renderHook(() => useExtensionCatalog((state) => state), {
+      wrapper: ({ children }) => (
+        <AppConfigurationContext.Provider value={appConfiguration}>
+          <ExtensionCatalogProvider loaders={[loader]}>{children}</ExtensionCatalogProvider>
+        </AppConfigurationContext.Provider>
+      ),
+    });
+    await waitFor(() => {
+      expect(extensionConverters(result.current)).toHaveLength(1);
+    });
+    expect(result.current.installedPanels).toEqual({});
+
+    // WHEN the extensions load again
+    await act(async () => {
+      await result.current.refreshAllExtensions();
+    });
+
+    // THEN the first sandbox stops and the new one stays
+    expect(sandboxes).toHaveLength(2);
+    expect(sandboxes[0]!.dispose).toHaveBeenCalledTimes(1);
+    expect(sandboxes[1]!.dispose).not.toHaveBeenCalled();
+
+    // WHEN the sandbox is turned off
+    await act(async () => {
+      await appConfiguration.set(AppSetting.EXTENSION_SANDBOX, false);
+    });
+
+    // THEN the extension runs in the page
+    await waitFor(() => {
+      expect(Object.keys(result.current.installedPanels ?? {})).toEqual([
+        `${extension.qualifiedName}.direct`,
+      ]);
+    });
+    expect(sandboxes).toHaveLength(2);
+    expect(sandboxes[1]!.dispose).toHaveBeenCalledTimes(1);
   });
 
   it("clears loaded contributions when disk access is revoked on refresh", async () => {
