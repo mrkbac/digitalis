@@ -11,6 +11,7 @@ import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipe
 import { selectIsPlaying } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
 import Stack from "@digitalis/suite-base/components/Stack";
+import { MessagePathName } from "@digitalis/suite-base/components/TopicName";
 import DiffStats from "@digitalis/suite-base/panels/RawMessagesCommon/DiffStats";
 import MaybeCollapsedValue from "@digitalis/suite-base/panels/RawMessagesCommon/MaybeCollapsedValue";
 import Metadata from "@digitalis/suite-base/panels/RawMessagesCommon/Metadata";
@@ -182,7 +183,13 @@ const RawMessagesVirtual = (props: PropsRawMessagesVirtual): React.JSX.Element =
     }
     if (diffEnabled && diffMethod === CUSTOM_METHOD && (!baseItem || !diffItem)) {
       return (
-        <EmptyState>{`Waiting to diff next messages from "${topicPath}" and "${diffTopicPath}"`}</EmptyState>
+        <EmptyState>
+          Waiting to diff next messages from &quot;
+          <MessagePathName path={topicPath} />
+          &quot; and &quot;
+          <MessagePathName path={diffTopicPath} />
+          &quot;
+        </EmptyState>
       );
     }
 

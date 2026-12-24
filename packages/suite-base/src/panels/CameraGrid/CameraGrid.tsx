@@ -27,6 +27,7 @@ import {
   toContextMenuItems,
   usePanelMenuItems,
 } from "@digitalis/suite-base/components/PanelToolbar/panelMenuItems";
+import { TopicName } from "@digitalis/suite-base/components/TopicName";
 import { useElementSize } from "@digitalis/suite-base/hooks/useElementSize";
 import {
   makeTrackpadScrollDetector,
@@ -304,7 +305,7 @@ export function Tile({
       <canvas ref={canvasRef} className={classes.canvas} />
       <div ref={statusRef} className={classes.status} />
       <div className={classes.label} hidden={!showLabels && !showTimestamps}>
-        {showLabels && <span>{tile.topic}</span>}
+        {showLabels && <TopicName name={tile.topic} onDark />}
         <span ref={timestampRef} className={classes.timestamp} hidden={!showTimestamps} />
       </div>
     </div>

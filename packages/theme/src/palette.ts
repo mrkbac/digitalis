@@ -61,7 +61,7 @@ export const ACCENT = "#ff7a29";
 const ACCENT_ON_LIGHT = "#b34000";
 
 /** A label over a picture (camera image, map, 3D scene), the same in both themes. */
-export const overlay = { background: "rgb(16 16 20 / 0.78)", text: "#ffffff" };
+export const overlay = { background: "rgb(16 16 20 / 0.82)", text: "#ffffff" };
 
 export const dark: PaletteOptions = {
   name: "dark",

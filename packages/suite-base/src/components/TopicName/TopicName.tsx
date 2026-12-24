@@ -41,6 +41,8 @@ type Props = {
   colorName?: string;
   /** False draws the name in the surrounding text color, e.g. for a disabled row. */
   colored?: boolean;
+  /** For a label that stays dark in both themes, e.g. over a camera image. */
+  onDark?: boolean;
   className?: string;
 };
 
@@ -54,10 +56,12 @@ export function TopicName({
   offset = 0,
   colorName = name,
   colored = true,
+  onDark = false,
   className,
 }: Props): React.JSX.Element {
   const { classes } = useStyles();
-  const mode = useTheme().palette.mode;
+  const themeMode = useTheme().palette.mode;
+  const mode = onDark ? "dark" : themeMode;
   const segments = name.split("/");
   const colorSegments = colorName.split("/");
   // Code point position of each segment's first character in `name`
@@ -71,7 +75,7 @@ export function TopicName({
           // Segments repeat (e.g. two empty ones in "//"), so their place is their identity
           <Fragment key={index}>
             {index > 0 && (
-              <span className={colored ? classes.separator : undefined}>
+              <span className={colored && !onDark ? classes.separator : undefined}>
                 <HighlightChars
                   str="/"
                   indices={indices}

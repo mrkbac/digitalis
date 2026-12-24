@@ -9,6 +9,7 @@ import {
   MessagePipelineContext,
   useMessagePipeline,
 } from "@digitalis/suite-base/components/MessagePipeline";
+import { TopicName } from "@digitalis/suite-base/components/TopicName";
 import {
   LayoutState,
   useCurrentLayoutSelector,
@@ -222,7 +223,7 @@ export function SuggestionList({
             {item.kind === "panel" && <LayoutIcon className={classes.kindIcon} />}
             {item.kind === "topic" && <TopicIcon className={classes.kindIcon} />}
             <span className={classes.label} title={item.label}>
-              {item.label}
+              {item.kind === "topic" ? <TopicName name={item.label} /> : item.label}
             </span>
             <span className={classes.detail}>{item.detail}</span>
             {item.kind === "prompt" && (
