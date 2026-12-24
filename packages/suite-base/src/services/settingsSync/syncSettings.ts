@@ -181,7 +181,15 @@ function readLocal(appConfiguration: IAppConfiguration): Settings {
 
 function readState(): SyncState | undefined {
   try {
-    return JSON.parse(localStorage.getItem(LOCAL_STORAGE_SYNCED_SETTINGS) ?? "null") ?? undefined;
+    const state: unknown = JSON.parse(
+      localStorage.getItem(LOCAL_STORAGE_SYNCED_SETTINGS) ?? "null",
+    );
+    // Anything else, such as the plain baseline of preview builds, counts as never synced.
+    return _.isPlainObject(state) &&
+      typeof (state as SyncState).userId === "string" &&
+      _.isPlainObject((state as SyncState).accounts)
+      ? (state as SyncState)
+      : undefined;
   } catch {
     return undefined;
   }

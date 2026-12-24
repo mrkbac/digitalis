@@ -208,6 +208,28 @@ describe("syncSettings", () => {
     expect(account.writes).toBe(0);
   });
 
+  it("treats a baseline stored by an earlier preview build as never synced", async () => {
+    const account = fakeAccount({ [AppSetting.TIMEZONE]: "UTC" });
+    const appConfiguration = makeMockAppConfiguration([[AppSetting.COLOR_SCHEME, "dark"]]);
+    localStorage.clear();
+    localStorage.setItem(
+      LOCAL_STORAGE_SYNCED_SETTINGS,
+      JSON.stringify({ [AppSetting.TIMEZONE]: "UTC" }) ?? "",
+    );
+    await syncSettings({
+      client: createOrganizationApiClient("https://api.example.com", getToken),
+      getAccessToken: getToken,
+      userId: "a",
+      appConfiguration,
+      canWrite: true,
+    });
+    expect(account.values).toEqual({
+      [AppSetting.TIMEZONE]: "UTC",
+      [AppSetting.COLOR_SCHEME]: "dark",
+    });
+    expect(appConfiguration.get(AppSetting.TIMEZONE)).toBe("UTC");
+  });
+
   it("keeps the settings of two accounts in one browser apart, with changes not uploaded yet", async () => {
     const accountA = fakeAccount({ [INSTRUCTIONS_SETTING]: "Private to A" });
     const shared = device();
