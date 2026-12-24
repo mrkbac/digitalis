@@ -67,3 +67,133 @@ describe("getAccessToken", () => {
     expect(used).toEqual(["refresh-1"]);
   });
 });
+
+describe("startSilentLogin", () => {
+  const PAGE = "https://preview.example/?layout=1";
+  const oidc = { issuer: "https://idp.example", clientId: "app", scopes: ["openid"] };
+  const silent = { ...oidc, silentLogin: true };
+  const replace = vi.fn<(url: string) => void>();
+  const replaceState = vi.fn();
+
+  /** Loads the page at `url` in the same tab. */
+  async function loadPage(url: string): Promise<typeof import("./oidc")> {
+    vi.stubGlobal("location", {
+      href: url,
+      origin: new URL(url).origin,
+      search: new URL(url).search,
+      reload: vi.fn(),
+      replace,
+    });
+    return await openTab();
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    sessionStorage.clear();
+    localStorage.clear();
+    replace.mockClear();
+    replaceState.mockClear();
+    vi.spyOn(window.history, "replaceState").mockImplementation(replaceState);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        url.endsWith("/token")
+          ? new Response(JSON.stringify({ access_token: "token", expires_in: 3600 }))
+          : new Response(
+              JSON.stringify({
+                issuer: "https://idp.example",
+                authorization_endpoint: "https://idp.example/authorize",
+                token_endpoint: "https://idp.example/token",
+              }),
+            ),
+      ),
+    );
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("logs in without a login page and returns to the page it left", async () => {
+    await expect((await loadPage(PAGE)).startSilentLogin(silent)).resolves.toBe(true);
+
+    const request = new URL(replace.mock.calls[0]![0]).searchParams;
+    expect(Object.fromEntries(request)).toMatchObject({
+      prompt: "none",
+      redirect_uri: "https://preview.example/",
+      code_challenge_method: "S256",
+    });
+
+    const back = await loadPage(`https://preview.example/?code=c&state=${request.get("state")!}`);
+    await back.completeLoginRedirect();
+    expect(replaceState).toHaveBeenCalledWith(null, "", PAGE);
+    await expect(back.getAccessToken()).resolves.toBe("token");
+  });
+
+  it("does not loop when there is no session, and tries again after an hour", async () => {
+    await (await loadPage(PAGE)).startSilentLogin(silent);
+    const state = new URL(replace.mock.calls[0]![0]).searchParams.get("state")!;
+
+    const back = await loadPage(`https://preview.example/?error=login_required&state=${state}`);
+    await back.completeLoginRedirect();
+    expect(replaceState).toHaveBeenCalledWith(null, "", PAGE);
+    await expect(back.startSilentLogin(silent)).resolves.toBe(false);
+    expect(replace).toHaveBeenCalledTimes(1);
+
+    vi.setSystemTime(Date.now() + 61 * 60 * 1000);
+    await expect((await loadPage(PAGE)).startSilentLogin(silent)).resolves.toBe(true);
+  });
+
+  it("stays on the page when the server doesn't ask for it", async () => {
+    await expect((await loadPage(PAGE)).startSilentLogin(oidc)).resolves.toBe(false);
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("stays on the page after logging out", async () => {
+    const page = await loadPage(PAGE);
+    page.logout();
+    await expect(page.startSilentLogin(silent)).resolves.toBe(false);
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("stays on the page when it is cancelled while the provider answers, and can try again", async () => {
+    const page = await loadPage(PAGE);
+    const controller = new AbortController();
+    const attempt = page.startSilentLogin(silent, controller.signal);
+    controller.abort();
+    await expect(attempt).rejects.toThrow();
+    expect(replace).not.toHaveBeenCalled();
+
+    await expect(page.startSilentLogin(silent)).resolves.toBe(true);
+  });
+
+  it("gives up when the provider doesn't answer", async () => {
+    const timeout = new AbortController();
+    vi.spyOn(AbortSignal, "timeout").mockReturnValue(timeout.signal);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async (_url: string, init?: RequestInit) =>
+          await new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener("abort", () => {
+              reject(new Error("timed out"));
+            });
+          }),
+      ),
+    );
+    const attempt = (await loadPage(PAGE)).startSilentLogin(silent);
+    timeout.abort();
+    await expect(attempt).rejects.toThrow("timed out");
+    expect(replace).not.toHaveBeenCalled();
+    // A slow provider counts as an attempt, so the next page load doesn't wait again.
+    await expect((await loadPage(PAGE)).startSilentLogin(silent)).resolves.toBe(false);
+  });
+
+  it("stays on the page inside a frame", async () => {
+    vi.stubGlobal("top", {});
+    await expect((await loadPage(PAGE)).startSilentLogin(silent)).resolves.toBe(false);
+    expect(replace).not.toHaveBeenCalled();
+  });
+});
