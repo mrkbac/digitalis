@@ -7,7 +7,7 @@
 
 import { compare, fromSec, toSec } from "@foxglove/rostime";
 import { useTheme } from "@mui/material";
-import { produce } from "immer";
+import { current, isDraft, produce } from "immer";
 import {
   CSSProperties,
   useCallback,
@@ -83,12 +83,14 @@ import { toError } from "@digitalis/suite-base/util/toError";
 
 import { PanelConfigVersionError } from "./PanelConfigVersionError";
 import { HiddenFrames } from "./hiddenFrames";
+import { mergeChanges } from "./mergeChanges";
 import { ExtensionRenderState, RenderStateConfig, initRenderStateBuilder } from "./renderState";
 import {
   BuiltinPanelExtensionContext,
   BuiltinSubscription,
   ExtensionPanelContext,
   MessageConverterAlertHandler,
+  PANEL_THEME_CHANGE_EVENT,
   TopicSettingsUpdater,
 } from "./types";
 import { UndeliveredMessages } from "./undeliveredMessages";
@@ -118,6 +120,11 @@ function getConverterForSubscription(
   const key = `${sub.topic}\n${String(topicSchemaName ?? "<no-schema>")}` as ConverterKey;
   const convertersForTopic = topicSchemaConverters.get(key) ?? [];
   return convertersForTopic.find((conv) => conv.toSchemaName === sub.convertTo);
+}
+
+/** The per-topic settings in a panel's config, which a panel that never saved them doesn't have */
+function topicsOf(config: { topics?: Record<string, unknown> }): Record<string, unknown> {
+  return (config.topics ??= {});
 }
 
 type VersionedPanelConfig = Record<string, unknown> & {
@@ -325,6 +332,8 @@ function PanelExtensionAdapter(
   // slowRenderState to indicate that the panel could not keep up with rendering relative to
   // updates.
   const renderingRef = useRef<object | undefined>(undefined);
+  /** Releases the frame that the latest render holds, if it still does */
+  const abandonRenderRef = useRef<(() => void) | undefined>(undefined);
 
   // Keep the last message of a newly subscribed topic until a rendered
   // frame has delivered it (see UndeliveredMessages).
@@ -458,6 +467,7 @@ function PanelExtensionAdapter(
       ? undelivered.frameFor(pipelineFrame, subscribedTopics)
       : pipelineFrame;
 
+    let deferred: Promise<void> | undefined;
     const renderState = buildRenderState({
       appSettings,
       colorScheme,
@@ -474,6 +484,9 @@ function PanelExtensionAdapter(
       watchedFields,
       forceConversion,
       config: initialState.current,
+      onDeferred: (settled) => {
+        deferred = settled;
+      },
     });
 
     if (!renderState) {
@@ -498,37 +511,58 @@ function PanelExtensionAdapter(
     const renderToken = {};
     renderingRef.current = renderToken;
     // An object: TypeScript doesn't see the done callback set it before the catch reads it
-    const render = { done: false };
-    try {
-      if (hasErrorRef.current) {
-        hasErrorRef.current = false;
-        setError(undefined);
-      }
-      renderFn(renderState, () => {
-        // ignore any additional done calls from the panel
-        if (render.done) {
-          log.warn(`${panelId} called render done function twice`);
-          return;
-        }
-        render.done = true;
-        resumeFrame();
-        if (renderingRef.current === renderToken) {
-          renderingRef.current = undefined;
-          retryIfHeld();
-        }
-      });
-    } catch (e: unknown) {
-      hasErrorRef.current = true;
-      setError(toError(e));
-      // A render that threw never calls done: release the frame, or every panel waits for the
-      // frame timeout
+    const render = { done: false, isAbandoned: false };
+    abandonRenderRef.current = () => {
       if (!render.done) {
         render.done = true;
+        render.isAbandoned = true;
         resumeFrame();
-        if (renderingRef.current === renderToken) {
-          renderingRef.current = undefined;
+      }
+    };
+    const renderPanel = () => {
+      try {
+        if (hasErrorRef.current) {
+          hasErrorRef.current = false;
+          setError(undefined);
+        }
+        renderFn(renderState, () => {
+          // ignore any additional done calls from the panel
+          if (render.done) {
+            if (!render.isAbandoned) {
+              log.warn(`${panelId} called render done function twice`);
+            }
+            return;
+          }
+          render.done = true;
+          resumeFrame();
+          if (renderingRef.current === renderToken) {
+            renderingRef.current = undefined;
+            retryIfHeld();
+          }
+        });
+      } catch (e: unknown) {
+        hasErrorRef.current = true;
+        setError(toError(e));
+        // A render that threw never calls done: release the frame, or every panel waits for the
+        // frame timeout
+        if (!render.done) {
+          render.done = true;
+          resumeFrame();
+          if (renderingRef.current === renderToken) {
+            renderingRef.current = undefined;
+          }
         }
       }
+    };
+    if (deferred) {
+      // Converters outside the app's page still work on some of the messages
+      void deferred.then(() => {
+        if (isPanelInitializedRef.current && renderingRef.current === renderToken) {
+          renderPanel();
+        }
+      });
+    } else {
+      renderPanel();
     }
   }, [
     appSettings,
@@ -561,7 +595,11 @@ function PanelExtensionAdapter(
 
   const updatePanelSettingsTree = useUncheckedPanelSettingsTreeUpdate();
 
-  const extensionsSettings = useExtensionCatalog(getExtensionPanelSettings);
+  // A ref: converters outside the app's page update their settings nodes, which must not restart the
+  // panel
+  const extensionsSettingsRef = useLatest(useExtensionCatalog(getExtensionPanelSettings));
+  // Handlers outside the app's page answer later; the next one must start from their result
+  const remoteSettingsRef = useRef(Promise.resolve());
 
   type PartialPanelExtensionContext = Omit<ExtensionPanelContext, "panelElement">;
 
@@ -613,11 +651,37 @@ function PanelExtensionAdapter(
           return;
         }
 
-        const settings = extensionsSettings[panelName]?.[schemaName];
-        if (settings) {
+        const settings = extensionsSettingsRef.current[panelName]?.[schemaName];
+        const { handleRemotely } = settings ?? {};
+        if (handleRemotely) {
+          remoteSettingsRef.current = remoteSettingsRef.current
+            .then(async () => {
+              let topicConfig: unknown;
+              updateTopicSettings((draft) => {
+                const value = topicsOf(draft)[topicName];
+                topicConfig = isDraft(value) ? current(value) : value;
+              });
+              const newConfig = await handleRemotely(action, topicConfig ?? {});
+              if (!isMounted()) {
+                return;
+              }
+              updateTopicSettings((draft) => {
+                // The panel may have saved other settings of the topic in the meantime
+                const topics = topicsOf(draft);
+                const value = topics[topicName];
+                const latest = (isDraft(value) ? current(value) : value) ?? {};
+                topics[topicName] = mergeChanges(topicConfig ?? {}, newConfig, latest);
+              });
+              setForceConversion(() => new Set([topicName]));
+            })
+            .catch((err: unknown) => {
+              log.error("A message converter's settings handler failed", err);
+            });
+        } else if (settings) {
           updateTopicSettings((draft) => {
-            draft.topics[topicName] ??= {};
-            settings.handler(action, draft.topics[topicName]);
+            const topics = topicsOf(draft);
+            topics[topicName] ??= {};
+            settings.handler(action, topics[topicName]);
           });
           setForceConversion(() => new Set([topicName]));
         }
@@ -958,6 +1022,12 @@ function PanelExtensionAdapter(
         }
         return datatypes.get(schemaName);
       },
+
+      unstable_getSchemas() {
+        const { playerState: state, sortedTopics: topics } = getMessagePipelineContext();
+        const schemas = state.activeData?.datatypes;
+        return schemas && { schemas, topics };
+      },
     };
     // Disable this rule because the metadata function. If used, it will break.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -970,7 +1040,7 @@ function PanelExtensionAdapter(
     isMounted,
     openSiblingPanel,
     saveConfig,
-    extensionsSettings,
+    extensionsSettingsRef,
     panelName,
     getMessagePipelineContext,
     setGlobalVariables,
@@ -1128,6 +1198,9 @@ function PanelExtensionAdapter(
         cancel();
       }
       isPanelInitializedRef.current = false;
+      // A removed panel never finishes its render: don't let playback wait for it
+      abandonRenderRef.current?.();
+      abandonRenderRef.current = undefined;
       panelElement.remove();
       advertisements.clear();
       getMessagePipelineContext().setSubscriptions(panelId, []);
@@ -1144,6 +1217,13 @@ function PanelExtensionAdapter(
     clearAlert,
     undelivered,
   ]);
+
+  // Panels in a frame can't see the app's styles change
+  useEffect(() => {
+    panelContainerRef.current?.firstElementChild?.dispatchEvent(
+      new CustomEvent(PANEL_THEME_CHANGE_EVENT),
+    );
+  }, [colorScheme]);
 
   // Drop this panel's preview time on unmount; no other panel can clear it.
   useEffect(

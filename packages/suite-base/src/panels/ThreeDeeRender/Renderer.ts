@@ -410,6 +410,9 @@ export class Renderer extends EventEmitter<RendererEvents> {
     const canvas = (this.#canvas = args.canvas);
     this.sharedMap = args.sharedMap;
     this.ownerWindow = canvas.ownerDocument.defaultView ?? window;
+    // React's development build reads the properties of what is in props, a few levels deep. A
+    // window lists its iframes, and reading an extension's frame throws.
+    Object.defineProperty(this, "ownerWindow", { enumerable: false });
     const config = (this.config = args.config);
     this.#fetchAsset = args.fetchAsset;
     this.testOptions = args.testOptions;

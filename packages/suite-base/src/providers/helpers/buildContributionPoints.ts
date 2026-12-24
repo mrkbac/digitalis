@@ -27,11 +27,33 @@ import { InstalledMessageConverter } from "@digitalis/suite-base/types/messageCo
 import sendNotification from "@digitalis/suite-base/util/sendNotification";
 import { toError } from "@digitalis/suite-base/util/toError";
 
+import type { SandboxOptions } from "./extensionSandbox/sandboxedContributionPoints";
+
 const log = Logger.getLogger(__filename);
 
+function reportActivationError(extensionName: string, error: Error): void {
+  log.error(error);
+  // Extensions that take React from the app read these internals, which React 19 removed
+  const needsOlderReact = error.message.includes("ReactCurrentOwner");
+  sendNotification(
+    needsOlderReact
+      ? `Extension "${extensionName}" was built for an older React version and can't run here`
+      : `Extension "${extensionName}" failed to activate`,
+    error,
+    "user",
+    "error",
+  );
+}
+
+/**
+ * Run an extension and collect what it registers.
+ * @param sandbox runs the extension outside the app's page. Without it, its code can read and change
+ * everything in the app.
+ */
 export async function buildContributionPoints(
   extension: ExtensionInfo,
   unwrappedExtensionSource: string,
+  sandbox?: SandboxOptions,
 ): Promise<ContributionPoints> {
   // registered panels stored by their fully qualified id
   // the fully qualified id is the extension name + panel name
@@ -45,6 +67,29 @@ export async function buildContributionPoints(
   const extensionName = extension.displayName || extension.qualifiedName;
 
   log.debug(`Mounting extension ${extension.qualifiedName}`);
+
+  if (sandbox) {
+    try {
+      const { buildSandboxedContributionPoints } = await import(
+        "./extensionSandbox/sandboxedContributionPoints"
+      );
+      const { contributionPoints, error } = await buildSandboxedContributionPoints(
+        extension,
+        unwrappedExtensionSource,
+        sandbox,
+      );
+      if (error) {
+        reportActivationError(extensionName, error);
+      }
+      return contributionPoints;
+    } catch (err: unknown) {
+      reportActivationError(extensionName, toError(err));
+      return {
+        ...{ panels, messageConverters, topicAliasFunctions, topicConverters },
+        ...{ panelSettings, cameraModels, dataLoaders },
+      };
+    }
+  }
 
   const module = { exports: {} };
   const require = (name: string) => {
@@ -202,18 +247,7 @@ export async function buildContributionPoints(
     await activate(ctx);
   } catch (err: unknown) {
     // Registrations made before the error stay installed; the user still needs to know.
-    log.error(err);
-    const error = toError(err);
-    // Extensions that take React from the app read these internals, which React 19 removed
-    const needsOlderReact = error.message.includes("ReactCurrentOwner");
-    sendNotification(
-      needsOlderReact
-        ? `Extension "${extensionName}" was built for an older React version and can't run here`
-        : `Extension "${extensionName}" failed to activate`,
-      error,
-      "user",
-      "error",
-    );
+    reportActivationError(extensionName, toError(err));
   }
 
   return {

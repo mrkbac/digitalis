@@ -49,6 +49,172 @@ describe("TopicAliasingPlayer", () => {
     ]);
   });
 
+  it("waits for aliases that are resolved outside the page", async () => {
+    // GIVEN one function that resolves with an alias and one that fails
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const aliasFunction = () => {
+      throw new Error("runs outside the page");
+    };
+    const resolveRemotely = vi.fn<NonNullable<TopicAliasFunctions[number]["resolveRemotely"]>>(
+      async ({ globalVariables }) => [
+        { sourceTopicName: "/original", name: `/renamed_${globalVariables["suffix"] as string}` },
+      ],
+    );
+    const fakePlayer = new FakePlayer();
+    const player = new TopicAliasingPlayer(fakePlayer);
+    player.setAliasFunctions([
+      { extensionId: "one", aliasFunction, resolveRemotely },
+      {
+        extensionId: "two",
+        aliasFunction,
+        resolveRemotely: async () => {
+          throw new Error("failed");
+        },
+      },
+    ]);
+    player.setGlobalVariables({ suffix: "a" });
+    const states: PlayerState[] = [];
+    player.setListener(async (state) => {
+      states.push(state);
+    });
+
+    // WHEN topics arrive
+    await fakePlayer.emit(
+      mockPlayerState(undefined, { topics: [{ name: "/original", schemaName: "any.schema" }] }),
+    );
+
+    // THEN the first state already has the aliases
+    const names = () => states.at(-1)?.activeData?.topics.map(({ name }) => name);
+    expect(states).toHaveLength(1);
+    expect(names()).toEqual(["/original", "/renamed_a"]);
+
+    // WHEN a variable changes
+    player.setGlobalVariables({ suffix: "b" });
+
+    // THEN the aliases follow
+    await vi.waitFor(() => {
+      expect(names()).toEqual(["/original", "/renamed_b"]);
+    });
+    (console.error as Mock).mockRestore();
+  });
+
+  it("waits for the aliases of variables that change while it waits", async () => {
+    // GIVEN a first state that waits for aliases
+    const answers = new Map<unknown, PromiseWithResolvers<void>>(
+      ["a", "b"].map((suffix) => [suffix, Promise.withResolvers<void>()]),
+    );
+    const fakePlayer = new FakePlayer();
+    const player = new TopicAliasingPlayer(fakePlayer);
+    player.setAliasFunctions([
+      {
+        extensionId: "one",
+        aliasFunction: () => [],
+        resolveRemotely: async ({ globalVariables: { suffix } }) => {
+          await answers.get(suffix)!.promise;
+          return [{ sourceTopicName: "/original", name: `/renamed_${suffix as string}` }];
+        },
+      },
+    ]);
+    player.setGlobalVariables({ suffix: "a" });
+    const names: (string[] | undefined)[] = [];
+    player.setListener(async (state) => {
+      names.push(state.activeData?.topics.map(({ name }) => name));
+    });
+    const emitted = fakePlayer.emit(
+      mockPlayerState(undefined, { topics: [{ name: "/original", schemaName: "any.schema" }] }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    // WHEN a variable changes and the first answer comes before the second
+    player.setGlobalVariables({ suffix: "b" });
+    answers.get("a")!.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    answers.get("b")!.resolve();
+    await emitted;
+
+    // THEN the first state has the aliases of the new value
+    expect(names[0]).toEqual(["/original", "/renamed_b"]);
+  });
+
+  it("shows the latest answer when variables never stop changing", async () => {
+    // GIVEN a variable that changes again before each answer arrives
+    vi.useFakeTimers();
+    const fakePlayer = new FakePlayer();
+    const player = new TopicAliasingPlayer(fakePlayer);
+    player.setAliasFunctions([
+      {
+        extensionId: "one",
+        aliasFunction: () => [],
+        resolveRemotely: async ({ globalVariables: { count } }) => {
+          await new Promise((resolve) => setTimeout(resolve, 150));
+          return [{ sourceTopicName: "/original", name: `/renamed_${count as number}` }];
+        },
+      },
+    ]);
+    let count = 0;
+    player.setGlobalVariables({ count });
+    const names: (string[] | undefined)[] = [];
+    player.setListener(async (state) => {
+      names.push(state.activeData?.topics.map(({ name }) => name));
+    });
+    const slider = setInterval(() => {
+      player.setGlobalVariables({ count: ++count });
+    }, 100);
+
+    // WHEN the first state arrives and the changes go on
+    void fakePlayer.emit(
+      mockPlayerState(undefined, {
+        topics: [{ name: "/original", schemaName: "any.schema" }],
+        isPlaying: false,
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(3000);
+
+    // THEN it was shown with an answer, and the last answer follows
+    expect(names[0]).toEqual(["/original", expect.stringMatching(/^\/renamed_\d+$/)]);
+    clearInterval(slider);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(names.at(-1)).toEqual(["/original", `/renamed_${count}`]);
+    vi.useRealTimers();
+  });
+
+  it("ignores aliases that arrive after it closed", async () => {
+    // GIVEN a player whose aliases for a changed variable are still on their way
+    const later = Promise.withResolvers<void>();
+    const fakePlayer = new FakePlayer();
+    const player = new TopicAliasingPlayer(fakePlayer);
+    player.setAliasFunctions([
+      {
+        extensionId: "one",
+        aliasFunction: () => [],
+        resolveRemotely: async ({ globalVariables: { suffix } }) => {
+          if (suffix === "b") {
+            await later.promise;
+          }
+          return [{ sourceTopicName: "/original", name: `/renamed_${suffix as string}` }];
+        },
+      },
+    ]);
+    player.setGlobalVariables({ suffix: "a" });
+    const listener = vi.fn(async () => {});
+    player.setListener(listener);
+    player.setSubscriptions([{ topic: "/renamed_b" }]);
+    await fakePlayer.emit(
+      mockPlayerState(undefined, { topics: [{ name: "/original", schemaName: "any.schema" }] }),
+    );
+    player.setGlobalVariables({ suffix: "b" });
+    const setSubscriptions = vi.spyOn(fakePlayer, "setSubscriptions");
+
+    // WHEN it closes before they arrive
+    player.close();
+    later.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    // THEN nothing reaches the closed player or the app
+    expect(setSubscriptions).not.toHaveBeenCalled();
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
   it("preserves sliced subscriptions", async () => {
     const fakePlayer = new FakePlayer();
     const mappers: TopicAliasFunctions = [

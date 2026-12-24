@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { expect, test } from "@playwright/test";
+import { expect, Page, test } from "@playwright/test";
 
 test.setTimeout(60_000);
+
+/** What the extension wrote to its own storage, which the app keeps for it */
+const extensionStorage = async (page: Page) =>
+  await page.evaluate(() => localStorage.getItem("extension-storage.e2e.disk-test"));
 
 // Real browser handles and IndexedDB cloning; only the native chooser is substituted.
 /**
@@ -44,7 +48,7 @@ test("loads, restores, reloads, and forgets a disk extension", { tag: "@smoke" }
       await dist.getFileHandle("extension.js", { create: true })
     ).createWritable();
     await source.write(
-      'module.exports.activate = () => { document.documentElement.dataset.diskExtensionVersion = "1"; };',
+      'module.exports.activate = () => { localStorage.setItem("version", "1"); };',
     );
     await source.close();
   });
@@ -54,13 +58,16 @@ test("loads, restores, reloads, and forgets a disk extension", { tag: "@smoke" }
   // When
   await page.getByRole("button", { name: "Load extension folder" }).click();
   // Then
-  await expect(page.locator("html")).toHaveAttribute("data-disk-extension-version", "1");
+  await expect.poll(async () => await extensionStorage(page)).toBe('[["version","1"]]');
   await expect(page.getByRole("cell", { name: "Disk test", exact: true })).toBeVisible();
+  await page.evaluate(() => {
+    localStorage.removeItem("extension-storage.e2e.disk-test");
+  });
   await page.reload();
   // Extensions load after the app starts, which can take over 5 s from the dev server on a busy CPU
-  await expect(page.locator("html")).toHaveAttribute("data-disk-extension-version", "1", {
-    timeout: 20_000,
-  });
+  await expect
+    .poll(async () => await extensionStorage(page), { timeout: 20_000 })
+    .toBe('[["version","1"]]');
   await page.evaluate(async () => {
     const directory = await (await navigator.storage.getDirectory()).getDirectoryHandle(
       "test-extension",
@@ -69,7 +76,7 @@ test("loads, restores, reloads, and forgets a disk extension", { tag: "@smoke" }
       await (await directory.getDirectoryHandle("dist")).getFileHandle("extension.js")
     ).createWritable();
     await source.write(
-      'module.exports.activate = () => { document.documentElement.dataset.diskExtensionVersion = "2"; };',
+      'module.exports.activate = () => { localStorage.setItem("version", "2"); };',
     );
     await source.close();
   });
@@ -77,7 +84,7 @@ test("loads, restores, reloads, and forgets a disk extension", { tag: "@smoke" }
   await page.getByTestId("AppMenuButton").click();
   await page.getByRole("menuitem", { name: "Extensions…", exact: true }).click();
   await page.getByRole("button", { name: "Reload disk extensions" }).click();
-  await expect(page.locator("html")).toHaveAttribute("data-disk-extension-version", "2");
+  await expect.poll(async () => await extensionStorage(page)).toBe('[["version","2"]]');
   const row = page
     .getByRole("row")
     .filter({ has: page.getByRole("cell", { name: "Disk test", exact: true }) });
@@ -91,8 +98,12 @@ test("loads, restores, reloads, and forgets a disk extension", { tag: "@smoke" }
       return (await (await dir.getFileHandle("package.json")).getFile()).size > 0;
     }),
   ).toBe(true);
+  await page.evaluate(() => {
+    localStorage.removeItem("extension-storage.e2e.disk-test");
+  });
   await page.reload();
-  await expect(page.locator("html")).not.toHaveAttribute("data-disk-extension-version");
+  await expect(page.getByTestId("AppMenuButton")).toBeVisible({ timeout: 20_000 });
+  expect(await extensionStorage(page)).toBeNull();
 });
 
 /**
