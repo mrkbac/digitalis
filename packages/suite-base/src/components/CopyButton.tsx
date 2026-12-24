@@ -7,10 +7,13 @@
 
 import { Button, ButtonProps, IconButton, IconButtonProps, Tooltip, useTheme } from "@mui/material";
 import React, { useCallback, useState, PropsWithChildren } from "react";
+import { makeStyles } from "tss-react/mui";
 
 import clipboard from "@digitalis/suite-base/util/clipboard";
-import { iconSize } from "@digitalis/theme";
+import { iconSize, swapInStyle } from "@digitalis/theme";
 import { CheckIcon, CopyIcon } from "@digitalis/theme/src/icons";
+
+const useStyles = makeStyles()({ swapIn: swapInStyle });
 
 function CopyButtonComponent(
   props: PropsWithChildren<{
@@ -37,12 +40,13 @@ function CopyButtonComponent(
     title = "Copy value",
   } = props;
   const theme = useTheme();
+  const { classes } = useStyles();
   const [copied, setCopied] = useState(false);
 
   const iconProps =
     glyphSize === "small" ? { style: { fontSize: iconSize.base } } : { fontSize: "small" as const };
   const icon = copied ? (
-    <CheckIcon {...iconProps} htmlColor={theme.palette.success.main} />
+    <CheckIcon {...iconProps} htmlColor={theme.palette.success.main} className={classes.swapIn} />
   ) : (
     <CopyIcon {...iconProps} />
   );

@@ -123,6 +123,10 @@ From `@digitalis/theme/src/icons`: one outline set, one stroke width, named by m
 
 - `EASE_OUT` for what appears, `EASE_IN_OUT` for what travels.
 - Animate opacity, `translate` and `scale` only. Layout and data never animate.
+- What slides in slides out again, to the same side, and faster. While it leaves it takes no input and no room, so the panels change size once.
+- The 3D view travels to a new place (recenter, zoom to data) in `slow`, so you see where you went. Dragging it ends the trip.
+- An icon that takes the place of another, such as the tick after a copy, comes in with `swapInStyle`.
+- No animation where you go back and forth to compare: tabs, panels, 2D and 3D.
 - What a keyboard opens many times a day, such as the command palette, opens at once.
 - An animation that runs as long as something goes on, such as a scan, has its own pace.
 - With reduced motion, fades stay and movement goes.

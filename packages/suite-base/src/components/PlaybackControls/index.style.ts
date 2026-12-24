@@ -2,13 +2,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { lighten } from "@mui/material";
-import { keyframes } from "tss-react";
 import { makeStyles } from "tss-react/mui";
 
 import { SHEET_GAP, SHEET_RADIUS } from "@digitalis/suite-base/components/PanelToolbar/constants";
-import { EASE_OUT, NO_MOTION, duration } from "@digitalis/theme";
-
-const swapIn = keyframes({ from: { opacity: 0, scale: 0.7 } });
+import { swapInStyle } from "@digitalis/theme";
 
 /** Playback bar content widths (px, inside its padding) below which the speed and then the step buttons give way to the time. */
 const HIDE_SPEED_BELOW = 406;
@@ -64,10 +61,7 @@ export const useStyles = makeStyles()((theme) => ({
     backgroundColor: theme.palette.accent.fill,
     "&:hover": { backgroundColor: lighten(theme.palette.accent.fill, 0.15) },
     "&.Mui-disabled": { backgroundColor: theme.palette.action.selected },
-    svg: {
-      animation: `${swapIn} ${duration.base}ms ${EASE_OUT}`,
-      [NO_MOTION]: { animation: "none" },
-    },
+    svg: swapInStyle,
   },
   scrubberWrapper: {
     position: "sticky",

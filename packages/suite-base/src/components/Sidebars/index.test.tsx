@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { BasicBuilder } from "@lichtblick/test-builders";
-import { render as renderWithoutTheme, screen } from "@testing-library/react";
+import { render as renderWithoutTheme, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import "@testing-library/jest-dom/vitest";
@@ -88,5 +88,31 @@ describe("Sidebars", () => {
 
     expect(screen.getByTestId("sidebar-left")).toBeInTheDocument();
     expect(props.onSelectLeftKey).toHaveBeenCalledWith(undefined);
+  });
+
+  it("keeps a closed sidebar for a moment to move out, out of reach", async () => {
+    const items = new Map<string, SidebarItem>([["topics", { title: "Topics" }]]);
+    const sidebars = (selectedLeftKey: string | undefined) => (
+      <Sidebars
+        leftItems={items}
+        selectedLeftKey={selectedLeftKey}
+        onSelectLeftKey={vi.fn()}
+        leftSidebarSize={25}
+        setLeftSidebarSize={vi.fn()}
+        rightItems={new Map()}
+        selectedRightKey={undefined}
+        onSelectRightKey={vi.fn()}
+        rightSidebarSize={undefined}
+        setRightSidebarSize={vi.fn()}
+      />
+    );
+    const { rerender } = render(sidebars("topics"));
+    expect(screen.getByTestId("sidebar-left").closest("[inert]")).toBeNull();
+
+    rerender(sidebars(undefined));
+    expect(screen.getByTestId("sidebar-left").closest("[inert]")).not.toBeNull();
+    await waitFor(() => {
+      expect(screen.queryByTestId("sidebar-left")).not.toBeInTheDocument();
+    });
   });
 });

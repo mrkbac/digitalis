@@ -1421,12 +1421,17 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
         case "3d.togglePerspective":
           onTogglePerspective();
           break;
-        case "3d.recenter":
+        case "3d.recenter": {
+          const before = renderer?.getCameraState();
           actionHandler({
             action: "update",
             payload: { input: "vec3", path: ["cameraState", "targetOffset"], value: [0, 0, 0] },
           });
+          if (before) {
+            renderer?.glideCameraFrom(before);
+          }
           break;
+        }
         case "3d.toggleInspector":
           setHoverInspector((on) => !on);
           break;
@@ -1436,7 +1441,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
       event.stopPropagation();
       event.preventDefault();
     },
-    [actionHandler, onTogglePerspective],
+    [actionHandler, onTogglePerspective, renderer],
   );
 
   // The 3d panel only supports publishing to ros1 and ros2 data sources

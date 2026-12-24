@@ -1,9 +1,19 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
+import { keyframes } from "tss-react";
 import { makeStyles } from "tss-react/mui";
 
 import { SHEET_GAP } from "@digitalis/suite-base/components/PanelToolbar/constants";
-import { duration } from "@digitalis/theme";
+import { EASE_OUT, NO_MOTION, duration } from "@digitalis/theme";
+
+const pageIn = keyframes({ from: { translate: "var(--slide-from) 0" } });
+const pageOut = keyframes({ to: { translate: "var(--slide-from) 0" } });
+const slideOut = keyframes({ to: { opacity: 0, translate: "var(--slide-to) 0" } });
+const fadeIn = keyframes({ from: { opacity: 0 } });
+const fadeOut = keyframes({ to: { opacity: 0 } });
+
+/** How long a closed sidebar stays to move out, in ms. */
+export const LEAVE_MS = duration.base;
 
 export const useStyles = makeStyles()((theme) => ({
   children: {
@@ -29,7 +39,29 @@ export const useStyles = makeStyles()((theme) => ({
     position: "absolute",
     inset: 0,
     zIndex: 2,
-    backgroundColor: theme.palette.background.paper,
+    backgroundColor: theme.palette.background.side,
+    // A whole page: it comes in from its edge, and leaves the same way
+    animation: `${pageIn} ${duration.slow}ms ${EASE_OUT}`,
+    [NO_MOTION]: { animation: `${fadeIn} ${duration.base}ms ease` },
+    "&& > *": { animation: "none" },
+  },
+  left: { "--slide-from": "-100%", "--slide-to": "-16px" },
+  right: { "--slide-from": "100%", "--slide-to": "16px" },
+  // Over the panels, which have their new size already
+  leaving: {
+    position: "absolute",
+    insetBlock: 0,
+    zIndex: 2,
+    pointerEvents: "none",
+    animation: `${slideOut} ${duration.quick}ms ease forwards`,
+    [NO_MOTION]: { animation: `${fadeOut} ${duration.quick}ms ease forwards` },
+  },
+  leavingLeft: { left: SHEET_GAP },
+  leavingRight: { right: SHEET_GAP },
+  narrowLeaving: {
+    pointerEvents: "none",
+    animation: `${pageOut} ${LEAVE_MS}ms ${EASE_OUT} forwards`,
+    [NO_MOTION]: { animation: `${fadeOut} ${duration.quick}ms ease forwards` },
   },
   workspace: { padding: `0 ${SHEET_GAP}px` },
   resizeHandle: {

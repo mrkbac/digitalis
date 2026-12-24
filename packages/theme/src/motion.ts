@@ -30,6 +30,8 @@ export const transitions: TransitionsOptions = {
 const popIn = keyframes({ from: { scale: 0.96 } });
 const riseIn = keyframes({ from: { scale: 0.97, translate: "0 6px" } });
 
+const swapIn = keyframes({ from: { opacity: 0, scale: 0.7 } });
+
 /** Color changes on hover and press. */
 export const hoverTransition = ["background-color", "border-color", "color", "opacity"]
   .map((property) => `${property} ${duration.quick}ms ease`)
@@ -44,5 +46,11 @@ export const popInStyle = {
 /** Dialogs have no control to grow from: they rise into place. */
 export const riseInStyle = {
   animation: `${riseIn} ${duration.slow}ms ${EASE_OUT}`,
+  [NO_MOTION]: { animation: "none" },
+};
+
+/** An icon that takes the place of another, such as pause after play or the tick after a copy. */
+export const swapInStyle = {
+  animation: `${swapIn} ${duration.base}ms ${EASE_OUT}`,
   [NO_MOTION]: { animation: "none" },
 };

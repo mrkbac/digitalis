@@ -16,6 +16,7 @@ import { Immutable } from "@digitalis/suite";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { parseColor, toHex6 } from "@digitalis/suite-base/util/parseColor";
 import { Range } from "@digitalis/suite-base/util/ranges";
+import { NO_MOTION } from "@digitalis/theme";
 
 type ProgressProps = Immutable<{
   loading: boolean;
@@ -25,17 +26,19 @@ type ProgressProps = Immutable<{
 const STRIPE_WIDTH = 8;
 
 const animatedBackground = keyframes`
-  0% { background-position: 0 0; }
-  100% { background-position: ${STRIPE_WIDTH * 2}px 0; }
+  to { translate: ${STRIPE_WIDTH * 2}px 0; }
 `;
 
 const useStyles = makeStyles()((theme) => ({
   loadingIndicator: {
     label: "ProgressPlot-loadingIndicator",
     position: "absolute",
-    width: "100%",
+    // One stripe wider than the track, which clips it: moving it takes no repainting
+    left: -STRIPE_WIDTH * 2,
+    right: 0,
     height: "100%",
     animation: `${animatedBackground} 300ms linear infinite`,
+    [NO_MOTION]: { animation: "none" },
     backgroundRepeat: "repeat-x",
     backgroundSize: `${STRIPE_WIDTH * 2}px 100%`,
     backgroundImage: `repeating-linear-gradient(${[

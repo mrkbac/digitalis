@@ -224,6 +224,46 @@ describe("3D Renderer", () => {
     (console.warn as Mock).mockClear();
   });
 
+  const stubReducedMotion = ({ matches }: { matches: boolean }) => {
+    vi.stubGlobal("matchMedia", () =>
+      Object.assign(new EventTarget(), { matches, media: "", onchange: null }),
+    );
+  };
+
+  it.each([false, true])("travels to a new view with reduced motion=%s", (reduced) => {
+    stubReducedMotion({ matches: reduced });
+    const renderer = new Renderer({ ...defaultRendererProps, canvas, interfaceMode: "3d" });
+    const to = { ...DEFAULT_CAMERA_STATE, distance: 100 };
+    renderer.updateConfig((draft) => {
+      draft.cameraState = to;
+    });
+    renderer.setCameraState(to);
+
+    renderer.glideCameraFrom({ ...to, distance: 10 });
+    const distances = [0, 120, 240, 500].map((time) => {
+      renderer.animationFrame(time);
+      return Math.round(renderer.getCameraState()!.distance);
+    });
+
+    expect(distances).toEqual(reduced ? [100, 100, 100, 100] : [10, 32, 100, 100]);
+    expect(renderer.config.cameraState).toEqual(to);
+    renderer.dispose();
+    vi.unstubAllGlobals();
+  });
+
+  it("stops travelling when the camera is moved by hand", () => {
+    stubReducedMotion({ matches: false });
+    const renderer = new Renderer({ ...defaultRendererProps, canvas, interfaceMode: "3d" });
+    renderer.glideCameraFrom({ ...renderer.config.cameraState, distance: 10 });
+    renderer.animationFrame(0);
+    renderer.setCameraState({ ...renderer.config.cameraState, distance: 55 });
+    renderer.emit("cameraMove", renderer);
+    renderer.animationFrame(120);
+    expect(renderer.getCameraState()!.distance).toBeCloseTo(55);
+    renderer.dispose();
+    vi.unstubAllGlobals();
+  });
+
   it.each([true, false])("fits visible topic geometry in perspective=%s", (perspective) => {
     const renderer = new Renderer({ ...defaultRendererProps, canvas });
     const setCamera = vi.spyOn(renderer, "setCameraState");

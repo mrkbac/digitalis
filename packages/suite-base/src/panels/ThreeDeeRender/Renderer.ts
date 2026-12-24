@@ -11,6 +11,7 @@ import EventEmitter from "eventemitter3";
 import { quat, vec3 } from "gl-matrix";
 import i18next from "i18next";
 import { produce } from "immer";
+import * as _ from "lodash-es";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
 import * as THREE from "three/webgpu";
 import { DeepPartial, assert } from "ts-essentials";
@@ -45,7 +46,7 @@ import type { DocumentedNodes } from "@digitalis/suite-base/panels/shared/docume
 import { showHideAllValue } from "@digitalis/suite-base/panels/shared/topicList";
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 import { toError } from "@digitalis/suite-base/util/toError";
-import { palette, fontMonospace } from "@digitalis/theme";
+import { duration, palette, fontMonospace } from "@digitalis/theme";
 
 import { DynamicBufferGeometry } from "./DynamicBufferGeometry";
 import {
@@ -69,6 +70,7 @@ import { SharedGeometry } from "./SharedGeometry";
 import type { SharedMap } from "./SharedMap";
 import { TimestampSynchronizer } from "./TimestampSynchronizer";
 import { CameraState } from "./camera";
+import { cameraOnTheWay } from "./cameraGlide";
 import { DARK_OUTLINE, LIGHT_OUTLINE, stringToRgb } from "./color";
 import { HOVER_PICK_THROTTLE_MS } from "./constants";
 import { FRAME_TRANSFORMS_DATATYPES, FRAME_TRANSFORM_DATATYPES } from "./foxglove";
@@ -369,6 +371,8 @@ export class Renderer extends EventEmitter<RendererEvents> {
   /** Only ImageMode is subscribed, see enableImageOnlySubscriptionMode */
   #imageOnlySubscriptionMode = false;
   #animationFrame?: number;
+  /** The view travels to a new place: what is drawn meanwhile. The config holds `to` already. */
+  #cameraGlide?: { from: CameraState; to: CameraState; startTime: number | undefined };
   /** Advances three's node frame; once per drawn frame (see stopThreeAnimationLoop) */
   #advanceNodeFrame = (): void => {};
   #historyRepaintTimer: ReturnType<typeof setTimeout> | undefined;
@@ -1511,7 +1515,46 @@ export class Renderer extends EventEmitter<RendererEvents> {
     });
     this.setCameraState(cameraState);
     this.emit("cameraMove", this);
+    // The move ends here for everyone but the eye: nothing left to save while the view travels
+    this.cameraHandler.commitPendingCameraState();
+    this.glideCameraFrom(state);
     this.queueAnimationFrame();
+  }
+
+  /**
+   * After the camera jumped to the state in the config, show how it got there from `from`. Turning
+   * and tilting are not part of it. Moving the camera, or another change to it, ends the glide.
+   */
+  public glideCameraFrom(from: CameraState): void {
+    const to = this.config.cameraState;
+    const reducedMotion =
+      typeof this.ownerWindow.matchMedia !== "function" ||
+      this.ownerWindow.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (this.interfaceMode !== "3d" || reducedMotion || from.perspective !== to.perspective) {
+      return;
+    }
+    this.#cameraGlide = { from, to, startTime: undefined };
+    this.queueAnimationFrame();
+  }
+
+  #stepCameraGlide(time: number): void {
+    const glide = this.#cameraGlide;
+    if (!glide) {
+      return;
+    }
+    if (!_.isEqual(this.config.cameraState, glide.to)) {
+      this.#cameraGlide = undefined;
+      this.setCameraState(this.config.cameraState);
+      return;
+    }
+    glide.startTime ??= time;
+    const progress = (time - glide.startTime) / duration.slow;
+    this.setCameraState(cameraOnTheWay(glide.from, glide.to, progress));
+    if (progress >= 1) {
+      this.#cameraGlide = undefined;
+    } else {
+      this.queueAnimationFrame();
+    }
   }
 
   public canResetView(): boolean {
@@ -1927,6 +1970,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
     }
     if (!this.#rendering) {
       try {
+        this.#stepCameraGlide(time ?? performance.now());
         if (this.#frameHandler(this.currentTime)) {
           this.#measureMotionFrame(interval);
         }
@@ -2150,6 +2194,7 @@ export class Renderer extends EventEmitter<RendererEvents> {
   }
 
   #onCameraMove = (): void => {
+    this.#cameraGlide = undefined;
     if (this.#motionResolution.move()) {
       this.#applyPixelRatio();
       this.queueAnimationFrame();

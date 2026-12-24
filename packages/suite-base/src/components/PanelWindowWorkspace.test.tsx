@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import { useSelectedPanels } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { useWorkspaceStore } from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
@@ -97,7 +97,7 @@ function setup() {
   );
 }
 
-it("keeps each window's settings selection and sidebar independent", () => {
+it("keeps each window's settings selection and sidebar independent", async () => {
   setup();
   const first = within(screen.getByTestId("first"));
   const second = within(screen.getByTestId("second"));
@@ -109,7 +109,9 @@ it("keeps each window's settings selection and sidebar independent", () => {
   expect(second.getByTestId("selection").textContent).toBe("Plot!two");
   expect(first.getByTestId("selection").textContent).toBe("Image!one");
   fireEvent.click(first.getByTestId("sidebar-close-left"));
-  expect(first.queryByTestId("sidebar-left")).toBeNull();
+  await waitFor(() => {
+    expect(first.queryByTestId("sidebar-left")).toBeNull();
+  });
   expect(second.getByTestId("selection").textContent).toBe("Plot!two");
 });
 
@@ -123,7 +125,7 @@ it("restricts Select all to the window but keeps application dialogs shared", ()
   expect(screen.getByTestId("main-state").textContent).toBe("false/true");
 });
 
-it("adds no title bar: the panel toolbar opens settings and the sidebar closes itself", () => {
+it("adds no title bar: the panel toolbar opens settings and the sidebar closes itself", async () => {
   setup();
   const first = within(screen.getByTestId("first"));
   expect(screen.queryByRole("banner")).toBeNull();
@@ -131,5 +133,7 @@ it("adds no title bar: the panel toolbar opens settings and the sidebar closes i
   fireEvent.click(first.getByText("Settings"));
   expect(first.getByTestId("sidebar-left")).toBeDefined();
   fireEvent.click(first.getByTestId("sidebar-close-left"));
-  expect(first.queryByTestId("sidebar-left")).toBeNull();
+  await waitFor(() => {
+    expect(first.queryByTestId("sidebar-left")).toBeNull();
+  });
 });
