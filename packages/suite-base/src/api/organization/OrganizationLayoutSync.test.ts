@@ -29,6 +29,14 @@ type StoredLayout = Schemas["Layout"];
 /** Minimal organization API server. */
 function fakeServer() {
   const layouts = new Map<string, StoredLayout>();
+  const deleted = new Map<string, Schemas["DeletedLayout"]>();
+  const versions: Schemas["LayoutVersion"][] = [];
+  const keepVersion = (layout: StoredLayout) => {
+    const id = String(versions.length + 1);
+    const { displayName, data, updatedAt: savedAt } = layout;
+    versions.unshift({ id, layoutId: layout.id, displayName, data, savedAt, savedBy: me });
+    return { id, displayName };
+  };
   let version = 0;
   let clock = Date.parse("2026-12-24T00:00:00Z");
   const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
@@ -44,6 +52,14 @@ function fakeServer() {
     }
     const id = parts[4];
     const organizationId = parts[2]!;
+    if (parts[3] === "deleted-layouts") {
+      const items = [...deleted.values()].filter((l) => l.organizationId === organizationId);
+      return json(200, { items, nextCursor: null });
+    }
+    if (parts[5] === "versions") {
+      const items = versions.filter((v) => v.layoutId === id);
+      return json(200, parts[6] ? items.find((v) => v.id === parts[6]) : { items });
+    }
     // Every write gets its own time, like writes from different devices.
     const now = new Date(clock++).toISOString();
     if (request.method === "GET" && id == undefined) {
@@ -77,6 +93,7 @@ function fakeServer() {
         updatedBy: me,
       };
       layouts.set(layout.id, layout);
+      deleted.delete(layout.id);
       version++;
       return json(201, layout, { ETag: `"1"` });
     }
@@ -98,15 +115,28 @@ function fakeServer() {
     if (request.method === "PUT") {
       const body = (await request.json()) as Schemas["LayoutWrite"];
       const updated = { ...existing, ...body, revision: existing.revision + 1, updatedAt: now };
+      keepVersion(existing);
       layouts.set(existing.id, updated);
       version++;
       return json(200, updated, { ETag: `"${updated.revision}"` });
     }
     layouts.delete(existing.id);
+    deleted.set(existing.id, {
+      id: existing.id,
+      organizationId,
+      deletedAt: now,
+      deletedBy: me,
+      lastVersion: keepVersion(existing),
+    });
     version++;
     return new Response(undefined, { status: 204 });
   };
-  return { layouts, handle };
+  /** The server loses layouts, e.g. to a database that is reset: nobody deleted them. */
+  const lose = () => {
+    layouts.clear();
+    version++;
+  };
+  return { layouts, handle, lose };
 }
 
 /** Reads go through migrateLayout and a structured clone, like IdbLayoutStorage. */
@@ -221,22 +251,30 @@ describe("personal layouts across devices", () => {
   });
 
   /** A browser with its own storage, signed in to the same account. */
-  function device(access: "read" | "write" | "none" = "write") {
+  function device(
+    access: "read" | "write" | "none" = "write",
+    { layoutHistoryDays }: { layoutHistoryDays?: number } = { layoutHistoryDays: 30 },
+  ) {
     const local = new StoredLayoutStorage(LayoutManager.LOCAL_STORAGE_NAMESPACE, []);
     const open = (current: typeof access) => {
       const remote = new OrganizationLayoutStorage(
         createOrganizationApiClient("https://api.example.com", async () => "token"),
         current === "none"
-          ? session
-          : { ...session, personal: { id: "space", permissions: permissions[current] } },
+          ? { ...session, layoutHistoryDays }
+          : {
+              ...session,
+              layoutHistoryDays,
+              personal: { id: "space", permissions: permissions[current] },
+            },
       );
       const manager = new LayoutManager({ local, remote });
       manager.setOnline({ online: true });
-      return manager;
+      return { manager, remote };
     };
-    const manager = open(access);
+    const { manager, remote } = open(access);
     return {
       manager,
+      remote,
       local,
       open,
       sync: async () => {
@@ -433,7 +471,7 @@ describe("personal layouts across devices", () => {
     const laptop = device();
     const { id } = await laptop.create("Mine");
     await laptop.sync();
-    const withoutSpace = laptop.open("none");
+    const { manager: withoutSpace } = laptop.open("none");
     await withoutSpace.syncWithRemote(new AbortController().signal);
     expect((await withoutSpace.getLayout(id))?.name).toBe("Mine");
   });
@@ -488,6 +526,110 @@ describe("personal layouts across devices", () => {
     failFor("space");
     await expect(tablet.sync()).rejects.toThrow("500");
     expect(Object.keys(await tablet.contents())).toEqual(["Mine", "Shared"]);
+  });
+
+  it("uploads layouts again that the server lost, instead of removing them", async () => {
+    const [laptop, phone] = [device(), device()];
+    const layout = await laptop.create("Mine");
+    await laptop.sync();
+    await phone.sync();
+    server.lose();
+    await phone.sync();
+    await laptop.sync();
+    expect(await phone.contents()).toEqual({ Mine: layout.baseline.data });
+    expect(await laptop.contents()).toEqual({ Mine: layout.baseline.data });
+    expect([...server.layouts.keys()]).toEqual([layout.id]);
+  });
+
+  it("keeps a shared layout the server lost, and removes a deleted one", async () => {
+    const [laptop, phone] = [device(), device()];
+    const share = async (name: string) =>
+      await laptop.manager.saveNewLayout({
+        name,
+        data: layoutData(),
+        permission: "ORG_WRITE",
+        organizationId: "team",
+      });
+    const deleted = await share("Deleted");
+    await share("Lost");
+    await phone.sync();
+    await laptop.manager.deleteLayout({ id: deleted.id });
+    server.lose();
+    await phone.sync();
+    expect(Object.keys(await phone.contents())).toEqual(["Lost"]);
+  });
+
+  it("removes missing layouts when the server doesn't record deletions", async () => {
+    const laptop = device("write", {});
+    await laptop.create("Mine");
+    await laptop.sync();
+    server.lose();
+    await laptop.sync();
+    expect(await laptop.contents()).toEqual({});
+    expect(laptop.remote.canRestoreDeleted()).toBe(false);
+  });
+
+  it("restores a deleted layout on every device", async () => {
+    const [laptop, phone] = [device(), device()];
+    const layout = await laptop.create("Mine");
+    await laptop.sync();
+    await phone.sync();
+    await laptop.manager.deleteLayout({ id: layout.id });
+    await laptop.sync();
+    await phone.sync();
+    expect(await phone.contents()).toEqual({});
+
+    const [deleted] = await phone.remote.getDeletedLayouts();
+    expect(deleted).toMatchObject({ id: layout.id, name: "Mine", deletedBy: "Me" });
+    await phone.remote.restoreDeletedLayout(deleted!);
+    await phone.sync();
+    await laptop.sync();
+    expect(await phone.contents()).toEqual({ Mine: layout.baseline.data });
+    expect(await laptop.contents()).toEqual({ Mine: layout.baseline.data });
+    expect(await phone.remote.getDeletedLayouts()).toEqual([]);
+  });
+
+  it("restores an older version, keeps the replaced one, and shows it if the layout is open", async () => {
+    const [laptop, phone] = [device(), device()];
+    const { id, baseline } = await laptop.create("Mine");
+    await laptop.sync();
+    const newer = await laptop.save(id);
+    await laptop.sync();
+    const shown = vi.fn();
+    laptop.manager.on("change", shown);
+
+    const [version] = await laptop.remote.getLayoutVersions(id);
+    const { data } = await laptop.remote.getLayoutVersion(id, version!.id);
+    await laptop.manager.restoreVersion({ id, data });
+    expect(shown).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "revert",
+        updatedLayout: expect.objectContaining({ id, working: undefined }),
+      }),
+    );
+    await laptop.sync();
+    await phone.sync();
+    expect(await phone.contents()).toEqual({ Mine: baseline.data });
+    const [replaced] = await laptop.remote.getLayoutVersions(id);
+    expect((await laptop.remote.getLayoutVersion(id, replaced!.id)).data).toEqual(newer);
+  });
+
+  it("doesn't restore over unsaved changes, and asks again before scripts of an untrusted version run", async () => {
+    const laptop = device();
+    const { id, baseline } = await laptop.create("Mine");
+    const edit = layoutData();
+    await laptop.manager.updateLayout({ id, name: undefined, data: edit });
+    await expect(laptop.manager.restoreVersion({ id, data: baseline.data })).rejects.toThrow(
+      "Save or revert",
+    );
+    expect((await laptop.manager.getLayout(id))?.working?.data).toEqual(edit);
+    await laptop.manager.overwriteLayout({ id });
+    const restored = await laptop.manager.restoreVersion({
+      id,
+      data: baseline.data,
+      untrusted: true,
+    });
+    expect(restored).toMatchObject({ untrusted: true, baseline: { data: baseline.data } });
   });
 
   it("keeps a Default that differs from the untouched one only in added panel settings", async () => {

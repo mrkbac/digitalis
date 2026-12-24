@@ -542,6 +542,38 @@ export default class LayoutManager implements ILayoutManager {
     });
   }
 
+  public async restoreVersion({
+    id,
+    data,
+    untrusted,
+  }: {
+    id: LayoutID;
+    data: LayoutData;
+    untrusted?: boolean;
+  }): Promise<Layout> {
+    return await this.#busy(async () => {
+      this.emitter.emit("saveedits");
+      await this.modifyLocal(
+        id,
+        (current) => {
+          if (current.working != undefined) {
+            throw new Error("Save or revert your changes to this layout first");
+          }
+          return {
+            ...current,
+            ...(untrusted === true && { untrusted }),
+            working: { data, savedAt: new Date().toISOString() as ISO8601Timestamp },
+          };
+        },
+        `Cannot restore a version of layout ${id} because it does not exist`,
+      );
+      const updatedLayout = await this.overwriteLayout({ id });
+      // Shows the restored version if the layout is open.
+      this.notifyChangeListeners({ type: "revert", updatedLayout });
+      return updatedLayout;
+    });
+  }
+
   public async revertLayout({ id }: { id: LayoutID }): Promise<Layout> {
     return await this.#busy(async () => {
       const result = await this.local.runExclusive(async (local) => {
@@ -800,11 +832,18 @@ export default class LayoutManager implements ILayoutManager {
     abortSignal: AbortSignal,
   ): Promise<void> {
     const remoteLayouts = await remote.getLayouts();
+    const missing = missingLayouts(localLayouts, remoteLayouts);
+    const removed = await findRemoved(remote, missing);
     if (abortSignal.aborted) {
       return;
     }
+    // A shared layout the server lost stays here as it is: any member could upload it again.
+    const lost = new Set(missing.filter(({ id }) => !removed.has(id)));
     const [localOps, remoteOps] = _.partition(
-      computeLayoutSyncOperations(localLayouts, remoteLayouts),
+      computeLayoutSyncOperations(
+        localLayouts.filter((layout) => !lost.has(layout)),
+        remoteLayouts,
+      ),
       (op): op is typeof op & { local: true } => op.local,
     );
     await Promise.all([
@@ -821,11 +860,17 @@ export default class LayoutManager implements ILayoutManager {
     const { personalLayouts } = remote;
     const remoteLayouts =
       personalLayouts != undefined ? await remote.getPersonalLayouts?.() : undefined;
-    if (abortSignal.aborted) {
-      return;
-    }
     if (personalLayouts != undefined && remoteLayouts) {
-      const operations = planPersonalSync(localLayouts, remoteLayouts, personalLayouts);
+      const removed = await findRemoved(
+        remote,
+        missingLayouts(localLayouts, remoteLayouts).filter(
+          ({ syncInfo }) => syncInfo?.status === "tracked",
+        ),
+      );
+      if (abortSignal.aborted) {
+        return;
+      }
+      const operations = planPersonalSync(localLayouts, remoteLayouts, personalLayouts, removed);
       await this.performPersonalSync(remote, operations, abortSignal);
       return;
     }
@@ -1240,6 +1285,23 @@ function throwErrors(errors: readonly Error[]): void {
   if (errors.length > 0) {
     throw errors.length === 1 ? errors[0]! : new AggregateError(errors, errors[0]!.message);
   }
+}
+
+function missingLayouts(
+  localLayouts: readonly Layout[],
+  remoteLayouts: readonly RemoteLayout[],
+): Layout[] {
+  const remoteIds = new Set<string>(remoteLayouts.map(({ id }) => id));
+  return localLayouts.filter(({ id }) => !remoteIds.has(id));
+}
+
+async function findRemoved(
+  remote: IRemoteLayoutStorage,
+  missing: readonly Layout[],
+): Promise<ReadonlySet<LayoutID>> {
+  return missing.length > 0 && remote.findRemoved
+    ? await remote.findRemoved(missing)
+    : new Set(missing.map(({ id }) => id));
 }
 
 /** The id for a copy of this version of a layout: always the same one, so it is copied only once. */

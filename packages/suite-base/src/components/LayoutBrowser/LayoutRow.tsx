@@ -28,10 +28,12 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { useTranslation } from "react-i18next";
 
 import { useMountedState } from "@digitalis/hooks";
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
+import { useOrganization } from "@digitalis/suite-base/context/OrganizationContext";
 import useCallbackWithToast from "@digitalis/suite-base/hooks/useCallbackWithToast";
 import { useConfirm } from "@digitalis/suite-base/hooks/useConfirm";
 import { useLayoutFavorites } from "@digitalis/suite-base/hooks/useLayoutFavorites";
@@ -39,6 +41,7 @@ import { layoutIsFavorite } from "@digitalis/suite-base/services/ILayoutManager"
 import { Layout, layoutIsShared } from "@digitalis/suite-base/services/ILayoutStorage";
 
 import { StyledListItem, StyledMenuItem } from "./LayoutRow.style";
+import { OlderVersionsDialog } from "./RestoreDialog";
 import { ADD_TO_FAVORITES_LABEL, OFFLINE_LABEL, REMOVE_FROM_FAVORITES_LABEL } from "./constants";
 import { LayoutActionMenuItem } from "./types";
 
@@ -74,6 +77,13 @@ export default React.memo(function LayoutRow({
   const isMounted = useMountedState();
   const [confirm, confirmModal] = useConfirm();
   const layoutManager = useLayoutManager();
+
+  const { t } = useTranslation("layoutRestore");
+  const organization = useOrganization();
+  const storage = organization.status === "authenticated" ? organization.storage : undefined;
+  const historyDays = storage?.historyDays;
+  const canRestore = storage?.canRestore(layout) === true;
+  const [isVersionsOpen, setIsVersionsOpen] = useState(false);
 
   const [editingName, setEditingName] = useState(false);
   const [nameFieldValue, setNameFieldValue] = useState("");
@@ -187,7 +197,13 @@ export default React.memo(function LayoutRow({
       !multiSelection && layoutIsShared(layout)
         ? "Organization members will no longer be able to access this layout. "
         : "";
-    const prompt = `${layoutWarning}This action cannot be undone.`;
+    let undoText = "This action cannot be undone.";
+    if (multiSelection && historyDays != undefined) {
+      undoText = t("recoverableSelection", { count: historyDays });
+    } else if (canRestore) {
+      undoText = t("recoverable", { count: historyDays });
+    }
+    const prompt = `${layoutWarning}${undoText}`;
     const title = multiSelection ? "Delete selected layouts?" : `Delete “${layout.name}”?`;
     void confirm({
       title,
@@ -199,7 +215,7 @@ export default React.memo(function LayoutRow({
         onDelete(layout);
       }
     });
-  }, [confirm, isMounted, layout, multiSelection, onDelete]);
+  }, [canRestore, confirm, historyDays, isMounted, layout, multiSelection, onDelete, t]);
 
   const handleContextMenu = useCallback((event: React.MouseEvent) => {
     event.preventDefault();
@@ -260,6 +276,17 @@ export default React.memo(function LayoutRow({
       disabled: multiSelection,
       onClick: exportAction,
       "data-testid": "export-layout",
+    },
+    canRestore && {
+      type: "item",
+      key: "versions",
+      text: `${t("olderVersions")}…`,
+      onClick: () => {
+        setIsVersionsOpen(true);
+      },
+      disabled: !isOnline || multiSelection,
+      secondaryText: !isOnline ? OFFLINE_LABEL : undefined,
+      "data-testid": "older-versions",
     },
     { key: "divider_1", type: "divider" },
     {
@@ -374,6 +401,15 @@ export default React.memo(function LayoutRow({
       }
     >
       {confirmModal}
+      {isVersionsOpen && storage && (
+        <OlderVersionsDialog
+          layout={layout}
+          storage={storage}
+          onClose={() => {
+            setIsVersionsOpen(false);
+          }}
+        />
+      )}
       <ListItemButton
         data-testid="layout-list-item"
         // While several are selected, show only them: the current layout may be toggled out.

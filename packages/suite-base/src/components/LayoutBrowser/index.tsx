@@ -52,6 +52,7 @@ import {
 import { toError } from "@digitalis/suite-base/util/toError";
 
 import LayoutSection from "./LayoutSection";
+import { RecentlyDeletedDialog } from "./RestoreDialog";
 import { useStyles } from "./index.style";
 import { useShareLayoutDialog } from "./useShareLayoutDialog";
 
@@ -79,6 +80,12 @@ export default function LayoutBrowser({
   const isPersonalSynced =
     organization.status === "authenticated" && organization.storage.personalLayouts != undefined;
   const personalTitle = organizations && !isPersonalSynced ? "Local" : "Personal";
+  const { t: tRestore } = useTranslation("layoutRestore");
+  const restorableStorage =
+    organization.status === "authenticated" && organization.storage.canRestoreDeleted()
+      ? organization.storage
+      : undefined;
+  const [isDeletedOpen, setIsDeletedOpen] = useState(false);
   const [shareDialog, openShareDialog] = useShareLayoutDialog();
   const favorites = useLayoutFavorites();
   const isFavorite = useCallback(
@@ -327,6 +334,14 @@ export default function LayoutBrowser({
     <Stack fullHeight flex="auto" overflow="auto">
       {promptModal}
       {shareDialog}
+      {isDeletedOpen && restorableStorage && (
+        <RecentlyDeletedDialog
+          storage={restorableStorage}
+          onClose={() => {
+            setIsDeletedOpen(false);
+          }}
+        />
+      )}
       {templateMenuAnchor && (
         <LayoutTemplateMenu
           anchorEl={templateMenuAnchor}
@@ -386,6 +401,20 @@ export default function LayoutBrowser({
               </ListItemText>
             </ListItemButton>
           </ListItem>
+          {restorableStorage && (
+            <ListItem disablePadding>
+              <ListItemButton
+                disabled={!state.online}
+                onClick={() => {
+                  setIsDeletedOpen(true);
+                }}
+              >
+                <ListItemText data-testid="recently-deleted" disableTypography>
+                  {tRestore("recentlyDeleted")}…
+                </ListItemText>
+              </ListItemButton>
+            </ListItem>
+          )}
         </List>
         <Divider variant="middle" />
         <LayoutSection

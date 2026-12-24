@@ -154,6 +154,77 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/organizations/{organizationId}/deleted-layouts": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+      };
+      cookie?: never;
+    };
+    /**
+     * List an organization's deleted layouts
+     * @description Requires `layouts:read`. Only on servers with `layoutHistoryDays`. A layout leaves the
+     *     list when it is created again with the same id, which is how a client restores it.
+     */
+    get: operations["listDeletedLayouts"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/organizations/{organizationId}/layouts/{layoutId}/versions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        layoutId: components["parameters"]["LayoutId"];
+      };
+      cookie?: never;
+    };
+    /**
+     * List older versions of a layout
+     * @description Requires `layouts:write`. Only on servers with `layoutHistoryDays`. Newest first,
+     *     without the current version. Also works for a deleted layout.
+     */
+    get: operations["listLayoutVersions"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/organizations/{organizationId}/layouts/{layoutId}/versions/{versionId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        layoutId: components["parameters"]["LayoutId"];
+        versionId: components["schemas"]["Id"];
+      };
+      cookie?: never;
+    };
+    /**
+     * Get an older version of a layout with its data
+     * @description Requires `layouts:write`. Only on servers with `layoutHistoryDays`.
+     */
+    get: operations["getLayoutVersion"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/organizations/{organizationId}/extensions": {
     parameters: {
       query?: never;
@@ -345,6 +416,11 @@ export interface components {
       /** @description Every organization the user belongs to, in display order. */
       organizations: components["schemas"]["Organization"][];
       personal?: components["schemas"]["PersonalSpace"];
+      /**
+       * @description For how many days deleted layouts and older versions can be restored. Without it,
+       *     the server doesn't keep them.
+       */
+      layoutHistoryDays?: number;
       /** @description Already filtered for this user. */
       links: components["schemas"]["Link"][];
     };
@@ -383,6 +459,35 @@ export interface components {
     LayoutSummaryList: {
       items: components["schemas"]["LayoutSummary"][];
       nextCursor: string | null;
+    };
+    DeletedLayout: {
+      id: components["schemas"]["LayoutId"];
+      organizationId: components["schemas"]["Id"];
+      deletedAt: components["schemas"]["Timestamp"];
+      deletedBy: components["schemas"]["UserReference"];
+      /** @description What was deleted. Absent once its content is no longer kept. */
+      lastVersion?: {
+        id: components["schemas"]["Id"];
+        displayName: string;
+      };
+    };
+    DeletedLayoutList: {
+      items: components["schemas"]["DeletedLayout"][];
+      nextCursor: string | null;
+    };
+    LayoutVersionSummary: {
+      id: components["schemas"]["Id"];
+      layoutId: components["schemas"]["LayoutId"];
+      displayName: string;
+      /** @description When this version was saved, not when it was replaced. */
+      savedAt: components["schemas"]["Timestamp"];
+      savedBy: components["schemas"]["UserReference"];
+    };
+    LayoutVersion: components["schemas"]["LayoutVersionSummary"] & {
+      data: components["schemas"]["LayoutData"];
+    };
+    LayoutVersionList: {
+      items: components["schemas"]["LayoutVersionSummary"][];
     };
     FavoriteLayout: {
       organizationId: components["schemas"]["Id"];
@@ -872,6 +977,92 @@ export interface operations {
       404: components["responses"]["NotFound"];
       412: components["responses"]["LayoutRevisionMismatch"];
       428: components["responses"]["PreconditionRequired"];
+      429: components["responses"]["TooManyRequests"];
+    };
+  };
+  listDeletedLayouts: {
+    parameters: {
+      query?: {
+        /** @description The `nextCursor` of the previous page. Omit for the first page. */
+        cursor?: components["parameters"]["Cursor"];
+        /** @description Maximum number of items per page. */
+        limit?: components["parameters"]["Limit"];
+      };
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Deleted layouts, also those whose content is no longer kept. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DeletedLayoutList"];
+        };
+      };
+      401: components["responses"]["Unauthenticated"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      429: components["responses"]["TooManyRequests"];
+    };
+  };
+  listLayoutVersions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        layoutId: components["parameters"]["LayoutId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Older versions without their data. Empty if there are none. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LayoutVersionList"];
+        };
+      };
+      401: components["responses"]["Unauthenticated"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      429: components["responses"]["TooManyRequests"];
+    };
+  };
+  getLayoutVersion: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        layoutId: components["parameters"]["LayoutId"];
+        versionId: components["schemas"]["Id"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The version. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LayoutVersion"];
+        };
+      };
+      401: components["responses"]["Unauthenticated"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
       429: components["responses"]["TooManyRequests"];
     };
   };
