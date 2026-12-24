@@ -16,6 +16,7 @@ import {
   MessagePathExpression,
   MessagePathModifierArg,
   MessagePathPart,
+  MessagePathProblem,
   MessagePathStructureItem,
   MessagePathTopicArg,
 } from "./types";
@@ -83,19 +84,21 @@ export function expressionResultStructure(
 export function expressionPathStructure(
   path: { readonly messagePath: readonly MessagePathPart[] },
   isArray: (operand: MessagePathExpression) => boolean,
-): MessagePathStructureItem | string {
+): { structure: MessagePathStructureItem } | { problem: MessagePathProblem } {
   const [first, ...modifiers] = path.messagePath;
   if (first?.type !== "expression") {
-    return "Not an expression";
+    return { problem: { message: "Not an expression" } };
   }
   const isArrayResult = resultIsArray(first.expression, isArray);
-  if (typeof isArrayResult === "string") {
-    return isArrayResult;
+  if (typeof isArrayResult !== "boolean") {
+    return { problem: isArrayResult };
   }
   const result = expressionResultStructure(first.expression);
-  const item = modifiersProblem(modifiers, isArrayResult ? arrayOf(result) : result);
+  const checked = structureAfterModifiers(modifiers, isArrayResult ? arrayOf(result) : result);
   // An array gives one item per element
-  return typeof item !== "string" && item.structureType === "array" ? item.next : item;
+  return "structure" in checked && checked.structure.structureType === "array"
+    ? { structure: checked.structure.next }
+    : checked;
 }
 
 /**
@@ -105,7 +108,7 @@ export function expressionPathStructure(
 function resultIsArray(
   node: MessagePathExpression,
   isArray: (operand: MessagePathExpression) => boolean,
-): boolean | string {
+): boolean | MessagePathProblem {
   switch (node.kind) {
     case "literal":
     case "variable":
@@ -117,18 +120,18 @@ function resultIsArray(
     case "binary": {
       const left = resultIsArray(node.left, isArray);
       const right = resultIsArray(node.right, isArray);
-      return typeof left === "string" ? left : typeof right === "string" ? right : left || right;
+      return typeof left !== "boolean" ? left : typeof right !== "boolean" ? right : left || right;
     }
     case "modified": {
       const inner = resultIsArray(node.expression, isArray);
-      if (typeof inner === "string") {
+      if (typeof inner !== "boolean") {
         return inner;
       }
-      const item = modifiersProblem(
+      const checked = structureAfterModifiers(
         node.modifiers,
         inner ? arrayOf(FLOAT64_STRUCTURE) : FLOAT64_STRUCTURE,
       );
-      return typeof item === "string" ? item : item.structureType === "array";
+      return "problem" in checked ? checked.problem : checked.structure.structureType === "array";
     }
   }
 }
@@ -138,21 +141,23 @@ function arrayOf(next: MessagePathStructureItem): MessagePathStructureItem {
 }
 
 /** Structure after `parts` (modifiers) from `input`, or which of them does not fit */
-function modifiersProblem(
+function structureAfterModifiers(
   parts: readonly MessagePathPart[],
   input: MessagePathStructureItem,
-): MessagePathStructureItem | string {
+): { structure: MessagePathStructureItem } | { problem: MessagePathProblem } {
   let item = input;
   for (const part of parts) {
     const next = part.type === "modifier" ? modifierResultStructure(part, item) : undefined;
     if (!next) {
-      return part.type === "modifier"
-        ? `.@${part.repr} is unknown or does not fit ${item.structureType === "array" ? "an array" : "a number"}`
-        : "Only modifiers may follow an expression";
+      const message =
+        part.type === "modifier"
+          ? `.@${part.repr} is unknown or does not fit ${item.structureType === "array" ? "an array" : "a number"}`
+          : "Only modifiers may follow an expression";
+      return { problem: { message, loc: part.loc } };
     }
     item = next;
   }
-  return item;
+  return { structure: item };
 }
 
 /**

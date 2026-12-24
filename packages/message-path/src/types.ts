@@ -30,6 +30,16 @@ export type PrimitiveType =
 
 export type OperatorType = "==" | "!=" | "<=" | ">=" | "<" | ">";
 
+/** Offsets in the parsed text, `end` exclusive. */
+export type SourceRange = { start: number; end: number };
+
+/** What is wrong with a path, and where in its text. */
+export type MessagePathProblem = {
+  message: string;
+  /** Missing if it concerns the whole path */
+  loc?: SourceRange;
+};
+
 export type MessagePathFilter = {
   type: "filter";
   path: string[];
@@ -38,6 +48,8 @@ export type MessagePathFilter = {
   nameLoc: number;
   valueLoc: number;
   repr: string; // the original string representation of the filter
+  /** Where it was read, with its braces; missing on filters combined by `logic` */
+  loc?: SourceRange;
   /**
    * Missing for a bare field like `{enabled}`: incomplete on its own (matches nothing), a truth
    * test inside `not`, `and` or `or`.
@@ -61,12 +73,16 @@ export type MessagePathName = {
    * autocomplete and string length)
    */
   repr: string;
+  /** Where it was read, see `SourceRange`; missing on parts not made by the parser */
+  loc?: SourceRange;
 };
 
 type MessagePathSlice = {
   type: "slice";
   start: number | { variableName: string; startLoc: number };
   end: number | { variableName: string; startLoc: number };
+  /** Where it was read, see `SourceRange`; missing on parts not made by the parser */
+  loc?: SourceRange;
 };
 
 // A parsed version of paths.
@@ -100,6 +116,8 @@ export type MessagePathModifier = {
   args: readonly MessagePathModifierArg[];
   /** Original spelling after `.@`, e.g. `mul(2)` */
   repr: string;
+  /** Where it was read, see `SourceRange`; missing on parts not made by the parser */
+  loc?: SourceRange;
 };
 
 export type MessagePathBinaryOperator =
@@ -129,6 +147,7 @@ export type MessagePathExpression =
       kind: "path";
       topicName: string;
       topicNameRepr: string;
+      topicLoc?: SourceRange;
       messagePath: MessagePathPart[];
     }
   | { kind: "unary"; op: "-" | "+" | "not"; operand: MessagePathExpression }
@@ -153,6 +172,8 @@ export type MessagePathExpressionPart = {
   expression: MessagePathExpression;
   /** Original spelling, without a trailing time-series modifier */
   repr: string;
+  /** Where it was read, see `SourceRange`; missing on parts not made by the parser */
+  loc?: SourceRange;
 };
 
 export type MessagePathPart =
@@ -170,12 +191,16 @@ export type MessagePath = {
    * autocomplete and string length). Empty for an expression, whose part holds the whole text.
    */
   topicNameRepr: string;
+  /** Where the topic was read; missing for an expression, whose operands have their own */
+  topicLoc?: SourceRange;
   messagePath: MessagePathPart[];
   /**
    * Time-series modifier like `.@derivative`, computed across messages. Per-message modifiers
    * before it are part of `messagePath`.
    */
   modifier?: string;
+  /** Where `modifier` was read */
+  modifierLoc?: SourceRange;
   /** The values are unwrapped before `modifier`, as in `.@unwrap.@derivative` */
   unwrapFirst?: true;
   /** Scalar modifiers applied to the result of `modifier`, e.g. `.@abs` in `.@derivative.@abs` */

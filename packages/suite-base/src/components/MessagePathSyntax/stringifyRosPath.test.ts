@@ -62,7 +62,7 @@ describe("stringifyRosPath", () => {
   const semantics = (value: unknown): unknown =>
     JSON.parse(
       JSON.stringify(value, (key, item: unknown) =>
-        ["repr", "nameLoc", "valueLoc", "startLoc", "end"].includes(key)
+        ["repr", "loc", "topicLoc", "nameLoc", "valueLoc", "startLoc", "end"].includes(key)
           ? undefined
           : typeof item === "bigint" || typeof item === "number"
             ? `#${String(Number.isInteger(item) ? BigInt(item) : item)}`
