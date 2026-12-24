@@ -534,31 +534,40 @@ describe("personal layouts across devices", () => {
     expect(Object.keys(await laptop.contents())).toEqual(["Mine"]);
   });
 
-  it("keeps an edit made while the sync is replacing its layout", async () => {
-    const [laptop, phone] = [device(), device()];
-    const { id: replacementId } = await laptop.create("Default");
-    await laptop.sync();
-    const { id } = await phone.create("Default", defaultLayout);
-    const data = layoutData();
-    // The edit is made during the last read before the deletion, and held back like the app does.
-    let isEdited = false;
-    const get = phone.local.get.bind(phone.local);
-    phone.local.get = async (namespace, layoutId) => {
-      const layout = await get(namespace, layoutId);
-      isEdited ||= layoutId === replacementId && layout != undefined;
-      return layout;
-    };
-    let update: Promise<Layout> | undefined;
-    phone.manager.on("saveedits", () => {
-      if (isEdited) {
-        update ??= phone.manager.updateLayout({ id, name: undefined, data });
-      }
-    });
-    await phone.sync();
-    await update;
-    expect((await phone.manager.getLayout(id))?.working?.data).toEqual(data);
-    expect([...server.layouts.keys()]).toEqual([replacementId]);
-  });
+  it.each(["reads", "deletes"])(
+    "keeps an edit made while the sync %s the layout it replaces",
+    async (step) => {
+      const [laptop, phone] = [device(), device()];
+      const { id: replacementId } = await laptop.create("Default");
+      await laptop.sync();
+      const { id } = await phone.create("Default", defaultLayout);
+      const data = layoutData();
+      // Held back until the manager asks for it, like the app does.
+      let isEdited = false;
+      const { local } = phone;
+      const get = local.get.bind(local);
+      local.get = async (namespace, layoutId) => {
+        const layout = await get(namespace, layoutId);
+        isEdited ||= step === "reads" && layoutId === replacementId && layout != undefined;
+        return layout;
+      };
+      const remove = local.delete.bind(local);
+      local.delete = async (namespace, layoutId) => {
+        await remove(namespace, layoutId);
+        isEdited ||= step === "deletes" && layoutId === id;
+      };
+      let update: Promise<Layout> | undefined;
+      phone.manager.on("saveedits", () => {
+        if (isEdited) {
+          update ??= phone.manager.updateLayout({ id, name: undefined, data });
+        }
+      });
+      await phone.sync();
+      await update;
+      expect((await phone.manager.getLayout(id))?.working?.data).toEqual(data);
+      expect([...server.layouts.keys()]).toEqual([replacementId]);
+    },
+  );
 
   it("keeps an edit made while the sync takes over the server's version", async () => {
     const [laptop, phone] = [device(), device()];
