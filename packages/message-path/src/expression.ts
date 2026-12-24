@@ -20,6 +20,7 @@ import {
   MessagePathStructureItem,
   MessagePathTopicArg,
 } from "./types";
+import { isArrayLike, toNumber } from "./values";
 
 /** Index range `[first, last]` of a slice from `start` to `end` (inclusive, negative from the end). */
 export function sliceIndexRange(
@@ -297,10 +298,6 @@ function topicArgPath(parts: readonly MessagePathPart[]): (string | number)[] {
 
 type Evaluate = (message: unknown, resolveTopicArg: ResolveTopicArg | undefined) => unknown;
 
-function isArrayLike(value: unknown): value is ArrayLike<unknown> {
-  return Array.isArray(value) || (ArrayBuffer.isView(value) && !(value instanceof DataView));
-}
-
 /** A slice that can select more than one element, e.g. `[:]` but not `[0]` */
 function isRange(part: MessagePathPart): boolean {
   return part.type === "slice" && part.start !== part.end;
@@ -353,10 +350,6 @@ function walk(
   }
   out?.push(current);
   return current;
-}
-
-function toNumber(value: unknown): number | undefined {
-  return typeof value === "number" ? value : typeof value === "bigint" ? Number(value) : undefined;
 }
 
 const LIMIT_64 = 1n << 64n;

@@ -8,6 +8,7 @@ import {
   MessagePathStructureItemMessage,
   MessagePathTopicArg,
 } from "./types";
+import { isArrayLike, toNumber } from "./values";
 
 /** Value of a field of another topic, paired with the message being modified */
 export type ResolveTopicArg = (arg: Readonly<MessagePathTopicArg>) => number | undefined;
@@ -511,17 +512,6 @@ type Obj = Record<string, unknown>;
 
 function isObject(value: unknown): value is Obj {
   return typeof value === "object" && value != undefined && !isArrayLike(value);
-}
-
-function isArrayLike(value: unknown): value is ArrayLike<unknown> {
-  return Array.isArray(value) || (ArrayBuffer.isView(value) && !(value instanceof DataView));
-}
-
-function toNumber(value: unknown): number | undefined {
-  if (typeof value === "number") {
-    return value;
-  }
-  return typeof value === "bigint" ? Number(value) : undefined;
 }
 
 /** Apply `fn` to a number, or to each element of a numeric array. */

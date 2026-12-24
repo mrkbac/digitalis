@@ -29,7 +29,6 @@ import useGlobalVariables from "@digitalis/suite-base/hooks/useGlobalVariables";
 import MockLayoutManager from "@digitalis/suite-base/services/LayoutManager/MockLayoutManager";
 
 import MessagePathInput, {
-  tryToSetDefaultGlobalVar,
   getFirstInvalidVariableFromRosPath,
   getModifierNameAutocomplete,
   getModifierResultFieldAutocomplete,
@@ -57,17 +56,8 @@ vi.mock("@digitalis/suite-base/services/LayoutManager/LayoutManager", () => ({
 }));
 vi.mock("use-debounce");
 
-describe("tryToSetDefaultGlobalVar", () => {
-  it("correctly returns true/false depending on whether a global variable has a default", () => {
-    const setGlobalVars = vi.fn();
-    expect(tryToSetDefaultGlobalVar("some_var_without_default", setGlobalVars)).toEqual(false);
-    expect(setGlobalVars).not.toHaveBeenCalled();
-  });
-});
-
 describe("getFirstInvalidVariableFromRosPath", () => {
   it("returns all possible message paths when not passing in `validTypes`", () => {
-    const setGlobalVars = vi.fn();
     const defaultOperator = "==";
     const rosPath: MessagePath = {
       topicName: "/some_topic",
@@ -87,16 +77,14 @@ describe("getFirstInvalidVariableFromRosPath", () => {
       ],
       modifier: undefined,
     };
-    expect(getFirstInvalidVariableFromRosPath(rosPath, {}, setGlobalVars)).toEqual({
+    expect(getFirstInvalidVariableFromRosPath(rosPath, {})).toEqual({
       loc: 10,
       variableName: "not_yet_set_global_var",
     });
-    expect(setGlobalVars).not.toHaveBeenCalled();
 
-    expect(
-      getFirstInvalidVariableFromRosPath(rosPath, { not_yet_set_global_var: 5 }, setGlobalVars),
-    ).toEqual(undefined);
-    expect(setGlobalVars).not.toHaveBeenCalled();
+    expect(getFirstInvalidVariableFromRosPath(rosPath, { not_yet_set_global_var: 5 })).toEqual(
+      undefined,
+    );
   });
 });
 
