@@ -2,10 +2,6 @@
 
 Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reached the `licht` branch, in Europe/Berlin time.
 
-## 2026-12-24
-
-- Extensions now run separately from the app: panels, message and topic converters, topic aliases and camera models. A busy extension panel slows the app down less. With four panels drawing the same Full HD raw image, the app runs at 59 fps instead of 24 in a headless test build. Extensions built for React 18, such as **3D Tiles** from the marketplace, load again. If an extension doesn't work this way, turn off **Keep extensions separate from the app** in **Settings** > **Advanced**. [#890](https://github.com/mrkbac/digitalis/pull/890)
-
 ## 2026-12-23
 
 - The guide has a **Message paths** page: how to write paths, filters, math and variables, and every function such as `.@derivative` with an example. The list comes from the functions themselves, and the suggestions in path inputs now say what each function does. [#882](https://github.com/mrkbac/digitalis/pull/882)
