@@ -123,13 +123,6 @@ import { shortcutKeyHandlers } from "@digitalis/suite-base/util/keyboardShortcut
 import { basename, extname } from "@digitalis/suite-base/util/path";
 import { pwaProtocolUrl } from "@digitalis/suite-base/util/pwaProtocolUrl";
 import { decodeSharedLayout, sharedLayoutFromHash } from "@digitalis/suite-base/util/shareLink";
-import {
-  FileIcon,
-  LayoutIcon,
-  SettingsIcon,
-  TopicIcon,
-  WarningIcon,
-} from "@digitalis/theme/src/icons";
 
 import { useWorkspaceActions } from "./context/Workspace/useWorkspaceActions";
 import { severityToBadgeColor } from "./utils";
@@ -429,17 +422,15 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
       [
         "panel-settings",
         {
-          title: t("workspace:panelSettings"),
-          icon: SettingsIcon,
+          title: t("workspace:panel"),
           component: PanelSettingsSidebar,
         },
       ],
-      ["topics", { title: "Topics", icon: TopicIcon, component: TopicList }],
+      ["topics", { title: "Topics", component: TopicList }],
       [
         "alerts",
         {
           title: "Alerts",
-          icon: WarningIcon,
           component: AlertsList,
           badge:
             alertCount > 0
@@ -447,13 +438,12 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
               : undefined,
         },
       ],
-      ["layouts", { title: "Layouts", icon: LayoutIcon, component: LayoutBrowser }],
+      ["layouts", { title: "Layouts", component: LayoutBrowser }],
     ]);
     if (hasAttachments) {
       // Like the events tab, shown only when there is something to show.
       items.set("attachments", {
         title: t("workspace:attachments"),
-        icon: FileIcon,
         component: AttachmentList,
       });
     }
@@ -888,7 +878,6 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
         {appBar}
         <Sidebars
           hasGutter
-          hasActivityBar={!dataSourceDialog.open}
           leftItems={leftSidebarItems}
           // The start page has no panels to set up: only the right sidebar (the agent) shows.
           selectedLeftKey={leftSidebarOpen && !dataSourceDialog.open ? leftSidebarItem : undefined}

@@ -32,7 +32,6 @@ export const useStyles = makeStyles()((theme) => ({
     backgroundColor: theme.palette.background.paper,
   },
   workspace: { padding: `0 ${SHEET_GAP}px` },
-  besideActivityBar: { paddingLeft: 0 },
   resizeHandle: {
     flex: "none",
     width: SHEET_GAP,

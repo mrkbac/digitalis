@@ -3,4 +3,3 @@
 
 // Define minimum width for the left sidebar
 export const LEFT_SIDEBAR_MIN_WIDTH_PX = 230;
-export const ACTIVITY_BAR_WIDTH = 44;

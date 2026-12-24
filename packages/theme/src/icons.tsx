@@ -146,7 +146,6 @@ import {
   Search,
   Send,
   Server,
-  Settings,
   Shapes,
   Share2,
   ShoppingBag,
@@ -276,7 +275,6 @@ export const FolderOpenIcon = /* @__PURE__ */ createIcon("FolderOpen", FolderOpe
 export const FullscreenIcon = /* @__PURE__ */ createIcon("Fullscreen", Maximize2);
 export const FullscreenExitIcon = /* @__PURE__ */ createIcon("FullscreenExit", Minimize2);
 export const GamepadIcon = /* @__PURE__ */ createIcon("Gamepad", Gamepad2);
-export const GearIcon = /* @__PURE__ */ createIcon("Gear", Settings);
 export const GridIcon = /* @__PURE__ */ createIcon("Grid", Grid3x3);
 export const HealthIcon = /* @__PURE__ */ createIcon("Health", Activity);
 export const HeartIcon = /* @__PURE__ */ createIcon("Heart", Heart);

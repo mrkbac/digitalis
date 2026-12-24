@@ -139,7 +139,7 @@ function WindowContents({ children }: PropsWithChildren): React.JSX.Element {
   const items = useMemo(
     () =>
       new Map<string, SidebarItem>([
-        ["panel-settings", { title: tWorkspace("panelSettings"), component: PanelSettings }],
+        ["panel-settings", { title: tWorkspace("panel"), component: PanelSettings }],
       ]),
     [tWorkspace],
   );

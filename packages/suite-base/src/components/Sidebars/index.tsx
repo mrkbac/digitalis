@@ -17,7 +17,6 @@ import {
 import Stack from "@digitalis/suite-base/components/Stack";
 import { useBackCloses, useNarrowWindow } from "@digitalis/suite-base/hooks/useNarrowWindow";
 
-import { ActivityBar } from "./ActivityBar";
 import { NewSidebar } from "./NewSidebar";
 
 const DEFAULT_SIDEBAR_WIDTH_PX = 320;
@@ -78,12 +77,10 @@ export default function Sidebars<LeftKey extends string, RightKey extends string
     rightSidebarSize,
     setRightSidebarSize,
     hasGutter = false,
-    hasActivityBar: wantsActivityBar = false,
   } = props;
   const { classes, cx } = useStyles();
   // A narrow window shows a sidebar as a page over the panels, which keep running under it.
   const narrow = useNarrowWindow();
-  const hasActivityBar = wantsActivityBar && !narrow;
   const sidebarClass = cx(classes.sidebar, { [classes.narrowSidebar]: narrow });
 
   // A selected tab can disappear (e.g. Attachments when the next recording has none). The
@@ -132,14 +129,10 @@ export default function Sidebars<LeftKey extends string, RightKey extends string
   );
 
   // The children keep their place in the tree so they don't remount when a sidebar opens or closes.
-  const content = (
+  return (
     <Stack
       direction="row"
-      flex="auto"
-      className={cx({
-        [classes.workspace]: hasGutter && !narrow,
-        [classes.besideActivityBar]: hasActivityBar,
-      })}
+      className={hasGutter && !narrow ? classes.workspace : undefined}
       fullHeight
       overflow="hidden"
       position="relative"
@@ -154,7 +147,6 @@ export default function Sidebars<LeftKey extends string, RightKey extends string
           <ErrorBoundary>
             <NewSidebar<LeftKey>
               anchor="left"
-              hasTabs={!hasActivityBar}
               onClose={() => {
                 onSelectLeftKey(undefined);
               }}
@@ -217,14 +209,6 @@ export default function Sidebars<LeftKey extends string, RightKey extends string
           </ErrorBoundary>
         </div>,
       ]}
-    </Stack>
-  );
-  return (
-    <Stack direction="row" fullHeight overflow="hidden">
-      {hasActivityBar && (
-        <ActivityBar items={leftItems} selectedKey={selectedLeftKey} onSelect={onSelectLeftKey} />
-      )}
-      {content}
     </Stack>
   );
 }

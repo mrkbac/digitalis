@@ -18,8 +18,14 @@ import {
   useDragHoverActivation,
 } from "@digitalis/suite-base/components/PanelTab";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
+import { PANEL_TOOLBAR_HEIGHT } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import { TabOverflowMenu } from "@digitalis/suite-base/components/TabOverflowMenu";
-import { restingTab } from "@digitalis/suite-base/components/connectedTab";
+import {
+  SHOULDER,
+  TAB_INSET,
+  connectedTab,
+  restingTab,
+} from "@digitalis/suite-base/components/connectedTab";
 import { rowActionsOnHover } from "@digitalis/suite-base/components/rowActions";
 import {
   LayoutState,
@@ -72,13 +78,10 @@ const useStyles = makeStyles()((theme) => ({
     minWidth: 0,
     overflowX: "auto",
     scrollbarWidth: "none",
+    paddingInline: SHOULDER,
     gap: theme.spacing(0.25),
   },
-  // The tabs hold whole layouts, whose panels lie on the canvas with strips of their own: the
-  // strip belongs to the canvas too, and the shown tab is a filled pill on it.
-  toolbar: {
-    backgroundColor: theme.palette.background.canvas,
-  },
+  toolbar: { backgroundColor: theme.palette.background.well },
   tab: {
     position: "relative",
     display: "flex",
@@ -99,10 +102,15 @@ const useStyles = makeStyles()((theme) => ({
     ...restingTab(theme),
     ...rowActionsOnHover(".close"),
   },
+  // Joined to the title bars of the panels below it
   active: {
+    alignSelf: "flex-end",
+    height: `calc(${PANEL_TOOLBAR_HEIGHT} - ${TAB_INSET}px)`,
+    paddingInline: theme.spacing(1.5),
+    ...connectedTab(theme.palette.background.strip!),
     "&, &:hover": {
       color: theme.palette.text.primary,
-      backgroundColor: theme.palette.action.selected,
+      backgroundColor: theme.palette.background.strip,
     },
   },
   dropOver: {
@@ -370,7 +378,7 @@ function TabPanel({ config, saveConfig }: Props): React.JSX.Element {
     <div className={classes.root}>
       <PanelToolbar
         className={classes.toolbar}
-        hasTab={false}
+        hasName={false}
         additionalIcons={
           <PanelIconButton button={TAB_BUTTONS.add} data-testid="add-tab" onClick={addNewTab} />
         }

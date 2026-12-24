@@ -27,6 +27,8 @@ declare module "@mui/material/styles" {
     elevation: {
       /** The hairline around a sheet on the canvas. */
       sheet: string;
+      /** The color of that hairline, for a border. */
+      edge: string;
       /** The selected segment and other pieces that sit just above their track. */
       raised: string;
       /** Menus, popovers, dialogs: anything that covers other content. */
@@ -42,13 +44,15 @@ declare module "@mui/material/styles" {
     };
     time: { now: CSSProperties["color"]; hover: CSSProperties["color"] };
     accent: { fill: string; onFill: string; edge: string };
-    elevation: { sheet: string; raised: string; float: string };
+    elevation: { sheet: string; edge: string; raised: string; float: string };
   }
   interface TypeBackground {
-    /** The frame: behind the app bar, activity bar and the sheets that float on it. */
+    /** The frame: behind the app bar and the sheets that float on it. */
     canvas: CSSProperties["color"];
-    /** The band along the top of a sheet that its tabs stand on, a step above the frame. */
+    /** The title bar along the top of a panel, a step above the frame. */
     strip: CSSProperties["color"];
+    /** What tabs stand on, a step below the frame, so that the shown one comes forward. */
+    well: CSSProperties["color"];
     /** The tool views beside the data: sidebars and the playback bar. */
     side: CSSProperties["color"];
     menu: CSSProperties["color"];
@@ -77,6 +81,7 @@ export const dark: PaletteOptions = {
   time: { now: ACCENT, hover: "#9b9ba6" },
   elevation: {
     sheet: "0 0 0 1px rgb(255 255 255 / 0.09)",
+    edge: "rgb(255 255 255 / 0.09)",
     raised: "0 1px 2px rgb(0 0 0 / 0.3)",
     float: "0 12px 32px -8px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.3)",
   },
@@ -93,6 +98,7 @@ export const dark: PaletteOptions = {
   background: {
     canvas: "#1a1b1f",
     strip: "#25272c",
+    well: "#121316",
     side: "#1e2024",
     default: "#0f1013",
     paper: "#1e2024",
@@ -129,7 +135,8 @@ export const light: PaletteOptions = {
   accent: { fill: ACCENT, onFill: "#1d0e03", edge: "#e65a0a" },
   time: { now: "#e65a0a", hover: "#5f606a" },
   elevation: {
-    sheet: "0 0 0 1px rgb(16 24 40 / 0.1), 0 1px 3px rgb(16 24 40 / 0.06)",
+    sheet: "0 0 0 1px rgb(16 24 40 / 0.1)",
+    edge: "rgb(16 24 40 / 0.1)",
     raised: "0 1px 2px rgb(16 24 40 / 0.16)",
     float: "0 12px 32px -8px rgb(16 24 40 / 0.18), 0 2px 6px rgb(16 24 40 / 0.06)",
   },
@@ -141,6 +148,7 @@ export const light: PaletteOptions = {
   background: {
     canvas: "#e4e7ed",
     strip: "#edf0f4",
+    well: "#d6dae2",
     side: "#f8f9fb",
     default: "#ffffff",
     paper: "#ffffff",

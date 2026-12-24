@@ -9,7 +9,6 @@ import {
   FLOATING_TOOLBARS_ATTRIBUTE,
   PANEL_TOOLBAR_HEIGHT,
 } from "@digitalis/suite-base/components/PanelToolbar/constants";
-import { connectedTab } from "@digitalis/suite-base/components/connectedTab";
 import { duration, fontWeight, iconSize } from "@digitalis/theme";
 
 const COMPACT = `[${COMPACT_PANELS_ATTRIBUTE}]`;
@@ -88,29 +87,24 @@ export const useStyles = makeStyles()((theme) => ({
     // Like the toolbar: content sits next to the controls, but when it overflows its start stays.
     justifyContent: "safe flex-end",
   },
-  // What the panel is: its icon and title, joined to the content below. An input that picks what
-  // the panel shows stands beside it on the strip.
-  tab: {
-    alignSelf: "flex-end",
+  // What the panel is: its icon and title. An input that picks what it shows stands beside it.
+  // No tab shape: tabs are for what can be switched (sidebars, the Tab panel).
+  name: {
+    alignSelf: "stretch",
     display: "flex",
     alignItems: "center",
     gap: theme.spacing(0.75),
     flex: "0 1 auto",
-    minWidth: 28,
-    height: `calc(${PANEL_TOOLBAR_HEIGHT} - 4px)`,
-    padding: theme.spacing(0, 1.5, 0, 1),
+    minWidth: iconSize.base,
+    paddingLeft: theme.spacing(0.5),
     color: theme.palette.text.secondary,
-    ...connectedTab(theme.palette.background.default),
 
     [`${SELECTED_PANEL} &:not(${SELECTED_PANEL} ${PANEL} *)`]: {
       color: theme.palette.text.primary,
       [`.${ICON_CLASS}`]: { color: theme.palette.primary.main },
     },
   },
-  iconTab: {
-    flex: "none",
-    padding: theme.spacing(0, 0.75),
-  },
+  iconOnly: { flex: "none" },
   title: {
     fontWeight: fontWeight.medium,
     minWidth: 0,

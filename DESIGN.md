@@ -20,8 +20,9 @@ Use `theme.palette`. Names say what a color is for, not what it looks like.
 
 | Role                | Token                                           | Use for                                               |
 | ------------------- | ----------------------------------------------- | ----------------------------------------------------- |
-| Canvas              | `background.canvas`                             | The frame: app bar, activity bar, the gaps between sheets |
-| Strip               | `background.strip`                              | The band along the top of a sheet that tabs stand on  |
+| Canvas              | `background.canvas`                             | The frame: app bar, the gaps between sheets |
+| Strip               | `background.strip`                              | The title bar of a panel                              |
+| Well                | `background.well`                               | What tabs stand on, a step below the frame            |
 | Data                | `background.default`                            | What a panel or page shows                            |
 | Tools               | `background.side`                               | Sidebars, the playback bar, cards on a page           |
 | Raised              | `background.paper`                              | Dialogs, cards inside a panel                         |
@@ -147,15 +148,14 @@ From `@digitalis/theme/src/icons`: one outline set, one stroke width, named by m
 | ---------------- | --------------------------------------------------------------------------------------------------- |
 | App bar          | Left: the menu and what adds to the layout. Middle: the command center. Right: sidebars and account |
 | Command center   | What is open, its actions, and the way to every command                                             |
-| Activity bar     | The left sidebar's views as icons, always in reach. The icon of the open view closes it. Below: guide and settings |
 | Sheets           | Sidebars, panels and the playback bar on the canvas                                                 |
 | Playback bar     | The timeline over its controls. Play is the one filled button of the workspace                      |
 
-- **A tab and its content are one shape.** The tab of what a sheet shows has the color of the content and two curved shoulders (`connectedTab`), and stands on the strip. Tabs beside it are quiet text that fills on hover (`restingTab`).
-- A tab that holds a whole layout, as in the Tab panel, has no surface to join: it is a filled pill on the canvas.
-- Every panel starts with such a tab: its icon and title, or only its icon where an input beside it says what it shows. The icon turns into the grip under the pointer.
+- **Only what can be switched looks like a tab.** The shown tab has the color of what lies below it and two curved shoulders (`connectedTab`), and stands on the well. Tabs beside it are quiet text that fills on hover (`restingTab`). This goes for the sidebars and the Tab panel.
+- A panel's title is no tab: it is the panel's icon and name on a flat title bar, or only its icon where an input beside it says what the panel shows. The icon turns into the grip under the pointer.
+- The line around a sheet is one even hairline (`elevation.sheet`). Panels draw it as a border (`elevation.edge`), because the layout clips what lies outside. Never draw it as an overlay on data: that costs time on every frame.
 - A selected row is rounded and keeps a little distance from the edge of its list.
-- A narrow window has no activity bar and no gaps: every sheet fills the screen.
+- A narrow window has no gaps: every sheet fills the screen.
 - The open screen starts with one large input and a few cards that say what can be done. Lists come after.
 
 ## Panels: where things are
@@ -164,7 +164,7 @@ Whoever knows one panel knows them all. The same action has the same place, icon
 
 | Place                                | Holds                                                                                     |
 | ------------------------------------ | ----------------------------------------------------------------------------------------- |
-| Toolbar, left                        | The panel's tab, then the input that picks its topic or path, if it has one                |
+| Toolbar, left                        | The panel's icon and title, then the input that picks its topic or path, if it has one                |
 | Toolbar, right                       | The panel's own tools, then always fullscreen, logs, settings, More                        |
 | Filter bar, directly below the toolbar | Search and filter: icon, text, count, match case, regex, then what else narrows the list |
 | Floating, top right                  | Tools of a panel that is one big picture: 3D, image, map, graph                            |

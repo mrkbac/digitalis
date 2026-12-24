@@ -62,14 +62,8 @@ export const useStyles = makeStyles()((theme) => ({
     display: "flex",
     alignItems: "center",
     height: 34,
+    backgroundColor: theme.palette.background.well,
     paddingRight: theme.spacing(0.5),
-  },
-  title: {
-    flex: "auto",
-    paddingInline: theme.spacing(1),
-  },
-  strip: {
-    backgroundColor: theme.palette.background.strip,
   },
   tabs: {
     minHeight: "auto",

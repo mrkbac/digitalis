@@ -5,7 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Badge, IconButton, Tab, Tabs, Typography } from "@mui/material";
+import { Badge, IconButton, Tab, Tabs } from "@mui/material";
 import { Suspense, lazy, useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -23,7 +23,6 @@ export function NewSidebar<K extends string>({
   items,
   anchor,
   onClose,
-  hasTabs = true,
   activeTab,
   setActiveTab,
 }: NewSidebarProps<K>): React.JSX.Element {
@@ -89,30 +88,22 @@ export function NewSidebar<K extends string>({
       data-tourid={`sidebar-${anchor}`}
       data-testid={`sidebar-${anchor}`}
     >
-      <div className={cx(classes.header, { [classes.strip]: hasTabs })}>
-        {hasTabs ? (
-          <>
-            <Tabs
-              slotProps={{ scroller: { ref: tabsRef } }}
-              className={classes.tabs}
-              textColor="inherit"
-              // A narrow sidebar scrolls its tabs instead of cutting the last one off.
-              variant="scrollable"
-              scrollButtons={false}
-              value={activeTab ?? false}
-              onChange={handleTabChange}
-            >
-              {memoizedTabs}
-            </Tabs>
-            <Suspense fallback={undefined}>
-              <TabOverflowMenu stripRef={tabsRef} className={classes.iconButton} />
-            </Suspense>
-          </>
-        ) : (
-          <Typography variant="subtitle2" noWrap className={classes.title}>
-            {selectedItem?.title}
-          </Typography>
-        )}
+      <div className={classes.header}>
+        <Tabs
+          slotProps={{ scroller: { ref: tabsRef } }}
+          className={classes.tabs}
+          textColor="inherit"
+          // A narrow sidebar scrolls its tabs instead of cutting the last one off.
+          variant="scrollable"
+          scrollButtons={false}
+          value={activeTab ?? false}
+          onChange={handleTabChange}
+        >
+          {memoizedTabs}
+        </Tabs>
+        <Suspense fallback={undefined}>
+          <TabOverflowMenu stripRef={tabsRef} className={classes.iconButton} />
+        </Suspense>
         <IconButton
           className={classes.iconButton}
           aria-label={t("closeSidebar")}

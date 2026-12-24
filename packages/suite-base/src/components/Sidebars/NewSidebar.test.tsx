@@ -269,18 +269,4 @@ describe("NewSidebar", () => {
     expect(screen.getByRole("tab", { name: "Agent, working" })).toBeTruthy();
     expect(document.querySelector(".MuiBadge-dot")).not.toBeNull();
   });
-
-  it("names the view instead of showing tabs when it is picked elsewhere", () => {
-    renderComponent({
-      hasTabs: false,
-      activeTab: "topics",
-      items: new Map([
-        ["topics", buildSidebarItem({ title: "Topics" })],
-        ["alerts", buildSidebarItem({ title: "Alerts" })],
-      ]),
-    });
-    expect(screen.queryByRole("tab")).toBeNull();
-    expect(screen.getByText("Topics")).toBeTruthy();
-    expect(screen.queryByText("Alerts")).toBeNull();
-  });
 });

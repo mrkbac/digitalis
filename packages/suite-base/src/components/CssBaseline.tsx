@@ -93,16 +93,16 @@ const useStyles = makeStyles()(({ palette, shape, typography }) => ({
     ".dockview-theme-lichtblick": {
       colorScheme: palette.mode,
       "--dv-group-view-background-color": palette.background.canvas,
-      "--dv-tabs-and-actions-container-background-color": palette.background.strip,
+      "--dv-tabs-and-actions-container-background-color": palette.background.well,
       "--dv-tabs-and-actions-container-height": "28px",
       "--dv-tabs-and-actions-container-font-size": "12px",
       "--dv-tab-font-size": "12px",
       "--dv-tab-margin": "0",
       "--dv-tab-divider-color": palette.divider,
       "--dv-activegroup-visiblepanel-tab-background-color": palette.background.default,
-      "--dv-activegroup-hiddenpanel-tab-background-color": palette.background.strip,
+      "--dv-activegroup-hiddenpanel-tab-background-color": palette.background.well,
       "--dv-inactivegroup-visiblepanel-tab-background-color": palette.background.default,
-      "--dv-inactivegroup-hiddenpanel-tab-background-color": palette.background.strip,
+      "--dv-inactivegroup-hiddenpanel-tab-background-color": palette.background.well,
       "--dv-activegroup-visiblepanel-tab-color": palette.text.primary,
       "--dv-activegroup-hiddenpanel-tab-color": palette.text.secondary,
       "--dv-inactivegroup-visiblepanel-tab-color": palette.text.primary,
@@ -142,8 +142,13 @@ const useStyles = makeStyles()(({ palette, shape, typography }) => ({
       ".dv-groupview": {
         borderRadius: SHEET_RADIUS,
         backgroundColor: palette.background.default,
-        boxShadow: palette.elevation.sheet,
+        // A border rather than `elevation.sheet`: the layout clips whatever is drawn outside a
+        // group, and an overlay inside it slows down every frame of the panel below.
+        border: `1px solid ${palette.elevation.edge}`,
+        backgroundClip: "padding-box",
       },
+      // The panels in the tabs of a Tab panel have borders of their own.
+      ".dv-groupview:has([data-tab-strip])": { border: "none" },
       // Panels fill their group, like they did in the mosaic window body.
       ".dv-react-part": {
         display: "flex",

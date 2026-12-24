@@ -53,7 +53,7 @@ export default React.memo<PanelToolbarProps>(function PanelToolbar({
   children,
   className,
   isUnknownPanel = false,
-  hasTab = true,
+  hasName = true,
 }: PanelToolbarProps) {
   const { classes, cx } = useStyles();
   const { t } = useTranslation("panelToolbar");
@@ -133,7 +133,7 @@ export default React.memo<PanelToolbarProps>(function PanelToolbar({
       </>
     );
   }
-  const grip = (hasTab || canDrag) && (
+  const grip = (hasName || canDrag) && (
     // Every panel gets a visible grip, even when its toolbar is full of controls.
     <span
       className={cx(classes.grip, { [classes.draggable]: canDrag })}
@@ -141,7 +141,7 @@ export default React.memo<PanelToolbarProps>(function PanelToolbar({
       title={canDrag ? t("dragToMovePanel") : undefined}
       data-testid={canDrag ? "panel-drag-grip" : undefined}
     >
-      {hasTab && <Icon className={ICON_CLASS} fontSize="inherit" />}
+      {hasName && <Icon className={ICON_CLASS} fontSize="inherit" />}
       {canDrag && <DragIcon className={GRIP_CLASS} fontSize="inherit" />}
     </span>
   );
@@ -155,8 +155,8 @@ export default React.memo<PanelToolbarProps>(function PanelToolbar({
         visibility: secondary ? "hidden" : undefined,
       }}
     >
-      {hasTab ? (
-        <div className={cx(classes.tab, { [classes.iconTab]: children != undefined || !title })}>
+      {hasName ? (
+        <div className={cx(classes.name, { [classes.iconOnly]: children != undefined || !title })}>
           {grip}
           {children == undefined && title && (
             <Typography noWrap variant="body2" color="inherit" className={classes.title}>

@@ -4,20 +4,25 @@ import type { Theme } from "@mui/material";
 
 import { radius } from "@digitalis/theme";
 
-const SHOULDER = radius.control;
+/** The well shows this much above the shown tab, in px. */
+export const TAB_INSET = 4;
+/** How far the curves reach past the tab, in px. */
+export const SHOULDER = radius.control;
 
 const shoulder = (corner: "0 0" | "100% 0", surface: string) =>
   `radial-gradient(circle at ${corner}, transparent ${SHOULDER - 0.5}px, ${surface} ${SHOULDER}px)`;
 
 /**
  * The tab of what a sheet shows. It has the color of the content below it and two curved
- * shoulders, so that tab and content are one shape on the strip (`background.strip`) behind them.
+ * shoulders, so that tab and content are one shape on the well (`background.well`) behind them.
  */
 export const connectedTab = (surface: string) =>
   ({
     position: "relative",
     backgroundColor: surface,
     borderRadius: `${radius.sheet}px ${radius.sheet}px 0 0`,
+    // Its text stays in line with that of the tabs beside it, which are centered in the well
+    paddingBottom: TAB_INSET,
 
     "&::before, &::after": {
       content: '""',
