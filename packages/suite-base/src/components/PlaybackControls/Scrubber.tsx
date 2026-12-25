@@ -32,6 +32,7 @@ import {
   selectPlayerPresence,
   selectStartTime,
 } from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import { PlayheadRail } from "@digitalis/suite-base/components/PlayheadRail";
 import Stack from "@digitalis/suite-base/components/Stack";
 import {
   useClearHoverValue,
@@ -56,12 +57,12 @@ const useStyles = makeStyles()((theme) => ({
   marker: {
     backgroundColor: theme.palette.text.primary,
     position: "absolute",
+    top: "calc(50% - 8px)",
+    left: "100%",
     height: 16,
     borderRadius: 1,
     width: 2,
     transform: "translate(-50%, 0)",
-    // Above the cut handles, so the playhead stays visible at the cut's edges.
-    zIndex: 2,
   },
   track: {
     position: "absolute",
@@ -104,7 +105,11 @@ function PlayheadSlider(props: PlayheadSliderProps): React.JSX.Element {
       if (val == undefined) {
         return undefined;
       }
-      return <div className={classes.marker} style={{ left: `${val * 100}%` }} />;
+      return (
+        <PlayheadRail fraction={val}>
+          <div className={classes.marker} />
+        </PlayheadRail>
+      );
     },
     [classes.marker],
   );

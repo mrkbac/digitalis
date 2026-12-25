@@ -54,7 +54,9 @@ const AutoSizingCanvas = ({
     if (!canvas || width == undefined || height == undefined) {
       return;
     }
-    const ctx = canvas.getContext("2d");
+    // Drawn by the CPU: for the small charts this is for, that is far cheaper than handing each
+    // one to the GPU with every frame of playback.
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
     if (!ctx) {
       return;
     }

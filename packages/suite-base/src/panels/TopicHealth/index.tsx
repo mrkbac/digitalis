@@ -263,6 +263,14 @@ function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
     const { activeData } = getPipeline().playerState;
     const nowMs = Date.now();
     setSnapshot((previous) => {
+      // A paused recording has nothing new to show; a live source has message ages that grow
+      if (
+        isRecording &&
+        previous.stats === activeData?.topicStats &&
+        previous.currentTime === activeData?.currentTime
+      ) {
+        return previous;
+      }
       const deep = new Map<string, { inspection: TopicInspection; bytesPerSec?: number }>();
       for (const [topic, state] of liveDeepRef.current) {
         const before = previous.deep.get(topic)?.inspection.bytes;
@@ -283,7 +291,7 @@ function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
         deep,
       };
     });
-  }, [getPipeline]);
+  }, [getPipeline, isRecording]);
   useEffect(() => {
     // The same rates Data Source Info shows; started over for a new player
     let tracker = new LiveTopicRates();

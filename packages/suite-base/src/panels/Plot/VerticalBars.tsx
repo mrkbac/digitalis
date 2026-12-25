@@ -64,7 +64,8 @@ export const VerticalBars = React.memo(function VerticalBars({
 
     if (currentTimePixel != undefined) {
       currentTimeBarRef.current.style.display = "block";
-      currentTimeBarRef.current.style.transform = `translateX(${currentTimePixel}px)`;
+      // Whole pixels: a layer drawn between two would blur the line
+      currentTimeBarRef.current.style.transform = `translateX(${Math.round(currentTimePixel)}px)`;
     } else {
       currentTimeBarRef.current.style.display = "none";
     }
