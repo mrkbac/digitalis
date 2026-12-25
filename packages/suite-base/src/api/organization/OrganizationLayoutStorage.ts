@@ -72,6 +72,9 @@ export class OrganizationLayoutStorage
   /** For how many days the server can restore layouts. Undefined: it can't. */
   public readonly historyDays: number | undefined;
 
+  /** Whether the server can erase deleted layouts and older versions before that. */
+  public readonly canDeleteHistory: boolean;
+
   readonly #client: OrganizationApiClient;
   readonly #session: Schemas["CurrentSession"];
   /** Last seen full layout, by id. Used to skip refetching unchanged layouts. */
@@ -86,6 +89,7 @@ export class OrganizationLayoutStorage
     this.#session = session;
     this.workspace = session.user.id;
     this.historyDays = session.layoutHistoryDays;
+    this.canDeleteHistory = session.canDeleteLayoutHistory === true;
     const permissions = session.personal?.permissions ?? [];
     if (permissions.includes("layouts:read")) {
       this.personalLayouts = permissions.includes("layouts:write") ? "write" : "read";
@@ -204,6 +208,30 @@ export class OrganizationLayoutStorage
       throw new Error(
         `“${cleanText(displayName, 200)}” was already restored and changed since. It was left as it is.`,
       );
+    }
+  }
+
+  /** Erases a deleted layout with all its older versions from the server. */
+  public async eraseDeletedLayout({ id, organizationId }: DeletedLayout): Promise<void> {
+    const { error, response } = await this.#client.DELETE(
+      "/v1/organizations/{organizationId}/deleted-layouts/{layoutId}",
+      { params: { path: { organizationId, layoutId: id } } },
+    );
+    if (!response.ok) {
+      throw new OrganizationApiError(response, error);
+    }
+  }
+
+  /** Erases an older version of a layout from the server. */
+  public async eraseLayoutVersion(id: LayoutID, versionId: string): Promise<void> {
+    const organizationId = await this.#requireOrganization(id);
+    const { error, response } = await this.#client.DELETE(
+      "/v1/organizations/{organizationId}/layouts/{layoutId}/versions/{versionId}",
+      { params: { path: { organizationId, layoutId: id, versionId } } },
+    );
+    // 404: already gone.
+    if (!response.ok && response.status !== 404) {
+      throw new OrganizationApiError(response, error);
     }
   }
 

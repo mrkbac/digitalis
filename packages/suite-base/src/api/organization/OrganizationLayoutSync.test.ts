@@ -52,6 +52,20 @@ function fakeServer() {
     }
     const id = parts[4];
     const organizationId = parts[2]!;
+    if (request.method === "DELETE" && (parts[3] === "deleted-layouts" || parts[6])) {
+      const record = deleted.get(id!);
+      if (parts[3] === "deleted-layouts" && !record) {
+        return json(404, { type: "/problems/not-found", title: "Not deleted", status: 404 });
+      }
+      const kept = versions.filter(
+        (v) => v.layoutId !== id || (parts[6] != undefined && v.id !== parts[6]),
+      );
+      versions.splice(0, versions.length, ...kept);
+      if (record) {
+        deleted.set(id!, { ...record, lastVersion: undefined });
+      }
+      return new Response(undefined, { status: 204 });
+    }
     if (parts[3] === "deleted-layouts") {
       const items = [...deleted.values()].filter((l) => l.organizationId === organizationId);
       return json(200, { items, nextCursor: null });
@@ -717,6 +731,48 @@ describe("personal layouts across devices", () => {
     expect(Object.keys(await phone.contents()).sort()).toEqual(["Added", "Mine", "Shared"]);
     expect([...server.layouts.keys()]).toEqual([added.id]);
     expect((await phone.manager.getLayout(id))?.syncInfo?.status).toBe("tracked");
+  });
+
+  it("doesn't bring a permanently deleted layout back from a device that was offline", async () => {
+    const [laptop, phone] = [device(), device()];
+    const { id } = await laptop.create("Mine");
+    await laptop.sync();
+    await phone.sync();
+    await laptop.save(id);
+    await laptop.sync();
+    await laptop.manager.deleteLayout({ id });
+    await laptop.sync();
+    const [deleted] = await laptop.remote.getDeletedLayouts();
+    await laptop.remote.eraseDeletedLayout(deleted!);
+    expect(await laptop.remote.getDeletedLayouts()).toEqual([]);
+    await phone.sync();
+    expect(await phone.contents()).toEqual({});
+    expect(server.layouts.size).toBe(0);
+  });
+
+  it("doesn't erase the history of a layout that was restored in the meantime", async () => {
+    const laptop = device();
+    const { id } = await laptop.create("Mine");
+    await laptop.sync();
+    await laptop.manager.deleteLayout({ id });
+    await laptop.sync();
+    const [deleted] = await laptop.remote.getDeletedLayouts();
+    await laptop.remote.restoreDeletedLayout(deleted!);
+    await expect(laptop.remote.eraseDeletedLayout(deleted!)).rejects.toThrow("Not deleted");
+    expect(await laptop.remote.getLayoutVersions(id)).toHaveLength(1);
+  });
+
+  it("erases one older version of a layout", async () => {
+    const laptop = device();
+    const { id } = await laptop.create("Mine");
+    await laptop.sync();
+    for (let i = 0; i < 2; i++) {
+      await laptop.save(id);
+      await laptop.sync();
+    }
+    const [newer, older] = await laptop.remote.getLayoutVersions(id);
+    await laptop.remote.eraseLayoutVersion(id, older!.id);
+    expect(await laptop.remote.getLayoutVersions(id)).toEqual([newer]);
   });
 
   it("doesn't restore a version while an edit is still being stored", async () => {

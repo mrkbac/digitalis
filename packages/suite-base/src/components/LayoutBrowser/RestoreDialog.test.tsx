@@ -35,6 +35,9 @@ describe("RestoreDialog", () => {
   const manager = new MockLayoutManager();
   const storage = {
     historyDays: 30,
+    canDeleteHistory: true,
+    eraseDeletedLayout: vi.fn(),
+    eraseLayoutVersion: vi.fn(),
     getDeletedLayouts: vi.fn(),
     restoreDeletedLayout: vi.fn(),
     getLayoutVersions: vi.fn(),
@@ -95,10 +98,54 @@ describe("RestoreDialog", () => {
     expect(screen.getByRole("button", { name: "Restore" })).toBeEnabled();
   });
 
+  it("permanently deletes a deleted layout, but only after asking", async () => {
+    storage.getDeletedLayouts.mockResolvedValue([deleted]);
+    show(<RecentlyDeletedDialog storage={remote} onClose={onClose} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Delete permanently" }));
+    const question = () => screen.getByRole("dialog", { name: "Permanently delete “Driving”?" });
+    fireEvent.click(within(question()).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => {
+      expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    });
+    expect(storage.eraseDeletedLayout).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete permanently" }));
+    fireEvent.click(within(question()).getByRole("button", { name: "Delete permanently" }));
+    expect(await screen.findByText(/Nothing to restore/)).toBeInTheDocument();
+    expect(storage.eraseDeletedLayout).toHaveBeenCalledWith(deleted);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("keeps a version in the list when deleting it fails", async () => {
+    const layout = LayoutBuilder.layout();
+    storage.getLayoutVersions.mockResolvedValue([
+      { id: "1", name: layout.name, savedAt, savedBy: "Ada" },
+    ]);
+    storage.eraseLayoutVersion.mockRejectedValue(new Error("No permission"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    show(<OlderVersionsDialog layout={layout} storage={remote} onClose={onClose} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Delete permanently" }));
+    const question = screen.getByRole("dialog", { name: /Permanently delete the version from/ });
+    fireEvent.click(within(question).getByRole("button", { name: "Delete permanently" }));
+    expect(await screen.findByText("No permission")).toBeInTheDocument();
+    expect(storage.eraseLayoutVersion).toHaveBeenCalledWith(layout.id, "1");
+    expect(screen.getByTestId("restore-row")).toBeInTheDocument();
+  });
+
+  it("offers no permanent deletion on a server without it", async () => {
+    storage.getDeletedLayouts.mockResolvedValue([deleted]);
+    const old = { ...storage, canDeleteHistory: false } as unknown as OrganizationLayoutStorage;
+    show(<RecentlyDeletedDialog storage={old} onClose={onClose} />);
+    expect(await screen.findByRole("button", { name: "Restore" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete permanently" })).not.toBeInTheDocument();
+  });
+
   it("says when nothing was deleted, and when the list can't be loaded", async () => {
     storage.getDeletedLayouts.mockResolvedValueOnce([]);
     const { unmount } = show(<RecentlyDeletedDialog storage={remote} onClose={onClose} />);
-    expect(await screen.findByText(/Nothing was deleted in the last 30 days/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Nothing to restore. Deleted layouts stay here for 30 days/),
+    ).toBeInTheDocument();
     unmount();
     storage.getDeletedLayouts.mockRejectedValueOnce(new Error("Offline"));
     show(<RecentlyDeletedDialog storage={remote} onClose={onClose} />);
