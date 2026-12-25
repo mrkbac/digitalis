@@ -2,15 +2,25 @@
 
 Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reached the `licht` branch, in Europe/Berlin time.
 
+## 2026-12-25
+
+- **Recently deleted** in the Layouts sidebar restores layouts deleted in the last 30 days, and **Older versions** in a layout's menu goes back to an earlier save. This needs a signed-in server that keeps layout history. [#903](https://github.com/mrkbac/digitalis/pull/903)
+
 ## 2026-12-24
 
+- When you're signed in to your organization's server, personal layouts and settings such as color scheme, timestamps, and the agent's model and instructions follow you to every device. If two devices save the same layout, you keep both. API keys, notifications, and other device-specific options stay local. [#896](https://github.com/mrkbac/digitalis/pull/896) [#897](https://github.com/mrkbac/digitalis/pull/897)
+- Extensions run separately from the app, so a busy extension panel slows the app down less, and extensions built for React 18 load again. Turn this off in **Settings** > **Advanced** > **Keep extensions separate from the app**. [#890](https://github.com/mrkbac/digitalis/pull/890)
+- **Install** on a marketplace extension now installs it in the browser instead of showing an error, and the button is also in the list. [#884](https://github.com/mrkbac/digitalis/pull/884)
+- Connect through your own Headscale server by setting **Settings** > **Advanced** > **Headscale server**. Left empty, Tailscale's own server is used as before. [#889](https://github.com/mrkbac/digitalis/pull/889)
+- Cloudini point clouds decode 1.3 to 1.9 times faster in the V6 format and up to 2.2 times faster in V5. [#879](https://github.com/mrkbac/digitalis/pull/879)
+- Preview builds sign in on their own, with read-only access, while your browser is signed in to the organization server. [#891](https://github.com/mrkbac/digitalis/pull/891)
 - In 3D, panning keeps the ground under your cursor or finger at every zoom level and angle, and scrolling or pinching zooms toward the cursor. Middle-drag now pans instead of zooming. [#888](https://github.com/mrkbac/digitalis/pull/888)
 - Rotate the 3D view by holding Shift and scrolling with two fingers on a trackpad, or by twisting two fingers on a touchscreen. Existing gestures keep their meaning. [#887](https://github.com/mrkbac/digitalis/pull/887)
 - **Measure delta** in Plot shows statistics for the visible range right away, without placing markers, and adds a peak-to-peak column. The statistics follow zooming, panning, and playback. [#877](https://github.com/mrkbac/digitalis/pull/877)
 - Shade a Plot's background instead of drawing a line. Choose **Shading while true** for a condition such as `/a.x > 2`, or **Shading by value** to color and label each value, such as a mode. [#880](https://github.com/mrkbac/digitalis/pull/880)
 - Plot series can show a rolling RMS or standard deviation, or replace outliers. Choose the **Rolling function** next to **Rolling window (samples)**. The moving average stays the default. [#878](https://github.com/mrkbac/digitalis/pull/878)
 - End a Plot or Watch path with `.@unwrap` to remove jumps where an angle in radians wraps around. Add `.@derivative` after it for a turn rate without spikes. [#876](https://github.com/mrkbac/digitalis/pull/876)
-- Message path inputs color topics like the rest of the app and add light syntax colors. A broken path turns red and underlined. Topic names are also colored in the remaining places that showed them plain, including panel settings, **Topic health**, Map popups and legend, 3D hover tooltips, and Camera Grid labels. [#866](https://github.com/mrkbac/digitalis/pull/866) [#894](https://github.com/mrkbac/digitalis/pull/894)
+- Message path inputs color topics like the rest of the app and add light syntax colors. Only the wrong part of a broken path is marked in red and underlined, and an unclosed bracket or quote says so. Topic names are also colored in the remaining places that showed them plain, including panel settings, **Topic health**, Map popups and legend, 3D hover tooltips, and Camera Grid labels. [#866](https://github.com/mrkbac/digitalis/pull/866) [#868](https://github.com/mrkbac/digitalis/pull/868) [#894](https://github.com/mrkbac/digitalis/pull/894)
 - Digitalis no longer opens PX4 ULog files (`.ulg`, `.ulog`). You can remove ULog entries left in your recent files. [#893](https://github.com/mrkbac/digitalis/pull/893)
 
 ## 2026-12-23
