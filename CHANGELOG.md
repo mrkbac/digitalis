@@ -4,7 +4,7 @@ Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reach
 
 ## 2026-12-25
 
-- **Recently deleted** in the Layouts sidebar restores layouts deleted in the last 30 days, and **Older versions** in a layout's menu goes back to an earlier save. This needs a signed-in server that keeps layout history. [#903](https://github.com/mrkbac/digitalis/pull/903)
+- **Recently deleted** in the Layouts sidebar restores layouts deleted in the last 30 days, and **Older versions** in a layout's menu goes back to an earlier save. Both appear once your organization server keeps layout history, which it doesn't yet. [#903](https://github.com/mrkbac/digitalis/pull/903)
 
 ## 2026-12-24
 
