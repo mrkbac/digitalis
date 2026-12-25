@@ -6,6 +6,7 @@ export const diagnostics = {
   general: "General",
   hardwareId: "Hardware ID",
   levelSince: "{{level}} since {{time}}",
+  minLevel: "Lowest level shown",
   name: "Name",
   noMatches: "No matches",
   noNodeSelected: "No diagnostic node selected",

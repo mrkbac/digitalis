@@ -6,6 +6,8 @@ export const playbackTime = {
   copyLink: "Copy link to this moment",
   copyLinkLocal: "Not available for local files",
   copyValue: "Copy {{label}}",
+  currentTime: "Current time",
+  formats: "Time formats",
   isoUtc: "UTC (ISO 8601)",
   nanoseconds: "Nanoseconds",
   seconds: "Seconds",

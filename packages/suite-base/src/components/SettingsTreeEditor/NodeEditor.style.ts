@@ -73,6 +73,7 @@ export const useStyles = makeStyles()((theme) => ({
   topicVisibilityFilter: {
     "& .MuiToggleButton-root": {
       padding: theme.spacing(0.25),
+      minWidth: 24,
     },
   },
   topicFilterIcon: {
@@ -135,16 +136,12 @@ export const useStyles = makeStyles()((theme) => ({
     display: "grid",
     alignItems: "center",
     gridTemplateColumns: "auto auto auto 1fr",
-    opacity: 0.6,
     userSelect: "none",
     width: "100%",
     minWidth: 0,
   },
   nodeHeaderToggleHasProperties: {
     cursor: "pointer",
-  },
-  nodeHeaderToggleVisible: {
-    opacity: 1,
   },
   // An error or warning icon: hover, focus or a tap shows its message
   statusIcon: {

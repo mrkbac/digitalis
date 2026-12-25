@@ -169,6 +169,7 @@ const DiagnosticSummary = (props: DiagnosticSummaryProps): React.JSX.Element => 
           className={classes.select}
           value={minLevel}
           id="status-filter-menu"
+          SelectDisplayProps={{ "aria-label": t("minLevel") }}
           color="secondary"
           size="small"
           onChange={(event) => {

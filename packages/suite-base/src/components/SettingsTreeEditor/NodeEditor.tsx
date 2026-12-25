@@ -864,7 +864,6 @@ function NodeEditorComponent(props: Readonly<NodeEditorProps>): React.JSX.Elemen
         <div
           className={cx(classes.nodeHeaderToggle, {
             [classes.nodeHeaderToggleHasProperties]: hasProperties,
-            [classes.nodeHeaderToggleVisible]: visible,
           })}
           style={{
             marginLeft: theme.spacing(0.75 + 2 * indent),
@@ -924,7 +923,7 @@ function NodeEditorComponent(props: Readonly<NodeEditorProps>): React.JSX.Elemen
             <Typography
               noWrap={true}
               variant="subtitle2"
-              color={visible ? "textPrimary" : "textDisabled"}
+              color={visible ? "textPrimary" : "textSecondary"}
               style={{
                 flex: "1 1 auto",
                 fontWeight: indent < 2 ? 600 : 400,
@@ -963,12 +962,7 @@ function NodeEditorComponent(props: Readonly<NodeEditorProps>): React.JSX.Elemen
               checked={visible}
               indeterminate={mixedVisibility}
               title={namespaceVisibilityLabel}
-              slotProps={{
-                input: {
-                  "aria-label": namespaceVisibilityLabel,
-                  "aria-checked": mixedVisibility ? "mixed" : undefined,
-                },
-              }}
+              inputProps={{ "aria-checked": mixedVisibility ? "mixed" : undefined }}
               onChange={toggleVisibility}
               style={{ opacity: allowVisibilityToggle ? 1 : 0 }}
               disabled={!allowVisibilityToggle}

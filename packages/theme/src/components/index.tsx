@@ -379,6 +379,11 @@ export const components: Components<Theme> = {
       root: ({ theme }) => ({
         borderRadius: theme.shape.borderRadius,
 
+        // The tint alone is too faint to find the field again with the keyboard
+        "&:has(:focus-visible)": {
+          outline: `1px solid ${theme.palette.primary.main}`,
+          outlineOffset: -1,
+        },
         "&.Mui-focused": {
           backgroundColor: theme.palette.action.focus,
 
@@ -745,14 +750,7 @@ export const components: Components<Theme> = {
   MuiTab: {
     styleOverrides: {
       root: ({ theme }) => ({
-        opacity: 0.8,
-
-        "&.Mui-selected": {
-          opacity: 1,
-        },
-
         "&:not(.Mui-selected):hover": {
-          opacity: 1,
           color: theme.palette.text.primary,
         },
       }),

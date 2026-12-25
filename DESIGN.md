@@ -36,7 +36,7 @@ Use `theme.palette`. Names say what a color is for, not what it looks like.
 | Time                | `time.now`, `time.hover`                        | Current time, time under the pointer                  |
 | Status              | `error`, `warning`, `success`, `info`           | The state of the robot or of a request, nothing else  |
 
-- Text has a contrast of at least 4.5:1, icons and control edges 3:1, in both themes.
+- Text has a contrast of at least 4.5:1, icons and control edges 3:1, in both themes. Text that steps back (a hidden topic, a log row still to come) takes `text.secondary`, never opacity.
 - Status is never color alone: it comes with an icon or a word.
 - **Data colors are not theme colors.** Series, point clouds, topic names and user-picked colors keep their own scales and may be as vivid as they like.
 
@@ -68,7 +68,8 @@ Inter for words, IBM Plex Mono for values. Digits always have equal width, so th
 
 - Where there is no theme, such as in a drawing, use the same steps in px.
 - 4 inside a group, 8 between controls, 12 to a sheet's edge, 24 inside a dialog.
-- Controls are 24 high in toolbars and trees, 28 in forms, sidebars and menus, 32 in dialogs, and 44 on a touch screen.
+- Controls are 24 high in toolbars and trees, 28 in forms, sidebars and menus, 32 in dialogs, and 44 on a touch screen. Whatever is pressed is at least 24 × 24; a padding with a negative margin gets there without moving anything.
+- Every control has a name for a screen reader: the label beside it, or its tooltip. A visible word is part of that name.
 - Group with space first, then with a background. Add a line only when both fail.
 
 ## Shape

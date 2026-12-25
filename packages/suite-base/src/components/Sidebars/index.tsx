@@ -208,6 +208,7 @@ export default function Sidebars<LeftKey extends string, RightKey extends string
       ]}
       <div
         key="children"
+        role="main"
         className={cx(classes.children, {
           [classes.coveredChildren]: narrow && (left.key != undefined || right.key != undefined),
         })}

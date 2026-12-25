@@ -318,6 +318,13 @@ describe("LogList Component", () => {
   });
 
   describe("playhead and row actions", () => {
+    /** Whether a row steps back, as those after the playhead do */
+    const isDimmed = (text: string) => {
+      const row = screen.getByText(text).closest("[aria-posinset]")!.firstElementChild!;
+      const time = row.querySelector("[class*=meta]")!;
+      return getComputedStyle(row).color === getComputedStyle(time).color;
+    };
+
     const items = Array.from({ length: 5 }, (_, i) => createMockLogMessage(i, 2));
 
     it("seeks to the receive time of a clicked row", async () => {
@@ -349,22 +356,17 @@ describe("LogList Component", () => {
         currentTime: { sec: 2002, nsec: 500 },
       });
 
-      const row = (text: string) => screen.getByText(text).closest("[aria-posinset]")!.firstChild!;
-      const style = (text: string) => getComputedStyle(row(text) as Element);
-
-      expect(style("Test log message 2").opacity).not.toBe("0.5");
-      expect(style("Test log message 3").opacity).toBe("0.5");
-      expect(style("Test log message 1").opacity).not.toBe("0.5");
+      expect(isDimmed("Test log message 2")).toBe(false);
+      expect(isDimmed("Test log message 3")).toBe(true);
+      expect(isDimmed("Test log message 1")).toBe(false);
     });
 
     it("marks the jumped-to row among rows sharing the playhead's time", () => {
       // Three rows at one time; the jump landed on the middle one
       const group = [0, 1, 2].map((i) => createMockLogMessage(0, 4, `Same stamp ${i}`));
-      const row = (text: string) => screen.getByText(text).closest("[aria-posinset]")!.firstChild!;
-      const style = (text: string) => getComputedStyle(row(text) as Element);
 
       const { rerender } = setup(group, { currentTime: { sec: 2000, nsec: 0 } });
-      expect(style("Same stamp 2").opacity).not.toBe("0.5");
+      expect(isDimmed("Same stamp 2")).toBe(false);
 
       const list = (props: Partial<LogListProps>) => (
         <ThemeProvider isDark>
@@ -374,12 +376,12 @@ describe("LogList Component", () => {
         </ThemeProvider>
       );
       rerender(list({ selected: group[1] }));
-      expect(style("Same stamp 1").opacity).not.toBe("0.5");
-      expect(style("Same stamp 2").opacity).toBe("0.5");
+      expect(isDimmed("Same stamp 1")).toBe(false);
+      expect(isDimmed("Same stamp 2")).toBe(true);
 
       // Once the playhead moves on, the playhead row is marked again
       rerender(list({ selected: group[1], currentTime: { sec: 2001, nsec: 0 } }));
-      expect(style("Same stamp 2").opacity).not.toBe("0.5");
+      expect(isDimmed("Same stamp 2")).toBe(false);
     });
 
     it("ends the selection once the playhead leaves its time, not while its seek is pending", () => {

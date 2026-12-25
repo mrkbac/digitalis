@@ -67,7 +67,9 @@ export const useStylesDiffStats = makeStyles()((theme) => ({
 
 export const useStylesMetadata = makeStyles()((theme) => ({
   button: {
-    padding: theme.spacing(0),
+    // At least 24px to press, without making the line of text higher
+    padding: theme.spacing(0.75),
+    margin: theme.spacing(-0.75, 0),
 
     ".MuiSvgIcon-root": {
       fontSize: `${theme.typography.pxToRem(16)} !important`,

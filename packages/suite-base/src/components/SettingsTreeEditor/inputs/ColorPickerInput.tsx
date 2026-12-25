@@ -63,6 +63,8 @@ type ColorPickerInputProps = {
   placeholder?: string;
   readOnly?: boolean;
   hideClearButton?: boolean;
+  /** Names the input for a screen reader */
+  label?: string;
 };
 
 export function ColorPickerInput(props: ColorPickerInputProps): React.JSX.Element {
@@ -121,6 +123,7 @@ export function ColorPickerInput(props: ColorPickerInputProps): React.JSX.Elemen
         }}
         onBlur={onInputBlur}
         slotProps={{
+          htmlInput: { "aria-label": props.label },
           input: {
             onFocus: (event) => {
               event.target.select();

@@ -23,9 +23,12 @@ const useStyles = makeStyles()((theme) => ({
 }));
 
 export function VisibilityToggle(
-  props: CheckboxProps & { size: IconButtonProps["size"] },
+  props: Omit<CheckboxProps, "slotProps"> & {
+    size: IconButtonProps["size"];
+    inputProps?: React.InputHTMLAttributes<HTMLInputElement>;
+  },
 ): React.JSX.Element {
-  const { className, onChange, title = "Toggle visibility", ...rest } = props;
+  const { className, onChange, title = "Toggle visibility", inputProps, ...rest } = props;
   const { classes, cx } = useStyles();
 
   const handleChange: CheckboxProps["onChange"] = (event, checked) => {
@@ -41,6 +44,7 @@ export function VisibilityToggle(
       data-testid="VisibilityToggle"
       onChange={handleChange}
       {...rest}
+      slotProps={{ input: { "aria-label": title, ...inputProps } }}
       title={title}
       icon={
         <SvgIcon fontSize="small" viewBox="0 0 16 16" color="disabled">

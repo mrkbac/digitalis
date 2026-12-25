@@ -49,6 +49,7 @@ export function ActionMenu({
         className={cx({ [classes.iconButtonSmall]: fontSize === "small" })}
         data-testid="basic-button"
         id="basic-button"
+        aria-label={t("moreActions")}
         aria-controls={isMenuOpen ? "basic-menu" : undefined}
         aria-haspopup="true"
         aria-expanded={isMenuOpen ? "true" : undefined}

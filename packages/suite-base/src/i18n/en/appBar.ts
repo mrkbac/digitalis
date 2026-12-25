@@ -66,6 +66,7 @@ export const appBar = {
   statusLive: "Live",
   statusError: "Error",
   open: "Open…",
+  startScreen: "Open a recording or connect to a robot",
   openLocalFiles: "Open local file(s)…",
   compareRecordings: "Compare recordings…",
   recentDataSources: "Recent",

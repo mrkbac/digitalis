@@ -10,6 +10,7 @@ export const panelSettings = {
   currentSettingsPanelName: "{{title}} panel settings",
   importOrExportSettings: "Import/export settings",
   importOrExportSettingsWithEllipsis: "Import/export settings…",
+  moreActions: "More actions",
   loadingPanelSettings: "Loading panel settings…",
   panelDoesNotHaveSettings: "This panel does not have any settings",
   panelName: "{{title}} panel",

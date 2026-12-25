@@ -12,7 +12,9 @@ import { iconSize } from "@digitalis/theme";
 
 const useStyles = makeStyles()((theme) => ({
   root: {
-    padding: theme.spacing(0.25),
+    // 24px to press, but the toolbar stays as high as with 20px
+    padding: theme.spacing(0.5),
+    margin: theme.spacing(-0.25, 0),
     fontSize: iconSize.base,
 
     ".MuiSvgIcon-root, svg:not(.MuiSvgIcon-root)": {

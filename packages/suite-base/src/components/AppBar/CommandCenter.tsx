@@ -54,6 +54,7 @@ const useStyles = makeStyles()((theme) => ({
     padding: theme.spacing(0.25, 0.5),
     borderRadius: radius.item,
     backgroundColor: theme.palette.action.hover,
+    color: theme.palette.text.primary,
   },
 }));
 
@@ -62,6 +63,7 @@ export function CommandCenter(): React.JSX.Element {
   const { classes, cx } = useStyles();
   const { t } = useTranslation("appBar");
   const show = useCommandPaletteStore((state) => state.show);
+  const shortcut = shortcutLabel(APP_SHORTCUTS, "app.commandPalette");
   const hasSource = useMessagePipeline(selectPlayerPresence) !== PlayerPresence.NOT_PRESENT;
 
   return (
@@ -74,12 +76,12 @@ export function CommandCenter(): React.JSX.Element {
       <Tooltip title={hasSource ? t("commandPalette") : undefined}>
         <ButtonBase
           className={cx(classes.palette, { [classes.wide]: !hasSource })}
-          aria-label={t("commandPalette")}
+          aria-label={hasSource ? `${t("commandPalette")} (${shortcut})` : undefined}
           onClick={show}
         >
           <SearchIcon style={{ fontSize: iconSize.small }} />
           {!hasSource && <span className={classes.label}>{t("searchCommands")}</span>}
-          <kbd className={classes.key}>{shortcutLabel(APP_SHORTCUTS, "app.commandPalette")}</kbd>
+          <kbd className={classes.key}>{shortcut}</kbd>
         </ButtonBase>
       </Tooltip>
     </div>

@@ -59,15 +59,16 @@ const useStyles = makeStyles()((theme) => ({
     backgroundColor: theme.palette.action.selected,
     borderLeftColor: theme.palette.time.now,
   },
+  // Steps back by color rather than opacity, which would leave too little contrast to read
   future: {
-    opacity: 0.5,
+    color: theme.palette.text.secondary,
   },
   // Matches the hover bar color of Plot and the timelines; shown at full strength even after the
   // playhead (declared after `future` so it wins)
   hovered: {
     backgroundColor: theme.palette.action.hover,
     borderLeftColor: theme.palette.time.hover,
-    opacity: 1,
+    color: theme.palette.text.primary,
   },
   copyButton: {
     position: "absolute",

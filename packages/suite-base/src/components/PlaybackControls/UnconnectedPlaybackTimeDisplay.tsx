@@ -238,6 +238,7 @@ function PlaybackTimeMethodMenu({
     <>
       <IconButton
         id="playback-time-display-toggle-button"
+        aria-label={t("formats")}
         data-testid="playback-time-display-toggle-button"
         aria-controls={open ? "playback-time-display-toggle-menu" : undefined}
         aria-haspopup="true"
@@ -546,6 +547,7 @@ export function UnconnectedPlaybackTimeDisplay({
               startAdornment: hasError ? <WarningIcon color="error" /> : undefined,
               endAdornment,
             },
+            htmlInput: { "aria-label": t("currentTime") },
           }}
           onFocus={(e) => {
             latest.current.onPause();
@@ -576,7 +578,7 @@ export function UnconnectedPlaybackTimeDisplay({
         />
       </form>
     ),
-    [classes.textField, classes.textFieldError, cx, endAdornment, hasError, latest],
+    [classes.textField, classes.textFieldError, cx, endAdornment, hasError, latest, t],
   );
 
   return (

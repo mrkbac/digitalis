@@ -10,6 +10,12 @@ import { makeStyles } from "tss-react/mui";
 import { fontMonospace, fontSize, overlay, radius } from "@digitalis/theme";
 
 export const useStyles = makeStyles()((theme) => ({
+  scene: {
+    "&:focus-visible": {
+      outline: `2px solid ${theme.palette.primary.main}`,
+      outlineOffset: -2,
+    },
+  },
   sharedMap: {
     position: "absolute",
     inset: 0,

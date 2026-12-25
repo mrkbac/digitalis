@@ -81,7 +81,8 @@ function CustomValueSelect({
 }: {
   actionHandler: (action: EditorSettingsTreeAction) => void;
   field: Immutable<
-    EditorSettingsTreeFieldCustomSelect & Pick<EditorSettingsTreeField, "disabled" | "readonly">
+    EditorSettingsTreeFieldCustomSelect &
+      Pick<EditorSettingsTreeField, "disabled" | "label" | "readonly">
   >;
   path: readonly string[];
 }): React.JSX.Element {
@@ -203,7 +204,11 @@ function CustomValueSelect({
           slotProps={{
             ...params.slotProps,
             input: { ...params.slotProps.input, inputComponent: HighlightedInput },
-            htmlInput: { ...params.slotProps.htmlInput, renderValue: renderText },
+            htmlInput: {
+              ...params.slotProps.htmlInput,
+              "aria-label": field.label,
+              renderValue: renderText,
+            },
           }}
           variant="filled"
           size="small"
@@ -315,6 +320,7 @@ function SelectField({
       fullWidth
       disabled={field.disabled}
       data-testid="FieldEditor-Select"
+      SelectDisplayProps={{ "aria-label": field.label }}
       readOnly={field.readonly}
       variant="filled"
       value={selectValue}
@@ -447,7 +453,11 @@ function FieldInput({
               slotProps={{
                 ...params.slotProps,
                 input: { ...params.slotProps.input, inputComponent: HighlightedInput },
-                htmlInput: { ...params.slotProps.htmlInput, renderValue: renderTopicText },
+                htmlInput: {
+                  ...params.slotProps.htmlInput,
+                  "aria-label": field.label,
+                  renderValue: renderTopicText,
+                },
               }}
               variant="filled"
               size="small"
@@ -478,6 +488,7 @@ function FieldInput({
       return (
         <NumberInput
           data-testid="FieldEditor-NumberInput"
+          inputAriaLabel={field.label}
           size="small"
           variant="filled"
           value={field.value}
@@ -498,6 +509,7 @@ function FieldInput({
       return (
         <ToggleButtonGroup
           data-testid="FieldEditor-ToggleButtonGroup-toggle"
+          aria-label={field.label}
           className={classes.styledToggleButtonGroup}
           fullWidth
           value={field.value ?? UNDEFINED_SENTINEL_VALUE}
@@ -538,6 +550,7 @@ function FieldInput({
           value={field.value ?? ""}
           placeholder={field.placeholder}
           slotProps={{
+            htmlInput: { "aria-label": field.label },
             input: {
               readOnly: field.readonly,
             },
@@ -563,7 +576,10 @@ function FieldInput({
           disabled={field.disabled}
           value={field.value ?? ""}
           placeholder={field.placeholder}
-          slotProps={{ input: { readOnly: field.readonly } }}
+          slotProps={{
+            htmlInput: { "aria-label": field.label },
+            input: { readOnly: field.readonly },
+          }}
           onChange={(event) => {
             actionHandler({
               action: "update",
@@ -576,6 +592,7 @@ function FieldInput({
       return (
         <ToggleButtonGroup
           data-testid="FieldEditor-ToggleButtonGroup-boolean"
+          aria-label={field.label}
           className={classes.styledToggleButtonGroup}
           fullWidth
           value={field.value ?? false}
@@ -598,6 +615,7 @@ function FieldInput({
     case "rgb":
       return (
         <ColorPickerInput
+          label={field.label}
           alphaType="none"
           disabled={field.disabled}
           readOnly={field.readonly}
@@ -615,6 +633,7 @@ function FieldInput({
     case "rgba":
       return (
         <ColorPickerInput
+          label={field.label}
           alphaType="alpha"
           disabled={field.disabled}
           readOnly={field.readonly}
@@ -662,6 +681,7 @@ function FieldInput({
     case "vec3":
       return (
         <VecInput<NonNullable<SettingsTreeFieldVec3["value"]>>
+          label={field.label}
           size={3}
           step={field.step}
           placeholder={field.placeholder}
@@ -679,6 +699,7 @@ function FieldInput({
     case "vec2":
       return (
         <VecInput<NonNullable<SettingsTreeFieldVec2["value"]>>
+          label={field.label}
           size={2}
           step={field.step}
           value={field.value}
@@ -698,6 +719,7 @@ function FieldInput({
     case "slider":
       return (
         <Slider
+          aria-label={field.label}
           className={classes.slider}
           value={field.value}
           min={field.min}
