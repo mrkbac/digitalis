@@ -1333,13 +1333,36 @@ describe("waitForFrame", () => {
     expect(resolved()).toBe(true);
   });
 
+  it("waits for the frame while visible, so no update falls between two frames", async () => {
+    const visible = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    const { frames, wait, resolved } = setup();
+    wait(5, { matchDisplay: true });
+    await vi.advanceTimersByTimeAsync(33);
+    expect(resolved()).toBe(false);
+    frames[0]!(performance.now());
+    await vi.advanceTimersByTimeAsync(0);
+    expect(resolved()).toBe(true);
+    visible.mockRestore();
+  });
+
+  it("goes on without a frame after a while, even if visible", async () => {
+    const visible = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    const { wait, resolved } = setup();
+    wait(5, { matchDisplay: true });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(resolved()).toBe(true);
+    visible.mockRestore();
+  });
+
   it("falls back to the timeout when frames don't run (background tab)", async () => {
+    const hidden = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
     const { frames, wait, resolved } = setup();
     wait(16, { matchDisplay: true });
     await vi.advanceTimersByTimeAsync(16);
     expect(resolved()).toBe(true);
     expect(frames).toHaveLength(1);
     expect(cancelAnimationFrame).toHaveBeenCalled();
+    hidden.mockRestore();
   });
 
   it("ignores display frames when a message rate is set", async () => {

@@ -239,7 +239,11 @@ export function RecordingInspector({
       }
       latestRef.current = {
         stats,
-        rates: stats ? tracker.update(Date.now(), stats) : latestRef.current.rates,
+        // Recordings show the rate over the whole file
+        rates:
+          stats && !isRecordingSource(selectPlayerCapabilities(pipeline))
+            ? tracker.update(Date.now(), stats)
+            : latestRef.current.rates,
       };
       if (visibleRef.current) {
         setTopicStats(stats);

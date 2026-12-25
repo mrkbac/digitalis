@@ -56,9 +56,14 @@ const useStyles = makeStyles()((theme) => ({
       theme.palette.mode === "dark"
         ? toHex6(parseColor(theme.palette.text.secondary).darken(0.25))
         : toHex6(parseColor(theme.palette.text.secondary).lighten(0.25)),
+    width: "100%",
     height: "100%",
+    transformOrigin: "left",
   },
 }));
+
+/** Steps too small to see are left out: the loaded part grows with every frame of playback. */
+const roundFraction = (fraction: number) => Math.round(fraction * 4000) / 4000;
 
 export function ProgressPlot(props: ProgressProps): React.JSX.Element {
   const { availableRanges, loading } = props;
@@ -82,7 +87,8 @@ export function ProgressPlot(props: ProgressProps): React.JSX.Element {
     const mergedRanges = simplify(clampedRanges);
 
     return filterMap(mergedRanges, (range, idx) => {
-      const width = range.end - range.start;
+      const start = roundFraction(range.start);
+      const width = roundFraction(range.end) - start;
       if (width === 0) {
         return;
       }
@@ -91,10 +97,8 @@ export function ProgressPlot(props: ProgressProps): React.JSX.Element {
         <div
           className={classes.range}
           key={idx}
-          style={{
-            width: `${width * 100}%`,
-            left: `${range.start * 100}%`,
-          }}
+          // Scales rather than resizes: a tick changes no layout
+          style={{ transform: `translateX(${start * 100}%) scaleX(${width})` }}
         />
       );
     });

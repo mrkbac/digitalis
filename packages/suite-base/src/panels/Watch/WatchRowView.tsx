@@ -207,6 +207,23 @@ function drawSparkline(
   return true;
 }
 
+/** Changes the text in place: a new text node has the browser style and lay out more than the text. */
+function setText(element: HTMLElement, text: string): void {
+  const { firstChild } = element;
+  if (firstChild?.nodeType === Node.TEXT_NODE) {
+    firstChild.nodeValue = text;
+  } else {
+    element.textContent = text;
+  }
+}
+
+/** Sets a data attribute only if it changes: the browser styles the row again for every write. */
+function setData(element: HTMLElement, name: string, value: string): void {
+  if (element.dataset[name] !== value) {
+    element.dataset[name] = value;
+  }
+}
+
 /**
  * Fades the row's flash overlay out from the start. Only opacity is animated, so the browser fades
  * it without repainting the row. Values can change faster than a flash fades: restarting the one
@@ -309,7 +326,7 @@ export const WatchRowView = memo(function WatchRowViewInner({
       if (ageEl) {
         ageEl.textContent = "";
       }
-      root.dataset.stale = "false";
+      setData(root, "stale", "false");
       return;
     }
     const age = now - time;
@@ -317,11 +334,14 @@ export const WatchRowView = memo(function WatchRowViewInner({
     const stale = age > staleAfterSec;
     if (ageEl) {
       if (ageEl.textContent !== text) {
-        ageEl.textContent = text;
+        setText(ageEl, text);
       }
-      ageEl.title = stale ? t("staleTooltip", { age: text }) : t("ageTooltip");
+      const title = stale ? t("staleTooltip", { age: text }) : t("ageTooltip");
+      if (ageEl.title !== title) {
+        ageEl.title = title;
+      }
     }
-    root.dataset.stale = String(stale);
+    setData(root, "stale", String(stale));
   }, [row.id, staleAfterSec, store, t]);
 
   // Writes straight to the DOM: values change far more often than React should render
@@ -341,7 +361,7 @@ export const WatchRowView = memo(function WatchRowViewInner({
     const precision = row.precision ?? (own != undefined ? decimals.current : undefined);
     const text = error ?? formatValue(value, precision, enumNames);
     if (valueEl.textContent !== text) {
-      valueEl.textContent = text;
+      setText(valueEl, text);
       valueEl.title = text;
       // Flash changes, but not the first value after adding a row or seeking
       if (flashChanges && hadValue.current && value != undefined && flashRef.current) {
@@ -349,8 +369,8 @@ export const WatchRowView = memo(function WatchRowViewInner({
       }
     }
     hadValue.current = value != undefined;
-    root.dataset.error = String(error != undefined);
-    root.dataset.expandable = String(isExpandable(value));
+    setData(root, "error", String(error != undefined));
+    setData(root, "expandable", String(isExpandable(value)));
     if (sparkRef.current && sparkSize.current) {
       sparkHasLine.current = drawSparkline(
         sparkRef.current,
