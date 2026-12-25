@@ -29,6 +29,19 @@ export const useStyles = makeStyles()((theme) => ({
     // The controls below drop out by the bar's own width, also where it is narrow in a wide window.
     containerType: "inline-size",
   },
+  cutAnchor: { position: "relative", height: 0, zIndex: 100001 },
+  cutCard: {
+    position: "absolute",
+    bottom: theme.spacing(0.5),
+    left: "50%",
+    transform: "translateX(-50%)",
+    width: "min(560px, 100% - 16px)",
+    padding: theme.spacing(0.5, 1, 0.5, 1.5),
+    borderRadius: SHEET_RADIUS,
+    backgroundColor: theme.palette.background.menu,
+    boxShadow: theme.palette.elevation.float,
+    "&:empty": { display: "none" },
+  },
   // A narrow window keeps one row: the time field gives up width (ending in "…") before buttons do.
   // A thumb-sized target each, so reaching for pause doesn't seek
   transport: {

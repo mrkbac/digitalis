@@ -264,11 +264,19 @@ export default function PlaybackControls({
         repeatEnabled={repeat && !hasLiveHistory}
       />
       <KeyListener global={keyboardScope === "page"} keyDownHandlers={keyDownHandlers} />
+      {/* Floats above the bar: in it, starting a cut would resize every panel */}
+      {exportSource && !narrow && (
+        <div className={classes.cutAnchor}>
+          <div className={classes.cutCard}>
+            <TrimBar />
+          </div>
+        </div>
+      )}
       <div className={classes.root}>
         <div className={classes.scrubberWrapper}>
           <Scrubber onSeek={seekInCut} />
         </div>
-        {exportSource && (!narrow || cutActive) && <TrimBar />}
+        {exportSource && narrow && cutActive && <TrimBar />}
         <Stack direction="row" alignItems="center" flex={1} gap={narrow ? 0.5 : 1}>
           <Stack
             direction="row"
@@ -278,6 +286,8 @@ export default function PlaybackControls({
             className={narrow ? classes.shrinkTime : undefined}
           >
             <DataSourceInfoButton disabled={disableControls} />
+            <PlaybackTimeDisplay onSeek={seekInCut} onPause={pause} />
+            {/* After the time: it only comes once the recording has loaded, and must not push it */}
             {/* An active cut limits playback: keep its button so it can be seen and cleared */}
             {exportSource && (!narrow || cutActive) && (
               <HoverableIconButton
@@ -289,7 +299,6 @@ export default function PlaybackControls({
                 data-testid="trim-button"
               />
             )}
-            <PlaybackTimeDisplay onSeek={seekInCut} onPause={pause} />
             {hasLiveHistory && <LiveHistoryControls play={play} seek={seek} />}
           </Stack>
           <Stack
@@ -339,8 +348,9 @@ export default function PlaybackControls({
           >
             {!narrow && (
               <>
-                <SyncInstanceToggle />
+                {/* First, since only some recordings have it: it then comes without moving the rest */}
                 <ScrubPreviewMenu />
+                <SyncInstanceToggle />
                 {!hasLiveHistory && (
                   <HoverableIconButton
                     size="small"

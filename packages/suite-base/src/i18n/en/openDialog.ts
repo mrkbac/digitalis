@@ -50,7 +50,7 @@ export const openDialog = {
   backToStart: "Back",
   searchCatalog: "Search recordings",
   enterOpensCatalog: "Enter opens the catalog",
-  startTitle: "Open a recording or connect to a robot",
+  startTitle: "Open a recording or connect",
   openLocalFilesHint: "MCAP, bags, CSV",
   compareRecordingsHint: "Two runs side by side",
   exploreSampleDataHint: "Real drives, no setup",

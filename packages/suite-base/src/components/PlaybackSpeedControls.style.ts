@@ -10,6 +10,15 @@ export const useStyles = makeStyles()((theme) => ({
     fontSize: fontSize.base,
     fontWeight: fontWeight.regular,
     marginRight: theme.spacing(0.25),
+    fontVariantNumeric: "tabular-nums",
+    // As wide as the longest speed ("0.01×"), so that changing it moves nothing beside it
+    minWidth: "4.5ch",
+    textAlign: "end",
+  },
+  // The bar of a narrow window has no room for both the longest speed and an arrow
+  arrow: {
+    display: "flex",
+    [theme.breakpoints.down("sm")]: { display: "none" },
   },
   paper: {
     width: 300,

@@ -215,8 +215,8 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
     return byKind.filter((recent) => matches.has(recent.id));
   }, [recentSources, kind, query, catalogByName, view, timeZone]);
 
-  // Nothing of one's own to browse yet but recents: the page says what can be done here.
-  const isWelcome = view === "all" && folder.name == undefined;
+  // The title and the large box stay for every view, until an opened folder needs the room.
+  const isWelcome = folder.name == undefined;
 
   const searching = query.trim() !== "" || kind !== "all";
   const visibleRecents =
@@ -259,7 +259,7 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
   return (
     <Stack className={cx(classes.page, { [classes.welcome]: isWelcome })}>
       {isWelcome && (
-        <Typography variant="h1" className={classes.hero}>
+        <Typography variant="h1" component="h1" className={classes.hero}>
           {t("startTitle")}
         </Typography>
       )}
@@ -267,6 +267,7 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
         <TextField
           type="search"
           size="small"
+          className={classes.liveSearch}
           placeholder={t("searchLiveDevices")}
           slotProps={{ htmlInput: { "aria-label": t("searchLiveDevices") } }}
           value={query}
@@ -343,7 +344,7 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
         )}
       </div>
 
-      {isWelcome && query.trim() === "" && <StartCards />}
+      {isWelcome && view === "all" && query.trim() === "" && <StartCards />}
 
       {view === "recent" && recentSources.length === 0 && (
         <Typography variant="body2" color="textSecondary">

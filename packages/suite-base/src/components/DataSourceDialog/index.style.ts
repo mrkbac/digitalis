@@ -3,13 +3,14 @@
 
 import { makeStyles } from "tss-react/mui";
 
-import { fontWeight } from "@digitalis/theme";
+import { controlHeight, fontSize, fontWeight } from "@digitalis/theme";
 
 export const useStyles = makeStyles()((theme) => ({
   page: {
     height: "100%",
     width: "100%",
-    maxWidth: 1600,
+    // One width for every view, so that switching between them moves nothing
+    maxWidth: 1200,
     margin: "0 auto",
     overflow: "auto",
     gap: theme.spacing(1.5),
@@ -20,13 +21,14 @@ export const useStyles = makeStyles()((theme) => ({
     },
   },
   welcome: {
-    maxWidth: 1040,
     gap: theme.spacing(2),
     [theme.breakpoints.up("md")]: { paddingTop: "7vh" },
   },
   hero: {
     fontWeight: fontWeight.strong,
-    textWrap: "balance",
+    whiteSpace: "nowrap",
+    flex: "none",
+    [theme.breakpoints.down("sm")]: { order: -2 },
   },
   tabRow: {
     display: "flex",
@@ -38,6 +40,19 @@ export const useStyles = makeStyles()((theme) => ({
     scrollbarWidth: "none",
     "& > *": { flex: "none" },
     "& .MuiToggleButton-root, & .MuiButton-root": { whiteSpace: "nowrap" },
+    // On a phone the box has its buttons below it, except in the Live view: above them the tabs
+    // stay under the finger that switches views.
+    [theme.breakpoints.down("sm")]: { order: -1 },
+  },
+  // As high as the box of the other views
+  liveSearch: {
+    flex: "none",
+    "& .MuiInputBase-root": {
+      height: "100%",
+      fontSize: fontSize.reading,
+      paddingInline: theme.spacing(1.5),
+    },
+    [theme.breakpoints.up("sm")]: { minHeight: controlHeight.touch },
   },
   recents: {
     flex: "none",

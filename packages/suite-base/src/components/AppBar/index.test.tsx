@@ -45,12 +45,23 @@ vi.mock("@digitalis/suite-base/hooks/useNarrowWindow", async (importOriginal) =>
 function Wrapper({
   children,
   presence,
-}: React.PropsWithChildren<{ presence?: PlayerPresence }>): React.JSX.Element {
+  openScreen = false,
+}: React.PropsWithChildren<{
+  presence?: PlayerPresence;
+  openScreen?: boolean;
+}>): React.JSX.Element {
   const appConfiguration = makeMockAppConfiguration();
   const providers = [
     /* eslint-disable react/jsx-key */
     <ThemeProvider isDark />,
-    <WorkspaceContextProvider />,
+    <WorkspaceContextProvider
+      initialState={{
+        dialogs: {
+          dataSource: { activeDataSource: undefined, item: "start", open: openScreen },
+          preferences: { initialTab: undefined, open: false },
+        },
+      }}
+    />,
     <AppConfigurationContext.Provider value={appConfiguration} />,
     <StudioToastProvider />,
     <TimelineInteractionStateProvider />,
@@ -163,8 +174,10 @@ describe("<AppBar />", () => {
     });
 
     it.each([
-      { size: "narrow", source: "no source", narrow: true, inMenuButton: true, logos: 1 },
-      { size: "wide", source: "no source", narrow: false, inMenuButton: true, logos: 1 },
+      { size: "narrow", source: "the Open screen", narrow: true, inMenuButton: true, logos: 1 },
+      { size: "wide", source: "the Open screen", narrow: false, inMenuButton: true, logos: 1 },
+      // As at the start with a link, whose source is still to come: a name would push the buttons
+      { size: "wide", source: "no source yet", narrow: false, inMenuButton: false, logos: 0 },
       { size: "narrow", source: "a source", narrow: true, inMenuButton: false, logos: 0 },
     ])(
       "shows the name $logos time(s) in a $size window with $source",
@@ -173,6 +186,7 @@ describe("<AppBar />", () => {
         render(
           <Wrapper
             presence={source === "a source" ? PlayerPresence.PRESENT : PlayerPresence.NOT_PRESENT}
+            openScreen={source === "the Open screen"}
           >
             <OrganizationProvider value={{ status: "disabled" }}>
               <AppBar />

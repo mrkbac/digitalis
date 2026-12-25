@@ -77,7 +77,8 @@ export const useStyles = makeStyles()((theme) => ({
       minHeight: 24,
       height: 24,
       minWidth: theme.spacing(4),
-      padding: theme.spacing(0, 1),
+      // The same for the shown tab: choosing one must not push the others
+      padding: theme.spacing(0, 1.5),
       fontSize: fontSize.base,
       fontWeight: fontWeight.medium,
       opacity: 1,
@@ -88,7 +89,6 @@ export const useStyles = makeStyles()((theme) => ({
         color: theme.palette.text.primary,
         height: 30,
         alignSelf: "flex-end",
-        paddingInline: theme.spacing(1.5),
         ...connectedTab(theme.palette.background.side!),
       },
     },
@@ -107,6 +107,8 @@ export const useStyles = makeStyles()((theme) => ({
   tabContent: {
     flex: "auto",
     overflow: "auto",
+    // A scrollbar that comes and goes would push the content
+    scrollbarGutter: "stable",
     // Runs again whenever a tab shows
     animation: `${fadeIn} ${duration.base}ms ease`,
   },

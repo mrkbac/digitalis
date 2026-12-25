@@ -220,7 +220,8 @@ export function AppBar(): React.JSX.Element {
                   setAppMenuEl(event.currentTarget);
                 }}
               >
-                {!hasSource ? (
+                {/* Only on the Open screen: elsewhere the name would leave again once a source has loaded */}
+                {openScreen && !hasSource ? (
                   <LichtblickLogoText
                     className={classes.logoText}
                     fontSize="inherit"

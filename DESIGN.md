@@ -69,6 +69,7 @@ Inter for words, IBM Plex Mono for values. Digits always have equal width, so th
 - Where there is no theme, such as in a drawing, use the same steps in px.
 - 4 inside a group, 8 between controls, 12 to a sheet's edge, 24 inside a dialog.
 - Controls are 24 high in toolbars and trees, 28 in forms, sidebars and menus, 32 in dialogs, and 44 on a touch screen. Whatever is pressed is at least 24 × 24; a padding with a negative margin gets there without moving anything.
+- **Nothing jumps.** A control whose text changes (speed, counts, times) is as wide as its longest text. What comes and goes keeps its place, comes after the things it stands beside, or floats above them. The shown tab has the same width as when it rests.
 - Every control has a name for a screen reader: the label beside it, or its tooltip. A visible word is part of that name.
 - Group with space first, then with a background. Add a line only when both fail.
 

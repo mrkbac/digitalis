@@ -201,7 +201,11 @@ export default function PlaybackSpeedControls(): React.JSX.Element {
         aria-controls={open ? "playback-speed-popover" : undefined}
         aria-haspopup="dialog"
         aria-expanded={open ? "true" : undefined}
-        icon={<ExpandMoreIcon fontSize="small" />}
+        icon={
+          <span className={classes.arrow}>
+            <ExpandMoreIcon fontSize="small" />
+          </span>
+        }
         iconPosition="end"
         onClick={(event: React.MouseEvent<HTMLButtonElement>) => {
           setAnchorEl(event.currentTarget);

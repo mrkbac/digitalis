@@ -71,15 +71,17 @@ export function getForeignPanelId(dockId: string): string | undefined {
  * changed; Escape cancels. `onDone` is called either way.
  */
 export function TabTitleInput({
+  className,
   initialTitle,
   onSave,
   onDone,
 }: {
+  className?: string;
   initialTitle: string;
   onSave: (title: string) => void;
   onDone: () => void;
 }): React.JSX.Element {
-  const { classes } = useStyles();
+  const { classes, cx } = useStyles();
   const { t } = useTranslation("panelToolbar");
   const doneRef = useRef(false);
 
@@ -109,7 +111,7 @@ export function TabTitleInput({
   return (
     <input
       ref={tabRef}
-      className={classes.titleInput}
+      className={cx(classes.titleInput, className)}
       aria-label={t("tabTitle")}
       defaultValue={initialTitle}
       autoFocus

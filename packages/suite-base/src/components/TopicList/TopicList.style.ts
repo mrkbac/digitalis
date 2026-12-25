@@ -23,12 +23,13 @@ export const useStyles = makeStyles()((theme) => ({
     display: "flex",
     alignItems: "center",
     paddingRight: theme.spacing(0.5),
-    "& > :first-of-type": { flex: "1 1 auto", minWidth: 0 },
+    "& > div": { flex: "1 1 auto", minWidth: 0 },
   },
   namespaceLabel: {
     flex: "auto",
   },
   treeToggle: {
+    flex: "none",
     border: "none",
     padding: theme.spacing(0.5),
   },

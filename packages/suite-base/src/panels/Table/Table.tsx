@@ -22,6 +22,7 @@ import {
   flexRender,
   useTable,
   CellContext,
+  Row,
 } from "@tanstack/react-table";
 import memoizeWeak from "memoize-weak";
 import React from "react";
@@ -67,6 +68,7 @@ const useStyles = makeStyles<void, "tableData" | "tableHeader">()((theme, _param
     width: "100%",
     borderCollapse: "collapse",
     borderSpacing: 0,
+    fontVariantNumeric: "tabular-nums",
   },
   tableRow: {
     svg: { opacity: 0.6 },
@@ -185,6 +187,30 @@ function Expander(info: Readonly<CellContext<TableFeatures, CellValue>>) {
   return (
     <ExpandButton isExpanded={row.getIsExpanded()} rowIndex={row.index} onClick={toggleExpanded} />
   );
+}
+
+/** The most characters a double takes, such as -0.17388064033303088 */
+const MAX_NUMBER_LENGTH = 22;
+
+/**
+ * The length of the longest number each column has shown. A column keeps room for it: digits come
+ * and go with every message, and would otherwise resize all columns each time.
+ */
+function growNumberLengths(
+  lengths: Map<string, number>,
+  rows: readonly Row<TableFeatures, CellValue>[],
+): void {
+  for (const row of rows) {
+    for (const cell of row.getAllCells()) {
+      const value: unknown = cell.getValue();
+      if (typeof value === "number" || typeof value === "bigint") {
+        const length = Math.min(String(value).length, MAX_NUMBER_LENGTH);
+        if (length > (lengths.get(cell.column.id) ?? 0)) {
+          lengths.set(cell.column.id, length);
+        }
+      }
+    }
+  }
 }
 
 const PAGE_SIZES = [10, 20, 30, 40, 50];
@@ -381,6 +407,10 @@ export default function Table({
     },
   });
 
+  const [numberLengths] = React.useState(() => new Map<string, number>());
+  const rows = table.getRowModel().rows;
+  growNumberLengths(numberLengths, rows);
+
   const latestTable = useLatest(table);
   const onFirstPage = React.useCallback(() => {
     latestTable.current.setPageIndex(0);
@@ -422,6 +452,7 @@ export default function Table({
               <tr className={classes.tableRow} key={i}>
                 {headerGroup.headers.map((header) => {
                   const column = header.column;
+                  const numberLength = numberLengths.get(column.id);
                   return (
                     <th
                       className={cx(classes.tableHeader, {
@@ -429,6 +460,11 @@ export default function Table({
                         [classes.sortDesc]: column.getIsSorted() === "desc",
                       })}
                       id={column.id}
+                      style={
+                        numberLength != undefined
+                          ? { minWidth: `calc(${numberLength}ch + 10px)` }
+                          : undefined
+                      }
                       onClick={header.column.getToggleSortingHandler()}
                       key={column.id}
                       data-testid={`column-header-${column.id.replaceAll(".", "-")}`}
@@ -442,7 +478,7 @@ export default function Table({
           })}
         </thead>
         <tbody>
-          {table.getRowModel().rows.map((row) => {
+          {rows.map((row) => {
             return (
               <tr className={classes.tableRow} key={row.id}>
                 {row.getAllCells().map((cell) => {

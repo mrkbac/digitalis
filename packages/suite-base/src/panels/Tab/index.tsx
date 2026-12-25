@@ -90,7 +90,8 @@ const useStyles = makeStyles()((theme) => ({
     alignSelf: "center",
     height: 22,
     gap: theme.spacing(0.5),
-    padding: theme.spacing(0, 1),
+    // The same for the shown tab: choosing one must not push the others
+    padding: theme.spacing(0, 1.5),
     flex: "none",
     // Room for the title beside the close button, so clicking a short tab doesn't close it.
     minWidth: theme.spacing(4),
@@ -107,7 +108,6 @@ const useStyles = makeStyles()((theme) => ({
   active: {
     alignSelf: "flex-end",
     height: `calc(${PANEL_TOOLBAR_HEIGHT} - ${TAB_INSET}px)`,
-    paddingInline: theme.spacing(1.5),
     ...connectedTab(theme.palette.background.strip!),
     "&, &:hover": {
       color: theme.palette.text.primary,
@@ -129,6 +129,16 @@ const useStyles = makeStyles()((theme) => ({
     flex: "auto",
     overflow: "hidden",
     textOverflow: "ellipsis",
+  },
+  replaced: { visibility: "hidden" },
+  // The title stays where it was: this inset and padding add up to the tab's own
+  titleInput: {
+    position: "absolute",
+    insetInline: theme.spacing(0.5),
+    width: `calc(100% - ${theme.spacing(1)})`,
+    paddingInline: theme.spacing(1),
+    border: "none",
+    outline: `1px solid ${theme.palette.primary.main}`,
   },
   close: {
     borderRadius: theme.shape.borderRadius,
@@ -185,13 +195,24 @@ function TabButton(props: TabButtonProps): React.JSX.Element {
 
   if (editing) {
     return (
-      <TabTitleInput
-        initialTitle={title}
-        onSave={onRename}
-        onDone={() => {
-          setEditing(false);
-        }}
-      />
+      // Over the tab, which keeps its size, so that the tabs after it stay where they are
+      <div
+        className={cx(classes.tab, {
+          [classes.active]: isActive,
+          [classes.activeOverTabs]: isActive && isOverTabs,
+        })}
+      >
+        <span className={cx(classes.title, classes.replaced)}>{title}</span>
+        <CloseIcon fontSize="inherit" className={classes.replaced} />
+        <TabTitleInput
+          className={classes.titleInput}
+          initialTitle={title}
+          onSave={onRename}
+          onDone={() => {
+            setEditing(false);
+          }}
+        />
+      </div>
     );
   }
   return (
