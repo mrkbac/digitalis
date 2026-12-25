@@ -110,55 +110,86 @@ describe("Chart", () => {
     (console.warn as unknown as { mockClear: () => void }).mockClear();
   });
 
-  it("skips drag positions while one is being drawn, but never the last one", async () => {
-    const scales = { x: scale(30), y: scale(1) };
-    mux.initialize.mockResolvedValue(scales);
-    mux.update.mockResolvedValue(scales);
-    mux.panstart.mockReset().mockResolvedValue(scales);
-    mux.panend.mockReset().mockResolvedValue(scales);
-    const drawn: (() => void)[] = [];
-    mux.panmove.mockReset().mockImplementation(
-      async () =>
-        await new Promise((resolve) => {
-          drawn.push(() => {
-            resolve(scales);
-          });
-        }),
-    );
-    const { container } = renderChart({
-      options: { plugins: { zoom: { pan: { enabled: true } } } },
-    });
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    });
-    const element = container.firstElementChild!;
-    const pointer = (clientX: number) => ({
+  describe("dragging while the chart is slow to draw", () => {
+    const pointer = (clientX: number, pointerId = 1) => ({
       clientX,
       clientY: 0,
-      pointerId: 1,
-      isPrimary: true,
+      pointerId,
+      isPrimary: pointerId === 1,
       button: 0,
       buttons: 1,
     });
     const movedTo = () => mux.panmove.mock.calls.map(([{ event }]) => event.deltaX);
+    /** Finishes drawing the oldest move */
+    let finishMove: () => Promise<void>;
+    let element: Element;
 
-    fireEvent.pointerDown(element, pointer(0));
-    for (const clientX of [20, 30, 40, 50]) {
-      fireEvent.pointerMove(element, pointer(clientX));
-    }
-    expect(mux.panstart).toHaveBeenCalledTimes(1);
-    expect(movedTo()).toEqual([30]);
+    beforeEach(async () => {
+      const scales = { x: scale(30), y: scale(1) };
+      mux.initialize.mockResolvedValue(scales);
+      mux.update.mockResolvedValue(scales);
+      mux.panstart.mockReset().mockResolvedValue(scales);
+      mux.panend.mockReset().mockResolvedValue(scales);
+      const moves: (() => void)[] = [];
+      mux.panmove.mockReset().mockImplementation(
+        async () =>
+          await new Promise((resolve) => {
+            moves.push(() => {
+              resolve(scales);
+            });
+          }),
+      );
+      finishMove = async () => {
+        await act(async () => {
+          moves.shift()!();
+        });
+      };
+      const { container } = renderChart({
+        options: { plugins: { zoom: { pan: { enabled: true } } } },
+      });
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      element = container.firstElementChild!;
 
-    await act(async () => {
-      drawn.shift()!();
+      fireEvent.pointerDown(element, pointer(0));
+      for (const clientX of [20, 30, 40, 50]) {
+        fireEvent.pointerMove(element, pointer(clientX));
+      }
     });
-    expect(movedTo()).toEqual([30, 50]);
 
-    fireEvent.pointerMove(element, pointer(60));
-    fireEvent.pointerUp(element, pointer(60));
-    expect(movedTo()).toEqual([30, 50, 60]);
-    expect(mux.panend.mock.invocationCallOrder[0]).toBeGreaterThan(
-      mux.panmove.mock.invocationCallOrder[2]!,
-    );
+    it("skips positions, but never the last one", async () => {
+      expect(mux.panstart).toHaveBeenCalledTimes(1);
+      expect(movedTo()).toEqual([30]);
+
+      await finishMove();
+      expect(movedTo()).toEqual([30, 50]);
+
+      fireEvent.pointerMove(element, pointer(60));
+      fireEvent.pointerUp(element, pointer(60));
+      expect(movedTo()).toEqual([30, 50, 60]);
+      expect(mux.panend.mock.invocationCallOrder[0]).toBeGreaterThan(
+        mux.panmove.mock.invocationCallOrder[2]!,
+      );
+    });
+
+    it("ends where the first finger was when a second one lands", () => {
+      fireEvent.pointerDown(element, pointer(230, 2));
+
+      expect(movedTo()).toEqual([30, 50]);
+      expect(mux.panend).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not move the next drag by a position left from the last one", async () => {
+      fireEvent.pointerUp(element, pointer(50));
+      fireEvent.pointerDown(element, pointer(100));
+      fireEvent.pointerMove(element, pointer(115));
+      expect(movedTo()).toEqual([30, 50]);
+
+      await finishMove();
+
+      // The waiting move shows where the new drag is
+      expect(movedTo()).toEqual([30, 50, 15]);
+    });
   });
 });

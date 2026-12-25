@@ -402,8 +402,12 @@ function Chart(props: Props): React.JSX.Element {
 
     // The distance is from where the drag began, so only the newest move matters: while one is
     // being drawn, the others are skipped instead of drawing later and later behind the finger
-    const sendPanMove = debouncePromise(async (event: PanInput) => {
-      const scales = await rpcSendRef.current?.<RpcScales>("panmove", { event });
+    let position: PanInput | undefined;
+    const sendPanMove = debouncePromise(async () => {
+      if (!position) {
+        return; // the drag ended while this move waited
+      }
+      const scales = await rpcSendRef.current?.<RpcScales>("panmove", { event: position });
       if (scales) {
         maybeUpdateScales(scales, { userInteraction: true });
       }
@@ -412,19 +416,23 @@ function Chart(props: Props): React.JSX.Element {
     return listenForPan(container, 10, {
       onStart: ({ deltaX, deltaY }) => {
         hasPannedSinceMouseDown.current = true;
+        position = { deltaY, deltaX };
         void rpcSendRef.current?.<RpcScales>("panstart", {
-          event: { deltaY, deltaX },
+          event: position,
         });
       },
       onMove: ({ deltaX, deltaY }) => {
-        sendPanMove({ deltaY, deltaX });
+        position = { deltaY, deltaX };
+        sendPanMove();
       },
-      onEnd: async ({ deltaX, deltaY }) => {
+      onEnd: async () => {
+        // Not the position of this event: it can be of a second finger, which ends the drag
+        const lastPosition = position;
+        position = undefined;
         if (!rpcSendRef.current) {
           return;
         }
-        // A skipped move would arrive after the end, which ignores it
-        void rpcSendRef.current<RpcScales>("panmove", { event: { deltaY, deltaX } });
+        void rpcSendRef.current<RpcScales>("panmove", { event: lastPosition });
         const scales = await rpcSendRef.current<RpcScales>("panend");
         maybeUpdateScales(scales, { userInteraction: true });
       },
