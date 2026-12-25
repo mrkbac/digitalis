@@ -4,7 +4,8 @@ Highlights from Digitalis, a fork of Lichtblick. Dates follow when changes reach
 
 ## 2026-12-25
 
-- **Recently deleted** in the Layouts sidebar brings back deleted layouts that were synced, and **Older versions** in a layout's menu goes back to an earlier save. Your organization server decides for how long. Both appear once that server keeps layout history, which it doesn't yet. [#903](https://github.com/mrkbac/digitalis/pull/903)
+- **Recently deleted** in the Layouts sidebar brings back deleted layouts that were synced, and **Older versions** in a layout's menu goes back to an earlier save. The organization server keeps deleted layouts and older versions for 30 days. [#903](https://github.com/mrkbac/digitalis/pull/903)
+- Permanently delete a layout and all its older versions from **Recently deleted**, or a single version from **Older versions**, for example one that contains an access token. Both ask first, because this can't be undone. [#905](https://github.com/mrkbac/digitalis/pull/905)
 
 ## 2026-12-24
 
