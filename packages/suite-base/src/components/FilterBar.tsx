@@ -47,7 +47,7 @@ const useStyles = makeStyles()((theme) => ({
   },
   icon: { color: theme.palette.text.secondary },
   clear: { padding: theme.spacing(0.25) },
-  count: { flex: "none", fontVariantNumeric: "tabular-nums" },
+  count: { flex: "none", textAlign: "end", fontVariantNumeric: "tabular-nums" },
 }));
 
 /**
@@ -121,6 +121,8 @@ export function FilterCount(props: { shown: number; total: number }): React.JSX.
       noWrap
       color="textSecondary"
       className={classes.count}
+      // Room for "9 / 9", so that filtering leaves the field its width
+      style={{ minWidth: `${2 * total.toLocaleString().length + 1}ch` }}
       data-testid="filter-count"
     >
       {shown === total

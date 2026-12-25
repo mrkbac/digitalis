@@ -37,107 +37,132 @@ type Props = Immutable<{
   supportsStreamModifiers: boolean;
 }>;
 
-const useStyles = makeStyles<void, "grid">()(({ palette, spacing }, _params, classes) => ({
-  // Not clipped: the resize handle's hit area reaches over the plot beside the legend. It still
-  // shrinks to leave the plot room, its grid scrolling.
-  root: {
-    display: "flex",
-    minWidth: 0,
-    minHeight: 0,
-  },
-  rootFloating: {
-    pointerEvents: "none",
-    alignItems: "flex-start",
-    justifyContent: "flex-start",
-    position: "absolute",
-    inset: "0 0 0 0",
-    height: "100%",
-    width: "100%",
-    overflow: "hidden",
-    zIndex: 1000,
-    gap: spacing(0.75),
-    padding: spacing(1.5, 4, 4, 4),
-    paddingTop: `calc(${spacing(1.5)} + ${PANEL_FLOATING_TOOLBAR_HEIGHT})`,
+const useStyles = makeStyles<void, "grid" | "floatingAdd">()(
+  ({ palette, spacing }, _params, classes) => ({
+    // Not clipped: the resize handle's hit area reaches over the plot beside the legend. It still
+    // shrinks to leave the plot room, its grid scrolling.
+    root: {
+      display: "flex",
+      minWidth: 0,
+      minHeight: 0,
+    },
+    rootFloating: {
+      pointerEvents: "none",
+      flexDirection: "column",
+      alignItems: "flex-start",
+      justifyContent: "flex-start",
+      position: "absolute",
+      inset: "0 0 0 0",
+      height: "100%",
+      width: "100%",
+      overflow: "hidden",
+      zIndex: 1000,
+      padding: spacing(1.5, 4, 4, 4),
+      paddingTop: `calc(${spacing(1.5)} + ${PANEL_FLOATING_TOOLBAR_HEIGHT})`,
 
-    [`.${classes.grid}`]: {
-      pointerEvents: "auto",
-      flex: "0 1 auto",
-      width: "max-content",
-      maxHeight: "100%",
-      borderRadius: radius.control,
-      gridTemplateColumns: "auto repeat(2, minmax(max-content, auto)) auto",
-      backgroundColor: toHex8(parseColor(palette.background.paper).alpha(0.72)),
-      backdropFilter: "blur(8px)",
-      border: `1px solid ${palette.divider}`,
-      boxShadow: palette.elevation.float,
-
-      "&:not(:hover, :focus-within) [data-hide-when-idle]": {
-        display: "none",
+      [`.${classes.grid}`]: {
+        pointerEvents: "auto",
+        flex: "0 1 auto",
+        width: "max-content",
+        maxHeight: "100%",
+        borderRadius: radius.control,
+        gridTemplateColumns: "auto repeat(2, minmax(max-content, auto)) auto",
+        backgroundColor: toHex8(parseColor(palette.background.paper).alpha(0.72)),
+        backdropFilter: "blur(8px)",
+        border: `1px solid ${palette.divider}`,
+        boxShadow: palette.elevation.float,
+      },
+      [`&:hover .${classes.floatingAdd}, &:focus-within .${classes.floatingAdd}`]: {
+        opacity: 1,
+        pointerEvents: "auto",
       },
     },
-  },
-  rootLeft: {
-    alignItems: "flex-start",
-    maxWidth: "80%",
-    paddingTop: PANEL_FLOATING_TOOLBAR_HEIGHT,
+    // Below the series rather than one of their rows, so that it comes and goes without the legend
+    // changing its size
+    floatingAdd: {
+      display: "flex",
+      flex: "none",
+      maxWidth: "100%",
+      marginTop: spacing(0.5),
+      borderRadius: radius.control,
+      backgroundColor: palette.background.paper,
+      border: `1px solid ${palette.divider}`,
+      boxShadow: palette.elevation.float,
+      opacity: 0,
+      pointerEvents: "none",
+      // Keeps the pointer on the legend while it crosses the gap
+      position: "relative",
+      "&::before": {
+        content: "''",
+        position: "absolute",
+        insetInline: 0,
+        bottom: "100%",
+        height: spacing(0.75),
+      },
+    },
+    rootLeft: {
+      alignItems: "flex-start",
+      maxWidth: "80%",
+      paddingTop: PANEL_FLOATING_TOOLBAR_HEIGHT,
 
-    [`.${classes.grid}`]: {
+      [`.${classes.grid}`]: {
+        overflow: "auto",
+        height: "100%",
+        alignContent: "flex-start",
+      },
+    },
+    rootTop: {
+      flexDirection: "column",
+      maxHeight: "80%",
+      paddingTop: PANEL_FLOATING_TOOLBAR_HEIGHT,
+    },
+    grid: {
+      alignItems: "center",
+      display: "grid",
+      gridTemplateColumns: "auto repeat(2, minmax(max-content, 1fr)) auto",
+      gridAutoRows: ROW_HEIGHT,
+      width: "100%",
+      columnGap: 1,
       overflow: "auto",
-      height: "100%",
-      alignContent: "flex-start",
+      justifyItems: "flex-start",
     },
-  },
-  rootTop: {
-    flexDirection: "column",
-    maxHeight: "80%",
-    paddingTop: PANEL_FLOATING_TOOLBAR_HEIGHT,
-  },
-  grid: {
-    alignItems: "center",
-    display: "grid",
-    gridTemplateColumns: "auto repeat(2, minmax(max-content, 1fr)) auto",
-    gridAutoRows: ROW_HEIGHT,
-    width: "100%",
-    columnGap: 1,
-    overflow: "auto",
-    justifyItems: "flex-start",
-  },
-  dragHandle: {
-    position: "relative",
-    zIndex: 1,
-    flex: "none",
-    userSelect: "none",
-    touchAction: "none",
-    border: `0px solid ${palette.action.hover}`,
+    dragHandle: {
+      position: "relative",
+      zIndex: 1,
+      flex: "none",
+      userSelect: "none",
+      touchAction: "none",
+      border: `0px solid ${palette.action.hover}`,
 
-    "&:hover, &:active": {
-      borderColor: palette.action.selected,
+      "&:hover, &:active": {
+        borderColor: palette.action.selected,
+      },
+      // A wider invisible hit area around the thin line, wider still for a finger
+      "&::before": {
+        content: "''",
+        position: "absolute",
+      },
     },
-    // A wider invisible hit area around the thin line, wider still for a finger
-    "&::before": {
-      content: "''",
-      position: "absolute",
+    dragHandleLeft: {
+      marginLeft: spacing(-0.75),
+      cursor: "ew-resize",
+      borderRightWidth: 2,
+      height: "100%",
+      width: 4,
+      "&::before": { inset: "0 -6px" },
+      "@media (pointer: coarse)": { "&::before": { inset: "0 -12px" } },
     },
-  },
-  dragHandleLeft: {
-    marginLeft: spacing(-0.75),
-    cursor: "ew-resize",
-    borderRightWidth: 2,
-    height: "100%",
-    width: 4,
-    "&::before": { inset: "0 -6px" },
-    "@media (pointer: coarse)": { "&::before": { inset: "0 -12px" } },
-  },
-  dragHandleTop: {
-    marginTop: spacing(-0.75),
-    cursor: "ns-resize",
-    borderBottomWidth: 2,
-    width: "100%",
-    height: 4,
-    "&::before": { inset: "-6px 0" },
-    "@media (pointer: coarse)": { "&::before": { inset: "-12px 0" } },
-  },
-}));
+    dragHandleTop: {
+      marginTop: spacing(-0.75),
+      cursor: "ns-resize",
+      borderBottomWidth: 2,
+      width: "100%",
+      height: 4,
+      "&::before": { inset: "-6px 0" },
+      "@media (pointer: coarse)": { "&::before": { inset: "-12px 0" } },
+    },
+  }),
+);
 
 const emptyPaths: string[] = [];
 
@@ -283,6 +308,29 @@ function PlotLegendComponent(props: Props): React.JSX.Element {
   const valuesBySeriesIndex = hoveredValuesBySeriesIndex ?? currentValuesBySeriesIndex;
   const valueSource = hoveredValuesBySeriesIndex ? "hover" : "current";
 
+  // An empty legend consists of it, so there it always shows
+  const isAddFloating = legendDisplay === "floating" && paths.length > 0;
+  const addRow = (
+    <PlotLegendAddRow
+      editing={editing === "new"}
+      onStartEdit={() => {
+        setEditing("new");
+      }}
+      onEndEdit={endEdit}
+      onAdd={(values) => {
+        savePaths([
+          ...paths,
+          ...values.map((value) => ({
+            value,
+            enabled: true,
+            timestampMethod: "receiveTime" as const,
+          })),
+        ]);
+      }}
+      supportsStreamModifiers={supportsStreamModifiers}
+    />
+  );
+
   return (
     <div
       className={cx(classes.root, {
@@ -294,6 +342,7 @@ function PlotLegendComponent(props: Props): React.JSX.Element {
       <div
         ref={gridRef}
         className={classes.grid}
+        data-testid="plot-legend"
         style={{
           height: legendDisplay === "top" ? Math.round(sidebarDimension) : undefined,
           width: legendDisplay === "left" ? Math.round(sidebarDimension) : undefined,
@@ -320,26 +369,9 @@ function PlotLegendComponent(props: Props): React.JSX.Element {
             valueSource={valueSource}
           />
         ))}
-        <PlotLegendAddRow
-          editing={editing === "new"}
-          hideWhenIdle={paths.length > 0}
-          onStartEdit={() => {
-            setEditing("new");
-          }}
-          onEndEdit={endEdit}
-          onAdd={(values) => {
-            savePaths([
-              ...paths,
-              ...values.map((value) => ({
-                value,
-                enabled: true,
-                timestampMethod: "receiveTime" as const,
-              })),
-            ]);
-          }}
-          supportsStreamModifiers={supportsStreamModifiers}
-        />
+        {!isAddFloating && addRow}
       </div>
+      {isAddFloating && <div className={classes.floatingAdd}>{addRow}</div>}
       {legendDisplay !== "floating" && (
         <div
           className={cx(

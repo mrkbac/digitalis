@@ -38,7 +38,7 @@ Use `theme.palette`. Names say what a color is for, not what it looks like.
 
 - Text has a contrast of at least 4.5:1, icons and control edges 3:1, in both themes. Text that steps back (a hidden topic, a log row still to come) takes `text.secondary`, never opacity.
 - Status is never color alone: it comes with an icon or a word.
-- **Data colors are not theme colors.** Series, point clouds, topic names and user-picked colors keep their own scales and may be as vivid as they like.
+- **Data colors are not theme colors.** Series, point clouds, topic names and user-picked colors keep their own scales and may be as vivid as they like. A topic name keeps its colors in a hidden or turned off row too: they are how people find it.
 
 > **Do** color the word `ERROR` in a log row and leave the message readable.
 > **Don't** paint the whole row red.

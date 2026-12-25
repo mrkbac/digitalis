@@ -67,7 +67,11 @@ export const useStyles = makeStyles()((theme) => {
       "& tbody tr:hover": { background: theme.palette.action.hover },
       "& tbody tr": rowActionsOnHover(".row-action:not([aria-pressed='true'])"),
     },
+    // Takes the free width, so that filtering the rows moves none of the numbers. Its minimum width
+    // is in characters of this font.
+    topicColumn: { width: "100%", fontFamily: fontMonospace },
     number: {
+      minWidth: "calc(9ch + 16px)",
       textAlign: "right !important" as "right",
       fontFamily: fontMonospace,
     },

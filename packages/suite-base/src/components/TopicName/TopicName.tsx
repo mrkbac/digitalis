@@ -39,8 +39,6 @@ type Props = {
    * inside of a quoted message path topic. Segments still split on the same slashes.
    */
   colorName?: string;
-  /** False draws the name in the surrounding text color, e.g. for a disabled row. */
-  colored?: boolean;
   /** For a label that stays dark in both themes, e.g. over a camera image. */
   onDark?: boolean;
   className?: string;
@@ -55,7 +53,6 @@ export function TopicName({
   indices = EMPTY_INDICES,
   offset = 0,
   colorName = name,
-  colored = true,
   onDark = false,
   className,
 }: Props): React.JSX.Element {
@@ -75,7 +72,7 @@ export function TopicName({
           // Segments repeat (e.g. two empty ones in "//"), so their place is their identity
           <Fragment key={index}>
             {index > 0 && (
-              <span className={colored && !onDark ? classes.separator : undefined}>
+              <span className={!onDark ? classes.separator : undefined}>
                 <HighlightChars
                   str="/"
                   indices={indices}
@@ -85,13 +82,7 @@ export function TopicName({
               </span>
             )}
             {segment !== "" && (
-              <span
-                style={
-                  colored
-                    ? { color: topicSegmentColor(colorSegments[index] ?? segment, mode) }
-                    : undefined
-                }
-              >
+              <span style={{ color: topicSegmentColor(colorSegments[index] ?? segment, mode) }}>
                 <HighlightChars
                   str={segment}
                   indices={indices}

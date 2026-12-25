@@ -604,8 +604,13 @@ export function RecordingInspector({
                   : undefined
               }
             >
-              {isRecording ? `${inspections.size}/${topics.length} scanned` : "Live source"}
-              {restoredAt != undefined &&
+              {scanning
+                ? "Scanning…"
+                : isRecording
+                  ? `${inspections.size}/${topics.length} scanned`
+                  : "Live source"}
+              {!scanning &&
+                restoredAt != undefined &&
                 ` · earlier scan, ${new Date(restoredAt).toLocaleDateString()}`}
             </span>
             {restoredAt != undefined && (
@@ -621,20 +626,26 @@ export function RecordingInspector({
                 Scan again
               </Button>
             )}
-            <Button
-              variant="contained"
-              startIcon={<SearchIcon />}
-              disabled={
-                !isRecording ||
-                scanning != undefined ||
-                filtered.length === 0 ||
-                filtered.every((topic) => inspections.has(topic.name))
-              }
-              onClick={() => void scan(filtered.map((topic) => topic.name))}
-            >
-              Scan {filtered.length} {filtered.length === 1 ? "topic" : "topics"}
-            </Button>
+            {scanning ? (
+              <Button variant="outlined" onClick={() => controller.current?.abort()}>
+                Cancel scan
+              </Button>
+            ) : (
+              <Button
+                variant="contained"
+                startIcon={<SearchIcon />}
+                disabled={
+                  !isRecording ||
+                  filtered.length === 0 ||
+                  filtered.every((topic) => inspections.has(topic.name))
+                }
+                onClick={() => void scan(filtered.map((topic) => topic.name))}
+              >
+                Scan {filtered.length} {filtered.length === 1 ? "topic" : "topics"}
+              </Button>
+            )}
           </div>
+          {scanning && <LinearProgress className={classes.progress} />}
         </header>
         <SourceSummary
           rows={[
@@ -700,19 +711,6 @@ export function RecordingInspector({
             {error} Completed topics are retained; retry the scan to try again.
           </Alert>
         )}
-        {scanning && (
-          <div className={classes.progress}>
-            <LinearProgress />
-            <div className={classes.heading}>
-              <Typography variant="caption" role="status">
-                Scanning {scanning} · {progress}
-              </Typography>
-              <Button size="small" onClick={() => controller.current?.abort()}>
-                Cancel scan
-              </Button>
-            </div>
-          </div>
-        )}
         <section className={classes.overview} aria-label="Recording activity">
           <div className={classes.chartHeading}>
             <button
@@ -730,13 +728,17 @@ export function RecordingInspector({
               )}
               Message activity
             </button>
-            <Typography variant="caption" color="textSecondary">
-              {inspections.size > 0
-                ? `${measuredCount.toLocaleString()} measured messages · ${inspections.size}/${topics.length} topics`
-                : "Scan a topic or the full recording to see its activity"}
+            {/* What a scan reports goes in the place of the hint, so that starting one moves nothing */}
+            <Typography variant="caption" color="textSecondary" role="status">
+              {scanning
+                ? `Scanning ${scanning} · ${progress}`
+                : inspections.size > 0
+                  ? `${measuredCount.toLocaleString()} measured messages · ${inspections.size}/${topics.length} topics`
+                  : "Scan a topic or the full recording to see its activity"}
             </Typography>
           </div>
-          {showActivity && inspections.size > 0 && (
+          {/* Before a scan it is empty, so that the results push nothing down */}
+          {showActivity && isRecording && (
             <ActivityChart
               label="Recording"
               buckets={aggregate}

@@ -22,6 +22,7 @@ export const useStyles = makeStyles()((theme) => ({
     fontVariantNumeric: "tabular-nums",
   },
   heading: {
+    position: "relative",
     display: "flex",
     alignItems: "center",
     justifyContent: "space-between",
@@ -355,12 +356,12 @@ export const useStyles = makeStyles()((theme) => ({
     color: theme.palette.text.secondary,
     fontSize: fontSize.small,
   },
+  // Below the heading without taking room there
   progress: {
-    paddingBlock: theme.spacing(1.5),
-    "& .MuiLinearProgress-root": {
-      height: 3,
-      borderRadius: radius.item,
-      marginBottom: theme.spacing(0.75),
-    },
+    position: "absolute",
+    insetInline: 0,
+    bottom: theme.spacing(-0.75),
+    height: 3,
+    borderRadius: radius.item,
   },
 }));

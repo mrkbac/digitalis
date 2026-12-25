@@ -149,6 +149,20 @@ describe("topic name tree", () => {
     expect(pointClouds).toHaveAttribute("aria-pressed", "true");
   });
 
+  it("keeps the colors of a hidden topic, which is how people find it", () => {
+    setupFn({
+      path: ["topics"],
+      settings: {
+        enableVisibilityFilter: true,
+        enableTopicNameTree: true,
+        children: { "/camera/image": { label: "/camera/image", visible: false } },
+      },
+    });
+    expect(
+      screen.getByText(headingLabel("/camera/image")).querySelectorAll("span[style]"),
+    ).toHaveLength(2);
+  });
+
   it("reports mixed, hidden and shown states and toggles the entire branch using topic paths", async () => {
     const user = userEvent.setup();
     const actionHandler = vi.fn();

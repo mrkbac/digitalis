@@ -933,7 +933,7 @@ function NodeEditorComponent(props: Readonly<NodeEditorProps>): React.JSX.Elemen
               ref={dragItem ? nodeDragRef : undefined}
               data-testid={dragItem ? "settings-node-drag-source" : undefined}
             >
-              {props.isTopic === true && visible ? (
+              {props.isTopic === true ? (
                 <TopicName name={label} indices={substringPositions(label, filter)} />
               ) : (
                 <HighlightChars str={label} indices={substringPositions(label, filter)} />

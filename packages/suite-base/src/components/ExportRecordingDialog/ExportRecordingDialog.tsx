@@ -490,7 +490,7 @@ function ExportForm({
                         />
                       </TableCell>
                       <TableCell className={classes.wrap}>
-                        <TopicName name={row.topic} colored={exported !== 0} />
+                        <TopicName name={row.topic} />
                       </TableCell>
                       <TableCell className={classes.wrap}>{row.schemaName}</TableCell>
                       <TableCell align="right" className={classes.count}>

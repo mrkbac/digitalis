@@ -89,15 +89,6 @@ describe("TopicName", () => {
     expect(marked(container)).toEqual(["x"]);
   });
 
-  it("draws every part in the surrounding color when not colored", () => {
-    // Given / When
-    const { container } = renderTopicName({ name: "/camera/front", colored: false });
-
-    // Then
-    expect(container.textContent).toBe("/camera/front");
-    expect(container.querySelectorAll("[style], [class*=separator]")).toHaveLength(0);
-  });
-
   it("uses the dark theme's colors on a dark label in the light theme", () => {
     // Given / When
     const { container } = render(

@@ -12,7 +12,7 @@ export const useStyles = makeStyles()((theme) => ({
     marginRight: theme.spacing(0.25),
     fontVariantNumeric: "tabular-nums",
     // As wide as the longest speed ("0.01×"), so that changing it moves nothing beside it
-    minWidth: "4.5ch",
+    minWidth: "4.75ch",
     textAlign: "end",
   },
   // The bar of a narrow window has no room for both the longest speed and an arrow

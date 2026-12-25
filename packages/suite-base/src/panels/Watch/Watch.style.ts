@@ -60,7 +60,18 @@ export const useStyles = makeStyles()((theme) => ({
     color: theme.palette.text.secondary,
     "&:hover": { color: theme.palette.primary.main, textDecoration: "underline" },
   },
-  nameEditor: { flex: "1 1 auto", minWidth: 120 },
+  // Over the name, which keeps its place, so that editing moves nothing in the row
+  nameEditing: { position: "relative", overflow: "visible", cursor: "auto" },
+  hiddenName: { visibility: "hidden" },
+  nameEditor: {
+    position: "absolute",
+    zIndex: 1,
+    top: "50%",
+    left: 0,
+    minWidth: "max(100%, 120px)",
+    transform: "translateY(-50%)",
+    backgroundColor: theme.palette.background.paper,
+  },
   invalid: { color: theme.palette.error.main },
   value: {
     flex: "0 1 auto",
