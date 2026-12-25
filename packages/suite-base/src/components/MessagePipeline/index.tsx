@@ -290,10 +290,14 @@ function concatAlerts(origState: PlayerState, alerts: PlayerAlert[]): PlayerStat
   };
 }
 
+/** How long a visible page waits for a frame before playback goes on without one. */
+const MAX_FRAME_WAIT_MS = 100;
+
 /**
- * Resolves after `ms`, or at the next animation frame if `matchDisplay` is set and that comes
- * first. The frame lets playback follow the display's refresh rate (120 Hz screens get 120 updates
- * per second); the timeout keeps the old pace where frames don't run, e.g. in background tabs.
+ * Resolves after `ms`, or at the next animation frame if `matchDisplay` is set. The frame lets
+ * playback follow the display's refresh rate: 120 Hz screens get 120 updates per second, and no
+ * screen gets updates between two frames, which would be rendered and never seen. The timeout
+ * keeps the pace where frames don't run, e.g. in background tabs.
  */
 export async function waitForFrame(
   ms: number,
@@ -305,7 +309,8 @@ export async function waitForFrame(
       cancelAnimationFrame(frame);
       resolve();
     };
-    const timer = setTimeout(done, ms);
+    const isShown = matchDisplay && document.visibilityState === "visible";
+    const timer = setTimeout(done, isShown ? Math.max(ms, MAX_FRAME_WAIT_MS) : ms);
     const frame = matchDisplay ? requestAnimationFrame(done) : 0;
   });
 }
