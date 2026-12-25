@@ -32,6 +32,7 @@ import {
   selectPlayerPresence,
   selectStartTime,
 } from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import { PlayheadRail } from "@digitalis/suite-base/components/PlayheadRail";
 import Stack from "@digitalis/suite-base/components/Stack";
 import {
   useClearHoverValue,
@@ -59,6 +60,8 @@ const useStyles = makeStyles()((theme) => ({
   marker: {
     backgroundColor: theme.palette.text.primary,
     position: "absolute",
+    top: "calc(50% - 9px)",
+    left: "100%",
     height: 18,
     borderRadius: 2,
     width: 4,
@@ -66,10 +69,8 @@ const useStyles = makeStyles()((theme) => ({
     // Keeps the playhead apart from the played part beside it
     boxShadow: `0 0 0 2px ${theme.palette.background.side}`,
     transition: `scale ${duration.base}ms ${EASE_OUT}`,
-    "*:hover > &": { scale: "1.25" },
+    "*:hover > * > &": { scale: "1.25" },
     [NO_MOTION]: { transition: "none" },
-    // Above the cut handles, so the playhead stays visible at the cut's edges.
-    zIndex: 2,
   },
   // Rounds the start of the played part, which a scaled box can't do itself
   playedClip: {
@@ -84,6 +85,7 @@ const useStyles = makeStyles()((theme) => ({
   played: {
     height: "100%",
     transformOrigin: "left",
+    willChange: "transform",
     backgroundColor: theme.palette.time.now,
   },
   loaded: {
@@ -138,7 +140,9 @@ function PlayheadSlider(props: PlayheadSliderProps): React.JSX.Element {
           <div className={classes.playedClip}>
             <div className={classes.played} style={{ transform: `scaleX(${val})` }} />
           </div>
-          <div className={classes.marker} style={{ left: `${val * 100}%` }} />
+          <PlayheadRail fraction={val}>
+            <div className={classes.marker} />
+          </PlayheadRail>
         </>
       );
     },

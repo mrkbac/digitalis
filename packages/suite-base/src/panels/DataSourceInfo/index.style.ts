@@ -172,12 +172,13 @@ export const useStyles = makeStyles()((theme) => ({
     "& .MuiButton-root": { height: controlHeight.base },
   },
   search: { display: "flex", minWidth: 240, flex: "0 1 340px" },
-  tableWrap: {
-    overflowX: "auto",
+  // Two boxes: a scrolling box with rounded corners is masked again in every frame of playback
+  tableFrame: {
     border: `1px solid ${theme.palette.divider}`,
     borderRadius: theme.shape.borderRadius,
     background: theme.palette.background.paper,
   },
+  tableScroller: { overflowX: "auto" },
   table: {
     width: "100%",
     borderCollapse: "collapse",

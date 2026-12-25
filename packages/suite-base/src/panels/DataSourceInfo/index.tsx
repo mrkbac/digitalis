@@ -842,425 +842,431 @@ export function RecordingInspector({
                 </TextField>
               </div>
             </div>
-            <div className={classes.tableWrap}>
-              <table className={classes.table}>
-                <thead>
-                  <tr>
-                    {sortHeading("topic", "Topic / schema")}
-                    {sortHeading("messages", "Messages")}
-                    {sortHeading("rate", "Hz")}
-                    <th>Activity across recording</th>
-                    {sortHeading(
-                      "size",
-                      estimatedSizes || inspections.size === 0 ? "Size" : "Payload",
-                    )}
-                    {sortHeading("interval", "Largest interval")}
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((row) => {
-                    if (row.kind === "namespace") {
-                      const totals = namespaceTotals(row.topics, inspections, countFor);
-                      return (
-                        <tr className={classes.namespace} key={`namespace:${row.path}`}>
-                          <td style={{ paddingLeft: 12 + row.depth * 16 }}>
-                            <button
-                              aria-expanded={!collapsed.has(row.path)}
-                              onClick={() => {
-                                saveConfig({ collapsed: _.xor(config.collapsed, [row.path]) });
-                              }}
+            <div className={classes.tableFrame}>
+              <div className={classes.tableScroller}>
+                <table className={classes.table}>
+                  <thead>
+                    <tr>
+                      {sortHeading("topic", "Topic / schema")}
+                      {sortHeading("messages", "Messages")}
+                      {sortHeading("rate", "Hz")}
+                      <th>Activity across recording</th>
+                      {sortHeading(
+                        "size",
+                        estimatedSizes || inspections.size === 0 ? "Size" : "Payload",
+                      )}
+                      {sortHeading("interval", "Largest interval")}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((row) => {
+                      if (row.kind === "namespace") {
+                        const totals = namespaceTotals(row.topics, inspections, countFor);
+                        return (
+                          <tr className={classes.namespace} key={`namespace:${row.path}`}>
+                            <td style={{ paddingLeft: 12 + row.depth * 16 }}>
+                              <button
+                                aria-expanded={!collapsed.has(row.path)}
+                                onClick={() => {
+                                  saveConfig({ collapsed: _.xor(config.collapsed, [row.path]) });
+                                }}
+                              >
+                                {collapsed.has(row.path) ? (
+                                  <ChevronRightIcon fontSize="small" />
+                                ) : (
+                                  <ExpandMoreIcon fontSize="small" />
+                                )}
+                                <TopicName name={row.path} />{" "}
+                                <Typography variant="caption" color="textSecondary">
+                                  {row.count} {row.count === 1 ? "topic" : "topics"}
+                                </Typography>
+                              </button>
+                            </td>
+                            <td className={classes.numeric}>
+                              {totals.count?.toLocaleString() ?? "—"}
+                            </td>
+                            <td
+                              className={classes.numeric}
+                              title="Combined message rate over the full recording span"
                             >
-                              {collapsed.has(row.path) ? (
-                                <ChevronRightIcon fontSize="small" />
+                              {totals.count != undefined && durationSeconds > 0
+                                ? `${(totals.count / durationSeconds).toFixed(2)} Hz`
+                                : "—"}
+                            </td>
+                            <td>
+                              {totals.scanned > 0 ? (
+                                <ActivityChart
+                                  buckets={totals.buckets}
+                                  start={start}
+                                  end={end}
+                                  onSeek={seek ? seekTo : undefined}
+                                  label={`${row.path} (scanned topics)`}
+                                />
                               ) : (
-                                <ExpandMoreIcon fontSize="small" />
+                                "—"
                               )}
-                              <TopicName name={row.path} />{" "}
-                              <Typography variant="caption" color="textSecondary">
-                                {row.count} {row.count === 1 ? "topic" : "topics"}
-                              </Typography>
-                            </button>
-                          </td>
-                          <td className={classes.numeric}>
-                            {totals.count?.toLocaleString() ?? "—"}
-                          </td>
-                          <td
-                            className={classes.numeric}
-                            title="Combined message rate over the full recording span"
+                            </td>
+                            <td className={classes.numeric}>
+                              {totals.scanned > 0 ? (
+                                <>
+                                  {totals.estimatedBytes ? "≈ " : ""}
+                                  {formatByteSize(totals.bytes)}
+                                  {byteShare(totals.bytes)}
+                                  <Typography
+                                    variant="caption"
+                                    color="textSecondary"
+                                    style={{ display: "block" }}
+                                  >
+                                    {totals.complete && durationSeconds > 0
+                                      ? `${(((totals.bytes / durationSeconds) * 3600) / 1e9).toFixed(3)} GB/h`
+                                      : `${totals.scanned}/${row.count} topics scanned`}
+                                  </Typography>
+                                </>
+                              ) : (
+                                "Scan to measure"
+                              )}
+                            </td>
+                            <td>—</td>
+                          </tr>
+                        );
+                      }
+                      const topic = row.topic;
+                      const data = inspections.get(topic.name);
+                      const count = countFor(topic);
+                      const rate = rateFor(topic);
+                      const channels = files.flatMap((file, fileIndex) =>
+                        file.channels
+                          .filter(
+                            (channel) => channel.topic === (topic.aliasedFromName ?? topic.name),
+                          )
+                          .map((channel) => ({ ...channel, fileIndex })),
+                      );
+                      const qos = channels.flatMap((channel) =>
+                        parseQosProfiles(channel.metadata.offered_qos_profiles),
+                      );
+                      const qosConflicts = conflictingPolicies(qos)
+                        .map((key) => QOS_LABELS[key].toLowerCase())
+                        .join(", ");
+                      return (
+                        <Fragment key={topic.name}>
+                          <tr
+                            data-selected={selected === topic.name}
+                            onContextMenu={(event) => {
+                              event.preventDefault();
+                              setTopicMenu({
+                                topic,
+                                position: { left: event.clientX, top: event.clientY },
+                              });
+                            }}
                           >
-                            {totals.count != undefined && durationSeconds > 0
-                              ? `${(totals.count / durationSeconds).toFixed(2)} Hz`
-                              : "—"}
-                          </td>
-                          <td>
-                            {totals.scanned > 0 ? (
-                              <ActivityChart
-                                buckets={totals.buckets}
-                                start={start}
-                                end={end}
-                                onSeek={seek ? seekTo : undefined}
-                                label={`${row.path} (scanned topics)`}
-                              />
-                            ) : (
-                              "—"
-                            )}
-                          </td>
-                          <td className={classes.numeric}>
-                            {totals.scanned > 0 ? (
-                              <>
-                                {totals.estimatedBytes ? "≈ " : ""}
-                                {formatByteSize(totals.bytes)}
-                                {byteShare(totals.bytes)}
+                            <td
+                              className={classes.topic}
+                              style={{ paddingLeft: 12 + row.depth * 16 }}
+                            >
+                              <div>
+                                <button
+                                  className={classes.topicButton}
+                                  onClick={() => {
+                                    setSelected(selected === topic.name ? undefined : topic.name);
+                                  }}
+                                  aria-expanded={selected === topic.name}
+                                >
+                                  <TopicName name={topic.name} />
+                                </button>
+                                <CopyButton
+                                  size="small"
+                                  iconSize="small"
+                                  className="row-action"
+                                  title={copyTopicTitle}
+                                  getText={() => topic.name}
+                                />
+                                {/* The context menu's actions, for touch, which has no right-click */}
+                                <PanelIconButton
+                                  button={SOURCE_INFO_BUTTONS.topicActions}
+                                  className="row-action"
+                                  onClick={(event) => {
+                                    const rect = event.currentTarget.getBoundingClientRect();
+                                    setTopicMenu({
+                                      topic,
+                                      position: { left: rect.left, top: rect.bottom },
+                                    });
+                                  }}
+                                />
+                              </div>
+                              <span className={classes.schemaLabel}>
+                                {topic.schemaName ?? "No schema"}
+                                {channels.length > 0
+                                  ? ` · ${[...new Set(channels.map((channel) => channel.messageEncoding))].join(", ")}`
+                                  : ""}
+                              </span>
+                              {topic.aliasedFromName && (
+                                <span className={classes.schemaLabel}>
+                                  from <TopicName name={topic.aliasedFromName} />
+                                </span>
+                              )}
+                              {qos[0] && (
+                                <span
+                                  className={cx(classes.schemaLabel, {
+                                    [classes.qosWarning]: qosConflicts !== "",
+                                  })}
+                                  title={
+                                    qosConflicts !== ""
+                                      ? `Publishers offer different ${qosConflicts}. A single subscription cannot match all of them.`
+                                      : "Offered QoS"
+                                  }
+                                >
+                                  {qosConflicts !== "" ? (
+                                    <>
+                                      <WarningIcon className={classes.qosIcon} />
+                                      Mixed QoS: {qosConflicts}
+                                    </>
+                                  ) : (
+                                    `${qos[0].reliability} · ${qos[0].durability} · ${qos[0].history}`
+                                  )}
+                                  {qos.length > 1 ? ` · ${qos.length} publishers` : ""}
+                                </span>
+                              )}
+                            </td>
+                            <td className={cx(classes.numeric, classes.count)}>
+                              {count?.toLocaleString() ?? "—"}
+                              {count != undefined && total > 0 && (
+                                <div
+                                  className={classes.share}
+                                  title={`${((100 * count) / total).toFixed(1)}% of all messages`}
+                                >
+                                  <div style={{ width: `${(100 * count) / total}%` }} />
+                                </div>
+                              )}
+                            </td>
+                            <td
+                              className={cx(classes.numeric, classes.rate, {
+                                [classes.stale]:
+                                  !isRecording &&
+                                  rateBasis === "recording" &&
+                                  liveRates.get(topic.name)?.stale === true,
+                              })}
+                              title={
+                                !isRecording && rateBasis === "recording"
+                                  ? `Messages in the last ${LIVE_RATE_WINDOW_MS / 1000} s; 0 Hz once the publisher stops`
+                                  : rateBasis === "median"
+                                    ? "Median of positive inter-message interval frequencies; ≈ marks a sampled estimate"
+                                    : rateBasis === "active"
+                                      ? "(count − 1) / (last − first)"
+                                      : "count / full recording duration"
+                              }
+                            >
+                              {rate != undefined
+                                ? `${rateBasis === "median" && data?.timing?.medianEstimated === true ? "≈ " : ""}${rate.toFixed(2)} Hz`
+                                : "—"}
+                              {rateBasis !== "median" && data?.timing?.medianHz != undefined && (
                                 <Typography
                                   variant="caption"
                                   color="textSecondary"
                                   style={{ display: "block" }}
                                 >
-                                  {totals.complete && durationSeconds > 0
-                                    ? `${(((totals.bytes / durationSeconds) * 3600) / 1e9).toFixed(3)} GB/h`
-                                    : `${totals.scanned}/${row.count} topics scanned`}
+                                  {data.timing.medianEstimated ? "≈ " : ""}
+                                  {data.timing.medianHz.toFixed(2)} Hz median
                                 </Typography>
-                              </>
-                            ) : (
-                              "Scan to measure"
-                            )}
-                          </td>
-                          <td>—</td>
-                        </tr>
-                      );
-                    }
-                    const topic = row.topic;
-                    const data = inspections.get(topic.name);
-                    const count = countFor(topic);
-                    const rate = rateFor(topic);
-                    const channels = files.flatMap((file, fileIndex) =>
-                      file.channels
-                        .filter(
-                          (channel) => channel.topic === (topic.aliasedFromName ?? topic.name),
-                        )
-                        .map((channel) => ({ ...channel, fileIndex })),
-                    );
-                    const qos = channels.flatMap((channel) =>
-                      parseQosProfiles(channel.metadata.offered_qos_profiles),
-                    );
-                    const qosConflicts = conflictingPolicies(qos)
-                      .map((key) => QOS_LABELS[key].toLowerCase())
-                      .join(", ");
-                    return (
-                      <Fragment key={topic.name}>
-                        <tr
-                          data-selected={selected === topic.name}
-                          onContextMenu={(event) => {
-                            event.preventDefault();
-                            setTopicMenu({
-                              topic,
-                              position: { left: event.clientX, top: event.clientY },
-                            });
-                          }}
-                        >
-                          <td
-                            className={classes.topic}
-                            style={{ paddingLeft: 12 + row.depth * 16 }}
-                          >
-                            <div>
-                              <button
-                                className={classes.topicButton}
-                                onClick={() => {
-                                  setSelected(selected === topic.name ? undefined : topic.name);
-                                }}
-                                aria-expanded={selected === topic.name}
-                              >
-                                <TopicName name={topic.name} />
-                              </button>
-                              <CopyButton
-                                size="small"
-                                iconSize="small"
-                                className="row-action"
-                                title={copyTopicTitle}
-                                getText={() => topic.name}
-                              />
-                              {/* The context menu's actions, for touch, which has no right-click */}
-                              <PanelIconButton
-                                button={SOURCE_INFO_BUTTONS.topicActions}
-                                className="row-action"
-                                onClick={(event) => {
-                                  const rect = event.currentTarget.getBoundingClientRect();
-                                  setTopicMenu({
-                                    topic,
-                                    position: { left: rect.left, top: rect.bottom },
-                                  });
-                                }}
-                              />
-                            </div>
-                            <span className={classes.schemaLabel}>
-                              {topic.schemaName ?? "No schema"}
-                              {channels.length > 0
-                                ? ` · ${[...new Set(channels.map((channel) => channel.messageEncoding))].join(", ")}`
-                                : ""}
-                            </span>
-                            {topic.aliasedFromName && (
-                              <span className={classes.schemaLabel}>
-                                from <TopicName name={topic.aliasedFromName} />
-                              </span>
-                            )}
-                            {qos[0] && (
-                              <span
-                                className={cx(classes.schemaLabel, {
-                                  [classes.qosWarning]: qosConflicts !== "",
-                                })}
-                                title={
-                                  qosConflicts !== ""
-                                    ? `Publishers offer different ${qosConflicts}. A single subscription cannot match all of them.`
-                                    : "Offered QoS"
-                                }
-                              >
-                                {qosConflicts !== "" ? (
-                                  <>
-                                    <WarningIcon className={classes.qosIcon} />
-                                    Mixed QoS: {qosConflicts}
-                                  </>
-                                ) : (
-                                  `${qos[0].reliability} · ${qos[0].durability} · ${qos[0].history}`
-                                )}
-                                {qos.length > 1 ? ` · ${qos.length} publishers` : ""}
-                              </span>
-                            )}
-                          </td>
-                          <td className={cx(classes.numeric, classes.count)}>
-                            {count?.toLocaleString() ?? "—"}
-                            {count != undefined && total > 0 && (
-                              <div
-                                className={classes.share}
-                                title={`${((100 * count) / total).toFixed(1)}% of all messages`}
-                              >
-                                <div style={{ width: `${(100 * count) / total}%` }} />
-                              </div>
-                            )}
-                          </td>
-                          <td
-                            className={cx(classes.numeric, classes.rate, {
-                              [classes.stale]:
-                                !isRecording &&
-                                rateBasis === "recording" &&
-                                liveRates.get(topic.name)?.stale === true,
-                            })}
-                            title={
-                              !isRecording && rateBasis === "recording"
-                                ? `Messages in the last ${LIVE_RATE_WINDOW_MS / 1000} s; 0 Hz once the publisher stops`
-                                : rateBasis === "median"
-                                  ? "Median of positive inter-message interval frequencies; ≈ marks a sampled estimate"
-                                  : rateBasis === "active"
-                                    ? "(count − 1) / (last − first)"
-                                    : "count / full recording duration"
-                            }
-                          >
-                            {rate != undefined
-                              ? `${rateBasis === "median" && data?.timing?.medianEstimated === true ? "≈ " : ""}${rate.toFixed(2)} Hz`
-                              : "—"}
-                            {rateBasis !== "median" && data?.timing?.medianHz != undefined && (
-                              <Typography
-                                variant="caption"
-                                color="textSecondary"
-                                style={{ display: "block" }}
-                              >
-                                {data.timing.medianEstimated ? "≈ " : ""}
-                                {data.timing.medianHz.toFixed(2)} Hz median
-                              </Typography>
-                            )}
-                          </td>
-                          <td>
-                            {data ? (
-                              <ActivityChart
-                                buckets={data.buckets}
-                                start={start}
-                                end={end}
-                                label={topic.name}
-                                onSeek={seek ? seekTo : undefined}
-                              />
-                            ) : (
-                              <div className={classes.unknown}>Scan to reveal activity</div>
-                            )}
-                          </td>
-                          <td
-                            className={cx(classes.numeric, classes.size)}
-                            title={
-                              data?.estimatedBytes === true
-                                ? "Estimated decoded message memory; serialized size unavailable"
-                                : "Exact uncompressed serialized message payload"
-                            }
-                          >
-                            {data
-                              ? `${data.estimatedBytes ? "≈ " : ""}${formatByteSize(data.bytes)}`
-                              : "—"}
-                            {data && byteShare(data.bytes)}
-                            {data && (
-                              <span className={classes.schemaLabel}>
-                                {sort === "average" && data.count > 0
-                                  ? `${formatByteSize(data.bytes / data.count)}/msg`
-                                  : durationSeconds > 0
-                                    ? `${formatByteSize(data.bytes / durationSeconds)}/s`
-                                    : "—"}
-                              </span>
-                            )}
-                          </td>
-                          <td>
-                            {data?.largestIntervals[0] ? (
-                              <button
-                                className={classes.interval}
-                                disabled={!seek}
-                                title="Seek to the beginning of this interval; this does not imply lost messages"
-                                onClick={() => {
-                                  seekTo(data.largestIntervals[0]!.start);
-                                }}
-                              >
-                                {(Number(data.largestIntervals[0].nanoseconds) / 1e9).toFixed(3)} s
-                              </button>
-                            ) : (
-                              "—"
-                            )}
-                            {data?.timing && (
-                              <Typography
-                                variant="caption"
-                                color="textSecondary"
-                                style={{ display: "block" }}
-                              >
-                                {(data.timing.jitterNs / 1e6).toFixed(3)} ms jitter
-                              </Typography>
-                            )}
-                          </td>
-                        </tr>
-                        {selected === topic.name && (
-                          <tr>
-                            <td colSpan={6}>
-                              <div className={classes.heading}>
-                                <div>
-                                  <Typography variant="subtitle2">
-                                    <TopicName name={topic.name} />
-                                  </Typography>
-                                  <Typography variant="caption" color="textSecondary">
-                                    Topic details · times relative to recording start
-                                  </Typography>
-                                </div>
-                                <div className={classes.actions}>
-                                  {!data && (
-                                    <Button
-                                      size="small"
-                                      disabled={!isRecording || scanning != undefined}
-                                      onClick={() => void scan([topic.name])}
-                                    >
-                                      Scan this topic
-                                    </Button>
-                                  )}
-                                  <Button
-                                    size="small"
-                                    onClick={() => {
-                                      setSelected(undefined);
-                                    }}
-                                  >
-                                    Close details
-                                  </Button>
-                                </div>
-                              </div>
-                              {data && (
-                                <div className={classes.detailMetrics}>
-                                  {[
-                                    [
-                                      "First message",
-                                      data.first ? `+${offset(data.first, start)}` : "none",
-                                    ],
-                                    [
-                                      "Last message",
-                                      data.last ? `+${offset(data.last, start)}` : "none",
-                                    ],
-                                    [
-                                      "Average message",
-                                      data.count > 0
-                                        ? `${data.estimatedBytes ? "≈ " : ""}${formatByteSize(data.bytes / data.count)}`
-                                        : "—",
-                                    ],
-                                    [
-                                      "Storage rate",
-                                      durationSeconds > 0
-                                        ? `${data.estimatedBytes ? "≈ " : ""}${(((data.bytes / durationSeconds) * 3600) / 1e9).toFixed(3)} GB/h`
-                                        : "—",
-                                    ],
-                                    [
-                                      "Median frequency",
-                                      data.timing?.medianHz != undefined
-                                        ? `${data.timing.medianEstimated ? "≈ " : ""}${data.timing.medianHz.toFixed(2)} Hz`
-                                        : "—",
-                                    ],
-                                    [
-                                      "Frequency range",
-                                      data.timing?.minimumHz != undefined &&
-                                      data.timing.maximumHz != undefined
-                                        ? `${data.timing.minimumHz.toFixed(2)}–${data.timing.maximumHz.toFixed(2)} Hz`
-                                        : "—",
-                                    ],
-                                    [
-                                      "Timing jitter (σ)",
-                                      data.timing
-                                        ? `${(data.timing.jitterNs / 1e6).toFixed(3)} ms`
-                                        : "—",
-                                    ],
-                                    [
-                                      "Duplicate timestamps",
-                                      data.timing?.duplicateTimestamps.toLocaleString() ?? "—",
-                                    ],
-                                  ].map(([label, value]) => (
-                                    <div key={label}>
-                                      <Typography variant="caption" color="textSecondary">
-                                        {label}
-                                      </Typography>
-                                      <Typography variant="h6">{value}</Typography>
-                                    </div>
-                                  ))}
-                                </div>
                               )}
-                              {data && (
-                                <GapList
-                                  data={data}
+                            </td>
+                            <td>
+                              {data ? (
+                                <ActivityChart
+                                  buckets={data.buckets}
                                   start={start}
+                                  end={end}
+                                  label={topic.name}
                                   onSeek={seek ? seekTo : undefined}
                                 />
+                              ) : (
+                                <div className={classes.unknown}>Scan to reveal activity</div>
                               )}
-                              {qos.length > 0 && (
-                                <>
-                                  <Typography
-                                    variant="caption"
-                                    color="textSecondary"
-                                    className={classes.subheading}
-                                    component="div"
-                                  >
-                                    Offered QoS
-                                  </Typography>
-                                  <QosTable profiles={qos} />
-                                </>
+                            </td>
+                            <td
+                              className={cx(classes.numeric, classes.size)}
+                              title={
+                                data?.estimatedBytes === true
+                                  ? "Estimated decoded message memory; serialized size unavailable"
+                                  : "Exact uncompressed serialized message payload"
+                              }
+                            >
+                              {data
+                                ? `${data.estimatedBytes ? "≈ " : ""}${formatByteSize(data.bytes)}`
+                                : "—"}
+                              {data && byteShare(data.bytes)}
+                              {data && (
+                                <span className={classes.schemaLabel}>
+                                  {sort === "average" && data.count > 0
+                                    ? `${formatByteSize(data.bytes / data.count)}/msg`
+                                    : durationSeconds > 0
+                                      ? `${formatByteSize(data.bytes / durationSeconds)}/s`
+                                      : "—"}
+                                </span>
                               )}
-                              {topic.schemaName && (
-                                <SchemaFields schemaName={topic.schemaName} datatypes={datatypes} />
-                              )}
-                              {channels.map((channel) => (
-                                <details
-                                  className={classes.details}
-                                  key={`${channel.fileIndex}:${channel.id}`}
+                            </td>
+                            <td>
+                              {data?.largestIntervals[0] ? (
+                                <button
+                                  className={classes.interval}
+                                  disabled={!seek}
+                                  title="Seek to the beginning of this interval; this does not imply lost messages"
+                                  onClick={() => {
+                                    seekTo(data.largestIntervals[0]!.start);
+                                  }}
                                 >
-                                  <summary>
-                                    Channel {channel.id} · {channel.messageEncoding} /{" "}
-                                    {channel.schemaEncoding ?? "no schema"}
-                                    {files.length > 1 ? ` · file ${channel.fileIndex + 1}` : ""}
-                                  </summary>
-                                  <KeyValueTable values={channel.metadata} />
-                                </details>
-                              ))}
+                                  {(Number(data.largestIntervals[0].nanoseconds) / 1e9).toFixed(3)}{" "}
+                                  s
+                                </button>
+                              ) : (
+                                "—"
+                              )}
+                              {data?.timing && (
+                                <Typography
+                                  variant="caption"
+                                  color="textSecondary"
+                                  style={{ display: "block" }}
+                                >
+                                  {(data.timing.jitterNs / 1e6).toFixed(3)} ms jitter
+                                </Typography>
+                              )}
                             </td>
                           </tr>
-                        )}
-                      </Fragment>
-                    );
-                  })}
-                </tbody>
-              </table>
+                          {selected === topic.name && (
+                            <tr>
+                              <td colSpan={6}>
+                                <div className={classes.heading}>
+                                  <div>
+                                    <Typography variant="subtitle2">
+                                      <TopicName name={topic.name} />
+                                    </Typography>
+                                    <Typography variant="caption" color="textSecondary">
+                                      Topic details · times relative to recording start
+                                    </Typography>
+                                  </div>
+                                  <div className={classes.actions}>
+                                    {!data && (
+                                      <Button
+                                        size="small"
+                                        disabled={!isRecording || scanning != undefined}
+                                        onClick={() => void scan([topic.name])}
+                                      >
+                                        Scan this topic
+                                      </Button>
+                                    )}
+                                    <Button
+                                      size="small"
+                                      onClick={() => {
+                                        setSelected(undefined);
+                                      }}
+                                    >
+                                      Close details
+                                    </Button>
+                                  </div>
+                                </div>
+                                {data && (
+                                  <div className={classes.detailMetrics}>
+                                    {[
+                                      [
+                                        "First message",
+                                        data.first ? `+${offset(data.first, start)}` : "none",
+                                      ],
+                                      [
+                                        "Last message",
+                                        data.last ? `+${offset(data.last, start)}` : "none",
+                                      ],
+                                      [
+                                        "Average message",
+                                        data.count > 0
+                                          ? `${data.estimatedBytes ? "≈ " : ""}${formatByteSize(data.bytes / data.count)}`
+                                          : "—",
+                                      ],
+                                      [
+                                        "Storage rate",
+                                        durationSeconds > 0
+                                          ? `${data.estimatedBytes ? "≈ " : ""}${(((data.bytes / durationSeconds) * 3600) / 1e9).toFixed(3)} GB/h`
+                                          : "—",
+                                      ],
+                                      [
+                                        "Median frequency",
+                                        data.timing?.medianHz != undefined
+                                          ? `${data.timing.medianEstimated ? "≈ " : ""}${data.timing.medianHz.toFixed(2)} Hz`
+                                          : "—",
+                                      ],
+                                      [
+                                        "Frequency range",
+                                        data.timing?.minimumHz != undefined &&
+                                        data.timing.maximumHz != undefined
+                                          ? `${data.timing.minimumHz.toFixed(2)}–${data.timing.maximumHz.toFixed(2)} Hz`
+                                          : "—",
+                                      ],
+                                      [
+                                        "Timing jitter (σ)",
+                                        data.timing
+                                          ? `${(data.timing.jitterNs / 1e6).toFixed(3)} ms`
+                                          : "—",
+                                      ],
+                                      [
+                                        "Duplicate timestamps",
+                                        data.timing?.duplicateTimestamps.toLocaleString() ?? "—",
+                                      ],
+                                    ].map(([label, value]) => (
+                                      <div key={label}>
+                                        <Typography variant="caption" color="textSecondary">
+                                          {label}
+                                        </Typography>
+                                        <Typography variant="h6">{value}</Typography>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                                {data && (
+                                  <GapList
+                                    data={data}
+                                    start={start}
+                                    onSeek={seek ? seekTo : undefined}
+                                  />
+                                )}
+                                {qos.length > 0 && (
+                                  <>
+                                    <Typography
+                                      variant="caption"
+                                      color="textSecondary"
+                                      className={classes.subheading}
+                                      component="div"
+                                    >
+                                      Offered QoS
+                                    </Typography>
+                                    <QosTable profiles={qos} />
+                                  </>
+                                )}
+                                {topic.schemaName && (
+                                  <SchemaFields
+                                    schemaName={topic.schemaName}
+                                    datatypes={datatypes}
+                                  />
+                                )}
+                                {channels.map((channel) => (
+                                  <details
+                                    className={classes.details}
+                                    key={`${channel.fileIndex}:${channel.id}`}
+                                  >
+                                    <summary>
+                                      Channel {channel.id} · {channel.messageEncoding} /{" "}
+                                      {channel.schemaEncoding ?? "no schema"}
+                                      {files.length > 1 ? ` · file ${channel.fileIndex + 1}` : ""}
+                                    </summary>
+                                    <KeyValueTable values={channel.metadata} />
+                                  </details>
+                                ))}
+                              </td>
+                            </tr>
+                          )}
+                        </Fragment>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
             {filtered.length === 0 && (
               <Typography color="textSecondary" className={classes.emptyNote}>

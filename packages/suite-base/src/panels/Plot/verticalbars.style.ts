@@ -16,5 +16,7 @@ export const useStyles = makeStyles()((theme) => ({
   },
   playbackBar: {
     backgroundColor: theme.palette.time.now,
+    // Moves with every frame of playback: in a layer of its own, nothing around it is painted again
+    willChange: "transform",
   },
 }));

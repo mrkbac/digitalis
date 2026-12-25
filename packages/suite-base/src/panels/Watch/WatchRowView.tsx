@@ -171,7 +171,8 @@ function drawSparkline(
   if (values.length < 2 && !hasLine) {
     return false;
   }
-  const ctx = canvas.getContext("2d");
+  // Drawn by the CPU, like AutoSizingCanvas: far cheaper for a canvas this small
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) {
     return false;
   }

@@ -181,53 +181,55 @@ export function SchemaFields({
           </Button>
         )}
       </div>
-      <div className={classes.tableWrap}>
-        <table className={classes.table}>
-          <thead>
-            <tr>
-              <th>Field</th>
-              <th>Type</th>
-              <th>Shape</th>
-            </tr>
-          </thead>
-          <tbody>
-            {fields.map((field, index) => (
-              <tr key={index}>
-                <td>
-                  <code>{field.name}</code>
-                </td>
-                <td>
-                  {field.isComplex === true && datatypes.has(field.type) ? (
-                    <button
-                      className={cx(classes.topicButton, classes.size)}
-                      onClick={() => {
-                        setActiveSchema(field.type);
-                      }}
-                    >
-                      {field.type} →
-                    </button>
-                  ) : (
-                    <code className={classes.size}>{field.type}</code>
-                  )}
-                </td>
-                <td>
-                  <Typography variant="caption" color="textSecondary">
-                    {field.isConstant === true
-                      ? `Constant ${field.valueText ?? String(field.value ?? "")}`
-                      : field.isArray === true
-                        ? `Array [${field.arrayLength ?? "variable"}]`
-                        : "Scalar"}
-                  </Typography>
-                </td>
+      <div className={classes.tableFrame}>
+        <div className={classes.tableScroller}>
+          <table className={classes.table}>
+            <thead>
+              <tr>
+                <th>Field</th>
+                <th>Type</th>
+                <th>Shape</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-        {fields.length === 0 && (
-          <Typography variant="body2" color="textSecondary" className={classes.emptyNote}>
-            This schema has no fields.
-          </Typography>
-        )}
+            </thead>
+            <tbody>
+              {fields.map((field, index) => (
+                <tr key={index}>
+                  <td>
+                    <code>{field.name}</code>
+                  </td>
+                  <td>
+                    {field.isComplex === true && datatypes.has(field.type) ? (
+                      <button
+                        className={cx(classes.topicButton, classes.size)}
+                        onClick={() => {
+                          setActiveSchema(field.type);
+                        }}
+                      >
+                        {field.type} →
+                      </button>
+                    ) : (
+                      <code className={classes.size}>{field.type}</code>
+                    )}
+                  </td>
+                  <td>
+                    <Typography variant="caption" color="textSecondary">
+                      {field.isConstant === true
+                        ? `Constant ${field.valueText ?? String(field.value ?? "")}`
+                        : field.isArray === true
+                          ? `Array [${field.arrayLength ?? "variable"}]`
+                          : "Scalar"}
+                    </Typography>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {fields.length === 0 && (
+            <Typography variant="body2" color="textSecondary" className={classes.emptyNote}>
+              This schema has no fields.
+            </Typography>
+          )}
+        </div>
       </div>
     </>
   );
@@ -284,73 +286,83 @@ export function ContainerDetails({
             <Typography variant="subtitle2" className={classes.subheading}>
               Compression
             </Typography>
-            <div className={classes.tableWrap}>
-              <table className={classes.table}>
-                <thead>
-                  <tr>
-                    <th>Codec</th>
-                    <th>Compressed</th>
-                    <th>Uncompressed</th>
-                    <th>Saved</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {file.compression.map((group) => (
-                    <tr key={group.format}>
-                      <td>
-                        <Chip label={group.format.toUpperCase()} size="small" variant="outlined" />
-                      </td>
-                      <td className={classes.numeric}>{formatByteSize(group.compressedBytes)}</td>
-                      <td className={classes.numeric}>{formatByteSize(group.uncompressedBytes)}</td>
-                      <td className={classes.count}>
-                        {group.uncompressedBytes > 0
-                          ? `${(100 * (1 - group.compressedBytes / group.uncompressedBytes)).toFixed(1)}%`
-                          : "—"}
-                      </td>
+            <div className={classes.tableFrame}>
+              <div className={classes.tableScroller}>
+                <table className={classes.table}>
+                  <thead>
+                    <tr>
+                      <th>Codec</th>
+                      <th>Compressed</th>
+                      <th>Uncompressed</th>
+                      <th>Saved</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {file.compression.map((group) => (
+                      <tr key={group.format}>
+                        <td>
+                          <Chip
+                            label={group.format.toUpperCase()}
+                            size="small"
+                            variant="outlined"
+                          />
+                        </td>
+                        <td className={classes.numeric}>{formatByteSize(group.compressedBytes)}</td>
+                        <td className={classes.numeric}>
+                          {formatByteSize(group.uncompressedBytes)}
+                        </td>
+                        <td className={classes.count}>
+                          {group.uncompressedBytes > 0
+                            ? `${(100 * (1 - group.compressedBytes / group.uncompressedBytes)).toFixed(1)}%`
+                            : "—"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
             {file.attachments.length > 0 && (
               <>
                 <Typography variant="subtitle2" className={classes.subheading}>
                   Attachments
                 </Typography>
-                <div className={classes.tableWrap}>
-                  <table className={classes.table}>
-                    <thead>
-                      <tr>
-                        <th>Name</th>
-                        <th>Media type</th>
-                        <th>Size</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {file.attachments.map((attachment, attachmentIndex) => (
-                        <tr key={attachmentIndex}>
-                          <td>
-                            {viewableFile ? (
-                              <Button
-                                size="small"
-                                className={classes.attachmentName}
-                                title={t("view", { name: attachment.name })}
-                                onClick={() => {
-                                  setViewing(attachmentIndex);
-                                }}
-                              >
-                                {attachment.name}
-                              </Button>
-                            ) : (
-                              attachment.name
-                            )}
-                          </td>
-                          <td>{attachment.mediaType}</td>
-                          <td>{formatByteSize(attachment.sizeBytes)}</td>
+                <div className={classes.tableFrame}>
+                  <div className={classes.tableScroller}>
+                    <table className={classes.table}>
+                      <thead>
+                        <tr>
+                          <th>Name</th>
+                          <th>Media type</th>
+                          <th>Size</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {file.attachments.map((attachment, attachmentIndex) => (
+                          <tr key={attachmentIndex}>
+                            <td>
+                              {viewableFile ? (
+                                <Button
+                                  size="small"
+                                  className={classes.attachmentName}
+                                  title={t("view", { name: attachment.name })}
+                                  onClick={() => {
+                                    setViewing(attachmentIndex);
+                                  }}
+                                >
+                                  {attachment.name}
+                                </Button>
+                              ) : (
+                                attachment.name
+                              )}
+                            </td>
+                            <td>{attachment.mediaType}</td>
+                            <td>{formatByteSize(attachment.sizeBytes)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
                 {viewableFile && viewing != undefined && file.attachments[viewing] && (
                   <AttachmentDialog

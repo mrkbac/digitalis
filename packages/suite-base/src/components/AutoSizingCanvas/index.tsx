@@ -54,7 +54,9 @@ const AutoSizingCanvas = ({
     if (!canvas || width == undefined || height == undefined) {
       return;
     }
-    const ctx = canvas.getContext("2d");
+    // Drawn by the CPU: for the small charts this is for, that is far cheaper than handing each
+    // one to the GPU with every frame of playback.
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
     if (!ctx) {
       return;
     }
@@ -67,7 +69,8 @@ const AutoSizingCanvas = ({
       ref={canvasRef}
       width={actualWidth}
       height={actualHeight}
-      style={{ width: "100%", height: "100%" }}
+      // Not inline, which would set it below the top of a box as low as a line of text
+      style={{ display: "block", width: "100%", height: "100%" }}
     />
   );
 };

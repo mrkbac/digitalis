@@ -130,6 +130,8 @@ From `@digitalis/theme/src/icons`: one outline set, one stroke width, named by m
 - What a keyboard opens many times a day, such as the command palette, opens at once.
 - An animation that runs as long as something goes on, such as a scan, has its own pace.
 - With reduced motion, fades stay and movement goes.
+- What moves with playback moves by `translate` in a layer of its own (`PlayheadRail`), never by `left` or `width`.
+- A box that scrolls has no rounded corners of its own: round the box around it. Otherwise it is masked again in every frame.
 
 ## Which component
 
