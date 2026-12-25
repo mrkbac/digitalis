@@ -72,6 +72,9 @@ export class OrganizationLayoutStorage
   /** For how many days the server can restore layouts. Undefined: it can't. */
   public readonly historyDays: number | undefined;
 
+  /** Whether the server can erase deleted layouts and older versions before that. */
+  public readonly canDeleteHistory: boolean;
+
   readonly #client: OrganizationApiClient;
   readonly #session: Schemas["CurrentSession"];
   /** Last seen full layout, by id. Used to skip refetching unchanged layouts. */
@@ -86,6 +89,7 @@ export class OrganizationLayoutStorage
     this.#session = session;
     this.workspace = session.user.id;
     this.historyDays = session.layoutHistoryDays;
+    this.canDeleteHistory = session.canDeleteLayoutHistory === true;
     const permissions = session.personal?.permissions ?? [];
     if (permissions.includes("layouts:read")) {
       this.personalLayouts = permissions.includes("layouts:write") ? "write" : "read";
@@ -204,6 +208,52 @@ export class OrganizationLayoutStorage
       throw new Error(
         `“${cleanText(displayName, 200)}” was already restored and changed since. It was left as it is.`,
       );
+    }
+  }
+
+  /**
+   * Erases a deleted layout with all its older versions from the server. Resolves with false if it
+   * isn't deleted anymore, or was deleted again since: then nothing was erased.
+   */
+  public async eraseDeletedLayout({
+    id,
+    organizationId,
+    versionId,
+  }: DeletedLayout): Promise<boolean> {
+    const { error, response } = await this.#client.DELETE(
+      "/v1/organizations/{organizationId}/deleted-layouts/{layoutId}",
+      {
+        params: {
+          path: { organizationId, layoutId: id },
+          header: { "If-Match": `"${versionId}"` },
+        },
+      },
+    );
+    if (response.status === 404 || response.status === 412) {
+      return false;
+    }
+    if (!response.ok) {
+      throw new OrganizationApiError(response, error);
+    }
+    return true;
+  }
+
+  /** Erases an older version of a layout from the server. */
+  public async eraseLayoutVersion(id: LayoutID, versionId: string): Promise<void> {
+    const organizationId = await this.#requireOrganization(id);
+    const { error, response } = await this.#client.DELETE(
+      "/v1/organizations/{organizationId}/layouts/{layoutId}/versions/{versionId}",
+      { params: { path: { organizationId, layoutId: id, versionId } } },
+    );
+    if (response.ok) {
+      return;
+    }
+    // 404: already gone, or no access anymore. Then the list can't be read either.
+    if (
+      response.status !== 404 ||
+      (await this.getLayoutVersions(id)).some((version) => version.id === versionId)
+    ) {
+      throw new OrganizationApiError(response, error);
     }
   }
 

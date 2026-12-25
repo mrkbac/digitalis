@@ -177,6 +177,34 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/organizations/{organizationId}/deleted-layouts/{layoutId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        layoutId: components["parameters"]["LayoutId"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Erase the content of a deleted layout
+     * @description Requires `layouts:write`. Only on servers with `canDeleteLayoutHistory`. Erases all its
+     *     versions. The layout stays in the list of deleted layouts, without `lastVersion`. `404`
+     *     if the layout is not deleted, e.g. because it was restored.
+     *
+     *     `If-Match` is the id of its `lastVersion`, quoted. `412` if that is no longer its last
+     *     version, e.g. because the layout was restored and deleted again.
+     */
+    delete: operations["eraseDeletedLayout"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/organizations/{organizationId}/layouts/{layoutId}/versions": {
     parameters: {
       query?: never;
@@ -219,7 +247,11 @@ export interface paths {
     get: operations["getLayoutVersion"];
     put?: never;
     post?: never;
-    delete?: never;
+    /**
+     * Erase an older version of a layout
+     * @description Requires `layouts:write`. Only on servers with `canDeleteLayoutHistory`.
+     */
+    delete: operations["deleteLayoutVersion"];
     options?: never;
     head?: never;
     patch?: never;
@@ -421,6 +453,8 @@ export interface components {
        *     the server doesn't keep them.
        */
       layoutHistoryDays?: number;
+      /** @description Whether deleted layouts and older versions can be erased before that. */
+      canDeleteLayoutHistory?: boolean;
       /** @description Already filtered for this user. */
       links: components["schemas"]["Link"][];
     };
@@ -1011,6 +1045,44 @@ export interface operations {
       429: components["responses"]["TooManyRequests"];
     };
   };
+  eraseDeletedLayout: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The resource's current `ETag`, e.g. `"3"`. */
+        "If-Match": components["parameters"]["IfMatch"];
+      };
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        layoutId: components["parameters"]["LayoutId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No content of the layout is kept anymore. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components["responses"]["Unauthenticated"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      /** @description The layout was deleted again since. Nothing was erased. */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      428: components["responses"]["PreconditionRequired"];
+      429: components["responses"]["TooManyRequests"];
+    };
+  };
   listLayoutVersions: {
     parameters: {
       query?: never;
@@ -1059,6 +1131,32 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["LayoutVersion"];
         };
+      };
+      401: components["responses"]["Unauthenticated"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      429: components["responses"]["TooManyRequests"];
+    };
+  };
+  deleteLayoutVersion: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        organizationId: components["parameters"]["OrganizationId"];
+        layoutId: components["parameters"]["LayoutId"];
+        versionId: components["schemas"]["Id"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The version was erased. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       401: components["responses"]["Unauthenticated"];
       403: components["responses"]["Forbidden"];

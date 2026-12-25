@@ -7,6 +7,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  IconButton,
   List,
   ListItem,
   ListItemText,
@@ -26,8 +27,10 @@ import {
 import { Dialog } from "@digitalis/suite-base/components/BackClosable";
 import Stack from "@digitalis/suite-base/components/Stack";
 import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
+import { useConfirm } from "@digitalis/suite-base/hooks/useConfirm";
 import { Layout } from "@digitalis/suite-base/services/ILayoutStorage";
 import { toError } from "@digitalis/suite-base/util/toError";
+import { DeleteIcon } from "@digitalis/theme/src/icons";
 
 const log = Logger.getLogger(__filename);
 
@@ -37,6 +40,8 @@ type Row = {
   details: string;
   /** Resolves with whether the restored layout is on this device yet. */
   restore: () => Promise<boolean>;
+  /** Undefined if the server can't erase it. */
+  erase?: { title: string; prompt: string; done: string; run: () => Promise<void> };
 };
 
 function useFormatDate(): (date: string) => string {
@@ -45,7 +50,7 @@ function useFormatDate(): (date: string) => string {
     new Date(date).toLocaleString(i18n.language, { dateStyle: "medium", timeStyle: "short" });
 }
 
-/** Lists what can be restored. Closes once something was restored. */
+/** Lists what can be restored or erased. Closes once something was restored. */
 function RestoreDialog({
   title,
   hint,
@@ -66,10 +71,33 @@ function RestoreDialog({
   // Once per opened dialog: a list that changes under the pointer invites a wrong click.
   const [loadOnce] = useState(() => load);
   const rows = useAsync(loadOnce, [loadOnce]);
-  const [isRestoring, setIsRestoring] = useState(false);
+  const [erased, setErased] = useState<ReadonlySet<string>>(new Set());
+  const visibleRows = rows.value?.filter(({ key }) => !erased.has(key));
+  const [isBusy, setIsBusy] = useState(false);
+  const [confirm, confirmModal] = useConfirm();
+
+  const erase = async (
+    key: string,
+    { title: question, prompt, done, run }: Required<Row>["erase"],
+  ) => {
+    const answer = await confirm({ title: question, prompt, ok: t("erase"), variant: "danger" });
+    if (answer !== "ok") {
+      return;
+    }
+    setIsBusy(true);
+    try {
+      await run();
+      setErased((previous) => new Set(previous).add(key));
+      enqueueSnackbar(done, { variant: "success" });
+    } catch (error) {
+      log.error(error);
+      enqueueSnackbar(toError(error).message, { variant: "error" });
+    }
+    setIsBusy(false);
+  };
 
   const restore = async (row: Row) => {
-    setIsRestoring(true);
+    setIsBusy(true);
     try {
       const isHere = await row.restore();
       if (isHere) {
@@ -81,7 +109,7 @@ function RestoreDialog({
     } catch (error) {
       log.error(error);
       enqueueSnackbar(toError(error).message, { variant: "error" });
-      setIsRestoring(false);
+      setIsBusy(false);
     }
   };
 
@@ -96,6 +124,7 @@ function RestoreDialog({
         event.stopPropagation();
       }}
     >
+      {confirmModal}
       <DialogTitle>{title}</DialogTitle>
       <DialogContent>
         {rows.loading && (
@@ -106,8 +135,8 @@ function RestoreDialog({
         {rows.error && (
           <Alert severity="error">{t("failed", { message: rows.error.message })}</Alert>
         )}
-        {rows.value?.length === 0 && <Typography color="text.secondary">{emptyText}</Typography>}
-        {rows.value != undefined && rows.value.length > 0 && (
+        {visibleRows?.length === 0 && <Typography color="text.secondary">{emptyText}</Typography>}
+        {visibleRows != undefined && visibleRows.length > 0 && (
           <>
             {hint != undefined && (
               <Typography variant="body2" color="text.secondary">
@@ -115,7 +144,7 @@ function RestoreDialog({
               </Typography>
             )}
             <List dense disablePadding>
-              {rows.value.map((row) => (
+              {visibleRows.map(({ erase: eraseRow, ...row }) => (
                 <ListItem key={row.key} disableGutters divider data-testid="restore-row">
                   <ListItemText
                     primary={row.name}
@@ -125,13 +154,26 @@ function RestoreDialog({
                   <Button
                     size="small"
                     color="inherit"
-                    disabled={isRestoring || !canRestore}
+                    disabled={isBusy || !canRestore}
                     onClick={() => {
                       void restore(row);
                     }}
                   >
                     {t("restore")}
                   </Button>
+                  {eraseRow && (
+                    <IconButton
+                      size="small"
+                      title={t("erase")}
+                      aria-label={t("erase")}
+                      disabled={isBusy}
+                      onClick={() => {
+                        void erase(row.key, eraseRow);
+                      }}
+                    >
+                      <DeleteIcon fontSize="small" />
+                    </IconButton>
+                  )}
                 </ListItem>
               ))}
             </List>
@@ -188,6 +230,18 @@ export function RecentlyDeletedDialog({
           ? t("deletedIn", { place, when, who: layout.deletedBy })
           : t("deletedBy", { when, who: layout.deletedBy }),
         restore: async () => await restore(layout),
+        erase: storage.canDeleteHistory
+          ? {
+              title: t("eraseTitle", { name: layout.name }),
+              prompt: t("eraseLayout"),
+              done: t("erased", { name: layout.name }),
+              run: async () => {
+                if (!(await storage.eraseDeletedLayout(layout))) {
+                  throw new Error(t("notErased", { name: layout.name }));
+                }
+              },
+            }
+          : undefined,
       };
     });
   };
@@ -223,18 +277,31 @@ export function OlderVersionsDialog({
   };
 
   const load = async (): Promise<Row[]> =>
-    (await storage.getLayoutVersions(layout.id)).map((version) => ({
-      key: version.id,
-      name: formatDate(version.savedAt),
-      details:
-        version.name === layout.name
-          ? t("savedBy", { who: version.savedBy })
-          : t("savedNamed", { who: version.savedBy, name: version.name }),
-      restore: async () => {
-        await restore(version);
-        return true;
-      },
-    }));
+    (await storage.getLayoutVersions(layout.id)).map((version) => {
+      const when = formatDate(version.savedAt);
+      return {
+        key: version.id,
+        name: when,
+        details:
+          version.name === layout.name
+            ? t("savedBy", { who: version.savedBy })
+            : t("savedNamed", { who: version.savedBy, name: version.name }),
+        restore: async () => {
+          await restore(version);
+          return true;
+        },
+        erase: storage.canDeleteHistory
+          ? {
+              title: t("eraseVersionTitle", { when }),
+              prompt: t("eraseVersion"),
+              done: t("erasedVersion", { when }),
+              run: async () => {
+                await storage.eraseLayoutVersion(layout.id, version.id);
+              },
+            }
+          : undefined,
+      };
+    });
 
   return (
     <RestoreDialog

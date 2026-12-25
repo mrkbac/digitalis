@@ -152,9 +152,7 @@ describe("<AppBar />", () => {
         </OrganizationProvider>
       </Wrapper>,
     );
-    await userEvent
-      .setup()
-      .click(screen.getByRole("button", { name: /^Search or run a command/ }));
+    await userEvent.setup().click(screen.getByRole("button", { name: /^Search or run a command/ }));
     expect(useCommandPaletteStore.getState().open).toBe(true);
     useCommandPaletteStore.getState().hide();
   });

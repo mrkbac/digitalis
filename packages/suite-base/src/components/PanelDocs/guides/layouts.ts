@@ -42,6 +42,7 @@ const docs: PanelDocs = {
         "Open **Layouts** in the left sidebar.",
         "Click **Recently deleted…** and restore the layout.",
         "For an older version, open the layout's menu and choose **Older versions…**.",
+        "To remove one from the server for good, click its trash icon.",
       ],
     },
     {
