@@ -23,6 +23,7 @@ import {
   UpdateAction,
   ZoomMode,
 } from "./types";
+import { PackedDataset, packedBuffers } from "./utils/packedDataset";
 
 // If the datasets builder is garbage collected we also need to cleanup the worker
 // This registry ensures the worker is cleaned up when the builder is garbage collected
@@ -90,7 +91,10 @@ export class OffscreenCanvasRenderer {
     return await (await this.#remote).getImageBlob(this.#theme.palette.background.paper, legend);
   }
 
-  public async updateDatasets(datasets: Dataset[]): Promise<ChartScales> {
-    return await (await this.#remote).updateDatasets(datasets);
+  /** Packed datasets are handed over: they are empty afterwards */
+  public async updateDatasets(datasets: (Dataset | PackedDataset)[]): Promise<ChartScales> {
+    return await (await this.#remote).updateDatasets(
+      Comlink.transfer(datasets, packedBuffers(datasets)),
+    );
   }
 }

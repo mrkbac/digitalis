@@ -16,6 +16,7 @@ import type { PlayerState } from "@digitalis/suite-base/players/types";
 import type { Dataset } from "../types";
 import type { PlotDrawAs, PlotTimestampMethod, RollingFunction } from "../utils/config";
 import { OriginalValue } from "../utils/datum";
+import type { PackedDataset } from "../utils/packedDataset";
 import { RangeStat } from "../utils/rangeStats";
 
 type CsvDatum = {
@@ -123,7 +124,7 @@ export type GetViewportDatasetsResult = {
    * Indices correspond to original indices of series in `config.paths`. Array may be sparse if
    * series are invalid (parsing fails) or if they are disabled.
    */
-  datasetsByConfigIndex: readonly (Dataset | undefined)[];
+  datasetsByConfigIndex: readonly (Dataset | PackedDataset | undefined)[];
   pathsWithMismatchedDataLengths: ReadonlySet<string>;
   /** Config indices of enabled series whose values were recomputed from thinned live history. */
   approximateSeries?: readonly number[];

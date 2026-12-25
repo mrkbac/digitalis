@@ -732,7 +732,7 @@ describe("ChartRenderer", () => {
       chartRenderer.update({ type: "update", referenceLines: [{ value: 2, color: "#f00" }] });
 
       // Then the chart shows the series datasets only
-      expect(chart.data.datasets).toBe(series);
+      expect(chart.data.datasets).toEqual(series);
     });
   });
 
@@ -818,7 +818,7 @@ describe("ChartRenderer", () => {
 
       const result = chartRenderer.updateDatasets(datasets);
 
-      expect(chartInstance.data.datasets).toBe(datasets);
+      expect(chartInstance.data.datasets).toEqual(datasets);
       expect(updateSpy).toHaveBeenCalledWith("none");
       expect(result).toEqual({
         x: {
@@ -907,17 +907,20 @@ describe("ChartRenderer", () => {
         chartRenderer as unknown as { getChartInstance: () => ChartType }
       ).getChartInstance();
       const config = vi.mocked(Chart).mock.calls.at(-1)![1] as unknown as {
-        plugins: { beforeRender?: () => boolean }[];
+        plugins: { beforeRender?: () => boolean; beforeDatasetsUpdate?: () => boolean }[];
       };
       let draws = 0;
+      let placements = 0;
       const render = () => {
+        if (config.plugins.every((plugin) => plugin.beforeDatasetsUpdate?.() !== false)) {
+          placements += 1;
+        }
         if (config.plugins.every((plugin) => plugin.beforeRender?.() !== false)) {
           draws += 1;
         }
       };
       (chart.update as Mock).mockImplementation(render);
-      (chart.render as Mock).mockImplementation(render);
-      return { chartRenderer, getDraws: () => draws };
+      return { chartRenderer, getDraws: () => draws, getPlacements: () => placements };
     }
 
     it("draws once, with the new datasets", () => {
@@ -932,6 +935,17 @@ describe("ChartRenderer", () => {
 
       vi.advanceTimersByTime(1000);
       expect(getDraws()).toBe(1);
+    });
+
+    it("places the points only for layouts that are drawn", () => {
+      const { chartRenderer, getDraws, getPlacements } = setupDraws();
+
+      chartRenderer.update({ type: "update", datasetsFollow: true });
+      expect(getPlacements()).toBe(0);
+
+      vi.advanceTimersByTime(1000);
+      expect(getDraws()).toBe(1);
+      expect(getPlacements()).toBe(1);
     });
 
     it("draws without the datasets when they take long, however many updates come in", () => {

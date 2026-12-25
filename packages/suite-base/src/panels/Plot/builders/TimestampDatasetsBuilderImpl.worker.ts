@@ -7,6 +7,24 @@
 
 import * as Comlink from "@foxglove/comlink";
 
-import { TimestampDatasetsBuilderImpl } from "./TimestampDatasetsBuilderImpl";
+import { Immutable } from "@digitalis/suite";
 
-Comlink.expose(new TimestampDatasetsBuilderImpl());
+import type { GetViewportDatasetsResult, Viewport } from "./IDatasetsBuilder";
+import { TimestampDatasetsBuilderImpl } from "./TimestampDatasetsBuilderImpl";
+import { packDataset, packedBuffers } from "../utils/packedDataset";
+
+/** Hands the points over in columns, which is far cheaper than copying them as objects */
+class PackingDatasetsBuilder extends TimestampDatasetsBuilderImpl {
+  public override getViewportDatasets(viewport: Immutable<Viewport>): GetViewportDatasetsResult {
+    const result = super.getViewportDatasets(viewport);
+    const datasetsByConfigIndex = result.datasetsByConfigIndex.map(
+      (dataset) => dataset && ("points" in dataset ? dataset : packDataset(dataset)),
+    );
+    return Comlink.transfer(
+      { ...result, datasetsByConfigIndex },
+      packedBuffers(datasetsByConfigIndex),
+    );
+  }
+}
+
+Comlink.expose(new PackingDatasetsBuilder());

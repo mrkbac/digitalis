@@ -413,7 +413,7 @@ function Chart(props: Props): React.JSX.Element {
       }
     });
 
-    return listenForPan(container, 10, {
+    const removePanListeners = listenForPan(container, 10, {
       onStart: ({ deltaX, deltaY }) => {
         hasPannedSinceMouseDown.current = true;
         position = { deltaY, deltaX };
@@ -437,6 +437,10 @@ function Chart(props: Props): React.JSX.Element {
         maybeUpdateScales(scales, { userInteraction: true });
       },
     });
+    return () => {
+      removePanListeners();
+      position = undefined;
+    };
   }, [maybeUpdateScales, panEnabled]);
 
   const onWheel = useCallback(

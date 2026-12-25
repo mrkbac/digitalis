@@ -2004,6 +2004,55 @@ describe("PlotCoordinator", () => {
     });
   });
 
+  describe("pinch", () => {
+    let frames: (() => void)[] = [];
+    const nextFrame = async () => {
+      const callbacks = frames;
+      frames = [];
+      callbacks.forEach((callback) => {
+        callback();
+      });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    };
+    beforeEach(() => {
+      frames = [];
+      vi.stubGlobal("requestAnimationFrame", (callback: () => void) => frames.push(callback));
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+    const pinch = () => {
+      plotCoordinator.pinch(
+        { center: { x: 10, y: 20 }, deltaX: 1, deltaY: 2, scale: 2 },
+        { left: 0, top: 0 },
+      );
+    };
+    const sentEvents = () =>
+      (renderer.update as Mock).mock.calls.map(([action]) => action.interactionEvents?.length);
+
+    it("draws the moves of both fingers together", async () => {
+      pinch();
+      pinch();
+      expect(sentEvents()).toEqual([]);
+
+      await nextFrame();
+      expect(sentEvents()).toEqual([4]);
+    });
+
+    it("does not draw again when another update took the moves along", async () => {
+      pinch();
+      plotCoordinator.addInteractionEvent({ type: "panend" });
+      expect(sentEvents()).toEqual([3]);
+
+      await nextFrame();
+      expect(sentEvents()).toEqual([3]);
+
+      pinch();
+      await nextFrame();
+      expect(sentEvents()).toEqual([3, 2]);
+    });
+  });
+
   describe("setZoomMode", () => {
     it.each(["x", "xy", "y"])("should update zoomMode in updateAction", (mode: string) => {
       const queueDispatchRenderSpy = vi

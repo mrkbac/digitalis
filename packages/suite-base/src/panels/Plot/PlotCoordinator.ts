@@ -61,13 +61,15 @@ import {
 } from "./utils/config";
 import { getPixelForXValue } from "./utils/getPixelForXValue";
 import { getPixelForYValue } from "./utils/getPixelForYValue";
+import type { PackedDataset } from "./utils/packedDataset";
 import { RangeStat } from "./utils/rangeStats";
 import { getSeriesTimestamp } from "./utils/seriesTimestamp";
 import { pathToSubscribePayload } from "./utils/subscription";
 
 const log = Logger.getLogger(__filename);
 
-const replaceUndefinedWithEmptyDataset = (dataset: Dataset | undefined) => dataset ?? { data: [] };
+const replaceUndefinedWithEmptyDataset = (dataset: Dataset | PackedDataset | undefined) =>
+  dataset ?? { data: [] };
 
 /** Window size of a sliding time window that has no size set yet */
 
@@ -149,6 +151,9 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
   private playheadPoints: readonly (PlotPoint | undefined)[] = [];
   /** Current time, for `playheadPoints` */
   private currentTime?: Immutable<Time>;
+  /** Set while pinch moves wait for the next frame */
+  private pinchFrame?: number;
+
   private queueDispatchRender = debouncePromise(this.dispatchRender.bind(this));
   private queueDispatchDownsample = debouncePromise(this.dispatchDownsample.bind(this));
   private queueDerivedValues = debouncePromise(this.dispatchDerivedValues.bind(this));
@@ -853,6 +858,11 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
   }
 
   public addInteractionEvent(ev: InteractionEvent): void {
+    this.pushInteractionEvent(ev);
+    this.queueDispatchRender();
+  }
+
+  private pushInteractionEvent(ev: InteractionEvent): void {
     this.updateAction.interactionEvents ??= [];
     this.updateAction.interactionEvents.push(ev);
     // panning moves both axes (a scroll without deltaY only x); a wheel zoom the axes of its
@@ -861,7 +871,6 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
       ev.type === "wheel"
         ? (ev.zoomMode ?? this.zoomMode) !== "x" || this.isOverYAxis(ev)
         : !(ev.type === "scroll" && ev.deltaY === 0);
-    this.queueDispatchRender();
   }
 
   /**
@@ -872,18 +881,27 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
     { center, deltaX, deltaY, scale }: PinchEvent,
     boundingClientRect: { left: number; top: number },
   ): void {
-    this.addInteractionEvent({
+    this.pushInteractionEvent({
       type: "scroll",
       deltaX: -deltaX,
       deltaY: this.zoomMode === "x" ? 0 : -deltaY,
     });
-    this.addInteractionEvent({
+    this.pushInteractionEvent({
       type: "wheel",
       deltaY: scale > 1 ? -1 : 1,
       span: 1 / scale,
       clientX: center.x,
       clientY: center.y,
       boundingClientRect,
+    });
+    // Both fingers report their moves right before the next frame, one after the other. Waiting
+    // for the frame draws them together.
+    this.pinchFrame ??= requestAnimationFrame(() => {
+      this.pinchFrame = undefined;
+      // Another update may have taken them along
+      if (this.updateAction.interactionEvents) {
+        this.queueDispatchRender();
+      }
     });
   }
 
@@ -1186,7 +1204,7 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
   }
 
   /** Render the provided datasets */
-  private async dispatchDatasetsRender(datasets: Dataset[]): Promise<void> {
+  private async dispatchDatasetsRender(datasets: (Dataset | PackedDataset)[]): Promise<void> {
     if (this.isDestroyed()) {
       return;
     }
