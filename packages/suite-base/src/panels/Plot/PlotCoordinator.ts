@@ -1121,6 +1121,9 @@ export class PlotCoordinator extends EventEmitter<PlotCoordinatorEventTypes> {
     }
 
     const haveInteractionEvents = (this.updateAction.interactionEvents?.length ?? 0) > 0;
+    // The same check as below, where a changed viewport queues the downsampling
+    this.updateAction.datasetsFollow =
+      haveInteractionEvents || !_.isEqual(this.viewport.bounds.x, this.updateAction.xBounds);
 
     const action = this.updateAction;
     this.updateAction = { type: "update" };

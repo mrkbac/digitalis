@@ -7,7 +7,8 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import "@testing-library/jest-dom";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { Profiler } from "react";
 import { composeStories } from "storybook-react-rsbuild";
 
 import * as stories from "./index.stories";
@@ -52,6 +53,29 @@ describe("TopicHealth", () => {
     fireEvent.click(stale);
     expect(topicButton("/gps")).toHaveTextContent(/^\/gps$/);
     expect(topicButton("/imu")).toBeUndefined();
+  });
+
+  it("does not render again while a recording is paused", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+    try {
+      const onRender = vi.fn();
+      render(
+        <Profiler id="panel" onRender={onRender}>
+          <Recording />
+        </Profiler>,
+      );
+      await screen.findByRole("button", { name: "1 Stale" });
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      onRender.mockClear();
+      act(() => {
+        vi.advanceTimersByTime(5000);
+      });
+      expect(onRender).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("searches topics and schemas", async () => {

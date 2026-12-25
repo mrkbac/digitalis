@@ -196,6 +196,34 @@ describe("PlotCoordinator", () => {
         boundingClientRect: { top: 0, left: 0 },
       };
 
+      it("announces new datasets exactly when the view changes, so the chart draws once", async () => {
+        const announced = () => (renderer.update as Mock).mock.lastCall![0].datasetsFollow;
+        const downsample = (datasetsBuilder.getViewportDatasets as Mock).mockClear();
+        (renderer.update as Mock).mockResolvedValue({
+          x: { min: 2, max: 9 },
+          y: { min: 0, max: 1 },
+        });
+        plotCoordinator.handlePlayerState(at(1));
+        await settle();
+
+        downsample.mockClear();
+        plotCoordinator.addInteractionEvent(wheel);
+        await settle();
+        expect(announced()).toBe(true);
+        expect(downsample).toHaveBeenCalled();
+
+        downsample.mockClear();
+        plotCoordinator.setZoomMode("xy");
+        await settle();
+        expect(announced()).toBe(false);
+        expect(downsample).not.toHaveBeenCalled();
+
+        plotCoordinator.setGlobalBounds({ min: 3, max: 4 });
+        await settle();
+        expect(announced()).toBe(true);
+        expect(downsample).toHaveBeenCalled();
+      });
+
       it("should render the x-axis window ending at the new time when playback advances in follow mode", async () => {
         // GIVEN a timestamp plot following the last 4 s, rendered at the start of the file
         plotCoordinator.handleConfig(

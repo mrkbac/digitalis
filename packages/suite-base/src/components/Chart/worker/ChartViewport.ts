@@ -18,7 +18,6 @@ declare module "chart.js" {
 
 type ViewportChart = Pick<Chart, "chartArea" | "scales"> & {
   options: { plugins?: { zoom?: ViewportOptions } };
-  update(mode: "none"): void;
 };
 
 export type PanInput = { deltaX: number; deltaY: number };
@@ -40,9 +39,20 @@ function contains(
   return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
 }
 
-/** Apply serialized gestures directly to Chart.js scales on an OffscreenCanvas. */
+/** Maps a pixel of the view after the gestures to the pixel it shows of the view drawn last. */
+type PixelMap = { scale: number; offset: number };
+
+/**
+ * Turn serialized gestures into Chart.js scale bounds on an OffscreenCanvas.
+ *
+ * Gestures only add up until `apply` is called. Drawing the chart takes longer than the time
+ * between two touch events on a phone, so drawing once per event would fall further and further
+ * behind the fingers.
+ */
 export class ChartViewport {
   #pan?: PanInput;
+  /** Gestures since the last `apply`, by scale id */
+  #pending = new Map<string, PixelMap>();
 
   readonly #chart: ViewportChart;
   readonly #axisUnderCursor: boolean;
@@ -69,10 +79,11 @@ export class ChartViewport {
         : undefined;
     const mode = event.zoomMode ?? zoom.mode ?? "xy";
     const span = event.span ?? 1 + Math.sign(event.deltaY) * ZOOM_SPEED;
-    this.#transform(hoveredScale?.id, (axis, pixel) => {
-      const anchor = point[axis];
-      return hoveredScale || mode.includes(axis) ? anchor + (pixel - anchor) * span : pixel;
-    });
+    this.#transform(hoveredScale?.id, (axis) =>
+      hoveredScale || mode.includes(axis)
+        ? { scale: span, offset: point[axis] * (1 - span) }
+        : undefined,
+    );
   }
 
   /** Pan by a scroll gesture (two-finger swipe, mouse wheel); scrolling down moves the view down. */
@@ -83,8 +94,10 @@ export class ChartViewport {
     }
     const mode = pan.mode ?? "xy";
     const delta = { x: event.deltaX, y: event.deltaY };
-    this.#transform(undefined, (axis, pixel) =>
-      mode.includes(axis) && Number.isFinite(delta[axis]) ? pixel + delta[axis] : pixel,
+    this.#transform(undefined, (axis) =>
+      mode.includes(axis) && Number.isFinite(delta[axis])
+        ? { scale: 1, offset: delta[axis] }
+        : undefined,
     );
   }
 
@@ -104,8 +117,8 @@ export class ChartViewport {
     const y = event.deltaY - previous.deltaY;
     const mode = pan.mode ?? "xy";
     const delta = { x, y };
-    this.#transform(undefined, (axis, pixel) =>
-      mode.includes(axis) ? pixel - delta[axis] : pixel,
+    this.#transform(undefined, (axis) =>
+      mode.includes(axis) ? { scale: 1, offset: -delta[axis] } : undefined,
     );
   }
 
@@ -113,24 +126,21 @@ export class ChartViewport {
     this.#pan = undefined;
   }
 
-  #transform(
-    selectedScaleId: string | undefined,
-    transform: (axis: "x" | "y", pixel: number) => number,
-  ): void {
+  /**
+   * Set the bounds of the scales to what the gestures since the last call show. Returns whether any
+   * bounds changed, in which case the chart needs an update.
+   */
+  public apply(): boolean {
     let changed = false;
-    for (const scale of Object.values(this.#chart.scales)) {
-      const { axis } = scale;
-      if (
-        (axis !== "x" && axis !== "y") ||
-        (selectedScaleId != undefined && selectedScaleId !== scale.id)
-      ) {
+    for (const [scaleId, { scale: factor, offset }] of this.#pending) {
+      const scale = this.#chart.scales[scaleId];
+      if (!scale) {
         continue;
       }
-
       const minPixel = scale.getPixelForValue(scale.min);
       const maxPixel = scale.getPixelForValue(scale.max);
-      const nextMinPixel = transform(axis, minPixel);
-      const nextMaxPixel = transform(axis, maxPixel);
+      const nextMinPixel = minPixel * factor + offset;
+      const nextMaxPixel = maxPixel * factor + offset;
       if (nextMinPixel === minPixel && nextMaxPixel === maxPixel) {
         continue;
       }
@@ -148,8 +158,31 @@ export class ChartViewport {
         changed = true;
       }
     }
-    if (changed) {
-      this.#chart.update("none");
+    this.#pending.clear();
+    return changed;
+  }
+
+  #transform(
+    selectedScaleId: string | undefined,
+    getMap: (axis: "x" | "y") => PixelMap | undefined,
+  ): void {
+    for (const { id, axis } of Object.values(this.#chart.scales)) {
+      if (
+        (axis !== "x" && axis !== "y") ||
+        (selectedScaleId != undefined && selectedScaleId !== id)
+      ) {
+        continue;
+      }
+      const map = getMap(axis);
+      if (!map) {
+        continue;
+      }
+      // The new gesture acts on the view the pending ones lead to
+      const pending = this.#pending.get(id) ?? { scale: 1, offset: 0 };
+      this.#pending.set(id, {
+        scale: pending.scale * map.scale,
+        offset: pending.scale * map.offset + pending.offset,
+      });
     }
   }
 }
