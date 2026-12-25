@@ -32,7 +32,7 @@ describe("TOPIC_SEGMENT_COLORS", () => {
         ...(mode === "dark"
           ? [palette.background.canvas, palette.grey[700], palette.grey[800]]
           : [palette.grey[200]]),
-      ];
+      ].map(String);
       for (const color of TOPIC_SEGMENT_COLORS[mode]) {
         for (const surface of surfaces) {
           expect({ color, surface, ratio: contrastRatio(color, surface) >= 4.5 }).toEqual({

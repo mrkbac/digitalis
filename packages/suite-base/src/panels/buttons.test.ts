@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { TFunction } from "i18next";
+
 import type { PanelButton } from "@digitalis/suite-base/components/PanelButton";
 import { panelButtons } from "@digitalis/suite-base/i18n/en/panelButtons";
 
@@ -37,7 +39,7 @@ const TOOL_ORDER = [
 ];
 
 const panels = await Promise.all(
-  getBuiltin((key) => key).map(async (info) => ({
+  getBuiltin(((key: string) => key) as unknown as TFunction<"panels">).map(async (info) => ({
     name: info.type,
     buttons: Object.values((await info.docs()).default.buttons ?? {}),
   })),
