@@ -33,7 +33,9 @@ import type {
   UpdateDataAction,
 } from "./TimestampDatasetsBuilderImpl";
 import { buildCurrentSeriesActions, buildFullSeriesActions, mergeAppends } from "./utils";
+import type { Dataset } from "../types";
 import { resolveChartDatum } from "../utils/datum";
+import type { PackedDataset } from "../utils/packedDataset";
 import { RangeStat } from "../utils/rangeStats";
 import { getSeriesTimestamp } from "../utils/seriesTimestamp";
 
@@ -243,9 +245,10 @@ export class TimestampDatasetsBuilder implements IDatasetsBuilder {
     });
   }
 
+  /** The worker packs the datasets */
   public async getViewportDatasets(
     viewport: Immutable<Viewport>,
-  ): Promise<GetViewportDatasetsResult> {
+  ): Promise<GetViewportDatasetsResult<Dataset | PackedDataset>> {
     await this.#flushPendingDispatch();
 
     return await this.#call(async (remote) => await remote.getViewportDatasets(viewport));
