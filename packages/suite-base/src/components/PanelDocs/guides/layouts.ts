@@ -35,6 +35,16 @@ const docs: PanelDocs = {
       steps: ["Open **History** in the right sidebar.", "Click the step to return to."],
     },
     {
+      title: "Restore a deleted layout or an older version",
+      intro:
+        "For synced layouts, while you're signed in. The server decides for how long, and may not offer it.",
+      steps: [
+        "Open **Layouts** in the left sidebar.",
+        "Click **Recently deleted…** and restore the layout.",
+        "For an older version, open the layout's menu and choose **Older versions…**.",
+      ],
+    },
+    {
       title: "Use several monitors",
       steps: [
         "Open a panel's menu and choose **Open in new window**.",

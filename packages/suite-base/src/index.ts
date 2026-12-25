@@ -25,7 +25,6 @@ export { completeLoginRedirect } from "./api/organization/oidc";
 export type { Namespace } from "./types";
 export type {
   IExtensionLoader,
-  TypeExtensionLoader,
   InstallExtensionProps,
 } from "./services/extension/IExtensionLoader";
 export type { LayoutData } from "./context/CurrentLayoutContext";

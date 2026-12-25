@@ -15,7 +15,10 @@ import Logger from "@digitalis/log";
 import { Dialog } from "@digitalis/suite-base/components/BackClosable";
 import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
 import { useBackCloses } from "@digitalis/suite-base/hooks/useNarrowWindow";
-import { ILayoutManager } from "@digitalis/suite-base/services/ILayoutManager";
+import {
+  ILayoutManager,
+  LayoutManagerChangeEvent,
+} from "@digitalis/suite-base/services/ILayoutManager";
 import { Layout, layoutIsShared } from "@digitalis/suite-base/services/ILayoutStorage";
 import { UserScripts } from "@digitalis/suite-base/types/panels";
 
@@ -146,14 +149,40 @@ export function useTrustedUserScripts({
     if (layoutId == undefined) {
       return;
     }
-    const controller = new AbortController();
-    void layoutManager.getLayout(layoutId as never).then((layout) => {
-      if (!controller.signal.aborted) {
-        setLayoutInfo({ id: layoutId, source: trustSource(layout) });
+    let controller = new AbortController();
+    const show = (layout: Layout | undefined) => {
+      const source = trustSource(layout);
+      setLayoutInfo((current) =>
+        current?.id === layoutId && current.source === source ? current : { id: layoutId, source },
+      );
+    };
+    const load = () => {
+      controller.abort();
+      const { signal } = (controller = new AbortController());
+      void layoutManager.getLayout(layoutId as never).then((layout) => {
+        if (!signal.aborted) {
+          show(layout);
+        }
+      });
+    };
+    load();
+    // A sync or a restored version can bring scripts from elsewhere into the open layout. The event
+    // that shows them also carries the layout: used at once, so they never run before the prompt.
+    const onChange = (event: LayoutManagerChangeEvent) => {
+      if (event.type === "delete") {
+        return;
       }
-    });
+      if (event.updatedLayout == undefined) {
+        load();
+      } else if (event.updatedLayout.id === layoutId) {
+        controller.abort();
+        show(event.updatedLayout);
+      }
+    };
+    layoutManager.on("change", onChange);
     return () => {
       controller.abort();
+      layoutManager.off("change", onChange);
     };
   }, [layoutId, layoutManager]);
 

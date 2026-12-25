@@ -66,6 +66,12 @@ export interface IRemoteLayoutStorage {
   /** Every layout in the user's personal space. Only called with `personalLayouts`. */
   getPersonalLayouts?: () => Promise<readonly RemoteLayout[]>;
 
+  /**
+   * Which of these layouts, missing from the server's lists, may be removed here too: they were
+   * deleted, or the user lost access. The server lost the others. Without it, all may be removed.
+   */
+  findRemoved?: (missing: readonly Layout[]) => Promise<ReadonlySet<LayoutID>>;
+
   getLayout: (id: LayoutID) => Promise<RemoteLayout | undefined>;
 
   saveNewLayout: (params: SaveNewLayoutParams) => Promise<RemoteLayout>;

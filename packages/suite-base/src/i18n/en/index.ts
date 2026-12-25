@@ -25,6 +25,7 @@ export * from "./httpErrors";
 export * from "./incompatibleLayoutVersion";
 export * from "./keyboardShortcuts";
 export * from "./layoutHistory";
+export * from "./layoutRestore";
 export * from "./layoutTemplates";
 export * from "./liveRecordings";
 export * from "./log";

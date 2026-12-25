@@ -53,6 +53,12 @@ info:
     - `401` means no valid token, `403` a missing permission, `404` a missing resource or
       an organization the user is not a member of.
 
+    ## Layout history
+    A server that sets `layoutHistoryDays` in `GET /v1/me` keeps what a save or deletion
+    replaced for that many days, and remembers forever which layouts were deleted. Digitalis
+    then offers to restore them, and removes its own copy of a layout only if it is in
+    `deleted-layouts`: one that is just missing from the list was lost by the server.
+
     ## Compatibility
     Within v1, changes are additive only: new endpoints, new optional fields, new
     permissions, new enum values. Clients and servers ignore unknown fields, unknown
@@ -396,6 +402,92 @@ paths:
           $ref: "#/components/responses/LayoutRevisionMismatch"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /v1/organizations/{organizationId}/deleted-layouts:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+    get:
+      tags: [layouts]
+      operationId: listDeletedLayouts
+      summary: List an organization's deleted layouts
+      description: |
+        Requires `layouts:read`. Only on servers with `layoutHistoryDays`. A layout leaves the
+        list when it is created again with the same id, which is how a client restores it.
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Deleted layouts, also those whose content is no longer kept.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeletedLayoutList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /v1/organizations/{organizationId}/layouts/{layoutId}/versions:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/LayoutId"
+    get:
+      tags: [layouts]
+      operationId: listLayoutVersions
+      summary: List older versions of a layout
+      description: |
+        Requires `layouts:write`. Only on servers with `layoutHistoryDays`. Newest first,
+        without the current version. Also works for a deleted layout.
+      responses:
+        "200":
+          description: Older versions without their data. Empty if there are none.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LayoutVersionList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /v1/organizations/{organizationId}/layouts/{layoutId}/versions/{versionId}:
+    parameters:
+      - $ref: "#/components/parameters/OrganizationId"
+      - $ref: "#/components/parameters/LayoutId"
+      - name: versionId
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/Id"
+    get:
+      tags: [layouts]
+      operationId: getLayoutVersion
+      summary: Get an older version of a layout with its data
+      description: Requires `layouts:write`. Only on servers with `layoutHistoryDays`.
+      responses:
+        "200":
+          description: The version.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LayoutVersion"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "429":
           $ref: "#/components/responses/TooManyRequests"
 
@@ -889,6 +981,12 @@ components:
             $ref: "#/components/schemas/Organization"
         personal:
           $ref: "#/components/schemas/PersonalSpace"
+        layoutHistoryDays:
+          type: integer
+          minimum: 1
+          description: |
+            For how many days deleted layouts and older versions can be restored. Without it,
+            the server doesn't keep them.
         links:
           type: array
           description: Already filtered for this user.
@@ -981,6 +1079,73 @@ components:
             $ref: "#/components/schemas/LayoutSummary"
         nextCursor:
           type: [string, "null"]
+
+    DeletedLayout:
+      type: object
+      required: [id, organizationId, deletedAt, deletedBy]
+      properties:
+        id:
+          $ref: "#/components/schemas/LayoutId"
+        organizationId:
+          $ref: "#/components/schemas/Id"
+        deletedAt:
+          $ref: "#/components/schemas/Timestamp"
+        deletedBy:
+          $ref: "#/components/schemas/UserReference"
+        lastVersion:
+          type: object
+          description: What was deleted. Absent once its content is no longer kept.
+          required: [id, displayName]
+          properties:
+            id:
+              $ref: "#/components/schemas/Id"
+            displayName:
+              type: string
+
+    DeletedLayoutList:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeletedLayout"
+        nextCursor:
+          type: [string, "null"]
+
+    LayoutVersionSummary:
+      type: object
+      required: [id, layoutId, displayName, savedAt, savedBy]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        layoutId:
+          $ref: "#/components/schemas/LayoutId"
+        displayName:
+          type: string
+        savedAt:
+          $ref: "#/components/schemas/Timestamp"
+          description: When this version was saved, not when it was replaced.
+        savedBy:
+          $ref: "#/components/schemas/UserReference"
+
+    LayoutVersion:
+      allOf:
+        - $ref: "#/components/schemas/LayoutVersionSummary"
+        - type: object
+          required: [data]
+          properties:
+            data:
+              $ref: "#/components/schemas/LayoutData"
+
+    LayoutVersionList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LayoutVersionSummary"
 
     FavoriteLayout:
       type: object

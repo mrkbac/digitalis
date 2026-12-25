@@ -4,8 +4,10 @@
 import { pushAll } from "@digitalis/den/collection";
 import { STREAM_MODIFIERS } from "@digitalis/message-path";
 import { Immutable, MessageEvent } from "@digitalis/suite";
+import type { Bounds1D } from "@digitalis/suite-base/components/TimeBasedChart/types";
 
 import {
+  CsvDataset,
   GetViewportDatasetsResult,
   MessageRangeOptions,
   SeriesConfigKey,
@@ -105,6 +107,26 @@ export function buildViewportDatasets(
     }
   }
   return { datasetsByConfigIndex: datasets, pathsWithMismatchedDataLengths };
+}
+
+/** The data of each enabled series, only samples inside `xRange` if given. */
+export function buildCsvDatasets(
+  seriesByKey: ReadonlyMap<SeriesConfigKey, CurrentFrameSeriesItem>,
+  xRange: Immutable<Bounds1D> | undefined,
+): CsvDataset[] {
+  const datasets: CsvDataset[] = [];
+  for (const { enabled, messagePath, configIndex, dataset } of seriesByKey.values()) {
+    if (enabled) {
+      datasets.push({
+        label: messagePath,
+        configIndex,
+        data: xRange
+          ? dataset.data.filter(({ x }) => x >= xRange.min && x <= xRange.max)
+          : dataset.data,
+      });
+    }
+  }
+  return datasets;
 }
 
 export function lastMatchingTopic(

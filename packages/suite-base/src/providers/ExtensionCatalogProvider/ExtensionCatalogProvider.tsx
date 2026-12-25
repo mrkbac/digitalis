@@ -20,12 +20,8 @@ import {
   ExtensionCatalogContext,
   ExtensionData,
   InstallExtensionsResult,
-  LoadExtensionsResult,
 } from "@digitalis/suite-base/context/ExtensionCatalogContext";
-import {
-  tryInstallSingleLoader,
-  removeExtensionData,
-} from "@digitalis/suite-base/providers/ExtensionCatalogProvider/utils";
+import { removeExtensionData } from "@digitalis/suite-base/providers/ExtensionCatalogProvider/utils";
 import { buildContributionPoints } from "@digitalis/suite-base/providers/helpers/buildContributionPoints";
 import { disposeUnusedSandboxes } from "@digitalis/suite-base/providers/helpers/extensionSandbox/runningSandboxes";
 import type { SandboxOptions } from "@digitalis/suite-base/providers/helpers/extensionSandbox/sandboxedContributionPoints";
@@ -117,77 +113,31 @@ function createExtensionRegistryStore(
     };
 
     const installExtensions = async (namespace: Namespace, extensions: ExtensionData[]) => {
-      const namespaceLoaders = loaders.filter((loader) => loader.namespace === namespace);
-      if (namespaceLoaders.length === 0) {
+      const loader = loaders.find((candidate) => candidate.namespace === namespace);
+      if (!loader) {
         throw new Error(`No extension loader found for namespace ${namespace}`);
       }
-      const results = await promisesInBatch(extensions, namespaceLoaders);
+      const results = await Promise.all(
+        extensions.map(async (extension) => await installExtension(loader, extension)),
+      );
       stopUnusedSandboxes();
       return results;
     };
 
-    // Installs a single extension through all matching loaders sequentially.
-    // Extracted from the promisesInBatch map callback to keep nesting within 4 levels.
-    async function installExtensionWithLoaders(
-      extension: ExtensionData,
-      extensionLoaders: IExtensionLoader[],
+    async function installExtension(
+      loader: IExtensionLoader,
+      { buffer, file }: ExtensionData,
     ): Promise<InstallExtensionsResult> {
-      const loaderResults: Array<LoadExtensionsResult> = [];
-      let extensionName = extension.file?.name ?? "Unknown extension";
-      let mergedInfo: ExtensionInfo | undefined;
-      let hasAnySuccess = false;
-
-      for (const loader of extensionLoaders) {
-        const result = await tryInstallSingleLoader(loader, extension, getSandbox());
-
-        if (result.success) {
-          extensionName = result.info.displayName || result.info.name || extensionName;
-
-          // Only merge state once for the first successful installation
-          if (!hasAnySuccess) {
-            get().mergeState(result.info, result.contributionPoints);
-            get().markExtensionAsInstalled(result.info.id);
-            mergedInfo = result.info;
-            hasAnySuccess = true;
-          }
-        }
-
-        loaderResults.push(
-          result.success
-            ? { loaderType: result.loaderType, success: true }
-            : { loaderType: result.loaderType, success: false, error: result.error },
-        );
+      try {
+        const info = await loader.installExtension({ foxeFileData: buffer, file });
+        const { raw } = await loader.loadExtension(info.id);
+        const contributionPoints = await buildContributionPoints(info, raw, getSandbox());
+        get().mergeState(info, contributionPoints);
+        get().markExtensionAsInstalled(info.id);
+        return { success: true, info };
+      } catch (error) {
+        return { success: false, error };
       }
-
-      if (hasAnySuccess) {
-        // At least one loader succeeded
-        const failedCount = loaderResults.filter((r) => !r.success).length;
-        return {
-          success: true,
-          info: mergedInfo!,
-          extensionName,
-          loaderResults,
-          error: failedCount > 0 ? new Error("Some loaders failed") : undefined,
-        };
-      }
-
-      return {
-        success: false,
-        error: new Error("All loaders failed"),
-        extensionName,
-        loaderResults,
-      };
-    }
-
-    async function promisesInBatch(
-      batch: ExtensionData[],
-      extensionLoaders: IExtensionLoader[],
-    ): Promise<InstallExtensionsResult[]> {
-      return await Promise.all(
-        batch.map(
-          async (extension) => await installExtensionWithLoaders(extension, extensionLoaders),
-        ),
-      );
     }
 
     const mergeState = (
@@ -376,10 +326,7 @@ function createExtensionRegistryStore(
       try {
         await namespaceLoader.uninstallExtension(extension.id);
       } catch (error) {
-        log.warn(
-          `Failed to uninstall extension ${extension.id} from loader ${namespaceLoader.type}:`,
-          error,
-        );
+        log.warn(`Failed to uninstall extension ${extension.id}:`, error);
         throw error;
       }
 

@@ -26,7 +26,6 @@ beforeEach(() => {
 function loader(): IExtensionLoader {
   return {
     namespace: "local",
-    type: "browser",
     loadExtensionFromDirectory: vi.fn(),
     getExtension: vi.fn(),
     getExtensions: vi.fn(),

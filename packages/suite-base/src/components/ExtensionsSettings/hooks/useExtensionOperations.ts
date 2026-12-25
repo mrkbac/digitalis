@@ -14,6 +14,7 @@ import { useExtensionCatalog } from "@digitalis/suite-base/context/ExtensionCata
 import { ExtensionMarketplaceDetail } from "@digitalis/suite-base/context/ExtensionMarketplaceContext";
 import {
   downloadMarketplaceExtension,
+  findInstalledExtension,
   isSameMarketplaceId,
 } from "@digitalis/suite-base/util/extensionMarketplace";
 
@@ -95,9 +96,7 @@ export function useExtensionOperations(
       }
       const namespace = extension.namespace ?? "local";
       // The installed ID can differ from the marketplace ID in case and punctuation
-      const installed = installedExtensions?.find(
-        (info) => info.namespace === namespace && isSameMarketplaceId(info.id, extension.id),
-      );
+      const installed = findInstalledExtension(installedExtensions, extension);
       begin(extension.id, OperationStatus.UNINSTALLING);
 
       try {

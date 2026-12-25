@@ -10,7 +10,6 @@ import {
   IExtensionLoader,
   InstallExtensionProps,
   LoadedExtension,
-  TypeExtensionLoader,
 } from "@digitalis/suite-base/services/extension/IExtensionLoader";
 import { ALLOWED_FILES } from "@digitalis/suite-base/services/extension/types";
 import decompressFile from "@digitalis/suite-base/services/extension/utils/decompressFile";
@@ -26,7 +25,6 @@ const log = Log.getLogger(__filename);
 export class IdbExtensionLoader implements IExtensionLoader {
   readonly #storage: IdbExtensionStorage;
   public readonly namespace: Namespace;
-  public readonly type: TypeExtensionLoader = "browser";
 
   public constructor(namespace: Namespace) {
     this.namespace = namespace;
