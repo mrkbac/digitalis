@@ -16,12 +16,14 @@ import * as _ from "lodash-es";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { assert } from "ts-essentials";
 
+import { debouncePromise } from "@digitalis/den/async";
 import { ComlinkWrap } from "@digitalis/den/worker";
 import { useMountedState } from "@digitalis/hooks";
 import Logger from "@digitalis/log";
 import ChartJsMux, {
   ChartUpdateMessage,
 } from "@digitalis/suite-base/components/Chart/worker/ChartJsMux";
+import type { PanInput } from "@digitalis/suite-base/components/Chart/worker/ChartViewport";
 import usePreventWheelDefault from "@digitalis/suite-base/hooks/usePreventWheelDefault";
 import { listenForPan } from "@digitalis/suite-base/util/listenForPan";
 import { mightActuallyBePartial } from "@digitalis/suite-base/util/mightActuallyBePartial";
@@ -398,6 +400,15 @@ function Chart(props: Props): React.JSX.Element {
       return;
     }
 
+    // The distance is from where the drag began, so only the newest move matters: while one is
+    // being drawn, the others are skipped instead of drawing later and later behind the finger
+    const sendPanMove = debouncePromise(async (event: PanInput) => {
+      const scales = await rpcSendRef.current?.<RpcScales>("panmove", { event });
+      if (scales) {
+        maybeUpdateScales(scales, { userInteraction: true });
+      }
+    });
+
     return listenForPan(container, 10, {
       onStart: ({ deltaX, deltaY }) => {
         hasPannedSinceMouseDown.current = true;
@@ -405,19 +416,15 @@ function Chart(props: Props): React.JSX.Element {
           event: { deltaY, deltaX },
         });
       },
-      onMove: async ({ deltaX, deltaY }) => {
-        if (!rpcSendRef.current) {
-          return;
-        }
-        const scales = await rpcSendRef.current<RpcScales>("panmove", {
-          event: { deltaY, deltaX },
-        });
-        maybeUpdateScales(scales, { userInteraction: true });
+      onMove: ({ deltaX, deltaY }) => {
+        sendPanMove({ deltaY, deltaX });
       },
-      onEnd: async () => {
+      onEnd: async ({ deltaX, deltaY }) => {
         if (!rpcSendRef.current) {
           return;
         }
+        // A skipped move would arrive after the end, which ignores it
+        void rpcSendRef.current<RpcScales>("panmove", { event: { deltaY, deltaX } });
         const scales = await rpcSendRef.current<RpcScales>("panend");
         maybeUpdateScales(scales, { userInteraction: true });
       },

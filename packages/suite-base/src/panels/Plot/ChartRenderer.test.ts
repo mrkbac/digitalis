@@ -58,6 +58,7 @@ vi.mock("chart.js", () => {
     Chart: vi.fn().mockImplementation(function () {
       return {
         update: vi.fn(),
+        render: vi.fn(),
         resize: vi.fn(),
         data: { datasets: [] },
         options,
@@ -163,7 +164,10 @@ describe("ChartRenderer", () => {
       expect(Chart).toHaveBeenCalledWith(expect.anything(), {
         data: { datasets: [] },
         options: expect.any(Object),
-        plugins: [expect.objectContaining({ id: "shading" })],
+        plugins: [
+          expect.objectContaining({ id: "shading" }),
+          expect.objectContaining({ id: "holdDraw" }),
+        ],
         type: "scatter",
       });
       expect(getChartOptions).toHaveBeenCalledWith({
@@ -886,6 +890,72 @@ describe("ChartRenderer", () => {
     // When labels are hidden, Then the padding is sized afresh
     chartRenderer.update({ type: "update", showXAxisLabels: false });
     expect(fit(0, 0)).toEqual([0, 0]);
+  });
+
+  describe("datasetsFollow", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    /** Counts the chart.js updates that draw, asking the chart's plugins as chart.js does */
+    function setupDraws() {
+      const { chartRenderer } = setup();
+      const chart = (
+        chartRenderer as unknown as { getChartInstance: () => ChartType }
+      ).getChartInstance();
+      const config = vi.mocked(Chart).mock.calls.at(-1)![1] as unknown as {
+        plugins: { beforeRender?: () => boolean }[];
+      };
+      let draws = 0;
+      const render = () => {
+        if (config.plugins.every((plugin) => plugin.beforeRender?.() !== false)) {
+          draws += 1;
+        }
+      };
+      (chart.update as Mock).mockImplementation(render);
+      (chart.render as Mock).mockImplementation(render);
+      return { chartRenderer, getDraws: () => draws };
+    }
+
+    it("draws once, with the new datasets", () => {
+      const { chartRenderer, getDraws } = setupDraws();
+
+      const bounds = chartRenderer.update({ type: "update", datasetsFollow: true });
+      expect(bounds).toEqual({ x: { min: 0, max: 100 }, y: { min: 0, max: 100 } });
+      expect(getDraws()).toBe(0);
+
+      chartRenderer.updateDatasets([]);
+      expect(getDraws()).toBe(1);
+
+      vi.advanceTimersByTime(1000);
+      expect(getDraws()).toBe(1);
+    });
+
+    it("draws without the datasets when they take long, however many updates come in", () => {
+      const { chartRenderer, getDraws } = setupDraws();
+
+      for (let i = 0; i < 10; i++) {
+        chartRenderer.update({ type: "update", datasetsFollow: true });
+        vi.advanceTimersByTime(10);
+      }
+
+      expect(getDraws()).toBe(2);
+    });
+
+    it("draws right away when the size changes, which clears the canvas", () => {
+      const { chartRenderer, getDraws } = setupDraws();
+
+      chartRenderer.update({
+        type: "update",
+        datasetsFollow: true,
+        size: { width: 10, height: 10 },
+      });
+
+      expect(getDraws()).toBe(1);
+    });
   });
 });
 

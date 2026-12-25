@@ -3,11 +3,12 @@
 
 import { Dispatch, SetStateAction, useEffect } from "react";
 
+import { useGuaranteedContext } from "@digitalis/hooks";
 import { Immutable } from "@digitalis/suite";
 import { Bounds1D } from "@digitalis/suite-base/components/TimeBasedChart/types";
 import {
+  TimelineInteractionStateContext,
   TimelineInteractionStateStore,
-  useTimelineInteractionState,
 } from "@digitalis/suite-base/context/TimelineInteractionStateContext";
 import { PlotCoordinator } from "@digitalis/suite-base/panels/Plot/PlotCoordinator";
 
@@ -15,7 +16,6 @@ import { PlotCoordinator } from "@digitalis/suite-base/panels/Plot/PlotCoordinat
 // automatic data range, which would reset this plot's zoom on every redraw
 const selectGlobalBounds = (store: TimelineInteractionStateStore) =>
   store.globalBounds?.userInteraction === false ? undefined : store.globalBounds;
-const selectSetGlobalBounds = (store: TimelineInteractionStateStore) => store.setGlobalBounds;
 
 const useGlobalSync = (
   coordinator: PlotCoordinator | undefined,
@@ -23,16 +23,29 @@ const useGlobalSync = (
   { shouldSync }: { shouldSync: boolean },
   subscriberId: string,
 ): void => {
-  const globalBounds = useTimelineInteractionState(selectGlobalBounds);
-  const setGlobalBounds = useTimelineInteractionState(selectSetGlobalBounds);
+  const store = useGuaranteedContext(TimelineInteractionStateContext);
 
+  // Subscribed instead of selected with a hook: the bounds change with every step of a zoom or pan,
+  // and only the chart needs them, so the panel does not render again
   useEffect(() => {
-    if (globalBounds?.sourceId === subscriberId || !shouldSync) {
+    if (!coordinator || !shouldSync) {
       return;
     }
-
-    coordinator?.setGlobalBounds(globalBounds);
-  }, [coordinator, globalBounds, shouldSync, subscriberId]);
+    let latest: ReturnType<typeof selectGlobalBounds>;
+    const syncBounds = (bounds: typeof latest) => {
+      latest = bounds;
+      if (bounds?.sourceId !== subscriberId) {
+        coordinator.setGlobalBounds(bounds);
+      }
+    };
+    syncBounds(selectGlobalBounds(store.getState()));
+    return store.subscribe((state) => {
+      const bounds = selectGlobalBounds(state);
+      if (bounds !== latest) {
+        syncBounds(bounds);
+      }
+    });
+  }, [coordinator, shouldSync, store, subscriberId]);
 
   useEffect(() => {
     if (!coordinator) {
@@ -40,7 +53,7 @@ const useGlobalSync = (
     }
 
     const onTimeseriesBounds = (newBounds: Immutable<Bounds1D>) => {
-      setGlobalBounds({
+      store.getState().setGlobalBounds({
         min: newBounds.min,
         max: newBounds.max,
         sourceId: subscriberId,
@@ -54,7 +67,7 @@ const useGlobalSync = (
       coordinator.off("timeseriesBounds", onTimeseriesBounds);
       coordinator.off("viewportChange", setCanReset);
     };
-  }, [coordinator, setCanReset, setGlobalBounds, shouldSync, subscriberId]);
+  }, [coordinator, setCanReset, store, subscriberId]);
 };
 
 export default useGlobalSync;
