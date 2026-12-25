@@ -16,6 +16,7 @@ import type { PlayerState } from "@digitalis/suite-base/players/types";
 import type { Dataset } from "../types";
 import type { PlotDrawAs, PlotTimestampMethod, RollingFunction } from "../utils/config";
 import { OriginalValue } from "../utils/datum";
+import type { PackedDataset } from "../utils/packedDataset";
 import { RangeStat } from "../utils/rangeStats";
 
 type CsvDatum = {
@@ -118,12 +119,12 @@ export type MessageRangeOptions = {
  */
 export type EarlierRange = { actions: object[] };
 
-export type GetViewportDatasetsResult = {
+export type GetViewportDatasetsResult<T extends Dataset | PackedDataset = Dataset> = {
   /**
    * Indices correspond to original indices of series in `config.paths`. Array may be sparse if
    * series are invalid (parsing fails) or if they are disabled.
    */
-  datasetsByConfigIndex: readonly (Dataset | undefined)[];
+  datasetsByConfigIndex: readonly (T | undefined)[];
   pathsWithMismatchedDataLengths: ReadonlySet<string>;
   /** Config indices of enabled series whose values were recomputed from thinned live history. */
   approximateSeries?: readonly number[];
@@ -186,7 +187,9 @@ interface IDatasetsBuilder {
    */
   readonly topicArgs?: TopicArgIndex;
 
-  getViewportDatasets(viewport: Immutable<Viewport>): Promise<GetViewportDatasetsResult>;
+  getViewportDatasets(
+    viewport: Immutable<Viewport>,
+  ): Promise<GetViewportDatasetsResult<Dataset | PackedDataset>>;
 
   /** Frees its worker, if it has one; the builder isn't used afterwards */
   destroy?(): void;

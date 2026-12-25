@@ -25,6 +25,10 @@ import {
   getChartOptions,
   tickStep,
 } from "@digitalis/suite-base/panels/Plot/utils/getChartOptions";
+import {
+  type PackedDataset,
+  unpackDataset,
+} from "@digitalis/suite-base/panels/Plot/utils/packedDataset";
 import { createShadingPlugin } from "@digitalis/suite-base/panels/Plot/utils/shading";
 import { buildThresholdFills } from "@digitalis/suite-base/panels/Plot/utils/thresholdFill";
 import { Bounds, Bounds1D } from "@digitalis/suite-base/types/Bounds";
@@ -238,7 +242,12 @@ export class ChartRenderer {
       options: chartOptions,
       plugins: [
         createShadingPlugin(args.titleColor, `10px ${fontMonospace}`),
-        { id: "holdDraw", beforeRender: () => !this.#holdDraw },
+        {
+          id: "holdDraw",
+          // The points are placed when the chart is drawn, with the new datasets
+          beforeDatasetsUpdate: () => !this.#holdDraw,
+          beforeRender: () => !this.#holdDraw,
+        },
       ],
     });
     this.#viewport = new ChartViewport(this.#chartInstance, { axisUnderCursor: true });
@@ -447,7 +456,7 @@ export class ChartRenderer {
   #drawPending(): void {
     if (this.#drawTimer != undefined) {
       this.#clearDrawTimer();
-      this.#chartInstance.render();
+      this.#render();
     }
   }
 
@@ -667,8 +676,8 @@ export class ChartRenderer {
     return out;
   }
 
-  public updateDatasets(datasets: Dataset[]): ChartScales {
-    this.#seriesDatasets = datasets;
+  public updateDatasets(datasets: (Dataset | PackedDataset)[]): ChartScales {
+    this.#seriesDatasets = datasets.map(unpackDataset);
     this.#setDatasets();
     if (this.#holdYRange) {
       this.#extendHeldYRange();
