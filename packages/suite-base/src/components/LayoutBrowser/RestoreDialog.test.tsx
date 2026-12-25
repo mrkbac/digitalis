@@ -61,7 +61,10 @@ describe("RestoreDialog", () => {
     storage.getDeletedLayouts.mockResolvedValue([deleted]);
     manager.getLayouts.mockResolvedValueOnce([]);
     manager.getLayouts.mockResolvedValue([
-      LayoutBuilder.layout({ id: deleted.id, syncInfo: undefined }),
+      LayoutBuilder.layout({
+        id: deleted.id,
+        syncInfo: LayoutBuilder.syncInfo({ status: "tracked" }),
+      }),
     ]);
     manager.syncWithRemote.mockResolvedValue(undefined);
     show(<RecentlyDeletedDialog storage={remote} onClose={onClose} />);
