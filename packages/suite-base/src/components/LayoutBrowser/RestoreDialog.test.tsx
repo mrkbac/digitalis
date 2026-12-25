@@ -100,6 +100,7 @@ describe("RestoreDialog", () => {
 
   it("permanently deletes a deleted layout, but only after asking", async () => {
     storage.getDeletedLayouts.mockResolvedValue([deleted]);
+    storage.eraseDeletedLayout.mockResolvedValue(true);
     show(<RecentlyDeletedDialog storage={remote} onClose={onClose} />);
     fireEvent.click(await screen.findByRole("button", { name: "Delete permanently" }));
     const question = () => screen.getByRole("dialog", { name: "Permanently delete “Driving”?" });
@@ -114,6 +115,18 @@ describe("RestoreDialog", () => {
     expect(await screen.findByText(/Nothing to restore/)).toBeInTheDocument();
     expect(storage.eraseDeletedLayout).toHaveBeenCalledWith(deleted);
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("says that nothing was erased when the layout changed in the meantime", async () => {
+    storage.getDeletedLayouts.mockResolvedValue([deleted]);
+    storage.eraseDeletedLayout.mockResolvedValue(false);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    show(<RecentlyDeletedDialog storage={remote} onClose={onClose} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Delete permanently" }));
+    const question = screen.getByRole("dialog", { name: "Permanently delete “Driving”?" });
+    fireEvent.click(within(question).getByRole("button", { name: "Delete permanently" }));
+    expect(await screen.findByText(/Nothing was erased. “Driving” may have/)).toBeInTheDocument();
+    expect(screen.getByTestId("restore-row")).toBeInTheDocument();
   });
 
   it("keeps a version in the list when deleting it fails", async () => {

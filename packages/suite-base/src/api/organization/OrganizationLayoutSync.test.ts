@@ -31,8 +31,9 @@ function fakeServer() {
   const layouts = new Map<string, StoredLayout>();
   const deleted = new Map<string, Schemas["DeletedLayout"]>();
   const versions: Schemas["LayoutVersion"][] = [];
+  let nextVersion = 1;
   const keepVersion = (layout: StoredLayout) => {
-    const id = String(versions.length + 1);
+    const id = String(nextVersion++);
     const { displayName, data, updatedAt: savedAt } = layout;
     versions.unshift({ id, layoutId: layout.id, displayName, data, savedAt, savedBy: me });
     return { id, displayName };
@@ -52,17 +53,21 @@ function fakeServer() {
     }
     const id = parts[4];
     const organizationId = parts[2]!;
-    if (request.method === "DELETE" && (parts[3] === "deleted-layouts" || parts[6])) {
+    if (request.method === "DELETE" && (parts[3] === "deleted-layouts" || parts[6] != undefined)) {
+      const problem = (status: number) =>
+        json(status, { type: "/problems/x", title: "No", status });
+      const own = versions.filter((v) => v.layoutId === id);
+      const erased = parts[6] == undefined ? own : own.filter((v) => v.id === parts[6]);
       const record = deleted.get(id!);
-      if (parts[3] === "deleted-layouts" && !record) {
-        return json(404, { type: "/problems/not-found", title: "Not deleted", status: 404 });
+      if (parts[6] == undefined ? !record : erased.length === 0) {
+        return problem(404);
       }
-      const kept = versions.filter(
-        (v) => v.layoutId !== id || (parts[6] != undefined && v.id !== parts[6]),
-      );
-      versions.splice(0, versions.length, ...kept);
+      if (parts[6] == undefined && request.headers.get("If-Match") !== `"${own[0]?.id}"`) {
+        return problem(412);
+      }
+      versions.splice(0, versions.length, ...versions.filter((v) => !erased.includes(v)));
       if (record) {
-        deleted.set(id!, { ...record, lastVersion: undefined });
+        deleted.set(id!, { ...record, lastVersion: versions.find((v) => v.layoutId === id) });
       }
       return new Response(undefined, { status: 204 });
     }
@@ -743,7 +748,7 @@ describe("personal layouts across devices", () => {
     await laptop.manager.deleteLayout({ id });
     await laptop.sync();
     const [deleted] = await laptop.remote.getDeletedLayouts();
-    await laptop.remote.eraseDeletedLayout(deleted!);
+    expect(await laptop.remote.eraseDeletedLayout(deleted!)).toBe(true);
     expect(await laptop.remote.getDeletedLayouts()).toEqual([]);
     await phone.sync();
     expect(await phone.contents()).toEqual({});
@@ -758,8 +763,15 @@ describe("personal layouts across devices", () => {
     await laptop.sync();
     const [deleted] = await laptop.remote.getDeletedLayouts();
     await laptop.remote.restoreDeletedLayout(deleted!);
-    await expect(laptop.remote.eraseDeletedLayout(deleted!)).rejects.toThrow("Not deleted");
+    expect(await laptop.remote.eraseDeletedLayout(deleted!)).toBe(false);
     expect(await laptop.remote.getLayoutVersions(id)).toHaveLength(1);
+    // Nor of one that was changed and deleted again.
+    await laptop.sync();
+    await laptop.save(id);
+    await laptop.manager.deleteLayout({ id });
+    await laptop.sync();
+    expect(await laptop.remote.eraseDeletedLayout(deleted!)).toBe(false);
+    expect(await laptop.remote.getDeletedLayouts()).toHaveLength(1);
   });
 
   it("erases one older version of a layout", async () => {
@@ -773,6 +785,15 @@ describe("personal layouts across devices", () => {
     const [newer, older] = await laptop.remote.getLayoutVersions(id);
     await laptop.remote.eraseLayoutVersion(id, older!.id);
     expect(await laptop.remote.getLayoutVersions(id)).toEqual([newer]);
+    await laptop.remote.eraseLayoutVersion(id, older!.id); // already gone
+
+    // Without access anymore, 404 doesn't mean that it is gone.
+    server.handle = async () =>
+      new Response("{}", {
+        status: 404,
+        headers: { "Content-Type": "application/problem+json" },
+      });
+    await expect(laptop.remote.eraseLayoutVersion(id, newer!.id)).rejects.toThrow("404");
   });
 
   it("doesn't restore a version while an edit is still being stored", async () => {

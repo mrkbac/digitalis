@@ -211,15 +211,31 @@ export class OrganizationLayoutStorage
     }
   }
 
-  /** Erases a deleted layout with all its older versions from the server. */
-  public async eraseDeletedLayout({ id, organizationId }: DeletedLayout): Promise<void> {
+  /**
+   * Erases a deleted layout with all its older versions from the server. Resolves with false if it
+   * isn't deleted anymore, or was deleted again since: then nothing was erased.
+   */
+  public async eraseDeletedLayout({
+    id,
+    organizationId,
+    versionId,
+  }: DeletedLayout): Promise<boolean> {
     const { error, response } = await this.#client.DELETE(
       "/v1/organizations/{organizationId}/deleted-layouts/{layoutId}",
-      { params: { path: { organizationId, layoutId: id } } },
+      {
+        params: {
+          path: { organizationId, layoutId: id },
+          header: { "If-Match": `"${versionId}"` },
+        },
+      },
     );
+    if (response.status === 404 || response.status === 412) {
+      return false;
+    }
     if (!response.ok) {
       throw new OrganizationApiError(response, error);
     }
+    return true;
   }
 
   /** Erases an older version of a layout from the server. */
@@ -229,8 +245,14 @@ export class OrganizationLayoutStorage
       "/v1/organizations/{organizationId}/layouts/{layoutId}/versions/{versionId}",
       { params: { path: { organizationId, layoutId: id, versionId } } },
     );
-    // 404: already gone.
-    if (!response.ok && response.status !== 404) {
+    if (response.ok) {
+      return;
+    }
+    // 404: already gone, or no access anymore. Then the list can't be read either.
+    if (
+      response.status !== 404 ||
+      (await this.getLayoutVersions(id)).some((version) => version.id === versionId)
+    ) {
       throw new OrganizationApiError(response, error);
     }
   }

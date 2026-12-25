@@ -447,6 +447,11 @@ paths:
         Requires `layouts:write`. Only on servers with `canDeleteLayoutHistory`. Erases all its
         versions. The layout stays in the list of deleted layouts, without `lastVersion`. `404`
         if the layout is not deleted, e.g. because it was restored.
+
+        `If-Match` is the id of its `lastVersion`, quoted. `412` if that is no longer its last
+        version, e.g. because the layout was restored and deleted again.
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
       responses:
         "204":
           description: No content of the layout is kept anymore.
@@ -456,6 +461,14 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "412":
+          description: The layout was deleted again since. Nothing was erased.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
 

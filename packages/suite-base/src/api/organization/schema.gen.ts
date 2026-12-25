@@ -195,6 +195,9 @@ export interface paths {
      * @description Requires `layouts:write`. Only on servers with `canDeleteLayoutHistory`. Erases all its
      *     versions. The layout stays in the list of deleted layouts, without `lastVersion`. `404`
      *     if the layout is not deleted, e.g. because it was restored.
+     *
+     *     `If-Match` is the id of its `lastVersion`, quoted. `412` if that is no longer its last
+     *     version, e.g. because the layout was restored and deleted again.
      */
     delete: operations["eraseDeletedLayout"];
     options?: never;
@@ -1045,7 +1048,10 @@ export interface operations {
   eraseDeletedLayout: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description The resource's current `ETag`, e.g. `"3"`. */
+        "If-Match": components["parameters"]["IfMatch"];
+      };
       path: {
         organizationId: components["parameters"]["OrganizationId"];
         layoutId: components["parameters"]["LayoutId"];
@@ -1064,6 +1070,16 @@ export interface operations {
       401: components["responses"]["Unauthenticated"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      /** @description The layout was deleted again since. Nothing was erased. */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      428: components["responses"]["PreconditionRequired"];
       429: components["responses"]["TooManyRequests"];
     };
   };

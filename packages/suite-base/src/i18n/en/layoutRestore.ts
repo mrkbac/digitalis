@@ -14,6 +14,8 @@ export const layoutRestore = {
   erased: "Permanently deleted “{{name}}”",
   erasedVersion: "Permanently deleted the version from {{when}}",
   failed: "Couldn't load the list: {{message}}",
+  notErased:
+    "Nothing was erased. “{{name}}” may have been restored or deleted again in the meantime. Open this list again to check.",
   noDeleted: "Nothing to restore. Deleted layouts stay here for {{count}} days.",
   noVersions: "No older versions. Every save keeps the version it replaces for {{count}} days.",
   olderVersions: "Older versions",

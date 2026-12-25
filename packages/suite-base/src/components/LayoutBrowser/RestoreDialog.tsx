@@ -236,7 +236,9 @@ export function RecentlyDeletedDialog({
               prompt: t("eraseLayout"),
               done: t("erased", { name: layout.name }),
               run: async () => {
-                await storage.eraseDeletedLayout(layout);
+                if (!(await storage.eraseDeletedLayout(layout))) {
+                  throw new Error(t("notErased", { name: layout.name }));
+                }
               },
             }
           : undefined,
