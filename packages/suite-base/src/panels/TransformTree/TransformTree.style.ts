@@ -5,6 +5,15 @@ import { makeStyles } from "tss-react/mui";
 
 import { fontMonospace } from "@digitalis/theme";
 
+/**
+ * A touch screen always shows the row buttons and has no hover for the full name. Unless the panel
+ * is wide, its rows get two lines there: the whole frame name, then the buttons and the values.
+ */
+const TOUCH = "@media (hover: none)";
+const NARROW_PANEL = "@container (max-width: 1100px)";
+/** Room for the two row buttons (40px each on touch) with their gap and the cell padding */
+const STACKED_BUTTONS_WIDTH = 98;
+
 export const useStyles = makeStyles()((theme) => ({
   summary: {
     display: "flex",
@@ -24,6 +33,7 @@ export const useStyles = makeStyles()((theme) => ({
   scroll: {
     overflow: "auto",
     flex: "auto",
+    containerType: "inline-size",
   },
   table: {
     borderCollapse: "collapse",
@@ -61,6 +71,35 @@ export const useStyles = makeStyles()((theme) => ({
         visibility: "hidden",
       },
     },
+    [TOUCH]: {
+      [NARROW_PANEL]: {
+        display: "block",
+        width: "max-content",
+        minWidth: "100% !important",
+
+        "thead, tbody": { display: "block" },
+        // Sticks as a whole: a header cell can't leave its row, now that the row is a grid
+        thead: {
+          position: "sticky",
+          top: 0,
+          zIndex: 1,
+          backgroundColor: theme.palette.background.paper,
+          borderBottom: `1px solid ${theme.palette.divider}`,
+        },
+        th: { borderBottom: "none" },
+        tr: {
+          display: "grid",
+          gridTemplateColumns: `${STACKED_BUTTONS_WIDTH}px var(--value-columns)`,
+          alignItems: "center",
+          rowGap: theme.spacing(0.25),
+        },
+        "tbody tr": {
+          padding: theme.spacing(0.5, 0),
+          borderBottom: `1px solid ${theme.palette.divider}`,
+        },
+        "tbody td:first-of-type": { display: "contents" },
+      },
+    },
   },
   groupStart: {
     paddingLeft: `${theme.spacing(2.5)} !important`,
@@ -70,10 +109,31 @@ export const useStyles = makeStyles()((theme) => ({
     alignItems: "center",
     gap: theme.spacing(0.5),
     minWidth: 0,
+    [TOUCH]: { [NARROW_PANEL]: { display: "contents" } },
+  },
+  /** Everything of the frame cell but the row buttons */
+  frameLabel: {
+    display: "flex",
+    alignItems: "center",
+    gap: theme.spacing(0.5),
+    minWidth: 0,
+    [TOUCH]: {
+      [NARROW_PANEL]: {
+        gridColumn: "1 / -1",
+        justifySelf: "start",
+        // Stays in view while the values scroll sideways
+        position: "sticky",
+        left: 0,
+        boxSizing: "border-box",
+        maxWidth: "100cqw",
+        borderInline: `${theme.spacing(1)} solid transparent`,
+      },
+    },
   },
   frameName: {
     overflow: "hidden",
     textOverflow: "ellipsis",
+    [TOUCH]: { [NARROW_PANEL]: { whiteSpace: "normal", overflowWrap: "anywhere" } },
   },
   toggle: {
     display: "inline-flex",
@@ -156,6 +216,7 @@ export const useStyles = makeStyles()((theme) => ({
     overflow: "hidden",
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
+    [TOUCH]: { whiteSpace: "normal", overflowWrap: "anywhere" },
   },
   attachForm: {
     display: "flex",
@@ -193,10 +254,12 @@ export const useStyles = makeStyles()((theme) => ({
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
     fontWeight: 600,
+    [TOUCH]: { whiteSpace: "normal", overflowWrap: "anywhere" },
   },
   stepButton: {
     padding: theme.spacing(0, 1),
     textTransform: "none",
+    whiteSpace: "nowrap",
   },
   editorGrid: {
     display: "grid",
@@ -234,6 +297,7 @@ export const useStyles = makeStyles()((theme) => ({
     gap: theme.spacing(0.25),
     marginLeft: "auto",
     flex: "none",
+    [TOUCH]: { [NARROW_PANEL]: { marginLeft: theme.spacing(1) } },
   },
   measureButton: {
     padding: theme.spacing(0, 0.5),
