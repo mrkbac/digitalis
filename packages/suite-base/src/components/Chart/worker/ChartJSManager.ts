@@ -144,22 +144,31 @@ export default class ChartJSManager {
 
   public wheel(event: WheelInput): RpcScales {
     this.#viewport?.wheel(event);
+    this.#applyViewport();
     return this.getScales();
   }
 
   public panstart(event: PanInput): RpcScales {
     this.#viewport?.panstart(event);
+    this.#applyViewport();
     return this.getScales();
   }
 
   public panmove(event: PanInput): RpcScales {
     this.#viewport?.panmove(event);
+    this.#applyViewport();
     return this.getScales();
   }
 
   public panend(): RpcScales {
     this.#viewport?.panend();
     return this.getScales();
+  }
+
+  #applyViewport(): void {
+    if (this.#viewport?.apply() === true) {
+      this.#chartInstance?.update("none");
+    }
   }
 
   public update({

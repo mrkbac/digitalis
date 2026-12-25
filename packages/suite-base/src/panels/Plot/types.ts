@@ -129,6 +129,11 @@ export type UpdateAction = {
   holdYRange?: boolean;
   /** Forget the held y ranges, e.g. after a seek or a view reset */
   resetHeldYRange?: boolean;
+  /**
+   * New datasets for these bounds follow: lay the chart out now, to report its bounds, but draw it
+   * once with them instead of first with the old ones
+   */
+  datasetsFollow?: boolean;
 };
 
 export type PlotProps = {

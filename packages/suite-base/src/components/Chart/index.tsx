@@ -16,12 +16,14 @@ import * as _ from "lodash-es";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { assert } from "ts-essentials";
 
+import { debouncePromise } from "@digitalis/den/async";
 import { ComlinkWrap } from "@digitalis/den/worker";
 import { useMountedState } from "@digitalis/hooks";
 import Logger from "@digitalis/log";
 import ChartJsMux, {
   ChartUpdateMessage,
 } from "@digitalis/suite-base/components/Chart/worker/ChartJsMux";
+import type { PanInput } from "@digitalis/suite-base/components/Chart/worker/ChartViewport";
 import usePreventWheelDefault from "@digitalis/suite-base/hooks/usePreventWheelDefault";
 import { listenForPan } from "@digitalis/suite-base/util/listenForPan";
 import { mightActuallyBePartial } from "@digitalis/suite-base/util/mightActuallyBePartial";
@@ -398,26 +400,39 @@ function Chart(props: Props): React.JSX.Element {
       return;
     }
 
+    // The distance is from where the drag began, so only the newest move matters: while one is
+    // being drawn, the others are skipped instead of drawing later and later behind the finger
+    let position: PanInput | undefined;
+    const sendPanMove = debouncePromise(async () => {
+      if (!position) {
+        return; // the drag ended while this move waited
+      }
+      const scales = await rpcSendRef.current?.<RpcScales>("panmove", { event: position });
+      if (scales) {
+        maybeUpdateScales(scales, { userInteraction: true });
+      }
+    });
+
     return listenForPan(container, 10, {
       onStart: ({ deltaX, deltaY }) => {
         hasPannedSinceMouseDown.current = true;
+        position = { deltaY, deltaX };
         void rpcSendRef.current?.<RpcScales>("panstart", {
-          event: { deltaY, deltaX },
+          event: position,
         });
       },
-      onMove: async ({ deltaX, deltaY }) => {
-        if (!rpcSendRef.current) {
-          return;
-        }
-        const scales = await rpcSendRef.current<RpcScales>("panmove", {
-          event: { deltaY, deltaX },
-        });
-        maybeUpdateScales(scales, { userInteraction: true });
+      onMove: ({ deltaX, deltaY }) => {
+        position = { deltaY, deltaX };
+        sendPanMove();
       },
       onEnd: async () => {
+        // Not the position of this event: it can be of a second finger, which ends the drag
+        const lastPosition = position;
+        position = undefined;
         if (!rpcSendRef.current) {
           return;
         }
+        void rpcSendRef.current<RpcScales>("panmove", { event: lastPosition });
         const scales = await rpcSendRef.current<RpcScales>("panend");
         maybeUpdateScales(scales, { userInteraction: true });
       },

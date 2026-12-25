@@ -52,6 +52,12 @@ import {
 /** A sample further than this from the cursor is reported with its age in the tooltip. */
 const STALE_SAMPLE_PX = 4;
 
+/**
+ * Longest wait for the datasets announced with `datasetsFollow` before drawing without them, so
+ * the chart keeps moving when downsampling a lot of data is slow.
+ */
+const MAX_DRAW_DELAY_MS = 50;
+
 const clockTimeFormat = new Intl.DateTimeFormat("en-GB", {
   hourCycle: "h23",
   hour: "2-digit",
@@ -148,6 +154,10 @@ export class ChartRenderer {
   #heldYRange: Partial<Record<"y" | "y2", Bounds1D>> = {};
   /** Widest width per y axis since its settings last changed */
   #heldYWidth: Partial<Record<"y" | "y2", number>> = {};
+  /** Whether chart.js updates only lay out the chart */
+  #holdDraw = false;
+  /** Set while a layout waits to be drawn */
+  #drawTimer?: ReturnType<typeof setTimeout>;
 
   public constructor(args: ChartRendererProps) {
     this.#titleColor = args.titleColor;
@@ -226,7 +236,10 @@ export class ChartRenderer {
         datasets: [],
       },
       options: chartOptions,
-      plugins: [createShadingPlugin(args.titleColor, `10px ${fontMonospace}`)],
+      plugins: [
+        createShadingPlugin(args.titleColor, `10px ${fontMonospace}`),
+        { id: "holdDraw", beforeRender: () => !this.#holdDraw },
+      ],
     });
     this.#viewport = new ChartViewport(this.#chartInstance, { axisUnderCursor: true });
   }
@@ -365,6 +378,7 @@ export class ChartRenderer {
       for (const event of action.interactionEvents) {
         this.#applyInteractionEvent(event);
       }
+      this.#viewport.apply();
     }
 
     if (action.zoomMode) {
@@ -409,8 +423,32 @@ export class ChartRenderer {
       }
     }
 
-    this.#render();
+    // Resizing cleared the canvas, so that can't wait
+    if (action.datasetsFollow === true && action.size == undefined) {
+      this.#holdDraw = true;
+      this.#render();
+      this.#holdDraw = false;
+      this.#drawTimer ??= setTimeout(() => {
+        this.#drawPending();
+      }, MAX_DRAW_DELAY_MS);
+    } else {
+      this.#render();
+      this.#clearDrawTimer();
+    }
     return this.#getBounds();
+  }
+
+  #clearDrawTimer(): void {
+    clearTimeout(this.#drawTimer);
+    this.#drawTimer = undefined;
+  }
+
+  /** Draw a layout that still waits for its datasets */
+  #drawPending(): void {
+    if (this.#drawTimer != undefined) {
+      this.#clearDrawTimer();
+      this.#chartInstance.render();
+    }
   }
 
   /**
@@ -640,6 +678,7 @@ export class ChartRenderer {
     // While the chartjs API doesn't indicate update should be called after resize, in practice
     // we've found that performing a resize after an update sometimes results in a blank chart.
     this.#render();
+    this.#clearDrawTimer();
     return { x: this.#getXScale(), y: this.#getYScale("y"), y2: this.#getYScale("y2") };
   }
 
@@ -740,6 +779,7 @@ export class ChartRenderer {
    * corner of the chart area.
    */
   public async getImageBlob(backgroundColor: string, legend: ImageLegendEntry[]): Promise<Blob> {
+    this.#drawPending();
     const chart = this.#chartInstance;
     const source = chart.canvas as unknown as OffscreenCanvas;
     const image = new OffscreenCanvas(source.width, source.height);
