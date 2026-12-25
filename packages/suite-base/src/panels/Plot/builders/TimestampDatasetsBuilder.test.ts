@@ -21,6 +21,7 @@ import { SeriesConfigKey, SeriesItem } from "./IDatasetsBuilder";
 import { readMessagePathItems, TimestampDatasetsBuilder } from "./TimestampDatasetsBuilder";
 import { TimestampDatasetsBuilderImpl } from "./TimestampDatasetsBuilderImpl";
 import { PlotPath } from "../utils/config";
+import { unpackDataset } from "../utils/packedDataset";
 
 Object.defineProperty(global, "Worker", {
   writable: true,
@@ -873,9 +874,13 @@ describe("TimestampDatasetsBuilder", () => {
         bounds: {},
       });
 
-      expect(result.datasetsByConfigIndex[0]!.data.length).toEqual(40_000);
-      expect(result.datasetsByConfigIndex[0]!.data[0]).toEqual({ x: 0, y: 0, value: 0 });
-      expect(result.datasetsByConfigIndex[0]!.data[39_999]).toEqual({
+      expect(unpackDataset(result.datasetsByConfigIndex[0]!).data.length).toEqual(40_000);
+      expect(unpackDataset(result.datasetsByConfigIndex[0]!).data[0]).toEqual({
+        x: 0,
+        y: 0,
+        value: 0,
+      });
+      expect(unpackDataset(result.datasetsByConfigIndex[0]!).data[39_999]).toEqual({
         x: 39_999,
         y: 39_999,
         value: 39_999,
@@ -895,7 +900,7 @@ describe("TimestampDatasetsBuilder", () => {
         bounds: {},
       });
 
-      const data = result.datasetsByConfigIndex[0]!.data;
+      const data = unpackDataset(result.datasetsByConfigIndex[0]!).data;
       expect(data.length).toBeLessThanOrEqual(40_000);
       expect(data[0]).toEqual({ x: 0, y: 0, value: 0 });
       expect(data.at(-1)).toEqual({

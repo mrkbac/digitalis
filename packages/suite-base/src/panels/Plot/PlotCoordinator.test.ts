@@ -2023,7 +2023,7 @@ describe("PlotCoordinator", () => {
     });
     const pinch = () => {
       plotCoordinator.pinch(
-        { center: { x: 10, y: 20 }, deltaX: 1, deltaY: 2, scale: 2 },
+        { center: { x: 10, y: 20 }, deltaX: 1, deltaY: 2, scale: 2, rotation: 0 },
         { left: 0, top: 0 },
       );
     };
