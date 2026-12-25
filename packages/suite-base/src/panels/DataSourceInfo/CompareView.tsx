@@ -64,61 +64,65 @@ export function CompareView({
           label={t("compareOnlyDifferences", { count: differing })}
         />
       </div>
-      <div className={classes.tableWrap}>
-        <table className={classes.table}>
-          <thead>
-            <tr>
-              <th>{t("compareTopic")}</th>
-              {files.map((file, index) => (
-                <th key={index} title={file.name}>
-                  {file.topicPrefix} · <TextMiddleTruncate text={file.name ?? ""} />
-                </th>
-              ))}
-              <th>{t("compareDiffersIn")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((row) => (
-              <tr key={row.topic}>
-                <td className={classes.topic}>
-                  <code>
-                    <TopicName name={row.topic} />
-                  </code>
-                </td>
-                {row.cells.map((cell, index) => (
-                  <td key={index} className={classes.numeric}>
-                    {cell ? (
-                      <>
-                        <span className={classes.count}>{cell.count?.toLocaleString() ?? "—"}</span>{" "}
-                        <span className={classes.rate}>
-                          {cell.hz != undefined ? `${cell.hz.toFixed(1)} Hz` : ""}
-                        </span>
-                        {row.differences.includes("schema") && (
-                          <span className={classes.schemaLabel}>{cell.schemaName ?? "—"}</span>
-                        )}
-                      </>
-                    ) : (
-                      <span className={classes.stale}>{t("compareMissing")}</span>
-                    )}
-                  </td>
+      <div className={classes.tableFrame}>
+        <div className={classes.tableScroller}>
+          <table className={classes.table}>
+            <thead>
+              <tr>
+                <th>{t("compareTopic")}</th>
+                {files.map((file, index) => (
+                  <th key={index} title={file.name}>
+                    {file.topicPrefix} · <TextMiddleTruncate text={file.name ?? ""} />
+                  </th>
                 ))}
-                <td>
-                  <Stack direction="row" gap={0.5}>
-                    {row.differences.map((difference) => (
-                      <Chip
-                        key={difference}
-                        size="small"
-                        color="warning"
-                        variant="outlined"
-                        label={t(`compareDifference.${difference}`)}
-                      />
-                    ))}
-                  </Stack>
-                </td>
+                <th>{t("compareDiffersIn")}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {shown.map((row) => (
+                <tr key={row.topic}>
+                  <td className={classes.topic}>
+                    <code>
+                      <TopicName name={row.topic} />
+                    </code>
+                  </td>
+                  {row.cells.map((cell, index) => (
+                    <td key={index} className={classes.numeric}>
+                      {cell ? (
+                        <>
+                          <span className={classes.count}>
+                            {cell.count?.toLocaleString() ?? "—"}
+                          </span>{" "}
+                          <span className={classes.rate}>
+                            {cell.hz != undefined ? `${cell.hz.toFixed(1)} Hz` : ""}
+                          </span>
+                          {row.differences.includes("schema") && (
+                            <span className={classes.schemaLabel}>{cell.schemaName ?? "—"}</span>
+                          )}
+                        </>
+                      ) : (
+                        <span className={classes.stale}>{t("compareMissing")}</span>
+                      )}
+                    </td>
+                  ))}
+                  <td>
+                    <Stack direction="row" gap={0.5}>
+                      {row.differences.map((difference) => (
+                        <Chip
+                          key={difference}
+                          size="small"
+                          color="warning"
+                          variant="outlined"
+                          label={t(`compareDifference.${difference}`)}
+                        />
+                      ))}
+                    </Stack>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
       {shown.length === 0 && (
         <Typography color="textSecondary" className={classes.emptyNoteY}>

@@ -147,13 +147,12 @@ describe("Scrubber playhead", () => {
 
   it("moves with the current time without rendering the rest of the scrubber", () => {
     const { rerender } = render(<Playback currentSec={1025} />);
-    const playhead = () =>
-      screen.getByTestId("playback-slider").querySelector<HTMLElement>("[style*='left']");
-    expect(playhead()).toHaveStyle({ left: "25%" });
+    const playhead = () => screen.getByTestId("playhead").style.getPropertyValue("--playhead");
+    expect(playhead()).toBe("0.25");
 
     const rendersBefore = eventsOverlayRenders.count;
     rerender(<Playback currentSec={1050} />);
-    expect(playhead()).toHaveStyle({ left: "50%" });
+    expect(playhead()).toBe("0.5");
     expect(eventsOverlayRenders.count).toBe(rendersBefore);
   });
 });

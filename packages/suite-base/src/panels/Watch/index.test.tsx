@@ -9,6 +9,7 @@ import userEvent from "@testing-library/user-event";
 import { composeStories } from "storybook-react-rsbuild";
 import type { Mock } from "vitest";
 
+import { pushAll } from "@digitalis/den/collection";
 import { MessageEvent } from "@digitalis/suite-base/players/types";
 import PanelSetup, { Fixture } from "@digitalis/suite-base/stories/PanelSetup";
 
@@ -189,6 +190,33 @@ describe("Watch", () => {
       getContext.mockRestore();
       vi.unstubAllGlobals();
     }
+  });
+
+  it("leaves the DOM alone for what a new message does not change", async () => {
+    const rows: WatchConfig["rows"] = [
+      { id: "a", path: "/state.label" },
+      { id: "b", path: "/state.speed" },
+    ];
+    const { rerender } = render(watchAt(1, { speed: 1, label: "same" }, rows));
+    await screen.findByText('"same"');
+    const [same, changing] = screen.getAllByTestId("watch-row");
+    const changes: MutationRecord[] = [];
+    const observer = new MutationObserver((records) => {
+      pushAll(changes, records);
+    });
+    observer.observe(same!, { subtree: true, attributes: true, childList: true });
+    const valueText = changing!.querySelector("[data-value]")!.firstChild;
+
+    rerender(watchAt(2, { speed: 2, label: "same" }, rows));
+    await waitFor(() => {
+      expect(changing!.querySelector("[data-value]")).toHaveTextContent("2");
+    });
+
+    pushAll(changes, observer.takeRecords());
+    observer.disconnect();
+    expect(changes).toEqual([]);
+    // The text is changed in place, not replaced
+    expect(changing!.querySelector("[data-value]")!.firstChild).toBe(valueText);
   });
 
   it("marks stale values even with the age column hidden", async () => {

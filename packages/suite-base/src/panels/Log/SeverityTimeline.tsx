@@ -20,6 +20,7 @@ import {
   selectLastSeekTime,
   selectStartTime,
 } from "@digitalis/suite-base/components/MessagePipeline/selectors";
+import { PlayheadRail } from "@digitalis/suite-base/components/PlayheadRail";
 import {
   TimelineHoverCursor,
   usePublishPlaybackHover,
@@ -43,10 +44,10 @@ const useStyles = makeStyles()((theme) => ({
     position: "absolute",
     top: 0,
     bottom: 0,
+    left: "100%",
     width: 2,
     marginLeft: -1,
     backgroundColor: theme.palette.text.primary,
-    pointerEvents: "none",
   },
 }));
 
@@ -111,7 +112,11 @@ function Playhead({ start }: { start: Time }) {
   if (!(fraction >= 0 && fraction <= 1)) {
     return null;
   }
-  return <div className={classes.playhead} style={{ left: `${fraction * 100}%` }} />;
+  return (
+    <PlayheadRail fraction={fraction}>
+      <div className={classes.playhead} />
+    </PlayheadRail>
+  );
 }
 
 /** Thin strip showing where (filtered) log messages occur over the whole range, by severity. */
