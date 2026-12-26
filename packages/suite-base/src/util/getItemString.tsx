@@ -95,7 +95,7 @@ export function getItemString(
       const [roll, pitch, yaw] = quatToEuler(x, y, z, w);
       return (
         <span>
-          rpy = [{round(roll)}, {round(pitch)}, {round(yaw)}]
+          rpy = [{round(roll).toFixed(2)}, {round(pitch).toFixed(2)}, {round(yaw).toFixed(2)}]
         </span>
       );
     }

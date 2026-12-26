@@ -563,6 +563,13 @@ function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
   };
 
   const showDeep = deepTopics.length > 0;
+  // Only the rows in view are in the table: room for the longest of all topics keeps the columns
+  // in place while scrolling and filtering
+  const topicColumnChars = topics.reduce(
+    (max, { name, schemaName }) =>
+      Math.max(max, name.length + (schemaName != undefined ? schemaName.length + 1 : 0)),
+    0,
+  );
 
   return (
     <>
@@ -610,7 +617,12 @@ function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
           <table className={classes.table}>
             <thead>
               <tr>
-                <th>Topic</th>
+                <th
+                  className={classes.topicColumn}
+                  style={{ minWidth: `calc(${topicColumnChars}ch + 32px)` }}
+                >
+                  Topic
+                </th>
                 <th className={classes.number}>Rate (Hz)</th>
                 <th className={classes.number}>Expected</th>
                 <th className={classes.number}>Since last msg</th>

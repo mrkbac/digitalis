@@ -493,13 +493,16 @@ export const WatchRowView = memo(function WatchRowViewInner({
           )}
         </IconButton>
         {editing ? (
-          <PathEditor
-            initialPath={row.path}
-            schema={schema}
-            onDone={(paths) => {
-              onEditDone(row.id, paths);
-            }}
-          />
+          <div className={cx(classes.name, classes.nameEditing)}>
+            <span className={classes.hiddenName}>{row.label ?? row.path}</span>
+            <PathEditor
+              initialPath={row.path}
+              schema={schema}
+              onDone={(paths) => {
+                onEditDone(row.id, paths);
+              }}
+            />
+          </div>
         ) : (
           <Tooltip title={invalid ? t("invalidPath") : `${row.path} — ${t("openInPlot")}`}>
             <span

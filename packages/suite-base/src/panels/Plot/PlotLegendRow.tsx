@@ -364,18 +364,16 @@ export function PlotLegendRow({
 
 /**
  * The legend's last row: "Add series", which turns into an inline path input. In a floating
- * legend it only shows while the legend is hovered or focused, unless the plot has no series.
+ * legend with series it only shows while the legend is hovered or focused.
  */
 export function PlotLegendAddRow({
   editing,
-  hideWhenIdle,
   onStartEdit,
   onEndEdit,
   onAdd,
   supportsStreamModifiers,
 }: {
   editing: boolean;
-  hideWhenIdle: boolean;
   onStartEdit: () => void;
   onEndEdit: () => void;
   onAdd: (values: string[]) => void;
@@ -385,11 +383,7 @@ export function PlotLegendAddRow({
   const { t } = useTranslation("plot");
   const addTitle = usePanelButtonTitle(AddButton);
   return (
-    <div
-      className={classes.root}
-      data-hide-when-idle={hideWhenIdle && !editing ? true : undefined}
-      onClick={onStartEdit}
-    >
+    <div className={classes.root} onClick={onStartEdit}>
       <div className={classes.listIcon}>
         <ButtonBase
           className={classes.checkbox}

@@ -6,7 +6,7 @@
 import "@testing-library/jest-dom/vitest";
 import { BasicBuilder } from "@lichtblick/test-builders";
 import { act, render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import userEvent, { PointerEventsCheckLevel } from "@testing-library/user-event";
 import EventEmitter from "eventemitter3";
 import { Profiler, useMemo } from "react";
 import type { Mock } from "vitest";
@@ -215,7 +215,8 @@ describe("PlotLegend", () => {
 
   it("adds a series inline and cancels with Escape", async () => {
     const saveConfig = vi.fn();
-    const user = userEvent.setup();
+    // The button takes clicks while the legend is hovered, which jsdom doesn't apply to styles
+    const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
     setup({ paths: [{ value: "/a.x", enabled: true }], saveConfig });
 
     await user.click(screen.getByText("Add series"));
