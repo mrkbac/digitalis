@@ -6,6 +6,7 @@ export const panelContextMenu = {
   copyCoordinates: "Copy coordinates",
   copyFrameName: "Copy frame name",
   copyGoogleMapsLink: "Copy Google Maps link",
+  copyName: "Copy name",
   copyPlusCode: "Copy plus code",
   copyRow: "Copy row as JSON",
   copyTopicName: "Copy topic name",

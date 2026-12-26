@@ -20,6 +20,11 @@ const DAG_LAYOUT = {
   ranker: "longest-path",
 };
 
+/** Sharp enough to read the labels when zoomed in */
+const IMAGE_SCALE = 3;
+/** Phones can't draw a larger canvas */
+const MAX_IMAGE_PX = 4096;
+
 export const LABEL_MAX_WIDTH = 200;
 
 const LABELED_BOX: Cytoscape.Css.Node = {
@@ -73,6 +78,10 @@ const STYLESHEET: Cytoscape.StylesheetStyle[] = [
 export interface GraphMutation {
   fit: () => void;
   resetUserPanZoom: () => void;
+  /** The node, topic or service at a position on the page. */
+  labelAt: (clientX: number, clientY: number) => string | undefined;
+  /** The whole graph as a PNG, also what is panned out of view. */
+  toPng: (background: string) => Promise<Blob>;
 }
 
 type Props = {
@@ -90,17 +99,19 @@ export default function Graph(props: Props): React.JSX.Element {
   const userPanZoom = useRef<boolean>(false);
 
   useEffect(() => {
-    if (!graphRef.current) {
+    const container = graphRef.current;
+    if (!container) {
       throw new Error("Graph ref must be available on first render");
     }
 
-    cy.current = Cytoscape({
-      container: graphRef.current,
+    const core = Cytoscape({
+      container,
       style: STYLESHEET,
       zoom: 0.7,
     });
+    cy.current = core;
 
-    cy.current.on("viewport", () => {
+    core.on("viewport", () => {
       userPanZoom.current = true;
     });
 
@@ -111,6 +122,28 @@ export default function Graph(props: Props): React.JSX.Element {
       },
       resetUserPanZoom: () => {
         userPanZoom.current = false;
+      },
+      labelAt: (clientX, clientY) => {
+        const { left, top } = container.getBoundingClientRect();
+        const x = clientX - left;
+        const y = clientY - top;
+        const pressed = core.nodes().filter((node) => {
+          const { x1, x2, y1, y2 } = node.renderedBoundingBox({ includeLabels: true });
+          return x1 <= x && x <= x2 && y1 <= y && y <= y2;
+        });
+        // The last one is drawn on top
+        return pressed.nonempty() ? (pressed.last().data("label") as string) : undefined;
+      },
+      toPng: async (background) => {
+        const { w, h } = core.elements().boundingBox();
+        return await core.png({
+          output: "blob-promise",
+          full: true,
+          bg: background,
+          // Unlike `scale`, these are not multiplied by the pixel ratio of the screen
+          maxWidth: Math.min(w * IMAGE_SCALE, MAX_IMAGE_PX),
+          maxHeight: Math.min(h * IMAGE_SCALE, MAX_IMAGE_PX),
+        });
       },
     };
 
