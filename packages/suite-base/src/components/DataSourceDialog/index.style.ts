@@ -84,16 +84,12 @@ export const useStyles = makeStyles()((theme) => ({
     display: "flex",
     flexWrap: "wrap",
     alignItems: "center",
-    gap: theme.spacing(1),
+    rowGap: theme.spacing(1),
     borderTop: `1px solid ${theme.palette.divider}`,
     paddingTop: theme.spacing(0.5),
 
     // MUI's minimum width would push a short label's row onto a second line on a phone.
     "& .MuiButton-root": { minWidth: 0 },
-    [theme.breakpoints.down("sm")]: { columnGap: 0 },
-  },
-  footerHint: {
-    [theme.breakpoints.down("sm")]: { display: "none" },
   },
   spacer: {
     // Also in the tab row, whose children keep their size

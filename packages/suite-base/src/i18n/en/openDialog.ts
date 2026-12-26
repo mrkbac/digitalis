@@ -56,7 +56,6 @@ export const openDialog = {
   exploreSampleDataHint: "Real drives, no setup",
   openPanelGuideHint: "Every panel explained",
   openPanelGuide: "Guide",
-  newToLichtblick: "New to {{appName}}?",
   openConnection: "Open connection",
   openLocalFiles: "Open local file(s)...",
   compareRecordings: "Compare…",

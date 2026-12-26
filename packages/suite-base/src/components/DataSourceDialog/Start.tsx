@@ -509,9 +509,6 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
       <footer className={classes.footer}>
         {!isWelcome && (
           <>
-            <Typography className={classes.footerHint} variant="body2" color="textSecondary">
-              {t("newToLichtblick")}
-            </Typography>
             <Button
               size="small"
               onClick={() => {
