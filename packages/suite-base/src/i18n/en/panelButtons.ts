@@ -58,11 +58,11 @@ export const panelButtons = {
   },
   mapGoTo: {
     title: "Go to coordinates…",
-    help: "Moves the map to pasted coordinates, a full plus code or a map link, and pins the place. Pauses following a topic.",
+    help: "Moves to pasted coordinates, a full plus code or a map link and pins them. Pauses following.",
   },
   mapOpenFile: {
     title: "Open GeoJSON, GPX or KML…",
-    help: "Shows a file from your device as a map layer. The layout remembers it in this browser only.",
+    help: "Shows a file from your device as a map layer, in this browser only.",
   },
   mapCopyImage: {
     title: "Copy image",
