@@ -148,6 +148,7 @@ export function PixelReadout({
     let pressedAt = 0;
     let lastRefresh = -Infinity;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let timerDue = Infinity;
 
     const moveMarker = () => {
       const marker = markerRef.current;
@@ -165,7 +166,7 @@ export function PixelReadout({
 
     const refresh = () => {
       clearTimeout(timer);
-      timer = undefined;
+      timerDue = Infinity;
       lastRefresh = performance.now();
       const image = imageMode.shownImage();
       if (pinned && image && !_.isEqual(image, _.omit(pinned, "x", "y"))) {
@@ -188,11 +189,13 @@ export function PixelReadout({
     };
 
     const refreshWithin = (intervalMs: number) => {
-      const wait = lastRefresh + intervalMs - performance.now();
+      const due = lastRefresh + intervalMs;
+      const wait = due - performance.now();
       if (wait <= 0) {
         refresh();
-      } else {
+      } else if (due < timerDue) {
         clearTimeout(timer);
+        timerDue = due;
         timer = setTimeout(refresh, wait);
       }
     };

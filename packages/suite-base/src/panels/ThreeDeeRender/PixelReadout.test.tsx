@@ -102,6 +102,15 @@ describe("<PixelReadout />", () => {
     expect(position()).toBeUndefined();
   });
 
+  it("follows the mouse quickly while images play", () => {
+    const { move, frame, wait } = setup();
+    move(1, 1);
+    move(12, 34);
+    frame();
+    wait(40);
+    expect(position()).toBe("x 12  y 34");
+  });
+
   it("does not read pixels a finger moves over", () => {
     const { move } = setup();
     move(12, 34, "touch");

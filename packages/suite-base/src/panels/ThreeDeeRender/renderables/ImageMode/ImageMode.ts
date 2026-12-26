@@ -1225,12 +1225,12 @@ export class ImageMode
     }
   };
 
-  /** Topic and size of the shown image */
+  /** Topic and size of the shown image; undefined for error images and placeholders */
   public shownImage(): Omit<ImagePixel, "x" | "y"> | undefined {
-    const image = this.imageRenderable?.getDecodedImage();
-    const topic = this.imageRenderable?.userData.topic;
-    return image && topic != undefined
-      ? { topic, width: image.width, height: image.height }
+    const renderable = this.imageRenderable;
+    const image = renderable?.getDecodedImage();
+    return image && renderable?.decodedImageTime != undefined
+      ? { topic: renderable.userData.topic, width: image.width, height: image.height }
       : undefined;
   }
 
