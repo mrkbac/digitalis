@@ -5,12 +5,17 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Divider, MenuItem } from "@mui/material";
+import { Divider, MenuItem, Typography } from "@mui/material";
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { makeStyles } from "tss-react/mui";
 
 import { Immutable } from "@digitalis/suite";
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import { PANEL_ROOT_CLASS_NAME } from "@digitalis/suite-base/components/PanelRoot";
+import {
+  type ContextPress,
+  listenForContextPress,
+} from "@digitalis/suite-base/util/listenForContextPress";
 
 /**
  * Types of items that can be included in a context menu. Either a clickable item
@@ -27,6 +32,9 @@ export type PanelContextMenuItem =
       /** Label shown for the menu item. */
       label: string;
 
+      /** What the item acts on, shown behind the label, e.g. the text it copies. */
+      detail?: string;
+
       /** Callback triggered by clicking the item. */
       onclick: () => void;
     }
@@ -35,27 +43,28 @@ export type PanelContextMenuItem =
       type: "divider";
     };
 
+const useStyles = makeStyles()((theme) => ({
+  detail: {
+    marginLeft: "auto",
+    paddingLeft: theme.spacing(3),
+  },
+}));
+
 type PanelContextMenuProps = {
-  /** @returns List of menu items */
-  getItems: () => Immutable<PanelContextMenuItem[]>;
+  /**
+   * @param press Where the menu was asked for, for actions on that spot
+   * @returns List of menu items; no menu opens when it is empty
+   */
+  getItems: (press: ContextPress) => Immutable<PanelContextMenuItem[]>;
 };
 
 /**
- * What fired a contextmenu event: browsers that send it as a PointerEvent say so; else the last
- * pointer pressed in the panel. A keyboard's context menu key reports an empty type.
- */
-function contextMenuPointerType(event: MouseEvent, lastPointerType: string): string {
-  return "pointerType" in event && typeof event.pointerType === "string" && event.pointerType !== ""
-    ? event.pointerType
-    : lastPointerType;
-}
-
-/**
- * This is a convenience component for attaching a context menu to a panel. It
- * must be a child of a Panel component to work.
+ * This is a convenience component for attaching a context menu to a panel, opened
+ * by a right-click or a long press. It must be a child of a Panel component to work.
  */
 function PanelContextMenuComponent(props: PanelContextMenuProps): React.JSX.Element {
   const { getItems } = props;
+  const { classes } = useStyles();
 
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -73,53 +82,15 @@ function PanelContextMenuComponent(props: PanelContextMenuProps): React.JSX.Elem
       return;
     }
 
-    const open = (event: MouseEvent) => {
-      setPosition({ x: event.clientX, y: event.clientY });
-      setItems(getItems());
-    };
-
-    // A mouse opens the menu when the right button is released, but not if the mouse moved in
-    // between press & release: right-dragging pans or rotates the view in some panels. The
-    // browser's contextmenu event can't tell, as macOS fires it on press.
-    let rightClickState: "none" | "down" | "canceled" = "none";
-    const handleMouseUp = (event: MouseEvent) => {
-      if (event.button === 2 && rightClickState === "down") {
-        open(event);
-        rightClickState = "none";
+    return listenForContextPress(parent, (press) => {
+      const pressItems = getItems(press);
+      if (pressItems.length === 0) {
+        return false;
       }
-    };
-    const handleMouseMove = (_event: MouseEvent) => {
-      rightClickState = "canceled";
-    };
-    const handleMouseDown = (event: MouseEvent) => {
-      if (event.button === 2) {
-        rightClickState = "down";
-      }
-    };
-    // Touch has no right button: a long press fires only contextmenu (Android; iOS fires none).
-    let lastPointerType = "mouse";
-    const handlePointerDown = (event: PointerEvent) => {
-      lastPointerType = event.pointerType;
-    };
-    const handleContextMenu = (event: MouseEvent) => {
-      event.preventDefault();
-      if (contextMenuPointerType(event, lastPointerType) !== "mouse") {
-        open(event);
-      }
-    };
-
-    parent.addEventListener("pointerdown", handlePointerDown, { capture: true });
-    parent.addEventListener("mousedown", handleMouseDown);
-    parent.addEventListener("mousemove", handleMouseMove);
-    parent.addEventListener("mouseup", handleMouseUp);
-    parent.addEventListener("contextmenu", handleContextMenu);
-    return () => {
-      parent.removeEventListener("pointerdown", handlePointerDown, { capture: true });
-      parent.removeEventListener("mousedown", handleMouseDown);
-      parent.removeEventListener("mousemove", handleMouseMove);
-      parent.removeEventListener("mouseup", handleMouseUp);
-      parent.removeEventListener("contextmenu", handleContextMenu);
-    };
+      setPosition({ x: press.clientX, y: press.clientY });
+      setItems(pressItems);
+      return true;
+    });
   }, [getItems]);
 
   return (
@@ -155,6 +126,16 @@ function PanelContextMenuComponent(props: PanelContextMenuProps): React.JSX.Elem
               disabled={item.disabled}
             >
               {item.label}
+              {item.detail != undefined && (
+                <Typography
+                  component="span"
+                  variant="inherit"
+                  color="textSecondary"
+                  className={classes.detail}
+                >
+                  {item.detail}
+                </Typography>
+              )}
             </MenuItem>
           );
         })}

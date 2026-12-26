@@ -30,7 +30,10 @@ import {
   type PanelButton,
   usePanelButtonTitle,
 } from "@digitalis/suite-base/components/PanelButton";
-import { PanelContextMenu } from "@digitalis/suite-base/components/PanelContextMenu";
+import {
+  PanelContextMenu,
+  type PanelContextMenuItem,
+} from "@digitalis/suite-base/components/PanelContextMenu";
 import { PANEL_FLOATING_TOOLBAR_HEIGHT } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import {
   toContextMenuItems,
@@ -42,6 +45,7 @@ import PublishPoseEstimateIcon from "@digitalis/suite-base/components/PublishPos
 import { usePanelMousePresence } from "@digitalis/suite-base/hooks/usePanelMousePresence";
 import { HUD } from "@digitalis/suite-base/panels/ThreeDeeRender/HUD";
 import { shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
+import type { ContextPress } from "@digitalis/suite-base/util/listenForContextPress";
 import { parseColor } from "@digitalis/suite-base/util/parseColor";
 import { customTypography } from "@digitalis/theme";
 
@@ -56,6 +60,7 @@ import type { Renderer } from "./Renderer";
 import { useRenderer, useRendererEvent } from "./RendererContext";
 import { Stats } from "./Stats";
 import { IMAGE_BUTTONS, MeasureIcon, THREE_DEE_BUTTONS } from "./buttons";
+import { positionMenuItems } from "./positionMenuItems";
 import { PublishClickType } from "./renderables/PublishClickTool";
 import { THREE_DEE_SHORTCUTS } from "./shortcuts";
 import { InterfaceMode } from "./types";
@@ -259,6 +264,7 @@ export const RendererOverlay = memo(function RendererOverlay(
 ): React.JSX.Element {
   const { t } = useTranslation("threeDee");
   const { t: tButtons } = useTranslation("panelButtons");
+  const { t: tMenu } = useTranslation("panelContextMenu");
   const { classes } = useStyles();
   const [clickedPosition, setClickedPosition] = useState<{
     clientX: number;
@@ -504,9 +510,19 @@ export const RendererOverlay = memo(function RendererOverlay(
     [props.interfaceMode, renderer],
   );
   usePanelMenuItems(getMenuItems, props.canvas ?? undefined);
+  const toolActive = props.measureActive || props.publishActive || framePicking;
   const getContextMenuItems = useCallback(
-    () => toContextMenuItems(getMenuItems(), (button) => tButtons(`${button.id}.title`)),
-    [getMenuItems, tButtons],
+    (press: ContextPress): PanelContextMenuItem[] => {
+      if (renderer == undefined || press.target !== props.canvas) {
+        return [];
+      }
+      if (props.interfaceMode === "image") {
+        return toContextMenuItems(getMenuItems(), (button) => tButtons(`${button.id}.title`));
+      }
+      // The tools use clicks and right-clicks themselves
+      return toolActive ? [] : positionMenuItems(renderer, press, tMenu);
+    },
+    [getMenuItems, props.canvas, props.interfaceMode, renderer, tButtons, tMenu, toolActive],
   );
   const runMenuItem = (button: PanelButton) => {
     const item = getMenuItems().find((menuItem) => menuItem.button.id === button.id);
@@ -523,7 +539,7 @@ export const RendererOverlay = memo(function RendererOverlay(
 
   return (
     <>
-      {props.interfaceMode === "image" && <PanelContextMenu getItems={getContextMenuItems} />}
+      <PanelContextMenu getItems={getContextMenuItems} />
       <div ref={mousePresenceRef} className={classes.root}>
         {
           // Only show on hover for image panel

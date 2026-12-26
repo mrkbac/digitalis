@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { hasStampStructure, messageDelay } from "./delay";
 import {
   MessagePathModifier,
   MessagePathModifierArg,
@@ -12,6 +13,9 @@ import { isArrayLike, toNumber } from "./values";
 
 /** Value of a field of another topic, paired with the message being modified */
 export type ResolveTopicArg = (arg: Readonly<MessagePathTopicArg>) => number | undefined;
+
+/** When the message being modified was received */
+export type ReceiveTime = { readonly sec: number; readonly nsec: number };
 
 export function isTopicArg(arg: MessagePathModifierArg): arg is Readonly<MessagePathTopicArg> {
   return typeof arg === "object" && "topicName" in arg;
@@ -90,6 +94,17 @@ const TOPICS = defineModifiers<unknown>()({
     help: "Leaves out values where another topic's value is older than this many seconds.",
     example: "/a.x.@sub(/b.x).@max_age(0.5)",
     suggest: ["max_age(1)"],
+  },
+});
+
+/** `.@delay`: how late the message came, see `messageDelay`. */
+export const DELAY = "delay";
+
+/** Modifiers that compare a stamp with the time the message was received. */
+const TIME = defineModifiers<unknown>()({
+  [DELAY]: {
+    help: "Seconds from the message's stamp until it was received. Below 0, the clocks differ.",
+    example: "/imu.@delay",
   },
 });
 
@@ -416,6 +431,7 @@ export const MODIFIERS_BY_KIND = {
   arithmetic: ARITHMETIC,
   reducer: REDUCERS,
   structural: STRUCTURAL,
+  time: TIME,
   topics: TOPICS,
   stream: STREAM,
 } as const satisfies Record<string, Readonly<Record<string, ModifierDocs>>>;
@@ -458,6 +474,11 @@ export function modifierResultStructure(
   if (name === MAX_AGE) {
     return modifier.args.length === 1 ? (input ?? FLOAT64_STRUCTURE) : undefined;
   }
+  if (name === DELAY) {
+    return !hasArgs && (input == undefined || hasStampStructure(input))
+      ? FLOAT64_STRUCTURE
+      : undefined;
+  }
   const isElementWise =
     (own(SCALAR, name) != undefined && !hasArgs) ||
     (own(ARITHMETIC, name) != undefined && (hasArgs || name === "round"));
@@ -481,7 +502,7 @@ export function modifierResultStructure(
   return structural?.fits(input) === true ? structural.result : undefined;
 }
 
-const SUGGESTIONS = [SCALAR, ARITHMETIC, REDUCERS, STRUCTURAL, TOPICS].flatMap((modifiers) =>
+const SUGGESTIONS = [SCALAR, ARITHMETIC, REDUCERS, STRUCTURAL, TIME, TOPICS].flatMap((modifiers) =>
   Object.entries<ModifierDocs>(modifiers).flatMap(([name, { suggest }]) => suggest ?? [name]),
 );
 
@@ -641,6 +662,7 @@ export function applyModifier(
   value: unknown,
   modifier: MessagePathModifier,
   resolveTopicArg?: ResolveTopicArg,
+  receiveTime?: ReceiveTime,
 ): unknown {
   const { name } = modifier;
   const args: number[] = [];
@@ -655,6 +677,10 @@ export function applyModifier(
   if (name === MAX_AGE) {
     // Applied where the other topics' values are looked up
     return args.length === 1 ? value : undefined;
+  }
+  if (name === DELAY) {
+    const delay = receiveTime && args.length === 0 ? messageDelay(value, receiveTime) : undefined;
+    return delay?.kind === "delay" ? delay.seconds : undefined;
   }
   const scalarFn = own(SCALAR, name)?.fn;
   if (scalarFn && args.length === 0) {

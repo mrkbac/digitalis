@@ -52,6 +52,15 @@ export type MeasurementInfo = {
   unavailable: boolean;
 };
 
+export type PickedPosition = {
+  /** The fixed frame when it was picked */
+  frameId: AnyFrameId;
+  /** Position in the fixed frame */
+  fixed: THREE.Vector3;
+  /** Position in the display frame, which moves with the robot when it follows it */
+  display: THREE.Vector3;
+};
+
 const MEASURE_KIND_KEYS = {
   point: "measurePoint",
   distance: "measureDistance",
@@ -267,6 +276,50 @@ export class MeasurementTool extends SceneExtension<Renderable, MeasurementToolE
     this.renderer.ownerWindow.addEventListener("keydown", this.#handleKeyDown);
     this.dispatchEvent({ type: "foxglove.measure-start" });
     this.#emitChange();
+  }
+
+  /** Start a distance with its first point already placed; the next click ends it */
+  public measureFrom({ frameId, fixed }: PickedPosition): void {
+    this.startMeasuring("distance");
+    const draft = this.#createItem("distance");
+    draft.frameId = frameId;
+    // The last point follows the cursor
+    draft.points.push(fixed.clone(), fixed.clone());
+    this.#draft = draft;
+    this.renderer.queueAnimationFrame();
+  }
+
+  /**
+   * The nearest surface under the cursor, or the ground plane, as it is drawn now. Undefined when
+   * the cursor points at the sky.
+   */
+  public async pickPosition(cursor: THREE.Vector2): Promise<PickedPosition | undefined> {
+    const frameId = this.#fixedFrameId;
+    const group = new THREE.Group();
+    group.matrixAutoUpdate = false;
+    group.visible = frameTransform(
+      group.matrix,
+      this.renderer.transformTree,
+      this.#renderFrameId,
+      frameId,
+      frameId,
+      this.renderer.currentTime,
+    );
+    group.updateMatrixWorld(true);
+    const toDisplay = group.matrix.clone();
+    const fixed = new THREE.Vector3();
+    if (!(await this.#snapToLocal(cursor.clone(), group, fixed))) {
+      return undefined;
+    }
+    return { frameId, fixed, display: fixed.clone().applyMatrix4(toDisplay) };
+  }
+
+  /** Names of the frames of a picked position; `display` is left out when it is the fixed frame */
+  public positionFrames(): { fixed: string; display?: string } {
+    const name = (id: AnyFrameId) => (typeof id === "string" ? id : "");
+    const fixed = name(this.#fixedFrameId);
+    const display = name(this.#renderFrameId);
+    return display === fixed ? { fixed } : { fixed, display };
   }
 
   public stopMeasuring(): void {
@@ -691,12 +744,12 @@ export class MeasurementTool extends SceneExtension<Renderable, MeasurementToolE
 
   /**
    * Snap a screen position to the nearest rendered surface (ground plane as fallback) and write it
-   * into `out` in the item's frame. Returns false if the cursor is off the canvas, its
+   * into `out` in the frame of an item's `group`. Returns false if the cursor is off the canvas, its
    * ray misses everything, or the item's frame is currently unavailable.
    */
   async #snapToLocal(
     cursor: THREE.Vector2,
-    item: Measurement,
+    group: THREE.Group,
     out: THREE.Vector3,
   ): Promise<boolean> {
     // Hidden means the item's frame isn't in the tree right now (e.g. after a seek), so its matrix
@@ -704,13 +757,13 @@ export class MeasurementTool extends SceneExtension<Renderable, MeasurementToolE
     const { width, height } = this.renderer.input.canvasSize;
     // Off-canvas cursors (a drag leaving the panel) keep the point where it last was
     const onCanvas = cursor.x >= 0 && cursor.y >= 0 && cursor.x < width && cursor.y < height;
-    if (!item.group.visible || !onCanvas) {
+    if (!group.visible || !onCanvas) {
       return false;
     }
     // The item and the camera can move while the pick is read back, so convert the hit and compute
     // the ground plane fallback with their poses at submission
-    item.group.updateMatrixWorld();
-    const toLocal = new THREE.Matrix4().copy(item.group.matrixWorld).invert();
+    group.updateMatrixWorld();
+    const toLocal = new THREE.Matrix4().copy(group.matrixWorld).invert();
     tempRaycaster.setFromCamera(
       tempVec2.set((cursor.x / width) * 2 - 1, -(cursor.y / height) * 2 + 1),
       this.renderer.cameraHandler.getActiveCamera(),
@@ -771,7 +824,7 @@ export class MeasurementTool extends SceneExtension<Renderable, MeasurementToolE
     this.#latestSnap.set(out, request);
     const point = new THREE.Vector3().copy(out);
     // A failed pick leaves the point where it was, like a miss
-    const ok = await this.#snapToLocal(cursor.clone(), item, point).catch(() => false);
+    const ok = await this.#snapToLocal(cursor.clone(), item.group, point).catch(() => false);
     if (!ok || this.#latestSnap.get(out) !== request) {
       return false;
     }
@@ -987,7 +1040,7 @@ export class MeasurementTool extends SceneExtension<Renderable, MeasurementToolE
     // now, placed in click order and only into the draft that was clicked.
     this.#updateItem(draft, this.renderer.currentTime);
     const point = new THREE.Vector3();
-    const snapped = this.#snapToLocal(cursor.clone(), draft, point).catch(() => false);
+    const snapped = this.#snapToLocal(cursor.clone(), draft.group, point).catch(() => false);
     this.#clicks = this.#clicks.then(async () => {
       if (!(await snapped) || this.#draft !== draft) {
         return;

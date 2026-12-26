@@ -3,9 +3,10 @@
 
 import { Time, fromNanoSec, toNanoSec } from "@foxglove/rostime";
 
-import { Immutable, MessageEvent } from "@digitalis/suite";
+import { Immutable } from "@digitalis/suite";
 import {
   CompareSide,
+  MessageEvent,
   SubscribePayload,
   TopicSelection,
   TopicStats,
@@ -216,6 +217,7 @@ export class ComparedSource<MessageType = Uint8Array> implements IIterableSource
       topic: this.#prefixed(event.topic),
       receiveTime: this.#shift(event.receiveTime),
       publishTime: event.publishTime && this.#shift(event.publishTime),
+      recordedTime: event.receiveTime,
     };
   }
 

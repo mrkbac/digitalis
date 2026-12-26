@@ -2429,7 +2429,15 @@ export class Renderer extends EventEmitter<RendererEvents> {
   ): Promise<THREE.Vector3 | undefined> {
     // The pick is drawn now (only its readback is awaited) and the camera or canvas can change
     // before it arrives: take the ray and camera pose the pick was drawn with
+    // A selected object is on a layer picks don't draw
+    const selected = this.#selectedRenderable?.renderable;
+    if (selected) {
+      deselectObject(selected);
+    }
     const pending = this.#pick(cursorCoords, undefined, camera);
+    if (selected) {
+      selectObject(selected);
+    }
     const { width, height } = this.input.canvasSize;
     // A point on the cursor's ray in view space, scaled to the picked view depth below
     const ray = new THREE.Vector3(

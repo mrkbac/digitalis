@@ -69,6 +69,12 @@ export const THREE_DEE_SHORTCUTS = [
     keys: [],
     mouse: [{ action: "scroll" }, { action: "pinch" }],
   },
+  {
+    id: "3d.menu",
+    titleKey: "threeDeeMenu",
+    keys: [],
+    mouse: [{ action: "click", button: "right" }, { action: "long-press" }],
+  },
   { id: "3d.dropTopic", titleKey: "dropTopicToShow", keys: [], mouse: [{ action: "drop" }] },
   ...INSPECT_SHORTCUTS,
   { id: "3d.toggleInspector", titleKey: "toggleHoverInspector", keys: [{ key: "i" }] },
@@ -133,7 +139,7 @@ export const IMAGE_SHORTCUTS = [
     id: "image.menu",
     titleKey: "imageMenu",
     keys: [],
-    mouse: [{ action: "click", button: "right" }],
+    mouse: [{ action: "click", button: "right" }, { action: "long-press" }],
   },
   {
     id: "image.readPixel",

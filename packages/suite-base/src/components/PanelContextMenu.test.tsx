@@ -50,7 +50,7 @@ describe("PanelContextMenu", () => {
 
     // When the mouse moves while the right button is held, then the browser's menu event fires
     fireEvent.mouseDown(panel, { button: 2 });
-    fireEvent.mouseMove(panel);
+    fireEvent.mouseMove(panel, { clientX: 20 });
     fireEvent.mouseUp(panel, { button: 2 });
     const notCanceled = contextMenu(panel, "mouse");
 
@@ -93,5 +93,15 @@ describe("PanelContextMenu", () => {
 
     // Then the menu waits for the release
     expect(screen.queryByRole("menuitem")).not.toBeInTheDocument();
+  });
+
+  it("stays closed when the panel has nothing to offer for the spot", () => {
+    render(
+      <div className={PANEL_ROOT_CLASS_NAME} data-testid="panel">
+        <PanelContextMenu getItems={() => []} />
+      </div>,
+    );
+    contextMenu(screen.getByTestId("panel"), "touch");
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 });

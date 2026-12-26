@@ -200,7 +200,7 @@ export const panelButtons = {
   },
   topicHealthDetailedStats: {
     title: "Detailed statistics",
-    help: "In each row: scans the recording, or subscribes on live sources, for the topic's jitter, max gap and bandwidth. Again hides them.",
+    help: "In each row: scans the recording, or subscribes on live sources, for the topic's jitter, max gap, delay and bandwidth. Again hides them.",
   },
   topicHealthOpenInRawMessages: {
     title: "Open in Raw Messages",
@@ -307,6 +307,11 @@ export const panelButtons = {
     title: "Orientation",
     help: "Switches between top-down and left-to-right layout.",
   },
+  topicGraphCopyImage: {
+    title: "Copy image",
+    help: "Copies the whole graph to the clipboard as an image.",
+  },
+  topicGraphSavePng: { title: "Save as PNG", help: "Saves the whole graph as a PNG file." },
   topicGraphServices: { title: "Show services", help: "Shows or hides service nodes." },
   stackAdd: {
     title: "Add panel",
@@ -331,6 +336,14 @@ export const panelButtons = {
   stateTransitionsDeleteSeries: {
     title: "Delete series",
     help: "Next to each series in the legend: removes it from the panel.",
+  },
+  stateTransitionsCopyImage: {
+    title: "Copy image",
+    help: "Copies the chart with its series names to the clipboard as an image.",
+  },
+  stateTransitionsSavePng: {
+    title: "Save as PNG",
+    help: "Saves the chart with its series names as a PNG file.",
   },
   threeDeeInspect: {
     title: "Inspect objects",

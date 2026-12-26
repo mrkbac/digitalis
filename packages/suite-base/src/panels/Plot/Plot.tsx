@@ -190,6 +190,7 @@ const Plot = (props: PlotProps): React.JSX.Element => {
     getPanelContextMenuItems,
     isHovered,
   } = usePlotInteractionHandlers({
+    canvasDiv,
     config,
     coordinator,
     draggingRef,

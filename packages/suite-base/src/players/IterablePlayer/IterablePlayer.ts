@@ -22,7 +22,10 @@ import { debouncePromise } from "@digitalis/den/async";
 import { filterMap } from "@digitalis/den/collection";
 import Log from "@digitalis/log";
 import { Immutable, Metadata, ParameterValue } from "@digitalis/suite";
-import { DeserializingIterableSource } from "@digitalis/suite-base/players/IterablePlayer/DeserializingIterableSource";
+import {
+  DeserializingIterableSource,
+  pickFields,
+} from "@digitalis/suite-base/players/IterablePlayer/DeserializingIterableSource";
 import { freezeMetadata } from "@digitalis/suite-base/players/IterablePlayer/freezeMetadata";
 import PlayerAlertManager from "@digitalis/suite-base/players/PlayerAlertManager";
 import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
@@ -43,6 +46,7 @@ import {
   Topic,
   TopicSelection,
   TopicStats,
+  InspectionIteratorOptions,
 } from "@digitalis/suite-base/players/types";
 import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 import { preloadCloudini } from "@digitalis/suite-base/util/cloudini";
@@ -578,17 +582,33 @@ export class IterablePlayer implements Player {
 
   public getInspectionIterator(
     topics: readonly string[],
-    options?: { start?: Time; end?: Time },
+    options?: InspectionIteratorOptions,
   ): AsyncIterableIterator<Readonly<IteratorResult>> | undefined {
     if (!this.#messageRangeSource) {
       return undefined;
     }
+    const { fields, ...range } = options ?? {};
     const source = this.#iterableSource;
+    const deserializingSource = this.#deserializingSource;
     const iterator = source.messageIterator({
       topics: new Map(topics.map((topic) => [topic, { topic }])),
       consumptionType: "full",
-      ...options,
+      ...range,
     });
+    const readFields = (event: MessageEvent): unknown => {
+      if (!fields) {
+        return undefined;
+      }
+      try {
+        const message = deserializingSource
+          ? deserializingSource.decode(event.topic, event.message as Uint8Array)
+          : event.message;
+        return pickFields(message as Record<string, unknown>, fields);
+      } catch (error) {
+        log.debug("Could not read message fields", error);
+        return undefined;
+      }
+    };
     return (async function* () {
       for await (const item of iterator) {
         if (item.type !== "message-event") {
@@ -604,7 +624,7 @@ export class IterablePlayer implements Player {
           type: "message-event" as const,
           msgEvent: {
             ...event,
-            message: undefined,
+            message: readFields(event),
             serializedSizeInBytes,
           },
         };

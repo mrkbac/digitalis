@@ -20,6 +20,7 @@ import {
   PlayerState,
   PublishPayload,
   SubscribePayload,
+  InspectionIteratorOptions,
 } from "@digitalis/suite-base/players/types";
 
 import type { AliasingStateProcessor } from "./AliasingStateProcessor";
@@ -101,7 +102,7 @@ export class TopicAliasingPlayer implements Player {
 
   public getInspectionIterator(
     topics: readonly string[],
-    options?: { start?: Time; end?: Time },
+    options?: InspectionIteratorOptions,
   ): AsyncIterableIterator<Readonly<IteratorResult>> | undefined {
     return this.#player.getInspectionIterator?.(topics, options);
   }

@@ -114,9 +114,11 @@ export const keyboardShortcuts = {
   // Table
   tableSort: "Sort by a column header (again to reverse)",
   tableExpandCell: "Open a nested object cell",
+  tableMenu: "Copy a value or its row",
   tableDropPath: "Show a field from the topic list",
 
   // Topic Graph
+  topicGraphMenu: "Copy a name or the graph as an image",
   topicGraphPan: "Pan the graph",
   topicGraphZoom: "Zoom the graph",
   topicGraphMoveNode: "Move a node",
@@ -157,6 +159,8 @@ export const keyboardShortcuts = {
   mapSeekToPoint: "Seek to a track point or feature",
   mapPan: "Pan the map",
   mapRotateTilt: "Rotate and tilt the map (when Rotate and tilt is on)",
+  threeDeeMenu: "Copy a position or measure from it",
+  mapMenu: "Copy a position or measure from it",
   mapDropTopic: "Show a hidden topic (from the topic list)",
   mapCopyCoordinates: "Copy the cursor coordinates (on the readout)",
   finishNote: "Leave notes editor",
@@ -178,8 +182,10 @@ export const keyboardShortcuts = {
   diagnosticSummaryOpenDetail: "Open a check in a Diagnostics – Detail panel (on its row)",
   dropMessagePath: "Show a field dropped from the topic list",
   topicHealthOpenTopic: "Open a topic in Raw Messages (on its name)",
+  topicHealthMenu: "Copy a topic's name",
   transformTreeAdjustFrame: "Adjust a frame's offset (on its row)",
   transformTreeCloseEditor: "Close the offset editor",
+  transformTreeMenu: "Copy a frame's name",
   transformTreeNudgeValue: "Change an offset value by one step (with Shift: 10 steps)",
   userScriptsSave: "Save and run the script",
   userScriptsRename: "Rename a script",
