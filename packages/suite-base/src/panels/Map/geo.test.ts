@@ -7,6 +7,7 @@ import {
   formatArea,
   formatDistance,
   pathLengthMeters,
+  plusCode,
   polygonAreaSquareMeters,
   surfaceProfile,
   utmToLngLat,
@@ -84,5 +85,25 @@ describe("geo", () => {
     expect(profile!.descentMeters).toBeCloseTo(100, 6);
     expect(profile!.surfaceMeters).toBeCloseTo(2 * Math.hypot(1000, 100), -1);
     expect(surfaceProfile(path, () => undefined)).toBeUndefined();
+  });
+
+  // From the Open Location Code project's encoding test data
+  it.each<[number, number, string]>([
+    [20.3701125, 2.782234375, "7FG49QCJ+2VX"],
+    [20.3701135, 2.78223535156, "7FG49QCJ+2VX"],
+  ])("encodes %d, %d as plus code %s", (lat, lon, code) => {
+    expect(plusCode([lon, lat])).toBe(code);
+  });
+
+  it.each<[number, number, string]>([
+    [47.0000625, 8.0000625, "8FVC2222+22"],
+    [-41.2730625, 174.7859375, "4VCPPQGP+Q9"],
+  ])("starts the plus code of %d, %d with its 10-digit code %s", (lat, lon, code) => {
+    expect(plusCode([lon, lat]).slice(0, -1)).toBe(code);
+  });
+
+  it("keeps plus codes valid at the poles and across the date line", () => {
+    expect(plusCode([0, 90])).toMatch(/^CFX2X2X2\+X2/);
+    expect(plusCode([181, 10])).toBe(plusCode([-179, 10]));
   });
 });
