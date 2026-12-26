@@ -83,8 +83,6 @@ const SELECTED_COLOR = 0x00e5ff;
 const VERTEX_GRAB_RADIUS = 8;
 /** A fingertip covers more than a mouse pointer */
 const TOUCH_GRAB_RADIUS = 20;
-/** Max movement for a right-click to count as "finish" rather than a pan */
-const RIGHT_CLICK_SLOP = 4;
 // One GPU pick per sample, run when the line changes rather than every frame
 const PROFILE_SAMPLES = 64;
 /**
@@ -225,7 +223,6 @@ export class MeasurementTool extends SceneExtension<Renderable, MeasurementToolE
   /** Cursor point of a new draft; it joins the draft's points once it first snaps somewhere */
   #firstPreview = new THREE.Vector3();
   #suppressClick = false;
-  #rightDown = new THREE.Vector2(NaN, NaN);
   #labelContainer?: HTMLDivElement;
 
   public constructor(renderer: Renderer) {
@@ -266,8 +263,6 @@ export class MeasurementTool extends SceneExtension<Renderable, MeasurementToolE
     const canvas = this.renderer.input;
     canvas.addListener("click", this.#handleClick);
     canvas.addListener("mousemove", this.#handleMouseMove);
-    canvas.addListener("mousedown", this.#handleMouseDown);
-    canvas.addListener("mouseup", this.#handleMouseUp);
     this.renderer.gl.domElement.parentElement?.addEventListener(
       "pointerdown",
       this.#handlePointerDown,
@@ -276,6 +271,23 @@ export class MeasurementTool extends SceneExtension<Renderable, MeasurementToolE
     this.renderer.ownerWindow.addEventListener("keydown", this.#handleKeyDown);
     this.dispatchEvent({ type: "foxglove.measure-start" });
     this.#emitChange();
+  }
+
+  /** Whether points are being placed, and if there are enough of them to finish */
+  public getDraftState(): "incomplete" | "finishable" | undefined {
+    // The last point follows the cursor
+    const placed = (this.#draft?.points.length ?? 0) - 1;
+    if (this.#draft == undefined || placed < 1) {
+      return undefined;
+    }
+    return placed < KIND_POINTS[this.#draft.kind].min ? "incomplete" : "finishable";
+  }
+
+  /** End the measurement being placed; points clicked before still count */
+  public finishMeasurement(): void {
+    this.#afterClicks(() => {
+      this.#finishDraft();
+    });
   }
 
   /** Start a distance with its first point already placed; the next click ends it */
@@ -1006,8 +1018,6 @@ export class MeasurementTool extends SceneExtension<Renderable, MeasurementToolE
     const input = this.renderer.input;
     input.removeListener("click", this.#handleClick);
     input.removeListener("mousemove", this.#handleMouseMove);
-    input.removeListener("mousedown", this.#handleMouseDown);
-    input.removeListener("mouseup", this.#handleMouseUp);
     this.renderer.gl.domElement.parentElement?.removeEventListener(
       "pointerdown",
       this.#handlePointerDown,
@@ -1059,21 +1069,6 @@ export class MeasurementTool extends SceneExtension<Renderable, MeasurementToolE
         this.#finishDraft();
       }
     });
-  };
-
-  #handleMouseDown = (cursor: THREE.Vector2, _world: unknown, event: MouseEvent): void => {
-    if (event.button === 2) {
-      this.#rightDown.copy(cursor);
-    }
-  };
-
-  #handleMouseUp = (cursor: THREE.Vector2, _world: unknown, event: MouseEvent): void => {
-    if (event.button === 2 && this.#rightDown.distanceTo(cursor) <= RIGHT_CLICK_SLOP) {
-      // Points clicked before finishing still count
-      this.#afterClicks(() => {
-        this.#finishDraft();
-      });
-    }
   };
 
   #handlePointerDown = (event: PointerEvent): void => {

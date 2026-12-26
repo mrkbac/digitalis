@@ -47,16 +47,35 @@ export function positionMenuItems(
       await clipboard.copy(formatPosition(of(position)));
     }),
   });
+  const draftState = tool.getDraftState();
   return [
+    ...(draftState != undefined
+      ? [
+          {
+            type: "item" as const,
+            label: t("finishMeasurement"),
+            disabled: draftState === "incomplete",
+            onclick: () => {
+              tool.finishMeasurement();
+            },
+          },
+          { type: "divider" as const },
+        ]
+      : []),
     copyItem(fixed, (position) => position.fixed),
     ...(display != undefined ? [copyItem(display, (position) => position.display)] : []),
-    { type: "divider" },
-    {
-      type: "item",
-      label: t("measureFromHere"),
-      onclick: withPosition((position) => {
-        tool.measureFrom(position);
-      }),
-    },
+    // Would throw away the points placed so far, or start next to picking frames
+    ...(draftState == undefined && !renderer.framePicking
+      ? [
+          { type: "divider" as const },
+          {
+            type: "item" as const,
+            label: t("measureFromHere"),
+            onclick: withPosition((position) => {
+              tool.measureFrom(position);
+            }),
+          },
+        ]
+      : []),
   ];
 }

@@ -510,7 +510,6 @@ export const RendererOverlay = memo(function RendererOverlay(
     [props.interfaceMode, renderer],
   );
   usePanelMenuItems(getMenuItems, props.canvas ?? undefined);
-  const toolActive = props.measureActive || props.publishActive || framePicking;
   const getContextMenuItems = useCallback(
     (press: ContextPress): PanelContextMenuItem[] => {
       if (renderer == undefined || press.target !== props.canvas) {
@@ -519,10 +518,18 @@ export const RendererOverlay = memo(function RendererOverlay(
       if (props.interfaceMode === "image") {
         return toContextMenuItems(getMenuItems(), (button) => tButtons(`${button.id}.title`));
       }
-      // The tools use clicks and right-clicks themselves
-      return toolActive ? [] : positionMenuItems(renderer, press, tMenu);
+      // A long press picks what the publish tool publishes
+      return props.publishActive ? [] : positionMenuItems(renderer, press, tMenu);
     },
-    [getMenuItems, props.canvas, props.interfaceMode, renderer, tButtons, tMenu, toolActive],
+    [
+      getMenuItems,
+      props.canvas,
+      props.interfaceMode,
+      props.publishActive,
+      renderer,
+      tButtons,
+      tMenu,
+    ],
   );
   const runMenuItem = (button: PanelButton) => {
     const item = getMenuItems().find((menuItem) => menuItem.button.id === button.id);
