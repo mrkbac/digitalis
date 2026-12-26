@@ -81,6 +81,8 @@ function fakeMap() {
   return { map: map as unknown as MapLibreMap, click, emit, setHandle, container };
 }
 
+const onGoTo = vi.fn();
+
 /** A panel without data */
 const exportSource: MapExportSource = {
   isLoading: () => false,
@@ -101,6 +103,7 @@ describe("MapToolbar result card", () => {
           showCoordinates={false}
           setMeasureData={setMeasureData}
           measuringRef={{ current: false }}
+          onGoTo={onGoTo}
           onFitToData={undefined}
           exportSource={exportSource}
         />
@@ -176,6 +179,7 @@ describe("MapToolbar context menu", () => {
           showCoordinates={false}
           setMeasureData={setMeasureData}
           measuringRef={{ current: false }}
+          onGoTo={onGoTo}
           onFitToData={undefined}
           exportSource={source}
         />
@@ -276,6 +280,24 @@ describe("MapToolbar context menu", () => {
       "aria-disabled",
       "true",
     );
+  });
+
+  it("goes to entered coordinates and pins them, but not to something else", () => {
+    const { rightClick, setMeasureData } = setup();
+    rightClick();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Go to coordinates…" }));
+    const input = screen.getByRole("textbox", { name: "Coordinates or plus code" });
+
+    fireEvent.change(input, { target: { value: "somewhere" } });
+    fireEvent.click(screen.getByRole("button", { name: "Go" }));
+    expect(screen.getByText(/^Not a position/)).toBeInTheDocument();
+    expect(onGoTo).not.toHaveBeenCalled();
+
+    fireEvent.change(input, { target: { value: "47.5, 8.25" } });
+    fireEvent.click(screen.getByRole("button", { name: "Go" }));
+    expect(onGoTo).toHaveBeenCalledExactlyOnceWith([8.25, 47.5]);
+    expect(points(setMeasureData).map((f) => f.geometry.coordinates)).toEqual([[8.25, 47.5]]);
+    expect(input).not.toBeInTheDocument();
   });
 
   it("deletes the pressed point from the menu", () => {

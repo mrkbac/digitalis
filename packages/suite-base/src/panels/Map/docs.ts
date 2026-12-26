@@ -99,6 +99,14 @@ const docs: PanelDocs = {
       steps: ["Click **Measure distance and area**.", "Place points along the path on the map."],
     },
     {
+      title: "Find a place by its coordinates",
+      steps: [
+        "Open the panel's **More** menu, or right-click or hold the map.",
+        "Click **Go to coordinates…** and paste coordinates, a plus code or a map link.",
+        "The map moves there and pins the place.",
+      ],
+    },
+    {
       title: "Open a track in QGIS or Google Earth",
       intro: "Save what the map shows as a file.",
       steps: [

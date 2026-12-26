@@ -29,6 +29,7 @@ export * from "./layoutRestore";
 export * from "./layoutTemplates";
 export * from "./liveRecordings";
 export * from "./log";
+export * from "./mapGoTo";
 export * from "./notes";
 export * from "./openDialog";
 export * from "./panelConfigVersionGuard";

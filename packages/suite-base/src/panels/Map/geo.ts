@@ -230,3 +230,30 @@ export function plusCode([lon, lat]: LngLat): string {
   }
   return `${code.slice(0, 8)}+${code.slice(8)}`;
 }
+
+/** The center of a full plus code's area, or undefined if it isn't one, e.g. a shortened code. */
+export function plusCodeToLngLat(code: string): LngLat | undefined {
+  const upper = code.toUpperCase();
+  // Codes of large areas are filled up with zeros and end at the plus
+  if (!/^(?=.{8}\+)(?:[2-9CFGHJMPQRVWX]{2}){1,4}0*\+(?:[2-9CFGHJMPQRVWX]{2,7})?$/.test(upper)) {
+    return undefined;
+  }
+  if (upper.includes("0") && !upper.endsWith("+")) {
+    return undefined;
+  }
+  const digits = Array.from(upper.replace(/[0+]/g, ""), (digit) => PLUS_CODE_DIGITS.indexOf(digit));
+  let [lat, lon, height, width] = [-90, -180, 400, 400];
+  for (let i = 0; i < Math.min(digits.length, 10); i += 2) {
+    height /= 20;
+    width /= 20;
+    lat += digits[i]! * height;
+    lon += digits[i + 1]! * width;
+  }
+  for (const digit of digits.slice(10)) {
+    height /= 5;
+    width /= 4;
+    lat += Math.floor(digit / 4) * height;
+    lon += (digit % 4) * width;
+  }
+  return lat < 90 && lon < 180 ? [lon + width / 2, lat + height / 2] : undefined;
+}
