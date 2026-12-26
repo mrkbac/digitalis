@@ -59,6 +59,7 @@ const docs: PanelDocs = {
         "Open **Settings › General**.",
         "Set **Follow topic** to the GPS topic.",
         "Set **Follow mode** to **Centered, heading up** to turn the map with it.",
+        "Pan the map to look around, then click **Re-center** to follow again.",
       ],
       demo: {
         followTopic: DEMO_TOPIC,

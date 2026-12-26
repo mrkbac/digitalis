@@ -6,7 +6,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { toSec } from "@foxglove/rostime";
-import { Chip, alpha } from "@mui/material";
+import { Button, Chip, alpha } from "@mui/material";
 import type { FeatureCollection } from "geojson";
 import * as _ from "lodash-es";
 import {
@@ -32,6 +32,7 @@ import { MessageEvent, SettingsTreeAction, Topic } from "@digitalis/suite";
 import { AppSetting } from "@digitalis/suite-base/AppSetting";
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
 import { OVERLAY_TOOLBAR_BUTTON_SIZE } from "@digitalis/suite-base/components/OverlayToolbar";
+import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
 import { BuiltinPanelExtensionContext } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import { EarlierWindows } from "@digitalis/suite-base/components/PanelExtensionAdapter/EarlierWindows";
 import {
@@ -52,14 +53,15 @@ import { toError } from "@digitalis/suite-base/util/toError";
 import { fontWeight, overlay, radius } from "@digitalis/theme";
 
 import { AutoHideAttributionControl } from "./AutoHideAttributionControl";
+import { FollowCamera } from "./FollowCamera";
 import { type MapExportSource, MapToolbar } from "./MapToolbar";
+import { MAP_BUTTONS } from "./buttons";
 import { sampleAt, speedUnitLabel, speedValues, valueRange } from "./colorBy";
 import {
   applySettingsAction,
   buildSettingsTree,
   Config,
   DEFAULT_POINT_SIZE,
-  FOLLOW_MOVE_EVENT,
   normalizeConfig,
   shouldSaveView,
   unsupportedValuePath,
@@ -337,6 +339,11 @@ const useStyles = makeStyles()((theme) => ({
   },
   // MapLibre adds `.maplibregl-map { position: relative }`, so size explicitly.
   map: { width: "100%", height: "100%" },
+  recenter: {
+    flexShrink: 0,
+    pointerEvents: "auto",
+    "@media (pointer: coarse)": { minHeight: 40 },
+  },
   legends: {
     minHeight: 0,
     overflowY: "auto",
@@ -427,6 +434,24 @@ function ColorLegends(props: {
   );
 }
 
+/** Shown while following is paused; labeled, so that it explains why the map stopped moving. */
+function RecenterButton({ onClick }: { onClick: () => void }): React.JSX.Element {
+  const { classes } = useStyles();
+  const title = usePanelButtonTitle(MAP_BUTTONS.recenter);
+  const Icon = MAP_BUTTONS.recenter.icon;
+  return (
+    <Button
+      variant="contained"
+      size="small"
+      startIcon={<Icon />}
+      className={classes.recenter}
+      onClick={onClick}
+    >
+      {title}
+    </Button>
+  );
+}
+
 function MapNotice({ children }: { children: string }): React.JSX.Element {
   const { classes } = useStyles();
   return <Chip size="small" label={children} className={classes.notice} />;
@@ -509,7 +534,8 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
     pitch: config.pitch,
   });
   const didInitialFitRef = useRef(config.center != undefined);
-  const userMovingRef = useRef(false);
+  const [followCamera, setFollowCamera] = useState<FollowCamera | undefined>();
+  const [isFollowPaused, setIsFollowPaused] = useState(false);
 
   // --- Topics -----------------------------------------------------------------------------
 
@@ -1248,12 +1274,10 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
     });
     instance.on("movestart", (event) => {
       if ("originalEvent" in event && event.originalEvent) {
-        userMovingRef.current = true;
         didInitialFitRef.current = true;
       }
     });
     instance.on("moveend", (event) => {
-      userMovingRef.current = false;
       const center = instance.getCenter();
       viewRef.current = {
         center: { lat: center.lat, lon: center.lng },
@@ -1274,10 +1298,21 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
       instance.resize().redraw();
     });
     observer.observe(container);
+    const follow = new FollowCamera(instance, {
+      onPause: () => {
+        setIsFollowPaused(true);
+      },
+      onResume: () => {
+        setIsFollowPaused(false);
+      },
+    });
+    setFollowCamera(follow);
     setMap(instance);
     return () => {
       observer.disconnect();
+      follow.dispose();
       instance.remove();
+      setFollowCamera(undefined);
       setMap(undefined);
     };
   }, [configRef, context]);
@@ -1735,36 +1770,34 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
 
   // Follow a topic.
   useEffect(() => {
-    if (!map || !config.followTopic || userMovingRef.current) {
-      return;
-    }
-    const messages = currentNav.get(config.followTopic);
-    const current = messages?.[messages.length - 1];
-    if (!current) {
-      return;
-    }
-    const center = lngLatOf(current);
-    const heading = config.followMode === "heading" ? headings.get(config.followTopic) : undefined;
-    const options = {
-      center,
-      ...(heading != undefined ? { bearing: heading } : {}),
+    const current = config.followTopic ? currentNav.get(config.followTopic)?.at(-1) : undefined;
+    const heading = headings.get(config.followTopic);
+    const target = current && {
+      center: lngLatOf(current),
+      ...(config.followMode === "heading"
+        ? heading != undefined && { bearing: heading }
+        : // Back from heading up: the map can't be turned north by hand
+          !config.allowRotation && { bearing: 0, pitch: 0 }),
     };
-    // Smooth follow glides during normal playback, which redraws the map on every display frame;
-    // otherwise jump, redrawing only when a new position arrives. Seeks and big moves always jump.
-    if (config.smoothFollow && map.getBounds().contains(center)) {
-      map.easeTo(
-        {
-          ...options,
-          duration: 200,
-          easing: (t) => t,
-          essential: true,
-        },
-        FOLLOW_MOVE_EVENT,
-      );
-    } else {
-      map.jumpTo(options, FOLLOW_MOVE_EVENT);
-    }
-  }, [config.followMode, config.followTopic, config.smoothFollow, currentNav, headings, map]);
+    followCamera?.setTarget(target, { isSmooth: config.smoothFollow });
+  }, [
+    config.allowRotation,
+    config.followMode,
+    config.followTopic,
+    config.smoothFollow,
+    currentNav,
+    followCamera,
+    headings,
+  ]);
+  // Choosing what or how to follow asks to see it
+  useEffect(() => {
+    followCamera?.resume();
+  }, [config.followMode, config.followTopic, followCamera]);
+
+  const zoomToData = useCallback(() => {
+    followCamera?.pause();
+    fitToData();
+  }, [fitToData, followCamera]);
 
   // --- Hover and click --------------------------------------------------------------------
 
@@ -2009,8 +2042,15 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
             exportSource={exportSource}
             savedMeasurements={config.measurements}
             saveMeasurements={saveMeasurements}
-            onFitToData={dataSize > 0 ? fitToData : undefined}
-            bottomLeft={legends.length > 0 ? <ColorLegends legends={legends} /> : undefined}
+            onFitToData={dataSize > 0 ? zoomToData : undefined}
+            bottomLeft={
+              isFollowPaused || legends.length > 0 ? (
+                <>
+                  {isFollowPaused && <RecenterButton onClick={() => followCamera?.resume()} />}
+                  {legends.length > 0 && <ColorLegends legends={legends} />}
+                </>
+              ) : undefined
+            }
           />
         )}
         {eligibleTopics.length === 0 && <MapNotice>No location or GeoJSON topics</MapNotice>}

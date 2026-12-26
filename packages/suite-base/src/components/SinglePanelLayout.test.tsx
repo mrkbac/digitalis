@@ -23,6 +23,11 @@ import PanelCatalogContext, {
   PanelCatalog,
   PanelInfo,
 } from "@digitalis/suite-base/context/PanelCatalogContext";
+import {
+  WorkspaceContextStore,
+  useWorkspaceStore,
+} from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
+import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
 import ExtensionCatalogProvider from "@digitalis/suite-base/providers/ExtensionCatalogProvider/ExtensionCatalogProvider";
 import { PanelStateContextProvider } from "@digitalis/suite-base/providers/PanelStateContextProvider";
@@ -323,6 +328,75 @@ describe("SinglePanelLayout", () => {
       expect(selectedIds).toEqual(["B!1"]);
       expect(shownTab()).toBe("B");
     });
+  });
+
+  describe("under a sidebar", () => {
+    let sidebars: WorkspaceContextStore["sidebars"] | undefined;
+    let sidebarActions: ReturnType<typeof useWorkspaceActions>["sidebarActions"] | undefined;
+    function SidebarSpy() {
+      sidebars = useWorkspaceStore((store) => store.sidebars);
+      ({ sidebarActions } = useWorkspaceActions());
+      return undefined;
+    }
+    const renderUnder = async (open: () => void) => {
+      render(
+        <>
+          <SavedLayoutSpy />
+          <SidebarSpy />
+          <SinglePanelLayout />
+        </>,
+        { wrapper: Wrapper },
+      );
+      await screen.findByText("A content");
+      act(open);
+    };
+    const isOpen = () => sidebars!.left.open || sidebars!.right.open;
+    const tapTab = (name: string) => {
+      fireEvent.click(screen.getByRole("tab", { name }));
+    };
+
+    it("keeps the settings open for the next panel, and closes them on its second tap", async () => {
+      await renderUnder(() => {
+        sidebarActions!.right.setOpen(false);
+        sidebarActions!.left.selectItem("panel-settings");
+      });
+      tapTab("B");
+      expect(selectedIds).toEqual(["B!1"]);
+      expect(sidebars!.left).toMatchObject({ open: true, item: "panel-settings" });
+
+      tapTab("B");
+      expect(isOpen()).toBe(false);
+      expect(screen.getByRole("tab", { selected: true }).textContent).toBe("B");
+    });
+
+    it.each([
+      {
+        side: "left",
+        open: () => {
+          sidebarActions!.left.selectItem("topics");
+        },
+      },
+      {
+        side: "right",
+        open: () => {
+          sidebarActions!.left.setOpen(false);
+          sidebarActions!.right.selectItem("variables");
+        },
+      },
+    ])("closes another page of the $side sidebar to show the panel", async ({ open }) => {
+      await renderUnder(open);
+      expect(isOpen()).toBe(true);
+      tapTab("B");
+      expect(isOpen()).toBe(false);
+      await screen.findByText("B content");
+    });
+  });
+
+  it("puts the bar into its container", () => {
+    const container = document.body.appendChild(document.createElement("div"));
+    render(<SinglePanelLayout barContainer={container} />, { wrapper: Wrapper });
+    expect(container.querySelectorAll("[role=tab]")).toHaveLength(3);
+    container.remove();
   });
 
   it("shows the panel that was selected before the window got narrow", async () => {

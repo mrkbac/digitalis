@@ -12,6 +12,7 @@ import {
   DeltaIcon,
   FitViewIcon,
   MeasureIcon,
+  MyLocationIcon,
   UndoIcon,
 } from "@digitalis/theme/src/icons";
 
@@ -25,6 +26,7 @@ export const MAP_BUTTONS = {
   angle: { id: "mapMeasureAngle", icon: DeltaIcon, placement: "overlay" },
   point: { id: "mapPinPoints", icon: AddPlaceIcon, placement: "overlay" },
   clearAll: { id: "mapClearMeasurements", icon: DeleteIcon, placement: "overlay" },
+  recenter: { id: "mapRecenter", icon: MyLocationIcon, placement: "overlay" },
   copyImage: { id: "mapCopyImage", icon: CopyIcon, placement: "menu" },
   savePng: { id: "mapSavePng", icon: DownloadIcon, placement: "menu" },
   downloadGeoJson: {
