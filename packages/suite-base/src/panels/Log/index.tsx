@@ -57,6 +57,7 @@ import { SeverityTimeline } from "./SeverityTimeline";
 import { LOG_BUTTONS } from "./buttons";
 import { SUPPORTED_DATATYPES } from "./conversion";
 import filterMessages, { compileSearch } from "./filterMessages";
+import { findGroupStarts } from "./groupRepeats";
 import { buildSettingsTree, defaultConfig, isTopicVisible } from "./settings";
 import { findLevel, lastIndexAtOrBefore, nearestIndex } from "./timeIndex";
 import { Config, LogLevel, NormalizedLogMessage } from "./types";
@@ -192,7 +193,14 @@ function ToggleButton(props: {
 const LogPanel = React.memo(({ config, saveConfig }: Props) => {
   const { enqueueSnackbar } = useSnackbar();
   const { topics } = useDataSourceInfo();
-  const { minLogLevel, searchTerms, nameFilter, regex = false, caseSensitive = false } = config;
+  const {
+    minLogLevel,
+    searchTerms,
+    nameFilter,
+    regex = false,
+    caseSensitive = false,
+    groupRepeats = true,
+  } = config;
   const { timeZone } = useAppTimeFormat();
   const updatePanelSettingsTree = usePanelSettingsTreeUpdate();
   const { t } = useTranslation("log");
@@ -264,6 +272,11 @@ const LogPanel = React.memo(({ config, saveConfig }: Props) => {
     [items, minLogLevel, search, nameFilter],
   );
 
+  const groupStarts = useMemo(
+    () => (groupRepeats ? findGroupStarts(filteredItems) : undefined),
+    [filteredItems, groupRepeats],
+  );
+
   const copy = useCallback(
     async (lines: string[]) => {
       if (lines.length === 0) {
@@ -316,14 +329,18 @@ const LogPanel = React.memo(({ config, saveConfig }: Props) => {
       const anchor = seekPlayback
         ? (getMessagePipeline().playerState.activeData?.currentTime ?? undefined)
         : jumpAnchor.current;
-      const index = findLevel(filteredItems, anchor, direction, LogLevel.WARN, jumped);
-      const target = filteredItems[index];
+      // Repeats of one problem count as one: a jump lands on the first of them
+      const candidates = groupStarts
+        ? groupStarts.map((start) => filteredItems[start]!)
+        : filteredItems;
+      const index = findLevel(candidates, anchor, direction, LogLevel.WARN, jumped);
+      const target = candidates[index];
       if (target) {
-        goTo(target.receiveTime, index);
+        goTo(target.receiveTime, groupStarts?.[index] ?? index);
         setJumped(target);
       }
     },
-    [filteredItems, getMessagePipeline, goTo, jumped, seekPlayback],
+    [filteredItems, getMessagePipeline, goTo, groupStarts, jumped, seekPlayback],
   );
 
   const hasProblems = useMemo(
@@ -418,6 +435,7 @@ const LogPanel = React.memo(({ config, saveConfig }: Props) => {
       <Stack flexGrow={1} overflow="hidden">
         <PlayheadLogList
           items={filteredItems}
+          groupStarts={groupStarts}
           onSeek={seekPlayback ? goTo : undefined}
           selected={jumped}
           onDeselect={clearJumped}
