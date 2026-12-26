@@ -3,6 +3,8 @@
 import { ByteReader } from "./ByteReader";
 import { openTiff, type TiffFile } from "./TiffFile";
 
+type BlockEntry = { offset: number; size: number };
+
 export type TestImage = {
   width: number;
   height: number;
@@ -20,6 +22,8 @@ export type TestImage = {
   compression?: number;
   compress?: (data: Uint8Array) => Uint8Array;
   isOverview?: boolean;
+  /** Change the index entry of a strip or tile. */
+  indexEntry?: (entry: BlockEntry, index: number) => BlockEntry;
 };
 
 type Tag = { id: number; type: 2 | 3 | 4 | 12; values: number[] };
@@ -91,8 +95,10 @@ export function writeTiff(
           }
           const raw = new Uint8Array(view.buffer);
           const data = image.compress?.(raw) ?? raw;
-          offsets.push(append(data));
-          sizes.push(data.length);
+          const entry = { offset: append(data), size: data.length };
+          const { offset, size: bytes } = image.indexEntry?.(entry, offsets.length) ?? entry;
+          offsets.push(offset);
+          sizes.push(bytes);
         }
       }
     }
@@ -186,6 +192,7 @@ export function writeTiff(
 /** Open a file in memory. `readBytes` counts what is read after the header. */
 export async function openTestTiff(
   data: ArrayBuffer,
+  onRead?: (offset: number, length: number) => void,
 ): Promise<{ file: TiffFile; stats: { readBytes: number } }> {
   const stats = { readBytes: 0 };
   const client = {
@@ -203,6 +210,7 @@ export async function openTestTiff(
     },
   };
   const reader = new ByteReader(async (offset, length) => {
+    onRead?.(offset, length);
     stats.readBytes += length;
     return data.slice(offset, offset + length);
   });

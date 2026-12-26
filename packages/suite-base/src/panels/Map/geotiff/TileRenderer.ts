@@ -430,7 +430,8 @@ export class TileRenderer {
   }
 
   /**
-   * Read a whole image in the background. Damaged parts stay empty; fails if nothing can be read.
+   * Read a whole image in the background. Parts that can't be read are tried once more at the end
+   * and then stay empty; fails if nothing can be read.
    */
   async #readAll(
     level: TiffLevel,
@@ -442,32 +443,42 @@ export class TileRenderer {
     const height = level.chunkRows(factor);
     const columns = Math.ceil(level.width / width);
     const count = columns * Math.ceil(level.height / height);
+    let pending = Array.from({ length: count }, (_unused, i) => i);
+    let failed: number[] = [];
     let next = 0;
-    let done = 0;
     let firstError: Error | undefined;
     const readChunks = async () => {
-      while (next < count) {
-        const x0 = (next % columns) * width;
-        const y0 = Math.floor(next / columns) * height;
-        next++;
+      for (let i = next++; i < pending.length; i = next++) {
+        const index = pending[i]!;
+        const x0 = (index % columns) * width;
+        const y0 = Math.floor(index / columns) * height;
         try {
           const chunk = await this.#queue.run(async () => {
             const rect = { x0, y0, x1: x0 + width, y1: y0 + height };
             return await this.#options.decode(await level.readChunk(rect, factor, rowsPerCell));
           });
           onChunk(chunk);
-          done++;
         } catch (error) {
+          failed.push(index);
           firstError ??= error instanceof Error ? error : new Error(String(error));
         }
       }
     };
-    await Promise.all(Array.from({ length: this.#options.concurrency }, readChunks));
-    if (firstError != undefined) {
-      if (done === 0) {
-        throw firstError;
-      }
-      log.warn(`Parts of a GeoTIFF can't be read (${done} of ${count} read):`, firstError);
+    const readPending = async () => {
+      next = 0;
+      failed = [];
+      await Promise.all(Array.from({ length: this.#options.concurrency }, readChunks));
+    };
+    await readPending();
+    if (failed.length > 0 && failed.length < count) {
+      pending = failed;
+      await readPending();
+    }
+    if (failed.length === count) {
+      throw firstError!;
+    }
+    if (failed.length > 0) {
+      log.warn(`${failed.length} of ${count} parts of a GeoTIFF can't be read:`, firstError);
     }
   }
 
@@ -510,7 +521,9 @@ export class TileRenderer {
       resolve();
     };
     fill().catch((error: unknown) => {
-      this.#overview = undefined; // Try again with the next tile
+      // Try again with the next tile
+      this.#overview = undefined;
+      this.#rangeReady = undefined;
       reject(error);
     });
     return overview;

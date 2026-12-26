@@ -126,9 +126,12 @@ export class TiffLevel {
         return await this.#readBlock(y, rows, (plane) => {
           const i = strip + plane * stripsPerPlane;
           const offset = Number(index.offsets[i]);
-          return this.#format.compression === 1
-            ? [offset + (y - strip * this.#stripRows) * this.#rowBytes, rows * this.#rowBytes]
-            : [offset, Number(index.sizes[i])];
+          const size = index.sizes.length > 0 ? Number(index.sizes[i]) : Infinity;
+          if (this.#format.compression !== 1 || offset === 0) {
+            return [offset, size];
+          }
+          const skipped = (y - strip * this.#stripRows) * this.#rowBytes;
+          return [offset + skipped, Math.min(rows * this.#rowBytes, size - skipped)];
         });
       }),
     );

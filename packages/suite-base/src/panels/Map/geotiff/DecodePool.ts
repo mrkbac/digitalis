@@ -2,13 +2,15 @@
 
 import * as Comlink from "@foxglove/comlink";
 
+import { abortable } from "@digitalis/suite-base/util/abortable";
+
 import type { DecodedChunk, DecodeJob } from "./decodeChunk";
 
 type PoolWorker = {
   remote: Comlink.Remote<DecodeService>;
   busy: number;
-  /** Rejects if the worker's script can't be loaded or crashes. */
-  failed: Promise<never>;
+  /** Aborts if the worker's script can't be loaded or crashes. */
+  failed: AbortSignal;
 };
 
 type DecodeService = typeof import("./decode.worker")["service"];
@@ -32,8 +34,7 @@ export class DecodePool {
     worker.busy++;
     try {
       const planes = job.blocks.flatMap((block) => block.planes);
-      const decoded = worker.remote.decode(Comlink.transfer(job, planes));
-      return await Promise.race([decoded, worker.failed]);
+      return await abortable(worker.remote.decode(Comlink.transfer(job, planes)), worker.failed);
     } finally {
       worker.busy--;
     }
@@ -42,10 +43,9 @@ export class DecodePool {
 
 function startWorker(): PoolWorker {
   const worker = new Worker(new URL("./decode.worker", import.meta.url));
-  const { promise: failed, reject } = Promise.withResolvers<never>();
-  failed.catch(() => {}); // Reported by the decodes that wait for the worker
+  const failed = new AbortController();
   worker.addEventListener("error", (event) => {
-    reject(new Error(`GeoTIFF decoder failed: ${event.message}`));
+    failed.abort(new Error(`GeoTIFF decoder failed: ${event.message}`));
   });
-  return { remote: Comlink.wrap<DecodeService>(worker), busy: 0, failed };
+  return { remote: Comlink.wrap<DecodeService>(worker), busy: 0, failed: failed.signal };
 }

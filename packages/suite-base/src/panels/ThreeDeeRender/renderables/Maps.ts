@@ -122,6 +122,21 @@ export function groundHeight(
   return hit ? GROUND_PROBE_HEIGHT - hit.distance : undefined;
 }
 
+type MapAsset = StyleSpecification | GeoTiffTiles;
+
+const assetKey = ({ kind, url }: SourceParams): string => `${kind}|${url}`;
+
+function disposeAsset(asset: Promise<MapAsset>): void {
+  asset.then(
+    (value) => {
+      if ("tiles" in value) {
+        value.dispose();
+      }
+    },
+    () => {},
+  );
+}
+
 /** MapLibre style sources and geographically placed 3D Tiles for a map layer. */
 class MapRenderable extends Renderable<MapUserData> {
   public override readonly pickable = false;
@@ -131,7 +146,7 @@ class MapRenderable extends Renderable<MapUserData> {
 
   #styleKey?: string;
   #styleRequest = 0;
-  #assets = new Map<string, Promise<StyleSpecification | GeoTiffTiles>>();
+  #assets = new Map<string, Promise<MapAsset>>();
   #attribution = "";
   #anchor?: Anchor;
   #tilesets = new Map<string, Tileset>();
@@ -159,14 +174,7 @@ class MapRenderable extends Renderable<MapUserData> {
     this.#disposed = true;
     this.#updateSoon.cancel();
     for (const asset of this.#assets.values()) {
-      void asset.then(
-        (value) => {
-          if ("tiles" in value) {
-            value.dispose();
-          }
-        },
-        () => {},
-      );
+      disposeAsset(asset);
     }
     for (const tileset of this.#tilesets.values()) {
       tileset.tiles.dispose();
@@ -225,11 +233,8 @@ class MapRenderable extends Renderable<MapUserData> {
   }, URL_DEBOUNCE_MS);
 
   /** Vector styles and GeoTIFFs, fetched once per URL. */
-  async #asset(
-    params: SourceParams,
-    signal: AbortSignal,
-  ): Promise<StyleSpecification | GeoTiffTiles> {
-    const key = `${params.kind}|${params.url}`;
+  async #asset(params: SourceParams, signal: AbortSignal): Promise<MapAsset> {
+    const key = assetKey(params);
     let asset = this.#assets.get(key);
     if (!asset) {
       asset =
@@ -238,9 +243,30 @@ class MapRenderable extends Renderable<MapUserData> {
           : loadGeoTiff(params.url, signal);
       this.#assets.set(key, asset);
       // Retry failed URLs on the next settings change.
-      asset.catch(() => this.#assets.delete(key));
+      asset.catch(() => {
+        if (this.#assets.get(key) === asset) {
+          this.#assets.delete(key);
+        }
+      });
     }
     return await asset;
+  }
+
+  /** Close GeoTIFFs that no layer uses any more, not even a hidden one. */
+  #dropUnusedGeoTiffs(): void {
+    const used = new Set<string>();
+    for (const layer of this.userData.settings.layers) {
+      const params = resolveSource(layer);
+      if (params) {
+        used.add(assetKey(params));
+      }
+    }
+    for (const [key, asset] of this.#assets) {
+      if (key.startsWith("geotiff|") && !used.has(key)) {
+        this.#assets.delete(key);
+        disposeAsset(asset);
+      }
+    }
   }
 
   async #updateStyle(): Promise<void> {
@@ -251,6 +277,7 @@ class MapRenderable extends Renderable<MapUserData> {
     const layers = this.userData.settings.layers.filter((layer) => layer.visible);
     const key = JSON.stringify(layers);
     if (key === this.#styleKey) {
+      this.#dropUnusedGeoTiffs();
       return;
     }
     this.#styleKey = key;
@@ -314,6 +341,7 @@ class MapRenderable extends Renderable<MapUserData> {
       overlay: { sources: {}, layers: [] },
     });
     sharedMap.setStyle(style);
+    this.#dropUnusedGeoTiffs();
   }
 
   /** Create and drop TilesRenderers to match the visible 3D Tiles layers. */
