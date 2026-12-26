@@ -12,6 +12,10 @@ export const panelButtons = {
     help: "Shows how the map is turned. Click for north up without tilt, drag to turn and tilt.",
   },
   mapZoomToData: { title: "Zoom to data", help: "Fits the map to all shown topics." },
+  mapRecenter: {
+    title: "Re-center",
+    help: "Shown after you moved the map away from the followed topic: goes back and follows it again.",
+  },
   mapMeasuringTools: {
     title: "Measuring tools",
     help: "Opens the tools below. Shows the active one.",
