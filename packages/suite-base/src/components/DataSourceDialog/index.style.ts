@@ -65,9 +65,6 @@ export const useStyles = makeStyles()((theme) => ({
     // MUI's minimum width would push a short label's row onto a second line on a phone.
     "& .MuiButton-root": { minWidth: 0 },
   },
-  footerHint: {
-    [theme.breakpoints.down("sm")]: { display: "none" },
-  },
   spacer: {
     flex: "auto",
   },
