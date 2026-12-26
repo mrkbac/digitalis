@@ -2,6 +2,8 @@
 
 import { getDecoder } from "geotiff";
 
+import { decodeJpegNatively, JPEG } from "./decoders";
+
 /** Pixels ready to draw: colors, or single-band values (elevation, ...) with NaN for "no data". */
 export type Raster = { width: number; height: number } & (
   | { rgba: Uint8ClampedArray<ArrayBuffer> }
@@ -140,8 +142,46 @@ function toSamples(buffer: ArrayBuffer, format: ChunkFormat): Samples {
   }
 }
 
+/** The browser decodes color JPEGs, unless it can't, e.g. outside a browser. */
+async function decodeJpegs(job: DecodeJob): Promise<DecodeJob | undefined> {
+  const { format, blocks } = job;
+  const { color, compression, blockSamples, bitsPerSample } = format;
+  const isColor = color.kind === "rgb" || color.kind === "ycbcr";
+  if (
+    compression !== JPEG ||
+    !isColor ||
+    blockSamples !== 3 ||
+    bitsPerSample !== 8 ||
+    typeof OffscreenCanvas === "undefined"
+  ) {
+    return undefined;
+  }
+  const { JPEGTables } = format.decoderParameters as { JPEGTables?: Uint8Array };
+  try {
+    const images = await Promise.all(
+      blocks.map(
+        async ({ planes }) => await decodeJpegNatively(planes[0]!, JPEGTables, color.kind),
+      ),
+    );
+    return {
+      ...job,
+      format: {
+        ...format,
+        compression: 1,
+        decoderParameters: { ...format.decoderParameters, predictor: 1 },
+        blockSamples: 4,
+        color: { kind: "rgb", hasAlpha: false },
+      },
+      blocks: blocks.map((block, i) => ({ ...block, planes: [images[i]!.data.buffer] })),
+    };
+  } catch {
+    return undefined;
+  }
+}
+
 /** Decode a chunk and shrink it. */
-export async function decodeChunk(job: DecodeJob): Promise<DecodedChunk> {
+export async function decodeChunk(compressedJob: DecodeJob): Promise<DecodedChunk> {
+  const job = (await decodeJpegs(compressedJob)) ?? compressedJob;
   const { format, factor } = job;
   const { color, noData, blockWidth, blockSamples } = format;
   const x0 = firstCell(job.x, factor);
