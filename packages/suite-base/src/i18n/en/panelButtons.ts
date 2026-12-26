@@ -42,6 +42,23 @@ export const panelButtons = {
     title: "Delete measurement",
     help: "In the result card: removes the selected measurement from the map.",
   },
+  mapCopyImage: {
+    title: "Copy image",
+    help: "Copies the map as shown to the clipboard, with its legends and the map credits.",
+  },
+  mapSavePng: { title: "Save as PNG", help: "Saves the same picture as a PNG file." },
+  mapDownloadGeoJson: {
+    title: "Download as GeoJSON",
+    help: "Saves the shown topics and measurements for QGIS and web maps. Ready once the tracks have loaded.",
+  },
+  mapDownloadGpx: {
+    title: "Download as GPX",
+    help: "The same for GPS apps, with the time of every fix. Areas become outlines.",
+  },
+  mapDownloadKml: {
+    title: "Download as KML",
+    help: "The same for Google Earth, on the ground and in the colors of the map. Only GPX and GeoJSON have the time of every fix.",
+  },
   plotResetView: {
     title: "Reset view",
     help: "Shown after zooming or panning: returns to the default view.",
