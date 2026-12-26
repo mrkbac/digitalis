@@ -30,6 +30,9 @@ const STALE_RETRY_MS = 5 * 60 * 1000;
 const NOT_STORED_HOSTS =
   /(^|\.)(openstreetmap\.org|arcgisonline\.com|arcgis\.com|google\.com|tile\.googleapis\.com|mapbox\.com|virtualearth\.net)$/;
 
+/** One Cache-Control directive: its name, and its value with or without quotes */
+const CACHE_DIRECTIVE = /([^\s=,]+)(?:\s*=\s*(?:"([^"]*)"|([^\s,]*)))?/g;
+
 type Meta = {
   size: number;
   used: number;
@@ -41,7 +44,7 @@ type Meta = {
 interface MapCacheSchema extends DBSchema {
   meta: { key: string; value: Meta; indexes: { used: number } };
   data: { key: string; value: ArrayBuffer };
-  /** The size of all entries, under the key "size" */
+  /** "size": of all entries. "clears": how often they were cleared, to drop older downloads. */
   total: { key: string; value: number };
 }
 
@@ -95,16 +98,24 @@ export async function cacheKey(url: string): Promise<string | undefined> {
  */
 export function expiryOf(headers: Headers, now: number): number | undefined {
   const cacheControl = headers.get("Cache-Control")?.toLowerCase() ?? "";
-  if (/\bno-store\b/.test(cacheControl)) {
+  const directives = new Map<string, string>();
+  for (const [, name, quoted, token] of cacheControl.matchAll(CACHE_DIRECTIVE)) {
+    if (!directives.has(name!)) {
+      directives.set(name!, quoted ?? token ?? "");
+    }
+  }
+  if (directives.has("no-store")) {
     return undefined;
   }
-  if (/\bno-cache\b/.test(cacheControl)) {
+  if (directives.has("no-cache")) {
     return now;
   }
-  const maxAge = /\bmax-age="?(\d+)/.exec(cacheControl)?.[1];
+  const maxAge = directives.get("max-age");
   if (maxAge != undefined) {
-    // The Age header isn't readable cross-origin unless the server exposes it
-    return now + Math.max(0, Number(maxAge) - Number(headers.get("Age") ?? 0)) * 1000;
+    // An invalid age counts as expired. The Age header isn't readable cross-origin unless the
+    // server exposes it
+    const seconds = /^\d+$/.test(maxAge) ? Number(maxAge) : 0;
+    return now + Math.max(0, seconds - Number(headers.get("Age") ?? 0)) * 1000;
   }
   const expires = Date.parse(headers.get("Expires") ?? "");
   return Number.isNaN(expires) ? now : expires;
@@ -188,21 +199,26 @@ export function subscribeSavedMaps(listener: () => void): () => void {
 
 type Entry = Meta & { data: ArrayBuffer };
 
-/** Undefined when nothing is saved, or storage is unavailable (private window). */
-async function read(key: string): Promise<Entry | undefined> {
+/** Where a download is saved, unless the cache was cleared since it started */
+type Slot = { key: string; clears: number };
+
+/** Undefined when storage is unavailable (private window). */
+async function read(key: string): Promise<{ slot: Slot; entry?: Entry } | undefined> {
   try {
-    const tx = (await open()).transaction(["meta", "data"]);
-    const [meta, data] = await Promise.all([
+    const tx = (await open()).transaction(["meta", "data", "total"]);
+    const [meta, data, clears] = await Promise.all([
       tx.objectStore("meta").get(key),
       tx.objectStore("data").get(key),
+      tx.objectStore("total").get("clears"),
     ]);
+    const slot = { key, clears: clears ?? 0 };
     if (!meta || !data) {
-      return undefined;
+      return { slot };
     }
     if (Date.now() - meta.used > TOUCH_INTERVAL_MS) {
       void touch(key).catch(() => {});
     }
-    return { ...meta, data };
+    return { slot, entry: { ...meta, data } };
   } catch (error) {
     log.debug("Map cache unavailable", error);
     return undefined;
@@ -218,7 +234,7 @@ async function touch(key: string): Promise<void> {
   await tx.done;
 }
 
-async function write(key: string, entry: Entry): Promise<void> {
+async function write({ key, clears }: Slot, entry: Entry): Promise<void> {
   const { data, ...meta } = entry;
   const limit = await maxBytes();
   try {
@@ -227,10 +243,14 @@ async function write(key: string, entry: Entry): Promise<void> {
     // A failed request also rejects `done`; the catch below handles whichever comes first
     done.catch(() => {});
     const totals = tx.objectStore("total");
-    const [previous, before] = await Promise.all([
+    const [previous, before, clearsNow] = await Promise.all([
       tx.objectStore("meta").get(key),
       totals.get("size"),
+      totals.get("clears"),
     ]);
+    if ((clearsNow ?? 0) !== clears) {
+      return;
+    }
     const total = (before ?? 0) - (previous?.size ?? 0) + meta.size;
     await Promise.all([
       tx.objectStore("meta").put(meta, key),
@@ -266,34 +286,42 @@ async function evict(target: number): Promise<void> {
   }
   await totals.put(total, "size");
   await tx.done;
+  setSavedState(total > 0 ? "saved" : "empty");
 }
 
 async function remove(key: string): Promise<void> {
   const tx = (await open()).transaction(["meta", "data", "total"], "readwrite");
   const totals = tx.objectStore("total");
   const meta = await tx.objectStore("meta").get(key);
+  const total = ((await totals.get("size")) ?? 0) - (meta?.size ?? 0);
   if (meta) {
-    await totals.put(((await totals.get("size")) ?? 0) - meta.size, "size");
+    await totals.put(total, "size");
     await tx.objectStore("meta").delete(key);
     await tx.objectStore("data").delete(key);
   }
   await tx.done;
+  setSavedState(total > 0 ? "saved" : "empty");
 }
 
-/** Forget every saved tile, style, font and icon. */
+/**
+ * Forget every saved tile, style, font and icon. Downloads that already started, in any tab, are
+ * not saved either. Rejects if the browser's storage fails.
+ */
 export async function clearMapCache(): Promise<void> {
-  try {
-    const tx = (await open()).transaction(["meta", "data", "total"], "readwrite");
-    await Promise.all([
-      tx.objectStore("meta").clear(),
-      tx.objectStore("data").clear(),
-      tx.objectStore("total").clear(),
-      tx.done,
-    ]);
-    setSavedState("empty");
-  } catch (error) {
-    log.warn("Could not clear the map cache", error);
-  }
+  const tx = (await open()).transaction(["meta", "data", "total"], "readwrite");
+  const done = tx.done;
+  // A failed request also rejects `done`; the caller gets whichever comes first
+  done.catch(() => {});
+  const totals = tx.objectStore("total");
+  const clears = (await totals.get("clears")) ?? 0;
+  await Promise.all([
+    tx.objectStore("meta").clear(),
+    tx.objectStore("data").clear(),
+    totals.delete("size"),
+    totals.put(clears + 1, "clears"),
+    done,
+  ]);
+  setSavedState("empty");
 }
 
 function withoutQuery(url: string): string {
@@ -302,14 +330,22 @@ function withoutQuery(url: string): string {
 }
 
 async function download(
-  key: string | undefined,
+  slot: Slot | undefined,
   url: string,
   init: RequestInit,
 ): Promise<MapResource> {
+  const forget = () => {
+    if (slot) {
+      remove(slot.key).catch((error: unknown) => {
+        log.debug("Not deleting map data", error);
+      });
+    }
+  };
   const response = await proxiedFetch(url, init);
   if (!response.ok) {
-    if (key != undefined && (response.status === 404 || response.status === 410)) {
-      void remove(key).catch(() => {});
+    // Gone, or no longer allowed
+    if ([401, 403, 404, 410].includes(response.status)) {
+      forget();
     }
     throw new HttpError(response.status, response.statusText, url);
   }
@@ -319,7 +355,10 @@ async function download(
   const expires = expiryOf(response.headers, now);
   // A login or error page answered with status 200 is not a tile
   const isPage = response.headers.get("Content-Type")?.startsWith("text/html") === true;
-  if (key != undefined && expires != undefined && !isPage && data.byteLength <= MAX_ENTRY_BYTES) {
+  // Checked again: a redirect may lead to a provider that forbids saving
+  if (expires == undefined || !isStorable(finalUrl)) {
+    forget();
+  } else if (slot && !isPage && data.byteLength <= MAX_ENTRY_BYTES) {
     // Copied: MapLibre transfers the original to its worker
     const entry = {
       data: data.slice(0),
@@ -328,7 +367,7 @@ async function download(
       expires,
       ...(response.redirected ? { redirectedTo: withoutQuery(finalUrl) } : {}),
     };
-    write(key, entry).catch((error: unknown) => {
+    write(slot, entry).catch((error: unknown) => {
       log.debug("Not saving map data", error);
     });
   }
@@ -351,10 +390,10 @@ export async function loadMapResource(
   { revalidate, ...init }: RequestInit & { revalidate: boolean },
 ): Promise<MapResource> {
   const key = isStorable(url) && init.credentials !== "include" ? await cacheKey(url) : undefined;
-  const saved = key != undefined ? await read(key) : undefined;
+  const { slot, entry: saved } = (key != undefined ? await read(key) : undefined) ?? {};
   init.signal?.throwIfAborted();
   if (!saved) {
-    return await download(key, url, init);
+    return await download(slot, url, init);
   }
   if (!revalidate && Date.now() < saved.expires) {
     return {
@@ -372,7 +411,7 @@ export async function loadMapResource(
   try {
     return await Promise.race([
       // Not stopped by the timeout: it still updates the saved copy
-      download(key, url, init),
+      download(slot, url, init),
       new Promise<MapResource>((resolve) => {
         timer = setTimeout(() => {
           resolve(stale());

@@ -1305,16 +1305,16 @@ The output topic must start with ${DEFAULT_STUDIO_SCRIPT_PREFIX}. Returns compil
     },
     confirm: (input) => {
       const wanted = optionalString(input, "action") ?? "";
-      let id = wanted;
+      let id: string | undefined;
       try {
         id = settingButton(input).action.id;
       } catch {
-        // run reports the missing button; the asked-for id decides whether to ask.
+        // run reports the missing button. It can appear until then, so the user decides.
       }
       return {
         summary: `Press "${wanted}" in the settings of ${panelTitle(stringArg(input, "panel_id"))}`,
         // Undo takes back layout changes, not what these buttons do outside the layout.
-        ...(IRREVERSIBLE_SETTING_ACTIONS.has(id) && { ask: true }),
+        ...((id == undefined || IRREVERSIBLE_SETTING_ACTIONS.has(id)) && { ask: true }),
       };
     },
     run: async (input, signal) => {

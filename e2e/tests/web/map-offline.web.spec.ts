@@ -46,7 +46,7 @@ function vectorTile(layer: string): Buffer {
   );
 }
 
-/** Green tiles at zoom 10, blue ones above, as images and as vectors. */
+/** Green tiles at zoom 10, blue ones above, as images and as vectors. The icons never arrive. */
 async function startTileServer(requests: string[]): Promise<Server> {
   const server = createServer((request, response) => {
     const path = String(request.url);
@@ -54,7 +54,9 @@ async function startTileServer(requests: string[]): Promise<Server> {
     response.setHeader("Access-Control-Allow-Origin", "*");
     response.setHeader("Cache-Control", "max-age=3600");
     const color = path.startsWith("/10/") ? "green" : "blue";
-    if (path.startsWith("/style.json")) {
+    if (path.startsWith("/icons")) {
+      request.socket.destroy();
+    } else if (path.startsWith("/style.json")) {
       const fill = (name: string, value: string) => ({
         id: name,
         type: "fill",
@@ -66,6 +68,7 @@ async function startTileServer(requests: string[]): Promise<Server> {
       response.end(
         JSON.stringify({
           version: 8,
+          sprite: `http://${request.headers.host}/icons`,
           sources: { tiles: { type: "vector", tiles, maxzoom: 14 } },
           layers: [fill("green", "#00c800"), fill("blue", "#0000c8")],
         }),
@@ -141,7 +144,7 @@ for (const kind of ["raster", "vector"] as const) {
       // When the app opens again with the same API key, Then no tile downloads again
       await openMap(page, kind, port, "secret");
       await expect.poll(color, { timeout: 20_000 }).toBe("green");
-      expect(requests.slice(seen).filter((url) => !url.startsWith("/style"))).toEqual([]);
+      expect(requests.slice(seen).filter((url) => !/^\/(style|icons)/.test(url))).toEqual([]);
 
       // When zooming in offline, Then the seen zoom level is stretched and a notice says why
       await context.setOffline(true);
@@ -151,9 +154,15 @@ for (const kind of ["raster", "vector"] as const) {
       await expect.poll(color).toBe("green");
 
       // When the connection is back, Then the missing tiles load without touching the map
+      const beforeOnline = requests.length;
       await context.setOffline(false);
       await expect(notice).toBeHidden();
       await expect.poll(color).toBe("blue");
+      if (kind === "vector") {
+        // Then the style's icons, which failed before, are asked for again
+        const paths = () => requests.slice(beforeOnline).join(" ");
+        await expect.poll(paths).toContain("/icons");
+      }
     } finally {
       server.close();
     }

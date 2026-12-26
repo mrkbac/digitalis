@@ -7,7 +7,13 @@ import {
   addProtocol,
   setWorkerUrl,
 } from "maplibre-gl";
-import type { ErrorEvent, Map, RequestTransformFunction, Tile } from "maplibre-gl";
+import type {
+  ErrorEvent,
+  Map,
+  RequestTransformFunction,
+  StyleSpecification,
+  Tile,
+} from "maplibre-gl";
 import { EtagMismatch, PMTiles, Protocol } from "pmtiles";
 import type { RangeResponse, Source } from "pmtiles";
 
@@ -142,11 +148,17 @@ export function followConnection(
 ): () => void {
   // Tiles that failed by source; none when the source's own description failed
   const failed = new globalThis.Map<string, Tile["tileID"]["canonical"][]>();
+  let hasSpriteFailed = false;
   let updateTimer: ReturnType<typeof setTimeout> | undefined;
   const onError = (event: ErrorEvent & { sourceId?: string; tile?: Tile }) => {
     const { sourceId, tile, error } = event;
     // The server answered: loading again wouldn't help
-    if (sourceId == undefined || (error instanceof AJAXError && error.status > 0)) {
+    if (error instanceof AJAXError && error.status > 0) {
+      return;
+    }
+    if (sourceId == undefined) {
+      // MapLibre doesn't say what failed; besides sources, only a style's icons load like this
+      hasSpriteFailed = true;
       return;
     }
     const tiles = failed.get(sourceId) ?? [];
@@ -177,6 +189,12 @@ export function followConnection(
       }
     }
     failed.clear();
+    // Undefined while a new style loads, which then loads its own icons
+    const style = map.getStyle() as StyleSpecification | undefined;
+    if (hasSpriteFailed && style?.sprite != undefined) {
+      map.style.setSprite(style.sprite);
+    }
+    hasSpriteFailed = false;
     onChange?.("online");
   };
   map.on("error", onError);

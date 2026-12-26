@@ -132,7 +132,10 @@ const docs: PanelDocs = {
     {
       title: "Offline",
       items: [
-        ["Seen areas", "Map areas you have looked at stay available without a connection."],
+        [
+          "Seen areas",
+          "Map areas you have looked at stay available without a connection, unless the map server forbids saving. The oldest are removed when space runs out.",
+        ],
         [
           "Not available offline",
           "OpenStreetMap, Esri, Google, Mapbox, and Bing tiles, because of their terms of use. OpenFreeMap works.",

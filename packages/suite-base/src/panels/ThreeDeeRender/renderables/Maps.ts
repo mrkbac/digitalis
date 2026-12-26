@@ -6,6 +6,7 @@ import { toNanoSec } from "@foxglove/rostime";
 import { t } from "i18next";
 import * as _ from "lodash-es";
 import type { ErrorEvent as MapErrorEvent, StyleSpecification } from "maplibre-gl";
+import { enqueueSnackbar } from "notistack";
 import * as THREE from "three";
 
 import Logger from "@digitalis/log";
@@ -719,7 +720,10 @@ export class Maps extends SceneExtension<MapRenderable> {
         return;
       }
       if (action.payload.id === "clear-offline-maps") {
-        void clearMapCache();
+        clearMapCache().catch((error: unknown) => {
+          log.warn("Could not clear the offline maps", error);
+          enqueueSnackbar("Could not clear the offline maps. Try again.", { variant: "error" });
+        });
         return;
       }
     }

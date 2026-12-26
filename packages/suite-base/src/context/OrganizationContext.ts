@@ -143,7 +143,11 @@ function authenticated(
     logout: () => {
       writeCachedSession(apiUrl, undefined);
       // Saved map tiles show where this person looked, and may come from private servers
-      void clearMapCache().finally(logout);
+      void clearMapCache()
+        .catch((error: unknown) => {
+          log.warn("Could not clear the offline maps", error);
+        })
+        .finally(logout);
     },
   };
 }

@@ -1022,6 +1022,8 @@ describe("changing panels through their settings", () => {
     expect(press("add-grid").ask).toBeUndefined();
     expect(press("forget-saved").ask).toBe(true);
     expect(press("clear-offline-maps").ask).toBe(true);
+    // Not there yet, but it may be once the button is pressed.
+    expect(press("Appears later").ask).toBe(true);
     // Named by its label, it is the same button.
     expect(press("Forget saved sources").ask).toBe(true);
   });

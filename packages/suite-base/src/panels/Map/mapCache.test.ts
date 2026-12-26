@@ -5,12 +5,15 @@ import { IDBFactory } from "fake-indexeddb";
 import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { Schemas } from "@digitalis/suite-base/api/organization/client";
+
 type MapCache = typeof import("./mapCache");
 
 const TILE = "https://tiles.example.com/1/2/3.pbf";
 const MB = 1024 * 1024;
 const fetchMock = vi.fn<typeof fetch>();
 let cache: MapCache;
+let session: typeof import("@digitalis/suite-base/api/organization/sessionCache");
 
 const answer = (body: BodyInit, headers: Record<string, string> = {}, status = 200) =>
   new Response(body, { status, headers });
@@ -33,6 +36,7 @@ beforeEach(async () => {
   localStorage.clear();
   vi.resetModules();
   cache = await import("./mapCache");
+  session = await import("@digitalis/suite-base/api/organization/sessionCache");
 });
 
 afterEach(() => {
@@ -64,6 +68,11 @@ describe("expiryOf", () => {
   it.each([
     [{ "Cache-Control": "public, max-age=60" }, 61_000],
     [{ "Cache-Control": "max-age=60", Age: "20" }, 41_000],
+    [{ "Cache-Control": 'max-age="60"' }, 61_000],
+    [{ "Cache-Control": "x-max-age=3600, max-age=0" }, 1000],
+    [{ "Cache-Control": "max-age=60s" }, 1000],
+    [{ "Cache-Control": 'note="no-store, max-age=5", max-age=60' }, 61_000],
+    [{ "Cache-Control": "x-no-store, x-no-cache, max-age=60" }, 61_000],
     [{ "Cache-Control": "no-cache" }, 1000],
     [{ "Cache-Control": "no-store" }, undefined],
     [{ Expires: "Thu, 01 Jan 1970 00:01:00 GMT" }, 60_000],
@@ -96,10 +105,9 @@ describe("loadMapResource", () => {
 
   it("doesn't show a tile to another account that didn't follow a sign-out", async () => {
     const signIn = (id: string) => {
-      localStorage.setItem(
-        "lichtblick.organization.session",
-        JSON.stringify({ apiUrl: "https://api.example.com", session: { user: { id } } }) ?? "",
-      );
+      session.writeCachedSession("https://api.example.com", {
+        user: { id },
+      } as Schemas["CurrentSession"]);
     };
     signIn("one");
     fetchMock.mockResolvedValueOnce(answer("private", { "Cache-Control": "max-age=60" }));
@@ -153,6 +161,50 @@ describe("loadMapResource", () => {
     expect(await load()).toBe("tile");
     fetchMock.mockResolvedValueOnce(answer("", {}, 403));
     await expect(load()).rejects.toMatchObject({ status: 403 });
+  });
+
+  it("keeps to the account of this tab when another tab signs out", async () => {
+    session.writeCachedSession("https://api.example.com", {
+      user: { id: "one" },
+    } as Schemas["CurrentSession"]);
+    const key = await cache.cacheKey(TILE);
+    localStorage.clear();
+    expect(await cache.cacheKey(TILE)).toBe(key);
+  });
+
+  it.each([401, 403])("forgets a tile when a slow server answers %s", async (status) => {
+    fetchMock.mockResolvedValueOnce(answer("old"));
+    await load();
+    await settle();
+    let respond: (response: Response) => void = () => {};
+    fetchMock.mockReturnValueOnce(
+      new Promise((resolve) => {
+        respond = resolve;
+      }),
+    );
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const slow = load();
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(await slow).toBe("old");
+    vi.useRealTimers();
+    respond(answer("", {}, status));
+    await settle();
+    offline();
+    await expect(load()).rejects.toThrow("Failed to fetch");
+    expect(cache.hasSavedMaps()).toBe(false);
+  });
+
+  it("doesn't save what a redirect loads from a provider that forbids it", async () => {
+    const response = answer("tile", { "Cache-Control": "max-age=60" });
+    Object.defineProperty(response, "url", { value: "https://tile.openstreetmap.org/1/2/3.png" });
+    fetchMock.mockResolvedValueOnce(response);
+    expect(await load()).toBe("tile");
+    await settle();
+    offline();
+    await expect(load()).rejects.toThrow("Failed to fetch");
   });
 
   it("forgets a tile the server no longer has", async () => {
@@ -266,6 +318,38 @@ describe("loadMapResource", () => {
     expect(cache.hasSavedMaps()).toBe(false);
     expect(listener).toHaveBeenCalledTimes(2);
     unsubscribe();
+  });
+
+  it("doesn't save downloads that started before clearing, but later ones", async () => {
+    let respond: (response: Response) => void = () => {};
+    fetchMock.mockReturnValueOnce(
+      new Promise((resolve) => {
+        respond = resolve;
+      }),
+    );
+    const early = load();
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+    await cache.clearMapCache();
+    respond(answer("early"));
+    expect(await early).toBe("early");
+    await settle();
+    expect(cache.hasSavedMaps()).toBe(false);
+    fetchMock.mockResolvedValueOnce(answer("later"));
+    await load();
+    await settle();
+    offline();
+    expect(await load()).toBe("later");
+  });
+
+  it("reports when clearing fails", async () => {
+    vi.stubGlobal("indexedDB", {
+      open: () => {
+        throw new Error("denied");
+      },
+    });
+    await expect(cache.clearMapCache()).rejects.toThrow("denied");
   });
 
   it("knows what an earlier visit saved", async () => {

@@ -20,6 +20,7 @@ import {
   ScaleControl,
   StyleSpecification,
 } from "maplibre-gl";
+import { enqueueSnackbar } from "notistack";
 import {
   useCallback,
   useEffect,
@@ -574,7 +575,10 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
         return;
       }
       if (action.action === "perform-node-action" && action.payload.id === "clear-offline-maps") {
-        void clearMapCache();
+        clearMapCache().catch((error: unknown) => {
+          log.warn("Could not clear the offline maps", error);
+          enqueueSnackbar("Could not clear the offline maps. Try again.", { variant: "error" });
+        });
         return;
       }
       setConfig((prev) =>
