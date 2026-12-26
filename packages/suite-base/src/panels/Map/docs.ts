@@ -131,6 +131,20 @@ const docs: PanelDocs = {
   ],
   sections: [
     {
+      title: "Offline",
+      items: [
+        [
+          "Seen areas",
+          "Map areas you have looked at may stay available without a connection. It depends on the map server's rules and the free space.",
+        ],
+        [
+          "Not available offline",
+          "OpenStreetMap, Esri, Google, Mapbox, and Bing tiles, because of their terms of use, and maps from this site or loaded through the proxy extension. OpenFreeMap works.",
+        ],
+        ["Clear saved maps", "Sign out, or use **Clear offline maps** in **Map layers**."],
+      ],
+    },
+    {
       title: "Downloaded files",
       items: [
         ["Tracks", "Contain every loaded fix, also where the map draws fewer points."],

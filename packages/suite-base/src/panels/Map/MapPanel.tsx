@@ -20,7 +20,16 @@ import {
   ScaleControl,
   StyleSpecification,
 } from "maplibre-gl";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { enqueueSnackbar } from "notistack";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { makeStyles } from "tss-react/mui";
 import { useDebounce } from "use-debounce";
 
@@ -99,8 +108,9 @@ import {
   SourceParams,
   validateSourceUrl,
 } from "./layers";
+import { clearMapCache, hasSavedMaps, subscribeSavedMaps } from "./mapCache";
 import { mapToPng } from "./mapPicture";
-import { transformRequest } from "./maplibre";
+import { followConnection, transformRequest } from "./maplibre";
 import { forgetSavedSources, loadSavedSources, rememberSource } from "./savedSources";
 import {
   fixLabel,
@@ -495,12 +505,17 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
   const [renderDone, setRenderDone] = useState<() => void>(() => () => {});
   const [savedSources, setSavedSources] = useState(loadSavedSources);
   const savedSourcesRef = useLatest(savedSources);
+  const canClearMaps = useSyncExternalStore(subscribeSavedMaps, hasSavedMaps);
   const [vectorStyles, setVectorStyles] = useState<ReadonlyMap<string, StyleSpecification>>(
     new Map(),
   );
   const [geoTiffs, setGeoTiffs] = useState<ReadonlyMap<string, GeoTiffTiles>>(new Map());
   const [sourceErrors, setSourceErrors] = useState<ReadonlyMap<string, string>>(new Map());
   const [map, setMap] = useState<MapLibreMap | undefined>();
+  /** Offline, and something the map needs isn't saved */
+  const [isIncomplete, setIsIncomplete] = useState(false);
+  /** Counts up when failed sources should load again */
+  const [retries, setRetries] = useState(0);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const overlayData = useRef(emptyOverlayData());
@@ -585,6 +600,13 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
         setSavedSources([]);
         return;
       }
+      if (action.action === "perform-node-action" && action.payload.id === "clear-offline-maps") {
+        clearMapCache().catch((error: unknown) => {
+          log.warn("Could not clear the offline maps", error);
+          enqueueSnackbar("Could not clear the offline maps. Try again.", { variant: "error" });
+        });
+        return;
+      }
       setConfig((prev) =>
         applySettingsAction(
           prev,
@@ -612,9 +634,19 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
   useEffect(() => {
     context.updatePanelSettingsEditor({
       actionHandler: settingsActionHandler,
-      nodes: buildSettingsTree(config, eligibleTopics, savedSources, layerErrors),
+      nodes: buildSettingsTree(config, eligibleTopics, savedSources, layerErrors, {
+        hasSavedMaps: canClearMaps,
+      }),
     });
-  }, [config, context, eligibleTopics, layerErrors, savedSources, settingsActionHandler]);
+  }, [
+    canClearMaps,
+    config,
+    context,
+    eligibleTopics,
+    layerErrors,
+    savedSources,
+    settingsActionHandler,
+  ]);
 
   useEffect(() => {
     // Drop the Leaflet-era fields once the config has been migrated.
@@ -1398,6 +1430,9 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
         settle();
         if (!controller.signal.aborted) {
           setSourceErrors((prev) => new Map(prev).set(url, toError(error).message));
+          if (!navigator.onLine) {
+            setIsIncomplete(true);
+          }
         }
       };
       if (kind === "vector") {
@@ -1416,7 +1451,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
         }, fail);
       }
     }
-  }, [config.layers, loadedRef, rememberWorkingSource, urlsSettled]);
+  }, [config.layers, loadedRef, rememberWorkingSource, retries, urlsSettled]);
 
   // On unmount: stop downloads and close files.
   const geoTiffsRef = useLatest(geoTiffs);
@@ -1431,6 +1466,19 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
     },
     [geoTiffsRef],
   );
+
+  useEffect(() => {
+    if (!map) {
+      return;
+    }
+    return followConnection(map, (state) => {
+      setIsIncomplete(state === "incomplete");
+      if (state === "online") {
+        setSourceErrors(new Map());
+        setRetries((count) => count + 1);
+      }
+    });
+  }, [map]);
 
   // Tile sources: remember them once a tile loads; report errors only if none ever loaded.
   useEffect(() => {
@@ -2042,8 +2090,12 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
             }
           />
         )}
-        {eligibleTopics.length === 0 && (
-          <MapNotice>No NavSatFix, LocationFix(es), or GeoJSON topics</MapNotice>
+        {isIncomplete ? (
+          <MapNotice>Offline: only map areas seen before are shown</MapNotice>
+        ) : (
+          eligibleTopics.length === 0 && (
+            <MapNotice>No NavSatFix, LocationFix(es), or GeoJSON topics</MapNotice>
+          )
         )}
       </MapFrame>
     </ThemeProvider>

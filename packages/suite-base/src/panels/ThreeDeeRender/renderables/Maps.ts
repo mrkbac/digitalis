@@ -6,6 +6,7 @@ import { toNanoSec } from "@foxglove/rostime";
 import { t } from "i18next";
 import * as _ from "lodash-es";
 import type { ErrorEvent as MapErrorEvent, StyleSpecification } from "maplibre-gl";
+import { enqueueSnackbar } from "notistack";
 import * as THREE from "three";
 
 import Logger from "@digitalis/log";
@@ -19,6 +20,11 @@ import {
   fetchVectorStyle,
   resolveSource,
 } from "@digitalis/suite-base/panels/Map/layers";
+import {
+  clearMapCache,
+  hasSavedMaps,
+  subscribeSavedMaps,
+} from "@digitalis/suite-base/panels/Map/mapCache";
 import {
   forgetSavedSources,
   loadSavedSources,
@@ -164,12 +170,15 @@ class MapRenderable extends Renderable<MapUserData> {
     this.#onErrorsChanged = onErrorsChanged;
     if (renderer.sharedMap?.layerId === name) {
       renderer.sharedMap.map.on("error", this.#handleMapError);
+      // Loads what failed while offline
+      window.addEventListener("online", this.#updateSoon);
     }
   }
 
   public override dispose(): void {
     if (this.renderer.sharedMap?.layerId === this.name) {
       this.renderer.sharedMap.map.off("error", this.#handleMapError);
+      window.removeEventListener("online", this.#updateSoon);
     }
     this.#disposed = true;
     this.#updateSoon.cancel();
@@ -483,6 +492,7 @@ export class Maps extends SceneExtension<MapRenderable> {
   public static extensionId = "lichtblick.Maps";
   #fixes = new Map<string, MessageEvent<LocationMessage>>();
   #anchors = new Map<string, Anchor>();
+  #unsubscribeSavedMaps: () => void;
 
   public constructor(renderer: Renderer) {
     super(Maps.extensionId, renderer);
@@ -498,9 +508,13 @@ export class Maps extends SceneExtension<MapRenderable> {
         this.#updateLayer(instanceId, entry as Partial<LayerSettingsMap>);
       }
     }
+    this.#unsubscribeSavedMaps = subscribeSavedMaps(() => {
+      this.updateSettingsTree();
+    });
   }
 
   public override dispose(): void {
+    this.#unsubscribeSavedMaps();
     this.renderer.off("transformTreeUpdated", this.#handleTransformTreeUpdated);
     this.renderer.hud.removeGroup(Maps.extensionId);
     super.dispose();
@@ -671,6 +685,7 @@ export class Maps extends SceneExtension<MapRenderable> {
             saved,
             SOURCE_KINDS,
             (layer) => errors?.get(layer.id),
+            { hasSavedMaps: hasSavedMaps() },
           ),
           handler: this.handleSettingsAction,
         },
@@ -702,6 +717,13 @@ export class Maps extends SceneExtension<MapRenderable> {
       if (action.payload.id === "forget-saved") {
         forgetSavedSources();
         this.updateSettingsTree();
+        return;
+      }
+      if (action.payload.id === "clear-offline-maps") {
+        clearMapCache().catch((error: unknown) => {
+          log.warn("Could not clear the offline maps", error);
+          enqueueSnackbar("Could not clear the offline maps. Try again.", { variant: "error" });
+        });
         return;
       }
     }
