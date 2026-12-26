@@ -11,6 +11,8 @@ import { NumberInput } from "./NumberInput";
 
 type VecProps<T extends (undefined | number)[]> = {
   size: T["length"];
+  /** Names the inputs for a screen reader, each with its axis */
+  label?: string;
   disabled?: boolean;
   onChange: (value: T) => void;
   precision?: number;
@@ -25,6 +27,7 @@ type VecProps<T extends (undefined | number)[]> = {
 export function VecInput<T extends (undefined | number)[]>(props: VecProps<T>): React.JSX.Element {
   const {
     size,
+    label,
     disabled = false,
     onChange,
     precision,
@@ -42,6 +45,7 @@ export function VecInput<T extends (undefined | number)[]>(props: VecProps<T>): 
         <NumberInput
           key={i}
           data-testid={`Vec${size}Input-${i}`}
+          inputAriaLabel={label != undefined ? `${label} ${"xyz"[i] ?? i + 1}` : undefined}
           size="small"
           disabled={disabled}
           readOnly={readOnly}

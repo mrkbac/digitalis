@@ -47,6 +47,10 @@ const useStyles = makeStyles()((theme) => ({
     padding: theme.spacing(0, 0.75, 0, 1.5),
     whiteSpace: "nowrap",
     minWidth: 0,
+    // What a finger hits is larger than what is drawn
+    "@media (pointer: coarse)": {
+      ".MuiIconButton-root::after": { content: '""', position: "absolute", inset: -8 },
+    },
   },
   logo: {
     display: "block",

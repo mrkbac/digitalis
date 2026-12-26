@@ -21,6 +21,10 @@ const useStyles = makeStyles()((theme) => ({
     fontSize: 24,
     padding: theme.spacing(0.75),
     margin: theme.spacing(0.5, 0.25),
+    // What a finger hits is larger than what is drawn
+    "@media (pointer: coarse)": {
+      "&::after": { content: '""', position: "absolute", inset: -6 },
+    },
 
     "svg:not(.MuiSvgIcon-root)": {
       fontSize: "1em",

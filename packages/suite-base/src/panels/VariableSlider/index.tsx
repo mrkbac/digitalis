@@ -125,6 +125,7 @@ function VariableSliderPanel(props: Props): React.JSX.Element {
         paddingX={3}
       >
         <Slider
+          aria-label={globalVariableName}
           min={min}
           max={max}
           step={step}

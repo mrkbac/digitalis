@@ -61,7 +61,7 @@ export function DataSourceDialog({
   const { item: activeView, catalogUrl } = useWorkspaceStore(selectDataSourceDialog);
 
   const isMounted = useMountedState();
-  const { t } = useTranslation("compare");
+  const { t } = useTranslation(["compare", "appBar"]);
   // Opened to pick a recording for something else (e.g. a comparison) rather than to open it
   const pickLabel = useSourcePick((state) => state.pick?.label);
 
@@ -122,6 +122,7 @@ export function DataSourceDialog({
           className: container ? classes.contained : classes.belowAppBar,
         },
         paper: {
+          "aria-label": t("startScreen", { ns: "appBar" }),
           square: false,
           elevation: 4,
           className: classes.fullScreenPaper,

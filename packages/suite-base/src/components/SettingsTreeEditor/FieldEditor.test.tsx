@@ -61,6 +61,25 @@ describe("FieldEditor", () => {
     });
   });
 
+  it.each<[string, FieldEditorProps["field"]]>([
+    ["textbox", { input: "string", label }],
+    ["textbox", { input: "multiline-string", label }],
+    ["textbox", { input: "rgb", label, value: "#ff0000" }],
+    ["spinbutton", { input: "number", label, value: 1 }],
+    ["combobox", { input: "autocomplete", label, items: [] }],
+    ["combobox", { input: "select", label, options: [] }],
+    ["group", { input: "boolean", label }],
+    ["slider", { input: "slider", label, value: 1, min: 0, max: 2 }],
+  ])("names the %s of a field after its label", async (role, field) => {
+    await renderComponent({ field });
+    expect(screen.getByRole(role, { name: label })).toBeInTheDocument();
+  });
+
+  it("names the inputs of a vector after the label and the axis", async () => {
+    await renderComponent({ field: { input: "vec3", label, value: [1, 2, 3] } });
+    expect(screen.getByRole("spinbutton", { name: `${label} y` })).toHaveValue(2);
+  });
+
   it("renders a text input and triggers update action when value changes", async () => {
     const input = "string";
     const tooltip = BasicBuilder.string();

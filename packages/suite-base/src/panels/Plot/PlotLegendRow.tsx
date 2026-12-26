@@ -265,6 +265,7 @@ export function PlotLegendRow({
           checked={path.enabled}
           size="small"
           title={toggleTitle}
+          slotProps={{ input: { "aria-label": toggleTitle } }}
           style={{ color: getLineColor(path.color, index) }}
           icon={<ToggleButton.icon style={{ fontSize: 12 }} />}
           checkedIcon={<SquareIcon style={{ fontSize: 12 }} />}
