@@ -8,7 +8,7 @@ import type { LayerSpecification, SourceSpecification } from "maplibre-gl";
 import { MessageEvent } from "@digitalis/suite";
 import { turboColorString } from "@digitalis/suite-base/util/colorUtils";
 import { darkColor, lightColor } from "@digitalis/suite-base/util/plotColors";
-import { upperBound } from "@digitalis/suite-base/util/sortedSearch";
+import { lowerBound, upperBound } from "@digitalis/suite-base/util/sortedSearch";
 
 import { normalize } from "./colorBy";
 import { DEFAULT_POINT_SIZE, TopicStyle } from "./config";
@@ -24,6 +24,8 @@ export type NavMessage = MessageEvent<NavSatFixMsg>;
 export const OVERLAY = {
   track: "lb:track",
   trackLine: "lb:track-line",
+  trail: "lb:trail",
+  trailLine: "lb:trail-line",
   accuracy: "lb:accuracy",
   geojson: "lb:geojson",
   current: "lb:current",
@@ -40,7 +42,7 @@ export const MEASURE_HANDLE_LAYERS = ["lb:measure-point", "lb:measure-mid"];
 
 /** Layers that report hovers/clicks, with feature property `i` indexing into their message list. */
 export const INTERACTIVE_LAYERS = {
-  track: "lb:track",
+  track: ["lb:track", "lb:trail"],
   current: ["lb:current", "lb:current-arrow"],
   geojson: ["lb:geojson-fill", "lb:geojson-line", "lb:geojson-point"],
 } as const;
@@ -73,29 +75,33 @@ export function overlayStyle(data: OverlayData): {
       source: OVERLAY.accuracy,
       paint: { "fill-color": get("c"), "fill-opacity": 0.2 },
     },
-    {
-      id: "lb:track-line",
-      type: "line",
-      source: OVERLAY.trackLine,
-      layout: { "line-join": "round", "line-cap": "round" },
-      paint: {
-        "line-color": get("c"),
-        "line-width": get("w"),
-        "line-opacity": 0.85,
-      },
-    },
-    {
-      id: "lb:track",
-      type: "circle",
-      source: OVERLAY.track,
-      paint: {
-        // Constant pixel size when tilted (the default scales with distance to the camera).
-        "circle-pitch-scale": "viewport",
-        "circle-radius": get("r"),
-        "circle-color": get("c"),
-        "circle-pitch-alignment": "map",
-      },
-    },
+    ...[OVERLAY.trackLine, OVERLAY.trailLine].map(
+      (source): LayerSpecification => ({
+        id: source,
+        type: "line",
+        source,
+        layout: { "line-join": "round", "line-cap": "round" },
+        paint: {
+          "line-color": get("c"),
+          "line-width": get("w"),
+          "line-opacity": 0.85,
+        },
+      }),
+    ),
+    ...[OVERLAY.track, OVERLAY.trail].map(
+      (source): LayerSpecification => ({
+        id: source,
+        type: "circle",
+        source,
+        paint: {
+          // Constant pixel size when tilted (the default scales with distance to the camera).
+          "circle-pitch-scale": "viewport",
+          "circle-radius": get("r"),
+          "circle-color": get("c"),
+          "circle-pitch-alignment": "map",
+        },
+      }),
+    ),
     {
       id: "lb:geojson-fill",
       type: "fill",
@@ -304,7 +310,29 @@ export type DrawnTrack = {
   style: TopicStyle;
   /** Per-fix values (NaN where unknown) and their color scale, when colored by a value. */
   colorScale?: ColorScale;
+  /** First and last fix of a track cut to its trail; hovers stay inside it. */
+  span?: [number, number];
 };
+
+/** The part of a track in the last `trailSeconds` up to `now`. */
+export function cutToTrail(track: DrawnTrack, now: number, trailSeconds: number): DrawnTrack {
+  const { store, indices, runs, length } = track;
+  const { time } = store.columns;
+  const rows = Math.min(length, store.length);
+  const first = lowerBound(time, 0, rows, now - trailSeconds);
+  const last = upperBound(time, 0, rows, now) - 1;
+  const from = lowerBound(indices, 0, indices.length, first);
+  const to = upperBound(indices, 0, indices.length, last);
+  return {
+    ...track,
+    indices: indices.subarray(from, to),
+    runs: [
+      ...(to > from ? [0] : []),
+      ...runs.filter((start) => start > from && start < to).map((start) => start - from),
+    ],
+    span: [first, last],
+  };
+}
 
 /**
  * Point property `k` indexes into `tracks`, `i` into that track's store, and `g` is the
@@ -528,7 +556,13 @@ export function resolveTrackFix(
   if (nearest >= usable) {
     return undefined;
   }
-  return { track, runs: within.length > 0 ? within : [[nearest, nearest]] };
+  const [first, last] = track.span ?? [0, usable - 1];
+  // The fixes around the trail's ends that aren't drawn
+  const shown = within
+    .map(([a, b]): [number, number] => [Math.max(a, first), Math.min(b, last)])
+    .filter(([a, b]) => a <= b);
+  const closest = Math.max(first, Math.min(nearest, last));
+  return { track, runs: shown.length > 0 ? shown : [[closest, closest]] };
 }
 
 /**
