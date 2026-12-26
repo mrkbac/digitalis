@@ -219,4 +219,32 @@ describe("MeasurementTool", () => {
     expect(profile.z.slice(1, -1).every((z) => z === 2)).toBe(true);
     expect(profile.x.at(-1)).toBeCloseTo(5);
   });
+
+  it("picks a position in the fixed and the display frame", async () => {
+    // Given a display frame 10 m along x of the fixed frame
+    const { tool, transformTree, picks } = createTool();
+    transformTree.addTransform("base", "map", 0n, new Transform([10, 0, 0], [0, 0, 0, 1]));
+
+    // When a surface is under the cursor
+    picks.push(new THREE.Vector3(1, 2, 3));
+    const position = await tool.pickPosition(new THREE.Vector2(10, 10));
+
+    // Then the point drawn at 1, 2, 3 is given in both frames
+    expect(tool.positionFrames()).toEqual({ fixed: "map", display: "base" });
+    expect(position?.display.toArray()).toEqual([1, 2, 3]);
+    expect(position?.fixed.toArray()).toEqual([11, 2, 3]);
+  });
+
+  it("measures from a picked position to the next click", async () => {
+    const { tool, frame, listeners, picks } = createTool();
+    picks.push(new THREE.Vector3(0, 0, 0));
+    const position = await tool.pickPosition(new THREE.Vector2(10, 10));
+    tool.measureFrom(position!);
+    picks.push(new THREE.Vector3(3, 4, 0));
+    listeners.get("click")!(new THREE.Vector2(20, 20));
+    await flushPicks();
+    frame();
+    expect(tool.measurements).toHaveLength(1);
+    expect(tool.measurements[0]!.summary.label).toBe("5.00 m");
+  });
 });
