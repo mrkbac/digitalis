@@ -127,6 +127,9 @@ const tableMinWidth = (maxDepth: number) =>
     FRAME_COLUMN_MIN_CHARS + VALUE_COLUMNS.reduce((sum, column) => sum + column.chars, 0)
   }ch + ${16 * (VALUE_COLUMNS.length + 1) + 12 * 3 + maxDepth * INDENT_PX}px)`;
 
+/** The value columns for the stacked rows of touch screens, which are grids instead of table rows */
+const VALUE_GRID_COLUMNS = VALUE_COLUMNS.map(columnWidth).join(" ");
+
 /** Fixed decimals so decimal points line up in a right-aligned column; no "-0.000". */
 function formatFixed(value: number, digits: number): string {
   const text = value.toFixed(digits);
@@ -529,7 +532,15 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
           />
         </div>
         <div className={classes.scroll}>
-          <table className={classes.table} style={{ minWidth: tableMinWidth(maxDepth) }}>
+          <table
+            className={classes.table}
+            style={
+              {
+                minWidth: tableMinWidth(maxDepth),
+                "--value-columns": VALUE_GRID_COLUMNS,
+              } as React.CSSProperties
+            }
+          >
             <colgroup>
               <col />
               {VALUE_COLUMNS.map((column) => (
@@ -808,50 +819,52 @@ const FrameTableRow = memo(function FrameTableRowImpl({
       }
     >
       <td>
-        <div className={classes.frameCell} style={{ paddingLeft: row.depth * INDENT_PX }}>
-          {row.hasChildren ? (
-            <button
-              type="button"
-              className={classes.toggle}
-              aria-label={collapsed ? t("expand") : t("collapse")}
-              onClick={(event) => {
-                event.stopPropagation();
-                onToggle(row.frame);
-              }}
-            >
-              {collapsed ? (
-                <ChevronRightIcon style={{ fontSize: 12 }} />
-              ) : (
-                <ExpandMoreIcon style={{ fontSize: 12 }} />
-              )}
-            </button>
-          ) : (
-            <span className={classes.togglePlaceholder} />
-          )}
-          <Tooltip title={<span className={classes.multiline}>{details}</span>} placement="right">
-            <span
-              className={cx(classes.frameName, {
-                [classes.root]: !entry,
-                [classes.muted]: !hasData,
-              })}
-            >
-              {row.frame}
-            </span>
-          </Tooltip>
-          {measureEnd && (
-            <span
-              className={classes.measureBadge}
-              style={{ color: measureEnd === "from" ? FROM_COLOR : TO_COLOR }}
-            >
-              {tThreeDee(measureEnd === "from" ? "frameMeasureFromBadge" : "frameMeasureToBadge")}
-            </span>
-          )}
-          {adjusted && <span className={classes.adjustedBadge}>{t("adjusted")}</span>}
-          {row.warnings.length > 0 && (
-            <WarningIcon
-              text={row.warnings.map((warning) => warningMessage(t, row, warning)).join("\n")}
-            />
-          )}
+        <div className={classes.frameCell}>
+          <div className={classes.frameLabel} style={{ paddingLeft: row.depth * INDENT_PX }}>
+            {row.hasChildren ? (
+              <button
+                type="button"
+                className={classes.toggle}
+                aria-label={collapsed ? t("expand") : t("collapse")}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onToggle(row.frame);
+                }}
+              >
+                {collapsed ? (
+                  <ChevronRightIcon style={{ fontSize: 12 }} />
+                ) : (
+                  <ExpandMoreIcon style={{ fontSize: 12 }} />
+                )}
+              </button>
+            ) : (
+              <span className={classes.togglePlaceholder} />
+            )}
+            <Tooltip title={<span className={classes.multiline}>{details}</span>} placement="right">
+              <span
+                className={cx(classes.frameName, {
+                  [classes.root]: !entry,
+                  [classes.muted]: !hasData,
+                })}
+              >
+                {row.frame}
+              </span>
+            </Tooltip>
+            {measureEnd && (
+              <span
+                className={classes.measureBadge}
+                style={{ color: measureEnd === "from" ? FROM_COLOR : TO_COLOR }}
+              >
+                {tThreeDee(measureEnd === "from" ? "frameMeasureFromBadge" : "frameMeasureToBadge")}
+              </span>
+            )}
+            {adjusted && <span className={classes.adjustedBadge}>{t("adjusted")}</span>}
+            {row.warnings.length > 0 && (
+              <WarningIcon
+                text={row.warnings.map((warning) => warningMessage(t, row, warning)).join("\n")}
+              />
+            )}
+          </div>
           <span className={classes.measureActions} data-measure-actions>
             {(["from", "to"] as const).map((end) => {
               const button = end === "from" ? measureFromButton : measureToButton;
