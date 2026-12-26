@@ -83,8 +83,8 @@ export const useStyles = makeStyles()((theme) => ({
       fontWeight: fontWeight.medium,
       opacity: 1,
       overflow: "visible",
-      ...restingTab(theme),
 
+      "&:not(.Mui-selected)": restingTab(theme, theme.palette.background.side!),
       "&.Mui-selected": {
         color: theme.palette.text.primary,
         height: 30,

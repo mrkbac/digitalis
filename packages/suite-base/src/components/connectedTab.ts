@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import type { Theme } from "@mui/material";
+import { alpha, type Theme } from "@mui/material";
 
 import { radius } from "@digitalis/theme";
 
@@ -36,10 +36,26 @@ export const connectedTab = (surface: string) =>
     "&::after": { left: "100%", backgroundImage: shoulder("100% 0", surface) },
   }) as const;
 
-/** A tab beside the shown one: a quiet pill that fills on hover. */
-export const restingTab = (theme: Theme) =>
+/** What a tab beside the shown one lights up: clear of its neighbors and of their shoulders. */
+export const tabHighlight = (surface: string) =>
   ({
+    content: '""',
+    position: "absolute",
+    inset: `0 ${SHOULDER}px`,
+    zIndex: -1,
+    borderRadius: radius.control,
+    // On its way to the color of the shown tab, but never as strong
+    backgroundColor: alpha(surface, 0.6),
+    pointerEvents: "none",
+  }) as const;
+
+/** A tab beside the shown one, whose surface is `surface`: quiet text with a pill on hover. */
+export const restingTab = (theme: Theme, surface: string) =>
+  ({
+    position: "relative",
+    isolation: "isolate",
     color: theme.palette.text.secondary,
     borderRadius: radius.control,
-    "&:hover": { color: theme.palette.text.primary, backgroundColor: theme.palette.action.hover },
+    "&:hover": { color: theme.palette.text.primary },
+    "&:hover::before": tabHighlight(surface),
   }) as const;

@@ -25,6 +25,7 @@ import {
   TAB_INSET,
   connectedTab,
   restingTab,
+  tabHighlight,
 } from "@digitalis/suite-base/components/connectedTab";
 import { rowActionsOnHover } from "@digitalis/suite-base/components/rowActions";
 import {
@@ -101,9 +102,9 @@ const useStyles = makeStyles()((theme) => ({
     whiteSpace: "nowrap",
     cursor: "pointer",
     userSelect: "none",
-    ...restingTab(theme),
     ...rowActionsOnHover(".close"),
   },
+  resting: restingTab(theme, theme.palette.background.strip!),
   // Joined to the title bars of the panels below it
   active: {
     alignSelf: "flex-end",
@@ -125,6 +126,7 @@ const useStyles = makeStyles()((theme) => ({
   dropOver: {
     backgroundColor: theme.palette.action.hover,
   },
+  dropOverResting: { "&::before": tabHighlight(theme.palette.background.strip!) },
   title: {
     flex: "auto",
     overflow: "hidden",
@@ -200,6 +202,7 @@ function TabButton(props: TabButtonProps): React.JSX.Element {
         className={cx(classes.tab, {
           [classes.active]: isActive,
           [classes.activeOverTabs]: isActive && isOverTabs,
+          [classes.resting]: !isActive,
         })}
       >
         <span className={cx(classes.title, classes.replaced)}>{title}</span>
@@ -228,7 +231,9 @@ function TabButton(props: TabButtonProps): React.JSX.Element {
       className={cx(classes.tab, {
         [classes.active]: isActive,
         [classes.activeOverTabs]: isActive && isOverTabs,
-        [classes.dropOver]: isOver,
+        [classes.resting]: !isActive,
+        [classes.dropOver]: isOver && isActive,
+        [classes.dropOverResting]: isOver && !isActive,
       })}
       onClick={onSelect}
       onKeyDown={(event) => {
