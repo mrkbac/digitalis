@@ -212,6 +212,8 @@ type Props = {
   onFitToData: (() => void) | undefined;
   /** Moves the map to a position; must be stable. */
   onGoTo: (position: LngLat) => void;
+  /** Lets the user pick a file to show; must be stable. */
+  onOpenFile: () => void;
   exportSource: MapExportSource;
   /** Measurements to start with, from the layout */
   savedMeasurements: readonly SavedMeasurement[];
@@ -544,6 +546,7 @@ export function MapToolbar(props: Props): React.JSX.Element {
     measuringRef,
     onFitToData,
     onGoTo,
+    onOpenFile,
     exportSource,
     savedMeasurements,
     saveMeasurements,
@@ -925,6 +928,7 @@ export function MapToolbar(props: Props): React.JSX.Element {
           setIsGoToOpen(true);
         },
       },
+      { button: MAP_BUTTONS.openFile, onClick: onOpenFile },
       { button: MAP_BUTTONS.copyImage, onClick: picture(copyPng) },
       {
         button: MAP_BUTTONS.savePng,
@@ -936,7 +940,7 @@ export function MapToolbar(props: Props): React.JSX.Element {
       { button: MAP_BUTTONS.downloadGpx, disabled, onClick: download("gpx") },
       { button: MAP_BUTTONS.downloadKml, disabled, onClick: download("kml") },
     ];
-  }, [exportSource, map, stateRef, units]);
+  }, [exportSource, map, onOpenFile, stateRef, units]);
   usePanelMenuItems(getMenuItems, map.getContainer());
 
   const getContextMenuItems = useCallback(

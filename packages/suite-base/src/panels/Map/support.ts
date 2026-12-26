@@ -123,39 +123,29 @@ export type GeoJsonStyle = {
   radius?: number;
 };
 
+type StyledFeature = { feature: Feature; style: GeoJsonStyle };
+
+/** The features of any GeoJSON object, extracting the nonstandard `style` property. */
+export function featuresOf(object: GeoJSON): StyledFeature[] {
+  switch (object.type) {
+    case "Feature":
+      return [{ feature: object, style: (object.properties?.style ?? {}) as GeoJsonStyle }];
+    case "FeatureCollection":
+      return ((object as Partial<FeatureCollection>).features ?? []).map((feature) => ({
+        feature,
+        style: (feature.properties?.style ?? {}) as GeoJsonStyle,
+      }));
+    default:
+      return [{ feature: { type: "Feature", geometry: object, properties: {} }, style: {} }];
+  }
+}
+
 /** Parse a GeoJSON string into flat features, extracting the nonstandard `style` property. */
-export function parseGeoJSON(json: string): { feature: Feature; style: GeoJsonStyle }[] {
+export function parseGeoJSON(json: string): StyledFeature[] {
   try {
     const parsed = JSON.parse(json) as GeoJSON | GeoJSON[] | null;
     const objects = parsed ? (Array.isArray(parsed) ? parsed : [parsed]) : [];
-    return objects.flatMap((object) => {
-      switch (object.type) {
-        case "Feature": {
-          return [
-            {
-              feature: object,
-              style: (object.properties?.style ?? {}) as GeoJsonStyle,
-            },
-          ];
-        }
-        case "FeatureCollection":
-          return ((object as Partial<FeatureCollection>).features ?? []).map((feature) => ({
-            feature,
-            style: (feature.properties?.style ?? {}) as GeoJsonStyle,
-          }));
-        default:
-          return [
-            {
-              feature: {
-                type: "Feature",
-                geometry: object,
-                properties: {},
-              },
-              style: {},
-            },
-          ];
-      }
-    });
+    return objects.flatMap(featuresOf);
   } catch (error) {
     console.error(error);
     return [];

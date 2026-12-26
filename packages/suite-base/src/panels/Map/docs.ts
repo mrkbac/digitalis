@@ -43,6 +43,13 @@ const docs: PanelDocs = {
             terrain: true,
             label: "Elevation",
           },
+          {
+            ...layer,
+            id: "file",
+            source: "custom",
+            custom: { kind: "geodata", url: "https://example.com/route.gpx" },
+            label: "GeoJSON, GPX or KML file",
+          },
         ],
         ...config,
       },
@@ -115,6 +122,15 @@ const docs: PanelDocs = {
         "Open the panel's **More** menu, or right-click or hold the map.",
         "Click **Go to coordinates…** and paste coordinates, a plus code or a map link.",
         "The map moves there and pins the place.",
+      ],
+    },
+    {
+      title: "Compare with a planned route",
+      intro: "Show a GeoJSON, GPX or KML file next to the recorded track.",
+      steps: [
+        "Open the panel's **More** menu and click **Open GeoJSON, GPX or KML…**.",
+        "Pick the file. It becomes the top layer in **Settings › Map layers**.",
+        "Set its **Color** there, for files that bring no colors.",
       ],
     },
     {

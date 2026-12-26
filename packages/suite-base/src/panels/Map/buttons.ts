@@ -7,6 +7,7 @@ import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import DeleteForeverOutlinedIcon from "@mui/icons-material/DeleteForeverOutlined";
 import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
 import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
+import FileOpenOutlinedIcon from "@mui/icons-material/FileOpenOutlined";
 import FitScreenIcon from "@mui/icons-material/FitScreen";
 import HeightIcon from "@mui/icons-material/Height";
 import ImageOutlinedIcon from "@mui/icons-material/ImageOutlined";
@@ -28,6 +29,7 @@ export const MAP_BUTTONS = {
   point: { id: "mapPinPoints", icon: AddLocationAltOutlinedIcon, placement: "overlay" },
   clearAll: { id: "mapClearMeasurements", icon: DeleteOutlinedIcon, placement: "overlay" },
   goTo: { id: "mapGoTo", icon: PlaceOutlinedIcon, placement: "menu" },
+  openFile: { id: "mapOpenFile", icon: FileOpenOutlinedIcon, placement: "menu" },
   copyImage: { id: "mapCopyImage", icon: ContentCopyIcon, placement: "menu" },
   savePng: { id: "mapSavePng", icon: ImageOutlinedIcon, placement: "menu" },
   downloadGeoJson: {
