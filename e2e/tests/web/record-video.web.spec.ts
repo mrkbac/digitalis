@@ -38,10 +38,14 @@ async function videoInfo(page: Page) {
 test("records the layout and a single panel as videos", { tag: "@regression" }, async ({
   page,
 }) => {
+  // Two recordings, encoded in software
+  test.setTimeout(60_000);
   await page.goto("/");
   await loadFiles({ mainWindow: page, filenames: "example-2.mcap" });
   const button = page.getByTestId("record-video-button");
   await expect(button).toBeEnabled();
+  // The button can be ready before the panels are
+  await expect(page.getByTestId("workspace-panels").locator("[data-panel-id]")).toHaveCount(3);
   const layout = (await page.getByTestId("workspace-panels").boundingBox())!;
   const panelBoxes = async () =>
     await page
@@ -60,7 +64,8 @@ test("records the layout and a single panel as videos", { tag: "@regression" }, 
   const stopPlace = (await stop.boundingBox())!;
   expect(stopPlace.x).toBeCloseTo(place.x, 0);
   expect(stopPlace.width).toBeCloseTo(place.width, 0);
-  await page.waitForTimeout(1000);
+  // Software encoding on a busy machine can take over a second to give the first frame
+  await page.waitForTimeout(3000);
   await stop.click();
 
   const whole = await videoInfo(page);

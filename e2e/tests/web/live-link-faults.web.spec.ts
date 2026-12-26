@@ -100,6 +100,8 @@ test("keeps the live history and paused position across a 2 s drop", {
   await waitForHistory(page, 3);
 
   await page.getByRole("button", { name: "Pause" }).click();
+  // The pause shows with the next screen frame; until then the clock has an older time
+  await expect(page.getByRole("button", { name: "Play", exact: true })).toBeVisible();
   const pausedAt = await player.getTimestampText();
   const [pausedElapsed, durationBefore] = await readElapsed(page);
 
