@@ -3,10 +3,13 @@
 import AddLocationAltOutlinedIcon from "@mui/icons-material/AddLocationAltOutlined";
 import ChangeHistoryIcon from "@mui/icons-material/ChangeHistory";
 import CheckIcon from "@mui/icons-material/Check";
+import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import DeleteForeverOutlinedIcon from "@mui/icons-material/DeleteForeverOutlined";
 import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
+import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import FitScreenIcon from "@mui/icons-material/FitScreen";
 import HeightIcon from "@mui/icons-material/Height";
+import ImageOutlinedIcon from "@mui/icons-material/ImageOutlined";
 import StraightenIcon from "@mui/icons-material/Straighten";
 import UndoIcon from "@mui/icons-material/Undo";
 
@@ -23,6 +26,15 @@ export const MAP_BUTTONS = {
   angle: { id: "mapMeasureAngle", icon: ChangeHistoryIcon, placement: "overlay" },
   point: { id: "mapPinPoints", icon: AddLocationAltOutlinedIcon, placement: "overlay" },
   clearAll: { id: "mapClearMeasurements", icon: DeleteOutlinedIcon, placement: "overlay" },
+  copyImage: { id: "mapCopyImage", icon: ContentCopyIcon, placement: "menu" },
+  savePng: { id: "mapSavePng", icon: ImageOutlinedIcon, placement: "menu" },
+  downloadGeoJson: {
+    id: "mapDownloadGeoJson",
+    icon: FileDownloadOutlinedIcon,
+    placement: "menu",
+  },
+  downloadGpx: { id: "mapDownloadGpx", icon: FileDownloadOutlinedIcon, placement: "menu" },
+  downloadKml: { id: "mapDownloadKml", icon: FileDownloadOutlinedIcon, placement: "menu" },
   // In the measurement's result card
   finishMeasurement: {
     id: "mapFinishMeasurement",

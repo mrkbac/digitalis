@@ -9,7 +9,7 @@ import "@testing-library/jest-dom/vitest";
 import { PANEL_ROOT_CLASS_NAME } from "@digitalis/suite-base/components/PanelRoot";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
-import { CursorCoordinates, MapToolbar } from "./MapToolbar";
+import { CursorCoordinates, type MapExportSource, MapToolbar } from "./MapToolbar";
 import type { SavedMeasurement } from "./measure";
 
 vi.mock("maplibre-gl", () => ({
@@ -82,6 +82,14 @@ function fakeMap() {
   return { map: map as unknown as MapLibreMap, click, emit, setHandle, container };
 }
 
+/** A panel without data */
+const exportSource: MapExportSource = {
+  isLoading: () => false,
+  isEmpty: () => true,
+  read: () => ({ tracks: [], features: [] }),
+  toPng: async () => new Blob(),
+};
+
 describe("MapToolbar result card", () => {
   function setup() {
     const { map, click } = fakeMap();
@@ -95,6 +103,7 @@ describe("MapToolbar result card", () => {
           setMeasureData={setMeasureData}
           measuringRef={{ current: false }}
           onFitToData={undefined}
+          exportSource={exportSource}
           savedMeasurements={[]}
           saveMeasurements={vi.fn()}
         />
@@ -154,7 +163,7 @@ describe("MapToolbar result card", () => {
 });
 
 describe("MapToolbar context menu", () => {
-  function setup() {
+  function setup(source = exportSource) {
     const { map, container, ...pointer } = fakeMap();
     const setMeasureData = vi.fn();
     const panel = document.createElement("div");
@@ -171,6 +180,7 @@ describe("MapToolbar context menu", () => {
           setMeasureData={setMeasureData}
           measuringRef={{ current: false }}
           onFitToData={undefined}
+          exportSource={source}
           savedMeasurements={[]}
           saveMeasurements={vi.fn()}
         />
@@ -249,6 +259,30 @@ describe("MapToolbar context menu", () => {
     expect(points(setMeasureData)).toHaveLength(2);
   });
 
+  it("offers downloads once there is something to save and the tracks have loaded", () => {
+    // Given no data: nothing to download
+    const { rightClick, click } = setup();
+    const download = () => screen.getByRole("menuitem", { name: "Download as GPX" });
+    rightClick();
+    expect(download()).toHaveAttribute("aria-disabled", "true");
+
+    // When a measurement is drawn and finished, then it can be downloaded
+    fireEvent.click(screen.getByRole("menuitem", { name: "Measure from here" }));
+    click(30, 30);
+    fireEvent.click(screen.getByRole("button", { name: "Finish (Enter)" }));
+    rightClick();
+    expect(download()).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("waits with downloads while tracks are loading", () => {
+    const { rightClick } = setup({ ...exportSource, isEmpty: () => false, isLoading: () => true });
+    rightClick();
+    expect(screen.getByRole("menuitem", { name: "Download as KML" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+  });
+
   it("deletes the pressed point from the menu", () => {
     const { rightClick, setMeasureData, click, setHandle } = setup();
     rightClick();
@@ -308,6 +342,7 @@ describe("MapToolbar saved measurements", () => {
           setMeasureData={setMeasureData}
           measuringRef={{ current: false }}
           onFitToData={undefined}
+          exportSource={exportSource}
           savedMeasurements={saved}
           saveMeasurements={saveMeasurements}
         />

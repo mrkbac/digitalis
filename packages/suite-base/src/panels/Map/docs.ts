@@ -98,8 +98,27 @@ const docs: PanelDocs = {
       title: "Measure a distance",
       steps: ["Click **Measure distance and area**.", "Place points along the path on the map."],
     },
+    {
+      title: "Open a track in QGIS or Google Earth",
+      intro: "Save what the map shows as a file.",
+      steps: [
+        "Hide topics you don't need in **Settings › Topics**.",
+        "Open the panel's **More** menu.",
+        "Click **Download as GeoJSON** for QGIS.",
+        "Or click **Download as KML** for Google Earth.",
+      ],
+    },
   ],
   sections: [
+    {
+      title: "Downloaded files",
+      items: [
+        ["Tracks", "Contain every loaded fix, also where the map draws fewer points."],
+        ["GeoJSON topics", "Contain what the map shows at the current time."],
+        ["Positions without a fix", "Are left out; the track continues in a new segment."],
+        ["Altitude", "Is written as recorded, usually above the WGS 84 ellipsoid, not sea level."],
+      ],
+    },
     {
       title: "Measuring",
       items: [["Measurements", "Stay on the map until cleared and are saved with the layout."]],
