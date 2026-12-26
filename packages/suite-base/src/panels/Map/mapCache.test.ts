@@ -30,7 +30,14 @@ const settle = async () => {
 beforeEach(async () => {
   globalThis.indexedDB = new IDBFactory();
   fetchMock.mockReset();
-  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    const response = await fetchMock(url, init);
+    // Real responses name their URL; those a test makes don't
+    if (!Object.hasOwn(response, "url")) {
+      Object.defineProperty(response, "url", { value: url });
+    }
+    return response;
+  });
   vi.stubGlobal("navigator", { storage: { estimate: async () => ({ quota: 100 * MB }) } });
   vi.stubGlobal("isSecureContext", true);
   localStorage.clear();
@@ -71,6 +78,8 @@ describe("expiryOf", () => {
     [{ "Cache-Control": 'max-age="60"' }, 61_000],
     [{ "Cache-Control": "x-max-age=3600, max-age=0" }, 1000],
     [{ "Cache-Control": "max-age=60s" }, 1000],
+    [{ "Cache-Control": 'max-age="60"oops' }, 1000],
+    [{ "Cache-Control": 'max-age="60' }, 1000],
     [{ "Cache-Control": 'note="no-store, max-age=5", max-age=60' }, 61_000],
     [{ "Cache-Control": "x-no-store, x-no-cache, max-age=60" }, 61_000],
     [{ "Cache-Control": "no-cache" }, 1000],
@@ -197,9 +206,15 @@ describe("loadMapResource", () => {
     expect(cache.hasSavedMaps()).toBe(false);
   });
 
-  it("doesn't save what a redirect loads from a provider that forbids it", async () => {
+  it.each([
+    [
+      "a redirect loads from a provider that forbids it",
+      "https://tile.openstreetmap.org/1/2/3.png",
+    ],
+    ["comes from an unknown address (proxy extension)", ""],
+  ])("doesn't save what %s", async (_name, url) => {
     const response = answer("tile", { "Cache-Control": "max-age=60" });
-    Object.defineProperty(response, "url", { value: "https://tile.openstreetmap.org/1/2/3.png" });
+    Object.defineProperty(response, "url", { value: url });
     fetchMock.mockResolvedValueOnce(response);
     expect(await load()).toBe("tile");
     await settle();

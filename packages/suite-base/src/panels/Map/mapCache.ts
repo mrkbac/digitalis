@@ -30,8 +30,8 @@ const STALE_RETRY_MS = 5 * 60 * 1000;
 const NOT_STORED_HOSTS =
   /(^|\.)(openstreetmap\.org|arcgisonline\.com|arcgis\.com|google\.com|tile\.googleapis\.com|mapbox\.com|virtualearth\.net)$/;
 
-/** One Cache-Control directive: its name, and its value with or without quotes */
-const CACHE_DIRECTIVE = /([^\s=,]+)(?:\s*=\s*(?:"([^"]*)"|([^\s,]*)))?/g;
+/** One Cache-Control directive: its name, and all up to the next comma outside quotes */
+const CACHE_DIRECTIVE = /([^\s=,]+)(?:\s*=((?:"[^"]*"|[^",])*))?/g;
 
 type Meta = {
   size: number;
@@ -99,9 +99,9 @@ export async function cacheKey(url: string): Promise<string | undefined> {
 export function expiryOf(headers: Headers, now: number): number | undefined {
   const cacheControl = headers.get("Cache-Control")?.toLowerCase() ?? "";
   const directives = new Map<string, string>();
-  for (const [, name, quoted, token] of cacheControl.matchAll(CACHE_DIRECTIVE)) {
+  for (const [, name, value] of cacheControl.matchAll(CACHE_DIRECTIVE)) {
     if (!directives.has(name!)) {
-      directives.set(name!, quoted ?? token ?? "");
+      directives.set(name!, value?.trim() ?? "");
     }
   }
   if (directives.has("no-store")) {
@@ -114,7 +114,7 @@ export function expiryOf(headers: Headers, now: number): number | undefined {
   if (maxAge != undefined) {
     // An invalid age counts as expired. The Age header isn't readable cross-origin unless the
     // server exposes it
-    const seconds = /^\d+$/.test(maxAge) ? Number(maxAge) : 0;
+    const seconds = Number(/^("?)(\d+)\1$/.exec(maxAge)?.[2] ?? 0);
     return now + Math.max(0, seconds - Number(headers.get("Age") ?? 0)) * 1000;
   }
   const expires = Date.parse(headers.get("Expires") ?? "");
@@ -355,8 +355,9 @@ async function download(
   const expires = expiryOf(response.headers, now);
   // A login or error page answered with status 200 is not a tile
   const isPage = response.headers.get("Content-Type")?.startsWith("text/html") === true;
-  // Checked again: a redirect may lead to a provider that forbids saving
-  if (expires == undefined || !isStorable(finalUrl)) {
+  // Checked again: a redirect may lead to a provider that forbids saving. The proxy extension
+  // doesn't tell where a response came from (its `url` is empty), so those aren't saved.
+  if (expires == undefined || !isStorable(response.url)) {
     forget();
   } else if (slot && !isPage && data.byteLength <= MAX_ENTRY_BYTES) {
     // Copied: MapLibre transfers the original to its worker

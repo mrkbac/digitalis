@@ -134,11 +134,11 @@ const docs: PanelDocs = {
       items: [
         [
           "Seen areas",
-          "Map areas you have looked at stay available without a connection, unless the map server forbids saving. The oldest are removed when space runs out.",
+          "Map areas you have looked at may stay available without a connection. It depends on the map server's rules and the free space.",
         ],
         [
           "Not available offline",
-          "OpenStreetMap, Esri, Google, Mapbox, and Bing tiles, because of their terms of use. OpenFreeMap works.",
+          "OpenStreetMap, Esri, Google, Mapbox, and Bing tiles, because of their terms of use, and maps from this site or loaded through the proxy extension. OpenFreeMap works.",
         ],
         ["Clear saved maps", "Sign out, or use **Clear offline maps** in **Map layers**."],
       ],
