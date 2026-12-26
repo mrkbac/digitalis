@@ -36,19 +36,21 @@ export function listenForContextPress(
   element: HTMLElement,
   onPress: (press: ContextPress) => boolean,
 ): () => void {
-  const controller = new AbortController();
+  // A popout has its own window; the main one pauses its timers and frames while covered
+  const ownerWindow = element.ownerDocument.defaultView ?? window;
+  const controller = new ownerWindow.AbortController();
   const capture = { capture: true, signal: controller.signal };
 
   let lastPointerType = "mouse";
   let rightDown: { x: number; y: number } | undefined;
-  let touch: { id: number; x: number; y: number; timer: ReturnType<typeof setTimeout> } | undefined;
+  let touch: { id: number; x: number; y: number; timer: number } | undefined;
   /** The finger whose long press opened a menu; its events are kept from the panel until it lifts */
   let openedBy: number | undefined;
   /** The browser may click or ask for its own menu when that finger lifts */
   let swallowClick = false;
 
   const cancelTouch = () => {
-    clearTimeout(touch?.timer);
+    ownerWindow.clearTimeout(touch?.timer);
     touch = undefined;
   };
 
@@ -58,7 +60,7 @@ export function listenForContextPress(
       return;
     }
     press.target?.dispatchEvent(
-      new PointerEvent("pointercancel", {
+      new ownerWindow.PointerEvent("pointercancel", {
         bubbles: true,
         pointerId,
         pointerType: "touch",
@@ -93,9 +95,9 @@ export function listenForContextPress(
       id: pointerId,
       x: clientX,
       y: clientY,
-      timer: setTimeout(() => {
+      timer: ownerWindow.setTimeout(() => {
         // On a busy page the finger may have moved already: moves are delivered before a frame
-        requestAnimationFrame(() => {
+        ownerWindow.requestAnimationFrame(() => {
           if (touch?.id === pointerId) {
             openFromTouch(pointerId, { clientX, clientY, target });
           }
