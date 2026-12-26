@@ -11,6 +11,8 @@ export const panelContextMenu = {
   copyPosition: "Copy position",
   copyRow: "Copy row as JSON",
   copyTopicName: "Copy topic name",
+  deletePoint: "Delete point",
+  finishMeasurement: "Finish measurement",
   measureFromHere: "Measure from here",
   noPosition: "Nothing there to take a position from",
 };

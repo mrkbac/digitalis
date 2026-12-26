@@ -451,6 +451,28 @@ type Measurement = {
 
 let nextMeasurementId = 1;
 
+/** Pick against the rendered handles, so hits match what is drawn (also on 3D terrain). */
+function pickHandle(
+  map: MapLibreMap,
+  { x, y }: { x: number; y: number },
+  radius = HANDLE_PICK_PX,
+): Handle | undefined {
+  const layers = MEASURE_HANDLE_LAYERS.filter((id) => map.getLayer(id) != undefined);
+  const box: [PointLike, PointLike] = [
+    [x - radius, y - radius],
+    [x + radius, y + radius],
+  ];
+  const hits = map.queryRenderedFeatures(box, { layers });
+  const hit = hits.find((f) => f.properties.kind === "vertex") ?? hits[0];
+  return hit
+    ? {
+        measurement: Number(hit.properties.m),
+        kind: hit.properties.kind as Handle["kind"],
+        index: Number(hit.properties.i),
+      }
+    : undefined;
+}
+
 /** Measurement tools and map gesture controls drawn over the map. */
 export function MapToolbar(props: Props): React.JSX.Element {
   const { map, units, showCoordinates, setMeasureData, measuringRef, onFitToData, bottomLeft } =
@@ -466,6 +488,8 @@ export function MapToolbar(props: Props): React.JSX.Element {
   const [terrainTick, setTerrainTick] = useState(0);
   // Mirror for the map event handlers, which are bound once per tool.
   const stateRef = useLatest({ measurements, selectedId });
+  // What the last press landed on, with a finger's larger radius
+  const pressedRef = useRef<Handle>(undefined);
 
   useEffect(() => {
     measuringRef.current = tool != undefined;
@@ -559,70 +583,51 @@ export function MapToolbar(props: Props): React.JSX.Element {
     const selected = () =>
       stateRef.current.measurements.find((m) => m.id === stateRef.current.selectedId);
 
-    // Pick against the rendered handles, so hits match what is drawn (also on 3D terrain).
-    const pickHandle = (
-      event: MapMouseEvent | MapTouchEvent,
-      radius = HANDLE_PICK_PX,
-    ): Handle | undefined => {
-      const layers = MEASURE_HANDLE_LAYERS.filter((id) => map.getLayer(id) != undefined);
-      const { x, y } = event.point;
-      const box: [PointLike, PointLike] = [
-        [x - radius, y - radius],
-        [x + radius, y + radius],
-      ];
-      const hits = map.queryRenderedFeatures(box, { layers });
-      const hit = hits.find((f) => f.properties.kind === "vertex") ?? hits[0];
-      return hit
-        ? {
-            measurement: Number(hit.properties.m),
-            kind: hit.properties.kind as Handle["kind"],
-            index: Number(hit.properties.i),
-          }
-        : undefined;
-    };
-
-    let drag: { id: number; index: number; moved: boolean } | undefined;
+    let drag: { handle: Handle; index: number; moved: boolean } | undefined;
     let suppressClick = false;
+
+    // A midpoint becomes a point once it is dragged or clicked, not when a long press begins on it
+    const insertPoint = (mid: Handle, point: LngLat) => {
+      update(mid.measurement, (m) => ({
+        ...m,
+        points: [...m.points.slice(0, mid.index + 1), point, ...m.points.slice(mid.index + 1)],
+      }));
+    };
 
     // Mouse and touch share one press/drag/release path; touch has no hover, so it only moves a drag
     const onPress = (event: MapMouseEvent | MapTouchEvent, handle: Handle | undefined) => {
+      pressedRef.current = handle;
       suppressClick = false; // a drag past clickTolerance fires no click, so a set flag is stale
       if (!handle) {
         return;
       }
       event.preventDefault(); // keep the map from panning (and pinching, for touch)
       setSelectedId(handle.measurement);
-      if (handle.kind === "mid") {
-        const point: LngLat = [event.lngLat.lng, event.lngLat.lat];
-        update(handle.measurement, (m) => ({
-          ...m,
-          points: [
-            ...m.points.slice(0, handle.index + 1),
-            point,
-            ...m.points.slice(handle.index + 1),
-          ],
-        }));
-        drag = { id: handle.measurement, index: handle.index + 1, moved: true };
-      } else {
-        drag = { id: handle.measurement, index: handle.index, moved: false };
-      }
+      drag = {
+        handle,
+        index: handle.kind === "mid" ? handle.index + 1 : handle.index,
+        moved: false,
+      };
       canvas.style.cursor = "grabbing";
     };
     const onMouseDown = (event: MapMouseEvent) => {
-      onPress(event, event.originalEvent.button === 0 ? pickHandle(event) : undefined);
+      onPress(event, event.originalEvent.button === 0 ? pickHandle(map, event.point) : undefined);
     };
     const onMouseMove = (event: MapMouseEvent | MapTouchEvent) => {
       const lngLat: LngLat = [event.lngLat.lng, event.lngLat.lat];
       if (drag) {
-        const { id, index } = drag;
+        const { handle, index } = drag;
+        if (handle.kind === "mid" && !drag.moved) {
+          insertPoint(handle, lngLat);
+        }
         drag.moved = true;
-        update(id, (m) => ({
+        update(handle.measurement, (m) => ({
           ...m,
           points: m.points.map((p, i) => (i === index ? lngLat : p)),
         }));
         return;
       }
-      const handle = pickHandle(event);
+      const handle = pickHandle(map, event.point);
       canvas.style.cursor = handle ? "grab" : "crosshair";
       const current = selected();
       if (current?.status === "drawing") {
@@ -650,7 +655,7 @@ export function MapToolbar(props: Props): React.JSX.Element {
     const onTouchStart = (event: MapTouchEvent) => {
       // A second finger is a pinch, never a handle drag, and a finger landing mid-drag ends it
       if (event.originalEvent.touches.length === 1) {
-        onPress(event, pickHandle(event, TOUCH_PICK_PX));
+        onPress(event, pickHandle(map, event.point, TOUCH_PICK_PX));
       } else {
         onMouseUp();
       }
@@ -660,7 +665,12 @@ export function MapToolbar(props: Props): React.JSX.Element {
         suppressClick = false;
         return;
       }
-      const handle = pickHandle(event);
+      const pressed = pressedRef.current;
+      if (pressed?.kind === "mid") {
+        insertPoint(pressed, [event.lngLat.lng, event.lngLat.lat]);
+        return;
+      }
+      const handle = pickHandle(map, event.point);
       const current = selected();
       if (handle?.kind === "vertex") {
         if (event.originalEvent.altKey) {
@@ -701,13 +711,6 @@ export function MapToolbar(props: Props): React.JSX.Element {
       const current = selected();
       if (current?.status === "drawing" && current.points.length >= 2) {
         finish(current.id);
-      }
-    };
-    const onContextMenu = (event: MapMouseEvent) => {
-      const handle = pickHandle(event);
-      if (handle?.kind === "vertex") {
-        event.preventDefault();
-        removePoint(handle.measurement, handle.index);
       }
     };
     // Only keys aimed at this panel (map canvas or toolbar), so other panels, dialogs, and menus
@@ -773,7 +776,6 @@ export function MapToolbar(props: Props): React.JSX.Element {
     map.on("touchcancel", onMouseUp);
     map.on("click", onClick);
     map.on("dblclick", onDblClick);
-    map.on("contextmenu", onContextMenu);
     window.addEventListener("keydown", onKey, true);
     return () => {
       canvas.style.cursor = "";
@@ -787,7 +789,6 @@ export function MapToolbar(props: Props): React.JSX.Element {
       map.off("touchcancel", onMouseUp);
       map.off("click", onClick);
       map.off("dblclick", onDblClick);
-      map.off("contextmenu", onContextMenu);
       window.removeEventListener("keydown", onKey, true);
     };
   }, [deleteMeasurement, finish, map, removePoint, startMeasurement, stateRef, tool, update]);
@@ -796,12 +797,12 @@ export function MapToolbar(props: Props): React.JSX.Element {
   const getContextMenuItems = useCallback(
     ({ clientX, clientY, target }: ContextPress): PanelContextMenuItem[] => {
       const canvas = map.getCanvasContainer();
-      // A measuring tool uses presses and right-clicks itself
-      if (tool != undefined || target == undefined || !canvas.contains(target)) {
+      if (target == undefined || !canvas.contains(target)) {
         return [];
       }
       const rect = canvas.getBoundingClientRect();
-      const { lng, lat } = map.unproject([clientX - rect.left, clientY - rect.top]).wrap();
+      const position = { x: clientX - rect.left, y: clientY - rect.top };
+      const { lng, lat } = map.unproject([position.x, position.y]).wrap();
       const point: LngLat = [lng, lat];
       const coordinates = formatCoordinates(point);
       const code = plusCode(point);
@@ -810,7 +811,35 @@ export function MapToolbar(props: Props): React.JSX.Element {
           console.error(err);
         });
       };
+      const drawing = stateRef.current.measurements.find(
+        (m) => m.id === stateRef.current.selectedId && m.status === "drawing",
+      );
+      const toolItems: PanelContextMenuItem[] = [];
+      if (tool != undefined) {
+        const handle = pressedRef.current ?? pickHandle(map, position);
+        if (handle?.kind === "vertex") {
+          toolItems.push({
+            type: "item",
+            label: t("deletePoint"),
+            onclick: () => {
+              removePoint(handle.measurement, handle.index);
+            },
+          });
+        }
+        if (drawing) {
+          toolItems.push({
+            type: "item",
+            label: t("finishMeasurement"),
+            disabled: drawing.points.length < 2,
+            onclick: () => {
+              finish(drawing.id);
+            },
+          });
+        }
+      }
       return [
+        ...toolItems,
+        ...(toolItems.length > 0 ? [{ type: "divider" as const }] : []),
         {
           type: "item",
           label: t("copyCoordinates"),
@@ -825,19 +854,24 @@ export function MapToolbar(props: Props): React.JSX.Element {
             `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(coordinates.replace(" ", ""))}`,
           ),
         },
-        { type: "divider" },
-        {
-          type: "item",
-          label: t("measureFromHere"),
-          onclick: () => {
-            setCursor(undefined);
-            setTool("distance");
-            startMeasurement("distance", point);
-          },
-        },
+        // Would leave the one being drawn unfinished
+        ...(drawing && tool != undefined
+          ? []
+          : [
+              { type: "divider" as const },
+              {
+                type: "item" as const,
+                label: t("measureFromHere"),
+                onclick: () => {
+                  setCursor(undefined);
+                  setTool("distance");
+                  startMeasurement("distance", point);
+                },
+              },
+            ]),
       ];
     },
-    [map, startMeasurement, t, tool],
+    [finish, map, removePoint, startMeasurement, stateRef, t, tool],
   );
 
   const selected = measurements.find((m) => m.id === selectedId);
@@ -1078,7 +1112,7 @@ export function MapToolbar(props: Props): React.JSX.Element {
             ))}
             {!hintSeen && (
               <Typography variant="caption" color="textSecondary" style={{ display: "block" }}>
-                {hint} Drag to move, right-click to delete.
+                {hint} Drag to move, right-click or hold to delete.
               </Typography>
             )}
             {selected && (

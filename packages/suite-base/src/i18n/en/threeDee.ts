@@ -452,7 +452,7 @@ export const threeDee = {
   measureHeight: "Height",
   measureProfile: "Height profile",
   measureHelp:
-    "Click to place points. Right-click or Esc finishes, Backspace undoes a point. Drag points to edit; Del removes the selected measurement.",
+    "Click to place points. Esc or the right-click menu finishes, Backspace undoes a point. Drag points to edit; Del removes the selected measurement.",
   measureResultsIn: "Results in",
   measureDisplayFrame: "Display frame",
   measureFrame: "Frame",
