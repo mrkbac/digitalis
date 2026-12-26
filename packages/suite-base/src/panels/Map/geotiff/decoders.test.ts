@@ -1,8 +1,22 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import * as geotiff from "geotiff";
 import { deflateSync } from "node:zlib";
 
-import { completeJpeg, decodeLzw, inflateNatively, undoPredictor8 } from "./decoders";
+import {
+  completeJpeg,
+  decodeJpegNatively,
+  decodeLzw,
+  hasExif,
+  inflateNatively,
+  registerFastDecoders,
+  undoPredictor8,
+} from "./decoders";
+
+vi.mock("geotiff", async (importOriginal) => {
+  const original = await importOriginal<typeof geotiff>();
+  return { ...original, addDecoder: vi.fn(), getDecoder: vi.fn(original.getDecoder) };
+});
 
 /** TIFF 6.0's LZW compression, section 13. */
 function encodeLzw(data: Uint8Array): Uint8Array {
@@ -109,5 +123,40 @@ describe("completeJpeg", () => {
     expect(bytes.slice(18)).toEqual([7, 8, 9, 1, 2, 0xff, 0xd9]);
     const [, adobe] = completeJpeg(data, undefined, "rgb");
     expect(adobe!.at(-1)).toBe(0); // RGB
+  });
+});
+
+describe("hasExif", () => {
+  // JFIF header, optional EXIF data, start of the pixels
+  const jpeg = (...exif: number[]) =>
+    Uint8Array.of(0xff, 0xd8, 0xff, 0xe0, 0, 4, 1, 1, ...exif, 0xff, 0xda, 0, 2, 0xff, 0xe1, 0, 2);
+  const EXIF = [0xff, 0xff, 0xe1, 0, 4, 9, 9];
+
+  it("looks only before the pixels", () => {
+    expect(hasExif(jpeg())).toBe(false);
+    expect(hasExif(jpeg(...EXIF))).toBe(true);
+  });
+
+  it("leaves such files to the decoder that ignores the orientation", async () => {
+    const plain = jpeg();
+    const withExif = jpeg(...EXIF);
+    await expect(decodeJpegNatively(withExif.buffer, undefined, "rgb")).rejects.toThrow("EXIF");
+    await expect(decodeJpegNatively(plain.buffer, withExif, "rgb")).rejects.toThrow("EXIF");
+  });
+});
+
+describe("registerFastDecoders", () => {
+  it("keeps working when a decoder can't be loaded, and tries again", async () => {
+    const LZW = 5;
+    const DEFLATE = [8, 32946];
+    const registered = () => vi.mocked(geotiff.addDecoder).mock.calls.map(([codes]) => codes);
+    vi.mocked(geotiff.getDecoder).mockRejectedValueOnce(new Error("offline"));
+
+    await registerFastDecoders();
+    expect(registered()).toEqual([LZW]);
+    await registerFastDecoders();
+    expect(registered()).toEqual([LZW, LZW, DEFLATE]);
+    await registerFastDecoders();
+    expect(registered()).toHaveLength(3);
   });
 });

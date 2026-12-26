@@ -159,10 +159,24 @@ export async function inflateNatively(
   }
 }
 
-/** Register faster decoders than the JavaScript ones that geotiff comes with. */
-export async function registerFastDecoders(): Promise<void> {
-  addDecoder(LZW, async () => LzwDecoder);
+let registration: Promise<void> | undefined;
 
+/**
+ * Replace decoders that geotiff comes with by faster ones. Never fails: a decoder that can't be
+ * replaced stays as it is, and the next call tries again.
+ */
+export async function registerFastDecoders(): Promise<void> {
+  registration ??= (async () => {
+    addDecoder(LZW, async () => LzwDecoder);
+    await registerNativeDeflate();
+  })().catch(() => {
+    registration = undefined;
+  });
+  await registration;
+}
+
+async function registerNativeDeflate(): Promise<void> {
+  // Loads geotiff's decoder over the network, so this can fail
   const inflate = await getDecoder(DEFLATE[0]!, {} as ConstructorParameters<typeof BaseDecoder>[0]);
   class NativeDeflateDecoder extends FastDecoder {
     public override async decodeBlock(buffer: ArrayBuffer): Promise<ArrayBufferLike> {
@@ -214,13 +228,37 @@ export function completeJpeg(
   ];
 }
 
+/** Whether a JPEG has EXIF data before its pixels. */
+export function hasExif(jpeg: Uint8Array): boolean {
+  const APP1 = 0xe1;
+  const START_OF_SCAN = 0xda;
+  // Segments: 0xff, type, length (2 bytes, with themselves)
+  for (let at = 2; at + 3 < jpeg.length && jpeg[at] === 0xff; ) {
+    const type = jpeg[at + 1]!;
+    if (type === 0xff) {
+      at++; // Padding
+      continue;
+    }
+    if (type === APP1 || type === START_OF_SCAN) {
+      return type === APP1;
+    }
+    at += 2 + jpeg[at + 2]! * 256 + jpeg[at + 3]!;
+  }
+  return false;
+}
+
 /** Decode a color JPEG with the browser's decoder. Returns RGBA. */
 export async function decodeJpegNatively(
   data: ArrayBuffer,
   tables: Uint8Array | undefined,
   colorSpace: "rgb" | "ycbcr",
 ): Promise<ImageData> {
-  const parts = completeJpeg(new Uint8Array(data), tables, colorSpace) as BlobPart[];
+  const jpeg = new Uint8Array(data);
+  if (hasExif(jpeg) || (tables && hasExif(tables))) {
+    // Browsers would rotate the pixels as the EXIF data says, which TIFF doesn't
+    throw new Error("JPEG with EXIF data");
+  }
+  const parts = completeJpeg(jpeg, tables, colorSpace) as BlobPart[];
   const bitmap = await createImageBitmap(new Blob(parts, { type: "image/jpeg" }), {
     colorSpaceConversion: "none",
   });
