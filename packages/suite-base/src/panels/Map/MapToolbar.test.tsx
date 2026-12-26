@@ -331,7 +331,7 @@ describe("MapToolbar context menu", () => {
     expect(points(setMeasureData)).toHaveLength(2);
   });
 
-  it("offers only what acts on the pressed spot", () => {
+  it("offers what acts on the pressed spot, and copying the image", () => {
     const { rightClick } = setup();
     rightClick();
     expect(itemNames()).toEqual([
@@ -339,6 +339,7 @@ describe("MapToolbar context menu", () => {
       expect.stringMatching(/^Copy plus code/),
       "Copy Google Maps link",
       "Measure from here",
+      "Copy image",
     ]);
   });
 

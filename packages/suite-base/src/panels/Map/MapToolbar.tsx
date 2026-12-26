@@ -40,6 +40,7 @@ import {
 import { PANEL_FLOATING_TOOLBAR_HEIGHT } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import {
   type PanelMenuItem,
+  toContextMenuItems,
   usePanelMenuItems,
 } from "@digitalis/suite-base/components/PanelToolbar/panelMenuItems";
 import { useLocalStorage } from "@digitalis/suite-base/hooks/useLocalStorage";
@@ -964,6 +965,7 @@ export function MapToolbar(props: Props): React.JSX.Element {
   }, [deleteMeasurement, finish, map, removePoint, startMeasurement, stateRef, tool, update]);
 
   const { t } = useTranslation("panelContextMenu");
+  const { t: tButtons } = useTranslation("panelButtons");
   const getMenuItems = useCallback((): PanelMenuItem[] => {
     const readMeasurements = () =>
       measurementsToExport(stateRef.current.measurements, units, (point) =>
@@ -1002,7 +1004,7 @@ export function MapToolbar(props: Props): React.JSX.Element {
   }, [exportSource, map, stateRef, units]);
   usePanelMenuItems(getMenuItems, map.getContainer());
 
-  // Only what acts on the pressed spot; what acts on the whole map is in the More menu
+  // What acts on the pressed spot, and Copy image; the rest for the whole map is in the More menu
   const getContextMenuItems = useCallback(
     ({ clientX, clientY, target }: ContextPress): PanelContextMenuItem[] => {
       const canvas = map.getCanvasContainer();
@@ -1076,10 +1078,15 @@ export function MapToolbar(props: Props): React.JSX.Element {
                   startMeasurement("distance", point);
                 },
               },
+              { type: "divider" as const },
+              ...toContextMenuItems(
+                getMenuItems().filter(({ button }) => button === MAP_BUTTONS.copyImage),
+                (button) => tButtons(`${button.id}.title`),
+              ),
             ]),
       ];
     },
-    [finish, map, removePoint, startMeasurement, stateRef, t, tool],
+    [finish, getMenuItems, map, removePoint, startMeasurement, stateRef, t, tButtons, tool],
   );
 
   const selected = measurements.find((m) => m.id === selectedId);
