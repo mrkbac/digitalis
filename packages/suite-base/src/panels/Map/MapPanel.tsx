@@ -194,6 +194,9 @@ function hitContent(hit: Hit, timezone: string | undefined): HTMLElement {
   return root;
 }
 
+/** Going to coordinates zooms in at least this far, to see what is around them. */
+const GO_TO_MIN_ZOOM = 16;
+
 /** Rows listed per topic, and topics listed, when several features are under the cursor. */
 const ROWS_PER_TOPIC = 3;
 const TOPICS_LISTED = 6;
@@ -1703,6 +1706,16 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
     };
   }, [dataSize, fitToData, map]);
 
+  const goTo = useCallback(
+    (center: [number, number]) => {
+      didInitialFitRef.current = true;
+      // Following would take the map back with the next position
+      setConfig((prev) => (prev.followTopic === "" ? prev : { ...prev, followTopic: "" }));
+      map?.jumpTo({ center, zoom: Math.max(map.getZoom(), GO_TO_MIN_ZOOM) });
+    },
+    [map],
+  );
+
   // Follow a topic.
   useEffect(() => {
     if (!map || !config.followTopic || userMovingRef.current) {
@@ -1977,6 +1990,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
             setMeasureData={setMeasureData}
             measuringRef={measuringRef}
             exportSource={exportSource}
+            onGoTo={goTo}
             savedMeasurements={config.measurements}
             saveMeasurements={saveMeasurements}
             onFitToData={dataSize > 0 ? fitToData : undefined}

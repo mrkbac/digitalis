@@ -10,6 +10,7 @@ import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import FitScreenIcon from "@mui/icons-material/FitScreen";
 import HeightIcon from "@mui/icons-material/Height";
 import ImageOutlinedIcon from "@mui/icons-material/ImageOutlined";
+import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
 import StraightenIcon from "@mui/icons-material/Straighten";
 import UndoIcon from "@mui/icons-material/Undo";
 
@@ -26,6 +27,7 @@ export const MAP_BUTTONS = {
   angle: { id: "mapMeasureAngle", icon: ChangeHistoryIcon, placement: "overlay" },
   point: { id: "mapPinPoints", icon: AddLocationAltOutlinedIcon, placement: "overlay" },
   clearAll: { id: "mapClearMeasurements", icon: DeleteOutlinedIcon, placement: "overlay" },
+  goTo: { id: "mapGoTo", icon: PlaceOutlinedIcon, placement: "menu" },
   copyImage: { id: "mapCopyImage", icon: ContentCopyIcon, placement: "menu" },
   savePng: { id: "mapSavePng", icon: ImageOutlinedIcon, placement: "menu" },
   downloadGeoJson: {

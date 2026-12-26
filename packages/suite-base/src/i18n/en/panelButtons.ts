@@ -42,6 +42,10 @@ export const panelButtons = {
     title: "Delete measurement",
     help: "In the result card: removes the selected measurement from the map.",
   },
+  mapGoTo: {
+    title: "Go to coordinates…",
+    help: "Moves the map to pasted coordinates, a full plus code or a map link, and pins the place. Stops following a topic.",
+  },
   mapCopyImage: {
     title: "Copy image",
     help: "Copies the map as shown to the clipboard, with its legends and the map credits.",
