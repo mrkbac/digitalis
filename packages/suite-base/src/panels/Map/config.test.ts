@@ -75,6 +75,14 @@ describe("applySettingsAction", () => {
   const apply = (config: Config, ...actions: SettingsTreeAction[]) =>
     actions.reduce((c, a) => applySettingsAction(c, a, []), config);
 
+  it("sets a trail length and goes back to the whole track when it is emptied or 0", () => {
+    const path = ["topics", "/gps", "trailSeconds"];
+    const trail = apply(base, update(path, 30));
+    expect(trail.topicStyles["/gps"]?.trailSeconds).toBe(30);
+    expect(apply(trail, update(path, undefined)).topicStyles["/gps"]?.trailSeconds).toBe(undefined);
+    expect(apply(trail, update(path, 0)).topicStyles["/gps"]?.trailSeconds).toBe(undefined);
+  });
+
   it("adds, reorders, and deletes layers", () => {
     let config = apply(base, nodeAction("add-layer", ["layers"]));
     expect(config.layers.map((l) => l.source)).toEqual(["esri-transportation", "ofm-liberty"]);
