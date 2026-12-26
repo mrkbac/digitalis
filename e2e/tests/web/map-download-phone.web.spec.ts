@@ -40,7 +40,7 @@ async function createRecording(): Promise<Buffer> {
       sequence: i,
       logTime: time,
       publishTime: time,
-      data: encode({ latitude: 10 + i * 1e-6, longitude: 20, altitude: 5 }),
+      data: encode({ latitude: 10 + i * 2e-5, longitude: 20, altitude: 5 }),
     });
   }
   await writer.end();
@@ -54,7 +54,7 @@ test("saves the track as GPX and the map as a picture", { tag: "@smoke" }, async
       "map!a": {
         layers: [],
         center: { lat: 10, lon: 20 },
-        zoomLevel: 12,
+        zoomLevel: 15,
         topicColors: { "/gps": "#ff0000" },
         topicStyles: { "/gps": { pointSize: 20 } },
       },
@@ -99,7 +99,7 @@ test("saves the track as GPX and the map as a picture", { tag: "@smoke" }, async
     '<trkpt lat="10" lon="20"><ele>5</ele><time>2023-11-14T22:13:20.000Z</time></trkpt>',
   );
 
-  // And the picture shows the red track, not an empty map
+  // And the picture shows the red track, also away from the current position at its center
   await page.getByRole("button", { name: "More" }).first().tap();
   const saving = page.waitForEvent("download");
   await page.getByRole("menuitem", { name: "Save as PNG" }).tap();
@@ -113,7 +113,8 @@ test("saves the track as GPX and the map as a picture", { tag: "@smoke" }, async
     ctx.drawImage(image, 0, 0);
     const { data: pixels } = ctx.getImageData(0, 0, image.width, image.height);
     let count = 0;
-    for (let i = 0; i < pixels.length; i += 4) {
+    const end = Math.floor(image.height * 0.4) * image.width * 4;
+    for (let i = 0; i < end; i += 4) {
       count += pixels[i] > 180 && pixels[i + 1] < 80 && pixels[i + 2] < 80 ? 1 : 0;
     }
     return count;
