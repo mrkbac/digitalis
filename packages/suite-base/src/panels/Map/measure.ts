@@ -22,6 +22,19 @@ export const TOOL_RULES: Record<MeasureTool, ToolRules> = {
   point: { lines: false, editableShape: false },
 };
 
+/** A measurement as the layout keeps it. */
+export type SavedMeasurement = {
+  tool: MeasureTool;
+  points: LngLat[];
+  /** Distance tool only: closed on its first point, so it measures an area. */
+  closed?: boolean;
+};
+
+/** Whether a measurement has enough points to show something. */
+export function isWorthSaving({ tool, points }: SavedMeasurement): boolean {
+  return points.length >= (TOOL_RULES[tool].lines ? 2 : 1);
+}
+
 /** Local east/north/up offset of `to` from `from` in meters (flat-earth, fine below ~10 km). */
 function enu(from: LngLat, to: LngLat, up: number): [number, number, number] {
   const metersPerDegree = (6371008.8 * Math.PI) / 180;
