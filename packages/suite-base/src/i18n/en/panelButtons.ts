@@ -5,6 +5,12 @@
  * `PanelButton.id`. Both are required, so a button can't ship undocumented.
  */
 export const panelButtons = {
+  mapZoomIn: { title: "Zoom in", help: "Moves the map closer." },
+  mapZoomOut: { title: "Zoom out", help: "Moves the map further away." },
+  mapCompass: {
+    title: "Reset north",
+    help: "Shows how the map is turned. Click for north up without tilt, drag to turn and tilt.",
+  },
   mapZoomToData: { title: "Zoom to data", help: "Fits the map to all shown topics." },
   mapRecenter: {
     title: "Re-center",
@@ -12,7 +18,7 @@ export const panelButtons = {
   },
   mapMeasuringTools: {
     title: "Measuring tools",
-    help: "Shown instead of the tools when the panel is short: opens them, showing the active tool.",
+    help: "Opens the tools below. Shows the active one.",
   },
   mapMeasureDistance: {
     title: "Measure distance and area",
@@ -34,6 +40,10 @@ export const panelButtons = {
     title: "Clear all measurements",
     help: "Removes every measurement from the map.",
   },
+  mapStopMeasuring: {
+    title: "Stop measuring",
+    help: "In the result card: turns the tool off. The measurements stay on the map.",
+  },
   mapFinishMeasurement: {
     title: "Finish",
     help: "In the result card while drawing: ends the measurement at its last point.",
@@ -48,11 +58,11 @@ export const panelButtons = {
   },
   mapGoTo: {
     title: "Go to coordinates…",
-    help: "Moves the map to pasted coordinates, a full plus code or a map link, and pins the place. Pauses following a topic.",
+    help: "Moves to pasted coordinates, a full plus code or a map link and pins them. Pauses following.",
   },
   mapOpenFile: {
     title: "Open GeoJSON, GPX or KML…",
-    help: "Shows a file from your device as a map layer. The layout remembers it in this browser only.",
+    help: "Shows a file from your device as a map layer, in this browser only.",
   },
   mapCopyImage: {
     title: "Copy image",

@@ -429,11 +429,17 @@ function updateLayer(
 }
 
 /** Actions for the node that holds the layer stack. */
-export function layerStackActions(saved: readonly SourceParams[]): SettingsTreeNodeAction[] {
+export function layerStackActions(
+  saved: readonly SourceParams[],
+  { hasSavedMaps }: { hasSavedMaps: boolean },
+): SettingsTreeNodeAction[] {
   return [
     { type: "action", id: "add-layer", label: "Add layer", icon: "Add", display: "inline" },
     ...(saved.length > 0
       ? [{ type: "action" as const, id: "forget-saved", label: "Forget saved custom sources" }]
+      : []),
+    ...(hasSavedMaps
+      ? [{ type: "action" as const, id: "clear-offline-maps", label: "Clear offline maps" }]
       : []),
   ];
 }
@@ -455,7 +461,8 @@ export function layerStackChildren(
 
 /**
  * Apply a settings action to a layer stack in place (e.g. an immer draft). `depth` is the index
- * of the layer index in the action's path. "forget-saved" is a side effect left to the caller.
+ * of the layer index in the action's path. "forget-saved" and "clear-offline-maps"
+ * are side effects left to the caller.
  */
 export function applyLayerStackAction(
   layers: MapLayer[],

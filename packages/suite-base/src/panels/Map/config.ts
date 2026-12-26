@@ -419,7 +419,10 @@ export function buildSettingsTree(
   eligibleTopics: Omit<Topic, "datatype">[],
   saved: readonly SourceParams[],
   layerErrors: ReadonlyMap<string, string>,
-  placements: ReadonlyMap<string, Placement> = new Map(),
+  {
+    placements = new Map(),
+    hasSavedMaps = false,
+  }: { placements?: ReadonlyMap<string, Placement>; hasSavedMaps?: boolean } = {},
 ): DocumentedNodes {
   const followOptions = eligibleTopics
     .filter((t) => isPositionSchema(t.schemaName) && isTopicShown(config, t))
@@ -497,7 +500,7 @@ export function buildSettingsTree(
   const layers: DocumentedNode = {
     label: "Map layers",
     help: "Stacked top-most first: base maps, overlays, elevation, or your own sources.",
-    actions: layerStackActions(saved),
+    actions: layerStackActions(saved, { hasSavedMaps }),
     children: layerStackChildren(config.layers, saved, [...MAP_SOURCE_KINDS, "geodata"], (layer) =>
       layerErrors.get(layer.id),
     ),
@@ -570,7 +573,10 @@ function updateTopic(draft: Config, path: readonly string[], value: unknown) {
   }
 }
 
-/** Pure reducer for settings tree actions. "forget-saved" is a side effect left to the caller. */
+/**
+ * Pure reducer for settings tree actions. "forget-saved" and "clear-offline-maps" are side effects
+ * left to the caller.
+ */
 export function applySettingsAction(
   config: Config,
   action: SettingsTreeAction,

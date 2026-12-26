@@ -2,7 +2,7 @@
 
 import { type LngLat, plusCodeToLngLat } from "./geo";
 
-/** Why a text isn't a position; the names are keys of the `mapGoTo` texts. */
+/** Why a text isn't a position. */
 export type PositionError = "unreadable" | "shortPlusCode" | "outOfRange";
 
 export type ParsedPosition =
