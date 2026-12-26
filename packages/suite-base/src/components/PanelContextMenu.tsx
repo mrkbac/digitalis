@@ -11,6 +11,10 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Immutable } from "@digitalis/suite";
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
 import { PANEL_ROOT_CLASS_NAME } from "@digitalis/suite-base/components/PanelRoot";
+import {
+  type ContextPress,
+  listenForContextPress,
+} from "@digitalis/suite-base/util/listenForContextPress";
 
 /**
  * Types of items that can be included in a context menu. Either a clickable item
@@ -36,23 +40,16 @@ export type PanelContextMenuItem =
     };
 
 type PanelContextMenuProps = {
-  /** @returns List of menu items */
-  getItems: () => Immutable<PanelContextMenuItem[]>;
+  /**
+   * @param press Where the menu was asked for, for actions on that spot
+   * @returns List of menu items; no menu opens when it is empty
+   */
+  getItems: (press: ContextPress) => Immutable<PanelContextMenuItem[]>;
 };
 
 /**
- * What fired a contextmenu event: browsers that send it as a PointerEvent say so; else the last
- * pointer pressed in the panel. A keyboard's context menu key reports an empty type.
- */
-function contextMenuPointerType(event: MouseEvent, lastPointerType: string): string {
-  return "pointerType" in event && typeof event.pointerType === "string" && event.pointerType !== ""
-    ? event.pointerType
-    : lastPointerType;
-}
-
-/**
- * This is a convenience component for attaching a context menu to a panel. It
- * must be a child of a Panel component to work.
+ * This is a convenience component for attaching a context menu to a panel, opened
+ * by a right-click or a long press. It must be a child of a Panel component to work.
  */
 function PanelContextMenuComponent(props: PanelContextMenuProps): React.JSX.Element {
   const { getItems } = props;
@@ -73,53 +70,15 @@ function PanelContextMenuComponent(props: PanelContextMenuProps): React.JSX.Elem
       return;
     }
 
-    const open = (event: MouseEvent) => {
-      setPosition({ x: event.clientX, y: event.clientY });
-      setItems(getItems());
-    };
-
-    // A mouse opens the menu when the right button is released, but not if the mouse moved in
-    // between press & release: right-dragging pans or rotates the view in some panels. The
-    // browser's contextmenu event can't tell, as macOS fires it on press.
-    let rightClickState: "none" | "down" | "canceled" = "none";
-    const handleMouseUp = (event: MouseEvent) => {
-      if (event.button === 2 && rightClickState === "down") {
-        open(event);
-        rightClickState = "none";
+    return listenForContextPress(parent, (press) => {
+      const pressItems = getItems(press);
+      if (pressItems.length === 0) {
+        return false;
       }
-    };
-    const handleMouseMove = (_event: MouseEvent) => {
-      rightClickState = "canceled";
-    };
-    const handleMouseDown = (event: MouseEvent) => {
-      if (event.button === 2) {
-        rightClickState = "down";
-      }
-    };
-    // Touch has no right button: a long press fires only contextmenu (Android; iOS fires none).
-    let lastPointerType = "mouse";
-    const handlePointerDown = (event: PointerEvent) => {
-      lastPointerType = event.pointerType;
-    };
-    const handleContextMenu = (event: MouseEvent) => {
-      event.preventDefault();
-      if (contextMenuPointerType(event, lastPointerType) !== "mouse") {
-        open(event);
-      }
-    };
-
-    parent.addEventListener("pointerdown", handlePointerDown, { capture: true });
-    parent.addEventListener("mousedown", handleMouseDown);
-    parent.addEventListener("mousemove", handleMouseMove);
-    parent.addEventListener("mouseup", handleMouseUp);
-    parent.addEventListener("contextmenu", handleContextMenu);
-    return () => {
-      parent.removeEventListener("pointerdown", handlePointerDown, { capture: true });
-      parent.removeEventListener("mousedown", handleMouseDown);
-      parent.removeEventListener("mousemove", handleMouseMove);
-      parent.removeEventListener("mouseup", handleMouseUp);
-      parent.removeEventListener("contextmenu", handleContextMenu);
-    };
+      setPosition({ x: press.clientX, y: press.clientY });
+      setItems(pressItems);
+      return true;
+    });
   }, [getItems]);
 
   return (
