@@ -325,7 +325,7 @@ export default function LayoutBrowser({
   };
 
   return (
-    <Stack fullHeight flex="auto" overflow="auto">
+    <Stack fullHeight flex="auto" overflow="auto" style={{ scrollbarGutter: "stable" }}>
       {promptModal}
       {shareDialog}
       {isDeletedOpen && restorableStorage && (
