@@ -54,7 +54,6 @@ import { selectHasPlayer } from "@digitalis/suite-base/components/MessagePipelin
 import { usePanelGuideStore } from "@digitalis/suite-base/components/PanelDocs/PanelGuide";
 import { RecentSourceLabel } from "@digitalis/suite-base/components/RecentSourceLabel";
 import Stack from "@digitalis/suite-base/components/Stack";
-import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
 import {
   RecentSource,
   usePlayerSelection,
@@ -498,9 +497,6 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
       )}
 
       <footer className={classes.footer}>
-        <Typography variant="body2" color="textSecondary">
-          {t("newToLichtblick")}
-        </Typography>
         <Button
           size="small"
           onClick={() => {
@@ -529,9 +525,6 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
         >
           {t(hasPlayer ? "backToWorkspace" : "openEmptyWorkspace")}
         </Button>
-        <Typography variant="caption" color="textSecondary">
-          {t("version", { version: APP_CONFIG.version })}
-        </Typography>
       </footer>
     </Stack>
   );

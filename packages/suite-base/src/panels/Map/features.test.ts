@@ -4,6 +4,7 @@
 import { MessageEvent } from "@digitalis/suite";
 
 import {
+  cutToTrail,
   DrawnTrack,
   fixPasses,
   groupHitsByTopic,
@@ -246,6 +247,46 @@ describe("resolveTrackFix", () => {
       });
     }
     expect(resolveTrackFix(tracks, 0, 2, [2, 0])).toBeUndefined();
+  });
+});
+
+describe("cutToTrail", () => {
+  // One fix per second at longitude = time, drawn every second fix, in two runs
+  const track = (): DrawnTrack => {
+    const store = storeOf(Array.from({ length: 11 }, (_unused, i): [number, number] => [i, 0]));
+    return {
+      store,
+      version: store.version,
+      length: store.length,
+      tailReplacements: store.tailReplacements,
+      indices: Uint32Array.of(0, 2, 4, 6, 8, 10),
+      runs: [0, 3],
+      color: "#ff0000",
+      style: { history: "both" },
+    };
+  };
+  const drawnIndices = (now: number, seconds: number) => [
+    ...cutToTrail(track(), now, seconds).indices,
+  ];
+
+  it("keeps the fixes of the last seconds and leaves out later ones", () => {
+    expect(drawnIndices(8, 4)).toEqual([4, 6, 8]);
+    expect(drawnIndices(9, 4)).toEqual([6, 8]);
+    expect(drawnIndices(100, 4)).toEqual([]);
+    expect(drawnIndices(-1, 4)).toEqual([]);
+  });
+
+  it("keeps a gap between runs and draws none across it", () => {
+    expect(cutToTrail(track(), 8, 4).runs).toEqual([0, 1]);
+    expect(cutToTrail(track(), 10, 4).runs).toEqual([0]);
+    expect(cutToTrail(track(), 100, 4).runs).toEqual([]);
+  });
+
+  it("lists only fixes of the trail under the cursor", () => {
+    const trail = cutToTrail(track(), 8, 4);
+    expect(resolveTrackFix([trail], 0, 4, [4, 0], 1.5)?.runs).toEqual([[4, 5]]);
+    expect(resolveTrackFix([trail], 0, 8, [8, 0], 1.5)?.runs).toEqual([[7, 8]]);
+    expect(resolveTrackFix([trail], 0, 4, [3, 0])?.runs).toEqual([[4, 4]]);
   });
 });
 

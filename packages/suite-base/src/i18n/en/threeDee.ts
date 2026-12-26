@@ -335,8 +335,6 @@ export const threeDee = {
 
   // Image annotations
   imageAnnotations: "Image annotations",
-  downloadImage: "Download image",
-  copyImage: "Copy image",
 
   // Images
   cameraInfo: "Camera info",
@@ -454,7 +452,7 @@ export const threeDee = {
   measureHeight: "Height",
   measureProfile: "Height profile",
   measureHelp:
-    "Click to place points. Right-click or Esc finishes, Backspace undoes a point. Drag points to edit; Del removes the selected measurement.",
+    "Click to place points. Esc or the right-click menu finishes, Backspace undoes a point. Drag points to edit; Del removes the selected measurement.",
   measureResultsIn: "Results in",
   measureDisplayFrame: "Display frame",
   measureFrame: "Frame",
@@ -493,6 +491,9 @@ export const threeDee = {
     "Roll, pitch and yaw turn around the frame's own axes: X, then Y, then Z, each turn on the already rotated axes (intrinsic XYZ).",
   frameMeasureFromBadge: "from",
   frameMeasureToBadge: "to",
+
+  // Pixel readout of the Image panel
+  pixelReadoutClose: "Stop reading this pixel",
 
   // Voxel grids
   voxelBitColorModeHelp:

@@ -34,6 +34,7 @@ import PlayerBuilder from "@digitalis/suite-base/testing/builders/PlayerBuilder"
 import PlotBuilder from "@digitalis/suite-base/testing/builders/PlotBuilder";
 import RosTimeBuilder from "@digitalis/suite-base/testing/builders/RosTimeBuilder";
 import { PanelConfig } from "@digitalis/suite-base/types/panels";
+import clipboard from "@digitalis/suite-base/util/clipboard";
 import { downloadFiles } from "@digitalis/suite-base/util/download";
 import { PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
 
@@ -94,6 +95,7 @@ describe("usePlotInteractionHandlers", () => {
   const mockBuildTooltip = vi.fn();
 
   const setup = ({
+    canvasDiv = null,
     config,
     coordinator,
     draggingRef,
@@ -117,6 +119,7 @@ describe("usePlotInteractionHandlers", () => {
     );
 
     const props: UsePlotInteractionHandlersProps = {
+      canvasDiv,
       config: {
         ...DEFAULT_PLOT_CONFIG,
         ...config,
@@ -788,6 +791,45 @@ describe("usePlotInteractionHandlers", () => {
       const item = findMenuItem(result.current.getPanelContextMenuItems(), "Copy values at cursor");
 
       expect(item.disabled).toBe(true);
+    });
+
+    it("copies the values at a long press, which has no cursor", async () => {
+      // Given a plot with one series, seen by no mouse
+      const canvasDiv = document.createElement("div");
+      vi.spyOn(canvasDiv, "getBoundingClientRect").mockReturnValue({
+        left: 10,
+        top: 20,
+      } as DOMRect);
+      const getLatestElementsAtPixel = vi
+        .fn()
+        .mockResolvedValue([{ configIndex: 0, data: { x: 1.5, y: 7 } }]);
+      const copy = vi.spyOn(clipboard, "copy").mockResolvedValue();
+      const { result } = setup({
+        canvasDiv,
+        coordinator: { getXValueAtPixel: () => 1.5 } as unknown as PlotCoordinator,
+        renderer: {
+          getLatestElementsAtPixel,
+        } as unknown as UsePlotInteractionHandlersProps["renderer"],
+        config: {
+          paths: [{ value: "/a.x", enabled: true, timestampMethod: "receiveTime" }],
+        } as unknown as PlotConfig,
+      });
+
+      // When the menu opens there and the values are copied
+      await act(async () => {
+        const items = result.current.getPanelContextMenuItems({
+          clientX: 110,
+          clientY: 70,
+          target: canvasDiv,
+        });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        findMenuItem(items, "Copy values at cursor").onclick();
+      });
+
+      // Then they are the ones under the finger
+      expect(getLatestElementsAtPixel).toHaveBeenCalledWith({ x: 100, y: 50 });
+      expect(copy).toHaveBeenCalledTimes(1);
+      expect(copy.mock.calls[0]![0]).toMatch(/\t1\.5\n\/a\.x\t7$/);
     });
 
     it("downloads the visible range with a _visible file name", async () => {

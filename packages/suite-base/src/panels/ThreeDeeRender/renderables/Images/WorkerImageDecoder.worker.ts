@@ -15,6 +15,17 @@ import { DecodedDepth, DepthDecodeOptions } from "./imageRenderModeSettings";
 import { colorizeDepth, decodeDepthImage, defaultDepthScale } from "./imageRenderModes";
 import type { Image as RosImage } from "../../ros";
 
+/** Also returns the unpacked depth image, which holds the values behind the colors. */
+async function decodeCompressedDepthImage(
+  input: CompressedImageTypes,
+  options: Partial<RawImageOptions>,
+): Promise<{ image: ImageData; depth: RawImage }> {
+  const depth = await decodeCompressedDepth(input);
+  const image = new ImageData(depth.width, depth.height);
+  decodeRawImage(depth, options, image.data);
+  return Comlink.transfer({ image, depth }, [image.data.buffer, depth.data.buffer]);
+}
+
 async function decode(
   input: RosImage | RawImage | CompressedImageTypes,
   options: Partial<RawImageOptions>,
@@ -45,6 +56,7 @@ async function decodeDepth(
 
 export const service = {
   decode,
+  decodeCompressedDepthImage,
   decodeDepth,
 };
 Comlink.expose(service);

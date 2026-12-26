@@ -420,7 +420,12 @@ export function getMessagePathDataItems(
         traverse(value, pathIndex + 1, `${path}{${pathItem.repr}}`, structureItem);
       }
     } else if (pathItem.type === "modifier") {
-      const modified = applyModifier(value, pathItem, resolveTopicArg);
+      const modified = applyModifier(
+        value,
+        pathItem,
+        resolveTopicArg,
+        message.recordedTime ?? message.receiveTime,
+      );
       if (modified != undefined) {
         // The schema does not describe modifier results
         traverse(modified, pathIndex + 1, `${path}.@${pathItem.repr}`, undefined);
@@ -438,10 +443,16 @@ export function getMessagePathDataItems(
     const suffix = modifiers
       .map((part) => (part.type === "modifier" ? `.@${part.repr}` : ""))
       .join("");
-    forEachExpressionValue(filledInPath, message.message, resolveTopicArg, (value, index) => {
-      const path = index == undefined ? first.repr : `(${first.repr})[${index}]`;
-      queriedData.push({ value, path: path + suffix, constantName: undefined });
-    });
+    forEachExpressionValue(
+      filledInPath,
+      message.message,
+      resolveTopicArg,
+      message.recordedTime ?? message.receiveTime,
+      (value, index) => {
+        const path = index == undefined ? first.repr : `(${first.repr})[${index}]`;
+        queriedData.push({ value, path: path + suffix, constantName: undefined });
+      },
+    );
     return queriedData;
   }
   const structure: MessagePathStructureItemMessage | undefined =

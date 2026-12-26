@@ -10,8 +10,8 @@ import * as THREE from "three";
 import { DeepPartial } from "ts-essentials";
 
 import { SettingsTreeAction } from "@digitalis/suite";
-import { PanelContextMenuItem } from "@digitalis/suite-base/components/PanelContextMenu";
 import { DraggedMessagePath } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import type { PanelMenuItem } from "@digitalis/suite-base/components/PanelToolbar/panelMenuItems";
 import type { MessageEvent } from "@digitalis/suite-base/players/types";
 
 import type { AnyRendererSubscription } from "./IRenderer";
@@ -123,8 +123,8 @@ export class SceneExtension<
     await Promise.resolve();
   }
 
-  /** Allows SceneExtensions to add options to the context menu. */
-  public getContextMenuItems(): readonly PanelContextMenuItem[] {
+  /** Allows SceneExtensions to add actions to the right-click and More menus. */
+  public getMenuItems(): readonly PanelMenuItem[] {
     return [];
   }
 

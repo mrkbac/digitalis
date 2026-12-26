@@ -7,10 +7,14 @@ import "@testing-library/jest-dom";
 
 import { act, fireEvent, render, waitFor } from "@testing-library/react";
 
-import { PanelContextMenuItem } from "@digitalis/suite-base/components/PanelContextMenu";
+import {
+  panelMenuItems,
+  type PanelMenuItem,
+} from "@digitalis/suite-base/components/PanelToolbar/panelMenuItems";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import { RendererOverlay } from "./RendererOverlay";
+import { IMAGE_BUTTONS } from "./buttons";
 
 let mockLastHoverTooltipProps: any = undefined;
 let mockHoverTooltipRenders = 0;
@@ -68,6 +72,14 @@ vi.mock("./MeasurePanel", () => {
   };
 });
 
+// Covered by PixelReadout.test.tsx; needs a renderer with input and an image
+vi.mock("./PixelReadout", () => {
+  return {
+    __esModule: true,
+    PixelReadout: () => undefined,
+  };
+});
+
 vi.mock("./Stats", () => {
   return {
     __esModule: true,
@@ -81,7 +93,7 @@ const mockRenderer = {
   zoomToData: vi.fn(),
   setSelectedRenderable: vi.fn(),
   canResetView: vi.fn(() => false),
-  getContextMenuItems: vi.fn((): PanelContextMenuItem[] => []),
+  getMenuItems: vi.fn((): PanelMenuItem[] => []),
   fixedFrameId: undefined,
 };
 
@@ -455,13 +467,13 @@ describe("<RendererOverlay /> hover wiring", () => {
 });
 
 describe("<RendererOverlay /> download image button", () => {
-  function renderOverlay(interfaceMode: "3d" | "image") {
+  function renderOverlay(interfaceMode: "3d" | "image", canvas: HTMLCanvasElement | null = null) {
     return render(
       <ThemeProvider isDark={false}>
         <RendererOverlay
           addPanel={vi.fn() as any}
           canPublish={false}
-          canvas={null}
+          canvas={canvas}
           enableStats={false}
           hoverInspector
           interfaceMode={interfaceMode}
@@ -481,24 +493,22 @@ describe("<RendererOverlay /> download image button", () => {
   }
 
   it("triggers the Download image context menu action in image mode", () => {
-    const onclick = vi.fn();
-    mockRenderer.getContextMenuItems.mockReturnValue([
-      { type: "item", label: "Download image", onclick },
-    ]);
+    const onClick = vi.fn();
+    mockRenderer.getMenuItems.mockReturnValue([{ button: IMAGE_BUTTONS.download, onClick }]);
 
     const { getByTestId } = renderOverlay("image");
     fireEvent.click(getByTestId("download-image-button"));
 
-    expect(onclick).toHaveBeenCalledTimes(1);
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
 
   it("triggers the Copy image context menu action in image mode", () => {
     // Given an image with both export actions
     const download = vi.fn();
     const copy = vi.fn();
-    mockRenderer.getContextMenuItems.mockReturnValue([
-      { type: "item", label: "Download image", onclick: download },
-      { type: "item", label: "Copy image", onclick: copy },
+    mockRenderer.getMenuItems.mockReturnValue([
+      { button: IMAGE_BUTTONS.download, onClick: download },
+      { button: IMAGE_BUTTONS.copyImage, onClick: copy },
     ]);
 
     // When the copy button is clicked
@@ -511,15 +521,36 @@ describe("<RendererOverlay /> download image button", () => {
   });
 
   it("does nothing when the action is disabled", () => {
-    const onclick = vi.fn();
-    mockRenderer.getContextMenuItems.mockReturnValue([
-      { type: "item", label: "Download image", onclick, disabled: true },
+    const onClick = vi.fn();
+    mockRenderer.getMenuItems.mockReturnValue([
+      { button: IMAGE_BUTTONS.download, onClick, disabled: true },
     ]);
 
     const { getByTestId } = renderOverlay("image");
     fireEvent.click(getByTestId("download-image-button"));
 
-    expect(onclick).not.toHaveBeenCalled();
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["image", ["imageDownload", "imageCopyImage"]],
+    ["3d", []],
+  ] as const)("lists the image actions in the More menu in %s mode", (interfaceMode, ids) => {
+    // Given a canvas inside a panel
+    const panel = document.createElement("div");
+    panel.dataset.panelId = "Image!a";
+    const canvas = document.createElement("canvas");
+    panel.append(canvas);
+    mockRenderer.getMenuItems.mockReturnValue([
+      { button: IMAGE_BUTTONS.download, onClick: vi.fn() },
+      { button: IMAGE_BUTTONS.copyImage, onClick: vi.fn() },
+    ]);
+
+    // When the overlay is shown
+    renderOverlay(interfaceMode, canvas);
+
+    // Then More has the actions of the image, which touch can't reach by right-click
+    expect(panelMenuItems("Image!a").map(({ button }) => button.id)).toEqual(ids);
   });
 
   it("is not shown in 3d mode", () => {

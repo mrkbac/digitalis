@@ -6,10 +6,12 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import {
+  DELAY,
   expressionTopLevelFields,
   filterComparisons,
   MessagePath,
   parseMessagePath,
+  STAMP_FIELDS,
   topicArgsOf,
 } from "@digitalis/message-path";
 import { Immutable } from "@digitalis/suite";
@@ -52,9 +54,15 @@ export function subscribePayloadFromMessagePath(
   const firstFieldOrModifier = parsedPath.messagePath.find(
     (element) => element.type === "name" || element.type === "modifier",
   );
-  const firstField = firstFieldOrModifier?.type === "name" ? firstFieldOrModifier : undefined;
+  // Only `.@delay` is known to read just the stamp, which spares loading whole images.
+  const firstFields =
+    firstFieldOrModifier?.type === "name"
+      ? [firstFieldOrModifier.name]
+      : firstFieldOrModifier?.type === "modifier" && firstFieldOrModifier.name === DELAY
+        ? STAMP_FIELDS
+        : undefined;
 
-  if (!firstField) {
+  if (!firstFields) {
     const payload: SubscribePayload = {
       topic: parsedPath.topicName,
       preloadType: preloadType ?? "partial",
@@ -66,9 +74,9 @@ export function subscribePayloadFromMessagePath(
   }
 
   // A filter on the message itself (`/topic{mode==2}.state`) reads its own field too
-  const fields = new Set([firstField.name]);
+  const fields = new Set(firstFields);
   for (const element of parsedPath.messagePath) {
-    if (element === firstField) {
+    if (element === firstFieldOrModifier) {
       break;
     }
     if (element.type === "filter") {

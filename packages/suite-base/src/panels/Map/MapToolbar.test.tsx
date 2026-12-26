@@ -6,9 +6,10 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { Map as MapLibreMap, MapMouseEvent } from "maplibre-gl";
 import "@testing-library/jest-dom/vitest";
 
+import { PANEL_ROOT_CLASS_NAME } from "@digitalis/suite-base/components/PanelRoot";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
-import { CursorCoordinates, MapToolbar } from "./MapToolbar";
+import { CursorCoordinates, type MapExportSource, MapToolbar } from "./MapToolbar";
 
 vi.mock("maplibre-gl", () => ({
   Marker: class {
@@ -51,21 +52,42 @@ function fakeMap() {
     getCanvasContainer: () => container,
     getContainer: () => container,
     doubleClickZoom: { enable: vi.fn(), disable: vi.fn() },
-    getLayer: () => undefined,
+    getLayer: (): unknown => undefined,
     getTerrain: () => undefined,
     queryTerrainElevation: () => undefined,
-    queryRenderedFeatures: () => [],
+    queryRenderedFeatures: (): unknown[] => [],
+    unproject: ([x, y]: [number, number]) => {
+      const lngLat = { lng: x / 10, lat: y / 10 };
+      return { ...lngLat, wrap: () => lngLat };
+    },
     project: () => ({ dist: () => 1000 }),
   };
-  const click = (lng: number, lat: number) => {
+  const emit = (type: string, lng: number, lat: number, originalEvent = {}) => {
     act(() => {
-      for (const listener of listeners.get("click") ?? []) {
-        listener({ lngLat: { lng, lat }, point: { x: lng, y: lat }, originalEvent: {} });
+      for (const listener of listeners.get(type) ?? []) {
+        const lngLat = { lng, lat };
+        listener({ lngLat, point: { x: lng, y: lat }, originalEvent, preventDefault: vi.fn() });
       }
     });
   };
-  return { map: map as unknown as MapLibreMap, click };
+  const click = (lng: number, lat: number) => {
+    emit("click", lng, lat);
+  };
+  /** What is drawn under the pointer */
+  const setHandle = (properties: { m: number; kind: string; i: number }) => {
+    map.getLayer = () => ({});
+    map.queryRenderedFeatures = () => [{ properties }];
+  };
+  return { map: map as unknown as MapLibreMap, click, emit, setHandle, container };
 }
+
+/** A panel without data */
+const exportSource: MapExportSource = {
+  isLoading: () => false,
+  isEmpty: () => true,
+  read: () => ({ tracks: [], features: [] }),
+  toPng: async () => new Blob(),
+};
 
 describe("MapToolbar result card", () => {
   function setup() {
@@ -80,6 +102,7 @@ describe("MapToolbar result card", () => {
           setMeasureData={setMeasureData}
           measuringRef={{ current: false }}
           onFitToData={undefined}
+          exportSource={exportSource}
         />
       </ThemeProvider>,
     );
@@ -133,6 +156,166 @@ describe("MapToolbar result card", () => {
 
     // Then Finish waits for a second point
     expect(screen.getByRole("button", { name: "Finish (Enter)" })).toBeDisabled();
+  });
+});
+
+describe("MapToolbar context menu", () => {
+  function setup(source = exportSource) {
+    const { map, container, ...pointer } = fakeMap();
+    const setMeasureData = vi.fn();
+    const panel = document.createElement("div");
+    panel.className = PANEL_ROOT_CLASS_NAME;
+    const root = document.createElement("div");
+    panel.append(container, root);
+    document.body.append(panel);
+    render(
+      <ThemeProvider isDark>
+        <MapToolbar
+          map={map}
+          units="metric"
+          showCoordinates={false}
+          setMeasureData={setMeasureData}
+          measuringRef={{ current: false }}
+          onFitToData={undefined}
+          exportSource={source}
+        />
+      </ThemeProvider>,
+      { container: root },
+    );
+    const rightClick = () => {
+      const at = { button: 2, clientX: 27.82234375, clientY: 203.701125 };
+      fireEvent.mouseDown(container, at);
+      fireEvent.mouseUp(container, at);
+    };
+    return { rightClick, setMeasureData, ...pointer };
+  }
+
+  type Drawn = {
+    features: { geometry: { coordinates: number[] }; properties: { kind: string; m: number } }[];
+  };
+  const points = (setMeasureData: ReturnType<typeof vi.fn>) =>
+    (setMeasureData.mock.lastCall![0] as Drawn).features.filter(
+      (f) => f.properties.kind === "vertex",
+    );
+  const itemNames = () => screen.getAllByRole("menuitem").map((item) => item.textContent);
+
+  it.each([
+    [/^Copy coordinates/, "20.3701125, 2.7822344"],
+    [/^Copy plus code/, "7FG49QCJ+2VX"],
+    [
+      /^Copy Google Maps link/,
+      "https://www.google.com/maps/search/?api=1&query=20.3701125%2C2.7822344",
+    ],
+  ])("copies the right-clicked position: %s", async (name, text) => {
+    const writeText = vi.fn(async () => {});
+    Object.assign(navigator, { clipboard: { writeText } });
+    const { rightClick } = setup();
+    rightClick();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name }));
+    });
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(text);
+  });
+
+  it("starts measuring at the right-clicked position", () => {
+    const { rightClick, setMeasureData } = setup();
+    rightClick();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Measure from here" }));
+    const data = setMeasureData.mock.lastCall![0] as {
+      features: { geometry: { coordinates: number[] } }[];
+    };
+    expect(data.features[0]!.geometry.coordinates[0]).toBeCloseTo(2.782234375);
+    expect(data.features[0]!.geometry.coordinates[1]).toBeCloseTo(20.3701125);
+    expect(screen.getByRole("button", { name: "Finish (Enter)" })).toBeInTheDocument();
+  });
+
+  it("opens while measuring, adds no point, and finishes the measurement", () => {
+    // Given a distance with two points being drawn
+    const { rightClick, setMeasureData, click } = setup();
+    rightClick();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Measure from here" }));
+    click(30, 30);
+
+    // When the map is right-clicked
+    rightClick();
+
+    // Then the menu offers to finish and to copy, and the points are the same
+    expect(itemNames()).toEqual([
+      "Finish measurement",
+      expect.stringMatching(/^Copy coordinates/),
+      expect.stringMatching(/^Copy plus code/),
+      "Copy Google Maps link",
+    ]);
+    expect(points(setMeasureData)).toHaveLength(2);
+
+    // When finished from the menu, then the tool draws no further
+    fireEvent.click(screen.getByRole("menuitem", { name: "Finish measurement" }));
+    expect(screen.queryByRole("button", { name: "Finish (Enter)" })).toBeNull();
+    expect(points(setMeasureData)).toHaveLength(2);
+  });
+
+  it("offers downloads once there is something to save and the tracks have loaded", () => {
+    // Given no data: nothing to download
+    const { rightClick, click } = setup();
+    const download = () => screen.getByRole("menuitem", { name: "Download as GPX" });
+    rightClick();
+    expect(download()).toHaveAttribute("aria-disabled", "true");
+
+    // When a measurement is drawn and finished, then it can be downloaded
+    fireEvent.click(screen.getByRole("menuitem", { name: "Measure from here" }));
+    click(30, 30);
+    fireEvent.click(screen.getByRole("button", { name: "Finish (Enter)" }));
+    rightClick();
+    expect(download()).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("waits with downloads while tracks are loading", () => {
+    const { rightClick } = setup({ ...exportSource, isEmpty: () => false, isLoading: () => true });
+    rightClick();
+    expect(screen.getByRole("menuitem", { name: "Download as KML" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+  });
+
+  it("deletes the pressed point from the menu", () => {
+    const { rightClick, setMeasureData, click, setHandle } = setup();
+    rightClick();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Measure from here" }));
+    click(30, 30);
+    const { m } = points(setMeasureData)[0]!.properties;
+    setHandle({ m, kind: "vertex", i: 0 });
+    rightClick();
+    expect(points(setMeasureData)).toHaveLength(2);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete point" }));
+    expect(points(setMeasureData).map((f) => f.geometry.coordinates)).toEqual([[30, 30]]);
+  });
+
+  it("inserts a point on a midpoint when it is tapped or dragged, not when it is pressed", () => {
+    const { rightClick, setMeasureData, click, emit, setHandle } = setup();
+    rightClick();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Measure from here" }));
+    click(30, 30);
+    const { m } = points(setMeasureData)[0]!.properties;
+    setHandle({ m, kind: "mid", i: 0 });
+    const oneFinger = { touches: [{}] };
+
+    // A long press: the menu takes the click
+    emit("touchstart", 10, 10, oneFinger);
+    emit("touchend", 10, 10);
+    expect(points(setMeasureData)).toHaveLength(2);
+
+    emit("touchstart", 10, 10, oneFinger);
+    emit("touchend", 10, 10);
+    click(10, 10);
+    expect(points(setMeasureData)).toHaveLength(3);
+
+    emit("touchstart", 12, 12, oneFinger);
+    emit("touchmove", 13, 13);
+    emit("touchmove", 14, 14);
+    emit("touchend", 14, 14);
+    expect(points(setMeasureData)).toHaveLength(4);
+    expect(points(setMeasureData)[1]!.geometry.coordinates).toEqual([14, 14]);
   });
 });
 

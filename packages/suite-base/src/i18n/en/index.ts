@@ -33,6 +33,7 @@ export * from "./notes";
 export * from "./openDialog";
 export * from "./panelConfigVersionGuard";
 export * from "./panelButtons";
+export * from "./panelContextMenu";
 export * from "./panels";
 export * from "./panelSettings";
 export * from "./panelLogs";

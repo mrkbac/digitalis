@@ -51,7 +51,6 @@ export const openDialog = {
   searchCatalog: "Search recordings",
   enterOpensCatalog: "Enter opens the catalog",
   openPanelGuide: "Guide",
-  newToLichtblick: "New to {{appName}}?",
   openConnection: "Open connection",
   openLocalFiles: "Open local file(s)...",
   compareRecordings: "Compare…",
@@ -99,5 +98,4 @@ export const openDialog = {
   kindLive: "Live",
   topicCount_one: "{{count}} topic",
   topicCount_other: "{{count}} topics",
-  version: "v{{version}}",
 };

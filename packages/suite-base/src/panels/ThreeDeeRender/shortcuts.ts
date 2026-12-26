@@ -69,6 +69,12 @@ export const THREE_DEE_SHORTCUTS = [
     keys: [],
     mouse: [{ action: "scroll" }, { action: "pinch" }],
   },
+  {
+    id: "3d.menu",
+    titleKey: "threeDeeMenu",
+    keys: [],
+    mouse: [{ action: "click", button: "right" }, { action: "long-press" }],
+  },
   { id: "3d.dropTopic", titleKey: "dropTopicToShow", keys: [], mouse: [{ action: "drop" }] },
   ...INSPECT_SHORTCUTS,
   { id: "3d.toggleInspector", titleKey: "toggleHoverInspector", keys: [{ key: "i" }] },
@@ -97,7 +103,6 @@ export const THREE_DEE_SHORTCUTS = [
     id: "3d.finishMeasurement",
     titleKey: "finishMeasurement",
     keys: [{ key: "Escape" }],
-    mouse: [{ action: "click", button: "right" }],
   },
   { id: "3d.movePoint", titleKey: "moveMeasurementPoint", keys: [], mouse: [{ action: "drag" }] },
   {
@@ -115,7 +120,7 @@ export const THREE_DEE_SHORTCUTS = [
   },
 ] as const satisfies readonly KeyboardShortcut[];
 
-/** Display only: pan and zoom are handled by ImageMode, the menu by PanelContextMenu. */
+/** Display only: pan and zoom are handled by ImageMode, pixels by PixelReadout, the menu by PanelContextMenu. */
 export const IMAGE_SHORTCUTS = [
   {
     id: "image.pan",
@@ -133,8 +138,15 @@ export const IMAGE_SHORTCUTS = [
     id: "image.menu",
     titleKey: "imageMenu",
     keys: [],
-    mouse: [{ action: "click", button: "right" }],
+    mouse: [{ action: "click", button: "right" }, { action: "long-press" }],
   },
+  {
+    id: "image.readPixel",
+    titleKey: "imageReadPixel",
+    keys: [],
+    mouse: [{ action: "hover" }],
+  },
+  { id: "image.pinPixel", titleKey: "imagePinPixel", keys: [], mouse: [{ action: "click" }] },
   { id: "image.dropTopic", titleKey: "imageDropTopic", keys: [], mouse: [{ action: "drop" }] },
   ...INSPECT_SHORTCUTS,
 ] as const satisfies readonly KeyboardShortcut[];

@@ -5,6 +5,8 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import { type PaletteMode, darken } from "@mui/material";
+
 import { presence } from "@digitalis/suite-base/panels/Plot/utils/config";
 
 import { ImmutableDataset, StateTransitionPath } from "./types";
@@ -20,6 +22,11 @@ export function stateTransitionPathDisplayName(
     (value != undefined && condition != undefined ? `${value} ${condition}` : value) ??
     `Series ${index + 1}`
   );
+}
+
+/** Same as the transition labels: light state colors need darker text on a light background. */
+export function laneTextColor(color: string, mode: PaletteMode): string {
+  return mode === "light" ? darken(color, 0.45) : color;
 }
 
 export function datasetContainsArray(dataset: ImmutableDataset): boolean {

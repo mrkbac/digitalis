@@ -36,7 +36,10 @@ for (const { name, width } of [
     await speed.click();
     // Values between the presets, down to the slowest, which has the most digits
     const slider = page.getByRole("slider", { name: "Playback speed" });
-    const track = (await slider.locator("xpath=../..").boundingBox())!;
+    const sliderRoot = slider.locator("xpath=../..");
+    // The popover grows while it opens; a trial click waits until the slider has its place
+    await sliderRoot.click({ trial: true });
+    const track = (await sliderRoot.boundingBox())!;
     for (const fraction of [0.6, 0.3, 0.1, 0.03]) {
       await expectNoJump(targets, async () => {
         const text = await speed.textContent();

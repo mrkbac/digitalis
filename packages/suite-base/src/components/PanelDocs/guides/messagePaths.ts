@@ -35,6 +35,7 @@ const FUNCTION_SECTIONS: Record<keyof typeof MODIFIERS_BY_KIND, string> = {
   arithmetic: "Functions: with arguments",
   reducer: "Functions: arrays and several fields",
   structural: "Functions: vectors, rotations and size",
+  time: "Functions: message timing",
   topics: "Functions: other topics",
   stream: "Functions: over time",
 };

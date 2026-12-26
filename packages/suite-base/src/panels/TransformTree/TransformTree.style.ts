@@ -36,6 +36,9 @@ export const useStyles = makeStyles()((theme) => ({
     containerType: "inline-size",
   },
   table: {
+    // A long press opens the menu, which copies; iOS would select text as well
+    "@media (pointer: coarse)": { WebkitTouchCallout: "none", userSelect: "none" },
+    "--row-indent": "var(--indent)",
     borderCollapse: "collapse",
     tableLayout: "fixed",
     width: "100%",
@@ -73,6 +76,8 @@ export const useStyles = makeStyles()((theme) => ({
     },
     [TOUCH]: {
       [NARROW_PANEL]: {
+        // A deep tree indents less per level, so its deepest names keep most of the panel's width
+        "--row-indent": "min(var(--indent), 40cqw / var(--max-depth))",
         display: "block",
         width: "max-content",
         minWidth: "100% !important",

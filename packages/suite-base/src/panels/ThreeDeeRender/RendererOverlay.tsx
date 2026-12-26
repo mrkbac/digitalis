@@ -26,18 +26,26 @@ import OverlayToolbar, {
   OverlayToolGroup,
   useIsShorterThan,
 } from "@digitalis/suite-base/components/OverlayToolbar";
-import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
+import {
+  type PanelButton,
+  usePanelButtonTitle,
+} from "@digitalis/suite-base/components/PanelButton";
 import {
   PanelContextMenu,
-  PanelContextMenuItem,
+  type PanelContextMenuItem,
 } from "@digitalis/suite-base/components/PanelContextMenu";
 import { PANEL_FLOATING_TOOLBAR_HEIGHT } from "@digitalis/suite-base/components/PanelToolbar/constants";
+import {
+  toContextMenuItems,
+  usePanelMenuItems,
+} from "@digitalis/suite-base/components/PanelToolbar/panelMenuItems";
 import PublishGoalIcon from "@digitalis/suite-base/components/PublishGoalIcon";
 import PublishPointIcon from "@digitalis/suite-base/components/PublishPointIcon";
 import PublishPoseEstimateIcon from "@digitalis/suite-base/components/PublishPoseEstimateIcon";
 import { usePanelMousePresence } from "@digitalis/suite-base/hooks/usePanelMousePresence";
 import { HUD } from "@digitalis/suite-base/panels/ThreeDeeRender/HUD";
 import { shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
+import type { ContextPress } from "@digitalis/suite-base/util/listenForContextPress";
 import { parseColor } from "@digitalis/suite-base/util/parseColor";
 import { customTypography } from "@digitalis/theme";
 
@@ -47,10 +55,12 @@ import { HoverTooltip } from "./Interactions/HoverTooltip";
 import type { HoverEntityInfo } from "./Interactions/types";
 import { MeasurePanel } from "./MeasurePanel";
 import type { PickedRenderable } from "./Picker";
+import { PixelReadout } from "./PixelReadout";
 import type { Renderer } from "./Renderer";
 import { useRenderer, useRendererEvent } from "./RendererContext";
 import { Stats } from "./Stats";
 import { IMAGE_BUTTONS, MeasureIcon, THREE_DEE_BUTTONS } from "./buttons";
+import { positionMenuItems } from "./positionMenuItems";
 import { PublishClickType } from "./renderables/PublishClickTool";
 import { THREE_DEE_SHORTCUTS } from "./shortcuts";
 import { InterfaceMode } from "./types";
@@ -253,6 +263,8 @@ export const RendererOverlay = memo(function RendererOverlay(
   props: Readonly<Props>,
 ): React.JSX.Element {
   const { t } = useTranslation("threeDee");
+  const { t: tButtons } = useTranslation("panelButtons");
+  const { t: tMenu } = useTranslation("panelContextMenu");
   const { classes } = useStyles();
   const [clickedPosition, setClickedPosition] = useState<{
     clientX: number;
@@ -492,28 +504,39 @@ export const RendererOverlay = memo(function RendererOverlay(
     </OverlayToolbar>
   );
 
-  const getContextMenuItems = useCallback((): PanelContextMenuItem[] => {
-    return renderer?.getContextMenuItems() ?? [];
-  }, [renderer]);
-
-  // The image's context menu items, surfaced as toolbar buttons that touch reaches too
-  const runContextMenuItem = useCallback(
-    (label: string) => {
-      const item = getContextMenuItems().find(
-        (menuItem) => menuItem.type === "item" && menuItem.label === label,
-      );
-      if (item?.type === "item" && item.disabled !== true) {
-        item.onclick();
-      }
-    },
-    [getContextMenuItems],
+  // The image's actions, reached by right-click, the toolbar buttons and the More menu (touch)
+  const getMenuItems = useCallback(
+    () => (props.interfaceMode === "image" ? (renderer?.getMenuItems() ?? []) : []),
+    [props.interfaceMode, renderer],
   );
-  const onDownloadImage = useCallback(() => {
-    runContextMenuItem(t("downloadImage"));
-  }, [runContextMenuItem, t]);
-  const onCopyImage = useCallback(() => {
-    runContextMenuItem(t("copyImage"));
-  }, [runContextMenuItem, t]);
+  usePanelMenuItems(getMenuItems, props.canvas ?? undefined);
+  const getContextMenuItems = useCallback(
+    (press: ContextPress): PanelContextMenuItem[] => {
+      if (renderer == undefined || press.target !== props.canvas) {
+        return [];
+      }
+      if (props.interfaceMode === "image") {
+        return toContextMenuItems(getMenuItems(), (button) => tButtons(`${button.id}.title`));
+      }
+      // A long press picks what the publish tool publishes
+      return props.publishActive ? [] : positionMenuItems(renderer, press, tMenu);
+    },
+    [
+      getMenuItems,
+      props.canvas,
+      props.interfaceMode,
+      props.publishActive,
+      renderer,
+      tButtons,
+      tMenu,
+    ],
+  );
+  const runMenuItem = (button: PanelButton) => {
+    const item = getMenuItems().find((menuItem) => menuItem.button.id === button.id);
+    if (item != undefined && item.disabled !== true) {
+      item.onClick();
+    }
+  };
 
   // Below this canvas height the measuring buttons fold into one, so the column fits.
   const foldMeasureTools = useIsShorterThan(props.canvas, 300);
@@ -523,7 +546,7 @@ export const RendererOverlay = memo(function RendererOverlay(
 
   return (
     <>
-      {props.interfaceMode === "image" && <PanelContextMenu getItems={getContextMenuItems} />}
+      <PanelContextMenu getItems={getContextMenuItems} />
       <div ref={mousePresenceRef} className={classes.root}>
         {
           // Only show on hover for image panel
@@ -546,7 +569,9 @@ export const RendererOverlay = memo(function RendererOverlay(
                         aria-label={downloadTitle}
                         className={classes.iconButton}
                         size="small"
-                        onClick={onDownloadImage}
+                        onClick={() => {
+                          runMenuItem(IMAGE_BUTTONS.download);
+                        }}
                       >
                         <DownloadIcon fontSize="small" />
                       </IconButton>
@@ -557,7 +582,9 @@ export const RendererOverlay = memo(function RendererOverlay(
                         aria-label={copyImageTitle}
                         className={classes.iconButton}
                         size="small"
-                        onClick={onCopyImage}
+                        onClick={() => {
+                          runMenuItem(IMAGE_BUTTONS.copyImage);
+                        }}
                       >
                         <CopyImageIcon fontSize="small" />
                       </IconButton>
@@ -689,6 +716,9 @@ export const RendererOverlay = memo(function RendererOverlay(
             onStopPicking={stopFramePicking}
           />
         </div>
+      )}
+      {props.interfaceMode === "image" && renderer && (
+        <PixelReadout renderer={renderer} canvas={props.canvas} isInspecting={inspecting} />
       )}
       <HUD renderer={renderer} />
       {props.hoverInspector && <RendererHoverTooltip canvas={props.canvas} />}

@@ -22,4 +22,10 @@ export const TRANSFORM_TREE_SHORTCUTS = [
     // Scrubbing is NumberInput's own
     mouse: [{ action: "drag" }],
   },
+  {
+    id: "transformTree.menu",
+    titleKey: "transformTreeMenu",
+    keys: [],
+    mouse: [{ action: "click", button: "right" }, { action: "long-press" }],
+  },
 ] as const satisfies readonly KeyboardShortcut[];

@@ -10,4 +10,7 @@ export interface ImageModeEventMap extends Object3DEventMap {
   hasModifiedViewChanged: object;
 }
 
+/** A pixel of the shown image, with the size of the image it was picked in */
+export type ImagePixel = { topic: string; x: number; y: number; width: number; height: number };
+
 export type ConfigWithDefaults = ImageModeConfig & typeof DEFAULT_IMAGE_CONFIG;

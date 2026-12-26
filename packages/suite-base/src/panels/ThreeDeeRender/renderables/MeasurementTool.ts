@@ -52,6 +52,15 @@ export type MeasurementInfo = {
   unavailable: boolean;
 };
 
+export type PickedPosition = {
+  /** The fixed frame when it was picked */
+  frameId: AnyFrameId;
+  /** Position in the fixed frame */
+  fixed: THREE.Vector3;
+  /** Position in the display frame, which moves with the robot when it follows it */
+  display: THREE.Vector3;
+};
+
 const MEASURE_KIND_KEYS = {
   point: "measurePoint",
   distance: "measureDistance",
@@ -74,8 +83,6 @@ const SELECTED_COLOR = 0x00e5ff;
 const VERTEX_GRAB_RADIUS = 8;
 /** A fingertip covers more than a mouse pointer */
 const TOUCH_GRAB_RADIUS = 20;
-/** Max movement for a right-click to count as "finish" rather than a pan */
-const RIGHT_CLICK_SLOP = 4;
 // One GPU pick per sample, run when the line changes rather than every frame
 const PROFILE_SAMPLES = 64;
 /**
@@ -216,7 +223,6 @@ export class MeasurementTool extends SceneExtension<Renderable, MeasurementToolE
   /** Cursor point of a new draft; it joins the draft's points once it first snaps somewhere */
   #firstPreview = new THREE.Vector3();
   #suppressClick = false;
-  #rightDown = new THREE.Vector2(NaN, NaN);
   #labelContainer?: HTMLDivElement;
 
   public constructor(renderer: Renderer) {
@@ -257,8 +263,6 @@ export class MeasurementTool extends SceneExtension<Renderable, MeasurementToolE
     const canvas = this.renderer.input;
     canvas.addListener("click", this.#handleClick);
     canvas.addListener("mousemove", this.#handleMouseMove);
-    canvas.addListener("mousedown", this.#handleMouseDown);
-    canvas.addListener("mouseup", this.#handleMouseUp);
     this.renderer.gl.domElement.parentElement?.addEventListener(
       "pointerdown",
       this.#handlePointerDown,
@@ -267,6 +271,67 @@ export class MeasurementTool extends SceneExtension<Renderable, MeasurementToolE
     this.renderer.ownerWindow.addEventListener("keydown", this.#handleKeyDown);
     this.dispatchEvent({ type: "foxglove.measure-start" });
     this.#emitChange();
+  }
+
+  /** Whether points are being placed, and if there are enough of them to finish */
+  public getDraftState(): "incomplete" | "finishable" | undefined {
+    // The last point follows the cursor
+    const placed = (this.#draft?.points.length ?? 0) - 1;
+    if (this.#draft == undefined || placed < 1) {
+      return undefined;
+    }
+    return placed < KIND_POINTS[this.#draft.kind].min ? "incomplete" : "finishable";
+  }
+
+  /** End the measurement being placed; points clicked before still count */
+  public finishMeasurement(): void {
+    this.#afterClicks(() => {
+      this.#finishDraft();
+    });
+  }
+
+  /** Start a distance with its first point already placed; the next click ends it */
+  public measureFrom({ frameId, fixed }: PickedPosition): void {
+    this.startMeasuring("distance");
+    const draft = this.#createItem("distance");
+    draft.frameId = frameId;
+    // The last point follows the cursor
+    draft.points.push(fixed.clone(), fixed.clone());
+    this.#draft = draft;
+    this.renderer.queueAnimationFrame();
+  }
+
+  /**
+   * The nearest surface under the cursor, or the ground plane, as it is drawn now. Undefined when
+   * the cursor points at the sky.
+   */
+  public async pickPosition(cursor: THREE.Vector2): Promise<PickedPosition | undefined> {
+    const frameId = this.#fixedFrameId;
+    const group = new THREE.Group();
+    group.matrixAutoUpdate = false;
+    group.visible = frameTransform(
+      group.matrix,
+      this.renderer.transformTree,
+      this.#renderFrameId,
+      frameId,
+      frameId,
+      this.renderer.currentTime,
+    );
+    group.updateMatrixWorld(true);
+    const toDisplay = group.matrix.clone();
+    const fixed = new THREE.Vector3();
+    if (!(await this.#snapToLocal(cursor.clone(), group, fixed))) {
+      return undefined;
+    }
+    return { frameId, fixed, display: fixed.clone().applyMatrix4(toDisplay) };
+  }
+
+  /** Names of the frames of a picked position; `display` is left out when it is the fixed frame */
+  public positionFrames(): { fixed: string; display?: string } {
+    const name = (id: AnyFrameId) => (typeof id === "string" ? id : "");
+    const fixed = name(this.#fixedFrameId);
+    const display = name(this.#renderFrameId);
+    return display === fixed ? { fixed } : { fixed, display };
   }
 
   public stopMeasuring(): void {
@@ -691,12 +756,12 @@ export class MeasurementTool extends SceneExtension<Renderable, MeasurementToolE
 
   /**
    * Snap a screen position to the nearest rendered surface (ground plane as fallback) and write it
-   * into `out` in the item's frame. Returns false if the cursor is off the canvas, its
+   * into `out` in the frame of an item's `group`. Returns false if the cursor is off the canvas, its
    * ray misses everything, or the item's frame is currently unavailable.
    */
   async #snapToLocal(
     cursor: THREE.Vector2,
-    item: Measurement,
+    group: THREE.Group,
     out: THREE.Vector3,
   ): Promise<boolean> {
     // Hidden means the item's frame isn't in the tree right now (e.g. after a seek), so its matrix
@@ -704,13 +769,13 @@ export class MeasurementTool extends SceneExtension<Renderable, MeasurementToolE
     const { width, height } = this.renderer.input.canvasSize;
     // Off-canvas cursors (a drag leaving the panel) keep the point where it last was
     const onCanvas = cursor.x >= 0 && cursor.y >= 0 && cursor.x < width && cursor.y < height;
-    if (!item.group.visible || !onCanvas) {
+    if (!group.visible || !onCanvas) {
       return false;
     }
     // The item and the camera can move while the pick is read back, so convert the hit and compute
     // the ground plane fallback with their poses at submission
-    item.group.updateMatrixWorld();
-    const toLocal = new THREE.Matrix4().copy(item.group.matrixWorld).invert();
+    group.updateMatrixWorld();
+    const toLocal = new THREE.Matrix4().copy(group.matrixWorld).invert();
     tempRaycaster.setFromCamera(
       tempVec2.set((cursor.x / width) * 2 - 1, -(cursor.y / height) * 2 + 1),
       this.renderer.cameraHandler.getActiveCamera(),
@@ -771,7 +836,7 @@ export class MeasurementTool extends SceneExtension<Renderable, MeasurementToolE
     this.#latestSnap.set(out, request);
     const point = new THREE.Vector3().copy(out);
     // A failed pick leaves the point where it was, like a miss
-    const ok = await this.#snapToLocal(cursor.clone(), item, point).catch(() => false);
+    const ok = await this.#snapToLocal(cursor.clone(), item.group, point).catch(() => false);
     if (!ok || this.#latestSnap.get(out) !== request) {
       return false;
     }
@@ -953,8 +1018,6 @@ export class MeasurementTool extends SceneExtension<Renderable, MeasurementToolE
     const input = this.renderer.input;
     input.removeListener("click", this.#handleClick);
     input.removeListener("mousemove", this.#handleMouseMove);
-    input.removeListener("mousedown", this.#handleMouseDown);
-    input.removeListener("mouseup", this.#handleMouseUp);
     this.renderer.gl.domElement.parentElement?.removeEventListener(
       "pointerdown",
       this.#handlePointerDown,
@@ -987,7 +1050,7 @@ export class MeasurementTool extends SceneExtension<Renderable, MeasurementToolE
     // now, placed in click order and only into the draft that was clicked.
     this.#updateItem(draft, this.renderer.currentTime);
     const point = new THREE.Vector3();
-    const snapped = this.#snapToLocal(cursor.clone(), draft, point).catch(() => false);
+    const snapped = this.#snapToLocal(cursor.clone(), draft.group, point).catch(() => false);
     this.#clicks = this.#clicks.then(async () => {
       if (!(await snapped) || this.#draft !== draft) {
         return;
@@ -1006,21 +1069,6 @@ export class MeasurementTool extends SceneExtension<Renderable, MeasurementToolE
         this.#finishDraft();
       }
     });
-  };
-
-  #handleMouseDown = (cursor: THREE.Vector2, _world: unknown, event: MouseEvent): void => {
-    if (event.button === 2) {
-      this.#rightDown.copy(cursor);
-    }
-  };
-
-  #handleMouseUp = (cursor: THREE.Vector2, _world: unknown, event: MouseEvent): void => {
-    if (event.button === 2 && this.#rightDown.distanceTo(cursor) <= RIGHT_CLICK_SLOP) {
-      // Points clicked before finishing still count
-      this.#afterClicks(() => {
-        this.#finishDraft();
-      });
-    }
   };
 
   #handlePointerDown = (event: PointerEvent): void => {

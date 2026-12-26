@@ -55,6 +55,14 @@ describe("TopicHealth", () => {
     expect(topicButton("/imu")).toBeUndefined();
   });
 
+  it("marks each topic row for the menu that copies its name", async () => {
+    render(<Recording />);
+    await screen.findByRole("button", { name: "1 Stale" });
+    const button = topicButton("/gps")!;
+    expect(button.closest("tr")).toHaveAttribute("data-copy-name", "/gps");
+    expect(button).toHaveAttribute("data-context-press");
+  });
+
   it("does not render again while a recording is paused", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
     try {

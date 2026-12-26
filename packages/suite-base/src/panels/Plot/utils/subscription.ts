@@ -6,8 +6,10 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import {
+  DELAY,
   expressionTopLevelFields,
   filterComparisons,
+  STAMP_FIELDS,
   type MessagePath,
   type MessagePathExpression,
   type MessagePathFilter,
@@ -41,19 +43,21 @@ export function pathToSubscribePayload(
     (part) => part.type === "name" || part.type === "modifier",
   );
 
-  if (firstFieldOrModifier?.type === "modifier") {
+  const isDelay = firstFieldOrModifier?.type === "modifier" && firstFieldOrModifier.name === DELAY;
+  if (firstFieldOrModifier?.type === "modifier" && !isDelay) {
     // A modifier before the first field (e.g. `/topic.@product(width, height)`) reads arbitrary
     // fields, so it needs the whole message.
     return { topic, preloadType };
   }
 
-  const firstField: Immutable<MessagePathName> | undefined = firstFieldOrModifier;
-  if (firstField == undefined || firstField.name.length === 0) {
+  const firstField: Immutable<MessagePathName> | undefined =
+    firstFieldOrModifier?.type === "name" ? firstFieldOrModifier : undefined;
+  if (!isDelay && (firstField == undefined || firstField.name.length === 0)) {
     return undefined;
   }
 
   // Always subscribe to the header so it is available for header stamp mode
-  const fields = new Set(["header", firstField.name]);
+  const fields = new Set(["header", ...(firstField ? [firstField.name] : STAMP_FIELDS)]);
 
   for (const part of parts) {
     // We want to take _all_ of the filters that start the path, since these can
