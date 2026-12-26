@@ -185,6 +185,50 @@ describe("PlayerManager", () => {
     }
   });
 
+  it("remembers a file without a handle for the user to pick, and doesn't reopen it", async () => {
+    const ok = source("ok", () => undefined);
+    let selection: PlayerSelection | undefined;
+    function Probe() {
+      selection = usePlayerSelection();
+      return <></>;
+    }
+    const app = (
+      <PlayerManager playerSources={[ok]}>
+        <Probe />
+      </PlayerManager>
+    );
+    try {
+      const { unmount } = render(app);
+      await act(async () => {
+        void selection!.selectSource("ok", { type: "file", files: [new File(["a"], "a.mcap")] });
+      });
+      expect(JSON.parse(sessionStorage.getItem("lichtblick.lastFileSource")!)).toEqual({
+        sourceId: "ok",
+        title: "a.mcap",
+        needsPick: true,
+      });
+
+      // An earlier recent of the same name may be another file
+      unmount();
+      storedRecents.recents = [
+        { id: "r1", type: "file", sourceId: "ok", title: "a.mcap", handles: [] },
+      ];
+      storedRecents.recentsLoaded = true;
+      render(app);
+      await act(async () => {});
+      expect(selection!.selectedSource).toBeUndefined();
+
+      act(() => {
+        selection!.closeSource();
+      });
+      expect(sessionStorage.getItem("lichtblick.lastFileSource")).toBeNull();
+    } finally {
+      storedRecents.recents = [];
+      storedRecents.recentsLoaded = false;
+      sessionStorage.clear();
+    }
+  });
+
   it("reopens the last file by title when another tab stored it under another id", async () => {
     const file = new File(["a"], "r.bag");
     const handle = {

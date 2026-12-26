@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import "@testing-library/jest-dom/vitest";
-import { act, render, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import type { Mock } from "vitest";
 
 import {
@@ -48,8 +48,16 @@ vi.mock("@digitalis/log", () => ({
 }));
 
 const mockEnqueueSnackbar = vi.fn();
+const mockCloseSnackbar = vi.fn();
 vi.mock("notistack", () => ({
-  useSnackbar: () => ({ enqueueSnackbar: mockEnqueueSnackbar }),
+  useSnackbar: () => ({ enqueueSnackbar: mockEnqueueSnackbar, closeSnackbar: mockCloseSnackbar }),
+  enqueueSnackbar: (...args: unknown[]) => mockEnqueueSnackbar(...args) as unknown,
+  closeSnackbar: (key: unknown) => mockCloseSnackbar(key) as unknown,
+}));
+let mockNarrow = false;
+vi.mock("@digitalis/suite-base/hooks/useNarrowWindow", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useNarrowWindow: () => mockNarrow,
 }));
 
 // ── components (rendered as null — Sidebars is the exception below) ────────────
@@ -388,6 +396,59 @@ describe("Workspace - Open screen", () => {
     (useAppConfigurationValue as Mock).mockReturnValue([false]);
     render(<Workspace deepLinks={["http://localhost/"]} />);
     expect(initialDataSourceDialog()).toMatchObject({ open: true, item: "start" });
+  });
+
+  describe("after a reload", () => {
+    beforeEach(() => {
+      sessionStorage.setItem(
+        "lichtblick.lastFileSource",
+        '{"sourceId":"mcap-local-file","title":"example.mcap","needsPick":true}',
+      );
+    });
+    afterEach(() => {
+      mockNarrow = false;
+      sessionStorage.clear();
+      window.history.replaceState(undefined, "", "/");
+    });
+
+    it("asks for a file the browser can't reopen, until a source opens", () => {
+      const { rerender } = render(<Workspace />);
+      expect(mockEnqueueSnackbar).toHaveBeenCalledOnce();
+      const [, { key, action }] = mockEnqueueSnackbar.mock.lastCall as [
+        string,
+        { key: string; action: (key: string) => React.ReactElement },
+      ];
+      const { getByText } = render(action(key));
+      fireEvent.click(getByText("openDialog:chooseFile"));
+      expect(mockWorkspaceActions.dialogActions.openFile.open).toHaveBeenCalledOnce();
+
+      mockCloseSnackbar.mockClear();
+      presence = PlayerPresence.INITIALIZING;
+      rerender(<Workspace />);
+      expect(mockCloseSnackbar).toHaveBeenCalledWith(key);
+    });
+
+    it("doesn't ask when a link opens a source", () => {
+      window.history.replaceState(undefined, "", "/?ds=remote-file");
+      render(<Workspace />);
+      expect(mockEnqueueSnackbar).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["right", { left: false, right: true }],
+      ["left", { left: true, right: false }],
+      ["", { left: false, right: false }],
+      [undefined, { left: false, right: false }],
+    ])("a narrow window returns to its page (%s)", (page, open) => {
+      mockNarrow = true;
+      if (page != undefined) {
+        sessionStorage.setItem("digitalis.narrowSidebar", page);
+      }
+      render(<Workspace />);
+      const { left, right } = mockWorkspaceActions.sidebarActions;
+      expect(left.setOpen).toHaveBeenCalledExactlyOnceWith(open.left);
+      expect(right.setOpen).toHaveBeenCalledExactlyOnceWith(open.right);
+    });
   });
 
   it("goes straight to the workspace for a link that opens a source", () => {

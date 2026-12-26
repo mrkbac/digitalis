@@ -25,6 +25,7 @@ import {
   RUNTIME_CACHE_NAME,
 } from "./assetCache";
 import { canRenderApp } from "./canRenderApp";
+import { resumeAppSession } from "./resumeAppSession";
 
 const log = Logger.getLogger(__filename);
 
@@ -203,6 +204,7 @@ export async function main(): Promise<void> {
   await completeLoginRedirect().catch((error: unknown) => {
     log.error("Login failed", error);
   });
+  await resumeAppSession();
   // consider moving waitForFonts into App to display an app loading screen
   await Promise.all([fontsPromise, initI18n()]);
 
