@@ -10,10 +10,9 @@ import * as THREE from "three";
 
 import Logger from "@digitalis/log";
 import { MessageEvent, SettingsTreeAction, Time } from "@digitalis/suite";
-import { loadGeoTiff } from "@digitalis/suite-base/panels/Map/geotiff";
+import { type GeoTiffTiles, loadGeoTiff } from "@digitalis/suite-base/panels/Map/geotiff";
 import { applyLayerStackAction } from "@digitalis/suite-base/panels/Map/layerSettings";
 import {
-  ImageOverlay,
   MapLayer,
   SourceParams,
   composeStyle,
@@ -123,6 +122,21 @@ export function groundHeight(
   return hit ? GROUND_PROBE_HEIGHT - hit.distance : undefined;
 }
 
+type MapAsset = StyleSpecification | GeoTiffTiles;
+
+const assetKey = ({ kind, url }: SourceParams): string => `${kind}|${url}`;
+
+function disposeAsset(asset: Promise<MapAsset>): void {
+  asset.then(
+    (value) => {
+      if ("tiles" in value) {
+        value.dispose();
+      }
+    },
+    () => {},
+  );
+}
+
 /** MapLibre style sources and geographically placed 3D Tiles for a map layer. */
 class MapRenderable extends Renderable<MapUserData> {
   public override readonly pickable = false;
@@ -132,7 +146,7 @@ class MapRenderable extends Renderable<MapUserData> {
 
   #styleKey?: string;
   #styleRequest = 0;
-  #assets = new Map<string, Promise<StyleSpecification | ImageOverlay>>();
+  #assets = new Map<string, Promise<MapAsset>>();
   #attribution = "";
   #anchor?: Anchor;
   #tilesets = new Map<string, Tileset>();
@@ -160,14 +174,7 @@ class MapRenderable extends Renderable<MapUserData> {
     this.#disposed = true;
     this.#updateSoon.cancel();
     for (const asset of this.#assets.values()) {
-      void asset.then(
-        (value) => {
-          if ("coordinates" in value) {
-            URL.revokeObjectURL(value.url);
-          }
-        },
-        () => {},
-      );
+      disposeAsset(asset);
     }
     for (const tileset of this.#tilesets.values()) {
       tileset.tiles.dispose();
@@ -226,11 +233,8 @@ class MapRenderable extends Renderable<MapUserData> {
   }, URL_DEBOUNCE_MS);
 
   /** Vector styles and GeoTIFFs, fetched once per URL. */
-  async #asset(
-    params: SourceParams,
-    signal: AbortSignal,
-  ): Promise<StyleSpecification | ImageOverlay> {
-    const key = `${params.kind}|${params.url}`;
+  async #asset(params: SourceParams, signal: AbortSignal): Promise<MapAsset> {
+    const key = assetKey(params);
     let asset = this.#assets.get(key);
     if (!asset) {
       asset =
@@ -239,9 +243,30 @@ class MapRenderable extends Renderable<MapUserData> {
           : loadGeoTiff(params.url, signal);
       this.#assets.set(key, asset);
       // Retry failed URLs on the next settings change.
-      asset.catch(() => this.#assets.delete(key));
+      asset.catch(() => {
+        if (this.#assets.get(key) === asset) {
+          this.#assets.delete(key);
+        }
+      });
     }
     return await asset;
+  }
+
+  /** Close GeoTIFFs that no layer uses any more, not even a hidden one. */
+  #dropUnusedGeoTiffs(): void {
+    const used = new Set<string>();
+    for (const layer of this.userData.settings.layers) {
+      const params = resolveSource(layer);
+      if (params) {
+        used.add(assetKey(params));
+      }
+    }
+    for (const [key, asset] of this.#assets) {
+      if (key.startsWith("geotiff|") && !used.has(key)) {
+        this.#assets.delete(key);
+        disposeAsset(asset);
+      }
+    }
   }
 
   async #updateStyle(): Promise<void> {
@@ -252,12 +277,13 @@ class MapRenderable extends Renderable<MapUserData> {
     const layers = this.userData.settings.layers.filter((layer) => layer.visible);
     const key = JSON.stringify(layers);
     if (key === this.#styleKey) {
+      this.#dropUnusedGeoTiffs();
       return;
     }
     this.#styleKey = key;
     const request = ++this.#styleRequest;
     const vectorStyles = new Map<string, StyleSpecification>();
-    const images = new Map<string, ImageOverlay>();
+    const geoTiffs = new Map<string, GeoTiffTiles>();
     const errors = new Map<string, string>();
     const attributions: string[] = [];
     // Stale loads are not aborted: they finish in the background and land in the cache, so
@@ -277,8 +303,8 @@ class MapRenderable extends Renderable<MapUserData> {
         }
         try {
           const asset = await this.#asset(params, signal);
-          if ("coordinates" in asset) {
-            images.set(params.url, asset);
+          if ("tiles" in asset) {
+            geoTiffs.set(params.url, asset);
           } else {
             vectorStyles.set(params.url, asset);
             for (const source of Object.values(asset.sources)) {
@@ -310,11 +336,12 @@ class MapRenderable extends Renderable<MapUserData> {
     const style = composeStyle({
       layers,
       vectorStyles,
-      images,
+      geoTiffs,
       projection: "mercator",
       overlay: { sources: {}, layers: [] },
     });
     sharedMap.setStyle(style);
+    this.#dropUnusedGeoTiffs();
   }
 
   /** Create and drop TilesRenderers to match the visible 3D Tiles layers. */
