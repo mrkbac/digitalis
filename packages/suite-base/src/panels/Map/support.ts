@@ -5,11 +5,22 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import { toSec } from "@foxglove/rostime";
 import type { Feature, FeatureCollection, GeoJSON } from "geojson";
 
+import { filterMap } from "@digitalis/den/collection";
 import { MessageEvent } from "@digitalis/suite";
+import {
+  ODOMETRY_DATATYPES as FOXGLOVE_ODOMETRY_DATATYPES,
+  POSES_IN_FRAME_DATATYPES,
+} from "@digitalis/suite-base/panels/ThreeDeeRender/foxglove";
+import {
+  NAV_PATH_DATATYPES,
+  ODOMETRY_DATATYPES as ROS_ODOMETRY_DATATYPES,
+} from "@digitalis/suite-base/panels/ThreeDeeRender/ros";
 import { FoxgloveMessages } from "@digitalis/suite-base/types/FoxgloveMessages";
 import { addFoxgloveSchema } from "@digitalis/suite-base/util/foxgloveSchemas";
+import { stampToTime } from "@digitalis/suite-base/util/time";
 
 import { MapPanelMessage, NavSatFixMsg, NavSatFixStatus } from "./types";
 
@@ -89,6 +100,23 @@ const GEOJSON_SCHEMAS: ReadonlySet<string> = new Set([
   "foxglove.GeoJSON",
 ]);
 
+/** What a position is, for popups: a GPS fix's status, or that it was placed. */
+export function positionLabel(ev: MessageEvent<NavSatFixMsg>): string {
+  return isFramedSchema(ev.schemaName) ? "placed by GPS" : fixLabel(ev);
+}
+
+/** Positions in one of the robot's frames, over time: drawn like a GPS track once placed by GPS. */
+const ODOMETRY_SCHEMAS: ReadonlySet<string> = new Set([
+  ...ROS_ODOMETRY_DATATYPES,
+  ...FOXGLOVE_ODOMETRY_DATATYPES,
+]);
+
+/** Whole paths in one of the robot's frames: each message replaces the one before. */
+const PATH_SCHEMAS: ReadonlySet<string> = new Set([
+  ...NAV_PATH_DATATYPES,
+  ...POSES_IN_FRAME_DATATYPES,
+]);
+
 /** Schemas the Map panel reads. */
 export const MAP_SCHEMAS: ReadonlySet<string> = new Set([
   "sensor_msgs/NavSatFix",
@@ -100,6 +128,8 @@ export const MAP_SCHEMAS: ReadonlySet<string> = new Set([
   "foxglove::LocationFix",
   ...LOCATION_FIXES_SCHEMAS,
   ...GEOJSON_SCHEMAS,
+  ...ODOMETRY_SCHEMAS,
+  ...PATH_SCHEMAS,
 ]);
 
 export function isSupportedSchema(schemaName: string): boolean {
@@ -108,6 +138,103 @@ export function isSupportedSchema(schemaName: string): boolean {
 
 export function isGeoJSONSchema(schemaName: string): boolean {
   return GEOJSON_SCHEMAS.has(schemaName);
+}
+
+export function isPathSchema(schemaName: string): boolean {
+  return PATH_SCHEMAS.has(schemaName);
+}
+
+/** Schemas in the robot's own frames, which only transforms and GPS fixes tie to the Earth. */
+export function isFramedSchema(schemaName: string): boolean {
+  return ODOMETRY_SCHEMAS.has(schemaName) || PATH_SCHEMAS.has(schemaName);
+}
+
+/** Schemas with one position per message, which make a track. */
+export function isPositionSchema(schemaName: string): boolean {
+  return isSupportedSchema(schemaName) && !isGeoJSONSchema(schemaName) && !isPathSchema(schemaName);
+}
+
+/** Schemas with GPS fixes. */
+export function isFixSchema(schemaName: string): boolean {
+  return isPositionSchema(schemaName) && !isFramedSchema(schemaName);
+}
+
+type FramedPoint = { x: number; y: number; z: number };
+
+type FramedMessage = {
+  header?: { frame_id?: string; stamp?: unknown };
+  frame_id?: string;
+  timestamp?: unknown;
+  /** Odometry */
+  pose?: { position?: FramedPoint; pose?: { position?: FramedPoint } };
+  /** Path and PosesInFrame */
+  poses?: { position?: FramedPoint; pose?: { position?: FramedPoint } }[];
+};
+
+/** tf2 ignores a leading slash (ROS 1 style frame ids). */
+export function normalizeFrameId(id: string): string {
+  return id.startsWith("/") ? id.slice(1) : id;
+}
+
+function frameIdOf(message: FramedMessage): string {
+  return normalizeFrameId(message.frame_id ?? message.header?.frame_id ?? "");
+}
+
+/** The time a message's data is from; when it was received if it doesn't tell. */
+export function stampSecOf(event: MessageEvent): number {
+  const { header, timestamp } = event.message as FramedMessage;
+  const stamp = stampToTime(timestamp ?? header?.stamp);
+  const sec = stamp ? toSec(stamp) : 0;
+  return sec > 0 ? sec : toSec(event.receiveTime);
+}
+
+/**
+ * Odometry as fixes whose longitude and latitude are the x and y in meters in their `frame_id`, so
+ * it is read and kept like a GPS track. `placeTrack` turns them into places on the Earth. Other
+ * messages pass through.
+ */
+export function readPositions(events: readonly MessageEvent[]): readonly MessageEvent[] {
+  const expanded = expandLocationFixes(events);
+  if (!expanded.some((event) => ODOMETRY_SCHEMAS.has(event.schemaName))) {
+    return expanded;
+  }
+  return expanded.map((event) => {
+    if (!ODOMETRY_SCHEMAS.has(event.schemaName)) {
+      return event;
+    }
+    const message = event.message as FramedMessage;
+    const position = message.pose?.pose?.position ?? message.pose?.position;
+    return {
+      topic: event.topic,
+      schemaName: event.schemaName,
+      receiveTime: event.receiveTime,
+      sizeInBytes: event.sizeInBytes,
+      message: {
+        longitude: position?.x,
+        latitude: position?.y,
+        frame_id: frameIdOf(message),
+      },
+    };
+  });
+}
+
+/** The points of a path message, and the frame and time they are for. */
+export function readPath(event: MessageEvent): {
+  frameId: string;
+  timeSec: number;
+  points: FramedPoint[];
+} {
+  const message = event.message as FramedMessage;
+  return {
+    frameId: frameIdOf(message),
+    timeSec: stampSecOf(event),
+    points: filterMap(message.poses ?? [], (pose) => {
+      const point = pose.pose?.position ?? pose.position;
+      return point && isFinite(point.x) && isFinite(point.y) && isFinite(point.z)
+        ? point
+        : undefined;
+    }),
+  };
 }
 
 /**

@@ -193,6 +193,8 @@ export class TrackStore extends ColumnStore<
 > {
   /** Schema of the latest fix, for messages rebuilt from the columns. */
   public schemaName = "";
+  /** Frame of an odometry topic's positions; empty for places on the Earth. */
+  public frameId = "";
 
   public constructor(
     public readonly topic: string,
@@ -218,6 +220,7 @@ export class TrackStore extends ColumnStore<
     const c = this.columns;
     const i = this.nextRow();
     this.schemaName = event.schemaName;
+    this.frameId = event.message.frame_id ?? "";
     c.time[i] = toSec(event.receiveTime);
     c.sec[i] = event.receiveTime.sec;
     c.nsec[i] = event.receiveTime.nsec;
