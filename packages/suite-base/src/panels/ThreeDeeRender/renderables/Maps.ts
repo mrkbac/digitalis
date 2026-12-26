@@ -10,10 +10,9 @@ import * as THREE from "three";
 
 import Logger from "@digitalis/log";
 import { MessageEvent, SettingsTreeAction, Time } from "@digitalis/suite";
-import { loadGeoTiff } from "@digitalis/suite-base/panels/Map/geotiff";
+import { type GeoTiffTiles, loadGeoTiff } from "@digitalis/suite-base/panels/Map/geotiff";
 import { applyLayerStackAction } from "@digitalis/suite-base/panels/Map/layerSettings";
 import {
-  ImageOverlay,
   MapLayer,
   SourceParams,
   composeStyle,
@@ -132,7 +131,7 @@ class MapRenderable extends Renderable<MapUserData> {
 
   #styleKey?: string;
   #styleRequest = 0;
-  #assets = new Map<string, Promise<StyleSpecification | ImageOverlay>>();
+  #assets = new Map<string, Promise<StyleSpecification | GeoTiffTiles>>();
   #attribution = "";
   #anchor?: Anchor;
   #tilesets = new Map<string, Tileset>();
@@ -162,8 +161,8 @@ class MapRenderable extends Renderable<MapUserData> {
     for (const asset of this.#assets.values()) {
       void asset.then(
         (value) => {
-          if ("coordinates" in value) {
-            URL.revokeObjectURL(value.url);
+          if ("tiles" in value) {
+            value.dispose();
           }
         },
         () => {},
@@ -229,7 +228,7 @@ class MapRenderable extends Renderable<MapUserData> {
   async #asset(
     params: SourceParams,
     signal: AbortSignal,
-  ): Promise<StyleSpecification | ImageOverlay> {
+  ): Promise<StyleSpecification | GeoTiffTiles> {
     const key = `${params.kind}|${params.url}`;
     let asset = this.#assets.get(key);
     if (!asset) {
@@ -257,7 +256,7 @@ class MapRenderable extends Renderable<MapUserData> {
     this.#styleKey = key;
     const request = ++this.#styleRequest;
     const vectorStyles = new Map<string, StyleSpecification>();
-    const images = new Map<string, ImageOverlay>();
+    const geoTiffs = new Map<string, GeoTiffTiles>();
     const errors = new Map<string, string>();
     const attributions: string[] = [];
     // Stale loads are not aborted: they finish in the background and land in the cache, so
@@ -277,8 +276,8 @@ class MapRenderable extends Renderable<MapUserData> {
         }
         try {
           const asset = await this.#asset(params, signal);
-          if ("coordinates" in asset) {
-            images.set(params.url, asset);
+          if ("tiles" in asset) {
+            geoTiffs.set(params.url, asset);
           } else {
             vectorStyles.set(params.url, asset);
             for (const source of Object.values(asset.sources)) {
@@ -310,7 +309,7 @@ class MapRenderable extends Renderable<MapUserData> {
     const style = composeStyle({
       layers,
       vectorStyles,
-      images,
+      geoTiffs,
       projection: "mercator",
       overlay: { sources: {}, layers: [] },
     });

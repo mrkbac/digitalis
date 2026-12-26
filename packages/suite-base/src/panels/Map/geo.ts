@@ -123,6 +123,11 @@ export function webMercatorToLngLat(x: number, y: number): LngLat {
   return [x / R / DEG, (2 * Math.atan(Math.exp(y / R)) - Math.PI / 2) / DEG];
 }
 
+export function lngLatToWebMercator([lon, lat]: LngLat): [x: number, y: number] {
+  const R = 6378137;
+  return [lon * DEG * R, Math.log(Math.tan(Math.PI / 4 + (lat * DEG) / 2)) * R];
+}
+
 /** Inverse UTM on WGS84 (Krüger series, sub-millimetre inside a zone). */
 export function utmToLngLat(
   easting: number,
@@ -161,6 +166,37 @@ export function utmToLngLat(
   }
   const lon0 = zone * 6 - 183;
   return [lon0 + Math.atan2(Math.sinh(etaP), Math.cos(xiP)) / DEG, lat / DEG];
+}
+
+/** UTM on WGS84 (Krüger series), the inverse of `utmToLngLat`. */
+export function lngLatToUtm(
+  [lon, lat]: LngLat,
+  zone: number,
+  hemisphere: "N" | "S",
+): [easting: number, northing: number] {
+  const a = 6378137;
+  const f = 1 / 298.257223563;
+  const k0 = 0.9996;
+  const n = f / (2 - f);
+  const A = (a / (1 + n)) * (1 + n ** 2 / 4 + n ** 4 / 64);
+  const alpha = [
+    n / 2 - (2 * n ** 2) / 3 + (5 * n ** 3) / 16,
+    (13 * n ** 2) / 48 - (3 * n ** 3) / 5,
+    (61 * n ** 3) / 240,
+  ];
+  const e = (2 * Math.sqrt(n)) / (1 + n);
+  const sinLat = Math.sin(lat * DEG);
+  const dLon = (lon - (zone * 6 - 183)) * DEG;
+  const t = Math.sinh(Math.atanh(sinLat) - e * Math.atanh(e * sinLat));
+  const xiP = Math.atan2(t, Math.cos(dLon));
+  const etaP = Math.atanh(Math.sin(dLon) / Math.hypot(1, t));
+  let xi = xiP;
+  let eta = etaP;
+  for (let j = 1; j <= 3; j++) {
+    xi += alpha[j - 1]! * Math.sin(2 * j * xiP) * Math.cosh(2 * j * etaP);
+    eta += alpha[j - 1]! * Math.cos(2 * j * xiP) * Math.sinh(2 * j * etaP);
+  }
+  return [500_000 + k0 * A * eta, (hemisphere === "S" ? 10_000_000 : 0) + k0 * A * xi];
 }
 
 export type SurfaceProfile = {

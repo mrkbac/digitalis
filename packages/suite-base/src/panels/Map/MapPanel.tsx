@@ -89,11 +89,10 @@ import {
   toCompassDegrees,
   trackFlushDelayMs,
 } from "./features";
-import { loadGeoTiff } from "./geotiff";
+import { type GeoTiffTiles, loadGeoTiff } from "./geotiff";
 import {
   composeStyle,
   fetchVectorStyle,
-  ImageOverlay,
   resolveSource,
   SourceParams,
   validateSourceUrl,
@@ -474,7 +473,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
   const [vectorStyles, setVectorStyles] = useState<ReadonlyMap<string, StyleSpecification>>(
     new Map(),
   );
-  const [images, setImages] = useState<ReadonlyMap<string, ImageOverlay>>(new Map());
+  const [geoTiffs, setGeoTiffs] = useState<ReadonlyMap<string, GeoTiffTiles>>(new Map());
   const [sourceErrors, setSourceErrors] = useState<ReadonlyMap<string, string>>(new Map());
   const [map, setMap] = useState<MapLibreMap | undefined>();
 
@@ -1288,7 +1287,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
         composeStyle({
           layers: config.layers,
           vectorStyles,
-          images,
+          geoTiffs,
           projection: config.projection,
           overlay: overlayStyle(overlayData.current),
         }),
@@ -1298,13 +1297,13 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
     return () => {
       cancelAnimationFrame(frame);
     };
-  }, [config.layers, config.projection, images, map, urlsSettled, vectorStyles]);
+  }, [config.layers, config.projection, geoTiffs, map, urlsSettled, vectorStyles]);
 
   // Load vector styles and GeoTIFFs referenced by layers. Each URL loads once with its own
   // controller, aborted only when no layer references the URL any more, so unrelated setting
   // changes (e.g. an opacity slider) never restart a download.
   const loadsRef = useRef(new Map<string, AbortController>());
-  const loadedRef = useLatest({ vectorStyles, images, sourceErrors });
+  const loadedRef = useLatest({ vectorStyles, geoTiffs, sourceErrors });
   useEffect(() => {
     if (!urlsSettled) {
       return;
@@ -1328,15 +1327,15 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
         loads.delete(url);
       }
     }
-    // Free decoded images that no layer uses any more.
-    setImages((prev) => {
+    // Close files that no layer uses any more.
+    setGeoTiffs((prev) => {
       const unused = [...prev].filter(([url]) => !wanted.has(url));
       if (unused.length === 0) {
         return prev;
       }
       const next = new Map(prev);
-      for (const [url, image] of unused) {
-        URL.revokeObjectURL(image.url);
+      for (const [url, geoTiff] of unused) {
+        geoTiff.dispose();
         next.delete(url);
       }
       return next;
@@ -1344,7 +1343,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
 
     const loaded = loadedRef.current;
     for (const [url, kind] of wanted) {
-      const have = kind === "vector" ? loaded.vectorStyles.has(url) : loaded.images.has(url);
+      const have = kind === "vector" ? loaded.vectorStyles.has(url) : loaded.geoTiffs.has(url);
       // A failed URL is retried once it is changed (its error is shown on the layer).
       if (have || loads.has(url) || loaded.sourceErrors.has(url)) {
         continue;
@@ -1372,30 +1371,30 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
           done();
         }, fail);
       } else {
-        loadGeoTiff(url, controller.signal).then((image) => {
+        loadGeoTiff(url, controller.signal).then((geoTiff) => {
           if (controller.signal.aborted) {
-            URL.revokeObjectURL(image.url);
+            geoTiff.dispose();
             return;
           }
-          setImages((prev) => new Map(prev).set(url, image));
+          setGeoTiffs((prev) => new Map(prev).set(url, geoTiff));
           done();
         }, fail);
       }
     }
   }, [config.layers, loadedRef, rememberWorkingSource, urlsSettled]);
 
-  // On unmount: stop downloads and free decoded images.
-  const imagesRef = useLatest(images);
+  // On unmount: stop downloads and close files.
+  const geoTiffsRef = useLatest(geoTiffs);
   useEffect(
     () => () => {
       for (const controller of loadsRef.current.values()) {
         controller.abort();
       }
-      for (const image of imagesRef.current.values()) {
-        URL.revokeObjectURL(image.url);
+      for (const geoTiff of geoTiffsRef.current.values()) {
+        geoTiff.dispose();
       }
     },
-    [imagesRef],
+    [geoTiffsRef],
   );
 
   // Tile sources: remember them once a tile loads; report errors only if none ever loaded.
