@@ -98,7 +98,7 @@ describe("loadMapResource", () => {
     const signIn = (id: string) => {
       localStorage.setItem(
         "lichtblick.organization.session",
-        JSON.stringify({ apiUrl: "https://api.example.com", session: { user: { id } } }),
+        JSON.stringify({ apiUrl: "https://api.example.com", session: { user: { id } } }) ?? "",
       );
     };
     signIn("one");
