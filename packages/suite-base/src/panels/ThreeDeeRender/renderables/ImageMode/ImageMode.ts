@@ -14,9 +14,10 @@ import { selectCameraModel, type ImageGeometry } from "@digitalis/den/image";
 import { CameraModelsMap } from "@digitalis/den/image/types";
 import Logger from "@digitalis/log";
 import { ICameraModel, Immutable, MessageEvent, SettingsTreeAction, Topic } from "@digitalis/suite";
-import { PanelContextMenuItem } from "@digitalis/suite-base/components/PanelContextMenu";
 import { DraggedMessagePath } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import type { PanelMenuItem } from "@digitalis/suite-base/components/PanelToolbar/panelMenuItems";
 import { Path } from "@digitalis/suite-base/panels/ThreeDeeRender/LayerErrors";
+import { IMAGE_BUTTONS } from "@digitalis/suite-base/panels/ThreeDeeRender/buttons";
 import {
   makeTrackpadScrollDetector,
   wheelZoomRatio,
@@ -1284,11 +1285,11 @@ export class ImageMode
     };
   }
 
-  public override getContextMenuItems(): PanelContextMenuItem[] {
+  public override getMenuItems(): PanelMenuItem[] {
     const disabled = this.imageRenderable?.getDecodedImage() == undefined;
     return [
-      { type: "item", label: t3D("downloadImage"), onclick: this.#downloadImage, disabled },
-      { type: "item", label: t3D("copyImage"), onclick: this.#copyImage, disabled },
+      { button: IMAGE_BUTTONS.download, onClick: this.#downloadImage, disabled },
+      { button: IMAGE_BUTTONS.copyImage, onClick: this.#copyImage, disabled },
     ];
   }
 
