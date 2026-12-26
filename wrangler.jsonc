@@ -1,7 +1,8 @@
 {
-  // Fallback host: the web app as a Cloudflare Worker, if Cloudflare Pages stops being an option. Its
-  // builds are off in the dashboard. `ci/pages-build.sh` fills the assets directory; the same script
-  // serves the Pages project, which ignores this file.
+  // Hosts the web app as a Cloudflare Worker.
+  // Fallback for Cloudflare Pages: the Worker's builds are off in the dashboard.
+  // `ci/pages-build.sh` fills the assets directory.
+  // The Pages project runs the same script and ignores this file.
   // Domains are managed in the dashboard: listing one here would detach the ones that aren't listed.
   "$schema": "https://unpkg.com/wrangler/config-schema.json",
   "name": "digitalis",
