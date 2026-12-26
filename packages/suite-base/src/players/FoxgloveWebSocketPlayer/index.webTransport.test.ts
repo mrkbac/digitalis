@@ -5,6 +5,7 @@
 import { PlayerState } from "@digitalis/suite-base/players/types";
 
 import FoxgloveWebSocketPlayer, { FIRST_CONNECT_TIMEOUT_MS } from "./index";
+import { CONTROL_STREAM_TIMEOUT_MS } from "./webTransportBackend";
 
 const URL_WITH_HASH = `https://192.0.2.10:8766/#sha256=${"ab".repeat(32)}`;
 
@@ -66,6 +67,27 @@ describe("FoxgloveWebSocketPlayer over WebTransport", () => {
     expect(PendingWebTransport.instances[0]!.close).not.toHaveBeenCalled();
     expect(states.at(-1)?.alerts ?? []).toEqual([]);
     player.close();
+  });
+
+  it("retries when an accepted session gets no control stream, even in the prompt state", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal(
+      "WebTransport",
+      class extends PendingWebTransport {
+        public override ready = Promise.resolve();
+        public incomingBidirectionalStreams = new ReadableStream();
+      },
+    );
+    setPermissionState("prompt");
+    const { player, states } = await openFor(CONTROL_STREAM_TIMEOUT_MS - 1);
+    expect(PendingWebTransport.instances[0]!.close).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(CONTROL_STREAM_TIMEOUT_MS / 2);
+    expect(PendingWebTransport.instances[0]!.close).toHaveBeenCalled();
+    expect(states.at(-1)?.alerts?.[0]?.message).toBe("Connection failed");
+    expect(PendingWebTransport.instances.length).toBeGreaterThan(1);
+    player.close();
+    consoleError.mockRestore(); // the player logs the alert
   });
 
   it.each(["granted", undefined] as const)(

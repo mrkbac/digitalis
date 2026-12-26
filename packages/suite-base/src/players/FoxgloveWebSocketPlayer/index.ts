@@ -336,7 +336,8 @@ export default class FoxgloveWebSocketPlayer implements Player {
   /** Close an attempt that hangs, unless it waits for the user to answer Chrome's prompt. */
   async #abortAttempt(client: FoxgloveClient | undefined): Promise<void> {
     if (this.#transport === webTransportBackend && (await mayAskForLocalNetwork())) {
-      // The browser's own handshake timeout ends the attempt once the prompt is answered
+      // Once the prompt is answered, the browser's handshake timeout ends the attempt, or after
+      // the handshake the backend's control stream timeout
       return;
     }
     if (this.#client === client && this.#connectedAtMs == undefined) {

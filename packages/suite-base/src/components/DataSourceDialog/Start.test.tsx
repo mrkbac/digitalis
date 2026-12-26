@@ -422,6 +422,25 @@ describe("Start Component", () => {
     );
   });
 
+  it("opens a link with the source it names, not the one a recent used for that address", () => {
+    setup([
+      {
+        id: "r1",
+        type: "connection",
+        sourceId: "foxglove-websocket",
+        title: "ws://localhost:9091",
+      },
+    ]);
+    typeUrl("https://viewer.example/?ds=rosbridge-websocket&ds.url=ws://localhost:9091");
+    fireEvent.click(screen.getByText("open"));
+
+    expect(mockSelectRecent).not.toHaveBeenCalled();
+    expect(mockSelectSource).toHaveBeenCalledWith(
+      "rosbridge-websocket",
+      expect.objectContaining({ params: expect.objectContaining({ url: "ws://localhost:9091" }) }),
+    );
+  });
+
   it("disables open for URLs without a matching source", () => {
     setup();
 

@@ -13,6 +13,8 @@ const KIND_TEXT = 1;
 const KIND_BINARY = 2;
 /** A larger record length is a corrupt stream, not a message to buffer. */
 export const MAX_RECORD_BYTES = 512 * 1024 * 1024;
+/** How long a bridge may take to open its control stream once the session is accepted. */
+export const CONTROL_STREAM_TIMEOUT_MS = 10_000;
 const UNSUPPORTED =
   "This browser does not support WebTransport. Use Chrome or Edge, or connect with a ws:// URL.";
 
@@ -196,7 +198,13 @@ export class WebTransportSocket implements IWebSocket {
     try {
       await transport.ready;
       const incoming = transport.incomingBidirectionalStreams.getReader();
-      const { value: control } = await incoming.read();
+      // The player waits without a deadline while the browser may be asking the user, which is over
+      const timeout = setTimeout(() => {
+        this.#fail(new Error("The bridge did not open its control stream"));
+      }, CONTROL_STREAM_TIMEOUT_MS);
+      const { value: control } = await incoming.read().finally(() => {
+        clearTimeout(timeout);
+      });
       incoming.releaseLock();
       if (control == undefined) {
         throw new Error("WebTransport session closed before its control stream opened");

@@ -2,6 +2,7 @@
 
 import {
   detectConnection,
+  linkedConnection,
   formatTimeAgo,
   connectionRecentArgs,
   splitRecentTitle,
@@ -89,6 +90,32 @@ describe("formatTimeAgo", () => {
   });
 });
 
+describe("linkedConnection", () => {
+  it.each([
+    [
+      "https://viewer.example/?ds=foxglove-websocket&ds.url=https%3A%2F%2F192.0.2.10%3A8766%2F%23sha256%3Dabababababababababababababababababababababababababababababababab",
+      "foxglove-websocket",
+      "https://192.0.2.10:8766/#sha256=abababababababababababababababababababababababababababababababab",
+    ],
+    [
+      "https://viewer.example/?ds=rosbridge-websocket&ds.url=ws://192.0.2.10:9091",
+      "rosbridge-websocket",
+      "ws://192.0.2.10:9091",
+    ],
+  ])("%s -> %s", (link, sourceId, url) => {
+    expect(linkedConnection(link)).toEqual({ sourceId, url });
+  });
+
+  it.each([
+    "not a url",
+    "https://viewer.example/?ds=sample-boreas",
+    "https://viewer.example/?ds.url=ws://a:1",
+    "https://viewer.example/?ds=remote-file&ds.url=https://a/1.mcap&ds.url=https://a/2.mcap",
+  ])("rejects %j", (link) => {
+    expect(linkedConnection(link)).toBeUndefined();
+  });
+});
+
 describe("detectConnection", () => {
   it.each([
     ["ws://localhost:8765", "foxglove-websocket", "ws://localhost:8765"],
@@ -104,17 +131,12 @@ describe("detectConnection", () => {
       "foxglove-websocket",
       "https://192.0.2.10:8766/#sha256=abababababababababababababababababababababababababababababababab",
     ],
-    [
-      "https://viewer.example/?ds=foxglove-websocket&ds.url=https%3A%2F%2F192.0.2.10%3A8766%2F%23sha256%3Dabababababababababababababababababababababababababababababababab",
-      "foxglove-websocket",
-      "https://192.0.2.10:8766/#sha256=abababababababababababababababababababababababababababababababab",
-    ],
-    [
-      "https://viewer.example/?ds=rosbridge-websocket&ds.url=ws://192.0.2.10:9091",
-      "rosbridge-websocket",
-      "ws://192.0.2.10:9091",
-    ],
     ["https://example.com/example.MCAP", "remote-file", "https://example.com/example.MCAP"],
+    [
+      "https://example.com/a.mcap?ds=x&ds.url=y#sha256=ab",
+      "remote-file",
+      "https://example.com/a.mcap?ds=x&ds.url=y#sha256=ab",
+    ],
     [
       "https://example.com/a.bag,https://example.com/b.bag",
       "remote-file",
@@ -124,7 +146,14 @@ describe("detectConnection", () => {
     expect(detectConnection(input)).toEqual({ sourceId, url });
   });
 
-  it.each(["", "not a url", "odom", "https://example.com/page"])("rejects %j", (input) => {
+  it.each([
+    "",
+    "not a url",
+    "odom",
+    "https://example.com/page",
+    // A link may name any source, so only linkedConnection follows it
+    "https://viewer.example/?ds=rosbridge-websocket&ds.url=ws://192.0.2.10:9091",
+  ])("rejects %j", (input) => {
     expect(detectConnection(input)).toBeUndefined();
   });
 });

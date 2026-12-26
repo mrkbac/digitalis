@@ -165,13 +165,6 @@ export function detectConnection(input: string): { sourceId: string; url: string
     return undefined;
   }
 
-  // A link to this app, e.g. as a bridge prints it: open the source it names
-  const linkedSource = parsed.searchParams.get("ds");
-  const linkedUrls = parsed.searchParams.getAll("ds.url");
-  if (linkedSource && linkedUrls.length === 1 && linkedUrls[0]) {
-    return { sourceId: linkedSource, url: linkedUrls[0] };
-  }
-
   switch (parsed.protocol) {
     case "ws:":
     case "wss:":
@@ -182,18 +175,29 @@ export function detectConnection(input: string): { sourceId: string; url: string
       };
     case "http:":
     case "https:": {
-      // Only a WebTransport bridge's URL carries its certificate hash
-      if (parsed.protocol === "https:" && parsed.hash.toLowerCase().startsWith("#sha256=")) {
-        return { sourceId: "foxglove-websocket", url };
-      }
       const pathname = parsed.pathname.toLowerCase();
       if (REMOTE_FILE_EXTENSIONS.some((ext) => pathname.endsWith(ext))) {
         return { sourceId: "remote-file", url };
+      }
+      // A WebTransport bridge's URL carries its certificate hash
+      if (parsed.protocol === "https:" && parsed.hash.toLowerCase().startsWith("#sha256=")) {
+        return { sourceId: "foxglove-websocket", url };
       }
       return undefined;
     }
   }
   return undefined;
+}
+
+/**
+ * The source and address that a link to this app names, e.g. as a bridge prints it. The link picks
+ * the source, so only use it for a link the user opens themselves.
+ */
+export function linkedConnection(link: string): { sourceId: string; url: string } | undefined {
+  const params = URL.parse(link.trim())?.searchParams;
+  const sourceId = params?.get("ds");
+  const urls = params?.getAll("ds.url") ?? [];
+  return sourceId && urls.length === 1 && urls[0] ? { sourceId, url: urls[0] } : undefined;
 }
 
 /** Recognize legacy lists in the path, leaving any query or fragment byte-for-byte intact. */
