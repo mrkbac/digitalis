@@ -1,8 +1,14 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import type { FeatureCollection } from "geojson";
 import * as _ from "lodash-es";
-import type { LayerSpecification, SourceSpecification, StyleSpecification } from "maplibre-gl";
+import type {
+  ExpressionSpecification,
+  LayerSpecification,
+  SourceSpecification,
+  StyleSpecification,
+} from "maplibre-gl";
 
 import { pushAll } from "@digitalis/den/collection";
 import { proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
@@ -10,7 +16,13 @@ import { omitUndefined } from "@digitalis/suite-base/util/omitUndefined";
 
 import type { LngLat } from "./geo";
 
-export type SourceKind = "raster" | "vector" | "dem" | "geotiff" | "3dtiles";
+export type SourceKind = "raster" | "vector" | "dem" | "geotiff" | "geodata" | "3dtiles";
+
+/** URLs of files opened from the device, which are kept in this browser (see geodataFile.ts). */
+export const LOCAL_FILE_SCHEME = "map-file:";
+
+/** Lines and areas of a file that brings no colors of its own */
+export const DEFAULT_FILE_COLOR = "#e93d82";
 
 /** Everything needed to fetch one map source. */
 export type SourceParams = {
@@ -18,6 +30,7 @@ export type SourceParams = {
   /**
    * raster/dem: XYZ template ({z}/{x}/{y}, {quadkey}, {bbox-epsg-3857}), a TileJSON URL, or
    * `pmtiles://…`. vector: a MapLibre style JSON URL. geotiff: URL of a GeoTIFF file.
+   * geodata: URL of a GeoJSON, GPX, KML or KMZ file, or `map-file:…` (Map panel only).
    * 3dtiles: a 3D Tiles tileset.json URL (3D panel only).
    */
   url: string;
@@ -150,6 +163,8 @@ export type MapLayer = {
   hillshade?: boolean;
   terrain?: boolean;
   exaggeration?: number;
+  /** GeoJSON, GPX and KML files only: for features without a color of their own. */
+  color?: string;
   /** 3D Tiles only: meters added to the location fix's altitude. */
   heightOffset?: number;
 };
@@ -167,7 +182,9 @@ export function layerLabel(layer: MapLayer): string {
   }
   if (layer.source === "custom") {
     const kind = layer.custom?.kind ?? "raster";
-    return `Custom ${kind === "3dtiles" ? "3D Tiles" : kind}`;
+    return kind === "geodata"
+      ? "GeoJSON, GPX or KML file"
+      : `Custom ${kind === "3dtiles" ? "3D Tiles" : kind}`;
   }
   return PRESETS[layer.source]?.label ?? layer.source;
 }
@@ -188,7 +205,7 @@ export function validateSourceUrl(params: SourceParams): string | undefined {
   if (url.length === 0) {
     return undefined;
   }
-  if (!/^(https?|pmtiles|blob|data|file|package):/i.test(url)) {
+  if (!/^(https?|pmtiles|blob|data|file|package|map-file):/i.test(url)) {
     return "URL must start with http(s)://, pmtiles://, or another supported scheme";
   }
   if (params.kind === "raster" || params.kind === "dem") {
@@ -357,12 +374,71 @@ export type ComposeStyleInput = {
   vectorStyles: ReadonlyMap<string, StyleSpecification>;
   /** Decoded GeoTIFFs by URL. */
   images: ReadonlyMap<string, ImageOverlay>;
+  /** Features of GeoJSON, GPX and KML files by URL. */
+  geodata?: ReadonlyMap<string, FeatureCollection>;
   projection: "mercator" | "globe";
   overlay: {
     sources: Record<string, SourceSpecification>;
     layers: LayerSpecification[];
   };
 };
+
+/** The layers that draw a file's features; `c`, `fc`, `fo` and `w` are its own look, if any. */
+function geodataLayers(layer: MapLayer): LayerSpecification[] {
+  const { id, opacity } = layer;
+  const color = layer.color ?? DEFAULT_FILE_COLOR;
+  const own = (property: string, fallback: string | number): ExpressionSpecification => [
+    "coalesce",
+    ["get", property],
+    fallback,
+  ];
+  return [
+    {
+      id: `${id}:fill`,
+      type: "fill",
+      source: id,
+      filter: ["==", ["geometry-type"], "Polygon"],
+      paint: {
+        "fill-color": own("fc", color),
+        "fill-opacity": ["*", own("fo", 0.2), opacity],
+      },
+    },
+    {
+      id: `${id}:line`,
+      type: "line",
+      source: id,
+      filter: ["!=", ["geometry-type"], "Point"],
+      layout: { "line-join": "round", "line-cap": "round" },
+      paint: { "line-color": own("c", color), "line-width": own("w", 3), "line-opacity": opacity },
+    },
+    {
+      id: `${id}:point`,
+      type: "circle",
+      source: id,
+      filter: ["==", ["geometry-type"], "Point"],
+      paint: {
+        "circle-pitch-scale": "viewport",
+        "circle-radius": 6,
+        "circle-color": own("c", color),
+        "circle-opacity": opacity,
+        "circle-stroke-color": "#ffffff",
+        "circle-stroke-width": 1.5,
+        "circle-stroke-opacity": opacity,
+      },
+    },
+  ];
+}
+
+/** Style layers of the shown files, top-most first, for finding the feature under the cursor. */
+export function geodataLayerIds(layers: readonly MapLayer[]): string[] {
+  return layers
+    .filter((layer) => layer.visible && resolveSource(layer)?.kind === "geodata")
+    .flatMap((layer) =>
+      geodataLayers(layer)
+        .map(({ id }) => id)
+        .reverse(),
+    );
+}
 
 /**
  * Merge the user's layer stack and the panel's data overlay into one MapLibre style. MapLibre
@@ -445,6 +521,18 @@ export function composeStyle(input: ComposeStyleInput): StyleSpecification {
         }
         break;
       }
+      case "geodata": {
+        const data = input.geodata?.get(params.url);
+        if (data) {
+          style.sources[id] = omitUndefined({
+            type: "geojson",
+            data,
+            attribution: params.attribution,
+          });
+          pushAll(style.layers, geodataLayers(layer));
+        }
+        break;
+      }
       case "3dtiles":
         break; // Not a MapLibre source; the 3D panel renders these itself.
       case "vector": {
@@ -483,7 +571,8 @@ export function composeStyle(input: ComposeStyleInput): StyleSpecification {
 
   Object.assign(style.sources, input.overlay.sources);
   pushAll(style.layers, input.overlay.layers);
-  return style;
+  // A vector style may have no glyphs or sprite; validation rejects keys that are undefined
+  return omitUndefined(style);
 }
 
 /** Resolve a possibly relative URL against the style URL, keeping {placeholders} intact. */

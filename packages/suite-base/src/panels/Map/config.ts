@@ -373,7 +373,7 @@ export function buildSettingsTree(
     label: "Map layers",
     help: "Stacked top-most first: base maps, overlays, elevation, or your own sources.",
     actions: layerStackActions(saved),
-    children: layerStackChildren(config.layers, saved, MAP_SOURCE_KINDS, (layer) =>
+    children: layerStackChildren(config.layers, saved, [...MAP_SOURCE_KINDS, "geodata"], (layer) =>
       layerErrors.get(layer.id),
     ),
   };

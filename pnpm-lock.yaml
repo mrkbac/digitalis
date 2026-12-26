@@ -366,6 +366,9 @@ importers:
       '@tiptap/suggestion':
         specifier: 3.35.2
         version: 3.35.2(@floating-ui/dom@1.8.0)(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2)
+      '@tmcw/togeojson':
+        specifier: 7.1.4
+        version: 7.1.4
       geotiff:
         specifier: 3.0.5
         version: 3.0.5
@@ -3559,6 +3562,9 @@ packages:
       '@floating-ui/dom': ^1.0.0
       '@tiptap/core': 3.35.2
       '@tiptap/pm': 3.35.2
+
+  '@tmcw/togeojson@7.1.4':
+    resolution: {integrity: sha512-plPYr+qhVPoRPy7HwbptxPm8r4meK4KzdfLjJXGTxOONir/gIp9oFs5IqSaJLTmpT1/SUD3LLBGBMdg3S540pg==}
 
   '@trickfilm400/rollup-plugin-off-main-thread@3.0.0-pre1':
     resolution: {integrity: sha512-/67zpWDBLV+oYAEL682s1ktXL0HgqX76f6gaVGkGnVZlBbm1zd0v4Bz8MFF2GGhoX9rvfq3KSQHubFHwa6w6/Q==}
@@ -9502,6 +9508,8 @@ snapshots:
       '@floating-ui/dom': 1.8.0
       '@tiptap/core': 3.35.2(@tiptap/pm@3.35.2)
       '@tiptap/pm': 3.35.2
+
+  '@tmcw/togeojson@7.1.4': {}
 
   '@trickfilm400/rollup-plugin-off-main-thread@3.0.0-pre1':
     dependencies:

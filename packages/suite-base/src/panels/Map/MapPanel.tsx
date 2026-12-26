@@ -46,6 +46,8 @@ import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 import { turboColorString } from "@digitalis/suite-base/util/colorUtils";
 import { formatTime } from "@digitalis/suite-base/util/formatTime";
 import { darkColor, lineColors } from "@digitalis/suite-base/util/plotColors";
+import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
+import showOpenFilePicker from "@digitalis/suite-base/util/showOpenFilePicker";
 import { upperBound } from "@digitalis/suite-base/util/sortedSearch";
 import { formatTimeRaw, isAbsoluteTime } from "@digitalis/suite-base/util/time";
 import { toError } from "@digitalis/suite-base/util/toError";
@@ -87,11 +89,14 @@ import {
   trackFeatures,
   trackFlushDelayMs,
 } from "./features";
+import { GEODATA_EXTENSIONS, type Geodata, loadGeodata, openGeodataFile } from "./geodataFile";
 import { loadGeoTiff } from "./geotiff";
 import {
   composeStyle,
   fetchVectorStyle,
+  geodataLayerIds,
   ImageOverlay,
+  LOCAL_FILE_SCHEME,
   resolveSource,
   SourceParams,
   validateSourceUrl,
@@ -418,9 +423,11 @@ function ColorLegends(props: {
   );
 }
 
-function MapNotice({ children }: { children: string }): React.JSX.Element {
+function MapNotice(props: { children: string; onClose?: () => void }): React.JSX.Element {
   const { classes } = useStyles();
-  return <Chip size="small" label={children} className={classes.notice} />;
+  return (
+    <Chip size="small" label={props.children} onDelete={props.onClose} className={classes.notice} />
+  );
 }
 
 type MapPanelProps = {
@@ -441,6 +448,8 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
   const [renderDone, setRenderDone] = useState<() => void>(() => () => {});
   const [savedSources, setSavedSources] = useState(loadSavedSources);
   const savedSourcesRef = useLatest(savedSources);
+  const [geodata, setGeodata] = useState<ReadonlyMap<string, Geodata>>(new Map());
+  const [openFileError, setOpenFileError] = useState<string>();
   const [vectorStyles, setVectorStyles] = useState<ReadonlyMap<string, StyleSpecification>>(
     new Map(),
   );
@@ -580,7 +589,12 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
     (match: (layerId: string, params: SourceParams) => boolean) => {
       for (const layer of configRef.current.layers) {
         const custom = layer.custom;
-        if (layer.source !== "custom" || !custom?.url || validateSourceUrl(custom)) {
+        if (
+          layer.source !== "custom" ||
+          !custom?.url ||
+          custom.url.startsWith(LOCAL_FILE_SCHEME) ||
+          validateSourceUrl(custom)
+        ) {
           continue;
         }
         const key = `${custom.kind}|${custom.url}`;
@@ -1222,6 +1236,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
           layers: config.layers,
           vectorStyles,
           images,
+          geodata: new Map([...geodata].map(([url, { features }]) => [url, features])),
           projection: config.projection,
           overlay: overlayStyle(overlayData.current),
         }),
@@ -1231,24 +1246,24 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
     return () => {
       cancelAnimationFrame(frame);
     };
-  }, [config.layers, config.projection, images, map, urlsSettled, vectorStyles]);
+  }, [config.layers, config.projection, geodata, images, map, urlsSettled, vectorStyles]);
 
-  // Load vector styles and GeoTIFFs referenced by layers. Each URL loads once with its own
+  // Load vector styles, GeoTIFFs and geodata files referenced by layers. Each URL loads once with its own
   // controller, aborted only when no layer references the URL any more, so unrelated setting
   // changes (e.g. an opacity slider) never restart a download.
   const loadsRef = useRef(new Map<string, AbortController>());
-  const loadedRef = useLatest({ vectorStyles, images, sourceErrors });
+  const loadedRef = useLatest({ vectorStyles, images, geodata, sourceErrors });
   useEffect(() => {
     if (!urlsSettled) {
       return;
     }
     const loads = loadsRef.current;
-    const wanted = new Map<string, "vector" | "geotiff">();
+    const wanted = new Map<string, "vector" | "geotiff" | "geodata">();
     for (const layer of config.layers) {
       const params = resolveSource(layer);
       if (
         params &&
-        (params.kind === "vector" || params.kind === "geotiff") &&
+        (params.kind === "vector" || params.kind === "geotiff" || params.kind === "geodata") &&
         !validateSourceUrl(params)
       ) {
         wanted.set(params.url, params.kind);
@@ -1275,9 +1290,18 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
       return next;
     });
 
+    setGeodata((prev) => {
+      const used = [...prev].filter(([url]) => wanted.has(url));
+      return used.length === prev.size ? prev : new Map(used);
+    });
+
     const loaded = loadedRef.current;
     for (const [url, kind] of wanted) {
-      const have = kind === "vector" ? loaded.vectorStyles.has(url) : loaded.images.has(url);
+      const have = {
+        vector: loaded.vectorStyles,
+        geotiff: loaded.images,
+        geodata: loaded.geodata,
+      }[kind].has(url);
       // A failed URL is retried once it is changed (its error is shown on the layer).
       if (have || loads.has(url) || loaded.sourceErrors.has(url)) {
         continue;
@@ -1303,6 +1327,13 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
         fetchVectorStyle(url, controller.signal).then((style) => {
           setVectorStyles((prev) => new Map(prev).set(url, style));
           done();
+        }, fail);
+      } else if (kind === "geodata") {
+        loadGeodata(url, controller.signal).then((data) => {
+          if (!controller.signal.aborted) {
+            setGeodata((prev) => new Map(prev).set(url, data));
+            done();
+          }
         }, fail);
       } else {
         loadGeoTiff(url, controller.signal).then((image) => {
@@ -1576,6 +1607,15 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
     [setOverlay],
   );
 
+  const shownFiles = useMemo(
+    () =>
+      filterMap(config.layers, (layer) =>
+        layer.visible ? geodata.get(resolveSource(layer)?.url ?? "") : undefined,
+      ),
+    [config.layers, geodata],
+  );
+  const shownFilesRef = useLatest(shownFiles);
+
   // --- Camera -----------------------------------------------------------------------------
 
   const dataBounds = useCallback((): LngLatBounds | undefined => {
@@ -1594,29 +1634,83 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
         extendWithCoordinates(bounds, feature.geometry.coordinates);
       }
     }
-    return bounds.isEmpty() ? undefined : bounds;
-  }, [currentRef, visibleTracksRef]);
-
-  const fitToData = useCallback(
-    (duration = 600) => {
-      const bounds = dataBounds();
-      if (!map || !bounds) {
-        return;
+    if (bounds.isEmpty()) {
+      for (const [southWest, northEast] of shownFilesRef.current.map((file) => file.bounds)) {
+        bounds.extend(southWest).extend(northEast);
       }
+    }
+    return bounds.isEmpty() ? undefined : bounds;
+  }, [currentRef, shownFilesRef, visibleTracksRef]);
+
+  const fitTo = useCallback(
+    (bounds: LngLatBounds, duration: number) => {
       // Fit as if looking straight down, then keep the user's tilt: fitting at a steep pitch
       // zooms in far too much.
-      const camera = map.cameraForBounds(bounds, {
+      const camera = map?.cameraForBounds(bounds, {
         padding: 48,
         maxZoom: 18,
         bearing: map.getBearing(),
         pitch: 0,
       });
       if (camera) {
-        map.easeTo({ ...camera, pitch: map.getPitch(), duration });
+        map?.easeTo({ ...camera, pitch: map.getPitch(), duration });
       }
     },
-    [dataBounds, map],
+    [map],
   );
+
+  const fitToData = useCallback(
+    (duration = 600) => {
+      const bounds = dataBounds();
+      if (bounds) {
+        fitTo(bounds, duration);
+      }
+    },
+    [dataBounds, fitTo],
+  );
+
+  const openFile = useCallback(() => {
+    const open = async () => {
+      const [picked] = await showOpenFilePicker({
+        types: [{ description: "Geodata", accept: { "application/geo+json": GEODATA_EXTENSIONS } }],
+      });
+      if (!picked) {
+        return;
+      }
+      const { name } = picked.file;
+      const { url, geodata: opened } = await openGeodataFile(picked.file);
+      setGeodata((prev) => new Map(prev).set(url, opened));
+      setSourceErrors((prev) => new Map([...prev].filter(([failed]) => failed !== url)));
+      // Opening a file again shows the layer it has already
+      setConfig((prev) => ({
+        ...prev,
+        layers: prev.layers.some(({ custom }) => custom?.url === url)
+          ? prev.layers.map((layer) =>
+              layer.custom?.url === url ? { ...layer, visible: true } : layer,
+            )
+          : [
+              {
+                id: randomUUID(),
+                source: "custom",
+                custom: { kind: "geodata", url },
+                label: name,
+                visible: true,
+                opacity: 1,
+              },
+              ...prev.layers,
+            ],
+      }));
+      didInitialFitRef.current = true;
+      if (configRef.current.followTopic !== "") {
+        return; // The next position would take the map back
+      }
+      fitTo(new LngLatBounds(...opened.bounds), 600);
+    };
+    setOpenFileError(undefined);
+    open().catch((error: unknown) => {
+      setOpenFileError(toError(error).message);
+    });
+  }, [configRef, fitTo]);
 
   // First data without a saved view: frame it, re-fitting while the recording streams in,
   // until the user takes over or loading settles.
@@ -1820,6 +1914,36 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
         : undefined;
     };
 
+    // Names of a file's features, where no topic has anything to show
+    const filePopup = new Popup({
+      closeButton: false,
+      closeOnClick: false,
+      focusAfterOpen: false,
+      offset: 10,
+      maxWidth: "280px",
+    });
+    const showFileName = ({ point: { x, y }, lngLat }: MapMouseEvent) => {
+      const layers = geodataLayerIds(configRef.current.layers).filter((id) => map.getLayer(id));
+      const [name] =
+        layers.length > 0
+          ? filterMap(
+              map.queryRenderedFeatures(
+                [
+                  [x - 4, y - 4],
+                  [x + 4, y + 4],
+                ],
+                { layers },
+              ),
+              ({ properties }): unknown => properties.name,
+            )
+          : [];
+      if (typeof name === "string") {
+        filePopup.setLngLat(lngLat).setText(name).addTo(map);
+      } else {
+        filePopup.remove();
+      }
+    };
+
     const clear = () => {
       if (hovered.length > 0) {
         hovered = [];
@@ -1854,6 +1978,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
     const onMove = (event: MapMouseEvent) => {
       if (measuringRef.current) {
         clear();
+        filePopup.remove();
         return;
       }
       if (pinned) {
@@ -1862,8 +1987,10 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
       const groups = pick(event);
       if (groups.length === 0) {
         clear();
+        showFileName(event);
         return;
       }
+      filePopup.remove();
       map.getCanvas().style.cursor = "pointer";
       show(groups, event.lngLat);
     };
@@ -1898,6 +2025,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
       if (!pinned) {
         clear();
       }
+      filePopup.remove();
     };
 
     map.on("mousemove", onMove);
@@ -1908,8 +2036,9 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
       map.off("click", onClick);
       map.getCanvas().removeEventListener("mouseleave", onLeave);
       popup.remove();
+      filePopup.remove();
     };
-  }, [context, currentRef, geoRef, map]);
+  }, [configRef, context, currentRef, geoRef, map]);
 
   // --- Render -----------------------------------------------------------------------------
 
@@ -1925,12 +2054,22 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
             measuringRef={measuringRef}
             exportSource={exportSource}
             onGoTo={goTo}
-            onFitToData={dataSize > 0 ? fitToData : undefined}
+            onOpenFile={openFile}
+            onFitToData={dataSize > 0 || shownFiles.length > 0 ? fitToData : undefined}
             bottomLeft={legends.length > 0 ? <ColorLegends legends={legends} /> : undefined}
           />
         )}
-        {eligibleTopics.length === 0 && (
+        {eligibleTopics.length === 0 && shownFiles.length === 0 && openFileError == undefined && (
           <MapNotice>No NavSatFix, LocationFix(es), or GeoJSON topics</MapNotice>
+        )}
+        {openFileError != undefined && (
+          <MapNotice
+            onClose={() => {
+              setOpenFileError(undefined);
+            }}
+          >
+            {`Could not open the file: ${openFileError}`}
+          </MapNotice>
         )}
       </MapFrame>
     </ThemeProvider>

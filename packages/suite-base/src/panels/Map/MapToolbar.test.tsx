@@ -104,6 +104,7 @@ describe("MapToolbar result card", () => {
           setMeasureData={setMeasureData}
           measuringRef={{ current: false }}
           onGoTo={onGoTo}
+          onOpenFile={vi.fn()}
           onFitToData={undefined}
           exportSource={exportSource}
         />
@@ -180,6 +181,7 @@ describe("MapToolbar context menu", () => {
           setMeasureData={setMeasureData}
           measuringRef={{ current: false }}
           onGoTo={onGoTo}
+          onOpenFile={vi.fn()}
           onFitToData={undefined}
           exportSource={source}
         />

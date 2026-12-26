@@ -46,6 +46,10 @@ export const panelButtons = {
     title: "Go to coordinates…",
     help: "Moves the map to pasted coordinates, a full plus code or a map link, and pins the place. Stops following a topic.",
   },
+  mapOpenFile: {
+    title: "Open GeoJSON, GPX or KML…",
+    help: "Shows a file from your device as a map layer. The layout remembers it in this browser only.",
+  },
   mapCopyImage: {
     title: "Copy image",
     help: "Copies the map as shown to the clipboard, with its legends and the map credits.",

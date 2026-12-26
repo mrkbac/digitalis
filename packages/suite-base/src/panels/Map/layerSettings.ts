@@ -12,8 +12,10 @@ import { moveItem, moveUpDownActions } from "@digitalis/suite-base/panels/utils"
 import { randomUUID } from "@digitalis/suite-base/util/randomUUID";
 
 import {
+  DEFAULT_FILE_COLOR,
   hiddenVectorGroups,
   layerLabel,
+  LOCAL_FILE_SCHEME,
   MapLayer,
   PRESETS,
   resolveSource,
@@ -26,7 +28,7 @@ import {
 
 // The map layer stack's settings, shared by the Map panel and the 3D panel's Map layer.
 
-/** Source kinds MapLibre renders; the 3D panel adds "3dtiles". */
+/** Source kinds both panels render; the Map panel adds "geodata", the 3D panel "3dtiles". */
 export const MAP_SOURCE_KINDS: readonly SourceKind[] = ["raster", "vector", "dem", "geotiff"];
 
 const CUSTOM_KIND_LABELS: Record<SourceKind, string> = {
@@ -34,6 +36,7 @@ const CUSTOM_KIND_LABELS: Record<SourceKind, string> = {
   vector: "Custom vector style (style.json)",
   dem: "Custom elevation tiles (DEM)",
   geotiff: "GeoTIFF file (URL)",
+  geodata: "GeoJSON, GPX or KML file (URL)",
   "3dtiles": "Custom 3D Tiles (tileset.json)",
 };
 
@@ -81,15 +84,20 @@ function customSourceFields(kind: SourceKind, custom: SourceParams): DocumentedF
       "A MapLibre / Mapbox GL style JSON. Styles that need an API key must include it in the URL.",
     "3dtiles":
       "A 3D Tiles tileset.json with georeferenced (Earth-centered) content, e.g. a photogrammetry export.",
+    geodata:
+      "A GeoJSON, GPX, KML or KMZ file in WGS 84. To open one from your device, use the panel's More menu.",
     geotiff:
       "GeoTIFF in WGS84 (EPSG:4326), Web Mercator (EPSG:3857), or UTM (EPSG:326xx/327xx). Large files are downsampled to 4096 px.",
   };
+  if (custom.url.startsWith(LOCAL_FILE_SCHEME)) {
+    return {};
+  }
   const fields: DocumentedFields = {
     url: {
       label:
         kind === "vector"
           ? "Style URL"
-          : kind === "geotiff" || kind === "3dtiles"
+          : kind === "geotiff" || kind === "geodata" || kind === "3dtiles"
             ? "File URL"
             : "Tile URL",
       input: "string",
@@ -99,9 +107,11 @@ function customSourceFields(kind: SourceKind, custom: SourceParams): DocumentedF
           ? "https://example.com/style.json"
           : kind === "geotiff"
             ? "https://example.com/orthophoto.tif"
-            : kind === "3dtiles"
-              ? "https://example.com/tileset.json"
-              : "https://example.com/{z}/{x}/{y}.png",
+            : kind === "geodata"
+              ? "https://example.com/route.gpx"
+              : kind === "3dtiles"
+                ? "https://example.com/tileset.json"
+                : "https://example.com/{z}/{x}/{y}.png",
       error: validateSourceUrl(custom),
       help: urlHelp[kind],
     },
@@ -275,6 +285,14 @@ function layerNode(
       help: "Meters to raise the tiles above the location fix's frame; their ground under the fix otherwise meets that frame.",
     };
   } else {
+    if (kind === "geodata") {
+      fields.color = {
+        label: "Color",
+        input: "rgb",
+        value: layer.color ?? DEFAULT_FILE_COLOR,
+        help: "For everything in the file that has no color of its own.",
+      };
+    }
     fields.opacity = {
       label: "Opacity",
       input: "slider",
@@ -393,6 +411,9 @@ function updateLayer(
       if (typeof value === "number") {
         layer[field] = value;
       }
+      break;
+    case "color":
+      layer.color = typeof value === "string" ? value : undefined;
       break;
     case "hillshade":
     case "terrain":
