@@ -4,6 +4,7 @@
 import { expect as baseExpect, Locator, Page, test } from "@playwright/test";
 
 import { loadFiles } from "../../fixtures/load-files";
+import { visibleBox } from "../../fixtures/visible-box";
 
 // Software rendering on CI (SwiftShader WebGPU for the scene, WebGL for the map) is slow per frame
 const expect = baseExpect.configure({ timeout: 20_000 });
@@ -13,7 +14,7 @@ const expect = baseExpect.configure({ timeout: 20_000 });
  * (WebGPU, its own canvas stacked above) composite only on screen, so read a screenshot.
  */
 async function pixels(canvas: Locator) {
-  const rect = (await canvas.boundingBox())!;
+  const rect = await visibleBox(canvas);
   // A page screenshot clipped to the canvas (both stacked canvases). It waits for a frame, which
   // software WebGPU can take long for.
   const png = (await canvas.page().screenshot({ clip: rect, timeout: 90_000 })).toString("base64");
