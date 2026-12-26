@@ -91,6 +91,20 @@ export function useCatalogUrl(url: string): CatalogBackend {
     };
   }, [url, t, revision]);
 
+  // Opened offline: load it once the connection is back
+  useEffect(() => {
+    if (error == undefined) {
+      return;
+    }
+    const retry = () => {
+      setRevision((previous) => previous + 1);
+    };
+    window.addEventListener("online", retry);
+    return () => {
+      window.removeEventListener("online", retry);
+    };
+  }, [error]);
+
   return useMemo(
     (): CatalogBackend => ({
       id: url,
