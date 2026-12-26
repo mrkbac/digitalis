@@ -655,6 +655,7 @@ export function mapSettingsNode(
   saved: readonly SourceParams[],
   sourceKinds: readonly SourceKind[],
   layerError: (layer: MapLayer) => string | undefined,
+  { hasSavedMaps } = { hasSavedMaps: false },
 ): DocumentedNode {
   return {
     label: config.label,
@@ -697,7 +698,7 @@ export function mapSettingsNode(
       },
     },
     visible: config.visible,
-    actions: [...layerStackActions(saved), deleteAction()],
+    actions: [...layerStackActions(saved, { hasSavedMaps }), deleteAction()],
     children: layerStackChildren(config.layers, saved, sourceKinds, layerError),
     order: config.order,
   };

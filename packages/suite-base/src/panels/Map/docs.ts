@@ -116,12 +116,16 @@ const docs: PanelDocs = {
     },
     {
       title: "Measure a distance",
-      steps: ["Click **Measure distance and area**.", "Place points along the path on the map."],
+      steps: [
+        "Click **Measuring tools**.",
+        "Click **Measure distance and area**.",
+        "Place points along the path on the map.",
+      ],
     },
     {
       title: "Find a place by its coordinates",
       steps: [
-        "Open the panel's **More** menu, or right-click or hold the map.",
+        "Open the panel's **More** menu.",
         "Click **Go to coordinates…** and paste coordinates, a plus code or a map link.",
         "The map moves there and pins the place.",
       ],
@@ -138,6 +142,20 @@ const docs: PanelDocs = {
     },
   ],
   sections: [
+    {
+      title: "Offline",
+      items: [
+        [
+          "Seen areas",
+          "Map areas you have looked at may stay available without a connection. It depends on the map server's rules and the free space.",
+        ],
+        [
+          "Not available offline",
+          "OpenStreetMap, Esri, Google, Mapbox, and Bing tiles, because of their terms of use, and maps from this site or loaded through the proxy extension. OpenFreeMap works.",
+        ],
+        ["Clear saved maps", "Sign out, or use **Clear offline maps** in **Map layers**."],
+      ],
+    },
     {
       title: "Downloaded files",
       items: [

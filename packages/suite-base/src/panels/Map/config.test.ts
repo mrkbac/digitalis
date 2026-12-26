@@ -236,6 +236,17 @@ describe("buildSettingsTree", () => {
     expect(tree.topics?.children?.["/fence"]?.fields?.history).toBeUndefined();
   });
 
+  it("offers to forget sources and to clear offline maps separately", () => {
+    const custom = { kind: "raster" as const, url: "https://a.com/{z}/{x}/{y}.png" };
+    const ids = (saved: (typeof custom)[], savedMaps: { hasSavedMaps: boolean }) =>
+      buildSettingsTree(normalizeConfig({}), [], saved, new Map(), savedMaps).layers?.actions?.map(
+        (action) => action.type === "action" && action.id,
+      );
+    expect(ids([], { hasSavedMaps: false })).toEqual(["add-layer"]);
+    expect(ids([custom], { hasSavedMaps: false })).toEqual(["add-layer", "forget-saved"]);
+    expect(ids([], { hasSavedMaps: true })).toEqual(["add-layer", "clear-offline-maps"]);
+  });
+
   it("accepts math modifiers in the color value path", () => {
     const tree = buildSettingsTree(
       normalizeConfig({

@@ -606,6 +606,7 @@ function fakePanel() {
         actions: [
           { type: "action", id: "add-grid", label: "Add grid" },
           { type: "action", id: "forget-saved", label: "Forget saved sources" },
+          { type: "action", id: "clear-offline-maps", label: "Clear offline maps" },
         ],
         children: Object.fromEntries(
           Object.entries(config().layers)
@@ -1020,6 +1021,9 @@ describe("changing panels through their settings", () => {
     const press = (action: string) => confirm({ panel_id: "3D!c", path: ["layers"], action })!;
     expect(press("add-grid").ask).toBeUndefined();
     expect(press("forget-saved").ask).toBe(true);
+    expect(press("clear-offline-maps").ask).toBe(true);
+    // Not there yet, but it may be once the button is pressed.
+    expect(press("Appears later").ask).toBe(true);
     // Named by its label, it is the same button.
     expect(press("Forget saved sources").ask).toBe(true);
   });
