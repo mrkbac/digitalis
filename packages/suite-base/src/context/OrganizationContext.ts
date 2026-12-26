@@ -66,19 +66,56 @@ export function useOrganizationSession(apiUrl: string | undefined): Organization
     return cached ? authenticated(client, apiUrl, cached) : { status: "loading" };
   });
 
+  // Counts the tries after the first one failed, see useRetryWhenReachable.
+  const [retries, setRetries] = useState(0);
+  useRetryWhenReachable(state.status, setRetries);
+
   useEffect(() => {
     if (!client || !apiUrl) {
       return;
     }
+    // Set once someone may be working in the app: a late answer must not leave the page or swap
+    // the layouts then. While the status is "loading" the app isn't shown yet.
+    let isInUse = retries > 0;
     const controller = new AbortController();
+    let cameOnline = false;
+    window.addEventListener(
+      "online",
+      () => {
+        cameOnline = true;
+      },
+      { signal: controller.signal },
+    );
     void (async () => {
       try {
-        const result = await fetchCurrentSession(client);
+        const result = await fetchCurrentSession(client).catch(async (error: unknown) => {
+          // Back online while this request was already failing: ask once more
+          if (cameOnline && !controller.signal.aborted) {
+            isInUse ||= readCachedSession(apiUrl) != undefined;
+            return await fetchCurrentSession(client);
+          }
+          throw error;
+        });
         if (controller.signal.aborted) {
           return;
         }
         if (result.status === "authenticated") {
           writeCachedSession(apiUrl, result.session);
+          if (isInUse) {
+            // Loading the page again, whenever the user chooses to log in, starts on the session
+            // just saved. An app that already runs on a saved session keeps that until then.
+            setState((previous) =>
+              previous.status === "authenticated"
+                ? previous
+                : {
+                    status: "unauthenticated",
+                    login: async () => {
+                      window.location.reload();
+                    },
+                  },
+            );
+            return;
+          }
           // Same session as the cached one: keep the storage, so the layout manager isn't rebuilt.
           setState((previous) =>
             previous.status === "authenticated" && _.isEqual(previous.session, result.session)
@@ -90,6 +127,7 @@ export function useOrganizationSession(apiUrl: string | undefined): Organization
           const { oidc } = result;
           const isDone =
             oidc != undefined &&
+            !isInUse &&
             (await startSilentLogin(oidc, controller.signal).catch((error: unknown) => {
               if (controller.signal.aborted) {
                 return true;
@@ -125,9 +163,35 @@ export function useOrganizationSession(apiUrl: string | undefined): Organization
     return () => {
       controller.abort();
     };
-  }, [client, apiUrl]);
+  }, [client, apiUrl, retries]);
 
   return state;
+}
+
+/**
+ * While the API is unavailable, asks for another try when the browser is back online, or when the
+ * tab is shown again: a network without internet access counts as online the whole time.
+ */
+function useRetryWhenReachable(
+  status: OrganizationState["status"],
+  setRetries: React.Dispatch<React.SetStateAction<number>>,
+): void {
+  useEffect(() => {
+    if (status !== "unavailable") {
+      return;
+    }
+    const retry = () => {
+      if (document.visibilityState === "visible" && navigator.onLine) {
+        setRetries((previous) => previous + 1);
+      }
+    };
+    window.addEventListener("online", retry);
+    document.addEventListener("visibilitychange", retry);
+    return () => {
+      window.removeEventListener("online", retry);
+      document.removeEventListener("visibilitychange", retry);
+    };
+  }, [status, setRetries]);
 }
 
 function authenticated(
