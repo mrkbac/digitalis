@@ -217,6 +217,8 @@ export function makeConfig(
           test: /\.svg$/,
           resourceQuery: /url/,
           type: "asset/resource",
+          // No "?url" in the URL: with it, the offline copy (suite-web's assetCache.ts) misses them
+          generator: { filename: "[contenthash:16][ext]" },
         },
         {
           test: /\.(png|jpg|gif)$/i,

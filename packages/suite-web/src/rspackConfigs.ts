@@ -14,6 +14,7 @@ import {
 } from "@rspack/core";
 import { ReactRefreshRspackPlugin } from "@rspack/plugin-react-refresh";
 import { writeFile } from "fs/promises";
+import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
@@ -46,10 +47,11 @@ const STARTUP_JS_BUDGET_BYTES = 3_850_000;
 /**
  * Unhashed scripts in public/ that the service worker imports, in this order, before workbox's own
  * fetch listener: view-link-redirect.js redirects /<org>/view links before the app-shell fallback,
- * sw-worker-owners.js remembers which window created each worker. packages/suite-web/.cloudflare/_headers keeps
+ * sw-worker-owners.js remembers which window created each worker, sw-offline-copy.js downloads the
+ * lazy files of an update. packages/suite-web/.cloudflare/_headers keeps
  * them uncached so new deploys reach them.
  */
-const SW_IMPORT_SCRIPTS = ["view-link-redirect.js", "sw-worker-owners.js"];
+const SW_IMPORT_SCRIPTS = ["view-link-redirect.js", "sw-worker-owners.js", "sw-offline-copy.js"];
 
 /**
  * Files (name to size) the app needs to start: the entry chunk group plus the "startup-*" groups
@@ -197,12 +199,11 @@ export const mainConfig =
     // Runs on the files on disk after emit, so only for real builds (the dev server serves from memory)
     if (!isDev && !isServe) {
       plugins.push(startupBudgetPlugin);
-      // Precache only what the app needs to start (shell and startup chunks, ~4 MB), so an
-      // installed update starts offline too. Every other build file is hashed and cached on first
-      // use (CacheFirst), so a browser tab never downloads the whole build (~25 MB). index.tsx
-      // copies the chunks a first, uncontrolled visit loaded into the same cache, and the
-      // installed app downloads the rest of ASSET_LIST_FILE in the background, so every panel
-      // works offline there.
+      // Precache only what the app needs to start (shell and startup chunks, ~4 MB), so the first
+      // visit stays fast. Every other build file is hashed and cached on first use (CacheFirst).
+      // index.tsx copies the chunks a first, uncontrolled visit loaded into the same cache, and
+      // offlineCopy.ts downloads the rest of ASSET_LIST_FILE in the background, so files and
+      // panels that were never opened work offline too.
       // The new version activates once all app windows are closed, or when the user clicks the
       // update button in the app bar (see useServiceWorkerUpdate.ts).
       plugins.push({
@@ -221,10 +222,19 @@ export const mainConfig =
                 `Unhashed build files would be cached for a year (see packages/suite-web/.cloudflare/_headers): ${frozen.join(", ")}`,
               );
             }
+            const startup = startupAssets(compilation);
             const assetList: AssetList = {
               version: params.version,
-              files: names.filter((name) => HASHED_FILE.test(`/${name}`)),
+              files: names.filter(
+                (name) =>
+                  HASHED_FILE.test(`/${name}`) && !startup.has(name) && !name.endsWith(".woff2"),
+              ),
             };
+            // A script, so the service worker always has the list of its own build
+            const fileList = `self.digitalisBuildFiles = ${JSON.stringify(assetList.files) ?? "[]"};`;
+            const fileListHash = createHash("sha256").update(fileList).digest("hex").slice(0, 16);
+            const fileListScript = `build-files.${fileListHash}.js`;
+            await writeFile(path.join(params.outputPath, fileListScript), fileList);
             await writeFile(
               path.join(params.outputPath, ASSET_LIST_FILE),
               JSON.stringify(assetList) ?? "",
@@ -240,7 +250,7 @@ export const mainConfig =
                 "*icon-*.png",
                 // startup waits for every font face (see waitForFonts.ts)
                 "*.woff2",
-                ...startupAssets(compilation).keys(),
+                ...startup.keys(),
               ],
               // hashed names change with their content: fetch them as is, so the browser can reuse
               // what the page already downloaded instead of loading every file a second time
@@ -260,7 +270,7 @@ export const mainConfig =
                 /^\/embed(\/|\?|$)/,
               ],
               // their fetch listeners run before workbox's (see SW_IMPORT_SCRIPTS)
-              importScripts: SW_IMPORT_SCRIPTS,
+              importScripts: [fileListScript, ...SW_IMPORT_SCRIPTS],
               cleanupOutdatedCaches: true,
               runtimeCaching: [
                 {

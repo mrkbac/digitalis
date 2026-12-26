@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: MPL-2.0
+
+// Imported by the generated service worker (rspackConfigs.ts), after the build-files.<hash>.js that
+// lists this build's lazy files. An update is applied when all windows are closed, which can be
+// while offline: a browser that has a full offline copy (src/offlineCopy.ts) gets the new build's
+// lazy files before the update counts as installed. Without that, the new version would start
+// offline but could not open a panel or a file.
+const FILES_CACHE = "lichtblick-assets"; // RUNTIME_CACHE_NAME in src/assetCache.ts
+const OFFLINE_COPY_CACHE = "digitalis-offline-copy"; // same name in src/assetCache.ts
+const PARALLEL_DOWNLOADS = 4;
+
+async function completeOfflineCopy() {
+  // no active version: the first install, which must not download the whole app up front
+  if (!self.registration.active || !(await caches.has(OFFLINE_COPY_CACHE))) {
+    return;
+  }
+  if (navigator.connection?.saveData === true) {
+    return;
+  }
+  const cache = await caches.open(FILES_CACHE);
+  const cached = new Set((await cache.keys()).map((request) => request.url));
+  const missing = self.digitalisBuildFiles
+    .map((file) => new URL(file, self.registration.scope).href)
+    .filter((url) => !cached.has(url));
+  const download = async () => {
+    let url;
+    while ((url = missing.pop()) != undefined) {
+      // A lost connection rejects, which fails the install: the complete old version stays, and
+      // the browser tries again at its next update check with the files stored so far.
+      const response = await fetch(url);
+      // Anything else must never block updates: a file missing on the host (it answers with
+      // index.html) or a full disk only costs the offline copy.
+      if (response.ok && response.headers.get("content-type")?.startsWith("text/html") !== true) {
+        await cache.put(url, response).catch(() => {});
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: PARALLEL_DOWNLOADS }, download));
+}
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(completeOfflineCopy());
+});
