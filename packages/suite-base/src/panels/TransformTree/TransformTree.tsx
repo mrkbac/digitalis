@@ -537,6 +537,8 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
               {
                 minWidth: tableMinWidth(maxDepth),
                 "--value-columns": VALUE_GRID_COLUMNS,
+                "--indent": `${INDENT_PX}px`,
+                "--max-depth": Math.max(1, maxDepth),
               } as React.CSSProperties
             }
           >
@@ -819,7 +821,10 @@ const FrameTableRow = memo(function FrameTableRowImpl({
     >
       <td>
         <div className={classes.frameCell}>
-          <div className={classes.frameLabel} style={{ paddingLeft: row.depth * INDENT_PX }}>
+          <div
+            className={classes.frameLabel}
+            style={{ paddingLeft: `calc(${row.depth} * var(--row-indent))` }}
+          >
             {row.hasChildren ? (
               <button
                 type="button"
