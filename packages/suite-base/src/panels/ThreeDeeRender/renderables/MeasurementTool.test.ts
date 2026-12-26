@@ -95,18 +95,14 @@ describe("MeasurementTool", () => {
     expect(tool.measurements[0]!.summary.label).toBe("5.00 m");
   });
 
-  it("finishes with a point whose pick is still pending at the right-click", async () => {
+  it("finishes with a point whose pick is still pending", async () => {
     const { tool, frame, listeners, picks } = createTool();
     tool.startMeasuring("distance");
     picks.push(new THREE.Vector3(0, 0, 0), new THREE.Vector3(3, 4, 0));
     listeners.get("click")!(new THREE.Vector2(10, 10));
     await flushPicks();
     listeners.get("click")!(new THREE.Vector2(20, 20));
-    const rightClick = new MouseEvent("mouseup", { button: 2 });
-    const cursor = new THREE.Vector2(20, 20);
-    const mouse = listeners as unknown as Map<string, (...args: unknown[]) => void>;
-    mouse.get("mousedown")!(cursor, undefined, rightClick);
-    mouse.get("mouseup")!(cursor, undefined, rightClick);
+    tool.finishMeasurement();
     await flushPicks();
     frame();
     expect(tool.measurements).toHaveLength(1);
@@ -233,6 +229,28 @@ describe("MeasurementTool", () => {
     expect(tool.positionFrames()).toEqual({ fixed: "map", display: "base" });
     expect(position?.display.toArray()).toEqual([1, 2, 3]);
     expect(position?.fixed.toArray()).toEqual([11, 2, 3]);
+  });
+
+  it("says whether the measurement being placed can be finished", async () => {
+    const { tool, frame, listeners, picks } = createTool();
+    tool.startMeasuring("polyline");
+    // The point under the cursor isn't placed yet
+    picks.push(new THREE.Vector3(0, 0, 0));
+    listeners.get("mousemove")!(new THREE.Vector2(10, 10));
+    frame();
+    await flushPicks();
+    expect(tool.getDraftState()).toBeUndefined();
+
+    for (const expected of ["incomplete", "finishable"]) {
+      picks.push(new THREE.Vector3(3, 4, 0));
+      listeners.get("click")!(new THREE.Vector2(20, 20));
+      await flushPicks();
+      expect(tool.getDraftState()).toBe(expected);
+    }
+    tool.finishMeasurement();
+    await flushPicks();
+    expect(tool.getDraftState()).toBeUndefined();
+    expect(tool.measurements).toHaveLength(1);
   });
 
   it("measures from a picked position to the next click", async () => {

@@ -36,10 +36,7 @@ export const MAP_SHORTCUTS = [
     id: "map.deletePoint",
     titleKey: "mapDeletePoint",
     keys: [],
-    mouse: [
-      { action: "click", button: "right" },
-      { action: "click", alt: true },
-    ],
+    mouse: [{ action: "click", alt: true }],
   },
   { id: "map.deleteLastPoint", titleKey: "mapDeleteLastPoint", keys: [{ key: "Backspace" }] },
   {

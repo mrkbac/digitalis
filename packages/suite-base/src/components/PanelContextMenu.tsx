@@ -32,7 +32,7 @@ export type PanelContextMenuItem =
       /** Label shown for the menu item. */
       label: string;
 
-      /** What the item acts on, shown behind the label, e.g. the text it copies. */
+      /** What the item acts on, shown below the label, e.g. the text it copies. */
       detail?: string;
 
       /** Callback triggered by clicking the item. */
@@ -43,12 +43,12 @@ export type PanelContextMenuItem =
       type: "divider";
     };
 
-const useStyles = makeStyles()((theme) => ({
-  detail: {
-    marginLeft: "auto",
-    paddingLeft: theme.spacing(3),
+const useStyles = makeStyles()({
+  item: {
+    flexDirection: "column",
+    alignItems: "flex-start",
   },
-}));
+});
 
 type PanelContextMenuProps = {
   /**
@@ -124,15 +124,11 @@ function PanelContextMenuComponent(props: PanelContextMenuProps): React.JSX.Elem
               }}
               key={`item_${index}_${item.label}`}
               disabled={item.disabled}
+              className={classes.item}
             >
               {item.label}
               {item.detail != undefined && (
-                <Typography
-                  component="span"
-                  variant="inherit"
-                  color="textSecondary"
-                  className={classes.detail}
-                >
+                <Typography component="span" variant="caption" color="textSecondary">
                   {item.detail}
                 </Typography>
               )}

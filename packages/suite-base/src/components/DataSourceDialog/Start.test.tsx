@@ -12,7 +12,6 @@ import type { Mock } from "vitest";
 import { CatalogRecording } from "@digitalis/suite-base/components/Catalog/types";
 import { useCatalogFolder } from "@digitalis/suite-base/components/Catalog/useCatalogFolder";
 import { useCatalogUrl } from "@digitalis/suite-base/components/Catalog/useCatalogUrl";
-import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
 import {
   IDataSourceFactory,
   RecentSource,
@@ -188,12 +187,8 @@ describe("Start Component", () => {
       loadPreview: vi.fn(),
     });
     (useTranslation as Mock).mockReturnValue({
-      t: (key: string, options?: { version?: string; count?: number }) =>
-        key === "version" && options
-          ? `v${options.version}`
-          : options?.count != undefined
-            ? `${key} ${options.count}`
-            : key,
+      t: (key: string, options?: { count?: number }) =>
+        options?.count != undefined ? `${key} ${options.count}` : key,
       i18n: { language: "en" },
     });
     (useWorkspaceActions as Mock).mockReturnValue({
@@ -599,11 +594,5 @@ describe("Start Component", () => {
     setup([]);
 
     expect(screen.queryByText("recentDataSources")).not.toBeInTheDocument();
-  });
-
-  it("renders the app version", () => {
-    setup();
-
-    expect(screen.getByText(`v${APP_CONFIG.version}`)).toBeInTheDocument();
   });
 });

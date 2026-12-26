@@ -104,5 +104,4 @@ export const openDialog = {
   kindLive: "Live",
   topicCount_one: "{{count}} topic",
   topicCount_other: "{{count}} topics",
-  version: "v{{version}}",
 };

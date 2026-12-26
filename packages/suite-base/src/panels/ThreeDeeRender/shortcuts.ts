@@ -103,7 +103,6 @@ export const THREE_DEE_SHORTCUTS = [
     id: "3d.finishMeasurement",
     titleKey: "finishMeasurement",
     keys: [{ key: "Escape" }],
-    mouse: [{ action: "click", button: "right" }],
   },
   { id: "3d.movePoint", titleKey: "moveMeasurementPoint", keys: [], mouse: [{ action: "drag" }] },
   {

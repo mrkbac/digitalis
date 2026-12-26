@@ -170,6 +170,34 @@ test("the search box has a phone's full width, with its buttons below", {
   expect(button!.y).toBeGreaterThanOrEqual(box!.y + box!.height);
 });
 
+for (const width of [360, 1280]) {
+  test(`the bottom row of the Open screen fits on one line at ${width} px`, {
+    tag: "@regression",
+  }, async ({ page }) => {
+    // Given an opened folder: until then, cards above offer the sample data and the guide
+    await page.addInitScript(() => {
+      window.showDirectoryPicker = async () => {
+        const root = await navigator.storage.getDirectory();
+        return await root.getDirectoryHandle("recordings", { create: true });
+      };
+    });
+    await page.goto("/");
+    const openScreen = page.getByTestId("DataSourceDialog");
+    await openScreen.getByRole("button", { name: "Open folder…" }).first().click();
+    await page.setViewportSize({ width, height: 740 });
+    const footer = openScreen.locator("footer");
+    await expect(footer.getByRole("button")).toHaveCount(3);
+
+    // Every button is there, on the same line
+    const boxes = [];
+    for (const name of ["Explore sample data", "Guide", "Open empty workspace"]) {
+      boxes.push((await footer.getByRole("button", { name }).boundingBox())!);
+    }
+    expect(new Set(boxes.map((box) => box.y)).size).toBe(1);
+    expect(boxes[2].x + boxes[2].width).toBeLessThanOrEqual(width);
+  });
+}
+
 test("on a phone, the agent opens over the Open screen and closes back to it", {
   tag: "@regression",
 }, async ({ page }) => {
