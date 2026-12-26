@@ -72,6 +72,7 @@ import {
   ARROW_IMAGE,
   ColorScale,
   createArrowImage,
+  cutToTrail,
   currentFeatures,
   DataSource,
   DrawnTrack,
@@ -439,6 +440,35 @@ function MapNotice(props: { children: string; onClose?: () => void }): React.JSX
   );
 }
 
+/**
+ * Tracks of the overlays sent to the map, by generation. Features the map still shows may be from
+ * an overlay's previous one, so hovers resolve against the tracks their features were built from.
+ */
+type TrackGenerations = { next: number; tracks: Map<number, readonly DrawnTrack[]> };
+
+/** Sends `tracks` to the map and keeps this overlay's last two generations of them. */
+function useTrackOverlay(
+  tracks: readonly DrawnTrack[],
+  pointSource: OverlaySource,
+  lineSource: OverlaySource,
+  generations: React.RefObject<TrackGenerations>,
+  setOverlay: (id: OverlaySource, data: FeatureCollection) => void,
+): void {
+  const ownRef = useRef<number[]>([]);
+  useEffect(() => {
+    const all = generations.current;
+    const generation = all.next++;
+    all.tracks.set(generation, tracks);
+    ownRef.current.push(generation);
+    if (ownRef.current.length > 2) {
+      all.tracks.delete(ownRef.current.shift()!);
+    }
+    const { points, lines } = trackFeatures(tracks, generation);
+    setOverlay(pointSource, points);
+    setOverlay(lineSource, lines);
+  }, [generations, lineSource, pointSource, setOverlay, tracks]);
+}
+
 type MapPanelProps = {
   context: BuiltinPanelExtensionContext;
 };
@@ -454,6 +484,8 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
   const [currentNav, setCurrentNav] = useState<ReadonlyMap<string, NavMessage[]>>(new Map());
   const [currentGeo, setCurrentGeo] = useState<ReadonlyMap<string, GeoJsonMessage>>(new Map());
   const [currentPaths, setCurrentPaths] = useState<ReadonlyMap<string, MessageEvent>>(new Map());
+  // Only followed while a trail needs it, as it changes on every playback tick
+  const [trailTime, setTrailTime] = useState<number | undefined>();
   const [previewTime, setPreviewTime] = useState<number | undefined>();
   const [renderDone, setRenderDone] = useState<() => void>(() => () => {});
   const [savedSources, setSavedSources] = useState(loadSavedSources);
@@ -521,6 +553,18 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
       enabledTopics.map((t) => t.name),
     ),
   );
+  const hasTrail = enabledTopics.some(
+    ({ name }) => config.topicStyles[name]?.trailSeconds != undefined,
+  );
+  const hasTrailRef = useLatest(hasTrail);
+  const currentTimeRef = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (hasTrail) {
+      // Delivers the current time at once, or the ref already has it from an earlier watch
+      context.watch("currentTime");
+      setTrailTime(currentTimeRef.current);
+    }
+  }, [context, hasTrail]);
   const enabledNames = useMemo(() => new Set(enabledTopics.map((t) => t.name)), [enabledTopics]);
   const enabledNamesRef = useLatest(enabledNames);
 
@@ -1014,6 +1058,12 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
         timezoneRef.current = typeof timezone === "string" ? timezone : undefined;
       }
       setPreviewTime(renderState.previewTime);
+      if (renderState.currentTime) {
+        currentTimeRef.current = toSec(renderState.currentTime);
+        if (hasTrailRef.current) {
+          setTrailTime(currentTimeRef.current);
+        }
+      }
 
       if (renderState.topics) {
         setTopics((old) => (_.isEqual(old, renderState.topics) ? old : (renderState.topics ?? [])));
@@ -1082,7 +1132,15 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
     return () => {
       context.onRender = undefined;
     };
-  }, [addLiveLink, appendPathSamples, appendTrack, colorPathsRef, context, enabledNamesRef]);
+  }, [
+    addLiveLink,
+    appendPathSamples,
+    appendTrack,
+    colorPathsRef,
+    context,
+    enabledNamesRef,
+    hasTrailRef,
+  ]);
 
   useEffect(() => {
     renderDone();
@@ -1604,19 +1662,26 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
       }),
     [colorValues, colors, thinned],
   );
-  // Tracks of the overlays sent to the map, by generation. Features the map still shows may be
-  // from the previous one, so hovers resolve against the tracks their features were built from.
-  const trackGenerations = useRef(new Map<number, readonly DrawnTrack[]>());
-  const generationRef = useRef(0);
-
-  useEffect(() => {
-    const generation = ++generationRef.current;
-    trackGenerations.current.set(generation, drawnTracks);
-    trackGenerations.current.delete(generation - 2);
-    const { points, lines } = trackFeatures(drawnTracks, generation);
-    setOverlay(OVERLAY.track, points);
-    setOverlay(OVERLAY.trackLine, lines);
-  }, [drawnTracks, setOverlay]);
+  // Trails change on every playback tick, so they have sources of their own: whole tracks are only
+  // sent to the map again when they change.
+  const wholeTracks = useMemo(
+    () => drawnTracks.filter(({ style }) => style.trailSeconds == undefined),
+    [drawnTracks],
+  );
+  const trailTracks = useMemo(
+    () => drawnTracks.filter(({ style }) => style.trailSeconds != undefined),
+    [drawnTracks],
+  );
+  const trails = useMemo(
+    () =>
+      trailTime == undefined
+        ? []
+        : trailTracks.map((track) => cutToTrail(track, trailTime, track.style.trailSeconds!)),
+    [trailTime, trailTracks],
+  );
+  const trackGenerations = useRef<TrackGenerations>({ next: 1, tracks: new Map() });
+  useTrackOverlay(wholeTracks, OVERLAY.track, OVERLAY.trackLine, trackGenerations, setOverlay);
+  useTrackOverlay(trails, OVERLAY.trail, OVERLAY.trailLine, trackGenerations, setOverlay);
 
   useEffect(() => {
     const { markers, accuracy } = currentFeatures(
@@ -1663,6 +1728,13 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
           : [],
     });
   }, [colors, config.topicStyles, previewTime, setOverlay, visibleTracks]);
+
+  const saveMeasurements = useCallback((measurements: Config["measurements"]) => {
+    // Only starting to draw, or undoing all of it, leaves the layout as it was
+    setConfig((prev) =>
+      _.isEqual(prev.measurements, measurements) ? prev : { ...prev, measurements },
+    );
+  }, []);
 
   const setMeasureData = useCallback(
     (data: FeatureCollection) => {
@@ -1865,7 +1937,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
       // Most specific first: a track point inside a GeoJSON area should win over the area.
       const priority: string[] = [
         ...INTERACTIVE_LAYERS.current,
-        INTERACTIVE_LAYERS.track,
+        ...INTERACTIVE_LAYERS.track,
         ...INTERACTIVE_LAYERS.geojson.slice().reverse(),
       ];
       const layers = priority.filter((id) => map.getLayer(id) != undefined);
@@ -1891,11 +1963,13 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
         if (typeof index !== "number") {
           continue;
         }
-        if (feature.layer.id === INTERACTIVE_LAYERS.track) {
+        if ((INTERACTIVE_LAYERS.track as readonly string[]).includes(feature.layer.id)) {
           const generation: unknown = feature.properties.g;
           const { k } = feature.properties;
           const generationTracks =
-            typeof generation === "number" ? trackGenerations.current.get(generation) : undefined;
+            typeof generation === "number"
+              ? trackGenerations.current.tracks.get(generation)
+              : undefined;
           const drawn = typeof k === "number" ? generationTracks?.[k] : undefined;
           // Another drawn point's scan already found this one: skip scanning again.
           if (drawn && stacks.get(drawn)?.some(([a, b]) => a <= index && index <= b) === true) {
@@ -2125,6 +2199,8 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
             onGoTo={goTo}
             onOpenFile={openFile}
             onFitToData={dataSize > 0 || shownFiles.length > 0 ? fitToData : undefined}
+            savedMeasurements={config.measurements}
+            saveMeasurements={saveMeasurements}
             bottomLeft={legends.length > 0 ? <ColorLegends legends={legends} /> : undefined}
           />
         )}

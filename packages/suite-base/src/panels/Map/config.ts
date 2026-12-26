@@ -33,6 +33,7 @@ import {
   MAP_SOURCE_KINDS,
 } from "./layerSettings";
 import { MapLayer, SourceParams } from "./layers";
+import type { SavedMeasurement } from "./measure";
 import { isFramedSchema, isPositionSchema } from "./support";
 
 export type HistoryStyle = "points" | "line" | "both" | "none";
@@ -40,6 +41,8 @@ export type ColorBy = "topic" | "speed" | "path";
 export type TopicStyle = {
   history?: HistoryStyle;
   pointSize?: number;
+  /** Draw only this many seconds of the track before the current time; undefined = all of it. */
+  trailSeconds?: number;
   accuracy?: boolean;
   /** Color the track by the topic color, ground speed, or a numeric message path. */
   colorBy?: ColorBy;
@@ -74,6 +77,7 @@ export type Config = {
   shownFramedTopics: string[];
   topicColors: Record<string, string>;
   topicStyles: Record<string, TopicStyle>;
+  measurements: SavedMeasurement[];
 };
 
 /** Fields written by the Leaflet version of this panel. */
@@ -147,6 +151,7 @@ export function normalizeConfig(initial: unknown): Config {
     shownFramedTopics: config.shownFramedTopics ?? [],
     topicColors: config.topicColors ?? {},
     topicStyles: config.topicStyles ?? {},
+    measurements: config.measurements ?? [],
   };
 }
 
@@ -334,9 +339,20 @@ function topicNode(
               { label: "Points and line", value: "both" },
               { label: "Hidden", value: "none" },
             ],
-            help: "How the full recorded track is drawn. The current position is always shown.",
+            help: "How the recorded track is drawn. The current position is always shown.",
           }
         : undefined,
+      trailSeconds:
+        isNav && style.history !== "none"
+          ? {
+              label: "Trail (seconds)",
+              input: "number",
+              value: style.trailSeconds,
+              min: 0,
+              placeholder: "whole track",
+              help: "Draws only the last seconds before the current time. Leave empty for the whole track.",
+            }
+          : undefined,
       pointSize: isNav
         ? {
             label: "Point size",
@@ -487,6 +503,9 @@ function updateTopic(draft: Config, path: readonly string[], value: unknown) {
       break;
     case "pointSize":
       style.pointSize = typeof value === "number" ? value : undefined;
+      break;
+    case "trailSeconds":
+      style.trailSeconds = typeof value === "number" && value > 0 ? value : undefined;
       break;
     case "accuracy":
       style.accuracy = value === true;
