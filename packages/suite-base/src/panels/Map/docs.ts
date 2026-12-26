@@ -102,12 +102,7 @@ const docs: PanelDocs = {
   sections: [
     {
       title: "Measuring",
-      items: [
-        [
-          "Measurements",
-          "Earlier measurements stay on the map until cleared; they aren't saved with the layout.",
-        ],
-      ],
+      items: [["Measurements", "Stay on the map until cleared and are saved with the layout."]],
     },
   ],
 };

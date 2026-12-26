@@ -32,6 +32,7 @@ import {
   MAP_SOURCE_KINDS,
 } from "./layerSettings";
 import { MapLayer, SourceParams } from "./layers";
+import type { SavedMeasurement } from "./measure";
 import { isGeoJSONSchema } from "./support";
 
 export type HistoryStyle = "points" | "line" | "both" | "none";
@@ -69,6 +70,7 @@ export type Config = {
   disabledTopics: string[];
   topicColors: Record<string, string>;
   topicStyles: Record<string, TopicStyle>;
+  measurements: SavedMeasurement[];
 };
 
 /** Fields written by the Leaflet version of this panel. */
@@ -141,6 +143,7 @@ export function normalizeConfig(initial: unknown): Config {
     disabledTopics: config.disabledTopics ?? [],
     topicColors: config.topicColors ?? {},
     topicStyles: config.topicStyles ?? {},
+    measurements: config.measurements ?? [],
   };
 }
 

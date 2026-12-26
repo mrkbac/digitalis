@@ -1523,6 +1523,13 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
     });
   }, [colors, config.topicStyles, previewTime, setOverlay, visibleTracks]);
 
+  const saveMeasurements = useCallback((measurements: Config["measurements"]) => {
+    // Only starting to draw, or undoing all of it, leaves the layout as it was
+    setConfig((prev) =>
+      _.isEqual(prev.measurements, measurements) ? prev : { ...prev, measurements },
+    );
+  }, []);
+
   const setMeasureData = useCallback(
     (data: FeatureCollection) => {
       setOverlay(OVERLAY.measure, data);
@@ -1867,6 +1874,8 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
             showCoordinates={config.showCoordinates}
             setMeasureData={setMeasureData}
             measuringRef={measuringRef}
+            savedMeasurements={config.measurements}
+            saveMeasurements={saveMeasurements}
             onFitToData={dataSize > 0 ? fitToData : undefined}
             bottomLeft={legends.length > 0 ? <ColorLegends legends={legends} /> : undefined}
           />

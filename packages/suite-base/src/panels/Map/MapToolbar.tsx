@@ -56,8 +56,10 @@ import {
   angleDegrees,
   compassDirection,
   heightStats,
+  isWorthSaving,
   measureFeatures,
   MeasureTool,
+  SavedMeasurement,
   TerrainSlope,
   terrainSlope,
   TOOL_RULES,
@@ -71,6 +73,9 @@ const TOUCH_PICK_PX = 20;
 
 /** Below this panel height the measuring tools fold into one button, so the column fits. */
 const FOLD_TOOLS_BELOW_PX = 380;
+
+/** How long the measurements rest before the layout gets them. */
+const SAVE_DELAY_MS = 300;
 
 /** The step-by-step hint shows until the user has made and left one measurement. */
 const HINT_SEEN_KEY = "lichtblick.map.measureHintSeen";
@@ -186,6 +191,10 @@ type Props = {
   /** Set while a measure tool is active, so the panel ignores clicks on data. */
   measuringRef: RefObject<boolean>;
   onFitToData: (() => void) | undefined;
+  /** Measurements to start with, from the layout */
+  savedMeasurements: readonly SavedMeasurement[];
+  /** Called once the measurements have stopped changing; must be stable. */
+  saveMeasurements: (measurements: SavedMeasurement[]) => void;
   /** Shown above the cursor coordinates, next to the scale (e.g. color legends). */
   bottomLeft?: React.ReactNode;
 };
@@ -475,12 +484,52 @@ function pickHandle(
 
 /** Measurement tools and map gesture controls drawn over the map. */
 export function MapToolbar(props: Props): React.JSX.Element {
-  const { map, units, showCoordinates, setMeasureData, measuringRef, onFitToData, bottomLeft } =
-    props;
+  const {
+    map,
+    units,
+    showCoordinates,
+    setMeasureData,
+    measuringRef,
+    onFitToData,
+    savedMeasurements,
+    saveMeasurements,
+    bottomLeft,
+  } = props;
   const { classes } = useStyles();
   const [tool, setTool] = useState<MeasureTool>();
   // Finished measurements stay on the map; the selected one is drawn into and edited.
-  const [measurements, setMeasurements] = useState<Measurement[]>([]);
+  const [measurements, setMeasurements] = useState<Measurement[]>(() =>
+    savedMeasurements.map(({ tool: savedTool, points, closed }) => ({
+      id: nextMeasurementId++,
+      tool: savedTool,
+      points,
+      closed: closed === true,
+      status: "done",
+    })),
+  );
+  const restoredRef = useRef(measurements);
+  useEffect(() => {
+    if (measurements === restoredRef.current) {
+      return;
+    }
+    // A dragged point changes them on every move
+    const timer = setTimeout(() => {
+      saveMeasurements(
+        measurements
+          .map(
+            ({ tool: usedTool, points, closed }): SavedMeasurement => ({
+              tool: usedTool,
+              points,
+              ...(closed ? { closed } : {}),
+            }),
+          )
+          .filter(isWorthSaving),
+      );
+    }, SAVE_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [measurements, saveMeasurements]);
   const [selectedId, setSelectedId] = useState<number>();
   const [cursor, setCursor] = useState<{ lngLat: LngLat; onFirst: boolean }>();
   const [hasTerrain, setHasTerrain] = useState(map.getTerrain() != undefined);
