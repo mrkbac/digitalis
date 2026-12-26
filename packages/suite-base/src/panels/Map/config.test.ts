@@ -75,6 +75,18 @@ describe("applySettingsAction", () => {
   const apply = (config: Config, ...actions: SettingsTreeAction[]) =>
     actions.reduce((c, a) => applySettingsAction(c, a, []), config);
 
+  it("asks for the unit once a heading path is set, and reports a path it can't use", () => {
+    const fields = (path: string | undefined) => {
+      const topic = { name: "/gps", schemaName: "sensor_msgs/NavSatFix" };
+      const config = apply(base, update(["topics", "/gps", "headingPath"], path));
+      return buildSettingsTree(config, [topic], [], new Map()).topics?.children?.["/gps"]?.fields;
+    };
+    expect(fields(undefined)?.headingFormat).toBeUndefined();
+    expect(fields("/imu.yaw")?.headingFormat).toMatchObject({ value: "yaw-rad" });
+    expect(fields("/imu.yaw")?.headingPath?.error).toBeUndefined();
+    expect(fields("/imu.yaw.@derivative")?.headingPath?.error).toContain("derivative");
+  });
+
   it("adds, reorders, and deletes layers", () => {
     let config = apply(base, nodeAction("add-layer", ["layers"]));
     expect(config.layers.map((l) => l.source)).toEqual(["esri-transportation", "ofm-liberty"]);

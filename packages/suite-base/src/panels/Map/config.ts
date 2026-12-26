@@ -36,6 +36,8 @@ import { isGeoJSONSchema } from "./support";
 
 export type HistoryStyle = "points" | "line" | "both" | "none";
 export type ColorBy = "topic" | "speed" | "path";
+/** What the values of a heading path mean: compass is clockwise from north, yaw counterclockwise from east. */
+export type HeadingFormat = "compass-deg" | "compass-rad" | "yaw-deg" | "yaw-rad";
 export type TopicStyle = {
   history?: HistoryStyle;
   pointSize?: number;
@@ -47,6 +49,9 @@ export type TopicStyle = {
   colorMin?: number;
   colorMax?: number;
   colorReverse?: boolean;
+  /** Numeric message path of the heading; undefined = the direction of travel. */
+  headingPath?: string;
+  headingFormat?: HeadingFormat;
 };
 
 // Persisted panel state
@@ -145,16 +150,16 @@ export function normalizeConfig(initial: unknown): Config {
 }
 
 /**
- * Why the track can't be colored by `path`. Each fix is colored by one message's value, read per
- * topic over the whole recording, so time-series modifiers (`.@derivative`), other topics' fields
+ * Why the track can't use the values of `path`, for its color or heading. Each fix takes one message's
+ * value, read per topic over the whole recording, so time-series modifiers (`.@derivative`), other topics' fields
  * (`.@sub(/other.x)`) and `$variables` can't be evaluated.
  */
-export function unsupportedColorPath(path: MessagePath): string | undefined {
+export function unsupportedValuePath(path: MessagePath): string | undefined {
   if (path.modifier != undefined) {
-    return `@${path.modifier} works across messages and can't color the track; use a per-message value`;
+    return `@${path.modifier} works across messages and isn't supported here; use a per-message value`;
   }
   if (topicArgsOf(path).length > 0) {
-    return "Fields of other topics can't color the track; use a field of this path's own topic";
+    return "Fields of other topics can't be used in the path; use a field of this path's own topic";
   }
   const isVariable = (value: unknown) => typeof value === "object" && value != undefined;
   const hasVariable = path.messagePath.some((part) =>
@@ -165,18 +170,18 @@ export function unsupportedColorPath(path: MessagePath): string | undefined {
         : part.type === "modifier" &&
           part.args.some((arg) => isVariable(arg) && "variableName" in arg),
   );
-  return hasVariable ? "Variables ($name) can't color the track; use a fixed value" : undefined;
+  return hasVariable ? "Variables ($name) aren't supported here; use a fixed value" : undefined;
+}
+
+function valuePathError(path: string | undefined): string | undefined {
+  if (!path) {
+    return undefined;
+  }
+  const parsed = parseMessagePath(path);
+  return parsed ? unsupportedValuePath(parsed) : "Invalid message path";
 }
 
 function colorScaleFields(style: TopicStyle): DocumentedFields {
-  const parsed =
-    style.colorBy === "path" && style.colorPath ? parseMessagePath(style.colorPath) : undefined;
-  const pathError =
-    style.colorBy === "path" && style.colorPath
-      ? parsed
-        ? unsupportedColorPath(parsed)
-        : "Invalid message path"
-      : undefined;
   return {
     colorPath:
       style.colorBy === "path"
@@ -186,7 +191,7 @@ function colorScaleFields(style: TopicStyle): DocumentedFields {
             supportsMathModifiers: true,
             value: style.colorPath ?? "",
             validTypes: PLOTABLE_ROS_TYPES,
-            error: pathError,
+            error: valuePathError(style.colorPath),
             help: "A numeric field of any topic; its value at each fix's time sets the color.",
           }
         : undefined,
@@ -267,6 +272,32 @@ function topicNode(config: Config, topic: Omit<Topic, "datatype">): DocumentedNo
             help: "How the full recorded track is drawn. The current position is always shown.",
           }
         : undefined,
+      headingPath: isNav
+        ? {
+            label: "Heading path",
+            input: "messagepath",
+            supportsMathModifiers: true,
+            value: style.headingPath ?? "",
+            validTypes: PLOTABLE_ROS_TYPES,
+            error: valuePathError(style.headingPath),
+            help: "A numeric field that turns the arrow, e.g. `/imu.orientation.@rpy.yaw`. Leave empty for the direction of travel.",
+          }
+        : undefined,
+      headingFormat:
+        isNav && style.headingPath
+          ? {
+              label: "Heading unit",
+              input: "select",
+              value: style.headingFormat ?? "yaw-rad",
+              options: [
+                { label: "Yaw in radians (0 = east)", value: "yaw-rad" },
+                { label: "Yaw in degrees (0 = east)", value: "yaw-deg" },
+                { label: "Compass in degrees (0 = north)", value: "compass-deg" },
+                { label: "Compass in radians (0 = north)", value: "compass-rad" },
+              ],
+              help: "Yaw turns counterclockwise from east, as in ROS. Compass turns clockwise from north.",
+            }
+          : undefined,
       pointSize: isNav
         ? {
             label: "Point size",
@@ -317,7 +348,7 @@ export function buildSettingsTree(
             { label: "Keep centered", value: "center" },
             { label: "Centered, heading up", value: "heading" },
           ],
-          help: "Heading up rotates the map so the direction of travel points up.",
+          help: "Heading up rotates the map so the arrow points up: the direction of travel, or the topic's heading path.",
         }
       : undefined,
     smoothFollow: config.followTopic
@@ -432,6 +463,12 @@ function updateTopic(draft: Config, path: readonly string[], value: unknown) {
       break;
     case "colorPath":
       style.colorPath = typeof value === "string" && value.length > 0 ? value : undefined;
+      break;
+    case "headingPath":
+      style.headingPath = typeof value === "string" && value.length > 0 ? value : undefined;
+      break;
+    case "headingFormat":
+      style.headingFormat = value as HeadingFormat;
       break;
     case "colorMin":
     case "colorMax":

@@ -11,7 +11,7 @@ import { darkColor, lightColor } from "@digitalis/suite-base/util/plotColors";
 import { upperBound } from "@digitalis/suite-base/util/sortedSearch";
 
 import { normalize } from "./colorBy";
-import { DEFAULT_POINT_SIZE, TopicStyle } from "./config";
+import { DEFAULT_POINT_SIZE, HeadingFormat, TopicStyle } from "./config";
 import { bearingDegrees, ellipseRing, LngLat } from "./geo";
 import { getAccuracy } from "./getAccuracy";
 import { GeoJsonMessage, hasFix, parseGeoJSON } from "./support";
@@ -477,6 +477,16 @@ export function geoJsonFeatures(
 
 /** Metres per degree of latitude */
 const METERS_PER_DEGREE = 111_195;
+
+/** A heading value as degrees clockwise from north, 0 to 360; undefined when it isn't a number. */
+export function toCompassDegrees(value: number, format: HeadingFormat): number | undefined {
+  if (!isFinite(value)) {
+    return undefined;
+  }
+  const degrees = format.endsWith("rad") ? (value * 180) / Math.PI : value;
+  const compass = format.startsWith("yaw") ? 90 - degrees : degrees;
+  return ((compass % 360) + 360) % 360;
+}
 
 /** Direction of travel to `to` from the latest fix before `end` at least 1 m back. */
 export function headingFromTrack(track: TrackStore, end: number, to: LngLat): number | undefined {

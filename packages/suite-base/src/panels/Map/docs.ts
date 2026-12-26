@@ -78,6 +78,14 @@ const docs: PanelDocs = {
       } satisfies Partial<Config>,
     },
     {
+      title: "Turn the arrow by the robot's heading",
+      intro: "Right also in reverse and when turning on the spot.",
+      steps: [
+        "Open the GPS topic in **Settings › Topics**.",
+        "Set **Heading path** to a field such as `/imu.orientation.@rpy.yaw`.",
+      ],
+    },
+    {
       title: "Switch to satellite imagery",
       steps: [
         "Open the base map in **Settings › Map layers**.",

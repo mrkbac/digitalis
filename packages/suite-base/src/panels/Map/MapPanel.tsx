@@ -61,7 +61,7 @@ import {
   FOLLOW_MOVE_EVENT,
   normalizeConfig,
   shouldSaveView,
-  unsupportedColorPath,
+  unsupportedValuePath,
 } from "./config";
 import {
   ARROW_IMAGE,
@@ -84,6 +84,7 @@ import {
   resolveTrackFix,
   trackFixKey,
   trackFeatures,
+  toCompassDegrees,
   trackFlushDelayMs,
 } from "./features";
 import { loadGeoTiff } from "./geotiff";
@@ -588,26 +589,29 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
 
   // --- Subscriptions ----------------------------------------------------------------------
 
-  // Message paths that color a track, parsed. Stable unless the set of paths changes.
-  const colorPathNames = useDeepMemo(
+  // Message paths that color a track or turn its arrow, parsed. Stable unless the set of paths changes.
+  const valuePathNames = useDeepMemo(
     [
       ...new Set(
         enabledTopics.flatMap((topic) => {
           const style = config.topicStyles[topic.name];
-          return style?.colorBy === "path" && style.colorPath ? [style.colorPath] : [];
+          return [
+            ...(style?.colorBy === "path" && style.colorPath ? [style.colorPath] : []),
+            ...(style?.headingPath ? [style.headingPath] : []),
+          ];
         }),
       ),
     ].sort(),
   );
-  const colorPaths = useMemo(
+  const valuePaths = useMemo(
     () =>
-      filterMap(colorPathNames, (path) => {
+      filterMap(valuePathNames, (path) => {
         const parsed = parseMessagePath(path);
-        return parsed && !unsupportedColorPath(parsed) ? { path, parsed } : undefined;
+        return parsed && !unsupportedValuePath(parsed) ? { path, parsed } : undefined;
       }),
-    [colorPathNames],
+    [valuePathNames],
   );
-  const colorPathsRef = useLatest(colorPaths);
+  const valuePathsRef = useLatest(valuePaths);
   // The app time zone setting, read when a popup is built
   const timezoneRef = useRef<string | undefined>(undefined);
 
@@ -620,11 +624,11 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
         preload: false,
       })),
       // Topics read by "color by message path" (unless already subscribed above).
-      ...[...new Set(colorPaths.map(({ parsed }) => parsed.topicName))]
+      ...[...new Set(valuePaths.map(({ parsed }) => parsed.topicName))]
         .filter((topic) => !subscribed.has(topic))
         .map((topic) => ({ topic, preload: false })),
     ]);
-  }, [colorPaths, context, enabledTopics]);
+  }, [valuePaths, context, enabledTopics]);
 
   useEffect(
     () => () => {
@@ -824,14 +828,14 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
       pathReadsRef.current = { context, reads: new Map() };
     }
     const { reads } = pathReadsRef.current;
-    const byTopic = Map.groupBy(colorPaths, ({ parsed }) => parsed.topicName);
+    const byTopic = Map.groupBy(valuePaths, ({ parsed }) => parsed.topicName);
     // A topic's key is its paths: a changed path list reads the topic again
     const keyOf = (topic: string, paths: readonly { path: string }[]) =>
       [topic, ...paths.map(({ path }) => path).sort()].join("\n");
     const wanted = new Map(
       [...byTopic].map(([topic, paths]) => [keyOf(topic, paths), { topic, paths }]),
     );
-    const wantedPaths = new Set(colorPaths.map(({ path }) => path));
+    const wantedPaths = new Set(valuePaths.map(({ path }) => path));
     let removed = false;
     for (const [key, unsubscribe] of reads) {
       if (!wanted.has(key)) {
@@ -903,7 +907,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
         unsubscribe();
       });
     }
-  }, [appendPathSamples, colorPaths, context]);
+  }, [appendPathSamples, valuePaths, context]);
   useLayoutEffect(
     () => () => {
       clearTimeout(sampleTimer.current);
@@ -946,8 +950,8 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
           renderState.currentFrame.filter((m) => !pathRangeTopicsRef.current.has(m.topic)),
           liveSampleReadsRef.current,
         );
-      if (livePathMessages && livePathMessages.length > 0 && colorPathsRef.current.length > 0) {
-        appendPathSamples(livePathMessages, colorPathsRef.current, "live");
+      if (livePathMessages && livePathMessages.length > 0 && valuePathsRef.current.length > 0) {
+        appendPathSamples(livePathMessages, valuePathsRef.current, "live");
       }
 
       // After a seek the frame is a backfill: drop positions of topics it doesn't contain.
@@ -989,7 +993,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
     return () => {
       context.onRender = undefined;
     };
-  }, [appendPathSamples, appendTrack, colorPathsRef, context]);
+  }, [appendPathSamples, appendTrack, valuePathsRef, context]);
 
   useEffect(() => {
     renderDone();
@@ -1058,6 +1062,22 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
       if (!current) {
         continue;
       }
+      const style = config.topicStyles[topic];
+      if (style?.headingPath) {
+        // Without a value there is no arrow: the direction of travel could be wrong and look right
+        const samples = pathSamples.stores.get(style.headingPath);
+        const at = samples
+          ? upperBound(samples.columns.time, 0, samples.length, eventTimeSec(current)) - 1
+          : -1;
+        const measured =
+          samples && at >= 0
+            ? toCompassDegrees(samples.columns.value[at]!, style.headingFormat ?? "yaw-rad")
+            : undefined;
+        if (measured != undefined) {
+          result.set(topic, measured);
+        }
+        continue;
+      }
       const store = tracks.stores.get(topic);
       const end = store
         ? upperBound(store.columns.time, 0, store.length, eventTimeSec(current))
@@ -1068,7 +1088,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
       }
     }
     return result;
-  }, [currentNav, tracks]);
+  }, [config.topicStyles, currentNav, pathSamples, tracks]);
 
   // Refs for event handlers, which map feature indices back to messages.
   const currentRef = useLatest(currentMessages);
