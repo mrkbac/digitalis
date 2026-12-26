@@ -51,7 +51,6 @@ export const openDialog = {
   searchCatalog: "Search recordings",
   enterOpensCatalog: "Enter opens the catalog",
   openPanelGuide: "Guide",
-  newToLichtblick: "New to {{appName}}?",
   openConnection: "Open connection",
   openLocalFiles: "Open local file(s)...",
   compareRecordings: "Compare…",
