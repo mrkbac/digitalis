@@ -42,9 +42,12 @@ const SLIDER_MARKS = [0.01, 0.1, 1, 10, 100].map((v) => ({
   label: `${v}×`,
 }));
 
-/** Round to 2 significant digits so slider values read like 0.37×, 1.2×, 45×. */
+/**
+ * Round to 2 significant digits and at most 2 decimals so slider values read like 0.37×, 1.2×,
+ * 45×, never like 0.012×, which would be wider than the speed button.
+ */
 export const roundSpeed = (val: number): number =>
-  Math.min(MAX_SPEED, Math.max(MIN_SPEED, Number(val.toPrecision(2))));
+  Math.min(MAX_SPEED, Math.max(MIN_SPEED, Number(Number(val.toPrecision(2)).toFixed(2))));
 
 export const formatSpeed = (val: number): string => `${Number(val.toPrecision(3))}×`;
 
@@ -203,7 +206,11 @@ export default function PlaybackSpeedControls(): React.JSX.Element {
         aria-controls={open ? "playback-speed-popover" : undefined}
         aria-haspopup="dialog"
         aria-expanded={open ? "true" : undefined}
-        icon={<ArrowDropDownIcon fontSize="small" />}
+        icon={
+          <span className={classes.arrow}>
+            <ArrowDropDownIcon fontSize="small" />
+          </span>
+        }
         iconPosition="end"
         onClick={(event: React.MouseEvent<HTMLButtonElement>) => {
           setAnchorEl(event.currentTarget);

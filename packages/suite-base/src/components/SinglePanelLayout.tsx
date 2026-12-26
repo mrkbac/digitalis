@@ -65,6 +65,12 @@ const useStyles = makeStyles()((theme) => ({
       "& .MuiIconButton-root::after": { inset: 0 },
     },
   },
+  // Keeps its place while the next panel, whose buttons go in here, is still starting
+  panelActions: {
+    minWidth: 52,
+    display: "flex",
+    justifyContent: "flex-end",
+  },
   overview: {
     display: "grid",
     gridTemplateColumns: "repeat(auto-fill, minmax(96px, 1fr))",
@@ -323,7 +329,7 @@ export default function SinglePanelLayout(): React.JSX.Element {
         </Tabs>
         <div className={classes.actions}>
           {/* The shown panel's settings, logs and actions */}
-          <div ref={setSlot} />
+          <div ref={setSlot} className={classes.panelActions} />
           <IconButton
             aria-label={t("allPanels")}
             onClick={() => {

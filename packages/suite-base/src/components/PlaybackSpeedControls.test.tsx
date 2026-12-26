@@ -178,6 +178,11 @@ describe("Given the speed helpers", () => {
     expect(roundSpeed(1.234)).toBe(1.2);
   });
 
+  it("When rounding a slow speed Then it keeps at most 2 decimals", () => {
+    expect(roundSpeed(0.0123)).toBe(0.01);
+    expect(roundSpeed(0.067)).toBe(0.07);
+  });
+
   it("When rounding outside 0.01×–100× Then it clamps to the range", () => {
     expect(roundSpeed(0.001)).toBe(0.01);
     expect(roundSpeed(500)).toBe(100);

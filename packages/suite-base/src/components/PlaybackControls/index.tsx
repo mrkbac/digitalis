@@ -281,6 +281,8 @@ export default function PlaybackControls({
             className={narrow ? classes.shrinkTime : undefined}
           >
             <DataSourceInfoButton disabled={disableControls} />
+            <PlaybackTimeDisplay onSeek={seekInCut} onPause={pause} />
+            {/* After the time: it only comes once the recording has loaded, and must not push it */}
             {/* An active cut limits playback: keep its button so it can be seen and cleared */}
             {exportSource && (!narrow || cutActive) && (
               <HoverableIconButton
@@ -293,7 +295,6 @@ export default function PlaybackControls({
                 data-testid="trim-button"
               />
             )}
-            <PlaybackTimeDisplay onSeek={seekInCut} onPause={pause} />
             {hasLiveHistory && <LiveHistoryControls play={play} seek={seek} />}
           </Stack>
           <Stack
@@ -353,8 +354,9 @@ export default function PlaybackControls({
           >
             {!narrow && (
               <>
-                <SyncInstanceToggle />
+                {/* First, since only some recordings have it: it then comes without moving the rest */}
                 <ScrubPreviewMenu />
+                <SyncInstanceToggle />
                 {!hasLiveHistory && (
                   <HoverableIconButton
                     size="small"
