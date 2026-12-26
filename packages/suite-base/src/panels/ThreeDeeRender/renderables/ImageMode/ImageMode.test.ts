@@ -3,6 +3,7 @@
 
 import * as THREE from "three";
 
+import type { ICameraModel } from "@digitalis/suite";
 import { HUDItemManager } from "@digitalis/suite-base/panels/ThreeDeeRender/HUDItemManager";
 import type { ImageModeConfig } from "@digitalis/suite-base/panels/ThreeDeeRender/IRenderer";
 import type { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
@@ -405,7 +406,7 @@ describe("ImageMode image geometry", () => {
       imageTopic: "/image",
       calibrationTopic: "/calibration",
     });
-    handle({
+    const wideCalibration = {
       ...calibration,
       message: {
         ...calibration.message,
@@ -415,10 +416,11 @@ describe("ImageMode image geometry", () => {
         K: [2000, 0, 1920, 0, 2000, 1080, 0, 0, 1],
         P: [2000, 0, 1920, 0, 0, 2000, 1080, 0, 0, 0, 1, 0],
       },
-    } as never);
+    };
+    handle(wideCalibration);
     handle(rawImage("/image"));
     const image = imageMode.created.get("/image")!;
-    const model = image.setCameraModel.mock.lastCall![0];
+    const model = image.setCameraModel.mock.lastCall![0] as ICameraModel;
     image.userData.mesh = new THREE.Mesh(
       createGeometry(model, { distance: 1, planarProjectionFactor: 1 }),
       new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }),
