@@ -112,6 +112,7 @@ export const keyboardShortcuts = {
   // Table
   tableSort: "Sort by a column header (again to reverse)",
   tableExpandCell: "Open a nested object cell",
+  tableMenu: "Copy a value or its row",
   tableDropPath: "Show a field from the topic list",
 
   // Topic Graph

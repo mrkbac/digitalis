@@ -2,10 +2,12 @@
 
 /** Actions on the pressed spot in panels' right-click and long-press menus. */
 export const panelContextMenu = {
+  copyCell: "Copy value",
   copyCoordinates: "Copy coordinates",
   copyGoogleMapsLink: "Copy Google Maps link",
   copyPlusCode: "Copy plus code",
   copyPosition: "Copy position",
+  copyRow: "Copy row as JSON",
   measureFromHere: "Measure from here",
   noPosition: "Nothing there to take a position from",
 };
