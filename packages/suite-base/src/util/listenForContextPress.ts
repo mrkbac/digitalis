@@ -10,6 +10,10 @@ export type ContextPress = {
 
 /** How long one finger has to stay still, close to what phones use themselves */
 const LONG_PRESS_MS = 500;
+/** A timer this late means the page was busy, so the finger may have lifted without us knowing yet */
+const BUSY_MS = 50;
+/** How long the press then waits for the finger's release to arrive */
+const RELEASE_WAIT_MS = 100;
 /** A finger wobbles more than a mouse */
 const TOUCH_MOVE_PX = 10;
 const MOUSE_MOVE_PX = 3;
@@ -85,6 +89,25 @@ export function listenForContextPress(
     swallowClick = true;
   };
 
+  /** Opens the menu if the finger is still down and still after `ms`; returns the timer */
+  const openIfHeldFor = (pointerId: number, ms: number): number => {
+    const due = ownerWindow.performance.now() + ms;
+    return ownerWindow.setTimeout(() => {
+      // On a busy page the finger may have moved already: moves are delivered before a frame
+      ownerWindow.requestAnimationFrame(() => {
+        if (touch?.id !== pointerId) {
+          return;
+        }
+        const wasBusy = ownerWindow.performance.now() - due > BUSY_MS;
+        if (wasBusy && ms === LONG_PRESS_MS) {
+          touch.timer = openIfHeldFor(pointerId, RELEASE_WAIT_MS);
+        } else {
+          openFromTouch(touch);
+        }
+      });
+    }, ms);
+  };
+
   const onPointerDown = (event: PointerEvent) => {
     lastPointerType = event.pointerType;
     cancelTouch();
@@ -111,14 +134,7 @@ export function listenForContextPress(
       y: clientY,
       target,
       receiver: event.target,
-      timer: ownerWindow.setTimeout(() => {
-        // On a busy page the finger may have moved already: moves are delivered before a frame
-        ownerWindow.requestAnimationFrame(() => {
-          if (touch?.id === pointerId) {
-            openFromTouch(touch);
-          }
-        });
-      }, LONG_PRESS_MS),
+      timer: openIfHeldFor(pointerId, LONG_PRESS_MS),
     };
   };
   const onPointerMove = (event: PointerEvent) => {
