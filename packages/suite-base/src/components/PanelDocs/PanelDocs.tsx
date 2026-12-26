@@ -33,6 +33,7 @@ import {
   NARROW_FULL_SCREEN_PAPER,
   useNarrowWindow,
 } from "@digitalis/suite-base/hooks/useNarrowWindow";
+import { panelButtonHelp } from "@digitalis/suite-base/i18n/en/panelButtonHelp";
 import type { DocumentedNodes } from "@digitalis/suite-base/panels/shared/documentedSettings";
 import { shortcutRows } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { customTypography } from "@digitalis/theme";
@@ -315,7 +316,7 @@ export function docSections(
       title: t("buttons"),
       rows: docs.buttons.map((button) => ({
         term: tButtons(`${button.id}.title`),
-        text: tButtons(`${button.id}.help`),
+        text: panelButtonHelp[button.id],
         button,
       })),
     });
