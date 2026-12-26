@@ -20,6 +20,7 @@ import {
   fetchVectorStyle,
   resolveSource,
 } from "@digitalis/suite-base/panels/Map/layers";
+import { clearMapCache } from "@digitalis/suite-base/panels/Map/mapCache";
 import {
   forgetSavedSources,
   loadSavedSources,
@@ -150,12 +151,15 @@ class MapRenderable extends Renderable<MapUserData> {
     this.#onErrorsChanged = onErrorsChanged;
     if (renderer.sharedMap?.layerId === name) {
       renderer.sharedMap.map.on("error", this.#handleMapError);
+      // Loads what failed while offline
+      window.addEventListener("online", this.#updateSoon);
     }
   }
 
   public override dispose(): void {
     if (this.renderer.sharedMap?.layerId === this.name) {
       this.renderer.sharedMap.map.off("error", this.#handleMapError);
+      window.removeEventListener("online", this.#updateSoon);
     }
     this.#disposed = true;
     this.#updateSoon.cancel();
@@ -674,6 +678,7 @@ export class Maps extends SceneExtension<MapRenderable> {
       }
       if (action.payload.id === "forget-saved") {
         forgetSavedSources();
+        void clearMapCache();
         this.updateSettingsTree();
         return;
       }

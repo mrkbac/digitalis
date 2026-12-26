@@ -5,10 +5,10 @@ import * as _ from "lodash-es";
 import type { LayerSpecification, SourceSpecification, StyleSpecification } from "maplibre-gl";
 
 import { pushAll } from "@digitalis/den/collection";
-import { proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
 import { omitUndefined } from "@digitalis/suite-base/util/omitUndefined";
 
 import type { LngLat } from "./geo";
+import { HttpError, loadMapResource } from "./mapCache";
 
 export type SourceKind = "raster" | "vector" | "dem" | "geotiff" | "3dtiles";
 
@@ -455,8 +455,13 @@ export function composeStyle(input: ComposeStyleInput): StyleSpecification {
         // MapLibre takes one glyph/sprite set per map, so the first vector style's wins. All
         // OpenFreeMap styles share theirs; mixing providers would need rewritten icon-image
         // expressions.
-        style.glyphs ??= vector.glyphs;
-        style.sprite ??= vector.sprite;
+        Object.assign(
+          style,
+          omitUndefined({
+            glyphs: style.glyphs ?? vector.glyphs,
+            sprite: style.sprite ?? vector.sprite,
+          }),
+        );
         for (const [name, source] of Object.entries(vector.sources)) {
           style.sources[`${id}:${name}`] = source;
         }
@@ -502,15 +507,18 @@ export async function fetchVectorStyle(
   url: string,
   signal: AbortSignal,
 ): Promise<StyleSpecification> {
-  const response = await proxiedFetch(url, { signal });
-  if (!response.ok) {
-    throw new Error(`Failed to load style (HTTP ${response.status})`);
-  }
-  const style = (await response.json()) as Partial<StyleSpecification>;
+  const resource = await loadMapResource(url, { signal, revalidate: true }).catch(
+    (error: unknown) => {
+      throw error instanceof HttpError
+        ? new Error(`Failed to load style (HTTP ${error.status})`)
+        : error;
+    },
+  );
+  const style = JSON.parse(new TextDecoder().decode(resource.data)) as Partial<StyleSpecification>;
   if (style.version !== 8 || !Array.isArray(style.layers) || style.sources == undefined) {
     throw new Error("Not a MapLibre style JSON (expected version 8 with sources and layers)");
   }
-  const base = response.url || url;
+  const base = resource.url;
   if (typeof style.glyphs === "string") {
     style.glyphs = resolveUrl(style.glyphs, base);
   }

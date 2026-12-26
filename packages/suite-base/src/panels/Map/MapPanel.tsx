@@ -96,8 +96,9 @@ import {
   SourceParams,
   validateSourceUrl,
 } from "./layers";
+import { clearMapCache } from "./mapCache";
 import { mapToPng } from "./mapPicture";
-import { transformRequest } from "./maplibre";
+import { followConnection, transformRequest } from "./maplibre";
 import { forgetSavedSources, loadSavedSources, rememberSource } from "./savedSources";
 import {
   fixLabel,
@@ -444,6 +445,10 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
   const [images, setImages] = useState<ReadonlyMap<string, ImageOverlay>>(new Map());
   const [sourceErrors, setSourceErrors] = useState<ReadonlyMap<string, string>>(new Map());
   const [map, setMap] = useState<MapLibreMap | undefined>();
+  /** Offline, and something the map needs isn't saved */
+  const [isIncomplete, setIsIncomplete] = useState(false);
+  /** Counts up when failed sources should load again */
+  const [retries, setRetries] = useState(0);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const overlayData = useRef(emptyOverlayData());
@@ -511,6 +516,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
     (action: SettingsTreeAction) => {
       if (action.action === "perform-node-action" && action.payload.id === "forget-saved") {
         forgetSavedSources();
+        void clearMapCache();
         rememberedRef.current.clear();
         setSavedSources([]);
         return;
@@ -1294,6 +1300,9 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
         settle();
         if (!controller.signal.aborted) {
           setSourceErrors((prev) => new Map(prev).set(url, toError(error).message));
+          if (!navigator.onLine) {
+            setIsIncomplete(true);
+          }
         }
       };
       if (kind === "vector") {
@@ -1312,7 +1321,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
         }, fail);
       }
     }
-  }, [config.layers, loadedRef, rememberWorkingSource, urlsSettled]);
+  }, [config.layers, loadedRef, rememberWorkingSource, retries, urlsSettled]);
 
   // On unmount: stop downloads and free decoded images.
   const imagesRef = useLatest(images);
@@ -1327,6 +1336,19 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
     },
     [imagesRef],
   );
+
+  useEffect(() => {
+    if (!map) {
+      return;
+    }
+    return followConnection(map, (state) => {
+      setIsIncomplete(state === "incomplete");
+      if (state === "online") {
+        setSourceErrors(new Map());
+        setRetries((count) => count + 1);
+      }
+    });
+  }, [map]);
 
   // Tile sources: remember them once a tile loads; report errors only if none ever loaded.
   useEffect(() => {
@@ -1915,8 +1937,12 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
             bottomLeft={legends.length > 0 ? <ColorLegends legends={legends} /> : undefined}
           />
         )}
-        {eligibleTopics.length === 0 && (
-          <MapNotice>No NavSatFix, LocationFix(es), or GeoJSON topics</MapNotice>
+        {isIncomplete ? (
+          <MapNotice>Offline: only map areas seen before are shown</MapNotice>
+        ) : (
+          eligibleTopics.length === 0 && (
+            <MapNotice>No NavSatFix, LocationFix(es), or GeoJSON topics</MapNotice>
+          )
         )}
       </MapFrame>
     </ThemeProvider>
