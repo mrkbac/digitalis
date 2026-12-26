@@ -3,7 +3,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 
 import { Schemas, fetchCurrentSession } from "@digitalis/suite-base/api/organization/client";
 import { startSilentLogin } from "@digitalis/suite-base/api/organization/oidc";
@@ -138,5 +138,33 @@ describe("useOrganizationSession", () => {
     fail(new Error("aborted"));
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(result.current.status).toBe("authenticated");
+  });
+
+  it.each([
+    { event: "the browser is back online", target: window, type: "online" },
+    { event: "the tab is shown again", target: document, type: "visibilitychange" },
+  ])("tries again when $event, without leaving the page to log in", async ({ target, type }) => {
+    const oidc = { issuer: "https://idp.example", clientId: "app", scopes: [], silentLogin: true };
+    vi.mocked(startSilentLogin).mockClear();
+    fetchSession.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const { result } = renderHook(() => useOrganizationSession(API_URL));
+    await waitFor(() => {
+      expect(result.current.status).toBe("unavailable");
+    });
+
+    fetchSession.mockResolvedValueOnce({ status: "unauthenticated", oidc });
+    act(() => {
+      target.dispatchEvent(new Event(type));
+    });
+
+    await waitFor(() => {
+      expect(result.current).toMatchObject({
+        status: "unauthenticated",
+        login: expect.any(Function),
+      });
+    });
+    expect(startSilentLogin).not.toHaveBeenCalled();
+    expect(console.warn).toHaveBeenCalled();
+    vi.mocked(console.warn).mockClear();
   });
 });

@@ -92,10 +92,15 @@ export function useOrganizationSession(apiUrl: string | undefined): Organization
     return cached ? authenticated(client, apiUrl, cached) : { status: "loading" };
   });
 
+  // Counts the tries after the first one failed, see useRetryWhenReachable.
+  const [retries, setRetries] = useState(0);
+  useRetryWhenReachable(state.status, setRetries);
+
   useEffect(() => {
     if (!client || !apiUrl) {
       return;
     }
+    const isRetry = retries > 0;
     const controller = new AbortController();
     void (async () => {
       try {
@@ -116,6 +121,8 @@ export function useOrganizationSession(apiUrl: string | undefined): Organization
           const { oidc } = result;
           const isDone =
             oidc != undefined &&
+            // It leaves the page, which must not interrupt someone who is working by now.
+            !isRetry &&
             (await startSilentLogin(oidc, controller.signal).catch((error: unknown) => {
               if (controller.signal.aborted) {
                 return true;
@@ -151,9 +158,35 @@ export function useOrganizationSession(apiUrl: string | undefined): Organization
     return () => {
       controller.abort();
     };
-  }, [client, apiUrl]);
+  }, [client, apiUrl, retries]);
 
   return state;
+}
+
+/**
+ * While the API is unavailable, asks for another try when the browser is back online, or when the
+ * tab is shown again: a network without internet access counts as online the whole time.
+ */
+function useRetryWhenReachable(
+  status: OrganizationState["status"],
+  setRetries: React.Dispatch<React.SetStateAction<number>>,
+): void {
+  useEffect(() => {
+    if (status !== "unavailable") {
+      return;
+    }
+    const retry = () => {
+      if (document.visibilityState === "visible" && navigator.onLine) {
+        setRetries((previous) => previous + 1);
+      }
+    };
+    window.addEventListener("online", retry);
+    document.addEventListener("visibilitychange", retry);
+    return () => {
+      window.removeEventListener("online", retry);
+      document.removeEventListener("visibilitychange", retry);
+    };
+  }, [status, setRetries]);
 }
 
 function authenticated(
