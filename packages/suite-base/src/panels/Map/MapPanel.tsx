@@ -15,7 +15,6 @@ import {
   MapGeoJSONFeature,
   Map as MapLibreMap,
   MapMouseEvent,
-  NavigationControl,
   Popup,
   ScaleControl,
   StyleSpecification,
@@ -297,26 +296,6 @@ const useStyles = makeStyles()((theme) => ({
     // Above the panel's own overlays (legends, toolbar).
     "& .maplibregl-popup": { zIndex: 3 },
     // Theme MapLibre's built-in controls.
-    "& .maplibregl-ctrl-group:not(:empty)": {
-      backgroundColor: theme.palette.background.paper,
-      boxShadow: theme.shadows[4],
-      borderRadius: theme.shape.borderRadius,
-      overflow: "hidden",
-      "& button": {
-        width: OVERLAY_TOOLBAR_BUTTON_SIZE,
-        height: OVERLAY_TOOLBAR_BUTTON_SIZE,
-        borderRadius: theme.shape.borderRadius,
-      },
-      "& button:focus-visible": {
-        outline: "1px solid currentColor",
-        outlineOffset: -1,
-      },
-      color: theme.palette.text.secondary,
-      "& button + button": { borderTop: 0 },
-      "& button:not(:disabled):hover": {
-        backgroundColor: theme.palette.action.hover,
-      },
-    },
     "& .maplibregl-ctrl-icon, & .maplibregl-ctrl-attrib-button": {
       filter: theme.palette.mode === "dark" ? "invert(1)" : undefined,
     },
@@ -1219,7 +1198,6 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
       fadeDuration: 0,
     });
     instance.addControl(new AutoHideAttributionControl(), "bottom-right");
-    instance.addControl(new NavigationControl({ visualizePitch: true }), "top-right");
 
     instance.on("styleimagemissing", (event) => {
       if (event.id === ARROW_IMAGE && !instance.hasImage(ARROW_IMAGE)) {

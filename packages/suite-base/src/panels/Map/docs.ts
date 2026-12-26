@@ -115,7 +115,11 @@ const docs: PanelDocs = {
     },
     {
       title: "Measure a distance",
-      steps: ["Click **Measure distance and area**.", "Place points along the path on the map."],
+      steps: [
+        "Click **Measuring tools**.",
+        "Click **Measure distance and area**.",
+        "Place points along the path on the map.",
+      ],
     },
     {
       title: "Open a track in QGIS or Google Earth",
