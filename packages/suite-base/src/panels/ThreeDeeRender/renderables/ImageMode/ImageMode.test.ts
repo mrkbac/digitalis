@@ -420,7 +420,7 @@ describe("ImageMode image geometry", () => {
     handle(wideCalibration);
     handle(rawImage("/image"));
     const image = imageMode.created.get("/image")!;
-    const model = image.setCameraModel.mock.lastCall![0] as ICameraModel;
+    const model: ICameraModel = image.setCameraModel.mock.lastCall![0];
     image.userData.mesh = new THREE.Mesh(
       createGeometry(model, { distance: 1, planarProjectionFactor: 1 }),
       new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }),
