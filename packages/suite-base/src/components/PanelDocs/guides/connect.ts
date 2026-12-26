@@ -57,9 +57,9 @@ const docs: PanelDocs = {
       title: "Connect over a weak link",
       intro: "With WebTransport, large topics don't hold up small ones.",
       steps: [
-        "Choose **Open…** in the app menu.",
-        "In the **⋯** menu, choose **Connection type…** and then **Foxglove WebSocket**.",
-        "Type the bridge's address, e.g. `https://localhost:8766`, plus `/#sha256=` and the hash if needed.",
+        "Click the link the bridge prints, or paste it in **Open…**.",
+        "Allow access to the local network if the browser asks.",
+        "For an address without `#sha256=`, first choose **Foxglove WebSocket** in the **⋯** menu.",
       ],
     },
   ],
@@ -84,6 +84,10 @@ const docs: PanelDocs = {
         [
           "#sha256=",
           "The certificate's SHA-256 hash, as 64 hex digits. Needed for self-signed certificates.",
+        ],
+        [
+          "Old links",
+          "They stop working when the bridge renews its certificate. Use its new link.",
         ],
       ],
     },

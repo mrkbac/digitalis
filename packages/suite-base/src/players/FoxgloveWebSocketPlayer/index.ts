@@ -111,7 +111,11 @@ import {
   ResolvedService,
 } from "./types";
 import { webSocketBackend } from "./webSocketBackend";
-import { isWebTransportUrl, webTransportBackend } from "./webTransportBackend";
+import {
+  isWebTransportUrl,
+  mayAskForLocalNetwork,
+  webTransportBackend,
+} from "./webTransportBackend";
 
 // FoxgloveClient emits this for an error event that carries no error
 const OPAQUE_SOCKET_ERROR = "WebSocket error";
@@ -329,6 +333,17 @@ export default class FoxgloveWebSocketPlayer implements Player {
     });
   }
 
+  /** Close an attempt that hangs, unless it waits for the user to answer Chrome's prompt. */
+  async #abortAttempt(client: FoxgloveClient | undefined): Promise<void> {
+    if (this.#transport === webTransportBackend && (await mayAskForLocalNetwork())) {
+      // The browser's own handshake timeout ends the attempt once the prompt is answered
+      return;
+    }
+    if (this.#client === client && this.#connectedAtMs == undefined) {
+      client?.close();
+    }
+  }
+
   #open = (): void => {
     if (this.#closed) {
       return;
@@ -347,7 +362,7 @@ export default class FoxgloveWebSocketPlayer implements Player {
     // would wait out TCP's own retransmits on that attempt while a new one gets through.
     this.#connectionAttemptTimeout = setTimeout(
       () => {
-        this.#client?.close();
+        void this.#abortAttempt(this.#client);
       },
       this.#hasConnected
         ? CONNECT_TIMEOUT_MS
@@ -475,6 +490,12 @@ export default class FoxgloveWebSocketPlayer implements Player {
               message: "Your browser blocked ws:// from this https page",
               tip: `Browsers only allow unencrypted ws:// connections from an https page to localhost. Install the Digitalis proxy extension (chrome-extension/ in the repository), allow "Insecure content" in this site's settings, or serve ${this.#url} over wss://. Then reload the page.`,
               guide: { type: "wsMixedContent", url: this.#url },
+            });
+          } else if (this.#transport === webTransportBackend) {
+            this.#alerts.addAlert("ws:connection-failed", {
+              severity: "error",
+              message: "Connection failed",
+              tip: `Check that the bridge at ${this.#url.replace(/#.*/, "")} is running and reachable over UDP, and that this site may access your local network (see the browser's site settings). A link with #sha256= stops working when the bridge renews its certificate: open the link it prints now.`,
             });
           } else {
             this.#alerts.addAlert("ws:connection-failed", {
