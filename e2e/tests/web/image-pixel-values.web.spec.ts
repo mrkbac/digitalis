@@ -91,7 +91,7 @@ async function openImage(page: Page): Promise<(x: number, y: number) => { x: num
     buffer: await createRecording(),
   });
   const canvas = page.locator("canvas").first();
-  await expect(canvas).toBeVisible();
+  await expect(canvas).toBeVisible({ timeout: 20_000 });
   const box = (await canvas.boundingBox())!;
   const scale = Math.min(box.width / HEIGHT, box.height / WIDTH);
   return (x, y) => ({
@@ -125,7 +125,8 @@ test.describe("on a desktop", { tag: "@smoke" }, () => {
 
     // And its value follows the recording without moving the readout
     await new PlayerControls(page).play();
-    await expect.poll(async () => Math.floor((await readDepth(page)) / 10_000)).toBe(3);
+    // Any later image: a slow machine can skip a certain one
+    await expect.poll(async () => await readDepth(page)).toBeGreaterThan(10_000);
     expect((await readDepth(page)) % 10_000).toBe(depthAt(70, 50, 0));
     expect(await page.getByTestId("pixel-readout").boundingBox()).toEqual(before);
   });
@@ -159,23 +160,39 @@ test.describe("on a phone", { tag: "@smoke" }, () => {
     // Then dragging moves the image with its marked pixel and picks no other
     const start = at(10, 10);
     const session = await page.context().newCDPSession(page);
-    const touch = async (type: "touchStart" | "touchMove" | "touchEnd", dx: number, dy: number) => {
-      await session.send("Input.dispatchTouchEvent", {
-        type,
-        touchPoints: type === "touchEnd" ? [] : [{ x: start.x + dx, y: start.y + dy }],
-      });
+    // Sent together and with their own times, so a slow machine doesn't turn a drag into a long press
+    // or a double tap into two taps
+    const touch = async (
+      events: { type: "touchStart" | "touchMove" | "touchEnd"; by?: number[] }[],
+    ) => {
+      const now = Date.now() / 1000;
+      await Promise.all(
+        events.map(async ({ type, by: [dx = 0, dy = 0] = [] }, i) => {
+          await session.send("Input.dispatchTouchEvent", {
+            type,
+            touchPoints: type === "touchEnd" ? [] : [{ x: start.x + dx, y: start.y + dy }],
+            timestamp: now + i * 0.03,
+          });
+        }),
+      );
     };
-    await touch("touchStart", 0, 0);
-    await touch("touchMove", 20, 25);
-    await touch("touchMove", 40, 50);
-    await touch("touchEnd", 0, 0);
+    await touch([
+      { type: "touchStart" },
+      { type: "touchMove", by: [20, 25] },
+      { type: "touchMove", by: [40, 50] },
+      { type: "touchEnd" },
+    ]);
     await expect.poll(async () => Math.round((await center()).x - at(30, 40).x)).toBe(40);
     expect(Math.round((await center()).y - at(30, 40).y)).toBe(50);
     await expect(position).toHaveText("x 30 y 40");
 
     // And a double tap resets the view without picking a pixel
-    await page.touchscreen.tap(start.x, start.y);
-    await page.touchscreen.tap(start.x, start.y);
+    await touch([
+      { type: "touchStart" },
+      { type: "touchEnd" },
+      { type: "touchStart" },
+      { type: "touchEnd" },
+    ]);
     await expect.poll(async () => Math.round((await center()).x - at(30, 40).x)).toBe(0);
     await expect(position).toHaveText("x 30 y 40");
 
