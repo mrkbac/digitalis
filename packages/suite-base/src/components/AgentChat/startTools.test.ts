@@ -541,6 +541,14 @@ describe("start tools", () => {
     expect(deps.setOpening).toHaveBeenLastCalledWith({ opening: false });
   });
 
+  it("doesn't let a link pick the source", async () => {
+    const { run, deps } = setup();
+    await expect(
+      run("open_source", { url: "https://viewer.example/?ds=sample-boreas&ds.url=ws://a:1" }),
+    ).rejects.toThrow("Not a URL the app can open");
+    expect(deps.selectSource).not.toHaveBeenCalled();
+  });
+
   it("says the duration is only what is indexed so far while indexing runs", async () => {
     const { run, emit } = setup();
     const opening = run("open_source", { url: "https://example.com/example.mcap" });
