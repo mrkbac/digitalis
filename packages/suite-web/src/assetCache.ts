@@ -5,10 +5,16 @@
 /** Service worker cache for the content-hashed build files */
 export const RUNTIME_CACHE_NAME = "lichtblick-assets";
 
+/**
+ * Exists once this browser has downloaded every file of a build. From then on each update brings
+ * its files along (public/sw-offline-copy.js repeats both cache names).
+ */
+export const OFFLINE_COPY_CACHE_NAME = "digitalis-offline-copy";
+
 /** A content-hashed build file path. Its content never changes, so a cached copy is final. */
 export const HASHED_FILE = /\/[\w.-]*[0-9a-f]{16}\.\w+$/;
 
-/** Every hashed file of a build, written next to index.html */
+/** The hashed files of a build that the service worker doesn't precache, next to index.html */
 export const ASSET_LIST_FILE = "asset-list.json";
 
 export type AssetList = {
