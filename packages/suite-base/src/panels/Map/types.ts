@@ -37,6 +37,11 @@ export enum NavSatFixService {
 }
 
 export type NavSatFixMsg = {
+  /** Frame of the antenna, in a NavSatFix */
+  header?: { frame_id?: string; stamp?: unknown };
+  /** Frame of the antenna, in a LocationFix */
+  frame_id?: string;
+  timestamp?: unknown;
   latitude: number;
   longitude: number;
   altitude?: number;

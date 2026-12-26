@@ -6,6 +6,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { produce } from "immer";
+import * as _ from "lodash-es";
 
 import {
   filterComparisons,
@@ -32,7 +33,7 @@ import {
   MAP_SOURCE_KINDS,
 } from "./layerSettings";
 import { MapLayer, SourceParams } from "./layers";
-import { isGeoJSONSchema } from "./support";
+import { isFramedSchema, isPositionSchema } from "./support";
 
 export type HistoryStyle = "points" | "line" | "both" | "none";
 export type ColorBy = "topic" | "speed" | "path";
@@ -67,6 +68,10 @@ export type Config = {
   showScale: boolean;
   showCoordinates: boolean;
   disabledTopics: string[];
+  /**
+   * Odometry and path topics that are on. They start hidden, as placing them reads all transforms.
+   */
+  shownFramedTopics: string[];
   topicColors: Record<string, string>;
   topicStyles: Record<string, TopicStyle>;
 };
@@ -139,10 +144,54 @@ export function normalizeConfig(initial: unknown): Config {
     showScale: config.showScale ?? true,
     showCoordinates: config.showCoordinates ?? true,
     disabledTopics: config.disabledTopics ?? [],
+    shownFramedTopics: config.shownFramedTopics ?? [],
     topicColors: config.topicColors ?? {},
     topicStyles: config.topicStyles ?? {},
   };
 }
+
+type MapTopic = { name: string; schemaName: string };
+
+export function isTopicShown(
+  config: Pick<Config, "disabledTopics" | "shownFramedTopics">,
+  topic: MapTopic,
+): boolean {
+  return isFramedSchema(topic.schemaName)
+    ? config.shownFramedTopics.includes(topic.name)
+    : !config.disabledTopics.includes(topic.name);
+}
+
+export function showTopics(config: Config, topics: readonly MapTopic[]): Config {
+  const names = topics.map((topic) => topic.name);
+  return {
+    ...config,
+    disabledTopics: _.difference(config.disabledTopics, names),
+    shownFramedTopics: _.union(
+      config.shownFramedTopics,
+      topics.filter((topic) => isFramedSchema(topic.schemaName)).map((topic) => topic.name),
+    ),
+  };
+}
+
+function hideTopics(config: Config, topics: readonly MapTopic[]): Config {
+  const names = topics.map((topic) => topic.name);
+  return {
+    ...config,
+    disabledTopics: _.union(
+      config.disabledTopics,
+      topics.filter((topic) => !isFramedSchema(topic.schemaName)).map((topic) => topic.name),
+    ),
+    shownFramedTopics: _.difference(config.shownFramedTopics, names),
+    followTopic: names.includes(config.followTopic) ? "" : config.followTopic,
+  };
+}
+
+/** Where an odometry or path topic is on the map, for its settings. */
+export type Placement = {
+  /** Undefined while the transforms are read, or until there is a message to place. */
+  mismatch?: number;
+  problem?: string;
+};
 
 /**
  * Why the track can't be colored by `path`. Each fix is colored by one message's value, read per
@@ -213,14 +262,35 @@ function colorScaleFields(style: TopicStyle): DocumentedFields {
   };
 }
 
-function topicNode(config: Config, topic: Omit<Topic, "datatype">): DocumentedNode {
+function topicNode(
+  config: Config,
+  topic: Omit<Topic, "datatype">,
+  placement: Placement | undefined,
+): DocumentedNode {
   const color = config.topicColors[topic.name];
   const style = config.topicStyles[topic.name] ?? {};
-  const isNav = !isGeoJSONSchema(topic.schemaName);
+  const isNav = isPositionSchema(topic.schemaName);
+  const isFramed = isFramedSchema(topic.schemaName);
   return {
     label: topic.name,
-    visible: !config.disabledTopics.includes(topic.name),
+    visible: isTopicShown(config, topic),
+    error: placement?.problem,
     fields: {
+      placement:
+        isFramed && isTopicShown(config, topic)
+          ? {
+              label: "Placed by GPS",
+              input: "string",
+              readonly: true,
+              value:
+                placement?.mismatch != undefined
+                  ? `About ${placement.mismatch.toFixed(1)} m off`
+                  : placement?.problem != undefined
+                    ? "Not possible"
+                    : "Reading…",
+              help: "Typical distance between the GPS fixes and the same path in the topic's frame, which is laid over them. Needs transforms from the frame to the GPS antenna's frame.",
+            }
+          : undefined,
       colorBy: isNav
         ? {
             label: "Color by",
@@ -278,14 +348,15 @@ function topicNode(config: Config, topic: Omit<Topic, "datatype">): DocumentedNo
             help: "Radius in pixels of the track points and current position; lines scale with it.",
           }
         : undefined,
-      accuracy: isNav
-        ? {
-            label: "Accuracy ellipse",
-            input: "boolean",
-            value: style.accuracy ?? true,
-            help: "Draw the position covariance around the current fix.",
-          }
-        : undefined,
+      accuracy:
+        isNav && !isFramed
+          ? {
+              label: "Accuracy ellipse",
+              input: "boolean",
+              value: style.accuracy ?? true,
+              help: "Draw the position covariance around the current fix.",
+            }
+          : undefined,
     },
   };
 }
@@ -295,9 +366,10 @@ export function buildSettingsTree(
   eligibleTopics: Omit<Topic, "datatype">[],
   saved: readonly SourceParams[],
   layerErrors: ReadonlyMap<string, string>,
+  placements: ReadonlyMap<string, Placement> = new Map(),
 ): DocumentedNodes {
   const followOptions = eligibleTopics
-    .filter((t) => !isGeoJSONSchema(t.schemaName) && !config.disabledTopics.includes(t.name))
+    .filter((t) => isPositionSchema(t.schemaName) && isTopicShown(config, t))
     .map((t) => ({ label: t.name, value: t.name }));
 
   const general: DocumentedFields = {
@@ -383,8 +455,10 @@ export function buildSettingsTree(
     layers,
     topics: topicListNode({
       label: "Topics",
-      help: "Every topic with a supported schema. Hide one to remove it from the map.",
-      children: Object.fromEntries(eligibleTopics.map((t) => [t.name, topicNode(config, t)])),
+      help: "Every topic with a supported schema. Hide one to remove it from the map. Odometry and path topics start hidden; GPS and transforms place them.",
+      children: Object.fromEntries(
+        eligibleTopics.map((t) => [t.name, topicNode(config, t, placements.get(t.name))]),
+      ),
     }),
   };
 }
@@ -396,15 +470,6 @@ function updateTopic(draft: Config, path: readonly string[], value: unknown) {
   }
   const style = (draft.topicStyles[topic] ??= {});
   switch (path[2]) {
-    case "visible":
-      draft.disabledTopics =
-        value === true
-          ? draft.disabledTopics.filter((disabled) => disabled !== topic)
-          : [...new Set([...draft.disabledTopics, topic])];
-      if (value !== true && draft.followTopic === topic) {
-        draft.followTopic = "";
-      }
-      break;
     case "coloring":
       if (value === "Custom") {
         draft.topicColors[topic] = lineColors[0]!;
@@ -448,18 +513,24 @@ export function applySettingsAction(
   config: Config,
   action: SettingsTreeAction,
   saved: readonly SourceParams[],
-  /** Topics "Hide all" turns off. */
-  topicNames: readonly string[] = [],
+  topics: readonly MapTopic[] = [],
 ): Config {
-  return produce(config, (draft) => {
+  const [section, name, field] = action.payload.path;
+  if (section === "topics") {
     const showAll = showHideAllValue(action);
-    if (showAll != undefined && action.payload.path[0] === "topics") {
-      draft.disabledTopics = showAll ? [] : [...topicNames];
-      if (!showAll) {
-        draft.followTopic = "";
-      }
-      return;
+    if (showAll != undefined) {
+      return showAll
+        ? { ...showTopics(config, topics), disabledTopics: [] }
+        : { ...hideTopics(config, topics), followTopic: "" };
     }
+    if (action.action === "update" && field === "visible" && name != undefined) {
+      const topic = topics.find((t) => t.name === name) ?? { name, schemaName: "" };
+      return action.payload.value === true
+        ? showTopics(config, [topic])
+        : hideTopics(config, [topic]);
+    }
+  }
+  return produce(config, (draft) => {
     switch (action.action) {
       case "update": {
         const { path, value } = action.payload;

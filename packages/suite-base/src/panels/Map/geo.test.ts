@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import {
+  LocalPlane,
   bearingDegrees,
   distanceMeters,
   ellipseRing,
@@ -13,6 +14,25 @@ import {
   utmToLngLat,
   webMercatorToLngLat,
 } from "./geo";
+
+describe("LocalPlane", () => {
+  it("is exact on the ellipsoid and undoes itself", () => {
+    const plane = new LocalPlane([8.25, 47.5]);
+    // Lengths of a degree at 47.5° on WGS 84: 111,184.4 m of latitude, 75,335.6 m of longitude
+    const [east, north] = plane.fromLngLat([8.26, 47.51]);
+    expect(east).toBeCloseTo(753.36 * (Math.cos(0.8292036) / Math.cos(0.8290314)), 0);
+    expect(north).toBeCloseTo(1111.84, 0);
+    for (const point of [
+      { x: 0, y: 0 },
+      { x: 1000, y: -2000 },
+      { x: -30_000, y: 40_000 },
+    ]) {
+      const back = plane.fromLngLat(plane.toLngLat(point.x, point.y));
+      expect(back[0]).toBeCloseTo(point.x, 3);
+      expect(back[1]).toBeCloseTo(point.y, 3);
+    }
+  });
+});
 
 describe("geo", () => {
   it("measures distance and path length", () => {

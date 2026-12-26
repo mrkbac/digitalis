@@ -2,7 +2,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { MessageEvent } from "@digitalis/suite";
-import { expandLocationFixes, fixLabel, hasFix } from "@digitalis/suite-base/panels/Map/support";
+import {
+  expandLocationFixes,
+  fixLabel,
+  hasFix,
+  isValidMapMessage,
+  readPositions,
+} from "@digitalis/suite-base/panels/Map/support";
 import { NavSatFixMsg, NavSatFixStatus } from "@digitalis/suite-base/panels/Map/types";
 
 function navSat(status?: NavSatFixStatus): MessageEvent<NavSatFixMsg> {
@@ -63,5 +69,33 @@ describe("expandLocationFixes", () => {
   it("returns the input when there is nothing to expand", () => {
     const events = [event("sensor_msgs/NavSatFix", {})];
     expect(expandLocationFixes(events)).toBe(events);
+  });
+});
+
+describe("readPositions", () => {
+  const event = (schemaName: string, message: unknown) => ({
+    topic: "/odom",
+    schemaName,
+    receiveTime: { sec: 5, nsec: 0 },
+    sizeInBytes: 0,
+    message,
+  });
+
+  it("reads ROS and Foxglove odometry", () => {
+    const position = { x: 3, y: -4, z: 1 };
+    const [ros, foxglove] = readPositions([
+      event("nav_msgs/msg/Odometry", {
+        header: { frame_id: "/odom", stamp: { sec: 1, nanosec: 0 } },
+        pose: { pose: { position } },
+      }),
+      event("foxglove.Odometry", { frame_id: "odom", pose: { position } }),
+    ]);
+    expect(ros!.message).toEqual({ longitude: 3, latitude: -4, frame_id: "odom" });
+    expect(foxglove!.message).toEqual(ros!.message);
+  });
+
+  it("leaves odometry without a position to be filtered out", () => {
+    const [broken] = readPositions([event("nav_msgs/Odometry", {})]);
+    expect(isValidMapMessage(broken!)).toBe(false);
   });
 });

@@ -12,11 +12,12 @@ export const DEMO_TOPIC = WORLD.gps;
 
 // A topic and layers chosen so the guide lists the per-topic, custom-source, and elevation fields.
 const topic = { name: "Each topic", schemaName: "sensor_msgs/NavSatFix" };
+const framedTopic = { name: "Odometry topics", schemaName: "nav_msgs/Odometry" };
 const layer = { visible: true, opacity: 1 };
 
 const docs: PanelDocs = {
   intro:
-    "Shows GPS tracks and GeoJSON on a map, with terrain, custom tile layers, and measuring tools.",
+    "Shows GPS tracks, odometry, planned paths and GeoJSON on a map, with terrain, custom tile layers, and measuring tools.",
   schemas: MAP_SCHEMAS,
   buttons: Object.values(MAP_BUTTONS),
   settings: (config) =>
@@ -24,6 +25,7 @@ const docs: PanelDocs = {
       {
         ...normalizeConfig(undefined),
         followTopic: topic.name,
+        shownFramedTopics: [framedTopic.name],
         topicColors: { [topic.name]: "#4e98e2" },
         topicStyles: { [topic.name]: { colorBy: "path" } },
         layers: [
@@ -53,7 +55,7 @@ const docs: PanelDocs = {
         ],
         ...config,
       },
-      [topic],
+      [topic, framedTopic],
       [],
       new Map(),
     ),
@@ -123,6 +125,15 @@ const docs: PanelDocs = {
       ],
     },
     {
+      title: "Show odometry and planned paths",
+      intro: "Compare where the robot thinks it is, and where it plans to go, with its GPS track.",
+      steps: [
+        "Turn on the odometry or path topic in **Settings › Topics**; these start hidden.",
+        "The map says so if the data has no link between the robot's frames and GPS.",
+        "Check how far the two are apart under **Placed by GPS**.",
+      ],
+    },
+    {
       title: "Open a track in QGIS or Google Earth",
       intro: "Save what the map shows as a file.",
       steps: [
@@ -134,6 +145,20 @@ const docs: PanelDocs = {
     },
   ],
   sections: [
+    {
+      title: "Placing odometry and paths",
+      items: [
+        [
+          "What it needs",
+          "GPS fixes that name the antenna's frame, transforms from the topic's frame to that frame, and a robot that moved some 10 m.",
+        ],
+        [
+          "How it works",
+          "The antenna's path in the transforms is laid over its fixes. No axis is assumed to point east or north.",
+        ],
+        ["Drift", "Stays visible: the whole track is moved and turned, never bent to fit."],
+      ],
+    },
     {
       title: "Downloaded files",
       items: [

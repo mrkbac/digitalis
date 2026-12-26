@@ -1,0 +1,119 @@
+// SPDX-License-Identifier: MPL-2.0
+
+import type { FeatureCollection, LineString } from "geojson";
+
+import { MessageEvent } from "@digitalis/suite";
+
+import { NavMessage } from "./features";
+import { GpsLinker } from "./gpsLink";
+import { PlacedTrack, placeTopics } from "./placeTopics";
+import { readPositions } from "./support";
+import { TrackStore } from "./track";
+
+const at = (sec: number) => ({ sec: 1_700_000_000 + sec, nsec: 0 });
+const event = (topic: string, schemaName: string, sec: number, message: unknown): MessageEvent => ({
+  topic,
+  schemaName,
+  receiveTime: at(sec),
+  sizeInBytes: 0,
+  message,
+});
+const pose = (x: number, y: number) => ({
+  position: { x, y, z: 0 },
+  orientation: { x: 0, y: 0, z: 0, w: 1 },
+});
+
+const topics = [
+  { name: "/gps", schemaName: "sensor_msgs/NavSatFix" },
+  { name: "/odom", schemaName: "nav_msgs/Odometry" },
+  { name: "/plan", schemaName: "nav_msgs/Path" },
+];
+
+/** A robot driving 50 m east along the equator; its odometry frame points east. */
+function setup() {
+  const linker = new GpsLinker();
+  const odometry = new TrackStore("/odom");
+  let last: NavMessage[] = [];
+  for (let i = 0; i <= 10; i++) {
+    const header = { frame_id: "odom", stamp: at(i) };
+    linker.add([
+      event("/tf", "tf2_msgs/TFMessage", i, {
+        transforms: [
+          {
+            header,
+            child_frame_id: "base",
+            transform: { translation: { x: i * 5, y: 0, z: 0 }, rotation: pose(0, 0).orientation },
+          },
+        ],
+      }),
+    ]);
+    linker.addFixes([
+      event("/gps", "sensor_msgs/NavSatFix", i, {
+        header: { frame_id: "base", stamp: at(i) },
+        longitude: (i * 5) / 111_320,
+        latitude: 0,
+      }) as NavMessage,
+    ]);
+    last = readPositions([
+      event("/odom", "nav_msgs/Odometry", i, { header, pose: { pose: pose(i * 5, 0) } }),
+    ]) as NavMessage[];
+    odometry.push(last[0]!);
+  }
+  const plan = event("/plan", "nav_msgs/Path", 10, {
+    header: { frame_id: "odom", stamp: at(10) },
+    poses: [{ pose: pose(50, 0) }, { pose: pose(50, 20) }],
+  });
+  return {
+    linker,
+    input: {
+      enabledTopics: topics,
+      stores: new Map([["/odom", odometry]]),
+      currentNav: new Map([["/odom", last]]),
+      currentPaths: new Map([["/plan", plan]]),
+      cache: new Map<string, PlacedTrack>(),
+    },
+  };
+}
+
+describe("placeTopics", () => {
+  it("puts odometry and paths on the Earth", () => {
+    const { linker, input } = setup();
+    const { stores, nav, paths, placements } = placeTopics({ ...input, linker });
+    const [lon, lat] = stores.get("/odom")!.lngLat(4);
+    expect(lon * 111_320).toBeCloseTo(20, 1);
+    expect(lat).toBeCloseTo(0, 6);
+    expect(nav.get("/odom")![0]!.message.longitude * 111_320).toBeCloseTo(50, 1);
+    const { features } = JSON.parse(paths[0]!.message.geojson) as FeatureCollection<LineString>;
+    const line = features[0]!.geometry;
+    expect(line.coordinates).toHaveLength(2);
+    expect(line.coordinates[1]![0]! * 111_320).toBeCloseTo(50, 1);
+    expect(line.coordinates[1]![1]! * 110_574).toBeCloseTo(20, 1);
+    expect(placements.get("/odom")!.mismatch).toBeLessThan(0.05);
+    expect(placements.has("/gps")).toBe(false);
+  });
+
+  it("keeps a placed track until it changes", () => {
+    const { linker, input } = setup();
+    const first = placeTopics({ ...input, linker }).stores.get("/odom");
+    expect(placeTopics({ ...input, linker }).stores.get("/odom")).toBe(first);
+    input.stores.get("/odom")!.push(input.currentNav.get("/odom")![0]!);
+    expect(placeTopics({ ...input, linker }).stores.get("/odom")!.length).toBe(12);
+  });
+
+  it("leaves out what can't be placed, and says why", () => {
+    const { input } = setup();
+    const result = placeTopics({ ...input, linker: new GpsLinker() });
+    expect(result.stores.has("/odom")).toBe(false);
+    expect(result.nav.has("/odom")).toBe(false);
+    expect(result.paths).toEqual([]);
+    expect(result.placements.get("/odom")!.problem).toMatch(/no GPS fixes/);
+    expect(result.placements.get("/plan")!.problem).toMatch(/no GPS fixes/);
+  });
+
+  it("waits while the transforms are read", () => {
+    const { input } = setup();
+    const result = placeTopics({ ...input, linker: undefined });
+    expect(result.stores.has("/odom")).toBe(false);
+    expect(result.placements.get("/odom")).toEqual({});
+  });
+});

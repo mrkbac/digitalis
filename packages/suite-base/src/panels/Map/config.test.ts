@@ -8,6 +8,7 @@ import {
   buildSettingsTree,
   Config,
   FOLLOW_MOVE_EVENT,
+  isTopicShown,
   normalizeConfig,
   shouldSaveView,
 } from "./config";
@@ -173,18 +174,54 @@ describe("applySettingsAction", () => {
 
   it("hides and shows all topics", () => {
     const followed = apply(base, update(["general", "followTopic"], "/gps"));
+    const topics = [
+      { name: "/gps", schemaName: "sensor_msgs/NavSatFix" },
+      { name: "/b", schemaName: "foxglove.GeoJSON" },
+      { name: "/odom", schemaName: "nav_msgs/Odometry" },
+    ];
     const hideAll = {
       action: "perform-node-action",
       payload: { id: "hide-all", path: ["topics"] },
     };
-    const hidden = applySettingsAction(followed, hideAll as SettingsTreeAction, [], ["/gps", "/b"]);
+    const hidden = applySettingsAction(followed, hideAll as SettingsTreeAction, [], topics);
     expect(hidden.disabledTopics).toEqual(["/gps", "/b"]);
+    expect(hidden.shownFramedTopics).toEqual([]);
     expect(hidden.followTopic).toBe("");
     const showAll = {
       action: "perform-node-action",
       payload: { id: "show-all", path: ["topics"] },
     };
-    expect(apply(hidden, showAll as SettingsTreeAction).disabledTopics).toEqual([]);
+    const shown = applySettingsAction(hidden, showAll as SettingsTreeAction, [], topics);
+    expect(shown.disabledTopics).toEqual([]);
+    expect(shown.shownFramedTopics).toEqual(["/odom"]);
+  });
+
+  it("starts odometry hidden and turns it on and off", () => {
+    const topic = { name: "/odom", schemaName: "nav_msgs/Odometry" };
+    const path = ["topics", "/odom", "visible"];
+    expect(isTopicShown(base, topic)).toBe(false);
+    const shown = applySettingsAction(base, update(path, true), [], [topic]);
+    expect(isTopicShown(shown, topic)).toBe(true);
+    const followed = apply(shown, update(["general", "followTopic"], "/odom"));
+    const hidden = applySettingsAction(followed, update(path, false), [], [topic]);
+    expect(isTopicShown(hidden, topic)).toBe(false);
+    expect(hidden.followTopic).toBe("");
+    expect(hidden.disabledTopics).toEqual([]);
+  });
+
+  it("says why a topic can't be placed", () => {
+    const topics = [{ name: "/odom", schemaName: "nav_msgs/Odometry" }];
+    const tree = buildSettingsTree(
+      { ...base, shownFramedTopics: ["/odom"] },
+      topics,
+      [],
+      new Map(),
+      new Map([["/odom", { problem: "No transform" }]]),
+    );
+    expect(tree.topics?.children?.["/odom"]).toMatchObject({
+      error: "No transform",
+      fields: { placement: { value: "Not possible" }, accuracy: undefined },
+    });
   });
 
   it("resets the camera when rotation is turned off", () => {
