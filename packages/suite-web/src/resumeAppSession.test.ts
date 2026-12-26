@@ -171,4 +171,13 @@ describe("resumeAppSession", () => {
 
     expect(window.location.search).toBe("?ds=sample-boreas");
   });
+
+  it("still starts when the database hangs", async () => {
+    vi.stubGlobal("indexedDB", { open: () => new EventTarget() });
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    await start();
+
+    expect(window.location.search).toBe("");
+  });
 });

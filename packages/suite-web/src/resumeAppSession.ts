@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { promiseTimeout } from "@digitalis/den/async";
 import Logger from "@digitalis/log";
 import {
   SESSION_STORAGE_LAST_FILE_SOURCE,
@@ -21,6 +22,9 @@ const STARTED_KEY = "digitalis.appStarted";
 const TAB_KEYS = [SESSION_STORAGE_LAST_FILE_SOURCE, SESSION_STORAGE_NARROW_SIDEBAR];
 /** A later start is a new session; the source is still in the recents. */
 const MAX_AGE_MS = 12 * 60 * 60 * 1000;
+
+/** The app waits for this before it shows anything, and a stuck database can hang */
+const MAX_WAIT_MS = 1000;
 
 type AppSession = { savedAt: number; search: string; tab: Record<string, string> };
 
@@ -60,6 +64,10 @@ async function isOtherAppWindowOpen(): Promise<boolean> {
   return held.some((lock) => lock.name === APP_WINDOW_LOCK);
 }
 
+async function findSession(): Promise<AppSession | undefined> {
+  return (await isOtherAppWindowOpen()) ? undefined : await takeSession();
+}
+
 /**
  * A phone closes the installed app in the background to free memory, and then starts it anew at
  * its start URL: unlike a reload, that loses the URL and the session storage a reload restores
@@ -76,8 +84,8 @@ export async function resumeAppSession(): Promise<void> {
   try {
     const isNewWindow = sessionStorage.getItem(STARTED_KEY) == undefined;
     sessionStorage.setItem(STARTED_KEY, "1");
-    if (isNewWindow && !(await isOtherAppWindowOpen())) {
-      const session = await takeSession();
+    if (isNewWindow) {
+      const session = await promiseTimeout(findSession(), MAX_WAIT_MS);
       if (session && window.location.search === "" && window.location.hash === "") {
         for (const [key, value] of Object.entries(session.tab)) {
           sessionStorage.setItem(key, value);
