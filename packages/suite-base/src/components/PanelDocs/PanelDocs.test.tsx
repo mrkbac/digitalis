@@ -125,7 +125,7 @@ describe("PanelGuide", () => {
 
     expect(await screen.findByText("Shows everything.")).toBeInTheDocument();
     expect(screen.getByText("sensor_msgs/PointCloud2")).toBeInTheDocument();
-    // Buttons: icon from the declaration, title and help from panelButtons.
+    // Buttons: icon from the declaration, title from panelButtons, help from panelButtonHelp.
     expect(screen.getByTestId("copy-icon")).toBeInTheDocument();
     expect(screen.getByText("Copies all messages that pass the filters.")).toBeInTheDocument();
     // Settings: from the builder, under the node's label.
