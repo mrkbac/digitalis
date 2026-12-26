@@ -6,7 +6,11 @@
 import { makeStyles } from "tss-react/mui";
 
 export const useStyles = makeStyles()((theme) => ({
-  actionList: {
-    paddingTop: theme.spacing(1),
+  actions: {
+    display: "flex",
+    alignItems: "center",
+    gap: theme.spacing(0.5),
+    padding: theme.spacing(1, 1, 0, 1.5),
   },
+  newLayout: { flex: "auto" },
 }));

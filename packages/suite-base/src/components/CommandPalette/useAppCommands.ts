@@ -6,6 +6,7 @@ import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import { pushAll } from "@digitalis/den/collection";
+import { useAsync } from "@digitalis/hooks";
 import Logger from "@digitalis/log";
 import { MessagePathStructureItem } from "@digitalis/message-path";
 import { useToggleColorScheme } from "@digitalis/suite-base/components/ColorSchemeThemeProvider";
@@ -60,6 +61,7 @@ import { DEFAULT_PLOT_PATH } from "@digitalis/suite-base/panels/Plot/constants";
 import { newRow } from "@digitalis/suite-base/panels/Watch/config";
 import { PLOTABLE_ROS_TYPES } from "@digitalis/suite-base/panels/shared/constants";
 import { PlayerPresence, Topic } from "@digitalis/suite-base/players/types";
+import { Layout } from "@digitalis/suite-base/services/ILayoutStorage";
 import { PanelConfig } from "@digitalis/suite-base/types/panels";
 import clipboard from "@digitalis/suite-base/util/clipboard";
 import { shortcutLabel } from "@digitalis/suite-base/util/keyboardShortcuts";
@@ -263,6 +265,11 @@ export function useAppCommands(): {
   const getPipeline = useMessagePipelineGetter();
   const { availability: shareAvailability, copyLink: copyShareLink } = useShareLink();
   const templateCommands = useLayoutTemplateCommands();
+  const { value: loadedLayouts } = useAsync(
+    async () =>
+      [...(await layoutManager.getLayouts())].sort((a, b) => a.name.localeCompare(b.name)),
+    [layoutManager],
+  );
 
   const commands = useMemo(() => {
     const list: Command[] = [];
@@ -323,6 +330,16 @@ export function useAppCommands(): {
     });
 
     // ---- Layout ----
+    const layoutCommand = (layout: Layout): Command => ({
+      id: `layout.switch.${layout.id}`,
+      title: layout.name,
+      detail: layout.id === selectedLayout?.id ? t("currentLayout") : undefined,
+      run: () => {
+        if (layout.id !== selectedLayout?.id) {
+          setSelectedLayoutId(layout.id);
+        }
+      },
+    });
     push(
       t("groupLayout"),
       {
@@ -334,16 +351,7 @@ export function useAppCommands(): {
         children: async () =>
           [...(await layoutManager.getLayouts())]
             .sort((a, b) => a.name.localeCompare(b.name))
-            .map((layout) => ({
-              id: `layout.switch.${layout.id}`,
-              title: layout.name,
-              detail: layout.id === selectedLayout?.id ? t("currentLayout") : undefined,
-              run: () => {
-                if (layout.id !== selectedLayout?.id) {
-                  setSelectedLayoutId(layout.id);
-                }
-              },
-            })),
+            .map(layoutCommand),
       },
       {
         id: "layout.browse",
@@ -357,6 +365,9 @@ export function useAppCommands(): {
         title: t("importLayout"),
         run: catchErrors(importLayout),
       },
+      // Also at the root, so typing a layout's name opens it. Same ids as the sub-menu entries so
+      // recents are shared.
+      ...(loadedLayouts ?? []).map((layout) => ({ ...layoutCommand(layout), searchOnly: true })),
     );
     if (selectedLayout) {
       push(
@@ -834,6 +845,7 @@ export function useAppCommands(): {
     isPlaying,
     layoutActions,
     layoutManager,
+    loadedLayouts,
     leftSidebarItem,
     leftSidebarOpen,
     openPanelSettings,
