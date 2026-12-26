@@ -116,6 +116,7 @@ export const keyboardShortcuts = {
   tableDropPath: "Show a field from the topic list",
 
   // Topic Graph
+  topicGraphMenu: "Copy a name or the graph as an image",
   topicGraphPan: "Pan the graph",
   topicGraphZoom: "Zoom the graph",
   topicGraphMoveNode: "Move a node",

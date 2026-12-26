@@ -307,6 +307,11 @@ export const panelButtons = {
     title: "Orientation",
     help: "Switches between top-down and left-to-right layout.",
   },
+  topicGraphCopyImage: {
+    title: "Copy image",
+    help: "Copies the whole graph to the clipboard as an image.",
+  },
+  topicGraphSavePng: { title: "Save as PNG", help: "Saves the whole graph as a PNG file." },
   topicGraphServices: { title: "Show services", help: "Shows or hides service nodes." },
   stackAdd: {
     title: "Add panel",
