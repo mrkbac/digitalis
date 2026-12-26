@@ -209,3 +209,24 @@ export function surfaceProfile(
 export function formatElevation(meters: number, units: Units): string {
   return units === "imperial" ? `${(meters / 0.3048).toFixed(0)} ft` : `${meters.toFixed(1)} m`;
 }
+
+const PLUS_CODE_DIGITS = "23456789CFGHJMPQRVWX";
+
+/**
+ * The 11-digit plus code (Open Location Code) of a position, an area of about 3 by 3 m:
+ * five digit pairs of base 20, then one digit for a cell in a grid of 5 rows by 4 columns.
+ */
+export function plusCode([lon, lat]: LngLat): string {
+  // The north pole belongs to the northernmost cell
+  let row = Math.min(Math.floor((Math.max(lat, -90) + 90) * 40_000), 180 * 40_000 - 1);
+  let column = Math.floor(((((lon + 180) % 360) + 360) % 360) * 32_000);
+  let code = PLUS_CODE_DIGITS[(row % 5) * 4 + (column % 4)]!;
+  row = Math.floor(row / 5);
+  column = Math.floor(column / 4);
+  for (let pair = 0; pair < 5; pair++) {
+    code = `${PLUS_CODE_DIGITS[row % 20]}${PLUS_CODE_DIGITS[column % 20]}${code}`;
+    row = Math.floor(row / 20);
+    column = Math.floor(column / 20);
+  }
+  return `${code.slice(0, 8)}+${code.slice(8)}`;
+}

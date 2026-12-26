@@ -5,8 +5,9 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Divider, MenuItem } from "@mui/material";
+import { Divider, MenuItem, Typography } from "@mui/material";
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { makeStyles } from "tss-react/mui";
 
 import { Immutable } from "@digitalis/suite";
 import { Menu } from "@digitalis/suite-base/components/BackClosable";
@@ -31,6 +32,9 @@ export type PanelContextMenuItem =
       /** Label shown for the menu item. */
       label: string;
 
+      /** What the item acts on, shown behind the label, e.g. the text it copies. */
+      detail?: string;
+
       /** Callback triggered by clicking the item. */
       onclick: () => void;
     }
@@ -38,6 +42,13 @@ export type PanelContextMenuItem =
       /** Type of item dividers. */
       type: "divider";
     };
+
+const useStyles = makeStyles()((theme) => ({
+  detail: {
+    marginLeft: "auto",
+    paddingLeft: theme.spacing(3),
+  },
+}));
 
 type PanelContextMenuProps = {
   /**
@@ -53,6 +64,7 @@ type PanelContextMenuProps = {
  */
 function PanelContextMenuComponent(props: PanelContextMenuProps): React.JSX.Element {
   const { getItems } = props;
+  const { classes } = useStyles();
 
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -114,6 +126,16 @@ function PanelContextMenuComponent(props: PanelContextMenuProps): React.JSX.Elem
               disabled={item.disabled}
             >
               {item.label}
+              {item.detail != undefined && (
+                <Typography
+                  component="span"
+                  variant="inherit"
+                  color="textSecondary"
+                  className={classes.detail}
+                >
+                  {item.detail}
+                </Typography>
+              )}
             </MenuItem>
           );
         })}

@@ -13,6 +13,7 @@ import type {
 } from "maplibre-gl";
 import { RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
 import { useLatest } from "@digitalis/hooks";
@@ -25,9 +26,15 @@ import {
   PanelIconButton,
   usePanelButtonTitle,
 } from "@digitalis/suite-base/components/PanelButton";
+import {
+  PanelContextMenu,
+  type PanelContextMenuItem,
+} from "@digitalis/suite-base/components/PanelContextMenu";
 import { PANEL_FLOATING_TOOLBAR_HEIGHT } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import { useLocalStorage } from "@digitalis/suite-base/hooks/useLocalStorage";
+import clipboard from "@digitalis/suite-base/util/clipboard";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
+import type { ContextPress } from "@digitalis/suite-base/util/listenForContextPress";
 import { customTypography } from "@digitalis/theme";
 
 import { MAP_BUTTONS } from "./buttons";
@@ -40,6 +47,7 @@ import {
   formatElevation,
   LngLat,
   pathLengthMeters,
+  plusCode,
   polygonAreaSquareMeters,
   surfaceProfile,
   Units,
@@ -399,8 +407,7 @@ export function CursorCoordinates({
   if (!cursor) {
     return null;
   }
-  const [lon, lat] = cursor.lngLat;
-  const text = `${lat.toFixed(7)}, ${lon.toFixed(7)}`;
+  const text = formatCoordinates(cursor.lngLat);
   const elevation =
     cursor.elevation == undefined ? undefined : formatElevation(cursor.elevation, units);
   return (
@@ -424,6 +431,10 @@ export function CursorCoordinates({
       </Paper>
     </Tooltip>
   );
+}
+
+function formatCoordinates([lon, lat]: LngLat): string {
+  return `${lat.toFixed(7)}, ${lon.toFixed(7)}`;
 }
 
 type Handle = { measurement: number; kind: "vertex" | "mid"; index: number };
@@ -519,6 +530,15 @@ export function MapToolbar(props: Props): React.JSX.Element {
     },
     [update],
   );
+  // Earlier measurements stay on the map
+  const startMeasurement = useCallback((newTool: MeasureTool, point: LngLat) => {
+    const id = nextMeasurementId++;
+    setMeasurements((prev) => [
+      ...prev,
+      { id, tool: newTool, points: [point], status: "drawing", closed: false },
+    ]);
+    setSelectedId(id);
+  }, []);
   const deleteMeasurement = useCallback(
     (id: number) => {
       update(id, () => undefined);
@@ -674,13 +694,7 @@ export function MapToolbar(props: Props): React.JSX.Element {
         }));
         return;
       }
-      // Start a new measurement; earlier ones stay on the map.
-      const id = nextMeasurementId++;
-      setMeasurements((prev) => [
-        ...prev,
-        { id, tool, points: [point], status: "drawing", closed: false },
-      ]);
-      setSelectedId(id);
+      startMeasurement(tool, point);
     };
     const onDblClick = (event: MapMouseEvent) => {
       event.preventDefault();
@@ -776,7 +790,55 @@ export function MapToolbar(props: Props): React.JSX.Element {
       map.off("contextmenu", onContextMenu);
       window.removeEventListener("keydown", onKey, true);
     };
-  }, [deleteMeasurement, finish, map, removePoint, stateRef, tool, update]);
+  }, [deleteMeasurement, finish, map, removePoint, startMeasurement, stateRef, tool, update]);
+
+  const { t } = useTranslation("panelContextMenu");
+  const getContextMenuItems = useCallback(
+    ({ clientX, clientY, target }: ContextPress): PanelContextMenuItem[] => {
+      const canvas = map.getCanvasContainer();
+      // A measuring tool uses presses and right-clicks itself
+      if (tool != undefined || target == undefined || !canvas.contains(target)) {
+        return [];
+      }
+      const rect = canvas.getBoundingClientRect();
+      const { lng, lat } = map.unproject([clientX - rect.left, clientY - rect.top]).wrap();
+      const point: LngLat = [lng, lat];
+      const coordinates = formatCoordinates(point);
+      const code = plusCode(point);
+      const copy = (text: string) => () => {
+        clipboard.copy(text).catch((err: unknown) => {
+          console.error(err);
+        });
+      };
+      return [
+        {
+          type: "item",
+          label: t("copyCoordinates"),
+          detail: coordinates,
+          onclick: copy(coordinates),
+        },
+        { type: "item", label: t("copyPlusCode"), detail: code, onclick: copy(code) },
+        {
+          type: "item",
+          label: t("copyGoogleMapsLink"),
+          onclick: copy(
+            `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(coordinates.replace(" ", ""))}`,
+          ),
+        },
+        { type: "divider" },
+        {
+          type: "item",
+          label: t("measureFromHere"),
+          onclick: () => {
+            setCursor(undefined);
+            setTool("distance");
+            startMeasurement("distance", point);
+          },
+        },
+      ];
+    },
+    [map, startMeasurement, t, tool],
+  );
 
   const selected = measurements.find((m) => m.id === selectedId);
 
@@ -939,13 +1001,14 @@ export function MapToolbar(props: Props): React.JSX.Element {
     };
   }, [map]);
   const foldTools = useIsShorterThan(map.getContainer(), FOLD_TOOLS_BELOW_PX);
-  const activeTool = TOOLS.find((t) => t.tool === tool);
+  const activeTool = TOOLS.find((option) => option.tool === tool);
   const activeToolTitle = usePanelButtonTitle(activeTool?.button ?? MAP_BUTTONS.measuringTools);
   const measuringToolsTitle = usePanelButtonTitle(MAP_BUTTONS.measuringTools);
   const ActiveToolIcon = (activeTool?.button ?? MAP_BUTTONS.measuringTools).icon;
 
   return (
     <>
+      <PanelContextMenu getItems={getContextMenuItems} />
       {controlElement &&
         createPortal(
           <OverlayToolbar>

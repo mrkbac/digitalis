@@ -6,6 +6,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { Map as MapLibreMap, MapMouseEvent } from "maplibre-gl";
 import "@testing-library/jest-dom/vitest";
 
+import { PANEL_ROOT_CLASS_NAME } from "@digitalis/suite-base/components/PanelRoot";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
 import { CursorCoordinates, MapToolbar } from "./MapToolbar";
@@ -55,6 +56,10 @@ function fakeMap() {
     getTerrain: () => undefined,
     queryTerrainElevation: () => undefined,
     queryRenderedFeatures: () => [],
+    unproject: ([x, y]: [number, number]) => {
+      const lngLat = { lng: x / 10, lat: y / 10 };
+      return { ...lngLat, wrap: () => lngLat };
+    },
     project: () => ({ dist: () => 1000 }),
   };
   const click = (lng: number, lat: number) => {
@@ -64,7 +69,7 @@ function fakeMap() {
       }
     });
   };
-  return { map: map as unknown as MapLibreMap, click };
+  return { map: map as unknown as MapLibreMap, click, container };
 }
 
 describe("MapToolbar result card", () => {
@@ -133,6 +138,67 @@ describe("MapToolbar result card", () => {
 
     // Then Finish waits for a second point
     expect(screen.getByRole("button", { name: "Finish (Enter)" })).toBeDisabled();
+  });
+});
+
+describe("MapToolbar context menu", () => {
+  function setup() {
+    const { map, container } = fakeMap();
+    const setMeasureData = vi.fn();
+    const panel = document.createElement("div");
+    panel.className = PANEL_ROOT_CLASS_NAME;
+    const root = document.createElement("div");
+    panel.append(container, root);
+    document.body.append(panel);
+    render(
+      <ThemeProvider isDark>
+        <MapToolbar
+          map={map}
+          units="metric"
+          showCoordinates={false}
+          setMeasureData={setMeasureData}
+          measuringRef={{ current: false }}
+          onFitToData={undefined}
+        />
+      </ThemeProvider>,
+      { container: root },
+    );
+    const rightClick = () => {
+      const at = { button: 2, clientX: 27.82234375, clientY: 203.701125 };
+      fireEvent.mouseDown(container, at);
+      fireEvent.mouseUp(container, at);
+    };
+    return { rightClick, setMeasureData };
+  }
+
+  it.each([
+    [/^Copy coordinates/, "20.3701125, 2.7822344"],
+    [/^Copy plus code/, "7FG49QCJ+2VX"],
+    [
+      /^Copy Google Maps link/,
+      "https://www.google.com/maps/search/?api=1&query=20.3701125%2C2.7822344",
+    ],
+  ])("copies the right-clicked position: %s", async (name, text) => {
+    const writeText = vi.fn(async () => {});
+    Object.assign(navigator, { clipboard: { writeText } });
+    const { rightClick } = setup();
+    rightClick();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name }));
+    });
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(text);
+  });
+
+  it("starts measuring at the right-clicked position, then leaves right-clicks to the tool", () => {
+    const { rightClick, setMeasureData } = setup();
+    rightClick();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Measure from here" }));
+    const data = setMeasureData.mock.lastCall![0] as {
+      features: { geometry: { coordinates: number[] } }[];
+    };
+    expect(data.features[0]!.geometry.coordinates[0]).toBeCloseTo(2.782234375);
+    expect(data.features[0]!.geometry.coordinates[1]).toBeCloseTo(20.3701125);
+    expect(screen.getByRole("button", { name: "Finish (Enter)" })).toBeInTheDocument();
   });
 });
 
