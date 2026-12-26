@@ -5,11 +5,7 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import {
-  ShareError,
-  canRecordClip,
-  recordClip,
-} from "@digitalis/suite-base/components/AgentChat/capturePanel";
+import { ShareError, recordClip } from "@digitalis/suite-base/components/AgentChat/capturePanel";
 import { RecordVideoButton } from "@digitalis/suite-base/components/AppBar/RecordVideoButton";
 import MockMessagePipelineProvider from "@digitalis/suite-base/components/MessagePipeline/MockMessagePipelineProvider";
 import PanelCatalogContext from "@digitalis/suite-base/context/PanelCatalogContext";
@@ -17,12 +13,11 @@ import { initI18n } from "@digitalis/suite-base/i18n";
 import MockCurrentLayoutProvider from "@digitalis/suite-base/providers/CurrentLayoutProvider/MockCurrentLayoutProvider";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
-import { RecordVideoDialog } from "./RecordVideoDialog";
+import RecordVideoDialog from "./RecordVideoDialog";
 import { useRecordVideo } from "./useRecordVideo";
 
 vi.mock("@digitalis/suite-base/components/AgentChat/capturePanel", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  canRecordClip: vi.fn(() => true),
   recordClip: vi.fn(),
 }));
 
@@ -102,7 +97,9 @@ describe("RecordVideoDialog", () => {
     await initI18n();
   });
   beforeEach(() => {
-    vi.mocked(canRecordClip).mockReturnValue(true);
+    // What browsers that can record have, and jsdom hasn't
+    vi.stubGlobal("CropTarget", {});
+    vi.stubGlobal("MediaRecorder", {});
     vi.mocked(recordClip).mockReset();
     globalThis.URL.createObjectURL = vi.fn(() => "blob:video");
     globalThis.URL.revokeObjectURL = vi.fn();
@@ -111,11 +108,11 @@ describe("RecordVideoDialog", () => {
     act(() => {
       useRecordVideo.setState({ state: { phase: "closed" } });
     });
-    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   it("isn't offered where the browser can't record", () => {
-    vi.mocked(canRecordClip).mockReturnValue(false);
+    vi.unstubAllGlobals();
     renderApp();
     expect(screen.queryByTestId("record-video-button")).toBeNull();
   });

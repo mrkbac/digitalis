@@ -2,8 +2,10 @@
 
 import { create } from "zustand";
 
-import { recordClip } from "@digitalis/suite-base/components/AgentChat/capturePanel";
-import { ClipStage } from "@digitalis/suite-base/components/AgentChat/clipLayout";
+/** Whether this browser can record panels: desktop Chrome and Edge can (Region Capture). */
+export function canRecordVideo(): boolean {
+  return "CropTarget" in globalThis && "MediaRecorder" in globalThis;
+}
 
 type RecordVideoState =
   | { phase: "closed" }
@@ -16,14 +18,12 @@ type RecordVideoStore = {
   state: RecordVideoState;
   show: () => void;
   close: () => void;
-  /** Call from a click: browsers only ask to share the tab right after one. */
-  record: (
-    request: ClipStage | "layout",
-    options: { durationMs?: number; onStart: () => void; onEnd: () => void },
-  ) => Promise<void>;
 };
 
-/** The video being set up or recorded, for the button that starts and stops it and its dialog. */
+/**
+ * The video being set up or recorded, for the button that starts and stops it and its dialog. In the
+ * startup bundle, so without the recorder.
+ */
 export const useRecordVideo = create<RecordVideoStore>()((set, get) => ({
   state: { phase: "closed" },
   show: () => {
@@ -34,31 +34,6 @@ export const useRecordVideo = create<RecordVideoStore>()((set, get) => ({
   close: () => {
     if (get().state.phase !== "recording") {
       set({ state: { phase: "closed" } });
-    }
-  },
-  record: async (request, { durationMs, onStart, onEnd }) => {
-    const finish = new AbortController();
-    set({
-      state: {
-        phase: "recording",
-        stop: () => {
-          finish.abort();
-        },
-      },
-    });
-    try {
-      const video = await recordClip(request, {
-        durationMs,
-        onStart,
-        // Nothing here throws a video away while it records.
-        signal: new AbortController().signal,
-        finish: finish.signal,
-      });
-      set({ state: { phase: "done", video } });
-    } catch (error) {
-      set({ state: { phase: "setup", error: error as Error } });
-    } finally {
-      onEnd();
     }
   },
 }));

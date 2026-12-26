@@ -39,6 +39,7 @@ import { PLAYER_CAPABILITIES } from "@digitalis/suite-base/players/constants";
 import { PANEL_TITLE_CONFIG_KEY, getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 import { getVisiblePanelIds, isContainerPanel } from "@digitalis/suite-base/util/tabLayout";
 
+import { recordVideo } from "./recordVideo";
 import { useRecordVideo } from "./useRecordVideo";
 
 const LENGTHS_S = [5, 10, 30, 60] as const;
@@ -80,7 +81,7 @@ function shownPanelIds(data: LayoutData): string[] {
 }
 
 /** Sets up a video of the layout or some of its panels, and shows it when it is recorded. */
-export function RecordVideoDialog(): ReactNode {
+export default function RecordVideoDialog(): ReactNode {
   const phase = useRecordVideo((store) => store.state.phase);
   // Unmounted while recording, so nothing of it draws into the video.
   return phase === "setup" ? <Setup /> : phase === "done" ? <Done /> : undefined;
@@ -91,7 +92,6 @@ function Setup(): ReactNode {
   const { t } = useTranslation("recordVideo");
   const state = useRecordVideo((store) => store.state);
   const close = useRecordVideo((store) => store.close);
-  const record = useRecordVideo((store) => store.record);
   const panels = useShownPanels();
   const startPlayback = useStartPlayback();
   const [format, setFormat] = useState(lastChoices.format);
@@ -112,15 +112,18 @@ function Setup(): ReactNode {
     lastChoices.format = format;
     lastChoices.length = length;
     let stopPlayback: (() => void) | undefined;
-    void record(format === "layout" ? "layout" : { format, arrangement: arrangement!, panelIds }, {
-      durationMs: length === "untilStopped" ? undefined : length * 1000,
-      onStart: () => {
-        stopPlayback = startPlayback();
+    void recordVideo(
+      format === "layout" ? "layout" : { format, arrangement: arrangement!, panelIds },
+      {
+        durationMs: length === "untilStopped" ? undefined : length * 1000,
+        onStart: () => {
+          stopPlayback = startPlayback();
+        },
+        onEnd: () => {
+          stopPlayback?.();
+        },
       },
-      onEnd: () => {
-        stopPlayback?.();
-      },
-    });
+    );
   };
 
   const error = state.phase === "setup" ? state.error : undefined;

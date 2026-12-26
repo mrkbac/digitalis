@@ -10,11 +10,6 @@ type CropTarget = object;
 declare const CropTarget: { fromElement: (element: Element) => Promise<CropTarget> } | undefined;
 type CroppableTrack = MediaStreamTrack & { cropTo: (target: CropTarget) => Promise<void> };
 
-/** Whether this browser can record panels: desktop Chrome and Edge can. */
-export function canRecordClip(): boolean {
-  return typeof CropTarget !== "undefined" && typeof MediaRecorder !== "undefined";
-}
-
 /** The share prompt gave nothing to record: it was dismissed, or something else was shared. */
 export class ShareError extends Error {
   public constructor(

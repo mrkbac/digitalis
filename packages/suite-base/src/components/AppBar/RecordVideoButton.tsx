@@ -4,8 +4,10 @@ import StopCircleIcon from "@mui/icons-material/StopCircle";
 import VideocamOutlinedIcon from "@mui/icons-material/VideocamOutlined";
 import { useTranslation } from "react-i18next";
 
-import { canRecordClip } from "@digitalis/suite-base/components/AgentChat/capturePanel";
-import { useRecordVideo } from "@digitalis/suite-base/components/RecordVideo/useRecordVideo";
+import {
+  canRecordVideo,
+  useRecordVideo,
+} from "@digitalis/suite-base/components/RecordVideo/useRecordVideo";
 
 import { AppBarIconButton } from "./AppBarIconButton";
 
@@ -14,7 +16,7 @@ export function RecordVideoButton({ disabled }: { disabled: boolean }): React.Re
   const { t } = useTranslation("appBar");
   const state = useRecordVideo((store) => store.state);
   const show = useRecordVideo((store) => store.show);
-  if (!canRecordClip()) {
+  if (!canRecordVideo()) {
     return undefined;
   }
   const recording = state.phase === "recording";
