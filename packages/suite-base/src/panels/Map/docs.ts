@@ -78,6 +78,17 @@ const docs: PanelDocs = {
       } satisfies Partial<Config>,
     },
     {
+      title: "Show only the recent trail",
+      intro: "Keep a long track that crosses itself readable.",
+      steps: [
+        "Open the GPS topic in **Settings › Topics**.",
+        "Set **Trail (seconds)** to how far back the track should go.",
+      ],
+      demo: {
+        topicStyles: { [DEMO_TOPIC]: { trailSeconds: 3 } },
+      } satisfies Partial<Config>,
+    },
+    {
       title: "Switch to satellite imagery",
       steps: [
         "Open the base map in **Settings › Map layers**.",
