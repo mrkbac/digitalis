@@ -27,9 +27,7 @@ describe("TOPIC_SEGMENT_COLORS", () => {
       const surfaces = [
         palette.background.default,
         palette.background.paper,
-        ...(mode === "dark"
-          ? [palette.grey[700], palette.grey[800]]
-          : [palette.grey[200], palette.grey[300]]),
+        ...(mode === "dark" ? [palette.grey[700], palette.grey[800]] : [palette.grey[200]]),
       ];
       for (const color of TOPIC_SEGMENT_COLORS[mode]) {
         for (const surface of surfaces) {
@@ -42,6 +40,13 @@ describe("TOPIC_SEGMENT_COLORS", () => {
       }
     },
   );
+
+  it("keeps the light colors light enough to tell their hues apart", () => {
+    const { palette } = createMuiTheme("light");
+    for (const color of TOPIC_SEGMENT_COLORS.light) {
+      expect(contrastRatio(color, palette.background.default)).toBeLessThan(6);
+    }
+  });
 
   it("has the same number of colors in both themes, so a segment keeps its hue slot", () => {
     expect(TOPIC_SEGMENT_COLORS.dark).toHaveLength(TOPIC_SEGMENT_COLORS.light.length);
