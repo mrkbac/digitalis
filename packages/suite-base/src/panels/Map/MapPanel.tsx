@@ -51,7 +51,7 @@ import { formatTimeRaw, isAbsoluteTime } from "@digitalis/suite-base/util/time";
 import { toError } from "@digitalis/suite-base/util/toError";
 
 import { AutoHideAttributionControl } from "./AutoHideAttributionControl";
-import { MapToolbar } from "./MapToolbar";
+import { type MapExportSource, MapToolbar } from "./MapToolbar";
 import { sampleAt, speedUnitLabel, speedValues, valueRange } from "./colorBy";
 import {
   applySettingsAction,
@@ -63,6 +63,7 @@ import {
   shouldSaveView,
   unsupportedColorPath,
 } from "./config";
+import { geoJsonToExport, trackToExport } from "./exportGeodata";
 import {
   ARROW_IMAGE,
   ColorScale,
@@ -447,6 +448,8 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
   const overlayData = useRef(emptyOverlayData());
   const measuringRef = useRef(false);
   const rangeTopicsRef = useRef(new Set<string>());
+  // Recorded reads still running, by topic: a download waits for the whole track
+  const trackReadsRef = useRef(new Map<string, AsyncIterable<unknown>>());
   // Live topics whose session history is being read: their live frames wait for it
   const liveTrackReadsRef = useRef(new Map<string, LiveHistoryRead<NavMessage>>());
   const liveSampleReadsRef = useRef(new Map<string, LiveHistoryRead>());
@@ -688,6 +691,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
         tracksRef.current.delete(name);
         rangeTopicsRef.current.delete(name);
         liveTrackReadsRef.current.delete(name);
+        trackReadsRef.current.delete(name);
         removed = true;
       }
     }
@@ -715,6 +719,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
             liveTrackReadsRef.current.set(topic.name, live);
           } else {
             rangeTopicsRef.current.add(topic.name);
+            trackReadsRef.current.set(topic.name, iterator);
           }
           const earlier = new EarlierWindows<Map<string, TrackStore>>(
             () => new Map(),
@@ -731,20 +736,26 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
               scheduleTrackFlush("recorded");
             },
           );
-          const done = await earlier.read(
-            iterator,
-            () => cancelled,
-            (batch, into) => {
-              live?.read(batch);
-              const valid = expandLocationFixes(batch).filter(
-                (event): event is NavMessage =>
-                  isValidMapMessage(event) && !isGeoJSONMessage(event),
-              );
-              if (valid.length > 0) {
-                appendTrack(valid, "recorded", into);
+          const done = await earlier
+            .read(
+              iterator,
+              () => cancelled,
+              (batch, into) => {
+                live?.read(batch);
+                const valid = expandLocationFixes(batch).filter(
+                  (event): event is NavMessage =>
+                    isValidMapMessage(event) && !isGeoJSONMessage(event),
+                );
+                if (valid.length > 0) {
+                  appendTrack(valid, "recorded", into);
+                }
+              },
+            )
+            .finally(() => {
+              if (trackReadsRef.current.get(topic.name) === iterator) {
+                trackReadsRef.current.delete(topic.name);
               }
-            },
-          );
+            });
           if (done && live && liveTrackReadsRef.current.get(topic.name) === live) {
             liveTrackReadsRef.current.delete(topic.name);
             const after = live.end();
@@ -1074,6 +1085,22 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
   const currentRef = useLatest(currentMessages);
   const geoRef = useLatest(geoMessages);
   const visibleTracksRef = useLatest(visibleTracks);
+  const colorsRef = useLatest(colors);
+
+  const exportSource = useMemo(
+    (): MapExportSource => ({
+      isLoading: () => trackReadsRef.current.size > 0,
+      isEmpty: () => visibleTracksRef.current.length === 0 && geoRef.current.length === 0,
+      read: () => {
+        const colorOf = (topic: string) => colorsRef.current.get(topic) ?? lineColors[0]!;
+        return {
+          tracks: visibleTracksRef.current.map((s) => trackToExport(s, colorOf(s.topic))),
+          features: geoRef.current.flatMap((m) => geoJsonToExport(m, colorOf(m.topic))),
+        };
+      },
+    }),
+    [colorsRef, geoRef, visibleTracksRef],
+  );
 
   // --- Map --------------------------------------------------------------------------------
 
@@ -1867,6 +1894,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
             showCoordinates={config.showCoordinates}
             setMeasureData={setMeasureData}
             measuringRef={measuringRef}
+            exportSource={exportSource}
             onFitToData={dataSize > 0 ? fitToData : undefined}
             bottomLeft={legends.length > 0 ? <ColorLegends legends={legends} /> : undefined}
           />
