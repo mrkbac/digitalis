@@ -15,7 +15,20 @@ export type PixelValue =
       unit?: "mm" | "m";
     };
 
-/** The value of a one-channel image, or undefined for encodings that hold colors. */
+const BYTES_PER_NUMBER = new Map([
+  ["mono8", 1],
+  ["8UC1", 1],
+  ["mono16", 2],
+  ["16UC1", 2],
+  ["32FC1", 4],
+]);
+
+/** Whether an encoding holds one number per pixel instead of a color */
+export function isNumberEncoding(encoding: string): boolean {
+  return BYTES_PER_NUMBER.has(encoding);
+}
+
+/** The value of a one-channel image, or undefined for colors and for pixels missing from the data */
 export function readNumberPixel(
   image: RosImage | RawImage,
   x: number,
@@ -25,6 +38,11 @@ export function readNumberPixel(
   const isLittleEndian = !("is_bigendian" in image && image.is_bigendian);
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
   const row = y * step;
+  const bytes = BYTES_PER_NUMBER.get(encoding);
+  // A cut-off image can still decode and be drawn
+  if (bytes == undefined || row + (x + 1) * bytes > view.byteLength) {
+    return undefined;
+  }
   switch (encoding) {
     case "mono8":
     case "8UC1":

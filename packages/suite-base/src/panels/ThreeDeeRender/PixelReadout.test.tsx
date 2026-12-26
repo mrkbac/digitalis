@@ -34,11 +34,12 @@ function setup({ isInspecting = false } = {}) {
     input,
     getImageMode: () => imageMode,
   }) as unknown as Renderer;
-  const view = render(
+  const readout = (shownCanvas: HTMLCanvasElement) => (
     <ThemeProvider isDark>
-      <PixelReadout renderer={renderer} canvas={canvas} isInspecting={isInspecting} />
-    </ThemeProvider>,
+      <PixelReadout renderer={renderer} canvas={shownCanvas} isInspecting={isInspecting} />
+    </ThemeProvider>
   );
+  const view = render(readout(canvas));
 
   const emit = (name: string, x: number, y: number, pointerType: string, timeStamp = 0) => {
     act(() => {
@@ -50,6 +51,9 @@ function setup({ isInspecting = false } = {}) {
     imageMode,
     canvas,
     unmount: view.unmount,
+    replaceCanvas: () => {
+      view.rerender(readout(document.createElement("canvas")));
+    },
     move: (x: number, y: number, pointerType = "mouse") => {
       emit("mousemove", x, y, pointerType);
     },
@@ -132,6 +136,26 @@ describe("<PixelReadout />", () => {
     wait(100);
     expect(value()).toBe("59   ");
     expect(position()).toBe("x 5   y 6 ");
+  });
+
+  it("does not read a kept pixel again for every mouse move", () => {
+    const { imageMode, click, move, wait } = setup();
+    click(5, 6);
+    imageMode.readPixel.mockClear();
+    for (let i = 0; i < 10; i++) {
+      wait(40);
+      move(20 + i, 20);
+    }
+    expect(imageMode.readPixel).not.toHaveBeenCalled();
+  });
+
+  it("removes the marker with the reading when the canvas is replaced", () => {
+    const { click, replaceCanvas } = setup();
+    click(5, 6);
+    expect(screen.getByTestId("pixel-marker")).toBeVisible();
+    replaceCanvas();
+    expect(position()).toBeUndefined();
+    expect(screen.getByTestId("pixel-marker")).not.toBeVisible();
   });
 
   it("removes the pixel when it is tapped again, closed, or the tap is beside the image", () => {

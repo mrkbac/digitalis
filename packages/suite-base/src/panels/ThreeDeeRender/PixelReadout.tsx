@@ -214,7 +214,9 @@ export function PixelReadout({
     const onMouseMove: InputEvents["mousemove"] = ({ x, y }, _world, event) => {
       if ((event as PointerEvent).pointerType !== "touch") {
         hoverCoords = { x, y };
-        refreshWithin(HOVER_INTERVAL_MS);
+        if (!pinned) {
+          refreshWithin(HOVER_INTERVAL_MS);
+        }
       }
     };
     const onPointerLeave = () => {
@@ -265,6 +267,8 @@ export function PixelReadout({
       input.off("doubletap", onDoubleTap);
       renderer.off("endFrame", onEndFrame);
       canvas.removeEventListener("pointerleave", onPointerLeave);
+      pinned = undefined;
+      moveMarker();
       setReading(undefined);
     };
   }, [renderer, canvas]);

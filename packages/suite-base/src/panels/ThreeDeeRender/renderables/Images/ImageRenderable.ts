@@ -74,7 +74,7 @@ import {
   ImageRenderMode,
 } from "./imageRenderModeSettings";
 import { planeProjectionMaxDistance } from "./imageRenderModes";
-import { PixelValue, readColorPixel, readNumberPixel } from "./pixelValue";
+import { isNumberEncoding, PixelValue, readColorPixel, readNumberPixel } from "./pixelValue";
 import { PreparedVideoFrame, PreparedVideoFrameStatus } from "./types";
 import { CameraInfo } from "../../ros";
 import {
@@ -303,10 +303,9 @@ export class ImageRenderable extends Renderable<ImageUserData> {
       const pixel = readNumberPixel(depth, x, y);
       return pixel && { ...pixel, unit: depth.encoding === "32FC1" ? "m" : "mm" };
     }
-    return (
-      ("encoding" in message ? readNumberPixel(message, x, y) : undefined) ??
-      readColorPixel(decoded, x, y)
-    );
+    return "encoding" in message && isNumberEncoding(message.encoding)
+      ? readNumberPixel(message, x, y)
+      : readColorPixel(decoded, x, y);
   }
 
   /**
@@ -1461,11 +1460,13 @@ function createDataTexture(imageData: ImageData): THREE.DataTexture {
   return dataTexture;
 }
 
-function createGeometry(
+/** Moves the image slightly closer to avoid z-fighting with the CameraInfo wireframe */
+export const IMAGE_DEPTH_OFFSET = 1e-3;
+
+export function createGeometry(
   cameraModel: ICameraModel,
   settings: { distance: number; planarProjectionFactor: number },
-  // Use a slight offset to avoid z-fighting with the CameraInfo wireframe
-  EPS = 1e-3,
+  depthOffset = IMAGE_DEPTH_OFFSET,
 ): THREE.PlaneGeometry {
   const WIDTH_SEGMENTS = 100;
   const HEIGHT_SEGMENTS = 100;
@@ -1500,7 +1501,7 @@ function createGeometry(
 
       vertices[vOffset + 0] = p.x;
       vertices[vOffset + 1] = p.y;
-      vertices[vOffset + 2] = p.z - EPS;
+      vertices[vOffset + 2] = p.z - depthOffset;
 
       uvs[uvOffset + 0] = ix / WIDTH_SEGMENTS;
       uvs[uvOffset + 1] = iy / HEIGHT_SEGMENTS;

@@ -42,6 +42,13 @@ describe("readNumberPixel", () => {
     expect(readNumberPixel(image("32FC1", data, 8), 1, 0)?.value).toBeNaN();
   });
 
+  it("has no value for pixels missing from cut-off data", () => {
+    expect(readNumberPixel(image("mono8", new Uint8Array([7]), 2), 0, 0)?.value).toBe(7);
+    expect(readNumberPixel(image("mono8", new Uint8Array([7]), 2), 1, 1)).toBeUndefined();
+    expect(readNumberPixel(image("16UC1", new Uint8Array(3), 4), 1, 0)).toBeUndefined();
+    expect(readNumberPixel(image("32FC1", new Uint8Array(15), 8), 1, 1)).toBeUndefined();
+  });
+
   it("leaves color encodings to the decoded image", () => {
     expect(readNumberPixel(image("rgb8", new Uint8Array(12), 6), 0, 0)).toBeUndefined();
     expect(readNumberPixel(image("bayer_rggb8", new Uint8Array(4), 2), 0, 0)).toBeUndefined();

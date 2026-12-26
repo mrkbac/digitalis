@@ -158,6 +158,26 @@ describe("ImageRenderable", () => {
     });
   });
 
+  it("does not pass off the drawn color as the number of a pixel missing from the data", async () => {
+    const renderable = new ImageRenderable(mockUserData.topic, mockRenderer, { ...mockUserData });
+    (renderable as unknown as { decodeImage: Mock }).decodeImage = vi
+      .fn()
+      .mockResolvedValue(new ImageData(2, 2));
+    renderable.setImage({
+      header: { frame_id: "camera", stamp: { sec: 0, nsec: 1 } },
+      encoding: "mono8",
+      is_bigendian: false,
+      width: 2,
+      height: 2,
+      step: 2,
+      data: new Uint8Array([7]),
+    });
+    await vi.waitFor(() => {
+      expect(renderable.readPixel(0, 0)).toMatchObject({ value: 7 });
+    });
+    expect(renderable.readPixel(1, 1)).toBeUndefined();
+  });
+
   it("reads pixels of the image on screen while a newer one still decodes", async () => {
     const renderable = new ImageRenderable(mockUserData.topic, mockRenderer, { ...mockUserData });
     const image = (value: number) => ({

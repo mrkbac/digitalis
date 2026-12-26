@@ -4,6 +4,8 @@ import { devices, expect, Page, test } from "@playwright/test";
 
 import { McapWriter, TempBuffer } from "@digitalis/mcap-core";
 
+import { PlayerControls } from "../../page-objects";
+
 const WIDTH = 80;
 const HEIGHT = 60;
 const FRAMES = 40;
@@ -100,7 +102,7 @@ async function openImage(page: Page): Promise<(x: number, y: number) => { x: num
 
 const readDepth = async (page: Page) => Number(await page.getByTestId("pixel-value").textContent());
 
-test.describe("on a desktop", () => {
+test.describe("on a desktop", { tag: "@smoke" }, () => {
   test("reads the depth under the mouse and of a clicked pixel while playing", async ({ page }) => {
     // Given
     const at = await openImage(page);
@@ -122,7 +124,7 @@ test.describe("on a desktop", () => {
     const before = await page.getByTestId("pixel-readout").boundingBox();
 
     // And its value follows the recording without moving the readout
-    await page.getByRole("button", { name: "Play", exact: true }).click();
+    await new PlayerControls(page).play();
     await expect.poll(async () => Math.floor((await readDepth(page)) / 10_000)).toBe(3);
     expect((await readDepth(page)) % 10_000).toBe(depthAt(70, 50, 0));
     expect(await page.getByTestId("pixel-readout").boundingBox()).toEqual(before);
@@ -131,7 +133,7 @@ test.describe("on a desktop", () => {
 
 const { defaultBrowserType: _browser, ...phone } = devices["Pixel 7"];
 
-test.describe("on a phone", () => {
+test.describe("on a phone", { tag: "@smoke" }, () => {
   test.use(phone);
 
   test("reads a tapped pixel and still pans and zooms", async ({ page }) => {

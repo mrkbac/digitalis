@@ -8,6 +8,7 @@ import type { ImageModeConfig } from "@digitalis/suite-base/panels/ThreeDeeRende
 import type { Renderer } from "@digitalis/suite-base/panels/ThreeDeeRender/Renderer";
 
 import { ImageMode } from "./ImageMode";
+import { createGeometry } from "../Images/ImageRenderable";
 import type {
   ImageRenderable,
   ImageRenderableSettings,
@@ -397,6 +398,40 @@ describe("ImageMode image geometry", () => {
     });
     handle(rawImage("/mask"));
     expect(cornerRayX(imageMode.created.get("/mask")!)).not.toBeCloseTo(-320 / 500, 3);
+  });
+
+  it("marks a pixel where the mesh draws it", () => {
+    const { imageMode, handle } = setup({
+      imageTopic: "/image",
+      calibrationTopic: "/calibration",
+    });
+    handle({
+      ...calibration,
+      message: {
+        ...calibration.message,
+        width: 3840,
+        height: 2160,
+        D: [],
+        K: [2000, 0, 1920, 0, 2000, 1080, 0, 0, 1],
+        P: [2000, 0, 1920, 0, 0, 2000, 1080, 0, 0, 0, 1, 0],
+      },
+    } as never);
+    handle(rawImage("/image"));
+    const image = imageMode.created.get("/image")!;
+    const model = image.setCameraModel.mock.lastCall![0];
+    image.userData.mesh = new THREE.Mesh(
+      createGeometry(model, { distance: 1, planarProjectionFactor: 1 }),
+      new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }),
+    ) as unknown as ImageUserData["mesh"];
+    Object.assign(image, {
+      getDecodedImage: () => ({ width: 3840, height: 2160 }),
+      decodedImageTime: 1n,
+    });
+
+    imageMode.handleResize(100, 100, 1);
+    imageMode.getActiveCamera().updateMatrixWorld();
+    const pixel = { topic: "/image", width: 3840, height: 2160, x: 3740, y: 2000 };
+    expect(imageMode.pixelAt(imageMode.pixelOnCanvas(pixel)!)).toEqual(pixel);
   });
 
   it("uses the new image topic's geometry when the topic changes without a settings action", () => {

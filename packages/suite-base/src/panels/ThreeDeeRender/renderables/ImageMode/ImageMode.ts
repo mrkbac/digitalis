@@ -54,6 +54,7 @@ import {
   ImagePixel,
 } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/ImageMode/types";
 import {
+  IMAGE_DEPTH_OFFSET,
   IMAGE_RENDERABLE_DEFAULT_SETTINGS,
   ImageRenderable,
   ImageRenderableSettings,
@@ -1276,6 +1277,7 @@ export class ImageMode
       model,
       { distance: 1, planarProjectionFactor: 1 },
     );
+    tempPoint.z -= IMAGE_DEPTH_OFFSET;
     mesh.localToWorld(tempPoint).project(this.#camera);
     const { width, height } = this.renderer.input.canvasSize;
     return {
