@@ -9,6 +9,7 @@ import { CompareCopyContext } from "@digitalis/suite-base/components/Compare/Com
 import { MessagePipelineProvider } from "@digitalis/suite-base/components/MessagePipeline";
 import Panel from "@digitalis/suite-base/components/Panel";
 import PanelLayout from "@digitalis/suite-base/components/PanelLayout";
+import PanelSettings from "@digitalis/suite-base/components/PanelSettings";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
 import AppConfigurationContext from "@digitalis/suite-base/context/AppConfigurationContext";
 import {
@@ -234,6 +235,109 @@ describe("SinglePanelLayout", () => {
     fireEvent.click(await screen.findByRole("button", { name: "A" }));
     await screen.findByText("A content");
     expect(selectedIds).toEqual(["A!1"]);
+  });
+
+  describe("settings sidebar", () => {
+    const shownTab = () => screen.getByRole("tab", { selected: true }).textContent;
+    const app = ({ isSettingsOpen }: { isSettingsOpen: boolean }) => (
+      <>
+        <SavedLayoutSpy />
+        {isSettingsOpen && <PanelSettings />}
+        <SinglePanelLayout />
+      </>
+    );
+
+    it("opens on the shown panel each time", async () => {
+      const { rerender } = render(app({ isSettingsOpen: false }), { wrapper: Wrapper });
+      fireEvent.click(screen.getAllByRole("tab")[1]!);
+      await screen.findByText("B content");
+
+      // Closing the sidebar deselects the panel, so the second time nothing is selected
+      for (let i = 0; i < 2; i++) {
+        rerender(app({ isSettingsOpen: true }));
+        expect(selectedIds).toEqual(["B!1"]);
+        expect(shownTab()).toBe("B");
+        rerender(app({ isSettingsOpen: false }));
+        expect(selectedIds).toEqual([]);
+        expect(shownTab()).toBe("B");
+      }
+    });
+
+    it("opens on the panel shown again after a reload", async () => {
+      localStorage.setItem("digitalis.singlePanelLayout.shown", '"B!1"');
+      const { rerender } = render(app({ isSettingsOpen: false }), { wrapper: Wrapper });
+      await screen.findByText("B content");
+
+      rerender(app({ isSettingsOpen: true }));
+      expect(selectedIds).toEqual(["B!1"]);
+      expect(shownTab()).toBe("B");
+    });
+
+    it("opens on the panel shown after another layout loads", async () => {
+      const { rerender } = render(app({ isSettingsOpen: false }), { wrapper: Wrapper });
+      fireEvent.click(screen.getAllByRole("tab")[1]!);
+      await screen.findByText("B content");
+      act(() => {
+        layoutActions!.changePanelLayout({
+          layout: { direction: "row", children: [{ panels: ["B!2"] }, { panels: ["A!2"] }] },
+        });
+        selectPanels!([]);
+      });
+      expect(shownTab()).toBe("A");
+
+      rerender(app({ isSettingsOpen: true }));
+      expect(selectedIds).toEqual(["A!2"]);
+      expect(shownTab()).toBe("A");
+    });
+
+    it("leaves the settings of another layout, such as a guide demo's, on its own panel", async () => {
+      const onSelect = vi.fn();
+      function DemoSpy() {
+        onSelect(useSelectedPanels().selectedPanelIds);
+        return undefined;
+      }
+      const { rerender } = render(<>{app({ isSettingsOpen: false })}</>, { wrapper: Wrapper });
+      await screen.findByText("A content");
+
+      rerender(
+        <>
+          {app({ isSettingsOpen: false })}
+          <MockCurrentLayoutProvider initialState={{ layout: { panels: ["A!demo"] } }}>
+            <DemoSpy />
+            <PanelSettings />
+          </MockCurrentLayoutProvider>
+        </>,
+      );
+      expect(onSelect).toHaveBeenLastCalledWith(["A!demo"]);
+    });
+
+    it("follows a panel selected while it is open", async () => {
+      render(app({ isSettingsOpen: true }), { wrapper: Wrapper });
+      await screen.findByText("A content");
+      expect(selectedIds).toEqual(["A!1"]);
+
+      act(() => {
+        selectPanels!(["B!1"]);
+      });
+      await screen.findByText("B content");
+      expect(selectedIds).toEqual(["B!1"]);
+      expect(shownTab()).toBe("B");
+    });
+  });
+
+  it("shows the panel that was selected before the window got narrow", async () => {
+    const { rerender } = render(<SavedLayoutSpy />, { wrapper: Wrapper });
+    act(() => {
+      selectPanels!(["B!1"]);
+    });
+    rerender(
+      <>
+        <SavedLayoutSpy />
+        <SinglePanelLayout />
+      </>,
+    );
+    await screen.findByText("B content");
+    expect(selectedIds).toEqual(["B!1"]);
   });
 
   it("keeps a secondary compare copy's toolbar hidden", async () => {

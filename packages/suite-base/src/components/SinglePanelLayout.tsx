@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { ButtonBase, IconButton, Tab, Tabs, Typography } from "@mui/material";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { keyframes } from "tss-react";
 import { makeStyles } from "tss-react/mui";
@@ -10,6 +10,7 @@ import { AddPanelMenu } from "@digitalis/suite-base/components/AppBar/AddPanelMe
 import { Drawer } from "@digitalis/suite-base/components/BackClosable";
 import PanelLayout, { panelTitle } from "@digitalis/suite-base/components/PanelLayout";
 import { NarrowToolbarSlotContext } from "@digitalis/suite-base/components/PanelToolbar/constants";
+import { useShownPanelStore } from "@digitalis/suite-base/components/shownPanelStore";
 import { LONG_PRESS_MS, useDragToReorder } from "@digitalis/suite-base/components/useDragToReorder";
 import {
   LayoutState,
@@ -207,11 +208,20 @@ export default function SinglePanelLayout(): React.JSX.Element {
     }
   }, [chosenId, setChosenId, shownId, shownIndex]);
 
+  // The settings sidebar opens on the shown panel
+  useLayoutEffect(() => {
+    useShownPanelStore.setState({ shownPanelId: shownId });
+    return () => {
+      useShownPanelStore.setState({ shownPanelId: undefined });
+    };
+  }, [shownId]);
+
   const bottomBar = useMemo(() => ({ slot, shownId }), [slot, shownId]);
 
   // A panel added (here, from a link in another panel, …) is selected: show it once it's a tab.
+  // So is the panel selected while the window was still wide.
   const { selectedPanelIds, setSelectedPanelIds } = useSelectedPanels();
-  const handledSelection = useRef(selectedPanelIds);
+  const handledSelection = useRef<readonly string[] | undefined>(undefined);
   useEffect(() => {
     if (selectedPanelIds === handledSelection.current) {
       return;
