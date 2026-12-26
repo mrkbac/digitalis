@@ -17,14 +17,9 @@ import {
 import waitForFonts from "@digitalis/suite-base/util/waitForFonts";
 
 import { CompatibilityBanner } from "./CompatibilityBanner";
-import {
-  ASSET_LIST_FILE,
-  type AssetList,
-  HASHED_FILE,
-  PREFETCH_HEADER,
-  RUNTIME_CACHE_NAME,
-} from "./assetCache";
+import { HASHED_FILE, RUNTIME_CACHE_NAME } from "./assetCache";
 import { canRenderApp } from "./canRenderApp";
+import { cacheAsset, keepOfflineCopy } from "./offlineCopy";
 
 const log = Logger.getLogger(__filename);
 
@@ -66,70 +61,14 @@ function cacheLoadedAssets(): void {
     for (const url of urls) {
       // each file on its own, so one failure doesn't drop the others. A failed file stays in
       // `seen` (its own fetch shows up as a new entry); the next uncontrolled load retries it.
-      void cacheAsset(cachePromise, url);
+      void cachePromise.then(
+        async (cache) => await cacheAsset(cache, url),
+        (err: unknown) => {
+          log.warn("Caching loaded assets failed", err);
+        },
+      );
     }
   }).observe({ type: "resource", buffered: true });
-}
-
-async function cacheAsset(cachePromise: Promise<Cache>, url: string): Promise<void> {
-  try {
-    const cache = await cachePromise;
-    // file names are content-hashed, so the HTTP cache copy is always valid: no second download
-    const response = await fetch(url, {
-      cache: "force-cache",
-      headers: { [PREFETCH_HEADER]: "1" },
-    });
-    // same rule as the service worker: the host answers unknown paths with index.html
-    if (response.ok && response.headers.get("content-type")?.startsWith("text/html") !== true) {
-      await cache.put(url, response);
-    }
-  } catch (err: unknown) {
-    log.warn("Caching loaded asset failed", url, err);
-  }
-}
-
-/** Parallel downloads while filling the cache, so the app's own requests aren't starved */
-const CACHE_ALL_CONCURRENCY = 4;
-
-/**
- * The installed app works offline, so download every file of this build into the runtime cache
- * (a browser tab only caches what it loads). Drops cached files of other builds, which this version
- * never requests.
- */
-async function cacheAllAssets(): Promise<void> {
-  try {
-    // build files sit next to sw.js; the page itself may be at a deep link
-    const { scope } = await navigator.serviceWorker.ready;
-    const response = await fetch(new URL(ASSET_LIST_FILE, scope), { cache: "no-store" });
-    const assetList = (await response.json()) as AssetList;
-    if (assetList.version !== LICHTBLICK_SUITE_VERSION) {
-      // A newer build is deployed; it fills the cache once the update activates
-      return;
-    }
-    const cache = await caches.open(RUNTIME_CACHE_NAME);
-    const wanted = new Set(assetList.files.map((file) => new URL(file, scope).href));
-    const cached = new Set<string>();
-    for (const request of await cache.keys()) {
-      if (wanted.has(request.url)) {
-        cached.add(request.url);
-      } else {
-        await cache.delete(request);
-      }
-    }
-    const missing = [...wanted].filter((url) => !cached.has(url));
-    log.info(`Caching ${missing.length} of ${wanted.size} build files for offline use`);
-    const cachePromise = Promise.resolve(cache);
-    await Promise.all(
-      Array.from({ length: CACHE_ALL_CONCURRENCY }, async () => {
-        let url: string | undefined;
-        while ((url = missing.pop()) != undefined) {
-          await cacheAsset(cachePromise, url);
-        }
-      }),
-    );
-  } catch (err: unknown) {
-    log.warn("Caching all build files failed", err);
-  }
 }
 
 export async function main(): Promise<void> {
@@ -164,9 +103,7 @@ export async function main(): Promise<void> {
     if (!navigator.serviceWorker.controller) {
       cacheLoadedAssets();
     }
-    if (matchMedia("(display-mode: standalone), (display-mode: window-controls-overlay)").matches) {
-      void cacheAllAssets();
-    }
+    keepOfflineCopy();
     // Keep the offline cache from being evicted under storage pressure
     void navigator.storage.persist();
   }

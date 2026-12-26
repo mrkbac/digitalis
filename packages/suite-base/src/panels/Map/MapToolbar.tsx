@@ -1,7 +1,16 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { Divider, IconButton, Paper, Tooltip, Typography } from "@mui/material";
+import {
+  Divider,
+  IconButton,
+  ListItemIcon,
+  ListItemText,
+  MenuItem,
+  Paper,
+  Tooltip,
+  Typography,
+} from "@mui/material";
 import type { FeatureCollection, Geometry } from "geojson";
 import { Marker } from "maplibre-gl";
 import type {
@@ -17,12 +26,10 @@ import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
 import { useLatest } from "@digitalis/hooks";
-import OverlayToolbar, {
-  OverlayToolGroup,
-  useIsShorterThan,
-} from "@digitalis/suite-base/components/OverlayToolbar";
+import { Menu } from "@digitalis/suite-base/components/BackClosable";
+import OverlayToolbar, { useIsShorterThan } from "@digitalis/suite-base/components/OverlayToolbar";
 import {
-  PanelButton,
+  type PanelButton,
   PanelIconButton,
   usePanelButtonTitle,
 } from "@digitalis/suite-base/components/PanelButton";
@@ -44,6 +51,7 @@ import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 import type { ContextPress } from "@digitalis/suite-base/util/listenForContextPress";
 import { customTypography } from "@digitalis/theme";
 
+import { MapViewButtons } from "./MapViewButtons";
 import { MAP_BUTTONS } from "./buttons";
 import { createGeodataFile, ExportData, GeodataFormat, isExportEmpty } from "./exportGeodata";
 import { MEASURE_COLOR, MEASURE_HANDLE_LAYERS } from "./features";
@@ -64,8 +72,10 @@ import {
   angleDegrees,
   compassDirection,
   heightStats,
+  isWorthSaving,
   measureFeatures,
   MeasureTool,
+  SavedMeasurement,
   TerrainSlope,
   terrainSlope,
   TOOL_RULES,
@@ -77,8 +87,11 @@ const HANDLE_PICK_PX = 8;
 /** A fingertip covers more than a mouse pointer, so a touch grabs handles from further away. */
 const TOUCH_PICK_PX = 20;
 
-/** Below this panel height the measuring tools fold into one button, so the column fits. */
-const FOLD_TOOLS_BELOW_PX = 380;
+/** Below this panel height the zoom buttons are left out, so the bar fits; wheel and pinch remain. */
+const HIDE_ZOOM_BELOW_PX = 240;
+
+/** How long the measurements rest before the layout gets them. */
+const SAVE_DELAY_MS = 300;
 
 /** The step-by-step hint shows until the user has made and left one measurement. */
 const HINT_SEEN_KEY = "lichtblick.map.measureHintSeen";
@@ -93,33 +106,90 @@ const TOOLS: { tool: MeasureTool; button: PanelButton; needsTerrain?: boolean }[
 /** Keys that only act on a measurement being drawn. */
 const DRAWING_ONLY_SHORTCUTS: ReadonlySet<string> = new Set(["map.finish", "map.deleteLastPoint"]);
 
-/** An overlay icon button titled from its declaration, with a tooltip to the left. */
-function OverlayButton(props: {
-  button: PanelButton;
-  /** Replaces the declared title in the tooltip, e.g. why the button is disabled. */
-  tooltip?: (title: string) => string;
-  icon?: React.ReactNode;
-  disabled?: boolean;
-  pressed?: boolean;
-  onClick: () => void;
+/** The bar's button for the measuring tools, and the menu that names and switches them. */
+function MeasuringToolsButton(props: {
+  tool: MeasureTool | undefined;
+  hasTerrain: boolean;
+  onSelect: (tool: MeasureTool | undefined) => void;
+  /** Undefined while there is nothing to clear. */
+  onClearAll: (() => void) | undefined;
 }): React.JSX.Element {
-  const { button, tooltip, icon, disabled, pressed, onClick } = props;
-  const title = usePanelButtonTitle(button);
-  const Icon = button.icon;
+  const { tool, hasTerrain, onSelect, onClearAll } = props;
+  const { t } = useTranslation("panelButtons");
+  const { t: tMenu } = useTranslation("panelContextMenu");
+  const [anchor, setAnchor] = useState<HTMLElement>();
+  const title = t(`${MAP_BUTTONS.measuringTools.id}.title`);
+  const ActiveIcon = (
+    TOOLS.find((option) => option.tool === tool)?.button ?? MAP_BUTTONS.measuringTools
+  ).icon;
+  const ClearIcon = MAP_BUTTONS.clearAll.icon;
+  const close = () => {
+    setAnchor(undefined);
+  };
   return (
-    <Tooltip title={tooltip?.(title) ?? title} placement="left">
-      <span>
+    <>
+      <Tooltip title={title} placement="left">
         <IconButton
           size="small"
           aria-label={title}
-          aria-pressed={pressed}
-          disabled={disabled}
-          onClick={onClick}
+          aria-haspopup="menu"
+          aria-expanded={anchor != undefined}
+          aria-pressed={tool != undefined}
+          onClick={(event) => {
+            setAnchor(event.currentTarget);
+          }}
         >
-          {icon ?? <Icon fontSize="small" />}
+          <ActiveIcon fontSize="small" />
         </IconButton>
-      </span>
-    </Tooltip>
+      </Tooltip>
+      <Menu
+        open={anchor != undefined}
+        anchorEl={anchor}
+        onClose={close}
+        anchorOrigin={{ vertical: "top", horizontal: "left" }}
+        transformOrigin={{ vertical: "top", horizontal: "right" }}
+        slotProps={{ list: { dense: true, "aria-label": title } }}
+      >
+        {TOOLS.map(({ tool: option, button, needsTerrain = false }) => {
+          const Icon = button.icon;
+          const disabled = needsTerrain && !hasTerrain;
+          return (
+            <MenuItem
+              key={option}
+              role="menuitemcheckbox"
+              aria-checked={tool === option}
+              selected={tool === option}
+              disabled={disabled}
+              onClick={() => {
+                close();
+                onSelect(tool === option ? undefined : option);
+              }}
+            >
+              <ListItemIcon>
+                <Icon fontSize="small" />
+              </ListItemIcon>
+              <ListItemText secondary={disabled ? tMenu("needsTerrain") : undefined}>
+                {t(`${button.id}.title`)}
+              </ListItemText>
+            </MenuItem>
+          );
+        })}
+        {onClearAll && <Divider />}
+        {onClearAll && (
+          <MenuItem
+            onClick={() => {
+              close();
+              onClearAll();
+            }}
+          >
+            <ListItemIcon>
+              <ClearIcon fontSize="small" />
+            </ListItemIcon>
+            <ListItemText>{t(`${MAP_BUTTONS.clearAll.id}.title`)}</ListItemText>
+          </MenuItem>
+        )}
+      </Menu>
+    </>
   );
 }
 
@@ -146,6 +216,13 @@ const useStyles = makeStyles()((theme) => ({
     padding: theme.spacing(0.75, 1.25),
     pointerEvents: "auto",
     maxWidth: 280,
+  },
+  resultHeader: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: theme.spacing(1),
+    marginRight: theme.spacing(-0.75),
   },
   resultActions: {
     display: "flex",
@@ -205,6 +282,10 @@ type Props = {
   measuringRef: RefObject<boolean>;
   onFitToData: (() => void) | undefined;
   exportSource: MapExportSource;
+  /** Measurements to start with, from the layout */
+  savedMeasurements: readonly SavedMeasurement[];
+  /** Called once the measurements have stopped changing; must be stable. */
+  saveMeasurements: (measurements: SavedMeasurement[]) => void;
   /** Shown above the cursor coordinates, next to the scale (e.g. color legends). */
   bottomLeft?: React.ReactNode;
 };
@@ -532,12 +613,45 @@ export function MapToolbar(props: Props): React.JSX.Element {
     measuringRef,
     onFitToData,
     exportSource,
+    savedMeasurements,
+    saveMeasurements,
     bottomLeft,
   } = props;
   const { classes } = useStyles();
   const [tool, setTool] = useState<MeasureTool>();
   // Finished measurements stay on the map; the selected one is drawn into and edited.
-  const [measurements, setMeasurements] = useState<Measurement[]>([]);
+  const [measurements, setMeasurements] = useState<Measurement[]>(() =>
+    savedMeasurements.map(({ tool: savedTool, points, closed }) => ({
+      id: nextMeasurementId++,
+      tool: savedTool,
+      points,
+      closed: closed === true,
+      status: "done",
+    })),
+  );
+  const restoredRef = useRef(measurements);
+  useEffect(() => {
+    if (measurements === restoredRef.current) {
+      return;
+    }
+    // A dragged point changes them on every move
+    const timer = setTimeout(() => {
+      saveMeasurements(
+        measurements
+          .map(
+            ({ tool: usedTool, points, closed }): SavedMeasurement => ({
+              tool: usedTool,
+              points,
+              ...(closed ? { closed } : {}),
+            }),
+          )
+          .filter(isWorthSaving),
+      );
+    }, SAVE_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [measurements, saveMeasurements]);
   const [selectedId, setSelectedId] = useState<number>();
   const [cursor, setCursor] = useState<{ lngLat: LngLat; onFirst: boolean }>();
   const [hasTerrain, setHasTerrain] = useState(map.getTerrain() != undefined);
@@ -857,8 +971,8 @@ export function MapToolbar(props: Props): React.JSX.Element {
       measurementsToExport(stateRef.current.measurements, units, (point) =>
         groundElevation(map, point),
       );
-    const disabled =
-      exportSource.isLoading() || (exportSource.isEmpty() && readMeasurements().length === 0);
+    const disabled = exportSource.isLoading();
+    const hasGeodata = disabled || !exportSource.isEmpty() || readMeasurements().length > 0;
     const download = (format: GeodataFormat) => () => {
       const { tracks, features } = exportSource.read();
       const data = { tracks, features: [...features, ...readMeasurements()] };
@@ -879,13 +993,18 @@ export function MapToolbar(props: Props): React.JSX.Element {
           await downloadPng(png, "map.png");
         }),
       },
-      { button: MAP_BUTTONS.downloadGeoJson, disabled, onClick: download("geojson") },
-      { button: MAP_BUTTONS.downloadGpx, disabled, onClick: download("gpx") },
-      { button: MAP_BUTTONS.downloadKml, disabled, onClick: download("kml") },
+      ...(hasGeodata
+        ? [
+            { button: MAP_BUTTONS.downloadGeoJson, disabled, onClick: download("geojson") },
+            { button: MAP_BUTTONS.downloadGpx, disabled, onClick: download("gpx") },
+            { button: MAP_BUTTONS.downloadKml, disabled, onClick: download("kml") },
+          ]
+        : []),
     ];
   }, [exportSource, map, stateRef, units]);
   usePanelMenuItems(getMenuItems, map.getContainer());
 
+  // What acts on the pressed spot, and Copy image; the rest for the whole map is in the More menu
   const getContextMenuItems = useCallback(
     ({ clientX, clientY, target }: ContextPress): PanelContextMenuItem[] => {
       const canvas = map.getCanvasContainer();
@@ -918,11 +1037,10 @@ export function MapToolbar(props: Props): React.JSX.Element {
             },
           });
         }
-        if (drawing) {
+        if (drawing && drawing.points.length >= 2) {
           toolItems.push({
             type: "item",
             label: t("finishMeasurement"),
-            disabled: drawing.points.length < 2,
             onclick: () => {
               finish(drawing.id);
             },
@@ -961,7 +1079,10 @@ export function MapToolbar(props: Props): React.JSX.Element {
                 },
               },
               { type: "divider" as const },
-              ...toContextMenuItems(getMenuItems(), (button) => tButtons(`${button.id}.title`)),
+              ...toContextMenuItems(
+                getMenuItems().filter(({ button }) => button === MAP_BUTTONS.copyImage),
+                (button) => tButtons(`${button.id}.title`),
+              ),
             ]),
       ];
     },
@@ -1109,7 +1230,7 @@ export function MapToolbar(props: Props): React.JSX.Element {
     }
   }, [hintSeen, measurements.length, setHintSeenValue, tool]);
 
-  // Hosted in MapLibre's top-right stack, so it sits right below zoom and compass.
+  // Hosted in MapLibre's top-right corner.
   const [controlElement, setControlElement] = useState<HTMLElement>();
   useEffect(() => {
     const element = document.createElement("div");
@@ -1128,11 +1249,14 @@ export function MapToolbar(props: Props): React.JSX.Element {
       }
     };
   }, [map]);
-  const foldTools = useIsShorterThan(map.getContainer(), FOLD_TOOLS_BELOW_PX);
+  const isShort = useIsShorterThan(map.getContainer(), HIDE_ZOOM_BELOW_PX);
   const activeTool = TOOLS.find((option) => option.tool === tool);
   const activeToolTitle = usePanelButtonTitle(activeTool?.button ?? MAP_BUTTONS.measuringTools);
-  const measuringToolsTitle = usePanelButtonTitle(MAP_BUTTONS.measuringTools);
-  const ActiveToolIcon = (activeTool?.button ?? MAP_BUTTONS.measuringTools).icon;
+  const selectTool = (newTool: MeasureTool | undefined) => {
+    setSelectedId(undefined);
+    setCursor(undefined);
+    setTool(newTool);
+  };
 
   return (
     <>
@@ -1140,60 +1264,38 @@ export function MapToolbar(props: Props): React.JSX.Element {
       {controlElement &&
         createPortal(
           <OverlayToolbar>
-            <OverlayButton
-              button={MAP_BUTTONS.zoomToData}
-              disabled={!onFitToData}
-              onClick={() => {
-                onFitToData?.();
-              }}
-            />
+            <MapViewButtons map={map} showZoom={!isShort} onFitToData={onFitToData} />
             <Divider />
-            <OverlayToolGroup
-              collapsed={foldTools}
-              label={measuringToolsTitle}
-              icon={<ActiveToolIcon fontSize="small" />}
-              active={tool != undefined}
-            >
-              {TOOLS.map(({ tool: option, button, needsTerrain = false }) => {
-                const disabled = needsTerrain && !hasTerrain;
-                return (
-                  <OverlayButton
-                    key={option}
-                    button={button}
-                    tooltip={
-                      disabled
-                        ? (title) => `${title} (turn on 3D terrain in an elevation layer)`
-                        : undefined
-                    }
-                    disabled={disabled}
-                    pressed={tool === option}
-                    onClick={() => {
+            <MeasuringToolsButton
+              tool={tool}
+              hasTerrain={hasTerrain}
+              onSelect={selectTool}
+              onClearAll={
+                measurements.length > 0
+                  ? () => {
+                      setMeasurements([]);
                       setSelectedId(undefined);
-                      setCursor(undefined);
-                      setTool((prev) => (prev === option ? undefined : option));
-                    }}
-                  />
-                );
-              })}
-              {/* Always rendered so activating a tool doesn't shift the toolbar. */}
-              <OverlayButton
-                button={MAP_BUTTONS.clearAll}
-                disabled={measurements.length === 0}
-                onClick={() => {
-                  setMeasurements([]);
-                  setSelectedId(undefined);
-                }}
-              />
-            </OverlayToolGroup>
+                    }
+                  : undefined
+              }
+            />
           </OverlayToolbar>,
           controlElement,
         )}
       <div className={classes.topLeft}>
         {tool && (
           <Paper className={classes.result}>
-            <Typography variant="body2" style={{ fontWeight: 600 }}>
-              {summary?.title ?? activeToolTitle}
-            </Typography>
+            <div className={classes.resultHeader}>
+              <Typography variant="body2" style={{ fontWeight: 600 }}>
+                {summary?.title ?? activeToolTitle}
+              </Typography>
+              <PanelIconButton
+                button={MAP_BUTTONS.stopMeasuring}
+                onClick={() => {
+                  selectTool(undefined);
+                }}
+              />
+            </div>
             {summary?.lines.map((line) => (
               <Typography
                 key={line}

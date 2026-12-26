@@ -87,7 +87,7 @@ export default function LayoutHistoryList(): ReactElement {
   }
 
   return (
-    <Stack flex="auto" overflowY="auto">
+    <Stack flex="auto" overflowY="auto" style={{ scrollbarGutter: "stable" }}>
       <List dense disablePadding>
         {rows.map(({ entry, i, changes }) => (
           <ListItemButton

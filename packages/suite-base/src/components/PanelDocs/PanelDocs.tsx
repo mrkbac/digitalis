@@ -33,6 +33,7 @@ import {
   NARROW_FULL_SCREEN_PAPER,
   useNarrowWindow,
 } from "@digitalis/suite-base/hooks/useNarrowWindow";
+import { panelButtonHelp } from "@digitalis/suite-base/i18n/en/panelButtonHelp";
 import type { DocumentedNodes } from "@digitalis/suite-base/panels/shared/documentedSettings";
 import { shortcutRows } from "@digitalis/suite-base/util/keyboardShortcuts";
 import { customTypography } from "@digitalis/theme";
@@ -315,7 +316,7 @@ export function docSections(
       title: t("buttons"),
       rows: docs.buttons.map((button) => ({
         term: tButtons(`${button.id}.title`),
-        text: tButtons(`${button.id}.help`),
+        text: panelButtonHelp[button.id],
         button,
       })),
     });
@@ -356,8 +357,19 @@ const useStyles = makeStyles()((theme) => ({
   narrowPaper: NARROW_FULL_SCREEN_PAPER,
   narrowNav: { width: "100%", borderRight: "none" },
   narrowSearch: { paddingRight: 0 },
-  back: { position: "absolute", top: theme.spacing(1), left: theme.spacing(1) },
-  narrowMain: { paddingTop: theme.spacing(7) },
+  narrowMain: { paddingTop: 0 },
+  // Stays while the page scrolls. The icons line up with the page's text, not their buttons' edges.
+  narrowBar: {
+    position: "sticky",
+    top: 0,
+    zIndex: 2,
+    display: "flex",
+    justifyContent: "space-between",
+    marginInline: theme.spacing(-1),
+    paddingBlock: theme.spacing(0.5),
+    backgroundColor: theme.palette.background.paper,
+    backgroundImage: "inherit",
+  },
   nav: {
     width: 260,
     flexShrink: 0,
@@ -375,10 +387,20 @@ const useStyles = makeStyles()((theme) => ({
   // One grid for the whole page, so terms line up across sections.
   grid: {
     display: "grid",
-    gridTemplateColumns: "auto minmax(80px, max-content) 1fr",
+    // The last column may get narrower than its longest path, which then breaks
+    gridTemplateColumns: "auto minmax(80px, max-content) minmax(0, 1fr)",
+    overflowWrap: "anywhere",
     columnGap: theme.spacing(1.5),
     rowGap: theme.spacing(0.5),
     alignItems: "center",
+    // No room for two columns of text: what a row says goes below its name
+    [theme.breakpoints.down("sm")]: {
+      gridTemplateColumns: "auto minmax(0, 1fr)",
+      rowGap: 0,
+    },
+  },
+  rowText: {
+    [theme.breakpoints.down("sm")]: { gridColumn: 2, marginBottom: theme.spacing(1) },
   },
   // Clears the sticky jump bar when jumped to.
   sectionTitle: { gridColumn: "1 / -1", marginTop: theme.spacing(2), scrollMarginTop: 48 },
@@ -403,6 +425,8 @@ const useStyles = makeStyles()((theme) => ({
     padding: theme.spacing(1, 0),
     backgroundColor: theme.palette.background.paper,
     backgroundImage: "inherit",
+    // Its many lines would cover a phone's page
+    [theme.breakpoints.down("sm")]: { position: "static" },
   },
 
   // On the page (not the dialog's paper), match the page's background.
@@ -796,7 +820,7 @@ export function PanelDocsView(props: {
                     </span>
                   )}
                   {steps != undefined ? (
-                    <div className={cx(classes.task, hit)}>
+                    <div className={cx(classes.task, classes.rowText, hit)}>
                       {intro != undefined && (
                         <Typography variant="body2" color="text.secondary">
                           <InlineMarkup text={intro} />
@@ -820,7 +844,11 @@ export function PanelDocsView(props: {
                       </ol>
                     </div>
                   ) : (
-                    <Typography variant="body2" color="text.secondary" className={hit}>
+                    <Typography
+                      variant="body2"
+                      color="text.secondary"
+                      className={cx(classes.rowText, hit)}
+                    >
                       <InlineMarkup text={text} />
                     </Typography>
                   )}
@@ -1084,20 +1112,25 @@ export function PanelGuideDialog(): React.JSX.Element {
           key={selected?.info.type}
           className={cx(classes.main, { [classes.narrowMain]: narrow })}
         >
-          {narrow && (
-            <IconButton
-              className={classes.back}
-              onClick={() => {
-                setListOpen(true);
-              }}
-              aria-label={t("panelGuide")}
-            >
-              <ArrowBackIcon />
+          {narrow ? (
+            <div className={classes.narrowBar}>
+              <IconButton
+                onClick={() => {
+                  setListOpen(true);
+                }}
+                aria-label={t("panelGuide")}
+              >
+                <ArrowBackIcon />
+              </IconButton>
+              <IconButton onClick={hide} aria-label={t("close")}>
+                <CloseIcon />
+              </IconButton>
+            </div>
+          ) : (
+            <IconButton className={classes.close} onClick={hide} aria-label={t("close")}>
+              <CloseIcon />
             </IconButton>
           )}
-          <IconButton className={classes.close} onClick={hide} aria-label={t("close")}>
-            <CloseIcon />
-          </IconButton>
           {loaded.loading && <LinearProgress />}
           {loaded.error && <Typography color="error">{loaded.error.message}</Typography>}
           {words.length > 0 ? (

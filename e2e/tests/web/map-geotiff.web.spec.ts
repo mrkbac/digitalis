@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { loadFiles } from "../../fixtures/load-files";
+import { visibleBox } from "../../fixtures/visible-box";
 
 // Software rendering on CI is slow per frame
 const expect = baseExpect.configure({ timeout: 60_000 });
@@ -18,7 +19,7 @@ type SharedMapLayout = {
 
 /** How many pixels are green and blue, and whether green is left of blue. */
 async function colors(canvas: Locator) {
-  const clip = (await canvas.boundingBox())!;
+  const clip = await visibleBox(canvas);
   const png = (await canvas.page().screenshot({ clip, timeout: 90_000 })).toString("base64");
   return await canvas.page().evaluate(async (data) => {
     const image = new Image();

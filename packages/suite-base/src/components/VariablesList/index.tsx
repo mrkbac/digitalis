@@ -60,7 +60,7 @@ export default function VariablesList(): ReactElement {
   }, [globalVariables, skipAnimation]);
 
   return (
-    <Stack flex="auto" fullWidth overflowX="auto">
+    <Stack flex="auto" fullWidth overflowX="auto" style={{ scrollbarGutter: "stable" }}>
       {globalVariableNames.map((name, idx) => (
         <Variable
           key={name}

@@ -179,10 +179,25 @@ export function detectConnection(input: string): { sourceId: string; url: string
       if (REMOTE_FILE_EXTENSIONS.some((ext) => pathname.endsWith(ext))) {
         return { sourceId: "remote-file", url };
       }
+      // A WebTransport bridge's URL carries its certificate hash
+      if (parsed.protocol === "https:" && parsed.hash.toLowerCase().startsWith("#sha256=")) {
+        return { sourceId: "foxglove-websocket", url };
+      }
       return undefined;
     }
   }
   return undefined;
+}
+
+/**
+ * The source and address that a link to this app names, e.g. as a bridge prints it. The link picks
+ * the source, so only use it for a link the user opens themselves.
+ */
+export function linkedConnection(link: string): { sourceId: string; url: string } | undefined {
+  const params = URL.parse(link.trim())?.searchParams;
+  const sourceId = params?.get("ds");
+  const urls = params?.getAll("ds.url") ?? [];
+  return sourceId && urls.length === 1 && urls[0] ? { sourceId, url: urls[0] } : undefined;
 }
 
 /** Recognize legacy lists in the path, leaving any query or fragment byte-for-byte intact. */

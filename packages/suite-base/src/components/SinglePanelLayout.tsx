@@ -4,6 +4,7 @@ import AddIcon from "@mui/icons-material/Add";
 import AppsIcon from "@mui/icons-material/Apps";
 import { ButtonBase, IconButton, Tab, Tabs, Typography } from "@mui/material";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { keyframes } from "tss-react";
 import { makeStyles } from "tss-react/mui";
@@ -21,6 +22,11 @@ import {
   useSelectedPanels,
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
+import {
+  WorkspaceContextStore,
+  useWorkspaceStore,
+} from "@digitalis/suite-base/context/Workspace/WorkspaceContext";
+import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import { useLocalStorage } from "@digitalis/suite-base/hooks/useLocalStorage";
 import { PANEL_TITLE_CONFIG_KEY, getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 import { getPanelIds, movePanelInOrder } from "@digitalis/suite-base/util/layoutTree";
@@ -146,12 +152,26 @@ const useStyles = makeStyles()((theme) => ({
 
 const ADD = "add";
 
+/** What a sidebar page over the panels shows: settings follow the panel, the rest hides it. */
+const selectSidebarPage = ({ sidebars: { left, right } }: WorkspaceContextStore) =>
+  left.open && left.item === "panel-settings"
+    ? "settings"
+    : left.open || right.open
+      ? "other"
+      : undefined;
+
 /**
  * The layout in a narrow window: one panel at a time, with a tab bar at the bottom (in thumb reach
  * on a phone) for every panel, those inside Tab panels too. Hidden panels stop, so only what is
  * shown subscribes to data.
+ *
+ * The tab bar goes into `barContainer`, outside the area a sidebar covers, once that is mounted.
  */
-export default function SinglePanelLayout(): React.JSX.Element {
+export default function SinglePanelLayout({
+  barContainer,
+}: {
+  barContainer?: HTMLElement | null;
+}): React.JSX.Element {
   const { classes, cx } = useStyles();
   const { t } = useTranslation("addPanel");
   const [slot, setSlot] = useState<HTMLElement | null>(null);
@@ -235,12 +255,23 @@ export default function SinglePanelLayout(): React.JSX.Element {
 
   // Showing a panel selects it too, as a click on a tiled panel does: the settings sidebar follows,
   // and selecting the panel shown before shows it again.
+  // Any other sidebar page closes, or the panel would stay hidden. So do the settings when their
+  // own panel is picked again: a second tap shows what changed.
+  const sidebarPage = useWorkspaceStore(selectSidebarPage);
+  const { sidebarActions } = useWorkspaceActions();
+  const closeSidebars = useCallback(() => {
+    sidebarActions.left.setOpen(false);
+    sidebarActions.right.setOpen(false);
+  }, [sidebarActions]);
   const show = useCallback(
     (id: string) => {
       setChosenId(id);
       setSelectedPanelIds([id]);
+      if (sidebarPage === "other" || (sidebarPage === "settings" && id === shownId)) {
+        closeSidebars();
+      }
     },
-    [setChosenId, setSelectedPanelIds],
+    [closeSidebars, setChosenId, setSelectedPanelIds, shownId, sidebarPage],
   );
 
   // Dragging a tile in the overview moves the panel there. Tiles of one layout tree only (the root,
@@ -288,61 +319,69 @@ export default function SinglePanelLayout(): React.JSX.Element {
     return order.flatMap((id) => byId.get(id) ?? []);
   }, [panels, reorder.drag?.order]);
 
+  const tabBar = (
+    <div className={classes.bar} ref={setBar}>
+      <Tabs
+        className={classes.tabs}
+        value={shownId ?? false}
+        variant="scrollable"
+        scrollButtons={false}
+        aria-label="Panels"
+      >
+        {panels.map(({ id, title, Icon }) => (
+          <Tab
+            key={id}
+            value={id}
+            className={classes.tab}
+            label={<span>{title}</span>}
+            icon={Icon ? <Icon fontSize="small" /> : undefined}
+            iconPosition="top"
+            // Not the strip's onChange, which leaves out a tap on the selected tab
+            onClick={() => {
+              show(id);
+            }}
+          />
+        ))}
+        <Tab
+          value={ADD}
+          className={classes.tab}
+          label={<span>{t("addPanel")}</span>}
+          icon={<AddIcon fontSize="small" />}
+          iconPosition="top"
+          onClick={() => {
+            setAddOpen(true);
+          }}
+        />
+      </Tabs>
+      <div className={classes.actions}>
+        {/* The shown panel's settings, logs and actions */}
+        <div ref={setSlot} className={classes.panelActions} />
+        <IconButton
+          aria-label={t("allPanels")}
+          onClick={() => {
+            setOverviewOpen(true);
+          }}
+        >
+          <AppsIcon />
+        </IconButton>
+      </div>
+    </div>
+  );
+
   return (
     <NarrowToolbarSlotContext.Provider value={bottomBar}>
       <div className={classes.layout}>
         <PanelLayout onlyPanelId={shownId} />
       </div>
-      <div className={classes.bar} ref={setBar}>
-        <Tabs
-          className={classes.tabs}
-          value={shownId ?? false}
-          onChange={(_event, id: string) => {
-            if (id !== ADD) {
-              show(id);
-            }
-          }}
-          variant="scrollable"
-          scrollButtons={false}
-          aria-label="Panels"
-        >
-          {panels.map(({ id, title, Icon }) => (
-            <Tab
-              key={id}
-              value={id}
-              className={classes.tab}
-              label={<span>{title}</span>}
-              icon={Icon ? <Icon fontSize="small" /> : undefined}
-              iconPosition="top"
-            />
-          ))}
-          <Tab
-            value={ADD}
-            className={classes.tab}
-            label={<span>{t("addPanel")}</span>}
-            icon={<AddIcon fontSize="small" />}
-            iconPosition="top"
-            onClick={() => {
-              setAddOpen(true);
-            }}
-          />
-        </Tabs>
-        <div className={classes.actions}>
-          {/* The shown panel's settings, logs and actions */}
-          <div ref={setSlot} className={classes.panelActions} />
-          <IconButton
-            aria-label={t("allPanels")}
-            onClick={() => {
-              setOverviewOpen(true);
-            }}
-          >
-            <AppsIcon />
-          </IconButton>
-        </div>
-      </div>
+      {barContainer ? createPortal(tabBar, barContainer) : tabBar}
       <AddPanelMenu
         anchorEl={bar ?? undefined}
         open={addOpen}
+        onAdd={() => {
+          if (sidebarPage === "other") {
+            closeSidebars();
+          }
+        }}
         handleClose={() => {
           setAddOpen(false);
         }}

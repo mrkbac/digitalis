@@ -6,7 +6,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { toSec } from "@foxglove/rostime";
-import { Chip, alpha } from "@mui/material";
+import { Button, Chip, alpha } from "@mui/material";
 import type { FeatureCollection } from "geojson";
 import * as _ from "lodash-es";
 import {
@@ -15,12 +15,20 @@ import {
   MapGeoJSONFeature,
   Map as MapLibreMap,
   MapMouseEvent,
-  NavigationControl,
   Popup,
   ScaleControl,
   StyleSpecification,
 } from "maplibre-gl";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { enqueueSnackbar } from "notistack";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { makeStyles } from "tss-react/mui";
 import { useDebounce } from "use-debounce";
 
@@ -32,6 +40,7 @@ import { MessageEvent, SettingsTreeAction, Topic } from "@digitalis/suite";
 import { AppSetting } from "@digitalis/suite-base/AppSetting";
 import { simpleGetMessagePathDataItems } from "@digitalis/suite-base/components/MessagePathSyntax/simpleGetMessagePathDataItems";
 import { OVERLAY_TOOLBAR_BUTTON_SIZE } from "@digitalis/suite-base/components/OverlayToolbar";
+import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
 import { BuiltinPanelExtensionContext } from "@digitalis/suite-base/components/PanelExtensionAdapter";
 import { EarlierWindows } from "@digitalis/suite-base/components/PanelExtensionAdapter/EarlierWindows";
 import {
@@ -51,17 +60,18 @@ import { formatTimeRaw, isAbsoluteTime } from "@digitalis/suite-base/util/time";
 import { toError } from "@digitalis/suite-base/util/toError";
 
 import { AutoHideAttributionControl } from "./AutoHideAttributionControl";
+import { FollowCamera } from "./FollowCamera";
 import { type MapExportSource, MapToolbar } from "./MapToolbar";
+import { MAP_BUTTONS } from "./buttons";
 import { sampleAt, speedUnitLabel, speedValues, valueRange } from "./colorBy";
 import {
   applySettingsAction,
   buildSettingsTree,
   Config,
   DEFAULT_POINT_SIZE,
-  FOLLOW_MOVE_EVENT,
   normalizeConfig,
   shouldSaveView,
-  unsupportedColorPath,
+  unsupportedValuePath,
 } from "./config";
 import { geoJsonToExport, trackToExport } from "./exportGeodata";
 import {
@@ -86,6 +96,7 @@ import {
   resolveTrackFix,
   trackFixKey,
   trackFeatures,
+  toCompassDegrees,
   trackFlushDelayMs,
 } from "./features";
 import { type GeoTiffTiles, loadGeoTiff } from "./geotiff";
@@ -96,8 +107,9 @@ import {
   SourceParams,
   validateSourceUrl,
 } from "./layers";
+import { clearMapCache, hasSavedMaps, subscribeSavedMaps } from "./mapCache";
 import { mapToPng } from "./mapPicture";
-import { transformRequest } from "./maplibre";
+import { followConnection, transformRequest } from "./maplibre";
 import { forgetSavedSources, loadSavedSources, rememberSource } from "./savedSources";
 import {
   fixLabel,
@@ -296,26 +308,6 @@ const useStyles = makeStyles()((theme) => ({
     // Above the panel's own overlays (legends, toolbar).
     "& .maplibregl-popup": { zIndex: 3 },
     // Theme MapLibre's built-in controls.
-    "& .maplibregl-ctrl-group:not(:empty)": {
-      backgroundColor: theme.palette.background.paper,
-      boxShadow: theme.shadows[4],
-      borderRadius: theme.shape.borderRadius,
-      overflow: "hidden",
-      "& button": {
-        width: OVERLAY_TOOLBAR_BUTTON_SIZE,
-        height: OVERLAY_TOOLBAR_BUTTON_SIZE,
-        borderRadius: theme.shape.borderRadius,
-      },
-      "& button:focus-visible": {
-        outline: "1px solid currentColor",
-        outlineOffset: -1,
-      },
-      color: theme.palette.text.secondary,
-      "& button + button": { borderTop: 0 },
-      "& button:not(:disabled):hover": {
-        backgroundColor: theme.palette.action.hover,
-      },
-    },
     "& .maplibregl-ctrl-icon, & .maplibregl-ctrl-attrib-button": {
       filter: theme.palette.mode === "dark" ? "invert(1)" : undefined,
     },
@@ -332,6 +324,11 @@ const useStyles = makeStyles()((theme) => ({
   },
   // MapLibre adds `.maplibregl-map { position: relative }`, so size explicitly.
   map: { width: "100%", height: "100%" },
+  recenter: {
+    flexShrink: 0,
+    pointerEvents: "auto",
+    "@media (pointer: coarse)": { minHeight: 40 },
+  },
   legends: {
     minHeight: 0,
     overflowY: "auto",
@@ -415,6 +412,24 @@ function ColorLegends(props: {
   );
 }
 
+/** Shown while following is paused; labeled, so that it explains why the map stopped moving. */
+function RecenterButton({ onClick }: { onClick: () => void }): React.JSX.Element {
+  const { classes } = useStyles();
+  const title = usePanelButtonTitle(MAP_BUTTONS.recenter);
+  const Icon = MAP_BUTTONS.recenter.icon;
+  return (
+    <Button
+      variant="contained"
+      size="small"
+      startIcon={<Icon />}
+      className={classes.recenter}
+      onClick={onClick}
+    >
+      {title}
+    </Button>
+  );
+}
+
 function MapNotice({ children }: { children: string }): React.JSX.Element {
   const { classes } = useStyles();
   return <Chip size="small" label={children} className={classes.notice} />;
@@ -469,12 +484,17 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
   const [renderDone, setRenderDone] = useState<() => void>(() => () => {});
   const [savedSources, setSavedSources] = useState(loadSavedSources);
   const savedSourcesRef = useLatest(savedSources);
+  const canClearMaps = useSyncExternalStore(subscribeSavedMaps, hasSavedMaps);
   const [vectorStyles, setVectorStyles] = useState<ReadonlyMap<string, StyleSpecification>>(
     new Map(),
   );
   const [geoTiffs, setGeoTiffs] = useState<ReadonlyMap<string, GeoTiffTiles>>(new Map());
   const [sourceErrors, setSourceErrors] = useState<ReadonlyMap<string, string>>(new Map());
   const [map, setMap] = useState<MapLibreMap | undefined>();
+  /** Offline, and something the map needs isn't saved */
+  const [isIncomplete, setIsIncomplete] = useState(false);
+  /** Counts up when failed sources should load again */
+  const [retries, setRetries] = useState(0);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const overlayData = useRef(emptyOverlayData());
@@ -497,7 +517,8 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
     pitch: config.pitch,
   });
   const didInitialFitRef = useRef(config.center != undefined);
-  const userMovingRef = useRef(false);
+  const [followCamera, setFollowCamera] = useState<FollowCamera | undefined>();
+  const [isFollowPaused, setIsFollowPaused] = useState(false);
 
   // --- Topics -----------------------------------------------------------------------------
 
@@ -558,6 +579,13 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
         setSavedSources([]);
         return;
       }
+      if (action.action === "perform-node-action" && action.payload.id === "clear-offline-maps") {
+        clearMapCache().catch((error: unknown) => {
+          log.warn("Could not clear the offline maps", error);
+          enqueueSnackbar("Could not clear the offline maps. Try again.", { variant: "error" });
+        });
+        return;
+      }
       setConfig((prev) =>
         applySettingsAction(
           prev,
@@ -585,9 +613,19 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
   useEffect(() => {
     context.updatePanelSettingsEditor({
       actionHandler: settingsActionHandler,
-      nodes: buildSettingsTree(config, eligibleTopics, savedSources, layerErrors),
+      nodes: buildSettingsTree(config, eligibleTopics, savedSources, layerErrors, {
+        hasSavedMaps: canClearMaps,
+      }),
     });
-  }, [config, context, eligibleTopics, layerErrors, savedSources, settingsActionHandler]);
+  }, [
+    canClearMaps,
+    config,
+    context,
+    eligibleTopics,
+    layerErrors,
+    savedSources,
+    settingsActionHandler,
+  ]);
 
   useEffect(() => {
     // Drop the Leaflet-era fields once the config has been migrated.
@@ -635,26 +673,29 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
 
   // --- Subscriptions ----------------------------------------------------------------------
 
-  // Message paths that color a track, parsed. Stable unless the set of paths changes.
-  const colorPathNames = useDeepMemo(
+  // Message paths that color a track or turn its arrow, parsed. Stable unless the set of paths changes.
+  const valuePathNames = useDeepMemo(
     [
       ...new Set(
         enabledTopics.flatMap((topic) => {
           const style = config.topicStyles[topic.name];
-          return style?.colorBy === "path" && style.colorPath ? [style.colorPath] : [];
+          return [
+            ...(style?.colorBy === "path" && style.colorPath ? [style.colorPath] : []),
+            ...(style?.headingPath ? [style.headingPath] : []),
+          ];
         }),
       ),
     ].sort(),
   );
-  const colorPaths = useMemo(
+  const valuePaths = useMemo(
     () =>
-      filterMap(colorPathNames, (path) => {
+      filterMap(valuePathNames, (path) => {
         const parsed = parseMessagePath(path);
-        return parsed && !unsupportedColorPath(parsed) ? { path, parsed } : undefined;
+        return parsed && !unsupportedValuePath(parsed) ? { path, parsed } : undefined;
       }),
-    [colorPathNames],
+    [valuePathNames],
   );
-  const colorPathsRef = useLatest(colorPaths);
+  const valuePathsRef = useLatest(valuePaths);
   // The app time zone setting, read when a popup is built
   const timezoneRef = useRef<string | undefined>(undefined);
 
@@ -667,11 +708,11 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
         preload: false,
       })),
       // Topics read by "color by message path" (unless already subscribed above).
-      ...[...new Set(colorPaths.map(({ parsed }) => parsed.topicName))]
+      ...[...new Set(valuePaths.map(({ parsed }) => parsed.topicName))]
         .filter((topic) => !subscribed.has(topic))
         .map((topic) => ({ topic, preload: false })),
     ]);
-  }, [colorPaths, context, enabledTopics]);
+  }, [valuePaths, context, enabledTopics]);
 
   useEffect(
     () => () => {
@@ -879,14 +920,14 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
       pathReadsRef.current = { context, reads: new Map() };
     }
     const { reads } = pathReadsRef.current;
-    const byTopic = Map.groupBy(colorPaths, ({ parsed }) => parsed.topicName);
+    const byTopic = Map.groupBy(valuePaths, ({ parsed }) => parsed.topicName);
     // A topic's key is its paths: a changed path list reads the topic again
     const keyOf = (topic: string, paths: readonly { path: string }[]) =>
       [topic, ...paths.map(({ path }) => path).sort()].join("\n");
     const wanted = new Map(
       [...byTopic].map(([topic, paths]) => [keyOf(topic, paths), { topic, paths }]),
     );
-    const wantedPaths = new Set(colorPaths.map(({ path }) => path));
+    const wantedPaths = new Set(valuePaths.map(({ path }) => path));
     let removed = false;
     for (const [key, unsubscribe] of reads) {
       if (!wanted.has(key)) {
@@ -958,7 +999,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
         unsubscribe();
       });
     }
-  }, [appendPathSamples, colorPaths, context]);
+  }, [appendPathSamples, valuePaths, context]);
   useLayoutEffect(
     () => () => {
       clearTimeout(sampleTimer.current);
@@ -1007,8 +1048,8 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
           renderState.currentFrame.filter((m) => !pathRangeTopicsRef.current.has(m.topic)),
           liveSampleReadsRef.current,
         );
-      if (livePathMessages && livePathMessages.length > 0 && colorPathsRef.current.length > 0) {
-        appendPathSamples(livePathMessages, colorPathsRef.current, "live");
+      if (livePathMessages && livePathMessages.length > 0 && valuePathsRef.current.length > 0) {
+        appendPathSamples(livePathMessages, valuePathsRef.current, "live");
       }
 
       // After a seek the frame is a backfill: drop positions of topics it doesn't contain.
@@ -1050,7 +1091,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
     return () => {
       context.onRender = undefined;
     };
-  }, [appendPathSamples, appendTrack, colorPathsRef, context, hasTrailRef]);
+  }, [appendPathSamples, appendTrack, context, hasTrailRef, valuePathsRef]);
 
   useEffect(() => {
     renderDone();
@@ -1119,6 +1160,22 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
       if (!current) {
         continue;
       }
+      const style = config.topicStyles[topic];
+      if (style?.headingPath) {
+        // Without a value there is no arrow: the direction of travel could be wrong and look right
+        const samples = pathSamples.stores.get(style.headingPath);
+        const at = samples
+          ? upperBound(samples.columns.time, 0, samples.length, eventTimeSec(current)) - 1
+          : -1;
+        const measured =
+          samples && at >= 0
+            ? toCompassDegrees(samples.columns.value[at]!, style.headingFormat ?? "yaw-rad")
+            : undefined;
+        if (measured != undefined) {
+          result.set(topic, measured);
+        }
+        continue;
+      }
       const store = tracks.stores.get(topic);
       const end = store
         ? upperBound(store.columns.time, 0, store.length, eventTimeSec(current))
@@ -1129,7 +1186,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
       }
     }
     return result;
-  }, [currentNav, tracks]);
+  }, [config.topicStyles, currentNav, pathSamples, tracks]);
 
   // Refs for event handlers, which map feature indices back to messages.
   const currentRef = useLatest(currentMessages);
@@ -1199,7 +1256,6 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
       fadeDuration: 0,
     });
     instance.addControl(new AutoHideAttributionControl(), "bottom-right");
-    instance.addControl(new NavigationControl({ visualizePitch: true }), "top-right");
 
     instance.on("styleimagemissing", (event) => {
       if (event.id === ARROW_IMAGE && !instance.hasImage(ARROW_IMAGE)) {
@@ -1217,12 +1273,10 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
     });
     instance.on("movestart", (event) => {
       if ("originalEvent" in event && event.originalEvent) {
-        userMovingRef.current = true;
         didInitialFitRef.current = true;
       }
     });
     instance.on("moveend", (event) => {
-      userMovingRef.current = false;
       const center = instance.getCenter();
       viewRef.current = {
         center: { lat: center.lat, lon: center.lng },
@@ -1243,10 +1297,21 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
       instance.resize().redraw();
     });
     observer.observe(container);
+    const follow = new FollowCamera(instance, {
+      onPause: () => {
+        setIsFollowPaused(true);
+      },
+      onResume: () => {
+        setIsFollowPaused(false);
+      },
+    });
+    setFollowCamera(follow);
     setMap(instance);
     return () => {
       observer.disconnect();
+      follow.dispose();
       instance.remove();
+      setFollowCamera(undefined);
       setMap(undefined);
     };
   }, [configRef, context]);
@@ -1343,6 +1408,9 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
         settle();
         if (!controller.signal.aborted) {
           setSourceErrors((prev) => new Map(prev).set(url, toError(error).message));
+          if (!navigator.onLine) {
+            setIsIncomplete(true);
+          }
         }
       };
       if (kind === "vector") {
@@ -1361,7 +1429,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
         }, fail);
       }
     }
-  }, [config.layers, loadedRef, rememberWorkingSource, urlsSettled]);
+  }, [config.layers, loadedRef, rememberWorkingSource, retries, urlsSettled]);
 
   // On unmount: stop downloads and close files.
   const geoTiffsRef = useLatest(geoTiffs);
@@ -1376,6 +1444,19 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
     },
     [geoTiffsRef],
   );
+
+  useEffect(() => {
+    if (!map) {
+      return;
+    }
+    return followConnection(map, (state) => {
+      setIsIncomplete(state === "incomplete");
+      if (state === "online") {
+        setSourceErrors(new Map());
+        setRetries((count) => count + 1);
+      }
+    });
+  }, [map]);
 
   // Tile sources: remember them once a tile loads; report errors only if none ever loaded.
   useEffect(() => {
@@ -1622,6 +1703,13 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
     });
   }, [colors, config.topicStyles, previewTime, setOverlay, visibleTracks]);
 
+  const saveMeasurements = useCallback((measurements: Config["measurements"]) => {
+    // Only starting to draw, or undoing all of it, leaves the layout as it was
+    setConfig((prev) =>
+      _.isEqual(prev.measurements, measurements) ? prev : { ...prev, measurements },
+    );
+  }, []);
+
   const setMeasureData = useCallback(
     (data: FeatureCollection) => {
       setOverlay(OVERLAY.measure, data);
@@ -1697,36 +1785,34 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
 
   // Follow a topic.
   useEffect(() => {
-    if (!map || !config.followTopic || userMovingRef.current) {
-      return;
-    }
-    const messages = currentNav.get(config.followTopic);
-    const current = messages?.[messages.length - 1];
-    if (!current) {
-      return;
-    }
-    const center = lngLatOf(current);
-    const heading = config.followMode === "heading" ? headings.get(config.followTopic) : undefined;
-    const options = {
-      center,
-      ...(heading != undefined ? { bearing: heading } : {}),
+    const current = config.followTopic ? currentNav.get(config.followTopic)?.at(-1) : undefined;
+    const heading = headings.get(config.followTopic);
+    const target = current && {
+      center: lngLatOf(current),
+      ...(config.followMode === "heading"
+        ? heading != undefined && { bearing: heading }
+        : // Back from heading up: the map can't be turned north by hand
+          !config.allowRotation && { bearing: 0, pitch: 0 }),
     };
-    // Smooth follow glides during normal playback, which redraws the map on every display frame;
-    // otherwise jump, redrawing only when a new position arrives. Seeks and big moves always jump.
-    if (config.smoothFollow && map.getBounds().contains(center)) {
-      map.easeTo(
-        {
-          ...options,
-          duration: 200,
-          easing: (t) => t,
-          essential: true,
-        },
-        FOLLOW_MOVE_EVENT,
-      );
-    } else {
-      map.jumpTo(options, FOLLOW_MOVE_EVENT);
-    }
-  }, [config.followMode, config.followTopic, config.smoothFollow, currentNav, headings, map]);
+    followCamera?.setTarget(target, { isSmooth: config.smoothFollow });
+  }, [
+    config.allowRotation,
+    config.followMode,
+    config.followTopic,
+    config.smoothFollow,
+    currentNav,
+    followCamera,
+    headings,
+  ]);
+  // Choosing what or how to follow asks to see it
+  useEffect(() => {
+    followCamera?.resume();
+  }, [config.followMode, config.followTopic, followCamera]);
+
+  const zoomToData = useCallback(() => {
+    followCamera?.pause();
+    fitToData();
+  }, [fitToData, followCamera]);
 
   // --- Hover and click --------------------------------------------------------------------
 
@@ -1969,12 +2055,25 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
             setMeasureData={setMeasureData}
             measuringRef={measuringRef}
             exportSource={exportSource}
-            onFitToData={dataSize > 0 ? fitToData : undefined}
-            bottomLeft={legends.length > 0 ? <ColorLegends legends={legends} /> : undefined}
+            savedMeasurements={config.measurements}
+            saveMeasurements={saveMeasurements}
+            onFitToData={dataSize > 0 ? zoomToData : undefined}
+            bottomLeft={
+              isFollowPaused || legends.length > 0 ? (
+                <>
+                  {isFollowPaused && <RecenterButton onClick={() => followCamera?.resume()} />}
+                  {legends.length > 0 && <ColorLegends legends={legends} />}
+                </>
+              ) : undefined
+            }
           />
         )}
-        {eligibleTopics.length === 0 && (
-          <MapNotice>No NavSatFix, LocationFix(es), or GeoJSON topics</MapNotice>
+        {isIncomplete ? (
+          <MapNotice>Offline: only map areas seen before are shown</MapNotice>
+        ) : (
+          eligibleTopics.length === 0 && (
+            <MapNotice>No NavSatFix, LocationFix(es), or GeoJSON topics</MapNotice>
+          )
         )}
       </MapFrame>
     </ThemeProvider>

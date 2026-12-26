@@ -14,7 +14,7 @@ import { firstBindingLabel, KeyboardShortcut } from "@digitalis/suite-base/util/
  * {@link PanelIconButton} and the panel guide lists it, so the two can't drift apart.
  */
 export type PanelButton = {
-  /** Key in the panelButtons i18n namespace, which holds the title and the help text. */
+  /** Key in the panelButtons i18n namespace, for the title, and in panelButtonHelp. */
   id: keyof typeof panelButtons;
   icon: ComponentType<{ fontSize?: "small" | "inherit" }>;
   /**
