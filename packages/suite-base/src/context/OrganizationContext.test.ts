@@ -167,4 +167,49 @@ describe("useOrganizationSession", () => {
     expect(console.warn).toHaveBeenCalled();
     vi.mocked(console.warn).mockClear();
   });
+
+  it("offers to log in instead of swapping the layouts when a retry finds a session", async () => {
+    fetchSession.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const first = renderHook(() => useOrganizationSession(API_URL));
+    await waitFor(() => {
+      expect(first.result.current.status).toBe("unavailable");
+    });
+
+    fetchSession.mockResolvedValueOnce({ status: "authenticated", session });
+    act(() => {
+      window.dispatchEvent(new Event("online"));
+    });
+    await waitFor(() => {
+      expect(first.result.current).toMatchObject({
+        status: "unauthenticated",
+        login: expect.any(Function),
+      });
+    });
+    first.unmount();
+
+    // The page loaded again, as its login does
+    fetchSession.mockReturnValueOnce(new Promise(() => {}));
+    const { result } = renderHook(() => useOrganizationSession(API_URL));
+    expect(result.current).toMatchObject({ status: "authenticated", session });
+    expect(console.warn).toHaveBeenCalled();
+    vi.mocked(console.warn).mockClear();
+  });
+
+  it("asks again when the browser comes online while the first request is failing", async () => {
+    let fail: (error: Error) => void = () => {};
+    fetchSession.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        fail = reject;
+      }),
+    );
+    fetchSession.mockResolvedValueOnce({ status: "authenticated", session });
+    const { result } = renderHook(() => useOrganizationSession(API_URL));
+
+    window.dispatchEvent(new Event("online"));
+    fail(new TypeError("Failed to fetch"));
+
+    await waitFor(() => {
+      expect(result.current.status).toBe("authenticated");
+    });
+  });
 });

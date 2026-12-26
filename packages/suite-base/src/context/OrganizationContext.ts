@@ -102,14 +102,39 @@ export function useOrganizationSession(apiUrl: string | undefined): Organization
     }
     const isRetry = retries > 0;
     const controller = new AbortController();
+    let cameOnline = false;
+    window.addEventListener(
+      "online",
+      () => {
+        cameOnline = true;
+      },
+      { signal: controller.signal },
+    );
     void (async () => {
       try {
-        const result = await fetchCurrentSession(client);
+        const result = await fetchCurrentSession(client).catch(async (error: unknown) => {
+          // Back online while this request was already failing: ask once more
+          if (cameOnline && !controller.signal.aborted) {
+            return await fetchCurrentSession(client);
+          }
+          throw error;
+        });
         if (controller.signal.aborted) {
           return;
         }
         if (result.status === "authenticated") {
           writeCachedSession(apiUrl, result.session);
+          if (isRetry) {
+            // Signing in here would swap the layout manager under someone who is working. Loading
+            // the page again, whenever they choose to log in, starts on the session just saved.
+            setState({
+              status: "unauthenticated",
+              login: async () => {
+                window.location.reload();
+              },
+            });
+            return;
+          }
           // Same session as the cached one: keep the storage, so the layout manager isn't rebuilt.
           setState((previous) =>
             previous.status === "authenticated" && _.isEqual(previous.session, result.session)
