@@ -99,6 +99,21 @@ describe("detectConnection", () => {
       "wss://example.com/ws/example.mcap",
     ],
     ["ws://localhost:9090", "rosbridge-websocket", "ws://localhost:9090"],
+    [
+      "https://192.0.2.10:8766/#sha256=abababababababababababababababababababababababababababababababab",
+      "foxglove-websocket",
+      "https://192.0.2.10:8766/#sha256=abababababababababababababababababababababababababababababababab",
+    ],
+    [
+      "https://viewer.example/?ds=foxglove-websocket&ds.url=https%3A%2F%2F192.0.2.10%3A8766%2F%23sha256%3Dabababababababababababababababababababababababababababababababab",
+      "foxglove-websocket",
+      "https://192.0.2.10:8766/#sha256=abababababababababababababababababababababababababababababababab",
+    ],
+    [
+      "https://viewer.example/?ds=rosbridge-websocket&ds.url=ws://192.0.2.10:9091",
+      "rosbridge-websocket",
+      "ws://192.0.2.10:9091",
+    ],
     ["https://example.com/example.MCAP", "remote-file", "https://example.com/example.MCAP"],
     [
       "https://example.com/a.bag,https://example.com/b.bag",

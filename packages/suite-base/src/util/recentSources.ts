@@ -165,6 +165,13 @@ export function detectConnection(input: string): { sourceId: string; url: string
     return undefined;
   }
 
+  // A link to this app, e.g. as a bridge prints it: open the source it names
+  const linkedSource = parsed.searchParams.get("ds");
+  const linkedUrls = parsed.searchParams.getAll("ds.url");
+  if (linkedSource && linkedUrls.length === 1 && linkedUrls[0]) {
+    return { sourceId: linkedSource, url: linkedUrls[0] };
+  }
+
   switch (parsed.protocol) {
     case "ws:":
     case "wss:":
@@ -175,6 +182,10 @@ export function detectConnection(input: string): { sourceId: string; url: string
       };
     case "http:":
     case "https:": {
+      // Only a WebTransport bridge's URL carries its certificate hash
+      if (parsed.protocol === "https:" && parsed.hash.toLowerCase().startsWith("#sha256=")) {
+        return { sourceId: "foxglove-websocket", url };
+      }
       const pathname = parsed.pathname.toLowerCase();
       if (REMOTE_FILE_EXTENSIONS.some((ext) => pathname.endsWith(ext))) {
         return { sourceId: "remote-file", url };

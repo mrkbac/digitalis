@@ -24,6 +24,26 @@ export function isWebTransportUrl(url: string): boolean {
 }
 
 /**
+ * Whether Chrome may be asking the user to let this site reach the local network, which holds the
+ * connection until they answer. Says so too when nothing was asked yet; false in browsers that
+ * don't ask.
+ */
+export async function mayAskForLocalNetwork(): Promise<boolean> {
+  try {
+    const states = await Promise.all(
+      ["local-network", "loopback-network"].map(
+        async (name) =>
+          // Not in TypeScript's PermissionName yet
+          (await navigator.permissions.query({ name: name as PermissionName })).state,
+      ),
+    );
+    return states.includes("prompt");
+  } catch {
+    return false;
+  }
+}
+
+/**
  * The certificate hash in a `#sha256=<hex>` URL fragment, as 64 hex digits optionally separated
  * by colons (as browsers show fingerprints). Undefined without the fragment; throws for a bad hash.
  */
