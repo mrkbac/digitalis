@@ -332,6 +332,14 @@ export const panelButtons = {
     title: "Delete series",
     help: "Next to each series in the legend: removes it from the panel.",
   },
+  stateTransitionsCopyImage: {
+    title: "Copy image",
+    help: "Copies the chart with its series names to the clipboard as an image.",
+  },
+  stateTransitionsSavePng: {
+    title: "Save as PNG",
+    help: "Saves the chart with its series names as a PNG file.",
+  },
   threeDeeInspect: {
     title: "Inspect objects",
     help: "Turns on object inspection: shows the selected object's message and summarizes objects under the cursor.",
