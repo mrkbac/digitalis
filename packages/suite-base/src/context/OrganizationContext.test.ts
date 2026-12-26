@@ -212,4 +212,63 @@ describe("useOrganizationSession", () => {
       expect(result.current.status).toBe("authenticated");
     });
   });
+
+  describe("when the browser comes online while an app on a saved session is starting", () => {
+    async function startOnSavedSession() {
+      fetchSession.mockResolvedValueOnce({ status: "authenticated", session });
+      const first = renderHook(() => useOrganizationSession(API_URL));
+      await waitFor(() => {
+        expect(first.result.current.status).toBe("authenticated");
+      });
+      first.unmount();
+
+      let fail: (error: Error) => void = () => {};
+      fetchSession.mockReturnValueOnce(
+        new Promise((_resolve, reject) => {
+          fail = reject;
+        }),
+      );
+      const { result } = renderHook(() => useOrganizationSession(API_URL));
+      return {
+        result,
+        comeOnline: () => {
+          window.dispatchEvent(new Event("online"));
+          fail(new TypeError("Failed to fetch"));
+        },
+      };
+    }
+
+    it("keeps the running session when the second answer has another one", async () => {
+      const { result, comeOnline } = await startOnSavedSession();
+      const initial = result.current;
+      const changed = { ...session, user: { id: "user-1", displayName: "Renamed" } };
+      fetchSession.mockResolvedValueOnce({ status: "authenticated", session: changed });
+
+      comeOnline();
+
+      await waitFor(() => {
+        expect(localStorage.getItem("lichtblick.organization.session")).toContain("Renamed");
+      });
+      expect(result.current).toBe(initial);
+    });
+
+    it("offers to log in without leaving the page when the login has ended", async () => {
+      const oidc = {
+        issuer: "https://idp.example",
+        clientId: "app",
+        scopes: [],
+        silentLogin: true,
+      };
+      vi.mocked(startSilentLogin).mockClear();
+      const { result, comeOnline } = await startOnSavedSession();
+      fetchSession.mockResolvedValueOnce({ status: "unauthenticated", oidc });
+
+      comeOnline();
+
+      await waitFor(() => {
+        expect(result.current.status).toBe("unauthenticated");
+      });
+      expect(startSilentLogin).not.toHaveBeenCalled();
+    });
+  });
 });

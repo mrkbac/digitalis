@@ -100,7 +100,9 @@ export function useOrganizationSession(apiUrl: string | undefined): Organization
     if (!client || !apiUrl) {
       return;
     }
-    const isRetry = retries > 0;
+    // Set once someone may be working in the app: a late answer must not leave the page or swap
+    // the layouts then. While the status is "loading" the app isn't shown yet.
+    let isInUse = retries > 0;
     const controller = new AbortController();
     let cameOnline = false;
     window.addEventListener(
@@ -115,6 +117,7 @@ export function useOrganizationSession(apiUrl: string | undefined): Organization
         const result = await fetchCurrentSession(client).catch(async (error: unknown) => {
           // Back online while this request was already failing: ask once more
           if (cameOnline && !controller.signal.aborted) {
+            isInUse ||= readCachedSession(apiUrl) != undefined;
             return await fetchCurrentSession(client);
           }
           throw error;
@@ -124,15 +127,19 @@ export function useOrganizationSession(apiUrl: string | undefined): Organization
         }
         if (result.status === "authenticated") {
           writeCachedSession(apiUrl, result.session);
-          if (isRetry) {
-            // Signing in here would swap the layout manager under someone who is working. Loading
-            // the page again, whenever they choose to log in, starts on the session just saved.
-            setState({
-              status: "unauthenticated",
-              login: async () => {
-                window.location.reload();
-              },
-            });
+          if (isInUse) {
+            // Loading the page again, whenever the user chooses to log in, starts on the session
+            // just saved. An app that already runs on a saved session keeps that until then.
+            setState((previous) =>
+              previous.status === "authenticated"
+                ? previous
+                : {
+                    status: "unauthenticated",
+                    login: async () => {
+                      window.location.reload();
+                    },
+                  },
+            );
             return;
           }
           // Same session as the cached one: keep the storage, so the layout manager isn't rebuilt.
@@ -146,8 +153,7 @@ export function useOrganizationSession(apiUrl: string | undefined): Organization
           const { oidc } = result;
           const isDone =
             oidc != undefined &&
-            // It leaves the page, which must not interrupt someone who is working by now.
-            !isRetry &&
+            !isInUse &&
             (await startSilentLogin(oidc, controller.signal).catch((error: unknown) => {
               if (controller.signal.aborted) {
                 return true;
