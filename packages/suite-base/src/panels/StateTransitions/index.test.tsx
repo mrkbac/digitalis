@@ -16,11 +16,14 @@ import {
 } from "@digitalis/suite-base/components/MessagePathSyntax/PathSampleColumns";
 import { MessagePathDataItem } from "@digitalis/suite-base/components/MessagePathSyntax/useCachedGetMessagePathDataItems";
 import { usePathSampleHistory } from "@digitalis/suite-base/components/MessagePathSyntax/usePathSampleHistory";
+import { panelMenuItems } from "@digitalis/suite-base/components/PanelToolbar/panelMenuItems";
 import { MAX_SAMPLES_PER_PATH } from "@digitalis/suite-base/panels/StateTransitions/constants";
 import { SamplesByPath } from "@digitalis/suite-base/panels/StateTransitions/types";
+import { copyPng, downloadPng } from "@digitalis/suite-base/panels/shared/imageExport";
 import { MessageEvent } from "@digitalis/suite-base/players/types";
 import MessageEventBuilder from "@digitalis/suite-base/testing/builders/MessageEventBuilder";
 
+import { chartToPng } from "./chartImage";
 import { useDecodedMessageRange } from "./hooks/useDecodedMessageRange";
 import StateTransitionsPanelWithHoc from "./index";
 import { StateTransitionConfig } from "./types";
@@ -83,6 +86,21 @@ vi.mock("@digitalis/suite-base/panels/StateTransitions/hooks/useStateTransitions
     matchesApproximate: mockMatchesApproximate,
   }),
 }));
+const mockChartElement = vi.hoisted((): { current: HTMLElement | undefined } => ({
+  current: undefined,
+}));
+vi.mock("./chartImage", () => ({ chartToPng: vi.fn() }));
+vi.mock("@digitalis/suite-base/panels/shared/imageExport", () => ({
+  copyPng: vi.fn().mockResolvedValue(undefined),
+  downloadPng: vi.fn().mockResolvedValue(undefined),
+}));
+const mockContextMenu = vi.hoisted(() => ({ getItems: new Set<unknown>() }));
+vi.mock("@digitalis/suite-base/components/PanelContextMenu", () => ({
+  PanelContextMenu: ({ getItems }: { getItems: unknown }) => {
+    mockContextMenu.getItems.add(getItems);
+    return <></>;
+  },
+}));
 vi.mock("@digitalis/suite-base/panels/StateTransitions/hooks/useChartScalesAndBounds", () => ({
   __esModule: true,
   default: () => ({
@@ -90,10 +108,12 @@ vi.mock("@digitalis/suite-base/panels/StateTransitions/hooks/useChartScalesAndBo
     xScale: {},
     databounds: { x: { min: 0, max: 10 }, y: { min: 0, max: 1 } },
     width: 800,
-    sizeRef: { current: undefined },
+    sizeRef: vi.fn(),
+    sizeElement: mockChartElement.current,
   }),
 }));
 vi.mock("@digitalis/suite-base/components/PanelContext", () => ({
+  default: React.createContext({ id: "StateTransitions!test" }),
   usePanelContext: () => ({ setMessagePathDropConfig: vi.fn() }),
 }));
 vi.mock("@digitalis/suite-base/panels/StateTransitions/hooks/usePanelSettings");
@@ -165,6 +185,7 @@ describe("StateTransitions", () => {
     vi.clearAllMocks();
     mockCurrentTime = 0;
     mockMatchesApproximate = false;
+    mockContextMenu.getItems.clear();
     mockUseDecodedMessageRange.mockReturnValue([{}]);
     mockUsePathSampleHistory.mockReturnValue({});
   });
@@ -333,6 +354,32 @@ describe("StateTransitions", () => {
     // Nothing before the playhead (t=0), so Shift+N does not seek.
     fireEvent.keyDown(document, { key: "N", shiftKey: true });
     expect(mockSeekPlayback).toHaveBeenCalledTimes(2);
+  });
+
+  it("copies and saves the chart from the menu", async () => {
+    const png = new Blob(["png"]);
+    vi.mocked(chartToPng).mockResolvedValue(png);
+    mockChartElement.current = document.createElement("div");
+    const chart = mockChartElement.current.appendChild(document.createElement("canvas"));
+    const paths = [{ value: "/a.b", timestampMethod: "receiveTime" as const }];
+    renderPanel({ paths });
+
+    const [copy, save] = panelMenuItems("StateTransitions!test");
+    copy!.onClick();
+    expect(chartToPng).toHaveBeenCalledWith(chart, expect.objectContaining({ paths }));
+    await expect(vi.mocked(copyPng).mock.calls[0]![0]).resolves.toBe(png);
+    save!.onClick();
+    expect(downloadPng).toHaveBeenCalledWith(expect.any(Promise), "state_transitions.png");
+  });
+
+  it("keeps the same menu while new data arrives, so a long press is not cut off", () => {
+    const paths = [{ value: "/a.b", timestampMethod: "receiveTime" as const }];
+    const { rerender } = render(
+      <StateTransitionsPanel config={{ paths, isSynced: true }} saveConfig={vi.fn()} />,
+    );
+    mockCurrentTime = 2;
+    rerender(<StateTransitionsPanel config={{ paths, isSynced: true }} saveConfig={vi.fn()} />);
+    expect(mockContextMenu.getItems.size).toBe(1);
   });
 
   it("with several condition panels, N only seeks in the hovered one", () => {

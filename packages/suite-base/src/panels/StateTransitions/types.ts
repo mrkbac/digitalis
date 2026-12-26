@@ -12,6 +12,7 @@ import { PathSampleColumns } from "@digitalis/suite-base/components/MessagePathS
 import type { SelectRow } from "@digitalis/suite-base/panels/StateTransitions/arrayRows";
 import type { StateTransitionRow } from "@digitalis/suite-base/panels/StateTransitions/hooks/types";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
+import { PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
 import { TimestampMethod } from "@digitalis/suite-base/util/time";
 
 export type StateTransitionPath = {
@@ -39,6 +40,7 @@ export type StateTransitionConfig = {
   xAxisRange?: number;
   xAxisLabel?: string;
   showPoints?: boolean;
+  [PANEL_TITLE_CONFIG_KEY]?: string;
 };
 
 export type StateTransitionPanelProps = {
