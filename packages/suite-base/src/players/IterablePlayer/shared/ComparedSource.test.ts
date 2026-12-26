@@ -4,6 +4,7 @@
 import { Time } from "@foxglove/rostime";
 
 import { MessageEvent } from "@digitalis/suite";
+import { originalReceiveTime } from "@digitalis/suite-base/players/originalReceiveTime";
 
 import {
   IIterableSource,
@@ -87,6 +88,18 @@ describe("compared recordings", () => {
       ["second", { sec: 5, nsec: 500_000_000 }, 3.5],
     ]);
   });
+  it("keeps the recorded receive time of shifted messages", async () => {
+    const source = new ComparedSource(new FakeSource({ file: { startSec: 100 } }), "/b");
+    await source.initialize();
+    source.alignStartTo({ sec: 10, nsec: 0 }, 1.5);
+    const [event] = await source.getBackfillMessages({
+      topics: new Map([["/b/imu", { topic: "/b/imu" }]]),
+      time: { sec: 12, nsec: 0 },
+    });
+    expect(event!.receiveTime).toEqual({ sec: 11, nsec: 500_000_000 });
+    expect(originalReceiveTime(event!)).toEqual({ sec: 100, nsec: 0 });
+  });
+
   it("prefixes topics and aligns every recording to the earliest start", async () => {
     const source = new MultiIterableSource(
       {

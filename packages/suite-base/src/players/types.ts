@@ -37,6 +37,11 @@ export type MessageEvent<T = unknown> = SuiteMessageEvent<T> & {
   serializedSizeInBytes?: number;
   /** Opaque identifier of a recording record, stable across reads in the same player. */
   recordId?: string;
+  /**
+   * Seconds added to `receiveTime` to line up compared recordings; unset when it is as recorded.
+   * See `originalReceiveTime`.
+   */
+  timeShiftSec?: number;
 };
 
 export type TopicSelection = Map<string, SubscribePayload>;
@@ -64,6 +69,16 @@ export type BatchIteratorOptions = {
    * most range readers take "has a range" to mean "is a complete recording".
    */
   liveHistory?: boolean;
+};
+
+export type InspectionIteratorOptions = {
+  start?: Time;
+  end?: Time;
+  /**
+   * Decode the messages and return these top-level fields of each. A message that can't be decoded
+   * is returned without a payload.
+   */
+  fields?: readonly string[];
 };
 
 export interface Player {
@@ -107,13 +122,14 @@ export interface Player {
     options?: BatchIteratorOptions,
   ) => AsyncIterableIterator<Readonly<IteratorResult>> | undefined;
   /**
-   * Inspect topics in one pass without decoding; returned events omit message payloads. Returns
-   * undefined when any topic has no stored records, e.g. a user-script or converter output: only
-   * recorded (physical) topics can be inspected. Creating the iterator reads nothing.
+   * Inspect topics in one pass without decoding; returned events omit message payloads, except for
+   * the requested `fields`. Returns undefined when any topic has no stored records, e.g. a
+   * user-script or converter output: only recorded (physical) topics can be inspected. Creating the
+   * iterator reads nothing.
    */
   getInspectionIterator?: (
     topics: readonly string[],
-    options?: { start?: Time; end?: Time },
+    options?: InspectionIteratorOptions,
   ) => AsyncIterableIterator<Readonly<IteratorResult>> | undefined;
   // Read the most recent message per topic at or before a given time, independent of the current
   // playback position. Not available for live/real-time data sources.

@@ -31,6 +31,27 @@ function computeSubscriptionHash(topic: string, subscribePayload: SubscribePaylo
   return subscribePayload.fields ? topic + "+" + subscribePayload.fields.join("+") : topic;
 }
 
+/** A message with only these top-level fields. */
+export function pickFields(
+  message: Record<string, unknown>,
+  fields: readonly string[],
+): Record<string, unknown> {
+  // Not lodash `pick`: it reads "a.b" as a nested path and skips keys like `constructor`.
+  // defineProperty instead of assignment so a `__proto__` field stays a plain data field.
+  const result = {};
+  for (const field of fields) {
+    if (field in message) {
+      Object.defineProperty(result, field, {
+        value: message[field],
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
+    }
+  }
+  return result;
+}
+
 /**
  * Attempts to deserialize a message event. Returns the deserialized MessageEvent on success,
  * or an alert IteratorResult on failure.
@@ -415,33 +436,25 @@ export class DeserializingIterableSource implements IDeserializedIterableSource 
     return deserializedMsgs;
   }
 
+  /** Decodes a raw message of `topic`; throws when it can't be decoded */
+  public decode(topic: string, data: Uint8Array): Record<string, unknown> {
+    const deserialize = this.#shared.deserializersByTopic[topic];
+    if (!deserialize) {
+      throw new Error(`Failed to find deserializer for topic ${topic}`);
+    }
+    return deserialize(data) as Record<string, unknown>;
+  }
+
   #deserializeMessage(
     rawMessageEvent: MessageEvent<Uint8Array>,
     subscription: SubscribePayload & { subscriptionHash: string },
   ): MessageEvent {
     const { topic, message } = rawMessageEvent;
 
-    const deserialize = this.#shared.deserializersByTopic[topic];
-    if (!deserialize) {
-      throw new Error(`Failed to find deserializer for topic ${topic}`);
-    }
-
-    const deserializedMessage = deserialize(message) as Record<string, unknown>;
+    const deserializedMessage = this.decode(topic, message);
     let msg = deserializedMessage;
     if (subscription.fields) {
-      // Not lodash `pick`: it reads "a.b" as a nested path and skips keys like `constructor`.
-      // defineProperty instead of assignment so a `__proto__` field stays a plain data field.
-      msg = {};
-      for (const field of subscription.fields) {
-        if (field in deserializedMessage) {
-          Object.defineProperty(msg, field, {
-            value: deserializedMessage[field],
-            enumerable: true,
-            writable: true,
-            configurable: true,
-          });
-        }
-      }
+      msg = pickFields(deserializedMessage, subscription.fields);
     }
 
     const msgSizeEstimate = this.#shared.sizes.estimate(

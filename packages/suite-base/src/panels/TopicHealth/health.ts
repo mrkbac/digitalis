@@ -6,6 +6,7 @@
 
 import { Time, toSec } from "@foxglove/rostime";
 
+import { DelayStats } from "@digitalis/suite-base/panels/DataSourceInfo/inspection";
 import { TopicStats } from "@digitalis/suite-base/players/types";
 import { LiveRate } from "@digitalis/suite-base/util/LiveTopicRates";
 
@@ -25,13 +26,18 @@ export type TopicHealthConfig = {
   sortByStatus?: boolean;
   /** Allowed rate shortfall in percent before a topic counts as slow. */
   tolerancePercent?: number;
+  /** Delay in seconds above which it is highlighted. */
+  lateAfterSec?: number;
   topics: Record<string, TopicSettings>;
 };
 
 export const DEFAULT_TOLERANCE_PERCENT = 20;
 
+export const DEFAULT_LATE_AFTER_SEC = 0.5;
+
 export const DEFAULT_CONFIG: TopicHealthConfig = {
   tolerancePercent: DEFAULT_TOLERANCE_PERCENT,
+  lateAfterSec: DEFAULT_LATE_AFTER_SEC,
   topics: {},
 };
 
@@ -194,4 +200,44 @@ export function formatSeconds(seconds: number | undefined): string {
     return "—";
   }
   return seconds < 1 ? `${(seconds * 1000).toFixed(0)} ms` : `${seconds.toFixed(1)} s`;
+}
+
+export type DelayCell = { text: string; help?: string; isLate?: boolean };
+
+/**
+ * What the Delay and Max delay cells show. A delay that can't be real is named instead of shown as
+ * a number: the two times then come from clocks that don't match.
+ */
+export function describeDelay(
+  stats: DelayStats | undefined,
+  { isRecording, lateAfterSec }: { isRecording: boolean; lateAfterSec: number },
+): { typical: DelayCell; max: DelayCell } {
+  const without = (text: string, help?: string) => ({
+    typical: { text, help },
+    max: { text: "—" },
+  });
+  if (!stats) {
+    return without("—");
+  }
+  if (stats.otherClock > stats.count) {
+    return without(
+      "Unsynced",
+      "The stamps are more than an hour off the receive times, so they come from another clock or from older data.",
+    );
+  }
+  const seconds = isRecording ? stats.median : stats.recent;
+  if (seconds == undefined) {
+    return without("No stamp", "The messages have no header stamp or timestamp to compare with.");
+  }
+  if (seconds < 0) {
+    return without(
+      "Ahead",
+      `Stamped ${formatSeconds(-seconds)} after they were received: the sender's clock runs ahead, or it stamps messages for the future.`,
+    );
+  }
+  const cell = (value: number): DelayCell => ({
+    text: formatSeconds(value),
+    isLate: value > lateAfterSec,
+  });
+  return { typical: cell(seconds), max: cell(stats.max ?? seconds) };
 }

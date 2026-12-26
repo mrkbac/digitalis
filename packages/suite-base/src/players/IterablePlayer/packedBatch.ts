@@ -22,6 +22,7 @@ export type PackedBatch<MessageType> = {
   numbers: Float64Array;
   messages: MessageType[];
   recordIds?: (string | undefined)[];
+  timeShifts?: (number | undefined)[];
   /** Results that are not plain message events, by their position in the batch */
   others: [position: number, result: IteratorResult<MessageType>][];
 };
@@ -39,6 +40,7 @@ export function packBatch<MessageType>(batch: readonly IteratorResult<MessageTyp
   const numbers = new Float64Array(batch.length * STRIDE);
   const messages: MessageType[] = [];
   let recordIds: (string | undefined)[] | undefined;
+  let timeShifts: (number | undefined)[] | undefined;
   const others: PackedBatch<MessageType>["others"] = [];
   // A set: messages may share one backing buffer, and listing it twice makes postMessage throw
   const buffers = new Set<ArrayBufferLike>();
@@ -72,6 +74,10 @@ export function packBatch<MessageType>(batch: readonly IteratorResult<MessageTyp
       recordIds ??= [];
       recordIds[i] = result.msgEvent.recordId;
     }
+    if (result.msgEvent.timeShiftSec != undefined) {
+      timeShifts ??= [];
+      timeShifts[i] = result.msgEvent.timeShiftSec;
+    }
     messages.push(message);
     if (message instanceof Uint8Array) {
       buffers.add(message.buffer);
@@ -79,14 +85,17 @@ export function packBatch<MessageType>(batch: readonly IteratorResult<MessageTyp
   }
 
   const transfer = [...buffers, nameIndexes.buffer, numbers.buffer] as Transferable[];
-  return { packed: { names, nameIndexes, numbers, messages, recordIds, others }, transfer };
+  return {
+    packed: { names, nameIndexes, numbers, messages, recordIds, timeShifts, others },
+    transfer,
+  };
 }
 
 /** The batch `packBatch` packed, in its original order */
 export function unpackBatch<MessageType>(
   packed: PackedBatch<MessageType>,
 ): IteratorResult<MessageType>[] {
-  const { names, nameIndexes, numbers, messages, recordIds, others } = packed;
+  const { names, nameIndexes, numbers, messages, recordIds, timeShifts, others } = packed;
   const batch: IteratorResult<MessageType>[] = [];
   let next = 0;
   for (const [position, result] of others) {
@@ -119,6 +128,10 @@ export function unpackBatch<MessageType>(
     if (recordId != undefined) {
       msgEvent.recordId = recordId;
     }
+    const timeShiftSec = timeShifts?.[i];
+    if (timeShiftSec != undefined) {
+      msgEvent.timeShiftSec = timeShiftSec;
+    }
     return { type: "message-event", msgEvent };
   }
 }
@@ -136,6 +149,7 @@ const FIELDS = {
   sizeInBytes: "packed",
   originalMessageEvent: "unpacked",
   recordId: "packed",
+  timeShiftSec: "packed",
   topicConfig: "unpacked",
   serializedSizeInBytes: "unpacked",
 } as const satisfies Record<keyof MessageEvent, "packed" | "unpacked">;

@@ -38,6 +38,16 @@ const docs: PanelDocs = {
         "Read **Jitter**, **Max gap** and **Bandwidth**.",
       ],
     },
+    {
+      title: "See how late messages arrive",
+      intro: "Spot a lagging sensor or network.",
+      steps: [
+        "Click **Detailed statistics** in the topic's row.",
+        "Read **Delay** and **Max delay**: the time from a message's stamp until it was received.",
+        "Set **Highlight delay above (s)** in the settings to color long delays.",
+        "To see it over time, plot the topic with `.@delay`, e.g. `/imu.@delay`.",
+      ],
+    },
   ],
   sections: [
     {
@@ -51,6 +61,16 @@ const docs: PanelDocs = {
           "Not measured",
           "No rate is known for the topic; enable detailed statistics to measure it.",
         ],
+        [
+          "Delay",
+          "The median: of the last 50 messages when live, of all messages in a recording. Only exact when the clocks of sender and receiver match.",
+        ],
+        ["Ahead", "The stamps are later than the receive times, so the clocks differ."],
+        [
+          "Unsynced",
+          "The stamps are more than an hour off, so they come from another clock or older data.",
+        ],
+        ["No stamp", "The messages have no `header.stamp` or `timestamp`."],
       ],
     },
   ],

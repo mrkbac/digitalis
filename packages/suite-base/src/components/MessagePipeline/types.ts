@@ -18,6 +18,7 @@ import {
   PublishPayload,
   SubscribePayload,
   Topic,
+  InspectionIteratorOptions,
 } from "@digitalis/suite-base/players/types";
 import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 
@@ -51,13 +52,13 @@ export type MessagePipelineContext = Immutable<{
     options?: BatchIteratorOptions,
   ) => AsyncIterableIterator<Readonly<IteratorResult>> | undefined;
   /**
-   * Inspect topics in one pass without decoding; returned events omit message payloads. Returns
+   * Inspect topics in one pass without decoding; see Player.getInspectionIterator. Returns
    * undefined when any topic has no stored records, e.g. a user-script or converter output: only
    * recorded (physical) topics can be inspected. Creating the iterator reads nothing.
    */
   getInspectionIterator?: (
     topics: readonly string[],
-    options?: { start?: Time; end?: Time },
+    options?: InspectionIteratorOptions,
   ) => AsyncIterableIterator<Readonly<IteratorResult>> | undefined;
   // Read the most recent message on `topic` at or before `time`, independent of the current
   // playback position. Resolves to `undefined` if unsupported (e.g. live data sources) or if no

@@ -145,6 +145,7 @@ export function buildTopicConverterRegistration(
               schemaName,
               receiveTime: msgEvent.receiveTime,
               publishTime: msgEvent.publishTime,
+              timeShiftSec: msgEvent.timeShiftSec,
               message,
               sizeInBytes: msgEvent.sizeInBytes,
             });

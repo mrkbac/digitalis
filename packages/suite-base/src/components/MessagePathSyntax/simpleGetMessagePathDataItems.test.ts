@@ -175,6 +175,29 @@ describe("simpleGetMessagePathDataItems", () => {
     expect(get("/foo.image.@abs")).toEqual([]);
   });
 
+  it("compares the stamp with the receive time for .@delay", () => {
+    const message: MessageEvent = {
+      topic: "/foo",
+      receiveTime: { sec: 12, nsec: 500_000_000 },
+      message: { header: { stamp: { sec: 12, nsec: 250_000_000 } } },
+      schemaName: "",
+      sizeInBytes: 0,
+    };
+    const get = (path: string) => simpleGetMessagePathDataItems(message, parseMessagePath(path)!);
+
+    expect(get("/foo.@delay")).toEqual([0.25]);
+    expect(get("/foo.header.stamp.@delay")).toEqual([0.25]);
+    expect(get("/foo.@delay.@mul(1000)")).toEqual([250]);
+    expect(get("/foo.@delay * 1000")).toEqual([250]);
+    expect(get("(-/foo.@delay).@abs")).toEqual([0.25]);
+    expect(get("/foo.header.@delay")).toEqual([]);
+
+    // Moved by 100 s to line up with another recording; the stamp is not
+    const shifted = { ...message, receiveTime: { sec: 112, nsec: 500_000_000 }, timeShiftSec: 100 };
+    const path = parseMessagePath("/foo.@delay")!;
+    expect(simpleGetMessagePathDataItems(shifted, path)).toEqual([0.25]);
+  });
+
   it("drops items paired with a value older than the path's max_age", () => {
     const message = (topic: string, sec: number, x: number): MessageEvent => ({
       topic,

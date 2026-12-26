@@ -40,6 +40,7 @@ import * as PanelAPI from "@digitalis/suite-base/PanelAPI";
 import useGlobalVariables, {
   GlobalVariables,
 } from "@digitalis/suite-base/hooks/useGlobalVariables";
+import { originalReceiveTime } from "@digitalis/suite-base/players/originalReceiveTime";
 import { MessageEvent, Topic } from "@digitalis/suite-base/players/types";
 import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 import {
@@ -420,7 +421,12 @@ export function getMessagePathDataItems(
         traverse(value, pathIndex + 1, `${path}{${pathItem.repr}}`, structureItem);
       }
     } else if (pathItem.type === "modifier") {
-      const modified = applyModifier(value, pathItem, resolveTopicArg);
+      const modified = applyModifier(
+        value,
+        pathItem,
+        resolveTopicArg,
+        originalReceiveTime(message),
+      );
       if (modified != undefined) {
         // The schema does not describe modifier results
         traverse(modified, pathIndex + 1, `${path}.@${pathItem.repr}`, undefined);
@@ -438,10 +444,16 @@ export function getMessagePathDataItems(
     const suffix = modifiers
       .map((part) => (part.type === "modifier" ? `.@${part.repr}` : ""))
       .join("");
-    forEachExpressionValue(filledInPath, message.message, resolveTopicArg, (value, index) => {
-      const path = index == undefined ? first.repr : `(${first.repr})[${index}]`;
-      queriedData.push({ value, path: path + suffix, constantName: undefined });
-    });
+    forEachExpressionValue(
+      filledInPath,
+      message.message,
+      resolveTopicArg,
+      originalReceiveTime(message),
+      (value, index) => {
+        const path = index == undefined ? first.repr : `(${first.repr})[${index}]`;
+        queriedData.push({ value, path: path + suffix, constantName: undefined });
+      },
+    );
     return queriedData;
   }
   const structure: MessagePathStructureItemMessage | undefined =

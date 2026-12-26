@@ -10,6 +10,7 @@ import { LiveTopicRates } from "@digitalis/suite-base/util/LiveTopicRates";
 import {
   HISTORY_LENGTH,
   averageRate,
+  describeDelay,
   RateSample,
   recordingAge,
   recordingRate,
@@ -148,5 +149,35 @@ describe("topicStatus", () => {
         staleAfterSec: 1,
       }),
     ).toBe("ok");
+  });
+});
+
+describe("describeDelay", () => {
+  const options = { isRecording: true, lateAfterSec: 0.5 };
+  const texts = (...args: Parameters<typeof describeDelay>) => {
+    const { typical, max } = describeDelay(...args);
+    return [typical.text, max.text];
+  };
+
+  it("shows the median and the maximum, and marks long ones", () => {
+    const delays = { count: 9, otherClock: 0, median: 0.02, recent: 0.7, max: 1.25 };
+    expect(describeDelay(delays, options)).toEqual({
+      typical: { text: "20 ms", isLate: false },
+      max: { text: "1.3 s", isLate: true },
+    });
+    expect(texts(delays, { ...options, isRecording: false })).toEqual(["700 ms", "1.3 s"]);
+  });
+
+  it("names delays that can't be real instead of showing a number", () => {
+    expect(texts(undefined, options)).toEqual(["—", "—"]);
+    expect(texts({ count: 0, otherClock: 0 }, options)).toEqual(["No stamp", "—"]);
+    expect(texts({ count: 1, otherClock: 5, median: 1, max: 1 }, options)).toEqual([
+      "Unsynced",
+      "—",
+    ]);
+    expect(texts({ count: 5, otherClock: 0, median: -0.3, max: 0.1 }, options)).toEqual([
+      "Ahead",
+      "—",
+    ]);
   });
 });

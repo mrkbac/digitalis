@@ -7,8 +7,10 @@
 
 import { Time, fromNanoSec, toNanoSec } from "@foxglove/rostime";
 
+import { messageDelay, STAMP_FIELDS } from "@digitalis/message-path";
 import { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline";
 import { IteratorResult } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
+import { originalReceiveTime } from "@digitalis/suite-base/players/originalReceiveTime";
 import { MessageEvent, Topic } from "@digitalis/suite-base/players/types";
 
 import { loadScan, saveScan } from "./scanCache";
@@ -32,9 +34,28 @@ export type TopicInspection = {
     jitterNs: number;
     duplicateTimestamps: number;
   };
+  /** From the messages' stamps; undefined when the scan didn't read them */
+  delay?: DelayStats;
   /** The longest intervals between consecutive messages, longest first */
   largestIntervals: Interval[];
 };
+
+/** How long after their own stamps messages were received, in seconds */
+export type DelayStats = {
+  /** Messages with a delay; the others have no stamp or one from another clock */
+  count: number;
+  /** Messages whose stamp can't come from the receiver's clock, see MAX_DELAY_SEC */
+  otherClock: number;
+  /** Median of all messages, of a sample for many */
+  median?: number;
+  /** Median of the last RECENT_DELAYS messages */
+  recent?: number;
+  max?: number;
+};
+
+/** A stamp further off than this comes from another clock or older data, not from a slow network */
+export const MAX_DELAY_SEC = 3600;
+const RECENT_DELAYS = 50;
 
 export type Interval = { start: Time; nanoseconds: bigint };
 
@@ -61,6 +82,8 @@ export type InspectionState = {
   minimum: number;
   maximum: number;
   sample: number[];
+  /** Set once a message came with its content */
+  delays?: { count: number; otherClock: number; max: number; sample: number[]; recent: number[] };
 };
 
 export function createInspectionState(): InspectionState {
@@ -84,6 +107,60 @@ export function createInspectionState(): InspectionState {
   };
 }
 
+/** Reservoir sampling keeps median memory bounded independently of recording length. */
+function addToSample(sample: number[], value: number, count: number): void {
+  if (sample.length < INTERVAL_SAMPLE_SIZE) {
+    sample.push(value);
+    return;
+  }
+  const index = Math.floor(Math.random() * count);
+  if (index < INTERVAL_SAMPLE_SIZE) {
+    sample[index] = value;
+  }
+}
+
+function medianOf(values: readonly number[]): number | undefined {
+  const sorted = values.toSorted((a, b) => a - b);
+  const middle = sorted.length >> 1;
+  return sorted.length % 2 === 1 || sorted.length === 0
+    ? sorted[middle]
+    : (sorted[middle - 1]! + sorted[middle]!) / 2;
+}
+
+function updateDelays(state: InspectionState, message: unknown, receiveTime: Time): void {
+  const delays = (state.delays ??= {
+    count: 0,
+    otherClock: 0,
+    max: -Infinity,
+    sample: [],
+    recent: [],
+  });
+  const delay = messageDelay(message, receiveTime);
+  if (delay.kind === "unstamped") {
+    return;
+  }
+  if (delay.kind === "otherClock" || Math.abs(delay.seconds) > MAX_DELAY_SEC) {
+    delays.otherClock++;
+    return;
+  }
+  delays.recent[delays.count % RECENT_DELAYS] = delay.seconds;
+  delays.count++;
+  delays.max = Math.max(delays.max, delay.seconds);
+  addToSample(delays.sample, delay.seconds, delays.count);
+}
+
+function finishDelays({ delays }: InspectionState): DelayStats | undefined {
+  return (
+    delays && {
+      count: delays.count,
+      otherClock: delays.otherClock,
+      median: medianOf(delays.sample),
+      recent: medianOf(delays.recent),
+      max: delays.count > 0 ? delays.max : undefined,
+    }
+  );
+}
+
 /** Adds one message, preferring the exact serialized size over the decoded estimate. */
 export function updateInspection(
   state: InspectionState,
@@ -91,7 +168,14 @@ export function updateInspection(
     receiveTime,
     sizeInBytes,
     serializedSizeInBytes,
-  }: Pick<MessageEvent, "receiveTime" | "sizeInBytes" | "serializedSizeInBytes">,
+    message,
+    timeShiftSec,
+  }: Pick<
+    MessageEvent,
+    "receiveTime" | "sizeInBytes" | "serializedSizeInBytes" | "timeShiftSec"
+  > & {
+    message?: unknown;
+  },
 ): void {
   const { result } = state;
   const timeNs = toNanoSec(receiveTime);
@@ -100,6 +184,9 @@ export function updateInspection(
   result.estimatedBytes ||= serializedSizeInBytes == undefined;
   result.first ??= receiveTime;
   result.last = receiveTime;
+  if (message != undefined) {
+    updateDelays(state, message, originalReceiveTime({ receiveTime, timeShiftSec }));
+  }
   const previousNs = state.previousNs;
   state.previousNs = timeNs;
   if (previousNs == undefined) {
@@ -135,24 +222,18 @@ export function updateInspection(
   state.minimum = Math.min(state.minimum, ns);
   state.maximum = Math.max(state.maximum, ns);
   state.positiveIntervals++;
-  if (state.sample.length < INTERVAL_SAMPLE_SIZE) {
-    state.sample.push(ns);
-  } else {
-    // Reservoir sampling keeps median memory bounded independently of recording length.
-    const index = Math.floor(Math.random() * state.positiveIntervals);
-    if (index < INTERVAL_SAMPLE_SIZE) {
-      state.sample[index] = ns;
-    }
-  }
+  addToSample(state.sample, ns, state.positiveIntervals);
 }
 
 /** Snapshot with timing statistics; the state stays usable for further updates. */
 export function finishInspection(state: InspectionState): TopicInspection {
+  const delay = finishDelays(state);
   if (state.intervals === 0) {
     return {
       ...state.result,
       largestIntervals: [...state.result.largestIntervals],
       timing: undefined,
+      delay,
     };
   }
   // Calculate median of instantaneous Hz, including the arithmetic middle pair.
@@ -173,6 +254,7 @@ export function finishInspection(state: InspectionState): TopicInspection {
         : intervals[middle];
   return {
     ...state.result,
+    delay,
     largestIntervals: [...state.result.largestIntervals],
     timing: {
       minimumHz: state.positiveIntervals > 0 ? 1e9 / state.maximum : undefined,
@@ -270,6 +352,8 @@ type ScanOptions = {
   signal: AbortSignal;
   onProgress: (count: number) => void;
   onResult: (results: ReadonlyMap<string, TopicInspection>) => void;
+  /** Also decode the messages for their stamps, to measure delays */
+  withDelay?: boolean;
 };
 
 /**
@@ -292,7 +376,9 @@ export async function inspectSourceTopics(
   const found = new Map(
     names.flatMap((name) => {
       const inspection = stored?.get(name);
-      return inspection ? [[name, inspection] as const] : [];
+      return inspection && (options.withDelay !== true || inspection.delay)
+        ? [[name, inspection] as const]
+        : [];
     }),
   );
   if (found.size > 0) {
@@ -318,7 +404,11 @@ async function scanSourceTopics(options: ScanOptions): Promise<void> {
   const sourceName = (name: string) =>
     topics.find((topic) => topic.name === name)?.aliasedFromName ?? name;
   const sourceNames = [...new Set(names.map(sourceName))];
-  const shared = pipeline.getInspectionIterator?.(sourceNames, { start, end });
+  const shared = pipeline.getInspectionIterator?.(sourceNames, {
+    start,
+    end,
+    ...(options.withDelay === true && { fields: STAMP_FIELDS }),
+  });
   if (shared) {
     const results = await inspectTopics(shared, sourceNames, start, end, signal, onProgress);
     onResult(new Map(names.map((name) => [name, results.get(sourceName(name))!])));

@@ -1,12 +1,15 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
+import { STAMP_FIELDS } from "./delay";
 import { filterComparisons, filterMatches } from "./filterMatches";
 import {
   applyModifier,
+  DELAY,
   FLOAT64_STRUCTURE,
   isTopicArg,
   modifierResultStructure,
+  ReceiveTime,
   ResolveTopicArg,
   MAX_AGE,
 } from "./modifiers";
@@ -186,6 +189,11 @@ export function expressionTopLevelFields(
           } else if (part.type === "name") {
             fields.add(part.name);
             return true;
+          } else if (part.type === "modifier" && part.name === DELAY) {
+            for (const field of STAMP_FIELDS) {
+              fields.add(field);
+            }
+            return true;
           } else {
             return false;
           }
@@ -296,7 +304,11 @@ function topicArgPath(parts: readonly MessagePathPart[]): (string | number)[] {
   );
 }
 
-type Evaluate = (message: unknown, resolveTopicArg: ResolveTopicArg | undefined) => unknown;
+type Evaluate = (
+  message: unknown,
+  resolveTopicArg: ResolveTopicArg | undefined,
+  receiveTime: ReceiveTime | undefined,
+) => unknown;
 
 /** A slice that can select more than one element, e.g. `[:]` but not `[0]` */
 function isRange(part: MessagePathPart): boolean {
@@ -309,6 +321,7 @@ function walk(
   parts: readonly MessagePathPart[],
   index: number,
   resolveTopicArg: ResolveTopicArg | undefined,
+  receiveTime: ReceiveTime | undefined,
   out: unknown[] | undefined,
 ): unknown {
   let current = value;
@@ -327,7 +340,7 @@ function walk(
         }
         break;
       case "modifier":
-        current = applyModifier(current, part, resolveTopicArg);
+        current = applyModifier(current, part, resolveTopicArg, receiveTime);
         break;
       case "slice": {
         const { start, end } = part;
@@ -340,7 +353,7 @@ function walk(
           break;
         }
         for (let k = first; k <= last; k++) {
-          walk(current[k], parts, i + 1, resolveTopicArg, out);
+          walk(current[k], parts, i + 1, resolveTopicArg, receiveTime, out);
         }
         return undefined;
       }
@@ -523,13 +536,14 @@ function compileNode(node: MessagePathExpression, topicName: string): Evaluate {
         return (_message, resolveTopicArg) => resolveTopicArg?.(arg);
       }
       if (parts.some(isRange)) {
-        return (message, resolveTopicArg) => {
+        return (message, resolveTopicArg, receiveTime) => {
           const out: unknown[] = [];
-          walk(message, parts, 0, resolveTopicArg, out);
+          walk(message, parts, 0, resolveTopicArg, receiveTime, out);
           return out;
         };
       }
-      return (message, resolveTopicArg) => walk(message, parts, 0, resolveTopicArg, undefined);
+      return (message, resolveTopicArg, receiveTime) =>
+        walk(message, parts, 0, resolveTopicArg, receiveTime, undefined);
     }
     case "unary": {
       const operand = compileNode(node.operand, topicName);
@@ -538,19 +552,19 @@ function compileNode(node: MessagePathExpression, topicName: string): Evaluate {
           const t = truth(x);
           return t == undefined ? undefined : !t;
         };
-        return (message, resolveTopicArg) => {
-          const value = operand(message, resolveTopicArg);
+        return (message, resolveTopicArg, receiveTime) => {
+          const value = operand(message, resolveTopicArg, receiveTime);
           return isArrayLike(value) ? Array.from(value, not) : not(value);
         };
       }
       if (node.op === "+") {
-        return (message, resolveTopicArg) => {
-          const value = operand(message, resolveTopicArg);
+        return (message, resolveTopicArg, receiveTime) => {
+          const value = operand(message, resolveTopicArg, receiveTime);
           return isArrayLike(value) ? Array.from(value, toNumber) : toNumber(value);
         };
       }
-      return (message, resolveTopicArg) => {
-        const value = operand(message, resolveTopicArg);
+      return (message, resolveTopicArg, receiveTime) => {
+        const value = operand(message, resolveTopicArg, receiveTime);
         return isArrayLike(value) ? Array.from(value, negate) : negate(value);
       };
     }
@@ -560,24 +574,29 @@ function compileNode(node: MessagePathExpression, topicName: string): Evaluate {
       // eslint-disable-next-line @digitalis/strict-equality
       if (node.right.kind === "literal" && node.right.value === null) {
         const left = compileNode(node.left, topicName);
-        return (message, resolveTopicArg) => nullCheck(left(message, resolveTopicArg), op);
+        return (message, resolveTopicArg, receiveTime) =>
+          nullCheck(left(message, resolveTopicArg, receiveTime), op);
       }
       const left = compileNode(node.left, topicName);
       const right = compileNode(node.right, topicName);
       const fn = (x: unknown, y: unknown) => binary(op, x, y);
-      return (message, resolveTopicArg) =>
-        elementWise(left(message, resolveTopicArg), right(message, resolveTopicArg), fn);
+      return (message, resolveTopicArg, receiveTime) =>
+        elementWise(
+          left(message, resolveTopicArg, receiveTime),
+          right(message, resolveTopicArg, receiveTime),
+          fn,
+        );
     }
     case "modified": {
       const inner = compileNode(node.expression, topicName);
       const { modifiers } = node;
-      return (message, resolveTopicArg) => {
-        let value = inner(message, resolveTopicArg);
+      return (message, resolveTopicArg, receiveTime) => {
+        let value = inner(message, resolveTopicArg, receiveTime);
         for (const modifier of modifiers) {
           if (value == undefined) {
             return undefined;
           }
-          value = applyModifier(value, modifier, resolveTopicArg);
+          value = applyModifier(value, modifier, resolveTopicArg, receiveTime);
         }
         return value;
       };
@@ -597,13 +616,14 @@ export function evaluateExpression(
   topicName: string,
   message: unknown,
   resolveTopicArg?: ResolveTopicArg,
+  receiveTime?: ReceiveTime,
 ): unknown {
   let evaluate = compiled.get(expression);
   if (!evaluate) {
     evaluate = compileNode(expression, topicName);
     compiled.set(expression, evaluate);
   }
-  return evaluate(message, resolveTopicArg);
+  return evaluate(message, resolveTopicArg, receiveTime);
 }
 
 /**
@@ -618,6 +638,7 @@ export function forEachExpressionValue(
   },
   message: unknown,
   resolveTopicArg: ResolveTopicArg | undefined,
+  receiveTime: ReceiveTime | undefined,
   fn: (value: unknown, index: number | undefined) => void,
 ): void {
   const parts = path.messagePath;
@@ -627,9 +648,10 @@ export function forEachExpressionValue(
   }
   // Modifiers apply to the whole result, so `(/a.v[:] * 2).@max` reduces the array
   const result = afterModifiers(
-    evaluateExpression(first.expression, path.topicName, message, resolveTopicArg),
+    evaluateExpression(first.expression, path.topicName, message, resolveTopicArg, receiveTime),
     parts,
     resolveTopicArg,
+    receiveTime,
   );
   if (!isArrayLike(result)) {
     if (result != undefined) {
@@ -649,11 +671,15 @@ function afterModifiers(
   value: unknown,
   parts: readonly MessagePathPart[],
   resolveTopicArg: ResolveTopicArg | undefined,
+  receiveTime: ReceiveTime | undefined,
 ): unknown {
   let current = value;
   for (let i = 1; i < parts.length && current != undefined; i++) {
     const part = parts[i]!;
-    current = part.type === "modifier" ? applyModifier(current, part, resolveTopicArg) : undefined;
+    current =
+      part.type === "modifier"
+        ? applyModifier(current, part, resolveTopicArg, receiveTime)
+        : undefined;
   }
   return current;
 }

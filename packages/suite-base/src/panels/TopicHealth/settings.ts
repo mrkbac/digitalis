@@ -6,7 +6,7 @@
 
 import type { DocumentedNodes } from "@digitalis/suite-base/panels/shared/documentedSettings";
 
-import { TopicHealthConfig } from "./health";
+import { DEFAULT_LATE_AFTER_SEC, TopicHealthConfig } from "./health";
 
 /** Only topics with overrides get a node; the table edits expectations inline. */
 export function buildSettingsTree(config: TopicHealthConfig): DocumentedNodes {
@@ -22,6 +22,15 @@ export function buildSettingsTree(config: TopicHealthConfig): DocumentedNodes {
           max: 100,
           step: 5,
           value: config.tolerancePercent,
+        },
+        lateAfterSec: {
+          label: "Highlight delay above (s)",
+          help: "Colors delays longer than this, from a message's stamp until it was received.",
+          input: "number",
+          min: 0,
+          step: 0.1,
+          value: config.lateAfterSec,
+          placeholder: String(DEFAULT_LATE_AFTER_SEC),
         },
         sortByStatus: {
           label: "Problems first",
@@ -61,7 +70,7 @@ export function buildSettingsTree(config: TopicHealthConfig): DocumentedNodes {
                   },
                   deepStats: {
                     label: "Detailed statistics",
-                    help: "Scans the recording, or subscribes on live sources, for jitter, max gap and bandwidth.",
+                    help: "Scans the recording, or subscribes on live sources, for jitter, max gap, delay and bandwidth.",
                     input: "boolean",
                     value: settings.deepStats ?? false,
                   },

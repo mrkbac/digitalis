@@ -32,6 +32,21 @@ describe("subscription", () => {
       });
     });
 
+    it("subscribes only to the stamp for .@delay", () => {
+      const fields = ["header", "timestamp"];
+      expect(toPayload("/foo.@delay")).toEqual({ topic: "/foo", preloadType: "full", fields });
+      expect(toPayload("/foo{mode==2}.@delay")).toEqual({
+        topic: "/foo",
+        preloadType: "full",
+        fields: [...fields, "mode"],
+      });
+      expect(toPayload("/foo.@delay * 1000")).toEqual({
+        topic: "/foo",
+        preloadType: "full",
+        fields,
+      });
+    });
+
     it("subscribes to the fields an expression reads", () => {
       expect(toPayload("/foo.a.x - /foo{mode==2}.b + /bar.c")).toEqual({
         topic: "/foo",

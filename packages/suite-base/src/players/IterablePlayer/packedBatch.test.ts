@@ -19,6 +19,7 @@ describe("packBatch", () => {
           receiveTime: { sec: 1, nsec: 5 },
           publishTime: { sec: 1, nsec: 4 },
           recordId: "record:1",
+          timeShiftSec: -2.5,
           message: new Uint8Array(shared, 0, 4),
           sizeInBytes: 4,
         },

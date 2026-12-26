@@ -23,7 +23,10 @@ async function* messages(): AsyncIterableIterator<IteratorResult> {
   }
 }
 
-async function inspect(cacheKey: string | undefined, { reuseCached = true } = {}) {
+async function inspect(
+  cacheKey: string | undefined,
+  { reuseCached = true, withDelay = false } = {},
+) {
   const getInspectionIterator = vi.fn(() => messages());
   const results = new Map<string, TopicInspection>();
   await inspectSourceTopics({
@@ -41,6 +44,7 @@ async function inspect(cacheKey: string | undefined, { reuseCached = true } = {}
     },
     cacheKey,
     reuseCached,
+    withDelay,
   });
   return { scanned: getInspectionIterator.mock.calls.length > 0, inspection: results.get("/a") };
 }
@@ -124,5 +128,17 @@ describe("saveScan", () => {
     expect(await loadScan("evict 1", now)).toBeDefined();
     expect(await loadScan(`evict ${MAX_SCANS}`, now)).toBeDefined();
     expect(await loadScan("evict 1", now + MAX_AGE_MS + 1)).toBeUndefined();
+  });
+});
+
+describe("scans with delays", () => {
+  it("scans again when the stored scan did not read the stamps", async () => {
+    const key = "delay";
+    const plain = (await inspect(undefined)).inspection!;
+    await saveScan(key, new Map([["/a", { ...plain, delay: undefined }]]));
+    expect((await inspect(key)).scanned).toBe(false);
+    expect((await inspect(key, { withDelay: true })).scanned).toBe(true);
+    await settle();
+    expect((await inspect(key, { withDelay: true })).scanned).toBe(false);
   });
 });

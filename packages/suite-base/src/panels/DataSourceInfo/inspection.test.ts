@@ -262,3 +262,40 @@ it("takes the median interval from intervals, not from the median rate", async (
   // Intervals 1 ms and 3 ms: median 2 ms, while 1 / median(1000 Hz, 333 Hz) is 1.5 ms.
   expect(result.timing?.medianIntervalNs).toBe(2_000_000);
 });
+
+describe("message delays", () => {
+  const inspect = (delays: (number | undefined)[]) => {
+    const state = createInspectionState();
+    delays.forEach((delay, i) => {
+      const receiveTime = { sec: 1_700_000_000 + i, nsec: 0 };
+      updateInspection(state, {
+        receiveTime,
+        sizeInBytes: 1,
+        message: delay == undefined ? {} : { timestamp: { sec: receiveTime.sec - delay, nsec: 0 } },
+      });
+    });
+    return finishInspection(state).delay;
+  };
+
+  it("is undefined when the messages came without content", () => {
+    const state = createInspectionState();
+    updateInspection(state, { receiveTime: start, sizeInBytes: 1 });
+    expect(finishInspection(state).delay).toBeUndefined();
+  });
+
+  it("reports the median, the maximum and the median of the last 50 messages", () => {
+    const delays = [...Array<number>(60).fill(1), 9, ...Array<number>(49).fill(3)];
+    expect(inspect(delays)).toEqual({ count: 110, otherClock: 0, median: 1, recent: 3, max: 9 });
+  });
+
+  it("keeps stamps from another clock out of the delays", () => {
+    expect(inspect([1, 100_000, undefined, 2])).toEqual({
+      count: 2,
+      otherClock: 1,
+      median: 1.5,
+      recent: 1.5,
+      max: 2,
+    });
+    expect(inspect([undefined])).toMatchObject({ count: 0, median: undefined, max: undefined });
+  });
+});
