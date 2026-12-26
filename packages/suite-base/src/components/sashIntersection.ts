@@ -40,25 +40,40 @@ export function crossingSashes(sash: HTMLElement, x: number, y: number): HTMLEle
   });
 }
 
-/** Class marking a sash that is being dragged as part of a junction, so it shows as active. */
+/** Class marking a sash hovered or dragged as part of a junction, so it shows as active. */
 export const JUNCTION_ACTIVE_CLASS = "lb-sash-junction-active";
 
 /** Attribute set on the dockview shell while a sash is dragged; its cursor then wins everywhere. */
 export const SASH_DRAG_ATTRIBUTE = "data-sash-drag";
 
-/** Shows a move cursor while hovering a junction. Call on `pointermove`. */
-export function updateJunctionCursor(event: PointerEvent): void {
+/** Shows a move cursor and lights up every line while hovering a junction. Call on `pointermove`. */
+export function updateJunctionHover(event: PointerEvent): void {
   if (event.buttons !== 0 || !isSash(event.target)) {
     return;
   }
-  const atJunction = crossingSashes(event.target, event.clientX, event.clientY).length > 0;
-  event.target.style.cursor = atJunction ? "move" : "";
+  const crossing = crossingSashes(event.target, event.clientX, event.clientY);
+  unmarkJunction(event.target, crossing);
+  for (const sash of crossing) {
+    sash.classList.add(JUNCTION_ACTIVE_CLASS);
+  }
+  event.target.style.cursor = crossing.length > 0 ? "move" : "";
 }
 
-/** Drops a sash's junction cursor once the pointer leaves it. Call on `pointerout`. */
-export function clearJunctionCursor(event: PointerEvent): void {
-  if (isSash(event.target)) {
+/** Ends a junction's hover once the pointer leaves the sash. Call on `pointerout`. */
+export function clearJunctionHover(event: PointerEvent): void {
+  // While dragging, the pointer leaves the sash at a panel's minimum size.
+  if (event.buttons === 0 && isSash(event.target)) {
+    unmarkJunction(event.target, []);
     event.target.style.removeProperty("cursor");
+  }
+}
+
+function unmarkJunction(sash: HTMLElement, except: readonly Element[]): void {
+  const root = sash.closest(".dv-shell") ?? sash.ownerDocument;
+  for (const marked of root.querySelectorAll(`.${JUNCTION_ACTIVE_CLASS}`)) {
+    if (!except.includes(marked)) {
+      marked.classList.remove(JUNCTION_ACTIVE_CLASS);
+    }
   }
 }
 

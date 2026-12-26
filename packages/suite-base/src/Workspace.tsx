@@ -239,6 +239,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
   const containerRef = useRef<HTMLDivElement>(null);
   const startRef = useRef<StartHandle>(null);
   const [layoutArea, setLayoutArea] = useState<HTMLDivElement | null>(null);
+  const [panelBar, setPanelBar] = useState<HTMLDivElement | null>(null);
   const { availableSources, selectSource } = usePlayerSelection();
   const playerPresence = useMessagePipeline(selectPlayerPresence);
   const { alertCount, highestSeverity } = useAlertCount();
@@ -941,7 +942,11 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
             {/* The Open screen is its own step: without a source no workspace waits behind it. */}
             {(!dataSourceDialog.open || playerPresence !== PlayerPresence.NOT_PRESENT) && (
               <Stack key={playerId} data-testid="workspace-panels">
-                {narrow && !panelWindowOpen ? <SinglePanelLayout /> : <PanelLayout />}
+                {narrow && !panelWindowOpen ? (
+                  <SinglePanelLayout barContainer={panelBar} />
+                ) : (
+                  <PanelLayout />
+                )}
               </Stack>
             )}
             {/* Over the layout, remounted with its panels for the same reason */}
@@ -951,6 +956,9 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
             )}
           </div>
         </Sidebars>
+        {/* A narrow window's panel tabs: below the sidebars, which cover the panels only, so another
+            panel is one tap away. The Open screen has no panels to switch. */}
+        <div ref={setPanelBar} className={classes.panelBar} hidden={dataSourceDialog.open} />
         {play && pause && seek && (
           <div style={{ flexShrink: 0 }} data-testid="playback-controls">
             <PlaybackControls

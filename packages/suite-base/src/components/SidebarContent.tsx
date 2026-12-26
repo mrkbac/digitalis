@@ -32,7 +32,14 @@ export function SidebarContent({
   const { classes } = useStyles();
 
   return (
-    <Stack overflow="auto" fullHeight flex="auto" gap={1}>
+    <Stack
+      overflow="auto"
+      fullHeight
+      flex="auto"
+      gap={1}
+      // A scrollbar that comes and goes would push the content
+      style={{ scrollbarGutter: "stable" }}
+    >
       {!disableToolbar && (
         <div className={classes.toolbar}>
           <Typography component="h2" variant="h4" style={{ fontWeight: 800, flex: "auto" }}>

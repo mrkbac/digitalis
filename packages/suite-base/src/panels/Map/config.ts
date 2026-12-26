@@ -93,13 +93,17 @@ export const DEFAULT_POINT_SIZE = 3;
 const FOLLOW_MOVE = "lichtblickFollowMove";
 export const FOLLOW_MOVE_EVENT = { [FOLLOW_MOVE]: true };
 
+export function isFollowMove(event: object): boolean {
+  return FOLLOW_MOVE in event;
+}
+
 /**
  * Whether a finished camera move should be saved to the layout. Following moves the map on every
  * frame; saving each move would rewrite the layout (and its undo history) many times a second and
  * mark it edited. A follow move that ends after Follow was turned off is the final view: save it.
  */
 export function shouldSaveView(event: object, config: Pick<Config, "followTopic">): boolean {
-  return !(FOLLOW_MOVE in event) || config.followTopic === "";
+  return !isFollowMove(event) || config.followTopic === "";
 }
 
 function migrateLayers(legacy: LegacyConfig): MapLayer[] {
@@ -342,6 +346,7 @@ export function buildSettingsTree(
   eligibleTopics: Omit<Topic, "datatype">[],
   saved: readonly SourceParams[],
   layerErrors: ReadonlyMap<string, string>,
+  { hasSavedMaps } = { hasSavedMaps: false },
 ): DocumentedNodes {
   const followOptions = eligibleTopics
     .filter((t) => !isGeoJSONSchema(t.schemaName) && !config.disabledTopics.includes(t.name))
@@ -353,7 +358,7 @@ export function buildSettingsTree(
       input: "select",
       value: config.followTopic,
       options: [{ label: "Off", value: "" }, ...followOptions],
-      help: "Keeps this topic's latest position centered on the map.",
+      help: "Keeps this topic's latest position centered on the map. Panning pauses it until you click Re-center.",
     }),
     followMode: config.followTopic
       ? {
@@ -419,7 +424,7 @@ export function buildSettingsTree(
   const layers: DocumentedNode = {
     label: "Map layers",
     help: "Stacked top-most first: base maps, overlays, elevation, or your own sources.",
-    actions: layerStackActions(saved),
+    actions: layerStackActions(saved, { hasSavedMaps }),
     children: layerStackChildren(config.layers, saved, MAP_SOURCE_KINDS, (layer) =>
       layerErrors.get(layer.id),
     ),
@@ -499,7 +504,10 @@ function updateTopic(draft: Config, path: readonly string[], value: unknown) {
   }
 }
 
-/** Pure reducer for settings tree actions. "forget-saved" is a side effect left to the caller. */
+/**
+ * Pure reducer for settings tree actions. "forget-saved" and "clear-offline-maps" are side effects
+ * left to the caller.
+ */
 export function applySettingsAction(
   config: Config,
   action: SettingsTreeAction,

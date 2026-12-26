@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { BasicBuilder } from "@lichtblick/test-builders";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { useSnackbar } from "notistack";
 import type { Mock } from "vitest";
@@ -134,6 +134,16 @@ describe("LayoutBrowser", () => {
   it("renders without crashing", () => {
     render(<LayoutBrowser />);
     expect(screen.getByTestId("create-new-layout")).toBeInTheDocument();
+  });
+
+  it("keeps the other ways to get a layout in one menu", () => {
+    render(<LayoutBrowser />);
+    expect(screen.queryByTestId("import-layout")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "More layout actions" }));
+    expect(screen.getAllByRole("menuitem").map((item) => item.dataset.testid)).toEqual([
+      "layout-from-template",
+      "import-layout",
+    ]);
   });
 
   describe("processAction useEffect", () => {

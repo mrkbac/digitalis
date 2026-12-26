@@ -87,7 +87,7 @@ E2E tests: `pnpm test:e2e:web`
 Declare everything once; the panel and its guide page (ⓘ button, panel guide) both read the declaration, so they can't drift. The Log panel (`packages/suite-base/src/panels/Log`) is the reference.
 
 - **Settings:** a pure builder returning `DocumentedNodes` (`panels/shared/documentedSettings.ts`), used by the panel and by `docs.ts` with the default config. Every field needs `help`; `usePanelSettingsTreeUpdate` rejects trees without it.
-- **Buttons:** `buttons.ts` with `PanelButton` declarations, title and help in `i18n/en/panelButtons.ts`; draw them with `PanelIconButton` (or `usePanelButtonTitle` for custom elements).
+- **Buttons:** `buttons.ts` with `PanelButton` declarations, title in `i18n/en/panelButtons.ts` and help in `i18n/en/panelButtonHelp.ts`; draw them with `PanelIconButton` (or `usePanelButtonTitle` for custom elements).
 - **Keyboard and mouse:** `shortcuts.ts` with `KeyboardShortcut` declarations (keys and mouse gestures of one action together), registered in `panels/index.ts`. Bind key handling from them with `shortcutKeyHandlers` / `findShortcut`.
 - **`docs.ts`:** a one-sentence intro, schemas from the panel's constants, `buttons`, `settings`, `tasks` for what users come to do, an optional `demo` (synthetic data) whose tasks the guide plays step by step, and `sections` only for facts no declaration covers. Plot is the reference. Never name keys or gestures in prose.
 - **Static docs:** `pnpm docs:build` (part of `web:build:prod`) pre-renders the guide (`PanelGuideSite`, the same React page) to `/docs/<panel>` and `/llms.txt`; the browser hydrates it, so the live demo and search work there too.
@@ -112,7 +112,11 @@ Readers scan. Write less.
 - Don't push features or fixes directly to `licht`. Tiny fork-only config tweaks (deploy config) may go direct.
 - No upstream PRs or merges unless the user asks.
 - Before merging: `pnpm typecheck` and `pnpm build:packages` (CI runs it; unlike `typecheck` it also checks test files), targeted Vitest tests, and `pnpm lint:ci --no-error-on-unmatched-pattern <changed files>` (the script pins the tsgolint backend: oxlint would otherwise pick tsrs-lint, which still reports false positives). Merge with `gh pr merge --merge` (merge commit) and delete the branch.
-- Every pushed branch gets a Cloudflare Workers preview at `<branch>.digitalis.marko.im` (`/` in the branch name becomes `-`, e.g. `feature-foo`); merging into `licht` deploys digitalis.marko.im. Previews log in by themselves while the browser is signed in at the organization server; their access is read-only.
+- Every pushed branch gets a Cloudflare Pages preview:
+  - Address: `<branch>.lichtblick-2pl.pages.dev`.
+  - `/` in the branch name becomes `-`, and the name is cut to 28 characters.
+  - It logs in by itself while the browser is signed in at the organization server.
+  - Its access is read-only.
 
 ### Parallel Sessions
 

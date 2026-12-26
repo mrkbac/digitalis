@@ -70,3 +70,35 @@ test("on a phone, the sidebar shows the settings of the panel in view", {
   await expect(panelTab(page, "Table")).toHaveAttribute("aria-selected", "true");
   await expectSettingsOf(page, "Table");
 });
+
+test("on a phone, the panel tabs stay in reach under a sidebar", {
+  tag: "@regression",
+}, async ({ page }) => {
+  // Given the settings of the panel in view
+  await page.route("**/phone-layout.json", async (route) => {
+    await route.fulfill({ json: LAYOUT });
+  });
+  const layoutUrl = encodeURIComponent("http://localhost:8080/phone-layout.json");
+  await page.goto(`/?layoutUrl=${layoutUrl}`);
+  await expect(panelTab(page, "Log")).toHaveAttribute("aria-selected", "true");
+  const sidebar = page.getByTestId("sidebar-left");
+  await page.getByTestId("left-sidebar-button").tap();
+  await sidebar.getByRole("tab", { name: "Panel", exact: true }).tap();
+  await expect(sidebar.getByText("Log panel", { exact: true })).toBeVisible();
+
+  // When another panel's tab is tapped, Then the settings stay open and follow
+  await panelTab(page, "Table").tap();
+  await expect(sidebar.getByText("Table panel", { exact: true })).toBeVisible();
+
+  // When that tab is tapped again, Then its panel shows
+  await panelTab(page, "Table").tap();
+  await expect(sidebar).toBeHidden();
+  await expect(panelTab(page, "Table")).toHaveAttribute("aria-selected", "true");
+
+  // When a tab is tapped under a sidebar page that isn't about a panel, Then its panel shows
+  await page.getByTestId("left-sidebar-button").tap();
+  await sidebar.getByRole("tab", { name: "Topics", exact: true }).tap();
+  await panelTab(page, "Notes").tap();
+  await expect(sidebar).toBeHidden();
+  await expect(panelTab(page, "Notes")).toHaveAttribute("aria-selected", "true");
+});
