@@ -76,6 +76,12 @@ export function buildSettingsTree(
           value: config.minLogLevel,
           options: LOG_LEVEL_OPTIONS,
         },
+        groupRepeats: {
+          input: "boolean",
+          label: t("groupRepeats"),
+          help: t("groupRepeatsHelp"),
+          value: config.groupRepeats ?? true,
+        },
       },
     },
     topics: topicListNode({

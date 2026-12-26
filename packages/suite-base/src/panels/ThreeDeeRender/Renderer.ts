@@ -27,13 +27,13 @@ import {
   Topic,
   VariableValue,
 } from "@digitalis/suite";
-import { PanelContextMenuItem } from "@digitalis/suite-base/components/PanelContextMenu";
 import {
   Asset,
   BuiltinPanelExtensionContext,
   DraggedMessagePath,
   MessagePathDropStatus,
 } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import type { PanelMenuItem } from "@digitalis/suite-base/components/PanelToolbar/panelMenuItems";
 import {
   HUDItemManager,
   HUDItem,
@@ -2535,9 +2535,9 @@ export class Renderer extends EventEmitter<RendererEvents> {
 
     this.settings.errors.remove(FOLLOW_TF_PATH, FOLLOW_FRAME_NOT_FOUND);
   }
-  public getContextMenuItems = (): PanelContextMenuItem[] => {
+  public getMenuItems = (): PanelMenuItem[] => {
     return Array.from(this.sceneExtensions.values()).flatMap((extension) =>
-      extension.getContextMenuItems(),
+      extension.getMenuItems(),
     );
   };
 
