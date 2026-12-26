@@ -327,7 +327,12 @@ export function TopicList(): React.JSX.Element {
           <div
             ref={scrollRef}
             tabIndex={-1}
-            style={{ flex: "1 1 100%", overflowY: "auto", outline: "none" }}
+            style={{
+              flex: "1 1 100%",
+              overflowY: "auto",
+              scrollbarGutter: "stable",
+              outline: "none",
+            }}
           >
             <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
               {virtualizer.getVirtualItems().map((virtualRow) =>

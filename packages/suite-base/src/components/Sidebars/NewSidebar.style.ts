@@ -84,7 +84,6 @@ export const useStyles = makeStyles()((theme) => ({
   tabContent: {
     flex: "auto",
     overflow: "auto",
-    // A scrollbar that comes and goes would push the content
-    scrollbarGutter: "stable",
+    // The pages scroll themselves and keep the space for their scrollbar
   },
 }));
