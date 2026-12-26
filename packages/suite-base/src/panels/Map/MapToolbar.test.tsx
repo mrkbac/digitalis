@@ -9,7 +9,8 @@ import "@testing-library/jest-dom/vitest";
 import { PANEL_ROOT_CLASS_NAME } from "@digitalis/suite-base/components/PanelRoot";
 import ThemeProvider from "@digitalis/suite-base/theme/ThemeProvider";
 
-import { CursorCoordinates, MapToolbar } from "./MapToolbar";
+import { CursorCoordinates, type MapExportSource, MapToolbar } from "./MapToolbar";
+import type { SavedMeasurement } from "./measure";
 
 vi.mock("maplibre-gl", () => ({
   Marker: class {
@@ -81,6 +82,14 @@ function fakeMap() {
   return { map: map as unknown as MapLibreMap, click, emit, setHandle, container };
 }
 
+/** A panel without data */
+const exportSource: MapExportSource = {
+  isLoading: () => false,
+  isEmpty: () => true,
+  read: () => ({ tracks: [], features: [] }),
+  toPng: async () => new Blob(),
+};
+
 describe("MapToolbar result card", () => {
   function setup() {
     const { map, click } = fakeMap();
@@ -94,6 +103,9 @@ describe("MapToolbar result card", () => {
           setMeasureData={setMeasureData}
           measuringRef={{ current: false }}
           onFitToData={undefined}
+          exportSource={exportSource}
+          savedMeasurements={[]}
+          saveMeasurements={vi.fn()}
         />
       </ThemeProvider>,
     );
@@ -151,7 +163,7 @@ describe("MapToolbar result card", () => {
 });
 
 describe("MapToolbar context menu", () => {
-  function setup() {
+  function setup(source = exportSource) {
     const { map, container, ...pointer } = fakeMap();
     const setMeasureData = vi.fn();
     const panel = document.createElement("div");
@@ -168,6 +180,9 @@ describe("MapToolbar context menu", () => {
           setMeasureData={setMeasureData}
           measuringRef={{ current: false }}
           onFitToData={undefined}
+          exportSource={source}
+          savedMeasurements={[]}
+          saveMeasurements={vi.fn()}
         />
       </ThemeProvider>,
       { container: root },
@@ -244,6 +259,30 @@ describe("MapToolbar context menu", () => {
     expect(points(setMeasureData)).toHaveLength(2);
   });
 
+  it("offers downloads once there is something to save and the tracks have loaded", () => {
+    // Given no data: nothing to download
+    const { rightClick, click } = setup();
+    const download = () => screen.getByRole("menuitem", { name: "Download as GPX" });
+    rightClick();
+    expect(download()).toHaveAttribute("aria-disabled", "true");
+
+    // When a measurement is drawn and finished, then it can be downloaded
+    fireEvent.click(screen.getByRole("menuitem", { name: "Measure from here" }));
+    click(30, 30);
+    fireEvent.click(screen.getByRole("button", { name: "Finish (Enter)" }));
+    rightClick();
+    expect(download()).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("waits with downloads while tracks are loading", () => {
+    const { rightClick } = setup({ ...exportSource, isEmpty: () => false, isLoading: () => true });
+    rightClick();
+    expect(screen.getByRole("menuitem", { name: "Download as KML" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+  });
+
   it("deletes the pressed point from the menu", () => {
     const { rightClick, setMeasureData, click, setHandle } = setup();
     rightClick();
@@ -282,6 +321,95 @@ describe("MapToolbar context menu", () => {
     emit("touchend", 14, 14);
     expect(points(setMeasureData)).toHaveLength(4);
     expect(points(setMeasureData)[1]!.geometry.coordinates).toEqual([14, 14]);
+  });
+});
+
+describe("MapToolbar saved measurements", () => {
+  function setup(saved: SavedMeasurement[]) {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const { map, click } = fakeMap();
+    const setMeasureData = vi.fn();
+    const saveMeasurements = vi.fn();
+    render(
+      <ThemeProvider isDark>
+        <MapToolbar
+          map={map}
+          units="metric"
+          showCoordinates={false}
+          setMeasureData={setMeasureData}
+          measuringRef={{ current: false }}
+          onFitToData={undefined}
+          exportSource={exportSource}
+          savedMeasurements={saved}
+          saveMeasurements={saveMeasurements}
+        />
+      </ThemeProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Measuring tools" }));
+    const wait = () => {
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+    };
+    return { click, setMeasureData, saveMeasurements, wait };
+  }
+  const area: SavedMeasurement = {
+    tool: "distance",
+    points: [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+    ],
+    closed: true,
+  };
+
+  it("draws the layout's measurements without saving them again, and clears them", () => {
+    const { setMeasureData, saveMeasurements, wait } = setup([area]);
+    const { features } = setMeasureData.mock.lastCall![0] as {
+      features: { geometry: { type: string } }[];
+    };
+    expect(features[0]!.geometry.type).toBe("Polygon");
+    wait();
+    expect(saveMeasurements).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear all measurements" }));
+    wait();
+    expect(saveMeasurements).toHaveBeenCalledExactlyOnceWith([]);
+  });
+
+  it("saves pins and lines once they rest, but not a single point of a line", () => {
+    const { click, saveMeasurements, wait } = setup([area]);
+    fireEvent.click(screen.getByRole("button", { name: "Measure distance and area" }));
+    click(5, 5);
+    wait();
+    expect(saveMeasurements).toHaveBeenLastCalledWith([area]);
+    click(6, 6);
+    click(7, 7);
+    expect(saveMeasurements).toHaveBeenCalledTimes(1);
+    wait();
+    expect(saveMeasurements).toHaveBeenCalledTimes(2);
+    const line = {
+      tool: "distance",
+      points: [
+        [5, 5],
+        [6, 6],
+        [7, 7],
+      ],
+    };
+    expect(saveMeasurements).toHaveBeenLastCalledWith([area, line]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Measuring tools" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pin points" }));
+    click(9, 9);
+    wait();
+    expect(saveMeasurements).toHaveBeenLastCalledWith([
+      area,
+      line,
+      { tool: "point", points: [[9, 9]] },
+    ]);
   });
 });
 

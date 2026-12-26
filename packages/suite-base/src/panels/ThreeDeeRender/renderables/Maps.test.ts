@@ -3,10 +3,14 @@
 import { WGS84_ELLIPSOID } from "3d-tiles-renderer";
 import * as THREE from "three";
 
+import { loadGeoTiff } from "@digitalis/suite-base/panels/Map/geotiff";
+import type { MapLayer } from "@digitalis/suite-base/panels/Map/layers";
+
 import type { Renderer } from "../Renderer";
 import { Transform, TransformTree } from "../transforms";
 import { LayerSettingsMap, Maps, groundHeight } from "./Maps";
 
+vi.mock("@digitalis/suite-base/panels/Map/geotiff", () => ({ loadGeoTiff: vi.fn() }));
 vi.mock("../ModelCache", () => ({ createBundledDracoLoader: vi.fn() }));
 
 function setup(locationFrame?: string) {
@@ -61,7 +65,7 @@ function setup(locationFrame?: string) {
     });
     maps.startFrame(time, "map", "map");
   };
-  return { maps, locate, fix, transformTree };
+  return { maps, renderer, locate, fix, transformTree };
 }
 
 describe("Maps location frame", () => {
@@ -157,5 +161,56 @@ describe("Maps ground height", () => {
     placed.updateMatrixWorld(true);
     expect(groundHeight(tiles, WGS84_ELLIPSOID, lat, lon)).toBeCloseTo(123, 3);
     expect(groundHeight(tiles, WGS84_ELLIPSOID, -lat, lon)).toBeUndefined();
+  });
+});
+
+describe("Maps GeoTIFFs", () => {
+  it("keeps files of hidden layers open and closes those that no layer uses any more", async () => {
+    vi.stubGlobal("devicePixelRatio", 1);
+    const dispose = vi.fn<(url: string) => void>();
+    vi.mocked(loadGeoTiff).mockImplementation(async (url) => ({
+      tiles: "geotiff://0/{z}/{x}/{y}",
+      bounds: [0, 0, 1, 1],
+      maxZoom: 3,
+      dispose: () => {
+        dispose(url);
+      },
+    }));
+    const { maps, renderer } = setup();
+    const renderable = maps.renderables.get("map")!;
+    const setStyle = vi.fn();
+    Object.assign(renderer, {
+      sharedMap: { layerId: renderable.name, setStyle, locate: vi.fn(), map: { off: vi.fn() } },
+    });
+    const layer = (url: string, state?: "hidden"): MapLayer => ({
+      id: url,
+      visible: state == undefined,
+      opacity: 1,
+      source: "custom",
+      custom: { kind: "geotiff", url },
+    });
+    const apply = async (layers: MapLayer[]) => {
+      setStyle.mockClear();
+      renderable.applySettings({ ...renderable.userData.settings, layers });
+      await vi.waitFor(
+        () => {
+          expect(setStyle).toHaveBeenCalled();
+        },
+        { timeout: 3000 },
+      );
+    };
+
+    await apply([layer("a.tif"), layer("b.tif")]);
+    await apply([layer("a.tif", "hidden"), layer("b.tif")]);
+    expect(dispose).not.toHaveBeenCalled();
+    await apply([layer("c.tif")]);
+    await vi.waitFor(() => {
+      expect(dispose.mock.calls.flat().sort()).toEqual(["a.tif", "b.tif"]);
+    });
+    maps.dispose();
+    await vi.waitFor(() => {
+      expect(dispose).toHaveBeenLastCalledWith("c.tif");
+    });
+    vi.unstubAllGlobals();
   });
 });

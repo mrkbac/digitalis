@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { Divider, IconButton, Paper, Tooltip, Typography } from "@mui/material";
-import type { FeatureCollection } from "geojson";
+import type { FeatureCollection, Geometry } from "geojson";
 import { Marker } from "maplibre-gl";
 import type {
   IControl,
@@ -31,14 +31,22 @@ import {
   type PanelContextMenuItem,
 } from "@digitalis/suite-base/components/PanelContextMenu";
 import { PANEL_FLOATING_TOOLBAR_HEIGHT } from "@digitalis/suite-base/components/PanelToolbar/constants";
+import {
+  type PanelMenuItem,
+  toContextMenuItems,
+  usePanelMenuItems,
+} from "@digitalis/suite-base/components/PanelToolbar/panelMenuItems";
 import { useLocalStorage } from "@digitalis/suite-base/hooks/useLocalStorage";
+import { copyPng, downloadPng } from "@digitalis/suite-base/panels/shared/imageExport";
 import clipboard from "@digitalis/suite-base/util/clipboard";
+import { downloadFiles } from "@digitalis/suite-base/util/download";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
 import type { ContextPress } from "@digitalis/suite-base/util/listenForContextPress";
 import { customTypography, fontWeight, overlay, radius as cornerRadius } from "@digitalis/theme";
 
 import { MAP_BUTTONS } from "./buttons";
-import { MEASURE_HANDLE_LAYERS } from "./features";
+import { createGeodataFile, ExportData, GeodataFormat, isExportEmpty } from "./exportGeodata";
+import { MEASURE_COLOR, MEASURE_HANDLE_LAYERS } from "./features";
 import {
   bearingDegrees,
   distanceMeters,
@@ -56,8 +64,10 @@ import {
   angleDegrees,
   compassDirection,
   heightStats,
+  isWorthSaving,
   measureFeatures,
   MeasureTool,
+  SavedMeasurement,
   TerrainSlope,
   terrainSlope,
   TOOL_RULES,
@@ -71,6 +81,9 @@ const TOUCH_PICK_PX = 20;
 
 /** Below this panel height the measuring tools fold into one button, so the column fits. */
 const FOLD_TOOLS_BELOW_PX = 380;
+
+/** How long the measurements rest before the layout gets them. */
+const SAVE_DELAY_MS = 300;
 
 /** The step-by-step hint shows until the user has made and left one measurement. */
 const HINT_SEEN_KEY = "lichtblick.map.measureHintSeen";
@@ -178,6 +191,16 @@ function labelElement(text: string): HTMLElement {
   return el;
 }
 
+/** The panel's data for the downloads; its identity must be stable, as the menus hold on to it. */
+export type MapExportSource = {
+  /** Whether tracks are still being read, so a file would miss part of them. */
+  isLoading: () => boolean;
+  isEmpty: () => boolean;
+  read: () => ExportData;
+  /** A picture of the map as shown */
+  toPng: () => Promise<Blob>;
+};
+
 type Props = {
   map: MapLibreMap;
   units: Units;
@@ -186,6 +209,11 @@ type Props = {
   /** Set while a measure tool is active, so the panel ignores clicks on data. */
   measuringRef: RefObject<boolean>;
   onFitToData: (() => void) | undefined;
+  exportSource: MapExportSource;
+  /** Measurements to start with, from the layout */
+  savedMeasurements: readonly SavedMeasurement[];
+  /** Called once the measurements have stopped changing; must be stable. */
+  saveMeasurements: (measurements: SavedMeasurement[]) => void;
   /** Shown above the cursor coordinates, next to the scale (e.g. color legends). */
   bottomLeft?: React.ReactNode;
 };
@@ -451,6 +479,36 @@ type Measurement = {
 
 let nextMeasurementId = 1;
 
+/** Measurements as features, without the ones that have too few points to measure anything. */
+function measurementsToExport(
+  measurements: readonly Measurement[],
+  units: Units,
+  elevationAt: (point: LngLat) => number | undefined,
+): ExportData["features"] {
+  return measurements.flatMap((m): ExportData["features"] => {
+    const shape = m.closed ? "area" : "path";
+    const { title, lines, labels } = summarize(m.tool, m.points, shape, units, elevationAt);
+    const feature = (name: string, description: string, geometry: Geometry) => ({
+      name,
+      description,
+      color: MEASURE_COLOR,
+      feature: { type: "Feature" as const, geometry, properties: { name, description } },
+    });
+    if (m.tool === "point") {
+      return m.points.map((coordinates, i) =>
+        feature(`Point ${i + 1}`, labels[i]!.text, { type: "Point", coordinates }),
+      );
+    }
+    if (m.points.length < 2) {
+      return [];
+    }
+    const geometry: Geometry = m.closed
+      ? { type: "Polygon", coordinates: [[...m.points, m.points[0]!]] }
+      : { type: "LineString", coordinates: m.points };
+    return [feature(title, lines.join("\n"), geometry)];
+  });
+}
+
 /** Pick against the rendered handles, so hits match what is drawn (also on 3D terrain). */
 function pickHandle(
   map: MapLibreMap,
@@ -475,12 +533,53 @@ function pickHandle(
 
 /** Measurement tools and map gesture controls drawn over the map. */
 export function MapToolbar(props: Props): React.JSX.Element {
-  const { map, units, showCoordinates, setMeasureData, measuringRef, onFitToData, bottomLeft } =
-    props;
+  const {
+    map,
+    units,
+    showCoordinates,
+    setMeasureData,
+    measuringRef,
+    onFitToData,
+    exportSource,
+    savedMeasurements,
+    saveMeasurements,
+    bottomLeft,
+  } = props;
   const { classes } = useStyles();
   const [tool, setTool] = useState<MeasureTool>();
   // Finished measurements stay on the map; the selected one is drawn into and edited.
-  const [measurements, setMeasurements] = useState<Measurement[]>([]);
+  const [measurements, setMeasurements] = useState<Measurement[]>(() =>
+    savedMeasurements.map(({ tool: savedTool, points, closed }) => ({
+      id: nextMeasurementId++,
+      tool: savedTool,
+      points,
+      closed: closed === true,
+      status: "done",
+    })),
+  );
+  const restoredRef = useRef(measurements);
+  useEffect(() => {
+    if (measurements === restoredRef.current) {
+      return;
+    }
+    // A dragged point changes them on every move
+    const timer = setTimeout(() => {
+      saveMeasurements(
+        measurements
+          .map(
+            ({ tool: usedTool, points, closed }): SavedMeasurement => ({
+              tool: usedTool,
+              points,
+              ...(closed ? { closed } : {}),
+            }),
+          )
+          .filter(isWorthSaving),
+      );
+    }, SAVE_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [measurements, saveMeasurements]);
   const [selectedId, setSelectedId] = useState<number>();
   const [cursor, setCursor] = useState<{ lngLat: LngLat; onFirst: boolean }>();
   const [hasTerrain, setHasTerrain] = useState(map.getTerrain() != undefined);
@@ -794,6 +893,41 @@ export function MapToolbar(props: Props): React.JSX.Element {
   }, [deleteMeasurement, finish, map, removePoint, startMeasurement, stateRef, tool, update]);
 
   const { t } = useTranslation("panelContextMenu");
+  const { t: tButtons } = useTranslation("panelButtons");
+  const getMenuItems = useCallback((): PanelMenuItem[] => {
+    const readMeasurements = () =>
+      measurementsToExport(stateRef.current.measurements, units, (point) =>
+        groundElevation(map, point),
+      );
+    const disabled =
+      exportSource.isLoading() || (exportSource.isEmpty() && readMeasurements().length === 0);
+    const download = (format: GeodataFormat) => () => {
+      const { tracks, features } = exportSource.read();
+      const data = { tracks, features: [...features, ...readMeasurements()] };
+      if (!isExportEmpty(data)) {
+        downloadFiles([createGeodataFile(data, format)]);
+      }
+    };
+    const picture = (action: (png: Promise<Blob>) => Promise<void>) => () => {
+      action(exportSource.toPng()).catch((err: unknown) => {
+        console.error(err);
+      });
+    };
+    return [
+      { button: MAP_BUTTONS.copyImage, onClick: picture(copyPng) },
+      {
+        button: MAP_BUTTONS.savePng,
+        onClick: picture(async (png) => {
+          await downloadPng(png, "map.png");
+        }),
+      },
+      { button: MAP_BUTTONS.downloadGeoJson, disabled, onClick: download("geojson") },
+      { button: MAP_BUTTONS.downloadGpx, disabled, onClick: download("gpx") },
+      { button: MAP_BUTTONS.downloadKml, disabled, onClick: download("kml") },
+    ];
+  }, [exportSource, map, stateRef, units]);
+  usePanelMenuItems(getMenuItems, map.getContainer());
+
   const getContextMenuItems = useCallback(
     ({ clientX, clientY, target }: ContextPress): PanelContextMenuItem[] => {
       const canvas = map.getCanvasContainer();
@@ -868,10 +1002,12 @@ export function MapToolbar(props: Props): React.JSX.Element {
                   startMeasurement("distance", point);
                 },
               },
+              { type: "divider" as const },
+              ...toContextMenuItems(getMenuItems(), (button) => tButtons(`${button.id}.title`)),
             ]),
       ];
     },
-    [finish, map, removePoint, startMeasurement, stateRef, t, tool],
+    [finish, getMenuItems, map, removePoint, startMeasurement, stateRef, t, tButtons, tool],
   );
 
   const selected = measurements.find((m) => m.id === selectedId);

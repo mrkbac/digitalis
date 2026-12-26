@@ -23,6 +23,15 @@ export const MAP_BUTTONS = {
   angle: { id: "mapMeasureAngle", icon: DeltaIcon, placement: "overlay" },
   point: { id: "mapPinPoints", icon: AddPlaceIcon, placement: "overlay" },
   clearAll: { id: "mapClearMeasurements", icon: DeleteIcon, placement: "overlay" },
+  copyImage: { id: "mapCopyImage", icon: CopyIcon, placement: "menu" },
+  savePng: { id: "mapSavePng", icon: ImageIcon, placement: "menu" },
+  downloadGeoJson: {
+    id: "mapDownloadGeoJson",
+    icon: DownloadIcon,
+    placement: "menu",
+  },
+  downloadGpx: { id: "mapDownloadGpx", icon: DownloadIcon, placement: "menu" },
+  downloadKml: { id: "mapDownloadKml", icon: DownloadIcon, placement: "menu" },
   // In the measurement's result card
   finishMeasurement: {
     id: "mapFinishMeasurement",

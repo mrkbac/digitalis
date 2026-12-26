@@ -79,6 +79,27 @@ describe("listenForContextPress", () => {
     expect(onPress).not.toHaveBeenCalled();
   });
 
+  it("does not take a quick tap for a long press when a busy page delivers its end late", () => {
+    const { inner, onPress } = setup();
+    let blockedMs = 0;
+    const now = performance.now.bind(performance);
+    vi.spyOn(performance, "now").mockImplementation(() => now() + blockedMs);
+
+    // The timer runs before the queued release does
+    pointer(inner, "pointerdown");
+    blockedMs = 600;
+    vi.advanceTimersByTime(500 + FRAME_MS);
+    pointer(inner, "pointerup");
+    vi.advanceTimersByTime(1000);
+    expect(onPress).not.toHaveBeenCalled();
+
+    // A finger that is still down gets its menu a moment later
+    pointer(inner, "pointerdown");
+    blockedMs = 1200;
+    vi.advanceTimersByTime(500 + 100 + 2 * FRAME_MS);
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
   it("ends the panel's own gesture, so releasing neither pans nor clicks", () => {
     // Given a panel that follows the finger
     const { inner } = setup();
