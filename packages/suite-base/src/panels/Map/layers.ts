@@ -8,7 +8,7 @@ import { pushAll } from "@digitalis/den/collection";
 import { proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
 import { omitUndefined } from "@digitalis/suite-base/util/omitUndefined";
 
-import type { LngLat } from "./geo";
+import type { GeoTiffTiles } from "./geotiff";
 
 export type SourceKind = "raster" | "vector" | "dem" | "geotiff" | "3dtiles";
 
@@ -344,25 +344,27 @@ export function withBuildings3d(
   return [...layers.slice(0, index + 1), extrusion, ...layers.slice(index + 1)];
 }
 
-export type ImageOverlay = {
-  url: string;
-  /** Corners: top-left, top-right, bottom-right, bottom-left. */
-  coordinates: [LngLat, LngLat, LngLat, LngLat];
-};
-
 export type ComposeStyleInput = {
   /** Top-most layer first, as shown in the settings. */
   layers: readonly MapLayer[];
   /** Fetched vector styles by URL. */
   vectorStyles: ReadonlyMap<string, StyleSpecification>;
-  /** Decoded GeoTIFFs by URL. */
-  images: ReadonlyMap<string, ImageOverlay>;
+  /** Open GeoTIFFs by URL. */
+  geoTiffs: ReadonlyMap<string, GeoTiffTiles>;
   projection: "mercator" | "globe";
   overlay: {
     sources: Record<string, SourceSpecification>;
     layers: LayerSpecification[];
   };
 };
+
+/**
+ * Size of a 512 px GeoTIFF tile on the map. MapLibre stretches tiles by up to 1.4 times before it
+ * loads the next zoom level, so they are drawn smaller than they are to stay sharp.
+ */
+function geoTiffTileSize(): number {
+  return devicePixelRatio > 1 ? 256 : 384;
+}
 
 /**
  * Merge the user's layer stack and the panel's data overlay into one MapLibre style. MapLibre
@@ -401,12 +403,14 @@ export function composeStyle(input: ComposeStyleInput): StyleSpecification {
         });
         break;
       case "geotiff": {
-        const image = input.images.get(params.url);
-        if (image) {
+        const geoTiff = input.geoTiffs.get(params.url);
+        if (geoTiff) {
           style.sources[id] = {
-            type: "image",
-            url: image.url,
-            coordinates: image.coordinates,
+            type: "raster",
+            tiles: [geoTiff.tiles],
+            bounds: geoTiff.bounds,
+            maxzoom: geoTiff.maxZoom,
+            tileSize: geoTiffTileSize(),
           };
           style.layers.push({
             id,

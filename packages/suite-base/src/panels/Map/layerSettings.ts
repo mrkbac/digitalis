@@ -82,7 +82,7 @@ function customSourceFields(kind: SourceKind, custom: SourceParams): DocumentedF
     "3dtiles":
       "A 3D Tiles tileset.json with georeferenced (Earth-centered) content, e.g. a photogrammetry export.",
     geotiff:
-      "GeoTIFF in WGS84 (EPSG:4326), Web Mercator (EPSG:3857), or UTM (EPSG:326xx/327xx). Large files are downsampled to 4096 px.",
+      "GeoTIFF in WGS84 (EPSG:4326), Web Mercator (EPSG:3857), or UTM (EPSG:326xx/327xx). Files of any size work, from servers that support range requests. Files with overviews (Cloud Optimized GeoTIFF) load fastest.",
   };
   const fields: DocumentedFields = {
     url: {
