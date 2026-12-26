@@ -193,7 +193,11 @@ describe("simpleGetMessagePathDataItems", () => {
     expect(get("/foo.header.@delay")).toEqual([]);
 
     // Moved by 100 s to line up with another recording; the stamp is not
-    const shifted = { ...message, receiveTime: { sec: 112, nsec: 500_000_000 }, timeShiftSec: 100 };
+    const shifted = {
+      ...message,
+      receiveTime: { sec: 112, nsec: 500_000_000 },
+      recordedTime: message.receiveTime,
+    };
     const path = parseMessagePath("/foo.@delay")!;
     expect(simpleGetMessagePathDataItems(shifted, path)).toEqual([0.25]);
   });

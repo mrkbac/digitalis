@@ -274,28 +274,40 @@ describe("message delays", () => {
         message: delay == undefined ? {} : { timestamp: { sec: receiveTime.sec - delay, nsec: 0 } },
       });
     });
-    return finishInspection(state).delay;
+    return finishInspection(state).delays;
   };
 
   it("is undefined when the messages came without content", () => {
     const state = createInspectionState();
     updateInspection(state, { receiveTime: start, sizeInBytes: 1 });
-    expect(finishInspection(state).delay).toBeUndefined();
+    expect(finishInspection(state).delays).toBeUndefined();
   });
 
-  it("reports the median, the maximum and the median of the last 50 messages", () => {
+  it("reports the median, the maximum and the last 50 messages", () => {
     const delays = [...Array<number>(60).fill(1), 9, ...Array<number>(49).fill(3)];
-    expect(inspect(delays)).toEqual({ count: 110, otherClock: 0, median: 1, recent: 3, max: 9 });
+    expect(inspect(delays)).toEqual({
+      all: { count: 110, otherClock: 0, median: 1 },
+      recent: { count: 50, otherClock: 0, median: 3 },
+      max: 9,
+    });
   });
 
   it("keeps stamps from another clock out of the delays", () => {
-    expect(inspect([1, 100_000, undefined, 2])).toEqual({
-      count: 2,
-      otherClock: 1,
-      median: 1.5,
-      recent: 1.5,
-      max: 2,
+    const summary = { count: 2, otherClock: 1, median: 1.5 };
+    expect(inspect([1, 100_000, undefined, 2])).toEqual({ all: summary, recent: summary, max: 2 });
+    expect(inspect([undefined])).toMatchObject({ all: { count: 0 }, max: undefined });
+  });
+
+  it("forgets recent delays once messages stop having usable stamps, and the reverse", () => {
+    expect(
+      inspect([...Array<number>(60).fill(1), ...Array<undefined>(50).fill(undefined)])?.recent,
+    ).toEqual({
+      count: 0,
+      otherClock: 0,
+      median: undefined,
     });
-    expect(inspect([undefined])).toMatchObject({ count: 0, median: undefined, max: undefined });
+    expect(
+      inspect([...Array<number>(60).fill(100_000), ...Array<number>(50).fill(2)])?.recent,
+    ).toEqual({ count: 50, otherClock: 0, median: 2 });
   });
 });

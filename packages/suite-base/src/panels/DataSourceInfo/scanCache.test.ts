@@ -135,10 +135,19 @@ describe("scans with delays", () => {
   it("scans again when the stored scan did not read the stamps", async () => {
     const key = "delay";
     const plain = (await inspect(undefined)).inspection!;
-    await saveScan(key, new Map([["/a", { ...plain, delay: undefined }]]));
+    await saveScan(key, new Map([["/a", { ...plain, delays: undefined }]]));
     expect((await inspect(key)).scanned).toBe(false);
     expect((await inspect(key, { withDelay: true })).scanned).toBe(true);
     await settle();
     expect((await inspect(key, { withDelay: true })).scanned).toBe(false);
+  });
+
+  it("keeps stored delays when a scan without them is saved", async () => {
+    const key = "keep delay";
+    const { inspection } = await inspect(key, { withDelay: true });
+    await settle();
+    await saveScan(key, new Map([["/a", { ...inspection!, delays: undefined }]]));
+    expect((await loadScan(key))?.inspections.get("/a")?.delays).toEqual(inspection!.delays);
+    expect(inspection!.delays).toBeDefined();
   });
 });

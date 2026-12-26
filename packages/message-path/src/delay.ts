@@ -3,11 +3,15 @@
 import type { MessagePathStructureItem } from "./types";
 
 /** What `messageDelay` reads of a message, so only these fields have to be loaded. */
-export const STAMP_FIELDS: readonly string[] = ["header", "timestamp"];
+export const STAMP_FIELDS: readonly string[] = ["header", "timestamp", "sec", "nsec", "nanosec"];
 
 type Stamp = { sec: number; nsec: number };
 
 const TWENTY_YEARS_SEC = 20 * 365 * 24 * 60 * 60;
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
 
 function toStamp(value: unknown): Stamp | undefined {
   if (value == undefined || typeof value !== "object") {
@@ -16,7 +20,7 @@ function toStamp(value: unknown): Stamp | undefined {
   // ROS 2 decoders name the nanoseconds `nanosec`
   const { sec, nsec, nanosec } = value as { sec?: unknown; nsec?: unknown; nanosec?: unknown };
   const ns = nsec ?? nanosec;
-  return typeof sec === "number" && typeof ns === "number" ? { sec, nsec: ns } : undefined;
+  return isFiniteNumber(sec) && isFiniteNumber(ns) ? { sec, nsec: ns } : undefined;
 }
 
 /** The stamp of a message: its `header.stamp`, else its `timestamp` (Foxglove schemas). */

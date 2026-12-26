@@ -53,7 +53,7 @@ describe("subscribePayloadFromMessagePath", () => {
   it("needs only the stamp for .@delay", () => {
     expect(subscribePayloadFromMessagePath("topic{x==1}.@delay")).toEqual({
       topic: "topic",
-      fields: ["header", "timestamp", "x"],
+      fields: ["header", "timestamp", "sec", "nsec", "nanosec", "x"],
       preloadType: "partial",
     });
   });

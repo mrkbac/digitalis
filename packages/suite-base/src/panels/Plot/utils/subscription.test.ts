@@ -33,17 +33,19 @@ describe("subscription", () => {
     });
 
     it("subscribes only to the stamp for .@delay", () => {
-      const fields = ["header", "timestamp"];
+      const fields = ["header", "timestamp", "sec", "nsec", "nanosec"];
       expect(toPayload("/foo.@delay")).toEqual({ topic: "/foo", preloadType: "full", fields });
       expect(toPayload("/foo{mode==2}.@delay")).toEqual({
         topic: "/foo",
         preloadType: "full",
         fields: [...fields, "mode"],
       });
-      expect(toPayload("/foo.@delay * 1000")).toEqual({
+      for (const path of ["/foo.@delay * 1000", "(/foo).@delay * 1000"]) {
+        expect(toPayload(path)).toEqual({ topic: "/foo", preloadType: "full", fields });
+      }
+      expect(toPayload("(/foo).@product(a, b) * 2")).toEqual({
         topic: "/foo",
         preloadType: "full",
-        fields,
       });
     });
 

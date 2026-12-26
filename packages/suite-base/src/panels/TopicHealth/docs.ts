@@ -63,7 +63,7 @@ const docs: PanelDocs = {
         ],
         [
           "Delay",
-          "The median: of the last 50 messages when live, of all messages in a recording. Only exact when the clocks of sender and receiver match.",
+          "The median: of the last 50 messages when live, of the whole recording otherwise (estimated above 8192 messages). Only exact when the clocks of sender and receiver match.",
         ],
         ["Ahead", "The stamps are later than the receive times, so the clocks differ."],
         [

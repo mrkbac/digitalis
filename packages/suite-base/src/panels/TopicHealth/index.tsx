@@ -708,7 +708,7 @@ function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
                 const row = rows.get(treeRow.topic.name)!;
                 const deep = config.topics[row.topic.name]?.deepStats === true;
                 const timing = row.inspection?.timing;
-                const delay = describeDelay(row.inspection?.delay, {
+                const delay = describeDelay(row.inspection?.delays, {
                   isRecording,
                   lateAfterSec: config.lateAfterSec ?? DEFAULT_LATE_AFTER_SEC,
                 });

@@ -16,7 +16,6 @@ import {
   sliceIndexRange,
 } from "@digitalis/message-path";
 import { Immutable } from "@digitalis/suite";
-import { originalReceiveTime } from "@digitalis/suite-base/players/originalReceiveTime";
 import { MessageEvent } from "@digitalis/suite-base/players/types";
 import { isTypedArray } from "@digitalis/suite-base/types/isTypedArray";
 
@@ -85,7 +84,7 @@ export function simpleGetMessagePathDataItems(
           value,
           pathPart,
           resolveTopicArg,
-          originalReceiveTime(message),
+          message.recordedTime ?? message.receiveTime,
         );
         if (modified != undefined) {
           traverse(modified, pathIndex + 1);
@@ -108,7 +107,7 @@ function expressionItems(
   event: Immutable<MessageEvent>,
   resolveTopicArg: ResolveTopicArg | undefined,
 ): unknown[] {
-  const receiveTime = originalReceiveTime(event);
+  const receiveTime = event.recordedTime ?? event.receiveTime;
   const [expressionPart, ...modifiers] = filledInPath.messagePath;
   let result = evaluateExpression(
     // Deeply readonly here; evaluation only reads it

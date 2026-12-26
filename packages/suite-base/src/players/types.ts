@@ -38,10 +38,10 @@ export type MessageEvent<T = unknown> = SuiteMessageEvent<T> & {
   /** Opaque identifier of a recording record, stable across reads in the same player. */
   recordId?: string;
   /**
-   * Seconds added to `receiveTime` to line up compared recordings; unset when it is as recorded.
-   * See `originalReceiveTime`.
+   * The receive time as recorded, when `receiveTime` was shifted to line up compared recordings.
+   * Stamps in the message are not shifted, so compare them with this.
    */
-  timeShiftSec?: number;
+  recordedTime?: Time;
 };
 
 export type TopicSelection = Map<string, SubscribePayload>;

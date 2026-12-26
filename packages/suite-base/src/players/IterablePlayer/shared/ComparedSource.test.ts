@@ -3,8 +3,7 @@
 
 import { Time } from "@foxglove/rostime";
 
-import { MessageEvent } from "@digitalis/suite";
-import { originalReceiveTime } from "@digitalis/suite-base/players/originalReceiveTime";
+import { MessageEvent } from "@digitalis/suite-base/players/types";
 
 import {
   IIterableSource,
@@ -97,7 +96,7 @@ describe("compared recordings", () => {
       time: { sec: 12, nsec: 0 },
     });
     expect(event!.receiveTime).toEqual({ sec: 11, nsec: 500_000_000 });
-    expect(originalReceiveTime(event!)).toEqual({ sec: 100, nsec: 0 });
+    expect(event!.recordedTime).toEqual({ sec: 100, nsec: 0 });
   });
 
   it("prefixes topics and aligns every recording to the earliest start", async () => {

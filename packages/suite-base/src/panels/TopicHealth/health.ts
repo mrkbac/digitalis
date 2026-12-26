@@ -219,13 +219,13 @@ export function describeDelay(
   if (!stats) {
     return without("—");
   }
-  if (stats.otherClock > stats.count) {
+  const { count, otherClock, median: seconds } = isRecording ? stats.all : stats.recent;
+  if (otherClock > count) {
     return without(
       "Unsynced",
       "The stamps are more than an hour off the receive times, so they come from another clock or from older data.",
     );
   }
-  const seconds = isRecording ? stats.median : stats.recent;
   if (seconds == undefined) {
     return without("No stamp", "The messages have no header stamp or timestamp to compare with.");
   }

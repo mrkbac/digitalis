@@ -40,7 +40,6 @@ import * as PanelAPI from "@digitalis/suite-base/PanelAPI";
 import useGlobalVariables, {
   GlobalVariables,
 } from "@digitalis/suite-base/hooks/useGlobalVariables";
-import { originalReceiveTime } from "@digitalis/suite-base/players/originalReceiveTime";
 import { MessageEvent, Topic } from "@digitalis/suite-base/players/types";
 import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 import {
@@ -425,7 +424,7 @@ export function getMessagePathDataItems(
         value,
         pathItem,
         resolveTopicArg,
-        originalReceiveTime(message),
+        message.recordedTime ?? message.receiveTime,
       );
       if (modified != undefined) {
         // The schema does not describe modifier results
@@ -448,7 +447,7 @@ export function getMessagePathDataItems(
       filledInPath,
       message.message,
       resolveTopicArg,
-      originalReceiveTime(message),
+      message.recordedTime ?? message.receiveTime,
       (value, index) => {
         const path = index == undefined ? first.repr : `(${first.repr})[${index}]`;
         queriedData.push({ value, path: path + suffix, constantName: undefined });

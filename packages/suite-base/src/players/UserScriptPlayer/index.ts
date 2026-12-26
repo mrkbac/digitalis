@@ -654,7 +654,7 @@ export default class UserScriptPlayer implements Player {
           return {
             topic: outputTopic,
             receiveTime: msgEvent.receiveTime,
-            timeShiftSec: msgEvent.timeShiftSec,
+            recordedTime: msgEvent.recordedTime,
             message: result.message,
             sizeInBytes: msgEvent.sizeInBytes,
             schemaName: outputDatatype,

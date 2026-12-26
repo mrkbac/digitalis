@@ -10,7 +10,6 @@ import { Time, fromNanoSec, toNanoSec } from "@foxglove/rostime";
 import { messageDelay, STAMP_FIELDS } from "@digitalis/message-path";
 import { MessagePipelineContext } from "@digitalis/suite-base/components/MessagePipeline";
 import { IteratorResult } from "@digitalis/suite-base/players/IterablePlayer/IIterableSource";
-import { originalReceiveTime } from "@digitalis/suite-base/players/originalReceiveTime";
 import { MessageEvent, Topic } from "@digitalis/suite-base/players/types";
 
 import { loadScan, saveScan } from "./scanCache";
@@ -35,21 +34,25 @@ export type TopicInspection = {
     duplicateTimestamps: number;
   };
   /** From the messages' stamps; undefined when the scan didn't read them */
-  delay?: DelayStats;
+  delays?: DelayStats;
   /** The longest intervals between consecutive messages, longest first */
   largestIntervals: Interval[];
 };
 
 /** How long after their own stamps messages were received, in seconds */
-export type DelayStats = {
+export type DelaySummary = {
   /** Messages with a delay; the others have no stamp or one from another clock */
   count: number;
   /** Messages whose stamp can't come from the receiver's clock, see MAX_DELAY_SEC */
   otherClock: number;
-  /** Median of all messages, of a sample for many */
+  /** For many messages, the median of a sample */
   median?: number;
-  /** Median of the last RECENT_DELAYS messages */
-  recent?: number;
+};
+
+export type DelayStats = {
+  all: DelaySummary;
+  /** The last RECENT_DELAYS messages, with or without a stamp */
+  recent: DelaySummary;
   max?: number;
 };
 
@@ -83,7 +86,15 @@ export type InspectionState = {
   maximum: number;
   sample: number[];
   /** Set once a message came with its content */
-  delays?: { count: number; otherClock: number; max: number; sample: number[]; recent: number[] };
+  delays?: {
+    messages: number;
+    count: number;
+    otherClock: number;
+    max: number;
+    sample: number[];
+    /** Ring of the last RECENT_DELAYS messages: a delay in seconds or why there is none */
+    recent: (number | "unstamped" | "otherClock")[];
+  };
 };
 
 export function createInspectionState(): InspectionState {
@@ -129,6 +140,7 @@ function medianOf(values: readonly number[]): number | undefined {
 
 function updateDelays(state: InspectionState, message: unknown, receiveTime: Time): void {
   const delays = (state.delays ??= {
+    messages: 0,
     count: 0,
     otherClock: 0,
     max: -Infinity,
@@ -136,29 +148,37 @@ function updateDelays(state: InspectionState, message: unknown, receiveTime: Tim
     recent: [],
   });
   const delay = messageDelay(message, receiveTime);
-  if (delay.kind === "unstamped") {
-    return;
-  }
-  if (delay.kind === "otherClock" || Math.abs(delay.seconds) > MAX_DELAY_SEC) {
+  const result =
+    delay.kind !== "delay"
+      ? delay.kind
+      : Math.abs(delay.seconds) > MAX_DELAY_SEC
+        ? "otherClock"
+        : delay.seconds;
+  delays.recent[delays.messages++ % RECENT_DELAYS] = result;
+  if (result === "otherClock") {
     delays.otherClock++;
-    return;
+  } else if (typeof result === "number") {
+    delays.count++;
+    delays.max = Math.max(delays.max, result);
+    addToSample(delays.sample, result, delays.count);
   }
-  delays.recent[delays.count % RECENT_DELAYS] = delay.seconds;
-  delays.count++;
-  delays.max = Math.max(delays.max, delay.seconds);
-  addToSample(delays.sample, delay.seconds, delays.count);
 }
 
 function finishDelays({ delays }: InspectionState): DelayStats | undefined {
-  return (
-    delays && {
-      count: delays.count,
-      otherClock: delays.otherClock,
-      median: medianOf(delays.sample),
-      recent: medianOf(delays.recent),
-      max: delays.count > 0 ? delays.max : undefined,
-    }
-  );
+  if (!delays) {
+    return undefined;
+  }
+  const { count, otherClock, sample, recent, max } = delays;
+  const recentDelays = recent.filter((delay) => typeof delay === "number");
+  return {
+    all: { count, otherClock, median: medianOf(sample) },
+    recent: {
+      count: recentDelays.length,
+      otherClock: recent.filter((delay) => delay === "otherClock").length,
+      median: medianOf(recentDelays),
+    },
+    max: count > 0 ? max : undefined,
+  };
 }
 
 /** Adds one message, preferring the exact serialized size over the decoded estimate. */
@@ -169,10 +189,10 @@ export function updateInspection(
     sizeInBytes,
     serializedSizeInBytes,
     message,
-    timeShiftSec,
+    recordedTime,
   }: Pick<
     MessageEvent,
-    "receiveTime" | "sizeInBytes" | "serializedSizeInBytes" | "timeShiftSec"
+    "receiveTime" | "sizeInBytes" | "serializedSizeInBytes" | "recordedTime"
   > & {
     message?: unknown;
   },
@@ -185,7 +205,7 @@ export function updateInspection(
   result.first ??= receiveTime;
   result.last = receiveTime;
   if (message != undefined) {
-    updateDelays(state, message, originalReceiveTime({ receiveTime, timeShiftSec }));
+    updateDelays(state, message, recordedTime ?? receiveTime);
   }
   const previousNs = state.previousNs;
   state.previousNs = timeNs;
@@ -227,13 +247,13 @@ export function updateInspection(
 
 /** Snapshot with timing statistics; the state stays usable for further updates. */
 export function finishInspection(state: InspectionState): TopicInspection {
-  const delay = finishDelays(state);
+  const delays = finishDelays(state);
   if (state.intervals === 0) {
     return {
       ...state.result,
       largestIntervals: [...state.result.largestIntervals],
       timing: undefined,
-      delay,
+      delays,
     };
   }
   // Calculate median of instantaneous Hz, including the arithmetic middle pair.
@@ -254,7 +274,7 @@ export function finishInspection(state: InspectionState): TopicInspection {
         : intervals[middle];
   return {
     ...state.result,
-    delay,
+    delays,
     largestIntervals: [...state.result.largestIntervals],
     timing: {
       minimumHz: state.positiveIntervals > 0 ? 1e9 / state.maximum : undefined,
@@ -376,7 +396,7 @@ export async function inspectSourceTopics(
   const found = new Map(
     names.flatMap((name) => {
       const inspection = stored?.get(name);
-      return inspection && (options.withDelay !== true || inspection.delay)
+      return inspection && (options.withDelay !== true || inspection.delays)
         ? [[name, inspection] as const]
         : [];
     }),

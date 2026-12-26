@@ -30,6 +30,8 @@ describe("messageDelay", () => {
     [{ header: { frame_id: "map" } }],
     [{ header: { stamp: { sec: 0, nsec: 0 } } }],
     [{ timestamp: 1_700_000_009 }],
+    [{ timestamp: { sec: Infinity, nsec: -Infinity } }],
+    [{ timestamp: { sec: NaN, nsec: 0 } }],
   ])("has no delay without a set stamp: %j", (value) => {
     expect(messageDelay(value, received)).toEqual({ kind: "unstamped" });
   });

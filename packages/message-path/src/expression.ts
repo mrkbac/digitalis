@@ -204,8 +204,14 @@ export function expressionTopLevelFields(
         return visit(node.operand);
       case "binary":
         return visit(node.left) && visit(node.right);
-      case "modified":
-        return visit(node.expression);
+      case "modified": {
+        // `(/t).@delay` reads only the stamp, like `/t.@delay`
+        const { expression: inner, modifiers } = node;
+        if (inner.kind === "path" && inner.messagePath.length === 0) {
+          return visit({ ...inner, messagePath: modifiers.slice(0, 1) });
+        }
+        return visit(inner);
+      }
       case "literal":
       case "variable":
         return true;
