@@ -18,6 +18,7 @@ import {
   useDataSourceInfo,
   useMessageReducer,
 } from "@digitalis/suite-base/PanelAPI";
+import { CopyNameMenu } from "@digitalis/suite-base/components/CopyNameMenu";
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
 import { useMessagePipelineBatchedWhenHidden } from "@digitalis/suite-base/components/MessagePipeline";
 import {
@@ -185,6 +186,7 @@ function warningMessage(
 export function TransformTree({ config, saveConfig }: Props): React.JSX.Element {
   const { classes, cx } = useStyles();
   const { t } = useTranslation("transformTree");
+  const { t: tMenu } = useTranslation("panelContextMenu");
   const { topics, playerId } = useDataSourceInfo();
 
   const transformTopics = useMemo(
@@ -663,6 +665,7 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
   return (
     <Stack fullHeight overflow="hidden">
       <PanelToolbar />
+      <CopyNameMenu label={tMenu("copyFrameName")} />
       {unattached.length > 0 && (
         <div className={classes.unattached} title={t("attach.unattachedHelp")}>
           <span className={classes.warningText}>
@@ -670,7 +673,7 @@ export function TransformTree({ config, saveConfig }: Props): React.JSX.Element 
             {t("attach.unattachedCount", { count: unattached.length })}
           </span>
           {unattached.map((frame) => (
-            <div key={frame} className={classes.unattachedRow}>
+            <div key={frame} className={classes.unattachedRow} data-copy-name={frame}>
               <span className={classes.unattachedFrame}>{frame}</span>
               <AttachFrame
                 frame={frame}
@@ -779,6 +782,7 @@ const FrameTableRow = memo(function FrameTableRowImpl({
 
   return (
     <tr
+      data-copy-name={row.frame}
       className={cx(className, {
         [classes.selectableRow]: entry != undefined,
         [classes.selectedRow]: selected,

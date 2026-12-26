@@ -50,6 +50,8 @@ export const useStyles = makeStyles()((theme) => {
     },
     root: { flex: 1, overflow: "auto", minHeight: 0 },
     table: {
+      // A long press opens the menu, which copies; iOS would select text as well
+      "@media (pointer: coarse)": { WebkitTouchCallout: "none", userSelect: "none" },
       width: "100%",
       borderCollapse: "collapse",
       fontVariantNumeric: "tabular-nums",

@@ -14,10 +14,12 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { produce } from "immer";
 import * as _ from "lodash-es";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 
 import { formatByteSize } from "@digitalis/den/format";
 import { MessageEvent, SettingsTreeAction } from "@digitalis/suite";
 import { useMessageReducer } from "@digitalis/suite-base/PanelAPI";
+import { CopyNameMenu } from "@digitalis/suite-base/components/CopyNameMenu";
 import { PanelVisibleContext } from "@digitalis/suite-base/components/DockPanelContext";
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
 import {
@@ -183,6 +185,7 @@ type Props = {
 
 function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
   const { classes, cx } = useStyles();
+  const { t } = useTranslation("panelContextMenu");
   const detailedStatsTitle = usePanelButtonTitle(TOPIC_HEALTH_BUTTONS.detailedStats);
   const openInRawMessagesTitle = usePanelButtonTitle(TOPIC_HEALTH_BUTTONS.openInRawMessages);
   const topics = useMessagePipeline(selectSortedTopics);
@@ -587,6 +590,7 @@ function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
           />
         </div>
       </PanelToolbar>
+      <CopyNameMenu label={t("copyTopicName")} />
       <div className={classes.summary}>
         {STATUSES.filter(
           (status) =>
@@ -683,7 +687,12 @@ function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
                 const deep = config.topics[row.topic.name]?.deepStats === true;
                 const timing = row.inspection?.timing;
                 return (
-                  <tr key={item.key} ref={virtualizer.measureElement} data-index={item.index}>
+                  <tr
+                    key={item.key}
+                    ref={virtualizer.measureElement}
+                    data-index={item.index}
+                    data-copy-name={row.topic.name}
+                  >
                     <td style={{ paddingLeft: 4 + treeRow.depth * 16 }}>
                       <span
                         className={cx(classes.dot, classes[row.status])}
@@ -698,6 +707,7 @@ function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
                       <button
                         type="button"
                         className={classes.topicButton}
+                        data-context-press
                         title={`Open ${row.topic.name} in Raw Messages`}
                         onClick={() => {
                           openTopic(row.topic.name);
