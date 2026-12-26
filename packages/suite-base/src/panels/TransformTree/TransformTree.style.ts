@@ -36,6 +36,8 @@ export const useStyles = makeStyles()((theme) => ({
     containerType: "inline-size",
   },
   table: {
+    // A long press opens the menu, which copies; iOS would select text as well
+    "@media (pointer: coarse)": { WebkitTouchCallout: "none", userSelect: "none" },
     borderCollapse: "collapse",
     tableLayout: "fixed",
     width: "100%",

@@ -16,7 +16,8 @@ const MOUSE_MOVE_PX = 3;
 
 /** Text fields keep the browser's menu, to paste. Other controls only keep their long press. */
 const TEXT_FIELD_SELECTOR = "input, textarea, select, [contenteditable='true']";
-const CONTROL_SELECTOR = `${TEXT_FIELD_SELECTOR}, button, a[href], [role='slider'], [draggable='true']`;
+/** A button that is most of what there is to press in a row can opt in with `data-context-press`. */
+const CONTROL_SELECTOR = `${TEXT_FIELD_SELECTOR}, button:not([data-context-press]), a[href], [role='slider'], [draggable='true']`;
 
 /** Elements of a popout belong to another window, whose `Element` is a different class. */
 function asElement(target: EventTarget | null): Element | undefined {

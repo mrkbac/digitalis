@@ -154,6 +154,11 @@ describe("listenForContextPress", () => {
     pointer(button.inner, "pointerdown");
     vi.advanceTimersByTime(500 + FRAME_MS);
     expect(button.onPress).not.toHaveBeenCalled();
+
+    button.inner.dataset.contextPress = "";
+    pointer(button.inner, "pointerdown");
+    vi.advanceTimersByTime(500 + FRAME_MS);
+    expect(button.onPress).toHaveBeenCalledTimes(1);
   });
 
   it("stops listening once removed, also in the middle of a press", () => {
