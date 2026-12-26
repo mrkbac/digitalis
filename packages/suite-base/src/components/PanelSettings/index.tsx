@@ -32,6 +32,7 @@ import {
 import { ShareJsonModal } from "@digitalis/suite-base/components/ShareJsonModal";
 import { SidebarContent } from "@digitalis/suite-base/components/SidebarContent";
 import Stack from "@digitalis/suite-base/components/Stack";
+import { useShownPanelStore } from "@digitalis/suite-base/components/shownPanelStore";
 import {
   LayoutState,
   useCurrentLayoutActions,
@@ -47,6 +48,7 @@ import { getPanelTypeFromId } from "@digitalis/suite-base/util/layout";
 import {
   getAllPanelIds,
   getFallbackPanelId,
+  getLeafPanelIds,
   getVisiblePanelIds,
   isTabPanel,
 } from "@digitalis/suite-base/util/tabLayout";
@@ -99,15 +101,24 @@ export default function PanelSettings({
   // nothing is selected, the selected panel went off screen because its tab was switched away, or
   // the Tab panel itself was selected (clicking its tab strip), show the first panel of that tab.
   const singleId = selectedPanelIds.length === 1 ? selectedPanelIds[0] : undefined;
+  // A narrow window shows one panel, whichever tab it is in, and goes to any panel once selected.
+  const shownPanelId = useShownPanelStore((state) => (inWindow ? undefined : state.shownPanelId));
+  const reachablePanelIds = useMemo(
+    () => (shownPanelId != undefined && data ? getLeafPanelIds(data) : visiblePanelIds),
+    [data, shownPanelId, visiblePanelIds],
+  );
   const needsFallback =
     selectedPanelIds.length === 0 ||
     (singleId != undefined &&
       // A one-off panel is on screen without being in the layout
       !isOneOffPanelId(singleId) &&
-      (!visiblePanelIds.includes(singleId) || isTabPanel(singleId)));
+      (!reachablePanelIds.includes(singleId) || isTabPanel(singleId)));
   const fallbackPanelId = useMemo(
-    () => (needsFallback && data ? getFallbackPanelId(data, singleId, hidden) : undefined),
-    [data, hidden, needsFallback, singleId],
+    () =>
+      needsFallback && data
+        ? (shownPanelId ?? getFallbackPanelId(data, singleId, hidden))
+        : undefined,
+    [data, hidden, needsFallback, shownPanelId, singleId],
   );
   useEffect(() => {
     if (
