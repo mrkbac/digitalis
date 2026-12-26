@@ -10,8 +10,6 @@ import { openHttpProxyChannel } from "@digitalis/suite-base/util/httpProxy";
 
 import type { TileInfo } from "./geotiff/TileRenderer";
 
-Comlink.transferHandlers.set("abortsignal", abortSignalTransferHandler);
-
 type GeoTiffService = typeof import("./geotiff/geotiff.worker")["service"];
 
 /** A GeoTIFF that is drawn as map tiles. */
@@ -30,22 +28,27 @@ const REFRESH_MS = 1000;
 const openFiles = new Map<string, Comlink.Remote<GeoTiffService>>();
 let nextId = 0;
 
-addProtocol(PROTOCOL, async ({ url }, { signal }) => {
-  const [id, z, x, y] = url.slice(`${PROTOCOL}://`.length).split("/");
-  const file = openFiles.get(id!);
-  // The map may still ask for tiles of a layer that was just removed
-  const tile = await file?.renderTile(Number(z), Number(x), Number(y), signal);
-  return {
-    // An empty response is drawn as an empty tile
-    data: tile?.bitmap ?? new ArrayBuffer(0),
-    // MapLibre asks again for expired tiles, and shows the old ones until it has the new ones
-    expires: tile?.isFinal === false ? new Date(Date.now() + REFRESH_MS) : undefined,
-  };
-});
+/** Let the map load tiles of open files. Repeating this has no effect. */
+function registerProtocol(): void {
+  Comlink.transferHandlers.set("abortsignal", abortSignalTransferHandler);
+  addProtocol(PROTOCOL, async ({ url }, { signal }) => {
+    const [id, z, x, y] = url.slice(`${PROTOCOL}://`.length).split("/");
+    const file = openFiles.get(id!);
+    // The map may still ask for tiles of a layer that was just removed
+    const tile = await file?.renderTile(Number(z), Number(x), Number(y), signal);
+    return {
+      // An empty response is drawn as an empty tile
+      data: tile?.bitmap ?? new ArrayBuffer(0),
+      // MapLibre asks again for expired tiles, and shows the old ones until it has the new ones
+      expires: tile?.isFinal === false ? new Date(Date.now() + REFRESH_MS) : undefined,
+    };
+  });
+}
 
 /** Open a GeoTIFF for drawing. Only its header is read; a worker reads the rest as needed. */
 export async function loadGeoTiff(url: string, signal: AbortSignal): Promise<GeoTiffTiles> {
   signal.throwIfAborted();
+  registerProtocol();
   const worker = new Worker(new URL("./geotiff/geotiff.worker", import.meta.url));
   const { remote, dispose } = ComlinkWrap<GeoTiffService>(worker);
   const { promise: failed, reject } = Promise.withResolvers<never>();
