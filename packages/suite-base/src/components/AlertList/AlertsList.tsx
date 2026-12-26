@@ -86,7 +86,7 @@ export function AlertsList(): React.JSX.Element {
   }
 
   return (
-    <Stack fullHeight flex="auto" overflow="auto">
+    <Stack fullHeight flex="auto" overflow="auto" style={{ scrollbarGutter: "stable" }}>
       {groupedAlerts.map((alert) => (
         <Accordion
           className={classes.accordion}
