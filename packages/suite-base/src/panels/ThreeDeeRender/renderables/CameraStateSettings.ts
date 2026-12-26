@@ -207,7 +207,7 @@ export class CameraStateSettings extends SceneExtension implements ICameraHandle
     renderer.input.on("pinch", this.#handlePinch);
 
     // Make the canvas able to receive keyboard events and setup WASD controls
-    canvas.tabIndex = 1000;
+    canvas.tabIndex = 0;
     this.#aspect = aspect;
     this.#controls.keys = DEFAULT_ORBIT_CONTROLS_CONFIG.keys;
     this.#controls.listenToKeyEvents(canvas);

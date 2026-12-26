@@ -314,7 +314,7 @@ export default function Start({ ref }: { ref?: React.Ref<StartHandle> }): React.
           </ToggleButtonGroup>
         )}
         {view !== "recent" && (
-          <Tooltip title={t("askAgentHint")}>
+          <Tooltip title={t("askAgentHint")} describeChild>
             <Button
               size="small"
               startIcon={<AutoAwesomeOutlinedIcon fontSize="small" />}

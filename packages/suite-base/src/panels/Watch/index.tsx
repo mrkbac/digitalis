@@ -383,9 +383,14 @@ function Watch({ config: rawConfig, saveConfig }: Props): React.JSX.Element {
             supportsStreamModifiers
           />
         </div>
-        <Tooltip title={addTitle}>
+        <Tooltip title={addTitle} describeChild>
           <span>
-            <IconButton size="small" disabled={draft.trim() === ""} onClick={submitDraft}>
+            <IconButton
+              size="small"
+              aria-label={addTitle}
+              disabled={draft.trim() === ""}
+              onClick={submitDraft}
+            >
               <WATCH_BUTTONS.add.icon fontSize="small" />
             </IconButton>
           </span>

@@ -1459,6 +1459,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
         <canvas
           key={`canvas-${sharedMapLayerId ?? "3d"}-${canvasKey}`}
           ref={setSceneCanvas}
+          className={classes.scene}
           style={{
             position: "absolute",
             top: 0,
