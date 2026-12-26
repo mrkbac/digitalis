@@ -101,6 +101,8 @@ export const light: PaletteOptions = {
     secondary: "#6b6c78",
   },
   divider: "#e2e4e9",
+  // As light as a selected row, so that colored topic names stay readable on a focused one
+  action: { focus: "rgb(0 0 0 / 0.08)" },
   grey: {
     50: "#fafafa",
     100: "#f5f5f5",
