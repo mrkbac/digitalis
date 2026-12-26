@@ -15,6 +15,7 @@
 //   You may not use this file except in compliance with the License.
 
 import React, { useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
 import { parseMessagePath, MessagePath } from "@digitalis/message-path";
@@ -23,12 +24,20 @@ import MessagePathInput from "@digitalis/suite-base/components/MessagePathSyntax
 import { useMessageDataItem } from "@digitalis/suite-base/components/MessagePathSyntax/useMessageDataItem";
 import Panel from "@digitalis/suite-base/components/Panel";
 import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
+import {
+  PanelContextMenu,
+  type PanelContextMenuItem,
+} from "@digitalis/suite-base/components/PanelContextMenu";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
 import Stack from "@digitalis/suite-base/components/Stack";
+import { copyText } from "@digitalis/suite-base/panels/Watch/format";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
+import clipboard from "@digitalis/suite-base/util/clipboard";
+import type { ContextPress } from "@digitalis/suite-base/util/listenForContextPress";
 import { customTypography } from "@digitalis/theme";
 
 import Table from "./Table";
+import { pressedCell } from "./pressedCell";
 
 export type TableConfig = { topicPath: string };
 type Props = { config: TableConfig; saveConfig: SaveConfig<TableConfig> };
@@ -37,8 +46,14 @@ const useStyles = makeStyles()(() => ({
   toolbar: {
     paddingBlock: 0,
   },
-  monospace: {
+  content: {
     fontFamily: customTypography.fontMonospace,
+
+    // A long press opens the menu, which copies; iOS would select text as well
+    "@media (pointer: coarse)": {
+      WebkitTouchCallout: "none",
+      userSelect: "none",
+    },
   },
 }));
 
@@ -80,6 +95,31 @@ function TablePanel({ config, saveConfig }: Props) {
     });
   }, [setMessagePathDropConfig, saveConfig]);
 
+  const { t } = useTranslation("panelContextMenu");
+  const getContextMenuItems = React.useCallback(
+    ({ target }: ContextPress): PanelContextMenuItem[] => {
+      const cell = pressedCell(target);
+      if (!cell) {
+        return [];
+      }
+      // The values of this moment: playback goes on under the open menu
+      const copyItem = (label: string, value: unknown): PanelContextMenuItem => ({
+        type: "item",
+        label,
+        onclick: () => {
+          clipboard.copy(copyText(value)).catch((err: unknown) => {
+            console.error(err);
+          });
+        },
+      });
+      return [
+        ...(cell.isExpander ? [] : [copyItem(t("copyCell"), cell.value)]),
+        copyItem(t("copyRow"), cell.row),
+      ];
+    },
+    [t],
+  );
+
   // The panel renders on every message; the toolbar is the same element until the path changes.
   const toolbar = React.useMemo(
     () => (
@@ -97,13 +137,14 @@ function TablePanel({ config, saveConfig }: Props) {
 
   return (
     <Stack flex="auto" overflow="hidden" position="relative">
+      <PanelContextMenu getItems={getContextMenuItems} />
       {toolbar}
       {topicPath.length === 0 && <EmptyState>No topic selected</EmptyState>}
       {topicPath.length !== 0 && cachedMessages.length === 0 && (
         <EmptyState>Waiting for next message…</EmptyState>
       )}
       {topicPath.length !== 0 && firstCachedMessage && (
-        <Stack overflow="auto" className={classes.monospace}>
+        <Stack overflow="auto" className={classes.content}>
           <Table value={firstCachedMessage.value} accessorPath="" />
         </Stack>
       )}
