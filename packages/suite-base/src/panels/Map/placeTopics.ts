@@ -49,7 +49,8 @@ export function placeTopics({
   const framed = enabledTopics.filter((topic) => isFramedSchema(topic.schemaName));
   if (framed.length === 0) {
     cache.clear();
-    return { stores, nav: currentNav, paths: [], placements: new Map() };
+    // A new map, as the stores are filled in place and memos would miss their new fixes
+    return { stores: new Map(stores), nav: currentNav, paths: [], placements: new Map() };
   }
   const placedStores = new Map(stores);
   const placedNav = new Map(currentNav);

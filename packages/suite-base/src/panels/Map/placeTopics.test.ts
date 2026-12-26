@@ -116,4 +116,13 @@ describe("placeTopics", () => {
     expect(result.stores.has("/odom")).toBe(false);
     expect(result.placements.get("/odom")).toEqual({});
   });
+
+  it("returns new stores on each call, as the ones given are changed in place", () => {
+    const { input } = setup();
+    const gpsOnly = { ...input, enabledTopics: topics.slice(0, 1), linker: undefined };
+    const first = placeTopics(gpsOnly).stores;
+    expect(first).toEqual(input.stores);
+    expect(first).not.toBe(input.stores);
+    expect(placeTopics(gpsOnly).stores).not.toBe(first);
+  });
 });
