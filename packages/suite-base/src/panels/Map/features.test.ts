@@ -10,6 +10,7 @@ import {
   groupHitsByTopic,
   headingFromTrack,
   resolveTrackFix,
+  toCompassDegrees,
   trackFeatures,
   trackFixKey,
   trackFlushDelayMs,
@@ -247,6 +248,25 @@ describe("resolveTrackFix", () => {
       });
     }
     expect(resolveTrackFix(tracks, 0, 2, [2, 0])).toBeUndefined();
+  });
+});
+
+describe("toCompassDegrees", () => {
+  it.each([
+    ["yaw-deg", 0, 90],
+    ["yaw-deg", 90, 0],
+    ["yaw-deg", 180, 270],
+    ["yaw-rad", -Math.PI / 2, 180],
+    ["compass-deg", 45, 45],
+    ["compass-deg", -90, 270],
+    ["compass-deg", 720, 0],
+    ["compass-rad", Math.PI, 180],
+  ] as const)("reads %s %f as %f degrees from north", (format, value, expected) => {
+    expect(toCompassDegrees(value, format)).toBeCloseTo(expected);
+  });
+
+  it("has no heading for a value that isn't a number", () => {
+    expect(toCompassDegrees(NaN, "yaw-rad")).toBeUndefined();
   });
 });
 
