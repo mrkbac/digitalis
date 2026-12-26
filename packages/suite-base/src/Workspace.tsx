@@ -77,6 +77,7 @@ import PanelLayout from "@digitalis/suite-base/components/PanelLayout";
 import PanelSettings from "@digitalis/suite-base/components/PanelSettings";
 import { COMPACT_PANELS_ATTRIBUTE } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import PlaybackControls from "@digitalis/suite-base/components/PlaybackControls";
+import { RecordVideoDialog } from "@digitalis/suite-base/components/RecordVideo/RecordVideoDialog";
 import Sidebars from "@digitalis/suite-base/components/Sidebars";
 import { SidebarItem } from "@digitalis/suite-base/components/Sidebars/types";
 import SinglePanelLayout from "@digitalis/suite-base/components/SinglePanelLayout";
@@ -911,6 +912,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
       </div>
       <WorkspaceDialogs />
       <ClipPanels />
+      <RecordVideoDialog />
       <Suspense fallback={undefined}>
         <LazyWebMcp />
       </Suspense>

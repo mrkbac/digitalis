@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { pushAll } from "@digitalis/den/collection";
 import Logger from "@digitalis/log";
 import { MessagePathStructureItem } from "@digitalis/message-path";
+import { canRecordClip } from "@digitalis/suite-base/components/AgentChat/capturePanel";
 import { useToggleColorScheme } from "@digitalis/suite-base/components/ColorSchemeThemeProvider";
 import { useShowCompareDialog } from "@digitalis/suite-base/components/Compare/compareDialogStore";
 import { useKeyboardShortcutsStore } from "@digitalis/suite-base/components/KeyboardShortcuts/KeyboardShortcuts";
@@ -33,6 +34,7 @@ import {
 } from "@digitalis/suite-base/components/MessagePipeline/selectors";
 import { usePanelGuideStore } from "@digitalis/suite-base/components/PanelDocs/PanelGuide";
 import { PLAYBACK_SPEED_OPTIONS } from "@digitalis/suite-base/components/PlaybackSpeedControls";
+import { useRecordVideo } from "@digitalis/suite-base/components/RecordVideo/useRecordVideo";
 import { APP_CONFIG } from "@digitalis/suite-base/constants/config";
 import {
   LayoutState,
@@ -724,6 +726,15 @@ export function useAppCommands(): {
             await clipboard.copy(formatTimeRaw(current));
           }
         }),
+      });
+    }
+
+    if (hasPlayer && selectedLayout && canRecordClip()) {
+      push(t("groupShare"), {
+        id: "share.video",
+        title: t("recordVideo"),
+        keywords: ["screen", "capture", "clip", "gif", "mp4", "movie"],
+        run: useRecordVideo.getState().show,
       });
     }
 

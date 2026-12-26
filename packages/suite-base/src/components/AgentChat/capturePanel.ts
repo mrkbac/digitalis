@@ -10,6 +10,22 @@ type CropTarget = object;
 declare const CropTarget: { fromElement: (element: Element) => Promise<CropTarget> } | undefined;
 type CroppableTrack = MediaStreamTrack & { cropTo: (target: CropTarget) => Promise<void> };
 
+/** Whether this browser can record panels: desktop Chrome and Edge can. */
+export function canRecordClip(): boolean {
+  return typeof CropTarget !== "undefined" && typeof MediaRecorder !== "undefined";
+}
+
+/** The share prompt gave nothing to record: it was dismissed, or something else was shared. */
+export class ShareError extends Error {
+  public constructor(
+    public readonly reason: "notShared" | "otherSource",
+    message: string,
+  ) {
+    super(message);
+    this.name = "ShareError";
+  }
+}
+
 /**
  * A capture of this tab cropped to a panel, for screenshots and clips. Panels draw to WebGL and
  * worker canvases the page can't read back, so this captures the tab and has the browser crop it
@@ -35,7 +51,10 @@ async function captureElementStream(element: Element): Promise<MediaStream> {
     stream = await navigator.mediaDevices.getDisplayMedia(options);
   } catch (error) {
     if (error instanceof DOMException && error.name === "NotAllowedError") {
-      throw new Error("The user didn't share the tab, or this browser can't capture it");
+      throw new ShareError(
+        "notShared",
+        "The user didn't share the tab, or this browser can't capture it",
+      );
     }
     throw error;
   }
@@ -45,7 +64,10 @@ async function captureElementStream(element: Element): Promise<MediaStream> {
     await track!.cropTo(target);
   } catch {
     stopStream(stream);
-    throw new Error("The user shared something other than this tab, so nothing was captured");
+    throw new ShareError(
+      "otherSource",
+      "The user shared something other than this tab, so nothing was captured",
+    );
   }
   return stream;
 }
@@ -99,6 +121,35 @@ const CLIP_TYPES = ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9
  */
 const STAGE_Z = 2147483000;
 
+/** The largest clip of the whole layout; a larger layout is scaled down to it. */
+const MAX_LAYOUT_CLIP = { width: 1920, height: 1080 };
+
+/** How long the page takes to make room for the browser's sharing bar */
+const SHARE_BAR_MS = 500;
+
+/** Bits per pixel and second: about 4 Mbit/s at 1280×720 */
+const BITS_PER_PIXEL = 4.4;
+
+function layoutAreaElement(): HTMLElement {
+  const layoutArea = document.querySelector<HTMLElement>('[data-testid="workspace-panels"]');
+  if (!layoutArea) {
+    throw new Error("No layout is shown");
+  }
+  return layoutArea;
+}
+
+/** The size of a clip of the whole layout, in even numbers, which H.264 needs. */
+function layoutClipSize(layoutArea: HTMLElement): { width: number; height: number } {
+  const { width, height } = layoutArea.getBoundingClientRect();
+  const fitted = fitRect(
+    { width: width * devicePixelRatio, height: height * devicePixelRatio },
+    { x: 0, y: 0, ...MAX_LAYOUT_CLIP },
+    1,
+  );
+  const even = (value: number) => Math.max(2, value - (value % 2));
+  return { width: even(fitted.width), height: even(fitted.height) };
+}
+
 /**
  * Lays the panels out at the clip's aspect ratio for as long as it records: each panel moves to a
  * fixed slot of a stage over the layout and draws itself at that size, so a panel squeezed into a
@@ -120,10 +171,7 @@ function stagePanels({ format, arrangement, panelIds }: ClipStage): {
       );
     }
   }
-  const layoutArea = document.querySelector('[data-testid="workspace-panels"]');
-  if (!layoutArea) {
-    throw new Error("No layout is shown");
-  }
+  const layoutArea = layoutAreaElement();
 
   const backdrop = document.createElement("div");
   const stage = document.createElement("div");
@@ -181,21 +229,51 @@ function stagePanels({ format, arrangement, panelIds }: ClipStage): {
   };
 }
 
+type RecordClipOptions = {
+  /** How long to record; without it, until `finish` */
+  durationMs?: number;
+  /** Called when recording starts, e.g. to start playback */
+  onStart: () => void;
+  /** Aborting it throws the clip away. */
+  signal: AbortSignal;
+  /** Aborting it ends the recording early and keeps the clip. */
+  finish?: AbortSignal;
+};
+
+let isRecording = false;
+
 /**
- * A short video of panels at a fixed size: records from when the user shares the tab, calls
- * `onStart` (to start playback), and stops after `durationMs` or on abort. The tab capture is
- * drawn onto a canvas of the clip's size, so the video has that size exactly. Small enough to
- * share: about 4 Mbit/s.
+ * A short video of panels at a fixed size, or of the whole layout as it is on screen: records from
+ * when the user shares the tab until `durationMs`, `finish` or the browser's own "Stop sharing".
+ * The tab capture is drawn onto a canvas of the clip's size, so the video has that size exactly.
+ * Small enough to share: about 4 Mbit/s at 1280×720.
  */
 export async function recordClip(
-  request: ClipStage,
-  { durationMs, onStart, signal }: { durationMs: number; onStart: () => void; signal: AbortSignal },
+  request: ClipStage | "layout",
+  options: RecordClipOptions,
+): Promise<Blob> {
+  // Two stages at once would each put back the other's styles.
+  if (isRecording) {
+    throw new Error("A video is already being recorded");
+  }
+  isRecording = true;
+  try {
+    return await recordStage(request, options);
+  } finally {
+    isRecording = false;
+  }
+}
+
+async function recordStage(
+  request: ClipStage | "layout",
+  { durationMs, onStart, signal, finish }: RecordClipOptions,
 ): Promise<Blob> {
   const mimeType = CLIP_TYPES.find((type) => MediaRecorder.isTypeSupported(type));
   if (mimeType == undefined) {
     throw new Error("This browser can't record video");
   }
-  const { stage, unstage } = stagePanels(request);
+  const { stage, unstage } =
+    request === "layout" ? { stage: layoutAreaElement(), unstage: () => {} } : stagePanels(request);
   let frameRequest: number | undefined;
   let stream: MediaStream | undefined;
   try {
@@ -208,14 +286,18 @@ export async function recordClip(
     video.srcObject = stream;
     video.muted = true;
     await video.play();
-    const size = CLIP_FORMATS[request.format];
+    if (request === "layout") {
+      // The stage keeps its shape when the sharing bar shrinks the page, but the layout doesn't.
+      await new Promise((resolve) => setTimeout(resolve, SHARE_BAR_MS));
+    }
+    const size = request === "layout" ? layoutClipSize(stage) : CLIP_FORMATS[request.format];
     const canvas = document.createElement("canvas");
     canvas.width = size.width;
     canvas.height = size.height;
     const context = canvas.getContext("2d")!;
     const draw = () => {
       // The stage has the clip's aspect ratio, so this only scales; it letterboxes if the
-      // capture's size is off by a pixel.
+      // capture's size is off by a pixel, or the window is resized while the layout records.
       const { x, y, width, height } = fitRect(
         video.videoWidth > 0 ? { width: video.videoWidth, height: video.videoHeight } : size,
         { x: 0, y: 0, ...size },
@@ -229,7 +311,7 @@ export async function recordClip(
 
     const recorder = new MediaRecorder(canvas.captureStream(30), {
       mimeType,
-      videoBitsPerSecond: 4_000_000,
+      videoBitsPerSecond: Math.round(size.width * size.height * BITS_PER_PIXEL),
     });
     const chunks: Blob[] = [];
     recorder.ondataavailable = (event) => {
@@ -247,22 +329,31 @@ export async function recordClip(
     };
     recorder.start();
     onStart();
-    const timer = setTimeout(stop, durationMs);
+    const timer = durationMs == undefined ? undefined : setTimeout(stop, durationMs);
     signal.addEventListener("abort", stop, { once: true });
+    finish?.addEventListener("abort", stop, { once: true });
+    // The browser's own "Stop sharing" ends the capture, not the recorder.
+    stream.getVideoTracks()[0]?.addEventListener("ended", stop, { once: true });
     // A Stop during video.play() came before the listener; TypeScript keeps the earlier narrowing.
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-    if (signal.aborted) {
+    if (signal.aborted || finish?.aborted === true) {
       stop();
     }
     await stopped;
     clearTimeout(timer);
     signal.removeEventListener("abort", stop);
+    finish?.removeEventListener("abort", stop);
     // Stop can abort while recording; TypeScript keeps the narrowing from before the await.
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
     if (signal.aborted) {
       throw new Error("Recording stopped");
     }
-    return new Blob(chunks, { type: mimeType.split(";")[0] });
+    const clip = new Blob(chunks, { type: mimeType.split(";")[0] });
+    // Stopped before the encoder gave its first frame
+    if (clip.size === 0) {
+      throw new Error("The recording was too short");
+    }
+    return clip;
   } finally {
     if (frameRequest != undefined) {
       cancelAnimationFrame(frameRequest);

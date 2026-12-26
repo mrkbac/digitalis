@@ -46,6 +46,7 @@ import { AppMenu } from "./AppMenu";
 import { DataSource } from "./DataSource";
 import { MonitorSetupButtons } from "./MonitorSetupButtons";
 import { OneOffPanelMenu } from "./OneOffPanelMenu";
+import { RecordVideoButton } from "./RecordVideoButton";
 import { UpdateIndicator } from "./UpdateIndicator";
 import { UserMenu, hasUserMenu } from "./UserMenu";
 
@@ -269,6 +270,7 @@ export function AppBar(): React.JSX.Element {
                   </AppBarIconButton>
                   <OneOffPanelMenu disabled={!hasCurrentLayout} />
                   <MonitorSetupButtons disabled={!hasCurrentLayout} />
+                  <RecordVideoButton disabled={!hasCurrentLayout || !hasSource} />
                 </>
               )}
             </div>

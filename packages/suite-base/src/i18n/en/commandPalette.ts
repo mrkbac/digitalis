@@ -73,6 +73,7 @@ export const commandPalette = {
   copyLinkDetail: "Source, time and layout",
   copyLinkLocalDetail: "Not available for local files",
   copyTimestamp: "Copy timestamp",
+  recordVideo: "Record video…",
   playbackSpeed: "Playback speed…",
   playbackSpeedPlaceholder: "Choose a speed",
 
