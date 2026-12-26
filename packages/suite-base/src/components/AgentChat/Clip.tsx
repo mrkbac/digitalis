@@ -19,8 +19,14 @@ const useStyles = makeStyles()((theme) => ({
   },
 }));
 
-/** A clip the agent recorded: loops like a GIF, and downloads as a video to share. */
-export function Clip({ video }: { video: Blob }): ReactElement {
+/** A recorded clip: loops like a GIF, and downloads as a video to share. */
+export function Clip({
+  video,
+  downloadLabel,
+}: {
+  video: Blob;
+  downloadLabel?: string;
+}): ReactElement {
   const { classes } = useStyles();
   const { t } = useTranslation("agentChat");
   const [url, setUrl] = useState<string>();
@@ -47,7 +53,7 @@ export function Clip({ video }: { video: Blob }): ReactElement {
           downloadFiles([{ blob: video, fileName: `clip-${stamp}.${extension}` }]);
         }}
       >
-        {t("downloadClip")}
+        {downloadLabel ?? t("downloadClip")}
       </Button>
     </Stack>
   );
