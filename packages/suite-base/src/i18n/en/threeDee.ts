@@ -335,8 +335,6 @@ export const threeDee = {
 
   // Image annotations
   imageAnnotations: "Image annotations",
-  downloadImage: "Download image",
-  copyImage: "Copy image",
 
   // Images
   cameraInfo: "Camera info",
@@ -493,6 +491,9 @@ export const threeDee = {
     "Roll, pitch and yaw turn around the frame's own axes: X, then Y, then Z, each turn on the already rotated axes (intrinsic XYZ).",
   frameMeasureFromBadge: "from",
   frameMeasureToBadge: "to",
+
+  // Pixel readout of the Image panel
+  pixelReadoutClose: "Stop reading this pixel",
 
   // Voxel grids
   voxelBitColorModeHelp:

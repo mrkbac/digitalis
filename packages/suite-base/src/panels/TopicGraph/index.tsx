@@ -14,8 +14,9 @@
 //   found at http://www.apache.org/licenses/LICENSE-2.0
 //   You may not use this file except in compliance with the License.
 
-import { FormControlLabel, IconButton, Radio, RadioGroup, Tooltip } from "@mui/material";
+import { FormControlLabel, IconButton, Radio, RadioGroup, Tooltip, useTheme } from "@mui/material";
 import { useCallback, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
 
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
@@ -23,8 +24,20 @@ import ExpandingToolbar from "@digitalis/suite-base/components/ExpandingToolbar"
 import { useMessagePipeline } from "@digitalis/suite-base/components/MessagePipeline";
 import Panel from "@digitalis/suite-base/components/Panel";
 import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
+import {
+  PanelContextMenu,
+  type PanelContextMenuItem,
+} from "@digitalis/suite-base/components/PanelContextMenu";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
 import { PANEL_TOOLBAR_HEIGHT } from "@digitalis/suite-base/components/PanelToolbar/constants";
+import {
+  type PanelMenuItem,
+  toContextMenuItems,
+  usePanelMenuItems,
+} from "@digitalis/suite-base/components/PanelToolbar/panelMenuItems";
+import { copyPng, downloadPng } from "@digitalis/suite-base/panels/shared/imageExport";
+import clipboard from "@digitalis/suite-base/util/clipboard";
+import type { ContextPress } from "@digitalis/suite-base/util/listenForContextPress";
 import { measureTextWidth } from "@digitalis/suite-base/util/measureTextWidth";
 
 import Graph, { GraphMutation, LABEL_MAX_WIDTH, TOPIC_MAX_WIDTH } from "./Graph";
@@ -230,6 +243,57 @@ function TopicGraph() {
   const orientationTitle = usePanelButtonTitle(TOPIC_GRAPH_BUTTONS.orientation);
   const servicesTitle = usePanelButtonTitle(TOPIC_GRAPH_BUTTONS.services);
 
+  const { t: tMenu } = useTranslation("panelContextMenu");
+  const { t: tButtons } = useTranslation("panelButtons");
+  const background = useTheme().palette.background.paper;
+  const isEmpty = publishedTopics == undefined || elements.length === 0;
+  const getMenuItems = useCallback((): PanelMenuItem[] => {
+    const run = (action: (png: Promise<Blob>) => Promise<void>) => () => {
+      if (graph.current) {
+        action(graph.current.toPng(background)).catch((err: unknown) => {
+          console.error(err);
+        });
+      }
+    };
+    return [
+      { button: TOPIC_GRAPH_BUTTONS.copyImage, disabled: isEmpty, onClick: run(copyPng) },
+      {
+        button: TOPIC_GRAPH_BUTTONS.savePng,
+        disabled: isEmpty,
+        onClick: run(async (png) => {
+          await downloadPng(png, "topic_graph.png");
+        }),
+      },
+    ];
+  }, [background, isEmpty]);
+  usePanelMenuItems(getMenuItems);
+
+  const getContextMenuItems = useCallback(
+    ({ clientX, clientY }: ContextPress): PanelContextMenuItem[] => {
+      const name = graph.current?.labelAt(clientX, clientY);
+      const imageItems = toContextMenuItems(getMenuItems(), (button) =>
+        tButtons(`${button.id}.title`),
+      );
+      if (name == undefined) {
+        return imageItems;
+      }
+      return [
+        {
+          type: "item",
+          label: tMenu("copyName"),
+          onclick: () => {
+            clipboard.copy(name).catch((err: unknown) => {
+              console.error(err);
+            });
+          },
+        },
+        { type: "divider" },
+        ...imageItems,
+      ];
+    },
+    [getMenuItems, tButtons, tMenu],
+  );
+
   if (publishedTopics == undefined) {
     return (
       <>
@@ -242,6 +306,7 @@ function TopicGraph() {
   return (
     <>
       <PanelToolbar />
+      <PanelContextMenu getItems={getContextMenuItems} />
       <div className={classes.root}>
         <ExpandingToolbar
           dataTest="set-topic-visibility"

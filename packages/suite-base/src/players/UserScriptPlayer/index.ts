@@ -55,6 +55,7 @@ import {
   PublishPayload,
   SubscribePayload,
   Topic,
+  InspectionIteratorOptions,
 } from "@digitalis/suite-base/players/types";
 import { RosDatatypes } from "@digitalis/suite-base/types/RosDatatypes";
 import { UserScript, UserScripts } from "@digitalis/suite-base/types/panels";
@@ -653,6 +654,7 @@ export default class UserScriptPlayer implements Player {
           return {
             topic: outputTopic,
             receiveTime: msgEvent.receiveTime,
+            recordedTime: msgEvent.recordedTime,
             message: result.message,
             sizeInBytes: msgEvent.sizeInBytes,
             schemaName: outputDatatype,
@@ -1410,7 +1412,7 @@ export default class UserScriptPlayer implements Player {
 
   public getInspectionIterator(
     topics: readonly string[],
-    options?: { start?: Time; end?: Time },
+    options?: InspectionIteratorOptions,
   ): AsyncIterableIterator<Readonly<IIterableSourceIteratorResult>> | undefined {
     if (topics.some((topic) => this.#outputTopicRegistrations.has(topic))) {
       return undefined;

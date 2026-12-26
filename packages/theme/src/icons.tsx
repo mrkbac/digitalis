@@ -41,6 +41,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   ChevronsDown,
   ChevronsDownUp,
   ChevronsLeft,
@@ -262,6 +263,7 @@ export const DragIcon = /* @__PURE__ */ createIcon("Drag", GripVertical);
 export const EditIcon = /* @__PURE__ */ createIcon("Edit", Pencil);
 export const ErrorIcon = /* @__PURE__ */ createIcon("Error", CircleAlert);
 export const ExpandAllIcon = /* @__PURE__ */ createIcon("ExpandAll", ChevronsUpDown);
+export const ExpandLessIcon = /* @__PURE__ */ createIcon("ExpandLess", ChevronUp);
 export const ExpandMoreIcon = /* @__PURE__ */ createIcon("ExpandMore", ChevronDown);
 export const ExtensionIcon = /* @__PURE__ */ createIcon("Extension", Puzzle);
 export const FileIcon = /* @__PURE__ */ createIcon("File", File);

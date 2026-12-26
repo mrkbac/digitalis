@@ -11,10 +11,12 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { produce } from "immer";
 import * as _ from "lodash-es";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 
 import { formatByteSize } from "@digitalis/den/format";
 import { MessageEvent, SettingsTreeAction } from "@digitalis/suite";
 import { useMessageReducer } from "@digitalis/suite-base/PanelAPI";
+import { CopyNameMenu } from "@digitalis/suite-base/components/CopyNameMenu";
 import { PanelVisibleContext } from "@digitalis/suite-base/components/DockPanelContext";
 import EmptyState from "@digitalis/suite-base/components/EmptyState";
 import { FilterBar, FilterCount, FilterField } from "@digitalis/suite-base/components/FilterBar";
@@ -59,13 +61,16 @@ import { ChevronRightIcon, ExpandMoreIcon } from "@digitalis/theme/src/icons";
 import { TOPIC_HEALTH_BUTTONS } from "./buttons";
 import {
   DEFAULT_CONFIG,
+  DEFAULT_LATE_AFTER_SEC,
   DEFAULT_TOLERANCE_PERCENT,
+  DelayCell,
   RateSample,
   STATUS_ORDER,
   TopicHealthConfig,
   TopicHealthStatus,
   TopicSettings,
   averageRate,
+  describeDelay,
   formatSeconds,
   recordingAge,
   recordingRate,
@@ -175,6 +180,22 @@ function ExpectedInput({
   );
 }
 
+function DelayTableCell({ text, help, isLate }: DelayCell): React.JSX.Element {
+  const { classes, cx } = useStyles();
+  return (
+    <td
+      className={cx(
+        classes.number,
+        isLate === true && classes.slow,
+        help != undefined && classes.muted,
+      )}
+      title={help}
+    >
+      {text}
+    </td>
+  );
+}
+
 type Props = {
   config: TopicHealthConfig;
   saveConfig: SaveConfig<TopicHealthConfig>;
@@ -182,6 +203,7 @@ type Props = {
 
 function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
   const { classes, cx } = useStyles();
+  const { t } = useTranslation("panelContextMenu");
   const detailedStatsTitle = usePanelButtonTitle(TOPIC_HEALTH_BUTTONS.detailedStats);
   const openInRawMessagesTitle = usePanelButtonTitle(TOPIC_HEALTH_BUTTONS.openInRawMessages);
   const topics = useMessagePipeline(selectSortedTopics);
@@ -356,6 +378,7 @@ function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
         }));
       },
       cacheKey,
+      withDelay: true,
     }).catch((err: unknown) => {
       if (!controller.signal.aborted) {
         setScanError(toError(err).message);
@@ -582,6 +605,7 @@ function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
         />
         <FilterCount shown={visibleTopics.length} total={topics.length} />
       </FilterBar>
+      <CopyNameMenu label={t("copyTopicName")} />
       <div className={classes.summary}>
         {STATUSES.filter(
           (status) =>
@@ -626,6 +650,8 @@ function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
                   <>
                     <th className={classes.number}>Jitter</th>
                     <th className={classes.number}>Max gap</th>
+                    <th className={classes.number}>Delay</th>
+                    <th className={classes.number}>Max delay</th>
                     <th className={classes.number}>Bandwidth</th>
                     {isRecording && <th>Activity</th>}
                   </>
@@ -677,8 +703,17 @@ function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
                 const row = rows.get(treeRow.topic.name)!;
                 const deep = config.topics[row.topic.name]?.deepStats === true;
                 const timing = row.inspection?.timing;
+                const delay = describeDelay(row.inspection?.delays, {
+                  isRecording,
+                  lateAfterSec: config.lateAfterSec ?? DEFAULT_LATE_AFTER_SEC,
+                });
                 return (
-                  <tr key={item.key} ref={virtualizer.measureElement} data-index={item.index}>
+                  <tr
+                    key={item.key}
+                    ref={virtualizer.measureElement}
+                    data-index={item.index}
+                    data-copy-name={row.topic.name}
+                  >
                     <td style={{ paddingLeft: 4 + treeRow.depth * 16 }}>
                       <span
                         className={cx(classes.dot, classes[row.status])}
@@ -693,6 +728,7 @@ function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
                       <button
                         type="button"
                         className={classes.topicButton}
+                        data-context-press
                         title={`Open ${row.topic.name} in Raw Messages`}
                         onClick={() => {
                           openTopic(row.topic.name);
@@ -736,6 +772,8 @@ function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
                               )
                             : "—"}
                         </td>
+                        <DelayTableCell {...delay.typical} />
+                        <DelayTableCell {...delay.max} />
                         <td className={classes.number}>
                           {row.bytesPerSec != undefined
                             ? `${formatByteSize(row.bytesPerSec)}/s`
@@ -761,8 +799,8 @@ function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
                           deep
                             ? "Hide detailed statistics"
                             : isRecording
-                              ? "Scan for jitter, gaps and bandwidth"
-                              : "Subscribe for jitter, gaps and bandwidth"
+                              ? "Scan for jitter, gaps, delay and bandwidth"
+                              : "Subscribe for jitter, gaps, delay and bandwidth"
                         }
                       >
                         <IconButton

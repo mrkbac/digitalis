@@ -6,6 +6,8 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 export const log = {
+  groupRepeats: "Group repeats",
+  groupRepeatsHelp: "Shows identical messages in a row as one line with a count.",
   hideAll: "Hide all",
   logsCopied: "Logs copied",
   minLogLevel: "Log level",

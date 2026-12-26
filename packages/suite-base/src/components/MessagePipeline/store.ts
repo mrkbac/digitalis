@@ -23,6 +23,7 @@ import {
   PlayerPresence,
   PlayerState,
   SubscribePayload,
+  InspectionIteratorOptions,
 } from "@digitalis/suite-base/players/types";
 import { proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
 import { localResourceFolders } from "@digitalis/suite-base/util/localResourceFolders";
@@ -246,7 +247,7 @@ export function createMessagePipelineStore({
         const player = get().player;
         return player?.getBatchIterator(topic, options);
       },
-      getInspectionIterator(topics: readonly string[], options?: { start?: Time; end?: Time }) {
+      getInspectionIterator(topics: readonly string[], options?: InspectionIteratorOptions) {
         return get().player?.getInspectionIterator?.(topics, options);
       },
       async getMessageAtTime(topic: string, time: Time, abortSignal?: AbortSignal) {

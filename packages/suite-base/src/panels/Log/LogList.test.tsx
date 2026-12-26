@@ -420,6 +420,66 @@ describe("LogList Component", () => {
     });
   });
 
+  describe("repeated messages", () => {
+    // Rows: "same" x3, "other"
+    const items = ["same", "same", "same", "other"].map((message, i) =>
+      createMockLogMessage(i, 2, message),
+    );
+    const groupStarts = [0, 3];
+    const rowTexts = () => screen.getAllByRole("listitem").map((row) => row.textContent);
+
+    it("shows a group as one row with its count and expands into the single messages", async () => {
+      const onSeek = vi.fn();
+      const { user } = setup(items, { groupStarts, onSeek });
+      expect(rowTexts()).toEqual([
+        expect.stringMatching(/1000\..*same3$/),
+        expect.stringMatching(/1003\..*other$/),
+      ]);
+
+      await user.click(screen.getByRole("button", { name: "Show each repeat (3)" }));
+
+      expect(rowTexts()).toEqual([
+        expect.stringMatching(/1000\..*same3$/),
+        expect.stringMatching(/1001\..*same$/),
+        expect.stringMatching(/1002\..*same$/),
+        expect.stringMatching(/1003\..*other$/),
+      ]);
+      expect(onSeek).not.toHaveBeenCalled();
+      // Following would scroll the expanded group away
+      expect(screen.getByTestId("scroll-to-bottom-button")).toBeInTheDocument();
+
+      // Each of its rows folds the group back
+      await user.click(screen.getAllByRole("button", { name: "Group repeats again (3)" })[2]!);
+      expect(rowTexts()).toHaveLength(2);
+    });
+
+    it("keeps a group expanded while messages arrive before, in and after it", async () => {
+      const list = (all: NormalizedLogMessage[], starts: number[]) => (
+        <ThemeProvider isDark>
+          <MockPanelContextProvider>
+            <LogList items={all} groupStarts={starts} />
+          </MockPanelContextProvider>
+        </ThemeProvider>
+      );
+      const { rerender } = render(list(items.slice(1, 3), [0]));
+      await userEvent.click(screen.getByRole("button", { name: "Show each repeat (2)" }));
+      expect(rowTexts()).toHaveLength(2);
+
+      rerender(list(items, groupStarts));
+      expect(rowTexts()).toHaveLength(4);
+    });
+
+    it("marks the group at the playhead and dims only later rows", () => {
+      setup(items, { groupStarts, currentTime: { sec: 2001, nsec: 0 } });
+      const [group, other] = screen
+        .getAllByRole("listitem")
+        .map((row) => row.firstChild as HTMLElement);
+      expect(group!.className).toContain("current");
+      expect(group!.className).not.toContain("future");
+      expect(other!.className).toContain("future");
+    });
+  });
+
   it("reads only a few rows when just the playhead moves", () => {
     // Given a long list, with reads of its rows counted (jsdom rows have no height otherwise)
     vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(

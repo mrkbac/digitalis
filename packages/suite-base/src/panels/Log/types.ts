@@ -20,6 +20,8 @@ export type Config = {
   /** Treat search terms as regular expressions */
   regex?: boolean;
   caseSensitive?: boolean;
+  /** Show identical messages in a row as one line with a count; on unless false */
+  groupRepeats?: boolean;
 };
 
 export enum LogLevel {

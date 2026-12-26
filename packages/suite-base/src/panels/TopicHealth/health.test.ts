@@ -10,6 +10,7 @@ import { LiveTopicRates } from "@digitalis/suite-base/util/LiveTopicRates";
 import {
   HISTORY_LENGTH,
   averageRate,
+  describeDelay,
   RateSample,
   recordingAge,
   recordingRate,
@@ -148,5 +149,47 @@ describe("topicStatus", () => {
         staleAfterSec: 1,
       }),
     ).toBe("ok");
+  });
+});
+
+describe("describeDelay", () => {
+  const options = { isRecording: true, lateAfterSec: 0.5 };
+  const texts = (...args: Parameters<typeof describeDelay>) => {
+    const { typical, max } = describeDelay(...args);
+    return [typical.text, max.text];
+  };
+
+  const none = { count: 0, otherClock: 0 };
+
+  it("shows the median and the maximum, and marks long ones", () => {
+    const delays = {
+      all: { count: 90, otherClock: 0, median: 0.02 },
+      recent: { count: 50, otherClock: 0, median: 0.7 },
+      max: 1.25,
+    };
+    expect(describeDelay(delays, options)).toEqual({
+      typical: { text: "20 ms", isLate: false },
+      max: { text: "1.3 s", isLate: true },
+    });
+    expect(texts(delays, { ...options, isRecording: false })).toEqual(["700 ms", "1.3 s"]);
+  });
+
+  it("names delays that can't be real instead of showing a number", () => {
+    expect(texts(undefined, options)).toEqual(["—", "—"]);
+    expect(texts({ all: none, recent: none }, options)).toEqual(["No stamp", "—"]);
+    const unsynced = { count: 1, otherClock: 5, median: 1 };
+    expect(texts({ all: unsynced, recent: none, max: 1 }, options)).toEqual(["Unsynced", "—"]);
+    const ahead = { count: 5, otherClock: 0, median: -0.3 };
+    expect(texts({ all: ahead, recent: none, max: 0.1 }, options)).toEqual(["Ahead", "—"]);
+  });
+
+  it("judges a live topic by its recent messages only", () => {
+    const delays = {
+      all: { count: 50, otherClock: 1000, median: 0.2 },
+      recent: { count: 50, otherClock: 0, median: 0.2 },
+      max: 0.2,
+    };
+    expect(texts(delays, { ...options, isRecording: false })).toEqual(["200 ms", "200 ms"]);
+    expect(texts(delays, options)).toEqual(["Unsynced", "—"]);
   });
 });

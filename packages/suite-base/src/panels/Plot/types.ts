@@ -22,6 +22,7 @@ import { PlotConfig, PlotPath, PlotXAxisVal } from "@digitalis/suite-base/panels
 import { DeltaMarker } from "@digitalis/suite-base/panels/shared/types";
 import { Bounds1D } from "@digitalis/suite-base/types/Bounds";
 import { SaveConfig } from "@digitalis/suite-base/types/panels";
+import type { ContextPress } from "@digitalis/suite-base/util/listenForContextPress";
 
 import { OriginalValue } from "./utils/datum";
 
@@ -166,7 +167,7 @@ export type UseHoverHandlersHook = {
   };
   /** By key: releasing a held zoom-mode key of {@link PLOT_SHORTCUTS} restores the default. */
   keyUpHandlers: Record<string, () => void>;
-  getPanelContextMenuItems: () => PanelContextMenuItem[];
+  getPanelContextMenuItems: (press?: ContextPress) => PanelContextMenuItem[];
   /** True while the mouse is over the plot */
   isHovered: () => boolean;
 };
@@ -224,6 +225,7 @@ export type UsePlotDataHandling = {
 };
 
 export type UsePlotInteractionHandlersProps = {
+  canvasDiv: HTMLDivElement | null;
   config: PlotConfig;
   coordinator: PlotCoordinator | undefined;
   draggingRef: RefObject<boolean>;

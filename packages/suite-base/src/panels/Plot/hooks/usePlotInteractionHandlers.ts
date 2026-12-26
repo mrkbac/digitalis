@@ -43,6 +43,7 @@ import { PlayerState } from "@digitalis/suite-base/players/types";
 import clipboard from "@digitalis/suite-base/util/clipboard";
 import { downloadFiles } from "@digitalis/suite-base/util/download";
 import { PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
+import type { ContextPress } from "@digitalis/suite-base/util/listenForContextPress";
 import { getLineColor } from "@digitalis/suite-base/util/plotColors";
 
 const selectSetGlobalBounds = (store: TimelineInteractionStateStore) => store.setGlobalBounds;
@@ -84,7 +85,11 @@ export function liveTimeAgo(
   return ago >= 0 ? formatTimeAgo(ago) : undefined;
 }
 
+/** x value and tooltip rows at one spot, for "Copy values at cursor" */
+type CursorValues = { x?: number; items: TimeBasedChartTooltipData[] };
+
 const usePlotInteractionHandlers = ({
+  canvasDiv,
   config,
   coordinator,
   draggingRef,
@@ -106,19 +111,33 @@ const usePlotInteractionHandlers = ({
   const [focusedPath, setFocusedPath] = useState<undefined | string[]>(undefined);
   const { t } = useTranslation("plot");
   const { t: tButtons } = useTranslation("panelButtons");
-  /** x value and tooltip rows under the cursor, for "Copy values at cursor" */
-  const cursorValuesRef = useRef<{ x?: number; items: TimeBasedChartTooltipData[] }>({
-    items: [],
-  });
+  const cursorValuesRef = useRef<CursorValues>({ items: [] });
+  /** Where the mouse was last seen, in client coordinates */
+  const cursorPositionRef = useRef<{ x: number; y: number } | undefined>(undefined);
 
-  const buildTooltip = useMemo(() => {
-    return debouncePromise(async (args: ElementAtPixelArgs) => {
-      const pixel = { x: args.canvasX, y: args.canvasY };
+  const getValuesAtPixel = useCallback(
+    async (pixel: { x: number; y: number }): Promise<TimeBasedChartTooltipData[]> => {
       // Time plots show every series' value at the hovered time, including sparse series whose last
       // sample is earlier. Other plots show the points under the cursor.
       const elements = isTimeAxis
         ? await renderer?.getLatestElementsAtPixel(pixel)
         : await renderer?.getElementsAtPixel(pixel);
+      return (elements ?? []).map((element) => {
+        const value = element.data.value ?? element.data.y;
+        return {
+          configIndex: element.configIndex,
+          value: typeof value === "object" && isTime(value) ? toSec(value) : value,
+          ageSec: element.ageSec,
+        };
+      });
+    },
+    [isTimeAxis, renderer],
+  );
+
+  const buildTooltip = useMemo(() => {
+    return debouncePromise(async (args: ElementAtPixelArgs) => {
+      const pixel = { x: args.canvasX, y: args.canvasY };
+      const tooltipItems = await getValuesAtPixel(pixel);
 
       if (!isMounted()) {
         return;
@@ -126,23 +145,10 @@ const usePlotInteractionHandlers = ({
 
       // Looking up a tooltip is an async operation so the mouse might leave the component while
       // that is happening and we need to avoid showing a tooltip.
-      if (!elements || elements.length === 0 || !mousePresentRef.current) {
+      if (tooltipItems.length === 0 || !mousePresentRef.current) {
         cursorValuesRef.current.items = [];
         setActiveTooltip(undefined);
         return;
-      }
-
-      const tooltipItems: TimeBasedChartTooltipData[] = [];
-
-      for (const element of elements) {
-        const value = element.data.value ?? element.data.y;
-        const tooltipValue = typeof value === "object" && isTime(value) ? toSec(value) : value;
-
-        tooltipItems.push({
-          configIndex: element.configIndex,
-          value: tooltipValue,
-          ageSec: element.ageSec,
-        });
       }
 
       cursorValuesRef.current.items = tooltipItems;
@@ -162,7 +168,7 @@ const usePlotInteractionHandlers = ({
       });
     });
   }, [
-    renderer,
+    getValuesAtPixel,
     isMounted,
     setActiveTooltip,
     isTimeAxis,
@@ -176,6 +182,7 @@ const usePlotInteractionHandlers = ({
   const onMouseMove = useCallback(
     (event: React.MouseEvent<HTMLElement>) => {
       mousePresentRef.current = true;
+      cursorPositionRef.current = { x: event.clientX, y: event.clientY };
       const boundingRect = event.currentTarget.getBoundingClientRect();
       buildTooltip({
         clientX: event.clientX,
@@ -205,6 +212,7 @@ const usePlotInteractionHandlers = ({
 
   const onMouseOut = useCallback(() => {
     mousePresentRef.current = false;
+    cursorPositionRef.current = undefined;
     cursorValuesRef.current = { items: [] };
     setActiveTooltip(undefined);
     clearHoverValue(subscriberId);
@@ -416,28 +424,63 @@ const usePlotInteractionHandlers = ({
   );
   usePanelMenuItems(getPanelMenuItems);
 
-  const getPanelContextMenuItems = useCallback(() => {
-    // Read when the menu opens, while the cursor is still over the plot
-    const cursorValues = cursorValuesRef.current;
-    const cursorText = formatCursorValues(cursorValues, config.paths, xAxisMode);
-    const items: PanelContextMenuItem[] = [
-      {
-        type: "item",
-        label: t("copyValuesAtCursor"),
-        disabled: cursorText == undefined,
-        onclick: () => {
-          if (cursorText != undefined) {
-            clipboard.copy(cursorText).catch((err: unknown) => {
-              console.error(err);
-            });
-          }
+  const getPanelContextMenuItems = useCallback(
+    (press?: ContextPress) => {
+      const copyValues = (values: CursorValues) => {
+        const text = formatCursorValues(values, config.paths, xAxisMode);
+        if (text != undefined) {
+          clipboard.copy(text).catch((err: unknown) => {
+            console.error(err);
+          });
+        }
+      };
+      // Read when the menu opens, while the cursor is still over the plot
+      let values = { ...cursorValuesRef.current };
+      // A finger has no hover before its long press, so the values at that spot are looked up now
+      const cursor = cursorPositionRef.current;
+      const isTouchPress =
+        canvasDiv != undefined &&
+        press?.target != undefined &&
+        canvasDiv.contains(press.target) &&
+        (cursor?.x !== press.clientX || cursor.y !== press.clientY);
+      if (isTouchPress) {
+        const rect = canvasDiv.getBoundingClientRect();
+        const pixel = { x: press.clientX - rect.left, y: press.clientY - rect.top };
+        const x = isAnalysis ? undefined : coordinator?.getXValueAtPixel(pixel.x);
+        getValuesAtPixel(pixel)
+          .then((pressItems) => {
+            values = { x, items: pressItems };
+          })
+          .catch((err: unknown) => {
+            console.error(err);
+          });
+      }
+      const items: PanelContextMenuItem[] = [
+        {
+          type: "item",
+          label: t("copyValuesAtCursor"),
+          disabled: values.items.length === 0 && !isTouchPress,
+          onclick: () => {
+            copyValues(values);
+          },
         },
-      },
-      { type: "divider" },
-      ...toContextMenuItems(getPanelMenuItems(), (button) => tButtons(`${button.id}.title`)),
-    ];
-    return items;
-  }, [config.paths, getPanelMenuItems, t, tButtons, xAxisMode]);
+        { type: "divider" },
+        ...toContextMenuItems(getPanelMenuItems(), (button) => tButtons(`${button.id}.title`)),
+      ];
+      return items;
+    },
+    [
+      canvasDiv,
+      config.paths,
+      coordinator,
+      getPanelMenuItems,
+      getValuesAtPixel,
+      isAnalysis,
+      t,
+      tButtons,
+      xAxisMode,
+    ],
+  );
 
   return {
     onMouseMove,

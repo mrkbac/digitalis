@@ -94,6 +94,15 @@ const docs: PanelDocs = {
       } satisfies Partial<PlotConfig>,
     },
     {
+      title: "See how late messages arrive",
+      intro: "Spot a lagging sensor or network.",
+      steps: [
+        "Click **Add series** in the legend.",
+        "Type a topic and `.@delay`, e.g. `/imu.@delay`. It is in seconds.",
+        "Below 0, the clocks of sender and receiver differ.",
+      ],
+    },
+    {
       title: "See a signal's frequencies",
       intro: "Find vibrations: each peak is a frequency in the signal.",
       steps: ["Open **Settings › General**.", "Set **Display** to **Frequency spectrum (FFT)**."],

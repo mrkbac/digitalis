@@ -18,6 +18,8 @@ type UseChartScalesAndBounds = {
   databounds: Bounds | undefined;
   width: number | undefined;
   sizeRef: RefCallback<HTMLDivElement>;
+  /** The element `sizeRef` is on, once mounted. */
+  sizeElement: HTMLDivElement | null;
 };
 
 const useChartScalesAndBounds = (
@@ -124,7 +126,7 @@ const useChartScalesAndBounds = (
     };
   }, [sizeElement]);
 
-  return { yScale, xScale, databounds, width, sizeRef };
+  return { yScale, xScale, databounds, width, sizeRef, sizeElement };
 };
 
 export default useChartScalesAndBounds;

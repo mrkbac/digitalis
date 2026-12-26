@@ -248,8 +248,12 @@ describe("expressions", () => {
   it("applies modifiers after an expression to the whole result, then gives each element", () => {
     const values = (path: string, message: unknown) => {
       const out: [unknown, number | undefined][] = [];
-      forEachExpressionValue(parseMessagePath(path)!, message, undefined, (value, index) =>
-        out.push([value, index]),
+      forEachExpressionValue(
+        parseMessagePath(path)!,
+        message,
+        undefined,
+        undefined,
+        (value, index) => out.push([value, index]),
       );
       return out;
     };

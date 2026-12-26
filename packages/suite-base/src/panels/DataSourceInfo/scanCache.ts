@@ -75,7 +75,12 @@ export async function saveScan(
   try {
     const scans = await store.readwrite();
     const previous = (await scans.get(key)) as StoredScan | undefined;
-    const merged = new Map([...(previous?.inspections ?? []), ...inspections]);
+    const merged = new Map(previous?.inspections);
+    for (const [topic, inspection] of inspections) {
+      // Source Info scans without delays; keep those Topic Health measured on the same recording
+      const delays = inspection.delays ?? merged.get(topic)?.delays;
+      merged.set(topic, delays ? { ...inspection, delays } : inspection);
+    }
     const index = ((await scans.get(INDEX_KEY)) as ScanIndex | undefined) ?? {};
     index[key] = { savedAt: now, topics: merged.size };
     await scans.put({ savedAt: now, inspections: merged } satisfies StoredScan, key);

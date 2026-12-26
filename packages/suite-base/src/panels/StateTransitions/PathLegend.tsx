@@ -5,7 +5,7 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import { Button, ButtonGroup, Stack, darken } from "@mui/material";
+import { Button, ButtonGroup, Stack } from "@mui/material";
 import React, { MouseEvent, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -20,7 +20,10 @@ import {
   PX_PER_Y_UNIT,
   Y_AXIS_MAX,
 } from "@digitalis/suite-base/panels/StateTransitions/hooks/constants";
-import { stateTransitionPathDisplayName } from "@digitalis/suite-base/panels/StateTransitions/shared";
+import {
+  laneTextColor,
+  stateTransitionPathDisplayName,
+} from "@digitalis/suite-base/panels/StateTransitions/shared";
 import {
   PathLegendProps,
   StateTransitionPath,
@@ -68,9 +71,6 @@ export const PathLegend = React.memo(function PathLegend(props: PathLegendProps)
   const { id: panelId } = usePanelContext();
   const { openPanelSettings } = useWorkspaceActions();
   const { classes, theme } = useStyles();
-  // Same as the transition labels: light state colors need darker text on a light background.
-  const laneTextColor = (color: string) =>
-    theme.palette.mode === "light" ? darken(color, 0.45) : color;
   const deleteTitle = usePanelButtonTitle(STATE_TRANSITIONS_BUTTONS.deleteSeries);
   const DeleteIcon = STATE_TRANSITIONS_BUTTONS.deleteSeries.icon;
 
@@ -116,7 +116,7 @@ export const PathLegend = React.memo(function PathLegend(props: PathLegendProps)
                 className={classes.laneLabel}
                 style={{
                   top: (rows[index]!.top + Y_AXIS_MAX - lane.y) * PX_PER_Y_UNIT,
-                  color: laneTextColor(lane.color),
+                  color: laneTextColor(lane.color, theme.palette.mode),
                 }}
               >
                 {lane.label}

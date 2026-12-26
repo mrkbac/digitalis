@@ -19,6 +19,7 @@ import { Fab } from "@mui/material";
 import { Range, elementScroll, useVirtualizer } from "@tanstack/react-virtual";
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 
+import { useLatest } from "@digitalis/hooks";
 import { Time } from "@digitalis/suite";
 import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButton";
 import { useAppTimeFormat } from "@digitalis/suite-base/hooks";
@@ -27,10 +28,11 @@ import { NormalizedLogMessage } from "@digitalis/suite-base/panels/Log/types";
 import { useStyles } from "./LogList.style";
 import LogMessage from "./LogMessage";
 import { LOG_BUTTONS } from "./buttons";
+import { LogRows } from "./groupRepeats";
 import { indexOfItem, lastIndexAtOrBefore } from "./timeIndex";
 
 export type LogListApi = {
-  /** Scroll a row into view and stop following the playhead */
+  /** Scroll the row of a message into view and stop following the playhead */
   scrollToIndex: (index: number) => void;
   /** Resume following the playhead */
   follow: () => void;
@@ -38,6 +40,11 @@ export type LogListApi = {
 
 export type LogListProps = {
   items: readonly NormalizedLogMessage[];
+  /**
+   * Index of the first message of each run of identical ones. Each run is then one row with a
+   * count, which expands into its messages. Without it every message is a row.
+   */
+  groupStarts?: readonly number[];
   /** Current playback time; rows after it are dimmed. Undefined follows the newest row. */
   currentTime?: Time;
   /**
@@ -53,7 +60,7 @@ export type LogListProps = {
   /** Called when a row is clicked; rows are not clickable without it */
   onSeek?: (time: Time) => void;
   onCopy?: (item: NormalizedLogMessage) => void;
-  /** Row to mark as nearest the shared hover time; never scrolled to */
+  /** Message to mark as nearest the shared hover time; never scrolled to */
   hoveredIndex?: number;
   /** Called with the row under the pointer, undefined when the pointer leaves the list */
   onHover?: (item: NormalizedLogMessage | undefined) => void;
@@ -88,6 +95,7 @@ export function rowsToRender(range: Range): number[] {
  */
 function LogList({
   items,
+  groupStarts,
   currentTime,
   selected,
   onDeselect,
@@ -101,6 +109,14 @@ function LogList({
   const followTitle = usePanelButtonTitle(LOG_BUTTONS.followPlayhead);
   const { timeFormat, timeZone } = useAppTimeFormat();
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  // The last message of each expanded group: messages loaded later can go before it, and a live
+  // source drops its oldest first
+  const [expanded, setExpanded] = useState<readonly NormalizedLogMessage[]>([]);
+  const rows = useMemo(
+    () => new LogRows(items, groupStarts, expanded),
+    [items, groupStarts, expanded],
+  );
 
   // Stable keys per message, so measured row heights survive filtering
   const keyOf = useMemo(() => {
@@ -116,15 +132,18 @@ function LogList({
     };
   }, []);
 
-  // A new function makes the virtualizer re-measure every row, so only change it with the items:
+  // A new function makes the virtualizer re-measure every row, so only change it with the rows:
   // the playhead re-renders this list every frame.
-  const getItemKey = useCallback((index: number) => keyOf(items[index]!), [items, keyOf]);
+  const getItemKey = useCallback(
+    (row: number) => keyOf(items[rows.itemIndex(row)]!),
+    [items, rows, keyOf],
+  );
 
   // scrollTop set by our own scrolling, so the resulting scroll event isn't taken as user input
   const programmaticScrollTop = useRef<number | undefined>(undefined);
 
   const virtualizer = useVirtualizer({
-    count: items.length,
+    count: rows.count,
     getScrollElement: () => scrollRef.current,
     estimateSize: () => 14,
     overscan: 3,
@@ -145,9 +164,12 @@ function LogList({
     },
   });
 
-  const playheadIndex = useMemo(
-    () => (currentTime == undefined ? items.length - 1 : lastIndexAtOrBefore(items, currentTime)),
-    [items, currentTime],
+  const playheadRow = useMemo(
+    () =>
+      currentTime == undefined
+        ? rows.count - 1
+        : rows.rowOf(lastIndexAtOrBefore(items, currentTime)),
+    [items, rows, currentTime],
   );
 
   const [following, setFollowing] = useState(true);
@@ -160,7 +182,7 @@ function LogList({
     selected != undefined &&
     selectedIndex !== -1 &&
     (currentTime == undefined ? !following : compare(selected.receiveTime, currentTime) === 0);
-  const currentIndex = showSelected ? selectedIndex : playheadIndex;
+  const currentRow = showSelected ? rows.rowOf(selectedIndex) : playheadRow;
 
   // The selected row's own seek may still be pending, so only leaving its time after reaching it
   // ends the selection; coming back to that time later must not revive it.
@@ -197,10 +219,38 @@ function LogList({
   );
 
   useEffect(() => {
-    if (following && items.length > 0) {
-      scrollToRow(Math.max(currentIndex, 0));
+    if (following && rows.count > 0) {
+      scrollToRow(Math.max(currentRow, 0));
     }
-  }, [following, currentIndex, items, scrollToRow]);
+  }, [following, currentRow, rows, scrollToRow]);
+
+  // Read through a ref so that new live messages don't re-render every row
+  const latest = useLatest({ items, rows });
+  // First message of a group just collapsed, to bring into view when its row may be far above
+  const collapsed = useRef<NormalizedLogMessage | undefined>(undefined);
+  const toggleRepeats = useCallback(
+    (item: NormalizedLogMessage) => {
+      const { items: allItems, rows: allRows } = latest.current;
+      const { start, end, isExpanded } = allRows.groupOf(indexOfItem(allItems, item));
+      // Keep the group where it is instead of scrolling on to the playhead
+      setFollowing(false);
+      if (isExpanded) {
+        const members = new Set(allItems.slice(start, end));
+        collapsed.current = allItems[start];
+        setExpanded((prev) => prev.filter((other) => !members.has(other)));
+      } else {
+        setExpanded((prev) => [...prev, allItems[end - 1]!]);
+      }
+    },
+    [latest],
+  );
+  useEffect(() => {
+    const index = collapsed.current ? indexOfItem(items, collapsed.current) : -1;
+    collapsed.current = undefined;
+    if (index !== -1) {
+      scrollToRow(rows.rowOf(index));
+    }
+  }, [items, rows, scrollToRow]);
 
   const follow = useCallback(() => {
     setFollowing(true);
@@ -211,14 +261,14 @@ function LogList({
     () => ({
       scrollToIndex: (index) => {
         setFollowing(false);
-        scrollToRow(index);
+        scrollToRow(rows.rowOf(index));
       },
       follow,
     }),
-    [follow, scrollToRow],
+    [follow, rows, scrollToRow],
   );
 
-  const playheadIsLast = playheadIndex === items.length - 1;
+  const playheadIsLast = playheadRow === rows.count - 1;
   const onScroll = useCallback(
     (event: React.UIEvent<HTMLDivElement>) => {
       const { scrollTop, offsetHeight, scrollHeight } = event.currentTarget;
@@ -251,6 +301,7 @@ function LogList({
     [onSeek],
   );
 
+  const hoveredRow = hoveredIndex == undefined ? undefined : rows.rowOf(hoveredIndex);
   const dimFuture = currentTime != undefined;
 
   return (
@@ -270,15 +321,17 @@ function LogList({
       >
         <div style={{ height: virtualizer.getTotalSize(), position: "relative", width: "100%" }}>
           {virtualizer.getVirtualItems().map((virtualRow) => {
-            const index = virtualRow.index;
+            const row = virtualRow.index;
+            const index = rows.itemIndex(row);
+            const { start, end, isExpanded } = rows.groupOf(index);
             return (
               <div
                 key={virtualRow.key}
-                data-index={index}
+                data-index={row}
                 ref={virtualizer.measureElement}
                 role="listitem"
-                aria-posinset={index + 1}
-                aria-setsize={items.length}
+                aria-posinset={row + 1}
+                aria-setsize={rows.count}
                 style={{
                   position: "absolute",
                   left: 0,
@@ -290,9 +343,14 @@ function LogList({
                   value={items[index]!}
                   timestampFormat={timeFormat}
                   timeZone={timeZone}
-                  current={index === currentIndex}
-                  future={dimFuture && index > currentIndex}
-                  hovered={index === hoveredIndex}
+                  current={row === currentRow}
+                  future={dimFuture && row > currentRow}
+                  hovered={row === hoveredRow}
+                  reserveRepeats={groupStarts != undefined}
+                  repeatCount={end - start}
+                  isExpanded={isExpanded}
+                  isFirstRepeat={index === start}
+                  onToggleRepeats={toggleRepeats}
                   onHover={onHover}
                   onClick={onRowClick}
                   onCopy={onCopy}

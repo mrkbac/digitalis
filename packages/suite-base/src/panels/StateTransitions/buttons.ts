@@ -5,7 +5,9 @@ import { shortcutById } from "@digitalis/suite-base/util/keyboardShortcuts";
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
+  CopyIcon,
   DeleteIcon,
+  DownloadIcon,
   MeasureIcon,
   RestoreIcon,
 } from "@digitalis/theme/src/icons";
@@ -32,4 +34,6 @@ export const STATE_TRANSITIONS_BUTTONS = {
   },
   measure: { id: "stateTransitionsMeasure", icon: MeasureIcon, placement: "toolbar" },
   deleteSeries: { id: "stateTransitionsDeleteSeries", icon: DeleteIcon, placement: "inline" },
+  copyImage: { id: "stateTransitionsCopyImage", icon: CopyIcon, placement: "menu" },
+  savePng: { id: "stateTransitionsSavePng", icon: DownloadIcon, placement: "menu" },
 } as const satisfies Record<string, PanelButton>;

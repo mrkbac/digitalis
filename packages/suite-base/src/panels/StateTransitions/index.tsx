@@ -22,6 +22,8 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "r
 import { useTranslation } from "react-i18next";
 import { useDebounce } from "use-debounce";
 
+import { useLatest } from "@digitalis/hooks";
+import Log from "@digitalis/log";
 import { parseMessagePath } from "@digitalis/message-path";
 import { OnClickArg as OnChartClickArgs } from "@digitalis/suite-base/components/Chart";
 import {
@@ -39,7 +41,13 @@ import { selectPlayerPresence } from "@digitalis/suite-base/components/MessagePi
 import Panel from "@digitalis/suite-base/components/Panel";
 import { PanelIconButton } from "@digitalis/suite-base/components/PanelButton";
 import { usePanelContext } from "@digitalis/suite-base/components/PanelContext";
+import { PanelContextMenu } from "@digitalis/suite-base/components/PanelContextMenu";
 import PanelToolbar from "@digitalis/suite-base/components/PanelToolbar";
+import {
+  type PanelMenuItem,
+  toContextMenuItems,
+  usePanelMenuItems,
+} from "@digitalis/suite-base/components/PanelToolbar/panelMenuItems";
 import Stack from "@digitalis/suite-base/components/Stack";
 import TimeBasedChart from "@digitalis/suite-base/components/TimeBasedChart";
 import { PathLegend } from "@digitalis/suite-base/panels/StateTransitions/PathLegend";
@@ -63,16 +71,23 @@ import useStateTransitionsTime from "@digitalis/suite-base/panels/StateTransitio
 import { STATE_TRANSITIONS_SHORTCUTS } from "@digitalis/suite-base/panels/StateTransitions/shortcuts";
 import { DeltaOverlay } from "@digitalis/suite-base/panels/shared/DeltaOverlay";
 import { computeDeltaDisplay } from "@digitalis/suite-base/panels/shared/deltaMarkers";
+import { copyPng, downloadPng } from "@digitalis/suite-base/panels/shared/imageExport";
 import { createMeasureModeEscapeHandler } from "@digitalis/suite-base/panels/shared/measureModeEscapeHandler";
 import { addPathsDrop } from "@digitalis/suite-base/panels/shared/pathDrop";
 import useAppendOnlyKey from "@digitalis/suite-base/panels/shared/useAppendOnlyKey";
 import { PlayerPresence } from "@digitalis/suite-base/players/types";
 import { shortcutKeyHandlers } from "@digitalis/suite-base/util/keyboardShortcuts";
+import { PANEL_TITLE_CONFIG_KEY } from "@digitalis/suite-base/util/layout";
 
 import { STATE_TRANSITIONS_BUTTONS } from "./buttons";
+import { chartToPng } from "./chartImage";
 import { defaultConfig } from "./settings";
+import { laneTextColor } from "./shared";
 import { StateTransitionPanelProps } from "./types";
 
+const log = Log.getLogger(__filename);
+
+const DEFAULT_FILE_TITLE = "state_transitions";
 const MATCH_EPSILON = 1e-6;
 const X_AXIS_HEIGHT_PX = 30;
 
@@ -89,10 +104,11 @@ function StateTransitions(props: StateTransitionPanelProps) {
     props.saveConfig,
     sameStyle,
   );
-  const { paths } = config;
+  const { paths, [PANEL_TITLE_CONFIG_KEY]: fileTitle = DEFAULT_FILE_TITLE } = config;
   const { classes } = useStateTransitionsStyles();
   const theme = useTheme();
   const { t } = useTranslation("stateTransitions");
+  const { t: tButtons } = useTranslation("panelButtons");
   const playerPresence = useMessagePipeline(selectPlayerPresence);
   const isPlayerPresent =
     playerPresence === PlayerPresence.PRESENT || playerPresence === PlayerPresence.BUFFERING;
@@ -192,7 +208,7 @@ function StateTransitions(props: StateTransitionPanelProps) {
   const rowsHeight = rows.reduce((sum, row) => sum + row.span, 0) * PX_PER_Y_UNIT;
   const height = Math.max(80, rowsHeight + X_AXIS_HEIGHT_PX);
 
-  const { yScale, xScale, databounds, width, sizeRef } = useChartScalesAndBounds(
+  const { yScale, xScale, databounds, width, sizeRef, sizeElement } = useChartScalesAndBounds(
     minY,
     currentTimeSinceStart,
     endTimeSinceStart,
@@ -381,6 +397,45 @@ function StateTransitions(props: StateTransitionPanelProps) {
     configuredFocus(focusedPath, config.paths),
   );
 
+  // Read when an action runs: new data must not replace the menu under a finger held down
+  const latestImage = useLatest({ paths, rows, theme });
+  const getMenuItems = useCallback((): PanelMenuItem[] => {
+    const run = (action: (png: Promise<Blob>) => Promise<void>) => () => {
+      const chart = sizeElement?.querySelector("canvas");
+      if (!chart) {
+        return;
+      }
+      const { theme: currentTheme, ...image } = latestImage.current;
+      const { palette, typography } = currentTheme;
+      const png = chartToPng(chart, {
+        ...image,
+        background: palette.background.paper,
+        textColor: palette.text.primary,
+        fontFamily: typography.fontFamily ?? "sans-serif",
+        laneTextColor: (color) => laneTextColor(color, palette.mode),
+      });
+      action(png).catch((error: unknown) => {
+        log.error(error);
+      });
+    };
+    const disabled = paths.length === 0;
+    return [
+      { button: STATE_TRANSITIONS_BUTTONS.copyImage, disabled, onClick: run(copyPng) },
+      {
+        button: STATE_TRANSITIONS_BUTTONS.savePng,
+        disabled,
+        onClick: run(async (png) => {
+          await downloadPng(png, `${fileTitle}.png`);
+        }),
+      },
+    ];
+  }, [fileTitle, latestImage, paths.length, sizeElement]);
+  usePanelMenuItems(getMenuItems);
+  const getContextMenuItems = useCallback(
+    () => toContextMenuItems(getMenuItems(), (button) => tButtons(`${button.id}.title`)),
+    [getMenuItems, tButtons],
+  );
+
   // The panel renders on every playback tick; the toolbar is the same element until one of its
   // values changes, so it doesn't.
   const hasPreviousMatch = previousMatch != undefined;
@@ -467,6 +522,7 @@ function StateTransitions(props: StateTransitionPanelProps) {
       }}
     >
       {toolbar}
+      <PanelContextMenu getItems={getContextMenuItems} />
       <Stack fullWidth fullHeight flex="auto" overflowX="hidden" overflowY="auto">
         <div className={classes.chartWrapper} ref={sizeRef}>
           <TimeBasedChart

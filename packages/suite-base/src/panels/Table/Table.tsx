@@ -35,6 +35,7 @@ import Stack from "@digitalis/suite-base/components/Stack";
 
 import TableCell from "./TableCell";
 import { TABLE_BUTTONS } from "./buttons";
+import { setTableRows } from "./pressedCell";
 import { CellValue, MergedColumnsType, TableFeatures, tableFeatureSet } from "./types";
 
 type TypedArray =
@@ -412,6 +413,14 @@ export default function Table({
   growNumberLengths(numberLengths, rows);
 
   const latestTable = useLatest(table);
+  const tableRef = React.useCallback(
+    (element: HTMLTableElement | null) => {
+      if (element) {
+        setTableRows(element, () => latestTable.current.getRowModel().rows);
+      }
+    },
+    [latestTable],
+  );
   const onFirstPage = React.useCallback(() => {
     latestTable.current.setPageIndex(0);
   }, [latestTable]);
@@ -445,7 +454,7 @@ export default function Table({
 
   return (
     <>
-      <table className={classes.table}>
+      <table ref={tableRef} className={classes.table}>
         <thead>
           {table.getHeaderGroups().map((headerGroup, i) => {
             return (

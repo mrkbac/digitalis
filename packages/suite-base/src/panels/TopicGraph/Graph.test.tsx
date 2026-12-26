@@ -14,9 +14,13 @@ const mockRun = vi.fn();
 const mockMakeLayout = vi.fn(() => {
   return { run: mockRun };
 });
+const mockBoundingBox = vi.fn();
+const mockNodes = vi.fn();
+const mockPng = vi.fn();
 const mockElementsObj = {
   remove: vi.fn(),
   makeLayout: mockMakeLayout,
+  boundingBox: mockBoundingBox,
 };
 const mockOn = vi.fn();
 const mockBatch = vi.fn((fn: () => void) => {
@@ -41,6 +45,8 @@ const mockCyInstance = {
   zoom: mockZoom,
   center: mockCenter,
   destroy: mockDestroy,
+  nodes: mockNodes,
+  png: mockPng,
 };
 
 vi.mock("cytoscape", () => ({
@@ -118,6 +124,55 @@ describe("Graph", () => {
       expect(mockFit).toHaveBeenCalled();
       expect(mockZoom).toHaveBeenLastCalledWith(1);
       expect(mockCenter).toHaveBeenCalled();
+    });
+  });
+
+  describe("when a position is pressed", () => {
+    it("finds the topmost node there by its place in the panel", () => {
+      // Given two overlapping nodes, in a panel that starts at 100, 50
+      const node = (label: string, x1: number, x2: number) => ({
+        data: () => label,
+        renderedBoundingBox: () => ({ x1, x2, y1: 0, y2: 20 }),
+      });
+      const nodes = [node("/gps", 0, 40), node("/imu", 30, 80)];
+      mockNodes.mockReturnValue({
+        filter: (matches: (item: (typeof nodes)[number]) => boolean) => {
+          const found = nodes.filter(matches);
+          return { nonempty: () => found.length > 0, last: () => found.at(-1) };
+        },
+      });
+      const props = GraphBuilder.props();
+      const { container } = render(<Graph {...props} />);
+      vi.spyOn(container.firstElementChild!, "getBoundingClientRect").mockReturnValue(
+        new DOMRect(100, 50, 200, 200),
+      );
+
+      // Then
+      expect(props.graphRef.current!.labelAt(110, 60)).toBe("/gps");
+      expect(props.graphRef.current!.labelAt(135, 60)).toBe("/imu");
+      expect(props.graphRef.current!.labelAt(110, 80)).toBeUndefined();
+    });
+  });
+
+  describe("when exported", () => {
+    it.each([
+      [{ w: 500, h: 300 }, 1500, 900],
+      [{ w: 8192, h: 300 }, 4096, 900],
+    ])("draws the whole graph of %o in at most %s x %s px", async (size, maxWidth, maxHeight) => {
+      const png = new Blob(["png"]);
+      mockPng.mockResolvedValue(png);
+      mockBoundingBox.mockReturnValue(size);
+      const props = GraphBuilder.props();
+      render(<Graph {...props} />);
+
+      await expect(props.graphRef.current!.toPng("#123")).resolves.toBe(png);
+      expect(mockPng).toHaveBeenCalledWith({
+        output: "blob-promise",
+        full: true,
+        bg: "#123",
+        maxWidth,
+        maxHeight,
+      });
     });
   });
 });

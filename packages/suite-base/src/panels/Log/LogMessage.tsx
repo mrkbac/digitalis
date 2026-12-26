@@ -21,12 +21,18 @@ import { usePanelButtonTitle } from "@digitalis/suite-base/components/PanelButto
 import { rowActionsOnHover } from "@digitalis/suite-base/components/rowActions";
 import useLogStyles from "@digitalis/suite-base/panels/Log/useLogStyles";
 import { TimeDisplayMethod } from "@digitalis/suite-base/types/panels";
-import { customTypography, fontSize } from "@digitalis/theme";
+import { customTypography, fontSize, iconSize, radius } from "@digitalis/theme";
 
 import LevelToString from "./LevelToString";
 import Stamp from "./Stamp";
 import { LOG_BUTTONS } from "./buttons";
 import { NormalizedLogMessage } from "./types";
+
+const COPY_WIDTH = 20;
+/** Fits the longest count, such as "1.2K" or "123K", so a growing count moves nothing. */
+const REPEATS_WIDTH = 40;
+
+const countFormat = new Intl.NumberFormat("en", { notation: "compact" });
 
 const useStyles = makeStyles()((theme) => ({
   root: {
@@ -35,7 +41,7 @@ const useStyles = makeStyles()((theme) => ({
     // with textIndent
     textIndent: -20,
     paddingLeft: theme.spacing(3),
-    paddingRight: theme.spacing(2),
+    paddingRight: COPY_WIDTH,
     whiteSpace: "pre-wrap",
     paddingBlock: theme.spacing(0.25),
     lineHeight: "16px",
@@ -51,6 +57,9 @@ const useStyles = makeStyles()((theme) => ({
   },
   meta: {
     color: theme.palette.text.secondary,
+  },
+  withRepeats: {
+    paddingRight: COPY_WIDTH + REPEATS_WIDTH,
   },
   seekable: {
     cursor: "pointer",
@@ -70,9 +79,40 @@ const useStyles = makeStyles()((theme) => ({
     borderLeftColor: theme.palette.time.hover,
     color: theme.palette.text.primary,
   },
-  copyButton: {
+  // As tall as the row, so that it is easier to hit on a touch screen
+  repeatsButton: {
     position: "absolute",
     top: 0,
+    bottom: 0,
+    right: COPY_WIDTH,
+    width: REPEATS_WIDTH,
+    display: "flex",
+    alignItems: "flex-start",
+    justifyContent: "flex-end",
+    textIndent: 0,
+    padding: theme.spacing(0.25, 0),
+    border: "none",
+    background: "none",
+    color: theme.palette.text.secondary,
+    cursor: "pointer",
+
+    "&:hover": {
+      color: theme.palette.text.primary,
+    },
+  },
+  repeatsCount: {
+    minWidth: 16,
+    padding: theme.spacing(0, 0.5),
+    borderRadius: radius.item,
+    backgroundColor: theme.palette.action.focus,
+    fontFamily: customTypography.fontMonospace,
+    fontSize: fontSize.small,
+    lineHeight: "16px",
+    textAlign: "center",
+  },
+  copyButton: {
+    position: "absolute",
+    top: theme.spacing(0.25),
     right: 2,
     textIndent: 0,
     padding: 0,
@@ -98,6 +138,16 @@ export default React.memo(function LogMessage(props: {
   future?: boolean;
   /** Row nearest the time hovered in another panel or timeline */
   hovered?: boolean;
+  /** Keep room for a repeat count, so that a row getting one doesn't wrap its text anew */
+  reserveRepeats?: boolean;
+  /** Number of identical messages in a row this one belongs to */
+  repeatCount?: number;
+  /** Whether each of them has its row */
+  isExpanded?: boolean;
+  /** Whether this is the first of them, which shows the count */
+  isFirstRepeat?: boolean;
+  /** Show or hide the single messages of a repeated one */
+  onToggleRepeats?: (value: NormalizedLogMessage) => void;
   onHover?: (value: NormalizedLogMessage) => void;
   onClick?: (value: NormalizedLogMessage) => void;
   onCopy?: (value: NormalizedLogMessage) => void;
@@ -109,6 +159,11 @@ export default React.memo(function LogMessage(props: {
     current,
     future,
     hovered,
+    reserveRepeats,
+    repeatCount = 1,
+    isExpanded = false,
+    isFirstRepeat = true,
+    onToggleRepeats,
     onHover,
     onClick,
     onCopy,
@@ -117,6 +172,10 @@ export default React.memo(function LogMessage(props: {
   const { classes, cx } = useStyles();
   const { classes: logClasses } = useLogStyles();
   const copyTitle = usePanelButtonTitle(LOG_BUTTONS.copyMessage);
+
+  const expandTitle = usePanelButtonTitle(LOG_BUTTONS.expandRepeats);
+  const collapseTitle = usePanelButtonTitle(LOG_BUTTONS.collapseRepeats);
+  const repeatsTitle = `${isExpanded ? collapseTitle : expandTitle} (${repeatCount.toLocaleString()})`;
 
   const strLevel = LevelToString(msg.level);
   const stamp = msg.stamp;
@@ -128,6 +187,7 @@ export default React.memo(function LogMessage(props: {
   return (
     <div
       className={cx(classes.root, {
+        [classes.withRepeats]: reserveRepeats === true,
         [classes.seekable]: onClick != undefined,
         [classes.current]: current === true,
         [classes.future]: future === true,
@@ -181,6 +241,25 @@ export default React.memo(function LogMessage(props: {
           );
         })}
       </div>
+      {repeatCount > 1 && (
+        <button
+          type="button"
+          className={classes.repeatsButton}
+          title={repeatsTitle}
+          aria-label={repeatsTitle}
+          aria-expanded={isExpanded}
+          onClick={(event) => {
+            event.stopPropagation();
+            onToggleRepeats?.(msg);
+          }}
+        >
+          {isFirstRepeat ? (
+            <span className={classes.repeatsCount}>{countFormat.format(repeatCount)}</span>
+          ) : (
+            <LOG_BUTTONS.collapseRepeats.icon style={{ fontSize: iconSize.base }} />
+          )}
+        </button>
+      )}
       {onCopy && (
         <button
           type="button"
