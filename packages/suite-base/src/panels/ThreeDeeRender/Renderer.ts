@@ -1514,6 +1514,11 @@ export class Renderer extends EventEmitter<RendererEvents> {
     this.queueAnimationFrame();
   }
 
+  /** The Image panel's image, undefined in the 3D panel */
+  public getImageMode(): ImageMode | undefined {
+    return this.#imageModeExtension;
+  }
+
   public canResetView(): boolean {
     return this.#imageModeExtension?.hasModifiedView() ?? false;
   }

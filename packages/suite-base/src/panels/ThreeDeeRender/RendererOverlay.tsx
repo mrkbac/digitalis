@@ -47,6 +47,7 @@ import { HoverTooltip } from "./Interactions/HoverTooltip";
 import type { HoverEntityInfo } from "./Interactions/types";
 import { MeasurePanel } from "./MeasurePanel";
 import type { PickedRenderable } from "./Picker";
+import { PixelReadout } from "./PixelReadout";
 import type { Renderer } from "./Renderer";
 import { useRenderer, useRendererEvent } from "./RendererContext";
 import { Stats } from "./Stats";
@@ -689,6 +690,9 @@ export const RendererOverlay = memo(function RendererOverlay(
             onStopPicking={stopFramePicking}
           />
         </div>
+      )}
+      {props.interfaceMode === "image" && renderer && (
+        <PixelReadout renderer={renderer} canvas={props.canvas} isInspecting={inspecting} />
       )}
       <HUD renderer={renderer} />
       {props.hoverInspector && <RendererHoverTooltip canvas={props.canvas} />}

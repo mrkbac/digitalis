@@ -125,11 +125,20 @@ describe("ImageRenderable", () => {
     expect(renderable.getDecodedImage()).toBeInstanceOf(ImageBitmap);
   });
 
-  it("decodes compressedDepth images in the worker with the color settings", async () => {
+  it("decodes compressedDepth images in the worker and reads their depth, not their color", async () => {
     const renderable = new ImageRenderable(mockUserData.topic, mockRenderer, { ...mockUserData });
     const decoded = new ImageData(1, 1);
-    const decode = vi.fn().mockResolvedValue(decoded);
-    (renderable as unknown as { decoder: { decode: Mock } }).decoder = { decode };
+    const depth = {
+      encoding: "16UC1",
+      width: 1,
+      height: 1,
+      step: 2,
+      data: new Uint8Array(new Uint16Array([1234]).buffer),
+    };
+    const decode = vi.fn().mockResolvedValue({ image: decoded, depth });
+    (renderable as unknown as { decoder: { decodeCompressedDepthImage: Mock } }).decoder = {
+      decodeCompressedDepthImage: decode,
+    };
     const depthImage = { ...sampleImage, format: "16UC1; compressedDepth png" };
 
     // @ts-expect-error decodeImage is protected, but ok to use on tests
@@ -137,6 +146,51 @@ describe("ImageRenderable", () => {
 
     expect(result).toBe(decoded);
     expect(decode).toHaveBeenCalledWith(depthImage, renderable.userData.settings);
+
+    renderable.setImage(depthImage);
+    await vi.waitFor(() => {
+      expect(renderable.readPixel(0, 0)).toEqual({
+        type: "number",
+        value: 1234,
+        encoding: "16UC1",
+        unit: "mm",
+      });
+    });
+  });
+
+  it("reads pixels of the image on screen while a newer one still decodes", async () => {
+    const renderable = new ImageRenderable(mockUserData.topic, mockRenderer, { ...mockUserData });
+    const image = (value: number) => ({
+      header: { frame_id: "camera", stamp: { sec: value, nsec: 0 } },
+      encoding: "mono8",
+      is_bigendian: false,
+      width: 1,
+      height: 1,
+      step: 1,
+      data: new Uint8Array([value]),
+    });
+    const decode = vi
+      .fn()
+      .mockResolvedValueOnce(new ImageData(1, 1))
+      .mockReturnValueOnce(new Promise(() => {}))
+      .mockRejectedValueOnce(new Error("broken"));
+    (renderable as unknown as { decodeImage: Mock }).decodeImage = decode;
+    expect(renderable.readPixel(0, 0)).toBeUndefined();
+
+    renderable.setImage(image(7));
+    await vi.waitFor(() => {
+      expect(renderable.readPixel(0, 0)).toMatchObject({ value: 7 });
+    });
+    renderable.setImage(image(8));
+    expect(renderable.readPixel(0, 0)).toMatchObject({ value: 7 });
+
+    // The error image has no values
+    renderable.setImage(image(9));
+    await vi.waitFor(() => {
+      expect(renderable.readPixel(0, 0)).toBeUndefined();
+    });
+    expect(console.error).toHaveBeenCalled();
+    vi.mocked(console.error).mockClear();
   });
 
   it("should dispose resources", () => {
