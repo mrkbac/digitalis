@@ -147,6 +147,14 @@ export const panelButtons = {
     title: "Copy log message",
     help: "Shown on hover: copies that one message.",
   },
+  logExpandRepeats: {
+    title: "Show each repeat",
+    help: "Shown on a repeated message, with its count: lists every one with its time.",
+  },
+  logCollapseRepeats: {
+    title: "Group repeats again",
+    help: "Shown on listed repeats: folds them back into one line.",
+  },
   logFollowPlayhead: {
     title: "Follow playhead",
     help: "Shown after you scroll away: keeps the latest message in view again.",
