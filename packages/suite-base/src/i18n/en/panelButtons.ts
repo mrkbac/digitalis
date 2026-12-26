@@ -42,6 +42,11 @@ export const panelButtons = {
     title: "Delete measurement",
     help: "In the result card: removes the selected measurement from the map.",
   },
+  mapCopyImage: {
+    title: "Copy image",
+    help: "Copies the map as shown to the clipboard, with its legends and the map credits.",
+  },
+  mapSavePng: { title: "Save as PNG", help: "Saves the same picture as a PNG file." },
   mapDownloadGeoJson: {
     title: "Download as GeoJSON",
     help: "Saves the shown topics and measurements for QGIS and web maps. Ready once the tracks have loaded.",

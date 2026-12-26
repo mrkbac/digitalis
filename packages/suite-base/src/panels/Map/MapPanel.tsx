@@ -96,6 +96,7 @@ import {
   SourceParams,
   validateSourceUrl,
 } from "./layers";
+import { mapToPng } from "./mapPicture";
 import { transformRequest } from "./maplibre";
 import { forgetSavedSources, loadSavedSources, rememberSource } from "./savedSources";
 import {
@@ -1086,6 +1087,8 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
   const geoRef = useLatest(geoMessages);
   const visibleTracksRef = useLatest(visibleTracks);
   const colorsRef = useLatest(colors);
+  const legendsRef = useLatest(legends);
+  const mapRef = useLatest(map);
 
   const exportSource = useMemo(
     (): MapExportSource => ({
@@ -1098,8 +1101,21 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
           features: geoRef.current.flatMap((m) => geoJsonToExport(m, colorOf(m.topic))),
         };
       },
+      toPng: async () => {
+        if (!mapRef.current) {
+          throw new Error("The map is closed");
+        }
+        return await mapToPng(
+          mapRef.current,
+          legendsRef.current.map(({ topic, title, range, reverse }) => ({
+            title: `${topic} · ${title}`,
+            range,
+            colors: reverse ? LEGEND_GRADIENT.toReversed() : LEGEND_GRADIENT,
+          })),
+        );
+      },
     }),
-    [colorsRef, geoRef, visibleTracksRef],
+    [colorsRef, geoRef, legendsRef, mapRef, visibleTracksRef],
   );
 
   // --- Map --------------------------------------------------------------------------------

@@ -86,6 +86,7 @@ const exportSource: MapExportSource = {
   isLoading: () => false,
   isEmpty: () => true,
   read: () => ({ tracks: [], features: [] }),
+  toPng: async () => new Blob(),
 };
 
 describe("MapToolbar result card", () => {

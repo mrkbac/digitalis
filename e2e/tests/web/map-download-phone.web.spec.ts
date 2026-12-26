@@ -47,10 +47,18 @@ async function createRecording(): Promise<Buffer> {
   return Buffer.from(buffer.get());
 }
 
-test("downloads the whole track as GPX from the More menu", { tag: "@smoke" }, async ({ page }) => {
+test("saves the track as GPX and the map as a picture", { tag: "@smoke" }, async ({ page }) => {
   // Given a GPS recording in the Map panel, without a background map
   const layout = {
-    configById: { "map!a": { layers: [], center: { lat: 10, lon: 20 }, zoomLevel: 12 } },
+    configById: {
+      "map!a": {
+        layers: [],
+        center: { lat: 10, lon: 20 },
+        zoomLevel: 12,
+        topicColors: { "/gps": "#ff0000" },
+        topicStyles: { "/gps": { pointSize: 20 } },
+      },
+    },
     globalVariables: {},
     userNodes: {},
     playbackConfig: { speed: 1 },
@@ -90,4 +98,25 @@ test("downloads the whole track as GPX from the More menu", { tag: "@smoke" }, a
   expect(gpx).toContain(
     '<trkpt lat="10" lon="20"><ele>5</ele><time>2023-11-14T22:13:20.000Z</time></trkpt>',
   );
+
+  // And the picture shows the red track, not an empty map
+  await page.getByRole("button", { name: "More" }).first().tap();
+  const saving = page.waitForEvent("download");
+  await page.getByRole("menuitem", { name: "Save as PNG" }).tap();
+  const png = await readFile(await (await saving).path(), "base64");
+  const redPixels = await page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const canvas = new OffscreenCanvas(image.width, image.height);
+    const ctx = canvas.getContext("2d")!;
+    ctx.drawImage(image, 0, 0);
+    const { data: pixels } = ctx.getImageData(0, 0, image.width, image.height);
+    let count = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      count += pixels[i] > 180 && pixels[i + 1] < 80 && pixels[i + 2] < 80 ? 1 : 0;
+    }
+    return count;
+  }, png);
+  expect(redPixels).toBeGreaterThan(500);
 });

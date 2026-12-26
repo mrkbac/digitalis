@@ -37,6 +37,7 @@ import {
   usePanelMenuItems,
 } from "@digitalis/suite-base/components/PanelToolbar/panelMenuItems";
 import { useLocalStorage } from "@digitalis/suite-base/hooks/useLocalStorage";
+import { copyPng, downloadPng } from "@digitalis/suite-base/panels/shared/imageExport";
 import clipboard from "@digitalis/suite-base/util/clipboard";
 import { downloadFiles } from "@digitalis/suite-base/util/download";
 import { findShortcut } from "@digitalis/suite-base/util/keyboardShortcuts";
@@ -191,6 +192,8 @@ export type MapExportSource = {
   isLoading: () => boolean;
   isEmpty: () => boolean;
   read: () => ExportData;
+  /** A picture of the map as shown */
+  toPng: () => Promise<Blob>;
 };
 
 type Props = {
@@ -863,7 +866,19 @@ export function MapToolbar(props: Props): React.JSX.Element {
         downloadFiles([createGeodataFile(data, format)]);
       }
     };
+    const picture = (action: (png: Promise<Blob>) => Promise<void>) => () => {
+      action(exportSource.toPng()).catch((err: unknown) => {
+        console.error(err);
+      });
+    };
     return [
+      { button: MAP_BUTTONS.copyImage, onClick: picture(copyPng) },
+      {
+        button: MAP_BUTTONS.savePng,
+        onClick: picture(async (png) => {
+          await downloadPng(png, "map.png");
+        }),
+      },
       { button: MAP_BUTTONS.downloadGeoJson, disabled, onClick: download("geojson") },
       { button: MAP_BUTTONS.downloadGpx, disabled, onClick: download("gpx") },
       { button: MAP_BUTTONS.downloadKml, disabled, onClick: download("kml") },
