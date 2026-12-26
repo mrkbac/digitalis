@@ -424,7 +424,7 @@ describe("ImageMode image geometry", () => {
     image.userData.mesh = new THREE.Mesh(
       createGeometry(model, { distance: 1, planarProjectionFactor: 1 }),
       new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }),
-    ) as unknown as ImageUserData["mesh"];
+    );
     Object.assign(image, {
       getDecodedImage: () => ({ width: 3840, height: 2160 }),
       decodedImageTime: 1n,
