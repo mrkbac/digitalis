@@ -11,7 +11,7 @@ const PARALLEL_DOWNLOADS = 4;
 
 async function completeOfflineCopy() {
   // no active version: the first install, which must not download the whole app up front
-  if (!self.registration.active || !(await caches.has(OFFLINE_COPY_CACHE))) {
+  if (!self.registration.active) {
     return;
   }
   if (navigator.connection?.saveData === true) {
@@ -19,9 +19,13 @@ async function completeOfflineCopy() {
   }
   const cache = await caches.open(FILES_CACHE);
   const cached = new Set((await cache.keys()).map((request) => request.url));
-  const missing = self.digitalisBuildFiles
-    .map((file) => new URL(file, self.registration.scope).href)
-    .filter((url) => !cached.has(url));
+  const files = self.digitalisBuildFiles.map((file) => new URL(file, self.registration.scope).href);
+  const missing = files.filter((url) => !cached.has(url));
+  // Versions before the mark have full copies without it, and a window may be about to set it.
+  // Builds share most files, while a browser that only cached what it used has few of them.
+  if (!(await caches.has(OFFLINE_COPY_CACHE)) && missing.length > files.length / 2) {
+    return;
+  }
   const download = async () => {
     let url;
     while ((url = missing.pop()) != undefined) {
@@ -31,6 +35,8 @@ async function completeOfflineCopy() {
       // Anything else must never block updates: a file missing on the host (it answers with
       // index.html) or a full disk only costs the offline copy.
       if (response.ok && response.headers.get("content-type")?.startsWith("text/html") !== true) {
+        // Read the body on its own: a connection lost halfway must reject too, a failed write not
+        await response.clone().arrayBuffer();
         await cache.put(url, response).catch(() => {});
       }
     }

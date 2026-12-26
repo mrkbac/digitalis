@@ -69,33 +69,44 @@ async function hasWindowOnOtherBuild(): Promise<boolean> {
 export async function downloadOfflineCopy(): Promise<void> {
   try {
     // build files sit next to sw.js; the page itself may be at a deep link
-    const { scope } = await navigator.serviceWorker.ready;
-    const response = await fetch(new URL(ASSET_LIST_FILE, scope), { cache: "no-store" });
-    const assetList = (await response.json()) as AssetList;
+    const registration = await navigator.serviceWorker.ready;
+    const { scope } = registration;
+    const hasUpdate = () =>
+      registration.installing != undefined || registration.waiting != undefined;
     const cache = await caches.open(RUNTIME_CACHE_NAME);
-    const wanted = new Set(assetList.files.map((file) => new URL(file, scope).href));
-    const isPrunable =
-      assetList.version === LICHTBLICK_SUITE_VERSION && !(await hasWindowOnOtherBuild());
-    for (const request of await cache.keys()) {
-      if (!wanted.delete(request.url) && isPrunable) {
-        await cache.delete(request);
+    // Windows of versions before the lock can't be seen. They are most likely open the first time
+    // this runs, so that time drops nothing.
+    const hadOfflineCopy = await caches.has(OFFLINE_COPY_CACHE_NAME);
+    let downloaded: string | undefined;
+    for (;;) {
+      const response = await fetch(new URL(ASSET_LIST_FILE, scope), { cache: "no-store" });
+      const assetList = (await response.json()) as AssetList;
+      if (assetList.version === downloaded) {
+        return;
       }
-    }
-    const missing = [...wanted];
-    log.info(`Caching ${missing.length} of ${assetList.files.length} build files for offline use`);
-    let failures = 0;
-    await Promise.all(
-      Array.from({ length: PARALLEL_DOWNLOADS }, async () => {
-        let url: string | undefined;
-        while ((url = missing.pop()) != undefined) {
-          if (!(await cacheAsset(cache, url))) {
-            failures++;
-          }
+      const wanted = new Set(assetList.files.map((file) => new URL(file, scope).href));
+      // Listed before looking for an update: one that starts later adds files this doesn't see
+      const cachedRequests = await cache.keys();
+      const isPrunable =
+        hadOfflineCopy &&
+        assetList.version === LICHTBLICK_SUITE_VERSION &&
+        !hasUpdate() &&
+        !(await hasWindowOnOtherBuild());
+      for (const request of cachedRequests) {
+        if (!wanted.delete(request.url) && isPrunable) {
+          await cache.delete(request);
         }
-      }),
-    );
-    if (failures === 0) {
+      }
+      log.info(`Caching ${wanted.size} of ${assetList.files.length} build files for offline use`);
+      if (!(await cacheAssets(cache, [...wanted]))) {
+        return;
+      }
       await caches.open(OFFLINE_COPY_CACHE_NAME);
+      // An update that came meanwhile may not have seen the mark and skipped its files
+      if (!hasUpdate()) {
+        return;
+      }
+      downloaded = assetList.version;
     }
   } catch (err: unknown) {
     // e.g. started offline: the files cached so far still work
@@ -103,11 +114,31 @@ export async function downloadOfflineCopy(): Promise<void> {
   }
 }
 
+/** Returns whether every file was cached. */
+async function cacheAssets(cache: Cache, urls: string[]): Promise<boolean> {
+  let failures = 0;
+  await Promise.all(
+    Array.from({ length: PARALLEL_DOWNLOADS }, async () => {
+      let url: string | undefined;
+      while ((url = urls.pop()) != undefined) {
+        if (!(await cacheAsset(cache, url))) {
+          failures++;
+        }
+      }
+    }),
+  );
+  return failures === 0;
+}
+
 /**
  * Makes the whole app work offline, including what was never opened. The installed app downloads
  * right away; a browser tab a bit later, and not on a limited connection.
  */
 export function keepOfflineCopy(): void {
+  // Runs before the compatibility check, so it must not throw in an old browser
+  if (!("locks" in navigator)) {
+    return;
+  }
   // held until the window closes
   void navigator.locks.request(OWN_BUILD_LOCK, { mode: "shared" }, async () => {
     await new Promise(() => {});

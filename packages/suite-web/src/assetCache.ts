@@ -6,7 +6,7 @@
 export const RUNTIME_CACHE_NAME = "lichtblick-assets";
 
 /**
- * Exists once this browser has downloaded every file of a build. From then on each update brings
+ * Marks that this browser has downloaded every file of a build. From then on each update brings
  * its files along (public/sw-offline-copy.js repeats both cache names).
  */
 export const OFFLINE_COPY_CACHE_NAME = "digitalis-offline-copy";
