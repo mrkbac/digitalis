@@ -155,6 +155,7 @@ export const keyboardShortcuts = {
   mapSeekToPoint: "Seek to a track point or feature",
   mapPan: "Pan the map",
   mapRotateTilt: "Rotate and tilt the map (when Rotate and tilt is on)",
+  threeDeeMenu: "Copy a position or measure from it",
   mapMenu: "Copy a position or measure from it",
   mapDropTopic: "Show a hidden topic (from the topic list)",
   mapCopyCoordinates: "Copy the cursor coordinates (on the readout)",

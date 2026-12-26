@@ -5,5 +5,7 @@ export const panelContextMenu = {
   copyCoordinates: "Copy coordinates",
   copyGoogleMapsLink: "Copy Google Maps link",
   copyPlusCode: "Copy plus code",
+  copyPosition: "Copy position",
   measureFromHere: "Measure from here",
+  noPosition: "Nothing there to take a position from",
 };
