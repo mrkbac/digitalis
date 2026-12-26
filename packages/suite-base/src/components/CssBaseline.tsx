@@ -130,7 +130,7 @@ const useStyles = makeStyles()(({ breakpoints, palette, shape, typography }) => 
       "--dv-drag-over-border": "none",
       "--dv-transition-duration": "0.1s",
 
-      // A sash dragged along with another at a junction shows as active, like the pressed one.
+      // A sash hovered or dragged along with another at a junction shows as active, like the pressed one.
       [`.dv-sash.${JUNCTION_ACTIVE_CLASS}`]: {
         backgroundColor: "var(--dv-active-sash-color)",
       },
