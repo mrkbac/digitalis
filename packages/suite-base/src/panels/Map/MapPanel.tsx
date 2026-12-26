@@ -193,9 +193,10 @@ function hitContent(hit: Hit, timezone: string | undefined): HTMLElement {
   return root;
 }
 
-/** Rows listed per topic, and topics listed, when several features are under the cursor. */
 /** Going to coordinates zooms in at least this far, to see what is around them. */
 const GO_TO_MIN_ZOOM = 16;
+
+/** Rows listed per topic, and topics listed, when several features are under the cursor. */
 const ROWS_PER_TOPIC = 3;
 const TOPICS_LISTED = 6;
 
