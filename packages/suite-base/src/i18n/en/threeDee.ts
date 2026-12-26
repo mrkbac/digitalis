@@ -492,6 +492,9 @@ export const threeDee = {
   frameMeasureFromBadge: "from",
   frameMeasureToBadge: "to",
 
+  // Pixel readout of the Image panel
+  pixelReadoutClose: "Stop reading this pixel",
+
   // Voxel grids
   voxelBitColorModeHelp:
     "By type colors each voxel by which of its two bits are set. Gradient and Rainbow color the voxels with both bits set by their height level.",

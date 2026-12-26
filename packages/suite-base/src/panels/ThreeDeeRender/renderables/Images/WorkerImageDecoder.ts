@@ -48,6 +48,14 @@ export class WorkerImageDecoder {
     return await this.#remote.decode(image, options);
   }
 
+  /** Decodes a compressedDepth image to colors and to the raw depth image they show. */
+  public async decodeCompressedDepthImage(
+    image: CompressedImageTypes,
+    options: Partial<RawImageOptions>,
+  ): Promise<{ image: ImageData; depth: RawImage }> {
+    return await this.#remote.decodeCompressedDepthImage(image, options);
+  }
+
   /** Depth in meters plus, when `options.color` is set, colors from the depth. */
   public async decodeDepth(
     image: RosImage | RawImage | CompressedImageTypes,

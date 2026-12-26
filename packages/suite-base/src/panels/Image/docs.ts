@@ -57,6 +57,15 @@ const docs: PanelDocs = {
       ],
     },
     {
+      title: "Read a pixel's color or depth",
+      intro: "One-channel images show the original number, not the color it is drawn with.",
+      steps: [
+        "Pick a pixel in the image.",
+        "Play the recording to watch its value change.",
+        "Close the readout to stop.",
+      ],
+    },
+    {
       title: "Overlay a segmentation mask",
       intro: "Draw a second image topic over the camera image.",
       steps: [

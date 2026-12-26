@@ -68,6 +68,8 @@ export const keyboardShortcuts = {
   imagePan: "Pan the image",
   imageZoom: "Zoom at the cursor",
   imageMenu: "Open the image menu",
+  imageReadPixel: "Read the pixel's color or depth",
+  imagePinPixel: "Keep reading a pixel (again to stop)",
   imageDropTopic: "Show an image or annotation topic dragged in from the sidebar",
 
   // Plot

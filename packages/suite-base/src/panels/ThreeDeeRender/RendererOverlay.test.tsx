@@ -72,6 +72,14 @@ vi.mock("./MeasurePanel", () => {
   };
 });
 
+// Covered by PixelReadout.test.tsx; needs a renderer with input and an image
+vi.mock("./PixelReadout", () => {
+  return {
+    __esModule: true,
+    PixelReadout: () => undefined,
+  };
+});
+
 vi.mock("./Stats", () => {
   return {
     __esModule: true,

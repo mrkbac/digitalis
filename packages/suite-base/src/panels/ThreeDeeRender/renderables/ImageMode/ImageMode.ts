@@ -51,8 +51,10 @@ import {
 import {
   ConfigWithDefaults,
   ImageModeEventMap,
+  ImagePixel,
 } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/ImageMode/types";
 import {
+  IMAGE_DEPTH_OFFSET,
   IMAGE_RENDERABLE_DEFAULT_SETTINGS,
   ImageRenderable,
   ImageRenderableSettings,
@@ -65,9 +67,11 @@ import {
 } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/ImageTypes";
 import { isCompressedDepthFormat } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/decodeCompressedDepth";
 import { filterCompressedVideoQueue } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/filterCompressedVideoQueue";
+import type { PixelValue } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/Images/pixelValue";
 import {
   cameraInfosEqual,
   normalizeCameraInfo,
+  projectPixel,
 } from "@digitalis/suite-base/panels/ThreeDeeRender/renderables/projections";
 import { DEFAULT_IMAGE_CONFIG } from "@digitalis/suite-base/panels/ThreeDeeRender/settingsNodes/imageMode";
 import { t3D } from "@digitalis/suite-base/panels/ThreeDeeRender/t3D";
@@ -108,6 +112,9 @@ const MISSING_SYNCHRONIZED_OVERLAY = "MISSING_SYNCHRONIZED_OVERLAY";
 
 const tempPanOffset = new THREE.Vector2();
 const tempWheelDelta = new THREE.Vector2();
+const tempNdc = new THREE.Vector2();
+const tempPoint = new THREE.Vector3();
+const tempRaycaster = new THREE.Raycaster();
 /** Zoom factor of a double tap on an unzoomed image */
 const DOUBLE_TAP_ZOOM = 2.5;
 
@@ -1219,6 +1226,66 @@ export class ImageMode
       copyPng(exported.png).catch(this.#reportExportError);
     }
   };
+
+  /** Topic and size of the shown image; undefined for error images and placeholders */
+  public shownImage(): Omit<ImagePixel, "x" | "y"> | undefined {
+    const renderable = this.imageRenderable;
+    const image = renderable?.getDecodedImage();
+    return image && renderable?.decodedImageTime != undefined
+      ? { topic: renderable.userData.topic, width: image.width, height: image.height }
+      : undefined;
+  }
+
+  /** The image pixel drawn at a canvas position in CSS pixels, or undefined beside the image */
+  public pixelAt(cursorCoords: { x: number; y: number }): ImagePixel | undefined {
+    const image = this.shownImage();
+    const mesh = this.imageRenderable?.userData.mesh;
+    if (!image || !mesh) {
+      return undefined;
+    }
+    const { width, height } = this.renderer.input.canvasSize;
+    tempNdc.set((cursorCoords.x / width) * 2 - 1, 1 - (cursorCoords.y / height) * 2);
+    tempRaycaster.setFromCamera(tempNdc, this.#camera);
+    // The mesh's uv is what the shader samples, so this holds for any lens, rotation or flip
+    const uv = tempRaycaster.intersectObject(mesh, false)[0]?.uv;
+    return (
+      uv && {
+        ...image,
+        x: _.clamp(Math.floor(uv.x * image.width), 0, image.width - 1),
+        y: _.clamp(Math.floor(uv.y * image.height), 0, image.height - 1),
+      }
+    );
+  }
+
+  public readPixel(pixel: ImagePixel): PixelValue | undefined {
+    return this.imageRenderable?.readPixel(pixel.x, pixel.y);
+  }
+
+  /** Where a pixel's center is drawn on the canvas and how large the pixel is, in CSS pixels */
+  public pixelOnCanvas(pixel: ImagePixel): { x: number; y: number; size: number } | undefined {
+    const mesh = this.imageRenderable?.userData.mesh;
+    const model = this.#cameraModel?.model;
+    if (!mesh || !model) {
+      return undefined;
+    }
+    projectPixel(
+      tempPoint,
+      {
+        x: ((pixel.x + 0.5) / pixel.width) * model.width,
+        y: ((pixel.y + 0.5) / pixel.height) * model.height,
+      },
+      model,
+      { distance: 1, planarProjectionFactor: 1 },
+    );
+    tempPoint.z -= IMAGE_DEPTH_OFFSET;
+    mesh.localToWorld(tempPoint).project(this.#camera);
+    const { width, height } = this.renderer.input.canvasSize;
+    return {
+      x: ((tempPoint.x + 1) / 2) * width,
+      y: ((1 - tempPoint.y) / 2) * height,
+      size: (this.#camera.getEffectiveScale() * model.width) / pixel.width,
+    };
+  }
 
   public override getMenuItems(): PanelMenuItem[] {
     const disabled = this.imageRenderable?.getDecodedImage() == undefined;

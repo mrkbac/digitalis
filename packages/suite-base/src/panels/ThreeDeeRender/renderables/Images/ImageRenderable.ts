@@ -6,6 +6,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import { toNanoSec } from "@foxglove/rostime";
+import type { RawImage } from "@foxglove/schemas";
 import * as _ from "lodash-es";
 import {
   Fn,
@@ -73,6 +74,7 @@ import {
   ImageRenderMode,
 } from "./imageRenderModeSettings";
 import { planeProjectionMaxDistance } from "./imageRenderModes";
+import { isNumberEncoding, PixelValue, readColorPixel, readNumberPixel } from "./pixelValue";
 import { PreparedVideoFrame, PreparedVideoFrameStatus } from "./types";
 import { CameraInfo } from "../../ros";
 import {
@@ -235,6 +237,10 @@ export class ImageRenderable extends Renderable<ImageUserData> {
   #isUpdating = false;
 
   #decodedImage?: ImageBitmap | ImageData;
+  /** The message `#decodedImage` was decoded from; `userData.image` may already be a newer one */
+  #decodedMessage?: AnyImage;
+  /** The raw depth behind the colors of decoded compressedDepth images */
+  readonly #depthByDecodedImage = new WeakMap<ImageData, RawImage>();
   public decodedImageTime: bigint | undefined;
   public decodeWithoutOverlay = false;
   protected decoder?: WorkerImageDecoder;
@@ -283,6 +289,26 @@ export class ImageRenderable extends Renderable<ImageUserData> {
   }
 
   /**
+   * The value of a pixel of the shown image: the message's own number for one-channel images,
+   * else the decoded color. Undefined while an error or a placeholder is shown.
+   */
+  public readPixel(x: number, y: number): PixelValue | undefined {
+    const decoded = this.#decodedImage;
+    const message = this.#decodedMessage;
+    if (!decoded || !message || this.decodedImageTime == undefined) {
+      return undefined;
+    }
+    const depth = decoded instanceof ImageData ? this.#depthByDecodedImage.get(decoded) : undefined;
+    if (depth) {
+      const pixel = readNumberPixel(depth, x, y);
+      return pixel && { ...pixel, unit: depth.encoding === "32FC1" ? "m" : "mm" };
+    }
+    return "encoding" in message && isNumberEncoding(message.encoding)
+      ? readNumberPixel(message, x, y)
+      : readColorPixel(decoded, x, y);
+  }
+
+  /**
    * This renderable owns every ImageBitmap that `decodeImage()` hands it, except the video player's
    * `lastImageBitmap`, which the player owns and closes itself. Once disposed, the player is
    * closed too, so a late bitmap it was handed is closed here. Closing twice is a no-op.
@@ -310,6 +336,7 @@ export class ImageRenderable extends Renderable<ImageUserData> {
     this.#releaseBitmap(this.#decodedImage);
     this.#releaseBitmap(this.userData.texture?.image as ImageBitmap | ImageData | undefined);
     this.#decodedImage = undefined;
+    this.#decodedMessage = undefined;
     this.userData.texture?.dispose();
     this.userData.material?.dispose();
     this.userData.geometry?.dispose();
@@ -759,6 +786,7 @@ export class ImageRenderable extends Renderable<ImageUserData> {
           ? imageTime
           : undefined;
       this.#setDecodedImage(result);
+      this.#decodedMessage = image;
       this.#textureNeedsUpdate = true;
       if (!skipRender) {
         this.update();
@@ -996,10 +1024,10 @@ export class ImageRenderable extends Renderable<ImageUserData> {
     if ("format" in image) {
       if (this.#codec == undefined) {
         if (isCompressedDepthFormat(image.format)) {
-          return await (this.decoder ??= new WorkerImageDecoder()).decode(
-            image,
-            this.#rawImageOptions(),
-          );
+          const decoded = await (this.decoder ??=
+            new WorkerImageDecoder()).decodeCompressedDepthImage(image, this.#rawImageOptions());
+          this.#depthByDecodedImage.set(decoded.image, decoded.depth);
+          return decoded.image;
         }
         return await decodeCompressedImageToBitmap(image, resizeWidth);
       } else {
@@ -1432,11 +1460,13 @@ function createDataTexture(imageData: ImageData): THREE.DataTexture {
   return dataTexture;
 }
 
-function createGeometry(
+/** Moves the image slightly closer to avoid z-fighting with the CameraInfo wireframe */
+export const IMAGE_DEPTH_OFFSET = 1e-3;
+
+export function createGeometry(
   cameraModel: ICameraModel,
   settings: { distance: number; planarProjectionFactor: number },
-  // Use a slight offset to avoid z-fighting with the CameraInfo wireframe
-  EPS = 1e-3,
+  depthOffset = IMAGE_DEPTH_OFFSET,
 ): THREE.PlaneGeometry {
   const WIDTH_SEGMENTS = 100;
   const HEIGHT_SEGMENTS = 100;
@@ -1471,7 +1501,7 @@ function createGeometry(
 
       vertices[vOffset + 0] = p.x;
       vertices[vOffset + 1] = p.y;
-      vertices[vOffset + 2] = p.z - EPS;
+      vertices[vOffset + 2] = p.z - depthOffset;
 
       uvs[uvOffset + 0] = ix / WIDTH_SEGMENTS;
       uvs[uvOffset + 1] = iy / HEIGHT_SEGMENTS;
