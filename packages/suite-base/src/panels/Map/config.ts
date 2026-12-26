@@ -41,6 +41,8 @@ export type HeadingFormat = "compass-deg" | "compass-rad" | "yaw-deg" | "yaw-rad
 export type TopicStyle = {
   history?: HistoryStyle;
   pointSize?: number;
+  /** Draw only this many seconds of the track before the current time; undefined = all of it. */
+  trailSeconds?: number;
   accuracy?: boolean;
   /** Color the track by the topic color, ground speed, or a numeric message path. */
   colorBy?: ColorBy;
@@ -269,7 +271,7 @@ function topicNode(config: Config, topic: Omit<Topic, "datatype">): DocumentedNo
               { label: "Points and line", value: "both" },
               { label: "Hidden", value: "none" },
             ],
-            help: "How the full recorded track is drawn. The current position is always shown.",
+            help: "How the recorded track is drawn. The current position is always shown.",
           }
         : undefined,
       headingPath: isNav
@@ -296,6 +298,17 @@ function topicNode(config: Config, topic: Omit<Topic, "datatype">): DocumentedNo
                 { label: "Compass in radians (0 = north)", value: "compass-rad" },
               ],
               help: "Yaw turns counterclockwise from east, as in ROS. Compass turns clockwise from north.",
+            }
+          : undefined,
+      trailSeconds:
+        isNav && style.history !== "none"
+          ? {
+              label: "Trail (seconds)",
+              input: "number",
+              value: style.trailSeconds,
+              min: 0,
+              placeholder: "whole track",
+              help: "Draws only the last seconds before the current time. Leave empty for the whole track.",
             }
           : undefined,
       pointSize: isNav
@@ -453,6 +466,9 @@ function updateTopic(draft: Config, path: readonly string[], value: unknown) {
       break;
     case "pointSize":
       style.pointSize = typeof value === "number" ? value : undefined;
+      break;
+    case "trailSeconds":
+      style.trailSeconds = typeof value === "number" && value > 0 ? value : undefined;
       break;
     case "accuracy":
       style.accuracy = value === true;

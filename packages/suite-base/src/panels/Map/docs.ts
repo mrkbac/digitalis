@@ -86,6 +86,17 @@ const docs: PanelDocs = {
       ],
     },
     {
+      title: "Show only the recent trail",
+      intro: "Keep a long track that crosses itself readable.",
+      steps: [
+        "Open the GPS topic in **Settings › Topics**.",
+        "Set **Trail (seconds)** to how far back the track should go.",
+      ],
+      demo: {
+        topicStyles: { [DEMO_TOPIC]: { trailSeconds: 3 } },
+      } satisfies Partial<Config>,
+    },
+    {
       title: "Switch to satellite imagery",
       steps: [
         "Open the base map in **Settings › Map layers**.",
@@ -106,8 +117,27 @@ const docs: PanelDocs = {
       title: "Measure a distance",
       steps: ["Click **Measure distance and area**.", "Place points along the path on the map."],
     },
+    {
+      title: "Open a track in QGIS or Google Earth",
+      intro: "Save what the map shows as a file.",
+      steps: [
+        "Hide topics you don't need in **Settings › Topics**.",
+        "Open the panel's **More** menu.",
+        "Click **Download as GeoJSON** for QGIS.",
+        "Or click **Download as KML** for Google Earth.",
+      ],
+    },
   ],
   sections: [
+    {
+      title: "Downloaded files",
+      items: [
+        ["Tracks", "Contain every loaded fix, also where the map draws fewer points."],
+        ["GeoJSON topics", "Contain what the map shows at the current time."],
+        ["Positions without a fix", "Are left out; the track continues in a new segment."],
+        ["Altitude", "Is written as recorded, usually above the WGS 84 ellipsoid, not sea level."],
+      ],
+    },
     {
       title: "Measuring",
       items: [
