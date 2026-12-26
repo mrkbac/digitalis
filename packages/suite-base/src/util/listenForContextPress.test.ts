@@ -37,6 +37,8 @@ describe("listenForContextPress", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.stubGlobal("PointerEvent", FakePointerEvent);
+    // jsdom has no layout, so the target of the event counts
+    document.elementFromPoint = () => null;
   });
   afterEach(() => {
     document.body.replaceChildren();
@@ -159,6 +161,22 @@ describe("listenForContextPress", () => {
     pointer(button.inner, "pointerdown");
     vi.advanceTimersByTime(500 + FRAME_MS);
     expect(button.onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports what is under the finger when the browser sends the touch to a button nearby", () => {
+    const name = document.createElement("span");
+    const button = document.createElement("button");
+    const row = document.createElement("div");
+    row.append(name, button);
+    const { onPress } = setup(row as unknown as HTMLCanvasElement);
+    document.elementFromPoint = () => name;
+    const onCancel = vi.fn();
+    button.addEventListener("pointercancel", onCancel);
+
+    pointer(button, "pointerdown", { clientX: 5, clientY: 6 });
+    vi.advanceTimersByTime(500 + FRAME_MS);
+    expect(onPress).toHaveBeenCalledExactlyOnceWith({ clientX: 5, clientY: 6, target: name });
+    expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
   it("stops listening once removed, also in the middle of a press", () => {

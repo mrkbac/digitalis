@@ -44,7 +44,18 @@ export function listenForContextPress(
 
   let lastPointerType = "mouse";
   let rightDown: { x: number; y: number } | undefined;
-  let touch: { id: number; x: number; y: number; timer: number } | undefined;
+  let touch:
+    | {
+        id: number;
+        x: number;
+        y: number;
+        timer: number;
+        /** What is under the finger */
+        target: Element | undefined;
+        /** What got the events, which end there too */
+        receiver: EventTarget | null;
+      }
+    | undefined;
   /** The finger whose long press opened a menu; its events are kept from the panel until it lifts */
   let openedBy: number | undefined;
   /** The browser may click or ask for its own menu when that finger lifts */
@@ -55,19 +66,19 @@ export function listenForContextPress(
     touch = undefined;
   };
 
-  const openFromTouch = (pointerId: number, press: ContextPress) => {
+  const openFromTouch = ({ id: pointerId, x, y, target, receiver }: NonNullable<typeof touch>) => {
     cancelTouch();
-    if (!onPress(press)) {
+    if (!onPress({ clientX: x, clientY: y, target })) {
       return;
     }
-    press.target?.dispatchEvent(
+    receiver?.dispatchEvent(
       new ownerWindow.PointerEvent("pointercancel", {
         bubbles: true,
         pointerId,
         pointerType: "touch",
         isPrimary: true,
-        clientX: press.clientX,
-        clientY: press.clientY,
+        clientX: x,
+        clientY: y,
       }),
     );
     openedBy = pointerId;
@@ -87,20 +98,24 @@ export function listenForContextPress(
     }
     openedBy = undefined;
     swallowClick = false;
-    const target = asElement(event.target);
+    const { pointerId, clientX, clientY } = event;
+    // Chrome sends a touch near a button to that button; the menu is for what is under the finger
+    const target =
+      element.ownerDocument.elementFromPoint(clientX, clientY) ?? asElement(event.target);
     if (target?.closest(CONTROL_SELECTOR) != undefined) {
       return;
     }
-    const { pointerId, clientX, clientY } = event;
     touch = {
       id: pointerId,
       x: clientX,
       y: clientY,
+      target,
+      receiver: event.target,
       timer: ownerWindow.setTimeout(() => {
         // On a busy page the finger may have moved already: moves are delivered before a frame
         ownerWindow.requestAnimationFrame(() => {
           if (touch?.id === pointerId) {
-            openFromTouch(pointerId, { clientX, clientY, target });
+            openFromTouch(touch);
           }
         });
       }, LONG_PRESS_MS),
@@ -182,7 +197,7 @@ export function listenForContextPress(
     }
     // Android's own long press can come before the timer
     if (touch) {
-      openFromTouch(touch.id, { clientX, clientY, target });
+      openFromTouch(touch);
     } else {
       onPress({ clientX, clientY, target });
     }
