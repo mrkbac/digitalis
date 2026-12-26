@@ -77,6 +77,7 @@ import PanelLayout from "@digitalis/suite-base/components/PanelLayout";
 import PanelSettings from "@digitalis/suite-base/components/PanelSettings";
 import { COMPACT_PANELS_ATTRIBUTE } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import PlaybackControls from "@digitalis/suite-base/components/PlaybackControls";
+import { useRecordVideo } from "@digitalis/suite-base/components/RecordVideo/useRecordVideo";
 import Sidebars from "@digitalis/suite-base/components/Sidebars";
 import { SidebarItem } from "@digitalis/suite-base/components/Sidebars/types";
 import SinglePanelLayout from "@digitalis/suite-base/components/SinglePanelLayout";
@@ -136,6 +137,9 @@ const LAYOUT_FROM_LINK = "link";
 const CompareDialog = lazy(async () => ({
   default: (await import("@digitalis/suite-base/components/Compare/CompareDialog")).CompareDialog,
 }));
+const RecordVideoDialog = lazy(
+  async () => await import("@digitalis/suite-base/components/RecordVideo/RecordVideoDialog"),
+);
 
 // The agent chat (with its markdown renderer) loads when its tab opens, not at startup
 const LazyAgentChat = lazy(
@@ -211,12 +215,14 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
   const containerRef = useRef<HTMLDivElement>(null);
   const startRef = useRef<StartHandle>(null);
   const [layoutArea, setLayoutArea] = useState<HTMLDivElement | null>(null);
+  const [panelBar, setPanelBar] = useState<HTMLDivElement | null>(null);
   const { availableSources, selectSource } = usePlayerSelection();
   const playerPresence = useMessagePipeline(selectPlayerPresence);
   const { alertCount, highestSeverity } = useAlertCount();
 
   const dataSourceDialog = useWorkspaceStore(selectWorkspaceDataSourceDialog);
   const comparing = useCompareDialog((state) => state.draft != undefined);
+  const recordingVideo = useRecordVideo((store) => store.state.phase !== "closed");
   const leftSidebarItem = useWorkspaceStore(selectWorkspaceLeftSidebarItem);
   const leftSidebarOpen = useWorkspaceStore(selectWorkspaceLeftSidebarOpen);
   const leftSidebarSize = useWorkspaceStore(selectWorkspaceLeftSidebarSize);
@@ -886,7 +892,11 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
             {/* The Open screen is its own step: without a source no workspace waits behind it. */}
             {(!dataSourceDialog.open || playerPresence !== PlayerPresence.NOT_PRESENT) && (
               <Stack key={playerId} data-testid="workspace-panels">
-                {narrow && !panelWindowOpen ? <SinglePanelLayout /> : <PanelLayout />}
+                {narrow && !panelWindowOpen ? (
+                  <SinglePanelLayout barContainer={panelBar} />
+                ) : (
+                  <PanelLayout />
+                )}
               </Stack>
             )}
             {/* Over the layout, remounted with its panels for the same reason */}
@@ -896,6 +906,9 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
             )}
           </div>
         </Sidebars>
+        {/* A narrow window's panel tabs: below the sidebars, which cover the panels only, so another
+            panel is one tap away. The Open screen has no panels to switch. */}
+        <div ref={setPanelBar} className={classes.panelBar} hidden={dataSourceDialog.open} />
         {play && pause && seek && (
           <div style={{ flexShrink: 0 }} data-testid="playback-controls">
             <PlaybackControls
@@ -911,6 +924,11 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
       </div>
       <WorkspaceDialogs />
       <ClipPanels />
+      {recordingVideo && (
+        <Suspense fallback={undefined}>
+          <RecordVideoDialog />
+        </Suspense>
+      )}
       <Suspense fallback={undefined}>
         <LazyWebMcp />
       </Suspense>

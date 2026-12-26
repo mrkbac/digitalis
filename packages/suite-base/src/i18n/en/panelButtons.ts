@@ -6,6 +6,10 @@
  */
 export const panelButtons = {
   mapZoomToData: { title: "Zoom to data", help: "Fits the map to all shown topics." },
+  mapRecenter: {
+    title: "Re-center",
+    help: "Shown after you moved the map away from the followed topic: goes back and follows it again.",
+  },
   mapMeasuringTools: {
     title: "Measuring tools",
     help: "Shown instead of the tools when the panel is short: opens them, showing the active tool.",
@@ -44,7 +48,7 @@ export const panelButtons = {
   },
   mapGoTo: {
     title: "Go to coordinates…",
-    help: "Moves the map to pasted coordinates, a full plus code or a map link, and pins the place. Stops following a topic.",
+    help: "Moves the map to pasted coordinates, a full plus code or a map link, and pins the place. Pauses following a topic.",
   },
   mapCopyImage: {
     title: "Copy image",

@@ -9,7 +9,7 @@ const docs: PanelDocs = {
       title: "Build a layout",
       steps: [
         "Open **Layouts** in the left sidebar.",
-        "Click **Create new layout**.",
+        "Click **New layout**.",
         "Click **Add panel** in the top bar and pick a panel.",
         "Drag a panel by its toolbar to move it.",
       ],
@@ -19,7 +19,7 @@ const docs: PanelDocs = {
       intro: "Templates pick the topics that match from your data.",
       steps: [
         "Open **Layouts** in the left sidebar.",
-        "Click **New layout from template**.",
+        "Open the menu beside **New layout** and choose **New layout from template…**.",
         "Pick one, e.g. **Camera debugging**.",
       ],
     },
@@ -40,7 +40,7 @@ const docs: PanelDocs = {
         "For synced layouts, while you're signed in. The server decides for how long, and may not offer it.",
       steps: [
         "Open **Layouts** in the left sidebar.",
-        "Click **Recently deleted…** and restore the layout.",
+        "Open the menu beside **New layout**, choose **Recently deleted…** and restore the layout.",
         "For an older version, open the layout's menu and choose **Older versions…**.",
         "To remove one from the server for good, click its trash icon.",
       ],
