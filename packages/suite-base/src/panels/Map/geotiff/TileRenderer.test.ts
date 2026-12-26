@@ -21,8 +21,16 @@ const TILE_GEO = {
 
 const COLOR = (x: number, y: number, band: number) => [x % 256, y % 256, (x ^ y) % 256][band]!;
 
-async function createRenderer(data: ArrayBuffer) {
-  const { file, stats } = await openTestTiff(data);
+/** Large enough to need an overview: 9 x 2 tiles at zoom 10, x 128..416 and y 384..448 of tile 6/31/18. */
+const LARGE = { width: 4608, height: 1024, bands: 1 };
+const LARGE_BYTES = LARGE.width * LARGE.height;
+const LARGE_TILE = { z: 6, x: 31, y: 18 };
+
+async function createRenderer(
+  data: ArrayBuffer,
+  onRead?: (offset: number, length: number) => void,
+) {
+  const { file, stats } = await openTestTiff(data, onRead);
   const decode = vi.fn(decodeChunk);
   const renderer = new TileRenderer(file, { decode, concurrency: 4, cacheBytes: 1e8 });
   return { renderer, stats, decode };
@@ -138,19 +146,71 @@ describe("TileRenderer", () => {
   });
 
   it("shows a striped file without overviews early, after reading a part of it", async () => {
-    const size = 8192;
-    const sample = (x: number) => (x < size / 2 ? 40 : 160);
-    const data = writeTiff([image({ width: size, height: size, bands: 1, sample })], TILE_GEO);
+    const sample = (x: number) => (x < LARGE.width / 2 ? 40 : 160);
+    const data = writeTiff([image({ ...LARGE, sample })], TILE_GEO);
     const { renderer, stats } = await createRenderer(data);
     const first = await renderer.renderTile(6, 31, 18, signal);
     expect(first?.isFinal).toBe(false);
     expect(first!.rgba.some((value) => value > 0)).toBe(true);
-    expect(stats.readBytes).toBeLessThan((size * size) / 4);
+    expect(stats.readBytes).toBeLessThan(LARGE_BYTES / 4);
 
-    const tile = await renderFinal(renderer, { z: 6, x: 31, y: 18 });
+    const tile = await renderFinal(renderer, LARGE_TILE);
     // x 500..516 of zoom 10 are 0.25..1.25 of this tile
-    expect(pixel(tile, 200, 450)).toEqual([0, 0, 0, 255]);
-    expect(pixel(tile, 500, 450)).toEqual([255, 255, 255, 255]);
+    expect(pixel(tile, 200, 416)).toEqual([0, 0, 0, 255]);
+    expect(pixel(tile, 350, 416)).toEqual([255, 255, 255, 255]);
+  });
+
+  it("leaves uncompressed strips empty where the file has no data for them", async () => {
+    const striped = image({
+      rowsPerStrip: 16,
+      indexEntry: ({ offset, size }, i) => {
+        if (i === 1) {
+          return { offset: 0, size: 0 };
+        }
+        return { offset, size: i === 2 ? size / 4 : size };
+      },
+    });
+    const { renderer } = await createRenderer(writeTiff([striped], TILE_GEO));
+    const tile = await renderFinal(renderer, TILE);
+    expect(pixel(tile, 9, 10)).toEqual([9, 10, 9 ^ 10, 255]);
+    expect(pixel(tile, 9, 17)[3]).toBe(0); // left out
+    expect(pixel(tile, 9, 25)[3]).toBe(0);
+    expect(pixel(tile, 9, 33)).toEqual([9, 33, 9 ^ 33, 255]);
+    expect(pixel(tile, 9, 40)[3]).toBe(0); // after the end of a short strip
+    expect(pixel(tile, 9, 50)[3]).toBe(255);
+  });
+
+  it("tries parts that can't be read again", async () => {
+    const gray = image({ ...LARGE, tileSize: 512, sample: (x) => x });
+    let failures = 0;
+    const { renderer } = await createRenderer(writeTiff([gray], TILE_GEO), (offset) => {
+      if (offset > LARGE_BYTES / 2 && failures < 1) {
+        failures++;
+        throw new Error("offline");
+      }
+    });
+    const tile = await renderFinal(renderer, LARGE_TILE);
+    expect(failures).toBe(1);
+    for (const y of [390, 410, 430, 445]) {
+      expect(pixel(tile, 300, y)[3]).toBe(255);
+    }
+  });
+
+  it("starts over when a file can't be read after its first look", async () => {
+    const gray = image({ ...LARGE, sample: (x) => x });
+    let isOffline = false;
+    const { renderer } = await createRenderer(writeTiff([gray], TILE_GEO), () => {
+      if (isOffline) {
+        throw new Error("offline");
+      }
+    });
+    const first = await renderer.renderTile(6, 31, 18, signal);
+    expect(first?.isFinal).toBe(false);
+    isOffline = true;
+    // Full-resolution tiles need the gray levels, but not the overview
+    await expect(renderer.renderTile(TILE.z, TILE.x, TILE.y, signal)).rejects.toThrow("offline");
+    isOffline = false;
+    await renderFinal(renderer, TILE);
   });
 
   it("reads and decodes nothing for tiles that aren't needed any more", async () => {

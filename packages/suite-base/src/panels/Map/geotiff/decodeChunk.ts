@@ -83,7 +83,11 @@ type Samples = ArrayLike<number>;
 function swapBytes(buffer: ArrayBuffer, bytesPerSample: number): void {
   const bytes = new Uint8Array(buffer);
   for (let i = 0; i + bytesPerSample <= bytes.length; i += bytesPerSample) {
-    bytes.subarray(i, i + bytesPerSample).reverse();
+    for (let left = i, right = i + bytesPerSample - 1; left < right; left++, right--) {
+      const byte = bytes[left]!;
+      bytes[left] = bytes[right]!;
+      bytes[right] = byte;
+    }
   }
 }
 
