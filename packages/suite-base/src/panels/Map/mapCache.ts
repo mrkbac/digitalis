@@ -3,6 +3,7 @@
 import { type DBSchema, type IDBPDatabase, openDB } from "idb";
 
 import Logger from "@digitalis/log";
+import { cachedAccountId } from "@digitalis/suite-base/api/organization/sessionCache";
 import { proxiedFetch } from "@digitalis/suite-base/util/httpProxy";
 
 const log = Logger.getLogger(__filename);
@@ -29,11 +30,13 @@ const STALE_RETRY_MS = 5 * 60 * 1000;
 const NOT_STORED_HOSTS =
   /(^|\.)(openstreetmap\.org|arcgisonline\.com|arcgis\.com|google\.com|tile\.googleapis\.com|mapbox\.com|virtualearth\.net)$/;
 
-/** Query parameters that authorize a request rather than choose its content */
-const SECRET_PARAM =
-  /^((.*[-_])?(key|apikey|token|accesstoken|auth|sig|signature|secret|password)|expires|policy|key-pair-id|x-(amz|goog)-.*)$/i;
-
-type Meta = { size: number; used: number; expires: number; url: string };
+type Meta = {
+  size: number;
+  used: number;
+  expires: number;
+  /** Where a redirect led, without its query: relative URLs in a style resolve against it */
+  redirectedTo?: string;
+};
 
 interface MapCacheSchema extends DBSchema {
   meta: { key: string; value: Meta; indexes: { used: number } };
@@ -62,24 +65,28 @@ export class HttpError extends Error {
   }
 }
 
+/** Cookies authorize same-origin requests, and can't be told apart here, so those aren't saved. */
 export function isStorable(url: string): boolean {
   const parsed = URL.parse(url);
   return (
     (parsed?.protocol === "http:" || parsed?.protocol === "https:") &&
+    parsed.origin !== location.origin &&
     !NOT_STORED_HOSTS.test(parsed.hostname)
   );
 }
 
-/** The URL without its API key: keys aren't kept, and a new key finds the same tiles. */
-export function cacheKey(url: string): string {
-  const parsed = new URL(url);
-  parsed.hash = "";
-  for (const name of [...parsed.searchParams.keys()]) {
-    if (SECRET_PARAM.test(name)) {
-      parsed.searchParams.delete(name);
-    }
+/**
+ * A one-way hash of the whole URL and the signed-in account. An API key or token in the URL isn't
+ * kept, and what it loaded is only found again by the same account with the same key. Undefined
+ * where the browser can't hash (an insecure page): then nothing is saved.
+ */
+export async function cacheKey(url: string): Promise<string | undefined> {
+  if (!globalThis.isSecureContext) {
+    return undefined;
   }
-  return parsed.href;
+  const text = JSON.stringify([cachedAccountId() ?? "", url]);
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return new Uint8Array(digest).toHex();
 }
 
 /**
@@ -253,10 +260,19 @@ export async function clearMapCache(): Promise<void> {
   }
 }
 
-async function download(key: string, url: string, init: RequestInit): Promise<MapResource> {
+function withoutQuery(url: string): string {
+  const { origin, pathname } = new URL(url);
+  return origin + pathname;
+}
+
+async function download(
+  key: string | undefined,
+  url: string,
+  init: RequestInit,
+): Promise<MapResource> {
   const response = await proxiedFetch(url, init);
   if (!response.ok) {
-    if (response.status === 404 || response.status === 410) {
+    if (key != undefined && (response.status === 404 || response.status === 410)) {
       void remove(key).catch(() => {});
     }
     throw new HttpError(response.status, response.statusText, url);
@@ -267,14 +283,14 @@ async function download(key: string, url: string, init: RequestInit): Promise<Ma
   const expires = expiryOf(response.headers, now);
   // A login or error page answered with status 200 is not a tile
   const isPage = response.headers.get("Content-Type")?.startsWith("text/html") === true;
-  if (expires != undefined && !isPage && data.byteLength <= MAX_ENTRY_BYTES) {
+  if (key != undefined && expires != undefined && !isPage && data.byteLength <= MAX_ENTRY_BYTES) {
     // Copied: MapLibre transfers the original to its worker
     const entry = {
       data: data.slice(0),
       size: data.byteLength,
       used: now,
       expires,
-      url: cacheKey(finalUrl),
+      ...(response.redirected ? { redirectedTo: withoutQuery(finalUrl) } : {}),
     };
     write(key, entry).catch((error: unknown) => {
       log.debug("Not saving map data", error);
@@ -292,27 +308,28 @@ async function download(key: string, url: string, init: RequestInit): Promise<Ma
 /**
  * Load a map resource: a saved copy while it is fresh, else from the server, and the saved copy
  * again when the server can't be reached or is slow. `revalidate` asks the server first even while
- * the copy is fresh, for documents that contain other URLs (with the API key of that time).
+ * the copy is fresh, for documents that contain other URLs.
  */
 export async function loadMapResource(
   url: string,
   { revalidate, ...init }: RequestInit & { revalidate: boolean },
 ): Promise<MapResource> {
-  if (!isStorable(url)) {
-    return await download(url, url, init);
-  }
-  const key = cacheKey(url);
-  const saved = await read(key);
+  const key = isStorable(url) && init.credentials !== "include" ? await cacheKey(url) : undefined;
+  const saved = key != undefined ? await read(key) : undefined;
   init.signal?.throwIfAborted();
   if (!saved) {
     return await download(key, url, init);
   }
   if (!revalidate && Date.now() < saved.expires) {
-    return { data: saved.data, url: saved.url, expires: new Date(saved.expires).toUTCString() };
+    return {
+      data: saved.data,
+      url: saved.redirectedTo ?? url,
+      expires: new Date(saved.expires).toUTCString(),
+    };
   }
   const stale = (): MapResource => ({
     data: saved.data,
-    url: saved.url,
+    url: saved.redirectedTo ?? url,
     expires: new Date(Date.now() + STALE_RETRY_MS).toUTCString(),
   });
   let timer: ReturnType<typeof setTimeout> | undefined;

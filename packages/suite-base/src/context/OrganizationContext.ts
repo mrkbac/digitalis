@@ -18,6 +18,10 @@ import {
   startLogin,
   startSilentLogin,
 } from "@digitalis/suite-base/api/organization/oidc";
+import {
+  readCachedSession,
+  writeCachedSession,
+} from "@digitalis/suite-base/api/organization/sessionCache";
 import { clearMapCache } from "@digitalis/suite-base/panels/Map/mapCache";
 import { toError } from "@digitalis/suite-base/util/toError";
 
@@ -46,37 +50,6 @@ export const OrganizationProvider = OrganizationContext.Provider;
 
 export function useOrganization(): OrganizationState {
   return useContext(OrganizationContext);
-}
-
-const SESSION_KEY = "lichtblick.organization.session";
-
-/**
- * The last session confirmed by the API. Starting from it keeps the app on the account's layouts
- * while the API is slow or unreachable: without it the layout manager would start on the local
- * namespace, and whatever it created there would later be imported as "(local)" copies.
- */
-function readCachedSession(apiUrl: string): Schemas["CurrentSession"] | undefined {
-  try {
-    const cached = JSON.parse(localStorage.getItem(SESSION_KEY) ?? "null") as {
-      apiUrl: string;
-      session: Schemas["CurrentSession"];
-    } | null;
-    return cached?.apiUrl === apiUrl ? cached.session : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function writeCachedSession(apiUrl: string, session: Schemas["CurrentSession"] | undefined): void {
-  try {
-    if (session) {
-      localStorage.setItem(SESSION_KEY, JSON.stringify({ apiUrl, session }) ?? "");
-    } else {
-      localStorage.removeItem(SESSION_KEY);
-    }
-  } catch (error) {
-    log.warn("Could not save the organization session", error);
-  }
 }
 
 /** Loads the current session from the organization API at `apiUrl`, if one is configured. */

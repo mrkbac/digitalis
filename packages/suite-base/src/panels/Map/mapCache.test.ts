@@ -29,6 +29,8 @@ beforeEach(async () => {
   fetchMock.mockReset();
   vi.stubGlobal("fetch", fetchMock);
   vi.stubGlobal("navigator", { storage: { estimate: async () => ({ quota: 100 * MB }) } });
+  vi.stubGlobal("isSecureContext", true);
+  localStorage.clear();
   vi.resetModules();
   cache = await import("./mapCache");
 });
@@ -39,15 +41,8 @@ afterEach(() => {
 });
 
 describe("cacheKey", () => {
-  it.each([
-    ["https://a.com/1.png?key=abc&style=dark", "https://a.com/1.png?style=dark"],
-    ["https://a.com/1.png?access_token=abc", "https://a.com/1.png"],
-    ["https://a.com/1.png?api_key=abc&v=2", "https://a.com/1.png?v=2"],
-    ["https://a.com/1.png?apiKey=abc", "https://a.com/1.png"],
-    ["https://a.com/1.png?X-Amz-Signature=abc&X-Amz-Date=1", "https://a.com/1.png"],
-    ["https://a.com/1.png?monkey=1&layers=a", "https://a.com/1.png?monkey=1&layers=a"],
-  ])("drops credentials from %s", (url, expected) => {
-    expect(cache.cacheKey(url)).toBe(expected);
+  it("doesn't contain the credential", async () => {
+    expect(await cache.cacheKey(`${TILE}?key=secret`)).toMatch(/^[0-9a-f]{64}$/);
   });
 });
 
@@ -55,6 +50,7 @@ describe("isStorable", () => {
   it.each([
     ["https://tiles.openfreemap.org/planet/1/2/3.pbf", true],
     ["http://localhost:8000/1/2/3.png", true],
+    [`${location.origin}/1/2/3.png`, false],
     ["https://tile.openstreetmap.org/1/2/3.png", false],
     ["https://server.arcgisonline.com/ArcGIS/rest/services/x/1/2/3", false],
     ["blob:https://a.com/123", false],
@@ -79,12 +75,54 @@ describe("expiryOf", () => {
 });
 
 describe("loadMapResource", () => {
-  it("shows a fresh copy without a request, also with a new API key", async () => {
+  it("shows a fresh copy without a request", async () => {
     fetchMock.mockResolvedValue(answer("tile", { "Cache-Control": "max-age=60" }));
-    expect(await load(`${TILE}?key=old`)).toBe("tile");
+    expect(await load(`${TILE}?key=a`)).toBe("tile");
     await settle();
-    expect(await load(`${TILE}?key=new`)).toBe("tile");
+    expect(await load(`${TILE}?key=a`)).toBe("tile");
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("doesn't show a tile to another key or no key, online or offline", async () => {
+    fetchMock.mockResolvedValueOnce(answer("private", { "Cache-Control": "max-age=60" }));
+    await load(`${TILE}?key=a`);
+    await settle();
+    fetchMock.mockImplementation(async () => answer("", {}, 401));
+    await expect(load(`${TILE}?key=b`)).rejects.toMatchObject({ status: 401 });
+    await expect(load(TILE)).rejects.toMatchObject({ status: 401 });
+    offline();
+    await expect(load(`${TILE}?key=b`)).rejects.toThrow("Failed to fetch");
+  });
+
+  it("doesn't show a tile to another account that didn't follow a sign-out", async () => {
+    const signIn = (id: string) => {
+      localStorage.setItem(
+        "lichtblick.organization.session",
+        JSON.stringify({ apiUrl: "https://api.example.com", session: { user: { id } } }),
+      );
+    };
+    signIn("one");
+    fetchMock.mockResolvedValueOnce(answer("private", { "Cache-Control": "max-age=60" }));
+    await load(`${TILE}?key=a`);
+    await settle();
+    offline();
+    signIn("two");
+    await expect(load(`${TILE}?key=a`)).rejects.toThrow("Failed to fetch");
+    signIn("one");
+    expect(await load(`${TILE}?key=a`)).toBe("private");
+  });
+
+  it.each([
+    ["same-origin requests, which send cookies", `${location.origin}/1/2/3.png`, undefined],
+    ["requests with cookies", TILE, "include" as const],
+  ])("doesn't save %s", async (_name, url, credentials) => {
+    fetchMock.mockResolvedValueOnce(answer("tile", { "Cache-Control": "max-age=60" }));
+    await cache.loadMapResource(url, { revalidate: false, credentials });
+    await settle();
+    offline();
+    await expect(cache.loadMapResource(url, { revalidate: false, credentials })).rejects.toThrow(
+      "Failed to fetch",
+    );
   });
 
   it("refreshes an expired copy online and shows it offline", async () => {

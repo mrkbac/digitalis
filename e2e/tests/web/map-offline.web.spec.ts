@@ -134,12 +134,12 @@ for (const kind of ["raster", "vector"] as const) {
     const notice = page.getByText("Offline: only map areas seen before are shown");
     try {
       // Given a map area that was seen once
-      await openMap(page, kind, port, "old");
+      await openMap(page, kind, port, "secret");
       await expect.poll(color, { timeout: 20_000 }).toBe("green");
       const seen = requests.length;
 
-      // When the app opens again with a new API key, Then no tile downloads again
-      await openMap(page, kind, port, "new");
+      // When the app opens again with the same API key, Then no tile downloads again
+      await openMap(page, kind, port, "secret");
       await expect.poll(color, { timeout: 20_000 }).toBe("green");
       expect(requests.slice(seen).filter((url) => !url.startsWith("/style"))).toEqual([]);
 
