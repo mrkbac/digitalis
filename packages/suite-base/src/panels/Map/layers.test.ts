@@ -66,17 +66,14 @@ function compose(layers: MapLayer[]) {
   return composeStyle({
     layers,
     vectorStyles: new Map([[VECTOR_URL, vectorStyle]]),
-    images: new Map([
+    geoTiffs: new Map([
       [
         "https://example.com/ortho.tif",
         {
-          url: "blob:ortho",
-          coordinates: [
-            [0, 1],
-            [1, 1],
-            [1, 0],
-            [0, 0],
-          ],
+          tiles: "geotiff://0/{z}/{x}/{y}",
+          bounds: [0, 0, 1, 1],
+          maxZoom: 12,
+          dispose: () => {},
         },
       ],
     ]),
@@ -84,6 +81,8 @@ function compose(layers: MapLayer[]) {
     overlay: overlayStyle(emptyOverlayData()),
   });
 }
+
+vi.stubGlobal("devicePixelRatio", 1);
 
 describe("composeStyle", () => {
   it("produces a valid style for every kind of layer", () => {
@@ -109,6 +108,11 @@ describe("composeStyle", () => {
     expect(validateStyleMin(style)).toEqual([]);
     expect(style.terrain).toEqual({ source: "dem:terrain", exaggeration: 1 });
     expect(style.sources.custom).toMatchObject({ url: "pmtiles://x.pmtiles" });
+    expect(style.sources.ortho).toMatchObject({
+      tiles: ["geotiff://0/{z}/{x}/{y}"],
+      bounds: [0, 0, 1, 1],
+      maxzoom: 12,
+    });
     expect(style.glyphs).toBe(vectorStyle.glyphs);
   });
 
@@ -150,7 +154,7 @@ describe("composeStyle", () => {
         layer({ id: "base", source: "custom", custom: { kind: "vector", url: VECTOR_URL } }),
       ],
       vectorStyles: new Map([[VECTOR_URL, bare]]),
-      images: new Map(),
+      geoTiffs: new Map(),
       projection: "mercator",
       overlay: { sources: {}, layers: [] },
     });
@@ -169,7 +173,7 @@ describe("composeStyle", () => {
     const style = composeStyle({
       layers,
       vectorStyles: new Map(),
-      images: new Map(),
+      geoTiffs: new Map(),
       geodata: new Map([[url, data]]),
       projection: "mercator",
       overlay: { sources: {}, layers: [] },

@@ -86,7 +86,7 @@ import { PanelRemounter } from "./PanelRemounter";
 import { getForeignPanelId } from "./PanelTab";
 import { PanelWindow, PanelWindowContext } from "./PanelWindow";
 import { UnknownPanel } from "./UnknownPanel";
-import { clearJunctionCursor, startSashDrag, updateJunctionCursor } from "./sashIntersection";
+import { clearJunctionHover, startSashDrag, updateJunctionHover } from "./sashIntersection";
 import "dockview-react/dist/styles/dockview.css";
 import { useInstallingExtensionsStore } from "../hooks/useInstallingExtensionsStore";
 
@@ -564,10 +564,10 @@ export function UnconnectedPanelLayout(props: Readonly<Props>): React.ReactEleme
             startSashDrag(event.nativeEvent);
           }}
           onPointerMove={(event) => {
-            updateJunctionCursor(event.nativeEvent);
+            updateJunctionHover(event.nativeEvent);
           }}
           onPointerOut={(event) => {
-            clearJunctionCursor(event.nativeEvent);
+            clearJunctionHover(event.nativeEvent);
           }}
         >
           <DockviewReact

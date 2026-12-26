@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { renderHook } from "@testing-library/react";
+import { renderHook, waitFor } from "@testing-library/react";
 
 import {
   MessagePipelineContext,
@@ -14,6 +14,7 @@ import {
   useSelectedPanels,
 } from "@digitalis/suite-base/context/CurrentLayoutContext";
 import { ChangePanelLayoutPayload } from "@digitalis/suite-base/context/CurrentLayoutContext/actions";
+import { useLayoutManager } from "@digitalis/suite-base/context/LayoutManagerContext";
 import { usePanelCatalog } from "@digitalis/suite-base/context/PanelCatalogContext";
 import { usePlayerSelection } from "@digitalis/suite-base/context/PlayerSelectionContext";
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
@@ -21,7 +22,7 @@ import { useLayoutTransfer } from "@digitalis/suite-base/hooks/useLayoutTransfer
 import { LayoutNode } from "@digitalis/suite-base/types/layouts";
 import { findGroup, getPanelIds } from "@digitalis/suite-base/util/layoutTree";
 
-import { Command } from "./commands";
+import { Command, rankCommands } from "./commands";
 import { useAppCommands } from "./useAppCommands";
 
 vi.mock("@digitalis/suite-base/components/MessagePipeline");
@@ -50,6 +51,7 @@ const layout: LayoutNode = {
 };
 
 describe("useAppCommands", () => {
+  const setSelectedLayoutId = vi.fn();
   const changePanelLayout = vi.fn<(payload: ChangePanelLayoutPayload) => void>();
   const setSelectedPanelIds = vi.fn();
   const addLayoutPanel = vi.fn();
@@ -76,6 +78,7 @@ describe("useAppCommands", () => {
       openPanelSettings,
     } as unknown as ReturnType<typeof useWorkspaceActions>);
     vi.mocked(useCurrentLayoutActions).mockReturnValue({
+      setSelectedLayoutId,
       changePanelLayout,
       addPanel: addLayoutPanel,
       closePanel,
@@ -85,6 +88,10 @@ describe("useAppCommands", () => {
         selectedLayout: { data: { layout: currentLayout, configById: currentConfigs } },
       }),
     } as unknown as ReturnType<typeof useCurrentLayoutActions>);
+    vi.mocked(useLayoutManager).mockReturnValue({
+      // Still loading, which the other commands don't wait for
+      getLayouts: async () => await new Promise(() => {}),
+    } as unknown as ReturnType<typeof useLayoutManager>);
     vi.mocked(useSelectedPanels).mockReturnValue({
       selectedPanelIds: ["Plot!a"],
       setSelectedPanelIds,
@@ -109,6 +116,25 @@ describe("useAppCommands", () => {
     beforeRun();
     child.run!();
   }
+
+  it("offers every layout at the root once something is typed", async () => {
+    vi.mocked(useLayoutManager).mockReturnValue({
+      getLayouts: async () => [
+        { id: "2", name: "Perception" },
+        { id: "1", name: "Localization" },
+      ],
+    } as unknown as ReturnType<typeof useLayoutManager>);
+    const { result } = renderHook(() => useAppCommands());
+    const titles = (query: string) =>
+      rankCommands(result.current.commands, query, []).map(({ command }) => command.title);
+    await waitFor(() => {
+      expect(titles("percep")[0]).toBe("Perception");
+    });
+    expect(titles("")).not.toContain("Perception");
+
+    result.current.commands.find(({ title }) => title === "Perception")!.run!();
+    expect(setSelectedLayoutId).toHaveBeenCalledExactlyOnceWith("2");
+  });
 
   it.each(["panel.focus", "panel.settings"])(
     "%s brings a panel in a background tab to front",

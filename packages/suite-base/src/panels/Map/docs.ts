@@ -66,6 +66,7 @@ const docs: PanelDocs = {
         "Open **Settings › General**.",
         "Set **Follow topic** to the GPS topic.",
         "Set **Follow mode** to **Centered, heading up** to turn the map with it.",
+        "Pan the map to look around, then click **Re-center** to follow again.",
       ],
       demo: {
         followTopic: DEMO_TOPIC,
@@ -83,6 +84,14 @@ const docs: PanelDocs = {
       demo: {
         topicStyles: { [DEMO_TOPIC]: { colorBy: "speed" } },
       } satisfies Partial<Config>,
+    },
+    {
+      title: "Turn the arrow by the robot's heading",
+      intro: "Right also in reverse and when turning on the spot.",
+      steps: [
+        "Open the GPS topic in **Settings › Topics**.",
+        "Set **Heading path** to a field such as `/imu.orientation.@rpy.yaw`.",
+      ],
     },
     {
       title: "Show only the recent trail",
