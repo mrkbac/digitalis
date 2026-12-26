@@ -19,7 +19,11 @@ import {
   fetchVectorStyle,
   resolveSource,
 } from "@digitalis/suite-base/panels/Map/layers";
-import { clearMapCache } from "@digitalis/suite-base/panels/Map/mapCache";
+import {
+  clearMapCache,
+  hasSavedMaps,
+  subscribeSavedMaps,
+} from "@digitalis/suite-base/panels/Map/mapCache";
 import {
   forgetSavedSources,
   loadSavedSources,
@@ -487,6 +491,7 @@ export class Maps extends SceneExtension<MapRenderable> {
   public static extensionId = "lichtblick.Maps";
   #fixes = new Map<string, MessageEvent<LocationMessage>>();
   #anchors = new Map<string, Anchor>();
+  #unsubscribeSavedMaps: () => void;
 
   public constructor(renderer: Renderer) {
     super(Maps.extensionId, renderer);
@@ -502,9 +507,13 @@ export class Maps extends SceneExtension<MapRenderable> {
         this.#updateLayer(instanceId, entry as Partial<LayerSettingsMap>);
       }
     }
+    this.#unsubscribeSavedMaps = subscribeSavedMaps(() => {
+      this.updateSettingsTree();
+    });
   }
 
   public override dispose(): void {
+    this.#unsubscribeSavedMaps();
     this.renderer.off("transformTreeUpdated", this.#handleTransformTreeUpdated);
     this.renderer.hud.removeGroup(Maps.extensionId);
     super.dispose();
@@ -675,6 +684,7 @@ export class Maps extends SceneExtension<MapRenderable> {
             saved,
             SOURCE_KINDS,
             (layer) => errors?.get(layer.id),
+            { hasSavedMaps: hasSavedMaps() },
           ),
           handler: this.handleSettingsAction,
         },
@@ -705,8 +715,11 @@ export class Maps extends SceneExtension<MapRenderable> {
       }
       if (action.payload.id === "forget-saved") {
         forgetSavedSources();
-        void clearMapCache();
         this.updateSettingsTree();
+        return;
+      }
+      if (action.payload.id === "clear-offline-maps") {
+        void clearMapCache();
         return;
       }
     }

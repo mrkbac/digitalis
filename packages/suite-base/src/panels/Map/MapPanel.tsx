@@ -20,7 +20,15 @@ import {
   ScaleControl,
   StyleSpecification,
 } from "maplibre-gl";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { makeStyles } from "tss-react/mui";
 import { useDebounce } from "use-debounce";
 
@@ -97,7 +105,7 @@ import {
   SourceParams,
   validateSourceUrl,
 } from "./layers";
-import { clearMapCache } from "./mapCache";
+import { clearMapCache, hasSavedMaps, subscribeSavedMaps } from "./mapCache";
 import { mapToPng } from "./mapPicture";
 import { followConnection, transformRequest } from "./maplibre";
 import { forgetSavedSources, loadSavedSources, rememberSource } from "./savedSources";
@@ -471,6 +479,7 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
   const [renderDone, setRenderDone] = useState<() => void>(() => () => {});
   const [savedSources, setSavedSources] = useState(loadSavedSources);
   const savedSourcesRef = useLatest(savedSources);
+  const canClearMaps = useSyncExternalStore(subscribeSavedMaps, hasSavedMaps);
   const [vectorStyles, setVectorStyles] = useState<ReadonlyMap<string, StyleSpecification>>(
     new Map(),
   );
@@ -560,9 +569,12 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
     (action: SettingsTreeAction) => {
       if (action.action === "perform-node-action" && action.payload.id === "forget-saved") {
         forgetSavedSources();
-        void clearMapCache();
         rememberedRef.current.clear();
         setSavedSources([]);
+        return;
+      }
+      if (action.action === "perform-node-action" && action.payload.id === "clear-offline-maps") {
+        void clearMapCache();
         return;
       }
       setConfig((prev) =>
@@ -592,9 +604,19 @@ function MapPanel({ context }: MapPanelProps): React.JSX.Element {
   useEffect(() => {
     context.updatePanelSettingsEditor({
       actionHandler: settingsActionHandler,
-      nodes: buildSettingsTree(config, eligibleTopics, savedSources, layerErrors),
+      nodes: buildSettingsTree(config, eligibleTopics, savedSources, layerErrors, {
+        hasSavedMaps: canClearMaps,
+      }),
     });
-  }, [config, context, eligibleTopics, layerErrors, savedSources, settingsActionHandler]);
+  }, [
+    canClearMaps,
+    config,
+    context,
+    eligibleTopics,
+    layerErrors,
+    savedSources,
+    settingsActionHandler,
+  ]);
 
   useEffect(() => {
     // Drop the Leaflet-era fields once the config has been migrated.

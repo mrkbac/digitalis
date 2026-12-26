@@ -118,6 +118,7 @@ const CLIP_PANELS_WAIT_MS = 10_000;
  */
 const IRREVERSIBLE_SETTING_ACTIONS = new Set([
   "forget-saved",
+  "clear-offline-maps",
   "copy-urdf",
   "copy-yaml",
   "copy-static-transform-publisher",

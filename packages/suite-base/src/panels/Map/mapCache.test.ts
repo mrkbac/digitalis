@@ -252,4 +252,31 @@ describe("loadMapResource", () => {
     offline();
     await expect(load()).rejects.toThrow("Failed to fetch");
   });
+
+  it("tells when something is saved and when it is cleared", async () => {
+    const listener = vi.fn();
+    const unsubscribe = cache.subscribeSavedMaps(listener);
+    await settle();
+    expect(cache.hasSavedMaps()).toBe(false);
+    fetchMock.mockImplementation(async () => answer("tile"));
+    await load();
+    await settle();
+    expect(cache.hasSavedMaps()).toBe(true);
+    await cache.clearMapCache();
+    expect(cache.hasSavedMaps()).toBe(false);
+    expect(listener).toHaveBeenCalledTimes(2);
+    unsubscribe();
+  });
+
+  it("knows what an earlier visit saved", async () => {
+    fetchMock.mockResolvedValueOnce(answer("tile"));
+    await load();
+    await settle();
+    vi.resetModules();
+    cache = await import("./mapCache");
+    expect(cache.hasSavedMaps()).toBe(false);
+    cache.subscribeSavedMaps(() => {});
+    await settle();
+    expect(cache.hasSavedMaps()).toBe(true);
+  });
 });

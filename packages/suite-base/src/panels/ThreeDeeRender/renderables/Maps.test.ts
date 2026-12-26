@@ -5,6 +5,7 @@ import * as THREE from "three";
 
 import { loadGeoTiff } from "@digitalis/suite-base/panels/Map/geotiff";
 import type { MapLayer } from "@digitalis/suite-base/panels/Map/layers";
+import * as mapCache from "@digitalis/suite-base/panels/Map/mapCache";
 
 import type { Renderer } from "../Renderer";
 import { Transform, TransformTree } from "../transforms";
@@ -119,6 +120,34 @@ describe("Maps location frame", () => {
     expect(fields).toHaveProperty("locationFrame");
     expect(fields).toHaveProperty("zOffset");
     maps.dispose();
+  });
+});
+
+describe("Maps offline maps", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("only the action for offline maps clears them, and only shows when there are any", () => {
+    const hasSaved = vi.spyOn(mapCache, "hasSavedMaps").mockReturnValue(false);
+    const clear = vi.spyOn(mapCache, "clearMapCache").mockResolvedValue();
+    vi.stubGlobal("localStorage", { getItem: () => null, removeItem: vi.fn() });
+    const { maps } = setup();
+    const ids = () =>
+      maps.settingsNodes()[0]!.node.actions?.map((action) => action.type === "action" && action.id);
+    const press = (id: string) => {
+      maps.handleSettingsAction({
+        action: "perform-node-action",
+        payload: { path: ["layers", "map"], id },
+      });
+    };
+    expect(ids()).not.toContain("clear-offline-maps");
+    hasSaved.mockReturnValue(true);
+    expect(ids()).toContain("clear-offline-maps");
+    press("forget-saved");
+    expect(clear).not.toHaveBeenCalled();
+    press("clear-offline-maps");
+    expect(clear).toHaveBeenCalledOnce();
+    maps.dispose();
+    vi.unstubAllGlobals();
   });
 });
 

@@ -152,6 +152,40 @@ async function maxBytes(): Promise<number> {
   return await limitPromise;
 }
 
+let savedState: "empty" | "saved" = "empty";
+const savedListeners = new Set<() => void>();
+
+function setSavedState(state: typeof savedState): void {
+  if (savedState !== state) {
+    savedState = state;
+    for (const listener of savedListeners) {
+      listener();
+    }
+  }
+}
+
+/** Whether anything is saved, as far as this tab knows; `subscribeSavedMaps` tells of changes. */
+export function hasSavedMaps(): boolean {
+  return savedState === "saved";
+}
+
+/** Also looks up what earlier visits saved. Returns the unsubscribe function. */
+export function subscribeSavedMaps(listener: () => void): () => void {
+  savedListeners.add(listener);
+  void (async () => {
+    try {
+      if (((await (await open()).get("total", "size")) ?? 0) > 0) {
+        setSavedState("saved");
+      }
+    } catch (error) {
+      log.debug("Map cache unavailable", error);
+    }
+  })();
+  return () => {
+    savedListeners.delete(listener);
+  };
+}
+
 type Entry = Meta & { data: ArrayBuffer };
 
 /** Undefined when nothing is saved, or storage is unavailable (private window). */
@@ -204,6 +238,7 @@ async function write(key: string, entry: Entry): Promise<void> {
       totals.put(total, "size"),
     ]);
     await done;
+    setSavedState("saved");
     if (total > limit) {
       await evict(limit * EVICT_TO);
     }
@@ -255,6 +290,7 @@ export async function clearMapCache(): Promise<void> {
       tx.objectStore("total").clear(),
       tx.done,
     ]);
+    setSavedState("empty");
   } catch (error) {
     log.warn("Could not clear the map cache", error);
   }
