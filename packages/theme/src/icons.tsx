@@ -38,6 +38,8 @@ import {
   ChartScatter,
   ChartSpline,
   Check,
+  CircleStop,
+  Video,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -365,6 +367,8 @@ export const StarIcon = /* @__PURE__ */ createIcon("Star", Star);
 export const StateTimelineIcon = /* @__PURE__ */ createIcon("StateTimeline", ChartGantt);
 export const StepLineIcon = /* @__PURE__ */ createIcon("StepLine", ChartNoAxesGantt);
 export const StopIcon = /* @__PURE__ */ createIcon("Stop", SquareFilled);
+export const RecordVideoIcon = /* @__PURE__ */ createIcon("RecordVideo", Video);
+export const StopRecordingIcon = /* @__PURE__ */ createIcon("StopRecording", CircleStop);
 export const StrikethroughIcon = /* @__PURE__ */ createIcon("Strikethrough", Strikethrough);
 export const SuccessIcon = /* @__PURE__ */ createIcon("Success", CircleCheck);
 export const SwapIcon = /* @__PURE__ */ createIcon("Swap", ArrowUpDown);

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2023-2026 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)<lichtblick@bmwgroup.com>
 // SPDX-License-Identifier: MPL-2.0
 
-import { ButtonBase } from "@mui/material";
+import { ButtonBase, alpha } from "@mui/material";
 import { DragEvent, useCallback, useContext, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { makeStyles } from "tss-react/mui";
@@ -92,7 +92,7 @@ const useStyles = makeStyles()((theme) => ({
     height: 22,
     gap: theme.spacing(0.5),
     // The same for the shown tab: choosing one must not push the others
-    padding: theme.spacing(0, 1.5),
+    padding: theme.spacing(0, 0.75, 0, 1.5),
     flex: "none",
     // Room for the title beside the close button, so clicking a short tab doesn't close it.
     minWidth: theme.spacing(4),
@@ -102,7 +102,8 @@ const useStyles = makeStyles()((theme) => ({
     whiteSpace: "nowrap",
     cursor: "pointer",
     userSelect: "none",
-    ...rowActionsOnHover(".close"),
+    // The shown tab always has its close button; the space for it would look like a mistake
+    "&:not([aria-selected=true])": rowActionsOnHover(".close"),
   },
   resting: restingTab(theme, theme.palette.background.strip!),
   // Joined to the title bars of the panels below it
@@ -133,14 +134,18 @@ const useStyles = makeStyles()((theme) => ({
     textOverflow: "ellipsis",
   },
   replaced: { visibility: "hidden" },
-  // The title stays where it was: this inset and padding add up to the tab's own
+  // The title turns into text to edit, in the same place: this inset and padding add up to the
+  // tab's own. The tab itself looks like the field; the caret and the selection mark it.
   titleInput: {
     position: "absolute",
     insetInline: theme.spacing(0.5),
     width: `calc(100% - ${theme.spacing(1)})`,
     paddingInline: theme.spacing(1),
+    paddingBlock: 0,
     border: "none",
-    outline: `1px solid ${theme.palette.primary.main}`,
+    outline: "none",
+    backgroundColor: "transparent",
+    "&::selection": { backgroundColor: alpha(theme.palette.primary.main, 0.35) },
   },
   close: {
     borderRadius: theme.shape.borderRadius,
@@ -156,6 +161,10 @@ const useStyles = makeStyles()((theme) => ({
     // The tabs and the panels below them lie on one well, which also shows in the panels' corners.
     "&& .dockview-theme-lichtblick": {
       "--dv-group-view-background-color": theme.palette.background.well,
+      // A panel's title bar goes on into the tab above it, without a line in between
+      ".dv-view.visible > .dv-groupview:not(:has([data-selected]))": {
+        borderTopColor: theme.palette.background.strip,
+      },
     },
   },
   tabContent: {

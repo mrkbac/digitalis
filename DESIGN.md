@@ -112,6 +112,8 @@ From `@digitalis/theme/src/icons`: one outline set, one stroke width, named by m
 | Loading  | Keep the old content. After 300 ms a thin bar at the top edge. No spinners over data |
 | Empty    | `EmptyState`: the panel's icon at 32 px, one sentence, at most one action      |
 
+- The highlight of a row in a list, tree or menu is rounded and clear of the edges on both sides (`rowHighlight`, `MuiListItemButton`). Rows with a line between them, as in tables, and lines of text light up from edge to edge.
+
 > **Do** write "No messages on this topic yet".
 > **Don't** write "No data" or show an empty frame.
 
@@ -160,7 +162,7 @@ From `@digitalis/theme/src/icons`: one outline set, one stroke width, named by m
 | Sheets           | Sidebars, panels and the playback bar on the canvas                                                 |
 | Playback bar     | The timeline over its controls. Play is the one filled button of the workspace                      |
 
-- **Only what can be switched looks like a tab.** The shown tab has the color of what lies below it and two curved shoulders (`connectedTab`), and stands on the well. Tabs beside it are quiet text; on hover a pill lights up behind it, clear of the shown tab and weaker than it (`restingTab`). This goes for the sidebars and the Tab panel.
+- **Only what can be switched looks like a tab.** The shown tab has the color of what lies below it and two curved shoulders (`connectedTab`), and stands on the well. Tabs beside it are quiet text; on hover a pill lights up behind it, clear of the shown tab and weaker than it (`restingTab`). This goes for the sidebars and the Tab panel. No line lies between the shown tab and what it shows. The shown tab always has its close button; the others get it on hover. Renaming edits the title in place, without a box.
 - A panel's title is no tab: it is the panel's icon and name on a flat title bar, or only its icon where an input beside it says what the panel shows. The icon turns into the grip under the pointer.
 - The line around a sheet is one even hairline (`elevation.sheet`). Panels draw it as a border (`elevation.edge`), because the layout clips what lies outside. Never draw it as an overlay on data: that costs time on every frame.
 - The Tab panel is one sheet: its tabs and the panels below lie on the same well. A row of tabs with another row right below stands one step deeper (`background.deepWell`), so that its shown tab joins the row below like any other.

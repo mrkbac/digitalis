@@ -5,6 +5,7 @@ import { keyframes } from "tss-react";
 import { makeStyles } from "tss-react/mui";
 
 import { NODE_HEADER_MIN_HEIGHT } from "@digitalis/suite-base/components/SettingsTreeEditor/constants";
+import { rowHighlight } from "@digitalis/suite-base/components/rowActions";
 import { parseColor } from "@digitalis/suite-base/util/parseColor";
 import { EASE_OUT, NO_MOTION, duration, fontSize, iconSize } from "@digitalis/theme";
 
@@ -107,7 +108,7 @@ export const useStyles = makeStyles()((theme) => ({
       },
 
       "&:hover": {
-        backgroundColor: theme.palette.action.hover,
+        ...rowHighlight(theme, theme.palette.action.hover),
 
         ".MuiCheckbox-root": {
           visibility: "visible",

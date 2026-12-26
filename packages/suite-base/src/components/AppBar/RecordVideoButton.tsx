@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import StopCircleIcon from "@mui/icons-material/StopCircle";
-import VideocamOutlinedIcon from "@mui/icons-material/VideocamOutlined";
 import { useTranslation } from "react-i18next";
 
 import {
   canRecordVideo,
   useRecordVideo,
 } from "@digitalis/suite-base/components/RecordVideo/useRecordVideo";
+import { RecordVideoIcon, StopRecordingIcon } from "@digitalis/theme/src/icons";
 
 import { AppBarIconButton } from "./AppBarIconButton";
 
@@ -30,7 +29,7 @@ export function RecordVideoButton({ disabled }: { disabled: boolean }): React.Re
       color={recording ? "error" : "inherit"}
       onClick={recording ? state.stop : show}
     >
-      {recording ? <StopCircleIcon /> : <VideocamOutlinedIcon />}
+      {recording ? <StopRecordingIcon /> : <RecordVideoIcon />}
     </AppBarIconButton>
   );
 }

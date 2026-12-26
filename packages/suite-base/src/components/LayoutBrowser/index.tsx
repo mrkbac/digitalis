@@ -5,8 +5,6 @@
 // License, v2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-import AddIcon from "@mui/icons-material/Add";
-import MoreVertIcon from "@mui/icons-material/MoreVert";
 import { Alert, Button, Divider, IconButton, MenuItem } from "@mui/material";
 import * as _ from "lodash-es";
 import { useSnackbar } from "notistack";
@@ -45,6 +43,7 @@ import {
   personalLayoutCopy,
 } from "@digitalis/suite-base/services/ILayoutStorage";
 import { toError } from "@digitalis/suite-base/util/toError";
+import { AddIcon, MoreIcon } from "@digitalis/theme/src/icons";
 
 import LayoutSection from "./LayoutSection";
 import { RecentlyDeletedDialog } from "./RestoreDialog";
@@ -345,13 +344,14 @@ export default function LayoutBrowser({
         />
       )}
       {state.error != undefined && (
-        <Alert severity="error" data-testid="layout-sync-error">
+        <Alert className={classes.alert} severity="error" data-testid="layout-sync-error">
           Layouts are not synced: {state.error.message}. Shared layouts may not be saved on the
           server; don’t rely on them surviving a reload until this is resolved.
         </Alert>
       )}
       {organization.status === "unauthenticated" && (
         <Alert
+          className={classes.alert}
           severity="warning"
           data-testid="layout-logged-out"
           action={
@@ -366,7 +366,7 @@ export default function LayoutBrowser({
         </Alert>
       )}
       {organization.status === "unavailable" && (
-        <Alert severity="warning" data-testid="layout-server-unavailable">
+        <Alert className={classes.alert} severity="warning" data-testid="layout-server-unavailable">
           The organization server can’t be reached: {organization.error.message}. Your
           organizations’ layouts are hidden until it is back.
         </Alert>
@@ -396,7 +396,7 @@ export default function LayoutBrowser({
               setIsMoreOpen(true);
             }}
           >
-            <MoreVertIcon fontSize="small" />
+            <MoreIcon fontSize="small" />
           </IconButton>
           <Menu
             open={isMoreOpen}

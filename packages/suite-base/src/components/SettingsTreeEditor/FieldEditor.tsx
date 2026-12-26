@@ -7,7 +7,7 @@
 
 import {
   Autocomplete,
-  InputAdornment,
+  InputBase,
   ListSubheader,
   MenuItem,
   Select,
@@ -349,8 +349,8 @@ function SelectField({
     >
       {searchable && (
         <SelectSearchHeader className={classes.selectSearch}>
-          <TextField
-            size="small"
+          <SearchIcon fontSize="small" />
+          <InputBase
             fullWidth
             autoFocus={!coarse}
             placeholder={t("searchOptions")}
@@ -375,15 +375,6 @@ function SelectField({
                 // The list would jump to an option starting with the typed letter
                 event.stopPropagation();
               }
-            }}
-            slotProps={{
-              input: {
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <SearchIcon fontSize="small" />
-                  </InputAdornment>
-                ),
-              },
             }}
           />
         </SelectSearchHeader>

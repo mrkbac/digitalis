@@ -17,7 +17,7 @@ export const useStyles = makeStyles()((theme) => ({
     zIndex: theme.zIndex.appBar,
     padding: theme.spacing(0.5),
     position: "sticky",
-    backgroundColor: theme.palette.background.paper,
+    backgroundColor: theme.palette.background.side,
   },
   searchRow: {
     display: "flex",

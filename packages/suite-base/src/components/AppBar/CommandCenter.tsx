@@ -17,6 +17,8 @@ import { DataSource } from "./DataSource";
 
 const useStyles = makeStyles()((theme) => ({
   root: {
+    position: "relative",
+    isolation: "isolate",
     display: "flex",
     alignItems: "center",
     height: controlHeight.base,
@@ -30,6 +32,10 @@ const useStyles = makeStyles()((theme) => ({
   source: {
     flex: "auto",
     minWidth: 0,
+    // Lies over the search, which takes every click beside the controls
+    zIndex: 1,
+    pointerEvents: "none",
+    "& button": { pointerEvents: "auto" },
   },
   palette: {
     alignSelf: "stretch",
@@ -40,8 +46,11 @@ const useStyles = makeStyles()((theme) => ({
     color: theme.palette.text.secondary,
     fontFamily: "inherit",
     fontSize: fontSize.base,
-    "&:hover, &.Mui-focusVisible": {
-      color: theme.palette.text.primary,
+    // The whole pill, also beside the name of the source
+    position: "static",
+    "&::before": { content: '""', position: "absolute", inset: 0, zIndex: -1 },
+    "&:hover, &.Mui-focusVisible": { color: theme.palette.text.primary },
+    "&:hover::before, &.Mui-focusVisible::before": {
       backgroundColor: theme.palette.action.hover,
     },
   },

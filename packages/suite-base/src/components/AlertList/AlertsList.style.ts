@@ -4,6 +4,7 @@
 import { accordionSummaryClasses } from "@mui/material";
 import { makeStyles } from "tss-react/mui";
 
+import { rowHighlight } from "@digitalis/suite-base/components/rowActions";
 import { customTypography, fontSize, fontWeight, radius } from "@digitalis/theme";
 
 export const useStyles = makeStyles()((theme) => ({
@@ -35,9 +36,7 @@ export const useStyles = makeStyles()((theme) => ({
     padding: theme.spacing(0, 0.5, 0, 0.75),
     fontWeight: fontWeight.medium,
 
-    "&:hover": {
-      backgroundColor: theme.palette.action.hover,
-    },
+    "&:hover": rowHighlight(theme, theme.palette.action.hover),
     "&.Mui-expanded": {
       minHeight: "auto",
     },

@@ -23,9 +23,21 @@ export const useStyles = makeStyles<void, "error" | "warning">()((theme, _params
     maxWidth: "calc(100vw - 32px)",
   },
   selectSearch: {
-    paddingBlock: theme.spacing(0.5),
+    // The top of the menu rather than a box in it, as in the command palette
+    display: "flex",
+    alignItems: "center",
+    gap: theme.spacing(1),
+    position: "sticky",
+    top: 0,
+    zIndex: 1,
+    margin: theme.spacing(-0.5, -0.5, 0.5),
+    padding: theme.spacing(0.5, 1.5),
     lineHeight: "normal",
-    backgroundColor: theme.palette.background.paper,
+    letterSpacing: "normal",
+    borderBottom: `1px solid ${theme.palette.divider}`,
+    backgroundColor: theme.palette.background.menu,
+    // Takes the width of the options rather than widening the menu
+    "& input": { width: 0, flex: "auto" },
   },
   // Topic names are long: wrap them instead of cutting them off on a narrow screen
   selectOption: {

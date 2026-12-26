@@ -6,6 +6,8 @@ import {
   AddPlaceIcon,
   AltitudeIcon,
   CheckIcon,
+  CopyIcon,
+  DownloadIcon,
   DeleteIcon,
   DeltaIcon,
   FitViewIcon,
@@ -24,7 +26,7 @@ export const MAP_BUTTONS = {
   point: { id: "mapPinPoints", icon: AddPlaceIcon, placement: "overlay" },
   clearAll: { id: "mapClearMeasurements", icon: DeleteIcon, placement: "overlay" },
   copyImage: { id: "mapCopyImage", icon: CopyIcon, placement: "menu" },
-  savePng: { id: "mapSavePng", icon: ImageIcon, placement: "menu" },
+  savePng: { id: "mapSavePng", icon: DownloadIcon, placement: "menu" },
   downloadGeoJson: {
     id: "mapDownloadGeoJson",
     icon: DownloadIcon,

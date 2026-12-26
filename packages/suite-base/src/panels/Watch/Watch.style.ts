@@ -4,7 +4,7 @@
 import { alpha } from "@mui/material/styles";
 import { makeStyles } from "tss-react/mui";
 
-import { rowActionsOnHover } from "@digitalis/suite-base/components/rowActions";
+import { rowActionsOnHover, rowHighlight } from "@digitalis/suite-base/components/rowActions";
 import { fontMonospace } from "@digitalis/theme";
 
 export const useStyles = makeStyles()((theme) => ({
@@ -132,7 +132,7 @@ export const useStyles = makeStyles()((theme) => ({
     minHeight: 20,
     whiteSpace: "nowrap",
     cursor: "grab",
-    "&:hover": { backgroundColor: theme.palette.action.hover },
+    "&:hover": rowHighlight(theme, theme.palette.action.hover),
     ...rowActionsOnHover("[data-actions]"),
   },
   treeSpacer: { width: 16, flex: "none" },

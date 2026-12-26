@@ -7,7 +7,7 @@ import { makeStyles } from "tss-react/mui";
 import { create } from "zustand";
 
 import type { Immutable, SettingsTree } from "@digitalis/suite";
-import { duration } from "@digitalis/theme";
+import { duration, radius } from "@digitalis/theme";
 
 /** How long a highlighted settings row stays marked. */
 export const HIGHLIGHT_MS = 4000;
@@ -40,6 +40,7 @@ export const useHighlightStyles = makeStyles()((theme) => ({
   // Used by the field and node rows.
   // eslint-disable-next-line tss-unused-classes/unused-classes
   highlighted: {
+    borderRadius: radius.control,
     animation: `${keyframes`
       0%, 100% { background-color: transparent; }
       50% { background-color: ${alpha(theme.palette.primary.main, 0.25)}; box-shadow: inset 2px 0 ${theme.palette.primary.main}; }
