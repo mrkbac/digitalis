@@ -30,7 +30,7 @@ import {
   IteratorResult,
   MessageIteratorArgs,
 } from "./IIterableSource";
-import { IterablePlayer } from "./IterablePlayer";
+import { IterablePlayer, SEEK_SHOW_LIMIT_MS } from "./IterablePlayer";
 
 class TestSource implements IDeserializedIterableSource {
   public readonly sourceType = "deserialized";
@@ -546,7 +546,7 @@ describe("IterablePlayer", () => {
     await player.isClosed;
   });
 
-  it("when seeking during a seek backfill, start another seek after the current one exits", async () => {
+  it("when seeking during a seek backfill, shows it and starts another seek after it", async () => {
     const source = new TestSource();
     const topic = BasicBuilder.string();
     const schemaName = BasicBuilder.string();
@@ -565,7 +565,7 @@ describe("IterablePlayer", () => {
     await store.done;
 
     // Reset store to get state from the seeks
-    store.reset(2);
+    store.reset(3);
 
     // replace the message iterator with our own implementation
     // This implementation performs a seekPlayback during backfill.
@@ -626,11 +626,17 @@ describe("IterablePlayer", () => {
       },
     };
 
-    // The first seek is interrupted by the second seek.
+    const firstSeek: PlayerStateWithoutPlayerId = {
+      ...baseState,
+      activeData: { ...baseState.activeData!, currentTime: { sec: 0, nsec: 0 } },
+    };
+
+    // The second seek lets the first one finish.
     // The state order:
-    // 1. a state update completing the second seek
-    // 1. a state update for moving to idle
-    expect(playerStates).toEqual([withMessages, baseState]);
+    // 1. a state update showing the first seek
+    // 2. a state update completing the second seek
+    // 3. a state update for moving to idle
+    expect(playerStates).toEqual([firstSeek, withMessages, baseState]);
 
     player.close();
     await player.isClosed;
@@ -674,6 +680,142 @@ describe("IterablePlayer", () => {
 
     player.close();
     await player.isClosed;
+  });
+
+  describe("seeks that arrive while a seek is loading", () => {
+    type Call = {
+      time: Time;
+      abort: AbortSignal | undefined;
+      done: PromiseWithResolvers<MessageEvent[]>;
+    };
+
+    // A paused player whose backfill reads are held until the test settles them
+    async function setup() {
+      const source = new TestSource();
+      const topic = BasicBuilder.string();
+      const player = new IterablePlayer({ source, enablePreload: false, sourceId: "test" });
+      const states: PlayerState[] = [];
+      player.setSubscriptions([{ topic }]);
+      player.setListener(async (state) => {
+        states.push(state);
+      });
+      await vi.waitFor(() => {
+        expect(states).toHaveLength(4);
+      });
+      const calls: Call[] = [];
+      source.getBackfillMessages = async (args) => {
+        const done = Promise.withResolvers<MessageEvent[]>();
+        calls.push({ time: args.time, abort: args.abortSignal, done });
+        args.abortSignal?.addEventListener("abort", () => {
+          done.reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
+        });
+        return await done.promise;
+      };
+      const at = (nsec: number) => messageEvent({ topic, receiveTime: { sec: 0, nsec } });
+      return { player, states, calls, at };
+    }
+
+    it("shows the loading seek, then loads only the newest position", async () => {
+      const { player, states, calls, at } = await setup();
+
+      // Given a seek that is loading while the timeline is dragged on
+      player.seekPlayback({ sec: 0, nsec: 100e6 });
+      await vi.waitFor(() => {
+        expect(calls).toHaveLength(1);
+      });
+      player.seekPlayback({ sec: 0, nsec: 200e6 });
+      player.seekPlayback({ sec: 0, nsec: 300e6 });
+      expect(calls[0]?.abort?.aborted).toBe(false);
+
+      // When its messages arrive
+      const first = at(100e6);
+      calls[0]?.done.resolve([first]);
+
+      // Then they are shown at its position, and the newest position loads next
+      await vi.waitFor(() => {
+        expect(calls).toHaveLength(2);
+      });
+      expect(calls[1]?.time).toEqual({ sec: 0, nsec: 300e6 });
+      const shown = states.find((state) => state.activeData?.messages[0] === first);
+      expect(shown?.activeData?.currentTime).toEqual({ sec: 0, nsec: 100e6 });
+      expect(shown?.presence).toBe(PlayerPresence.PRESENT);
+
+      const last = at(300e6);
+      calls[1]?.done.resolve([last]);
+      await vi.waitFor(() => {
+        expect(states.at(-1)?.activeData?.currentTime).toEqual({ sec: 0, nsec: 300e6 });
+        expect(states.some((state) => state.activeData?.messages[0] === last)).toBe(true);
+      });
+      expect(calls).toHaveLength(2);
+
+      player.close();
+      await player.isClosed;
+    });
+
+    it("stops a seek that newer ones have waited on for too long", async () => {
+      const { player, states, calls, at } = await setup();
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+      try {
+        // Given a seek that stalls while the timeline is dragged on
+        player.seekPlayback({ sec: 0, nsec: 100e6 });
+        await vi.waitFor(() => {
+          expect(calls).toHaveLength(1);
+        });
+        player.seekPlayback({ sec: 0, nsec: 200e6 });
+        await vi.advanceTimersByTimeAsync(SEEK_SHOW_LIMIT_MS / 2);
+        expect(calls[0]?.abort?.aborted).toBe(false);
+
+        // When it has held the newer seek up for the limit
+        await vi.advanceTimersByTimeAsync(SEEK_SHOW_LIMIT_MS / 2);
+
+        // Then it is stopped and the newer position loads
+        expect(calls[0]?.abort?.aborted).toBe(true);
+        await vi.waitFor(() => {
+          expect(calls).toHaveLength(2);
+        });
+        expect(calls[1]?.time).toEqual({ sec: 0, nsec: 200e6 });
+        const last = at(200e6);
+        calls[1]?.done.resolve([last]);
+        await vi.waitFor(() => {
+          expect(states.some((state) => state.activeData?.messages[0] === last)).toBe(true);
+        });
+        expect(states.some((state) => state.presence === PlayerPresence.ERROR)).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
+
+      player.close();
+      await player.isClosed;
+    });
+
+    it("stops a loading seek at once for a seek that follows it late", async () => {
+      const { player, calls } = await setup();
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+      try {
+        // Given a seek that has been loading for longer than the limit
+        player.seekPlayback({ sec: 0, nsec: 100e6 });
+        await vi.waitFor(() => {
+          expect(calls).toHaveLength(1);
+        });
+        await vi.advanceTimersByTimeAsync(SEEK_SHOW_LIMIT_MS);
+        expect(calls[0]?.abort?.aborted).toBe(false);
+
+        // When another seek arrives
+        player.seekPlayback({ sec: 0, nsec: 200e6 });
+
+        // Then the first is stopped without waiting
+        expect(calls[0]?.abort?.aborted).toBe(true);
+        await vi.waitFor(() => {
+          expect(calls).toHaveLength(2);
+        });
+        calls[1]?.done.resolve([]);
+      } finally {
+        vi.useRealTimers();
+      }
+
+      player.close();
+      await player.isClosed;
+    });
   });
 
   it("while playing, seek keeps the cursor parked until the seek emit is released", async () => {

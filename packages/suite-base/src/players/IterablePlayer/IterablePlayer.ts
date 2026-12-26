@@ -110,6 +110,12 @@ const MIN_MEM_CACHE_BLOCK_SIZE_NS = 0.1e9;
 // less flexible, so we may want to move away from a single-level block structure in the future.
 const MAX_BLOCKS = 100;
 
+/**
+ * How long a loading seek may hold up a newer one. Within it the loading seek finishes and shows,
+ * so views keep updating during a drag; past it the seek is stopped, so a stalled read can't block.
+ */
+export const SEEK_SHOW_LIMIT_MS = 1000;
+
 // Amount to seek into the data source from the start when loading the player. The purpose of this
 // is to provide some initial data to subscribers.
 const SEEK_ON_START_NS = BigInt(99 * 1e6);
@@ -229,6 +235,10 @@ export class IterablePlayer implements Player {
   #lastStamp?: Time;
   #publishedTopics = new Map<string, Set<string>>();
   #seekTarget?: Time;
+  /** When the running seek started to load its messages (performance.now()); unset once loaded */
+  #seekLoadStart?: number;
+  /** Stops the loading seek once a newer one has waited for SEEK_SHOW_LIMIT_MS */
+  #seekLoadLimit?: ReturnType<typeof setTimeout>;
   #presence = PlayerPresence.INITIALIZING;
 
   // To keep reference equality for downstream user memoization cache the currentTime provided in the last activeData update
@@ -513,6 +523,23 @@ export class IterablePlayer implements Player {
     this.#untilTime = undefined;
     this.#lastTickMillis = undefined;
     this.#lastRangeMillis = undefined;
+
+    // Dragging the timeline seeks faster than a slow source loads. Stopping the loading seek for
+    // every newer one would show nothing until the drag ends, so it gets a limited time to finish
+    // and show; the newest position loads after it.
+    if (
+      this.#seekLoadStart != undefined &&
+      (this.#nextState == undefined || this.#nextState === "seek-backfill")
+    ) {
+      const remainingMs = SEEK_SHOW_LIMIT_MS - (performance.now() - this.#seekLoadStart);
+      if (remainingMs > 0) {
+        this.#nextState = "seek-backfill";
+        this.#seekLoadLimit ??= setTimeout(() => {
+          this.#abort?.abort();
+        }, remainingMs);
+        return;
+      }
+    }
 
     this.#setState("seek-backfill");
   }
@@ -1251,6 +1278,7 @@ export class IterablePlayer implements Player {
       this.#abort = new AbortController();
       // #setState() aborts and drops #abort, so keep this seek's signal
       const abortSignal = this.#abort.signal;
+      this.#seekLoadStart = performance.now();
       const topics = this.#allTopics;
       const backfillMessages = await this.#getBackfillMessages(targetTime, abortSignal);
       // An optional, source-supplied hook may expand the backfill before emit (e.g. replaying a
@@ -1262,6 +1290,18 @@ export class IterablePlayer implements Player {
 
       // We've successfully loaded the messages and will emit those, no longer need the ackTimeout
       clearTimeout(seekAckTimeout);
+      this.#endSeekLoad();
+
+      // A newer seek let this one finish (see seekPlayback): show it, the newer one loads next
+      if (this.#nextState === "seek-backfill" && !abortSignal.aborted) {
+        this.#messages = messages;
+        this.#messagesTopics = topics;
+        this.#currentTime = targetTime;
+        this.#lastSeekEmitTime = Date.now();
+        this.#presence = PlayerPresence.PRESENT;
+        this.#queueEmitState();
+        return;
+      }
 
       if (this.#nextState) {
         return;
@@ -1306,8 +1346,15 @@ export class IterablePlayer implements Player {
         this.#seekTarget = undefined;
       }
       clearTimeout(seekAckTimeout);
+      this.#endSeekLoad();
       this.#abort = undefined;
     }
+  }
+
+  #endSeekLoad(): void {
+    this.#seekLoadStart = undefined;
+    clearTimeout(this.#seekLoadLimit);
+    this.#seekLoadLimit = undefined;
   }
 
   /** Emit the player state to the registered listener */
