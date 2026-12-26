@@ -101,6 +101,17 @@ const docs: PanelDocs = {
   ],
   sections: [
     {
+      title: "Offline",
+      items: [
+        ["Seen areas", "Map areas you have looked at stay available without a connection."],
+        [
+          "Not available offline",
+          "OpenStreetMap, Esri, Google, Mapbox, and Bing tiles, because of their terms of use. OpenFreeMap works.",
+        ],
+        ["Clear saved maps", "Sign out, or use **Forget saved custom sources** in **Map layers**."],
+      ],
+    },
+    {
       title: "Measuring",
       items: [
         [

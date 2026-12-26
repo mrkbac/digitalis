@@ -10,7 +10,6 @@ import {
   MapLayerMouseEvent,
   NavigationControl,
   Popup,
-  setWorkerUrl,
 } from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -19,14 +18,13 @@ import { makeStyles } from "tss-react/mui";
 import { useLatest } from "@digitalis/hooks";
 import { AutoHideAttributionControl } from "@digitalis/suite-base/panels/Map/AutoHideAttributionControl";
 import { PRESETS } from "@digitalis/suite-base/panels/Map/layers";
+// oxlint-disable-next-line @digitalis/heavy-imports -- Catalog.tsx loads this file lazily
+import { followConnection, transformRequest } from "@digitalis/suite-base/panels/Map/maplibre";
 
 import { Bounds, pickTrack } from "./track";
 import { CatalogRecording } from "./types";
 
 import "maplibre-gl/dist/maplibre-gl.css";
-
-// MapLibre locates its worker relative to its own module URL, which a bundle doesn't preserve.
-setWorkerUrl(new URL("maplibre-gl/dist/maplibre-gl-worker.mjs", import.meta.url).href);
 
 const STYLE_URLS = {
   light: PRESETS["ofm-positron"]!.url,
@@ -122,11 +120,13 @@ export default function CatalogMap({
   useEffect(() => {
     const instance = new MapLibreMap({
       container: containerRef.current!,
+      transformRequest,
       style: STYLE_URLS[theme.palette.mode],
       center: [0, 20],
       zoom: 1.5,
       attributionControl: false,
     });
+    const stopFollowing = followConnection(instance);
     instance.addControl(new AutoHideAttributionControl(), "bottom-right");
     instance.addControl(new NavigationControl({ showCompass: false }), "top-right");
     const popup = new Popup({ closeButton: false, closeOnClick: false, offset: 8 });
@@ -252,6 +252,7 @@ export default function CatalogMap({
     return () => {
       setMap(undefined);
       fittedRef.current = false;
+      stopFollowing();
       instance.remove();
     };
   }, [theme.palette.mode, primary, info, common, onSelectRef]);

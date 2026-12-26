@@ -105,6 +105,28 @@ describe("composeStyle", () => {
     expect(style.glyphs).toBe(vectorStyle.glyphs);
   });
 
+  it("leaves out glyphs and sprite of a vector style without them", () => {
+    const { glyphs: _glyphs, sprite: _sprite, ...bare } = vectorStyle;
+    const style = composeStyle({
+      layers: [
+        {
+          id: "v",
+          source: "custom",
+          custom: { kind: "vector", url: VECTOR_URL },
+          visible: true,
+          opacity: 1,
+        },
+      ],
+      vectorStyles: new Map([[VECTOR_URL, bare]]),
+      images: new Map(),
+      projection: "mercator",
+      overlay: { sources: {}, layers: [] },
+    });
+    // Present but undefined, they make MapLibre reject the whole style
+    expect(Object.keys(style)).not.toContain("glyphs");
+    expect(Object.keys(style)).not.toContain("sprite");
+  });
+
   it("stacks the first layer on top, below the panel's data overlay", () => {
     const ids = compose([
       layer({ id: "top", source: "esri-labels" }),

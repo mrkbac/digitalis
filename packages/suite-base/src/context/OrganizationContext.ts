@@ -18,6 +18,7 @@ import {
   startLogin,
   startSilentLogin,
 } from "@digitalis/suite-base/api/organization/oidc";
+import { clearMapCache } from "@digitalis/suite-base/panels/Map/mapCache";
 import { toError } from "@digitalis/suite-base/util/toError";
 
 const log = Logger.getLogger(__filename);
@@ -168,7 +169,8 @@ function authenticated(
     storage: new OrganizationLayoutStorage(client, session),
     logout: () => {
       writeCachedSession(apiUrl, undefined);
-      logout();
+      // Saved map tiles show where this person looked, and may come from private servers
+      void clearMapCache().finally(logout);
     },
   };
 }
