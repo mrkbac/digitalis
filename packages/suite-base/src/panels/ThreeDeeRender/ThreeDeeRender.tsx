@@ -245,8 +245,9 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
     }
     let disposed = false;
     let instance: SharedMap | undefined;
+    let stopFollowing: (() => void) | undefined;
     void Promise.all([import("@digitalis/suite-base/panels/Map/maplibre"), import("./SharedMap")])
-      .then(([{ Map, transformRequest }, { SharedMap }]) => {
+      .then(([{ Map, followConnection, transformRequest }, { SharedMap }]) => {
         if (disposed) {
           return;
         }
@@ -261,6 +262,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
           maxPitch: 85,
           canvasContextAttributes: { antialias: true, preserveDrawingBuffer: true },
         });
+        stopFollowing = followConnection(map);
         instance = new SharedMap(map, sharedMapLayerId);
         setSharedMap(instance);
       })
@@ -278,6 +280,7 @@ export function ThreeDeeRender(props: Readonly<ThreeDeeRenderProps>): React.JSX.
       if (disposedRenderer) {
         disposeRenderer(disposedRenderer);
       }
+      stopFollowing?.();
       instance?.dispose();
       setSharedMap(undefined);
     };

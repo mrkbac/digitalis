@@ -14,5 +14,6 @@ export const panelContextMenu = {
   deletePoint: "Delete point",
   finishMeasurement: "Finish measurement",
   measureFromHere: "Measure from here",
+  needsTerrain: "Turn on 3D terrain in an elevation layer",
   noPosition: "Nothing there to take a position from",
 };
