@@ -67,10 +67,23 @@ export function trackToExport(store: TrackStore, color: string): ExportTrack {
   return { name: store.topic, color, segments };
 }
 
+/** Recordings can hold anything as coordinates, which the XML formats would write as it is. */
+function hasOnlyNumbers(coordinates: unknown): boolean {
+  return Array.isArray(coordinates)
+    ? coordinates.length > 0 && coordinates.every(hasOnlyNumbers)
+    : typeof coordinates === "number" && isFinite(coordinates);
+}
+
+function isWritable(geometry: Geometry): boolean {
+  return geometry.type === "GeometryCollection"
+    ? geometry.geometries.every(isWritable)
+    : hasOnlyNumbers(geometry.coordinates);
+}
+
 export function geoJsonToExport(message: GeoJsonMessage, color: string): ExportFeature[] {
   return filterMap(parseGeoJSON(message.message.geojson), ({ feature, style }) => {
     // The specification allows features without a place
-    if ((feature.geometry as Geometry | null) == undefined) {
+    if ((feature.geometry as Geometry | null) == undefined || !isWritable(feature.geometry)) {
       return undefined;
     }
     const name: unknown = feature.properties?.name;
@@ -120,8 +133,8 @@ function toGeoJson({ tracks, features }: ExportData): string[] {
 function escapeXml(text: string): string {
   return (
     text
-      // Control characters are not allowed in XML, not even escaped
-      .replace(/[^\P{Cc}\t\n\r]/gu, "")
+      // XML allows only these characters; the others not even escaped
+      .replace(/[^\t\n\r\u{20}-\u{D7FF}\u{E000}-\u{FFFD}\u{10000}-\u{10FFFF}]/gu, "")
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
@@ -203,6 +216,10 @@ function toGpx({ tracks, features }: ExportData): string[] {
   ];
 }
 
+/**
+ * No altitude mode, so shapes lie on the ground: Google Earth takes altitudes as above sea level,
+ * but GPS altitudes are above the ellipsoid, which would put tracks up to 100 m over or under it.
+ */
 function kmlGeometry(geometry: Geometry): string {
   const coordinates = (positions: readonly Position[]) =>
     `<coordinates>${positions.map((position) => position.slice(0, 3).join(",")).join(" ")}</coordinates>`;
@@ -236,25 +253,37 @@ function kmlGeometry(geometry: Geometry): string {
 }
 
 function toKml({ tracks, features }: ExportData): string[] {
-  const placemark = ({ name, description, color, feature }: ExportFeature) => {
+  const placemark = ({ name, description, color, feature }: ExportFeature, time = "") => {
     // KML writes colors as alpha, blue, green, red
     const [r, g, b] = [1, 3, 5].map((at) => hexColor(color).slice(at, at + 2));
     const bgr = `${b}${g}${r}`;
     return (
       `<Placemark><name>${escapeXml(name)}</name>` +
       (description ? `<description>${escapeXml(description)}</description>` : "") +
+      time +
       `<Style><LineStyle><color>ff${bgr}</color><width>3</width></LineStyle>` +
       `<PolyStyle><color>40${bgr}</color></PolyStyle></Style>` +
       `${kmlGeometry(feature.geometry)}</Placemark>\n`
     );
   };
+  // Lines have no time per point. Google's own gx:Track has, but not every program reads it.
+  const timeSpan = (segments: TrackPoint[][]) => {
+    const begin = segments[0]?.[0]?.time;
+    const end = segments.at(-1)?.at(-1)?.time;
+    return begin != undefined && end != undefined
+      ? `<TimeSpan><begin>${begin}</begin><end>${end}</end></TimeSpan>`
+      : "";
+  };
   return [
     XML_HEADER,
     '<kml xmlns="http://www.opengis.net/kml/2.2"><Document>\n',
     ...tracks.map((track) =>
-      placemark({ name: track.name, color: track.color, feature: trackToFeature(track) }),
+      placemark(
+        { name: track.name, color: track.color, feature: trackToFeature(track) },
+        timeSpan(track.segments),
+      ),
     ),
-    ...features.map(placemark),
+    ...features.map((feature) => placemark(feature)),
     "</Document></kml>\n",
   ];
 }

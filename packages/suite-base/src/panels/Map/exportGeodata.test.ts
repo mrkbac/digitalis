@@ -86,6 +86,8 @@ describe("track export", () => {
     const doc = await xml(data(), "kml");
     expect(all(doc, "coordinates")).toEqual(["11.5,48.1,519.125 11.6,48.2"]);
     expect(doc.querySelector("LineStyle color")?.textContent).toBe("ff0080ff");
+    expect(all(doc, "begin")).toEqual(["2023-11-14T22:13:20.250Z"]);
+    expect(all(doc, "end")).toEqual(["2023-11-14T22:13:21.250Z"]);
   });
 
   it("leaves out positions without a fix and starts a new segment after them", async () => {
@@ -120,6 +122,7 @@ describe("track export", () => {
     const store = track([{ lat: 1, lon: 1, sec: 5 }]);
     const relative = { tracks: [trackToExport(store, "red")], features: [] };
     expect(all(await xml(relative, "gpx"), "time")).toEqual([]);
+    expect(all(await xml(relative, "kml"), "TimeSpan")).toEqual([]);
     expect(await text(relative, "geojson")).not.toContain("coordTimes");
   });
 
@@ -136,14 +139,19 @@ describe("track export", () => {
 });
 
 describe("feature export", () => {
-  it("keeps GeoJSON features and adds their topic", () => {
+  it("keeps GeoJSON features with a position and adds their topic", () => {
     const feature: Feature = {
       type: "Feature",
       geometry: { type: "Point", coordinates: [1, 2] },
       properties: { name: "Dock", level: 3, style: { color: "blue" } },
     };
     const noPlace = { type: "Feature", geometry: null, properties: {} };
-    const geojson = JSON.stringify({ type: "FeatureCollection", features: [feature, noPlace] });
+    const noNumbers = [["<x/>", 2], [1, null], []].map((coordinates) => ({
+      ...feature,
+      geometry: { type: "Point", coordinates },
+    }));
+    const features = [feature, noPlace, ...noNumbers];
+    const geojson = JSON.stringify({ type: "FeatureCollection", features });
     const message = {
       topic: "/zones",
       schemaName: "foxglove.GeoJSON",
@@ -192,7 +200,10 @@ describe("feature export", () => {
   });
 
   it("escapes names and drops characters XML can't hold", async () => {
-    const point = shape({ type: "Point", coordinates: [1, 2] }, 'A & <b> "c"\u0007');
+    const point = shape(
+      { type: "Point", coordinates: [1, 2] },
+      'A & <b> "c"\u0007\uFFFE\uFFFF\uD800',
+    );
     expect(all(await xml(point, "gpx"), "name")).toEqual(['A & <b> "c"']);
     expect(all(await xml(point, "kml"), "name")).toEqual(['A & <b> "c"']);
   });

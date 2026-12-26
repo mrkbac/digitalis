@@ -61,7 +61,7 @@ export const panelButtons = {
   },
   mapDownloadKml: {
     title: "Download as KML",
-    help: "The same for Google Earth, in the colors of the map.",
+    help: "The same for Google Earth, on the ground and in the colors of the map. Only GPX and GeoJSON have the time of every fix.",
   },
   plotResetView: {
     title: "Reset view",
