@@ -401,11 +401,11 @@ const STRUCTURAL = defineModifiers<{
   quat: {
     fn: (value) => {
       const rpy = fields(value, ["roll", "pitch", "yaw"]);
-      return rpy && rpyToQuaternion(rpy);
+      return rpy && yprToQuaternion(rpy);
     },
     result: QUATERNION_STRUCTURE,
     fits: (input) => hasNumericFields(input, ["roll", "pitch", "yaw"]),
-    help: "`roll`, `pitch` and `yaw` in radians to a quaternion. The inverse of `.@rpy`.",
+    help: "`roll`, `pitch` and `yaw` in radians to a quaternion, rotating about Z, then Y, then X. The inverse of `.@ypr`.",
     example: "/imu/tilt.@quat.w",
   },
 });
@@ -635,16 +635,16 @@ function quaternionToEuler([qx, qy, qz, qw]: number[], order: EulerOrder): Obj |
   }
 }
 
-/** Inverse of `rpy`: roll/pitch/yaw in radians (intrinsic XYZ) to a quaternion. */
-function rpyToQuaternion([roll, pitch, yaw]: number[]): Obj {
+/** Inverse of `ypr`: roll/pitch/yaw in radians (intrinsic ZYX) to a quaternion. */
+function yprToQuaternion([roll, pitch, yaw]: number[]): Obj {
   const [c1, s1] = [Math.cos(roll! / 2), Math.sin(roll! / 2)];
   const [c2, s2] = [Math.cos(pitch! / 2), Math.sin(pitch! / 2)];
   const [c3, s3] = [Math.cos(yaw! / 2), Math.sin(yaw! / 2)];
   return {
-    x: s1 * c2 * c3 + c1 * s2 * s3,
-    y: c1 * s2 * c3 - s1 * c2 * s3,
-    z: c1 * c2 * s3 + s1 * s2 * c3,
-    w: c1 * c2 * c3 - s1 * s2 * s3,
+    x: s1 * c2 * c3 - c1 * s2 * s3,
+    y: c1 * s2 * c3 + s1 * c2 * s3,
+    z: c1 * c2 * s3 - s1 * s2 * c3,
+    w: c1 * c2 * c3 + s1 * s2 * s3,
   };
 }
 

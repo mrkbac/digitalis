@@ -78,7 +78,7 @@ describe("applyModifier", () => {
       z: expect.any(Number),
       w: expect.any(Number),
     });
-    const roundTrip = apply(quaternion, "rpy") as typeof rpy;
+    const roundTrip = apply(quaternion, "ypr") as typeof rpy;
     expect(roundTrip.roll).toBeCloseTo(rpy.roll);
     expect(roundTrip.pitch).toBeCloseTo(rpy.pitch);
     expect(roundTrip.yaw).toBeCloseTo(rpy.yaw);
@@ -122,9 +122,9 @@ describe("applyModifier", () => {
     expect((apply(quaternion, "rpy") as Record<string, number>).yaw).not.toBeCloseTo(0.5);
   });
 
-  it("composes .@quat as intrinsic XYZ", () => {
+  it("composes .@quat as intrinsic ZYX, the order of .@ypr", () => {
     const quaternion = apply({ roll: 0.3, pitch: 0.2, yaw: 0.5 }, "quat") as Quaternion;
-    const expected = compose(["x", 0.3], ["y", 0.2], ["z", 0.5]);
+    const expected = compose(["z", 0.5], ["y", 0.2], ["x", 0.3]);
     for (const key of ["x", "y", "z", "w"] as const) {
       expect(quaternion[key]).toBeCloseTo(expected[key]);
     }
