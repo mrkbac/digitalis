@@ -142,6 +142,17 @@ const useStyles = makeStyles()((theme) => ({
     overflow: "hidden",
     textOverflow: "ellipsis",
   },
+  replaced: { visibility: "hidden" },
+  // The title stays where it was: this inset and padding add up to the tab's own
+  titleInput: {
+    position: "absolute",
+    insetInline: theme.spacing(0.5),
+    width: `calc(100% - ${theme.spacing(1)})`,
+    margin: 0,
+    paddingInline: theme.spacing(1),
+    border: "none",
+    outline: `1px solid ${theme.palette.primary.main}`,
+  },
   close: {
     visibility: "hidden",
     "@media (hover: none)": { visibility: "visible" },
@@ -192,13 +203,19 @@ function TabButton(props: TabButtonProps): React.JSX.Element {
 
   if (editing) {
     return (
-      <TabTitleInput
-        initialTitle={title}
-        onSave={onRename}
-        onDone={() => {
-          setEditing(false);
-        }}
-      />
+      // Over the tab, which keeps its size, so that the tabs after it stay where they are
+      <div className={cx(classes.tab, { [classes.active]: isActive })}>
+        <span className={cx(classes.title, classes.replaced)}>{title}</span>
+        <CloseIcon fontSize="inherit" className={classes.replaced} />
+        <TabTitleInput
+          className={classes.titleInput}
+          initialTitle={title}
+          onSave={onRename}
+          onDone={() => {
+            setEditing(false);
+          }}
+        />
+      </div>
     );
   }
   return (

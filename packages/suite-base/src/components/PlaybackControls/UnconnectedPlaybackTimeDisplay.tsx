@@ -121,6 +121,12 @@ const useStyles = makeStyles()((theme) => ({
       },
     },
   },
+  warning: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    width: 27,
+  },
   rowValue: {
     fontVariantNumeric: "tabular-nums",
   },
@@ -410,14 +416,21 @@ export function UnconnectedPlaybackTimeDisplay({
   const endAdornment = useMemo(
     () => (
       <>
-        <CopyButton
-          className="copy-time"
-          size="small"
-          iconSize="small"
-          color="inherit"
-          aria-label={t("copyCurrentTime")}
-          getText={getCurrentTimeString}
-        />
+        {/* In the place of the copy button, so that the time stays where it is */}
+        {hasError ? (
+          <span className={cx(classes.warning, "copy-time")}>
+            <WarningIcon color="error" fontSize="small" />
+          </span>
+        ) : (
+          <CopyButton
+            className="copy-time"
+            size="small"
+            iconSize="small"
+            color="inherit"
+            aria-label={t("copyCurrentTime")}
+            getText={getCurrentTimeString}
+          />
+        )}
         <PlaybackTimeMethodMenu
           timeFormat={timeFormat}
           setTimeFormat={setTimeFormat}
@@ -430,8 +443,11 @@ export function UnconnectedPlaybackTimeDisplay({
       </>
     ),
     [
+      classes.warning,
       copyLink,
+      cx,
       getCurrentTimeString,
+      hasError,
       hideMenu,
       menuRows,
       setTimeFormat,
@@ -527,7 +543,7 @@ export function UnconnectedPlaybackTimeDisplay({
       input.size = text.length;
     }
   });
-  const latest = useLatest({ currentTimeString, onPause, onSubmit });
+  const latest = useLatest({ currentTimeString, narrow, onPause, onSubmit });
   const field = useMemo(
     () => (
       <form
@@ -546,7 +562,6 @@ export function UnconnectedPlaybackTimeDisplay({
           size="small"
           slotProps={{
             input: {
-              startAdornment: hasError ? <WarningIcon color="error" /> : undefined,
               endAdornment,
             },
           }}
@@ -558,6 +573,10 @@ export function UnconnectedPlaybackTimeDisplay({
             edited.current = false;
             // After the full timestamp replaces a narrow window's clock time, or it unselects
             const input = e.target;
+            // Typing must not resize the field, which would move what is beside it
+            if (!latest.current.narrow) {
+              input.style.minWidth = `${input.offsetWidth}px`;
+            }
             requestAnimationFrame(() => {
               if (document.activeElement === input) {
                 input.select();
@@ -571,6 +590,7 @@ export function UnconnectedPlaybackTimeDisplay({
               latest.current.onSubmit(e);
             }
             setIsEditing(false);
+            e.target.style.minWidth = "";
           }}
           onChange={(event) => {
             setInputText(event.target.value);

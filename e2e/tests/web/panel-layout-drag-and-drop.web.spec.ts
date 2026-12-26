@@ -136,7 +136,12 @@ async function toolbarOf(page: Page, type: string): Promise<Point> {
 
 async function catalogItem(page: Page, title: string): Promise<Point> {
   await page.getByTestId("AddPanelButton").click();
-  return await centerOf(page.getByTestId(`panel-menu-item ${title}`))();
+  const item = page.getByTestId(`panel-menu-item ${title}`);
+  // The menu grows while it opens, which moves its items.
+  await item.evaluate(async () => {
+    await Promise.all(document.getAnimations().map(async (animation) => await animation.finished));
+  });
+  return await centerOf(item)();
 }
 
 test.describe("panel layout drag and drop", { tag: "@smoke" }, () => {
@@ -409,6 +414,42 @@ test.describe("panel layout drag and drop", { tag: "@smoke" }, () => {
     );
     await expect.poll(async () => await groups(page)).toEqual(["3D", "Raw Messages", "Image"]);
     await expect(page.getByTestId("tab-panel-tab")).toHaveCount(0);
+  });
+
+  test("hovering, selecting and renaming a tab moves no tab and no button", async ({ page }) => {
+    await stackImageOn3D(page);
+    // Where each tab, its title and each toolbar button is. A shown tab is taller, so only sideways.
+    const positions = async () =>
+      await page.locator("[data-tab-strip]").evaluate((strip) => {
+        return [
+          ...strip.querySelectorAll(
+            '[data-testid="tab-panel-tab"], [data-testid="tab-panel-tab"] > span',
+          ),
+          ...(strip.parentElement ?? strip).querySelectorAll("button"),
+        ].map((element) => {
+          const { x, width } = element.getBoundingClientRect();
+          return [Math.round(x * 10) / 10, Math.round(width * 10) / 10];
+        });
+      });
+    const before = await positions();
+    expect(before.length).toBeGreaterThan(4);
+
+    const tab3D = page.getByTestId("tab-panel-tab").filter({ hasText: "3D" });
+    await tab3D.hover();
+    expect(await positions()).toEqual(before);
+    await selectTab(page, "3D");
+    expect(await positions()).toEqual(before);
+    await tab3D.dblclick();
+    const input = page.getByRole("textbox", { name: "Tab title" });
+    await expect(input).toBeFocused();
+    await input.fill("A much longer title than before");
+    // The input lies over the tab, which keeps its size until the new title is saved
+    const tabX = async () => (await page.getByTestId("tab-panel-tab").last().boundingBox())!.x;
+    const lastX = await tabX();
+    await input.press("Escape");
+    await expect(input).toHaveCount(0);
+    expect(await tabX()).toBe(lastX);
+    expect(await positions()).toEqual(before);
   });
 
   test("opens a background tab on hover and drops into it", async ({ page }) => {
