@@ -10,6 +10,8 @@ export const appBar = {
   whatsNew: "What's new",
   addPanel: "Add panel",
   quickPanels: "Quick panels: open one without adding it to the layout",
+  recordVideo: "Record video",
+  stopRecordingVideo: "Stop recording and keep the video",
   logIn: "Log in",
   signInToServer: "Sign in to server",
   logOut: "Log out",

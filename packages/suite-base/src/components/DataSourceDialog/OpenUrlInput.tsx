@@ -27,6 +27,7 @@ import {
 import { useWorkspaceActions } from "@digitalis/suite-base/context/Workspace/useWorkspaceActions";
 import {
   detectConnection,
+  linkedConnection,
   hostUrl,
   looksLikeHost,
   splitRemoteRecordingUrlList,
@@ -91,15 +92,20 @@ export function OpenUrlInput({
   const bareHost = !explicitUrl && topMatch == undefined && looksLikeHost(trimmed);
   const isUrl = explicitUrl || bareHost;
   const remoteUrls = explicitUrl ? splitRemoteRecordingUrlList(trimmed) : undefined;
+  const linked = explicitUrl ? linkedConnection(trimmed) : undefined;
   const detected = explicitUrl
-    ? detectConnection(remoteUrls?.[0] ?? trimmed)
+    ? (linked ?? detectConnection(remoteUrls?.[0] ?? trimmed))
     : bareHost
       ? { sourceId: "foxglove-websocket", url: hostUrl(trimmed, "foxglove-websocket") }
       : undefined;
   const url = remoteUrls ? trimmed : (detected?.url ?? trimmed);
-  // A previously used URL keeps the source it was opened with (e.g. rosbridge on a custom port)
+  // A previously used URL keeps the source it was opened with (e.g. rosbridge on a custom port),
+  // unless a link names another one
   const recentMatch = recentSources.find(
-    (recent) => recent.type === "connection" && recent.title === url,
+    (recent) =>
+      recent.type === "connection" &&
+      recent.title === url &&
+      (linked == undefined || recent.sourceId === linked.sourceId),
   );
   const picked = connectionSources.find((s) => s.id === pickedId);
   const fields = picked?.formConfig?.fields ?? [];

@@ -11,6 +11,7 @@ import FileOpenOutlinedIcon from "@mui/icons-material/FileOpenOutlined";
 import FitScreenIcon from "@mui/icons-material/FitScreen";
 import HeightIcon from "@mui/icons-material/Height";
 import ImageOutlinedIcon from "@mui/icons-material/ImageOutlined";
+import MyLocationIcon from "@mui/icons-material/MyLocation";
 import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
 import StraightenIcon from "@mui/icons-material/Straighten";
 import UndoIcon from "@mui/icons-material/Undo";
@@ -28,6 +29,7 @@ export const MAP_BUTTONS = {
   angle: { id: "mapMeasureAngle", icon: ChangeHistoryIcon, placement: "overlay" },
   point: { id: "mapPinPoints", icon: AddLocationAltOutlinedIcon, placement: "overlay" },
   clearAll: { id: "mapClearMeasurements", icon: DeleteOutlinedIcon, placement: "overlay" },
+  recenter: { id: "mapRecenter", icon: MyLocationIcon, placement: "overlay" },
   goTo: { id: "mapGoTo", icon: PlaceOutlinedIcon, placement: "menu" },
   openFile: { id: "mapOpenFile", icon: FileOpenOutlinedIcon, placement: "menu" },
   copyImage: { id: "mapCopyImage", icon: ContentCopyIcon, placement: "menu" },

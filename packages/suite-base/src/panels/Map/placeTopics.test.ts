@@ -6,7 +6,7 @@ import { MessageEvent } from "@digitalis/suite";
 
 import { NavMessage } from "./features";
 import { GpsLinker } from "./gpsLink";
-import { PlacedTrack, placeTopics } from "./placeTopics";
+import { type PlacedTrack, placeCurrent, placeTracks } from "./placeTopics";
 import { readPositions } from "./support";
 import { TrackStore } from "./track";
 
@@ -75,10 +75,11 @@ function setup() {
   };
 }
 
-describe("placeTopics", () => {
+describe("placeTracks and placeCurrent", () => {
   it("puts odometry and paths on the Earth", () => {
     const { linker, input } = setup();
-    const { stores, nav, paths, placements } = placeTopics({ ...input, linker });
+    const stores = placeTracks({ ...input, linker });
+    const { nav, paths, placements } = placeCurrent({ ...input, linker });
     const [lon, lat] = stores.get("/odom")!.lngLat(4);
     expect(lon * 111_320).toBeCloseTo(20, 1);
     expect(lat).toBeCloseTo(0, 6);
@@ -94,16 +95,17 @@ describe("placeTopics", () => {
 
   it("keeps a placed track until it changes", () => {
     const { linker, input } = setup();
-    const first = placeTopics({ ...input, linker }).stores.get("/odom");
-    expect(placeTopics({ ...input, linker }).stores.get("/odom")).toBe(first);
+    const first = placeTracks({ ...input, linker }).get("/odom");
+    expect(placeTracks({ ...input, linker }).get("/odom")).toBe(first);
     input.stores.get("/odom")!.push(input.currentNav.get("/odom")![0]!);
-    expect(placeTopics({ ...input, linker }).stores.get("/odom")!.length).toBe(12);
+    expect(placeTracks({ ...input, linker }).get("/odom")!.length).toBe(12);
   });
 
   it("leaves out what can't be placed, and says why", () => {
     const { input } = setup();
-    const result = placeTopics({ ...input, linker: new GpsLinker() });
-    expect(result.stores.has("/odom")).toBe(false);
+    const linker = new GpsLinker();
+    expect(placeTracks({ ...input, linker }).has("/odom")).toBe(false);
+    const result = placeCurrent({ ...input, linker });
     expect(result.nav.has("/odom")).toBe(false);
     expect(result.paths).toEqual([]);
     expect(result.placements.get("/odom")!.problem).toMatch(/no GPS fixes/);
@@ -112,17 +114,18 @@ describe("placeTopics", () => {
 
   it("waits while the transforms are read", () => {
     const { input } = setup();
-    const result = placeTopics({ ...input, linker: undefined });
-    expect(result.stores.has("/odom")).toBe(false);
+    const linker = undefined;
+    expect(placeTracks({ ...input, linker }).has("/odom")).toBe(false);
+    const result = placeCurrent({ ...input, linker });
     expect(result.placements.get("/odom")).toEqual({});
   });
 
   it("returns new stores on each call, as the ones given are changed in place", () => {
     const { input } = setup();
     const gpsOnly = { ...input, enabledTopics: topics.slice(0, 1), linker: undefined };
-    const first = placeTopics(gpsOnly).stores;
+    const first = placeTracks(gpsOnly);
     expect(first).toEqual(input.stores);
     expect(first).not.toBe(input.stores);
-    expect(placeTopics(gpsOnly).stores).not.toBe(first);
+    expect(placeTracks(gpsOnly)).not.toBe(first);
   });
 });

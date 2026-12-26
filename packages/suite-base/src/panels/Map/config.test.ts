@@ -76,6 +76,25 @@ describe("applySettingsAction", () => {
   const apply = (config: Config, ...actions: SettingsTreeAction[]) =>
     actions.reduce((c, a) => applySettingsAction(c, a, []), config);
 
+  it("asks for the unit once a heading path is set, and reports a path it can't use", () => {
+    const fields = (path: string | undefined) => {
+      const topic = { name: "/gps", schemaName: "sensor_msgs/NavSatFix" };
+      const config = apply(base, update(["topics", "/gps", "headingPath"], path));
+      return buildSettingsTree(config, [topic], [], new Map()).topics?.children?.["/gps"]?.fields;
+    };
+    expect(fields(undefined)?.headingFormat).toBeUndefined();
+    expect(fields("/imu.yaw")?.headingFormat).toMatchObject({ value: "yaw-rad" });
+    expect(fields("/imu.yaw")?.headingPath?.error).toBeUndefined();
+    expect(fields("/imu.yaw.@derivative")?.headingPath?.error).toContain("derivative");
+  });
+
+  it("takes no heading path for positions in the robot's own frame, where yaw is no compass", () => {
+    const topic = { name: "/odom", schemaName: "nav_msgs/Odometry" };
+    const { topics } = buildSettingsTree(base, [topic], [], new Map());
+    expect(topics?.children?.["/odom"]?.fields?.history).toBeDefined();
+    expect(topics?.children?.["/odom"]?.fields?.headingPath).toBeUndefined();
+  });
+
   it("sets a trail length and goes back to the whole track when it is emptied or 0", () => {
     const path = ["topics", "/gps", "trailSeconds"];
     const trail = apply(base, update(path, 30));

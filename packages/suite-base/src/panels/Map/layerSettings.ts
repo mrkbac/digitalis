@@ -87,7 +87,7 @@ function customSourceFields(kind: SourceKind, custom: SourceParams): DocumentedF
     geodata:
       "A GeoJSON, GPX, KML or KMZ file in WGS 84. To open one from your device, use the panel's More menu.",
     geotiff:
-      "GeoTIFF in WGS84 (EPSG:4326), Web Mercator (EPSG:3857), or UTM (EPSG:326xx/327xx). Large files are downsampled to 4096 px.",
+      "GeoTIFF in WGS84 (EPSG:4326), Web Mercator (EPSG:3857), or UTM (EPSG:326xx/327xx). Files of any size work, from servers that support range requests. Files with overviews (Cloud Optimized GeoTIFF) load fastest.",
   };
   if (custom.url.startsWith(LOCAL_FILE_SCHEME)) {
     return {};

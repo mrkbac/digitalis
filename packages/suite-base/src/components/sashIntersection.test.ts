@@ -2,7 +2,12 @@
 
 // SPDX-License-Identifier: MPL-2.0
 
-import { crossingSashes } from "./sashIntersection";
+import {
+  clearJunctionHover,
+  crossingSashes,
+  JUNCTION_ACTIVE_CLASS,
+  updateJunctionHover,
+} from "./sashIntersection";
 
 /** Adds a sash of a split view to `shell`, laid out at the given rect. */
 function addSash(
@@ -41,6 +46,33 @@ describe("crossingSashes", () => {
     expect(crossingSashes(horizontal, 200, 200)).toEqual([]);
     // A T-junction of the right side's own splits.
     expect(crossingSashes(horizontal, 252, 199)).toEqual([otherVertical]);
+
+    shell.remove();
+  });
+});
+
+describe("updateJunctionHover", () => {
+  it("lights up both lines at a junction, and neither away from it", () => {
+    const shell = document.createElement("div");
+    shell.className = "dv-shell";
+    document.body.appendChild(shell);
+    const vertical = addSash(shell, "dv-horizontal", { x: 98, y: 0, width: 4, height: 400 });
+    const horizontal = addSash(shell, "dv-vertical", { x: 100, y: 198, width: 300, height: 4 });
+    shell.addEventListener("pointermove", updateJunctionHover);
+    shell.addEventListener("pointerout", clearJunctionHover);
+    const point = (type: string, clientY: number, buttons = 0) => {
+      vertical.dispatchEvent(
+        new PointerEvent(type, { bubbles: true, clientX: 100, clientY, buttons }),
+      );
+      return horizontal.classList.contains(JUNCTION_ACTIVE_CLASS);
+    };
+
+    expect(point("pointermove", 200)).toBe(true);
+    expect(point("pointermove", 50)).toBe(false);
+    expect(point("pointermove", 200)).toBe(true);
+    // The pointer can leave the line during a drag
+    expect(point("pointerout", 200, 1)).toBe(true);
+    expect(point("pointerout", 200)).toBe(false);
 
     shell.remove();
   });
