@@ -62,13 +62,16 @@ import { toError } from "@digitalis/suite-base/util/toError";
 import { TOPIC_HEALTH_BUTTONS } from "./buttons";
 import {
   DEFAULT_CONFIG,
+  DEFAULT_LATE_AFTER_SEC,
   DEFAULT_TOLERANCE_PERCENT,
+  DelayCell,
   RateSample,
   STATUS_ORDER,
   TopicHealthConfig,
   TopicHealthStatus,
   TopicSettings,
   averageRate,
+  describeDelay,
   formatSeconds,
   recordingAge,
   recordingRate,
@@ -175,6 +178,22 @@ function ExpectedInput({
         }
       }}
     />
+  );
+}
+
+function DelayTableCell({ text, help, isLate }: DelayCell): React.JSX.Element {
+  const { classes, cx } = useStyles();
+  return (
+    <td
+      className={cx(
+        classes.number,
+        isLate === true && classes.slow,
+        help != undefined && classes.muted,
+      )}
+      title={help}
+    >
+      {text}
+    </td>
   );
 }
 
@@ -360,6 +379,7 @@ function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
         }));
       },
       cacheKey,
+      withDelay: true,
     }).catch((err: unknown) => {
       if (!controller.signal.aborted) {
         setScanError(toError(err).message);
@@ -635,6 +655,8 @@ function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
                   <>
                     <th className={classes.number}>Jitter</th>
                     <th className={classes.number}>Max gap</th>
+                    <th className={classes.number}>Delay</th>
+                    <th className={classes.number}>Max delay</th>
                     <th className={classes.number}>Bandwidth</th>
                     {isRecording && <th>Activity</th>}
                   </>
@@ -686,6 +708,10 @@ function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
                 const row = rows.get(treeRow.topic.name)!;
                 const deep = config.topics[row.topic.name]?.deepStats === true;
                 const timing = row.inspection?.timing;
+                const delay = describeDelay(row.inspection?.delays, {
+                  isRecording,
+                  lateAfterSec: config.lateAfterSec ?? DEFAULT_LATE_AFTER_SEC,
+                });
                 return (
                   <tr
                     key={item.key}
@@ -751,6 +777,8 @@ function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
                               )
                             : "—"}
                         </td>
+                        <DelayTableCell {...delay.typical} />
+                        <DelayTableCell {...delay.max} />
                         <td className={classes.number}>
                           {row.bytesPerSec != undefined
                             ? `${formatByteSize(row.bytesPerSec)}/s`
@@ -776,8 +804,8 @@ function TopicHealthTable({ config, saveConfig }: Props): React.JSX.Element {
                           deep
                             ? "Hide detailed statistics"
                             : isRecording
-                              ? "Scan for jitter, gaps and bandwidth"
-                              : "Subscribe for jitter, gaps and bandwidth"
+                              ? "Scan for jitter, gaps, delay and bandwidth"
+                              : "Subscribe for jitter, gaps, delay and bandwidth"
                         }
                       >
                         <IconButton

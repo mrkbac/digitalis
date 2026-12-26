@@ -1807,6 +1807,61 @@ describe("IterablePlayer", () => {
       player.close();
     });
 
+    it("decodes only the requested fields when inspecting", async () => {
+      const encode = (text: string) => new TextEncoder().encode(text);
+      const good = encode('{"header":{"frame_id":"map"},"data":5}');
+      const source: ISerializedIterableSource = {
+        sourceType: "serialized",
+        initialize: async () => ({
+          start: { sec: 0, nsec: 0 },
+          end: { sec: 1, nsec: 0 },
+          topics: [{ name: "/a", schemaName: undefined, messageEncoding: "json" }],
+          topicStats: new Map(),
+          alerts: [],
+          datatypes: new Map(),
+          profile: "",
+          publishersByTopic: new Map(),
+        }),
+        async *messageIterator() {
+          for (const message of [good, encode("{")]) {
+            yield {
+              type: "message-event",
+              msgEvent: {
+                topic: "/a",
+                receiveTime: { sec: 0, nsec: 0 },
+                message,
+                sizeInBytes: message.byteLength,
+                schemaName: "",
+              },
+            };
+          }
+        },
+        getBackfillMessages: async () => [],
+      };
+      const player = new IterablePlayer({ source, enablePreload: false, sourceId: "test" });
+      const store = new PlayerStateStore(4);
+      player.setListener(async (state) => {
+        await store.add(state);
+      });
+      await store.done;
+      const events = [];
+      for await (const item of player.getInspectionIterator(["/a"], { fields: ["header"] })!) {
+        events.push(item);
+      }
+      expect(events).toMatchObject([
+        {
+          msgEvent: {
+            message: { header: { frame_id: "map" } },
+            serializedSizeInBytes: good.byteLength,
+          },
+        },
+        // Can't be decoded: still counted, without content
+        { msgEvent: { message: undefined, serializedSizeInBytes: 1 } },
+      ]);
+      expect(events[0]).not.toHaveProperty("msgEvent.message.data");
+      player.close();
+    });
+
     it("should return undefined when messageRangeSource is not available", () => {
       const source = new TestSource();
       const player = new IterablePlayer({

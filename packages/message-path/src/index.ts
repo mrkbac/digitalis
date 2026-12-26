@@ -7,6 +7,7 @@
 
 export * from "./parseMessagePath";
 export * from "./types";
+export * from "./delay";
 export * from "./modifiers";
 export * from "./expression";
 export * from "./filterMatches";

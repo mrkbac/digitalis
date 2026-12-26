@@ -39,7 +39,7 @@ export function simpleGetMessagePathDataItems(
   // made plain paths about 10% slower.
   const [firstPart] = filledInPath.messagePath;
   if (firstPart?.type === "expression") {
-    return expressionItems(filledInPath, message.message, resolveTopicArg);
+    return expressionItems(filledInPath, message, resolveTopicArg);
   }
 
   const results: unknown[] = [];
@@ -80,7 +80,12 @@ export function simpleGetMessagePathDataItems(
         traverse((value as Record<string, unknown>)[pathPart.name], pathIndex + 1);
         return;
       case "modifier": {
-        const modified = applyModifier(value, pathPart, resolveTopicArg);
+        const modified = applyModifier(
+          value,
+          pathPart,
+          resolveTopicArg,
+          message.recordedTime ?? message.receiveTime,
+        );
         if (modified != undefined) {
           traverse(modified, pathIndex + 1);
         }
@@ -99,16 +104,18 @@ export function simpleGetMessagePathDataItems(
  */
 function expressionItems(
   filledInPath: Immutable<MessagePath>,
-  message: unknown,
+  event: Immutable<MessageEvent>,
   resolveTopicArg: ResolveTopicArg | undefined,
 ): unknown[] {
+  const receiveTime = event.recordedTime ?? event.receiveTime;
   const [expressionPart, ...modifiers] = filledInPath.messagePath;
   let result = evaluateExpression(
     // Deeply readonly here; evaluation only reads it
     (expressionPart as Immutable<MessagePathExpressionPart>).expression as MessagePathExpression,
     filledInPath.topicName,
-    message,
+    event.message,
     resolveTopicArg,
+    receiveTime,
   );
   // Modifiers apply to the whole result, so `(/a.v[:] * 2).@max` reduces the array
   for (const modifier of modifiers) {
@@ -116,7 +123,9 @@ function expressionItems(
       break;
     }
     result =
-      modifier.type === "modifier" ? applyModifier(result, modifier, resolveTopicArg) : undefined;
+      modifier.type === "modifier"
+        ? applyModifier(result, modifier, resolveTopicArg, receiveTime)
+        : undefined;
   }
   // An array result (`/t.x[:] * 2`) yields one item per element, like a slice
   const values = Array.isArray(result) || isTypedArray(result) ? Array.from(result) : [result];

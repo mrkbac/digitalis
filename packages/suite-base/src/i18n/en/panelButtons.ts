@@ -200,7 +200,7 @@ export const panelButtons = {
   },
   topicHealthDetailedStats: {
     title: "Detailed statistics",
-    help: "In each row: scans the recording, or subscribes on live sources, for the topic's jitter, max gap and bandwidth. Again hides them.",
+    help: "In each row: scans the recording, or subscribes on live sources, for the topic's jitter, max gap, delay and bandwidth. Again hides them.",
   },
   topicHealthOpenInRawMessages: {
     title: "Open in Raw Messages",

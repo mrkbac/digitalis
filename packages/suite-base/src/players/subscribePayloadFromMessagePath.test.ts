@@ -50,6 +50,14 @@ describe("subscribePayloadFromMessagePath", () => {
     });
   });
 
+  it("needs only the stamp for .@delay", () => {
+    expect(subscribePayloadFromMessagePath("topic{x==1}.@delay")).toEqual({
+      topic: "topic",
+      fields: ["header", "timestamp", "sec", "nsec", "nanosec", "x"],
+      preloadType: "partial",
+    });
+  });
+
   it("handles complex paths", () => {
     const result = subscribePayloadFromMessagePath("topic{x==1}.field[:].subfield");
     // The filter reads `x` of the message, so it must survive slicing
