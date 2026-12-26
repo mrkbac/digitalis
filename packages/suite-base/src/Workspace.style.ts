@@ -26,4 +26,17 @@ export const useStyles = makeStyles()({
     minHeight: 0,
     overflow: "hidden",
   },
+  /** A narrow window's panel tabs. */
+  panelBar: {
+    flexShrink: 0,
+    // An on-screen keyboard can leave too little height: the field typed in needs it more
+    "@media (max-height: 420px)": {
+      "*:has(:is(input:not([type=checkbox], [type=radio]), textarea):focus) + &": {
+        // Not display: none, which would scroll the tabs back to the start
+        height: 0,
+        overflow: "hidden",
+        visibility: "hidden",
+      },
+    },
+  },
 });

@@ -33,12 +33,15 @@ type AddPanelProps = {
   anchorReference?: PopoverReference;
   disablePortal?: boolean;
   handleClose: () => void;
+  /** A panel was picked, right before `handleClose`. */
+  onAdd?: () => void;
   open: boolean;
 };
 
 export function AddPanelMenu(props: AddPanelProps): React.JSX.Element {
   const { classes } = useStyles();
-  const { anchorEl, anchorPosition, anchorReference, disablePortal, handleClose, open } = props;
+  const { anchorEl, anchorPosition, anchorReference, disablePortal, handleClose, onAdd, open } =
+    props;
   const addPanel = useAddPanel();
   const topics = useMessagePipeline(selectSortedTopics);
   // While a panel is dragged out of the menu, the menu stays mounted (removing the drag source ends
@@ -55,6 +58,7 @@ export function AddPanelMenu(props: AddPanelProps): React.JSX.Element {
           topics={topics}
           onPanelSelect={(selection) => {
             addPanel(selection);
+            onAdd?.();
             handleClose();
           }}
         />
@@ -104,6 +108,7 @@ export function AddPanelMenu(props: AddPanelProps): React.JSX.Element {
         }}
         onPanelSelect={(selection) => {
           addPanel(selection);
+          onAdd?.();
           handleClose();
         }}
       />
