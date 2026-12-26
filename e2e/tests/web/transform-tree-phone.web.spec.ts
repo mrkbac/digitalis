@@ -24,7 +24,7 @@ const SCHEMA = {
 const FRAMES = [
   "map",
   "base_link",
-  ...Array.from({ length: 6 }, (_unused, i) => `front_left_camera_mount_segment_${i}_link`),
+  ...Array.from({ length: 37 }, (_unused, i) => `front_left_camera_mount_segment_${i}_link`),
   "front_left_camera_color_optical_frame_with_a_long_name",
 ];
 
@@ -64,7 +64,9 @@ async function createRecording(): Promise<Buffer> {
   return Buffer.from(buffer.get());
 }
 
-test("shows long frame names of a deep tree in full on a phone", async ({ page }) => {
+test("shows long frame names of a deep tree in full on a phone", { tag: "@smoke" }, async ({
+  page,
+}) => {
   // Given a deep tree with long frame names in the Transform Tree panel
   const layout = {
     configById: { "TransformTree!a": {} },
@@ -99,6 +101,8 @@ test("shows long frame names of a deep tree in full on a phone", async ({ page }
       const box = (await name.boundingBox())!;
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(width);
+      // Wraps to a few lines at most: the indentation leaves room for the name
+      expect(box.height).toBeLessThan(50);
       const cutOff = await name.evaluate((element) => element.scrollWidth - element.clientWidth);
       expect(cutOff).toBeLessThanOrEqual(0);
     }
