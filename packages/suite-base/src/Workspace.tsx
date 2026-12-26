@@ -77,6 +77,7 @@ import PanelLayout from "@digitalis/suite-base/components/PanelLayout";
 import PanelSettings from "@digitalis/suite-base/components/PanelSettings";
 import { COMPACT_PANELS_ATTRIBUTE } from "@digitalis/suite-base/components/PanelToolbar/constants";
 import PlaybackControls from "@digitalis/suite-base/components/PlaybackControls";
+import { useRecordVideo } from "@digitalis/suite-base/components/RecordVideo/useRecordVideo";
 import Sidebars from "@digitalis/suite-base/components/Sidebars";
 import { SidebarItem } from "@digitalis/suite-base/components/Sidebars/types";
 import SinglePanelLayout from "@digitalis/suite-base/components/SinglePanelLayout";
@@ -136,6 +137,9 @@ const LAYOUT_FROM_LINK = "link";
 const CompareDialog = lazy(async () => ({
   default: (await import("@digitalis/suite-base/components/Compare/CompareDialog")).CompareDialog,
 }));
+const RecordVideoDialog = lazy(
+  async () => await import("@digitalis/suite-base/components/RecordVideo/RecordVideoDialog"),
+);
 
 // The agent chat (with its markdown renderer) loads when its tab opens, not at startup
 const LazyAgentChat = lazy(
@@ -217,6 +221,7 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
 
   const dataSourceDialog = useWorkspaceStore(selectWorkspaceDataSourceDialog);
   const comparing = useCompareDialog((state) => state.draft != undefined);
+  const recordingVideo = useRecordVideo((store) => store.state.phase !== "closed");
   const leftSidebarItem = useWorkspaceStore(selectWorkspaceLeftSidebarItem);
   const leftSidebarOpen = useWorkspaceStore(selectWorkspaceLeftSidebarOpen);
   const leftSidebarSize = useWorkspaceStore(selectWorkspaceLeftSidebarSize);
@@ -911,6 +916,11 @@ function WorkspaceContent(props: WorkspaceProps): React.JSX.Element {
       </div>
       <WorkspaceDialogs />
       <ClipPanels />
+      {recordingVideo && (
+        <Suspense fallback={undefined}>
+          <RecordVideoDialog />
+        </Suspense>
+      )}
       <Suspense fallback={undefined}>
         <LazyWebMcp />
       </Suspense>

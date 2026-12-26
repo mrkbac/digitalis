@@ -6,6 +6,7 @@ import {
   ellipseRing,
   formatArea,
   formatDistance,
+  lngLatToUtm,
   pathLengthMeters,
   plusCode,
   polygonAreaSquareMeters,
@@ -105,5 +106,18 @@ describe("geo", () => {
   it("keeps plus codes valid at the poles and across the date line", () => {
     expect(plusCode([0, 90])).toMatch(/^CFX2X2X2\+X2/);
     expect(plusCode([181, 10])).toBe(plusCode([-179, 10]));
+  });
+
+  // Reference values from PROJ
+  it.each<[number, "N" | "S", number, number, number, number]>([
+    [32, "N", 11.575, 48.137, 691567.3264, 5334734.3305],
+    [56, "S", 151.215, -33.857, 334873.1988, 6252266.0918],
+  ])("converts to UTM zone %d%s and back", (zone, hemisphere, lon, lat, easting, northing) => {
+    const [x, y] = lngLatToUtm([lon, lat], zone, hemisphere);
+    expect(x).toBeCloseTo(easting, 2);
+    expect(y).toBeCloseTo(northing, 2);
+    const [backLon, backLat] = utmToLngLat(x, y, zone, hemisphere);
+    expect(backLon).toBeCloseTo(lon, 8);
+    expect(backLat).toBeCloseTo(lat, 8);
   });
 });

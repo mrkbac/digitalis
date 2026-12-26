@@ -78,6 +78,25 @@ const docs: PanelDocs = {
       } satisfies Partial<Config>,
     },
     {
+      title: "Turn the arrow by the robot's heading",
+      intro: "Right also in reverse and when turning on the spot.",
+      steps: [
+        "Open the GPS topic in **Settings › Topics**.",
+        "Set **Heading path** to a field such as `/imu.orientation.@rpy.yaw`.",
+      ],
+    },
+    {
+      title: "Show only the recent trail",
+      intro: "Keep a long track that crosses itself readable.",
+      steps: [
+        "Open the GPS topic in **Settings › Topics**.",
+        "Set **Trail (seconds)** to how far back the track should go.",
+      ],
+      demo: {
+        topicStyles: { [DEMO_TOPIC]: { trailSeconds: 3 } },
+      } satisfies Partial<Config>,
+    },
+    {
       title: "Switch to satellite imagery",
       steps: [
         "Open the base map in **Settings › Map layers**.",
@@ -132,12 +151,7 @@ const docs: PanelDocs = {
     },
     {
       title: "Measuring",
-      items: [
-        [
-          "Measurements",
-          "Earlier measurements stay on the map until cleared; they aren't saved with the layout.",
-        ],
-      ],
+      items: [["Measurements", "Stay on the map until cleared and are saved with the layout."]],
     },
   ],
 };
