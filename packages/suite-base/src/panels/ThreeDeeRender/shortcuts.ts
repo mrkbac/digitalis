@@ -133,7 +133,7 @@ export const IMAGE_SHORTCUTS = [
     id: "image.menu",
     titleKey: "imageMenu",
     keys: [],
-    mouse: [{ action: "click", button: "right" }],
+    mouse: [{ action: "click", button: "right" }, { action: "long-press" }],
   },
   { id: "image.dropTopic", titleKey: "imageDropTopic", keys: [], mouse: [{ action: "drop" }] },
   ...INSPECT_SHORTCUTS,

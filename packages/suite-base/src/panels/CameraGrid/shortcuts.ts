@@ -31,6 +31,12 @@ export const CAMERA_GRID_SHORTCUTS = [
     mouse: [{ action: "double-click" }],
   },
   {
+    id: "cameraGrid.menu",
+    titleKey: "imageMenu",
+    keys: [],
+    mouse: [{ action: "click", button: "right" }, { action: "long-press" }],
+  },
+  {
     id: "cameraGrid.dropTopics",
     titleKey: "cameraGridDropTopics",
     keys: [],
