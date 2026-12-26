@@ -147,6 +147,14 @@ export const panelButtons = {
     title: "Copy log message",
     help: "Shown on hover: copies that one message.",
   },
+  logExpandRepeats: {
+    title: "Show each repeat",
+    help: "Shown on a repeated message, with its count: lists every one with its time.",
+  },
+  logCollapseRepeats: {
+    title: "Group repeats again",
+    help: "Shown on listed repeats: folds them back into one line.",
+  },
   logFollowPlayhead: {
     title: "Follow playhead",
     help: "Shown after you scroll away: keeps the latest message in view again.",
@@ -299,6 +307,11 @@ export const panelButtons = {
     title: "Orientation",
     help: "Switches between top-down and left-to-right layout.",
   },
+  topicGraphCopyImage: {
+    title: "Copy image",
+    help: "Copies the whole graph to the clipboard as an image.",
+  },
+  topicGraphSavePng: { title: "Save as PNG", help: "Saves the whole graph as a PNG file." },
   topicGraphServices: { title: "Show services", help: "Shows or hides service nodes." },
   stackAdd: {
     title: "Add panel",
@@ -323,6 +336,14 @@ export const panelButtons = {
   stateTransitionsDeleteSeries: {
     title: "Delete series",
     help: "Next to each series in the legend: removes it from the panel.",
+  },
+  stateTransitionsCopyImage: {
+    title: "Copy image",
+    help: "Copies the chart with its series names to the clipboard as an image.",
+  },
+  stateTransitionsSavePng: {
+    title: "Save as PNG",
+    help: "Saves the chart with its series names as a PNG file.",
   },
   threeDeeInspect: {
     title: "Inspect objects",

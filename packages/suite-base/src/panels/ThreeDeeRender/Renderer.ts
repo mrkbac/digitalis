@@ -27,13 +27,13 @@ import {
   Topic,
   VariableValue,
 } from "@digitalis/suite";
-import { PanelContextMenuItem } from "@digitalis/suite-base/components/PanelContextMenu";
 import {
   Asset,
   BuiltinPanelExtensionContext,
   DraggedMessagePath,
   MessagePathDropStatus,
 } from "@digitalis/suite-base/components/PanelExtensionAdapter";
+import type { PanelMenuItem } from "@digitalis/suite-base/components/PanelToolbar/panelMenuItems";
 import {
   HUDItemManager,
   HUDItem,
@@ -2424,7 +2424,15 @@ export class Renderer extends EventEmitter<RendererEvents> {
   ): Promise<THREE.Vector3 | undefined> {
     // The pick is drawn now (only its readback is awaited) and the camera or canvas can change
     // before it arrives: take the ray and camera pose the pick was drawn with
+    // A selected object is on a layer picks don't draw
+    const selected = this.#selectedRenderable?.renderable;
+    if (selected) {
+      deselectObject(selected);
+    }
     const pending = this.#pick(cursorCoords, undefined, camera);
+    if (selected) {
+      selectObject(selected);
+    }
     const { width, height } = this.input.canvasSize;
     // A point on the cursor's ray in view space, scaled to the picked view depth below
     const ray = new THREE.Vector3(
@@ -2535,9 +2543,9 @@ export class Renderer extends EventEmitter<RendererEvents> {
 
     this.settings.errors.remove(FOLLOW_TF_PATH, FOLLOW_FRAME_NOT_FOUND);
   }
-  public getContextMenuItems = (): PanelContextMenuItem[] => {
+  public getMenuItems = (): PanelMenuItem[] => {
     return Array.from(this.sceneExtensions.values()).flatMap((extension) =>
-      extension.getContextMenuItems(),
+      extension.getMenuItems(),
     );
   };
 

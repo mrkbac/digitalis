@@ -60,6 +60,12 @@ export const MAP_SHORTCUTS = [
       { action: "drag", ctrl: true },
     ],
   },
+  {
+    id: "map.menu",
+    titleKey: "mapMenu",
+    keys: [],
+    mouse: [{ action: "click", button: "right" }, { action: "long-press" }],
+  },
   { id: "map.dropTopic", titleKey: "mapDropTopic", keys: [], mouse: [{ action: "drop" }] },
   {
     id: "map.copyCoordinates",

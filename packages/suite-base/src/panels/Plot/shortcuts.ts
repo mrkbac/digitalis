@@ -66,7 +66,7 @@ export const PLOT_SHORTCUTS = [
     id: "plot.contextMenu",
     titleKey: "plotContextMenu",
     keys: [],
-    mouse: [{ action: "click", button: "right" }],
+    mouse: [{ action: "click", button: "right" }, { action: "long-press" }],
   },
   { id: "plot.editSeries", titleKey: "plotEditSeries", keys: [], mouse: [{ action: "click" }] },
   { id: "plot.dragSeries", titleKey: "plotDragSeries", keys: [], mouse: [{ action: "drag" }] },
